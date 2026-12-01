@@ -13,6 +13,7 @@ import {
 import { useLineStops } from "./useLineStops";
 import {
   buildCodeIndentStyle,
+  buildDiffRowKey,
   buildDiffRowKeys,
   isFullWidthDiffRow,
 } from "./utils";
@@ -81,7 +82,7 @@ export function DiffRows({
       ref={lineStopsRef}
     >
       {rows.map((row, index) => {
-        const key = keys[index] ?? String(index);
+        const key = keys[index] ?? buildDiffRowKey(row, index);
         if (isFullWidthDiffRow(row)) {
           return (
             <Fragment key={key}>

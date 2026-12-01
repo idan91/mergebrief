@@ -1,4 +1,4 @@
-import { Children, Fragment, type ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 import clsx from "clsx";
 
 import type { ValueOf } from "types/utils";
@@ -44,11 +44,11 @@ export function KbdGroup({ children, className }: KbdGroupProps) {
 
   return (
     <span className={clsx(styles["group"], className)}>
-      {caps.map((cap, index) => (
-        <Fragment key={index}>
+      {Children.map(caps, (cap, index) => (
+        <>
           {index > 0 ? <span className={styles["join"]}>+</span> : null}
           {cap}
-        </Fragment>
+        </>
       ))}
     </span>
   );
