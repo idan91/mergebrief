@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import type { DiffLine } from "@web/utils/diffTokens/types";
 
@@ -8,6 +8,13 @@ export interface ReasonRowState {
   closeReasonRow: () => void;
 }
 
+/** The open reason row, tagged with the row set its id indexes. */
+interface OpenReasonRow {
+  rowId: string;
+  opener: HTMLElement;
+  rows: readonly DiffLine[];
+}
+
 /**
  * The one reason row a table has open, keyed by the row view id, and the
  * row that opened it so Close, Escape and a second toggle hand focus back.
@@ -15,28 +22,29 @@ export interface ReasonRowState {
  * may be another row now.
  */
 export function useReasonRow(rows: readonly DiffLine[]): ReasonRowState {
-  const [openRowId, setOpenRowId] = useState<string | null>(null);
-  const returnTo = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    setOpenRowId(null);
-    returnTo.current = null;
-  }, [rows]);
+  const [held, setHeld] = useState<OpenReasonRow | undefined>(undefined);
+  const open = held?.rows === rows ? held : undefined;
+  // Dropped, not just unread: the same rows coming back must not reopen it.
+  if (held !== undefined && open === undefined) {
+    setHeld(undefined);
+  }
 
   const toggleReasonRow = (rowId: string, opener: HTMLElement) => {
-    if (openRowId === rowId) {
+    if (open?.rowId === rowId) {
       opener.focus();
-      returnTo.current = null;
-      setOpenRowId(null);
+      setHeld(undefined);
       return;
     }
-    returnTo.current = opener;
-    setOpenRowId(rowId);
+    setHeld({ rowId, opener, rows });
   };
   const closeReasonRow = () => {
-    returnTo.current?.focus();
-    returnTo.current = null;
-    setOpenRowId(null);
+    open?.opener.focus();
+    setHeld(undefined);
   };
 
-  return { openReasonRowId: openRowId, toggleReasonRow, closeReasonRow };
+  return {
+    openReasonRowId: open?.rowId ?? null,
+    toggleReasonRow,
+    closeReasonRow,
+  };
 }

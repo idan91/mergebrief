@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { CommentAnchorKinds } from "types/comments";
 
 import {
@@ -69,11 +69,11 @@ export function useFileCommentBandFacade({
     useReviewFlow((state) => state.expandedConversations.get(chunkKey)) ??
     EMPTY_EXPANDED_THREADS;
 
-  useEffect(() => {
-    if (composerOpen) {
-      setCollapsed(false);
-    }
-  }, [composerOpen]);
+  // An open composer expands the band, and the band stays that way after it.
+  const composerOpenedCollapsedBand = composerOpen && collapsed;
+  if (composerOpenedCollapsedBand) {
+    setCollapsed(false);
+  }
 
   const hasSaved = comments.length > 0 || inboundRows.length > 0;
   const visible = composerOpen || hasSaved;

@@ -94,7 +94,7 @@ export function InboxList({
       ? splitAtFold(items)
       : { above: items, below: [] };
   const ordered = [...above, ...below];
-  const selection = useInboxSelection(ordered);
+  const selection = useInboxSelection(ordered, pageKey);
   const rowKeys = ordered.map(readRowKey);
   const cursor = useInboxCursor(
     rowKeys,
@@ -123,20 +123,17 @@ export function InboxList({
   // A matching read answers for the scope it started in: any change to the
   // scope moves the generation, and a read from an older one is dropped.
   const readGeneration = useRef(0);
-  const { clear: clearSelection, setSelected } = selection;
-  // The selection belongs to one page of one search; the URL is outside React.
-  // Mount clears nothing: a box ticked before hydration lands in its effect first.
-  const selectedPageKey = useRef(pageKey);
-  useEffect(() => {
-    if (selectedPageKey.current === pageKey) {
-      return;
-    }
-    selectedPageKey.current = pageKey;
-    readGeneration.current += 1;
-    clearSelection();
+  const { setSelected } = selection;
+  // The scope and select mode belong to one page of one search, as the ticks do.
+  const [scopedPageKey, setScopedPageKey] = useState(pageKey);
+  if (scopedPageKey !== pageKey) {
+    setScopedPageKey(pageKey);
     setAllMatching(false);
     setSelectMode(false);
-  }, [pageKey, clearSelection]);
+  }
+  useEffect(() => {
+    readGeneration.current += 1;
+  }, [pageKey]);
   // One row's tick or untick narrows the scope back to the page's ticks.
   const handleSelect = useCallback(
     (item: InboxItem, checked: boolean, range?: boolean): void => {

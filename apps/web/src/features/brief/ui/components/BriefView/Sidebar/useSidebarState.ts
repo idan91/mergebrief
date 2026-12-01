@@ -106,13 +106,10 @@ export function useSidebarState(
   // a return to that brief closed, and the next brief's sidebar takes focus.
   const sheetLeftOnEarlierBrief =
     sheetOpenFor !== undefined && sheetOpenFor !== briefId;
-  useEffect(() => {
-    if (!sheetLeftOnEarlierBrief) {
-      return;
-    }
+  if (sheetLeftOnEarlierBrief) {
     setSheetOpenFor(undefined);
     setSheetClosedByBrief(true);
-  }, [sheetLeftOnEarlierBrief]);
+  }
 
   // Before paint: the real viewport corrects a first render that went by the
   // last load's, and a preference from before the cookie is adopted.

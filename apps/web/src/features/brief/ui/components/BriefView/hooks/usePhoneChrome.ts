@@ -119,24 +119,14 @@ export function usePhoneChrome(briefId: string): PhoneChrome {
   useRotationFocus({ indicatorRefs, sheetTriggerRef, controlsRef });
   const [focusRescuePending, setFocusRescuePending] = useState(false);
   const sheetOrphaned = controlsOpen && !mobile;
-  if (sheetOrphaned) {
-    setControlsOpenFor(undefined);
-    setFocusRescuePending(true);
-  }
-
   // A tag left by the brief before reads closed already; clearing it keeps a
   // return to that brief closed, and the focus its sheet held is rescued.
   const controlsLeftOnEarlierBrief =
     controlsOpenFor !== undefined && controlsOpenFor !== briefId;
-  useEffect(() => {
-    if (!controlsLeftOnEarlierBrief) {
-      return;
-    }
+  if (sheetOrphaned || controlsLeftOnEarlierBrief) {
     setControlsOpenFor(undefined);
-    if (isFocusStranded()) {
-      focusRescueTarget(controlsRef);
-    }
-  }, [controlsLeftOnEarlierBrief, controlsRef]);
+    setFocusRescuePending(true);
+  }
 
   useEffect(() => {
     if (!focusRescuePending) {

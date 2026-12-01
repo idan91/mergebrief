@@ -1,11 +1,6 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type RefObject,
-} from "react";
+import { useEffect, useState, type KeyboardEvent, type RefObject } from "react";
 
+import { useLatestRef } from "@web/hooks/useLatestRef";
 import type { MentionCandidate, MentionSuggestions } from "./types";
 import {
   activeMentionQuery,
@@ -92,12 +87,14 @@ export function useMentionAutocomplete({
 
   // The caller learns the query once per change, through the latest
   // callback; a new callback identity alone reports nothing.
-  const onQueryChangeRef = useRef(onQueryChange);
-  onQueryChangeRef.current = onQueryChange;
+  const onQueryChangeRef = useLatestRef(onQueryChange);
   useEffect(() => {
     onQueryChangeRef.current?.(query);
-  }, [query]);
-  useEffect(() => () => onQueryChangeRef.current?.(undefined), []);
+  }, [onQueryChangeRef, query]);
+  useEffect(
+    () => () => onQueryChangeRef.current?.(undefined),
+    [onQueryChangeRef],
+  );
 
   // Adoption is memory of past props, so it is state adjusted during
   // render: an answer is taken only for the query being typed now, which
@@ -140,18 +137,19 @@ export function useMentionAutocomplete({
     mention !== null && hasContent && !blurred && dismissedAt !== mention.start;
 
   // Highlight resets when the query narrows the list under it.
-  const clampedIndex = Math.min(activeIndex, Math.max(0, options.length - 1));
-  useEffect(() => {
+  const [highlightedQuery, setHighlightedQuery] = useState(query);
+  if (highlightedQuery !== query) {
+    setHighlightedQuery(query);
     setActiveIndex(0);
-  }, [query]);
+  }
+  const clampedIndex = Math.min(activeIndex, Math.max(0, options.length - 1));
   // An Escape dismissal lasts for the mention's continuous life: once no
   // mention is being typed, forget it, so the same position typed fresh
   // must reopen.
-  useEffect(() => {
-    if (mention === null && dismissedAt !== null) {
-      setDismissedAt(null);
-    }
-  }, [mention, dismissedAt]);
+  const dismissalOutlivedMention = mention === null && dismissedAt !== null;
+  if (dismissalOutlivedMention) {
+    setDismissedAt(null);
+  }
 
   const listId = `${baseId}-mentions`;
   const optionId = (index: number) => `${listId}-${index}`;
