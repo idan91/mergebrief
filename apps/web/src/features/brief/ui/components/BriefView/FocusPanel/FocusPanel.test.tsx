@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ChangeGroupCategories } from "types";
@@ -79,7 +79,10 @@ interface SessionTapProps {
 }
 
 function SessionTap({ capture }: SessionTapProps) {
-  capture(useReviewSessionActions());
+  const actions = useReviewSessionActions();
+  useEffect(() => {
+    capture(actions);
+  }, [actions, capture]);
   return null;
 }
 
@@ -123,7 +126,9 @@ interface ToggledPanelProps {
 
 function ToggledPanel({ captureToggle }: ToggledPanelProps) {
   const [open, setOpen] = useState(true);
-  captureToggle(() => setOpen((current) => !current));
+  useEffect(() => {
+    captureToggle(() => setOpen((current) => !current));
+  }, [captureToggle]);
   return (
     <FocusPanel
       jumpToChunk={() => undefined}
