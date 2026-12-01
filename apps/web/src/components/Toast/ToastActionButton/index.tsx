@@ -1,6 +1,5 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffectEvent, useLayoutEffect, useRef } from "react";
 
-import { useLatestRef } from "@web/hooks/useLatestRef";
 import { Button } from "../../Button";
 import type { ToastAction } from "../types";
 
@@ -16,7 +15,9 @@ export function ToastActionButton({
   onLeftFocused,
 }: ToastActionButtonProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const onLeftFocusedRef = useLatestRef(onLeftFocused);
+  const reportLeftFocused = useEffectEvent(() => {
+    onLeftFocused?.();
+  });
 
   // A removed node fires no blur. A deleted component's layout cleanup runs
   // while its button is still in the document, so focus is still readable.
@@ -26,11 +27,10 @@ export function ToastActionButton({
       const leavesFocused =
         button !== null && button === document.activeElement;
       if (leavesFocused) {
-        // oxlint-disable-next-line react-hooks/exhaustive-deps -- the caller's latest callback, not a node
-        onLeftFocusedRef.current?.();
+        reportLeftFocused();
       }
     };
-  }, [onLeftFocusedRef]);
+  }, []);
 
   return (
     <Button disabled={disabled} ref={buttonRef} size="sm" onClick={action.run}>

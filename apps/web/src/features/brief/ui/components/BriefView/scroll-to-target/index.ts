@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from "react";
 
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { useLatestRef } from "@web/hooks/useLatestRef";
 import { armScrollAbort } from "./engine/abort";
 import {
@@ -203,8 +204,7 @@ export function useScrollToTarget({
 }: UseScrollToTargetInput): ScrollToTarget {
   const flightRef = useRef<Flight | undefined>(undefined);
   // A step can run before the brief-switch cleanup does; it checks the id itself.
-  const liveBriefId = useRef(briefId);
-  liveBriefId.current = briefId;
+  const liveBriefId = useCommittedRef(briefId);
   const parkedRef = useRef<ParkedScroll | undefined>(undefined);
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -256,7 +256,15 @@ export function useScrollToTarget({
         notifyEnded,
       });
     },
-    [cancel, chunkWindows, flash, interrupt, notifyEnded, openChunk],
+    [
+      cancel,
+      chunkWindows,
+      flash,
+      interrupt,
+      liveBriefId,
+      notifyEnded,
+      openChunk,
+    ],
   );
 
   useEffect(() => {

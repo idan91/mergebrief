@@ -27,6 +27,7 @@ import {
   type LineReadOutcome,
   LineReadOutcomes,
 } from "../types";
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { MAIN_CONTENT_ID } from "@web/utils/main-content";
 
 export interface UseLineLinkScrollInput {
@@ -131,8 +132,7 @@ export function useLineLinkScroll(
   const [missedFor, setMissedFor] = useState<string | undefined>();
   // A read that settles after the brief moved on must not act on the new
   // brief's rows, nor navigate from a page that is gone.
-  const liveBriefId = useRef(briefId);
-  liveBriefId.current = briefId;
+  const liveBriefId = useCommittedRef(briefId);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -150,7 +150,7 @@ export function useLineLinkScroll(
     setMissedFor(liveBriefId.current);
     address.send({ kind: AddressEventKinds.LINE_LINK_MISSED });
     announce(t("brief.lineLink.missing"));
-  }, [address, announce, t]);
+  }, [address, announce, liveBriefId, t]);
 
   const readStep = useCallback(
     async (path: string, read: LineLinkRead, step: LineRange) => {
@@ -265,7 +265,7 @@ export function useLineLinkScroll(
       }
       scrollToLines(plan, target);
     },
-    [scrollToCard, scrollToLines, miss, readIntoEdge],
+    [liveBriefId, scrollToCard, scrollToLines, miss, readIntoEdge],
   );
 
   const scrollToLine = useCallback(

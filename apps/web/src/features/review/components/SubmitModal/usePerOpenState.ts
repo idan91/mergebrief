@@ -37,7 +37,7 @@ export function usePerOpenState(
     open ? unresolvedItems : [],
   );
   const headingRef = useRef<HTMLHeadingElement | null>(null);
-  const prevViewRef = useRef(view);
+  const switchedInModal = useRef(false);
 
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -47,9 +47,6 @@ export function usePerOpenState(
       setAdvisoryItems(unresolvedItems);
       setAckStale(false);
       setSubmitTried(false);
-      // Reopening after a receipt preview must NOT read as a view switch, or
-      // the heading focus below would steal the Modal's own open-focus claim.
-      prevViewRef.current = entryView;
     }
   }
   // Returning staleness requires fresh consent even while the modal stays open.
@@ -62,17 +59,28 @@ export function usePerOpenState(
 
   // An in-modal view switch unmounts the control that carried focus; move it
   // to the new view's heading so the switch is announced and the Tab cycle
-  // restarts from the top. Open itself is the Modal's focus claim, not ours.
+  // restarts from the top. Only a switch the reviewer made counts: the view
+  // an opening picks is the Modal's focus claim, not ours.
+  const switchView = (next: SubmitView) => {
+    if (next === view) {
+      return;
+    }
+    switchedInModal.current = true;
+    setView(next);
+  };
   useEffect(() => {
-    if (open && prevViewRef.current !== view) {
+    if (!switchedInModal.current) {
+      return;
+    }
+    switchedInModal.current = false;
+    if (open) {
       headingRef.current?.focus();
     }
-    prevViewRef.current = view;
   }, [open, view]);
 
   return {
     view,
-    setView,
+    setView: switchView,
     advisoryItems,
     ackStale,
     setAckStale,

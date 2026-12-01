@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { isSuppressedSingleKey } from "@web/utils/single-key-shortcuts";
 
 import { Button } from "@web/components/Button";
+import { useLatestRef } from "@web/hooks/useLatestRef";
 import type { DigestThreadRow } from "../../../utils/digest";
 import { ThreadPlacementKinds } from "../../../utils/anchor";
 import rowStyles from "../../../rows.module.scss";
@@ -74,11 +75,10 @@ export function ThreadDetail({
     }));
   };
   const readOnly = composer.readOnlyReason !== undefined;
-  const selectionRef = useRef<() => string | null>(() => null);
   // Both ends must sit inside THIS detail: an anchored-inside selection
   // dragged past the thread would otherwise quote unrelated page content
   // (and chrome like action labels) into the reply.
-  selectionRef.current = () => {
+  const readSelectionInsideDetail = (): string | null => {
     const selection = window.getSelection();
     if (
       readOnly ||
@@ -91,9 +91,9 @@ export function ThreadDetail({
     }
     return selection.toString();
   };
-  const selectionInsideDetail = () => selectionRef.current();
+  const selectionRef = useLatestRef(readSelectionInsideDetail);
   const buildQuote = (body: string) =>
-    readOnly ? undefined : () => pushQuote(selectionInsideDetail() ?? body);
+    readOnly ? undefined : () => pushQuote(readSelectionInsideDetail() ?? body);
   const [rootEntry, ...replyEntries] = thread.comments.map((comment) => ({
     comment,
     afterBrief: postdatesBrief(comment, row.briefGeneratedAt, ownReviewIds),
@@ -140,7 +140,7 @@ export function ThreadDetail({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [selectionRef]);
   const mentionSource = useMemo(
     () => buildThreadMentionSource(thread, composer.mentionSource),
     [composer.mentionSource, thread],
