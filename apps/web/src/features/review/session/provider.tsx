@@ -3,13 +3,14 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   type ReactNode,
 } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 
 import type { BriefViewModel } from "@web/features/brief/model";
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
+import { useKeyedStore } from "@web/hooks/useKeyedStore";
 import {
   countDraftComments,
   isFileCommentAnchor,
@@ -72,7 +73,6 @@ interface ReviewSessionProviderProps {
 }
 
 interface SessionStoreEntry {
-  briefId: string;
   store: ReviewSessionStore;
   landRead: (model: BriefViewModel, payload: ReviewSessionPayload) => void;
 }
@@ -82,7 +82,6 @@ interface SessionStoreEntry {
  * structural sharing hands back unchanged never replaces the store.
  */
 function createSessionStoreEntry(
-  briefId: string,
   model: BriefViewModel,
   session: ReviewSessionPayload | undefined,
   getGateway: () => SessionWriteGateway | null,
@@ -93,7 +92,6 @@ function createSessionStoreEntry(
   );
   let appliedRead = session;
   return {
-    briefId,
     store,
     landRead(readModel, payload) {
       if (payload === appliedRead) {
@@ -119,16 +117,9 @@ function useCreateSessionStoreEntry(
   session: ReviewSessionPayload | undefined,
   getGateway: () => SessionWriteGateway | null,
 ): SessionStoreEntry {
-  const entryRef = useRef<SessionStoreEntry | null>(null);
-  if (entryRef.current === null || entryRef.current.briefId !== briefId) {
-    entryRef.current = createSessionStoreEntry(
-      briefId,
-      model,
-      session,
-      getGateway,
-    );
-  }
-  return entryRef.current;
+  return useKeyedStore(briefId, () =>
+    createSessionStoreEntry(model, session, getGateway),
+  );
 }
 
 /**
@@ -193,8 +184,7 @@ export function ReviewSessionProvider({
       writes === undefined ? null : createSessionWriteGateway(model, writes),
     [model, writes],
   );
-  const gatewayRef = useRef<SessionWriteGateway | null>(gateway);
-  gatewayRef.current = gateway;
+  const gatewayRef = useCommittedRef(gateway);
   const entry = useCreateSessionStoreEntry(
     briefId,
     model,

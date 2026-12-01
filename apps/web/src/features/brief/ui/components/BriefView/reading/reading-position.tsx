@@ -2,12 +2,13 @@ import {
   createContext,
   useCallback,
   useContext,
-  useRef,
   type ReactNode,
   type RefCallback,
 } from "react";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
+
+import { useKeyedStore } from "@web/hooks/useKeyedStore";
 
 /**
  * Reading-position store (zustand-in-context, the ReviewFlow recipe): where
@@ -81,14 +82,7 @@ export function createReadingPositionStore(): ReadingPositionStore {
 export function useCreateReadingPositionStore(
   briefId: string,
 ): ReadingPositionStore {
-  const storeRef = useRef<{
-    briefId: string;
-    store: ReadingPositionStore;
-  } | null>(null);
-  if (storeRef.current === null || storeRef.current.briefId !== briefId) {
-    storeRef.current = { briefId, store: createReadingPositionStore() };
-  }
-  return storeRef.current.store;
+  return useKeyedStore(briefId, createReadingPositionStore);
 }
 
 const ReadingPositionContext = createContext<ReadingPositionStore | null>(null);

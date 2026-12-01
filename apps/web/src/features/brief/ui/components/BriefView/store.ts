@@ -1,6 +1,6 @@
-import { useRef } from "react";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
+import { useKeyedStore } from "@web/hooks/useKeyedStore";
 import type { ViewParam } from "../../../model/comparison/compare-state";
 import type { BriefViewModel } from "../../../model/utils/view-model";
 import { MarkReadyFlowKinds, type MarkReadyFlow } from "./types";
@@ -150,7 +150,7 @@ export interface BriefViewStoreInput {
 }
 
 /**
- * One store per Brief, swapped by ref like the reading-position store: a
+ * One store per Brief, swapped like the reading-position store: a
  * switch without remount gets a fresh store, never a render-phase reset of
  * the old one, so the old Brief's open overlays never paint on the new one.
  */
@@ -158,21 +158,10 @@ export function useCreateBriefViewStore(
   briefId: string,
   input: BriefViewStoreInput,
 ): BriefViewStore {
-  const storeRef = useRef<
-    { briefId: string; store: BriefViewStore } | undefined
-  >(undefined);
-  const current = storeRef.current;
-  const reusable = current !== undefined && current.briefId === briefId;
-  if (reusable) {
-    return current.store;
-  }
-
-  const mounting = current === undefined;
-  const focusMode = mounting && input.initialFocusMode;
-  const store = createBriefViewStore({
-    openChunkIds: listInitiallyOpenChunkIds(input.model.groups),
-    focusMode,
-  });
-  storeRef.current = { briefId, store };
-  return store;
+  return useKeyedStore(briefId, (mounting) =>
+    createBriefViewStore({
+      openChunkIds: listInitiallyOpenChunkIds(input.model.groups),
+      focusMode: mounting && input.initialFocusMode,
+    }),
+  );
 }
