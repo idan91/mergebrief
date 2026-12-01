@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-import { useLatestRef } from "@web/hooks/useLatestRef";
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import type { InboxItem } from "../../types";
 import { readRowKey } from "../../utils";
 
@@ -72,7 +72,7 @@ export function useInboxSelection(
     setTicks(NO_TICKS);
   }
   const { keys } = ticks;
-  const itemsRef = useLatestRef(items);
+  const itemsRef = useCommittedRef(items);
   const selectedItems = items.filter((item) => keys.has(readRowKey(item)));
   const allSelected = items.length > 0 && selectedItems.length === items.length;
   const someSelected = selectedItems.length > 0 && !allSelected;

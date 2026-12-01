@@ -62,9 +62,6 @@ export function usePerOpenState(
   // restarts from the top. Only a switch the reviewer made counts: the view
   // an opening picks is the Modal's focus claim, not ours.
   const switchView = (next: SubmitView) => {
-    if (next === view) {
-      return;
-    }
     switchedInModal.current = true;
     setView(next);
   };
