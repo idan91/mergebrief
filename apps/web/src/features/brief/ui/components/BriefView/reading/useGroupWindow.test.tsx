@@ -5,7 +5,6 @@
 // (measured heights, scroll to target) belongs to the perf specs.
 import type { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { act, render, screen } from "@testing-library/react";
-import { useEffect } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -103,9 +102,7 @@ interface HarnessProps {
 
 function Harness({ options, onWindow }: HarnessProps) {
   const window = useGroupWindow(options);
-  useEffect(() => {
-    onWindow(window);
-  });
+  onWindow(window);
   return (
     <div data-testid="wrapper">
       <div ref={window.listRef} data-testid="list">
