@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import type { LineLinkTarget } from "@web/features/review/utils";
 import { AddressEventKinds, type AddressHandle } from "./types";
@@ -41,16 +41,23 @@ export function useChunkDeepLink({
   address,
 }: UseChunkDeepLinkInput): void {
   const arrivedFor = useRef<string | undefined>(undefined);
+  const parsed = useMemo(
+    () => (link === undefined ? undefined : parseLinkParam(link)),
+    [link],
+  );
 
   useEffect(() => {
-    if (arrivedFor.current === briefId || link === undefined) {
+    if (
+      arrivedFor.current === briefId ||
+      link === undefined ||
+      parsed === undefined
+    ) {
       return;
     }
     if (address?.isOwnLink(link) === true) {
       arrivedFor.current = briefId;
       return;
     }
-    const parsed = parseLinkParam(link);
     if (!parsed.ok) {
       arrivedFor.current = briefId;
       address?.send({ kind: AddressEventKinds.LINK_UNPARSED });
@@ -70,5 +77,14 @@ export function useChunkDeepLink({
     if (scrollToLine !== undefined && scrollToLine(parsed.value.lines)) {
       arrivedFor.current = briefId;
     }
-  }, [address, briefId, chunkIds, enabled, scrollToChunk, scrollToLine, link]);
+  }, [
+    address,
+    briefId,
+    chunkIds,
+    enabled,
+    scrollToChunk,
+    scrollToLine,
+    link,
+    parsed,
+  ]);
 }

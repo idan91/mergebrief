@@ -108,15 +108,15 @@ export function useInboxArchive({
 }: UseInboxArchiveInput): UseInboxArchiveValue {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [pending, setPending] = useState(false);
+  // The run that holds the action; a run that already let go changes nothing.
+  const [pendingRun, setPendingRun] = useState<symbol | undefined>(undefined);
   const inFlight = useRef<symbol | undefined>(undefined);
 
   function release(run: symbol): void {
-    if (inFlight.current !== run) {
-      return;
+    if (inFlight.current === run) {
+      inFlight.current = undefined;
     }
-    inFlight.current = undefined;
-    setPending(false);
+    setPendingRun((current) => (current === run ? undefined : current));
   }
 
   async function archive(
@@ -130,7 +130,7 @@ export function useInboxArchive({
     const restoring = view === InboxArchivedFilters.ONLY;
     const run = Symbol("archive-run");
     inFlight.current = run;
-    setPending(true);
+    setPendingRun(run);
 
     try {
       const { gone, retryable, indeterminate } = await archiveRows(
@@ -176,5 +176,5 @@ export function useInboxArchive({
     }
   }
 
-  return { pending, archive };
+  return { pending: pendingRun !== undefined, archive };
 }

@@ -11,6 +11,35 @@ export interface SplitWidth {
   wideEnough: boolean;
 }
 
+/** Reports the node's width a frame after each resize; the returned function stops it. */
+function watchWidth(
+  node: HTMLElement,
+  onWidth: (width: number) => void,
+): () => void {
+  // The state flip relayouts the table inside the observer's own loop,
+  // which the browser reports as undelivered notifications; a frame
+  // later it is an ordinary update.
+  let frame = 0;
+  const observer = new ResizeObserver((entries) => {
+    const width = entries[0]?.contentRect.width ?? node.clientWidth;
+    // A hidden wrapper measures zero. Focus mode hides every group but
+    // one, and each group's zero would flip the shown one to unified.
+    if (width === 0) {
+      return;
+    }
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      onWidth(width);
+    });
+  });
+  observer.observe(node);
+
+  return () => {
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+  };
+}
+
 /**
  * Whether the wrapper is wide enough for two sides. Observes a plain wrapper,
  * never the viewport: under `content-visibility: auto` the viewport reports
@@ -26,28 +55,9 @@ export function useSplitWidth(enabled: boolean): SplitWidth {
       if (!enabled || node === null || typeof ResizeObserver === "undefined") {
         return undefined;
       }
-      // The state flip relayouts the table inside the observer's own loop,
-      // which the browser reports as undelivered notifications; a frame
-      // later it is an ordinary update.
-      let frame = 0;
-      const observer = new ResizeObserver((entries) => {
-        const width = entries[0]?.contentRect.width ?? node.clientWidth;
-        // A hidden wrapper measures zero. Focus mode hides every group but
-        // one, and each group's zero would flip the shown one to unified.
-        if (width === 0) {
-          return;
-        }
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => {
-          setWideEnough(width >= SPLIT_MIN_WIDTH_PX);
-        });
+      return watchWidth(node, (width) => {
+        setWideEnough(width >= SPLIT_MIN_WIDTH_PX);
       });
-      observer.observe(node);
-
-      return () => {
-        cancelAnimationFrame(frame);
-        observer.disconnect();
-      };
     },
     [enabled],
   );

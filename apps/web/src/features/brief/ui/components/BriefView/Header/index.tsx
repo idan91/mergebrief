@@ -81,6 +81,50 @@ export interface HeaderProps {
 
 const SETTLE_MS = 200;
 
+interface BarHeightWatch {
+  isCollapsed: () => boolean;
+  /** The pinned stack and the header, measured once the height held still. */
+  onRest: (restHeight: number, barHeight: number) => void;
+}
+
+/**
+ * Publishes the header's height as `--top-bar-h` on every change and reports
+ * the resting heights once it has held still; the returned function stops it.
+ */
+function watchBarHeight(el: HTMLElement, watch: BarHeightWatch): () => void {
+  let lastHeight = "";
+  let settle = 0;
+  const apply = () => {
+    const next = `${el.offsetHeight}px`;
+    if (next === lastHeight) {
+      return;
+    }
+    lastHeight = next;
+    document.documentElement.style.setProperty("--top-bar-h", next);
+    if (watch.isCollapsed()) {
+      return;
+    }
+    window.clearTimeout(settle);
+    settle = window.setTimeout(() => {
+      // A collapse can land while the settle waits; measuring then would
+      // take the collapsed stack as the resting line.
+      if (watch.isCollapsed()) {
+        return;
+      }
+      watch.onRest(readStickyStackHeight(), el.offsetHeight);
+    }, SETTLE_MS);
+  };
+  apply();
+  const observer = new ResizeObserver(apply);
+  observer.observe(el);
+
+  return () => {
+    window.clearTimeout(settle);
+    observer.disconnect();
+    document.documentElement.style.removeProperty("--top-bar-h");
+  };
+}
+
 function readStickyStackHeight(): number {
   const raw = getComputedStyle(document.documentElement).getPropertyValue(
     "--sticky-stack-h",
@@ -126,39 +170,15 @@ export function Header({
   useEffect(() => {
     const el = headerRef.current;
     if (!el) {
-      return;
+      return undefined;
     }
-    let lastHeight = "";
-    let settle = 0;
-    const apply = () => {
-      const next = `${el.offsetHeight}px`;
-      if (next === lastHeight) {
-        return;
-      }
-      lastHeight = next;
-      document.documentElement.style.setProperty("--top-bar-h", next);
-      if (collapsedRef.current) {
-        return;
-      }
-      window.clearTimeout(settle);
-      settle = window.setTimeout(() => {
-        // A collapse can land while the settle waits; measuring then would
-        // take the collapsed stack as the resting line.
-        if (collapsedRef.current) {
-          return;
-        }
-        setRestHeight(readStickyStackHeight());
-        setBarHeight(el.offsetHeight);
-      }, SETTLE_MS);
-    };
-    apply();
-    const observer = new ResizeObserver(apply);
-    observer.observe(el);
-    return () => {
-      window.clearTimeout(settle);
-      observer.disconnect();
-      document.documentElement.style.removeProperty("--top-bar-h");
-    };
+    return watchBarHeight(el, {
+      isCollapsed: () => collapsedRef.current,
+      onRest: (rest, bar) => {
+        setRestHeight(rest);
+        setBarHeight(bar);
+      },
+    });
   }, []);
 
   useEffect(() => {

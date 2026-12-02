@@ -14,7 +14,7 @@ import type { SearchTextOverride } from "../../../types";
 import { SEARCH_DEBOUNCE_MS, SEARCH_FOCUS_KEY } from "./consts";
 import {
   reconcileUrlText,
-  recordWrite,
+  expectLanding,
   startSearchField,
   typeText,
 } from "./utils";
@@ -70,7 +70,7 @@ export function useSearchFieldFacade(
     clearTimeout(timerRef.current);
     scheduledRef.current = undefined;
     const written = shapeSearchText(next);
-    setHeld((previous) => recordWrite(previous, written));
+    setHeld((previous) => expectLanding(previous, written));
     onSearch(written);
   }
 

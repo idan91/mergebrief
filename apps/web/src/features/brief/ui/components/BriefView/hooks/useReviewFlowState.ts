@@ -53,10 +53,12 @@ export function useReviewFlowState({
     flowStore,
     (state) => state.dismissTarget !== null || state.evidenceTarget !== null,
   );
+  const writeError = useReviewSession((state) => state.writeError);
   useFlowNotices({
     t,
     flowStore,
     toast,
+    writeError,
     clearWriteError: session.actions.clearWriteError,
   });
 
@@ -144,6 +146,7 @@ function useFlowNotices({
   t,
   flowStore,
   toast,
+  writeError,
   clearWriteError,
 }: FlowNoticesInput): void {
   const flowActions = flowStore.getState().actions;
@@ -158,7 +161,6 @@ function useFlowNotices({
     return () => window.clearTimeout(timer);
   }, [flowActions, toast]);
 
-  const writeError = useReviewSession((state) => state.writeError);
   const { announce } = flowActions;
   useEffect(() => {
     if (writeError === null) {

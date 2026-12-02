@@ -1,5 +1,5 @@
 import type { TranslationKey } from "i18n";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 /** Whether the brief a run asks for has landed, and what the region then says. */
@@ -32,6 +32,9 @@ export function useArrivalAnnouncement(
   const arrived = arrival?.arrived === true;
   const head = arrival?.head;
   const notice = arrival?.notice;
+  const announceArrival = useEffectEvent((landed: TranslationKey) => {
+    announce(t(landed));
+  });
 
   useEffect(() => {
     const run = awaited.current;
@@ -47,8 +50,8 @@ export function useArrivalAnnouncement(
       return;
     }
     awaited.current = undefined;
-    announce(t(notice));
-  }, [announce, arrived, head, notice, t]);
+    announceArrival(notice);
+  }, [arrived, head, notice]);
 
   return useCallback((requestedHead?: string) => {
     awaited.current = { head: requestedHead };

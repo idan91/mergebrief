@@ -4,7 +4,7 @@ import type { SearchTextOverride } from "../../../types";
 import type { SearchFieldState } from "./types";
 import {
   reconcileUrlText,
-  recordWrite,
+  expectLanding,
   startSearchField,
   typeText,
 } from "./utils";
@@ -166,11 +166,11 @@ describe("typeText", () => {
   });
 });
 
-describe("recordWrite", () => {
+describe("expectLanding", () => {
   it("remembers the write and awaits its list", () => {
     const state = makeState({ text: "fo" });
 
-    expect(recordWrite(state, "fo")).toEqual({
+    expect(expectLanding(state, "fo")).toEqual({
       text: "fo",
       seenUrlText: "",
       ownWrites: ["fo"],
@@ -186,19 +186,19 @@ describe("recordWrite", () => {
       ownWrites: [""],
     });
 
-    expect(recordWrite(state, "foo").ownWrites).toEqual([]);
+    expect(expectLanding(state, "foo").ownWrites).toEqual([]);
   });
 
   it("records nothing for a text the URL already shows", () => {
     const state = makeState({ text: "anchor ", seenUrlText: "anchor" });
 
-    expect(recordWrite(state, "anchor")).toBe(state);
+    expect(expectLanding(state, "anchor")).toBe(state);
   });
 
   it("keeps the newest four writes", () => {
     const state = makeState({ ownWrites: ["a", "ab", "abc", "abcd"] });
 
-    expect(recordWrite(state, "abcde").ownWrites).toEqual([
+    expect(expectLanding(state, "abcde").ownWrites).toEqual([
       "ab",
       "abc",
       "abcd",

@@ -573,6 +573,9 @@ export function deriveShareUrl(
   location: Pick<Location, "href">,
   link: string,
 ): string {
+  if (!URL.canParse(location.href)) {
+    return location.href;
+  }
   const url = new URL(location.href);
   url.searchParams.set(LINK_PARAM, link);
   url.searchParams.delete(THREAD_PARAM);
