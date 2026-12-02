@@ -50,6 +50,37 @@ function makeChip(status: NewerCommitsStatus) {
   );
 }
 
+const COUNTING: NewerCommitsStatus = {
+  state: NewerCommitsStates.GENERATING,
+  label: "Newer commits",
+  infoLabel: "About newer commits",
+  statusLabel: "Generating: 23 of 57 parts",
+  title: "Generating new brief",
+  explanation: ["The lead."],
+  liveStatus: true,
+};
+const NOT_COUNTING: NewerCommitsStatus = { ...COUNTING, liveStatus: false };
+
+function isLiveRegionWrite(record: MutationRecord): boolean {
+  const { target } = record;
+  const element = target instanceof Element ? target : target.parentElement;
+  return element?.getAttribute("aria-live") === "polite";
+}
+
+/** Writes into the live region after it mounted: what a screen reader reads. */
+function countLiveRegionWrites(container: Element, change: () => void): number {
+  const observer = new MutationObserver(() => undefined);
+  observer.observe(container, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  });
+  change();
+  const records = observer.takeRecords();
+  observer.disconnect();
+  return records.filter(isLiveRegionWrite).length;
+}
+
 function openPanel(): HTMLElement {
   fireEvent.click(screen.getByRole("button", { name: "About newer commits" }));
   return screen.getByTestId("newer-commits-panel");
@@ -103,6 +134,43 @@ describe("NewerCommitsChip", () => {
 
     expect(markup).toContain("Generating: 0 of 57 parts");
     expect(markup).toMatch(/aria-live="polite"[^>]*><\/span>/);
+  });
+
+  it("reads a count that starts after the chip mounted", () => {
+    const view = render(makeChip(NOT_COUNTING));
+
+    const writes = countLiveRegionWrites(view.container, () => {
+      view.rerender(makeChip(COUNTING));
+    });
+
+    const live = view.container.querySelector('[aria-live="polite"]');
+    expect(live?.textContent).toBe("Generating: 23 of 57 parts");
+    expect(writes).toBeGreaterThan(0);
+  });
+
+  it("does not read a count twice when counting resumes unchanged", () => {
+    const view = render(makeChip(COUNTING));
+    view.rerender(makeChip(NOT_COUNTING));
+
+    const writes = countLiveRegionWrites(view.container, () => {
+      view.rerender(makeChip(COUNTING));
+    });
+
+    const live = view.container.querySelector('[aria-live="polite"]');
+    expect(live?.textContent).toBe("Generating: 23 of 57 parts");
+    expect(writes).toBe(0);
+  });
+
+  it("reads a count that moved while counting was off", () => {
+    const view = render(makeChip(COUNTING));
+    view.rerender(makeChip(NOT_COUNTING));
+    const moved = { ...COUNTING, statusLabel: "Generating: 24 of 57 parts" };
+
+    const writes = countLiveRegionWrites(view.container, () => {
+      view.rerender(makeChip(moved));
+    });
+
+    expect(writes).toBeGreaterThan(0);
   });
 
   it("leaves a settled status segment out of the live regions", () => {

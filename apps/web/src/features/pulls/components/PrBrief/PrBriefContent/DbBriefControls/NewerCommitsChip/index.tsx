@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { MarkLoader } from "@web/components/MarkLoader";
 import { MarkLoaderTones } from "@web/components/MarkLoader/types";
@@ -30,13 +30,15 @@ export function NewerCommitsChip({ status }: NewerCommitsChipProps) {
   const { action, statusLabel, failure } = status;
   const counting = status.liveStatus === true;
   // A live region reads changes after it mounted, never what it mounted
-  // with: the announcer mounts empty and an effect writes the count into
-  // it, so the first count is read like every later one, while the visible
-  // segment renders the count from the server on.
-  const announcerRef = useRef<HTMLSpanElement>(null);
+  // with: the announcer mounts empty and takes the count in an effect, so
+  // the first count is read like every later one, while the visible
+  // segment renders the count from the server on. It takes a count only
+  // while counting, so a count that starts late is read, and one that
+  // resumes unchanged mounts with its text and is not read twice.
+  const [announcedText, setAnnouncedText] = useState("");
   useEffect(() => {
-    if (announcerRef.current !== null) {
-      announcerRef.current.textContent = statusLabel ?? "";
+    if (counting) {
+      setAnnouncedText(statusLabel ?? "");
     }
   }, [counting, statusLabel]);
   const generating = status.state === NewerCommitsStates.GENERATING;
@@ -81,12 +83,9 @@ export function NewerCommitsChip({ status }: NewerCommitsChipProps) {
         )}
       </span>
       {counting ? (
-        <span
-          aria-atomic="true"
-          aria-live="polite"
-          className="sr-only"
-          ref={announcerRef}
-        />
+        <span aria-atomic="true" aria-live="polite" className="sr-only">
+          {announcedText}
+        </span>
       ) : null}
       <span className={styles["tail"]}>
         {action === undefined ? null : (
