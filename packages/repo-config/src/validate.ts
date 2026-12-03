@@ -18,7 +18,7 @@ import {
   RepoConfigPaths,
   SETTINGS_MAX_BYTES,
   type RepoConfigOutcome,
-} from "./constants";
+} from "./consts";
 import {
   policyV1Schema,
   settingsV1Schema,

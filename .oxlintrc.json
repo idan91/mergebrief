@@ -107,6 +107,9 @@
         ]
       }
     ],
+    // In source `helpers` is `utils` and `constants` is `consts`; `helpers`
+    // stays legal under `test/`.
+    "house/support-file-name": "error",
     // Named exports only; the framework-required default exports are carved
     // out per-path in the overrides.
     "import/no-default-export": "error",

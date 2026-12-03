@@ -1,7 +1,7 @@
 /**
  * ENTRY POINT (`package.json` `exports["."]`). Everything importable from
  * `"repo-config"` is re-exported here, grouped by the module it lives in.
- * The one subpath, `repo-config/constants`, is what a browser bundle imports:
+ * The one subpath, `repo-config/consts`, is what a browser bundle imports:
  * this entry holds the validator and its YAML reader. Map + invariants:
  * `AGENTS.md`.
  *
@@ -10,7 +10,7 @@
  * collision resolution, outcome model) that the generator consumes.
  */
 
-// --- constants.ts: fixed paths, caps, vocabulary, outcome map ---------------
+// --- consts.ts: fixed paths, caps, vocabulary, outcome map ------------------
 export {
   ATTRIBUTE_NAME_MAX_CHARS,
   ATTRIBUTE_NAME_PATTERN,
@@ -27,8 +27,8 @@ export {
   RepoConfigPaths,
   RESERVED_ATTRIBUTE_WORDS,
   SETTINGS_MAX_BYTES,
-} from "./constants";
-export type { RepoConfigOutcome } from "./constants";
+} from "./consts";
+export type { RepoConfigOutcome } from "./consts";
 
 // --- schemas.ts: Zod schemas + inferred types -------------------------------
 export {

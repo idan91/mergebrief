@@ -309,6 +309,21 @@ const CASES: readonly FixtureCase[] = [
     good: "good.ts",
     lines: [4, 5, 7, 8],
   },
+  {
+    rule: "support-file-name",
+    name: "support-file-name on a source helpers file",
+    bad: "bad-helpers/src/helpers.ts",
+    good: "good-source/src/utils.ts",
+    alsoGood: ["good-test/test/helpers.ts"],
+    lines: [1],
+  },
+  {
+    rule: "support-file-name",
+    name: "support-file-name on a constants file under test",
+    bad: "bad-constants/test/constants.ts",
+    good: "good-source/src/consts.ts",
+    lines: [1],
+  },
 ];
 
 for (const {
