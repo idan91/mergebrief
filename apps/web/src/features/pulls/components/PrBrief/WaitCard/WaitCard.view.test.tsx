@@ -13,6 +13,7 @@ import { DiffViews } from "@web/components/DiffRows/types";
 import { readDiffView } from "@web/features/brief";
 import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
 import { makeFileDiff } from "./changed-files/test-utils";
+import { PINNED_ROW_SELECTOR } from "./files-reading/consts";
 import { makeWaitPage, type WaitPageOverrides } from "./test-utils";
 
 /** One file with both sides to pair, one with additions alone. */
@@ -69,7 +70,7 @@ const LINE_HEIGHT = 22;
 function stubReadLine(placement: ReadLinePlacement): void {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function measure(this: HTMLElement) {
-      if (this.matches("[aria-expanded]")) {
+      if (this.matches(PINNED_ROW_SELECTOR)) {
         return new DOMRect(0, 0, 0, placement.pinnedRowBottom);
       }
       const split = this.closest("table")?.dataset["view"] === "split";

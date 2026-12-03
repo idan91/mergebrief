@@ -5,7 +5,11 @@ import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
 import { readLargestChange, sumChangedFiles } from "../changed-files";
 import { readSharedRoot } from "../changed-files/tree";
 import type { ChangedFile } from "../changed-files/types";
-import { FILE_ROW_ID_PREFIX, OPEN_BY_DEFAULT_ROW_BUDGET } from "./consts";
+import {
+  FILE_ROW_ID_PREFIX,
+  OPEN_BY_DEFAULT_ROW_BUDGET,
+  PINNED_ROW_SELECTOR,
+} from "./consts";
 import {
   FilesReadStates,
   type ChangedFilesSummary,
@@ -188,7 +192,7 @@ export function findFirstBelow<Box extends Element>(
  * one whose lines have all scrolled past.
  */
 export function findReadLine(file: Element): Element | undefined {
-  const pinnedRow = file.querySelector("[aria-expanded]");
+  const pinnedRow = file.querySelector(PINNED_ROW_SELECTOR);
   if (pinnedRow === null) {
     return undefined;
   }

@@ -85,6 +85,7 @@ export const FileRow = memo(function FileRow({
         aria-controls={open ? diffId : undefined}
         aria-expanded={open}
         className={styles["row"]}
+        data-pinned-row=""
         onClick={handleToggle}
         type="button"
       >

@@ -15,6 +15,13 @@ export const DIFF_VIEW_KEY = "d";
 /** Leads every file row's DOM id, so the id never meets another on the page. */
 export const FILE_ROW_ID_PREFIX = "wait-file-";
 
+/**
+ * Finds a listed file's own row, the one that pins while its diff scrolls.
+ * `FileRow` writes `data-pinned-row` on it; a view switch reads where it ends
+ * to find the line being read.
+ */
+export const PINNED_ROW_SELECTOR = "[data-pinned-row]";
+
 /** A scroll that lands an element's top at the reading line with no motion: a key-driven move never animates. */
 export const INSTANT_TO_START = {
   block: "start",
