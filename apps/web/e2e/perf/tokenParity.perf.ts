@@ -9,7 +9,7 @@ import { gotoBrief } from "../support/page";
 import { PERF_ROUTE_REV1 } from "./ids";
 import { report } from "./report";
 
-const OPENED_CARDS = 10;
+const MAX_LEADING_CARDS = 10;
 const PENDING_TIMEOUT_MS = 60_000;
 const TOKENIZE_BUDGET_MS = 314;
 const PAINT_BUDGET_MS = 2_000;
@@ -29,10 +29,17 @@ interface RowCounts {
   slack: number[];
 }
 
-/** Opens the leading cards and returns the ms from the last click to no row pending. */
-async function openLeadingCards(page: Page): Promise<number> {
+interface LeadingCards {
+  /** Cards the window mounted at load, capped at `MAX_LEADING_CARDS`. */
+  count: number;
+  /** From the last click to no row pending. */
+  paintMs: number;
+}
+
+/** Opens the leading cards the window mounted and waits for their rows to settle. */
+async function openLeadingCards(page: Page): Promise<LeadingCards> {
   const toggles = page.getByTestId("chunk-toggle");
-  const count = Math.min(OPENED_CARDS, await toggles.count());
+  const count = Math.min(MAX_LEADING_CARDS, await toggles.count());
 
   for (let index = 0; index < count; index += 1) {
     const toggle = toggles.nth(index);
@@ -47,7 +54,7 @@ async function openLeadingCards(page: Page): Promise<number> {
     timeout: PENDING_TIMEOUT_MS,
   });
 
-  return Date.now() - clickedAt;
+  return { count, paintMs: Date.now() - clickedAt };
 }
 
 async function readCounts(page: Page, label: string): Promise<RowCounts> {
@@ -97,10 +104,10 @@ test("coloured rows keep anchors, rows and a11y lines", async ({
   const plain = await measurePlain(browser, page.viewportSize());
 
   await gotoBrief(page, PERF_ROUTE_REV1);
-  const paintMs = await openLeadingCards(page);
+  const leading = await openLeadingCards(page);
   const coloured = await readCounts(page, "colour-opened");
-  report("click-to-painted-ms", [paintMs]);
-  expect(paintMs).toBeLessThanOrEqual(PAINT_BUDGET_MS);
+  report("click-to-painted-ms", [leading.paintMs]);
+  expect(leading.paintMs).toBeLessThanOrEqual(PAINT_BUDGET_MS);
 
   expect(coloured.anchors).toBe(plain.anchors);
   expect(coloured.rows).toBe(plain.rows);
@@ -115,11 +122,14 @@ test("coloured rows keep anchors, rows and a11y lines", async ({
     return entries.map((entry) => entry.duration);
   });
   const leadingTotal = timings
-    .slice(0, OPENED_CARDS)
+    .slice(0, leading.count)
     .reduce((total, sample) => total + sample, 0);
   report("tokenize-ms-per-chunk", timings);
   report("tokenize-ms-leading-cards", [leadingTotal]);
-  expect(timings.length).toBeGreaterThanOrEqual(OPENED_CARDS);
+  // The window mounts as many cards as fit the viewport, fewer than the cap
+  // when they load open, and each one tokenizes its own chunk.
+  expect(leading.count).toBeGreaterThan(0);
+  expect(timings.length).toBeGreaterThanOrEqual(leading.count);
   expect(leadingTotal).toBeLessThanOrEqual(TOKENIZE_BUDGET_MS);
 
   report("row-height-px", coloured.heights);
