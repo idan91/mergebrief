@@ -324,6 +324,12 @@ const CASES: readonly FixtureCase[] = [
     good: "good-source/src/consts.ts",
     lines: [1],
   },
+  {
+    rule: "no-literal-z-enum",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: [4, 4, 5],
+  },
 ];
 
 for (const {
