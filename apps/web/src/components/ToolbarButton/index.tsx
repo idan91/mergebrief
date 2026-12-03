@@ -4,12 +4,12 @@ import clsx from "clsx";
 import styles from "./ToolbarButton.module.scss";
 import { ToolbarButtonVariants, type ToolbarButtonVariant } from "./types";
 
-export type ToolbarButtonBaseProps = {
+export interface ToolbarButtonBaseProps {
   /** aria-disabled + interaction guard, never the native attribute. */
   disabled?: boolean;
   /** Boxed (default) carries its own edge; ghost sits on a strip that already has one. */
   variant?: ToolbarButtonVariant | undefined;
-};
+}
 
 export type ToolbarButtonProps = ToolbarButtonBaseProps &
   Omit<ComponentPropsWithRef<"button">, "disabled">;

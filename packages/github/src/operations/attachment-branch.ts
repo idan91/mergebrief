@@ -60,11 +60,11 @@ const REF_ABSENT = /does not exist/i;
 
 // A type alias, not an interface: octokit's `RequestParameters` index
 // signature is only satisfied implicitly by an object-literal type.
-type RepoRef = {
+interface RepoRef {
   readonly owner: string;
   readonly repo: string;
   readonly ref: string;
-};
+}
 
 /** The attempt lost a ref race and the caller may re-read the head. */
 const REF_MOVED = "ref-moved";

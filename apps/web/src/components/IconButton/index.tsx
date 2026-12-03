@@ -23,7 +23,7 @@ export const IconButtonSizes = {
 } as const;
 export type IconButtonSize = ValueOf<typeof IconButtonSizes>;
 
-export type IconButtonBaseProps = {
+export interface IconButtonBaseProps {
   /**
    * Compact callout text and default accessible name. A caller-passed
    * aria-label overrides the button name only; the callout still shows this.
@@ -38,7 +38,7 @@ export type IconButtonBaseProps = {
   disabled?: boolean;
   /** Show the label in a compact callout on hover and focus, on this side. */
   callout?: Placement;
-};
+}
 
 export type IconButtonProps = IconButtonBaseProps &
   Omit<ComponentPropsWithRef<"button">, "disabled">;
