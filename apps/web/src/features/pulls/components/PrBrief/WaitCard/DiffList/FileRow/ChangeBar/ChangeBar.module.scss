@@ -1,0 +1,49 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .bar {
+    display: block;
+    overflow: hidden;
+    block-size: functions.to-rem(4px);
+    border-radius: var(--radius-xs);
+    background: var(--color-line);
+
+    // The counts in the row carry the numbers once the row has no room for it.
+    @include mixins.for-breakpoint("small-mobile", "<=") {
+      display: none;
+    }
+  }
+
+  .fill {
+    display: flex;
+    inline-size: calc(var(--change-share) * 100%);
+    block-size: 100%;
+  }
+
+  .added {
+    flex-grow: var(--change-added);
+    background: var(--color-positive);
+  }
+
+  .removed {
+    flex-grow: var(--change-removed);
+    background: var(--color-negative);
+  }
+
+  // Forced colours repaint both fills in one ink: the split would vanish, so
+  // the two halves take two system colours.
+  @include mixins.forced-colors {
+    .bar {
+      border: 1px solid CanvasText;
+    }
+
+    .added {
+      background: Highlight;
+    }
+
+    .removed {
+      background: CanvasText;
+    }
+  }
+}

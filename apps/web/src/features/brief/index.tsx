@@ -39,6 +39,7 @@ export type {
 export { DB_BRIEF_ID_PREFIX, isDbBriefId } from "./model/utils/brief-identity";
 export { LocalBriefsSection } from "./ui/components/LocalBriefsSection";
 export { BriefError } from "./ui/components/BriefError";
+export { FileStatusBadge } from "./ui/components/BriefView/StoryView/ChunkCard/FileStatusBadge";
 export { DiffTimeoutNotice } from "./ui/components/DiffTimeoutNotice";
 export { useDiffRetryLanding } from "./ui/components/DiffTimeoutNotice/useDiffRetryLanding";
 export { readDiffView } from "./ui/components/BriefView/diff-view/diff-view-storage";

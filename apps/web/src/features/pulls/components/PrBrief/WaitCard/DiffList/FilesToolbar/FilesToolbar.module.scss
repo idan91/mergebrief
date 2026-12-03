@@ -1,0 +1,37 @@
+@use "functions";
+
+@layer components {
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
+    align-items: center;
+    min-block-size: functions.to-rem(40px);
+    padding-block-end: var(--space-3);
+  }
+
+  .facts {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3-5);
+    align-items: baseline;
+    min-inline-size: 0;
+    font-size: var(--font-size-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .count {
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    font-weight: 600;
+  }
+
+  .root {
+    overflow: hidden;
+    color: var(--color-text-2);
+    font-family: var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
