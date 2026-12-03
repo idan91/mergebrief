@@ -724,6 +724,57 @@
       "rules": {
         "house/no-top-level-arrow": "off"
       }
+    },
+    {
+      // A value that survives a reload reaches localStorage or a cookie only
+      // through its own storage module, allowlisted below.
+      "files": ["apps/web/src/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "localStorage",
+            "message": "Read and write localStorage through the value's own storage module."
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "window",
+            "property": "localStorage",
+            "message": "Read and write localStorage through the value's own storage module."
+          },
+          {
+            "object": "globalThis",
+            "property": "localStorage",
+            "message": "Read and write localStorage through the value's own storage module."
+          },
+          {
+            "object": "document",
+            "property": "cookie",
+            "message": "Read and write a cookie through the value's own storage module and utils/preference-cookie."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "apps/web/src/data/sign-in.ts",
+        "apps/web/src/i18n/locale.ts",
+        "apps/web/src/utils/single-key-shortcuts.ts",
+        "apps/web/src/utils/preference-cookie.ts",
+        "apps/web/src/features/version/utils.ts",
+        "apps/web/src/features/brief/ui/components/BriefView/Sidebar/storage.ts",
+        "apps/web/src/features/brief/ui/components/BriefView/diff-view/diff-view-storage.ts",
+        "apps/web/src/features/brief/ui/components/BriefView/reading/story-card-track-storage.ts",
+        "apps/web/src/**/*.test.ts",
+        "apps/web/src/**/*.test.tsx",
+        "apps/web/src/test/**"
+      ],
+      "rules": {
+        "no-restricted-globals": "off",
+        "no-restricted-properties": "off"
+      }
     }
   ]
 }
