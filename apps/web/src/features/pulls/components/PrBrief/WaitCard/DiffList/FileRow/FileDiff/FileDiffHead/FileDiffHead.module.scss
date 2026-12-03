@@ -1,0 +1,9 @@
+@layer components {
+  .number {
+    inline-size: var(--diff-number-w);
+  }
+
+  .code {
+    inline-size: calc((100% - 2 * var(--diff-number-w)) / 2);
+  }
+}

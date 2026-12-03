@@ -2,6 +2,7 @@ import { memo, useId, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 
+import type { DiffView } from "@web/components/DiffRows/types";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { FileStatusBadge } from "@web/features/brief";
@@ -25,6 +26,8 @@ export interface FileRowProps {
   open: boolean;
   /** The most lines one listed file changes: the change bar that fills its track. */
   largestChange: number;
+  /** The diff view the list draws. */
+  view: DiffView;
   onToggle: (path: string) => void;
   /** Told when a later diff takes the file off the page while it holds focus. */
   onReleaseFocus: () => void;
@@ -41,6 +44,7 @@ export const FileRow = memo(function FileRow({
   root,
   open,
   largestChange,
+  view,
   onToggle,
   onReleaseFocus,
 }: FileRowProps) {
@@ -106,7 +110,7 @@ export const FileRow = memo(function FileRow({
       {open ? (
         <div className={styles["well"]} id={diffId}>
           {hasLines ? (
-            <FileDiff colour={near} file={file} />
+            <FileDiff colour={near} file={file} view={view} />
           ) : (
             <p className={styles["bare"]}>{t("pulls.wait.files.noLines")}</p>
           )}

@@ -1,5 +1,7 @@
 import type { TFunction } from "i18next";
 
+import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
+
 import { readLargestChange, sumChangedFiles } from "../changed-files";
 import { readSharedRoot } from "../changed-files/tree";
 import type { ChangedFile } from "../changed-files/types";
@@ -158,4 +160,19 @@ export function formatFilesTally(t: TFunction, tally: FilesTally): string {
     shown: tally.shown,
     count: tally.total,
   });
+}
+
+/** The view a switch leads to from `view`. */
+export function flipDiffView(view: DiffView): DiffView {
+  return view === DiffViews.SPLIT ? DiffViews.UNIFIED : DiffViews.SPLIT;
+}
+
+/** The view the list draws: the chosen one, unified where two sides have no room. */
+export function resolveDrawnView(
+  chosen: DiffView,
+  wideEnough: boolean,
+): DiffView {
+  return chosen === DiffViews.SPLIT && wideEnough
+    ? DiffViews.SPLIT
+    : DiffViews.UNIFIED;
 }

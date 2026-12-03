@@ -2,11 +2,13 @@
 import type { TFunction } from "i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { DiffViews } from "@web/components/DiffRows/types";
 import { deriveChangedFiles } from "../changed-files";
 import { makeDiff, makeFileDiff } from "../changed-files/test-utils";
 import { OPEN_BY_DEFAULT_ROW_BUDGET } from "./consts";
 import { FilesReadStates, type FilesReadFacts } from "./types";
 import {
+  flipDiffView,
   focusFirstShown,
   formatFilesTally,
   holdsFileRail,
@@ -14,6 +16,7 @@ import {
   isPageAtEnd,
   readBarBottom,
   readOpen,
+  resolveDrawnView,
   selectFilesReadState,
   setEveryOpen,
   stepFile,
@@ -290,6 +293,27 @@ describe("formatFilesTally", () => {
     expect(formatFilesTally(t, tally)).toBe(
       'pulls.wait.files.countOf {"shown":4,"count":4}',
     );
+  });
+});
+
+describe("flipDiffView", () => {
+  it("leads from unified to split and back", () => {
+    expect(flipDiffView(DiffViews.UNIFIED)).toBe(DiffViews.SPLIT);
+    expect(flipDiffView(DiffViews.SPLIT)).toBe(DiffViews.UNIFIED);
+  });
+});
+
+describe("resolveDrawnView", () => {
+  it("draws the chosen split view where two sides have room", () => {
+    expect(resolveDrawnView(DiffViews.SPLIT, true)).toBe(DiffViews.SPLIT);
+  });
+
+  it("draws unified where a chosen split view has no room", () => {
+    expect(resolveDrawnView(DiffViews.SPLIT, false)).toBe(DiffViews.UNIFIED);
+  });
+
+  it("draws unified when unified is chosen, whatever the room", () => {
+    expect(resolveDrawnView(DiffViews.UNIFIED, true)).toBe(DiffViews.UNIFIED);
   });
 });
 

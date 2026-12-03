@@ -5,7 +5,12 @@ import { isInsideMenuOrDialog } from "@web/utils/overlay-target";
 import { isSuppressedSingleKey } from "@web/utils/single-key-shortcuts";
 import { isTypingTarget } from "@web/utils/typingTarget";
 import type { ChangedFile } from "../changed-files/types";
-import { FILTER_FOCUS_KEY, NEXT_FILE_KEY, PREVIOUS_FILE_KEY } from "./consts";
+import {
+  DIFF_VIEW_KEY,
+  FILTER_FOCUS_KEY,
+  NEXT_FILE_KEY,
+  PREVIOUS_FILE_KEY,
+} from "./consts";
 import { focusFirstShown, stepFile } from "./utils";
 
 export interface FileKeysInput {
@@ -13,6 +18,7 @@ export interface FileKeysInput {
   files: readonly ChangedFile[];
   current: string | undefined;
   onShowFile: (path: string) => void;
+  onToggleView: () => void;
   /** Every filter field the page holds; the one on screen takes the focus key. */
   filterRefs: readonly RefObject<HTMLInputElement | null>[];
 }
@@ -34,7 +40,7 @@ function isPageKey(event: KeyboardEvent): boolean {
 
 /**
  * The page's keys while files are listed: one focuses the filter, two step to
- * the next and the previous shown file. A key typed into a field, pressed
+ * the next and the previous shown file, one switches the diff view. A key typed into a field, pressed
  * with a modifier, inside a menu or dialog, or with single-key shortcuts off
  * is left alone.
  */
@@ -46,11 +52,20 @@ export function useFileKeys(input: FileKeysInput): void {
       if (!isPageKey(event)) {
         return;
       }
-      const { files, current, onShowFile, filterRefs } = inputRef.current;
+      const { files, current, onShowFile, onToggleView, filterRefs } =
+        inputRef.current;
       if (event.key === FILTER_FOCUS_KEY) {
         // With no field on the page the key is the browser's, its quick find included.
         if (focusFirstShown(filterRefs.map((fieldRef) => fieldRef.current))) {
           event.preventDefault();
+        }
+        return;
+      }
+      if (event.key === DIFF_VIEW_KEY) {
+        event.preventDefault();
+        // A held key would rebuild every open table on each repeat.
+        if (!event.repeat) {
+          onToggleView();
         }
         return;
       }

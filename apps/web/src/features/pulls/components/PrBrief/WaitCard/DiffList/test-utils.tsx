@@ -13,7 +13,14 @@ export interface SpanDiffListProps {
 /** The list alone over a PR span's files, read the way the wait page reads them. */
 export function SpanDiffList({ repoId, prNumber, span }: SpanDiffListProps) {
   const barRef = useRef<HTMLElement>(null);
-  const reading = useFilesReading({ repoId, prNumber, span, barRef });
+  const reading = useFilesReading({
+    repoId,
+    prNumber,
+    span,
+    barRef,
+    diffSearch: undefined,
+    clearDiffParam: undefined,
+  });
 
   return <DiffList reading={reading} />;
 }

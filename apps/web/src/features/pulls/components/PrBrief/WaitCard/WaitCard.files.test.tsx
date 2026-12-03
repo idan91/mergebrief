@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   cleanup,
@@ -10,22 +9,22 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PrStates } from "types";
 
 import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
-import { I18nProvider } from "../../../../../i18n/I18nProvider";
 import { makeDiff } from "./changed-files/test-utils";
 import {
   answerDiffTimeout,
   answerDiffUnavailable,
 } from "./files-reading/test-utils";
-import { WaitCard } from ".";
+import {
+  WAIT_SPAN,
+  landDiff,
+  makeWaitClient,
+  makeWaitPageOn,
+} from "./test-utils";
 
-const SPAN = { base: "base1234", head: "head1234" };
 const PUSHED_SPAN = { base: "base1234", head: "head5678" };
 const SECOND_PUSH_SPAN = { base: "base1234", head: "head9abc" };
-const REPO_ID = "42";
-const PR_NUMBER = 7;
 /** The tree lists a folder's files before a lone file folded into its folder: app.ts, util.ts, docs/apps.md. */
 const DIFF = makeDiff(["docs/apps.md", "src/util.ts", "src/app.ts"]);
 const RAIL_NAME = "Changed files";
@@ -62,50 +61,27 @@ function countLandingsOn(file: HTMLElement): number {
     .length;
 }
 
-function makeWait(client: QueryClient, span: typeof SPAN) {
-  return (
-    <QueryClientProvider client={client}>
-      <I18nProvider>
-        <WaitCard
-          phase="generating"
-          prNumber={PR_NUMBER}
-          repoId={REPO_ID}
-          rerun={{ prState: PrStates.OPEN, appInstalled: true }}
-          span={span}
-          status="running"
-        />
-      </I18nProvider>
-    </QueryClientProvider>
-  );
-}
-
 interface WaitView {
   /** Moves the page to another span, whose diff is not read yet. */
-  showSpan: (span: typeof SPAN) => void;
+  showSpan: (span: typeof WAIT_SPAN) => void;
   /** Lands a span's diff, as its read would. */
-  landDiff: (span: typeof SPAN, diff: string) => void;
-}
-
-function readDiffKey(span: typeof SPAN): unknown[] {
-  return ["pr-diff", REPO_ID, PR_NUMBER, span.base, span.head, "compare"];
+  landDiff: (span: typeof WAIT_SPAN, diff: string) => void;
 }
 
 /** `null` leaves the diff unread, so the page waits on it. */
 function renderWait(diff: string | null = DIFF): WaitView {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const client = makeWaitClient();
   if (diff !== null) {
-    client.setQueryData(readDiffKey(SPAN), diff);
+    landDiff(client, WAIT_SPAN, diff);
   }
-  const view = render(makeWait(client, SPAN));
+  const view = render(makeWaitPageOn(client, WAIT_SPAN));
 
   return {
     showSpan: (span) => {
-      view.rerender(makeWait(client, span));
+      view.rerender(makeWaitPageOn(client, span));
     },
     landDiff: (span, landed) => {
-      client.setQueryData(readDiffKey(span), landed);
+      landDiff(client, span, landed);
     },
   };
 }
@@ -210,7 +186,7 @@ describe("WaitCard file rail", () => {
     renderWait();
 
     const hints = screen.getByTestId("file-key-hints");
-    expect(hints.textContent).toBe("jkNext, previous file");
+    expect(hints.textContent).toContain("jkNext, previous file");
   });
 
   it("drops the key hints while single-key shortcuts are off", () => {

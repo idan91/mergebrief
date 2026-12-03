@@ -1,6 +1,7 @@
-import type { RefObject } from "react";
+import type { RefCallback, RefObject } from "react";
 import type { ValueOf } from "types/utils";
 
+import type { DiffView } from "@web/components/DiffRows/types";
 import type { useDiffRetryLanding } from "@web/features/brief";
 import type { BriefChunkSize } from "@web/utils/diffTokens/types";
 import type { Span } from "../../../../utils/briefRouteState";
@@ -67,6 +68,30 @@ export interface FilesReadingInput {
   span: Span | undefined;
   /** The pinned track bar the files scroll under; absent while no bar is drawn. */
   barRef: RefObject<HTMLElement | null>;
+  /** The `diff` URL param: a deep link, absent once the reader chooses. */
+  diffSearch: DiffView | undefined;
+  /** Drops `diff` from the URL so the stored view is what shows. */
+  clearDiffParam: (() => void) | undefined;
+}
+
+export interface DiffViewSwitchInput {
+  search: DiffView | undefined;
+  clearDiffParam: (() => void) | undefined;
+  /** The file whose place on screen a switch holds. */
+  current: string | undefined;
+}
+
+/** The diff view the reader chose, as the list draws it and as the switch names it. */
+export interface DiffViewSwitch {
+  /** The view the list draws. */
+  readonly view: DiffView;
+  /** The view a switch leads to. */
+  readonly viewTarget: DiffView;
+  readonly toggleView: () => void;
+  /** The view the reader last switched to; absent until they switch. */
+  readonly viewNotice: DiffView | undefined;
+  /** Goes on a plain wrapper as wide as the list: two sides need room. */
+  readonly listWidthRef: RefCallback<HTMLElement>;
 }
 
 export interface DiffFilesInput {
@@ -129,7 +154,7 @@ export interface FileJumps {
 }
 
 /** A PR's changed files as the wait page reads them: one state the rail and the list both draw. */
-export interface FilesReading {
+export interface FilesReading extends DiffViewSwitch {
   readonly state: FilesReadState;
   readonly landing: ReturnType<typeof useDiffRetryLanding>;
   /** Over every file, whatever the filter shows. */

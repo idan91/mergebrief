@@ -37,6 +37,15 @@
     font-weight: 600;
   }
 
+  // Two halves have no room at this width; the diffs read unified.
+  .viewSwitch {
+    display: grid;
+
+    @include mixins.for-breakpoint("mobile", "<=") {
+      display: none;
+    }
+  }
+
   .root {
     overflow: hidden;
     color: var(--color-text-2);

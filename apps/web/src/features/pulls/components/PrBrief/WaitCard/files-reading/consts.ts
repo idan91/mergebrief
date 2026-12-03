@@ -10,6 +10,7 @@ export const READING_LINE_OFFSET_PX = 24;
 export const FILTER_FOCUS_KEY = "/";
 export const NEXT_FILE_KEY = "j";
 export const PREVIOUS_FILE_KEY = "k";
+export const DIFF_VIEW_KEY = "d";
 
 /** Leads every file row's DOM id, so the id never meets another on the page. */
 export const FILE_ROW_ID_PREFIX = "wait-file-";
