@@ -1,12 +1,34 @@
 import {
+  FileStatuses,
   parseUnifiedDiffPatch,
   resolveFileStatus,
   splitUnifiedDiffByFile,
+  type FileStatus,
 } from "brief-core/chunk-layout";
 import { DiffLineKinds, type DiffLineKind } from "types/diff-lines";
 
 import type { DiffLine } from "@web/utils/diffTokens/types";
 import type { ChangedFile, ChangedFilesTotals } from "./types";
+
+const FIRST_HUNK_MARK = "\n@@";
+const NEW_FILE_HEADER = /^new file mode /m;
+const DELETED_FILE_HEADER = /^deleted file mode /m;
+
+/**
+ * A file with no hunk (binary, empty) states its status only in the lines
+ * above the first hunk, so the read stops there: a changed line may quote one.
+ */
+function readHeaderStatus(patch: string): FileStatus | undefined {
+  const headerEnd = patch.indexOf(FIRST_HUNK_MARK);
+  const header = headerEnd === -1 ? patch : patch.slice(0, headerEnd);
+  if (NEW_FILE_HEADER.test(header)) {
+    return FileStatuses.NEW;
+  }
+  if (DELETED_FILE_HEADER.test(header)) {
+    return FileStatuses.DELETED;
+  }
+  return undefined;
+}
 
 function countRows(rows: readonly DiffLine[], kind: DiffLineKind): number {
   return rows.filter((row) => row.kind === kind).length;
@@ -23,7 +45,7 @@ function shapeChangedFile(path: string, patch: string): ChangedFile {
     rows,
     added: countRows(rows, DiffLineKinds.ADD),
     removed: countRows(rows, DiffLineKinds.DEL),
-    status: resolveFileStatus(rows),
+    status: resolveFileStatus(rows) ?? readHeaderStatus(patch),
   };
 }
 

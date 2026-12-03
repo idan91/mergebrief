@@ -37,6 +37,35 @@ const RENAMED_FILE_DIFF = [
   "+after",
 ].join("\n");
 
+const NEW_BINARY_DIFF = [
+  "diff --git a/art/logo.png b/art/logo.png",
+  "new file mode 100644",
+  "index 0000000..1b2c3d4",
+  "Binary files /dev/null and b/art/logo.png differ",
+].join("\n");
+
+const DELETED_EMPTY_DIFF = [
+  "diff --git a/src/.gitkeep b/src/.gitkeep",
+  "deleted file mode 100644",
+  "index e69de29..0000000",
+].join("\n");
+
+const MODE_ONLY_DIFF = [
+  "diff --git a/bin/run.sh b/bin/run.sh",
+  "old mode 100644",
+  "new mode 100755",
+].join("\n");
+
+const HEADER_LOOKALIKE_DIFF = [
+  "diff --git a/notes.md b/notes.md",
+  "--- a/notes.md",
+  "+++ b/notes.md",
+  "@@ -1,2 +1,2 @@",
+  " kept",
+  "-deleted file mode 100644",
+  "+new file mode 100644",
+].join("\n");
+
 describe("deriveChangedFiles", () => {
   it("counts each file's added and removed lines", () => {
     const diff = [
@@ -80,6 +109,24 @@ describe("deriveChangedFiles", () => {
       ["src/gone.ts", FileStatuses.DELETED],
       ["src/kept.ts", undefined],
     ]);
+  });
+
+  it("reads a hunkless file's status from its file header", () => {
+    const files = deriveChangedFiles(
+      [NEW_BINARY_DIFF, DELETED_EMPTY_DIFF, MODE_ONLY_DIFF].join("\n"),
+    );
+
+    expect(files.map(({ path, status }) => [path, status])).toEqual([
+      ["art/logo.png", FileStatuses.NEW],
+      ["src/.gitkeep", FileStatuses.DELETED],
+      ["bin/run.sh", undefined],
+    ]);
+  });
+
+  it("reads no status from a changed line that quotes a file header", () => {
+    const [file] = deriveChangedFiles(HEADER_LOOKALIKE_DIFF);
+
+    expect(file?.status).toBeUndefined();
   });
 
   it("keeps the parsed rows of each file", () => {
