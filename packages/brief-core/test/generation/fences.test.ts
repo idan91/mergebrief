@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   KNOWN_FENCE_TAGS,
@@ -13,6 +14,70 @@ const SPARSE_TAGS = 100;
 const NESTING_CHARS = 5_000;
 const WHITESPACE_RUN_CHARS = 50_000;
 const RUN_TAGS = 1_250;
+
+const SOURCE_DIR = new URL("../../src/", import.meta.url);
+const FENCES_SOURCE = "generation/fences.ts";
+const GENERATION_DIR = "generation/";
+
+/** Fences whose text an earlier model call wrote. */
+const MODEL_AUTHORED_TAGS = [
+  "anchor_brief",
+  "pr_grouping",
+  "brief_summary",
+  "pr_change_groups",
+  "pr_previous_product_diff",
+  "brief_context",
+];
+/** Fences whose text a person or the repository put in front of the model. */
+const PERSON_SHOWN_TAGS = [
+  "linked_context",
+  "primary_ticket",
+  "repo_instructions",
+  "repo_custom_attributes",
+  "review_comment",
+  "pr_title",
+  "pr_description",
+  "pr_diff",
+  "pr_branch_facts",
+  "pr_media",
+];
+
+interface SourceFile {
+  path: string;
+  text: string;
+}
+
+function readSourceFiles(): SourceFile[] {
+  return readdirSync(SOURCE_DIR, { recursive: true, encoding: "utf8" })
+    .filter((path) => path.endsWith(".ts") && path !== FENCES_SOURCE)
+    .map((path) => ({
+      path,
+      text: readFileSync(new URL(path, SOURCE_DIR), "utf8"),
+    }));
+}
+
+function readGenerationFiles(): SourceFile[] {
+  return readSourceFiles().filter((file) =>
+    file.path.startsWith(GENERATION_DIR),
+  );
+}
+
+/** Each match as `path: tag`, so a failure names where the tag sits. */
+function listMatches(files: readonly SourceFile[], pattern: RegExp): string[] {
+  return files.flatMap((file) =>
+    [...file.text.matchAll(pattern)].map(
+      (match) => `${file.path}: ${match[1] ?? match[0]}`,
+    ),
+  );
+}
+
+function readTag(located: string): string {
+  return located.slice(located.lastIndexOf(" ") + 1);
+}
+
+function isKnownFence(located: string): boolean {
+  return KNOWN_FENCE_TAGS.some((tag) => tag === readTag(located));
+}
 
 describe("stripKnownFences", () => {
   it.each(KNOWN_FENCE_TAGS)(
@@ -125,7 +190,63 @@ describe("attributeSafe", () => {
   });
 });
 
+describe("KNOWN_FENCE_TAGS covers every fence the prompt uses", () => {
+  it("lists each fence once", () => {
+    const repeated = KNOWN_FENCE_TAGS.filter(
+      (tag, index) => KNOWN_FENCE_TAGS.indexOf(tag) !== index,
+    );
+
+    expect(repeated).toEqual([]);
+  });
+
+  it("lists every snake_case tag a source file names", () => {
+    const named = listMatches(readSourceFiles(), /<\/?([a-z]+(?:_[a-z]+)+)\b/g);
+
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter((located) => !isKnownFence(located))).toEqual([]);
+  });
+
+  it("lists every tag a generation source closes", () => {
+    const closed = listMatches(readGenerationFiles(), /<\/([a-z][\w-]*)>/g);
+
+    expect(closed.length).toBeGreaterThan(0);
+    expect(closed.filter((located) => !isKnownFence(located))).toEqual([]);
+  });
+
+  it("closes every listed fence somewhere in generation source", () => {
+    const closed = new Set(
+      listMatches(readGenerationFiles(), /<\/([a-z][\w-]*)>/g).map(readTag),
+    );
+
+    expect(KNOWN_FENCE_TAGS.filter((tag) => !closed.has(tag))).toEqual([]);
+  });
+
+  it("no generation source writes a closing tag from a variable", () => {
+    const dynamic = listMatches(readGenerationFiles(), /<\/\$\{/g);
+
+    expect(dynamic).toEqual([]);
+  });
+});
+
 describe("removeModelAuthoredBlocks", () => {
+  it("classes every known fence as model-authored or person-shown", () => {
+    const classed = [...MODEL_AUTHORED_TAGS, ...PERSON_SHOWN_TAGS].toSorted();
+
+    expect(classed).toEqual([...KNOWN_FENCE_TAGS].toSorted());
+  });
+
+  it.each(MODEL_AUTHORED_TAGS)("drops a <%s> block", (tag) => {
+    const prompt = `a\n<${tag} index="1">\nhttps://b.example\n</${tag}>\nc`;
+
+    expect(removeModelAuthoredBlocks(prompt)).toBe("a\n\nc");
+  });
+
+  it.each(PERSON_SHOWN_TAGS)("keeps a <%s> block", (tag) => {
+    const prompt = `a\n<${tag}>\nhttps://b.example\n</${tag}>\nc`;
+
+    expect(removeModelAuthoredBlocks(prompt)).toBe(prompt);
+  });
+
   it("drops the brief context an earlier call wrote", () => {
     const prompt =
       "see https://a.example\n<brief_context>\n- g1 https://b.example\n</brief_context>\nend";
