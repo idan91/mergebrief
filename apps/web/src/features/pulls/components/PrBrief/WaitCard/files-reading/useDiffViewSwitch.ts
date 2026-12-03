@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
+import type { DiffView } from "@web/components/DiffRows/types";
 import { useDiffViewPreference, useSplitWidth } from "@web/features/brief";
 import type { DiffViewSwitch, DiffViewSwitchInput } from "./types";
 import { flipDiffView, resolveDrawnView, toFileRowId } from "./utils";
@@ -37,14 +37,17 @@ export function useDiffViewSwitch({
     search,
     clearDiffParam,
   });
-  const { attachWrapper, wideEnough } = useSplitWidth(
-    chosen === DiffViews.SPLIT,
-  );
+  // Measured under either view, so a switch already knows whether two sides fit.
+  const { attachWrapper, wideEnough } = useSplitWidth(true);
   const [viewNotice, setViewNotice] = useState<DiffView>();
   const anchorRef = useRef<ViewAnchor>(undefined);
   const viewTarget = flipDiffView(chosen);
 
   const toggleView = () => {
+    // No switch is drawn at this width, and a key must not name a view the list cannot show.
+    if (!wideEnough) {
+      return;
+    }
     anchorRef.current = readAnchor(current);
     setView(viewTarget);
     setViewNotice(viewTarget);

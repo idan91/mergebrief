@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -50,6 +51,47 @@ function readNotice(): string {
   return screen.getByTestId("diff-view-notice").textContent;
 }
 
+/** Frames the page asked for and has not been given. */
+const pendingFrames: FrameRequestCallback[] = [];
+
+/** Makes whatever the page measures `width` wide, as a narrow or a wide list would be. */
+function stubListWidth(width: number): void {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class implements ResizeObserver {
+      readonly #report: ResizeObserverCallback;
+
+      constructor(report: ResizeObserverCallback) {
+        this.#report = report;
+      }
+
+      observe(target: Element): void {
+        Object.defineProperty(target, "clientWidth", {
+          configurable: true,
+          value: width,
+        });
+        this.#report([], this);
+      }
+
+      unobserve(): void {
+        pendingFrames.length = 0;
+      }
+
+      disconnect(): void {
+        pendingFrames.length = 0;
+      }
+    },
+  );
+}
+
+function runFrames(): void {
+  act(() => {
+    for (const frame of pendingFrames.splice(0)) {
+      frame(0);
+    }
+  });
+}
+
 function clearCookies(): void {
   for (const pair of document.cookie.split("; ")) {
     const name = pair.split("=")[0] ?? "";
@@ -59,7 +101,11 @@ function clearCookies(): void {
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
-  vi.stubGlobal("requestAnimationFrame", () => 0);
+  pendingFrames.length = 0;
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) =>
+    pendingFrames.push(frame),
+  );
+  vi.stubGlobal("cancelAnimationFrame", () => undefined);
 });
 
 afterEach(() => {
@@ -202,6 +248,39 @@ describe("WaitCard diff view preference", () => {
     expect(clearDiffParam).toHaveBeenCalledOnce();
     expect(readFileView(/app\.ts/)).toBe(DiffViews.UNIFIED);
     expect(readDiffView()).toBe(DiffViews.UNIFIED);
+  });
+});
+
+describe("WaitCard diff view on a narrow list", () => {
+  const NARROW_LIST_PX = 358;
+
+  it("draws a stored split view unified where two sides have no room", () => {
+    stubListWidth(NARROW_LIST_PX);
+    renderWait({ diffSearch: DiffViews.SPLIT });
+
+    runFrames();
+
+    expect(readFileView(/app\.ts/)).toBe(DiffViews.UNIFIED);
+  });
+
+  it("leaves the choice and the notice alone on the d key", () => {
+    stubListWidth(NARROW_LIST_PX);
+    renderWait();
+    runFrames();
+
+    fireEvent.keyDown(document.body, { key: VIEW_KEY });
+
+    expect(readDiffView()).toBe(DiffViews.UNIFIED);
+    expect(readNotice()).toBe("");
+  });
+
+  it("pairs the sides once the list measures wide enough", () => {
+    stubListWidth(900);
+    renderWait({ diffSearch: DiffViews.SPLIT });
+
+    runFrames();
+
+    expect(readFileView(/app\.ts/)).toBe(DiffViews.SPLIT);
   });
 });
 
