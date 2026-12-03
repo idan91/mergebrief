@@ -1009,6 +1009,27 @@
       }
     },
     {
+      // repo-config takes file contents in and never fetches them.
+      "files": ["packages/repo-config/src/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "fetch",
+            "message": "repo-config is source-agnostic: the caller fetches and passes the file contents in."
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "globalThis",
+            "property": "fetch",
+            "message": "repo-config is source-agnostic: the caller fetches and passes the file contents in."
+          }
+        ]
+      }
+    },
+    {
       "files": ["apps/worker/src/task/generate/logic/run-decision.ts"],
       "rules": {
         "no-restricted-imports": [
