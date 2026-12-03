@@ -1,5 +1,7 @@
+import { IconRotations } from "@web/components/Icon/types";
 import { DiffRowOrigins } from "@web/utils/diffTokens/types";
 import {
+  DiffViews,
   type LineStop,
   LineStops,
   type PairedEmphasis,
@@ -37,6 +39,26 @@ export const LINE_ATTRIBUTES: Record<DiffSide, string> = {
   [DiffSides.OLD]: "data-line-old",
   [DiffSides.NEW]: "data-line-new",
 };
+/** Every number cell that shows a line, on either side. */
+export const LINE_CELL_SELECTOR = Object.values(LINE_ATTRIBUTES)
+  .map((attribute) => `td[${attribute}]`)
+  .join(", ");
+
+/** A switch between the views names the view a click leads to; keyed by that view. */
+export const DIFF_VIEW_SWITCH_LABELS = {
+  [DiffViews.SPLIT]: "brief.sidebar.diffViewToSplit",
+  [DiffViews.UNIFIED]: "brief.sidebar.diffViewToUnified",
+} as const;
+/** How the columns icon turns to show the view a click leads to. */
+export const DIFF_VIEW_SWITCH_ROTATIONS = {
+  [DiffViews.SPLIT]: IconRotations.NONE,
+  [DiffViews.UNIFIED]: IconRotations.QUARTER,
+} as const;
+/** What the page says once the reader has switched to a view. */
+export const DIFF_VIEW_NOTICES = {
+  [DiffViews.SPLIT]: "brief.diff.viewSplit",
+  [DiffViews.UNIFIED]: "brief.diff.viewUnified",
+} as const;
 
 /**
  * A line the reader can focus, valued by `LineStops`; `useLineStops` reads it

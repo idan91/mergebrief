@@ -30,7 +30,9 @@ import {
   type ViewportBand,
 } from "@web/hooks/useViewportBoundary";
 import { splitPathSegments } from "@web/components/BreakablePath/utils";
+import { DIFF_VIEW_NOTICES } from "@web/components/DiffRows/consts";
 import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
+import { flipDiffView } from "@web/components/DiffRows/utils";
 import type { ComparisonQuery } from "../../../model/comparison/comparison-query";
 import {
   buildChunkComparisonView,
@@ -823,13 +825,9 @@ export function resolveDiffViewToggle({
   }
 
   return () => {
-    const next = view === DiffViews.SPLIT ? DiffViews.UNIFIED : DiffViews.SPLIT;
+    const next = flipDiffView(view);
     setView(next);
-    announce(
-      next === DiffViews.SPLIT
-        ? t("brief.diff.viewSplit")
-        : t("brief.diff.viewUnified"),
-    );
+    announce(t(DIFF_VIEW_NOTICES[next]));
   };
 }
 

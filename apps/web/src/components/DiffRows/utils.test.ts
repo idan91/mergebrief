@@ -2,11 +2,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { DiffLine } from "@web/utils/diffTokens/types";
+import { DiffViews } from "./types";
 import {
   buildCodeIndentStyle,
   countIndentColumns,
   findRowByLine,
+  flipDiffView,
   hasPairedSides,
+  readCellLine,
 } from "./utils";
 
 const ctx: DiffLine = { kind: "ctx", content: "a", oldLine: 1, newLine: 1 };
@@ -19,6 +22,33 @@ describe("hasPairedSides", () => {
     expect(hasPairedSides([ctx, add])).toBe(false);
     expect(hasPairedSides([ctx, del])).toBe(false);
     expect(hasPairedSides([ctx])).toBe(false);
+  });
+});
+
+describe("flipDiffView", () => {
+  it("leads from unified to split and back", () => {
+    expect(flipDiffView(DiffViews.UNIFIED)).toBe(DiffViews.SPLIT);
+    expect(flipDiffView(DiffViews.SPLIT)).toBe(DiffViews.UNIFIED);
+  });
+});
+
+describe("readCellLine", () => {
+  it("reads a removed line off its old-side number", () => {
+    const cell = document.createElement("td");
+    cell.setAttribute("data-line-old", "12");
+
+    expect(readCellLine(cell)).toEqual({ side: "old", line: 12 });
+  });
+
+  it("reads an added line off its new-side number", () => {
+    const cell = document.createElement("td");
+    cell.setAttribute("data-line-new", "7");
+
+    expect(readCellLine(cell)).toEqual({ side: "new", line: 7 });
+  });
+
+  it("reads nothing off a cell that shows no line", () => {
+    expect(readCellLine(document.createElement("td"))).toBeUndefined();
   });
 });
 

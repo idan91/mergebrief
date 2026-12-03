@@ -51,6 +51,43 @@ function readNotice(): string {
   return screen.getByTestId("diff-view-notice").textContent;
 }
 
+interface ReadLinePlacement {
+  /** Where the open file's pinned row ends: lines above it are covered. */
+  pinnedRowBottom: number;
+  /** Where the first removed line starts in each view. */
+  unifiedTop: number;
+  splitTop: number;
+}
+
+const LINE_HEIGHT = 22;
+
+/**
+ * Lays out the first file's rows as a reader partway down it would see them:
+ * its context line under the pinned row, its removed line the first one clear
+ * of it. jsdom lays nothing out, and every other box stays at the origin.
+ */
+function stubReadLine(placement: ReadLinePlacement): void {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    function measure(this: HTMLElement) {
+      if (this.matches("[aria-expanded]")) {
+        return new DOMRect(0, 0, 0, placement.pinnedRowBottom);
+      }
+      const split = this.closest("table")?.dataset["view"] === "split";
+      const removedTop = split ? placement.splitTop : placement.unifiedTop;
+      if (this.matches('[data-line-old="1"], [data-line-new="1"]')) {
+        return new DOMRect(0, removedTop - LINE_HEIGHT, 0, LINE_HEIGHT);
+      }
+      if (this.matches('[data-line-old="2"]')) {
+        return new DOMRect(0, removedTop, 0, LINE_HEIGHT);
+      }
+      if (this.matches('[data-line-new="2"]')) {
+        return new DOMRect(0, removedTop + LINE_HEIGHT, 0, LINE_HEIGHT);
+      }
+      return new DOMRect();
+    },
+  );
+}
+
 /** Frames the page asked for and has not been given. */
 const pendingFrames: FrameRequestCallback[] = [];
 
@@ -359,6 +396,17 @@ describe("WaitCard diff view switch", () => {
     fireEvent.click(getSwitch());
 
     expect(scrollBy).toHaveBeenCalledWith({ top: 120, behavior: "instant" });
+  });
+
+  it("holds the line being read in place, not the top of its file", () => {
+    const scrollBy = vi.spyOn(window, "scrollBy").mockReturnValue();
+    renderWait();
+    stubReadLine({ pinnedRowBottom: 92, unifiedTop: 82, splitTop: 60 });
+
+    fireEvent.click(getSwitch());
+
+    expect(readFileView(/app\.ts/)).toBe("split");
+    expect(scrollBy).toHaveBeenCalledWith({ top: -22, behavior: "instant" });
   });
 
   it("scrolls nowhere when the switch moves the current file nowhere", () => {

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { DiffViews } from "@web/components/DiffRows/types";
+import { DIFF_VIEW_NOTICES } from "@web/components/DiffRows/consts";
 import { DiffTimeoutNotice } from "@web/features/brief";
 import { useMergedRef } from "@web/hooks/useMergedRef";
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
@@ -12,12 +12,6 @@ import { formatFilesTally, readOpen } from "../files-reading/utils";
 import { FileRow } from "./FileRow";
 import { FilesToolbar } from "./FilesToolbar";
 import styles from "./DiffList.module.scss";
-
-/** What the page says once the reader has switched to a view. */
-const VIEW_NOTICES = {
-  [DiffViews.SPLIT]: "brief.diff.viewSplit",
-  [DiffViews.UNIFIED]: "brief.diff.viewUnified",
-} as const;
 
 export interface DiffListProps {
   reading: FilesReading;
@@ -41,7 +35,7 @@ export function DiffList({ reading }: DiffListProps) {
   const viewNotice =
     reading.viewNotice === undefined
       ? null
-      : t(VIEW_NOTICES[reading.viewNotice]);
+      : t(DIFF_VIEW_NOTICES[reading.viewNotice]);
 
   let body: ReactNode;
   if (state === FilesReadStates.PENDING) {

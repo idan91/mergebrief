@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 
+import { LINE_CELL_SELECTOR } from "@web/components/DiffRows/consts";
 import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
-
 import { readLargestChange, sumChangedFiles } from "../changed-files";
 import { readSharedRoot } from "../changed-files/tree";
 import type { ChangedFile } from "../changed-files/types";
@@ -162,9 +162,38 @@ export function formatFilesTally(t: TFunction, tally: FilesTally): string {
   });
 }
 
-/** The view a switch leads to from `view`. */
-export function flipDiffView(view: DiffView): DiffView {
-  return view === DiffViews.SPLIT ? DiffViews.UNIFIED : DiffViews.SPLIT;
+/** The first of `boxes`, which run down the page in order, to end below `edge`. */
+export function findFirstBelow<Box extends Element>(
+  boxes: readonly Box[],
+  edge: number,
+): Box | undefined {
+  let low = 0;
+  let high = boxes.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    const endsBelow =
+      (boxes[middle]?.getBoundingClientRect().bottom ?? edge) > edge;
+    if (endsBelow) {
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  return boxes[low];
+}
+
+/**
+ * The first numbered line of an open file to show below its pinned row: the
+ * line a reader partway down the file is on. Absent for a closed file, or
+ * one whose lines have all scrolled past.
+ */
+export function findReadLine(file: Element): Element | undefined {
+  const pinnedRow = file.querySelector("[aria-expanded]");
+  if (pinnedRow === null) {
+    return undefined;
+  }
+  const cells = Array.from(file.querySelectorAll(LINE_CELL_SELECTOR));
+  return findFirstBelow(cells, pinnedRow.getBoundingClientRect().bottom);
 }
 
 /** The view the list draws: the chosen one, unified where two sides have no room. */

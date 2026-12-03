@@ -1,7 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, type FocusEvent, type KeyboardEvent } from "react";
 
-import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
+import {
+  DIFF_VIEW_SWITCH_LABELS,
+  DIFF_VIEW_SWITCH_ROTATIONS,
+} from "@web/components/DiffRows/consts";
+import type { DiffView } from "@web/components/DiffRows/types";
+import { flipDiffView } from "@web/components/DiffRows/utils";
 import { IconButton } from "@web/components/IconButton";
 import { Tabs } from "@web/components/Tabs";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
@@ -35,12 +40,6 @@ import type { SidebarState } from "./useSidebarState";
 import { isSidebarTab, resolveShownTab } from "./utils";
 import { RegionBoundary } from "@web/components/RegionBoundary";
 import styles from "./Sidebar.module.scss";
-
-/** The control names and shows the view a click switches to. */
-const DIFF_VIEW_SWITCH_LABELS = {
-  [DiffViews.SPLIT]: "brief.sidebar.diffViewToSplit",
-  [DiffViews.UNIFIED]: "brief.sidebar.diffViewToUnified",
-} as const;
 
 export interface SidebarProps {
   groups: GroupView[];
@@ -93,8 +92,7 @@ export function Sidebar({
 }: SidebarProps) {
   const { t } = useTranslation();
   const mobile = useMobileViewport();
-  const otherDiffView =
-    diffView === DiffViews.SPLIT ? DiffViews.UNIFIED : DiffViews.SPLIT;
+  const otherDiffView = flipDiffView(diffView);
   const activeGroupId = useReadingPosition(
     (position) => position.activeGroupId,
   );
@@ -323,11 +321,7 @@ export function Sidebar({
             >
               <Icon
                 name={IconNames.COLUMNS}
-                rotation={
-                  otherDiffView === "unified"
-                    ? IconRotations.QUARTER
-                    : IconRotations.NONE
-                }
+                rotation={DIFF_VIEW_SWITCH_ROTATIONS[otherDiffView]}
                 size={IconSizes.MD}
               />
             </IconButton>

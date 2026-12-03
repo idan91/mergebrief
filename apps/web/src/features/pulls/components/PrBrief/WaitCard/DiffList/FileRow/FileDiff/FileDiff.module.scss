@@ -14,7 +14,6 @@
     border-collapse: collapse;
   }
 
-  // Two equal halves: a long line wraps inside its own.
   .table[data-view="split"] {
     table-layout: fixed;
   }
