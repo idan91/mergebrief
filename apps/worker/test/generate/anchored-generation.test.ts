@@ -192,6 +192,16 @@ async function refuseSecondHeadBriefWrites(): Promise<void> {
   );
 }
 
+/** The second head's success write throws, as a stop right before it would. */
+async function refuseSecondHeadSuccess(): Promise<void> {
+  await harness.raw(
+    "create function refuse_success() returns trigger language plpgsql as $$ begin raise exception 'success write refused'; end $$",
+  );
+  await harness.raw(
+    `create trigger refuse_success before update on generation for each row when (new.status = 'succeeded' and new.head_sha = '${HEAD_2}') execute function refuse_success()`,
+  );
+}
+
 async function allowBriefWrites(): Promise<void> {
   await harness.raw("drop trigger refuse_brief on brief");
 }
@@ -220,6 +230,8 @@ describe("generate task, anchored generation", () => {
     rev2HopRefused?: boolean;
     /** Make the second revision's brief write throw after its hop lands. */
     rev2BriefRefused?: boolean;
+    /** Make the second revision's success write throw after its brief lands. */
+    rev2SuccessRefused?: boolean;
     /** Move the row out of scope between the second run's guard and its hop. */
     rev2RowLeavesScope?: boolean;
     /** Fail the second revision's merge-base reads, so its span reads unavailable. */
@@ -317,6 +329,12 @@ describe("generate task, anchored generation", () => {
       // oxlint-disable-next-line vitest/no-conditional-expect -- asserts the failure the caller staged.
       await expect(task(second.payload)).rejects.toThrow(
         'Failed query: insert into "brief"',
+      );
+    } else if (options.rev2SuccessRefused === true) {
+      await refuseSecondHeadSuccess();
+      // oxlint-disable-next-line vitest/no-conditional-expect -- asserts the failure the caller staged.
+      await expect(task(second.payload)).rejects.toThrow(
+        'Failed query: update "generation"',
       );
     } else if (options.rev2RowLeavesScope === true) {
       rowLeavesScope = true;
@@ -436,6 +454,17 @@ describe("generate task, anchored generation", () => {
 
   it("charges no unit for a brief carried with no model call", async () => {
     await runTwoRevisions({ rev2Arrange: arrangeUnchangedPush });
+
+    expect(await countStartedRuns()).toBe(1);
+  });
+
+  it("gives the unit back before a success write that then fails", async () => {
+    await openPerTestHarness();
+
+    await runTwoRevisions({
+      rev2Arrange: arrangeUnchangedPush,
+      rev2SuccessRefused: true,
+    });
 
     expect(await countStartedRuns()).toBe(1);
   });
