@@ -623,6 +623,32 @@
       "rules": {
         "no-console": "off"
       }
+    },
+    {
+      // `resolveOperatorTokenFor` is the one reader of the operator PAT, so a
+      // pending or refused owner lookup answers like an instance with no PAT.
+      "files": ["apps/api/src/**"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "operatorToken",
+            "message": "Take the operator PAT from resolveOperatorTokenFor (access/operator-token.ts), never from deps."
+          }
+        ]
+      }
+    },
+    {
+      // The reader itself, the composition root reading the PAT from config,
+      // and tests building deps.
+      "files": [
+        "apps/api/src/access/operator-token.ts",
+        "apps/api/src/main.ts",
+        "apps/api/src/**/*.test.ts"
+      ],
+      "rules": {
+        "no-restricted-properties": "off"
+      }
     }
   ]
 }
