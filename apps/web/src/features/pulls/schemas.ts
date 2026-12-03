@@ -419,6 +419,7 @@ export const linearPrStackSchema = z.object({
 /** The wire union discriminates on `members`: a chain carries them, so their presence rules a fork out. */
 export const forkPrStackSchema = z
   .object({
+    // oxlint-disable-next-line house/no-zod-optional -- brief-core's StoredPrStack carries an explicit undefined parent, and ForkPrStack must accept it.
     parent: prStackMemberSchema.optional(),
     children: z.array(prStackMemberSchema),
     baseRef: z.string().exactOptional(),

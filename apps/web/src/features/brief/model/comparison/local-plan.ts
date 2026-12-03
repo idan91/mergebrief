@@ -9,9 +9,7 @@ import {
   buildLocalRevisionNarrativeQueryOptions,
 } from "../../queries";
 import { createFileRowsCache } from "../file-rows/cache";
-import type { Brief } from "../types";
 import { attachSlicedDiffs } from "../utils/diff-slicing";
-import type { ComparisonQuery } from "./comparison-query";
 import type { BriefComparisonPlan } from "./types";
 
 type PreviousBriefPlan = Mutable<
@@ -66,7 +64,7 @@ export function buildLocalComparisonPlan(
  * the head brief's (base to head). One query over both sidecars: a failed
  * read means no delta, never row-less cards.
  */
-function buildLocalDeltaQueryOptions(deltaId: string): ComparisonQuery<Brief> {
+function buildLocalDeltaQueryOptions(deltaId: string) {
   const queryKey: QueryKey = ["comparisonDelta", "local", deltaId];
   return queryOptions({
     queryKey,

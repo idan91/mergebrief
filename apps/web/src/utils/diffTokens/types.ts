@@ -171,8 +171,8 @@ export interface GrammarBudgetPlan {
 export interface TokenizableRow {
   kind: DiffLineKind;
   content: string;
-  oldLine?: number | undefined;
-  newLine?: number | undefined;
+  oldLine?: number;
+  newLine?: number;
 }
 
 /**

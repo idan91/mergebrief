@@ -6,7 +6,9 @@ import { extensionlessImport } from "./rules/extensionless-import.mjs";
 import { facadeNamedAfterFolder } from "./rules/facade-named-after-folder.mjs";
 import { noDataAttributeLiteral } from "./rules/no-data-attribute-literal.mjs";
 import { noInlinePropsType } from "./rules/no-inline-props-type.mjs";
+import { noQueryOptionsReturnType } from "./rules/no-query-options-return-type.mjs";
 import { noToggledModuleClass } from "./rules/no-toggled-module-class.mjs";
+import { noZodOptional } from "./rules/no-zod-optional.mjs";
 import { noBlankTarget } from "./rules/no-blank-target.mjs";
 import { noConditionalSpread } from "./rules/no-conditional-spread.mjs";
 import { noEmDash } from "./rules/no-em-dash.mjs";
@@ -43,6 +45,8 @@ const plugin = {
     "no-data-attribute-literal": noDataAttributeLiteral,
     "facade-named-after-folder": facadeNamedAfterFolder,
     "no-inline-props-type": noInlinePropsType,
+    "no-zod-optional": noZodOptional,
+    "no-query-options-return-type": noQueryOptionsReturnType,
     "no-toggled-module-class": noToggledModuleClass,
     "no-file-named-after-folder": noFileNamedAfterFolder,
   },
