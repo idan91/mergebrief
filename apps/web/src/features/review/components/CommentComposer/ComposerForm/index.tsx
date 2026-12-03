@@ -3,7 +3,7 @@
    click on a diff line, so moving focus into the textarea is the expected
    next action, not a page-load focus steal. */
 import { useTranslation } from "react-i18next";
-import { useCallback, useEffect, useEffectEvent, useId } from "react";
+import { useEffect, useEffectEvent, useId } from "react";
 
 import { Button, ButtonVariants } from "@web/components/Button";
 import { MarkdownTextarea } from "@web/components/MarkdownTextarea";
@@ -59,12 +59,12 @@ export function ComposerForm({
   // that overlay only, and one mid-save would discard nothing the write needs.
   const { discard } = composer;
   // A cancel the store refuses mid-save keeps the text the write may need.
-  const cancelComposer = useCallback(() => {
+  function cancelComposer(): void {
     if (!saving) {
       discard();
     }
     cancel();
-  }, [cancel, discard, saving]);
+  }
   const closeOnEscape = useEffectEvent((event: KeyboardEvent) => {
     const ownEscape =
       event.key === "Escape" && !isInsideMenuOrDialog(event.target);

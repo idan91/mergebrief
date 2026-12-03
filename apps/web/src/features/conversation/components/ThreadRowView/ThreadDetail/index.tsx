@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { isSuppressedSingleKey } from "@web/utils/single-key-shortcuts";
 
 import { Button } from "@web/components/Button";
-import { useLatestRef } from "@web/hooks/useLatestRef";
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import type { DigestThreadRow } from "../../../utils/digest";
 import { ThreadPlacementKinds } from "../../../utils/anchor";
 import rowStyles from "../../../rows.module.scss";
@@ -91,7 +91,7 @@ export function ThreadDetail({
     }
     return selection.toString();
   };
-  const selectionRef = useLatestRef(readSelectionInsideDetail);
+  const selectionRef = useCommittedRef(readSelectionInsideDetail);
   const buildQuote = (body: string) =>
     readOnly ? undefined : () => pushQuote(readSelectionInsideDetail() ?? body);
   const [rootEntry, ...replyEntries] = thread.comments.map((comment) => ({
