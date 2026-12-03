@@ -256,6 +256,61 @@ module.exports = {
       },
     },
     {
+      name: "trigger-conditions-imports-only-zod-types-and-render-key",
+      comment:
+        "The trigger-conditions subpath parses for repo-config and the instance config: it imports zod, the types package, the config key renderer and its own folder, type-only imports included.",
+      severity: "error",
+      from: {
+        path: "^packages/generators/src/config/trigger-conditions/",
+        pathNot: "\\.test\\.ts$",
+      },
+      to: {
+        path: ".*",
+        pathNot: [
+          "node_modules/zod/",
+          "^packages/types/",
+          "^packages/generators/src/config/render-key\\.ts$",
+          "^packages/generators/src/config/trigger-conditions/",
+        ],
+      },
+    },
+    {
+      name: "generators-reads-yaml-only-in-read-root",
+      comment:
+        "The yaml dependency lives in the instance config's root reader alone, type-only imports included.",
+      severity: "error",
+      from: {
+        path: "^packages/generators/",
+        pathNot: "^packages/generators/src/config/readRoot\\.ts$",
+      },
+      to: { path: "(^|node_modules/)yaml(/|$)" },
+    },
+    {
+      name: "github-imports-persistence-only-as-types",
+      comment:
+        "The GitHub client loads no database layer: persistence is imported for its branded id types only, and drizzle-orm and pg never at runtime. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: { path: "^packages/github/" },
+      to: {
+        path: [
+          "^packages/persistence/",
+          "(^|node_modules/)(drizzle-orm|pg)(/|$)",
+        ],
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
+      name: "repo-config-imports-no-io-builtin",
+      comment:
+        "repo-config takes strings in and returns outcomes: it imports no Node module that reads files, opens a socket or spawns a process. github is held by declared-edges.",
+      severity: "error",
+      from: { path: "^packages/repo-config/src/" },
+      to: {
+        dependencyTypes: ["core"],
+        path: "^(node:)?(fs|http|https|http2|net|tls|dgram|dns|child_process|worker_threads)(/|$)",
+      },
+    },
+    {
       name: "instance-policy-imports-no-adapter",
       comment:
         "The instance-policy subpath loads no adapter: the only workspace code it reaches is its own config leaves (drafts, spend, operators, allowed, attachments, audit, updateCheck, the moved-variable list, the root reader, the key renderer and consts), the config error shape and the types package. npm imports of those are not held here.",
