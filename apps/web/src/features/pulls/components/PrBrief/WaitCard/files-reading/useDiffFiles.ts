@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useRef } from "react";
 
 import { useDiffRetryLanding } from "@web/features/brief";
@@ -22,6 +22,9 @@ export function useDiffFiles({
   const diff = useQuery({
     ...buildPrDiffQueryOptions(repoId, prNumber, base, head),
     enabled: span !== undefined,
+    // A push mid-wait moves the span. The last diff's files stay until the
+    // new one lands, so the rail, the list and the reader's focus all hold.
+    placeholderData: keepPreviousData,
   });
   const filesRef = useRef<HTMLDivElement>(null);
   const unavailableRef = useRef<HTMLParagraphElement>(null);
@@ -53,7 +56,9 @@ export function useDiffFiles({
     allFiles,
     summary,
     allTree,
-    planKey: `pr-diff:${repoId}:${String(prNumber)}:${base}:${head}`,
+    // The key leaves the span out. The files shown outlive a span change,
+    // and a re-keyed plan would ask for their colours again.
+    planKey: `pr-diff:${repoId}:${String(prNumber)}`,
     filesRef,
     unavailableRef,
   };

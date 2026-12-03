@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +17,7 @@ import { makeDiff } from "./changed-files/test-utils";
 import { WaitCard } from ".";
 
 const SPAN = { base: "base1234", head: "head1234" };
+const PUSHED_SPAN = { base: "base1234", head: "head5678" };
 const REPO_ID = "42";
 const PR_NUMBER = 7;
 /** The tree lists a folder's files before a lone file folded into its folder: app.ts, util.ts, docs/apps.md. */
@@ -54,18 +56,8 @@ function countLandingsOn(file: HTMLElement): number {
     .length;
 }
 
-/** `null` leaves the diff unread, so the page waits on it. */
-function renderWait(diff: string | null = DIFF): void {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  if (diff !== null) {
-    client.setQueryData(
-      ["pr-diff", REPO_ID, PR_NUMBER, SPAN.base, SPAN.head, "compare"],
-      diff,
-    );
-  }
-  render(
+function makeWait(client: QueryClient, span: typeof SPAN) {
+  return (
     <QueryClientProvider client={client}>
       <I18nProvider>
         <WaitCard
@@ -73,12 +65,43 @@ function renderWait(diff: string | null = DIFF): void {
           prNumber={PR_NUMBER}
           repoId={REPO_ID}
           rerun={{ prState: PrStates.OPEN, appInstalled: true }}
-          span={SPAN}
+          span={span}
           status="running"
         />
       </I18nProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+}
+
+interface WaitView {
+  /** Moves the page to another span, whose diff is not read yet. */
+  showSpan: (span: typeof SPAN) => void;
+  /** Lands a span's diff, as its read would. */
+  landDiff: (span: typeof SPAN, diff: string) => void;
+}
+
+function readDiffKey(span: typeof SPAN): unknown[] {
+  return ["pr-diff", REPO_ID, PR_NUMBER, span.base, span.head, "compare"];
+}
+
+/** `null` leaves the diff unread, so the page waits on it. */
+function renderWait(diff: string | null = DIFF): WaitView {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  if (diff !== null) {
+    client.setQueryData(readDiffKey(SPAN), diff);
+  }
+  const view = render(makeWait(client, SPAN));
+
+  return {
+    showSpan: (span) => {
+      view.rerender(makeWait(client, span));
+    },
+    landDiff: (span, landed) => {
+      client.setQueryData(readDiffKey(span), landed);
+    },
+  };
 }
 
 function getRail(): HTMLElement {
@@ -197,6 +220,39 @@ describe("WaitCard file rail", () => {
     expect(screen.getByRole("main").parentElement?.dataset["variant"]).toBe(
       "page",
     );
+  });
+});
+
+describe("WaitCard on a push mid-wait", () => {
+  it("keeps the files and the reader's focus while the new diff loads", () => {
+    const view = renderWait();
+    getRailFilter().focus();
+
+    view.showSpan(PUSHED_SPAN);
+
+    expect(document.activeElement).toBe(getRailFilter());
+    expect(readTreeFiles()).toEqual(["app.ts", "util.ts", "docs/apps.md"]);
+    expect(readListedFiles()).toEqual([
+      "src/app.ts",
+      "src/util.ts",
+      "docs/apps.md",
+    ]);
+  });
+
+  it("lists the new diff's files once it lands", async () => {
+    // The read of the pushed span stays in flight; the test lands its diff.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    const view = renderWait();
+    view.showSpan(PUSHED_SPAN);
+
+    view.landDiff(PUSHED_SPAN, makeDiff(["src/app.ts", "src/pushed.ts"]));
+
+    await waitFor(() => {
+      expect(readTreeFiles()).toEqual(["app.ts", "pushed.ts"]);
+    });
   });
 });
 
