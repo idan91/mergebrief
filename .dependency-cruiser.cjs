@@ -197,6 +197,40 @@ module.exports = {
       to: { path: ".*", dependencyTypesNot: ["type-only"] },
     },
     {
+      name: "shortened-loads-no-generation-graph",
+      comment:
+        "The lockfile reader runs in the worker's child process without the generation graph: it reaches no other generation module, adapter, harness or provider SDK, type-only imports included.",
+      severity: "error",
+      from: { path: "^packages/brief-core/src/generation/shortened/" },
+      to: {
+        reachable: true,
+        path: GENERATION_GRAPH,
+        pathNot: "^packages/brief-core/src/generation/shortened/",
+      },
+    },
+    {
+      name: "diff-and-anchoring-load-no-generation-graph",
+      comment:
+        "Diff parsing and the anchored plan and stitch are mechanical: they reach no generation module, adapter, harness or provider SDK, type-only imports included.",
+      severity: "error",
+      from: { path: "^packages/brief-core/src/(diff|anchoring)/" },
+      to: { reachable: true, path: GENERATION_GRAPH },
+    },
+    {
+      name: "markdown-plugins-load-only-in-sanitized-markdown",
+      comment:
+        "People's text goes through one Markdown pipeline: only sanitized-markdown imports a remark or rehype plugin, and apps/web's renderer takes its plugin lists. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: {
+        path: "^(apps|packages|tools)/",
+        pathNot: "^packages/brief-core/src/sanitized-markdown/",
+      },
+      to: {
+        path: "(^|node_modules/)(remark|rehype)-[^/]+(/|$)",
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
       name: "repo-config-imports-generators-only-through-leaves",
       comment:
         "repo-config takes the tracker and trigger-condition schemas from generators and nothing else of it. A type-only import is erased and stays legal.",
