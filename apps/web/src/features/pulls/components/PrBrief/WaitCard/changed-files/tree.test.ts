@@ -44,7 +44,8 @@ function deriveFiles(paths: readonly string[]): ChangedFile[] {
 
 function readOutlineOf(paths: readonly string[]): TreeOutline[] {
   const files = deriveFiles(paths);
-  return shapeOutline(buildFileTree(files, readSharedRoot(files)));
+  const root = readSharedRoot(files);
+  return shapeOutline(buildFileTree(files, root));
 }
 
 function readRootOf(paths: readonly string[]): string {
@@ -257,7 +258,8 @@ describe("flattenFileTree", () => {
 });
 
 function readFilteredOutline(query: string): TreeOutline[] {
-  return shapeOutline(filterFileTree(buildTreeOf(MIXED_PATHS), query));
+  const tree = buildTreeOf(MIXED_PATHS);
+  return shapeOutline(filterFileTree(tree, query));
 }
 
 describe("filterFileTree", () => {
@@ -321,8 +323,9 @@ describe("filterFileTree", () => {
 
   it("keeps the tree order for the files it keeps", () => {
     const tree = filterFileTree(buildTreeOf(MIXED_PATHS), "n");
+    const listed = flattenFileTree(tree);
 
-    expect(readPaths(flattenFileTree(tree))).toEqual([
+    expect(readPaths(listed)).toEqual([
       "src/aa/one.ts",
       "src/zz/lone.ts",
       "src/main.ts",
