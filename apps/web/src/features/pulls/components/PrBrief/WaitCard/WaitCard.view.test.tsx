@@ -337,6 +337,17 @@ describe("WaitCard diff view on a narrow list", () => {
     expect(screen.queryByTestId("wait-diff-view")).toBeNull();
   });
 
+  it("leaves the d key out of the rail's hints where the switch is gone", () => {
+    stubListWidth(NARROW_LIST_PX);
+    renderWait();
+
+    runFrames();
+
+    const hints = screen.getByTestId("file-key-hints");
+    expect(within(hints).queryByText(VIEW_KEY)).toBeNull();
+    expect(within(hints).getByText("j")).toBeTruthy();
+  });
+
   it("draws the switch on a list just wide enough for two sides", () => {
     stubListWidth(500);
     renderWait();
