@@ -115,7 +115,7 @@ function TokenSlices({
 
   const spans: ReactNode[] = [];
   let offset = 0;
-  tokens.forEach((token, index) => {
+  tokens.forEach((token) => {
     const start = offset;
     offset += token.text.length;
     const sliceFrom = Math.max(start, from);
@@ -124,7 +124,7 @@ function TokenSlices({
       return;
     }
     spans.push(
-      <span className={styles[resolveSyntaxClass(token.classId)]} key={index}>
+      <span className={styles[resolveSyntaxClass(token.classId)]} key={start}>
         {token.text.slice(sliceFrom - start, sliceTo - start)}
       </span>,
     );

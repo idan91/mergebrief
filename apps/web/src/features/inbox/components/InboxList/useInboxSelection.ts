@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import type { InboxItem } from "../../types";
 import { readRowKey } from "../../utils";
 
@@ -25,6 +26,14 @@ export interface InboxSelection {
 
 const NONE: ReadonlySet<string> = new Set();
 
+interface Ticks {
+  readonly keys: ReadonlySet<string>;
+  /** The last row ticked one at a time; a range tick spans from it. */
+  readonly anchor: string | undefined;
+}
+
+const NO_TICKS: Ticks = { keys: NONE, anchor: undefined };
+
 /** The row keys from the anchor to the target, inclusive; none when either left the page. */
 function readSpan(
   items: readonly InboxItem[],
@@ -44,54 +53,60 @@ function readSpan(
 }
 
 /**
- * Which rows are ticked, keyed by row identity so a re-read keeps them;
- * a row that left the page leaves the selection with it. A bulk action
- * removes the rows that went and nothing else, so a tick or a clear made
- * while it ran survives it.
+ * Which rows are ticked, keyed by row identity so a re-read keeps them; a
+ * row that left the page leaves the selection with it, and another page of
+ * the search starts with none. A bulk action removes the rows that went and
+ * nothing else, so a tick or a clear made while it ran survives it.
  */
-export function useInboxSelection(items: readonly InboxItem[]): InboxSelection {
-  const [keys, setKeys] = useState<ReadonlySet<string>>(NONE);
-  const anchorRef = useRef<string | undefined>(undefined);
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
+export function useInboxSelection(
+  items: readonly InboxItem[],
+  pageKey: string,
+): InboxSelection {
+  const [ticks, setTicks] = useState(NO_TICKS);
+  // The ticks belong to one page of one search, so the render that sees
+  // another page key drops them. Mount clears nothing: a box ticked before
+  // hydration keeps its tick.
+  const [tickedPageKey, setTickedPageKey] = useState(pageKey);
+  if (tickedPageKey !== pageKey) {
+    setTickedPageKey(pageKey);
+    setTicks(NO_TICKS);
+  }
+  const { keys } = ticks;
+  const itemsRef = useCommittedRef(items);
   const selectedItems = items.filter((item) => keys.has(readRowKey(item)));
   const allSelected = items.length > 0 && selectedItems.length === items.length;
   const someSelected = selectedItems.length > 0 && !allSelected;
 
-  // Stable: the list clears the selection from an effect keyed on the page.
   const clear = useCallback((): void => {
-    anchorRef.current = undefined;
-    setKeys(NONE);
+    setTicks(NO_TICKS);
   }, []);
   const setSelected = useCallback(
     (item: InboxItem, checked: boolean, range = false): void => {
       const key = readRowKey(item);
-      const anchor = anchorRef.current;
-      anchorRef.current = key;
-      setKeys((current) => {
-        const next = new Set(current);
-        const span = readSpan(itemsRef.current, anchor, key);
-        const rowKeys = range && span !== undefined ? span : [key];
-        for (const rowKey of rowKeys) {
+      const rows = itemsRef.current;
+      setTicks((current) => {
+        const span = range ? readSpan(rows, current.anchor, key) : undefined;
+        const next = new Set(current.keys);
+        for (const rowKey of span ?? [key]) {
           if (checked) {
             next.add(rowKey);
           } else {
             next.delete(rowKey);
           }
         }
-        return next;
+        return { keys: next, anchor: key };
       });
     },
-    [],
+    [itemsRef],
   );
   const remove = useCallback((gone: readonly InboxItem[]): void => {
     const goneKeys = new Set(gone.map(readRowKey));
-    setKeys((current) => {
-      const next = new Set(current);
+    setTicks((current) => {
+      const next = new Set(current.keys);
       for (const key of goneKeys) {
         next.delete(key);
       }
-      return next;
+      return { keys: next, anchor: current.anchor };
     });
   }, []);
 
@@ -102,8 +117,8 @@ export function useInboxSelection(items: readonly InboxItem[]): InboxSelection {
     isSelected: (item) => keys.has(readRowKey(item)),
     setSelected,
     selectPage: (checked) => {
-      anchorRef.current = undefined;
-      setKeys(checked ? new Set(items.map(readRowKey)) : NONE);
+      const pageKeys = checked ? new Set(items.map(readRowKey)) : NONE;
+      setTicks({ keys: pageKeys, anchor: undefined });
     },
     remove,
     clear,

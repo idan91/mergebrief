@@ -13,8 +13,8 @@ import { shapeSearchText } from "../../../search";
 import type { SearchTextOverride } from "../../../types";
 import { SEARCH_DEBOUNCE_MS, SEARCH_FOCUS_KEY } from "./consts";
 import {
+  noteWrite,
   reconcileUrlText,
-  recordWrite,
   startSearchField,
   typeText,
 } from "./utils";
@@ -70,7 +70,7 @@ export function useSearchFieldFacade(
     clearTimeout(timerRef.current);
     scheduledRef.current = undefined;
     const written = shapeSearchText(next);
-    setHeld((previous) => recordWrite(previous, written));
+    setHeld((previous) => noteWrite(previous, written));
     onSearch(written);
   }
 

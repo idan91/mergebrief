@@ -1,8 +1,9 @@
 import type { LineRange } from "brief-core/types";
-import { createContext, useContext, useRef, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
+import { useKeyedStore } from "@web/hooks/useKeyedStore";
 import type { EdgeExpansion } from "./types";
 import { unionExpanded } from "./gaps";
 
@@ -93,13 +94,7 @@ export function createExpansionStore(): ExpansionStore {
  * not a render-phase reset, and a session refetch keeps the same one.
  */
 export function useCreateExpansionStore(briefId: string): ExpansionStore {
-  const storeRef = useRef<{ briefId: string; store: ExpansionStore } | null>(
-    null,
-  );
-  if (storeRef.current === null || storeRef.current.briefId !== briefId) {
-    storeRef.current = { briefId, store: createExpansionStore() };
-  }
-  return storeRef.current.store;
+  return useKeyedStore(briefId, createExpansionStore);
 }
 
 const ExpansionContext = createContext<ExpansionStore | null>(null);

@@ -3,7 +3,7 @@
 // a scroll-spy tick re-renders position SUBSCRIBERS, never the component
 // hosting this hook (the screen shell).
 import { act, cleanup, render } from "@testing-library/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReviewSessionProvider } from "@web/features/review/session";
@@ -84,7 +84,9 @@ function SessionHost({
   brief = briefFixture,
   viewModel = model,
 }: HostProps) {
-  onRender();
+  useEffect(() => {
+    onRender();
+  });
   const [viewStore] = useState(() =>
     createBriefViewStore({
       openChunkIds: listInitiallyOpenChunkIds(viewModel.groups),
@@ -102,7 +104,9 @@ function SessionHost({
     exitChangesScope,
     viewStore,
   });
-  onSession?.(session);
+  useEffect(() => {
+    onSession?.(session);
+  });
   return null;
 }
 

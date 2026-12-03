@@ -81,7 +81,7 @@ export function typeText(
  * The field wrote `written`. A text the URL already shows has nothing to
  * land, and any earlier write was dropped on the way back to it.
  */
-export function recordWrite(
+export function noteWrite(
   state: SearchFieldState,
   written: string,
 ): SearchFieldState {

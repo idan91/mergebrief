@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -93,6 +94,14 @@ interface LiveRefs {
   active: boolean;
 }
 
+/** The cards and the list height a pane serves. */
+interface ServedWindow {
+  items: readonly VirtualItem[];
+  totalSize: number;
+}
+
+const NO_WINDOW: ServedWindow = { items: [], totalSize: 0 };
+
 function subscribeToNothing(): () => void {
   return () => undefined;
 }
@@ -135,6 +144,11 @@ export function useGroupWindow(options: GroupWindowOptions): GroupWindow {
   const live = useRef<LiveRefs>({ virtualizer: null, active: true });
   const measurementsSnapshot = useRef<VirtualItem[]>([]);
   const holdsServerOffset = useRef(false);
+  // Latch: the last window an active render put on screen, taken as the pane
+  // hides, so a hidden pane keeps serving it and the kept-warm DOM never
+  // changes shape.
+  const shownWindow = useRef(NO_WINDOW);
+  const [latched, setLatched] = useState(NO_WINDOW);
 
   const keyIndex = useMemo(() => {
     const map = new Map<string, number>();
@@ -155,6 +169,7 @@ export function useGroupWindow(options: GroupWindowOptions): GroupWindow {
       if (!visible && live.current.active) {
         measurementsSnapshot.current =
           live.current.virtualizer?.measurementsCache ?? [];
+        setLatched(shownWindow.current);
       }
 
       live.current.active = visible;
@@ -272,14 +287,13 @@ export function useGroupWindow(options: GroupWindowOptions): GroupWindow {
     virtualizer.scrollOffset = null;
   }
 
-  // Latch: refs only advance while active, so a hidden pane keeps serving
-  // its last visible window and the kept-warm DOM never changes shape.
-  const latchedItems = useRef<readonly VirtualItem[]>([]);
-  const latchedTotal = useRef(0);
-  if (active) {
-    latchedItems.current = virtualizer.getVirtualItems();
-    latchedTotal.current = virtualizer.getTotalSize();
-  }
+  const items = active ? virtualizer.getVirtualItems() : latched.items;
+  const totalSize = active ? virtualizer.getTotalSize() : latched.totalSize;
+  useLayoutEffect(() => {
+    if (active) {
+      shownWindow.current = { items, totalSize };
+    }
+  }, [active, items, totalSize]);
 
   const measureElement = useCallback(
     (node: Element | null) => {
@@ -336,8 +350,8 @@ export function useGroupWindow(options: GroupWindowOptions): GroupWindow {
   return {
     listRef: setListEl,
     measureElement,
-    items: latchedItems.current,
-    totalSize: latchedTotal.current,
+    items,
+    totalSize,
     scrollMargin,
     viewportTop: hydrating ? 0 : (virtualizer.scrollOffset ?? 0),
     active,

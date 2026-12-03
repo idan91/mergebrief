@@ -7,8 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { INBOX_QUERY_ROOT } from "../../consts";
 import type { InboxItem } from "../../types";
+import { runWithConcurrency } from "../../utils";
+import type * as InboxUtilsModule from "../../utils";
 import { ArchiveScopes } from "./types";
 import { useInboxDeleteFacade } from "./useInboxDeleteFacade";
+
+vi.mock("../../utils", async (importOriginal) => {
+  const actual = await importOriginal<typeof InboxUtilsModule>();
+  return { ...actual, runWithConcurrency: vi.fn(actual.runWithConcurrency) };
+});
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -258,6 +265,20 @@ describe("useInboxDeleteFacade", () => {
       release(new Response(JSON.stringify({ ok: true }), { status: 200 }));
       await confirmed;
     });
+    expect(result.current.busy).toBe(false);
+  });
+
+  it("frees the modal when the run itself throws", async () => {
+    vi.mocked(runWithConcurrency).mockRejectedValueOnce(new Error("run"));
+    const { result } = renderFacade();
+    act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
+
+    let thrown: unknown;
+    await act(async () => {
+      thrown = await result.current.confirm().catch((error: unknown) => error);
+    });
+
+    expect(thrown).toBeInstanceOf(Error);
     expect(result.current.busy).toBe(false);
   });
 });

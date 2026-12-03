@@ -39,7 +39,7 @@ export function UrlBox({
         className={styles["form"]}
         data-state={state}
         onSubmit={(event) => {
-          void facade.submit(event);
+          facade.submit(event);
         }}
       >
         <Icon className={styles["icon"]} name={IconNames.LINK} />

@@ -1,4 +1,5 @@
 import type { LineRange } from "brief-core/types";
+import type { TranslationKey } from "i18n";
 import type { TFunction } from "i18next";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import type { ValueOf } from "types/utils";
@@ -501,6 +502,8 @@ export interface FlowNoticesInput {
   t: TFunction;
   flowStore: ReviewFlowStore;
   toast: string;
+  /** The session's failed write, as the copy to announce; null when none. */
+  writeError: TranslationKey | null;
   clearWriteError: () => void;
 }
 

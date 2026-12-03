@@ -124,7 +124,6 @@ export function ReplyComposer({
   // place unsent reply text lives, so an edit writes straight through.
   const [local, setLocal] = useState(() => readReplyDraft(threadId));
   const localRef = useRef(local);
-  localRef.current = local;
   const edit = useCallback(
     (body: string) => {
       setLocal(body);
@@ -158,7 +157,7 @@ export function ReplyComposer({
       return;
     }
     edit(appendQuote(localRef.current, quote.block));
-    window.setTimeout(() => {
+    const focusTimer = window.setTimeout(() => {
       const element = textareaElement.current;
       if (element === null) {
         return;
@@ -166,6 +165,7 @@ export function ReplyComposer({
       element.focus();
       element.setSelectionRange(element.value.length, element.value.length);
     }, 0);
+    return () => window.clearTimeout(focusTimer);
   }, [edit, quote]);
 
   // The combo button's node (focus-handoff subject) and the flag saying its

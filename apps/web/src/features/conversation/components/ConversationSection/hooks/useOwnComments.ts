@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef } from "react";
 
 import type { ReviewComment } from "@web/features/review/utils";
 import type { PrConversation } from "../../../types";
@@ -41,6 +41,9 @@ export function useOwnComments(
     [conversation, localComments, submittedReviewIds],
   );
 
+  const flipToSubmitted = useEffectEvent((ids: readonly string[]) => {
+    markCommentsSubmitted(ids);
+  });
   useEffect(() => {
     if (reconciliation === undefined) {
       return;
@@ -55,8 +58,8 @@ export function useOwnComments(
       flippedRef.current.add(id);
     }
     // These drafts ARE on GitHub.
-    markCommentsSubmitted(ids);
-  }, [markCommentsSubmitted, reconciliation]);
+    flipToSubmitted(ids);
+  }, [reconciliation]);
 
   return reconciliation;
 }

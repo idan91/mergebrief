@@ -241,10 +241,10 @@ importers:
         specifier: ^12.2.0
         version: 12.2.0
       react:
-        specifier: ^19.0.0
+        specifier: ^19.2.0
         version: 19.2.7
       react-dom:
-        specifier: ^19.0.0
+        specifier: ^19.2.0
         version: 19.2.7(react@19.2.7)
       react-i18next:
         specifier: ^16.2.4

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { deriveAddress } from "./derive";
 import type {
   Address,
@@ -67,6 +68,17 @@ function readAddressState(
   };
 }
 
+/** The Brief's memory; one left by another Brief is started over. */
+function readMemory(
+  slot: RefObject<AddressMemory | undefined>,
+  briefId: string,
+): AddressMemory {
+  if (slot.current?.briefId !== briefId) {
+    slot.current = createMemory(briefId);
+  }
+  return slot.current;
+}
+
 function writeAddress(
   input: UseAddressInput,
   next: Address,
@@ -91,22 +103,21 @@ function writeAddress(
  * that differ; what the page wrote is forgotten on every Brief.
  */
 export function useAddress(input: UseAddressInput): AddressHandle {
-  const latest = useRef(input);
-  latest.current = input;
-  const memory = useRef(createMemory(input.briefId));
-  if (memory.current.briefId !== input.briefId) {
-    memory.current = createMemory(input.briefId);
-  }
+  const latest = useCommittedRef(input);
+  const memory = useRef<AddressMemory | undefined>(undefined);
 
-  const apply = useCallback((event?: AddressEvent) => {
-    const current = latest.current;
-    const remembered = memory.current;
-    const state = readAddressState(current, remembered.writtenLink);
+  const apply = useCallback(
+    (event?: AddressEvent) => {
+      const current = latest.current;
+      const remembered = readMemory(memory, current.briefId);
+      const state = readAddressState(current, remembered.writtenLink);
 
-    const outcome = deriveAddress(state, event);
-    remembered.writtenLink = outcome.writtenLink;
-    writeAddress(current, outcome.address, remembered);
-  }, []);
+      const outcome = deriveAddress(state, event);
+      remembered.writtenLink = outcome.writtenLink;
+      writeAddress(current, outcome.address, remembered);
+    },
+    [latest],
+  );
 
   const {
     briefId,
@@ -146,8 +157,9 @@ export function useAddress(input: UseAddressInput): AddressHandle {
       send: (event: AddressEvent) => {
         apply(event);
       },
-      isOwnLink: (link: string) => memory.current.writtenLink === link,
+      isOwnLink: (link: string) =>
+        readMemory(memory, latest.current.briefId).writtenLink === link,
     }),
-    [apply],
+    [apply, latest],
   );
 }

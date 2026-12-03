@@ -3,7 +3,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import type {
   ConversationPlan,
@@ -90,11 +90,13 @@ export function useConversation({
  */
 function useConversationSection(focusThreadId: number | undefined) {
   const [open, setOpen] = useState(focusThreadId !== undefined);
-  useEffect(() => {
+  const [openedFor, setOpenedFor] = useState(focusThreadId);
+  if (openedFor !== focusThreadId) {
+    setOpenedFor(focusThreadId);
     if (focusThreadId !== undefined) {
       setOpen(true);
     }
-  }, [focusThreadId]);
+  }
   const toggleOpen = () => setOpen((current) => !current);
   const jumpToConversation = () => {
     setOpen(true);

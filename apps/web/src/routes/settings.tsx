@@ -107,9 +107,9 @@ function SettingsPage() {
   const tabs = deriveEnabledTabs(SETTINGS_TABS, viewer.operator);
   const active = resolveActiveTab(tabs, search.tab);
 
-  function selectTab(tab: SettingsTabId) {
+  const selectTab = (tab: SettingsTabId) => {
     void navigate({ search: { tab }, hash: true, replace: true });
-  }
+  };
 
   return (
     <SettingsShell>

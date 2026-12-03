@@ -32,6 +32,7 @@ import {
   subscribeOrphanSettles,
   useAttachmentUpload,
 } from "./useAttachmentUpload";
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { useTranslation } from "react-i18next";
 
 export interface ToolbarAction {
@@ -127,8 +128,7 @@ export function useMarkdownTextareaFacade({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   // The upload settles against the text as it is THEN, not as it was when
   // the file was dropped: typing meanwhile must survive the swap.
-  const valueRef = useRef(value);
-  valueRef.current = value;
+  const valueRef = useCommittedRef(value);
   // An upload that settles after this instance is gone must not write a
   // value captured before the owner moved on; the hook keeps that settle
   // for whichever instance next holds the placeholder, this one included

@@ -116,8 +116,9 @@ export function useInboxDeleteFacade({
       pending.items,
       BULK_CONCURRENCY,
       deleteRow,
-    );
-    setBusy(false);
+    ).finally(() => {
+      setBusy(false);
+    });
     setPending(undefined);
 
     const gone = outcomes

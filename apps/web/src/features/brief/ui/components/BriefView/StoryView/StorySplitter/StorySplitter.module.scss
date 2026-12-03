@@ -29,6 +29,11 @@ $line-active: 5px;
     cursor: col-resize;
     touch-action: none;
 
+    // The handle is its group's first child and as tall as the group, so the
+    // browser would take it as the scroll anchor and stop holding the diff
+    // rows still when a card mounts above them.
+    overflow-anchor: none;
+
     // Pinned and capped exactly like the card in StoryView, so the line sits
     // beside the card wherever the group is scrolled to.
     &::before {

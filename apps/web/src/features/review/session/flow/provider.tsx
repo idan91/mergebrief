@@ -1,7 +1,8 @@
 import { appI18n } from "../../../../i18n/I18nProvider";
-import { createContext, useContext, useRef, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { useStore } from "zustand";
 
+import { useKeyedStore } from "@web/hooks/useKeyedStore";
 import { useReviewSessionActions } from "../provider";
 import {
   createReviewFlowStore,
@@ -22,20 +23,9 @@ const ReviewFlowContext = createContext<ReviewFlowStore | null>(null);
  */
 export function useCreateReviewFlowStore(briefId: string): ReviewFlowStore {
   const sessionActions = useReviewSessionActions();
-  const storeRef = useRef<{ briefId: string; store: ReviewFlowStore } | null>(
-    null,
+  return useKeyedStore(briefId, () =>
+    createReviewFlowStore(sessionActions, (key) => appI18n.t(key), briefId),
   );
-  if (storeRef.current === null || storeRef.current.briefId !== briefId) {
-    storeRef.current = {
-      briefId,
-      store: createReviewFlowStore(
-        sessionActions,
-        (key) => appI18n.t(key),
-        briefId,
-      ),
-    };
-  }
-  return storeRef.current.store;
 }
 
 export interface ReviewFlowProviderProps {

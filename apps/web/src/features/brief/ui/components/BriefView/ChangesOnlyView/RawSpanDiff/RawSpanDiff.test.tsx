@@ -26,7 +26,7 @@ import {
   ThreadPlacementKinds,
 } from "@web/features/conversation/utils";
 import type { DiffLine } from "@web/utils/diffTokens/types";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
 import { FileRowsProvider } from "../../../../../model/file-rows/useFileRows";
 import { type Brief, type BriefChunk } from "../../../../../model/types";
@@ -167,11 +167,10 @@ interface LiveFlowProps {
 /** A flow store wired to the session, so a save lands in the session store. */
 function LiveFlow({ onStore, children }: LiveFlowProps) {
   const actions = useReviewSessionActions();
-  const [store] = useState(() => {
-    const created = createReviewFlowStore(actions, appI18n.t);
-    onStore(created);
-    return created;
-  });
+  const [store] = useState(() => createReviewFlowStore(actions, appI18n.t));
+  useEffect(() => {
+    onStore(store);
+  }, [onStore, store]);
 
   return <ReviewFlowProvider store={store}>{children}</ReviewFlowProvider>;
 }

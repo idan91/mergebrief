@@ -35,9 +35,12 @@ const ROWS = [
   makeItem({ prNumber: 3 }),
 ];
 
+/** One page of one search; every test but the page switch stays on it. */
+const PAGE = "page-1";
+
 describe("useInboxSelection", () => {
   it("sets rows by key and derives the page states", () => {
-    const { result } = renderHook(() => useInboxSelection(ROWS));
+    const { result } = renderHook(() => useInboxSelection(ROWS, PAGE));
 
     expect(result.current.selectedItems).toEqual([]);
     expect(result.current.someSelected).toBe(false);
@@ -55,7 +58,7 @@ describe("useInboxSelection", () => {
   });
 
   it("select page ticks every row; unticking it clears them", () => {
-    const { result } = renderHook(() => useInboxSelection(ROWS));
+    const { result } = renderHook(() => useInboxSelection(ROWS, PAGE));
 
     act(() => result.current.selectPage(true));
     expect(result.current.allSelected).toBe(true);
@@ -68,7 +71,8 @@ describe("useInboxSelection", () => {
 
   it("keeps only the rows still on the page, by key, and clears on demand", () => {
     const { result, rerender } = renderHook(
-      ({ items }: { items: readonly InboxItem[] }) => useInboxSelection(items),
+      ({ items }: { items: readonly InboxItem[] }) =>
+        useInboxSelection(items, PAGE),
       { initialProps: { items: ROWS } },
     );
     act(() => result.current.selectPage(true));
@@ -89,7 +93,7 @@ describe("useInboxSelection", () => {
 
   it("a range gives the span the clicked row's new state", () => {
     const rows = [1, 2, 3, 4, 5].map((prNumber) => makeItem({ prNumber }));
-    const { result } = renderHook(() => useInboxSelection(rows));
+    const { result } = renderHook(() => useInboxSelection(rows, PAGE));
 
     act(() => result.current.setSelected(rows[1]!, true));
     act(() => result.current.setSelected(rows[3]!, true, true));
@@ -116,7 +120,7 @@ describe("useInboxSelection", () => {
 
   it("a clear or a page select forgets the anchor", () => {
     const rows = [1, 2, 3, 4].map((prNumber) => makeItem({ prNumber }));
-    const { result } = renderHook(() => useInboxSelection(rows));
+    const { result } = renderHook(() => useInboxSelection(rows, PAGE));
 
     act(() => result.current.setSelected(rows[0]!, true));
     act(() => result.current.clear());
@@ -134,7 +138,8 @@ describe("useInboxSelection", () => {
 
   it("a range with no anchor, or one gone from the page, sets one row", () => {
     const { result, rerender } = renderHook(
-      ({ items }: { items: readonly InboxItem[] }) => useInboxSelection(items),
+      ({ items }: { items: readonly InboxItem[] }) =>
+        useInboxSelection(items, PAGE),
       { initialProps: { items: ROWS } },
     );
 
@@ -150,8 +155,35 @@ describe("useInboxSelection", () => {
     ]);
   });
 
+  it("starts another page of the search with no ticks", () => {
+    const { result, rerender } = renderHook(
+      ({ pageKey }: { pageKey: string }) => useInboxSelection(ROWS, pageKey),
+      { initialProps: { pageKey: PAGE } },
+    );
+    act(() => result.current.selectPage(true));
+
+    rerender({ pageKey: "page-2" });
+
+    expect(result.current.selectedItems).toEqual([]);
+  });
+
+  it("starts a range over after a page switch", () => {
+    const { result, rerender } = renderHook(
+      ({ pageKey }: { pageKey: string }) => useInboxSelection(ROWS, pageKey),
+      { initialProps: { pageKey: PAGE } },
+    );
+    act(() => result.current.setSelected(ROWS[0]!, true));
+
+    rerender({ pageKey: "page-2" });
+    act(() => result.current.setSelected(ROWS[2]!, true, true));
+
+    expect(result.current.selectedItems.map((row) => row.prNumber)).toEqual([
+      3,
+    ]);
+  });
+
   it("removing the rows that went leaves every other tick alone", () => {
-    const { result } = renderHook(() => useInboxSelection(ROWS));
+    const { result } = renderHook(() => useInboxSelection(ROWS, PAGE));
     act(() => result.current.selectPage(true));
 
     act(() => result.current.setSelected(ROWS[0]!, false));
@@ -165,7 +197,7 @@ describe("useInboxSelection", () => {
 
 /** The page checkbox above one checkbox per row, as SelectionHeader and InboxRow wire them. */
 function StubSelectionList() {
-  const selection = useInboxSelection(ROWS);
+  const selection = useInboxSelection(ROWS, PAGE);
   return (
     <>
       <Checkbox
