@@ -31,6 +31,10 @@
       font-size: var(--font-size-2);
       cursor: pointer;
 
+      // Focus scrolls a control only into the scrollport, and a row under the
+      // pinned track bar already counts as in view.
+      scroll-margin-block-start: var(--wait-bar-h);
+
       @include mixins.focus-visible;
     }
   }
