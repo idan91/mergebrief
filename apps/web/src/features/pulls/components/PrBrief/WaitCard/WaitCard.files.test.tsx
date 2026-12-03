@@ -232,11 +232,25 @@ describe("WaitCard while its diff loads", () => {
   it("hides the loading shapes from assistive tech and says so in text", () => {
     renderWait(null);
 
+    const [label, shapes] = screen.getByTestId("diff-list-skeleton").children;
+
     expect(screen.getByTestId("file-rail-skeleton").ariaHidden).toBe("true");
-    expect(
-      screen.getByTestId("diff-list-skeleton").querySelector("[aria-hidden]"),
-    ).not.toBeNull();
-    expect(screen.getByText("Loading the diff…").className).toBe("sr-only");
+    expect(label).toBe(screen.getByText("Loading the diff…"));
+    expect(label?.className).toBe("sr-only");
+    expect(shapes?.ariaHidden).toBe("true");
+    expect(screen.getByTestId("diff-list-skeleton").children).toHaveLength(2);
+  });
+
+  it("eases in files whose page first named no span", async () => {
+    const client = makeWaitClient();
+    const view = render(makeWaitPageOn(client, undefined));
+    view.rerender(makeWaitPageOn(client, WAIT_SPAN));
+
+    landDiff(client, WAIT_SPAN, DIFF);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("diff-files").dataset["state"]).toBe("arrived");
+    });
   });
 
   it("eases the rail and the list in where they replace the shapes", async () => {

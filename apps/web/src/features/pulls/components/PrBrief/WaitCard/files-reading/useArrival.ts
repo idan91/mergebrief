@@ -11,9 +11,11 @@ const ARRIVED = "arrived";
  * animation still applied, so a lasting mark would replay the fade.
  */
 export function useArrival(state: FilesReadState): Arrival {
-  const [settling, setSettling] = useState(
-    () => state === FilesReadStates.PENDING,
-  );
+  const [settling, setSettling] = useState(false);
+  // Every pending read draws the shapes, whenever the page came to it.
+  if (state === FilesReadStates.PENDING && !settling) {
+    setSettling(true);
+  }
   const endArrival = (event: AnimationEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
       setSettling(false);
