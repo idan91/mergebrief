@@ -14,6 +14,7 @@ import {
 import { resolvePollMs } from "../../utils/poll-backoff";
 import { resolveDbTimeline } from "../../utils/dbTimeline";
 import type { PrBriefPage, UsePrBriefPageInput } from "./types";
+import { useBriefHandOff } from "./useBriefHandOff";
 import { useConversationFilterParams } from "./useConversationFilterParams";
 import { useRevisionWrites } from "./useRevisionWrites";
 import {
@@ -78,6 +79,8 @@ export function usePrBriefPage({
     [explicit, meta, rev, timeline],
   );
 
+  const shownState = useBriefHandOff({ repoId, prNumber, state });
+
   const renderedHead = state.kind === "render" ? state.span.head : undefined;
   const posture = deriveRevisionPosture(meta, timeline, renderedHead);
   // An inline literal busts every ChunkCard's memo boundary per poll tick.
@@ -96,11 +99,11 @@ export function usePrBriefPage({
 
   const filter = useConversationFilterParams(search, navigate);
   const writes = useRevisionWrites(search, navigate, timeline);
-  useRescueLostFocus(state.kind, deriveSelectedSpanKey(timeline));
+  useRescueLostFocus(shownState.kind, deriveSelectedSpanKey(timeline));
 
   return {
     meta,
-    state,
+    state: shownState,
     timeline,
     readOnly,
     postingDisabled,

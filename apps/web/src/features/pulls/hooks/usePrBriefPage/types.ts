@@ -17,6 +17,23 @@ export interface UsePrBriefPageInput {
   navigate: NavigateSearch<PrBriefSearch>;
 }
 
+/** A generation still in flight. */
+export type WaitingRouteState = Extract<BriefRouteState, { kind: "waiting" }>;
+
+/** A wait page kept on screen for its finished brief, and the pull request it is for. */
+export interface BriefHandOff {
+  repoId: string;
+  prNumber: number;
+  wait: WaitingRouteState;
+}
+
+export interface BriefHandOffInput {
+  repoId: string;
+  prNumber: number;
+  /** The state the meta names now. */
+  state: BriefRouteState;
+}
+
 /** Why the screen takes no writes, shown where the writes would be. */
 export interface ReadOnlyReason {
   reason: string;
@@ -25,6 +42,7 @@ export interface ReadOnlyReason {
 /** Everything the PR page shows except the address port and router state. */
 export interface PrBriefPage {
   meta: PrSummary;
+  /** The state on screen: a finished brief's wait until its reads settle. */
   state: BriefRouteState;
   timeline: DbTimelineSelection | undefined;
   /** Base drift: the rendered anchors may land wrong on GitHub. */

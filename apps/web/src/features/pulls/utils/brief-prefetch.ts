@@ -2,12 +2,19 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import {
   buildDbBriefLayoutQueryOptions,
+  buildDbBriefQueryOptions,
   buildSessionQueryOptions,
 } from "../queries";
 import type { Span } from "./briefRouteState";
 
 /** How long a prefetched session counts as fresh to the next prefetch. */
 const PREFETCHED_SESSION_FRESH_MS = 30_000;
+
+/**
+ * How long a finished brief waits for its session and card sizes. The Brief
+ * renders without either, so a slow one never keeps a read brief off screen.
+ */
+export const SUPPORTING_READS_CAP_MS = 2_000;
 
 export function prefetchSession(
   queryClient: QueryClient,
@@ -39,4 +46,45 @@ export function prefetchBriefLayout(
   return queryClient.prefetchQuery(
     buildDbBriefLayoutQueryOptions(repoId, prNumber, span.base, span.head),
   );
+}
+
+export interface BriefReadsTarget {
+  repoId: string;
+  prNumber: number;
+  span: Span;
+}
+
+/** Settles when `reads` do, or after `capMs` if they have not by then. */
+async function settleWithin(
+  reads: Promise<unknown>,
+  capMs: number,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cap = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, capMs);
+  });
+  await Promise.race([reads, cap]);
+  clearTimeout(timer);
+}
+
+/**
+ * Starts the reads a Brief's first paint shows (the brief, its session and
+ * its stored card sizes). Settles once the brief has landed or failed and the
+ * other two have too, or have run past `SUPPORTING_READS_CAP_MS`. Never
+ * rejects: the Brief renders each failure its own way.
+ */
+export async function prefetchBriefReads(
+  queryClient: QueryClient,
+  { repoId, prNumber, span }: BriefReadsTarget,
+): Promise<void> {
+  const supportingReads = Promise.all([
+    prefetchSession(queryClient, repoId, prNumber, span),
+    prefetchBriefLayout(queryClient, repoId, prNumber, span),
+  ]);
+  await Promise.all([
+    queryClient.prefetchQuery(
+      buildDbBriefQueryOptions(repoId, prNumber, span.base, span.head),
+    ),
+    settleWithin(supportingReads, SUPPORTING_READS_CAP_MS),
+  ]);
 }

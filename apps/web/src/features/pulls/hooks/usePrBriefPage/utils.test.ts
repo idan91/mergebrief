@@ -1,10 +1,12 @@
 import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
 
+import type { BriefRouteState } from "../../utils/briefRouteState";
 import type {
   DbTimelinePoint,
   DbTimelineSelection,
 } from "../../utils/dbTimeline";
+import type { BriefHandOff, WaitingRouteState } from "./types";
 import {
   buildRevisionSpansKey,
   derivePostingDisabledReason,
@@ -14,6 +16,7 @@ import {
   findJumpRevision,
   parseRevisionSpansKey,
   readPinnedRev,
+  selectBriefHandOff,
   shouldPinRev,
 } from "./utils";
 
@@ -190,5 +193,75 @@ describe("derivePostingDisabledReason", () => {
 
   it("leaves posting on outside the demo", () => {
     expect(derivePostingDisabledReason(translate, false)).toBeUndefined();
+  });
+});
+
+describe("selectBriefHandOff", () => {
+  const page = { repoId: "424242", prNumber: 7 };
+  const wait: WaitingRouteState = {
+    kind: "waiting",
+    status: "running",
+    phase: "generating",
+    span: { base: "base-1", head: "head-2" },
+    waitReason: undefined,
+    parts: undefined,
+    startedAt: undefined,
+  };
+  const handOff: BriefHandOff = { ...page, wait };
+
+  function stubRender(head: string): BriefRouteState {
+    return { kind: "render", span: { base: "base-1", head } };
+  }
+
+  it("starts one for a wait", () => {
+    expect(selectBriefHandOff({ ...page, state: wait }, undefined)).toEqual(
+      handOff,
+    );
+  });
+
+  it("keeps the one it has while its wait stands", () => {
+    expect(selectBriefHandOff({ ...page, state: wait }, handOff)).toBe(handOff);
+  });
+
+  it("keeps it for the brief its wait named", () => {
+    const state = stubRender("head-2");
+
+    expect(selectBriefHandOff({ ...page, state }, handOff)).toBe(handOff);
+  });
+
+  it("keeps it for any brief of the pull request when its wait named no span", () => {
+    const spanless: BriefHandOff = {
+      ...page,
+      wait: { ...wait, span: undefined },
+    };
+    const state = stubRender("head-2");
+
+    expect(selectBriefHandOff({ ...page, state }, spanless)).toBe(spanless);
+  });
+
+  it("drops it for another revision's brief", () => {
+    const state = stubRender("head-1");
+
+    expect(selectBriefHandOff({ ...page, state }, handOff)).toBeUndefined();
+  });
+
+  it("drops it for another pull request's brief", () => {
+    const state = stubRender("head-2");
+
+    expect(
+      selectBriefHandOff({ ...page, prNumber: 8, state }, handOff),
+    ).toBeUndefined();
+  });
+
+  it("drops it when the wait ends without a brief", () => {
+    const state: BriefRouteState = { kind: "superseded" };
+
+    expect(selectBriefHandOff({ ...page, state }, handOff)).toBeUndefined();
+  });
+
+  it("starts none for a brief the page opens on", () => {
+    const state = stubRender("head-2");
+
+    expect(selectBriefHandOff({ ...page, state }, undefined)).toBeUndefined();
   });
 });
