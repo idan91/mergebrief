@@ -247,6 +247,44 @@ describe("generate task, trigger conditions", () => {
     expect(await countStartedRuns()).toBe(0);
   });
 
+  it("leaves an unlisted bot draft awaiting trigger, never held", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_1);
+    github.updatePullRequest(PR_REF, {
+      draft: true,
+      authorLogin: "renovate[bot]",
+      authorIsBot: true,
+    });
+
+    await makeTask({
+      github,
+      triggerConditions: makeInstanceConditions({ readyForReview: "on" }),
+    })(payload);
+
+    expect(await readRowStatus(pr, HEAD_1)).toBe(
+      GenerationStatuses.AWAITING_TRIGGER,
+    );
+    expect(await readUnmet(pr)).toBeUndefined();
+  });
+
+  it("holds a large draft in the normal pool without moving its job", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_1);
+    github.updatePullRequest(PR_REF, {
+      draft: true,
+      changedFiles: MULTI_CALL_FILES,
+    });
+    await harness.raw("update graphile_worker.jobs set locked_at = now()");
+
+    await makeTask({
+      github,
+      triggerConditions: makeInstanceConditions({ readyForReview: "on" }),
+    })(payload);
+
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
+    expect(await listJobTasks()).toEqual(["generate"]);
+  });
+
   it("reads the repo's conditions when a settings read clears in the run", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
