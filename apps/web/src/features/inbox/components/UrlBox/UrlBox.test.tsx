@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { RequestBounds } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +14,7 @@ import { renderInRouter } from "../../../../test/router";
 import { UrlBox } from ".";
 
 const fetchMock = vi.fn<typeof fetch>();
+const BRIEF_PATH = "/repos/$repoId/pulls/$prNumber";
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
@@ -80,6 +87,45 @@ describe("UrlBox", () => {
     expect((field as HTMLInputElement).readOnly).toBe(false);
     expect((field as HTMLInputElement).value).toBe("https://example.com/x");
     expect(document.activeElement).toBe(field);
+  });
+
+  it("an accepted URL holds the field busy until the brief page takes over", async () => {
+    let accept: (response: Response) => void = () => {};
+    fetchMock.mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        accept = resolve;
+      }),
+    );
+    const { router } = await renderInRouter(<UrlBox />, undefined, [
+      BRIEF_PATH,
+    ]);
+    const field = screen.getByRole("textbox", { name: "Pull request URL" });
+
+    fireEvent.change(field, {
+      target: { value: "https://github.com/o/r/pull/7" },
+    });
+    await act(async () => {
+      fireEvent.submit(field.closest("form")!);
+    });
+    expect((field as HTMLInputElement).readOnly).toBe(true);
+    expect(router.state.location.pathname).toBe("/");
+
+    await act(async () => {
+      accept(
+        new Response(JSON.stringify({ repoId: "424242", prNumber: 7 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    });
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/repos/424242/pulls/7");
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      screen.queryByRole("textbox", { name: "Pull request URL" }),
+    ).toBeNull();
   });
 
   it("ties a refusal to the field it is about", async () => {
