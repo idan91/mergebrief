@@ -3,9 +3,6 @@
 
 @layer components {
   .page {
-    --wait-inset: clamp(var(--space-5), 3vw, #{functions.to-rem(28px)});
-    --wait-bar-h: #{functions.to-rem(52px)};
-    --wait-measure: #{functions.to-rem(760px)};
     --wait-column: #{functions.to-rem(1440px)};
 
     inline-size: 100%;

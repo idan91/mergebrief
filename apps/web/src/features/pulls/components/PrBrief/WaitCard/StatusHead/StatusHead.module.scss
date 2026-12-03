@@ -6,10 +6,6 @@
     --status-heading-size: var(--font-size-7);
     --status-lead-h: #{functions.to-rem(32px)};
 
-    // Tracks --wait-measure in ../WaitCard.module.scss: the heading and the
-    // track under it share one measure.
-    --status-measure: #{functions.to-rem(760px)};
-
     display: grid;
     justify-items: start;
 
@@ -42,7 +38,7 @@
   }
 
   .heading {
-    max-inline-size: var(--status-measure);
+    max-inline-size: var(--wait-measure);
     color: var(--color-text-1);
     font-size: var(--status-heading-size);
     font-weight: 600;
