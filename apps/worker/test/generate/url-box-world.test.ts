@@ -5,14 +5,21 @@ import {
   createGenerationProjection,
   parseScopeContext,
 } from "persistence";
-import { GenerationStatuses } from "types/generations";
+import { GenerationStatuses, type GenerationStatus } from "types/generations";
 import { PrStates } from "types/pull-requests";
 import type { z } from "zod/v4";
-import type { Effort, GenerateRequest, Generator } from "generators";
+import {
+  GeneratorError,
+  GeneratorErrorKinds,
+  type Effort,
+  type GenerateRequest,
+  type Generator,
+} from "generators";
 import type { ContextProvider, ContextQuery } from "brief-core";
-import { CredentialKinds, FakeFailures } from "github/testing";
+import { CredentialKinds, FakeFailures, type FakeGitHub } from "github/testing";
 import {
   BASE,
+  captureLogger,
   ctx,
   harness,
   HEAD_1,
@@ -28,9 +35,79 @@ import {
   stubGenerator,
   trigger,
   VIEWER_TOKEN,
+  type StubGenerator,
 } from "./helpers";
 
 setUpHarness();
+
+/** A url-box PR with its pending row, and the job payload the enqueue door writes. */
+async function seedUrlBoxJob() {
+  const ownerCtx = parseScopeContext({ ownerUserId: 555 });
+  const grantId = await seedViewerGrant();
+  const pr = await createTenantRepository(
+    harness.handle,
+    ownerCtx,
+  ).pullRequests.upsert({
+    repoId: makeRepoId(7n),
+    prNumber: 7,
+    repoSlug: "acme/widget",
+    state: PrStates.OPEN,
+  });
+  await createGenerationProjection(harness.handle, ownerCtx).upsertPending(
+    makeTarget(pr, HEAD_1),
+  );
+  return {
+    owner_user_id: "555",
+    grant_id: String(grantId),
+    pull_request_id: String(pr.id),
+    head_sha: HEAD_1,
+  };
+}
+
+/** Every row of every table the app and the queue own, as JSON text. */
+async function readEveryStoredRow(): Promise<string> {
+  const tables = await harness.raw(
+    "select table_schema, table_name from information_schema.tables where table_type = 'BASE TABLE' and table_schema in ('public', 'graphile_worker')",
+  );
+  const rows: unknown[] = [];
+  for (const table of tables) {
+    const name = `"${String(table["table_schema"])}"."${String(table["table_name"])}"`;
+    rows.push(...(await harness.raw(`select * from ${name}`)));
+  }
+  return JSON.stringify(rows, (_key, value: unknown) =>
+    typeof value === "bigint" ? String(value) : value,
+  );
+}
+
+type UrlBoxRunArrangement = (
+  github: FakeGitHub,
+  generator: StubGenerator,
+) => void;
+
+const URL_BOX_RUN_OUTCOMES: [string, UrlBoxRunArrangement, GenerationStatus][] =
+  [
+    ["a run that succeeds", () => undefined, GenerationStatuses.SUCCEEDED],
+    [
+      "a PR read that fails transiently",
+      (github) => github.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR),
+      GenerationStatuses.FAILED,
+    ],
+    [
+      "a PR GitHub no longer finds",
+      (github) => github.failOn("fetchPullRequest", FakeFailures.NOT_FOUND),
+      GenerationStatuses.FAILED,
+    ],
+    [
+      "a model call that fails",
+      (_github, generator) => {
+        generator.failNextWith = new GeneratorError(
+          GeneratorErrorKinds.REFUSAL,
+          "declined",
+        );
+      },
+      GenerationStatuses.FAILED,
+    ],
+  ];
 
 describe("generate task, url-box world", () => {
   it("drains url-box jobs with owner scope and viewer reads, without Entries", async () => {
@@ -266,6 +343,28 @@ describe("generate task, url-box world", () => {
       head_sha: HEAD_2,
     });
   });
+
+  it.each(URL_BOX_RUN_OUTCOMES)(
+    "%s neither logs nor stores the viewer token",
+    async (_outcome, arrange, status) => {
+      const payload = await seedUrlBoxJob();
+      const github = makeGitHub(HEAD_1);
+      const generator = stubGenerator();
+      arrange(github, generator);
+      const { logger, readLines } = captureLogger({ LOG_LEVEL: "debug" });
+
+      await Promise.allSettled([
+        makeTask({ github, generator, log: logger })(payload),
+      ]);
+
+      const rows = await harness.raw("select status from generation");
+      expect(rows).toEqual([{ status }]);
+      const stored = await readEveryStoredRow();
+      expect(stored).not.toContain(VIEWER_TOKEN);
+      expect(readLines()).not.toHaveLength(0);
+      expect(JSON.stringify(readLines())).not.toContain(VIEWER_TOKEN);
+    },
+  );
 
   it("a url-box job cannot address an installation tenant's PR", async () => {
     // Installation world owns the row; a url-box payload naming its id must
