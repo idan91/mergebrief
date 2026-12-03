@@ -233,6 +233,11 @@ const READS_OPERATOR_TOKEN = `export function readToken(deps: { operatorToken?: 
 }
 `;
 
+const LOGS_ERR_FIELD = `export function report(log: { error(msg: string, fields: object): void }, error: Error): void {
+  log.error("failed", { err: error });
+}
+`;
+
 function emDashComment(name: string): string {
   return `// A comment carrying an em dash — right here.\nexport const ${name} = 1;\n`;
 }
@@ -277,6 +282,8 @@ const MATRIX_FILES = {
   "packages/brief-core/src/tenant/index.ts": NAMED_CONTROLLER,
   "apps/api/src/access/operator-token.ts": READS_OPERATOR_TOKEN,
   "apps/api/src/access/gate.ts": READS_OPERATOR_TOKEN,
+  "apps/worker/src/task/report.ts": LOGS_ERR_FIELD,
+  "apps/worker/src/boot-report.ts": LOGS_ERR_FIELD,
 };
 
 let matrix: LintResult | undefined;
@@ -489,6 +496,20 @@ describe("operator PAT reader", () => {
     expect(
       rulesFor(lintMatrix(), "apps/api/src/access/operator-token.ts"),
     ).toEqual([]);
+  });
+});
+
+describe("message-only job failure logs", () => {
+  it("reports an err field on a worker task log", () => {
+    expect(rulesFor(lintMatrix(), "apps/worker/src/task/report.ts")).toEqual([
+      "house/no-log-err-field@error",
+    ]);
+  });
+
+  it("passes an err field outside the task, where boot keeps the stack", () => {
+    expect(rulesFor(lintMatrix(), "apps/worker/src/boot-report.ts")).toEqual(
+      [],
+    );
   });
 });
 

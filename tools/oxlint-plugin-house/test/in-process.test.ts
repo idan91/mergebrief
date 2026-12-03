@@ -303,6 +303,12 @@ const CASES: readonly FixtureCase[] = [
       },
     ],
   },
+  {
+    rule: "no-log-err-field",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: [4, 5, 7, 8],
+  },
 ];
 
 for (const {
