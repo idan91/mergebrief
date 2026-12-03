@@ -3,7 +3,7 @@
    click on a diff line, so moving focus into the textarea is the expected
    next action, not a page-load focus steal. */
 import { useTranslation } from "react-i18next";
-import { useCallback, useEffect, useId } from "react";
+import { useCallback, useEffect, useEffectEvent, useId } from "react";
 
 import { Button, ButtonVariants } from "@web/components/Button";
 import { MarkdownTextarea } from "@web/components/MarkdownTextarea";
@@ -65,18 +65,21 @@ export function ComposerForm({
     }
     cancel();
   }, [cancel, discard, saving]);
+  const closeOnEscape = useEffectEvent((event: KeyboardEvent) => {
+    const ownEscape =
+      event.key === "Escape" && !isInsideMenuOrDialog(event.target);
+    const closesComposer = ownEscape && !saving;
+    if (closesComposer) {
+      cancelComposer();
+    }
+  });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const ownEscape =
-        event.key === "Escape" && !isInsideMenuOrDialog(event.target);
-      const closesComposer = ownEscape && !saving;
-      if (closesComposer) {
-        cancelComposer();
-      }
+      closeOnEscape(event);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cancelComposer, saving]);
+  }, []);
 
   const lineCount = isFileCommentAnchor(anchor)
     ? undefined
