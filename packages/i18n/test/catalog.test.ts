@@ -45,10 +45,21 @@ const CODE_NAMESPACE_NAMES = new Set(
   CODE_NAMESPACES.map((entry) => entry.namespace),
 );
 
+const CAPITALISED_BRIEF = /\bBrief/g;
+const SENTENCE_START = /(?:^|[.!?]\s+)$/;
+
 function localeFiles(): string[] {
   return readdirSync(LOCALES_DIR)
     .filter((name) => name.endsWith(".json"))
     .toSorted();
+}
+
+/** `\b` already passes the product name, MergeBrief. */
+function hasMidSentenceBrief(value: string): boolean {
+  const starts = [...value.matchAll(CAPITALISED_BRIEF)].map(
+    (match) => match.index,
+  );
+  return starts.some((start) => !SENTENCE_START.test(value.slice(0, start)));
 }
 
 function parseLocale(file: string): object {
@@ -111,6 +122,14 @@ describe("hard-fail catalog gates", () => {
       flat[key]?.includes("\u2014"),
     );
     expect(dashed).toEqual([]);
+  });
+
+  it("writes the artifact noun lowercase mid-sentence", () => {
+    const flat = flattenCatalog(parseLocale("en.json"));
+    const capitalised = Object.keys(flat).filter((key) =>
+      hasMidSentenceBrief(flat[key] ?? ""),
+    );
+    expect(capitalised).toEqual([]);
   });
 
   it("gives every _inline variant its standalone base key", () => {
