@@ -475,6 +475,80 @@ module.exports = {
       to: { path: ".*", pathNot: "^packages/(contract|types)/" },
     },
     {
+      name: "api-error-bodies-built-only-by-on-error",
+      comment:
+        "A route or middleware throws and never builds an error body: only the two onError handlers, the root's and the product router's, import the one body producer. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: {
+        path: "^apps/api/",
+        pathNot: [
+          "^apps/api/src/(shared-errors/on-error|product-operations/product-router)\\.ts$",
+          "\\.test\\.ts$",
+        ],
+      },
+      to: {
+        path: "^apps/api/src/error-response\\.ts$",
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
+      name: "api-constructs-no-octokit",
+      comment:
+        "Every user-token GitHub call rides an injected binding: nothing in apps/api imports octokit. The webhook test signs its payloads with @octokit/webhooks-methods, which builds no client. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: { path: "^apps/api/" },
+      to: {
+        path: "(^|node_modules/)(octokit|@octokit/[^/]+)(/|$)",
+        pathNot: "node_modules/@octokit/webhooks-methods/",
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
+      name: "api-span-thread-loads-only-pr-span",
+      comment:
+        "The span thread starts with no flags and no environment: of the workspace it loads only brief-core/pr-span and its own folder at runtime. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: {
+        path: "^apps/api/src/routes/repos/pr/reads/logic/span-thread/",
+        pathNot: "\\.test\\.ts$",
+      },
+      to: {
+        path: "^(apps|packages|tools)/",
+        pathNot: [
+          "^apps/api/src/routes/repos/pr/reads/logic/span-thread/",
+          "^packages/brief-core/src/diff/pr-span/",
+        ],
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
+      name: "api-controllers-import-no-hono",
+      comment:
+        "A controller is Hono-free: it returns a Result for the handler to judge, type-only imports included.",
+      severity: "error",
+      from: { path: "^apps/api/src/.+/controller\\.ts$" },
+      to: { path: "(^|node_modules/)hono(/|$)" },
+    },
+    {
+      name: "api-controller-deps-never-take-app-deps",
+      comment:
+        "A domain's controller deps are narrow slices: its types.ts and controller.ts never import the module that declares AppDeps, type-only imports included.",
+      severity: "error",
+      from: { path: "^apps/api/src/routes/.+/(types|controller)\\.ts$" },
+      to: { path: "^apps/api/src/(routes/)?index\\.ts$" },
+    },
+    {
+      name: "api-repo-gate-mounted-only-by-repos-router",
+      comment:
+        "One gate per request: only the repos router imports the gate factory, so a route under a repo inherits it and never mounts its own.",
+      severity: "error",
+      from: {
+        path: "^apps/api/",
+        pathNot: ["^apps/api/src/routes/repos/index\\.ts$", "\\.test\\.ts$"],
+      },
+      to: { path: "^apps/api/src/access/index\\.ts$" },
+    },
+    {
       name: "no-app-imports-another-app",
       comment: "Apps talk over HTTP or the job queue, never by import.",
       severity: "error",
