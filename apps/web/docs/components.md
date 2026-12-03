@@ -34,7 +34,7 @@ One readiness mark sits beside them, read by the browser suite and by no runtime
 - A default prop value is a stable reference. Primitives inline; an object or array default is a module-level const, never a fresh `[]` or `{}` in the signature. A literal default is a new identity on every parent render, so every consumer of that prop re-renders and any memo keyed on it is dead.
 - No `render`-prefixed function outside test files; a `renderX` helper is a sub-component.
 - An effect syncs React with something outside it. It is idempotent, its dependency list is real, and derived state never lives in one.
-- **A latest-value ref is written at commit, never during render.** `useCommittedRef` (layout phase) for a value a frame, timer or async settle reads after the commit. `useLatestRef` (after paint) for a value a later passive effect or a handler reads. `useEffectEvent` for a command an effect fires with the latest props.
+- **A latest-value ref is written at commit, never during render.** `useCommittedRef` (layout phase) when a reader can run before passive effects do: a frame, a timer, an async settle, a child's effect, or a handler reading a value a refetch or a transition can change. `useLatestRef` (after paint) when every reader runs after that: a passive effect declared after it, or a handler reading a value only the user's own input changes. `useEffectEvent` for a command an effect fires with the latest props.
 
 ## State
 
