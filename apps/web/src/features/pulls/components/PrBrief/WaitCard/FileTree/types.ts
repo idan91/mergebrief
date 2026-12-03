@@ -5,6 +5,11 @@ export interface TreeRowStyle extends CSSProperties {
   "--tree-depth": number;
 }
 
+/** A folded prefix's style: the characters of it the row always shows. */
+export interface TreePrefixStyle extends CSSProperties {
+  "--prefix-floor": number;
+}
+
 /** The block-axis edges of a box in the viewport, as a `DOMRect` carries them. */
 export interface BlockEdges {
   readonly top: number;

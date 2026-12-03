@@ -3,8 +3,8 @@ import { formatDisplayPath } from "brief-core/hidden-chars";
 
 import { LocSign, LocSigns } from "@web/components/LocSign";
 import type { ChangedFile } from "../../changed-files/types";
-import type { TreeRowStyle } from "../types";
-import { measureRevealShift } from "../utils";
+import type { TreePrefixStyle, TreeRowStyle } from "../types";
+import { measurePrefixFloor, measureRevealShift } from "../utils";
 import treeStyles from "../FileTree.module.scss";
 import styles from "./TreeFile.module.scss";
 
@@ -33,6 +33,9 @@ export const TreeFile = memo(function TreeFile({
   const folded = formatDisplayPath(prefix);
   const name = formatDisplayPath(file.name);
   const style: TreeRowStyle = { "--tree-depth": depth };
+  const prefixStyle: TreePrefixStyle = {
+    "--prefix-floor": measurePrefixFloor(folded),
+  };
   const ariaCurrent = isCurrent ? "true" : undefined;
   const handlePick = () => {
     onPick(file.path);
@@ -63,7 +66,9 @@ export const TreeFile = memo(function TreeFile({
         type="button"
       >
         <span className={styles["path"]}>
-          <span className={styles["prefix"]}>{folded}</span>
+          <span className={styles["prefix"]} style={prefixStyle}>
+            {folded}
+          </span>
           <span className={styles["name"]}>{name}</span>
         </span>
         <span className={styles["counts"]}>

@@ -255,11 +255,24 @@ describe("FileTree files", () => {
     const prefix = within(row).getByText("Kbd/");
     const name = within(row).getByText("index.tsx");
 
-    expect(resolveInheritedDeclaration(prefix, rules, "flex")).toBe("0 1 auto");
+    expect(resolveInheritedDeclaration(prefix, rules, "flex")).toBe(
+      "0 1000 auto",
+    );
     expect(resolveInheritedDeclaration(prefix, rules, "text-overflow")).toBe(
       "ellipsis",
     );
-    expect(resolveInheritedDeclaration(name, rules, "flex")).toBe("0 0 auto");
+    expect(resolveInheritedDeclaration(name, rules, "flex")).toBe("0 1 auto");
+  });
+
+  it("never squeezes the folded folders under their first characters", () => {
+    const rules = compileTreeRules();
+    render(makeTree());
+    const prefix = within(getRow(/index\.tsx/)).getByText("Kbd/");
+
+    expect(prefix.style.getPropertyValue("--prefix-floor")).toBe("4");
+    expect(resolveInheritedDeclaration(prefix, rules, "min-inline-size")).toBe(
+      "calc(var(--prefix-floor) * 1ch)",
+    );
   });
 });
 
