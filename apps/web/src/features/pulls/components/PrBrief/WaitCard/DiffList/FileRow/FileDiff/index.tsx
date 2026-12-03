@@ -48,7 +48,10 @@ export function FileDiff({ file, colour }: FileDiffProps) {
   const style: FileDiffStyle = { "--file-diff-rows": file.rows.length };
 
   return (
-    <div className={styles["scroller"]} style={style}>
+    // Chromium makes a scroller with no focusable child a Tab stop while it
+    // overflows. A diff not yet painted reads as overflowing, takes focus, then
+    // paints, stops overflowing and drops that focus to the body.
+    <div className={styles["scroller"]} style={style} tabIndex={-1}>
       <table className={styles["table"]}>
         <ScreenReaderOnly as="caption">{caption}</ScreenReaderOnly>
         <ScreenReaderOnly as="thead">

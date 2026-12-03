@@ -157,6 +157,15 @@ describe("DiffList", () => {
     expect(screen.getAllByRole("table")).toHaveLength(1);
   });
 
+  it("keeps a diff's own scroller out of the tab order", () => {
+    renderList(SMALL_DIFF);
+
+    const scrollers = screen
+      .getAllByRole("table")
+      .map((table) => table.parentElement?.getAttribute("tabindex"));
+    expect(scrollers).toEqual(["-1", "-1"]);
+  });
+
   it("captions each diff with its file", () => {
     renderList(SMALL_DIFF);
 
