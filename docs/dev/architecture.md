@@ -17,7 +17,7 @@ The two GitHub identities: the App's installation token (reads diffs, posts the 
 ## Package layers
 
 `apps/` holds members that run as their own process or ship as their own
-binary. `packages/` holds code apps share. `tools/` holds repo-local scripts
+binary or site. `packages/` holds code apps share. `tools/` holds repo-local scripts
 that are never deployed and never imported by app or package source.
 
 | Member                  | Owns                                                                                                                                 |
@@ -35,6 +35,7 @@ that are never deployed and never imported by app or package source.
 | `apps/worker`           | The generate task and its takeover, the Entry comment lifecycle, the sweeps.                                                         |
 | `apps/web`              | The Brief page, Home and Inbox, the SSR server with the API proxy.                                                                   |
 | `apps/cli`              | Profiles, commands, the version nag.                                                                                                 |
+| `apps/docs-site`        | The documentation site: the public `docs/` pages built with VitePress.                                                               |
 | `tools/*`               | `release` (tags, version stamps, `version.json`), `categorizer` (the eval harness), `baselines`, `ingest-briefs`, `oxlint-plugin-house`. |
 
 Import edges, from the bottom up:
@@ -43,7 +44,7 @@ Import edges, from the bottom up:
 - `logging`, `i18n` and `generators` import only `types`.
 - `contract` imports only `types`: `apps/web` reaches it through an isomorphic
   module, so a `persistence` import would pull drizzle into the browser bundle.
-- `brief-core` sits on `generators` and `types`; `persistence` on `brief-core`,
+- `brief-core` sits on `contract`, `generators` and `types`; `persistence` on `brief-core`,
   `logging` and `types`; `github` on `brief-core`, `logging`, `persistence` and
   `types`; `repo-config` on `brief-core`, `generators` and `types`.
 - No app imports another app, tests included; apps talk over HTTP or the job
@@ -172,9 +173,10 @@ else.
 
 ## Stored documents
 
-Nine columns hold a JSON document: each artifact body (`brief`, `delta`,
+Ten columns hold a JSON document: each artifact body (`brief`, `delta`,
 `revision_narrative`, `comparison_marks`, `chunk_layout`, `generation_part`),
-`hunk_span.spans`, and `repo_config` on `brief` and `generation`. They are `text`,
+`hunk_span.spans`, `repo_config` on `brief` and `generation`, and
+`generation.unmet_conditions`. They are `text`,
 not `jsonb`.
 
 Each document is written as a unit and read whole, no query reads inside one, and
