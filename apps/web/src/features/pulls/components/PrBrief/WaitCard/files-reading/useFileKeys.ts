@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
 
-import { useLatestRef } from "@web/hooks/useLatestRef";
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { isInsideMenuOrDialog } from "@web/utils/overlay-target";
 import { isSuppressedSingleKey } from "@web/utils/single-key-shortcuts";
 import { isTypingTarget } from "@web/utils/typingTarget";
@@ -39,7 +39,7 @@ function isPageKey(event: KeyboardEvent): boolean {
  * is left alone.
  */
 export function useFileKeys(input: FileKeysInput): void {
-  const inputRef = useLatestRef(input);
+  const inputRef = useCommittedRef(input);
 
   useEffect(() => {
     function pressKey(event: KeyboardEvent): void {

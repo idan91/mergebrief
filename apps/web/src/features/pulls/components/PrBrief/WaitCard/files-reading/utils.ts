@@ -107,10 +107,15 @@ export function stepFile(
   return files[index + step]?.path;
 }
 
-/** The page scrolls no further down, within a pixel of rounding. */
+/** A fractional scroll offset rounds within this much of the page's end. */
+const PAGE_END_SLACK_PX = 1;
+
+/** The page scrolls no further down. */
 export function isPageAtEnd(): boolean {
   const page = document.documentElement;
-  return window.innerHeight + window.scrollY >= page.scrollHeight - 1;
+  return (
+    window.innerHeight + window.scrollY >= page.scrollHeight - PAGE_END_SLACK_PX
+  );
 }
 
 /** Where the pinned track bar ends in the viewport; the top when no bar is drawn. */
