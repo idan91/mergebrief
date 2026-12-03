@@ -1,0 +1,102 @@
+@use "mixins";
+
+@layer components {
+  .step {
+    position: relative;
+    display: grid;
+
+    // A phone's narrow step would otherwise clip its label.
+    min-inline-size: min-content;
+    flex: 1 1 0;
+    gap: var(--space-3);
+  }
+
+  .rail {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .segment {
+    position: relative;
+    overflow: hidden;
+    block-size: 4px;
+    flex: 1 1 0;
+    border-radius: var(--radius-xs);
+    background: var(--color-line-strong);
+
+    @include mixins.forced-fill(GrayText);
+
+    &::before {
+      position: absolute;
+      inset: 0;
+      background: var(--color-accent);
+      content: "";
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform var(--motion-slow) var(--ease-out);
+
+      @include mixins.forced-fill;
+    }
+
+    &[data-state="done"]::before {
+      transform: scaleX(1);
+    }
+
+    // The run reports phases and parts, never a fraction, so the active
+    // segment sweeps instead of filling: work shown, no progress claimed.
+    &[data-state="active"]::after {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      inline-size: 45%;
+      background: linear-gradient(
+        90deg,
+        transparent,
+        var(--color-text-2),
+        transparent
+      );
+      content: "";
+      animation: sweep var(--motion-read) linear infinite;
+
+      @include mixins.forced-fill(Highlight);
+
+      @media (prefers-reduced-motion: reduce) {
+        inline-size: 100%;
+        background: var(--color-text-3);
+        animation: none;
+
+        @include mixins.forced-fill(Highlight);
+      }
+    }
+  }
+
+  @keyframes sweep {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(225%);
+    }
+  }
+
+  .label {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    color: var(--color-text-3);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-compact);
+    white-space: nowrap;
+    transition: color var(--motion-fast) var(--ease-out);
+
+    [data-state="done"] > & {
+      color: var(--color-text-2);
+    }
+
+    [data-state="active"] > & {
+      color: var(--color-text-1);
+      font-weight: 500;
+    }
+  }
+}
