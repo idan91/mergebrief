@@ -1,7 +1,8 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import type { FileTreeNode } from "../changed-files/types";
 import { TreeBranch } from "./TreeBranch";
+import { measureRevealShift } from "./utils";
 import styles from "./FileTree.module.scss";
 
 export interface FileTreeProps {
@@ -13,6 +14,8 @@ export interface FileTreeProps {
   onToggleFolder: (path: string) => void;
   onPickFile: (path: string) => void;
 }
+
+const CURRENT_ROW = '[aria-current="true"]';
 
 /**
  * A pull request's changed files as folders: a folder closes, a file is
@@ -28,6 +31,20 @@ export function FileTree({
 }: FileTreeProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
 
+  // Keyed on the current file alone: a row that mounts because its folder
+  // reopened is the reader's own move, and must not scroll the tree.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    const row = scroller?.querySelector(CURRENT_ROW) ?? null;
+    if (scroller === null || row === null) {
+      return;
+    }
+    scroller.scrollTop += measureRevealShift(
+      row.getBoundingClientRect(),
+      scroller.getBoundingClientRect(),
+    );
+  }, [current]);
+
   return (
     <div
       className={styles["scroller"]}
@@ -41,7 +58,6 @@ export function FileTree({
         nodes={nodes}
         onPickFile={onPickFile}
         onToggleFolder={onToggleFolder}
-        scrollerRef={scrollerRef}
       />
     </div>
   );

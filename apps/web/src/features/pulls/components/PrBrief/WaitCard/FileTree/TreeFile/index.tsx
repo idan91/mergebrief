@@ -1,10 +1,10 @@
-import { memo, useEffect, useRef, type RefObject } from "react";
+import { memo } from "react";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 
 import { LocSign, LocSigns } from "@web/components/LocSign";
 import type { ChangedFile } from "../../changed-files/types";
 import type { TreePrefixStyle, TreeRowStyle } from "../types";
-import { measurePrefixFloor, measureRevealShift } from "../utils";
+import { measurePrefixFloor } from "../utils";
 import treeStyles from "../FileTree.module.scss";
 import styles from "./TreeFile.module.scss";
 
@@ -15,11 +15,9 @@ export interface TreeFileProps {
   depth: number;
   isCurrent: boolean;
   onPick: (path: string) => void;
-  /** The tree's own scroller: the one box this row moves to stay in view. */
-  scrollerRef: RefObject<HTMLElement | null>;
 }
 
-/** A file row that picks the file, and scrolls the tree to itself when it becomes the current one. */
+/** A file row that picks the file. */
 // Memoized so a move of the current file re-renders its two rows, not the whole tree.
 export const TreeFile = memo(function TreeFile({
   file,
@@ -27,9 +25,7 @@ export const TreeFile = memo(function TreeFile({
   depth,
   isCurrent,
   onPick,
-  scrollerRef,
 }: TreeFileProps) {
-  const rowRef = useRef<HTMLButtonElement>(null);
   const folded = formatDisplayPath(prefix);
   const name = formatDisplayPath(file.name);
   const style: TreeRowStyle = { "--tree-depth": depth };
@@ -41,18 +37,6 @@ export const TreeFile = memo(function TreeFile({
     onPick(file.path);
   };
 
-  useEffect(() => {
-    const row = rowRef.current;
-    const scroller = scrollerRef.current;
-    if (!isCurrent || row === null || scroller === null) {
-      return;
-    }
-    scroller.scrollTop += measureRevealShift(
-      row.getBoundingClientRect(),
-      scroller.getBoundingClientRect(),
-    );
-  }, [isCurrent, scrollerRef]);
-
   return (
     <li>
       {/* oxlint-disable-next-line house/no-raw-button -- a dense 28px one-line tree row indented by depth; RowButton's full shape is a 44px bordered card that wraps and its slim shape carries an edge bar */}
@@ -61,7 +45,6 @@ export const TreeFile = memo(function TreeFile({
         className={treeStyles["row"]}
         data-variant="file"
         onClick={handlePick}
-        ref={rowRef}
         style={style}
         type="button"
       >

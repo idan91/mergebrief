@@ -35,6 +35,16 @@
     cursor: pointer;
     transition: background-color var(--motion-fast) var(--ease-out);
 
+    // Past TreeFolder's caret box and the row's gap, so a file sits under its
+    // folder's name. Above the hover rule: the two match in specificity, and
+    // the later one inks the row.
+    &[data-variant="file"] {
+      padding-inline-start: calc(
+        var(--tree-inset) + var(--space-4) + var(--space-3)
+      );
+      color: var(--color-text-soft);
+    }
+
     @include mixins.hover {
       &:hover {
         background: var(--color-surface-2);
@@ -50,14 +60,6 @@
     @include mixins.focus-visible {
       outline-offset: -2px;
     }
-  }
-
-  // Past TreeFolder's caret box and the row's gap, so a file sits under its folder's name.
-  .row[data-variant="file"] {
-    padding-inline-start: calc(
-      var(--tree-inset) + var(--space-4) + var(--space-3)
-    );
-    color: var(--color-text-soft);
   }
 
   // The current file follows the reader's scroll; a fill that eased in would trail it.

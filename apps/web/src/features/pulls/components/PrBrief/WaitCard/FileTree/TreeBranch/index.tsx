@@ -1,5 +1,3 @@
-import type { RefObject } from "react";
-
 import {
   FileTreeNodeKinds,
   type FileTreeNode,
@@ -16,8 +14,6 @@ export interface TreeBranchProps {
   closedFolders: ReadonlySet<string>;
   onToggleFolder: (path: string) => void;
   onPickFile: (path: string) => void;
-  /** The tree's own scroller, which a row that becomes current scrolls. */
-  scrollerRef: RefObject<HTMLElement | null>;
 }
 
 /** One level of the tree: its folders and files, each open folder holding the next level. */
@@ -28,7 +24,6 @@ export function TreeBranch({
   closedFolders,
   onToggleFolder,
   onPickFile,
-  scrollerRef,
 }: TreeBranchProps) {
   const childDepth = depth + 1;
 
@@ -44,7 +39,6 @@ export function TreeBranch({
               key={node.file.path}
               onPick={onPickFile}
               prefix={node.prefix}
-              scrollerRef={scrollerRef}
             />
           );
         }
@@ -66,7 +60,6 @@ export function TreeBranch({
                 nodes={node.children}
                 onPickFile={onPickFile}
                 onToggleFolder={onToggleFolder}
-                scrollerRef={scrollerRef}
               />
             ) : null}
           </TreeFolder>

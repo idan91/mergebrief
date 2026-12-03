@@ -24,6 +24,7 @@ import { buildFileTree, readSharedRoot } from "../changed-files/tree";
 import type { FileTreeNode } from "../changed-files/types";
 import fileStyles from "./TreeFile/TreeFile.module.scss";
 import treeStyles from "./FileTree.module.scss";
+import type { BlockEdges } from "./types";
 import { FileTree, type FileTreeProps } from ".";
 
 const { rendersByText } = vi.hoisted(() => ({
@@ -106,11 +107,6 @@ function compileTreeRules() {
       fileStyles,
     ),
   ];
-}
-
-interface BlockEdges {
-  top: number;
-  bottom: number;
 }
 
 const SCROLLER_EDGES: BlockEdges = { top: 100, bottom: 300 };
@@ -276,6 +272,21 @@ describe("FileTree files", () => {
   });
 });
 
+describe("FileTree row ink", () => {
+  it("lets a hovered file row take the hover ink over its own", () => {
+    const inked = compileTreeRules()
+      .filter((rule) => rule.declarations.has("color"))
+      .map((rule) => rule.selectors.join(", "));
+    const fileInk = inked.findIndex((selector) =>
+      selector.includes("data-variant"),
+    );
+    const hoverInk = inked.findIndex((selector) => selector.includes(":hover"));
+
+    expect(fileInk).toBeGreaterThan(-1);
+    expect(hoverInk).toBeGreaterThan(fileInk);
+  });
+});
+
 describe("FileTree following the reader", () => {
   it("scrolls its own scroller to a current row past its edge", () => {
     const { rerender } = render(makeTree({ current: MAIN }));
@@ -293,6 +304,27 @@ describe("FileTree following the reader", () => {
     rerender(makeTree({ current: MAIN, closedFolders: new Set(["lib"]) }));
 
     expect(screen.getByTestId("file-tree").scrollTop).toBe(0);
+  });
+
+  it("stays put when the folder holding the current file reopens", () => {
+    const { rerender } = render(
+      makeTree({ current: MAIN, closedFolders: new Set(["app"]) }),
+    );
+    stubRowEdges({ top: 320, bottom: 348 });
+
+    rerender(makeTree({ current: MAIN }));
+
+    expect(getRow(/main\.ts/).getAttribute("aria-current")).toBe("true");
+    expect(screen.getByTestId("file-tree").scrollTop).toBe(0);
+  });
+
+  it("scrolls to the current row it opens on", () => {
+    const edges = stubRowEdges({ top: 320, bottom: 348 });
+
+    render(makeTree({ current: UTIL }));
+
+    expect(edges).toHaveBeenCalled();
+    expect(screen.getByTestId("file-tree").scrollTop).toBe(48);
   });
 
   it("re-renders only the rows a change of current file touches", () => {

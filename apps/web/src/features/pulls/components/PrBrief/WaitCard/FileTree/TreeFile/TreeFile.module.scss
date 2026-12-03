@@ -7,8 +7,6 @@
     white-space: nowrap;
   }
 
-  // The folded folders give way first, down to their first characters: a
-  // one-letter stub reads as part of the name. The name gives way after that.
   .prefix {
     overflow: hidden;
     min-inline-size: calc(var(--prefix-floor) * 1ch);
