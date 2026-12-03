@@ -260,6 +260,18 @@ const CASES: readonly FixtureCase[] = [
     lines: [7, 11, 15, 19, 23],
   },
   {
+    rule: "no-zod-optional",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: readMarkedLines("no-zod-optional", "bad.ts"),
+  },
+  {
+    rule: "no-query-options-return-type",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: [3, 7, 10],
+  },
+  {
     rule: "no-toggled-module-class",
     bad: "bad.tsx",
     good: "good.tsx",

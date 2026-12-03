@@ -226,6 +226,7 @@ const SHOUT_CASE_COPY = `export const FALLBACK = "suggested change";\n`;
 const SHOUT_CASE_KEY_COPY = `export const labels = { OPEN: "Open pull request" };\n`;
 const SHOUT_CASE_CATALOG_KEY = `export const FALLBACK_KEY = "conversation.digestCodeOnly";\n`;
 
+const LOOSE_OPTIONAL_FIELD = `import { z } from "zod/v4";\n\nexport const memberSchema = z.object({ title: z.string().optional() });\n`;
 const DATA_ATTRIBUTE_QUERY = `export function findLine(table: HTMLElement): Element | null {\n  return table.querySelector("[data-line-number]");\n}\n`;
 
 function emDashComment(name: string): string {
@@ -261,6 +262,8 @@ const MATRIX_FILES = {
   "apps/web/src/features/brief/utils/fallback.ts": SHOUT_CASE_COPY,
   "apps/web/src/features/brief/utils/labels.ts": SHOUT_CASE_KEY_COPY,
   "apps/web/src/features/brief/utils/keys.ts": SHOUT_CASE_CATALOG_KEY,
+  "apps/web/src/features/stack/schemas.ts": LOOSE_OPTIONAL_FIELD,
+  "apps/web/src/features/stack/queries.ts": LOOSE_OPTIONAL_FIELD,
   "apps/web/src/features/stack/find.ts": DATA_ATTRIBUTE_QUERY,
   "apps/web/src/features/stack/find.test.ts": DATA_ATTRIBUTE_QUERY,
   "packages/brief-core/src/fallback.ts": SHOUT_CASE_COPY,
@@ -393,6 +396,20 @@ describe("copy behind SHOUT_CASE names", () => {
     ).toEqual([]);
     expect(
       rulesFor(lintMatrix(), "packages/brief-core/src/fallback.ts"),
+    ).toEqual([]);
+  });
+});
+
+describe("web schema optional fields", () => {
+  it("reports a loose optional field in a web schemas.ts", () => {
+    expect(
+      rulesFor(lintMatrix(), "apps/web/src/features/stack/schemas.ts"),
+    ).toEqual(["house/no-zod-optional@error"]);
+  });
+
+  it("leaves a one-off guard beside its operation alone", () => {
+    expect(
+      rulesFor(lintMatrix(), "apps/web/src/features/stack/queries.ts"),
     ).toEqual([]);
   });
 });
