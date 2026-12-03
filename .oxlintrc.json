@@ -112,6 +112,9 @@
     "house/support-file-name": "error",
     // `z.enum` reads the vocabulary's map, never a literal list.
     "house/no-literal-z-enum": "error",
+    // A declared local names what it holds. Parameters are out of scope:
+    // Hono's `c` and sort comparators are the idiom there.
+    "house/no-one-letter-local": "error",
     // Named exports only; the framework-required default exports are carved
     // out per-path in the overrides.
     "import/no-default-export": "error",
@@ -679,6 +682,25 @@
       ],
       "rules": {
         "house/no-literal-z-enum": "off"
+      }
+    },
+    {
+      // Tests still carry one-letter locals; they are cleaned on their own
+      // ticket. The validator, the range checks it runs and the diff parsers
+      // are generation surface, changed only with an eval run, and the eval
+      // pair cases are eval data.
+      "files": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/test/**",
+        "apps/web/e2e/**",
+        "packages/brief-core/src/generation/validate.ts",
+        "packages/brief-core/src/generation/loc.ts",
+        "packages/brief-core/src/diff/**",
+        "tools/categorizer/eval/pair-cases/**"
+      ],
+      "rules": {
+        "house/no-one-letter-local": "off"
       }
     }
   ]

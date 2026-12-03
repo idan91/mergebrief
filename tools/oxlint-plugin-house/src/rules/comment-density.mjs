@@ -46,8 +46,12 @@ export const commentDensity = {
         const commented = new Set();
 
         for (const comment of context.sourceCode.getAllComments()) {
-          for (let n = comment.loc.start.line; n <= comment.loc.end.line; n++) {
-            commented.add(n);
+          for (
+            let line = comment.loc.start.line;
+            line <= comment.loc.end.line;
+            line++
+          ) {
+            commented.add(line);
           }
         }
 

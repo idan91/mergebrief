@@ -210,8 +210,10 @@ function renderLines(
       // Characterization: without a comparison the pass counts ARE the
       // result, render every property instead of one summary line.
       lines.push(`  no baseline for this generator — characterization scores:`);
-      for (const p of entry.properties) {
-        lines.push(`  ${p.passes}/${p.runs}  ${p.id} — ${p.description}`);
+      for (const property of entry.properties) {
+        lines.push(
+          `  ${property.passes}/${property.runs}  ${property.id} — ${property.description}`,
+        );
       }
     } else if (unbaselined.length > 0) {
       // A partially-baselined case must never read as clean: a property added
@@ -221,11 +223,13 @@ function renderLines(
           `no baseline entry (${unbaselined.map((p) => p.id).join(", ")}) — run eval --rebaseline`,
       );
     }
-    for (const p of loud) {
+    for (const property of loud) {
       lines.push(
-        `  ${p.verdict.toUpperCase()}  ${p.id} — ${p.passes}/${p.runs}` +
-          (p.baselinePasses === null ? "" : ` (baseline ${p.baselinePasses})`) +
-          ` — ${p.description}`,
+        `  ${property.verdict.toUpperCase()}  ${property.id} — ${property.passes}/${property.runs}` +
+          (property.baselinePasses === null
+            ? ""
+            : ` (baseline ${property.baselinePasses})`) +
+          ` — ${property.description}`,
       );
     }
     for (const note of entry.notes) {

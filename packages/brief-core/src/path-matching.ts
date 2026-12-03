@@ -79,9 +79,9 @@ function consumeLiteral(
   char: string,
 ): boolean[] {
   const next = Array.from({ length: filePath.length + 1 }, () => false);
-  for (let j = 0; j < filePath.length; j++) {
-    if (reachable[j] === true && filePath[j] === char) {
-      next[j + 1] = true;
+  for (let position = 0; position < filePath.length; position++) {
+    if (reachable[position] === true && filePath[position] === char) {
+      next[position + 1] = true;
     }
   }
   return next;
@@ -93,9 +93,9 @@ function consumeQuestionMark(
   filePath: string,
 ): boolean[] {
   const next = Array.from({ length: filePath.length + 1 }, () => false);
-  for (let j = 0; j < filePath.length; j++) {
-    if (reachable[j] === true && filePath[j] !== "/") {
-      next[j + 1] = true;
+  for (let position = 0; position < filePath.length; position++) {
+    if (reachable[position] === true && filePath[position] !== "/") {
+      next[position + 1] = true;
     }
   }
   return next;
@@ -103,7 +103,7 @@ function consumeQuestionMark(
 
 /**
  * Positions reachable after `*` consumes any run (incl. empty) that stays
- * inside one segment. Linear recurrence: a run may end at j when one started
+ * inside one segment. Linear recurrence: a run may end at a position when one started
  * somewhere reachable and no separator intervened; a naive inner scan is
  * quadratic here.
  */
@@ -113,11 +113,12 @@ function consumeStar(
 ): boolean[] {
   const next = Array.from({ length: filePath.length + 1 }, () => false);
   let active = false;
-  for (let j = 0; j <= filePath.length; j++) {
+  for (let position = 0; position <= filePath.length; position++) {
     active =
-      (active && j > 0 && filePath[j - 1] !== "/") || reachable[j] === true;
+      (active && position > 0 && filePath[position - 1] !== "/") ||
+      reachable[position] === true;
     if (active) {
-      next[j] = true;
+      next[position] = true;
     }
   }
   return next;
@@ -130,10 +131,10 @@ function consumeGlobstar(
 ): boolean[] {
   const next = Array.from({ length: filePath.length + 1 }, () => false);
   let seen = false;
-  for (let j = 0; j <= filePath.length; j++) {
-    seen = seen || reachable[j] === true;
+  for (let position = 0; position <= filePath.length; position++) {
+    seen = seen || reachable[position] === true;
     if (seen) {
-      next[j] = true;
+      next[position] = true;
     }
   }
   return next;
@@ -148,14 +149,14 @@ function consumeGlobstarSlash(
 ): boolean[] {
   const next = Array.from({ length: filePath.length + 1 }, () => false);
   let seenBefore = false;
-  for (let j = 0; j <= filePath.length; j++) {
-    if (reachable[j] === true) {
-      next[j] = true;
+  for (let position = 0; position <= filePath.length; position++) {
+    if (reachable[position] === true) {
+      next[position] = true;
     }
-    if (seenBefore && j > 0 && filePath[j - 1] === "/") {
-      next[j] = true;
+    if (seenBefore && position > 0 && filePath[position - 1] === "/") {
+      next[position] = true;
     }
-    seenBefore = seenBefore || reachable[j] === true;
+    seenBefore = seenBefore || reachable[position] === true;
   }
   return next;
 }

@@ -272,14 +272,18 @@ export function useRevisionNavigation(
         activeChunkId !== null ? (chunkOrdinals.get(activeChunkId) ?? -1) : -1;
       let fallbackAnchor = -1;
       if (activeOrdinal >= 0) {
-        for (let i = 0; i < targets.length; i += 1) {
-          const target = targets[i];
+        for (
+          let targetIndex = 0;
+          targetIndex < targets.length;
+          targetIndex += 1
+        ) {
+          const target = targets[targetIndex];
           if (target === undefined) {
             continue;
           }
           const ordinal = chunkOrdinals.get(target.chunkId) ?? -1;
           if (ordinal <= activeOrdinal) {
-            fallbackAnchor = i;
+            fallbackAnchor = targetIndex;
           } else {
             break;
           }

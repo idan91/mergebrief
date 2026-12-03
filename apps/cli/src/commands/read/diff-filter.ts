@@ -185,8 +185,8 @@ export function filterDiffByChunks(
       continue;
     }
     out.push(...section.header);
-    for (const h of kept) {
-      out.push(...h.lines);
+    for (const hunk of kept) {
+      out.push(...hunk.lines);
     }
   }
 
