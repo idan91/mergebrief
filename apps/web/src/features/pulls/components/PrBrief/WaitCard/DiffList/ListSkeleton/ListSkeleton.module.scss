@@ -15,7 +15,6 @@
     padding-block-end: var(--space-3);
   }
 
-  // The list holds the filter wherever no rail is drawn.
   .filter {
     display: none;
 
@@ -85,7 +84,6 @@
     background: var(--color-well);
   }
 
-  // One bar a line, where the code will sit.
   .line {
     // Earned: the two line-number columns the code starts past.
     --skeleton-gutter: #{functions.to-rem(112px)};

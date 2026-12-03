@@ -18,7 +18,7 @@ export interface SpanDiffPrefetch {
    * The loader's brief read; a hover reads the diff's size off it. A pull
    * request still generating has none, so a hover over it starts nothing.
    */
-  brief?: Promise<Brief> | undefined;
+  brief?: Promise<Brief>;
 }
 
 function isServerRender(): boolean {

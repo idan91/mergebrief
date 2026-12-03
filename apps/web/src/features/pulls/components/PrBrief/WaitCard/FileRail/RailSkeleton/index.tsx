@@ -8,11 +8,7 @@ import styles from "./RailSkeleton.module.scss";
  */
 export function RailSkeleton() {
   return (
-    <div
-      aria-hidden="true"
-      className={styles["skeleton"]}
-      data-testid="file-rail-skeleton"
-    >
+    <div aria-hidden="true" data-testid="file-rail-skeleton">
       <div className={styles["head"]}>
         <span className={styles["field"]} />
         <span className={styles["facts"]}>
