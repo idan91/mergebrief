@@ -53,19 +53,19 @@ function readSpan(
 }
 
 /**
- * Which rows are ticked, keyed by row identity so a re-read keeps them;
- * a row that left the page leaves the selection with it, and another page
- * of the search starts with none. A bulk action
- * removes the rows that went and nothing else, so a tick or a clear made
- * while it ran survives it.
+ * Which rows are ticked, keyed by row identity so a re-read keeps them; a
+ * row that left the page leaves the selection with it, and another page of
+ * the search starts with none. A bulk action removes the rows that went and
+ * nothing else, so a tick or a clear made while it ran survives it.
  */
 export function useInboxSelection(
   items: readonly InboxItem[],
   pageKey: string,
 ): InboxSelection {
   const [ticks, setTicks] = useState(NO_TICKS);
-  // The ticks belong to one page of one search; the URL is outside React.
-  // Mount clears nothing: a box ticked before hydration keeps its tick.
+  // The ticks belong to one page of one search, so the render that sees
+  // another page key drops them. Mount clears nothing: a box ticked before
+  // hydration keeps its tick.
   const [tickedPageKey, setTickedPageKey] = useState(pageKey);
   if (tickedPageKey !== pageKey) {
     setTickedPageKey(pageKey);

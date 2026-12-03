@@ -41,6 +41,8 @@ export function useChunkDeepLink({
   address,
 }: UseChunkDeepLinkInput): void {
   const arrivedFor = useRef<string | undefined>(undefined);
+  // Parsed at render, so the effect below only scrolls. Memoized because the
+  // effect keys on the result: a fresh parse each render would re-run it.
   const parsed = useMemo(
     () => (link === undefined ? undefined : parseLinkParam(link)),
     [link],
