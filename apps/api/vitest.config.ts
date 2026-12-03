@@ -11,6 +11,7 @@ export default defineConfig({
     ...testIsolation,
     // Warms the migrated-PGlite snapshot before the workers fork; see the file.
     globalSetup: ["./test/global-setup.ts"],
+    setupFiles: ["./test/operation-observer.ts"],
     coverage: {
       // Whole-tree measurement: without an explicit `include`, vitest 4 only
       // reports files a test happened to import, so untested modules would
