@@ -120,7 +120,7 @@ export interface DeltaSpanLanding extends DiffRetryLanding {
  * flags read-only, and puts Mark ready in the terminal-action slot.
  */
 export interface OwnDraftPlan {
-  /** Absent on a historical revision, the soft gate lists current-head flags. */
+  /** Absent on a historical revision, the mark-ready gate lists current-head flags. */
   readonly markReady?: MarkReadyAction;
   /** Same absence as `markReady`; hides the Post affordance. */
   readonly postComment?: (draftId: string) => Promise<PostCommentResult>;

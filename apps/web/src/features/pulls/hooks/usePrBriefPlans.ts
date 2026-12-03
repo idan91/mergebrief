@@ -220,7 +220,7 @@ export function usePrBriefPlans(
       ),
     [prNumber, repoId, spanBase, spanHead],
   );
-  // The mark-ready ACTION (and its soft gate) rides the plan only while the
+  // The mark-ready ACTION (and its gate) rides the plan only while the
   // CURRENT head is in view: the gate lists the rendered Brief's flags and the
   // contract is "ALL current-head flags", so a historical revision could slip
   // past flags the head carries. The STATE itself stays on every revision.
