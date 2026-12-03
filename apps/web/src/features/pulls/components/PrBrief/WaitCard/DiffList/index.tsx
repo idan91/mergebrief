@@ -11,6 +11,7 @@ import { useFocusReleaseRef } from "../files-reading/useFocusReleaseRef";
 import { formatFilesTally, readOpen } from "../files-reading/utils";
 import { FileRow } from "./FileRow";
 import { FilesToolbar } from "./FilesToolbar";
+import { ListSkeleton } from "./ListSkeleton";
 import styles from "./DiffList.module.scss";
 
 export interface DiffListProps {
@@ -39,7 +40,11 @@ export function DiffList({ reading }: DiffListProps) {
 
   let body: ReactNode;
   if (state === FilesReadStates.PENDING) {
-    body = <p className={styles["note"]}>{t("pulls.wait.diffLoading")}</p>;
+    body = (
+      <div className={styles["files"]}>
+        <ListSkeleton />
+      </div>
+    );
   } else if (landing.retry !== undefined) {
     body = (
       <DiffTimeoutNotice retry={landing.retry} retryRef={reading.retryRef} />
@@ -58,7 +63,9 @@ export function DiffList({ reading }: DiffListProps) {
       >
         <div
           className={styles["files"]}
+          data-state={reading.arrival.state}
           data-testid="diff-files"
+          onAnimationEnd={reading.arrival.endArrival}
           ref={filesRef}
           tabIndex={-1}
         >

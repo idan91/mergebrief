@@ -5,6 +5,7 @@ import {
   type FilesReading,
   type FilesReadingInput,
 } from "./types";
+import { useArrival } from "./useArrival";
 import { useDiffFiles } from "./useDiffFiles";
 import { useDiffViewChoice } from "./useDiffViewChoice";
 import { useFileJumps } from "./useFileJumps";
@@ -29,6 +30,7 @@ export function useFilesReading({
   clearDiffParam,
 }: FilesReadingInput): FilesReading {
   const read = useDiffFiles({ repoId, prNumber, span });
+  const arrival = useArrival(read.state);
   const filter = useFilesFilter(read.allTree);
   const { files } = filter;
   const openFiles = useOpenFiles(files, read.summary.opensByDefault);
@@ -71,6 +73,7 @@ export function useFilesReading({
 
   return {
     state: read.state,
+    arrival,
     landing: read.landing,
     summary: read.summary,
     planKey: read.planKey,

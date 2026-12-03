@@ -5,6 +5,17 @@
     display: flex;
     flex-direction: column;
     block-size: 100%;
+
+    &[data-state="arrived"] {
+      animation: arrive var(--motion-base) var(--ease-out);
+    }
+  }
+
+  // Where the Brief's code starts when it replaces its own skeleton.
+  @keyframes arrive {
+    from {
+      opacity: 0.35;
+    }
   }
 
   .head {

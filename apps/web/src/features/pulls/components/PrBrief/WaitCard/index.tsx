@@ -91,9 +91,7 @@ export function WaitCard({
     <div className={styles["shell"]} data-variant={railed ? "rail" : "page"}>
       {railed ? (
         <div className={styles["rail"]}>
-          {reading.state === FilesReadStates.READY ? (
-            <FileRail reading={reading} />
-          ) : null}
+          <FileRail reading={reading} />
         </div>
       ) : null}
       <main

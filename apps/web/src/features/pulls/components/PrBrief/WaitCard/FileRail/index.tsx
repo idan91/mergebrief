@@ -2,12 +2,13 @@ import { useTranslation } from "react-i18next";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 
 import { useSingleKeyShortcutsOn } from "@web/components/ShortcutsModal/useSingleKeyShortcutsOn";
-import type { FilesReading } from "../files-reading/types";
+import { FilesReadStates, type FilesReading } from "../files-reading/types";
 import { useFocusHandOffRef } from "../files-reading/useFocusHandOffRef";
 import { formatFilesTally } from "../files-reading/utils";
 import { FileTree } from "../FileTree";
 import { FilterField } from "../FilterField";
 import { KeyHints } from "./KeyHints";
+import { RailSkeleton } from "./RailSkeleton";
 import styles from "./FileRail.module.scss";
 
 export interface FileRailProps {
@@ -17,21 +18,27 @@ export interface FileRailProps {
 /**
  * The changed files beside the diff: a filter, the files as folders with the
  * one being read marked, and the keys that step through them. Picking a file
- * scrolls the diff to it and leaves focus on the tree. A read that fails
- * takes the rail away, and focus held in it goes to what the read left.
+ * scrolls the diff to it and leaves focus on the tree. While the diff loads
+ * it draws their shapes instead. A read that fails takes the rail away, and
+ * focus held in it goes to what the read left.
  */
 export function FileRail({ reading }: FileRailProps) {
   const { t } = useTranslation();
   const singleKeysOn = useSingleKeyShortcutsOn();
+  const railRef = useFocusHandOffRef(reading.findFailedReadTarget);
+  if (reading.state === FilesReadStates.PENDING) {
+    return <RailSkeleton />;
+  }
   const { root } = reading.summary;
   const tally = formatFilesTally(t, reading.tally);
-  const railRef = useFocusHandOffRef(reading.findFailedReadTarget);
 
   return (
     <nav
       aria-label={t("pulls.wait.files.nav")}
       className={styles["rail"]}
+      data-state={reading.arrival.state}
       data-testid="file-rail"
+      onAnimationEnd={reading.arrival.endArrival}
       ref={railRef}
     >
       <div className={styles["head"]}>

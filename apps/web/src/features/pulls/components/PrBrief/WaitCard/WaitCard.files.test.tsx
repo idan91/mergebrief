@@ -141,6 +141,11 @@ function getListedFile(name: RegExp): HTMLElement {
   return file;
 }
 
+/** jsdom has no AnimationEvent, so React binds `onAnimationEnd` to the webkit name. */
+function endAnimationOn(element: Element): void {
+  fireEvent(element, new Event("webkitAnimationEnd", { bubbles: true }));
+}
+
 function stubTop(element: HTMLElement, top: number): void {
   vi.spyOn(element, "getBoundingClientRect").mockReturnValue(
     new DOMRect(0, top, 0, 0),
@@ -212,6 +217,66 @@ describe("WaitCard file rail", () => {
     expect(screen.getByRole("main").parentElement?.dataset["variant"]).toBe(
       "page",
     );
+  });
+});
+
+describe("WaitCard while its diff loads", () => {
+  beforeEach(() => {
+    // The read stays in flight; a test lands its diff.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+  });
+
+  it("hides the loading shapes from assistive tech and says so in text", () => {
+    renderWait(null);
+
+    expect(screen.getByTestId("file-rail-skeleton").ariaHidden).toBe("true");
+    expect(
+      screen.getByTestId("diff-list-skeleton").querySelector("[aria-hidden]"),
+    ).not.toBeNull();
+    expect(screen.getByText("Loading the diff…").className).toBe("sr-only");
+  });
+
+  it("eases the rail and the list in where they replace the shapes", async () => {
+    const view = renderWait(null);
+
+    view.landDiff(WAIT_SPAN, DIFF);
+
+    await waitFor(() => {
+      expect(getRail().dataset["state"]).toBe("arrived");
+    });
+    expect(screen.getByTestId("diff-files").dataset["state"]).toBe("arrived");
+    expect(screen.queryByTestId("diff-list-skeleton")).toBeNull();
+  });
+
+  it("drops the mark from both once the list has eased in", async () => {
+    const view = renderWait(null);
+    view.landDiff(WAIT_SPAN, DIFF);
+    const files = await screen.findByTestId("diff-files");
+
+    endAnimationOn(files);
+
+    expect(files.dataset["state"]).toBeUndefined();
+    expect(getRail().dataset["state"]).toBeUndefined();
+  });
+
+  it("keeps the mark while a row inside the list ends its own animation", async () => {
+    const view = renderWait(null);
+    view.landDiff(WAIT_SPAN, DIFF);
+    const files = await screen.findByTestId("diff-files");
+
+    endAnimationOn(getListedFile(/app\.ts/));
+
+    expect(files.dataset["state"]).toBe("arrived");
+  });
+
+  it("paints a diff the page mounts with at once", () => {
+    renderWait();
+
+    expect(getRail().dataset["state"]).toBeUndefined();
+    expect(screen.getByTestId("diff-files").dataset["state"]).toBeUndefined();
   });
 });
 

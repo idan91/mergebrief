@@ -24,6 +24,17 @@
     @include mixins.for-phone {
       padding-block-end: 0;
     }
+
+    &[data-state="arrived"] {
+      animation: arrive var(--motion-base) var(--ease-out);
+    }
+  }
+
+  // Where the Brief's code starts when it replaces its own skeleton.
+  @keyframes arrive {
+    from {
+      opacity: 0.35;
+    }
   }
 
   .list {

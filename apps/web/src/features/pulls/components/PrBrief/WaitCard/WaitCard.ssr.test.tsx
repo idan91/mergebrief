@@ -42,3 +42,18 @@ describe("the server render of the wait page's diff", () => {
     expect(readTableViews(html)).toEqual([DiffViews.UNIFIED]);
   });
 });
+
+describe("the server render of a wait page whose diff is not read yet", () => {
+  it("draws the rail and the list as shapes, so no part pops in empty", () => {
+    const html = renderToString(makeWaitPage(null));
+
+    expect(html).toContain('data-testid="file-rail-skeleton"');
+    expect(html).toContain('data-testid="diff-list-skeleton"');
+  });
+
+  it("draws no shapes once the diff is read", () => {
+    const html = renderToString(makeWaitPage(DIFF));
+
+    expect(html).not.toContain("skeleton");
+  });
+});
