@@ -130,6 +130,7 @@
     // out per-path in the overrides.
     "import/no-default-export": "error",
     "import/no-cycle": "error",
+    "import/no-namespace": "error",
     "no-restricted-imports": [
       "error",
       {
@@ -574,7 +575,10 @@
         // Helpers declared inside a describe/it read with the case they
         // serve; hoisting them out to save a closure per call buys nothing
         // in a test.
-        "unicorn/consistent-function-scoping": "off"
+        "unicorn/consistent-function-scoping": "off",
+        // `import type * as` types a vi.importActual or vi.mock factory
+        // against the real module.
+        "import/no-namespace": "off"
       }
     },
     {
