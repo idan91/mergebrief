@@ -77,6 +77,18 @@ export function setEveryOpen(
   return Object.fromEntries(files.map((file) => [file.path, open]));
 }
 
+/** The set with one member flipped: added when absent, dropped when held. */
+export function toggleMember(
+  members: ReadonlySet<string>,
+  member: string,
+): ReadonlySet<string> {
+  const next = new Set(members);
+  if (!next.delete(member)) {
+    next.add(member);
+  }
+  return next;
+}
+
 /** A file row's DOM id: a path holds characters an id cannot, so it rides encoded. */
 export function toFileRowId(path: string): string {
   return `${FILE_ROW_ID_PREFIX}${encodeURIComponent(path)}`;

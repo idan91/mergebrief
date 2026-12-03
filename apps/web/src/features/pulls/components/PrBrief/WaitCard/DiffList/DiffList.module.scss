@@ -6,7 +6,6 @@
     font-size: var(--font-size-2);
   }
 
-  // A filter typed far down the list brings the list's top back under the track.
   .files {
     scroll-margin-block-start: calc(var(--wait-bar-h) + var(--space-4));
 

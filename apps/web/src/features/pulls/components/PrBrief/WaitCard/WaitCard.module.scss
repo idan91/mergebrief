@@ -13,8 +13,6 @@
     }
   }
 
-  // The file rail's pane: one viewport tall beside the page, so the tree
-  // scrolls inside it while the diff scrolls the page.
   .rail {
     position: sticky;
     inset-block-start: 0;

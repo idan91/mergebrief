@@ -7,8 +7,6 @@
     block-size: 100%;
   }
 
-  // The filter opens on the page's inset and at the heading's height, so the
-  // two share the page's first row.
   .head {
     display: grid;
     flex: none;

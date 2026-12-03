@@ -61,6 +61,63 @@ export interface FilesReadingInput {
   barRef: RefObject<HTMLElement | null>;
 }
 
+export interface DiffFilesInput {
+  repoId: string;
+  prNumber: number;
+  span: Span | undefined;
+}
+
+/** One PR span's diff as files, whatever a filter later shows of them. */
+export interface DiffFiles {
+  readonly state: FilesReadState;
+  readonly landing: ReturnType<typeof useDiffRetryLanding>;
+  readonly allFiles: readonly ChangedFile[];
+  readonly summary: ChangedFilesSummary;
+  readonly allTree: readonly FileTreeNode[];
+  readonly planKey: string;
+  readonly filesRef: RefObject<HTMLDivElement | null>;
+  readonly unavailableRef: RefObject<HTMLParagraphElement | null>;
+}
+
+/** The filter and the files it leaves. */
+export interface FilesFilter {
+  /** The filter as typed. */
+  readonly query: string;
+  /** The filter the files reflect, a render behind the typed one. */
+  readonly shownQuery: string;
+  readonly isFiltering: boolean;
+  readonly tree: readonly FileTreeNode[];
+  readonly files: readonly ChangedFile[];
+  readonly totals: ChangedFilesTotals;
+  readonly setQuery: (query: string) => void;
+}
+
+/** Which of the shown files are open. */
+export interface OpenFiles {
+  readonly openByPath: OpenByPath;
+  readonly allOpen: boolean;
+  readonly toggleFile: (path: string) => void;
+  readonly toggleAll: () => void;
+  /** Opens a file and commits it before returning, so its row can be measured next. */
+  readonly openNow: (path: string) => void;
+}
+
+export interface FileJumpsInput {
+  /** The shown files, in list order. */
+  files: readonly ChangedFile[];
+  barRef: RefObject<HTMLElement | null>;
+  filesRef: RefObject<HTMLElement | null>;
+  openNow: (path: string) => void;
+}
+
+/** Where the reader is in the list, and the moves that take them elsewhere in it. */
+export interface FileJumps {
+  readonly current: string | undefined;
+  readonly showFile: (path: string) => void;
+  /** Brings the list's top back under the track when the reader is past it. */
+  readonly returnToListTop: () => void;
+}
+
 /** A PR's changed files as the wait page reads them: one state the rail and the list both draw. */
 export interface FilesReading {
   readonly state: FilesReadState;

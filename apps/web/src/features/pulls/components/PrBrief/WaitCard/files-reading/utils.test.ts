@@ -18,6 +18,7 @@ import {
   stepFile,
   summarizeChangedFiles,
   toFileRowId,
+  toggleMember,
 } from "./utils";
 
 /** A hunk header and one context row ride every fixture file beside its added rows. */
@@ -288,5 +289,23 @@ describe("formatFilesTally", () => {
     expect(formatFilesTally(t, tally)).toBe(
       'pulls.wait.files.countOf {"shown":4,"count":4}',
     );
+  });
+});
+
+describe("toggleMember", () => {
+  it("adds a member the set lacks", () => {
+    expect([...toggleMember(new Set(["app"]), "lib")]).toEqual(["app", "lib"]);
+  });
+
+  it("drops a member the set holds", () => {
+    expect([...toggleMember(new Set(["app", "lib"]), "app")]).toEqual(["lib"]);
+  });
+
+  it("leaves the set it was given as it was", () => {
+    const members: ReadonlySet<string> = new Set(["app"]);
+
+    toggleMember(members, "app");
+
+    expect([...members]).toEqual(["app"]);
   });
 });
