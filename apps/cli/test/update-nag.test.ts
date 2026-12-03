@@ -94,6 +94,25 @@ describe("the update nag", () => {
     });
   });
 
+  it("asks the registry with nothing but an abort signal", async () => {
+    const world = makeWorld();
+    const requests: [string, object][] = [];
+
+    await world.run(
+      {},
+      {
+        fetch: async (input, init) => {
+          requests.push([input, init]);
+          return new Response(JSON.stringify({ version: "1.6.0" }));
+        },
+      },
+    );
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.[0]).toBe(REGISTRY_URL);
+    expect(Object.keys(requests[0]?.[1] ?? {})).toEqual(["signal"]);
+  });
+
   it("second run prints the nag once from the cache without checking", async () => {
     const world = makeWorld();
     await world.run({});

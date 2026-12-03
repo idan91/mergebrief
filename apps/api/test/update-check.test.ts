@@ -105,6 +105,17 @@ describe("update check", () => {
     });
   });
 
+  it("sends a bare GET that names nothing about the instance", async () => {
+    const { check, fetch } = makeCheck();
+
+    await check.refresh();
+
+    const [input, init] = fetch.mock.calls[0] ?? [];
+    expect(input).toBe(MANIFEST_URL);
+    expect(Object.keys(init ?? {}).toSorted()).toEqual(["headers", "signal"]);
+    expect(init?.headers).toEqual({ accept: "application/json" });
+  });
+
   it("serves latest as the canonical triple, whatever the manifest spells", async () => {
     const body = JSON.stringify({
       latest: "v1.6.0+build.7",
