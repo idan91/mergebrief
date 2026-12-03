@@ -18,6 +18,19 @@ const cliOptions = cliBuild as Options;
 
 const UNLICENSED_PACKAGE = "unlicensed-pkg";
 
+/** What reading a file shipped beside the bundle has to name. */
+const MODULE_RELATIVE_PATH =
+  /import\.meta\.(?:url|dirname|filename)|__dirname|__filename/;
+const COMMENT_LINE = /^\s*(?:\*|\/\/)/;
+
+function readBannerScript(): string {
+  const banner = cliOptions.banner;
+  if (typeof banner !== "object" || banner.js === undefined) {
+    throw new Error("the CLI build has no js banner");
+  }
+  return banner.js;
+}
+
 /** An entry that imports one installed package shipping no license file. */
 function makeUnlicensedEntry(): string {
   const root = mkdtempSync(SCRATCH_PREFIX);
@@ -53,6 +66,19 @@ describe("the CLI build", () => {
       expect(notices).toMatch(new RegExp(`^${bundled} \\d`, "m"));
     }
     expect(notices).not.toMatch(/^(?:i18n|contract|types) /m);
+  });
+
+  it("resolves no path beside itself but the banner's require", async () => {
+    const outDir = mkdtempSync(SCRATCH_PREFIX);
+
+    await build({ ...cliOptions, outDir, config: false, silent: true });
+
+    const bundle = readFileSync(join(outDir, "mergebrief.js"), "utf8");
+    const modulePathLines = bundle
+      .split("\n")
+      .filter((line) => MODULE_RELATIVE_PATH.test(line))
+      .filter((line) => !COMMENT_LINE.test(line));
+    expect(modulePathLines).toEqual([readBannerScript()]);
   });
 
   it("fails when a bundled package ships no license file", async () => {
