@@ -59,4 +59,4 @@ pnpm -C apps/web perf:fixture && pnpm -C apps/web perf:measure
 
 ## Tests
 
-No vitest globals in this repo: `@testing-library/react` does NOT auto-cleanup: add `afterEach(cleanup)` or the previous test's DOM leaks into the next test's `screen` queries. Component/hook tests need the `// @vitest-environment jsdom` pragma.
+No vitest globals in this repo, so `@testing-library/react` never registers its own cleanup; `src/test/setup.ts` registers `afterEach(cleanup)` for every DOM test file, so a test needs none of its own. Component/hook tests need the `// @vitest-environment jsdom` pragma.

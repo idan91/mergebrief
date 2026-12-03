@@ -3,7 +3,7 @@
 ## Folders
 
 - Every folder answers at a glance: one visible MAIN entry, everything else in a visible support category. A feature root = `index.tsx` (THE entry: the component's JSX, or a curated re-export when it has co-located support files), plus `types.ts` and `components/` / `hooks/` / `utils/` / topic folders.
-- Inside `components/`, every component nests under its owning component, and a consumer reaches its support one segment below the folder (`@web/components/Menu/types`). The stylesheet keeps the component name (`Menu/Menu.module.scss`).
+- Inside `components/`, every component nests under its owning component, and a consumer reaches its support one segment below the folder (`@web/components/Callout/types`). The stylesheet keeps the component name (`Callout/Callout.module.scss`).
 - A loose uncategorized file is a defect unless its placement is argued and recorded (`brief/queries.ts`).
 
 ## Imports
