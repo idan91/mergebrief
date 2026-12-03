@@ -16,9 +16,9 @@ const GlobTokenKinds = {
 type GlobTokenKind = ValueOf<typeof GlobTokenKinds>;
 
 // Only a literal carries a payload; the wildcards are the kind alone.
-type WildcardToken = {
+interface WildcardToken {
   readonly kind: Exclude<GlobTokenKind, typeof GlobTokenKinds.LITERAL>;
-};
+}
 
 type GlobToken =
   | { readonly kind: typeof GlobTokenKinds.LITERAL; readonly char: string }

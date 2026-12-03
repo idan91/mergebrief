@@ -32,14 +32,14 @@ export const ButtonSizes = {
 } as const;
 export type ButtonSize = ValueOf<typeof ButtonSizes>;
 
-export type ButtonBaseProps = {
+export interface ButtonBaseProps {
   variant?: ButtonVariant;
   size?: ButtonSize;
   /** aria-disabled + interaction guard; never the native attribute. */
   disabled?: boolean;
   /** aria-busy + the same guard; the label swap is the call site's. */
   loading?: boolean;
-};
+}
 
 export type ButtonAsButtonProps = {
   as?: typeof ButtonElements.BUTTON;

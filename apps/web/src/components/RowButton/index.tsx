@@ -17,13 +17,13 @@ export const RowButtonDensities = {
 } as const;
 export type RowButtonDensity = ValueOf<typeof RowButtonDensities>;
 
-export type RowButtonBaseProps = {
+export interface RowButtonBaseProps {
   variant?: RowButtonVariant;
   /** Row-only axis; item ignores it. */
   density?: RowButtonDensity;
   /** aria-disabled + interaction guard; never the native attribute. */
   disabled?: boolean;
-};
+}
 
 export type RowButtonProps = RowButtonBaseProps &
   Omit<ComponentPropsWithRef<"button">, "disabled">;
