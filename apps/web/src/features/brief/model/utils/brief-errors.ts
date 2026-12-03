@@ -21,14 +21,14 @@ export function briefErrorDetail(t: TFunction, error: unknown): string {
   switch (error.code) {
     case ApiErrorCodes.NOT_A_PR_URL:
     case ApiErrorCodes.INVALID_REQUEST:
-      return t("briefError.not-a-pr-url");
+      return t("briefError.notAPullRequestUrl");
     case ApiErrorCodes.UNAUTHORIZED:
     case ApiErrorCodes.SIGNED_OUT:
       return t("briefError.sessionExpired");
     case ApiErrorCodes.NOT_FOUND:
       return t("briefError.signedFetchFailed");
     default:
-      return t("briefError.generation-failed");
+      return t("briefError.generationFailed");
   }
 }
 
