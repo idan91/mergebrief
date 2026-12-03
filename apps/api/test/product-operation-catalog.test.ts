@@ -16,12 +16,15 @@ import {
   expectTypeOf,
   it,
 } from "vitest";
+import { HttpMethods } from "types";
 import { productOperationRegistry } from "../src/product-operations/registry";
+import { SESSION_COOKIE } from "../src/routes/auth/session/consts";
 import type {
   OperationPolicy,
   ProductOperationDescriptor,
 } from "../src/product-operations/types";
 import { composeCatalog, type ComposedCatalog } from "./compose-catalog";
+import { seedSignIn } from "./sign-in";
 
 type PolicyFlag = keyof OperationPolicy;
 
@@ -153,6 +156,22 @@ const EXEMPT_ENDPOINTS = new Set([
   "POST /api/webhooks/github",
 ]);
 
+const CROSS_SITE_HEADERS = {
+  "sec-fetch-site": "cross-site",
+  origin: "https://evil.example.test",
+} as const;
+
+/** What a cross-site cookie request gets from each exempt unsafe endpoint. */
+const EXEMPT_CROSS_SITE_REFUSALS = {
+  "POST /api/auth/logout": 403,
+  "POST /api/webhooks/github": 401,
+};
+
+function splitEndpoint(endpoint: string): [method: string, path: string] {
+  const [method = "", path = ""] = endpoint.split(" ");
+  return [method, path];
+}
+
 describe("product operation catalog", () => {
   let composed: ComposedCatalog;
   beforeAll(async () => {
@@ -208,5 +227,32 @@ describe("product operation catalog", () => {
         .map((d) => d.endpoint)
         .toSorted(),
     );
+  });
+
+  it("every exempt unsafe endpoint refuses a cross-site cookie", async () => {
+    const { cookie } = await seedSignIn(
+      composed.harness.handle,
+      composed.keyProvider,
+    );
+    const unsafe = [...EXEMPT_ENDPOINTS].filter(
+      (endpoint) => splitEndpoint(endpoint)[0] !== HttpMethods.GET,
+    );
+
+    const answers: Record<string, number> = {};
+    for (const endpoint of unsafe) {
+      const [method, path] = splitEndpoint(endpoint);
+      const res = await composed.app.request(path, {
+        method,
+        headers: {
+          ...CROSS_SITE_HEADERS,
+          Cookie: `${SESSION_COOKIE}=${cookie}`,
+        },
+      });
+      answers[endpoint] = res.status;
+    }
+
+    expect(answers).toEqual(EXEMPT_CROSS_SITE_REFUSALS);
+    const sessions = await composed.harness.raw("select 1 from auth_session");
+    expect(sessions).toHaveLength(1);
   });
 });
