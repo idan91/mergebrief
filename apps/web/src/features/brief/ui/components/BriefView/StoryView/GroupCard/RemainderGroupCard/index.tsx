@@ -5,7 +5,7 @@ import { ChunkStrip } from "../../../ChunkStrip";
 import { GroupCardHead } from "../GroupCardHead";
 import { deriveGroupHeadingId } from "../../../utils";
 import { RiskSurface } from "../RiskSurface";
-import { useStuckAttributes } from "../../../hooks/useStuckAttributes";
+import { useStuckAttributes } from "@web/hooks/useStuckAttributes";
 import { SinceMarker } from "../SinceMarker";
 import styles from "../GroupCard.module.scss";
 import type { GroupCardProps } from "../types";

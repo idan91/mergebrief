@@ -13,7 +13,7 @@ import {
 } from "../FilterDisclosure";
 import { RiskAttrsDisclosure } from "../RiskAttrsDisclosure";
 import { ChangeStepper } from "../ChangeStepper";
-import { useStuckAttributes } from "../hooks/useStuckAttributes";
+import { useStuckAttributes } from "@web/hooks/useStuckAttributes";
 import { COLLAPSE_PRESSED } from "../consts";
 import type { SupportingCollapseState } from "../types";
 import styles from "./ReadingToolbar.module.scss";
