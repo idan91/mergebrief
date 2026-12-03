@@ -93,6 +93,11 @@ const GENERATION_GRAPH = [
   PROVIDER_SDKS,
 ];
 
+// The logging files that load the OTel SDK: the provider the tracing entry
+// imports dynamically, its two helpers, and the in-memory test tracer.
+const OTEL_SDK_HOLDERS =
+  "^packages/logging/src/(tracing/(provider|sampler|span-redaction)\\.ts$|testing/)";
+
 module.exports = {
   forbidden: [
     ...buildPackageEdgeRules(),
@@ -298,6 +303,54 @@ module.exports = {
         ],
         dependencyTypesNot: ["type-only"],
       },
+    },
+    {
+      name: "pino-constructed-only-in-logger",
+      comment:
+        "createLogger is the one place pino is built: no other module imports it, type-only imports included, so no pino type reaches an exported signature.",
+      severity: "error",
+      from: {
+        path: "^(apps|packages|tools)/",
+        pathNot: "^packages/logging/src/logger\\.ts$",
+      },
+      to: { path: "(^|node_modules/)pino(/|$)" },
+    },
+    {
+      name: "logging-tracing-off-loads-no-otel-sdk",
+      comment:
+        "With tracing off no OTel SDK, exporter or instrumentation loads: they are reached only through the tracing entry's dynamic import of the provider, so no other logging module imports them or the files that hold them. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: { path: "^packages/logging/src/", pathNot: OTEL_SDK_HOLDERS },
+      to: {
+        path: [
+          OTEL_SDK_HOLDERS,
+          "(^|node_modules/)@opentelemetry/(sdk-|exporter-|instrumentation|context-|(core|resources)(/|$))",
+        ],
+        dependencyTypesNot: ["type-only", "dynamic-import"],
+      },
+    },
+    {
+      name: "logging-sanitize-imports-only-scrub",
+      comment:
+        "The sanitize subpath runs in the browser: all it reaches is the scrub patterns and the types package, never the logger or pino, type-only imports included.",
+      severity: "error",
+      from: { path: "^packages/logging/src/(sanitize|scrub)\\.ts$" },
+      to: {
+        reachable: true,
+        path: ".*",
+        pathNot: [
+          "^packages/logging/src/(sanitize|scrub)\\.ts$",
+          "^packages/types/",
+        ],
+      },
+    },
+    {
+      name: "logging-imports-no-framework",
+      comment:
+        "Logging is framework-free: the graphile adapter is structurally typed and the Hono middleware lives in apps/api, type-only imports included.",
+      severity: "error",
+      from: { path: "^packages/logging/" },
+      to: { path: "(^|node_modules/)(hono|graphile-worker)(/|$)" },
     },
     {
       name: "repo-config-imports-no-io-builtin",
