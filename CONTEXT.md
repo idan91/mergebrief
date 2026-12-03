@@ -296,7 +296,7 @@ Said of a **Job** waiting on its debounce or on a free **Slot**, never of a **Ge
 _Avoid_: queued generation, pending job
 
 **Wait reason**:
-Why a pending **Generation** has not started, read off its **Queued** **Job**: `debouncing` while the Job's start time is still ahead, `waiting-for-slot` once it is due and no **Slot** has claimed it. The server computes it on the PR meta only; an absent reason means the generic pending line, and a Generation that is not pending never carries one.
+Why a pending **Generation** has not started, read off its **Queued** **Job**: `debouncing` while the Job's start time is still ahead, `waiting-for-slot` once it is due and no **Slot** has claimed it, `stalled` once it has spent its attempts and no **Takeover** is queued or running. The server computes it on the PR meta only; an absent reason means the generic pending line, and a Generation that is not pending never carries one.
 _Avoid_: queue status, pending reason, delay reason
 
 **Anchored generation**:
@@ -428,7 +428,7 @@ A reviewer finalizing their review on GitHub (the **Approval** plus any **Commen
 _Avoid_: send, post, finish (informal)
 
 **Instance config**:
-`mergebrief.config.yaml`, read from the workspace root or from the path the **Operator** gives in `MERGEBRIEF_CONFIG`: the generator (provider, model, effort, `fullRegeneration`), the `drafts` policy, the `spend` cap, the `operators` list, the `allowed` lists, shared `trackers`, the `attachments` limits, the `retention` windows, the `audit` switch and the `updateCheck` switch. No file means the zero-config defaults: drafts generate with the normal debounce, no **Trigger conditions**, a cap of 300 a day, no Operators, and so nobody who may sign in or start a brief.
+`mergebrief.config.yaml`, read from the workspace root or from the path the **Operator** gives in `MERGEBRIEF_CONFIG`: the generator (provider, model, effort, `fullRegeneration`), the `drafts` policy, the `spend` cap, the `operators` list, the `allowed` lists, shared `trackers`, the `contextSources` and `linkFetch` blocks, instance-wide `triggerConditions`, the `attachments` limits, the `retention` windows, the `audit` switch and the `updateCheck` switch. No file means the zero-config defaults: drafts generate with the normal debounce, no **Trigger conditions**, a cap of 300 a day, no Operators, and so nobody who may sign in or start a brief.
 _Avoid_: config (bare), settings (that is the repository's `settings.yaml`), env (the keys are named in the file, never held by it)
 
 **Repo config**:
@@ -519,7 +519,7 @@ One surface housed in the expanded **Sidebar**, shown one at a time via a tabs r
 _Avoid_: tenant, inhabitant, view (that is the URL scope param), pane
 
 **Not-ready screen**:
-What the Brief page shows in place of a **Brief** while there is none to read: waiting, generating, failed, capped, awaiting its trigger, empty, superseded, or an error. One concept with eight states; in code one card per state under `PrBrief` (`WaitCard`, `FailedCard`, `CappedCard`, `AwaitingTriggerCard`, `EmptyCard`, `SupersededCard`, `PrBriefError`).
+What the Brief page shows in place of a **Brief** while there is none to read: waiting, generating, failed, capped, awaiting its trigger, **Held**, empty, superseded, or an error. One concept with nine states; in code one card per state under `PrBrief` (`WaitCard`, `FailedCard`, `CappedCard`, `AwaitingTriggerCard`, `HeldCard`, `EmptyCard`, `SupersededCard`, `PrBriefError`).
 _Avoid_: state card, error card, placeholder
 
 **Focus mode**:
@@ -624,10 +624,10 @@ _Avoid_: banner (the skin, not the concept), update prompt, nag (that is the CLI
 
 ## Relationships
 
-- A **PR** has at most one **Brief** per commit SHA. The brief is **shared** across reviewers.
+- A **PR** has at most one **Brief** per base and head SHA pair, so a retarget at the same head stores another. The brief is **shared** across reviewers.
 - A **Brief**'s **index** is a PR-global ordinal over the briefs generated for the PR, retargets included (shared, not per-reviewer); a **Delta Brief** spans the gap between two briefed head SHAs.
 - A **Brief** contains many **Chunks**, clustered into **Change-groups**. A chunk is a contiguous run of changed lines sharing one Concern and one Change-group; a git hunk may be split into multiple chunks, and one file's chunks may span multiple Change-groups. Changed lines no attributed chunk claimed are the **Unattributed remainder**, one last Change-group of unattributed chunks.
-- A **Change-group** has one **Categorization** (one or more **Categories**, exactly one **Dominant**), one **Summary**, and inherits a **Playbook** from its **Dominant Category**. A group spans one core chunk plus zero or more supporting chunks. The **Unattributed remainder** is the exception: no Categorization, no Summary, no Playbook.
+- A **Change-group** has one **Categorization** (one or more **Categories**, exactly one **Dominant**), and one **Summary**. A group spans one or more core chunks plus zero or more supporting chunks. The **Unattributed remainder** is the exception: no Categorization, no Summary.
 - A **Multi-call run** is one **Grouping call** then zero or more **Detail calls** (none when no group holds a hunk read in full, as when every file is **Shortened**); its **Brief** is the same artifact a single call produces, plus the **Outline** form it read and a *read as* mark on each **Shortened file**'s **Chunk**.
 - A **Chunk** belongs to exactly one **Change-group**, has one **Concern**, one **Role** (core/supporting), zero or more **Risk Surface** attributes, and its own **LoC** (added and deleted).
 - The brief is read by **Change-group** in **Reading order**; the **Split** shows the same chunk set by Concern. LoC rolls up under both; the **Unattributed remainder** is the last group in one and the last Split segment in the other, so both totals cover the whole diff.

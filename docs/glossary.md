@@ -76,7 +76,7 @@ The words MergeBrief uses on screen, in its comments and in these docs. Each ent
 
 **Installation.** One install of your GitHub App on one organization or user account. A pull request from an installed repository reaches MergeBrief through the App's webhooks.
 
-**Pasted pull request.** A pull request a reviewer added by pasting its URL on Home, for a repository the App is not installed on; also called a URL pull request. It is read with that reviewer's own GitHub token, gets no Entry comment, and MergeBrief never writes to GitHub for it.
+**Pasted pull request.** A pull request a reviewer added by pasting its URL on Home, for a repository the App is not installed on; also called a URL pull request. It is read with that reviewer's own GitHub token, gets no Entry comment, and the only writes to GitHub for it are reviewers' own comments and reviews, each sent on the writer's token.
 
 **Instance config.** `mergebrief.config.yaml`: the operator's settings, such as the model provider, the daily cap, who may sign in and instance-wide trigger conditions ([configuration.md](./self-host/configuration.md#instance-config-mergebriefconfigyaml)).
 
