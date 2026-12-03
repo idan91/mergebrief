@@ -24,16 +24,34 @@ const RAIL_NAME = "Changed files";
 const FILTER_NAME = "Filter files";
 
 const scrollIntoView = vi.fn();
-/** Frames the page asked for and has not been given. */
-const pendingFrames: FrameRequestCallback[] = [];
+/** Frames the page asked for and has neither been given nor taken back, by id. */
+const pendingFrames = new Map<number, FrameRequestCallback>();
+let lastFrameId = 0;
+
+function requestFrame(frame: FrameRequestCallback): number {
+  lastFrameId += 1;
+  pendingFrames.set(lastFrameId, frame);
+  return lastFrameId;
+}
+
+function cancelFrame(id: number): void {
+  pendingFrames.delete(id);
+}
 
 /** Runs every frame asked for, and the frames those ask for, until none is left. */
 function runFrames(): void {
-  while (pendingFrames.length > 0) {
-    for (const frame of pendingFrames.splice(0)) {
+  while (pendingFrames.size > 0) {
+    const frames = [...pendingFrames.values()];
+    pendingFrames.clear();
+    for (const frame of frames) {
       frame(0);
     }
   }
+}
+
+function countLandingsOn(file: HTMLElement): number {
+  return scrollIntoView.mock.contexts.filter((landed) => landed === file)
+    .length;
 }
 
 /** `null` leaves the diff unread, so the page waits on it. */
@@ -116,11 +134,10 @@ function stubTop(element: HTMLElement, top: number): void {
 
 beforeEach(() => {
   scrollIntoView.mockReset();
-  pendingFrames.length = 0;
+  pendingFrames.clear();
   Element.prototype.scrollIntoView = scrollIntoView;
-  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) =>
-    pendingFrames.push(frame),
-  );
+  vi.stubGlobal("requestAnimationFrame", requestFrame);
+  vi.stubGlobal("cancelAnimationFrame", cancelFrame);
 });
 
 afterEach(() => {
@@ -257,6 +274,29 @@ describe("WaitCard file filter", () => {
     expect(document.activeElement).toBe(getRailFilter());
   });
 
+  it("declares its slash key and shows it at rest", () => {
+    renderWait();
+
+    expect(getRailFilter().getAttribute("aria-keyshortcuts")).toBe("/");
+    expect(within(getRail()).getByText("/")).toBeTruthy();
+  });
+
+  it("names no slash key while single-key shortcuts are off", () => {
+    writeSingleKeyShortcutsOn(false);
+    renderWait();
+
+    expect(getRailFilter().hasAttribute("aria-keyshortcuts")).toBe(false);
+    expect(within(getRail()).queryByText("/")).toBeNull();
+  });
+
+  it("puts the whole filter box inside the field's label", () => {
+    renderWait();
+
+    const box = getRailFilter().closest("label");
+
+    expect(box?.contains(within(getRail()).getByText("/"))).toBe(true);
+  });
+
   it("opens every folder when a filter starts", () => {
     renderWait();
     fireEvent.click(within(getRail()).getByRole("button", { name: /^src/ }));
@@ -357,7 +397,54 @@ describe("WaitCard file keys", () => {
     const landed = new Set(scrollIntoView.mock.contexts);
     expect(landed).toEqual(new Set([getListedFile(/util\.ts/)]));
     expect(scrollIntoView.mock.calls.length).toBeGreaterThan(1);
-    expect(pendingFrames).toHaveLength(0);
+    expect(pendingFrames.size).toBe(0);
+  });
+
+  it("drops a jump's later landings once the next jump starts", () => {
+    renderWait();
+
+    pressPageKey("j");
+    pressPageKey("j");
+    runFrames();
+
+    expect(countLandingsOn(getListedFile(/util\.ts/))).toBe(1);
+    expect(countLandingsOn(getListedFile(/apps\.md/))).toBeGreaterThan(1);
+  });
+
+  it("drops a jump's later landings once a filter is typed", () => {
+    renderWait();
+    pressPageKey("j");
+
+    typeFilter("src");
+    runFrames();
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a jump's later landings when the page leaves", () => {
+    renderWait();
+    pressPageKey("j");
+
+    cleanup();
+    runFrames();
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a slash to the browser while no filter is drawn", () => {
+    renderWait(null);
+
+    const leftToBrowser = fireEvent.keyDown(document.body, { key: "/" });
+
+    expect(leftToBrowser).toBe(true);
+  });
+
+  it("takes the slash from the browser once it focuses the filter", () => {
+    renderWait();
+
+    const leftToBrowser = fireEvent.keyDown(document.body, { key: "/" });
+
+    expect(leftToBrowser).toBe(false);
   });
 
   it("marks the first file again once a filter clears", () => {

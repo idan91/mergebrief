@@ -48,8 +48,10 @@ export function useFileKeys(input: FileKeysInput): void {
       }
       const { files, current, onShowFile, filterRefs } = inputRef.current;
       if (event.key === FILTER_FOCUS_KEY) {
-        event.preventDefault();
-        focusFirstShown(filterRefs.map((fieldRef) => fieldRef.current));
+        // With no field on the page the key is the browser's, its quick find included.
+        if (focusFirstShown(filterRefs.map((fieldRef) => fieldRef.current))) {
+          event.preventDefault();
+        }
         return;
       }
       const step = Object.hasOwn(STEP_BY_KEY, event.key)

@@ -107,20 +107,21 @@ export function readBarBottom(bar: Element | null): number {
 }
 
 /**
- * Focuses the first field that takes focus and selects its text. The page
- * draws one filter field per layout and hides the other, and a hidden field
- * refuses focus.
+ * Focuses the first field that takes focus and selects its text, and says
+ * whether one did. The page draws one filter field per layout and hides the
+ * other, and a hidden field refuses focus.
  */
 export function focusFirstShown(
   fields: readonly (HTMLInputElement | null)[],
-): void {
+): boolean {
   for (const field of fields) {
     field?.focus();
     if (field !== null && document.activeElement === field) {
       field.select();
-      return;
+      return true;
     }
   }
+  return false;
 }
 
 export function formatFilesTally(t: TFunction, tally: FilesTally): string {

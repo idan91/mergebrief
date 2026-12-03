@@ -2,6 +2,10 @@
 @use "mixins";
 
 @layer components {
+  .search {
+    display: block;
+  }
+
   .field {
     display: flex;
     gap: var(--space-3);

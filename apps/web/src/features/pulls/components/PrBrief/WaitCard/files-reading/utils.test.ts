@@ -259,9 +259,14 @@ describe("focusFirstShown", () => {
     const first = makeField("");
     const second = makeField("");
 
-    focusFirstShown([null, first, second]);
+    const focused = focusFirstShown([null, first, second]);
 
+    expect(focused).toBe(true);
     expect(document.activeElement).toBe(first);
+  });
+
+  it("says no field took focus when the page draws none", () => {
+    expect(focusFirstShown([null, null])).toBe(false);
   });
 });
 

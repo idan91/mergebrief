@@ -17,9 +17,11 @@ import {
   flattenFileTree,
 } from "../changed-files/tree";
 import type { ChangedFile } from "../changed-files/types";
+import { INSTANT_TO_START } from "./consts";
 import type { FilesReading, FilesReadingInput, OpenByPath } from "./types";
 import { useCurrentFile } from "./useCurrentFile";
 import { useFileKeys } from "./useFileKeys";
+import { useSettledJump } from "./useSettledJump";
 import {
   readBarBottom,
   readOpen,
@@ -32,25 +34,6 @@ import {
 const NO_FILES: readonly ChangedFile[] = [];
 const NOTHING_TOGGLED: OpenByPath = {};
 const NO_FOLDERS: ReadonlySet<string> = new Set();
-const INSTANT_TO_START = { block: "start", behavior: "instant" } as const;
-/** Frames a jump keeps re-landing for; the measured shift arrives on the third. */
-const SETTLE_FRAMES = 5;
-
-/**
- * Lands an element's top under the track, at once. Diffs skipped off screen
- * take their real height as the jump brings them near, which moves the
- * element after it has landed: 8px on the third frame after a 48,000px jump.
- * A pass on each of the next frames holds it there.
- */
-function jumpToStart(element: Element, settleFrames = SETTLE_FRAMES): void {
-  element.scrollIntoView(INSTANT_TO_START);
-  if (settleFrames > 0) {
-    window.requestAnimationFrame(() => {
-      jumpToStart(element, settleFrames - 1);
-    });
-  }
-}
-
 function toggleMember(
   members: ReadonlySet<string>,
   member: string,
@@ -113,6 +96,7 @@ export function useFilesReading({
   const [openByPath, setOpenByPath] = useState(NOTHING_TOGGLED);
   const [closedFolders, setClosedFolders] = useState(NO_FOLDERS);
   const { current, markCurrent } = useCurrentFile(files, barRef);
+  const { jumpTo, cancelJump } = useSettledJump();
   const { opensByDefault } = summary;
   const allOpen = files.every((file) =>
     readOpen(openByPath, file.path, opensByDefault),
@@ -150,11 +134,11 @@ export function useFilesReading({
       });
       const row = document.getElementById(toFileRowId(path));
       if (row !== null) {
-        jumpToStart(row);
+        jumpTo(row);
       }
       markCurrent(path);
     },
-    [markCurrent, opensByDefault],
+    [jumpTo, markCurrent, opensByDefault],
   );
   const changeQuery = (next: string) => {
     const startsFiltering = query.trim() === "" && next.trim() !== "";
@@ -162,6 +146,7 @@ export function useFilesReading({
       setClosedFolders(NO_FOLDERS);
     }
     setQuery(next);
+    cancelJump();
     const list = filesRef.current;
     const isPastListTop =
       list !== null &&

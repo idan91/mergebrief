@@ -13,3 +13,9 @@ export const PREVIOUS_FILE_KEY = "k";
 
 /** Leads every file row's DOM id, so the id never meets another on the page. */
 export const FILE_ROW_ID_PREFIX = "wait-file-";
+
+/** A scroll that lands an element's top at the reading line with no motion: a key-driven move never animates. */
+export const INSTANT_TO_START = {
+  block: "start",
+  behavior: "instant",
+} as const;
