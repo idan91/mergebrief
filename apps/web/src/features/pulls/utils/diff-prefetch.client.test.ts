@@ -77,6 +77,30 @@ describe("the span diff prefetch in the browser", () => {
     expect(listDiffReads()).toHaveLength(0);
   });
 
+  it("starts the read on a navigation to a pull request with no brief yet", () => {
+    vi.mocked(apiFetch).mockResolvedValue(new Response("diff"));
+    prefetchSpanDiff(new QueryClient(), {
+      repoId: "424242",
+      prNumber: 7,
+      span: SPAN,
+      preload: false,
+    });
+
+    expect(listDiffReads()).toHaveLength(1);
+  });
+
+  it("never starts the read on a hover with no brief to size the diff", async () => {
+    prefetchSpanDiff(new QueryClient(), {
+      repoId: "424242",
+      prNumber: 7,
+      span: SPAN,
+      preload: true,
+    });
+    await settle();
+
+    expect(listDiffReads()).toHaveLength(0);
+  });
+
   it("leaves the preload link to the server render", () => {
     expect(readDiffPreloadPath("424242", 7, SPAN)).toBeUndefined();
   });
