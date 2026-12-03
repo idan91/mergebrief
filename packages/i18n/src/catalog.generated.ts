@@ -77,6 +77,9 @@ export type Catalog = typeof en & {
       files: (typeof en)["pulls"]["wait"]["files"] & {
         count_one: "{{count}} file";
         count_other: "{{count}} files";
+        countOf_one: "{{shown}} of {{count}} file";
+        countOf_other: "{{shown}} of {{count}} files";
+        noMatchFor: "No file matches “{{query}}”.";
       };
     };
     capped: (typeof en)["pulls"]["capped"] & {
