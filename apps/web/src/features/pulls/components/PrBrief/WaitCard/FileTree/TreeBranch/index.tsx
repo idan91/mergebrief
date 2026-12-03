@@ -36,7 +36,7 @@ export function TreeBranch({
               depth={depth}
               file={node.file}
               isCurrent={node.file.path === current}
-              key={node.file.path}
+              key={`file:${node.file.path}`}
               onPick={onPickFile}
               prefix={node.prefix}
             />
@@ -48,7 +48,7 @@ export function TreeBranch({
           <TreeFolder
             depth={depth}
             folder={node}
-            key={node.path}
+            key={`folder:${node.path}`}
             onToggle={onToggleFolder}
             open={open}
           >

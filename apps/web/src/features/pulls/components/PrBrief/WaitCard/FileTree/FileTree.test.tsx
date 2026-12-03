@@ -163,6 +163,30 @@ describe("FileTree folders", () => {
   });
 });
 
+describe("FileTree rows sharing a path", () => {
+  it("keys a file and the folder that takes its name apart", () => {
+    const report = vi.spyOn(console, "error").mockImplementation(() => {});
+    const nodes = makeNodes([
+      "bin/tool",
+      "bin/tool/first.ts",
+      "bin/tool/second.ts",
+      "src/main.ts",
+    ]);
+
+    render(makeTree({ nodes }));
+
+    const named = screen
+      .getAllByRole("button")
+      .filter((row) => row.textContent.startsWith("tool"));
+
+    expect(named.map((row) => row.hasAttribute("aria-expanded"))).toEqual([
+      true,
+      false,
+    ]);
+    expect(report).not.toHaveBeenCalled();
+  });
+});
+
 describe("FileTree files", () => {
   it("marks the file the reader is on and no other", () => {
     render(makeTree({ current: UTIL }));
