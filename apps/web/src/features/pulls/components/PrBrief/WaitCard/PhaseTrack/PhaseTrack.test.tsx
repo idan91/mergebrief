@@ -3,11 +3,12 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { I18nProvider } from "@web/i18n/I18nProvider";
-import { PhaseTrack, type PhaseTrackProps } from ".";
+import { PhaseTrack } from ".";
+import type { PhaseTrackInput } from "./types";
 
 afterEach(cleanup);
 
-function mountTrack(props: PhaseTrackProps): HTMLElement {
+function mountTrack(props: PhaseTrackInput): HTMLElement {
   render(
     <I18nProvider>
       <PhaseTrack
