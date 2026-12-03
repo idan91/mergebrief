@@ -24,10 +24,13 @@
           {
             "/^(--|\\$)/": [
               "/(?<![\\w.$]|[\\w-]-)\\d*\\.?\\d*[1-9][\\d.]*m?s\\b/"
+            ],
+            "/.*/": [
+              "/var\\(\\s*--(theme-hue|(gray|green|crimson|amber|accent|violet|vermilion)-(\\d+|[lc]))(?![\\w-])/"
             ]
           },
           {
-            "message": "Motion: a module custom property or Sass variable holds no time literal. Read a --motion-* token, or keep a duration one component alone owns behind a line-scoped disable naming why."
+            "message": "Motion: a module custom property or Sass variable holds no time literal. Read a --motion-* token, or keep a duration one component alone owns behind a line-scoped disable naming why. Colour: a module reads a semantic --color-* token, never a primitive (--gray-*, --accent-400, --vermilion-500, --theme-hue and their kin), which stays inside src/styles/tokens.scss."
           }
         ]
       }
@@ -37,6 +40,17 @@
     "house/hover-in-mixin": true,
     "custom-property-pattern": null,
     "selector-class-pattern": null,
+    "property-disallowed-list": [
+      [
+        "text-transform",
+        "font-variant-caps",
+        "backdrop-filter",
+        "-webkit-backdrop-filter"
+      ],
+      {
+        "message": "No text-transform and no small caps (the No Shouting Rule), and no backdrop blur: a bar or panel over content takes an opaque fill (DESIGN.md)."
+      }
+    ],
     "scss/at-rule-no-unknown": [
       true,
       {
@@ -93,10 +107,13 @@
         ],
         "/^(transition|animation)(-(duration|delay))?$/": [
           "/^(?![\\s\\S]*((?<![\\w.$]|[\\w-]-)\\d*\\.?\\d*[1-9][\\d.]*m?s\\b|(?<![\\w.]|var\\(#\\{)\\$))/"
-        ]
+        ],
+        "font-weight": ["400", "500", "600", "inherit"],
+        "font-variant": ["/^(?![\\s\\S]*(caps|unicase))/"],
+        "font-feature-settings": ["/^(?![\\s\\S]*(smcp|c2sc|pcap|c2pc|unic))/"]
       },
       {
-        "message": "Token bar: no raw color, font-size, border-radius, or box-shadow literal — use a semantic token from src/styles/tokens.scss (--color-*, --font-size-1..7, --radius-xs..circle, --shadow-*), or an earned component-local token declared in this file with a one-line justification. Spacing (margin, padding, gap) reads a --space-* step, a custom property, a module-namespaced Sass variable (layout.$x) or 0: no length literal, no file-local Sass variable and no functions.to-rem() over a number. line-height reads a --line-height-* step, a px or rem length (functions.to-rem()), a custom property, a module-namespaced Sass variable, inherit or 0: no other number, no % or font-relative unit and no file-local Sass variable. z-index reads functions.get-z-index(<layer>) from $z-layers in src/styles/_functions.scss, or -1, 0 or 1 inside a component's own stacking context. transition and animation durations and delays read a --motion-* token, another custom property or 0: no time literal and no file-local Sass variable."
+        "message": "Token bar: no raw color, font-size, border-radius, or box-shadow literal — use a semantic token from src/styles/tokens.scss (--color-*, --font-size-1..7, --radius-xs..circle, --shadow-*), or an earned component-local token declared in this file with a one-line justification. Spacing (margin, padding, gap) reads a --space-* step, a custom property, a module-namespaced Sass variable (layout.$x) or 0: no length literal, no file-local Sass variable and no functions.to-rem() over a number. line-height reads a --line-height-* step, a px or rem length (functions.to-rem()), a custom property, a module-namespaced Sass variable, inherit or 0: no other number, no % or font-relative unit and no file-local Sass variable. z-index reads functions.get-z-index(<layer>) from $z-layers in src/styles/_functions.scss, or -1, 0 or 1 inside a component's own stacking context. transition and animation durations and delays read a --motion-* token, another custom property or 0: no time literal and no file-local Sass variable. font-weight is 400, 500 or 600, the weights styles/app.scss loads, or inherit. font-variant and font-feature-settings set no small caps."
       }
     ]
   }
