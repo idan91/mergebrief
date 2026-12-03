@@ -10,7 +10,7 @@ function readStepStates(input: PhaseTrackInput): StepState[] {
   return deriveTrackSteps(input).map((step) => step.state);
 }
 
-function readRunning(phase: string | undefined): PhaseTrackInput {
+function makeRunningInput(phase: string | undefined): PhaseTrackInput {
   return { status: "running", phase, parts: undefined };
 }
 
@@ -21,11 +21,11 @@ describe("deriveTrackSteps across the phases", () => {
     ["generating", [DONE, DONE, ACTIVE, NOT_STARTED]],
     ["writing", [DONE, DONE, DONE, ACTIVE]],
   ])("marks steps before %s done and that step active", (phase, states) => {
-    expect(readStepStates(readRunning(phase))).toEqual(states);
+    expect(readStepStates(makeRunningInput(phase))).toEqual(states);
   });
 
   it("lists the steps in run order", () => {
-    const phases = deriveTrackSteps(readRunning("fetching")).map(
+    const phases = deriveTrackSteps(makeRunningInput("fetching")).map(
       (step) => step.phase,
     );
 
@@ -200,13 +200,15 @@ describe("deriveTrackSteps when the run claims no phase", () => {
   });
 
   it("starts no step while running with no phase", () => {
-    expect(readStepStates(readRunning(undefined))).toEqual(NOTHING_STARTED);
+    expect(readStepStates(makeRunningInput(undefined))).toEqual(
+      NOTHING_STARTED,
+    );
   });
 
   it.each(["constructor", "toString", "__proto__", "summarising"])(
     "starts no step for the unknown wire phase %s",
     (phase) => {
-      expect(readStepStates(readRunning(phase))).toEqual(NOTHING_STARTED);
+      expect(readStepStates(makeRunningInput(phase))).toEqual(NOTHING_STARTED);
     },
   );
 });

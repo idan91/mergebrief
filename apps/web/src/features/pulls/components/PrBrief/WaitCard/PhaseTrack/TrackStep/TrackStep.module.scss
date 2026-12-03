@@ -4,8 +4,6 @@
   .step {
     position: relative;
     display: grid;
-
-    // A phone's narrow step would otherwise clip its label.
     min-inline-size: min-content;
     flex: 1 1 0;
     gap: var(--space-3);
@@ -42,8 +40,6 @@
       transform: scaleX(1);
     }
 
-    // The run reports phases and parts, never a fraction, so the active
-    // segment sweeps instead of filling: work shown, no progress claimed.
     &[data-state="active"]::after {
       position: absolute;
       inset-block: 0;
@@ -56,7 +52,7 @@
         transparent
       );
       content: "";
-      animation: sweep var(--motion-read) linear infinite;
+      animation: sweep var(--motion-sweep) linear infinite;
 
       @include mixins.forced-fill(Highlight);
 
