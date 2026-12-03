@@ -72,6 +72,24 @@ const FILES: Readonly<Record<string, string>> = {
   "apps/web/src/features/brief/utils.ts": VALUE,
   "apps/web/src/components/imports-feature.ts":
     'export { value } from "../features/brief";\n',
+  "apps/web/src/features/inbox/imports-own-index.ts":
+    'export { value } from "./index";\n',
+  "apps/web/src/features/inbox/index.tsx": VALUE,
+  "apps/web/src/features/inbox/Inbox.test.tsx":
+    'export { value } from "./index";\n',
+  "apps/web/src/components/Menu/imports-deep.ts":
+    'export { value } from "../Modal/Row/utils";\n',
+  "apps/web/src/components/Modal/Row/utils.ts": VALUE,
+  "apps/web/src/features/inbox/imports-component-deep.ts":
+    'export { value } from "../../components/Modal/Row/utils";\n',
+  "apps/web/src/features/inbox/imports-component-segment.ts":
+    'export { value } from "../../components/Modal/Row";\n',
+  "apps/web/src/components/Modal/Row/index.ts": VALUE,
+  "apps/web/src/features/inbox/components/Row/index.tsx":
+    'export { value } from "../../../../data/request";\n',
+  "apps/web/src/features/inbox/queries.ts":
+    'export { value } from "../../data/request";\n',
+  "apps/web/src/data/request/index.ts": VALUE,
 
   "apps/web/src/features/brief/index.tsx":
     'export { value } from "../pulls";\n',
@@ -362,6 +380,62 @@ describe("apps/web feature boundaries", () => {
       "apps/web/src/features/brief/index.tsx": [
         "web-global-never-imports-features@error",
       ],
+    });
+  });
+
+  it("rejects a feature file importing its own feature's index", () => {
+    expect(
+      readEdges("apps/web/src/features/inbox/imports-own-index.ts"),
+    ).toEqual({
+      "apps/web/src/features/inbox/index.tsx": [
+        "web-feature-files-never-import-own-index@error",
+      ],
+    });
+  });
+
+  it("allows a test of the feature entry to import its index", () => {
+    expect(readEdges("apps/web/src/features/inbox/Inbox.test.tsx")).toEqual({
+      "apps/web/src/features/inbox/index.tsx": [],
+    });
+  });
+
+  it("rejects a component reaching two segments into another", () => {
+    expect(readEdges("apps/web/src/components/Menu/imports-deep.ts")).toEqual({
+      "apps/web/src/components/Modal/Row/utils.ts": [
+        "web-components-import-each-other-one-segment-below@error",
+      ],
+    });
+  });
+
+  it("rejects a feature reaching two segments into a component", () => {
+    expect(
+      readEdges("apps/web/src/features/inbox/imports-component-deep.ts"),
+    ).toEqual({
+      "apps/web/src/components/Modal/Row/utils.ts": [
+        "web-components-imported-one-segment-below@error",
+      ],
+    });
+  });
+
+  it("allows a feature to import one segment below a component", () => {
+    expect(
+      readEdges("apps/web/src/features/inbox/imports-component-segment.ts"),
+    ).toEqual({ "apps/web/src/components/Modal/Row/index.ts": [] });
+  });
+
+  it("rejects a component importing request directly", () => {
+    expect(
+      readEdges("apps/web/src/features/inbox/components/Row/index.tsx"),
+    ).toEqual({
+      "apps/web/src/data/request/index.ts": [
+        "web-react-layer-calls-named-operations-not-request@error",
+      ],
+    });
+  });
+
+  it("allows a queries module to import request", () => {
+    expect(readEdges("apps/web/src/features/inbox/queries.ts")).toEqual({
+      "apps/web/src/data/request/index.ts": [],
     });
   });
 });
