@@ -26,6 +26,7 @@ import { noAliasedMapImport } from "./rules/no-aliased-map-import.mjs";
 import { noRetiredTerm } from "./rules/no-retired-term.mjs";
 import { noLogErrField } from "./rules/no-log-err-field.mjs";
 import { supportFileName } from "./rules/support-file-name.mjs";
+import { noLiteralZEnum } from "./rules/no-literal-z-enum.mjs";
 
 /** @type {import("./types").HousePlugin} */
 const plugin = {
@@ -57,6 +58,7 @@ const plugin = {
     "no-retired-term": noRetiredTerm,
     "no-log-err-field": noLogErrField,
     "support-file-name": supportFileName,
+    "no-literal-z-enum": noLiteralZEnum,
   },
 };
 

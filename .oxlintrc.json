@@ -110,6 +110,8 @@
     // In source `helpers` is `utils` and `constants` is `consts`; `helpers`
     // stays legal under `test/`.
     "house/support-file-name": "error",
+    // `z.enum` reads the vocabulary's map, never a literal list.
+    "house/no-literal-z-enum": "error",
     // Named exports only; the framework-required default exports are carved
     // out per-path in the overrides.
     "import/no-default-export": "error",
@@ -660,6 +662,23 @@
       "files": ["apps/worker/src/task/**"],
       "rules": {
         "house/no-log-err-field": "error"
+      }
+    },
+    {
+      // A literal z.enum list here is a throwaway schema under test, not a
+      // domain vocabulary: tests, the live adapter smoke and the enum probe.
+      // brief-core's types.ts is generation surface, changed only with an
+      // eval run; its `""` no-read sentinel stays literal.
+      "files": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/test/**",
+        "packages/generators/smoke/**",
+        "tools/categorizer/scripts/**",
+        "packages/brief-core/src/types.ts"
+      ],
+      "rules": {
+        "house/no-literal-z-enum": "off"
       }
     }
   ]

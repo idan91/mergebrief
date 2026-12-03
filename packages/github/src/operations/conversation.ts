@@ -12,7 +12,6 @@ import {
 } from "../errors";
 import {
   ReviewCommentSides,
-  ReviewVerdictStates,
   ThreadSubjectTypes,
   type Mutable,
   type Result,
@@ -20,6 +19,7 @@ import {
   type ReviewVerdictState,
   type ThreadSubjectType,
 } from "types";
+import { PullRequestReviewStates } from "./review";
 
 export interface ConversationAuthor {
   /** GitHub login; `"ghost"` when the account was deleted. */
@@ -168,7 +168,7 @@ const threadConnectionSchema = z.object({
 const wireReviewSchema = z.object({
   fullDatabaseId: z.string().nullable(),
   author: authorSchema,
-  state: z.enum(["PENDING", ...Object.values(ReviewVerdictStates)]),
+  state: z.enum(PullRequestReviewStates),
   body: z.string(),
   submittedAt: z.string().nullable(),
   url: z.string(),

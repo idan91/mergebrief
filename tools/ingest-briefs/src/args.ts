@@ -3,6 +3,7 @@
 import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod/v4";
+import { PrStates } from "types/pull-requests";
 
 /** Every flag is `--name`; the same two dashes alone are pnpm's separator. */
 const FLAG_PREFIX = "--";
@@ -27,7 +28,7 @@ const CliArgsSchema = z.object({
   target: z.string().regex(/^(user|installation):\d+$/),
   "repo-id": z.string().regex(/^\d+$/).optional(),
   [RESOLVE_REPOS_FLAG]: z.boolean().default(false),
-  state: z.enum(["open", "merged"]).default("open"),
+  state: z.enum([PrStates.OPEN, PrStates.MERGED]).default(PrStates.OPEN),
 });
 
 /** `--name value` pairs plus the one valueless flag, unvalidated. */

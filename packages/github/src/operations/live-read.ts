@@ -55,7 +55,14 @@ export function getLiveReadKey(ref: PullRequestRef): string {
   return `${ref.owner}/${ref.repo}#${ref.prNumber}`;
 }
 
-const wireStateSchema = z.enum(["OPEN", "CLOSED", "MERGED"]);
+/** GitHub's GraphQL `PullRequestState` wire values. */
+const WirePullRequestStates = {
+  OPEN: "OPEN",
+  CLOSED: "CLOSED",
+  MERGED: "MERGED",
+} as const;
+
+const wireStateSchema = z.enum(WirePullRequestStates);
 
 const wirePullRequestSchema = z.object({
   state: wireStateSchema,
@@ -111,8 +118,8 @@ function mapFacts(
   return {
     repoId: repository.databaseId,
     repoFullName: repository.nameWithOwner,
-    state: wire.state === "OPEN" ? "open" : "closed",
-    merged: wire.state === "MERGED",
+    state: wire.state === WirePullRequestStates.OPEN ? "open" : "closed",
+    merged: wire.state === WirePullRequestStates.MERGED,
     draft: wire.isDraft,
     title: wire.title,
     closedAt: wire.closedAt === null ? null : new Date(wire.closedAt),
