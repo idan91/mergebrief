@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { act } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { WaitReasons } from "contract";
 import { PrStates } from "types";
 import { I18nProvider } from "../../../../../i18n/I18nProvider";
@@ -49,7 +49,32 @@ function readStepLines(): (string | null)[] {
     .map((step) => step.querySelector(".sr-only")?.textContent ?? null);
 }
 
-afterEach(cleanup);
+const BAR_HEIGHT_PX = 44;
+
+class StubIntersectionObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
+/** Lays the bar out as the browser would once the page has scrolled it to the top. */
+function stubBarPinnedAtTop(): void {
+  const sheet = document.createElement("style");
+  sheet.textContent =
+    '[data-testid="wait-track-bar"] { position: sticky; top: 0px; }';
+  document.head.append(sheet);
+  vi.stubGlobal("IntersectionObserver", StubIntersectionObserver);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 0, 0, BAR_HEIGHT_PX),
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  document.head.querySelector("style")?.remove();
+});
 
 describe("WaitCard on a stalled head", () => {
   it("names no brief coming and holds the mark still", () => {
@@ -172,7 +197,29 @@ describe("WaitCard on a running run", () => {
       }),
     );
 
-    expect(screen.getByText("Generating in 57 parts.")).toBeTruthy();
+    expect(screen.getByTestId("wait-progress").textContent.trim()).toBe(
+      "Generating in 57 parts.",
+    );
+  });
+
+  it("marks the bar pinned on a page that loads scrolled past it", () => {
+    stubBarPinnedAtTop();
+    render(makeWaitCard({ status: "running", phase: "generating" }));
+
+    expect(
+      screen.getByTestId("wait-track-bar").hasAttribute("data-stuck"),
+    ).toBe(true);
+  });
+
+  it("marks the bar pinned when a stalled wait starts running", () => {
+    stubBarPinnedAtTop();
+    const view = render(makeWaitCard({ waitReason: WaitReasons.STALLED }));
+
+    view.rerender(makeWaitCard({ status: "running", phase: "generating" }));
+
+    expect(
+      screen.getByTestId("wait-track-bar").hasAttribute("data-stuck"),
+    ).toBe(true);
   });
 });
 

@@ -4,18 +4,15 @@
 // heading never re-announces.
 import type { GenerationPartsView, WaitReason } from "contract";
 import { useTranslation } from "react-i18next";
-import { renderedLocale } from "@web/i18n/locale";
 import { deriveGenerationWait } from "@web/utils/generation-wait";
 import { GenerationWaits } from "@web/utils/generation-wait/types";
 import type { Span } from "../../../utils/briefRouteState";
 import type { RerunNoteInput } from "../failed-head";
 import { waitLabel } from "../waiting-head";
 import { LiveDiffPreview } from "./LiveDiffPreview";
-import { PhaseTrack } from "./PhaseTrack";
 import { StatusHead } from "./StatusHead";
-import { useHydrated } from "./useHydrated";
-import { usePinned } from "./usePinned";
-import { selectWaitDetail, selectWaitProgress } from "./utils";
+import { TrackBar } from "./TrackBar";
+import { selectWaitDetail } from "./utils";
 import styles from "./WaitCard.module.scss";
 
 export interface WaitCardProps {
@@ -58,24 +55,15 @@ export function WaitCard({
   startedAt,
   rerun,
 }: WaitCardProps) {
-  const { t, i18n } = useTranslation();
-  const hydrated = useHydrated();
-  const { sentinelRef, pinned } = usePinned();
+  const { t } = useTranslation();
   const heading = waitLabel(t, { status, phase, waitReason, pendingNotice });
   const stalled =
     deriveGenerationWait({ status, waitReason }) === GenerationWaits.STALLED;
   const detail = selectWaitDetail(t, { span, stalled, rerun });
-  const progress = selectWaitProgress(t, {
-    status,
-    parts,
-    startedAt: hydrated ? startedAt : undefined,
-    locale: renderedLocale(i18n.resolvedLanguage),
-  });
   const prRef =
     repoSlug === undefined
       ? undefined
       : t("pulls.wait.prRef", { repo: repoSlug, number: prNumber });
-  const showsPinnedParts = pinned && progress.parts !== undefined;
 
   return (
     <main className={styles["page"]} id="main-content" tabIndex={-1}>
@@ -87,37 +75,12 @@ export function WaitCard({
       />
       {/* A stalled wait shows no track: a track would promise progress. */}
       {stalled ? null : (
-        <>
-          <div className={styles["sentinel"]} ref={sentinelRef} />
-          <div
-            className={styles["bar"]}
-            data-state={pinned ? "pinned" : "resting"}
-            data-testid="wait-track-bar"
-          >
-            <div className={styles["track"]}>
-              <PhaseTrack parts={parts} phase={phase} status={status} />
-            </div>
-            {/* A copy for the eye once the line below has scrolled away; the line below is the one read aloud. */}
-            {showsPinnedParts ? (
-              <span aria-hidden="true" className={styles["pinnedParts"]}>
-                {progress.parts}
-              </span>
-            ) : null}
-          </div>
-          <p
-            aria-atomic="true"
-            aria-live="polite"
-            className={styles["note"]}
-            data-testid="wait-progress"
-          >
-            {progress.parts === undefined ? null : (
-              <span>{progress.parts}</span>
-            )}{" "}
-            {progress.started === undefined ? null : (
-              <span className={styles["started"]}>{progress.started}</span>
-            )}
-          </p>
-        </>
+        <TrackBar
+          parts={parts}
+          phase={phase}
+          startedAt={startedAt}
+          status={status}
+        />
       )}
       {detail === undefined ? null : (
         <p className={styles["detail"]}>{detail}</p>

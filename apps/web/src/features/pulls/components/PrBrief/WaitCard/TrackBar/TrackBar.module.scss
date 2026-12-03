@@ -1,0 +1,67 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: functions.get-z-index("header");
+    display: flex;
+    gap: var(--space-6);
+    align-items: center;
+    justify-content: space-between;
+    block-size: var(--wait-bar-h);
+    margin-block-start: var(--space-5);
+    border-block-end: 1px solid transparent;
+    background: var(--color-ground);
+
+    &[data-stuck] {
+      border-block-end-color: var(--color-line);
+    }
+
+    // Armed after the first reading, so a page that loads scrolled paints
+    // the pinned bar in place.
+    &[data-motion="on"] {
+      transition: border-color var(--motion-fast) var(--ease-out);
+    }
+  }
+
+  .track {
+    inline-size: 100%;
+    max-inline-size: var(--wait-measure);
+  }
+
+  .pinnedParts {
+    flex: none;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    @include mixins.for-breakpoint("small-mobile", "<=") {
+      display: none;
+    }
+  }
+
+  .bar:not([data-stuck]) .pinnedParts {
+    display: none;
+  }
+
+  .note {
+    display: flex;
+    gap: var(--space-5);
+    justify-content: space-between;
+    max-inline-size: var(--wait-measure);
+    min-block-size: calc(var(--font-size-2) * var(--line-height-body));
+    margin-block-start: var(--space-2);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--line-height-body);
+  }
+
+  .started {
+    margin-inline-start: auto;
+    color: var(--color-text-3);
+  }
+}
