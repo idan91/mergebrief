@@ -65,6 +65,10 @@ const appDirs = APPS.map((app) => `apps/${app}`);
 const WEB_FEATURE_PUBLIC_SHAPES =
   "^apps/web/src/features/[^/]+/(index\\.tsx?|[^/]+\\.tsx?|[^/]+/index\\.tsx?)$";
 
+// A global component's index, a file one segment below it, or that segment's index.
+const WEB_COMPONENT_PUBLIC_SHAPES =
+  "^apps/web/src/components/[^/]+/(index\\.tsx?|[^/]+\\.tsx?|[^/]+/index\\.tsx?)$";
+
 // A module inside a test-utils folder, or one named test-utils.
 const TEST_UTILS_MODULE = "/test-utils(/|\\.tsx?$)";
 
@@ -616,6 +620,42 @@ module.exports = {
       to: {
         path: "^apps/web/src/features/[^/]+/",
         pathNot: WEB_FEATURE_PUBLIC_SHAPES,
+      },
+    },
+    {
+      name: "web-feature-files-never-import-own-index",
+      comment:
+        "A feature's internal files import their targets directly, never their own feature's index. A test of the entry may.",
+      severity: "error",
+      from: {
+        path: "^apps/web/src/features/([^/]+)/",
+        pathNot: [
+          "^apps/web/src/features/[^/]+/index\\.tsx?$",
+          "\\.test\\.tsx?$",
+        ],
+      },
+      to: { path: "^apps/web/src/features/$1/index\\.tsx?$" },
+    },
+    {
+      name: "web-components-import-each-other-one-segment-below",
+      comment:
+        "A global component reaches another one through its index or one segment below it.",
+      severity: "error",
+      from: { path: "^apps/web/src/components/([^/]+)/" },
+      to: {
+        path: "^apps/web/src/components/[^/]+/",
+        pathNot: ["^apps/web/src/components/$1/", WEB_COMPONENT_PUBLIC_SHAPES],
+      },
+    },
+    {
+      name: "web-components-imported-one-segment-below",
+      comment:
+        "Outside the components tree, a global component is imported through its index or one segment below it.",
+      severity: "error",
+      from: { path: "^apps/web/", pathNot: "^apps/web/src/components/" },
+      to: {
+        path: "^apps/web/src/components/[^/]+/",
+        pathNot: WEB_COMPONENT_PUBLIC_SHAPES,
       },
     },
     {
