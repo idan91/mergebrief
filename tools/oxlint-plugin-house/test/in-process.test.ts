@@ -279,6 +279,12 @@ const CASES: readonly FixtureCase[] = [
     ignored: "ignored.tsx",
     lines: readMarkedLines("no-toggled-module-class", "bad.tsx"),
   },
+  {
+    rule: "no-aliased-map-import",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: [1, 2],
+  },
 ];
 
 for (const {
