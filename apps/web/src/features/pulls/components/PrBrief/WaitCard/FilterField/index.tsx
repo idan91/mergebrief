@@ -1,10 +1,12 @@
-import type { ChangeEvent, KeyboardEvent, RefObject } from "react";
+import {
+  useId,
+  type ChangeEvent,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 import { useTranslation } from "react-i18next";
 
-import { Icon } from "@web/components/Icon";
-import { IconNames, IconSizes } from "@web/components/Icon/types";
-import { IconButton } from "@web/components/IconButton";
-import { Kbd, KbdSizes } from "@web/components/Kbd";
+import { SearchInput } from "@web/components/SearchInput";
 import { useSingleKeyShortcutsOn } from "@web/components/ShortcutsModal/useSingleKeyShortcutsOn";
 import { FILTER_FOCUS_KEY } from "../files-reading/consts";
 import styles from "./FilterField.module.scss";
@@ -23,9 +25,9 @@ export interface FilterFieldProps {
  */
 export function FilterField({ value, onChange, fieldRef }: FilterFieldProps) {
   const { t } = useTranslation();
+  const fieldId = useId();
   const label = t("pulls.wait.files.filter");
   const focusKey = useSingleKeyShortcutsOn() ? FILTER_FOCUS_KEY : undefined;
-  const showsKeyHint = value === "" && focusKey !== undefined;
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     onChange(event.target.value);
   };
@@ -48,36 +50,20 @@ export function FilterField({ value, onChange, fieldRef }: FilterFieldProps) {
 
   return (
     <search className={styles["search"]}>
-      <label className={styles["field"]}>
-        <Icon
-          className={styles["icon"]}
-          name={IconNames.MAGNIFYING_GLASS}
-          size={IconSizes.SM}
-        />
-        <input
-          aria-keyshortcuts={focusKey}
-          aria-label={label}
-          autoComplete="off"
-          className={styles["input"]}
-          enterKeyHint="search"
+      <label className={styles["field"]} htmlFor={fieldId}>
+        <span className="sr-only">{label}</span>
+        <SearchInput
+          clearLabel={t("pulls.wait.files.clearFilter")}
+          focusKey={focusKey}
+          id={fieldId}
+          inputRef={fieldRef}
+          label={label}
           placeholder={label}
-          ref={fieldRef}
-          spellCheck={false}
-          type="search"
           value={value}
           onChange={handleChange}
+          onClear={clear}
           onKeyDown={pressKey}
         />
-        {showsKeyHint ? (
-          <span aria-hidden="true" className={styles["hint"]}>
-            <Kbd size={KbdSizes.SM}>{focusKey}</Kbd>
-          </span>
-        ) : null}
-        {value === "" ? null : (
-          <IconButton label={t("pulls.wait.files.clearFilter")} onClick={clear}>
-            <Icon name={IconNames.X} size={IconSizes.SM} />
-          </IconButton>
-        )}
       </label>
     </search>
   );

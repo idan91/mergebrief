@@ -353,6 +353,18 @@ describe("WaitCard file filter", () => {
     expect(box?.contains(within(getRail()).getByText("/"))).toBe(true);
   });
 
+  it("labels the field from its box, by id and by name", () => {
+    renderWait();
+
+    const field = getRailFilter();
+    const box = field.closest("label");
+
+    expect(field.id).not.toBe("");
+    expect(box?.htmlFor).toBe(field.id);
+    expect(within(getRail()).getByLabelText(FILTER_NAME)).toBe(field);
+    expect(within(getRail()).getByText(FILTER_NAME).closest("label")).toBe(box);
+  });
+
   it("opens every folder when a filter starts", () => {
     renderWait();
     fireEvent.click(within(getRail()).getByRole("button", { name: /^src/ }));
