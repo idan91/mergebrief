@@ -1818,8 +1818,8 @@
   },
   "briefError": {
     "unexpected": "Something went wrong reading this brief. Check the server logs.",
-    "not-a-pr-url": "That doesn't look like a GitHub pull request URL. Expected https://github.com/OWNER/REPO/pull/NUMBER.",
-    "generation-failed": "Couldn't generate the brief for this PR. Check the server logs and try again.",
+    "notAPullRequestUrl": "That doesn't look like a GitHub pull request URL. Expected https://github.com/OWNER/REPO/pull/NUMBER.",
+    "generationFailed": "Couldn't generate the brief for this PR. Check the server logs and try again.",
     "sessionExpired": "Your session expired. Sign in again to generate.",
     "signedFetchFailed": "Couldn't fetch this PR. Check the URL; for a private repo, make sure the App is installed and can access it."
   },
