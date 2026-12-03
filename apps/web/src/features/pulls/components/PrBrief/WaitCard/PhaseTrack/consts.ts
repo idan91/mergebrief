@@ -36,3 +36,6 @@ export const STEP_STATE_KEYS: Record<StepState, TranslationKey> = {
   [StepStates.ACTIVE]: "pulls.wait.track.state.active",
   [StepStates.NOT_STARTED]: "pulls.wait.track.state.notStarted",
 };
+
+/** A longer run groups its parts: past this count a segment is too narrow to read, and on a phone has no width left. */
+export const MAX_PART_SEGMENTS = 12;

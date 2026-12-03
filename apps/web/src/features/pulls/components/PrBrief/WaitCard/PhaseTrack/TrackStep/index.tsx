@@ -30,7 +30,7 @@ export function TrackStep({ step }: TrackStepProps) {
             className={styles["segment"]}
             data-state={segment}
             data-testid="phase-track-segment"
-            // A part's position is its identity: the parts never reorder.
+            // A segment's position is its identity: segments never reorder.
             key={part}
           />
         ))}

@@ -102,6 +102,45 @@ describe("deriveTrackSteps on the generate step's parts", () => {
   });
 });
 
+describe("deriveTrackSteps on a run with more parts than the rail draws", () => {
+  const LONG_RUN = 57;
+
+  function countSegments(done: number, state: StepState): number {
+    const segments = readGenerateSegments("generating", {
+      done,
+      total: LONG_RUN,
+    });
+    return segments.filter((segment) => segment === state).length;
+  }
+
+  it("groups the parts into twelve segments", () => {
+    const segments = readGenerateSegments("generating", {
+      done: 0,
+      total: LONG_RUN,
+    });
+
+    expect(segments).toHaveLength(12);
+  });
+
+  it("starts with the first group active and nothing done", () => {
+    expect(countSegments(0, DONE)).toBe(0);
+    expect(countSegments(0, ACTIVE)).toBe(1);
+  });
+
+  it("fills a group only once every part in it is done", () => {
+    // 57 parts over 12 segments end at parts 4, 9, 14, 19, 23, 28 and on.
+    expect(countSegments(3, DONE)).toBe(0);
+    expect(countSegments(4, DONE)).toBe(1);
+    expect(countSegments(22, DONE)).toBe(4);
+    expect(countSegments(23, DONE)).toBe(5);
+    expect(countSegments(23, ACTIVE)).toBe(1);
+  });
+
+  it("fills every group once every part is done", () => {
+    expect(countSegments(LONG_RUN, DONE)).toBe(12);
+  });
+});
+
 describe("deriveTrackSteps on parts out of range", () => {
   it.each([0, -2, Number.NaN, Number.POSITIVE_INFINITY])(
     "falls back to one segment for a total of %s",

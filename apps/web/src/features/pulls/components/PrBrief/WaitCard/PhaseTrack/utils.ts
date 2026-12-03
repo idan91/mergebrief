@@ -1,7 +1,11 @@
 import type { GenerationPartsView } from "contract";
 import { GenerationPhases, GenerationStatuses } from "types/generations";
 
-import { TRACK_INDEX_BY_PHASE, TRACK_PHASES } from "./consts";
+import {
+  MAX_PART_SEGMENTS,
+  TRACK_INDEX_BY_PHASE,
+  TRACK_PHASES,
+} from "./consts";
 import {
   StepStates,
   type PhaseStep,
@@ -30,11 +34,22 @@ function readStepState(
   return index === currentIndex ? StepStates.ACTIVE : StepStates.DONE;
 }
 
-function readPartState(part: number, done: number): StepState {
-  if (part < done) {
+/**
+ * A segment stands for the parts from `firstPart` up to `endPart`: one part
+ * each on a short run, a group of them past the rail's cap. It fills once
+ * its last part is done and is active while it holds the next part.
+ */
+function readSegmentState(
+  segment: number,
+  segmentCount: number,
+  parts: GenerationPartsView,
+): StepState {
+  const firstPart = Math.floor((segment * parts.total) / segmentCount);
+  const endPart = Math.floor(((segment + 1) * parts.total) / segmentCount);
+  if (parts.done >= endPart) {
     return StepStates.DONE;
   }
-  return part === done ? StepStates.ACTIVE : StepStates.NOT_STARTED;
+  return parts.done >= firstPart ? StepStates.ACTIVE : StepStates.NOT_STARTED;
 }
 
 /** Whole parts within range; a total that plans no part reads as no parts known. */
@@ -52,7 +67,7 @@ function clampParts(
   return { done: Math.min(Math.max(done, 0), total), total };
 }
 
-/** One segment per planned part, so a finished part shows on the track. */
+/** One segment per planned part, grouped past the rail's cap, so a finished part shows on the track. */
 function readGenerateSegments(
   state: StepState,
   rawParts: GenerationPartsView | undefined,
@@ -61,11 +76,12 @@ function readGenerateSegments(
   if (parts === undefined) {
     return [state];
   }
-  return Array.from({ length: parts.total }, (_, part): StepState => {
+  const segmentCount = Math.min(parts.total, MAX_PART_SEGMENTS);
+  return Array.from({ length: segmentCount }, (_, segment): StepState => {
     if (state !== StepStates.ACTIVE) {
       return state;
     }
-    return readPartState(part, parts.done);
+    return readSegmentState(segment, segmentCount, parts);
   });
 }
 
