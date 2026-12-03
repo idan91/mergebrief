@@ -14,8 +14,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { intersectionObservers } from "@web/test/setup";
 import { ChunkTokenStatuses, TokenizeModes } from "@web/utils/diffTokens/types";
 import { makeDiff, makeFileDiff } from "../changed-files/test-utils";
-import { COLOUR_ROOT_MARGIN, OPEN_BY_DEFAULT_ROW_BUDGET } from "./consts";
+import { COLOUR_MARGIN_PX, OPEN_BY_DEFAULT_ROW_BUDGET } from "./consts";
 import { DiffList } from ".";
+
+const COLOUR_ROOT_MARGIN = `${String(COLOUR_MARGIN_PX)}px 0px`;
 
 const { requestSnippetTokens } = vi.hoisted(() => ({
   requestSnippetTokens: vi.fn(),

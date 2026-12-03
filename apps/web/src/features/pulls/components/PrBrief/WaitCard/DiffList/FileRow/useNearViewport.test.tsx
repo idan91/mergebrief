@@ -5,16 +5,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { intersectionObservers } from "@web/test/setup";
 import { useNearViewport } from "./useNearViewport";
 
+const MARGIN_PX = 800;
 const MARGIN = "800px 0px";
+const VIEWPORT_HEIGHT = 768;
 
 function NearProbe() {
-  const { targetRef, near } = useNearViewport<HTMLDivElement>(MARGIN);
+  const { targetRef, near } = useNearViewport<HTMLDivElement>(MARGIN_PX);
   const reading = near ? "near" : "far";
 
   return (
     <div data-testid="probe" ref={targetRef}>
       {reading}
     </div>
+  );
+}
+
+/** jsdom lays nothing out, so a test that needs a placed target states its box. */
+function placeTargetAt(top: number): void {
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, top, 600, 40),
   );
 }
 
@@ -37,6 +46,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("useNearViewport", () => {
@@ -49,6 +59,22 @@ describe("useNearViewport", () => {
     reportIntersecting(true);
 
     expect(screen.getByTestId("probe").textContent).toBe("near");
+  });
+
+  it("reads near on its first render when it mounts within the margin", () => {
+    placeTargetAt(VIEWPORT_HEIGHT + MARGIN_PX - 1);
+    render(<NearProbe />);
+
+    expect(screen.getByTestId("probe").textContent).toBe("near");
+    expect(intersectionObservers).toHaveLength(0);
+  });
+
+  it("reads far on its first render when it mounts past the margin", () => {
+    placeTargetAt(VIEWPORT_HEIGHT + MARGIN_PX + 1);
+    render(<NearProbe />);
+
+    expect(screen.getByTestId("probe").textContent).toBe("far");
+    expect(intersectionObservers.at(-1)?.rootMargin).toBe(MARGIN);
   });
 
   it("stays far on a reading that is not intersecting", () => {

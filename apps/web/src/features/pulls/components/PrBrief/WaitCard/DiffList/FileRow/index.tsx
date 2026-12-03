@@ -6,7 +6,7 @@ import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { FileStatusBadge } from "@web/features/brief";
 import type { ChangedFile } from "../../changed-files/types";
-import { COLOUR_ROOT_MARGIN, INSTANT_TO_START } from "../consts";
+import { COLOUR_MARGIN_PX, INSTANT_TO_START } from "../consts";
 import { formatFolderLabel } from "../utils";
 import { ChangeBar } from "./ChangeBar";
 import { FileDiff } from "./FileDiff";
@@ -40,8 +40,7 @@ export const FileRow = memo(function FileRow({
 }: FileRowProps) {
   const { t } = useTranslation();
   const diffId = useId();
-  const { targetRef, near } =
-    useNearViewport<HTMLLIElement>(COLOUR_ROOT_MARGIN);
+  const { targetRef, near } = useNearViewport<HTMLLIElement>(COLOUR_MARGIN_PX);
   const folderLabel = formatDisplayPath(formatFolderLabel(file.folder, root));
   const name = formatDisplayPath(file.name);
   const hasLines = file.rows.length > 0;
