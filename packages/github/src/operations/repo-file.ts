@@ -106,14 +106,13 @@ function decodeBase64Utf8(
   }
 }
 
-// A type alias, not an interface: octokit's `RequestParameters` index
-// signature is only satisfied implicitly by an object-literal type.
-interface RepoContentsParams {
+// oxlint-disable-next-line typescript/consistent-type-definitions -- octokit's RequestParameters index signature accepts only an object-literal type
+type RepoContentsParams = {
   owner: string;
   repo: string;
   path: string;
   ref?: string;
-}
+};
 
 /** The blob's base64 body, for a file the contents API served without one. */
 async function readBlobContent(

@@ -58,13 +58,12 @@ const RULE_REJECTION = /rule|protected/i;
 /** GitHub answers a delete of a ref that is not there with a 422, not a 404. */
 const REF_ABSENT = /does not exist/i;
 
-// A type alias, not an interface: octokit's `RequestParameters` index
-// signature is only satisfied implicitly by an object-literal type.
-interface RepoRef {
+// oxlint-disable-next-line typescript/consistent-type-definitions -- octokit's RequestParameters index signature accepts only an object-literal type
+type RepoRef = {
   readonly owner: string;
   readonly repo: string;
   readonly ref: string;
-}
+};
 
 /** The attempt lost a ref race and the caller may re-read the head. */
 const REF_MOVED = "ref-moved";
