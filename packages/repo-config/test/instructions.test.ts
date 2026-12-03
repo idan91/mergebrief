@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   INSTRUCTIONS_BUDGET_BYTES,
   RepoConfigOutcomes,
-} from "../src/constants";
+} from "../src/consts";
 import { validateRepoConfig } from "../src/validate";
 import { instructionsFile } from "./helpers";
 

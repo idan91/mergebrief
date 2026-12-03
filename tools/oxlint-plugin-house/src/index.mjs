@@ -25,6 +25,7 @@ import { typesConstMaps } from "./rules/types-const-maps.mjs";
 import { noAliasedMapImport } from "./rules/no-aliased-map-import.mjs";
 import { noRetiredTerm } from "./rules/no-retired-term.mjs";
 import { noLogErrField } from "./rules/no-log-err-field.mjs";
+import { supportFileName } from "./rules/support-file-name.mjs";
 
 /** @type {import("./types").HousePlugin} */
 const plugin = {
@@ -55,6 +56,7 @@ const plugin = {
     "no-aliased-map-import": noAliasedMapImport,
     "no-retired-term": noRetiredTerm,
     "no-log-err-field": noLogErrField,
+    "support-file-name": supportFileName,
   },
 };
 

@@ -4,7 +4,7 @@ import {
   MAX_TRUSTED_BOTS,
   RepoConfigOutcomes,
   SETTINGS_MAX_BYTES,
-} from "../src/constants";
+} from "../src/consts";
 import { validateRepoConfig } from "../src/validate";
 import { padYamlToBytes, settingsFile, yaml } from "./helpers";
 

@@ -6,7 +6,7 @@ import {
   MAX_CUSTOM_ATTRIBUTES,
   POLICY_MAX_BYTES,
   RepoConfigOutcomes,
-} from "../src/constants";
+} from "../src/consts";
 import { validateRepoConfig } from "../src/validate";
 import { padYamlToBytes, policyFile, yaml } from "./helpers";
 

@@ -726,7 +726,7 @@ module.exports = {
     {
       name: "web-source-reaches-no-yaml-reader",
       comment:
-        "The browser bundle ships no YAML reader, type-only imports included: web takes repo-config's caps from `repo-config/constants`, never the barrel that holds the validator.",
+        "The browser bundle ships no YAML reader, type-only imports included: web takes repo-config's caps from `repo-config/consts`, never the barrel that holds the validator.",
       severity: "error",
       from: {
         path: "^apps/web/src/",

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { RepoConfigOutcomes, RepoConfigPaths } from "../src/constants";
+import { RepoConfigOutcomes, RepoConfigPaths } from "../src/consts";
 import { validateRepoConfig } from "../src/validate";
 import { instructionsFile, policyFile, settingsFile, yaml } from "./helpers";
 
