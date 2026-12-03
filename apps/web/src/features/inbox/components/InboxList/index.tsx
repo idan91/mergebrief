@@ -131,7 +131,13 @@ export function InboxList({
     setAllMatching(false);
     setSelectMode(false);
   }
+  // Mount and a repeated run change no scope, so neither moves the generation.
+  const generationPageKey = useRef(pageKey);
   useEffect(() => {
+    if (generationPageKey.current === pageKey) {
+      return;
+    }
+    generationPageKey.current = pageKey;
     readGeneration.current += 1;
   }, [pageKey]);
   // One row's tick or untick narrows the scope back to the page's ticks.
