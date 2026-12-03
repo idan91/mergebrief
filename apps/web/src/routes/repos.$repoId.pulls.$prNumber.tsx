@@ -17,6 +17,8 @@ import { appI18n } from "../i18n/I18nProvider";
 import { buildSignInHref } from "@web/data/sign-in";
 import { useBriefAddress } from "@web/features/brief";
 import {
+  prefetchBriefLayout,
+  prefetchSession,
   prefetchSpanDiff,
   readDiffPreloadPath,
   resolveDbTimeline,
@@ -41,10 +43,8 @@ import {
   readRevisionRequest,
 } from "@web/features/pulls/search";
 import {
-  buildDbBriefLayoutQueryOptions,
   buildDbBriefQueryOptions,
   buildPrMetaQueryOptions,
-  buildSessionQueryOptions,
 } from "../features/pulls/queries";
 import type { PrSummary } from "../features/pulls/types";
 import { useUnsavedComposerBlocker } from "@web/hooks/useUnsavedComposerGuard";
@@ -192,38 +192,6 @@ function prefetchWaitDiff(
     return;
   }
   prefetchSpanDiff(queryClient, { ...target, span });
-}
-
-function prefetchSession(
-  queryClient: QueryClient,
-  repoId: string,
-  prNumber: number,
-  span: Span,
-): Promise<void> {
-  // The descriptor is stale-immediately so a window-focus refetch picks up a
-  // CLI write; the LOADER wants the opposite. Without this override every
-  // same-route search write (a filter chip, a View/Compare toggle) would block
-  // the router on a session round-trip and dim the screen behind it.
-  return queryClient.prefetchQuery({
-    ...buildSessionQueryOptions(repoId, prNumber, span.base, span.head),
-    staleTime: 30_000,
-  });
-}
-
-/**
- * The stored card sizes ride with the brief so the server and the client
- * reserve the same heights on first paint; a brief without them resolves
- * with no body and never fails the loader.
- */
-function prefetchBriefLayout(
-  queryClient: QueryClient,
-  repoId: string,
-  prNumber: number,
-  span: Span,
-): Promise<void> {
-  return queryClient.prefetchQuery(
-    buildDbBriefLayoutQueryOptions(repoId, prNumber, span.base, span.head),
-  );
 }
 
 export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
