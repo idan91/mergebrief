@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMPOSE_WORKER_RUNTIME } from "../src/config/consts";
 import { RUNTIME_MARKER_VAR } from "../src/config/instancePolicy";
@@ -5,6 +6,7 @@ import {
   createGenerator,
   defaultGeneratorConfig,
   FullRegenerations,
+  GENERATOR_REGISTRY,
   GeneratorConfigSchema,
   Providers,
   validateGeneratorConfig,
@@ -575,5 +577,26 @@ describe("fullRegeneration on the generator block", () => {
       return;
     }
     expect(result.error.issues.join("; ")).toContain("full-regen");
+  });
+});
+
+const TEST_DIR = new URL("./", import.meta.url);
+/** A top-level conformance run, captured by the provider its label opens with. */
+const CONTRACT_RUN = /^describeGeneratorContract\(\s*"([a-z-]+)[ "]/gm;
+
+function listContractProviders(): string[] {
+  return readdirSync(TEST_DIR)
+    .filter((file) => file.endsWith(".test.ts"))
+    .flatMap((file) => {
+      const text = readFileSync(new URL(file, TEST_DIR), "utf8");
+      return [...text.matchAll(CONTRACT_RUN)].map((match) => match[1] ?? "");
+    });
+}
+
+describe("the conformance suite", () => {
+  it("runs once for every registry adapter", () => {
+    const runs = listContractProviders().toSorted();
+
+    expect(runs).toEqual(Object.keys(GENERATOR_REGISTRY).toSorted());
   });
 });
