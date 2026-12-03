@@ -1,15 +1,13 @@
-@use "functions";
 @use "mixins";
 
 @layer components {
   .bar {
     display: block;
     overflow: hidden;
-    block-size: functions.to-rem(4px);
+    block-size: 4px;
     border-radius: var(--radius-xs);
     background: var(--color-line);
 
-    // The counts in the row carry the numbers once the row has no room for it.
     @include mixins.for-breakpoint("small-mobile", "<=") {
       display: none;
     }

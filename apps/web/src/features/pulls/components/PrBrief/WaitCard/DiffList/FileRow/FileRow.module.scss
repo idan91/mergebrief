@@ -3,6 +3,8 @@
 
 @layer components {
   .file {
+    scroll-margin-block-start: var(--wait-bar-h);
+
     & + & {
       border-block-start: 1px solid var(--color-line);
     }
@@ -10,7 +12,7 @@
 
   .row {
     --file-row-h: #{functions.to-rem(40px)};
-    --file-row-caret: #{functions.to-rem(12px)};
+    --file-row-caret: 12px;
     --file-row-count: #{functions.to-rem(48px)};
 
     display: grid;
@@ -18,9 +20,13 @@
     align-items: center;
     grid-template-columns:
       var(--file-row-caret) minmax(0, 1fr) auto var(--file-row-count)
-      var(--file-row-count) functions.to-rem(72px);
+      var(--file-row-count) 72px;
     column-gap: var(--space-4);
     block-size: var(--file-row-h);
+
+    // Focus scrolls a control into the scrollport only, and the pinned track
+    // covers the top of that: without the margin a row tabbed to hides under it.
+    scroll-margin-block-start: var(--wait-bar-h);
     padding-block: 0;
     padding-inline: var(--space-5);
     border: 0;
@@ -57,8 +63,6 @@
     }
   }
 
-  // An open file's row stays under the pinned track while its diff scrolls,
-  // and carries the divider itself so the diff never slides under a bare edge.
   .file[data-state="open"] .row {
     position: sticky;
     inset-block-start: var(--wait-bar-h);
@@ -86,7 +90,6 @@
     white-space: nowrap;
   }
 
-  // The folder gives way first; the name stays whole while it fits.
   .folder {
     overflow: hidden;
     flex: 0 1 auto;
@@ -113,5 +116,11 @@
 
   .well {
     background: var(--color-well);
+  }
+
+  .bare {
+    padding: var(--space-4) var(--space-5);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
   }
 }

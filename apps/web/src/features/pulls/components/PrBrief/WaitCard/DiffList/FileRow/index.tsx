@@ -1,16 +1,18 @@
-import { memo, useId } from "react";
+import { memo, useId, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { FileStatusBadge } from "@web/features/brief";
 import type { ChangedFile } from "../../changed-files/types";
-import { COLOUR_ROOT_MARGIN } from "../consts";
+import { COLOUR_ROOT_MARGIN, INSTANT_TO_START } from "../consts";
 import { formatFolderLabel } from "../utils";
 import { ChangeBar } from "./ChangeBar";
 import { FileDiff } from "./FileDiff";
 import { LocCounts } from "./LocCounts";
 import { useNearViewport } from "./useNearViewport";
+import { isRowPinned } from "./utils";
 import styles from "./FileRow.module.scss";
 
 export interface FileRowProps {
@@ -36,12 +38,26 @@ export const FileRow = memo(function FileRow({
   largestChange,
   onToggle,
 }: FileRowProps) {
+  const { t } = useTranslation();
   const diffId = useId();
   const { targetRef, near } =
     useNearViewport<HTMLLIElement>(COLOUR_ROOT_MARGIN);
   const folderLabel = formatDisplayPath(formatFolderLabel(file.folder, root));
   const name = formatDisplayPath(file.name);
-  const handleToggle = () => {
+  const hasLines = file.rows.length > 0;
+  const handleToggle = ({
+    currentTarget: row,
+  }: MouseEvent<HTMLButtonElement>) => {
+    const listed = row.parentElement;
+    const placement = {
+      fileTop: listed?.getBoundingClientRect().top ?? 0,
+      rowTop: row.getBoundingClientRect().top,
+    };
+    // Collapsed from its pinned row, the file would shrink away above the
+    // viewport and take the row and its focus with it.
+    if (open && isRowPinned(placement)) {
+      listed?.scrollIntoView(INSTANT_TO_START);
+    }
     onToggle(file.path);
   };
 
@@ -81,7 +97,11 @@ export const FileRow = memo(function FileRow({
       </button>
       {open ? (
         <div className={styles["well"]} id={diffId}>
-          <FileDiff colour={near} file={file} />
+          {hasLines ? (
+            <FileDiff colour={near} file={file} />
+          ) : (
+            <p className={styles["bare"]}>{t("pulls.wait.files.noLines")}</p>
+          )}
         </div>
       ) : null}
     </li>

@@ -194,6 +194,22 @@ describe("DiffList", () => {
   });
 });
 
+const BINARY_FILE_DIFF = [
+  "diff --git a/art/logo.png b/art/logo.png",
+  "new file mode 100644",
+  "Binary files /dev/null and b/art/logo.png differ",
+].join("\n");
+
+describe("DiffList on a file with no hunk", () => {
+  it("says the file has no lines to show instead of an empty table", () => {
+    renderList([BINARY_FILE_DIFF, makeFileDiff("src/a.ts")].join("\n"));
+
+    const [binary] = screen.getAllByTestId("diff-file");
+    expect(binary?.textContent).toContain("No line changes to show.");
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+  });
+});
+
 describe("DiffList expand and collapse all", () => {
   it("collapses every file, then offers to expand them", () => {
     renderList(SMALL_DIFF);
@@ -236,6 +252,72 @@ describe("DiffList expand and collapse all", () => {
       .map((path) => makeFileDiff(path, { added: perFile }))
       .join("\n");
   }
+});
+
+function stubTop(element: HTMLElement | undefined, top: number): void {
+  if (element === undefined) {
+    throw new Error("no element to place");
+  }
+  vi.spyOn(element, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, top, 0, 0),
+  );
+}
+
+describe("DiffList collapsing a file from its row", () => {
+  const scrollIntoView = vi.fn();
+
+  beforeEach(() => {
+    scrollIntoView.mockReset();
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  it("lands the file under the track when its row had pinned", () => {
+    renderList(SMALL_DIFF);
+    const [file] = screen.getAllByTestId("diff-file");
+    const [row] = readFileRows();
+    stubTop(file, -640);
+    stubTop(row, 52);
+
+    fireEvent.click(row as HTMLElement);
+
+    expect(readExpanded()).toEqual(["false", "true"]);
+    expect(scrollIntoView.mock.contexts).toEqual([file]);
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      block: "start",
+      behavior: "instant",
+    });
+  });
+
+  it("scrolls nowhere when the row sat at the top of its file", () => {
+    renderList(SMALL_DIFF);
+    const [file] = screen.getAllByTestId("diff-file");
+    const [row] = readFileRows();
+    stubTop(file, 300);
+    stubTop(row, 300);
+
+    fireEvent.click(row as HTMLElement);
+
+    expect(readExpanded()).toEqual(["false", "true"]);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("scrolls nowhere when a row opens its file", () => {
+    renderList(LARGE_DIFF);
+    const [file] = screen.getAllByTestId("diff-file");
+    const [row] = readFileRows();
+    stubTop(file, -640);
+    stubTop(row, 52);
+
+    fireEvent.click(row as HTMLElement);
+
+    expect(readExpanded()).toEqual(["true", "false"]);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
 });
 
 describe("DiffList colour requests", () => {

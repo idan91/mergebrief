@@ -216,7 +216,8 @@
         "count_one": "{{count}} file",
         "count_other": "{{count}} files",
         "expandAll": "Expand all",
-        "collapseAll": "Collapse all"
+        "collapseAll": "Collapse all",
+        "noLines": "No line changes to show."
       }
     },
     "capped": {
