@@ -203,7 +203,8 @@ describe("PrBriefBody parts progress", () => {
     observer.disconnect();
 
     expect(changes).toEqual([]);
-    const note = screen.getByText("Part 2 of 6 done.");
+    const note = screen.getByTestId("wait-progress");
+    expect(note.textContent.trim()).toBe("Part 2 of 6 done.");
     expect(note.getAttribute("aria-live")).toBe("polite");
     expect(document.activeElement).toBe(document.body);
   });

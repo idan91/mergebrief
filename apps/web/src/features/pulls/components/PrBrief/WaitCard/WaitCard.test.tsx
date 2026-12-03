@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { act } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -9,7 +9,7 @@ import { PrStates } from "types";
 import { I18nProvider } from "../../../../../i18n/I18nProvider";
 
 import type { RerunNoteInput } from "../failed-head";
-import { WaitCard } from ".";
+import { WaitCard, type WaitCardProps } from ".";
 
 const OPEN_INSTALLED: RerunNoteInput = {
   prState: PrStates.OPEN,
@@ -17,45 +17,64 @@ const OPEN_INSTALLED: RerunNoteInput = {
 };
 const STALLED_LINE =
   "Generation for this push stopped: its queued job used every attempt.";
+const TRACK_NAME = "Generation progress";
+const STARTED_AT = "2026-10-28T09:12:00.000Z";
+
+/** A pending first brief, with no span, unless a test says otherwise. */
+function makeWaitCard(overrides: Partial<WaitCardProps> = {}) {
+  return (
+    <I18nProvider>
+      <WaitCard
+        parts={overrides.parts}
+        pendingNotice={overrides.pendingNotice}
+        phase={overrides.phase}
+        prNumber={7}
+        prTitle={overrides.prTitle}
+        repoId="42"
+        repoSlug={overrides.repoSlug}
+        rerun={overrides.rerun ?? OPEN_INSTALLED}
+        span={undefined}
+        startedAt={overrides.startedAt}
+        status={overrides.status ?? "pending"}
+        waitReason={overrides.waitReason}
+      />
+    </I18nProvider>
+  );
+}
+
+function readStepLines(): (string | null)[] {
+  const track = screen.getByRole("list", { name: TRACK_NAME });
+  return within(track)
+    .getAllByRole("listitem")
+    .map((step) => step.querySelector(".sr-only")?.textContent ?? null);
+}
+
+afterEach(cleanup);
 
 describe("WaitCard on a stalled head", () => {
-  it("names no brief coming and shows no loader", () => {
-    render(
-      <I18nProvider>
-        <WaitCard
-          phase={undefined}
-          prNumber={7}
-          repoId="42"
-          span={undefined}
-          rerun={OPEN_INSTALLED}
-          status="pending"
-          waitReason={WaitReasons.STALLED}
-        />
-      </I18nProvider>,
-    );
+  it("names no brief coming and holds the mark still", () => {
+    render(makeWaitCard({ waitReason: WaitReasons.STALLED }));
 
-    expect(screen.getByRole("heading").textContent).toBe(STALLED_LINE);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      STALLED_LINE,
+    );
     expect(
       screen.getByText(/^No brief is on the way for this push\. A new push/),
     ).toBeTruthy();
-    expect(screen.queryByTestId("empty-block-loader")).toBeNull();
+    expect(screen.queryByTestId("wait-loader")).toBeNull();
+    expect(screen.getByTestId("wait-still-mark")).toBeTruthy();
+  });
+
+  it("shows no track and no progress line, which would promise progress", () => {
+    render(makeWaitCard({ waitReason: WaitReasons.STALLED }));
+
+    expect(screen.queryByRole("list", { name: TRACK_NAME })).toBeNull();
+    expect(screen.queryByTestId("wait-progress")).toBeNull();
   });
 
   it("points a stalled url row at a paste", () => {
     const urlRow = { ...OPEN_INSTALLED, appInstalled: false };
-    render(
-      <I18nProvider>
-        <WaitCard
-          phase={undefined}
-          prNumber={7}
-          repoId="42"
-          rerun={urlRow}
-          span={undefined}
-          status="pending"
-          waitReason={WaitReasons.STALLED}
-        />
-      </I18nProvider>,
-    );
+    render(makeWaitCard({ rerun: urlRow, waitReason: WaitReasons.STALLED }));
 
     expect(
       screen.getByText(/Paste this pull request's URL on the home page/),
@@ -63,63 +82,135 @@ describe("WaitCard on a stalled head", () => {
   });
 });
 
-describe("WaitCard on a running multi-call run", () => {
-  it("reads the parts done and the start time in a polite region", () => {
+describe("WaitCard on a pending wait", () => {
+  it("shows the loader and a track with no step started", () => {
+    render(makeWaitCard());
+
+    expect(screen.getByTestId("wait-loader")).toBeTruthy();
+    expect(readStepLines()).toEqual([
+      "Fetch, not started",
+      "Redact, not started",
+      "Generate, not started",
+      "Save, not started",
+    ]);
+  });
+
+  it("puts the draft notice in the heading in place of the generic line", () => {
+    const notice = "Drafts wait ten minutes for more commits.";
+    render(makeWaitCard({ pendingNotice: notice }));
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(notice);
+  });
+
+  it("keeps the wait reason in the heading while it waits for a slot", () => {
+    render(makeWaitCard({ waitReason: WaitReasons.WAITING_FOR_SLOT }));
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Other briefs are generating. This one starts when a slot frees up.",
+    );
+    expect(screen.getByRole("list", { name: TRACK_NAME })).toBeTruthy();
+  });
+
+  it("holds an empty progress region ready and names no parts", () => {
+    render(makeWaitCard({ parts: { done: 0, total: 57 } }));
+
+    const note = screen.getByTestId("wait-progress");
+    expect(note.getAttribute("aria-live")).toBe("polite");
+    expect(note.textContent.trim()).toBe("");
+    expect(screen.queryByText(/parts/)).toBeNull();
+  });
+});
+
+describe("WaitCard on a running run", () => {
+  it("marks the phase reached on the track under the phase heading", () => {
+    render(makeWaitCard({ status: "running", phase: "redacting" }));
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Redacting secrets…",
+    );
+    expect(readStepLines()).toEqual([
+      "Fetch, done",
+      "Redact, in progress",
+      "Generate, not started",
+      "Save, not started",
+    ]);
+  });
+
+  it("claims no step for a phase outside the vocabulary", () => {
+    render(makeWaitCard({ status: "running", phase: "constructor" }));
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Generating the brief…",
+    );
+    expect(readStepLines()[0]).toBe("Fetch, not started");
+  });
+
+  it("reads the parts done and the start time in one polite region", () => {
     render(
-      <I18nProvider>
-        <WaitCard
-          parts={{ done: 23, total: 57 }}
-          phase="generating"
-          prNumber={7}
-          repoId="42"
-          rerun={OPEN_INSTALLED}
-          span={undefined}
-          startedAt="2026-10-28T09:12:00.000Z"
-          status="running"
-        />
-      </I18nProvider>,
+      makeWaitCard({
+        parts: { done: 23, total: 57 },
+        phase: "generating",
+        startedAt: STARTED_AT,
+        status: "running",
+      }),
     );
 
-    const note = screen.getByText(
+    const note = screen.getByTestId("wait-progress");
+    expect(note.textContent).toMatch(
       /^Part 23 of 57 done\. Started \d{1,2}:\d{2}/,
     );
     expect(note.getAttribute("aria-live")).toBe("polite");
     expect(note.getAttribute("aria-atomic")).toBe("true");
-    expect(screen.getByRole("heading").textContent).toBe(
-      "Generating the brief…",
-    );
   });
 
-  it("names the parts planned before any landed and none while pending", () => {
-    const { rerender } = render(
-      <I18nProvider>
-        <WaitCard
-          parts={{ done: 0, total: 57 }}
-          phase="generating"
-          prNumber={7}
-          repoId="42"
-          rerun={OPEN_INSTALLED}
-          span={undefined}
-          status="running"
-        />
-      </I18nProvider>,
+  it("names the parts planned before any landed", () => {
+    render(
+      makeWaitCard({
+        parts: { done: 0, total: 57 },
+        phase: "generating",
+        status: "running",
+      }),
     );
-    expect(screen.getByText("Generating in 57 parts.")).toBeTruthy();
 
-    rerender(
-      <I18nProvider>
-        <WaitCard
-          parts={{ done: 0, total: 57 }}
-          phase={undefined}
-          prNumber={7}
-          repoId="42"
-          rerun={OPEN_INSTALLED}
-          span={undefined}
-          status="pending"
-        />
-      </I18nProvider>,
-    );
-    expect(screen.queryByText(/parts/)).toBeNull();
+    expect(screen.getByText("Generating in 57 parts.")).toBeTruthy();
+  });
+});
+
+describe("WaitCard naming the pull request", () => {
+  it("shows the title and the repository with the number", () => {
+    render(makeWaitCard({ prTitle: "Fix the parser", repoSlug: "octo/hello" }));
+
+    expect(screen.getByText("Fix the parser")).toBeTruthy();
+    expect(screen.getByText("octo/hello #7")).toBeTruthy();
+  });
+
+  it("shows only the part its meta carries", () => {
+    render(makeWaitCard({ prTitle: "Fix the parser" }));
+
+    expect(screen.getByText("Fix the parser")).toBeTruthy();
+    expect(screen.queryByText(/#7/)).toBeNull();
+  });
+
+  it("keeps the status as the page's one heading", () => {
+    render(makeWaitCard({ prTitle: "Fix the parser", repoSlug: "octo/hello" }));
+
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
+  });
+});
+
+describe("WaitCard as the page's main region", () => {
+  it("is the skip link's target and takes programmatic focus", () => {
+    render(makeWaitCard());
+
+    const main = screen.getByRole("main");
+    expect(main.id).toBe("main-content");
+    expect(main.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("says where the diff will appear while the span is unknown", () => {
+    render(makeWaitCard());
+
+    expect(screen.getByText(/once the span is known/)).toBeTruthy();
   });
 });
 
@@ -131,19 +222,11 @@ describe("WaitCard hydrated in another time zone than the server's", () => {
   });
 
   it("renders the start time in the viewer's zone with no hydration error", async () => {
-    const card = (
-      <I18nProvider>
-        <WaitCard
-          phase="generating"
-          prNumber={7}
-          repoId="42"
-          rerun={OPEN_INSTALLED}
-          span={undefined}
-          startedAt="2026-10-28T09:12:00.000Z"
-          status="running"
-        />
-      </I18nProvider>
-    );
+    const card = makeWaitCard({
+      phase: "generating",
+      startedAt: STARTED_AT,
+      status: "running",
+    });
     process.env["TZ"] = "UTC";
     const container = document.createElement("div");
     container.innerHTML = renderToString(card);

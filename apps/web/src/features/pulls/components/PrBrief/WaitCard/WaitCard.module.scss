@@ -1,0 +1,84 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .page {
+    --wait-inset: clamp(var(--space-5), 3vw, #{functions.to-rem(28px)});
+    --wait-bar-h: #{functions.to-rem(52px)};
+    --wait-measure: #{functions.to-rem(760px)};
+    --wait-column: #{functions.to-rem(1440px)};
+
+    inline-size: 100%;
+    max-inline-size: calc(var(--wait-column) + 2 * var(--wait-inset));
+    padding: var(--wait-inset) var(--wait-inset) var(--space-9);
+  }
+
+  .sentinel {
+    margin-block-start: var(--space-5);
+  }
+
+  .bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: functions.get-z-index("header");
+    display: flex;
+    gap: var(--space-6);
+    align-items: center;
+    justify-content: space-between;
+    block-size: var(--wait-bar-h);
+    border-block-end: 1px solid transparent;
+    background: var(--color-ground);
+    transition: border-color var(--motion-fast) var(--ease-out);
+
+    &[data-state="pinned"] {
+      border-block-end-color: var(--color-line);
+    }
+  }
+
+  .track {
+    inline-size: 100%;
+    max-inline-size: var(--wait-measure);
+  }
+
+  .pinnedParts {
+    flex: none;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    @include mixins.for-breakpoint("small-mobile", "<=") {
+      display: none;
+    }
+  }
+
+  .note {
+    display: flex;
+    gap: var(--space-5);
+    justify-content: space-between;
+    max-inline-size: var(--wait-measure);
+    min-block-size: calc(var(--font-size-2) * var(--line-height-body));
+    margin-block-start: var(--space-2);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--line-height-body);
+  }
+
+  .started {
+    margin-inline-start: auto;
+    color: var(--color-text-3);
+  }
+
+  .detail {
+    max-inline-size: 56ch;
+    margin-block-start: var(--space-4);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .diff {
+    margin-block-start: var(--space-6);
+  }
+}

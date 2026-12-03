@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { WaitReasons, type WaitReason } from "contract";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PrStates } from "types";
 
 import { I18nProvider } from "../../../../../i18n/I18nProvider";
@@ -31,7 +32,7 @@ const DIFF_TEXT = [
   "+const b = 2;",
 ].join("\n");
 
-function renderWaitCard(span: Span | undefined): void {
+function mountWaitCard(span: Span | undefined, waitReason?: WaitReason): void {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -52,29 +53,41 @@ function renderWaitCard(span: Span | undefined): void {
           }}
           span={span}
           status="pending"
+          waitReason={waitReason}
         />
       </QueryClientProvider>
     </I18nProvider>,
   );
 }
 
-describe("WaitCard", () => {
-  it("keeps busy and shows the diff preview inside the block with a span", () => {
-    renderWaitCard(SPAN);
+afterEach(cleanup);
 
-    const block = screen.getByTestId("empty-block");
+describe("WaitCard", () => {
+  it("shows the diff under the status with a span, and no line about it", () => {
+    mountWaitCard(SPAN);
+
+    const main = screen.getByRole("main");
     expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
-    expect(screen.getByTestId("empty-block-loader")).toBeTruthy();
-    expect(block.textContent).toContain("Read the raw diff while you wait");
-    expect(block.textContent).toContain(FILE);
+    expect(screen.getByTestId("wait-loader")).toBeTruthy();
+    expect(main.textContent).toContain(FILE);
+    expect(main.textContent).not.toContain("once the span is known");
   });
 
   it("says the diff is pending and shows no preview without a span", () => {
-    renderWaitCard(undefined);
+    mountWaitCard(undefined);
 
-    const block = screen.getByTestId("empty-block");
-    expect(screen.getByTestId("empty-block-loader")).toBeTruthy();
-    expect(block.textContent).toContain("once the span is known");
-    expect(block.textContent).not.toContain(FILE);
+    const main = screen.getByRole("main");
+    expect(screen.getByTestId("wait-loader")).toBeTruthy();
+    expect(main.textContent).toContain("once the span is known");
+    expect(main.textContent).not.toContain(FILE);
+  });
+
+  it("keeps the diff readable under a stalled head", () => {
+    mountWaitCard(SPAN, WaitReasons.STALLED);
+
+    const main = screen.getByRole("main");
+    expect(screen.queryByTestId("wait-loader")).toBeNull();
+    expect(main.textContent).toContain("No brief is on the way");
+    expect(main.textContent).toContain(FILE);
   });
 });
