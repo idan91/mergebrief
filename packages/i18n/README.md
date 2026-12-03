@@ -26,8 +26,8 @@ review bar:
   `{{param}}` token and `<0>` slot sets match, plural suffixes are valid
   (`_one`/`_other`/…) and used only where English is pluralized, no markup
   in values beyond the numbered slots, no empty values.
-- **Report-only**: per-locale coverage prints in the test output; missing
-  keys never block a locale from shipping.
+- **Never blocking**: missing keys never block a locale from shipping.
+  The suite prints no per-locale coverage.
 
 ### Numbered slots
 
