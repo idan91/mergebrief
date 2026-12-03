@@ -22,6 +22,7 @@ import {
   composeMarkReadyStopCopy,
 } from "../utils";
 import { focusRescueTarget } from "../focus-rescue";
+import { CLOSED_STATE_SELECTOR } from "./consts";
 
 export interface UseMarkReadyBatchInput {
   viewStore: BriefViewStore;
@@ -89,7 +90,7 @@ export function useMarkReadyBatch(
     const stranded =
       active === null ||
       active === document.body ||
-      active.closest('[data-state="closed"]') !== null ||
+      active.closest(CLOSED_STATE_SELECTOR) !== null ||
       active.closest("[inert]") !== null;
     if (stranded) {
       focusRescueTarget(phoneControlsRef);

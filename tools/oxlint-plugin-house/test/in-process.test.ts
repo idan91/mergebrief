@@ -219,6 +219,53 @@ const CASES: readonly FixtureCase[] = [
     good: "good-hook-folder/useViewportShape/index.ts",
     lines: [1],
   },
+  {
+    rule: "no-data-attribute-literal",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: readMarkedLines("no-data-attribute-literal", "bad.ts"),
+  },
+  {
+    rule: "facade-named-after-folder",
+    name: "facade-named-after-folder on a split piece",
+    bad: "bad-piece/InboxList/useInboxDeleteFacade.ts",
+    good: "good/InboxList/useInboxListFacade.ts",
+    alsoGood: [
+      "good-test/InboxList/useInboxListFacade.test.tsx",
+      "good-piece/InboxList/useInboxDelete.ts",
+    ],
+    lines: [1, 1],
+    messageIds: ["file", "function"],
+  },
+  {
+    rule: "facade-named-after-folder",
+    name: "facade-named-after-folder in a facade folder",
+    bad: "bad-folder/facade/useFacadeFacade.ts",
+    good: "good/InboxList/useInboxListFacade.ts",
+    lines: [1, 1],
+    messageIds: ["file", "function"],
+  },
+  {
+    rule: "facade-named-after-folder",
+    name: "facade-named-after-folder on a function in another file",
+    bad: "bad-function/InboxList/index.tsx",
+    good: "good/InboxList/useInboxListFacade.ts",
+    lines: [6],
+    messageIds: ["function"],
+  },
+  {
+    rule: "no-inline-props-type",
+    bad: "bad.tsx",
+    good: "good.tsx",
+    lines: [7, 11, 15, 19, 23],
+  },
+  {
+    rule: "no-toggled-module-class",
+    bad: "bad.tsx",
+    good: "good.tsx",
+    ignored: "ignored.tsx",
+    lines: readMarkedLines("no-toggled-module-class", "bad.tsx"),
+  },
 ];
 
 for (const {

@@ -132,7 +132,11 @@ function RootNotFound() {
 
 const SKIP_LINK_HREF = `#${MAIN_CONTENT_ID}`;
 
-function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
+export interface RootDocumentProps {
+  readonly children: ReactNode;
+}
+
+function RootDocument({ children }: RootDocumentProps) {
   const { t } = useTranslation();
 
   return (

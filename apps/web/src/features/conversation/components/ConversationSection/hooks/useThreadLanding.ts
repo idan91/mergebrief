@@ -11,6 +11,12 @@ const LANDING_FRAME_BUDGET = 12;
 const FLASH_MS = 1600;
 const FLASH_ATTRIBUTE = "data-conversation-flash";
 
+/**
+ * The thread a section row holds, written by `ThreadRowView`. A `?thread=`
+ * link lands on the row whose value is its thread id.
+ */
+export const SECTION_THREAD_ATTRIBUTE = "data-conversation-section-thread";
+
 export interface ThreadLandingInput {
   /** The thread a link names, if any. */
   focusThreadId: number | undefined;
@@ -67,7 +73,7 @@ export function useThreadLanding(input: ThreadLandingInput): () => void {
     let frames = LANDING_FRAME_BUDGET;
     const land = () => {
       const row = document.querySelector<HTMLElement>(
-        `[data-conversation-section-thread="${focusThreadId}"]`,
+        `[${SECTION_THREAD_ATTRIBUTE}="${focusThreadId}"]`,
       );
       if (row !== null) {
         landedThreadRef.current = focusThreadId;
