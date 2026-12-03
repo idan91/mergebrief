@@ -1,0 +1,75 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .head {
+    --status-heading-size: var(--font-size-7);
+    --status-lead-h: #{functions.to-rem(32px)};
+
+    // Tracks --wait-measure in ../WaitCard.module.scss: the heading and the
+    // track under it share one measure.
+    --status-measure: #{functions.to-rem(760px)};
+
+    display: grid;
+    justify-items: start;
+
+    @include mixins.for-breakpoint("small-mobile", "<") {
+      --status-heading-size: var(--font-size-6);
+    }
+  }
+
+  .lead {
+    display: flex;
+    gap: var(--space-4);
+    align-items: flex-start;
+    min-block-size: var(--status-lead-h);
+  }
+
+  // One heading line tall, so the mark centres on the first line of a
+  // heading that wraps instead of on the whole block.
+  .mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    block-size: calc(var(--status-heading-size) * var(--line-height-display));
+  }
+
+  .stillMark {
+    display: block;
+    inline-size: 28px;
+    block-size: 28px;
+    color: var(--color-text-3);
+  }
+
+  .heading {
+    max-inline-size: var(--status-measure);
+    color: var(--color-text-1);
+    font-size: var(--status-heading-size);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: var(--line-height-display);
+    text-wrap: balance;
+  }
+
+  .pr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3-5);
+    align-items: baseline;
+    margin-block-start: var(--space-3-5);
+    font-size: var(--font-size-3);
+    line-height: var(--line-height-compact);
+  }
+
+  .prTitle {
+    color: var(--color-text-soft);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .prRef {
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    font-variant-numeric: tabular-nums;
+  }
+}
