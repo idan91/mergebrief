@@ -188,6 +188,7 @@ export function useLineLinkScroll(
         return LineReadOutcomes.LANDED;
       }
       for (const step of splitReadRange(read)) {
+        // oxlint-disable-next-line no-await-in-loop -- each step grows the edge outward; the first miss stops the rest
         const outcome = await readStep(path, read, step);
         if (outcome !== LineReadOutcomes.LANDED) {
           return outcome;
