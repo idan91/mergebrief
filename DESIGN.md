@@ -97,15 +97,15 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 - Both are self-hosted through `@fontsource`, loaded in `styles/app.scss` at 400, 500 and 600. Use no other weight.
 - Seven sizes, stated in rem so they follow the reader's browser font size:
 
-| Token           | Size | For                                                            |
-| --------------- | ---- | -------------------------------------------------------------- |
-| `--font-size-1` | 11px | Badges, meta rows and key caps. The smallest step.             |
-| `--font-size-2` | 13px | Sentences in the interface, control labels and code.           |
-| `--font-size-3` | 15px | Row titles, section titles and reading prose.                  |
-| `--font-size-4` | 17px | Panel titles and the lead line.                                |
-| `--font-size-5` | 20px | Page and group titles, and the Header lockup.                  |
-| `--font-size-6` | 24px | The Brief header's pull request title.                         |
-| `--font-size-7` | 30px | The one line that owns a screen. It drops to 24px under 760px. |
+| Token           | Size | For                                                                             |
+| --------------- | ---- | ------------------------------------------------------------------------------- |
+| `--font-size-1` | 11px | Badges, meta rows and key caps. The smallest step.                              |
+| `--font-size-2` | 13px | Sentences in the interface, control labels and code.                            |
+| `--font-size-3` | 15px | Row titles, section titles and reading prose.                                   |
+| `--font-size-4` | 17px | Panel titles and the lead line.                                                 |
+| `--font-size-5` | 20px | Page and group titles, and the Header lockup.                                   |
+| `--font-size-6` | 24px | The Brief header's pull request title.                                          |
+| `--font-size-7` | 30px | The one line that owns a screen. Its site swaps in `--font-size-6` under 760px. |
 
 - Line height reads a `--line-height-*` step: control 1, display 1.1, heading 1.2, compact 1.35, body 1.5, reading 1.7. A row whose height other code counts sets a fixed line box with `functions.to-rem()`.
 - `--font-size-root` is the body's 14 to 15px clamp, the only fluid value. It is not a step; a component names a step.
@@ -133,7 +133,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 
 ## Icons
 
-- One family, Phosphor at the Bold weight, one file per icon: `apps/web/src/components/icons/<phosphor-name>.svg`. A new icon also joins `IconNames` and the glyph map in `components/Icon`.
+- One family, Phosphor at the Bold weight, one file per icon: `apps/web/src/components/icons/<phosphor-name>.svg`. The provider marks (`anthropic`, `claude-code`, `cursor`, `openai`, `openrouter`) are the exception: each is the provider's official logo, for the provenance badge. A new icon also joins `IconNames` and the glyph map in `components/Icon`.
 - Render through `Icon`. Three sizes: 12 in a chip, 14 in a control, 16 in a row or a state. Colour is `currentColor`, set by the site's token.
 - Direction by rotation: one drawing per shape, turned in quarter steps with `rotation`. No mirrored files.
 - Without `label` an icon is decorative and `aria-hidden`; the control or row around it carries the name. With `label` it takes `role="img"`.
