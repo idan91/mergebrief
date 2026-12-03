@@ -48,8 +48,8 @@ export async function lookupBriefShaByIndex(
   index: number,
 ): Promise<string | null> {
   const manifest = await load(manifestPath(outDir, stem));
-  for (const [sha, i] of Object.entries(manifest)) {
-    if (i === index) {
+  for (const [sha, storedIndex] of Object.entries(manifest)) {
+    if (storedIndex === index) {
       return sha;
     }
   }

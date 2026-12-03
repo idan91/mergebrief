@@ -64,9 +64,9 @@ export function summaryLines(brief: Brief): string[] {
   lines.push(
     `    brief _${brief.index} | ${shortSha(base)}..${shortSha(head)}, ${commitCount} commit(s)`,
   );
-  const g = brief.generation;
+  const generation = brief.generation;
   lines.push(
-    `    via ${g.provider}/${g.model}${g.effort ? ` · effort ${g.effort}` : ""}`,
+    `    via ${generation.provider}/${generation.model}${generation.effort ? ` · effort ${generation.effort}` : ""}`,
   );
   lines.push(`    ${brief.summary.split("\n")[0] ?? ""}`);
   lines.push("");
@@ -95,8 +95,8 @@ export function summaryLines(brief: Brief): string[] {
   lines.push("");
 
   lines.push(`Concern view (LoC):`);
-  for (const r of brief.concernView) {
-    lines.push(`  ${r.concern.padEnd(14)} +${r.added} -${r.deleted}`);
+  for (const row of brief.concernView) {
+    lines.push(`  ${row.concern.padEnd(14)} +${row.added} -${row.deleted}`);
   }
   lines.push("");
 
@@ -104,8 +104,10 @@ export function summaryLines(brief: Brief): string[] {
   lines.push(
     `Risk-surface flags (${flagged.length}/${brief.chunks.length} chunks):`,
   );
-  for (const c of flagged) {
-    lines.push(`  ${c.id} ${c.file} [${c.role}]: ${c.riskSurface.join(", ")}`);
+  for (const chunk of flagged) {
+    lines.push(
+      `  ${chunk.id} ${chunk.file} [${chunk.role}]: ${chunk.riskSurface.join(", ")}`,
+    );
   }
 
   return lines;
@@ -142,9 +144,9 @@ export function deltaSummaryLines(delta: DeltaBrief): string[] {
   lines.push(
     `DELTA  ${delta.pr.repo}#${delta.pr.number} — ${endpoint(delta.baselineIndex, delta.baselineSha)} → ${endpoint(delta.headIndex, delta.headSha)}`,
   );
-  const g = delta.generation;
+  const generation = delta.generation;
   lines.push(
-    `    via ${g.provider}/${g.model}${g.effort ? ` · effort ${g.effort}` : ""}`,
+    `    via ${generation.provider}/${generation.model}${generation.effort ? ` · effort ${generation.effort}` : ""}`,
   );
   lines.push(`    ${delta.summary.split("\n")[0] ?? ""}`);
   lines.push("");
@@ -167,16 +169,18 @@ export function deltaSummaryLines(delta: DeltaBrief): string[] {
   lines.push(
     `Risk-surface flags (${flagged.length}/${delta.chunks.length} changed chunks):`,
   );
-  for (const c of flagged) {
-    lines.push(`  ${c.id} ${c.file} [${c.role}]: ${c.riskSurface.join(", ")}`);
+  for (const chunk of flagged) {
+    lines.push(
+      `  ${chunk.id} ${chunk.file} [${chunk.role}]: ${chunk.riskSurface.join(", ")}`,
+    );
   }
   const addressing = delta.chunks.filter((c) => c.addressesComments.length > 0);
   if (delta.commentsAddressed.trim() || addressing.length > 0) {
     lines.push(`Comments addressed (${addressing.length} chunk(s) linked):`);
     lines.push(`  ${delta.commentsAddressed.split("\n")[0] ?? ""}`);
-    for (const c of addressing) {
+    for (const chunk of addressing) {
       lines.push(
-        `  ${c.id} ${c.file} → comments ${c.addressesComments.join(", ")}`,
+        `  ${chunk.id} ${chunk.file} → comments ${chunk.addressesComments.join(", ")}`,
       );
     }
     lines.push("");

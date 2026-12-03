@@ -238,6 +238,13 @@ const LOGS_ERR_FIELD = `export function report(log: { error(msg: string, fields:
 }
 `;
 
+const ONE_LETTER_COUNTER = `export function countOne(): number {
+  let n = 0;
+  n += 1;
+  return n;
+}
+`;
+
 function emDashComment(name: string): string {
   return `// A comment carrying an em dash — right here.\nexport const ${name} = 1;\n`;
 }
@@ -254,8 +261,8 @@ const MATRIX_FILES = {
   "apps/worker/src/task/spend.ts": READS_ENVIRONMENT,
   "packages/brief-core/test/long.test.ts": `import { it } from "vitest";\n\nit("${OVER_LONG_TITLE}", () => {});\n`,
   "packages/brief-core/src/dash.ts": emDashComment("value"),
-  "packages/brief-core/src/long.ts": `${CAP_COMMENT}\nexport const a = 1;\n`,
-  "packages/brief-core/src/wall.ts": `${OVER_CAP_COMMENT}\nexport const b = 1;\n`,
+  "packages/brief-core/src/long.ts": `${CAP_COMMENT}\nexport const first = 1;\n`,
+  "packages/brief-core/src/wall.ts": `${OVER_CAP_COMMENT}\nexport const second = 1;\n`,
   "apps/web/src/features/brief/Widget.tsx": RAW_BUTTON,
   "apps/web/src/components/Button/Button.tsx": RAW_BUTTON,
   "packages/brief-core/src/loose-absence.ts": LOOSE_ABSENCE,
@@ -284,6 +291,8 @@ const MATRIX_FILES = {
   "apps/api/src/access/gate.ts": READS_OPERATOR_TOKEN,
   "apps/worker/src/task/report.ts": LOGS_ERR_FIELD,
   "apps/worker/src/boot-report.ts": LOGS_ERR_FIELD,
+  "packages/brief-core/src/counter.ts": ONE_LETTER_COUNTER,
+  "packages/brief-core/test/counter.ts": ONE_LETTER_COUNTER,
 };
 
 let matrix: LintResult | undefined;
@@ -510,6 +519,20 @@ describe("message-only job failure logs", () => {
     expect(rulesFor(lintMatrix(), "apps/worker/src/boot-report.ts")).toEqual(
       [],
     );
+  });
+});
+
+describe("one-letter locals", () => {
+  it("reports a one-letter local in source", () => {
+    expect(
+      rulesFor(lintMatrix(), "packages/brief-core/src/counter.ts"),
+    ).toEqual(["house/no-one-letter-local@error"]);
+  });
+
+  it("leaves the same local alone under test, cleaned on its own ticket", () => {
+    expect(
+      rulesFor(lintMatrix(), "packages/brief-core/test/counter.ts"),
+    ).toEqual([]);
   });
 });
 

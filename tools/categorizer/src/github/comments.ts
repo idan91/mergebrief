@@ -43,21 +43,24 @@ export function isCommentOutdated(
 }
 
 export function normalizeReviewComment(value: unknown): ReviewComment {
-  const c = GhCommentSchema.parse(value);
+  const comment = GhCommentSchema.parse(value);
   return {
-    id: String(c.id),
-    file: c.path ?? "",
-    startLine: c.start_line ?? null,
-    line: c.line ?? null,
-    originalStartLine: c.original_start_line ?? null,
-    originalLine: c.original_line ?? null,
-    author: c.user?.login ?? "unknown",
-    body: (c.body ?? "").slice(0, MAX_COMMENT_CHARS),
+    id: String(comment.id),
+    file: comment.path ?? "",
+    startLine: comment.start_line ?? null,
+    line: comment.line ?? null,
+    originalStartLine: comment.original_start_line ?? null,
+    originalLine: comment.original_line ?? null,
+    author: comment.user?.login ?? "unknown",
+    body: (comment.body ?? "").slice(0, MAX_COMMENT_CHARS),
     inReplyToId:
-      c.in_reply_to_id !== null && c.in_reply_to_id !== undefined
-        ? String(c.in_reply_to_id)
+      comment.in_reply_to_id !== null && comment.in_reply_to_id !== undefined
+        ? String(comment.in_reply_to_id)
         : null,
-    outdated: isCommentOutdated(c.line ?? null, c.subject_type ?? null),
+    outdated: isCommentOutdated(
+      comment.line ?? null,
+      comment.subject_type ?? null,
+    ),
   };
 }
 

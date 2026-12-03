@@ -30,10 +30,10 @@ import type { LinkedTextFit, UrlContextProviderOptions } from "./types";
 /** Strip credentials from a URL for safe logging/display; redact if unparseable. */
 function displayUrl(raw: string): string {
   try {
-    const u = new URL(raw);
-    u.username = "";
-    u.password = "";
-    return u.toString();
+    const url = new URL(raw);
+    url.username = "";
+    url.password = "";
+    return url.toString();
   } catch {
     return "<unparseable-url>";
   }

@@ -534,8 +534,8 @@ function findBalancedEnd(text: string, start: number): number {
   let depth = 0;
   let inString = false;
   let escaped = false;
-  for (let i = start; i < text.length; i++) {
-    const ch = text[i];
+  for (let position = start; position < text.length; position++) {
+    const ch = text[position];
     if (escaped) {
       escaped = false;
     } else if (inString) {
@@ -551,7 +551,7 @@ function findBalancedEnd(text: string, start: number): number {
     } else if (ch === "}") {
       depth--;
       if (depth === 0) {
-        return i;
+        return position;
       }
     }
   }
