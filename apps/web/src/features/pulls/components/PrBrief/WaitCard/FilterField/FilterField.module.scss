@@ -27,7 +27,7 @@
       @include mixins.focus-ring;
     }
 
-    @include mixins.for-breakpoint("mobile", "<=") {
+    @include mixins.for-phone {
       block-size: functions.to-rem(36px);
     }
 

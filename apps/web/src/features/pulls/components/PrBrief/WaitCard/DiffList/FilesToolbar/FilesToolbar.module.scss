@@ -15,7 +15,7 @@
   .filter {
     display: none;
 
-    @include mixins.for-breakpoint("mobile", "<=") {
+    @include mixins.for-phone {
       display: block;
       flex: 1 0 100%;
     }

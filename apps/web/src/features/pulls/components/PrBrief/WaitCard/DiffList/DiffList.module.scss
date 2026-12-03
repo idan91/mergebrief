@@ -9,18 +9,21 @@
   .files {
     scroll-margin-block-start: calc(var(--wait-bar-h) + var(--space-4));
 
+    // Beside the rail a pick or a key brings any file's row under the track,
+    // the last one included: room for one row under the track, less the
+    // page's own bottom padding.
+    padding-block-end: calc(
+      100dvh - var(--wait-bar-h) - var(--wait-file-row-h) - var(--space-9)
+    );
+
     // Focused by script when a retried read lands; never a tab stop.
     &:focus-visible {
       outline: none;
     }
 
-    // Beside the rail a pick or a key brings any file's row under the track,
-    // the last one included: room for one row under the track, less the
-    // page's own bottom padding.
-    @include mixins.for-breakpoint("mobile", ">") {
-      padding-block-end: calc(
-        100dvh - var(--wait-bar-h) - var(--wait-file-row-h) - var(--space-9)
-      );
+    // A phone draws no rail, so it keeps no room for a pick.
+    @include mixins.for-phone {
+      padding-block-end: 0;
     }
   }
 
