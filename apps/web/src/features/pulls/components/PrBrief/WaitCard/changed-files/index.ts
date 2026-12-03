@@ -1,7 +1,6 @@
 import {
   FileStatuses,
   parseUnifiedDiffPatch,
-  resolveFileStatus,
   splitUnifiedDiffByFile,
   type FileStatus,
 } from "brief-core/chunk-layout";
@@ -15,8 +14,9 @@ const NEW_FILE_HEADER = /^new file mode /m;
 const DELETED_FILE_HEADER = /^deleted file mode /m;
 
 /**
- * A file with no hunk (binary, empty) states its status only in the lines
- * above the first hunk, so the read stops there: a changed line may quote one.
+ * Git states a created or removed file in the lines above the first hunk. A
+ * hunk's own range cannot say: a kept file that was empty starts at line 0
+ * too. The read stops at the first hunk, since a changed line may quote one.
  */
 function readHeaderStatus(patch: string): FileStatus | undefined {
   const headerEnd = patch.indexOf(FIRST_HUNK_MARK);
@@ -45,7 +45,7 @@ function shapeChangedFile(path: string, patch: string): ChangedFile {
     rows,
     added: countRows(rows, DiffLineKinds.ADD),
     removed: countRows(rows, DiffLineKinds.DEL),
-    status: resolveFileStatus(rows) ?? readHeaderStatus(patch),
+    status: readHeaderStatus(patch),
   };
 }
 

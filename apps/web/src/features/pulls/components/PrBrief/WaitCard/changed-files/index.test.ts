@@ -15,6 +15,24 @@ const NEW_FILE_DIFF = [
   "+second",
 ].join("\n");
 
+const FILLED_EMPTY_FILE_DIFF = [
+  "diff --git a/pkg/__init__.py b/pkg/__init__.py",
+  "index e69de29bb2..7b4d68d70f 100644",
+  "--- a/pkg/__init__.py",
+  "+++ b/pkg/__init__.py",
+  "@@ -0,0 +1 @@",
+  "+VERSION = 1",
+].join("\n");
+
+const EMPTIED_FILE_DIFF = [
+  "diff --git a/notes.txt b/notes.txt",
+  "index 7b4d68d70f..e69de29bb2 100644",
+  "--- a/notes.txt",
+  "+++ b/notes.txt",
+  "@@ -1 +0,0 @@",
+  "-draft",
+].join("\n");
+
 const DELETED_FILE_DIFF = [
   "diff --git a/src/gone.ts b/src/gone.ts",
   "deleted file mode 100644",
@@ -120,6 +138,17 @@ describe("deriveChangedFiles", () => {
       ["art/logo.png", FileStatuses.NEW],
       ["src/.gitkeep", FileStatuses.DELETED],
       ["bin/run.sh", undefined],
+    ]);
+  });
+
+  it("gives no status to a kept file that was empty or is emptied", () => {
+    const files = deriveChangedFiles(
+      [FILLED_EMPTY_FILE_DIFF, EMPTIED_FILE_DIFF].join("\n"),
+    );
+
+    expect(files.map(({ path, status }) => [path, status])).toEqual([
+      ["pkg/__init__.py", undefined],
+      ["notes.txt", undefined],
     ]);
   });
 
