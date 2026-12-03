@@ -86,6 +86,8 @@
     // A folder's main file is its index; a source file never takes the
     // folder's name, outside a component's or hook's mirrored test.
     "house/no-file-named-after-folder": "error",
+    // An enum-like map keeps its own name on import.
+    "house/no-aliased-map-import": "error",
     // Named exports only; the framework-required default exports are carved
     // out per-path in the overrides.
     "import/no-default-export": "error",

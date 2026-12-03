@@ -22,6 +22,7 @@ import { noReExport } from "./rules/no-re-export.mjs";
 import { noShoutCaseCopy } from "./rules/no-shout-case-copy.mjs";
 import { testTitle } from "./rules/test-title.mjs";
 import { typesConstMaps } from "./rules/types-const-maps.mjs";
+import { noAliasedMapImport } from "./rules/no-aliased-map-import.mjs";
 
 /** @type {import("./types").HousePlugin} */
 const plugin = {
@@ -49,6 +50,7 @@ const plugin = {
     "no-query-options-return-type": noQueryOptionsReturnType,
     "no-toggled-module-class": noToggledModuleClass,
     "no-file-named-after-folder": noFileNamedAfterFolder,
+    "no-aliased-map-import": noAliasedMapImport,
   },
 };
 
