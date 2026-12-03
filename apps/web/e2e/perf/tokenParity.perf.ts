@@ -11,7 +11,8 @@ import { report } from "./report";
 
 const MAX_LEADING_CARDS = 10;
 const PENDING_TIMEOUT_MS = 60_000;
-const TOKENIZE_BUDGET_MS = 314;
+// 314ms across the ten leading cards the budget was set against.
+const TOKENIZE_BUDGET_PER_CARD_MS = 31.4;
 const PAINT_BUDGET_MS = 2_000;
 const ROW_LINE_PX = 22;
 const FULL_WIDTH_ROW_PX = 31;
@@ -130,7 +131,9 @@ test("coloured rows keep anchors, rows and a11y lines", async ({
   // when they load open, and each one tokenizes its own chunk.
   expect(leading.count).toBeGreaterThan(0);
   expect(timings.length).toBeGreaterThanOrEqual(leading.count);
-  expect(leadingTotal).toBeLessThanOrEqual(TOKENIZE_BUDGET_MS);
+  expect(leadingTotal).toBeLessThanOrEqual(
+    TOKENIZE_BUDGET_PER_CARD_MS * leading.count,
+  );
 
   report("row-height-px", coloured.heights);
   // Token spans are shaped as separate runs and can measure a fraction of a
