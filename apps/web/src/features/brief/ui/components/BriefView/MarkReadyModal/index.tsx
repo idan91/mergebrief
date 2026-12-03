@@ -1,4 +1,4 @@
-// The mark-ready soft gate: it gates the ready-for-review handoff, not a
+// The mark-ready gate: it gates the ready-for-review handoff, not a
 // review submit.
 //
 // Contract: lists ALL risk flags on the current head's Brief (no

@@ -88,6 +88,25 @@
     "house/no-file-named-after-folder": "error",
     // An enum-like map keeps its own name on import.
     "house/no-aliased-map-import": "error",
+    // Retired domain names, from CONTEXT.md's avoid-lines, stay out of
+    // identifiers, comments and test titles.
+    "house/no-retired-term": [
+      "error",
+      {
+        "terms": [
+          "soft gate",
+          "zen mode",
+          "critical area",
+          "risk category",
+          "coverage disclosure",
+          "delta overlay",
+          "blue diff",
+          "brief number",
+          "incremental brief",
+          "revision delta"
+        ]
+      }
+    ],
     // Named exports only; the framework-required default exports are carved
     // out per-path in the overrides.
     "import/no-default-export": "error",

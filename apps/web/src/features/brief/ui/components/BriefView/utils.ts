@@ -154,7 +154,7 @@ export function deriveSinceMarkers(
 }
 
 /**
- * Soft-gate line: count of precise stated-but-missing asks. Zero on
+ * Mark-ready gate line: count of precise stated-but-missing asks. Zero on
  * broad/none or a pre-feature Brief. Never feeds the gate's OPEN condition.
  */
 export function countIntentGaps(intentCheck: IntentCheck | undefined): number {
@@ -164,7 +164,7 @@ export function countIntentGaps(intentCheck: IntentCheck | undefined): number {
 }
 
 /**
- * Soft-gate line 2: count of precise intent TENSIONS, unacknowledged
+ * Mark-ready gate line 2: count of precise intent TENSIONS, unacknowledged
  * deviations plus masked fixes. Acknowledged deviations are excluded:
  * the description already owns that reversal. Never part of the gate's OPEN
  * condition.

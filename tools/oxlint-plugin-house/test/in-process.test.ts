@@ -285,6 +285,24 @@ const CASES: readonly FixtureCase[] = [
     good: "good.ts",
     lines: [1, 2],
   },
+  {
+    rule: "no-retired-term",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: [3, 4, 5, 6, 10, 12, 13],
+    options: [
+      {
+        terms: [
+          "soft gate",
+          "zen mode",
+          "critical area",
+          "risk category",
+          "blue diff",
+          "incremental brief",
+        ],
+      },
+    ],
+  },
 ];
 
 for (const {
