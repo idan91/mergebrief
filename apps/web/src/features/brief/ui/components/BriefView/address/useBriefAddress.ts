@@ -73,7 +73,7 @@ export function useBriefAddress(
     [navigate],
   );
   const clearDiffParam = useCallback(() => {
-    void navigate({ search: dropDiff, replace: true });
+    void navigate({ search: dropDiff, replace: true, resetScroll: false });
   }, [navigate]);
   const navigateSearch = useCallback(
     (next: BriefSearchParams, options?: ScopeExitOptions) => {

@@ -32,6 +32,7 @@ export function useDiffViewSwitch({
   search,
   clearDiffParam,
   current,
+  listed,
 }: DiffViewSwitchInput): DiffViewSwitch {
   const { view: chosen, setView } = useDiffViewPreference({
     search,
@@ -42,10 +43,11 @@ export function useDiffViewSwitch({
   const [viewNotice, setViewNotice] = useState<DiffView>();
   const anchorRef = useRef<ViewAnchor>(undefined);
   const viewTarget = flipDiffView(chosen);
+  const canSwitchView = listed && wideEnough;
 
   const toggleView = () => {
-    // No switch is drawn at this width, and a key must not name a view the list cannot show.
-    if (!wideEnough) {
+    // The key follows the button: a choice the page cannot draw is not stored or announced.
+    if (!canSwitchView) {
       return;
     }
     anchorRef.current = readAnchor(current);
@@ -72,6 +74,7 @@ export function useDiffViewSwitch({
   return {
     view: resolveDrawnView(chosen, wideEnough),
     viewTarget,
+    canSwitchView,
     toggleView,
     viewNotice,
     listWidthRef: attachWrapper,

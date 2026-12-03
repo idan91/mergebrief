@@ -70,6 +70,7 @@ export function DiffList({ reading }: DiffListProps) {
         >
           <FilesToolbar
             allOpen={reading.allOpen}
+            canSwitchView={reading.canSwitchView}
             filterRef={reading.listFilterRef}
             onChangeQuery={reading.changeQuery}
             onToggleAll={reading.toggleAll}

@@ -203,6 +203,25 @@ describe("WaitCard diff view", () => {
     expect(readFileView(/app\.ts/)).toBe(DiffViews.UNIFIED);
   });
 
+  it("names no d key on the switch with single-key shortcuts off", () => {
+    writeSingleKeyShortcutsOn(false);
+    renderWait();
+
+    expect(getSwitch().hasAttribute("aria-keyshortcuts")).toBe(false);
+  });
+
+  it("keeps the switch while the filter matches no file", () => {
+    renderWait();
+    const [filter] = screen.getAllByRole("searchbox", { name: "Filter files" });
+    if (filter === undefined) {
+      throw new Error("the page holds a filter field");
+    }
+
+    fireEvent.change(filter, { target: { value: "no such path" } });
+
+    expect(getSwitch().getAttribute("aria-label")).toBe(TO_SPLIT);
+  });
+
   it("names the d key among the rail's key hints", () => {
     renderWait();
 
@@ -239,6 +258,14 @@ describe("WaitCard diff view preference", () => {
     expect(readDiffView()).toBe(DiffViews.UNIFIED);
   });
 
+  it("leaves the stored view alone on the d key while the diff loads", () => {
+    render(makeWaitPage(null));
+
+    fireEvent.keyDown(document.body, { key: VIEW_KEY });
+
+    expect(readDiffView()).toBe(DiffViews.UNIFIED);
+  });
+
   it("drops the deep link once the reader chooses a view", () => {
     const clearDiffParam = vi.fn();
     renderWait({ diffSearch: DiffViews.SPLIT, clearDiffParam });
@@ -261,6 +288,24 @@ describe("WaitCard diff view on a narrow list", () => {
     runFrames();
 
     expect(readFileView(/app\.ts/)).toBe(DiffViews.UNIFIED);
+  });
+
+  it("draws no switch where two sides have no room", () => {
+    stubListWidth(NARROW_LIST_PX);
+    renderWait();
+
+    runFrames();
+
+    expect(screen.queryByTestId("wait-diff-view")).toBeNull();
+  });
+
+  it("draws the switch on a list just wide enough for two sides", () => {
+    stubListWidth(500);
+    renderWait();
+
+    runFrames();
+
+    expect(getSwitch().getAttribute("aria-label")).toBe(TO_SPLIT);
   });
 
   it("leaves the choice and the notice alone on the d key", () => {

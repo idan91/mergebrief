@@ -12,6 +12,7 @@ import {
 } from "@web/components/Icon/types";
 import { IconButton, IconButtonSizes } from "@web/components/IconButton";
 import { LocSign, LocSigns } from "@web/components/LocSign";
+import { useSingleKeyShortcutsOn } from "@web/components/ShortcutsModal/useSingleKeyShortcutsOn";
 import type { ChangedFilesTotals } from "../../changed-files/types";
 import { DIFF_VIEW_KEY } from "../../files-reading/consts";
 import { FilterField } from "../../FilterField";
@@ -32,6 +33,8 @@ export interface FilesToolbarProps {
   root: string;
   allOpen: boolean;
   onToggleAll: () => void;
+  /** The list holds two sides; without the room there is no switch to offer. */
+  canSwitchView: boolean;
   /** The view the switch leads to. */
   viewTarget: DiffView;
   onToggleView: () => void;
@@ -51,6 +54,7 @@ export function FilesToolbar({
   root,
   allOpen,
   onToggleAll,
+  canSwitchView,
   viewTarget,
   onToggleView,
   query,
@@ -59,6 +63,7 @@ export function FilesToolbar({
 }: FilesToolbarProps) {
   const { t } = useTranslation();
   const hasFiles = totals.files > 0;
+  const viewKey = useSingleKeyShortcutsOn() ? DIFF_VIEW_KEY : undefined;
   const toggleAllLabel = allOpen
     ? t("pulls.wait.files.collapseAll")
     : t("pulls.wait.files.expandAll");
@@ -86,10 +91,10 @@ export function FilesToolbar({
           <LocSign count={totals.removed} sign={LocSigns.DEL} />
         ) : null}
       </p>
-      {hasFiles ? (
+      {canSwitchView ? (
         <span className={styles["viewSwitch"]}>
           <IconButton
-            aria-keyshortcuts={DIFF_VIEW_KEY}
+            aria-keyshortcuts={viewKey}
             callout="left"
             data-target={viewTarget}
             data-testid="wait-diff-view"

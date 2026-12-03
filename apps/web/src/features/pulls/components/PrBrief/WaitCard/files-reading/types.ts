@@ -74,26 +74,6 @@ export interface FilesReadingInput {
   clearDiffParam: (() => void) | undefined;
 }
 
-export interface DiffViewSwitchInput {
-  search: DiffView | undefined;
-  clearDiffParam: (() => void) | undefined;
-  /** The file whose place on screen a switch holds. */
-  current: string | undefined;
-}
-
-/** The diff view the reader chose, as the list draws it and as the switch names it. */
-export interface DiffViewSwitch {
-  /** The view the list draws. */
-  readonly view: DiffView;
-  /** The view a switch leads to. */
-  readonly viewTarget: DiffView;
-  readonly toggleView: () => void;
-  /** The view the reader last switched to; absent until they switch. */
-  readonly viewNotice: DiffView | undefined;
-  /** Goes on a plain wrapper as wide as the list: two sides need room. */
-  readonly listWidthRef: RefCallback<HTMLElement>;
-}
-
 export interface DiffFilesInput {
   repoId: string;
   prNumber: number;
@@ -151,6 +131,31 @@ export interface FileJumps {
   readonly showFile: (path: string) => void;
   /** Brings the list's top back under the track when the reader is past it. */
   readonly returnToListTop: () => void;
+}
+
+export interface DiffViewSwitchInput {
+  search: DiffView | undefined;
+  clearDiffParam: (() => void) | undefined;
+  /** The file whose place on screen a switch holds. */
+  current: string | undefined;
+  /** The files are on the page: a switch with no diff to redraw is no switch. */
+  listed: boolean;
+}
+
+/** The diff view the reader chose, as the list draws it and as the switch names it. */
+export interface DiffViewSwitch {
+  /** The view the list draws. */
+  readonly view: DiffView;
+  /** The view a switch leads to. */
+  readonly viewTarget: DiffView;
+  /** The list is drawn and holds two sides: where the switch shows and its key works. */
+  readonly canSwitchView: boolean;
+  /** Switches the view; does nothing where `canSwitchView` is false. */
+  readonly toggleView: () => void;
+  /** The view the reader last switched to; absent until they switch. */
+  readonly viewNotice: DiffView | undefined;
+  /** Goes on a plain wrapper as wide as the list: two sides need room. */
+  readonly listWidthRef: RefCallback<HTMLElement>;
 }
 
 /** A PR's changed files as the wait page reads them: one state the rail and the list both draw. */
