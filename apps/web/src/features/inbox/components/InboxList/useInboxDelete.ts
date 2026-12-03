@@ -25,7 +25,7 @@ const DeleteFailureCopy = {
   [RowWriteResultKinds.INDETERMINATE]: "home.inbox.actions.deleteFailed",
 } as const satisfies Record<RowWriteFailureKind, string>;
 
-export interface InboxDeleteFacadeInput {
+export interface InboxDeleteInput {
   /** The page-level live region. */
   readonly announce: (message: string) => void;
   /** The rows that went, before the re-read, with the scope they were asked from. */
@@ -78,10 +78,7 @@ function describeOutcome(
  * once. The modal closes as soon as every answer is in; the inbox query is
  * re-read after that, and only when a row actually went.
  */
-export function useInboxDeleteFacade({
-  announce,
-  onDeleted,
-}: InboxDeleteFacadeInput) {
+export function useInboxDelete({ announce, onDeleted }: InboxDeleteInput) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<PendingDelete | undefined>(undefined);

@@ -17,18 +17,18 @@
     ) {
       max-block-size: calc(100dvh - #{functions.to-rem(24px)});
     }
-  }
 
-  .receiptBox {
-    display: flex;
-    flex-direction: column;
+    &[data-variant="receipt"] {
+      display: flex;
+      flex-direction: column;
 
-    @include mixins.for-size(
-      functions.get-breakpoint("landscape-height"),
-      max,
-      height
-    ) {
-      overscroll-behavior: contain;
+      @include mixins.for-size(
+        functions.get-breakpoint("landscape-height"),
+        max,
+        height
+      ) {
+        overscroll-behavior: contain;
+      }
     }
   }
 

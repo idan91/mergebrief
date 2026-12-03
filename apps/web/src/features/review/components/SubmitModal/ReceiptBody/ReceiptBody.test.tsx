@@ -392,7 +392,11 @@ describe("ReceiptBody scrolling", () => {
       ".receiptBody",
       SHORT_SCREEN_MEDIA,
     );
-    const box = readDeclarations(VIEW_RULES, ".receiptBox", SHORT_SCREEN_MEDIA);
+    const box = readDeclarations(
+      VIEW_RULES,
+      ".submitBox[data-variant=receipt]",
+      SHORT_SCREEN_MEDIA,
+    );
 
     expect(body.get("overscroll-behavior")).toBe("auto");
     expect(box.get("overscroll-behavior")).toBe("contain");

@@ -29,8 +29,10 @@ export const EXPANDED_ORIGIN_SELECTOR = `[data-line-origin="${DiffRowOrigins.EXP
 /** A row or cell the PR diff carried: the origin attribute is absent. */
 export const DIFF_ORIGIN_SELECTOR = ":not([data-line-origin])";
 export const EXPANDED_ROW_SELECTOR = `tr${EXPANDED_ORIGIN_SELECTOR}`;
+/** A line number cell on either side; a unified row holds the old one, then the new. */
+export const LINE_NUMBER_SELECTOR = "[data-line-number]";
 /** The right-side number cell of an expanded split row; its code cell follows it. */
-export const EXPANDED_RIGHT_NUMBER_SELECTOR = `td[data-side="right"]${EXPANDED_ORIGIN_SELECTOR}[data-line-number]`;
+export const EXPANDED_RIGHT_NUMBER_SELECTOR = `td[data-side="right"]${EXPANDED_ORIGIN_SELECTOR}${LINE_NUMBER_SELECTOR}`;
 
 /** The line a number cell shows per side; read back only by `buildLineCellSelector`. */
 export const LINE_ATTRIBUTES: Record<DiffSide, string> = {

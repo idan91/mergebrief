@@ -433,6 +433,33 @@
       }
     },
     {
+      // apps/web's component conventions (apps/web/docs/components.md): a
+      // queried data attribute reads through a constant, one facade per
+      // component folder.
+      "files": ["apps/web/src/**/*.ts", "apps/web/src/**/*.tsx"],
+      "rules": {
+        "house/no-data-attribute-literal": "error",
+        "house/facade-named-after-folder": "error"
+      }
+    },
+    {
+      // Props are an exported interface; CSS targets attributes, not toggled
+      // module classes.
+      "files": ["apps/web/src/**/*.tsx"],
+      "rules": {
+        "house/no-inline-props-type": "error",
+        "house/no-toggled-module-class": "error"
+      }
+    },
+    {
+      // A test selects by attribute and mounts throwaway harness components.
+      "files": ["**/*.test.ts", "**/*.test.tsx", "**/test/**"],
+      "rules": {
+        "house/no-data-attribute-literal": "off",
+        "house/no-inline-props-type": "off"
+      }
+    },
+    {
       "files": [
         "apps/web/src/components/AccessibleLink/**",
         "apps/web/src/components/Button/**",

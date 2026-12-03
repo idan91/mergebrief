@@ -11,7 +11,10 @@ import {
 
 import { Button } from "@web/components/Button";
 import { Callout } from "@web/components/Callout";
-import { CALLOUT_ROOT_SELECTOR } from "@web/components/Callout/consts";
+import {
+  CALLOUT_ROOT_SELECTOR,
+  FOCUS_GUARD_ATTRIBUTE,
+} from "@web/components/Callout/consts";
 import { isInsideCallout } from "@web/components/Callout/utils";
 import { LocSign, LocSigns } from "@web/components/LocSign";
 import { GroupViewKinds } from "../../../../model/utils/remainder";
@@ -81,10 +84,7 @@ export function UnattributedDisclosure({
     if (panelRef.current?.closest(CALLOUT_ROOT_SELECTOR)?.contains(node)) {
       return true;
     }
-    return (
-      node instanceof Element &&
-      node.hasAttribute("data-floating-ui-focus-guard")
-    );
+    return node instanceof Element && node.hasAttribute(FOCUS_GUARD_ATTRIBUTE);
   };
 
   const closeFromCallout = (reason?: OpenChangeReason) => {

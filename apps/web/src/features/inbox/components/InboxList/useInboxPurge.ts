@@ -22,7 +22,7 @@ const PurgeOutcomeCopy = {
   [RowWriteResultKinds.INDETERMINATE]: "home.inbox.actions.purgeIndeterminate",
 } as const satisfies Record<PurgeOutcome, string>;
 
-export interface InboxPurgeFacadeInput {
+export interface InboxPurgeInput {
   /** The page-level live region. */
   readonly announce: (message: string) => void;
 }
@@ -33,7 +33,7 @@ export interface InboxPurgeFacadeInput {
  * runs, and the outcome is announced once. No row leaves the list, so
  * nothing is re-read.
  */
-export function useInboxPurgeFacade({ announce }: InboxPurgeFacadeInput) {
+export function useInboxPurge({ announce }: InboxPurgeInput) {
   const { t } = useTranslation();
   const [pending, setPending] = useState<InboxItem | undefined>(undefined);
   const [busy, setBusy] = useState(false);

@@ -138,6 +138,13 @@ describe("SubmitModal views", () => {
     );
   });
 
+  it("marks the dialog box with the view it shows", () => {
+    renderModal();
+    expect(screen.getByRole("dialog").dataset["variant"]).toBe("verdict");
+    fireEvent.click(screen.getByRole("button", { name: /preview receipt/i }));
+    expect(screen.getByRole("dialog").dataset["variant"]).toBe("receipt");
+  });
+
   it("submits from the receipt under the verdict view's rules", () => {
     const { submit } = renderModal({ blockedReasonWith: blockedWhenEmpty });
     fireEvent.click(screen.getByRole("button", { name: /preview receipt/i }));

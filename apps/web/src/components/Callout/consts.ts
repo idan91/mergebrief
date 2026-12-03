@@ -18,3 +18,9 @@ export const PARKED_TABINDEX_ATTRIBUTE = "data-tabindex";
 
 /** Matches floating-ui's portal node, the container it parks and restores. */
 export const FLOATING_PORTAL_SELECTOR = "[data-floating-ui-portal]";
+
+/**
+ * floating-ui marks the focus guards it places around a callout's panel with
+ * this; focus landing on one has not left the callout.
+ */
+export const FOCUS_GUARD_ATTRIBUTE = "data-floating-ui-focus-guard";
