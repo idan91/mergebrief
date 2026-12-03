@@ -1,10 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { ProductActionIds } from "contract";
 import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
-import { apiFetch } from "../../../../data/apiFetch";
-import { request } from "../../../../data/request";
 import { changeLocale } from "../../../../i18n/I18nProvider";
 import {
   findActiveLocaleIndex,
@@ -19,44 +16,18 @@ import {
   type SignOutScope,
   type ViewerState,
 } from "../../types";
+import { postLogout, revokeSessions } from "../../writes";
 import {
   readHoverless,
   readServerHoverless,
   subscribeHoverless,
 } from "./utils";
 
-const LOGOUT_PATH = "/api/auth/logout";
 const HOME_PATH = "/";
 const SETTINGS_PATH = "/settings";
 
 function selectLocale(id: string): void {
   void changeLocale(id);
-}
-
-/** Whether the server ended the session; a refused or unreachable route did not. */
-async function postLogout(): Promise<boolean> {
-  try {
-    const response = await apiFetch(LOGOUT_PATH, {
-      method: "POST",
-      unauthorizedIsSignedOut: true,
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-
-/** Whether the server ended every session of the viewer, this one included. */
-async function revokeSessions(): Promise<boolean> {
-  try {
-    await request(ProductActionIds.REVOKE_SESSIONS, {
-      params: {},
-      unauthorizedIsSignedOut: true,
-    });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 const SIGN_OUT_REQUESTS: Record<SignOutScope, () => Promise<boolean>> = {

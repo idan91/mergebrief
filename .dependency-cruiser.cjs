@@ -701,6 +701,24 @@ module.exports = {
       to: { path: `^apps/web/.*${TEST_UTILS_MODULE}` },
     },
     {
+      name: "web-react-layer-calls-named-operations-not-request",
+      comment:
+        "Components, hooks and routes call a named operation function from a queries, writes, mutations or transport module, never request itself. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: {
+        path: [
+          "^apps/web/src/(|.*/)(components|hooks|routes)/",
+          "^apps/web/src/.*\\.tsx$",
+          "^apps/web/src/.*/use[A-Z][^/]*\\.ts$",
+        ],
+        pathNot: "\\.test\\.tsx?$",
+      },
+      to: {
+        path: "^apps/web/src/data/request/index\\.ts$",
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
       name: "web-global-never-imports-features",
       comment:
         "Global src folders never import src/features; routes may import feature indexes.",
