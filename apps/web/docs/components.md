@@ -34,6 +34,7 @@ One readiness mark sits beside them, read by the browser suite and by no runtime
 - A default prop value is a stable reference. Primitives inline; an object or array default is a module-level const, never a fresh `[]` or `{}` in the signature. A literal default is a new identity on every parent render, so every consumer of that prop re-renders and any memo keyed on it is dead.
 - No `render`-prefixed function outside test files; a `renderX` helper is a sub-component.
 - An effect syncs React with something outside it. It is idempotent, its dependency list is real, and derived state never lives in one.
+- **A latest-value ref is written at commit, never during render.** `useCommittedRef` (layout phase) for a value a frame, timer or async settle reads after the commit. `useLatestRef` (after paint) for a value a later passive effect or a handler reads. `useEffectEvent` for a command an effect fires with the latest props.
 
 ## State
 
@@ -41,7 +42,7 @@ One readiness mark sits beside them, read by the browser suite and by no runtime
 - Focus mode is the one mirror: the Brief view store (`BriefView/store.ts`) owns it, seeded from `focus` only when the screen mounts; state writes the Address's `focus` from it by replace, so Back and Forward within a Brief never change it and a Brief switch starts outside it.
 - A value that must survive a reload lives in localStorage only through its own storage module (the seen version in `features/version/utils.ts` is the template: a zod parse on read, a default when the key is absent or storage throws). One the server must render with, because it changes the layout, lives in a cookie the same way, built by `utils/preference-cookie` (`BriefView/diff-view/diff-view-storage.ts` is the template; the Sidebar's `storage.ts` and `reading/story-card-track-storage.ts` follow it).
 - A flow whose state is more than two coupled fields is one union-typed field moved only by named pure transitions in `utils.ts` (the review flow's `ComposerState` is the template), never a generic `reduce(state, event)`; an async step carries a token, and its settle applies only while that token is current.
-- **State that resets on a Brief switch resets one of three ways**: a per-Brief zustand store a `useCreate*` hook holds in state through `useKeyedStore` and rebuilds when the Brief id changes (`BriefView/store.ts` is the template; the expansion, reading-position and review-flow stores follow it); a `key` on the Brief id for one region's own state; or a value tagged with its Brief id and compared at read. Never a module singleton, a keyed remount of the whole view, or a render-phase reset.
+- **State that resets on a Brief switch resets one of three ways**: a per-Brief zustand store a `useCreate*` hook holds in state through `useKeyedStore` and rebuilds when the Brief id changes (`BriefView/store.ts` is the template; the expansion, reading-position and review-flow stores follow it); a `key` on the Brief id for one region's own state; or a value tagged with its Brief id and compared at read. Never a module singleton, a keyed remount of the whole view, or a store reset during render, which would notify mounted subscribers while their parent renders. A hook's own tagged `useState` may be dropped in the render that sees the stale tag.
 
 ## Version notice
 
