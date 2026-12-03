@@ -228,6 +228,10 @@ const SHOUT_CASE_CATALOG_KEY = `export const FALLBACK_KEY = "conversation.digest
 
 const LOOSE_OPTIONAL_FIELD = `import { z } from "zod/v4";\n\nexport const memberSchema = z.object({ title: z.string().optional() });\n`;
 const DATA_ATTRIBUTE_QUERY = `export function findLine(table: HTMLElement): Element | null {\n  return table.querySelector("[data-line-number]");\n}\n`;
+const READS_OPERATOR_TOKEN = `export function readToken(deps: { operatorToken?: string }): string | undefined {
+  return deps.operatorToken;
+}
+`;
 
 function emDashComment(name: string): string {
   return `// A comment carrying an em dash — right here.\nexport const ${name} = 1;\n`;
@@ -271,6 +275,8 @@ const MATRIX_FILES = {
   "packages/brief-core/src/braced.ts": BRACED_IF,
   "packages/brief-core/src/tenant/tenant.ts": NAMED_CONTROLLER,
   "packages/brief-core/src/tenant/index.ts": NAMED_CONTROLLER,
+  "apps/api/src/access/operator-token.ts": READS_OPERATOR_TOKEN,
+  "apps/api/src/access/gate.ts": READS_OPERATOR_TOKEN,
 };
 
 let matrix: LintResult | undefined;
@@ -469,6 +475,20 @@ describe("zod import path", () => {
     expect(rulesFor(lintMatrix(), "packages/brief-core/src/zod-v4.ts")).toEqual(
       [],
     );
+  });
+});
+
+describe("operator PAT reader", () => {
+  it("reports deps.operatorToken read outside the one reader", () => {
+    expect(rulesFor(lintMatrix(), "apps/api/src/access/gate.ts")).toEqual([
+      "eslint/no-restricted-properties@error",
+    ]);
+  });
+
+  it("passes the same read inside access/operator-token.ts", () => {
+    expect(
+      rulesFor(lintMatrix(), "apps/api/src/access/operator-token.ts"),
+    ).toEqual([]);
   });
 });
 
