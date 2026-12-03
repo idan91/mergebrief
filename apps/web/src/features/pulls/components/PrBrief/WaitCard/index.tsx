@@ -9,7 +9,7 @@ import { GenerationWaits } from "@web/utils/generation-wait/types";
 import type { Span } from "../../../utils/briefRouteState";
 import type { RerunNoteInput } from "../failed-head";
 import { waitLabel } from "../waiting-head";
-import { LiveDiffPreview } from "./LiveDiffPreview";
+import { DiffList } from "./DiffList";
 import { StatusHead } from "./StatusHead";
 import { TrackBar } from "./TrackBar";
 import { selectWaitDetail } from "./utils";
@@ -66,7 +66,12 @@ export function WaitCard({
       : t("pulls.wait.prRef", { repo: repoSlug, number: prNumber });
 
   return (
-    <main className={styles["page"]} id="main-content" tabIndex={-1}>
+    <main
+      className={styles["page"]}
+      data-state={stalled ? "stalled" : "tracking"}
+      id="main-content"
+      tabIndex={-1}
+    >
       <StatusHead
         busy={!stalled}
         heading={heading}
@@ -87,7 +92,7 @@ export function WaitCard({
       )}
       {span === undefined ? null : (
         <div className={styles["diff"]}>
-          <LiveDiffPreview prNumber={prNumber} repoId={repoId} span={span} />
+          <DiffList prNumber={prNumber} repoId={repoId} span={span} />
         </div>
       )}
     </main>

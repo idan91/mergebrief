@@ -7,6 +7,11 @@
     inline-size: 100%;
     max-inline-size: calc(var(--wait-column) + 2 * var(--wait-inset));
     padding: var(--wait-inset) var(--wait-inset) var(--space-9);
+
+    // A stalled run draws no track bar, so what pins under it pins at the top.
+    &[data-state="stalled"] {
+      --wait-bar-h: 0px;
+    }
   }
 
   .detail {
