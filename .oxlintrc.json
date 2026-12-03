@@ -649,6 +649,15 @@
       "rules": {
         "no-restricted-properties": "off"
       }
+    },
+    {
+      // Job and provider failure logs are message-only: a provider cause
+      // chain can carry request contents the URL scrub does not cover. Boot
+      // failures in main.ts keep `err` for the stack.
+      "files": ["apps/worker/src/task/**"],
+      "rules": {
+        "house/no-log-err-field": "error"
+      }
     }
   ]
 }

@@ -24,6 +24,7 @@ import { testTitle } from "./rules/test-title.mjs";
 import { typesConstMaps } from "./rules/types-const-maps.mjs";
 import { noAliasedMapImport } from "./rules/no-aliased-map-import.mjs";
 import { noRetiredTerm } from "./rules/no-retired-term.mjs";
+import { noLogErrField } from "./rules/no-log-err-field.mjs";
 
 /** @type {import("./types").HousePlugin} */
 const plugin = {
@@ -53,6 +54,7 @@ const plugin = {
     "no-file-named-after-folder": noFileNamedAfterFolder,
     "no-aliased-map-import": noAliasedMapImport,
     "no-retired-term": noRetiredTerm,
+    "no-log-err-field": noLogErrField,
   },
 };
 
