@@ -1,0 +1,173 @@
+import type { GenerationPartsView } from "contract";
+import { describe, expect, it } from "vitest";
+
+import { StepStates, type PhaseTrackInput, type StepState } from "./types";
+import { deriveTrackSteps } from "./utils";
+
+const { DONE, ACTIVE, NOT_STARTED } = StepStates;
+
+function readStepStates(input: PhaseTrackInput): StepState[] {
+  return deriveTrackSteps(input).map((step) => step.state);
+}
+
+function readRunning(phase: string | undefined): PhaseTrackInput {
+  return { status: "running", phase, parts: undefined };
+}
+
+describe("deriveTrackSteps across the phases", () => {
+  it.each([
+    ["fetching", [ACTIVE, NOT_STARTED, NOT_STARTED, NOT_STARTED]],
+    ["redacting", [DONE, ACTIVE, NOT_STARTED, NOT_STARTED]],
+    ["generating", [DONE, DONE, ACTIVE, NOT_STARTED]],
+    ["writing", [DONE, DONE, DONE, ACTIVE]],
+  ])("marks steps before %s done and that step active", (phase, states) => {
+    expect(readStepStates(readRunning(phase))).toEqual(states);
+  });
+
+  it("lists the steps in run order", () => {
+    const phases = deriveTrackSteps(readRunning("fetching")).map(
+      (step) => step.phase,
+    );
+
+    expect(phases).toEqual(["fetching", "redacting", "generating", "writing"]);
+  });
+});
+
+function readGenerateSegments(
+  phase: string,
+  parts: GenerationPartsView | undefined,
+): readonly StepState[] {
+  const steps = deriveTrackSteps({ status: "running", phase, parts });
+  return steps.find((step) => step.phase === "generating")?.segments ?? [];
+}
+
+describe("deriveTrackSteps on the generate step's parts", () => {
+  it("draws one active segment before the parts are planned", () => {
+    expect(readGenerateSegments("generating", undefined)).toEqual([ACTIVE]);
+  });
+
+  it("draws a segment per planned part, the first one active", () => {
+    const parts = { done: 0, total: 3 };
+
+    expect(readGenerateSegments("generating", parts)).toEqual([
+      ACTIVE,
+      NOT_STARTED,
+      NOT_STARTED,
+    ]);
+  });
+
+  it("marks done parts done and the next one active", () => {
+    const parts = { done: 2, total: 4 };
+
+    expect(readGenerateSegments("generating", parts)).toEqual([
+      DONE,
+      DONE,
+      ACTIVE,
+      NOT_STARTED,
+    ]);
+  });
+
+  it("keeps the step active with every part done while still generating", () => {
+    const parts = { done: 3, total: 3 };
+    const steps = deriveTrackSteps({
+      status: "running",
+      phase: "generating",
+      parts,
+    });
+
+    expect(steps[2]?.state).toBe(ACTIVE);
+    expect(steps[2]?.segments).toEqual([DONE, DONE, DONE]);
+  });
+
+  it("fills every part once the run is saving", () => {
+    const parts = { done: 1, total: 3 };
+
+    expect(readGenerateSegments("writing", parts)).toEqual([DONE, DONE, DONE]);
+  });
+
+  it("gives every other step one segment", () => {
+    const parts = { done: 1, total: 3 };
+    const steps = deriveTrackSteps({
+      status: "running",
+      phase: "generating",
+      parts,
+    });
+    const others = steps.filter((step) => step.phase !== "generating");
+
+    expect(others.map((step) => step.segments)).toEqual([
+      [DONE],
+      [DONE],
+      [NOT_STARTED],
+    ]);
+  });
+});
+
+describe("deriveTrackSteps on parts out of range", () => {
+  it.each([0, -2, Number.NaN, Number.POSITIVE_INFINITY])(
+    "falls back to one segment for a total of %s",
+    (total) => {
+      const parts = { done: 0, total };
+
+      expect(readGenerateSegments("generating", parts)).toEqual([ACTIVE]);
+    },
+  );
+
+  it("clamps a negative done count to no parts done", () => {
+    const parts = { done: -1, total: 2 };
+
+    expect(readGenerateSegments("generating", parts)).toEqual([
+      ACTIVE,
+      NOT_STARTED,
+    ]);
+  });
+
+  it("clamps a done count that is not a number to no parts done", () => {
+    const parts = { done: Number.NaN, total: 2 };
+
+    expect(readGenerateSegments("generating", parts)).toEqual([
+      ACTIVE,
+      NOT_STARTED,
+    ]);
+  });
+
+  it("clamps a done count past the total to every part done", () => {
+    const parts = { done: 5, total: 2 };
+
+    expect(readGenerateSegments("generating", parts)).toEqual([DONE, DONE]);
+  });
+
+  it("rounds fractional counts down to whole parts", () => {
+    const parts = { done: 1.5, total: 3.7 };
+
+    expect(readGenerateSegments("generating", parts)).toEqual([
+      DONE,
+      ACTIVE,
+      NOT_STARTED,
+    ]);
+  });
+});
+
+describe("deriveTrackSteps when the run claims no phase", () => {
+  const NOTHING_STARTED = [NOT_STARTED, NOT_STARTED, NOT_STARTED, NOT_STARTED];
+
+  it("starts no step while pending, whatever phase it carries", () => {
+    const pending: PhaseTrackInput = {
+      status: "pending",
+      phase: "generating",
+      parts: { done: 1, total: 3 },
+    };
+
+    expect(readStepStates(pending)).toEqual(NOTHING_STARTED);
+  });
+
+  it("starts no step while running with no phase", () => {
+    expect(readStepStates(readRunning(undefined))).toEqual(NOTHING_STARTED);
+  });
+
+  it.each(["constructor", "toString", "__proto__", "summarising"])(
+    "starts no step for the unknown wire phase %s",
+    (phase) => {
+      expect(readStepStates(readRunning(phase))).toEqual(NOTHING_STARTED);
+    },
+  );
+});

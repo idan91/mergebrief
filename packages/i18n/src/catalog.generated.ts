@@ -70,6 +70,9 @@ export type Catalog = typeof en & {
       partsPlanned_other: "Generating in {{count}} parts.";
       partsDone: "Part {{done}} of {{total}} done.";
       startedAt: "Started {{time}}.";
+      track: (typeof en)["pulls"]["wait"]["track"] & {
+        stepState: "{{step}}, {{state}}";
+      };
     };
     capped: (typeof en)["pulls"]["capped"] & {
       resumes: "Daily generation cap reached. Resumes {{resetsAt, datetime(dateStyle: medium; timeStyle: short)}}";
