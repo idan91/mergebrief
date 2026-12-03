@@ -190,6 +190,31 @@
                 "name": "@tanstack/react-start",
                 "importNames": ["createServerFn"],
                 "message": "apps/web runs no server functions: add an apps/api route and read it through data/apiFetch."
+              },
+              {
+                "name": "persistence",
+                "importNames": [
+                  "sweepAuditLog",
+                  "sweepClosedPullRequests",
+                  "sweepDeadCredentials",
+                  "sweepExpiredSessions",
+                  "sweepStaleGenerationParts",
+                  "sweepWebhookDeliveries"
+                ],
+                "message": "A scheduled sweep runs only on the worker's cron; nothing on a request path calls one."
+              },
+              {
+                "name": "contract",
+                "importNames": ["SECURITY_RESPONSE_HEADERS"],
+                "message": "Security headers are stamped once per server, in apps/api src/security-headers.ts and apps/web src/server/security-headers.ts."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "(^|/)data/apiFetch$",
+                "importNames": ["apiFetch"],
+                "allowTypeImports": true,
+                "message": "Call a named operation over data/request. Only the data layer, a feature's queries.ts, writes.ts or transport/, and the upload hook call apiFetch."
               }
             ]
           }
@@ -774,6 +799,232 @@
       "rules": {
         "no-restricted-globals": "off",
         "no-restricted-properties": "off"
+      }
+    },
+    {
+      // The direct apiFetch callers: the data layer, a feature's named
+      // operation modules, and the upload hook that reads Retry-After. Each
+      // no-restricted-imports block below restates the apps/web list above
+      // minus its own exemption, since an override replaces the options.
+      "files": [
+        "apps/web/src/data/**",
+        "apps/web/src/features/*/queries.ts",
+        "apps/web/src/features/*/writes.ts",
+        "apps/web/src/features/*/transport/**",
+        "apps/web/src/components/MarkdownTextarea/useAttachmentUpload.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "zod", "message": "Import zod as \"zod/v4\"." },
+              { "name": "zod/v3", "message": "Import zod as \"zod/v4\"." },
+              {
+                "name": "@tanstack/react-start",
+                "importNames": ["createServerFn"],
+                "message": "apps/web runs no server functions: add an apps/api route and read it through data/apiFetch."
+              },
+              {
+                "name": "persistence",
+                "importNames": [
+                  "sweepAuditLog",
+                  "sweepClosedPullRequests",
+                  "sweepDeadCredentials",
+                  "sweepExpiredSessions",
+                  "sweepStaleGenerationParts",
+                  "sweepWebhookDeliveries"
+                ],
+                "message": "A scheduled sweep runs only on the worker's cron; nothing on a request path calls one."
+              },
+              {
+                "name": "contract",
+                "importNames": ["SECURITY_RESPONSE_HEADERS"],
+                "message": "Security headers are stamped once per server, in apps/api src/security-headers.ts and apps/web src/server/security-headers.ts."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/src/server/security-headers.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "zod", "message": "Import zod as \"zod/v4\"." },
+              { "name": "zod/v3", "message": "Import zod as \"zod/v4\"." },
+              {
+                "name": "@tanstack/react-start",
+                "importNames": ["createServerFn"],
+                "message": "apps/web runs no server functions: add an apps/api route and read it through data/apiFetch."
+              },
+              {
+                "name": "persistence",
+                "importNames": [
+                  "sweepAuditLog",
+                  "sweepClosedPullRequests",
+                  "sweepDeadCredentials",
+                  "sweepExpiredSessions",
+                  "sweepStaleGenerationParts",
+                  "sweepWebhookDeliveries"
+                ],
+                "message": "A scheduled sweep runs only on the worker's cron; nothing on a request path calls one."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "(^|/)data/apiFetch$",
+                "importNames": ["apiFetch"],
+                "allowTypeImports": true,
+                "message": "Call a named operation over data/request. Only the data layer, a feature's queries.ts, writes.ts or transport/, and the upload hook call apiFetch."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Tests mock apiFetch and assert the stamped headers.
+      "files": [
+        "apps/web/src/**/*.test.ts",
+        "apps/web/src/**/*.test.tsx",
+        "apps/web/src/test/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "zod", "message": "Import zod as \"zod/v4\"." },
+              { "name": "zod/v3", "message": "Import zod as \"zod/v4\"." },
+              {
+                "name": "@tanstack/react-start",
+                "importNames": ["createServerFn"],
+                "message": "apps/web runs no server functions: add an apps/api route and read it through data/apiFetch."
+              },
+              {
+                "name": "persistence",
+                "importNames": [
+                  "sweepAuditLog",
+                  "sweepClosedPullRequests",
+                  "sweepDeadCredentials",
+                  "sweepExpiredSessions",
+                  "sweepStaleGenerationParts",
+                  "sweepWebhookDeliveries"
+                ],
+                "message": "A scheduled sweep runs only on the worker's cron; nothing on a request path calls one."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The api and cli are request paths: no scheduled sweep, and the api
+      // stamps security headers at its root alone.
+      "files": ["apps/api/src/**", "apps/cli/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "zod", "message": "Import zod as \"zod/v4\"." },
+              { "name": "zod/v3", "message": "Import zod as \"zod/v4\"." },
+              {
+                "name": "persistence",
+                "importNames": [
+                  "sweepAuditLog",
+                  "sweepClosedPullRequests",
+                  "sweepDeadCredentials",
+                  "sweepExpiredSessions",
+                  "sweepStaleGenerationParts",
+                  "sweepWebhookDeliveries"
+                ],
+                "message": "A scheduled sweep runs only on the worker's cron; nothing on a request path calls one."
+              },
+              {
+                "name": "contract",
+                "importNames": ["SECURITY_RESPONSE_HEADERS"],
+                "message": "Security headers are stamped once per server, in apps/api src/security-headers.ts and apps/web src/server/security-headers.ts."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/api/src/security-headers.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "zod", "message": "Import zod as \"zod/v4\"." },
+              { "name": "zod/v3", "message": "Import zod as \"zod/v4\"." },
+              {
+                "name": "persistence",
+                "importNames": [
+                  "sweepAuditLog",
+                  "sweepClosedPullRequests",
+                  "sweepDeadCredentials",
+                  "sweepExpiredSessions",
+                  "sweepStaleGenerationParts",
+                  "sweepWebhookDeliveries"
+                ],
+                "message": "A scheduled sweep runs only on the worker's cron; nothing on a request path calls one."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // logic/run-decision is the only caller of the spend gate's claim.
+      "files": ["apps/worker/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "zod", "message": "Import zod as \"zod/v4\"." },
+              { "name": "zod/v3", "message": "Import zod as \"zod/v4\"." },
+              {
+                "name": "contract",
+                "importNames": ["SECURITY_RESPONSE_HEADERS"],
+                "message": "Security headers are stamped once per server, in apps/api src/security-headers.ts and apps/web src/server/security-headers.ts."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "(^|/)spend-gate$",
+                "importNames": ["applySpendGate", "refuseAtCap"],
+                "message": "Only logic/run-decision calls the spend gate's claim (applySpendGate, refuseAtCap)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/worker/src/task/generate/logic/run-decision.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "zod", "message": "Import zod as \"zod/v4\"." },
+              { "name": "zod/v3", "message": "Import zod as \"zod/v4\"." },
+              {
+                "name": "contract",
+                "importNames": ["SECURITY_RESPONSE_HEADERS"],
+                "message": "Security headers are stamped once per server, in apps/api src/security-headers.ts and apps/web src/server/security-headers.ts."
+              }
+            ]
+          }
+        ]
       }
     }
   ]
