@@ -3,6 +3,7 @@
 // is its own polite region, so a part landing is read in place and the
 // heading never re-announces.
 import type { GenerationPartsView, WaitReason } from "contract";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { deriveGenerationWait } from "@web/utils/generation-wait";
 import { GenerationWaits } from "@web/utils/generation-wait/types";
@@ -10,6 +11,10 @@ import type { Span } from "../../../utils/briefRouteState";
 import type { RerunNoteInput } from "../failed-head";
 import { waitLabel } from "../waiting-head";
 import { DiffList } from "./DiffList";
+import { FileRail } from "./FileRail";
+import { FilesReadStates } from "./files-reading/types";
+import { useFilesReading } from "./files-reading/useFilesReading";
+import { holdsFileRail } from "./files-reading/utils";
 import { StatusHead } from "./StatusHead";
 import { TrackBar } from "./TrackBar";
 import { selectWaitDetail } from "./utils";
@@ -56,6 +61,9 @@ export function WaitCard({
   rerun,
 }: WaitCardProps) {
   const { t } = useTranslation();
+  const barRef = useRef<HTMLDivElement>(null);
+  const reading = useFilesReading({ repoId, prNumber, span, barRef });
+  const railed = holdsFileRail(reading.state);
   const heading = waitLabel(t, { status, phase, waitReason, pendingNotice });
   const stalled =
     deriveGenerationWait({ status, waitReason }) === GenerationWaits.STALLED;
@@ -66,35 +74,45 @@ export function WaitCard({
       : t("pulls.wait.prRef", { repo: repoSlug, number: prNumber });
 
   return (
-    <main
-      className={styles["page"]}
-      data-state={stalled ? "stalled" : "tracking"}
-      id="main-content"
-      tabIndex={-1}
-    >
-      <StatusHead
-        busy={!stalled}
-        heading={heading}
-        prRef={prRef}
-        prTitle={prTitle}
-      />
-      {/* A stalled wait shows no track: a track would promise progress. */}
-      {stalled ? null : (
-        <TrackBar
-          parts={parts}
-          phase={phase}
-          startedAt={startedAt}
-          status={status}
-        />
-      )}
-      {detail === undefined ? null : (
-        <p className={styles["detail"]}>{detail}</p>
-      )}
-      {span === undefined ? null : (
-        <div className={styles["diff"]}>
-          <DiffList prNumber={prNumber} repoId={repoId} span={span} />
+    <div className={styles["shell"]} data-variant={railed ? "rail" : "page"}>
+      {railed ? (
+        <div className={styles["rail"]}>
+          {reading.state === FilesReadStates.READY ? (
+            <FileRail reading={reading} />
+          ) : null}
         </div>
-      )}
-    </main>
+      ) : null}
+      <main
+        className={styles["page"]}
+        data-state={stalled ? "stalled" : "tracking"}
+        id="main-content"
+        tabIndex={-1}
+      >
+        <StatusHead
+          busy={!stalled}
+          heading={heading}
+          prRef={prRef}
+          prTitle={prTitle}
+        />
+        {/* A stalled wait shows no track: a track would promise progress. */}
+        {stalled ? null : (
+          <TrackBar
+            barRef={barRef}
+            parts={parts}
+            phase={phase}
+            startedAt={startedAt}
+            status={status}
+          />
+        )}
+        {detail === undefined ? null : (
+          <p className={styles["detail"]}>{detail}</p>
+        )}
+        {reading.state === FilesReadStates.IDLE ? null : (
+          <div className={styles["diff"]}>
+            <DiffList reading={reading} />
+          </div>
+        )}
+      </main>
+    </div>
   );
 }

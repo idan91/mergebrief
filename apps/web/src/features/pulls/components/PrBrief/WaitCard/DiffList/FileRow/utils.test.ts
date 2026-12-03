@@ -1,6 +1,26 @@
 import { describe, expect, it } from "vitest";
 
-import { isRowPinned } from "./utils";
+import { formatFolderLabel, isRowPinned } from "./utils";
+
+describe("formatFolderLabel", () => {
+  it("shows the folders below the shared one with a trailing slash", () => {
+    expect(formatFolderLabel("apps/web/src/hooks", "apps/web")).toBe(
+      "src/hooks/",
+    );
+  });
+
+  it("shows nothing for a file directly in the shared folder", () => {
+    expect(formatFolderLabel("apps/web", "apps/web")).toBe("");
+  });
+
+  it("shows the whole folder when the files share none", () => {
+    expect(formatFolderLabel("docs", "")).toBe("docs/");
+  });
+
+  it("shows nothing for a file at the repo root", () => {
+    expect(formatFolderLabel("", "")).toBe("");
+  });
+});
 
 describe("isRowPinned", () => {
   it("reads a row drawn below the top of its file as pinned", () => {

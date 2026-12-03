@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { createRef } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { I18nProvider } from "../../../../../../i18n/I18nProvider";
@@ -9,6 +10,7 @@ function makeTrackBar(overrides: Partial<TrackBarProps> = {}) {
   return (
     <I18nProvider>
       <TrackBar
+        barRef={createRef<HTMLDivElement>()}
         parts={overrides.parts}
         phase="generating"
         startedAt={undefined}

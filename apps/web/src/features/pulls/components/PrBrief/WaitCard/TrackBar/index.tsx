@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useStuckAttributes } from "@web/hooks/useStuckAttributes";
@@ -12,6 +12,8 @@ import styles from "./TrackBar.module.scss";
 export interface TrackBarProps extends PhaseTrackInput {
   /** When the running attempt started, ISO 8601. */
   startedAt: string | undefined;
+  /** The bar itself, for the page that scrolls its files under it. */
+  barRef: RefObject<HTMLDivElement | null>;
 }
 
 /**
@@ -19,10 +21,15 @@ export interface TrackBarProps extends PhaseTrackInput {
  * progress line under it. Once the line has scrolled away the bar shows its
  * copy of the parts count for the eye; the line is the one read aloud.
  */
-export function TrackBar({ status, phase, parts, startedAt }: TrackBarProps) {
+export function TrackBar({
+  status,
+  phase,
+  parts,
+  startedAt,
+  barRef,
+}: TrackBarProps) {
   const { t, i18n } = useTranslation();
   const hydrated = useHydrated();
-  const barRef = useRef<HTMLDivElement | null>(null);
   useStuckAttributes(barRef);
   const progress = selectWaitProgress(t, {
     status,

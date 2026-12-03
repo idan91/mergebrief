@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { act } from "react";
 import { hydrateRoot } from "react-dom/client";
@@ -23,22 +24,24 @@ const STARTED_AT = "2026-10-28T09:12:00.000Z";
 /** A pending first brief, with no span, unless a test says otherwise. */
 function makeWaitCard(overrides: Partial<WaitCardProps> = {}) {
   return (
-    <I18nProvider>
-      <WaitCard
-        parts={overrides.parts}
-        pendingNotice={overrides.pendingNotice}
-        phase={overrides.phase}
-        prNumber={7}
-        prTitle={overrides.prTitle}
-        repoId="42"
-        repoSlug={overrides.repoSlug}
-        rerun={overrides.rerun ?? OPEN_INSTALLED}
-        span={undefined}
-        startedAt={overrides.startedAt}
-        status={overrides.status ?? "pending"}
-        waitReason={overrides.waitReason}
-      />
-    </I18nProvider>
+    <QueryClientProvider client={new QueryClient()}>
+      <I18nProvider>
+        <WaitCard
+          parts={overrides.parts}
+          pendingNotice={overrides.pendingNotice}
+          phase={overrides.phase}
+          prNumber={7}
+          prTitle={overrides.prTitle}
+          repoId="42"
+          repoSlug={overrides.repoSlug}
+          rerun={overrides.rerun ?? OPEN_INSTALLED}
+          span={undefined}
+          startedAt={overrides.startedAt}
+          status={overrides.status ?? "pending"}
+          waitReason={overrides.waitReason}
+        />
+      </I18nProvider>
+    </QueryClientProvider>
   );
 }
 

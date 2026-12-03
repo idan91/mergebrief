@@ -1,10 +1,8 @@
-@use "functions";
 @use "mixins";
 
 @layer components {
   .head {
     --status-heading-size: var(--font-size-7);
-    --status-lead-h: #{functions.to-rem(32px)};
 
     display: grid;
     justify-items: start;
@@ -18,7 +16,7 @@
     display: flex;
     gap: var(--space-4);
     align-items: flex-start;
-    min-block-size: var(--status-lead-h);
+    min-block-size: var(--wait-lead-h);
   }
 
   .mark {

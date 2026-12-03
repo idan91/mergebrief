@@ -1,0 +1,452 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PrStates } from "types";
+
+import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
+import { I18nProvider } from "../../../../../i18n/I18nProvider";
+import { makeDiff } from "./changed-files/test-utils";
+import { WaitCard } from ".";
+
+const SPAN = { base: "base1234", head: "head1234" };
+const REPO_ID = "42";
+const PR_NUMBER = 7;
+/** The tree lists a folder's files before a lone file folded into its folder: app.ts, util.ts, docs/apps.md. */
+const DIFF = makeDiff(["docs/apps.md", "src/util.ts", "src/app.ts"]);
+const RAIL_NAME = "Changed files";
+const FILTER_NAME = "Filter files";
+
+const scrollIntoView = vi.fn();
+/** Frames the page asked for and has not been given. */
+const pendingFrames: FrameRequestCallback[] = [];
+
+/** Runs every frame asked for, and the frames those ask for, until none is left. */
+function runFrames(): void {
+  while (pendingFrames.length > 0) {
+    for (const frame of pendingFrames.splice(0)) {
+      frame(0);
+    }
+  }
+}
+
+/** `null` leaves the diff unread, so the page waits on it. */
+function renderWait(diff: string | null = DIFF): void {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  if (diff !== null) {
+    client.setQueryData(
+      ["pr-diff", REPO_ID, PR_NUMBER, SPAN.base, SPAN.head, "compare"],
+      diff,
+    );
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <I18nProvider>
+        <WaitCard
+          phase="generating"
+          prNumber={PR_NUMBER}
+          repoId={REPO_ID}
+          rerun={{ prState: PrStates.OPEN, appInstalled: true }}
+          span={SPAN}
+          status="running"
+        />
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+}
+
+function getRail(): HTMLElement {
+  return screen.getByRole("navigation", { name: RAIL_NAME });
+}
+
+function getRailFilter(): HTMLInputElement {
+  return within(getRail()).getByRole("searchbox", { name: FILTER_NAME });
+}
+
+function typeFilter(text: string): void {
+  fireEvent.change(getRailFilter(), { target: { value: text } });
+}
+
+function pressPageKey(key: string, modifiers: KeyboardEventInit = {}): void {
+  fireEvent.keyDown(document.body, { key, ...modifiers });
+}
+
+function readListedFiles(): string[] {
+  return screen
+    .queryAllByTestId("diff-file")
+    .map((file) => file.querySelector("button")?.textContent ?? "")
+    .map((label) => label.replace(/\+1$/, ""));
+}
+
+function readTreeFiles(): string[] {
+  return within(screen.getByTestId("file-tree"))
+    .getAllByRole("button")
+    .filter((row) => row.dataset["variant"] === "file")
+    .map((row) => row.textContent.replace(/\+1$/, ""));
+}
+
+function getCurrentTreeRow(): HTMLElement {
+  return within(getRail()).getByRole("button", { current: true });
+}
+
+function getListedFile(name: RegExp): HTMLElement {
+  const row = within(screen.getByTestId("diff-files")).getByRole("button", {
+    name,
+  });
+  const file = row.closest("li");
+  if (file === null) {
+    throw new Error("a file row sits in a list item");
+  }
+  return file;
+}
+
+function stubTop(element: HTMLElement, top: number): void {
+  vi.spyOn(element, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, top, 0, 0),
+  );
+}
+
+beforeEach(() => {
+  scrollIntoView.mockReset();
+  pendingFrames.length = 0;
+  Element.prototype.scrollIntoView = scrollIntoView;
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) =>
+    pendingFrames.push(frame),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  writeSingleKeyShortcutsOn(true);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+});
+
+describe("WaitCard file rail", () => {
+  it("draws the files as a labelled nav beside the page", () => {
+    renderWait();
+
+    expect(readTreeFiles()).toEqual(["app.ts", "util.ts", "docs/apps.md"]);
+    expect(getRail().compareDocumentPosition(screen.getByRole("main"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("marks the first file as the one being read", () => {
+    renderWait();
+
+    expect(getCurrentTreeRow().textContent).toContain("app.ts");
+    expect(
+      within(getRail()).getAllByRole("button", { current: true }),
+    ).toHaveLength(1);
+  });
+
+  it("names the keys that move between files", () => {
+    renderWait();
+
+    const hints = screen.getByTestId("file-key-hints");
+    expect(hints.textContent).toBe("jkNext, previous file");
+  });
+
+  it("drops the key hints while single-key shortcuts are off", () => {
+    writeSingleKeyShortcutsOn(false);
+    renderWait();
+
+    expect(screen.queryByTestId("file-key-hints")).toBeNull();
+  });
+
+  it("keeps the rail's column while the diff loads, with no nav yet", () => {
+    renderWait(null);
+
+    expect(screen.queryByRole("navigation", { name: RAIL_NAME })).toBeNull();
+    expect(screen.getByRole("main").parentElement?.dataset["variant"]).toBe(
+      "rail",
+    );
+  });
+
+  it("gives the column back when the diff holds no file", () => {
+    renderWait("");
+
+    expect(screen.queryByRole("navigation", { name: RAIL_NAME })).toBeNull();
+    expect(screen.getByRole("main").parentElement?.dataset["variant"]).toBe(
+      "page",
+    );
+  });
+});
+
+describe("WaitCard file filter", () => {
+  it("narrows the tree and the list to the paths that match", () => {
+    renderWait();
+
+    typeFilter("src/");
+
+    expect(readTreeFiles()).toEqual(["app.ts", "util.ts"]);
+    expect(readListedFiles()).toEqual(["src/app.ts", "src/util.ts"]);
+  });
+
+  it("counts the files left of the files changed", () => {
+    renderWait();
+
+    typeFilter("util");
+
+    expect(within(getRail()).getByText("1 of 3 files")).toBeTruthy();
+    expect(screen.getByTestId("diff-list-facts").textContent).toContain(
+      "1 of 3 files",
+    );
+    expect(screen.getByTestId("files-tally").textContent).toBe("1 of 3 files");
+  });
+
+  it("announces no count while nothing is filtered", () => {
+    renderWait();
+
+    expect(screen.getByTestId("files-tally").textContent).toBe("");
+    expect(screen.getByTestId("diff-list-facts").textContent).toContain(
+      "3 files",
+    );
+  });
+
+  it("says no file matches, in the rail and in the list", () => {
+    renderWait();
+
+    typeFilter(" nothing ");
+
+    expect(screen.getByTestId("diff-list-facts").textContent).toBe(
+      "0 of 3 files",
+    );
+    expect(within(getRail()).getByText("No file matches.")).toBeTruthy();
+    expect(screen.getByText("No file matches “nothing”.")).toBeTruthy();
+    expect(readListedFiles()).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Collapse all" })).toBeNull();
+  });
+
+  it("empties on Escape and keeps focus, then leaves on the next", () => {
+    renderWait();
+    const field = getRailFilter();
+    field.focus();
+    typeFilter("app");
+
+    fireEvent.keyDown(field, { key: "Escape" });
+
+    expect(field.value).toBe("");
+    expect(document.activeElement).toBe(field);
+    expect(readListedFiles()).toHaveLength(3);
+
+    fireEvent.keyDown(field, { key: "Escape" });
+
+    expect(document.activeElement).not.toBe(field);
+  });
+
+  it("clears from its button and hands focus back to the field", () => {
+    renderWait();
+    typeFilter("app");
+
+    fireEvent.click(
+      within(getRail()).getByRole("button", { name: "Clear filter" }),
+    );
+
+    expect(getRailFilter().value).toBe("");
+    expect(document.activeElement).toBe(getRailFilter());
+  });
+
+  it("opens every folder when a filter starts", () => {
+    renderWait();
+    fireEvent.click(within(getRail()).getByRole("button", { name: /^src/ }));
+    expect(readTreeFiles()).toEqual(["docs/apps.md"]);
+
+    typeFilter("util");
+
+    expect(readTreeFiles()).toEqual(["util.ts"]);
+  });
+
+  it("folds and opens only the files the filter leaves", () => {
+    renderWait();
+    typeFilter("src/");
+
+    fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+    typeFilter("");
+
+    const expanded = screen
+      .getAllByTestId("diff-file")
+      .map((file) => file.dataset["state"]);
+    expect(expanded).toEqual(["closed", "closed", "open"]);
+  });
+
+  it("brings the list's top back under the track when typed far down", () => {
+    renderWait();
+    const list = screen.getByTestId("diff-files");
+    stubTop(list, -400);
+
+    typeFilter("app");
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(list);
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      block: "start",
+      behavior: "instant",
+    });
+  });
+
+  it("leaves the page where it is while the list's top is in view", () => {
+    renderWait();
+    stubTop(screen.getByTestId("diff-files"), 300);
+
+    typeFilter("app");
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+});
+
+describe("WaitCard file keys", () => {
+  it("focuses the filter on a slash and selects its text", () => {
+    renderWait();
+    typeFilter("src");
+
+    pressPageKey("/");
+
+    const field = getRailFilter();
+    expect(document.activeElement).toBe(field);
+    expect(field.selectionStart).toBe(0);
+    expect(field.selectionEnd).toBe(3);
+  });
+
+  it("steps to the next and the previous file without moving focus", () => {
+    renderWait();
+
+    pressPageKey("j");
+
+    expect(getCurrentTreeRow().textContent).toContain("util.ts");
+    expect(scrollIntoView.mock.contexts[0]).toBe(getListedFile(/util\.ts/));
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      block: "start",
+      behavior: "instant",
+    });
+    expect(document.activeElement).toBe(document.body);
+
+    pressPageKey("k");
+
+    expect(getCurrentTreeRow().textContent).toContain("app.ts");
+  });
+
+  it("stays on the last file at the end of the list", () => {
+    renderWait();
+
+    pressPageKey("j");
+    pressPageKey("j");
+    pressPageKey("j");
+
+    expect(getCurrentTreeRow().textContent).toContain("apps.md");
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
+  it("lands a jump again on the frames after it, then stops", () => {
+    renderWait();
+
+    pressPageKey("j");
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    runFrames();
+
+    const landed = new Set(scrollIntoView.mock.contexts);
+    expect(landed).toEqual(new Set([getListedFile(/util\.ts/)]));
+    expect(scrollIntoView.mock.calls.length).toBeGreaterThan(1);
+    expect(pendingFrames).toHaveLength(0);
+  });
+
+  it("marks the first file again once a filter clears", () => {
+    renderWait();
+    pressPageKey("j");
+    pressPageKey("j");
+    expect(getCurrentTreeRow().textContent).toContain("apps.md");
+
+    typeFilter("util");
+    typeFilter("");
+
+    expect(getCurrentTreeRow().textContent).toContain("app.ts");
+  });
+
+  it("steps among the files the filter leaves", () => {
+    renderWait();
+    typeFilter("app");
+
+    pressPageKey("j");
+
+    expect(getCurrentTreeRow().textContent).toContain("apps.md");
+  });
+
+  it("opens a collapsed file it steps to", () => {
+    renderWait();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+
+    pressPageKey("j");
+
+    expect(getListedFile(/util\.ts/).dataset["state"]).toBe("open");
+    expect(getListedFile(/app\.ts/).dataset["state"]).toBe("closed");
+  });
+
+  it("leaves a key typed into the filter to the filter", () => {
+    renderWait();
+
+    fireEvent.keyDown(getRailFilter(), { key: "j" });
+    fireEvent.keyDown(getRailFilter(), { key: "/" });
+
+    expect(getCurrentTreeRow().textContent).toContain("app.ts");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it.each(["metaKey", "ctrlKey", "altKey"] as const)(
+    "leaves a key pressed with %s to the browser",
+    (modifier) => {
+      renderWait();
+
+      pressPageKey("j", { [modifier]: true });
+      pressPageKey("/", { [modifier]: true });
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(document.body);
+    },
+  );
+
+  it("moves on no key while single-key shortcuts are off", () => {
+    writeSingleKeyShortcutsOn(false);
+    renderWait();
+
+    pressPageKey("j");
+    pressPageKey("/");
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("WaitCard picking a file in the rail", () => {
+  it("scrolls the diff to the file and keeps focus on the tree", () => {
+    renderWait();
+    const row = within(getRail()).getByRole("button", { name: /util\.ts/ });
+    row.focus();
+
+    fireEvent.click(row);
+
+    expect(scrollIntoView.mock.contexts[0]).toBe(getListedFile(/util\.ts/));
+    expect(document.activeElement).toBe(row);
+    expect(getCurrentTreeRow()).toBe(row);
+  });
+
+  it("opens a collapsed file the reader picks", () => {
+    renderWait();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+
+    fireEvent.click(
+      within(getRail()).getByRole("button", { name: /util\.ts/ }),
+    );
+
+    expect(getListedFile(/util\.ts/).dataset["state"]).toBe("open");
+  });
+});

@@ -3,77 +3,83 @@ import { useTranslation } from "react-i18next";
 
 import { DiffTimeoutNotice } from "@web/features/brief";
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
-import type { Span } from "../../../../utils/briefRouteState";
+import { FilesReadStates, type FilesReading } from "../files-reading/types";
+import { formatFilesTally, readOpen } from "../files-reading/utils";
 import { FileRow } from "./FileRow";
 import { FilesToolbar } from "./FilesToolbar";
-import { useDiffListFacade } from "./useDiffListFacade";
-import { readOpen } from "./utils";
 import styles from "./DiffList.module.scss";
 
 export interface DiffListProps {
-  repoId: string;
-  prNumber: number;
-  span: Span;
+  reading: FilesReading;
 }
 
-/** Read-only whole-PR diff for the wait page: every changed file as one row of one list. */
-export function DiffList({ repoId, prNumber, span }: DiffListProps) {
+/** Read-only whole-PR diff for the wait page: every changed file the filter leaves as one row of one list. */
+export function DiffList({ reading }: DiffListProps) {
   const { t } = useTranslation();
-  const {
-    isPending,
-    isUnavailable,
-    landing,
-    files,
-    summary,
-    planKey,
-    openByPath,
-    allOpen,
-    toggleFile,
-    toggleAll,
-    filesRef,
-    unavailableRef,
-  } = useDiffListFacade({ repoId, prNumber, span });
+  const { state, landing, summary, files, tally } = reading;
+  const tallyLine = formatFilesTally(t, tally);
 
   let body: ReactNode;
-  if (isPending) {
+  if (state === FilesReadStates.PENDING) {
     body = <p className={styles["note"]}>{t("pulls.wait.diffLoading")}</p>;
   } else if (landing.retry !== undefined) {
     body = <DiffTimeoutNotice retry={landing.retry} />;
-  } else if (isUnavailable) {
+  } else if (state === FilesReadStates.UNAVAILABLE) {
     body = (
-      <p className={styles["note"]} ref={unavailableRef} tabIndex={-1}>
+      <p className={styles["note"]} ref={reading.unavailableRef} tabIndex={-1}>
         {t("pulls.wait.diffUnavailable")}
       </p>
     );
   } else {
     body = (
-      <TokenPlanProvider briefKey={planKey} chunkSizes={summary.chunkSizes}>
-        <div className={styles["files"]} ref={filesRef} tabIndex={-1}>
+      <TokenPlanProvider
+        briefKey={reading.planKey}
+        chunkSizes={summary.chunkSizes}
+      >
+        <div
+          className={styles["files"]}
+          data-testid="diff-files"
+          ref={reading.filesRef}
+          tabIndex={-1}
+        >
           <FilesToolbar
-            allOpen={allOpen}
-            onToggleAll={toggleAll}
+            allOpen={reading.allOpen}
+            filterRef={reading.listFilterRef}
+            onChangeQuery={reading.changeQuery}
+            onToggleAll={reading.toggleAll}
+            query={reading.query}
             root={summary.root}
-            totals={summary.totals}
+            tallyLine={tallyLine}
+            totals={reading.totals}
           />
-          <ul className={styles["list"]}>
-            {files.map((file) => {
-              const open = readOpen(
-                openByPath,
-                file.path,
-                summary.opensByDefault,
-              );
-              return (
-                <FileRow
-                  file={file}
-                  key={file.path}
-                  largestChange={summary.largestChange}
-                  onToggle={toggleFile}
-                  open={open}
-                  root={summary.root}
-                />
-              );
-            })}
-          </ul>
+          {files.length === 0 ? (
+            <p className={styles["empty"]}>
+              {t("pulls.wait.files.noMatchFor", { query: reading.shownQuery })}
+            </p>
+          ) : (
+            <ul className={styles["list"]}>
+              {files.map((file) => {
+                const open = readOpen(
+                  reading.openByPath,
+                  file.path,
+                  summary.opensByDefault,
+                );
+                return (
+                  <FileRow
+                    file={file}
+                    key={file.path}
+                    largestChange={summary.largestChange}
+                    onToggle={reading.toggleFile}
+                    open={open}
+                    root={summary.root}
+                  />
+                );
+              })}
+            </ul>
+          )}
+          <p aria-live="polite" className="sr-only" data-testid="files-tally">
+            {tally.isFiltering ? tallyLine : null}
+          </p>
         </div>
       </TokenPlanProvider>
     );

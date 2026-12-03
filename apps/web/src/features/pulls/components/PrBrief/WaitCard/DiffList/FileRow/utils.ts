@@ -12,3 +12,9 @@ const PINNED_SLACK_PX = 1;
 export function isRowPinned({ fileTop, rowTop }: RowPlacement): boolean {
   return rowTop - fileTop > PINNED_SLACK_PX;
 }
+
+/** A file's folder below the shared one, with a trailing slash; empty when it sits directly in it. */
+export function formatFolderLabel(folder: string, root: string): string {
+  const below = folder.slice(root.length).replace(/^\//, "");
+  return below === "" ? "" : `${below}/`;
+}

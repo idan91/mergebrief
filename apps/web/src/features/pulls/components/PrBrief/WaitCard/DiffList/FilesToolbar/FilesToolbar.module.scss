@@ -1,4 +1,5 @@
 @use "functions";
+@use "mixins";
 
 @layer components {
   .toolbar {
@@ -8,6 +9,16 @@
     align-items: center;
     min-block-size: functions.to-rem(40px);
     padding-block-end: var(--space-3);
+  }
+
+  // The rail holds the filter while a rail is drawn; the list holds it after.
+  .filter {
+    display: none;
+
+    @include mixins.for-breakpoint("mobile", "<=") {
+      display: block;
+      flex: 1 0 100%;
+    }
   }
 
   .facts {

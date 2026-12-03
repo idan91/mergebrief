@@ -11,7 +11,6 @@
   }
 
   .row {
-    --file-row-h: #{functions.to-rem(40px)};
     --file-row-caret: 12px;
     --file-row-count: #{functions.to-rem(48px)};
 
@@ -22,7 +21,7 @@
       var(--file-row-caret) minmax(0, 1fr) auto var(--file-row-count)
       var(--file-row-count) 72px;
     column-gap: var(--space-4);
-    block-size: var(--file-row-h);
+    block-size: var(--wait-file-row-h);
 
     // Focus scrolls a control into the scrollport only, and the pinned track
     // covers the top of that: without the margin a row tabbed to hides under it.

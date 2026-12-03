@@ -1,0 +1,55 @@
+@layer components {
+  .rail {
+    --scroller-bg: var(--color-chrome);
+
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+  }
+
+  // The filter opens on the page's inset and at the heading's height, so the
+  // two share the page's first row.
+  .head {
+    display: grid;
+    flex: none;
+    gap: var(--space-3-5);
+    padding-block: var(--wait-inset) var(--space-3);
+    padding-inline: var(--wait-inset) var(--space-5);
+  }
+
+  .facts {
+    display: flex;
+    gap: var(--space-4);
+    justify-content: space-between;
+    color: var(--color-text-3);
+    font-size: var(--font-size-1);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .root {
+    overflow: hidden;
+    font-family: var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tally {
+    flex: none;
+    margin-inline-start: auto;
+  }
+
+  // A row's own inset is one step, so its caret lands on the page inset.
+  .tree {
+    flex: 1 1 0;
+    padding-block-end: var(--space-5);
+    padding-inline: calc(var(--wait-inset) - var(--space-3)) var(--space-3);
+  }
+
+  .empty {
+    flex: 1 1 0;
+    padding-block: var(--space-3);
+    padding-inline: var(--wait-inset) var(--space-5);
+    color: var(--color-text-3);
+    font-size: var(--font-size-2);
+  }
+}

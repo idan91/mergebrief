@@ -1,8 +1,17 @@
+import type { TFunction } from "i18next";
+
 import { readLargestChange, sumChangedFiles } from "../changed-files";
 import { readSharedRoot } from "../changed-files/tree";
 import type { ChangedFile } from "../changed-files/types";
-import { OPEN_BY_DEFAULT_ROW_BUDGET } from "./consts";
-import type { ChangedFilesSummary, OpenByPath } from "./types";
+import { FILE_ROW_ID_PREFIX, OPEN_BY_DEFAULT_ROW_BUDGET } from "./consts";
+import {
+  FilesReadStates,
+  type ChangedFilesSummary,
+  type FilesReadFacts,
+  type FilesReadState,
+  type FilesTally,
+  type OpenByPath,
+} from "./types";
 
 function countDiffRows(files: readonly ChangedFile[]): number {
   return files.reduce((sum, file) => sum + file.rows.length, 0);
@@ -23,6 +32,36 @@ export function summarizeChangedFiles(
   };
 }
 
+export function selectFilesReadState(facts: FilesReadFacts): FilesReadState {
+  if (!facts.hasSpan) {
+    return FilesReadStates.IDLE;
+  }
+  if (facts.isPending) {
+    return FilesReadStates.PENDING;
+  }
+  if (facts.canRetry) {
+    return FilesReadStates.TIMED_OUT;
+  }
+  if (facts.isError || facts.fileCount === 0) {
+    return FilesReadStates.UNAVAILABLE;
+  }
+  return FilesReadStates.READY;
+}
+
+const RAIL_STATES: ReadonlySet<FilesReadState> = new Set([
+  FilesReadStates.PENDING,
+  FilesReadStates.READY,
+]);
+
+/**
+ * The page keeps the rail's column from the moment files are on their way,
+ * so the status does not jump sideways when they land; a read that will show
+ * no file gives the column back.
+ */
+export function holdsFileRail(state: FilesReadState): boolean {
+  return RAIL_STATES.has(state);
+}
+
 export function readOpen(
   openByPath: OpenByPath,
   path: string,
@@ -38,8 +77,58 @@ export function setEveryOpen(
   return Object.fromEntries(files.map((file) => [file.path, open]));
 }
 
-/** A file's folder below the shared one, with a trailing slash; empty when it sits directly in it. */
-export function formatFolderLabel(folder: string, root: string): string {
-  const below = folder.slice(root.length).replace(/^\//, "");
-  return below === "" ? "" : `${below}/`;
+/** A file row's DOM id: a path holds characters an id cannot, so it rides encoded. */
+export function toFileRowId(path: string): string {
+  return `${FILE_ROW_ID_PREFIX}${encodeURIComponent(path)}`;
+}
+
+/** The file one step from the current one in the shown order; none past either end. */
+export function stepFile(
+  files: readonly ChangedFile[],
+  current: string | undefined,
+  step: number,
+): string | undefined {
+  const index = files.findIndex((file) => file.path === current);
+  if (index === -1) {
+    return files[0]?.path;
+  }
+  return files[index + step]?.path;
+}
+
+/** The page scrolls no further down, within a pixel of rounding. */
+export function isPageAtEnd(): boolean {
+  const page = document.documentElement;
+  return window.innerHeight + window.scrollY >= page.scrollHeight - 1;
+}
+
+/** Where the pinned track bar ends in the viewport; the top when no bar is drawn. */
+export function readBarBottom(bar: Element | null): number {
+  return bar === null ? 0 : bar.getBoundingClientRect().bottom;
+}
+
+/**
+ * Focuses the first field that takes focus and selects its text. The page
+ * draws one filter field per layout and hides the other, and a hidden field
+ * refuses focus.
+ */
+export function focusFirstShown(
+  fields: readonly (HTMLInputElement | null)[],
+): void {
+  for (const field of fields) {
+    field?.focus();
+    if (field !== null && document.activeElement === field) {
+      field.select();
+      return;
+    }
+  }
+}
+
+export function formatFilesTally(t: TFunction, tally: FilesTally): string {
+  if (!tally.isFiltering) {
+    return t("pulls.wait.files.count", { count: tally.total });
+  }
+  return t("pulls.wait.files.countOf", {
+    shown: tally.shown,
+    count: tally.total,
+  });
 }

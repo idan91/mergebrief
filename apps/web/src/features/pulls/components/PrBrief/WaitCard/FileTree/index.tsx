@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import clsx from "clsx";
 
 import type { FileTreeNode } from "../changed-files/types";
 import { TreeBranch } from "./TreeBranch";
@@ -13,6 +14,8 @@ export interface FileTreeProps {
   closedFolders: ReadonlySet<string>;
   onToggleFolder: (path: string) => void;
   onPickFile: (path: string) => void;
+  /** Sizes and insets the tree's scroller in its host. */
+  className?: string | undefined;
 }
 
 const CURRENT_ROW = '[aria-current="true"]';
@@ -28,6 +31,7 @@ export function FileTree({
   closedFolders,
   onToggleFolder,
   onPickFile,
+  className,
 }: FileTreeProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
 
@@ -47,7 +51,7 @@ export function FileTree({
 
   return (
     <div
-      className={styles["scroller"]}
+      className={clsx(styles["scroller"], className)}
       data-testid="file-tree"
       ref={scrollerRef}
     >

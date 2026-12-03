@@ -160,6 +160,14 @@ export function flattenFileTree(nodes: readonly FileTreeNode[]): ChangedFile[] {
   });
 }
 
+/** One level deep: each folder already counts what sits under it. */
+function countFiles(nodes: readonly FileTreeNode[]): number {
+  return nodes.reduce((sum, node) => {
+    const held = node.kind === FileTreeNodeKinds.FILE ? 1 : node.fileCount;
+    return sum + held;
+  }, 0);
+}
+
 function pruneFileTree(
   nodes: readonly FileTreeNode[],
   needle: string,
@@ -173,8 +181,7 @@ function pruneFileTree(
     if (children.length === 0) {
       return [];
     }
-    const fileCount = flattenFileTree(children).length;
-    return [{ ...node, children, fileCount }];
+    return [{ ...node, children, fileCount: countFiles(children) }];
   });
 }
 

@@ -1,0 +1,71 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .field {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    inline-size: 100%;
+    block-size: var(--wait-lead-h);
+    padding-inline: var(--space-3-5) var(--space-2);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-2);
+    box-shadow: functions.inset-ring(var(--color-control-edge));
+    color: var(--color-text-1);
+    cursor: text;
+    font-size: var(--font-size-2);
+    transition: background-color var(--motion-fast) var(--ease-out);
+
+    &:has(.input:focus-visible) {
+      background: var(--color-surface-3);
+
+      @include mixins.focus-ring;
+    }
+
+    @include mixins.for-breakpoint("mobile", "<=") {
+      block-size: functions.to-rem(36px);
+    }
+
+    @include mixins.forced-colors {
+      border: 1px solid ButtonText;
+    }
+  }
+
+  .icon {
+    flex: none;
+    color: var(--color-text-2);
+  }
+
+  .input {
+    flex: 1;
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    outline: 0;
+
+    @include mixins.touch-field-text;
+
+    &::placeholder {
+      color: var(--color-text-3);
+      opacity: 1;
+    }
+
+    &::-webkit-search-cancel-button {
+      appearance: none;
+    }
+  }
+
+  .hint {
+    display: inline-flex;
+    flex: none;
+    padding-inline-end: var(--space-2);
+
+    @media (pointer: coarse) {
+      display: none;
+    }
+  }
+}

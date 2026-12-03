@@ -6,13 +6,13 @@ import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { FileStatusBadge } from "@web/features/brief";
 import type { ChangedFile } from "../../changed-files/types";
+import { toFileRowId } from "../../files-reading/utils";
 import { COLOUR_MARGIN_PX, INSTANT_TO_START } from "../consts";
-import { formatFolderLabel } from "../utils";
 import { ChangeBar } from "./ChangeBar";
 import { FileDiff } from "./FileDiff";
 import { LocCounts } from "./LocCounts";
 import { useNearViewport } from "./useNearViewport";
-import { isRowPinned } from "./utils";
+import { formatFolderLabel, isRowPinned } from "./utils";
 import styles from "./FileRow.module.scss";
 
 export interface FileRowProps {
@@ -65,6 +65,7 @@ export const FileRow = memo(function FileRow({
       className={styles["file"]}
       data-state={open ? "open" : "closed"}
       data-testid="diff-file"
+      id={toFileRowId(file.path)}
       ref={targetRef}
     >
       {/* oxlint-disable-next-line house/no-raw-button -- a one-height grid row that pins while its diff scrolls; RowButton's card and item shapes wrap and round */}

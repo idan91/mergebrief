@@ -1,6 +1,32 @@
 @use "functions";
+@use "mixins";
 
 @layer components {
+  .shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+
+    @include mixins.for-breakpoint("mobile", ">") {
+      &[data-variant="rail"] {
+        grid-template-columns: var(--wait-rail-w) minmax(0, 1fr);
+      }
+    }
+  }
+
+  // The file rail's pane: one viewport tall beside the page, so the tree
+  // scrolls inside it while the diff scrolls the page.
+  .rail {
+    position: sticky;
+    inset-block-start: 0;
+    block-size: 100dvh;
+    border-inline-end: 1px solid var(--color-line);
+    background: var(--color-chrome);
+
+    @include mixins.for-breakpoint("mobile", "<=") {
+      display: none;
+    }
+  }
+
   .page {
     --wait-column: #{functions.to-rem(1440px)};
 
