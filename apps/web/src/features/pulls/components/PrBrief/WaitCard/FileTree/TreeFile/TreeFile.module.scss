@@ -1,0 +1,33 @@
+@layer components {
+  .path {
+    display: flex;
+    overflow: hidden;
+    min-inline-size: 0;
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
+
+  // The folded folders give way first; the name stays whole while it fits.
+  .prefix {
+    overflow: hidden;
+    flex: 0 1 auto;
+    color: var(--color-text-3);
+    text-overflow: ellipsis;
+  }
+
+  .name {
+    overflow: hidden;
+    flex: 0 0 auto;
+    max-inline-size: 100%;
+    text-overflow: ellipsis;
+  }
+
+  .counts {
+    display: flex;
+    flex: none;
+    gap: var(--space-2-5);
+    font-family: var(--font-sans);
+    font-size: var(--font-size-1);
+    font-variant-numeric: tabular-nums;
+  }
+}
