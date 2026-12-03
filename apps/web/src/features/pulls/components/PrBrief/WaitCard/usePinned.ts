@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useState, type RefCallback } from "react";
 
 export interface PinnedReading {
   /** Goes on a zero-height element directly above the sticky one. */
-  readonly sentinelRef: RefObject<HTMLDivElement | null>;
+  readonly sentinelRef: RefCallback<HTMLDivElement>;
   readonly pinned: boolean;
 }
 
@@ -16,11 +16,10 @@ function hasLeftThroughTop(entry: IntersectionObserverEntry): boolean {
  * from a sentinel above it: CSS has no selector for the pinned state.
  */
 export function usePinned(): PinnedReading {
-  const sentinelRef = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(false);
-
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
+  // A ref callback, so the observer follows a sentinel that mounts late or
+  // leaves; stable, so React attaches it once per sentinel.
+  const sentinelRef = useCallback((sentinel: HTMLDivElement | null) => {
     if (sentinel === null || typeof IntersectionObserver === "undefined") {
       return undefined;
     }
@@ -34,6 +33,7 @@ export function usePinned(): PinnedReading {
 
     return () => {
       observer.disconnect();
+      setPinned(false);
     };
   }, []);
 

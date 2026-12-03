@@ -35,12 +35,18 @@ function stubIntersectionObserver(): ObserverStub {
   };
 }
 
-function PinnedProbe() {
+interface PinnedProbeProps {
+  hasSentinel?: boolean;
+}
+
+function PinnedProbe({ hasSentinel = true }: PinnedProbeProps) {
   const { sentinelRef, pinned } = usePinned();
+  const reading = pinned ? "pinned" : "resting";
 
   return (
-    <div data-testid="probe" ref={sentinelRef}>
-      {pinned ? "pinned" : "resting"}
+    <div data-testid="probe">
+      {hasSentinel && <div ref={sentinelRef} />}
+      {reading}
     </div>
   );
 }
@@ -87,6 +93,27 @@ describe("usePinned", () => {
 
     view.unmount();
 
+    expect(observer.disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("reads a sentinel that mounts after its component", () => {
+    const observer = stubIntersectionObserver();
+    const view = render(<PinnedProbe hasSentinel={false} />);
+    view.rerender(<PinnedProbe />);
+
+    observer.report(false, -1);
+
+    expect(screen.getByTestId("probe").textContent).toBe("pinned");
+  });
+
+  it("rests and stops observing once its sentinel leaves", () => {
+    const observer = stubIntersectionObserver();
+    const view = render(<PinnedProbe />);
+    observer.report(false, -1);
+
+    view.rerender(<PinnedProbe hasSentinel={false} />);
+
+    expect(screen.getByTestId("probe").textContent).toBe("resting");
     expect(observer.disconnect).toHaveBeenCalledOnce();
   });
 
