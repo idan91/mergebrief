@@ -1,10 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, type FocusEvent, type KeyboardEvent } from "react";
 
-import {
-  DIFF_VIEW_SWITCH_LABELS,
-  DIFF_VIEW_SWITCH_ROTATIONS,
-} from "@web/components/DiffRows/consts";
+import { DiffViewSwitch } from "@web/components/DiffRows/DiffViewSwitch";
 import type { DiffView } from "@web/components/DiffRows/types";
 import { flipDiffView } from "@web/components/DiffRows/utils";
 import { IconButton } from "@web/components/IconButton";
@@ -311,20 +308,11 @@ export function Sidebar({
             <Icon name={IconNames.ARROW_UP} size={IconSizes.MD} />
           </IconButton>
           {toggleDiffView === undefined ? null : (
-            <IconButton
-              callout="left"
-              data-target={otherDiffView}
-              data-testid="sidebar-diff-view"
-              label={t(DIFF_VIEW_SWITCH_LABELS[otherDiffView])}
-              size="md"
-              onClick={toggleDiffView}
-            >
-              <Icon
-                name={IconNames.COLUMNS}
-                rotation={DIFF_VIEW_SWITCH_ROTATIONS[otherDiffView]}
-                size={IconSizes.MD}
-              />
-            </IconButton>
+            <DiffViewSwitch
+              target={otherDiffView}
+              testId="sidebar-diff-view"
+              onToggle={toggleDiffView}
+            />
           )}
           <IconButton
             callout="left"

@@ -3,14 +3,8 @@ import { useTranslation } from "react-i18next";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
-import {
-  DIFF_VIEW_SWITCH_LABELS,
-  DIFF_VIEW_SWITCH_ROTATIONS,
-} from "@web/components/DiffRows/consts";
+import { DiffViewSwitch } from "@web/components/DiffRows/DiffViewSwitch";
 import type { DiffView } from "@web/components/DiffRows/types";
-import { Icon } from "@web/components/Icon";
-import { IconNames, IconSizes } from "@web/components/Icon/types";
-import { IconButton, IconButtonSizes } from "@web/components/IconButton";
 import { LocSign, LocSigns } from "@web/components/LocSign";
 import { useSingleKeyShortcutsOn } from "@web/components/ShortcutsModal/useSingleKeyShortcutsOn";
 import type { ChangedFilesTotals } from "../../changed-files/types";
@@ -83,21 +77,12 @@ export function FilesToolbar({
       </p>
       {canSwitchView ? (
         <span className={styles["viewSwitch"]}>
-          <IconButton
-            aria-keyshortcuts={viewKey}
-            callout="left"
-            data-target={viewTarget}
-            data-testid="wait-diff-view"
-            label={t(DIFF_VIEW_SWITCH_LABELS[viewTarget])}
-            onClick={onToggleView}
-            size={IconButtonSizes.MD}
-          >
-            <Icon
-              name={IconNames.COLUMNS}
-              rotation={DIFF_VIEW_SWITCH_ROTATIONS[viewTarget]}
-              size={IconSizes.MD}
-            />
-          </IconButton>
+          <DiffViewSwitch
+            shortcut={viewKey}
+            target={viewTarget}
+            testId="wait-diff-view"
+            onToggle={onToggleView}
+          />
         </span>
       ) : null}
       {hasFiles ? (
