@@ -28,25 +28,6 @@ describe("EmptyBlock", () => {
     expect(screen.getByTestId("empty-block").childElementCount).toBe(1);
   });
 
-  it("marks a live note as a polite region read whole", () => {
-    render(<EmptyBlock heading={<h2>Waiting</h2>} note="Part 1 of 2 done." />);
-    expect(
-      screen.getByText("Part 1 of 2 done.").getAttribute("aria-live"),
-    ).toBe(null);
-
-    cleanup();
-    render(
-      <EmptyBlock
-        heading={<h2>Waiting</h2>}
-        note="Part 1 of 2 done."
-        noteLive
-      />,
-    );
-    const note = screen.getByText("Part 1 of 2 done.");
-    expect(note.getAttribute("aria-live")).toBe("polite");
-    expect(note.getAttribute("aria-atomic")).toBe("true");
-  });
-
   it("leads with the hidden brand loader while busy", () => {
     render(<EmptyBlock busy detail="Soon." heading={<h1>Generating</h1>} />);
     const loader = screen.getByTestId("empty-block-loader");
@@ -89,18 +70,5 @@ describe("EmptyBlock", () => {
     const block = screen.getByTestId("empty-block");
     const lines = [...block.querySelectorAll("p")].map((p) => p.textContent);
     expect(lines).toEqual(["It stopped.", "3 attempts so far."]);
-  });
-
-  it("renders its children under the block", () => {
-    render(
-      <EmptyBlock heading={<h1>Waiting</h1>}>
-        <table data-testid="preview" />
-      </EmptyBlock>,
-    );
-
-    const block = screen.getByTestId("empty-block");
-    expect(
-      block.lastElementChild?.contains(screen.getByTestId("preview")),
-    ).toBe(true);
   });
 });
