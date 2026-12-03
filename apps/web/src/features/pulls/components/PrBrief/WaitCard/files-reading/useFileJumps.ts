@@ -11,7 +11,7 @@ export function useFileJumps({
   files,
   barRef,
   filesRef,
-  openNow,
+  openFile,
 }: FileJumpsInput): FileJumps {
   const { current, markCurrent } = useCurrentFile(files, barRef);
   const { jumpTo, cancelJump } = useSettledJump();
@@ -19,15 +19,17 @@ export function useFileJumps({
   // Stable, so a status poll re-renders no memoized tree row.
   const showFile = useCallback(
     (path: string) => {
-      // Before the jump: a file that opens below the page's last screen is out of reach until its diff gives the page its height.
-      openNow(path);
+      // A file below the page's last screen reaches the track only once its diff
+      // has given the page its height. It opens with this event's commit, ahead
+      // of the next frame, and the jump lands again on that frame.
+      openFile(path);
       const row = document.getElementById(toFileRowId(path));
       if (row !== null) {
         jumpTo(row);
       }
       markCurrent(path);
     },
-    [jumpTo, markCurrent, openNow],
+    [jumpTo, markCurrent, openFile],
   );
   const returnToListTop = () => {
     cancelJump();

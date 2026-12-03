@@ -1,5 +1,4 @@
 import { useCallback, useState } from "react";
-import { flushSync } from "react-dom";
 
 import type { ChangedFile } from "../changed-files/types";
 import type { OpenByPath, OpenFiles } from "./types";
@@ -33,18 +32,16 @@ export function useOpenFiles(
       ...setEveryOpen(files, !allOpen),
     }));
   };
-  const openNow = useCallback(
+  const openFile = useCallback(
     (path: string) => {
-      flushSync(() => {
-        setOpenByPath((toggled) =>
-          readOpen(toggled, path, opensByDefault)
-            ? toggled
-            : { ...toggled, [path]: true },
-        );
-      });
+      setOpenByPath((toggled) =>
+        readOpen(toggled, path, opensByDefault)
+          ? toggled
+          : { ...toggled, [path]: true },
+      );
     },
     [opensByDefault],
   );
 
-  return { openByPath, allOpen, toggleFile, toggleAll, openNow };
+  return { openByPath, allOpen, toggleFile, toggleAll, openFile };
 }

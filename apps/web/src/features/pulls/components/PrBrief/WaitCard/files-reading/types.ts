@@ -98,8 +98,8 @@ export interface OpenFiles {
   readonly allOpen: boolean;
   readonly toggleFile: (path: string) => void;
   readonly toggleAll: () => void;
-  /** Opens a file and commits it before returning, so its row can be measured next. */
-  readonly openNow: (path: string) => void;
+  /** Opens a file and leaves an open one as it is. */
+  readonly openFile: (path: string) => void;
 }
 
 export interface FileJumpsInput {
@@ -107,7 +107,7 @@ export interface FileJumpsInput {
   files: readonly ChangedFile[];
   barRef: RefObject<HTMLElement | null>;
   filesRef: RefObject<HTMLElement | null>;
-  openNow: (path: string) => void;
+  openFile: (path: string) => void;
 }
 
 /** Where the reader is in the list, and the moves that take them elsewhere in it. */

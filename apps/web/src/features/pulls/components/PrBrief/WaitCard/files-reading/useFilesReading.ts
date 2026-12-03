@@ -32,7 +32,7 @@ export function useFilesReading({
     files,
     barRef,
     filesRef: read.filesRef,
-    openNow: openFiles.openNow,
+    openFile: openFiles.openFile,
   });
 
   const toggleFolder = useCallback((path: string) => {
