@@ -102,3 +102,30 @@ describe("FileDiff changed characters", () => {
     expect(readEmphasis()).toEqual([]);
   });
 });
+
+describe("FileDiff waiting on its colours", () => {
+  it("marks the table as waiting while its colours are on their way", () => {
+    tokenState.current = { status: ChunkTokenStatuses.PENDING };
+
+    renderFileDiff(DiffViews.UNIFIED);
+
+    expect(screen.getByRole("table").dataset["state"]).toBe("pending");
+  });
+
+  it("drops the mark once the colours land", () => {
+    tokenState.current = {
+      status: ChunkTokenStatuses.READY,
+      tokensByRow: TOKENS,
+    };
+
+    renderFileDiff(DiffViews.UNIFIED);
+
+    expect(screen.getByRole("table").dataset["state"]).toBeUndefined();
+  });
+
+  it("carries no mark on rows that stay plain", () => {
+    renderFileDiff(DiffViews.UNIFIED);
+
+    expect(screen.getByRole("table").dataset["state"]).toBeUndefined();
+  });
+});

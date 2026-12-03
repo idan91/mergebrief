@@ -50,6 +50,7 @@ export function FileDiff({ file, colour, view }: FileDiffProps) {
   });
   const tokensByRow =
     tokens.status === ChunkTokenStatuses.READY ? tokens.tokensByRow : undefined;
+  const tokensPending = tokens.status === ChunkTokenStatuses.PENDING;
   const split = view === DiffViews.SPLIT && hasPairedSides(file.rows);
   const resolvedView = split ? DiffViews.SPLIT : DiffViews.UNIFIED;
   // Unified pairs the same rows for its changed characters without drawing
@@ -72,14 +73,18 @@ export function FileDiff({ file, colour, view }: FileDiffProps) {
     // overflows. A diff not yet painted reads as overflowing, takes focus, then
     // paints, stops overflowing and drops that focus to the body.
     <div className={styles["scroller"]} style={style} tabIndex={-1}>
-      <table className={styles["table"]} data-view={resolvedView}>
+      <table
+        className={styles["table"]}
+        data-state={tokensPending ? "pending" : undefined}
+        data-view={resolvedView}
+      >
         <DiffHead file={file.path} split={split} />
         <DiffRows
           emphasisByRow={emphasisByRow}
           pairs={pairs}
           rows={file.rows}
           tokensByRow={tokensByRow}
-          tokensPending={tokens.status === ChunkTokenStatuses.PENDING}
+          tokensPending={tokensPending}
           view={resolvedView}
         />
       </table>

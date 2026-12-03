@@ -12,6 +12,15 @@
   .table {
     inline-size: 100%;
     border-collapse: collapse;
+    transition: opacity var(--motion-fast) var(--ease-out);
+
+    // Rows whose code waits on its colours hold where the Brief's code
+    // starts from, so the code eases in with them. A table already on screen
+    // waits before it dims: colours that land inside the wait never dip it.
+    &[data-state="pending"] {
+      opacity: 0.35;
+      transition-delay: var(--motion-fast);
+    }
   }
 
   .table[data-view="split"] {
