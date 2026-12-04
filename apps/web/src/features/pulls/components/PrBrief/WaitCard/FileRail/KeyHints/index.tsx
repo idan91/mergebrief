@@ -27,10 +27,10 @@ export function KeyHints({ namesViewKey, inactive = false }: KeyHintsProps) {
     >
       <span className={styles["hint"]}>
         <Kbd inactive={inactive} size={KbdSizes.SM}>
-          {NEXT_FILE_KEY}
+          {NEXT_FILE_KEY.toUpperCase()}
         </Kbd>
         <Kbd inactive={inactive} size={KbdSizes.SM}>
-          {PREVIOUS_FILE_KEY}
+          {PREVIOUS_FILE_KEY.toUpperCase()}
         </Kbd>
         <span className={styles["label"]}>
           {t("pulls.wait.files.keysMove")}
@@ -39,7 +39,7 @@ export function KeyHints({ namesViewKey, inactive = false }: KeyHintsProps) {
       {namesViewKey ? (
         <span className={styles["hint"]}>
           <Kbd inactive={inactive} size={KbdSizes.SM}>
-            {DIFF_VIEW_KEY}
+            {DIFF_VIEW_KEY.toUpperCase()}
           </Kbd>
           <span className={styles["label"]}>
             {t("pulls.wait.files.keysView")}

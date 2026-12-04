@@ -24,6 +24,7 @@ const DIFF = [
 const TO_SPLIT = "Switch to split view";
 const TO_UNIFIED = "Switch to unified view";
 const VIEW_KEY = "d";
+const VIEW_KEYCAP = "D";
 
 function renderWait(overrides?: WaitPageOverrides): void {
   render(makeWaitPage(DIFF, overrides));
@@ -214,6 +215,14 @@ describe("WaitCard diff view", () => {
     expect(readFileView(/app\.ts/)).toBe(DiffViews.UNIFIED);
   });
 
+  it("switches the view on the d key with Caps Lock on", () => {
+    renderWait();
+
+    fireEvent.keyDown(document.body, { key: VIEW_KEYCAP });
+
+    expect(readFileView(/app\.ts/)).toBe(DiffViews.SPLIT);
+  });
+
   it("takes the d key from the browser when it switches the view", () => {
     renderWait();
 
@@ -275,7 +284,7 @@ describe("WaitCard diff view", () => {
     renderWait();
 
     const hints = screen.getByTestId("file-key-hints");
-    expect(within(hints).getByText(VIEW_KEY)).toBeTruthy();
+    expect(within(hints).getByText(VIEW_KEYCAP)).toBeTruthy();
     expect(within(hints).getByText("Diff view")).toBeTruthy();
   });
 });
@@ -393,8 +402,8 @@ describe("WaitCard diff view on a narrow list", () => {
     runFrames();
 
     const hints = screen.getByTestId("file-key-hints");
-    expect(within(hints).queryByText(VIEW_KEY)).toBeNull();
-    expect(within(hints).getByText("j")).toBeTruthy();
+    expect(within(hints).queryByText(VIEW_KEYCAP)).toBeNull();
+    expect(within(hints).getByText("J")).toBeTruthy();
   });
 
   it("draws the switch on a list just wide enough for two sides", () => {

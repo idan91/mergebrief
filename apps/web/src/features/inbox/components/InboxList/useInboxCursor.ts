@@ -3,7 +3,10 @@ import { useEffect, useState, type RefObject } from "react";
 import { useLatestRef } from "@web/hooks/useLatestRef";
 import { isInsideOverlay } from "../../../../utils/overlay-target";
 import { isTypingTarget } from "../../../../utils/typingTarget";
-import { isSuppressedSingleKey } from "@web/utils/single-key-shortcuts";
+import {
+  isSuppressedSingleKey,
+  readShortcutKey,
+} from "@web/utils/single-key-shortcuts";
 import type { InboxCursor } from "./types";
 
 const NO_CURSOR = -1;
@@ -19,7 +22,7 @@ function readStep(
   event: KeyboardEvent,
   list: HTMLElement | null,
 ): number | undefined {
-  const letterStep = LETTER_STEPS[event.key];
+  const letterStep = LETTER_STEPS[readShortcutKey(event)];
   if (letterStep !== undefined) {
     return letterStep;
   }
@@ -125,7 +128,8 @@ export function useInboxCursor(
         return;
       }
 
-      if (event.key === "x" && current !== NO_CURSOR) {
+      const ticksRow = readShortcutKey(event) === "x" && current !== NO_CURSOR;
+      if (ticksRow) {
         event.preventDefault();
         latestToggle.current?.(current);
         return;

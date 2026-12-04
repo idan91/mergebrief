@@ -2,7 +2,10 @@ import { useEffect, useRef } from "react";
 
 import { isTypingTarget } from "../../../../utils/typingTarget";
 import { isInsideMenuOrDialog } from "../../../../utils/overlay-target";
-import { isSuppressedSingleKey } from "@web/utils/single-key-shortcuts";
+import {
+  isSuppressedSingleKey,
+  readShortcutKey,
+} from "@web/utils/single-key-shortcuts";
 import { SHORTCUTS_LIVE_ATTRIBUTE } from "./consts";
 
 export interface KeyboardShortcutsOptions {
@@ -114,7 +117,7 @@ export function resolveShortcut(
   event: ShortcutEvent,
   state: ShortcutState,
 ): ShortcutAction | null {
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  const key = readShortcutKey(event);
 
   if (key === "Escape") {
     if (state.disabled) {
