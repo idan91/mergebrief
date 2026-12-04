@@ -1,6 +1,6 @@
 # packages/types: agent notes
 
-Repo-wide conventions apply (root AGENTS.md states this package's surface and its runtime rule); refinements below.
+Repo-wide conventions apply (root AGENTS.md); refinements below.
 
 ## Invariants
 
