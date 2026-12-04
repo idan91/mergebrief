@@ -11,6 +11,7 @@ Three rules here are judgment calls instead of fixed answers: when to split supp
 - The first outside import or the third type is the signal to open `types.ts`; the same signal opens `consts.ts` and `utils.ts`. These are the point to ask the question, not a threshold that decides it.
 - `logic/` opens where the main file only orchestrates and the steps are worth naming. React trees use a facade hook or `utils.ts` instead.
 - Never a grouping folder with one member; a folder whose one file is its `index.ts` or `index.tsx` entry is fine. Support two members share hoists to the nearest common owner.
+- A test mirrors the file it tests. A large task's tests may split per concern into a folder named after the task.
 - Folder names are plural for peers, singular for one thing split into parts.
 - api, worker and cli follow this shape; the axis is React versus not, never app versus package. Tests stay per member.
 - Casing: kebab-case for every file and folder. The only exceptions are PascalCase component files and folders and camelCase `use*` hooks. Existing names are renamed on their own ticket.
@@ -26,7 +27,7 @@ Three rules here are judgment calls instead of fixed answers: when to split supp
 - Absence: `undefined` means absent. `null` appears only where a wire or DB shape carries it, converted at the boundary. Parse failure and refusal return `Result`. A function never returns both `null` and `undefined`. Loose `== null` is banned; `eqeqeq` holds it.
 - An exported function whose return is an object shape, or a union of shapes, annotates it with a named type declared separately; `T`, `T[]`, `Promise<T>` and `T | undefined` over a primitive or an already-named `T` stay inline. Internals infer.
 - Expected failures return `Result`; `throw` is for programmer and infra errors. Six edge contracts throw on purpose and each is named in its member's `AGENTS.md`: api's `ApiError` classes at the HTTP layer, the generator's `generate()` after construction returned `Result`, the worker's transient job failures so graphile retries, persistence's `ScopeViolationError` for a row outside the caller's scope, apps/web's reads over `request`, which throw `ApiError` as TanStack Query expects, and docs-site's link rule and anchor check so a bad link fails the VitePress build.
-- Magic numbers become a named const or token.
+- Magic numbers become a named const or token. No one-letter locals: `house/no-one-letter-local` holds source, review holds test files.
 
 ## Functions and naming
 
