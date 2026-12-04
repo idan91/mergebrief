@@ -228,14 +228,19 @@ module.exports = {
     {
       name: "markdown-plugins-load-only-in-sanitized-markdown",
       comment:
-        "People's text goes through one Markdown pipeline: only sanitized-markdown imports a remark or rehype plugin, and apps/web's renderer takes its plugin lists. A type-only import is erased and stays legal.",
+        "People's text goes through one Markdown pipeline: only sanitized-markdown imports remark, rehype or a plugin of either, scoped ones included, and apps/web's renderer takes its plugin lists. A type-only import is erased and stays legal.",
       severity: "error",
       from: {
         path: "^(apps|packages|tools)/",
         pathNot: "^packages/brief-core/src/sanitized-markdown/",
       },
       to: {
-        path: "(^|node_modules/)(remark|rehype)-[^/]+(/|$)",
+        path: [
+          "(^|node_modules/)(remark|rehype)(/|$)",
+          "(^|node_modules/)(remark|rehype)-[^/]+(/|$)",
+          "(^|node_modules/)@[^/]+/(remark|rehype)(/|$)",
+          "(^|node_modules/)@[^/]+/(remark|rehype)-[^/]+(/|$)",
+        ],
         dependencyTypesNot: ["type-only"],
       },
     },
@@ -359,12 +364,12 @@ module.exports = {
     {
       name: "repo-config-imports-no-io-builtin",
       comment:
-        "repo-config takes strings in and returns outcomes: it imports no Node module that reads files, opens a socket or spawns a process. github is held by declared-edges.",
+        "repo-config takes strings in and returns outcomes: it imports no Node module that reads files, opens a socket, spawns a process or loads and runs other code. github is held by declared-edges.",
       severity: "error",
       from: { path: "^packages/repo-config/src/" },
       to: {
         dependencyTypes: ["core"],
-        path: "^(node:)?(fs|http|https|http2|net|tls|dgram|dns|child_process|worker_threads)(/|$)",
+        path: "^(node:)?(fs|http|https|http2|net|tls|dgram|dns|child_process|worker_threads|cluster|inspector|module|vm|repl)(/|$)",
       },
     },
     {
