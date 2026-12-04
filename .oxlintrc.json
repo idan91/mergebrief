@@ -499,9 +499,9 @@
       }
     },
     {
-      // apps/web's component and data conventions (apps/web/docs/components.md
-      // and data.md): a queried data attribute reads through a constant, one
-      // facade per component folder, a query-options builder infers its return.
+      // apps/web's component and data conventions (apps/web/docs/components.md):
+      // a queried data attribute reads through a constant, one facade per
+      // component folder, a query-options builder infers its return.
       "files": ["apps/web/src/**/*.ts", "apps/web/src/**/*.tsx"],
       "rules": {
         "house/no-data-attribute-literal": "error",
