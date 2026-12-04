@@ -23,11 +23,12 @@
     }
   }
 
+  // A basis of nothing: the facts take what the controls leave, so a long
+  // root shortens instead of pushing the controls onto a row of their own.
   .facts {
     display: flex;
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3-5);
+    flex: 1 1 0;
+    gap: var(--space-3-5);
     align-items: baseline;
     min-inline-size: 0;
     font-size: var(--font-size-2);
@@ -37,7 +38,7 @@
   // The diff's facts while it loads: one line of the count's own type, so
   // the controls beside it stand where they will.
   .pendingFacts {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-inline-size: 0;
   }
 
@@ -50,6 +51,7 @@
   }
 
   .count {
+    flex: none;
     color: var(--color-text-1);
     font-size: var(--font-size-3);
     font-weight: 600;
@@ -69,6 +71,7 @@
   }
 
   .root {
+    min-inline-size: 0;
     overflow: hidden;
     color: var(--color-text-2);
     font-family: var(--font-mono);

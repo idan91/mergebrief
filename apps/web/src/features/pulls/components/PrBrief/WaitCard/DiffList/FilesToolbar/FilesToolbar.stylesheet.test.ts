@@ -26,7 +26,23 @@ describe("FilesToolbar stylesheet", () => {
     const pending = readDeclarations(rules, ".pendingFacts");
     const facts = readDeclarations(rules, ".facts");
 
-    expect(pending.get("flex")).toBe("1 1 auto");
+    expect(pending.get("flex")).toBe("1 1 0");
     expect(pending.get("flex")).toBe(facts.get("flex"));
+  });
+
+  it("keeps the facts on one line, so the controls never move down", () => {
+    const facts = readDeclarations(rules, ".facts");
+
+    expect(facts.get("flex-wrap")).toBeUndefined();
+    expect(facts.get("min-inline-size")).toBe("0");
+  });
+
+  it("lets the root give way before the count does", () => {
+    const root = readDeclarations(rules, ".root");
+    const count = readDeclarations(rules, ".count");
+
+    expect(root.get("min-inline-size")).toBe("0");
+    expect(root.get("text-overflow")).toBe("ellipsis");
+    expect(count.get("flex")).toBe("none");
   });
 });
