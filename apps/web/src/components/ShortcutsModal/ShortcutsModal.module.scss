@@ -19,8 +19,21 @@
     line-height: var(--line-height-compact);
   }
 
-  .preferenceHint {
+  // One line a state: the state's name, then what it does.
+  .states {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-1) var(--space-4);
     color: var(--color-text-2);
+  }
+
+  .state {
+    display: contents;
+
+    dt {
+      color: var(--color-text-1);
+      font-weight: 600;
+    }
   }
 
   .sectionHeading {
@@ -46,6 +59,11 @@
     dt {
       order: 2;
       flex: none;
+    }
+
+    // A binding the switch has turned off: still listed, plainly not live.
+    &[data-state="off"] {
+      opacity: var(--opacity-disabled);
     }
 
     dd {

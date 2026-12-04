@@ -70,7 +70,7 @@ describe("ShortcutsModal single-key switch", () => {
   it("starts ticked and turns the single-key shortcuts off and on", () => {
     renderOpenModal();
     const toggle = screen.getByRole("checkbox", {
-      name: "Single-key shortcuts",
+      name: "Letter and symbol shortcuts",
     });
     expect(toggle).toHaveProperty("checked", true);
 
@@ -86,13 +86,37 @@ describe("ShortcutsModal single-key switch", () => {
   it("describes the switch by the hint under it", () => {
     renderOpenModal();
     const toggle = screen.getByRole("checkbox", {
-      name: "Single-key shortcuts",
+      name: "Letter and symbol shortcuts",
     });
 
     const hintId = toggle.getAttribute("aria-describedby") ?? "";
     const hint = document.getElementById(hintId);
 
-    expect(hint?.textContent).toContain("Keys pressed on their own");
+    const states = [...(hint?.querySelectorAll("dt, dd") ?? [])];
+
+    expect(states.map((state) => state.textContent)).toEqual([
+      "On",
+      "The keys listed below run their shortcuts.",
+      "Off",
+      "Only Esc, Enter and the arrow keys respond.",
+    ]);
+  });
+
+  it("dims a letter or symbol binding while off, never a named key's", () => {
+    writeSingleKeyShortcutsOn(false);
+    renderOpenModal();
+
+    const enter = screen.getByText("Enter").closest("div");
+    const question = screen.getByText("?").closest("div");
+
+    expect(question?.dataset["state"]).toBe("off");
+    expect(enter?.hasAttribute("data-state")).toBe(false);
+  });
+
+  it("dims no binding while the switch is on", () => {
+    renderOpenModal();
+
+    expect(document.querySelectorAll("[data-state='off']")).toHaveLength(0);
   });
 
   it("shows a choice made before it opened", () => {
@@ -100,7 +124,7 @@ describe("ShortcutsModal single-key switch", () => {
     renderOpenModal();
 
     const toggle = screen.getByRole("checkbox", {
-      name: "Single-key shortcuts",
+      name: "Letter and symbol shortcuts",
     });
     expect(toggle).toHaveProperty("checked", false);
   });

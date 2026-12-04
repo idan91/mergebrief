@@ -9,6 +9,7 @@ import { ReviewMarkGlyphs } from "../ReviewMark";
 import { Modal } from "../Modal";
 import styles from "./ShortcutsModal.module.scss";
 import { useSingleKeyShortcutsOn } from "./useSingleKeyShortcutsOn";
+import { isCharacterShortcut } from "./utils";
 
 export interface ShortcutsModalProps {
   open: boolean;
@@ -55,9 +56,17 @@ export function ShortcutsModal({ open, close, sections }: ShortcutsModalProps) {
           >
             {t("brief.shortcuts.singleKeys")}
           </Checkbox>
-          <p className={styles["preferenceHint"]} id={hintId}>
-            {t("brief.shortcuts.singleKeysHint")}
-          </p>
+          {/* What each state of the switch does, one line a state. */}
+          <dl className={styles["states"]} id={hintId}>
+            <div className={styles["state"]}>
+              <dt>{t("brief.shortcuts.singleKeysOn")}</dt>
+              <dd>{t("brief.shortcuts.singleKeysOnHint")}</dd>
+            </div>
+            <div className={styles["state"]}>
+              <dt>{t("brief.shortcuts.singleKeysOff")}</dt>
+              <dd>{t("brief.shortcuts.singleKeysOffHint")}</dd>
+            </div>
+          </dl>
         </div>
         {sections.map((section) => (
           <section key={section.id}>
@@ -70,6 +79,11 @@ export function ShortcutsModal({ open, close, sections }: ShortcutsModalProps) {
               {section.shortcuts.map((shortcut) => (
                 <div
                   className={styles["row"]}
+                  data-state={
+                    !singleKeysOn && isCharacterShortcut(shortcut.keys)
+                      ? "off"
+                      : undefined
+                  }
                   key={`${shortcut.descriptionKey}:${shortcut.keys.join("+")}`}
                 >
                   <dt>
