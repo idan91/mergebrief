@@ -4,7 +4,9 @@
  * @returns {boolean}
  */
 function isEnumBuilder(callee) {
-  return callee?.type === "MemberExpression" && callee.property?.name === "enum";
+  return (
+    callee?.type === "MemberExpression" && callee.property?.name === "enum"
+  );
 }
 
 /** @type {import("../types").RuleDefinition} */
@@ -31,7 +33,10 @@ export const noLiteralZEnum = {
           return;
         }
         for (const element of list.elements ?? []) {
-          if (element?.type === "Literal" && typeof element.value === "string") {
+          if (
+            element?.type === "Literal" &&
+            typeof element.value === "string"
+          ) {
             context.report({
               node: element,
               messageId: "violation",

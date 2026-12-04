@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  INSTRUCTIONS_BUDGET_BYTES,
-  RepoConfigOutcomes,
-} from "../src/consts";
+import { INSTRUCTIONS_BUDGET_BYTES, RepoConfigOutcomes } from "../src/consts";
 import { validateRepoConfig } from "../src/validate";
 import { instructionsFile } from "./helpers";
 
@@ -34,7 +31,7 @@ describe("instructions.md validation", () => {
     expect(result.outcomes[0]?.bytesBudget).toBe(INSTRUCTIONS_BUDGET_BYTES);
   });
 
-  it("warns (but stays applied) when nearing the cap", () => {
+  it("warns yet stays applied when nearing the cap", () => {
     const content = "x".repeat(Math.ceil(INSTRUCTIONS_BUDGET_BYTES * 0.85));
     const result = validate(content);
     expect(result.outcomes[0]?.outcome).toBe(RepoConfigOutcomes.APPLIED);
