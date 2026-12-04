@@ -13,6 +13,10 @@ const rules = parseCompiledRules(compileStylesheet(file));
 const scroller = readDeclarations(rules, ".scroller");
 const table = readDeclarations(rules, ".table");
 const waiting = readDeclarations(rules, ".table[data-state=pending]");
+const waitingInArrival = readDeclarations(
+  rules,
+  "[data-state=arrived] .table[data-state=pending]",
+);
 
 describe("FileDiff stylesheet", () => {
   it("reserves a measured height ahead of the row estimate", () => {
@@ -34,5 +38,9 @@ describe("FileDiff stylesheet", () => {
   it("waits the fast time before dimming a table already on screen", () => {
     expect(waiting.get("transition-delay")).toBe("var(--motion-fast)");
     expect(waiting.has("transition")).toBe(false);
+  });
+
+  it("dims a waiting table at once while the list around it arrives", () => {
+    expect(waitingInArrival.get("transition")).toBe("none");
   });
 });

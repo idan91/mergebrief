@@ -29,6 +29,14 @@
       opacity: mixins.$ink-settle-start;
       transition-delay: var(--motion-fast);
     }
+
+    // The list's own arrival mark (`DiffList.module.scss`). A table that
+    // mounts in an arriving list is read at full ink before its colours are
+    // asked for; dimmed only after the wait, it would dip a list that had
+    // just eased in. Under the mark it holds dimmed from its first frame.
+    [data-state="arrived"] &[data-state="pending"] {
+      transition: none;
+    }
   }
 
   .table[data-view="split"] {
