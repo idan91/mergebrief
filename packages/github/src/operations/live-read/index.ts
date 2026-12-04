@@ -9,12 +9,13 @@ import {
   mapGraphqlError,
   unexpectedResponseError,
   type GitHubApiError,
-} from "../errors";
-import { repoIdSchema } from "../ids";
+} from "../../errors";
+import { repoIdSchema } from "../../ids";
 import type { Result } from "types/utils";
-import { readPartialData } from "./partial-data";
-import type { PullRequestRef } from "./pull-request/types";
+import { readPartialData } from "../partial-data";
+import type { PullRequestRef } from "../pull-request/types";
 import type { RepoId } from "persistence";
+import { WirePullRequestStates } from "./types";
 
 /** Aliases per call; GitHub's own page size for connections. */
 export const LIVE_READ_PAGE_SIZE = 100;
@@ -54,13 +55,6 @@ export type LiveReadPage = ReadonlyMap<string, PullRequestFacts | null>;
 export function getLiveReadKey(ref: PullRequestRef): string {
   return `${ref.owner}/${ref.repo}#${ref.prNumber}`;
 }
-
-/** GitHub's GraphQL `PullRequestState` wire values. */
-const WirePullRequestStates = {
-  OPEN: "OPEN",
-  CLOSED: "CLOSED",
-  MERGED: "MERGED",
-} as const;
 
 const wireStateSchema = z.enum(WirePullRequestStates);
 
