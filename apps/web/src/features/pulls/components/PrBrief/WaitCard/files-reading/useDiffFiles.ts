@@ -51,6 +51,7 @@ export function useDiffFiles({
   const landing = useDiffRetryLanding(
     read,
     () => filesRef.current ?? unavailableRef.current,
+    () => retryRef.current,
   );
   // Parsed once per diff: the wait page re-renders on every status poll.
   const allFiles = useMemo(

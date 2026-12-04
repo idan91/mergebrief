@@ -84,6 +84,7 @@ export function DiffList({ reading }: DiffListProps) {
                     file={file}
                     key={file.path}
                     largestChange={summary.largestChange}
+                    onReleaseFocus={landing.releaseFocus}
                     onToggle={reading.toggleFile}
                     open={open}
                     root={summary.root}

@@ -473,6 +473,31 @@ describe("DiffList on a diff GitHub did not render in time", () => {
     expect(screen.getByRole("status").textContent).toBe("");
   });
 
+  it("returns focus to the retry when a slow retry times out again", async () => {
+    let answerRetry: (answer: Response) => void = () => {};
+    const slowRetry = new Promise<Response>((resolve) => {
+      answerRetry = resolve;
+    });
+    fetchMock
+      .mockResolvedValueOnce(answerDiffTimeout())
+      .mockReturnValueOnce(slowRetry);
+    renderList(undefined);
+    const button = await screen.findByRole("button", { name: "Try again" });
+    button.focus();
+
+    fireEvent.click(button);
+    // The retry is in flight long enough for the notice to leave the page.
+    await screen.findByText("Loading the diff…");
+    expect(document.activeElement).toBe(document.body);
+    answerRetry(answerDiffTimeout());
+
+    const secondButton = await screen.findByRole("button", {
+      name: "Try again",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(secondButton));
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
   it("moves focus to the note when the retry fails otherwise", async () => {
     fetchMock
       .mockResolvedValueOnce(answerDiffTimeout())

@@ -57,6 +57,8 @@ const NO_FOLDERS: ReadonlySet<string> = new Set();
 /** A callback with one identity across renders, as a parent's would be. */
 function ignorePath(): void {}
 
+function ignoreRelease(): void {}
+
 /** Two folders below `src`: `app` with two files, `lib` with one file and a lone-file folder folded into its row. */
 function makeNodes(paths: readonly string[] = [MAIN, UTIL, KBD, OTHER]) {
   const diff = paths
@@ -82,6 +84,7 @@ function makeTree(overrides: Partial<FileTreeProps> = {}) {
         current={overrides.current}
         nodes={overrides.nodes ?? NODES}
         onPickFile={overrides.onPickFile ?? ignorePath}
+        onReleaseFocus={overrides.onReleaseFocus ?? ignoreRelease}
         onToggleFolder={overrides.onToggleFolder ?? ignorePath}
       />
     </I18nProvider>

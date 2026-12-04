@@ -11,19 +11,25 @@ import { isFocusLost, isRetryFailed, readDiffFetchRetry } from "./utils";
  * for, focus moves to `findTarget`'s element and the status line says which.
  * A retry that times out again keeps the notice, so focus stays on its button.
  * A surface with something else a new read removes calls `releaseFocus` for it.
+ * A surface that takes the notice away while a read runs passes `findRetry`:
+ * when that read times out too, the focus it released goes to the button
+ * `findRetry` finds, and the notice announces itself.
  */
 export function useDiffRetryLanding(
   query: DiffQueryState,
   findTarget: () => HTMLElement | null,
+  findRetry?: () => HTMLElement | null,
 ): DiffRetryLandingWithRelease {
   const { t } = useTranslation();
   const { text, announce } = useAnnouncer();
   const focusReleased = useRef(false);
   const findTargetRef = useRef(findTarget);
+  const findRetryRef = useRef(findRetry);
   const landed = query.data !== undefined;
 
   useEffect(() => {
     findTargetRef.current = findTarget;
+    findRetryRef.current = findRetry;
   });
 
   // One identity for the surface's life: a ref callback is keyed on it.
@@ -32,20 +38,26 @@ export function useDiffRetryLanding(
   }, []);
   const retry = readDiffFetchRetry(query, releaseFocus);
   const failed = isRetryFailed(query, retry);
+  const timedOut = retry !== undefined && !retry.pending;
 
   useEffect(() => {
     const settled = landed || failed;
-    if (!settled || !focusReleased.current) {
+    const findNoticeRetry = timedOut ? findRetryRef.current : undefined;
+    const backOnNotice = findNoticeRetry !== undefined;
+    if (!focusReleased.current || !(settled || backOnNotice)) {
       return;
     }
     focusReleased.current = false;
+    const findNext = settled ? findTargetRef.current : findNoticeRetry;
     if (isFocusLost()) {
-      findTargetRef.current()?.focus({ preventScroll: true });
+      findNext?.()?.focus({ preventScroll: true });
     }
-    announce(
-      t(landed ? "brief.diff.timeoutLanded" : "brief.diff.timeoutFailed"),
-    );
-  }, [announce, failed, landed, t]);
+    if (settled) {
+      announce(
+        t(landed ? "brief.diff.timeoutLanded" : "brief.diff.timeoutFailed"),
+      );
+    }
+  }, [announce, failed, landed, timedOut, t]);
 
   return { retry, releaseFocus, announcement: text };
 }

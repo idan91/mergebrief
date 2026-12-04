@@ -56,6 +56,7 @@ export function FileRail({ reading }: FileRailProps) {
           current={reading.current}
           nodes={reading.tree}
           onPickFile={reading.showFile}
+          onReleaseFocus={reading.landing.releaseFocus}
           onToggleFolder={reading.toggleFolder}
         />
       )}

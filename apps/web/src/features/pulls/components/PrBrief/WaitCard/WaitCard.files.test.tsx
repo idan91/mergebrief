@@ -505,6 +505,108 @@ describe("WaitCard on a push mid-wait", () => {
       expect(document.activeElement).toBe(retry);
     });
   });
+
+  it("returns the retry's focus to the retry a second push times out on", async () => {
+    // Each read stays in flight until the test answers it.
+    const answers: ((answer: Response) => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(
+        () =>
+          new Promise<Response>((resolve) => {
+            answers.push(resolve);
+          }),
+      ),
+    );
+    const view = renderWait();
+    view.showSpan(PUSHED_SPAN);
+    await waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    answers[0]?.(answerDiffTimeout());
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    retry.focus();
+
+    view.showSpan(SECOND_PUSH_SPAN);
+    await waitFor(() => {
+      expect(answers).toHaveLength(2);
+    });
+    expect(document.activeElement).toBe(document.body);
+    answers[1]?.(answerDiffTimeout());
+
+    const secondRetry = await screen.findByRole("button", {
+      name: "Try again",
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(secondRetry);
+    });
+    expect(screen.queryByText("Diff loaded.")).toBeNull();
+  });
+
+  it("hands a dropped rail file's focus to the files the push lands", async () => {
+    // The read of the pushed span stays in flight; the test lands its diff.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    const view = renderWait();
+    const row = within(getRail()).getByRole("button", { name: /util\.ts/ });
+    row.focus();
+    view.showSpan(PUSHED_SPAN);
+    expect(document.activeElement).toBe(row);
+
+    view.landDiff(PUSHED_SPAN, makeDiff(["docs/apps.md", "src/app.ts"]));
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByTestId("diff-files"));
+    });
+    expect(row.isConnected).toBe(false);
+    act(runFrames);
+    expect(screen.getByText("Diff loaded.")).toBeTruthy();
+  });
+
+  it("hands a dropped file toggle's focus to the files the push lands", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    const view = renderWait();
+    const toggle = within(getListedFile(/util\.ts/)).getAllByRole("button")[0];
+    toggle?.focus();
+    view.showSpan(PUSHED_SPAN);
+    expect(document.activeElement).toBe(toggle);
+
+    view.landDiff(PUSHED_SPAN, makeDiff(["docs/apps.md", "src/app.ts"]));
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByTestId("diff-files"));
+    });
+    act(runFrames);
+    expect(screen.getByText("Diff loaded.")).toBeTruthy();
+  });
+
+  it("leaves focus on a file the pushed diff still holds", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    const view = renderWait();
+    const row = within(getRail()).getByRole("button", { name: /app\.ts/ });
+    row.focus();
+    view.showSpan(PUSHED_SPAN);
+
+    view.landDiff(
+      PUSHED_SPAN,
+      makeDiff(["docs/apps.md", "src/util.ts", "src/app.ts", "src/pushed.ts"]),
+    );
+
+    await waitFor(() => {
+      expect(readTreeFiles()).toHaveLength(4);
+    });
+    act(runFrames);
+    expect(document.activeElement).toBe(row);
+    expect(screen.queryByText("Diff loaded.")).toBeNull();
+  });
 });
 
 describe("WaitCard file filter", () => {

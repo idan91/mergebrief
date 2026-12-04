@@ -14,6 +14,8 @@ export interface FileTreeProps {
   closedFolders: ReadonlySet<string>;
   onToggleFolder: (path: string) => void;
   onPickFile: (path: string) => void;
+  /** Told when a later diff takes a row off the page while it holds focus. */
+  onReleaseFocus: () => void;
   /** Sizes and insets the tree's scroller in its host. */
   className?: string | undefined;
 }
@@ -31,6 +33,7 @@ export function FileTree({
   closedFolders,
   onToggleFolder,
   onPickFile,
+  onReleaseFocus,
   className,
 }: FileTreeProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -61,6 +64,7 @@ export function FileTree({
         depth={0}
         nodes={nodes}
         onPickFile={onPickFile}
+        onReleaseFocus={onReleaseFocus}
         onToggleFolder={onToggleFolder}
       />
     </div>
