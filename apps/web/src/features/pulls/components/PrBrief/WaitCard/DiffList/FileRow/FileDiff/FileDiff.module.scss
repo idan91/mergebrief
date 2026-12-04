@@ -1,3 +1,5 @@
+@use "mixins";
+
 @layer components {
   .scroller {
     content-visibility: auto;
@@ -24,7 +26,7 @@
     // starts from, so the code eases in with them. A table already on screen
     // waits before it dims: colours that land inside the wait never dip it.
     &[data-state="pending"] {
-      opacity: 0.35;
+      opacity: mixins.$ink-settle-start;
       transition-delay: var(--motion-fast);
     }
   }

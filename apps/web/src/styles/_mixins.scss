@@ -162,6 +162,9 @@
   );
 }
 
+// The part ink a settle starts from. Content that waits to settle rests at it.
+$ink-settle-start: 0.35;
+
 // Content that replaces its own skeleton settles from part ink. Opacity
 // only, so a caller that runs it under reduced motion needs no other form.
 @mixin ink-settle {
@@ -169,7 +172,7 @@
 
   @keyframes ink-settle {
     from {
-      opacity: 0.35;
+      opacity: $ink-settle-start;
     }
   }
 }
