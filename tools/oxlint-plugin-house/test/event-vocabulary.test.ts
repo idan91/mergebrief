@@ -1,6 +1,23 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  createSourceFile,
+  forEachChild,
+  isBinaryExpression,
+  isElementAccessExpression,
+  isIdentifier,
+  isPropertyAccessExpression,
+  isPropertyAssignment,
+  isShorthandPropertyAssignment,
+  isStringLiteral,
+  isStringLiteralLike,
+  ScriptTarget,
+  SyntaxKind,
+  type Expression,
+  type Node,
+  type PropertyName,
+} from "typescript";
 import { describe, expect, it } from "vitest";
 
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -9,12 +26,12 @@ const VOCABULARY_HEADING = "### Event vocabulary";
 const SECTION_HEADING = /^#{1,3} /m;
 const TABLE_SEPARATOR = "| ---";
 const ROW_NAME = /^\| `([a-z0-9.-]+)`/;
-const EVT_KEY = /\bevt\s*:\s*/g;
-const EVT_LITERAL = /^"([a-z0-9.-]+)"/;
-const SOURCE_FILE = /\.(?:ts|tsx|mts)$/;
-const TEST_FILE = /\.test\.tsx?$/;
+const EVT_KEY = "evt";
+const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
+const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 const SOURCE_GROUPS = ["apps", "packages", "tools"];
 const PROCESS_COLUMN = 3;
+const SAMPLE_FILE = "apps/api/src/sample.ts";
 
 interface Minted {
   /** Repo-relative path of the file that logs it. */
@@ -70,14 +87,60 @@ function listSourceFiles(): string[] {
   );
 }
 
-/** Every `evt` key in source; a value that is not a string literal reads as `""`. */
+/** The name of an object key or string-keyed member, else `undefined`. */
+function readPropertyName(name: PropertyName): string | undefined {
+  return isIdentifier(name) || isStringLiteral(name) ? name.text : undefined;
+}
+
+function isEvtTarget(target: Expression): boolean {
+  if (isPropertyAccessExpression(target)) {
+    return target.name.text === EVT_KEY;
+  }
+  if (isElementAccessExpression(target)) {
+    const key = target.argumentExpression;
+    return isStringLiteral(key) && key.text === EVT_KEY;
+  }
+  return false;
+}
+
+function readLiteral(value: Expression): string {
+  return isStringLiteralLike(value) ? value.text : "";
+}
+
+/** An object key, shorthand key or `.evt` assignment mints; `""` when its value is not a string literal. */
+function readMintedValue(node: Node): string | undefined {
+  if (isPropertyAssignment(node) && readPropertyName(node.name) === EVT_KEY) {
+    return readLiteral(node.initializer);
+  }
+  if (isShorthandPropertyAssignment(node) && node.name.text === EVT_KEY) {
+    return "";
+  }
+  const assignsEvt =
+    isBinaryExpression(node) &&
+    node.operatorToken.kind === SyntaxKind.EqualsToken &&
+    isEvtTarget(node.left);
+  return assignsEvt ? readLiteral(node.right) : undefined;
+}
+
+function parseMinted(file: string, source: string): Minted[] {
+  const root = createSourceFile(file, source, ScriptTarget.Latest);
+  const minted: Minted[] = [];
+  const visit = (node: Node): void => {
+    const evt = readMintedValue(node);
+    if (evt !== undefined) {
+      minted.push({ file, evt });
+    }
+    forEachChild(node, visit);
+  };
+
+  visit(root);
+  return minted;
+}
+
 function readMinted(): Minted[] {
   return listSourceFiles().flatMap((file) => {
     const source = readFileSync(join(REPO_ROOT, file), "utf8");
-    return [...source.matchAll(EVT_KEY)].map((match) => {
-      const rest = source.slice(match.index + match[0].length);
-      return { file, evt: EVT_LITERAL.exec(rest)?.[1] ?? "" };
-    });
+    return parseMinted(file, source);
   });
 }
 
@@ -86,6 +149,31 @@ function readOwningApp(file: string): string | undefined {
   const [group, member] = file.split("/");
   return group === "apps" ? member : undefined;
 }
+
+describe("evt reader", () => {
+  it("reads a shorthand or assigned evt as not a literal", () => {
+    const source = [
+      'log.info({ evt: "api.access" });',
+      "log.warn({ evt });",
+      "fields.evt = name;",
+      'fields["evt"] = "job.fail";',
+    ].join("\n");
+    const names = parseMinted(SAMPLE_FILE, source).map(({ evt }) => evt);
+
+    expect(names).toEqual(["api.access", "", "", "job.fail"]);
+  });
+
+  it("skips an evt parameter, type member or class field", () => {
+    const source = [
+      "function onClick(evt: MouseEvent) {}",
+      "interface Fields { evt: string }",
+      'type Warning = { fields: { evt: "link-fetch.public" } };',
+      "class Handler { evt: string = name; }",
+    ].join("\n");
+
+    expect(parseMinted(SAMPLE_FILE, source)).toEqual([]);
+  });
+});
 
 describe("event vocabulary", () => {
   it("logs every evt as a literal the taxonomy table lists", () => {
