@@ -31,11 +31,12 @@ export function TreeBranch({
     <ul className={treeStyles["list"]}>
       {nodes.map((node) => {
         if (node.kind === FileTreeNodeKinds.FILE) {
+          const isCurrent = node.file.path === current;
           return (
             <TreeFile
               depth={depth}
               file={node.file}
-              isCurrent={node.file.path === current}
+              isCurrent={isCurrent}
               key={`file:${node.file.path}`}
               onPick={onPickFile}
               prefix={node.prefix}
