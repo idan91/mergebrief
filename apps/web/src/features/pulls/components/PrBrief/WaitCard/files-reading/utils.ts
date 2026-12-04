@@ -112,10 +112,9 @@ const PAGE_END_SLACK_PX = 1;
 
 /** The page scrolls no further down. */
 export function isPageAtEnd(): boolean {
-  const page = document.documentElement;
-  return (
-    window.innerHeight + window.scrollY >= page.scrollHeight - PAGE_END_SLACK_PX
-  );
+  const viewportBottom = window.innerHeight + window.scrollY;
+  const pageEnd = document.documentElement.scrollHeight - PAGE_END_SLACK_PX;
+  return viewportBottom >= pageEnd;
 }
 
 /** Where the pinned track bar ends in the viewport; the top when no bar is drawn. */
