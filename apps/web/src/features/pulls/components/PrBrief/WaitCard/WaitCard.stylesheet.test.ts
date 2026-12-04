@@ -87,6 +87,16 @@ describe("the wait page's view switch", () => {
   });
 });
 
+describe("the room under the wait page's list", () => {
+  it("ends the page on the last file, its lines still on screen", () => {
+    const rules = readRules(SHEETS.list);
+
+    expect(readDeclarations(rules, ".files").get("padding-block-end")).toBe(
+      "calc(100dvh - var(--wait-bar-h) - var(--wait-last-file-h) - var(--space-9))",
+    );
+  });
+});
+
 describe("the wait page's phone layout", () => {
   it("drops the rail and its column on a phone held sideways too", () => {
     expect(readOnPhone(SHEETS.page, ".rail").get("display")).toBe("none");
