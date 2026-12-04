@@ -3,13 +3,18 @@ import { useTranslation } from "react-i18next";
 
 import { DiffTimeoutNotice } from "@web/features/brief";
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
+import type { Span } from "../../../../utils/briefRouteState";
 import { FileRow } from "./FileRow";
 import { FilesToolbar } from "./FilesToolbar";
-import { useDiffListFacade, type DiffListInput } from "./useDiffListFacade";
+import { useDiffListFacade } from "./useDiffListFacade";
 import { readOpen } from "./utils";
 import styles from "./DiffList.module.scss";
 
-export type DiffListProps = DiffListInput;
+export interface DiffListProps {
+  repoId: string;
+  prNumber: number;
+  span: Span;
+}
 
 /** Read-only whole-PR diff for the wait page: every changed file as one row of one list. */
 export function DiffList({ repoId, prNumber, span }: DiffListProps) {

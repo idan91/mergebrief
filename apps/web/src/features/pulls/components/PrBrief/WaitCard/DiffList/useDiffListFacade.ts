@@ -1,37 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { useDiffRetryLanding } from "@web/features/brief";
 import { buildPrDiffQueryOptions } from "../../../../queries";
 import type { Span } from "../../../../utils/briefRouteState";
 import { deriveChangedFiles } from "../changed-files";
 import type { ChangedFile } from "../changed-files/types";
-import type { ChangedFilesSummary, OpenByPath } from "./types";
+import type { OpenByPath } from "./types";
 import { readOpen, setEveryOpen, summarizeChangedFiles } from "./utils";
 
-export interface DiffListInput {
+export interface DiffListFacadeParams {
   repoId: string;
   prNumber: number;
   span: Span;
-}
-
-export interface DiffListFacade {
-  readonly isPending: boolean;
-  /** The read failed for good, or answered a diff with no file in it. */
-  readonly isUnavailable: boolean;
-  readonly landing: ReturnType<typeof useDiffRetryLanding>;
-  readonly files: readonly ChangedFile[];
-  readonly summary: ChangedFilesSummary;
-  /** Scopes the token plan to this PR span. */
-  readonly planKey: string;
-  readonly openByPath: OpenByPath;
-  readonly allOpen: boolean;
-  readonly toggleFile: (path: string) => void;
-  readonly toggleAll: () => void;
-  /** Where focus lands when a retried read brings the diff. */
-  readonly filesRef: RefObject<HTMLDivElement | null>;
-  /** Where focus lands when a retried read fails for good. */
-  readonly unavailableRef: RefObject<HTMLParagraphElement | null>;
 }
 
 const NO_FILES: readonly ChangedFile[] = [];
@@ -41,7 +22,7 @@ export function useDiffListFacade({
   repoId,
   prNumber,
   span,
-}: DiffListInput): DiffListFacade {
+}: DiffListFacadeParams) {
   const diff = useQuery(
     buildPrDiffQueryOptions(repoId, prNumber, span.base, span.head),
   );
@@ -79,15 +60,18 @@ export function useDiffListFacade({
 
   return {
     isPending: diff.isPending,
+    // The read failed for good, or answered a diff with no file in it.
     isUnavailable: diff.isError || files.length === 0,
     landing,
     files,
     summary,
+    // Scopes the token plan to this PR span.
     planKey: `pr-diff:${repoId}:${String(prNumber)}:${span.base}:${span.head}`,
     openByPath,
     allOpen,
     toggleFile,
     toggleAll,
+    // Where focus lands when a retried read brings the diff, or fails for good.
     filesRef,
     unavailableRef,
   };
