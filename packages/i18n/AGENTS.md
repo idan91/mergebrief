@@ -2,6 +2,8 @@
 
 Repo-wide conventions apply (root AGENTS.md); refinements below.
 
+This package depends on i18next and `types` only: react-i18next stays in apps/web, so the CLI never pulls React.
+
 ## Invariants (enforced, don't weaken)
 
 - **Key grammar**: semantic dotted camelCase `feature.area.phrase`; purpose-prefixed leaves where ambiguous (`ariaLabelComment`). Wire-error keys are `errors.<code>` (verbatim kebab-case wire code), generation-failure keys `generationError.<code>`, and the Entry comment's detail-free failure reasons `entryComment.failed.reason.<code>`, which post to a public thread and so never name a secret match or the instance's setup. An unmet trigger condition's reasons key by the stored trigger-condition vocabulary the same way, verbatim kebab-case: `triggerCondition.reason.<kind>`, `triggerCondition.reason.bots.<bot state>` and `triggerCondition.reason.sizeMeasure.<size measure>`. Lookup is `"errors." + code`, never a mapping table.
