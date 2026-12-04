@@ -133,7 +133,7 @@ export interface FileJumps {
   readonly returnToListTop: () => void;
 }
 
-export interface DiffViewSwitchInput {
+export interface DiffViewChoiceInput {
   search: DiffView | undefined;
   clearDiffParam: (() => void) | undefined;
   /** The file whose place on screen a switch holds. */
@@ -143,7 +143,7 @@ export interface DiffViewSwitchInput {
 }
 
 /** The diff view the reader chose, as the list draws it and as the switch names it. */
-export interface DiffViewSwitch {
+export interface DiffViewChoice {
   /** The view the list draws. */
   readonly view: DiffView;
   /** The view a switch leads to. */
@@ -159,7 +159,7 @@ export interface DiffViewSwitch {
 }
 
 /** A PR's changed files as the wait page reads them: one state the rail and the list both draw. */
-export interface FilesReading extends DiffViewSwitch {
+export interface FilesReading extends DiffViewChoice {
   readonly state: FilesReadState;
   readonly landing: ReturnType<typeof useDiffRetryLanding>;
   /** Over every file, whatever the filter shows. */

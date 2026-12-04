@@ -6,7 +6,7 @@ import {
   type FilesReadingInput,
 } from "./types";
 import { useDiffFiles } from "./useDiffFiles";
-import { useDiffViewSwitch } from "./useDiffViewSwitch";
+import { useDiffViewChoice } from "./useDiffViewChoice";
 import { useFileJumps } from "./useFileJumps";
 import { useFileKeys } from "./useFileKeys";
 import { useFilesFilter } from "./useFilesFilter";
@@ -41,7 +41,7 @@ export function useFilesReading({
     filesRef: read.filesRef,
     openFile: openFiles.openFile,
   });
-  const viewSwitch = useDiffViewSwitch({
+  const viewChoice = useDiffViewChoice({
     search: diffSearch,
     clearDiffParam,
     current,
@@ -64,7 +64,7 @@ export function useFilesReading({
     files,
     current,
     onShowFile: showFile,
-    onToggleView: viewSwitch.toggleView,
+    onToggleView: viewChoice.toggleView,
     filterRefs: [railFilterRef, listFilterRef],
   });
 
@@ -98,6 +98,6 @@ export function useFilesReading({
     findFailedReadTarget: read.findFailedReadTarget,
     railFilterRef,
     listFilterRef,
-    ...viewSwitch,
+    ...viewChoice,
   };
 }

@@ -7,7 +7,7 @@ import {
   readCellLine,
 } from "@web/components/DiffRows/utils";
 import { useDiffViewPreference, useSplitWidth } from "@web/features/brief";
-import type { DiffViewSwitch, DiffViewSwitchInput } from "./types";
+import type { DiffViewChoice, DiffViewChoiceInput } from "./types";
 import { findReadLine, resolveDrawnView, toFileRowId } from "./utils";
 
 /** What the reader was on when they switched views, and where it sat on screen. */
@@ -46,12 +46,12 @@ function findAnchored(anchor: ViewAnchor): Element | null {
  * on screen across a switch, before the paint: the file's top when no line
  * of it is on screen.
  */
-export function useDiffViewSwitch({
+export function useDiffViewChoice({
   search,
   clearDiffParam,
   current,
   listed,
-}: DiffViewSwitchInput): DiffViewSwitch {
+}: DiffViewChoiceInput): DiffViewChoice {
   const { view: chosen, setView } = useDiffViewPreference({
     search,
     clearDiffParam,
