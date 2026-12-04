@@ -22,8 +22,9 @@ export interface FilterFieldProps {
 
 /**
  * The path filter over a PR's changed files. A slash hint at rest gives way
- * to a clear button; Escape empties the field, then leaves it. The box is the
- * field's label, so a click anywhere in it lands in the field.
+ * to a clear button; Escape empties the field, then leaves it. An unavailable
+ * field keeps its text, so Escape only leaves it. The box is the field's
+ * label, so a click anywhere in it lands in the field.
  */
 export function FilterField({
   value,
@@ -49,7 +50,7 @@ export function FilterField({
     if (event.key !== "Escape" || event.nativeEvent.isComposing) {
       return;
     }
-    if (value === "") {
+    if (value === "" || disabled) {
       fieldRef.current?.blur();
       return;
     }
