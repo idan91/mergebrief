@@ -10,11 +10,11 @@
 
   .code {
     inline-size: calc((100% - 2 * var(--diff-number-w)) / 2);
-  }
 
-  .codeBesideRail {
-    inline-size: calc(
-      (100% - 2 * var(--diff-gutter-w) - 2 * var(--diff-number-w)) / 2
-    );
+    &[data-beside-rail] {
+      inline-size: calc(
+        (100% - 2 * var(--diff-gutter-w) - 2 * var(--diff-number-w)) / 2
+      );
+    }
   }
 }

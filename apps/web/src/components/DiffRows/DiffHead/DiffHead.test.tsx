@@ -27,6 +27,10 @@ function countColumns(head: ReactElement): number {
   return renderInTable(head).querySelectorAll("col").length;
 }
 
+function countCodeColumnsBesideMarks(head: ReactElement): number {
+  return renderInTable(head).querySelectorAll("col[data-beside-rail]").length;
+}
+
 describe("DiffHead", () => {
   it("captions a path with a bidi override by a visible escape", () => {
     expect(readCaption("src/‮txt.exe")).toBe("Diff for src/[U+202E]txt.exe");
@@ -96,5 +100,17 @@ describe("DiffHead revision column", () => {
     );
 
     expect(columns).toBe(6);
+  });
+
+  it("marks both code columns as beside the marks, which narrows them", () => {
+    const beside = countCodeColumnsBesideMarks(
+      <DiffHead file={FILE} revisionColumn={{ named: false }} split />,
+    );
+
+    expect(beside).toBe(2);
+  });
+
+  it("marks no code column with no marks drawn", () => {
+    expect(countCodeColumnsBesideMarks(<DiffHead file={FILE} split />)).toBe(0);
   });
 });

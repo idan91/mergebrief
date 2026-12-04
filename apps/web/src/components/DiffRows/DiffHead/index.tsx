@@ -24,7 +24,7 @@ export function DiffHead({ file, split, revisionColumn }: DiffHeadProps) {
   const { t } = useTranslation();
   const caption = t("brief.diff.caption", { file: formatDisplayPath(file) });
   const hasRail = revisionColumn !== undefined;
-  const codeClass = hasRail ? styles["codeBesideRail"] : styles["code"];
+  const besideRail = hasRail ? "" : undefined;
 
   function buildRevisionHeader(labelKey: TranslationKey): ReactNode {
     if (revisionColumn === undefined) {
@@ -46,10 +46,10 @@ export function DiffHead({ file, split, revisionColumn }: DiffHeadProps) {
         <colgroup>
           {hasRail ? <col className={styles["rail"]} /> : null}
           <col className={styles["number"]} />
-          <col className={codeClass} />
+          <col className={styles["code"]} data-beside-rail={besideRail} />
           {hasRail ? <col className={styles["rail"]} /> : null}
           <col className={styles["number"]} />
-          <col className={codeClass} />
+          <col className={styles["code"]} data-beside-rail={besideRail} />
         </colgroup>
       ) : null}
       <ScreenReaderOnly as="caption">{caption}</ScreenReaderOnly>
