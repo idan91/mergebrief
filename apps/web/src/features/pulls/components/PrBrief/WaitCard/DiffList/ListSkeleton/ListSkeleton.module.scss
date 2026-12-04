@@ -15,17 +15,14 @@
     }
   }
 
-  // An empty line in the count's own type: the list starts where it will.
+  // One line of the count's own type: the list starts where it will.
   .facts {
     display: flex;
     flex: 1 1 auto;
     gap: var(--space-3-5);
     align-items: center;
+    min-block-size: 1lh;
     font-size: var(--font-size-3);
-
-    &::before {
-      content: "\200b";
-    }
   }
 
   // As tall as the button that folds every file, which sets a phone's second line.

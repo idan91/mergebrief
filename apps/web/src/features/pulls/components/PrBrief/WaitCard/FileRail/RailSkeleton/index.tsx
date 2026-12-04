@@ -10,9 +10,11 @@ import styles from "./RailSkeleton.module.scss";
 export function RailSkeleton() {
   return (
     <Skeleton aria-hidden="true" data-testid="file-rail-skeleton">
-      <span className={styles["facts"]}>
-        <Skeleton.Rectangle width={FACTS_WIDTH} />
-      </span>
+      <div className={styles["head"]}>
+        <span className={styles["facts"]}>
+          <Skeleton.Rectangle width={FACTS_WIDTH} />
+        </span>
+      </div>
       <div className={styles["tree"]}>
         {RAIL_SKELETON_ROWS.map((row) => (
           <span
