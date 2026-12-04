@@ -112,11 +112,11 @@ export const noSecretInLogMessage = {
     type: "problem",
     docs: {
       description:
-        "A secret-named value never rides inside a log message: leave it out of the line, or pass it under a key the logger redacts (`SECRET_KEYS` in packages/logging/src/logger.ts), because a field under any other key prints verbatim.",
+        "A secret-named value never rides inside a log message. Leave it out of the line. Only the `logging` package's logger redacts, and only a field under a key in `SECRET_KEYS` (packages/logging/src/logger.ts): a field under any other key prints verbatim, and `console` prints every field verbatim.",
     },
     messages: {
       violation:
-        "`{{name}}` names a secret: keep it out of the message text. Leave it out of the line, or pass it under a key the logger redacts (`SECRET_KEYS` in packages/logging/src/logger.ts), such as `{ token: value }`; under any other key it prints verbatim.",
+        "`{{name}}` names a secret: keep it out of the message text. On a `console` call leave it out of the line, because `console` redacts nothing. On the `logging` package's logger leave it out, or pass it as a field under a key in `SECRET_KEYS` (packages/logging/src/logger.ts), such as `{ token: value }`; under any other key it prints verbatim.",
     },
   },
   create(context) {
