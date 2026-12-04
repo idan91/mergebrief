@@ -355,7 +355,7 @@ const CASES: readonly FixtureCase[] = [
     rule: "no-secret-in-log-message",
     bad: "bad.ts",
     good: "good.ts",
-    lines: [4, 5, 6, 7, 8, 8],
+    lines: [4, 5, 6, 7, 8, 8, 9, 10, 11, 12],
   },
 ];
 
