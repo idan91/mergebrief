@@ -120,6 +120,9 @@
     // Beside another type parameter, each one names what it stands for; a
     // lone `T` stays legal.
     "house/descriptive-type-params": "error",
+    // A secret-named value rides a structured field, where redaction reaches
+    // it, never the message text.
+    "house/no-secret-in-log-message": "error",
     // Named exports only; the framework-required default exports are carved
     // out per-path in the overrides.
     "import/no-default-export": "error",
