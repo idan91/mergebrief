@@ -292,19 +292,33 @@ describe("WaitCard while its diff loads", () => {
     }
   });
 
-  it("shows the fold-all button at once, out of reach until the files land", async () => {
+  it("shows the fold-all button at once, unavailable until the files land", async () => {
     const view = renderWait(null);
     const loading = screen.getByRole("button", { name: "Collapse all" });
 
     expect(loading.getAttribute("aria-disabled")).toBe("true");
-    expect(loading.hasAttribute("inert")).toBe(true);
+    expect(loading.hasAttribute("inert")).toBe(false);
 
     view.landDiff(WAIT_SPAN, DIFF);
     await screen.findByTestId("diff-files");
     const landed = screen.getByRole("button", { name: "Collapse all" });
 
     expect(landed.hasAttribute("aria-disabled")).toBe(false);
-    expect(landed.hasAttribute("inert")).toBe(false);
+  });
+
+  it("keeps a reader waiting on the fold-all button on it as it lands", async () => {
+    const view = renderWait(null);
+    const loading = screen.getByRole("button", { name: "Collapse all" });
+    loading.focus();
+
+    view.landDiff(WAIT_SPAN, DIFF);
+    await screen.findByTestId("diff-files");
+    const landed = screen.getByRole("button", { name: "Collapse all" });
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(landed);
+    });
+    expect(landed).not.toBe(loading);
   });
 
   it("names the keys between files from the start", () => {

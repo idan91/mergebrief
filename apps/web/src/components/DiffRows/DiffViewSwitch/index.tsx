@@ -13,7 +13,7 @@ export interface DiffViewSwitchProps {
   testId: string;
   /** The key that makes the same switch, named to assistive tech. */
   shortcut?: string | undefined;
-  /** Nothing to switch yet: the control shows where it will be used, dimmed and out of reach. */
+  /** Nothing to switch yet: the control shows where it will be used, dimmed and unavailable. */
   disabled?: boolean;
 }
 
@@ -34,7 +34,6 @@ export function DiffViewSwitch({
       data-target={target}
       data-testid={testId}
       disabled={disabled}
-      inert={disabled}
       label={t(DIFF_VIEW_SWITCH_LABELS[target])}
       size={IconButtonSizes.MD}
       onClick={onToggle}

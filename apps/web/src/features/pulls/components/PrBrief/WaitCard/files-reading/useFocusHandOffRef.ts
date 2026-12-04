@@ -2,11 +2,12 @@ import { useCallback, type RefCallback } from "react";
 
 /**
  * A ref for a container the diff's read takes off the page. When it leaves
- * holding focus, on itself or on anything in it, focus goes to `findNext`'s
- * element, so the reader's place never drops to the page.
+ * holding focus, on itself or on anything in it, focus goes to the element
+ * `findNext` names for what held it, so the reader's place never drops to the
+ * page.
  */
 export function useFocusHandOffRef<Container extends HTMLElement>(
-  findNext: () => HTMLElement | null,
+  findNext: (held: Element) => HTMLElement | null,
 ): RefCallback<Container> {
   return useCallback(
     (container: Container | null) => {
@@ -16,11 +17,12 @@ export function useFocusHandOffRef<Container extends HTMLElement>(
 
       // A ref's cleanup runs while the leaving container is still in the document.
       return () => {
-        if (!container.contains(document.activeElement)) {
+        const held = document.activeElement;
+        if (held === null || !container.contains(held)) {
           return;
         }
         queueMicrotask(() => {
-          findNext()?.focus();
+          findNext(held)?.focus();
         });
       };
     },

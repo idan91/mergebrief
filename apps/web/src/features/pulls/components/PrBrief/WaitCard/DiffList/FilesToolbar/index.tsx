@@ -11,7 +11,7 @@ import { Skeleton } from "@web/components/Skeleton";
 import type { ChangedFilesTotals } from "../../changed-files/types";
 import { DIFF_VIEW_KEY } from "../../files-reading/consts";
 import { FilterField } from "../../FilterField";
-import { COUNT_WIDTH, ROOT_WIDTH } from "./consts";
+import { COUNT_WIDTH, ROOT_WIDTH, ToolbarControls } from "./consts";
 import styles from "./FilesToolbar.module.scss";
 
 export interface FilesToolbarProps {
@@ -41,6 +41,8 @@ export interface FilesToolbarProps {
  * Where no rail is drawn, it carries the filter the rail would.
  * While the diff loads only what the diff brings is drawn as shapes: the
  * controls are the page's own, so they show at once and wait, unavailable.
+ * Each carries its name, so focus held on a waiting one stays on it when the
+ * list lands.
  */
 export function FilesToolbar({
   pending = false,
@@ -99,7 +101,10 @@ export function FilesToolbar({
         </p>
       )}
       {fitsTwoSides ? (
-        <span className={styles["viewSwitch"]}>
+        <span
+          className={styles["viewSwitch"]}
+          data-control={ToolbarControls.VIEW}
+        >
           <DiffViewSwitch
             disabled={pending}
             shortcut={pending ? undefined : viewKey}
@@ -111,8 +116,8 @@ export function FilesToolbar({
       ) : null}
       {pending || hasFiles ? (
         <Button
+          data-control={ToolbarControls.TOGGLE_ALL}
           disabled={pending}
-          inert={pending}
           size={ButtonSizes.SM}
           variant={ButtonVariants.GHOST}
           onClick={onToggleAll}

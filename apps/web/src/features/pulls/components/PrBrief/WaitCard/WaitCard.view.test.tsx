@@ -307,13 +307,13 @@ describe("WaitCard diff view preference", () => {
     expect(readDiffView()).toBe(DiffViews.UNIFIED);
   });
 
-  it("shows the switch at once, out of reach while the diff loads", () => {
+  it("shows the switch at once, unavailable while the diff loads", () => {
     render(makeWaitPage(null));
 
     fireEvent.click(getSwitch());
 
     expect(getSwitch().getAttribute("aria-disabled")).toBe("true");
-    expect(getSwitch().hasAttribute("inert")).toBe(true);
+    expect(getSwitch().hasAttribute("inert")).toBe(false);
     expect(getSwitch().hasAttribute("aria-keyshortcuts")).toBe(false);
     expect(readDiffView()).toBe(DiffViews.UNIFIED);
   });
