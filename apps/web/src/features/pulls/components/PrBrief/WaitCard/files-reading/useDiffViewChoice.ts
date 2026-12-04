@@ -64,10 +64,6 @@ export function useDiffViewChoice({
   const canSwitchView = listed && wideEnough;
 
   const toggleView = () => {
-    // The key follows the button: a choice the page cannot draw is not stored or announced.
-    if (!canSwitchView) {
-      return;
-    }
     anchorRef.current = readAnchor(current);
     setView(viewTarget);
     setViewNotice(viewTarget);

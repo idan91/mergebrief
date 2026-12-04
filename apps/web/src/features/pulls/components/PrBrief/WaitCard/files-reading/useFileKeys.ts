@@ -19,6 +19,8 @@ export interface FileKeysInput {
   current: string | undefined;
   onShowFile: (path: string) => void;
   onToggleView: () => void;
+  /** False while the page has no view to switch: no files yet, or a narrow list. */
+  canSwitchView: boolean;
   /** Every filter field the page holds; the one on screen takes the focus key. */
   filterRefs: readonly RefObject<HTMLInputElement | null>[];
 }
@@ -52,8 +54,14 @@ export function useFileKeys(input: FileKeysInput): void {
       if (!isPageKey(event)) {
         return;
       }
-      const { files, current, onShowFile, onToggleView, filterRefs } =
-        inputRef.current;
+      const {
+        files,
+        current,
+        onShowFile,
+        onToggleView,
+        canSwitchView,
+        filterRefs,
+      } = inputRef.current;
       if (event.key === FILTER_FOCUS_KEY) {
         // With no field on the page the key is the browser's, its quick find included.
         if (focusFirstShown(filterRefs.map((fieldRef) => fieldRef.current))) {
@@ -62,6 +70,10 @@ export function useFileKeys(input: FileKeysInput): void {
         return;
       }
       if (event.key === DIFF_VIEW_KEY) {
+        // With no view to switch the key is the browser's, as the filter key is.
+        if (!canSwitchView) {
+          return;
+        }
         event.preventDefault();
         // A held key would rebuild every open table on each repeat.
         if (!event.repeat) {

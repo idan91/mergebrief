@@ -211,6 +211,14 @@ describe("WaitCard diff view", () => {
     expect(readFileView(/app\.ts/)).toBe(DiffViews.UNIFIED);
   });
 
+  it("takes the d key from the browser when it switches the view", () => {
+    renderWait();
+
+    const leftToBrowser = fireEvent.keyDown(document.body, { key: VIEW_KEY });
+
+    expect(leftToBrowser).toBe(false);
+  });
+
   it("switches once however long the d key is held", () => {
     renderWait();
 
@@ -304,6 +312,14 @@ describe("WaitCard diff view preference", () => {
     expect(readDiffView()).toBe(DiffViews.UNIFIED);
   });
 
+  it("leaves the d key to the browser while the diff loads", () => {
+    render(makeWaitPage(null));
+
+    const leftToBrowser = fireEvent.keyDown(document.body, { key: VIEW_KEY });
+
+    expect(leftToBrowser).toBe(true);
+  });
+
   it("drops the deep link once the reader chooses a view", () => {
     const clearDiffParam = vi.fn();
     renderWait({ diffSearch: DiffViews.SPLIT, clearDiffParam });
@@ -366,6 +382,16 @@ describe("WaitCard diff view on a narrow list", () => {
 
     expect(readDiffView()).toBe(DiffViews.UNIFIED);
     expect(readNotice()).toBe("");
+  });
+
+  it("leaves the d key to the browser where the switch is gone", () => {
+    stubListWidth(NARROW_LIST_PX);
+    renderWait();
+    runFrames();
+
+    const leftToBrowser = fireEvent.keyDown(document.body, { key: VIEW_KEY });
+
+    expect(leftToBrowser).toBe(true);
   });
 
   it("pairs the sides once the list measures wide enough", () => {

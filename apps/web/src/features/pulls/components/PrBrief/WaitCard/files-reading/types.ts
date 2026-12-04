@@ -150,7 +150,7 @@ export interface DiffViewChoice {
   readonly viewTarget: DiffView;
   /** The list is drawn and holds two sides: where the switch shows and its key works. */
   readonly canSwitchView: boolean;
-  /** Switches the view; does nothing where `canSwitchView` is false. */
+  /** Switches the view. The button and the key call it only where `canSwitchView` is true. */
   readonly toggleView: () => void;
   /** The view the reader last switched to; absent until they switch. */
   readonly viewNotice: DiffView | undefined;

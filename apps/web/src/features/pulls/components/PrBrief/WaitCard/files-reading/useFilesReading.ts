@@ -65,6 +65,7 @@ export function useFilesReading({
     current,
     onShowFile: showFile,
     onToggleView: viewChoice.toggleView,
+    canSwitchView: viewChoice.canSwitchView,
     filterRefs: [railFilterRef, listFilterRef],
   });
 
