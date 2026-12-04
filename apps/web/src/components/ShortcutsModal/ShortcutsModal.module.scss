@@ -19,19 +19,18 @@
     line-height: var(--line-height-compact);
   }
 
-  // One line a state: the state's name, then what it does.
+  // One line a state: the state's name, then what it does, in the ink the
+  // bindings' own descriptions take.
   .states {
     display: grid;
     grid-template-columns: max-content 1fr;
     gap: var(--space-1) var(--space-4);
-    color: var(--color-text-2);
   }
 
   .state {
     display: contents;
 
     dt {
-      color: var(--color-text-1);
       font-weight: 600;
     }
   }
