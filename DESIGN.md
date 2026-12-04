@@ -3,7 +3,6 @@
 The rules a frontend change in `apps/web` must follow. Each rule names the token or value to use.
 
 - The values live in `apps/web/src/styles/tokens.scss`. Where this file and the tokens disagree, the tokens win and this file is corrected.
-- `apps/web/docs/styling.md` holds the stylelint mechanics: units, which properties must read a token, and how a disable is written.
 
 ## Principles
 

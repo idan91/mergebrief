@@ -2,7 +2,7 @@
 // retypes or tightens breaks the release before it, so it must open with
 // `-- contracts <release>` naming the release whose expand step it finishes.
 // A constraint drop marked `-- widens <name>` and re-added as a CHECK of that
-// name is exempt. Grep-level on purpose; the rule itself lives in AGENTS.md.
+// name is exempt. Grep-level on purpose.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {

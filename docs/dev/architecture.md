@@ -1,6 +1,6 @@
 # Architecture internals
 
-How MergeBrief is built, for contributors: the packages and the edges between them, the job queue, the GitHub integration, the read-path authorization, the stored documents and versioning. Nouns are the glossary's (`CONTEXT.md`). For the self-hoster's view of the same system, read [How MergeBrief works](../architecture.md); per-member invariants live in each app's and package's `AGENTS.md`.
+How MergeBrief is built, for contributors: the packages and the edges between them, the job queue, the GitHub integration, the read-path authorization, the stored documents and versioning. Nouns are the glossary's (`CONTEXT.md`). For the self-hoster's view of the same system, read [How MergeBrief works](../architecture.md); a member with invariants of its own states them in its `AGENTS.md` or its `docs/`.
 
 ## Processes and entry points
 
@@ -213,5 +213,5 @@ compares and warns on Skew.
 | The words (Release, Instance, Image, Expand and Contract step, Breaking release, Skew, Dev build, Version notice)                          | `CONTEXT.md`                                                                   |
 | How an operator learns of a release, upgrades, rolls back, turns the check off                                                            | `docs/self-host/upgrade.md`                                                 |
 | What the CLI prints when versions differ                                                                                                  | `docs/use/cli.md`                                                        |
-| The rules each member holds (anonymous update check, the version header, `instance_version`, the migration lint, the stamp and prune)     | the `AGENTS.md` of `apps/api`, `packages/persistence` (`instance_version` in its `docs/boot.md`), `apps/cli`, `tools/release` |
+| The rules each member holds (anonymous update check, the version header, `instance_version`, the migration lint, the stamp and prune)     | `apps/api/src/update-check`, `apps/api/src/routes/version-header.ts`, `packages/persistence/docs/boot.md` (`instance_version`), `pnpm check:migrations`, `tools/release` |
 | Consumer-visible API changes by version                                                                                                   | `docs/api-changelog.md`                                                        |
