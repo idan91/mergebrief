@@ -33,7 +33,8 @@ export function useDiffFiles({
   const keptDiffExpired = isKeptDiffExpired(diff);
   const data = keptDiffExpired ? undefined : diff.data;
   const read = {
-    data,
+    // The span's own diff only: files kept from an earlier head are no landing.
+    data: diff.isPlaceholderData ? undefined : diff.data,
     error: diff.error,
     isFetching: diff.isFetching,
     errorUpdateCount: diff.errorUpdateCount,
@@ -42,7 +43,7 @@ export function useDiffFiles({
   const filesRef = useRef<HTMLDivElement>(null);
   const unavailableRef = useRef<HTMLParagraphElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
-  // One identity for the page's life: the filter fields key an effect on it.
+  // One identity for the page's life: the rail's ref and the list's are keyed on it.
   const findFailedReadTarget = useCallback(
     () => retryRef.current ?? unavailableRef.current,
     [],

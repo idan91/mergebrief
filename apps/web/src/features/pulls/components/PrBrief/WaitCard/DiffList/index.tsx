@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { DiffTimeoutNotice } from "@web/features/brief";
+import { useMergedRef } from "@web/hooks/useMergedRef";
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
 import { FilesReadStates, type FilesReading } from "../files-reading/types";
+import { useFocusHandOffRef } from "../files-reading/useFocusHandOffRef";
 import { formatFilesTally, readOpen } from "../files-reading/utils";
 import { FileRow } from "./FileRow";
 import { FilesToolbar } from "./FilesToolbar";
@@ -18,6 +20,11 @@ export function DiffList({ reading }: DiffListProps) {
   const { t } = useTranslation();
   const { state, landing, summary, files, tally } = reading;
   const tallyLine = formatFilesTally(t, tally);
+  // A read that fails takes the files away: focus held in them goes to what it left.
+  const handOffRef = useFocusHandOffRef<HTMLDivElement>(
+    reading.findFailedReadTarget,
+  );
+  const filesRef = useMergedRef(reading.filesRef, handOffRef);
 
   let body: ReactNode;
   if (state === FilesReadStates.PENDING) {
@@ -41,13 +48,12 @@ export function DiffList({ reading }: DiffListProps) {
         <div
           className={styles["files"]}
           data-testid="diff-files"
-          ref={reading.filesRef}
+          ref={filesRef}
           tabIndex={-1}
         >
           <FilesToolbar
             allOpen={reading.allOpen}
             filterRef={reading.listFilterRef}
-            findFocusFallback={reading.findFailedReadTarget}
             onChangeQuery={reading.changeQuery}
             onToggleAll={reading.toggleAll}
             query={reading.query}

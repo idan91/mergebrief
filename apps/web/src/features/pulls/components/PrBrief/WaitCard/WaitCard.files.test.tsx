@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -22,6 +23,7 @@ import { WaitCard } from ".";
 
 const SPAN = { base: "base1234", head: "head1234" };
 const PUSHED_SPAN = { base: "base1234", head: "head5678" };
+const SECOND_PUSH_SPAN = { base: "base1234", head: "head9abc" };
 const REPO_ID = "42";
 const PR_NUMBER = 7;
 /** The tree lists a folder's files before a lone file folded into its folder: app.ts, util.ts, docs/apps.md. */
@@ -146,6 +148,10 @@ function readTreeFiles(): string[] {
 
 function getCurrentTreeRow(): HTMLElement {
   return within(getRail()).getByRole("button", { current: true });
+}
+
+function getToggleAll(): HTMLElement {
+  return screen.getByRole("button", { name: /^(Expand|Collapse) all$/ });
 }
 
 function getListedFile(name: RegExp): HTMLElement {
@@ -351,6 +357,123 @@ describe("WaitCard on a push mid-wait", () => {
 
     await screen.findByRole("button", { name: "Try again" });
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it("hands a rail file's focus to the retry when the push times out", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
+    );
+    const view = renderWait();
+    getCurrentTreeRow().focus();
+
+    view.showSpan(PUSHED_SPAN);
+
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(retry);
+    });
+  });
+
+  it("hands a file toggle's focus to the retry when the push times out", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
+    );
+    const view = renderWait();
+    within(getListedFile(/app\.ts/))
+      .getAllByRole("button")[0]
+      ?.focus();
+    expect(document.activeElement).not.toBe(document.body);
+
+    view.showSpan(PUSHED_SPAN);
+
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(retry);
+    });
+  });
+
+  it("hands the fold-all switch's focus to the note when no diff comes", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(answerDiffUnavailable()),
+    );
+    const view = renderWait();
+    getToggleAll().focus();
+
+    view.showSpan(PUSHED_SPAN);
+
+    const note = await screen.findByText("The diff is not viewable right now.");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(note);
+    });
+  });
+
+  it("hands the list's own focus to the retry when the push times out", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
+    );
+    const view = renderWait();
+    screen.getByTestId("diff-files").focus();
+
+    view.showSpan(PUSHED_SPAN);
+
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(retry);
+    });
+  });
+
+  it("waits for a second push's own diff before focus goes to the files", async () => {
+    // The first push's read times out; the second push's stays in flight.
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answerDiffTimeout())
+      .mockImplementation(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    const view = renderWait();
+    view.showSpan(PUSHED_SPAN);
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    retry.focus();
+
+    view.showSpan(SECOND_PUSH_SPAN);
+
+    // The first head's files come back while the second push loads.
+    await waitFor(() => {
+      expect(readListedFiles()).toHaveLength(3);
+    });
+    act(runFrames);
+    expect(document.activeElement).toBe(document.body);
+    expect(screen.queryByText("Diff loaded.")).toBeNull();
+
+    view.landDiff(SECOND_PUSH_SPAN, makeDiff(["src/app.ts", "src/pushed.ts"]));
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByTestId("diff-files"));
+    });
+    act(runFrames);
+    expect(readListedFiles()).toEqual(["app.ts", "pushed.ts"]);
+    expect(screen.getByText("Diff loaded.")).toBeTruthy();
+  });
+
+  it("hands focus on when a second push fails under the kept files", async () => {
+    // The first push's read times out, and so does the second's.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(() => Promise.resolve(answerDiffTimeout())),
+    );
+    const view = renderWait();
+    view.showSpan(PUSHED_SPAN);
+    await screen.findByRole("button", { name: "Try again" });
+    view.showSpan(SECOND_PUSH_SPAN);
+    getListFilter().focus();
+
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(retry);
+    });
   });
 });
 

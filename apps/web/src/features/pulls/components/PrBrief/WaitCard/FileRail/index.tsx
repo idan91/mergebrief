@@ -3,6 +3,7 @@ import { formatDisplayPath } from "brief-core/hidden-chars";
 
 import { useSingleKeyShortcutsOn } from "@web/components/ShortcutsModal/useSingleKeyShortcutsOn";
 import type { FilesReading } from "../files-reading/types";
+import { useFocusHandOffRef } from "../files-reading/useFocusHandOffRef";
 import { formatFilesTally } from "../files-reading/utils";
 import { FileTree } from "../FileTree";
 import { FilterField } from "../FilterField";
@@ -16,24 +17,26 @@ export interface FileRailProps {
 /**
  * The changed files beside the diff: a filter, the files as folders with the
  * one being read marked, and the keys that step through them. Picking a file
- * scrolls the diff to it and leaves focus on the tree.
+ * scrolls the diff to it and leaves focus on the tree. A read that fails
+ * takes the rail away, and focus held in it goes to what the read left.
  */
 export function FileRail({ reading }: FileRailProps) {
   const { t } = useTranslation();
   const singleKeysOn = useSingleKeyShortcutsOn();
   const { root } = reading.summary;
   const tally = formatFilesTally(t, reading.tally);
+  const railRef = useFocusHandOffRef(reading.findFailedReadTarget);
 
   return (
     <nav
       aria-label={t("pulls.wait.files.nav")}
       className={styles["rail"]}
       data-testid="file-rail"
+      ref={railRef}
     >
       <div className={styles["head"]}>
         <FilterField
           fieldRef={reading.railFilterRef}
-          findFocusFallback={reading.findFailedReadTarget}
           onChange={reading.changeQuery}
           value={reading.query}
         />
