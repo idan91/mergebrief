@@ -10,6 +10,7 @@ import {
   type FilesReadFacts,
   type FilesReadState,
   type FilesTally,
+  type KeptDiffFacts,
   type OpenByPath,
 } from "./types";
 
@@ -30,6 +31,15 @@ export function summarizeChangedFiles(
     })),
     opensByDefault: countDiffRows(files) <= OPEN_BY_DEFAULT_ROW_BUDGET,
   };
+}
+
+/**
+ * The last span's diff stands in for a span's first read only. Once that read
+ * has failed, a retry is a fresh load: the old files coming back would say
+ * the new diff had arrived.
+ */
+export function isKeptDiffExpired(read: KeptDiffFacts): boolean {
+  return read.isPlaceholderData && read.errorUpdateCount > 0;
 }
 
 export function selectFilesReadState(facts: FilesReadFacts): FilesReadState {

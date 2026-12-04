@@ -10,6 +10,7 @@ import {
   focusFirstShown,
   formatFilesTally,
   holdsFileRail,
+  isKeptDiffExpired,
   isPageAtEnd,
   readBarBottom,
   readOpen,
@@ -307,5 +308,25 @@ describe("toggleMember", () => {
     toggleMember(members, "app");
 
     expect([...members]).toEqual(["app"]);
+  });
+});
+
+describe("isKeptDiffExpired", () => {
+  it("keeps the last diff while the span's first read is in flight", () => {
+    const read = { isPlaceholderData: true, errorUpdateCount: 0 };
+
+    expect(isKeptDiffExpired(read)).toBe(false);
+  });
+
+  it("drops the last diff once a read of the span has failed", () => {
+    const read = { isPlaceholderData: true, errorUpdateCount: 1 };
+
+    expect(isKeptDiffExpired(read)).toBe(true);
+  });
+
+  it("leaves the span's own diff alone after an earlier failure", () => {
+    const read = { isPlaceholderData: false, errorUpdateCount: 1 };
+
+    expect(isKeptDiffExpired(read)).toBe(false);
   });
 });

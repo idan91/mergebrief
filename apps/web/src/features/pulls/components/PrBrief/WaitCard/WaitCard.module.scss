@@ -9,8 +9,6 @@
     &[data-variant="rail"] {
       grid-template-columns: var(--wait-rail-w) minmax(0, 1fr);
 
-      // A phone held sideways is wider than the portrait breakpoint and
-      // still has no room for a rail.
       @include mixins.for-phone {
         grid-template-columns: minmax(0, 1fr);
       }

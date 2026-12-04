@@ -14,6 +14,7 @@ import { PrStates } from "types";
 import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
 import { I18nProvider } from "../../../../../i18n/I18nProvider";
 import { makeDiff } from "./changed-files/test-utils";
+import { answerDiffTimeout } from "./files-reading/test-utils";
 import { WaitCard } from ".";
 
 const SPAN = { base: "base1234", head: "head1234" };
@@ -252,6 +253,33 @@ describe("WaitCard on a push mid-wait", () => {
 
     await waitFor(() => {
       expect(readTreeFiles()).toEqual(["app.ts", "pushed.ts"]);
+    });
+  });
+
+  it("loads the pushed diff afresh on a retry, the last diff's files gone", async () => {
+    // The pushed span's first read times out; its retry stays in flight.
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answerDiffTimeout())
+      .mockImplementation(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    const view = renderWait();
+    view.showSpan(PUSHED_SPAN);
+    const retry = await screen.findByRole("button", { name: "Try again" });
+
+    fireEvent.click(retry);
+
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    });
+    expect(readListedFiles()).toEqual([]);
+    expect(screen.getByText("Loading the diff…")).toBeTruthy();
+    expect(screen.queryByText("Diff loaded.")).toBeNull();
+
+    view.landDiff(PUSHED_SPAN, makeDiff(["src/app.ts", "src/pushed.ts"]));
+
+    await waitFor(() => {
+      expect(readListedFiles()).toEqual(["app.ts", "pushed.ts"]);
     });
   });
 });

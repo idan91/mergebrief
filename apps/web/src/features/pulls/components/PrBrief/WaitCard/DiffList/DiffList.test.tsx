@@ -15,6 +15,10 @@ import { intersectionObservers } from "@web/test/setup";
 import { ChunkTokenStatuses, TokenizeModes } from "@web/utils/diffTokens/types";
 import { makeDiff, makeFileDiff } from "../changed-files/test-utils";
 import { OPEN_BY_DEFAULT_ROW_BUDGET } from "../files-reading/consts";
+import {
+  answerDiffTimeout,
+  answerDiffUnavailable,
+} from "../files-reading/test-utils";
 import { COLOUR_MARGIN_PX } from "./consts";
 import { SpanDiffList } from "./test-utils";
 
@@ -430,29 +434,9 @@ describe("DiffList on a diff GitHub did not render in time", () => {
     fetchMock.mockReset();
   });
 
-  function answerTimeout(): Response {
-    return new Response(
-      JSON.stringify({
-        error: "github did not render the diff in time",
-        code: "diff-fetch-timeout",
-      }),
-      { status: 504, headers: { "content-type": "application/json" } },
-    );
-  }
-
-  function answerUnavailable(): Response {
-    return new Response(
-      JSON.stringify({
-        error: "github unavailable",
-        code: "github-unavailable",
-      }),
-      { status: 502, headers: { "content-type": "application/json" } },
-    );
-  }
-
   it("says GitHub was slow and loads the diff on retry", async () => {
     fetchMock
-      .mockResolvedValueOnce(answerTimeout())
+      .mockResolvedValueOnce(answerDiffTimeout())
       .mockResolvedValueOnce(new Response(makeDiff(["src/a.ts"])));
     renderList(undefined);
 
@@ -473,8 +457,8 @@ describe("DiffList on a diff GitHub did not render in time", () => {
 
   it("keeps focus on the button when the retry times out again", async () => {
     fetchMock
-      .mockResolvedValueOnce(answerTimeout())
-      .mockResolvedValueOnce(answerTimeout());
+      .mockResolvedValueOnce(answerDiffTimeout())
+      .mockResolvedValueOnce(answerDiffTimeout());
     renderList(undefined);
     const button = await screen.findByRole("button", { name: "Try again" });
     button.focus();
@@ -491,8 +475,8 @@ describe("DiffList on a diff GitHub did not render in time", () => {
 
   it("moves focus to the note when the retry fails otherwise", async () => {
     fetchMock
-      .mockResolvedValueOnce(answerTimeout())
-      .mockResolvedValueOnce(answerUnavailable());
+      .mockResolvedValueOnce(answerDiffTimeout())
+      .mockResolvedValueOnce(answerDiffUnavailable());
     renderList(undefined);
     const button = await screen.findByRole("button", { name: "Try again" });
     button.focus();

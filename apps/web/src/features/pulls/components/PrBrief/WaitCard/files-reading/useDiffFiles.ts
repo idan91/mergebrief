@@ -7,7 +7,11 @@ import { deriveChangedFiles } from "../changed-files";
 import { buildFileTree } from "../changed-files/tree";
 import type { ChangedFile } from "../changed-files/types";
 import type { DiffFiles, DiffFilesInput } from "./types";
-import { selectFilesReadState, summarizeChangedFiles } from "./utils";
+import {
+  isKeptDiffExpired,
+  selectFilesReadState,
+  summarizeChangedFiles,
+} from "./utils";
 
 const NO_FILES: readonly ChangedFile[] = [];
 
@@ -26,16 +30,25 @@ export function useDiffFiles({
     // new one lands, so the rail, the list and the reader's focus all hold.
     placeholderData: keepPreviousData,
   });
+  const keptDiffExpired = isKeptDiffExpired(diff);
+  const data = keptDiffExpired ? undefined : diff.data;
+  const read = {
+    data,
+    error: diff.error,
+    isFetching: diff.isFetching,
+    errorUpdateCount: diff.errorUpdateCount,
+    refetch: () => diff.refetch(),
+  };
   const filesRef = useRef<HTMLDivElement>(null);
   const unavailableRef = useRef<HTMLParagraphElement>(null);
   const landing = useDiffRetryLanding(
-    diff,
+    read,
     () => filesRef.current ?? unavailableRef.current,
   );
   // Parsed once per diff: the wait page re-renders on every status poll.
   const allFiles = useMemo(
-    () => (diff.data === undefined ? NO_FILES : deriveChangedFiles(diff.data)),
-    [diff.data],
+    () => (data === undefined ? NO_FILES : deriveChangedFiles(data)),
+    [data],
   );
   const summary = useMemo(() => summarizeChangedFiles(allFiles), [allFiles]);
   const allTree = useMemo(
@@ -44,7 +57,7 @@ export function useDiffFiles({
   );
   const state = selectFilesReadState({
     hasSpan: span !== undefined,
-    isPending: diff.isPending,
+    isPending: diff.isPending || keptDiffExpired,
     canRetry: landing.retry !== undefined,
     isError: diff.isError,
     fileCount: allFiles.length,

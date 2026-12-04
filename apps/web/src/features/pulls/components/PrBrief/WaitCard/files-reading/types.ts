@@ -45,6 +45,14 @@ export interface FilesReadFacts {
   readonly fileCount: number;
 }
 
+/** What a span's read says about the diff it shows in place of its own. */
+export interface KeptDiffFacts {
+  /** The diff shown is the last span's, held while this span's loads. */
+  readonly isPlaceholderData: boolean;
+  /** Reads of this span that failed. */
+  readonly errorUpdateCount: number;
+}
+
 /** How many files the filter leaves, of how many the PR changes. */
 export interface FilesTally {
   readonly shown: number;
