@@ -307,7 +307,7 @@ const CASES: readonly FixtureCase[] = [
     rule: "no-log-err-field",
     bad: "bad.ts",
     good: "good.ts",
-    lines: [4, 5, 7, 8],
+    lines: [4, 6, 8, 9],
   },
   {
     rule: "support-file-name",
