@@ -12,6 +12,7 @@ The unit is the operation module: it takes the database handle or a narrow deps 
 Until a domain converts, and wherever it still earns the pair, the rules below hold. Every catalog domain is a folder with a closed role set at root: `index.ts`, `handler.ts`, `controller.ts`, `schemas.ts`, `utils.ts`, `consts.ts`, `types.ts` and `logic/`.
 
 - `handler.ts` exports a named `createXxxHandlers(deps)` factory returning the domain's handlers object. Members parse and validate (Zod), call the controller, judge posture, and throw `ApiError` subclasses; success is a plain `c.json(...)`. The handler derives the tenant and passes `tenant: TenantRepository` down. A handler never calls the controller inside the response expression; the result lands in a named const first.
+- `controller.ts` exports a single named `xxxController` object; op functions module-private, 1:1 with handlers. `log: Logger` rides its deps.
 - `logic/`: domain business logic; never at root, never in `utils.ts`.
 
 A handler or controller body is orchestration only (~40 lines); computed logic extracts to a named, unit-testable function in `logic/`. Sibling routes sharing a path segment mount under one prefix in one routes file.

@@ -11,7 +11,7 @@
 
 `data-testid` for test selection; `data-*` attributes for styling, most often `data-state` and `data-variant`, else one named for its axis (`data-size`, `data-selected`). CSS targets attributes, not toggled classes. Extracted components adopt both at birth.
 
-A behavioral third category (an attribute runtime code queries for) needs an exported constant and its own doc comment, never a bare literal, never doubling as a test or styling hook. Fifteen follow that, among them:
+A behavioral third category (an attribute runtime code queries for) needs an exported constant and its own doc comment, never a bare literal, never doubling as a test or styling hook. For example:
 
 - `UnderRow` writes `data-conversation-thread`, read through `CONVERSATION_THREAD_ATTRIBUTE` in `BriefView/scroll-to-target/consts.ts`.
 - `ThreadRowView` writes `data-conversation-section-thread`, read through `SECTION_THREAD_ATTRIBUTE` in `ConversationSection/hooks/useThreadLanding.ts`.
