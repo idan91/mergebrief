@@ -66,8 +66,12 @@ export function useDiffViewChoice({
     search,
     clearDiffParam,
   });
-  // Measured under either view, so a switch already knows whether two sides fit.
-  const { attachWrapper, wideEnough } = useSplitWidth(true);
+  // Measured under either view, so a switch already knows whether two sides
+  // fit, and as the list attaches, so no switch or key hint shows for a frame
+  // on a list too narrow for it.
+  const { attachWrapper, wideEnough } = useSplitWidth(true, {
+    measuresOnAttach: true,
+  });
   const [viewNotice, setViewNotice] = useState<DiffView>();
   const anchorRef = useRef<ViewAnchor>(undefined);
   const viewTarget = flipDiffView(chosen);

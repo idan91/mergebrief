@@ -108,6 +108,9 @@ function stubListWidth(width: number): void {
           configurable: true,
           value: width,
         });
+        vi.spyOn(target, "getBoundingClientRect").mockReturnValue(
+          DOMRect.fromRect({ width }),
+        );
         this.#report([], this);
       }
 
@@ -342,6 +345,15 @@ describe("WaitCard diff view on a narrow list", () => {
     runFrames();
 
     expect(readFileView(/app\.ts/)).toBe(DiffViews.UNIFIED);
+  });
+
+  it("names no view key and draws no switch before the first frame", () => {
+    stubListWidth(NARROW_LIST_PX);
+    renderWait();
+
+    const hints = screen.getByTestId("file-key-hints");
+    expect(within(hints).queryByText(VIEW_KEY)).toBeNull();
+    expect(screen.queryByTestId("wait-diff-view")).toBeNull();
   });
 
   it("draws no switch where two sides have no room", () => {
