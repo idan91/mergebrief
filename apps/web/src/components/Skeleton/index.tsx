@@ -18,8 +18,9 @@ export interface SkeletonProps extends ComponentPropsWithoutRef<"div"> {
  * The shapes of content that has not landed, laid out by its caller where the
  * real content will sit. A soft band sweeps across the whole block: the
  * shapes are drawn a second time inside it, on a layer marked
- * `data-layer="shine"`, where a shape takes stronger ink and a caller's own
- * fills and edges go clear. Every skeleton on the page sweeps in step.
+ * `data-layer="shine"`, where a shape takes stronger ink. A caller that draws
+ * its own fills or edges clears them on that layer itself. Every skeleton on
+ * the page sweeps in step.
  */
 function SkeletonRoot({
   children,
