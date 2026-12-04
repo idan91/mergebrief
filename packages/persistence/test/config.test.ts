@@ -112,7 +112,9 @@ describe("config: loadConfig", () => {
 // one variable. File wins over the plain variable (with a
 // warning through the injected sink); content is trimmed; an unreadable
 // file is a clear boot error.
-const fileEnv = (path: string) => ({ DATABASE_URL_FILE: path });
+function fileEnv(path: string) {
+  return { DATABASE_URL_FILE: path };
+}
 
 describe("config: DATABASE_URL_FILE", () => {
   it("trims CRLF and surrounding whitespace from the file content", () => {

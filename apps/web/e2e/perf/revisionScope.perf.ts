@@ -15,10 +15,11 @@ import { report } from "./report";
 const SAMPLES = 5;
 
 /** Rev-specific group heading: the fixture stamps (r1)/(r2) into titles. */
-const groupHeading = (page: Page, revTag: string) =>
-  page.getByRole("heading", {
+function groupHeading(page: Page, revTag: string) {
+  return page.getByRole("heading", {
     name: `Group 1: rework synthetic subsystem area-1 (${revTag})`,
   });
+}
 
 async function settleOnRevision(page: Page, revTag: string): Promise<void> {
   await expect(groupHeading(page, revTag)).toBeVisible({ timeout: 30_000 });

@@ -94,18 +94,23 @@ function renderModal(
 }
 
 /** A live blocked rule for tests: comment-only content gate, empty = blocked. */
-const blockedWhenEmpty = (comment: string) =>
-  comment.trim() === "" ? "A comment-only review needs content." : undefined;
+function blockedWhenEmpty(comment: string) {
+  return comment.trim() === ""
+    ? "A comment-only review needs content."
+    : undefined;
+}
 
-const submitButton = () =>
-  screen.getByRole("button", { name: /^submit review$/i });
+function submitButton() {
+  return screen.getByRole("button", { name: /^submit review$/i });
+}
 function getBlockedReason() {
   return screen.getByText("A comment-only review needs content.");
 }
-const ackCheckbox = () =>
-  screen.getByRole("checkbox", {
+function ackCheckbox() {
+  return screen.getByRole("checkbox", {
     name: /submit against the reviewed revision anyway/i,
   });
+}
 
 describe("SubmitModal views", () => {
   it("defaults to the verdict view: picker, comment field, submit", () => {

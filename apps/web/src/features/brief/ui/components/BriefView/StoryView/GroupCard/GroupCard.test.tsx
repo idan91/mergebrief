@@ -38,7 +38,9 @@ import { makeReviewPosture } from "../../../../utils/review-posture";
 
 const model = buildBriefViewModel(briefFixture);
 
-const ok = () => Promise.resolve({ ok: true as const, value: undefined });
+function ok() {
+  return Promise.resolve({ ok: true as const, value: undefined });
+}
 
 function writesSpy(): SessionWrites {
   return {

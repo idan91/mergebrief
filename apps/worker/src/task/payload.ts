@@ -38,8 +38,9 @@ export type ParsedGeneratePayload =
   | TenantGeneratePayload
   | OwnerGeneratePayload;
 
-const buildNumericStringSchema = (label: string) =>
-  z.string().regex(/^\d+$/, `${label} must be a numeric string`);
+function buildNumericStringSchema(label: string) {
+  return z.string().regex(/^\d+$/, `${label} must be a numeric string`);
+}
 
 /** Shape check only; branding happens below via the persistence guards. */
 const RawPayloadSchema = z.union([

@@ -21,7 +21,9 @@ import { UnderRow } from "../UnderRow";
 import { placementForAnchor, placementForThread } from "../utils";
 
 // Row-level threads already sit AT their line, so the detail's jump is hidden.
-const noJump = () => undefined;
+function noJump() {
+  return undefined;
+}
 
 export interface UnderRowsProps {
   view: DiffRowView;

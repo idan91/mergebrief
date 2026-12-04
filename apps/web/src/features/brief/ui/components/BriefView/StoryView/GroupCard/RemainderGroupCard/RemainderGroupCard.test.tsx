@@ -80,7 +80,9 @@ const carrierOnlyModel = buildBriefViewModel({
 
 const attributedModel = buildBriefViewModel(briefFixture);
 
-const ok = () => Promise.resolve({ ok: true as const, value: undefined });
+function ok() {
+  return Promise.resolve({ ok: true as const, value: undefined });
+}
 
 function stubWrites(): SessionWrites {
   return {

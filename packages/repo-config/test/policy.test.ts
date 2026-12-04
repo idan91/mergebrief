@@ -14,7 +14,9 @@ function validate(content: string) {
   return validateRepoConfig({ policy: policyFile(content) });
 }
 
-const policyOutcome = (content: string) => validate(content).outcomes[2];
+function policyOutcome(content: string) {
+  return validate(content).outcomes[2];
+}
 
 describe("policy.yaml shape and caps", () => {
   it("applies a valid policy and exposes surviving attributes", () => {
