@@ -20,7 +20,6 @@ const SHEETS = {
   toolbar: "./DiffList/FilesToolbar/FilesToolbar.module.scss",
   filter: "./FilterField/FilterField.module.scss",
   rail: "./FileRail/FileRail.module.scss",
-  listSkeleton: "./DiffList/ListSkeleton/ListSkeleton.module.scss",
 } as const;
 
 function readSheet(path: string): string {
@@ -52,25 +51,6 @@ function readArrival(path: string): string | undefined {
   const rules = readRules(path);
   return readDeclarations(rules, ".files[data-state=arrived]").get("animation");
 }
-
-describe("the wait page's loading shapes", () => {
-  it("clears the list's own fills and edges where the shine draws it again", () => {
-    const rules = readRules(SHEETS.listSkeleton);
-
-    expect(
-      readDeclarations(
-        rules,
-        "[data-layer=shine] .list, [data-layer=shine] .lines",
-      ).get("background"),
-    ).toBe("none");
-    expect(
-      readDeclarations(
-        rules,
-        "[data-layer=shine] .list, [data-layer=shine] .row, [data-layer=shine] .file + .file",
-      ).get("border-color"),
-    ).toBe("transparent");
-  });
-});
 
 describe("the wait page's arriving files", () => {
   it("eases the list and the rail in over the entrance time", () => {

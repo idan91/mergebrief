@@ -40,4 +40,18 @@ describe("ListSkeleton stylesheet", () => {
     );
     expect(lineRules).toHaveLength(1);
   });
+
+  it("clears its own fills and edges where the shine draws it again", () => {
+    const fills = readDeclarations(
+      rules,
+      "[data-layer=shine] .list, [data-layer=shine] .lines",
+    );
+    const edges = readDeclarations(
+      rules,
+      "[data-layer=shine] .list, [data-layer=shine] .row, [data-layer=shine] .file + .file",
+    );
+
+    expect(fills.get("background")).toBe("none");
+    expect(edges.get("border-color")).toBe("transparent");
+  });
 });

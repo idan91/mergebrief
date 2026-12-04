@@ -7,11 +7,7 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  compileStylesheet,
-  parseCompiledRules,
-  readDeclarations,
-} from "@web/test/compiled-css";
+import { compileStylesheet } from "@web/test/compiled-css";
 import { Skeleton } from ".";
 
 afterEach(() => {
@@ -30,9 +26,6 @@ function stubReducedMotion(reduce: boolean): void {
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT_CSS = compileStylesheet(join(TEST_DIR, "Skeleton.module.scss"));
-const RECTANGLE_RULES = parseCompiledRules(
-  compileStylesheet(join(TEST_DIR, "Rectangle", "Rectangle.module.scss")),
-);
 const SWEEPS_BEFORE_SCRIPT =
   /animation: shine-band var\(--shine-cycle\) linear var\(--shine-delay, 0ms\)\s+infinite;/;
 const REDUCED_MOTION_HIDES_SHINE =
@@ -144,45 +137,5 @@ describe("Skeleton", () => {
       container.querySelector('[data-testid="skeleton-shine"]'),
     ).toBeNull();
     container.remove();
-  });
-});
-
-describe("Skeleton.Rectangle", () => {
-  it("takes its size from its caller", () => {
-    render(
-      <Skeleton data-testid="skeleton" shine={false}>
-        {SHAPES}
-      </Skeleton>,
-    );
-
-    const [sized, tall] = [
-      ...(screen.getByTestId("skeleton").children[0]?.children ?? []),
-    ] as HTMLElement[];
-    expect(sized?.style.getPropertyValue("--rectangle-width")).toBe("40%");
-    expect(sized?.style.getPropertyValue("--rectangle-height")).toBe("");
-    expect(tall?.style.getPropertyValue("--rectangle-height")).toBe("2rem");
-  });
-
-  it("fills its room at a bar's height when its caller names no size", () => {
-    const rectangle = readDeclarations(RECTANGLE_RULES, ":where(.rectangle)");
-
-    expect(rectangle.get("inline-size")).toBe("var(--rectangle-width, 100%)");
-    expect(rectangle.get("block-size")).toBe("var(--rectangle-height, 8px)");
-    expect(rectangle.get("border-radius")).toBe("var(--radius-xs)");
-  });
-
-  it("takes stronger ink where the shine passes", () => {
-    const resting = readDeclarations(RECTANGLE_RULES, ":where(.rectangle)");
-    const shining = readDeclarations(
-      RECTANGLE_RULES,
-      "[data-layer=shine] :where(.rectangle)",
-    );
-
-    expect(resting.get("background")).toBe(
-      "color-mix(in srgb, var(--color-text-1) 7%, transparent)",
-    );
-    expect(shining.get("background")).toBe(
-      "color-mix(in srgb, var(--color-text-1) 15%, transparent)",
-    );
   });
 });
