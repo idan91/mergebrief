@@ -1,8 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAnnouncer } from "@web/hooks/useAnnouncer";
-import type { DiffQueryState, DiffRetryLanding } from "./types";
+import type { DiffQueryState, DiffRetryLandingWithRelease } from "./types";
 import { isFocusLost, isRetryFailed, readDiffFetchRetry } from "./utils";
 
 /**
@@ -10,11 +10,12 @@ import { isFocusLost, isRetryFailed, readDiffFetchRetry } from "./utils";
  * and the read then settles, on the body or on an error it offers no retry
  * for, focus moves to `findTarget`'s element and the status line says which.
  * A retry that times out again keeps the notice, so focus stays on its button.
+ * A surface with something else a new read removes calls `releaseFocus` for it.
  */
 export function useDiffRetryLanding(
   query: DiffQueryState,
   findTarget: () => HTMLElement | null,
-): DiffRetryLanding {
+): DiffRetryLandingWithRelease {
   const { t } = useTranslation();
   const { text, announce } = useAnnouncer();
   const focusReleased = useRef(false);
@@ -25,9 +26,11 @@ export function useDiffRetryLanding(
     findTargetRef.current = findTarget;
   });
 
-  const retry = readDiffFetchRetry(query, () => {
+  // One identity for the surface's life: a ref callback is keyed on it.
+  const releaseFocus = useCallback(() => {
     focusReleased.current = true;
-  });
+  }, []);
+  const retry = readDiffFetchRetry(query, releaseFocus);
   const failed = isRetryFailed(query, retry);
 
   useEffect(() => {
@@ -44,5 +47,5 @@ export function useDiffRetryLanding(
     );
   }, [announce, failed, landed, t]);
 
-  return { retry, announcement: text };
+  return { retry, releaseFocus, announcement: text };
 }

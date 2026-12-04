@@ -16,6 +16,12 @@ export interface DiffRetryLanding {
   readonly announcement: string;
 }
 
+/** A landing, and the way to tell it focus left with something other than the notice. */
+export interface DiffRetryLandingWithRelease extends DiffRetryLanding {
+  /** For anything else the surface loses to a new read while it holds focus. */
+  readonly releaseFocus: () => void;
+}
+
 /** The part of a diff query's state the notice reads. */
 export interface DiffQueryState {
   readonly data: unknown;

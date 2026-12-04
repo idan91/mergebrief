@@ -458,6 +458,36 @@ describe("WaitCard on a push mid-wait", () => {
     expect(screen.getByText("Diff loaded.")).toBeTruthy();
   });
 
+  it("returns focus to the files when a push after an unviewable diff lands", async () => {
+    // The first push's diff will not load; the second push's stays in flight.
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answerDiffUnavailable())
+      .mockImplementation(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    const view = renderWait();
+    view.showSpan(PUSHED_SPAN);
+    const note = await screen.findByText("The diff is not viewable right now.");
+    note.focus();
+
+    view.showSpan(SECOND_PUSH_SPAN);
+
+    await waitFor(() => {
+      expect(readListedFiles()).toHaveLength(3);
+    });
+    act(runFrames);
+    expect(document.activeElement).toBe(document.body);
+    expect(screen.queryByText("Diff loaded.")).toBeNull();
+
+    view.landDiff(SECOND_PUSH_SPAN, makeDiff(["src/app.ts", "src/pushed.ts"]));
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByTestId("diff-files"));
+    });
+    act(runFrames);
+    expect(screen.getByText("Diff loaded.")).toBeTruthy();
+  });
+
   it("hands focus on when a second push fails under the kept files", async () => {
     // The first push's read times out, and so does the second's.
     vi.stubGlobal(

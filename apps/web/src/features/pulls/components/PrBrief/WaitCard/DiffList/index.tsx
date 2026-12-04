@@ -6,6 +6,7 @@ import { useMergedRef } from "@web/hooks/useMergedRef";
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
 import { FilesReadStates, type FilesReading } from "../files-reading/types";
 import { useFocusHandOffRef } from "../files-reading/useFocusHandOffRef";
+import { useFocusReleaseRef } from "../files-reading/useFocusReleaseRef";
 import { formatFilesTally, readOpen } from "../files-reading/utils";
 import { FileRow } from "./FileRow";
 import { FilesToolbar } from "./FilesToolbar";
@@ -25,6 +26,11 @@ export function DiffList({ reading }: DiffListProps) {
     reading.findFailedReadTarget,
   );
   const filesRef = useMergedRef(reading.filesRef, handOffRef);
+  // A further push takes the note away: focus held on it goes to the diff that lands.
+  const releaseRef = useFocusReleaseRef<HTMLParagraphElement>(
+    landing.releaseFocus,
+  );
+  const noteRef = useMergedRef(reading.unavailableRef, releaseRef);
 
   let body: ReactNode;
   if (state === FilesReadStates.PENDING) {
@@ -35,7 +41,7 @@ export function DiffList({ reading }: DiffListProps) {
     );
   } else if (state === FilesReadStates.UNAVAILABLE) {
     body = (
-      <p className={styles["note"]} ref={reading.unavailableRef} tabIndex={-1}>
+      <p className={styles["note"]} ref={noteRef} tabIndex={-1}>
         {t("pulls.wait.diffUnavailable")}
       </p>
     );
