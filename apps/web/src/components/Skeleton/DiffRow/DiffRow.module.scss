@@ -35,6 +35,10 @@ $split-number: functions.to-rem(42px);
     display: grid;
     block-size: calc(var(--diff-line-box) * var(--skeleton-span));
 
+    // The diff's own type: the columns and the bars measure in its characters.
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+
     &[data-view="unified"] {
       grid-template-columns:
         var(--skeleton-number-width) var(--skeleton-number-width)

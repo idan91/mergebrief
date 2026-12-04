@@ -89,6 +89,13 @@ describe("DiffRow", () => {
     );
   });
 
+  it("sets the diff's own type, so a column is a character", () => {
+    const code = readDeclarations(rules, ".code");
+
+    expect(code.get("font-family")).toBe("var(--font-mono)");
+    expect(code.get("font-size")).toBe("var(--font-size-2)");
+  });
+
   it("hatches an empty side as softly as the split table does", () => {
     const table = readHatchStrength(
       "../../DiffRows/SplitRows/SplitRows.module.scss",

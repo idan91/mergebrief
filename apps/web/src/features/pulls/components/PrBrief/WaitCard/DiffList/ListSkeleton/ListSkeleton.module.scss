@@ -62,12 +62,8 @@
     }
   }
 
-  // The type `Skeleton.DiffRow` measures its columns in.
   .lines {
     background: var(--color-well);
-    font-family: var(--font-mono);
-    font-size: var(--font-size-2);
-    line-height: var(--line-height-reading);
   }
 
   [data-layer="shine"] {

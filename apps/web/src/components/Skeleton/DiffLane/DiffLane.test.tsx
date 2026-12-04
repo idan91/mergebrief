@@ -40,6 +40,12 @@ describe("DiffLane", () => {
     expect(lane?.getAttribute("data-variant")).toBe("expand");
   });
 
+  it("measures the header's width in the code's own type", () => {
+    expect(readDeclarations(rules, ".lane").get("font-family")).toBe(
+      "var(--font-mono)",
+    );
+  });
+
   it("starts the header at the cell's padding where no arrow is drawn", () => {
     const arrow = readDeclarations(rules, '.lane[data-arrows="0"]::before');
     const header = readDeclarations(rules, '.lane[data-arrows="0"]::after');
