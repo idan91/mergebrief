@@ -26,11 +26,11 @@ type ContextBase<K extends string> = K extends `${infer Base}_inline`
   ? Base
   : K;
 
-type DottedLeaves<T, Prefix extends string = ""> = {
-  [K in keyof T & string]: T[K] extends string
+type DottedLeaves<Tree, Prefix extends string = ""> = {
+  [K in keyof Tree & string]: Tree[K] extends string
     ? `${Prefix}${ContextBase<PluralBase<K>>}`
-    : DottedLeaves<T[K], `${Prefix}${K}.`>;
-}[keyof T & string];
+    : DottedLeaves<Tree[K], `${Prefix}${K}.`>;
+}[keyof Tree & string];
 
 /** Every catalog key, dotted, plural and context suffixes collapsed to their base key. */
 export type TranslationKey = DottedLeaves<typeof en>;
