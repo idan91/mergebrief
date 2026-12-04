@@ -99,10 +99,12 @@ function getRailFilter(): HTMLInputElement {
   return within(getRail()).getByRole("searchbox", { name: FILTER_NAME });
 }
 
-function getListFilter(): HTMLInputElement {
-  return within(screen.getByTestId("diff-files")).getByRole("searchbox", {
-    name: FILTER_NAME,
-  });
+/** The filter the list carries where no rail is drawn. */
+function getListFilter(): HTMLInputElement | undefined {
+  const railFilter = getRailFilter();
+  return screen
+    .getAllByRole<HTMLInputElement>("searchbox", { name: FILTER_NAME })
+    .find((filter) => filter !== railFilter);
 }
 
 function typeFilter(text: string): void {
@@ -274,6 +276,31 @@ describe("WaitCard while its diff loads", () => {
     expect(loading.readOnly).toBe(false);
   });
 
+  it("hands focus from the list's loading filter to the one that lands", async () => {
+    const view = renderWait(null);
+    const loading = getListFilter();
+    loading?.focus();
+
+    view.landDiff(WAIT_SPAN, DIFF);
+    await screen.findByTestId("diff-files");
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(getListFilter());
+    });
+    expect(getListFilter()).not.toBe(loading);
+    expect(getListFilter()?.readOnly).toBe(false);
+  });
+
+  it("leaves focus on the page when no loading filter held it", async () => {
+    const view = renderWait(null);
+
+    view.landDiff(WAIT_SPAN, DIFF);
+    await screen.findByTestId("diff-files");
+    await Promise.resolve();
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("eases in files whose page first named no span", async () => {
     const client = makeWaitClient();
     const view = render(makeWaitPageOn(client, undefined));
@@ -408,7 +435,7 @@ describe("WaitCard on a push mid-wait", () => {
       vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
     );
     const view = renderWait();
-    getListFilter().focus();
+    getListFilter()?.focus();
 
     view.showSpan(PUSHED_SPAN);
 
@@ -586,7 +613,7 @@ describe("WaitCard on a push mid-wait", () => {
     view.showSpan(PUSHED_SPAN);
     await screen.findByRole("button", { name: "Try again" });
     view.showSpan(SECOND_PUSH_SPAN);
-    getListFilter().focus();
+    getListFilter()?.focus();
 
     const retry = await screen.findByRole("button", { name: "Try again" });
     await waitFor(() => {

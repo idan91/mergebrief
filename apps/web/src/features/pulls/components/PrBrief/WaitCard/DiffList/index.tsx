@@ -24,9 +24,10 @@ export function DiffList({ reading }: DiffListProps) {
   const { t } = useTranslation();
   const { state, landing, summary, files, tally } = reading;
   const tallyLine = formatFilesTally(t, tally);
-  // A read that fails takes the files away: focus held in them goes to what it left.
+  // A read that lands or fails replaces the list: focus held in it goes to the
+  // filter that lands, else to what the failed read left.
   const handOffRef = useFocusHandOffRef<HTMLDivElement>(
-    reading.findFailedReadTarget,
+    reading.findListFocusTarget,
   );
   const filesRef = useMergedRef(reading.filesRef, handOffRef);
   // A further push takes the note away: focus held on it goes to the diff that lands.
@@ -42,7 +43,7 @@ export function DiffList({ reading }: DiffListProps) {
   let body: ReactNode;
   if (state === FilesReadStates.PENDING) {
     body = (
-      <div className={styles["files"]}>
+      <div className={styles["files"]} ref={handOffRef}>
         <div className={styles["filter"]}>
           <FilterField
             disabled

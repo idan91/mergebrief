@@ -207,6 +207,8 @@ export interface FilesReading extends DiffViewChoice {
   readonly retryRef: RefObject<HTMLButtonElement | null>;
   /** What a failed read offers focus: its retry, else the note that it will not come. */
   readonly findFailedReadTarget: () => HTMLElement | null;
+  /** What takes focus held in a list the read replaces: the filter that lands with the diff, else what a failed read offers. */
+  readonly findListFocusTarget: () => HTMLElement | null;
   /** The rail's filter field, drawn above the mobile breakpoint. */
   readonly railFilterRef: RefObject<HTMLInputElement | null>;
   /** The list's filter field, drawn at the mobile breakpoint and under. */
