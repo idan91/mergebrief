@@ -72,17 +72,7 @@
     @include mixins.forced-current;
   }
 
-  // The Brief sidebar's mark for the current row: an edge, so the fill is
-  // never the state's only sign.
   .row[aria-current="true"]::before {
-    position: absolute;
-    inset-block: var(--space-2);
-    inset-inline-start: 0;
-    inline-size: 3px;
-    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-    background: var(--color-text-1);
-    content: "";
-
-    @include mixins.forced-fill(Highlight);
+    @include mixins.current-edge(var(--space-2));
   }
 }

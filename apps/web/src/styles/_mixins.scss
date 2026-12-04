@@ -132,6 +132,20 @@
   }
 }
 
+// The current row's mark in a list of rows: an edge, so the fill is never
+// the state's only sign. Goes on the row's `::before`; the row is positioned.
+@mixin current-edge($inset-block) {
+  position: absolute;
+  inset-block: $inset-block;
+  inset-inline-start: 0;
+  inline-size: 3px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-text-1);
+  content: "";
+
+  @include forced-fill(Highlight);
+}
+
 @mixin user-select($value) {
   /* stylelint-disable-next-line property-no-vendor-prefix -- Safari reads only the prefixed user-select, and the build has no autoprefixer */
   -webkit-user-select: $value;
