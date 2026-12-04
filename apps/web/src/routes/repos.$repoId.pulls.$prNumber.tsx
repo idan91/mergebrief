@@ -17,8 +17,7 @@ import { appI18n } from "../i18n/I18nProvider";
 import { buildSignInHref } from "@web/data/sign-in";
 import { useBriefAddress } from "@web/features/brief";
 import {
-  prefetchBriefLayout,
-  prefetchSession,
+  prefetchSupportingReads,
   prefetchSpanDiff,
   readDiffPreloadPath,
   resolveDbTimeline,
@@ -230,8 +229,11 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
             buildPrMetaQueryOptions(repoId, prNumber),
           ),
           briefRead,
-          prefetchSession(context.queryClient, repoId, prNumber, explicit),
-          prefetchBriefLayout(context.queryClient, repoId, prNumber, explicit),
+          prefetchSupportingReads(context.queryClient, {
+            repoId,
+            prNumber,
+            span: explicit,
+          }),
         ]);
         if (metaResult.status === "rejected") {
           return await mapLoaderError(metaResult.reason, location.href);
@@ -282,13 +284,11 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
         });
         await Promise.all([
           briefRead,
-          prefetchSession(context.queryClient, repoId, prNumber, state.span),
-          prefetchBriefLayout(
-            context.queryClient,
+          prefetchSupportingReads(context.queryClient, {
             repoId,
             prNumber,
-            state.span,
-          ),
+            span: state.span,
+          }),
         ]);
         return buildLoaderData(meta, repoId, state.span);
       }

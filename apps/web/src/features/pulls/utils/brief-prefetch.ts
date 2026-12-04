@@ -16,7 +16,7 @@ const PREFETCHED_SESSION_FRESH_MS = 30_000;
  */
 export const SUPPORTING_READS_CAP_MS = 2_000;
 
-export function prefetchSession(
+function prefetchSession(
   queryClient: QueryClient,
   repoId: string,
   prNumber: number,
@@ -37,7 +37,7 @@ export function prefetchSession(
  * reserve the same heights on first paint; a brief without them resolves
  * with no body and never fails the loader.
  */
-export function prefetchBriefLayout(
+function prefetchBriefLayout(
   queryClient: QueryClient,
   repoId: string,
   prNumber: number,
@@ -54,6 +54,20 @@ export interface BriefReadsTarget {
   span: Span;
 }
 
+/**
+ * Starts the reads a Brief shows beside its brief: its session and its stored
+ * card sizes. Never rejects, and the Brief renders without either.
+ */
+export async function prefetchSupportingReads(
+  queryClient: QueryClient,
+  { repoId, prNumber, span }: BriefReadsTarget,
+): Promise<void> {
+  await Promise.all([
+    prefetchSession(queryClient, repoId, prNumber, span),
+    prefetchBriefLayout(queryClient, repoId, prNumber, span),
+  ]);
+}
+
 /** Settles when `reads` do, or after `capMs` if they have not by then. */
 async function settleWithin(
   reads: Promise<unknown>,
@@ -68,23 +82,23 @@ async function settleWithin(
 }
 
 /**
- * Starts the reads a Brief's first paint shows (the brief, its session and
- * its stored card sizes). Settles once the brief has landed or failed and the
- * other two have too, or have run past `SUPPORTING_READS_CAP_MS`. Never
- * rejects: the Brief renders each failure its own way.
+ * Starts the reads a Brief's first paint shows (the brief and its supporting
+ * reads). Settles once the brief has landed or failed and the supporting
+ * reads have too, or have run past `SUPPORTING_READS_CAP_MS`. Never rejects:
+ * the Brief renders each failure its own way.
  */
 export async function prefetchBriefReads(
   queryClient: QueryClient,
-  { repoId, prNumber, span }: BriefReadsTarget,
+  target: BriefReadsTarget,
 ): Promise<void> {
-  const supportingReads = Promise.all([
-    prefetchSession(queryClient, repoId, prNumber, span),
-    prefetchBriefLayout(queryClient, repoId, prNumber, span),
-  ]);
+  const { repoId, prNumber, span } = target;
+  const supportingReads = prefetchSupportingReads(queryClient, target);
+  const briefRead = queryClient.prefetchQuery(
+    buildDbBriefQueryOptions(repoId, prNumber, span.base, span.head),
+  );
+
   await Promise.all([
-    queryClient.prefetchQuery(
-      buildDbBriefQueryOptions(repoId, prNumber, span.base, span.head),
-    ),
+    briefRead,
     settleWithin(supportingReads, SUPPORTING_READS_CAP_MS),
   ]);
 }

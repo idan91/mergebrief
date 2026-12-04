@@ -8,7 +8,7 @@ export {
   type BriefRouteState,
   type Span,
 } from "./briefRouteState";
-export { prefetchBriefLayout, prefetchSession } from "./brief-prefetch";
+export { prefetchSupportingReads } from "./brief-prefetch";
 export {
   buildRevisionTimelineViewFromDb,
   formatRevisionKey,
