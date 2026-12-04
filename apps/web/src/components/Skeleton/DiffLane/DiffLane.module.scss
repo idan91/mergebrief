@@ -1,4 +1,5 @@
 @use "functions";
+@use "mixins";
 
 $arrow: 10px;
 $header-bar: 6px;
@@ -33,6 +34,9 @@ $cell-pad: functions.to-rem(14px);
       background: var(--skeleton-lane-ink);
       content: "";
       translate: 0 -50%;
+
+      // Forced colours drop a fill drawn by background alone.
+      @include mixins.forced-fill(GrayText);
     }
 
     &::before {

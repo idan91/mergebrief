@@ -10,6 +10,7 @@ import {
   parseCompiledRules,
   readDeclarations,
 } from "@web/test/compiled-css";
+import { readBarSelectors, readForcedInk } from "../test-utils";
 import type { SkeletonDiffLane } from "../types";
 import { DiffLane } from ".";
 
@@ -52,5 +53,13 @@ describe("DiffLane", () => {
 
     expect(arrow.get("display")).toBe("none");
     expect(header.get("inset-inline-start")).toBe("0.875rem");
+  });
+
+  it("draws its bars in the system's grey under forced colours", () => {
+    const bars = readBarSelectors(rules);
+    const inks = bars.map((bar) => readForcedInk(rules, bar));
+
+    expect(bars).toEqual([".lane::before, .lane::after"]);
+    expect(inks).toEqual(["GrayText"]);
   });
 });

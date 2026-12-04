@@ -1,4 +1,5 @@
 @use "functions";
+@use "mixins";
 @use "skeleton";
 
 // Track `DiffRows`: 14px cell padding and the 16px sign slot before the code.
@@ -8,6 +9,8 @@ $bar-half: skeleton.$bar-h * 0.5;
 $sign-arm: 7px;
 $sign-stroke: 1.5px;
 
+// Each rule that paints a bar restates it for forced colours, which drop a
+// fill drawn by background alone.
 @layer components {
   .text {
     --skeleton-ink: #{skeleton.$bar-ink};
@@ -43,6 +46,8 @@ $sign-stroke: 1.5px;
       border-radius: skeleton.$bar-radius;
       background: var(--skeleton-ink);
       content: "";
+
+      @include mixins.forced-fill(GrayText);
     }
 
     &[data-variant="empty"] {
@@ -68,6 +73,8 @@ $sign-stroke: 1.5px;
     block-size: skeleton.$bar-h;
     border-radius: skeleton.$bar-radius;
     background: var(--skeleton-ink);
+
+    @include mixins.forced-fill(GrayText);
   }
 
   [data-ink="neutral"] .text {
@@ -106,6 +113,8 @@ $sign-stroke: 1.5px;
       transparent 0 calc((var(--skeleton-token-second) + 1) * 1ch),
       var(--skeleton-ink) 0
     );
+
+    @include mixins.forced-fill(GrayText);
   }
 
   .text[data-variant="added"] {
@@ -147,6 +156,8 @@ $sign-stroke: 1.5px;
         var(--skeleton-hue) var(--skeleton-hue-ink),
         transparent
       );
+
+      @include mixins.forced-fill(GrayText);
     }
   }
 

@@ -11,6 +11,9 @@ const STYLES_DIR = join(TEST_UTILS_DIR, "..", "styles");
 /** The short-screen query as a CompiledRule's `media` reads it. */
 export const SHORT_SCREEN_MEDIA = `(max-height: ${String(LANDSCAPE_HEIGHT_PX)}px)`;
 
+/** The forced-colours query as a CompiledRule's `media` reads it. */
+export const FORCED_COLORS_MEDIA = "(forced-colors: active)";
+
 const CLASS_SELECTOR = /\.([A-Za-z_][\w-]*)/g;
 
 /** A style rule from compiled CSS, and the media and container queries it sits under. */

@@ -12,6 +12,7 @@ import {
   readContainerDeclarations,
   readDeclarations,
 } from "@web/test/compiled-css";
+import { readBarSelectors, readForcedInk } from "../test-utils";
 import { SkeletonSideKinds, type SkeletonDiffRow } from "../types";
 import { makeSkeletonSide } from "../utils";
 import { DiffRow } from ".";
@@ -134,6 +135,14 @@ describe("DiffRow", () => {
     expect(phone?.declarations.get("grid-template-columns")).toBe(
       "0 var(--diff-unified-number-w) minmax(0, 1fr)",
     );
+  });
+
+  it("draws every number bar in the system's grey under forced colours", () => {
+    const bars = readBarSelectors(rules);
+    const inks = bars.map((bar) => readForcedInk(rules, bar));
+
+    expect(bars).toHaveLength(2);
+    expect(inks).toEqual(["GrayText", "GrayText"]);
   });
 
   it("hatches an empty side as softly as the split table does", () => {

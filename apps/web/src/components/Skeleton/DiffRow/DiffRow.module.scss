@@ -185,6 +185,9 @@ $split-number: functions.to-rem(42px);
       border-radius: skeleton.$bar-radius;
       background: var(--skeleton-number-ink);
       content: "";
+
+      // Forced colours drop a fill drawn by background alone.
+      @include mixins.forced-fill(GrayText);
     }
 
     &:is([data-variant="added"], [data-variant="removed"])::after {
@@ -193,6 +196,8 @@ $split-number: functions.to-rem(42px);
         var(--skeleton-hue) var(--skeleton-hue-number),
         transparent
       );
+
+      @include mixins.forced-fill(GrayText);
     }
   }
 }
