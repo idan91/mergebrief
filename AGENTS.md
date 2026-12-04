@@ -2,7 +2,7 @@
 
 This file and `docs/dev/coding-standards.md` are the canonical repo standards; the root `CLAUDE.md` is a symlink to this file. Rules in both apply to the whole workspace. A rule lives at the level that owns it: member files refine, never restate. A member carries an `AGENTS.md` when it has conventions neither states, plus a pointer `CLAUDE.md` that loads it; a new file adds both, a deleted file removes both.
 
-Every rule in both binds as written, casing, schema placement, package edges and export shape included. Where a rule names a gate, that gate enforces it, and a red gate blocks the PR. The standards doc opens with the three rules that are judgment calls instead.
+Every rule in both binds as written, casing and schema placement included. Where a rule names a gate, that gate enforces it, and a red gate blocks the PR. The standards doc opens with the three rules that are judgment calls instead.
 
 `## Debt register` lists the migrations still in flight. A file listed there is not a reason to widen the diff you are already writing: that debt is fixed on its own ticket.
 
@@ -49,4 +49,5 @@ Reviewer checklist for a standards PR: name the gate you ran and its exit code; 
 
 | Debt | Measure now | Closes on |
 | --- | --- | --- |
+| Enforced-rule baselines in `oxlint-suppressions.json` | The file's own entries for `house/no-em-dash` and `house/test-title`. `pnpm check:baselines` prints the count and holds the promise | The file is deleted, one edited file at a time under the cleanup-on-edit rule |
 | Support-file placement and casing migrations | Existing names are renamed on their own ticket | Their own tickets, not opportunistic diffs |
