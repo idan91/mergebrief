@@ -9,5 +9,5 @@
 ## Invariants (enforced, don't weaken)
 
 - **Passthrough by default:** response bodies relay VERBATIM; the CLI synthesizes shapes only where documented (e.g. `delta`). The one display copy is `diff` on a terminal (`commands/read/terminal-diff.ts`): every line escaped, because a PR author controls the bytes, then colored. A pipe gets the raw bytes; a pager gets the escaped copy with no color, because many pagers pass escapes through. A pager that quits early is a reader closing early (`src/pager.ts`); one the shell cannot run falls back to that display copy.
-- **Client-side refusals are the ones the tests pin**: span flag combinations, payload exclusivity, and the credential and config refusals, all exit 2. Everything else relays the server's locked validation (4xx → exit 5; 429 → exit 7).
+- **Client-side refusals are the ones the tests pin**: span flag combinations, payload exclusivity, `chunk-read` ids XOR `--group`, and the credential and config refusals, all exit 2. Everything else relays the server's locked validation (4xx → exit 5; 429 → exit 7).
 - **Copy:** CLI-originated copy (help text, prompts, error lines, warnings) is English by contract; a wire error code still renders through the catalog (`errors.<code>`).
