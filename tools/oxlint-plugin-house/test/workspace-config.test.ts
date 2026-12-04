@@ -24,6 +24,14 @@ const ENTRY_EXCEPTIONS: Readonly<Record<string, EntryException>> = {
   },
 };
 
+interface CoverageException {
+  readonly floor: number;
+  readonly reason: string;
+}
+
+/** A member still under the standard floor: held at exactly this floor until its catch-up ticket lands. */
+const COVERAGE_EXCEPTIONS: Readonly<Record<string, CoverageException>> = {};
+
 interface Manifest {
   readonly exports?: Readonly<Record<string, unknown>>;
   readonly scripts?: Readonly<Record<string, string>>;
@@ -107,7 +115,7 @@ describe("workspace config", () => {
     expect(missing).toEqual([]);
   });
 
-  it("commits a 75% lines floor in every tested member", () => {
+  it("commits a 75% lines floor, or its recorded exception, per member", () => {
     const tested = listMembers().filter(({ manifest }) =>
       manifest.scripts?.["test"]?.includes("vitest"),
     );
@@ -116,9 +124,14 @@ describe("workspace config", () => {
       const measured = manifest.scripts?.["test"]?.includes("--coverage");
       return { path, floor: Number(floor), measured };
     });
-    const below = floors.filter(
-      ({ floor, measured }) => measured !== true || !(floor >= COVERAGE_FLOOR),
-    );
+    const below = floors.filter(({ path, floor, measured }) => {
+      const exception = COVERAGE_EXCEPTIONS[path];
+      const held =
+        exception === undefined
+          ? floor >= COVERAGE_FLOOR
+          : floor === exception.floor;
+      return measured !== true || !held;
+    });
 
     expect(tested.length).toBeGreaterThan(0);
     expect(below).toEqual([]);
