@@ -10,8 +10,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --coverage --exclude test/package-layers.test.ts --exclude test/root-config.test.ts --exclude test/workspace-config.test.ts --exclude test/event-vocabulary.test.ts",
-    "test:config": "vitest run package-layers root-config workspace-config event-vocabulary --coverage.enabled=false"
+    "test": "vitest run --coverage --exclude test/package-layers.test.ts --exclude test/root-config.test.ts --exclude test/workspace-config.test.ts --exclude test/event-vocabulary.test.ts --exclude test/brand-assets.test.ts",
+    "test:config": "vitest run package-layers root-config workspace-config event-vocabulary brand-assets --coverage.enabled=false"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
