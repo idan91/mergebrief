@@ -33,7 +33,8 @@ export interface ListSkeletonProps {
  * The list while its diff loads: the toolbar's line and a few open files,
  * where the real ones land. A file's lines are the diff rows the Brief's
  * skeleton draws, in the colourless ink: nothing says yet where the changes
- * sit.
+ * sit. A list too narrow for two sides draws a split row unified, before its
+ * width is measured too.
  */
 export function ListSkeleton({ view }: ListSkeletonProps) {
   const { t } = useTranslation();
@@ -41,6 +42,7 @@ export function ListSkeleton({ view }: ListSkeletonProps) {
 
   return (
     <Skeleton
+      className={styles["skeleton"]}
       data-ink={SkeletonInks.NEUTRAL}
       data-testid="diff-list-skeleton"
       label={t("pulls.wait.diffLoading")}

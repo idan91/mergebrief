@@ -28,6 +28,12 @@ describe("ListSkeleton stylesheet", () => {
     );
   });
 
+  it("names itself the list a split row reads the width of", () => {
+    expect(readDeclarations(rules, ".skeleton").get("container")).toBe(
+      "skeleton-diff-list/inline-size",
+    );
+  });
+
   it("leaves the diff's type to the rows that measure in it", () => {
     const lines = readDeclarations(rules, ".lines");
 

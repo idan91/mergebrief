@@ -21,7 +21,9 @@ export interface DiffRowProps {
  * the split view. A number the row's kind does not carry draws blank. The
  * skeleton's `data-ink` picks the ink, and its `--skeleton-digits` the
  * number columns' width. A caller whose rows carry no rail sets
- * `--skeleton-rail` to 0.
+ * `--skeleton-rail` to 0. A skeleton that names itself the
+ * `skeleton-diff-list` container has its split rows drawn unified while it
+ * is narrower than two sides need.
  */
 export function DiffRow({ row, split, columns }: DiffRowProps) {
   const style: DiffRowStyle = { "--skeleton-span": row.span };

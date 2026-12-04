@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   compileStylesheet,
   parseCompiledRules,
+  readContainerDeclarations,
   readDeclarations,
 } from "@web/test/compiled-css";
 import { SkeletonSideKinds, type SkeletonDiffRow } from "../types";
@@ -21,6 +22,7 @@ const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const rules = parseCompiledRules(
   compileStylesheet(join(TEST_DIR, "DiffRow.module.scss")),
 );
+const NARROW_LIST = "skeleton-diff-list (width < 500px)";
 const HATCH_STRENGTH =
   /var\(--color-line-strong\) (\d+)%, transparent\) 6px 7px/;
 const CONTEXT = makeSkeletonSide(SkeletonSideKinds.CONTEXT, 30, 2, 0);
@@ -94,6 +96,44 @@ describe("DiffRow", () => {
 
     expect(code.get("font-family")).toBe("var(--font-mono)");
     expect(code.get("font-size")).toBe("var(--font-size-2)");
+  });
+
+  it("draws a split row unified in a list too narrow for two sides", () => {
+    const row = readContainerDeclarations(
+      rules,
+      ".code[data-view=split]",
+      NARROW_LIST,
+    );
+    const rightNumber = readContainerDeclarations(
+      rules,
+      ".code[data-view=split] > :nth-child(3)",
+      NARROW_LIST,
+    );
+    const rightCode = readContainerDeclarations(
+      rules,
+      ".code[data-view=split] > :nth-child(4)",
+      NARROW_LIST,
+    );
+
+    expect(row.get("grid-template-columns")).toBe(
+      "var(--skeleton-number-width) var(--skeleton-number-width) minmax(0, 1fr)",
+    );
+    expect(row.get("background")).toBe("none");
+    expect(rightNumber.get("grid-column")).toBe("2");
+    expect(rightCode.get("display")).toBe("none");
+  });
+
+  it("draws that narrow row with one number column on a phone", () => {
+    const phone = rules.find(
+      (rule) =>
+        rule.container === NARROW_LIST &&
+        rule.media !== undefined &&
+        rule.selectors.join(", ") === ".code[data-view=split]",
+    );
+
+    expect(phone?.declarations.get("grid-template-columns")).toBe(
+      "0 var(--diff-unified-number-w) minmax(0, 1fr)",
+    );
   });
 
   it("hatches an empty side as softly as the split table does", () => {

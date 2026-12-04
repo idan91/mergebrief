@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
 import { I18nProvider } from "../../../../../../../i18n/I18nProvider";
 import { ListSkeleton } from ".";
+import styles from "./ListSkeleton.module.scss";
 
 afterEach(cleanup);
 
@@ -70,6 +71,14 @@ describe("ListSkeleton", () => {
     )?.parentElement;
 
     expect(lines?.style.getPropertyValue("--skeleton-digits")).toBe("3");
+  });
+
+  it("is the list its split rows read the width of", () => {
+    renderShapes(DiffViews.SPLIT);
+    const named = styles["skeleton"];
+
+    expect(named).toBeDefined();
+    expect(screen.getByTestId("diff-list-skeleton").className).toContain(named);
   });
 
   it("draws the rows with no rail, as the page's diff table does", () => {
