@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { readSourceFiles } from "./test-utils";
+import { parseDeclarations, readSourceFiles } from "./test-utils";
 
+const TOKENS_FILE = "styles/tokens.scss";
 const BRAND_READ = /var\(\s*--(?:color-brand\b|vermilion-\d)/;
 
 /** DESIGN.md's Brand Colour Rule: the mark, the one primary action's fill, the review progress bar. */
 const BRAND_READERS: Readonly<Record<string, string>> = {
-  "styles/tokens.scss": "declares the brand",
+  [TOKENS_FILE]: "declares the brand tokens, and nothing else there reads them",
   "components/Button/Button.module.scss": "the primary action's fill",
   "components/Header/Header.module.scss": "the mark",
   "components/MarkLoader/MarkLoader.module.scss": "the mark",
@@ -17,6 +18,18 @@ const BRAND_READERS: Readonly<Record<string, string>> = {
     "the seam on the primary run button's caret",
 };
 
+/** The only tokens.scss declarations whose value reads the brand primitives or another brand token. */
+const BRAND_TOKENS: Readonly<Record<string, string>> = {
+  "--color-brand": "the brand itself",
+  "--color-brand-strong": "the primary action's hover fill",
+};
+
+/** The custom property a line declares, else the line itself. */
+function readDeclaredName(line: string): string {
+  const [name] = parseDeclarations(line).keys();
+  return name ?? line.trim();
+}
+
 describe("brand colour", () => {
   it("is read only where the Brand Colour Rule places it", async () => {
     const files = await readSourceFiles();
@@ -25,5 +38,16 @@ describe("brand colour", () => {
       .map(({ path }) => path);
 
     expect(readers.toSorted()).toEqual(Object.keys(BRAND_READERS).toSorted());
+  });
+
+  it("reads the brand in tokens.scss only to declare the brand tokens", async () => {
+    const files = await readSourceFiles();
+    const tokens = files.find(({ path }) => path === TOKENS_FILE);
+    const lines = tokens?.source.split("\n") ?? [];
+    const aliases = lines
+      .filter((line) => BRAND_READ.test(line))
+      .map(readDeclaredName);
+
+    expect(aliases.toSorted()).toEqual(Object.keys(BRAND_TOKENS).toSorted());
   });
 });
