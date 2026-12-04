@@ -85,17 +85,14 @@
   }
 
   .line {
-    // Earned: the two line-number columns the code starts past.
-    --skeleton-gutter: #{functions.to-rem(112px)};
-
     display: flex;
     align-items: center;
     block-size: var(--diff-line-box);
-    padding-inline-start: var(--skeleton-gutter);
 
-    @include mixins.for-phone {
-      --skeleton-gutter: #{functions.to-rem(72px)};
-    }
+    // DiffRows' number columns and a cell's padding each side: near where its code starts.
+    padding-inline-start: calc(
+      var(--diff-unified-number-w) + 2 * var(--space-4-5)
+    );
 
     &::before {
       inline-size: 38%;

@@ -17,16 +17,14 @@
   }
 
   .row {
-    --tree-inset: calc(var(--space-3) + var(--tree-depth) * var(--space-4));
-
     position: relative;
     display: flex;
     inline-size: 100%;
     gap: var(--space-3);
     align-items: center;
-    block-size: functions.to-rem(28px);
+    block-size: var(--wait-tree-row-h);
     padding-block: 0;
-    padding-inline: var(--tree-inset) var(--space-3);
+    padding-inline-end: var(--space-3);
     border: 0;
     border-radius: var(--radius-sm);
     background: transparent;
@@ -38,14 +36,14 @@
     cursor: pointer;
     transition: background-color var(--motion-fast) var(--ease-out);
 
-    // Past TreeFolder's caret box and the row's gap, so a file sits under its
-    // folder's name. Above the hover rule: the two match in specificity, and
-    // the later one inks the row.
+    @include mixins.tree-row-inset;
+
+    // Above the hover rule: the two match in specificity, and the later one
+    // inks the row.
     &[data-variant="file"] {
-      padding-inline-start: calc(
-        var(--tree-inset) + var(--space-4) + var(--space-3)
-      );
       color: var(--color-text-soft);
+
+      @include mixins.tree-file-inset;
     }
 
     @include mixins.hover {

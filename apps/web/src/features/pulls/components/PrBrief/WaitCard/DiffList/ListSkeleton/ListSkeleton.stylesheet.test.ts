@@ -1,0 +1,35 @@
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+import {
+  compileStylesheet,
+  parseCompiledRules,
+  readDeclarations,
+} from "@web/test/compiled-css";
+
+const file = fileURLToPath(
+  new URL("./ListSkeleton.module.scss", import.meta.url),
+);
+const rules = parseCompiledRules(compileStylesheet(file));
+const line = readDeclarations(rules, ".line");
+const lineRules = rules.filter((rule) => rule.selectors.includes(".line"));
+
+describe("ListSkeleton stylesheet", () => {
+  it("draws a file's head as tall as a file row", () => {
+    expect(readDeclarations(rules, ".row").get("block-size")).toBe(
+      "var(--wait-file-row-h)",
+    );
+  });
+
+  it("draws a line as tall as a diff row", () => {
+    expect(line.get("block-size")).toBe("var(--diff-line-box)");
+  });
+
+  it("starts a line past the diff's number columns at every width", () => {
+    expect(line.get("padding-inline-start")).toBe(
+      "calc(var(--diff-unified-number-w) + 2 * var(--space-4-5))",
+    );
+    expect(lineRules).toHaveLength(1);
+  });
+});
