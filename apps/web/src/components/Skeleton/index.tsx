@@ -10,8 +10,6 @@ import { alignShine } from "./utils";
 export interface SkeletonProps extends ComponentPropsWithoutRef<"div"> {
   /** What a screen reader hears while the shapes wait. Left out where the caller says it elsewhere. */
   label?: string;
-  /** The band that sweeps across the shapes. On unless the reader asks for reduced motion. */
-  shine?: boolean;
 }
 
 /**
@@ -20,17 +18,11 @@ export interface SkeletonProps extends ComponentPropsWithoutRef<"div"> {
  * shapes are drawn a second time inside it, on a layer marked
  * `data-layer="shine"`, where a shape takes stronger ink. A caller that draws
  * its own fills or edges clears them on that layer itself. Every skeleton on
- * the page sweeps in step.
+ * the page sweeps in step, and none sweeps for a reader who asks for reduced
+ * motion.
  */
-function SkeletonRoot({
-  children,
-  className,
-  label,
-  shine = true,
-  ...rest
-}: SkeletonProps) {
-  const reducedMotion = useReducedMotion();
-  const shining = shine && !reducedMotion;
+function SkeletonRoot({ children, className, label, ...rest }: SkeletonProps) {
+  const shining = !useReducedMotion();
 
   return (
     <div

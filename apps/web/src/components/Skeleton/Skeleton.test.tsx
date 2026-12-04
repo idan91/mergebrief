@@ -92,16 +92,6 @@ describe("Skeleton", () => {
     expect(track?.children).toHaveLength(2);
   });
 
-  it("stays still when its caller turns the shine off", () => {
-    render(
-      <Skeleton data-testid="skeleton" shine={false}>
-        {SHAPES}
-      </Skeleton>,
-    );
-
-    expect(screen.queryByTestId("skeleton-shine")).toBeNull();
-  });
-
   it("sweeps from the first paint, before script sets a phase", () => {
     expect(ROOT_CSS).toMatch(SWEEPS_BEFORE_SCRIPT);
   });
