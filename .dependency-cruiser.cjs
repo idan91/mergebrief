@@ -369,7 +369,7 @@ module.exports = {
       from: { path: "^packages/repo-config/src/" },
       to: {
         dependencyTypes: ["core"],
-        path: "^(node:)?(fs|http|https|http2|net|tls|dgram|dns|child_process|worker_threads|cluster|inspector|module|vm|repl)(/|$)",
+        path: "^(node:)?(fs|http|https|http2|net|tls|dgram|dns|child_process|worker_threads|cluster|inspector|module|vm|repl|sqlite|wasi)(/|$)",
       },
     },
     {
@@ -630,13 +630,13 @@ module.exports = {
     {
       name: "web-feature-files-never-import-own-index",
       comment:
-        "A feature's internal files import their targets directly, never their own feature's index. A test of the entry may.",
+        "A feature's internal files import their targets directly, never their own feature's index. A test beside the index, which tests the entry, may.",
       severity: "error",
       from: {
         path: "^apps/web/src/features/([^/]+)/",
         pathNot: [
           "^apps/web/src/features/[^/]+/index\\.tsx?$",
-          "\\.test\\.tsx?$",
+          "^apps/web/src/features/[^/]+/[^/]+\\.test\\.tsx?$",
         ],
       },
       to: { path: "^apps/web/src/features/$1/index\\.tsx?$" },
@@ -748,7 +748,7 @@ module.exports = {
     {
       name: "web-react-layer-calls-named-operations-not-request",
       comment:
-        "Components, hooks and routes call a named operation function from a queries, writes, mutations or transport module, never request itself. A type-only import is erased and stays legal.",
+        "Components, hooks and routes call a named operation function from a queries, writes, mutations or transport module, never request itself. The edge is the whole data/request module, so its other value exports are held too. A type-only import is erased and stays legal.",
       severity: "error",
       from: {
         path: [
