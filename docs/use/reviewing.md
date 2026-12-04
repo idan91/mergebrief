@@ -374,9 +374,9 @@ Press `?` on Home or on a brief to list the shortcuts. Shortcuts stand down whil
 | `Esc` | Close a menu or the shortcuts list |
 | `?` | Toggle the shortcuts list |
 
-### Turn off single-key shortcuts
+### Turn off letter and symbol shortcuts
 
-If you use speech input, or a stray key keeps setting shortcuts off, untick **Single-key shortcuts** at the top of the shortcuts list. Keys pressed on their own, such as `J` or `?`, then do nothing. `Esc`, `Enter` and the arrow keys keep working. The choice is saved in this browser.
+If you use speech input, or a stray key keeps setting shortcuts off, untick **Letter and symbol shortcuts** at the top of the shortcuts list. Keys pressed on their own, such as `J` or `?`, then do nothing, and the list dims them. `Esc`, `Enter` and the arrow keys keep working. The choice is saved in this browser.
 
 ## Settings
 
