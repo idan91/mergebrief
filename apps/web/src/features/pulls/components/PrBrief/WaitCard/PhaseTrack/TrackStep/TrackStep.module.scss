@@ -34,7 +34,7 @@ $sweep-band: 0.45;
       content: "";
       transform: scaleX(0);
       transform-origin: left center;
-      transition: transform var(--motion-slow) var(--ease-out);
+      transition: transform var(--motion-slow) var(--ease-in-out);
 
       @include mixins.forced-fill;
     }
