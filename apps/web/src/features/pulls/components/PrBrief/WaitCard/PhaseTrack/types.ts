@@ -9,7 +9,7 @@ export const StepStates = {
 } as const;
 export type StepState = ValueOf<typeof StepStates>;
 
-/** What the track draws from: the component's props and the steps' one input. */
+/** What the steps derive from. */
 export interface PhaseTrackInput {
   readonly status: "pending" | "running";
   /** The wire phase, an open string: one outside the vocabulary starts no step. */

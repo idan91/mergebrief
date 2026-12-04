@@ -1,4 +1,7 @@
+@use "sass:math";
 @use "mixins";
+
+$sweep-band: 0.45;
 
 @layer components {
   .step {
@@ -44,7 +47,7 @@
       position: absolute;
       inset-block: 0;
       inset-inline-start: 0;
-      inline-size: 45%;
+      inline-size: math.percentage($sweep-band);
       background: linear-gradient(
         90deg,
         transparent,
@@ -72,7 +75,7 @@
     }
 
     to {
-      transform: translateX(225%);
+      transform: translateX(math.div(100%, $sweep-band));
     }
   }
 

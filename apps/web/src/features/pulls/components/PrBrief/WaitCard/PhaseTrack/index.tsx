@@ -5,12 +5,18 @@ import { TrackStep } from "./TrackStep";
 import type { PhaseTrackInput } from "./types";
 import { deriveTrackSteps } from "./utils";
 
+export interface PhaseTrackProps {
+  status: PhaseTrackInput["status"];
+  phase: PhaseTrackInput["phase"];
+  parts: PhaseTrackInput["parts"];
+}
+
 /**
  * Where the run is: one step per phase, generation split into its parts. Not
  * a live region and never focused: the page's own polite regions announce a
  * change.
  */
-export function PhaseTrack({ status, phase, parts }: PhaseTrackInput) {
+export function PhaseTrack({ status, phase, parts }: PhaseTrackProps) {
   const { t } = useTranslation();
   const steps = deriveTrackSteps({ status, phase, parts });
 
