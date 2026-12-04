@@ -223,6 +223,7 @@ const CASES: readonly FixtureCase[] = [
     rule: "no-data-attribute-literal",
     bad: "bad.ts",
     good: "good.ts",
+    ignored: "ignored.ts",
     lines: readMarkedLines("no-data-attribute-literal", "bad.ts"),
   },
   {

@@ -8,6 +8,4 @@ export function findRows(table: HTMLElement, threadId: number): void {
   table.querySelector(LINE_NUMBER_SELECTOR);
   table.closest(`[${CONVERSATION_THREAD_ATTRIBUTE}="${threadId}"]`);
   table.getAttribute(CONVERSATION_THREAD_ATTRIBUTE);
-  table.closest("[inert]");
-  table.getAttribute("aria-expanded");
 }
