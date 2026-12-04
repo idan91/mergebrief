@@ -76,26 +76,27 @@ export function ShortcutsModal({ open, close, sections }: ShortcutsModalProps) {
             {/* Key→description pairs are a definition list; <div> inside <dl>
                 is valid grouping markup and keeps the row layout untouched. */}
             <dl className={styles["list"]}>
-              {section.shortcuts.map((shortcut) => (
-                <div
-                  className={styles["row"]}
-                  data-state={
-                    !singleKeysOn && isCharacterShortcut(shortcut.keys)
-                      ? "off"
-                      : undefined
-                  }
-                  key={`${shortcut.descriptionKey}:${shortcut.keys.join("+")}`}
-                >
-                  <dt>
-                    <KbdGroup>
-                      {shortcut.keys.map((key) => (
-                        <Kbd key={key}>{key}</Kbd>
-                      ))}
-                    </KbdGroup>
-                  </dt>
-                  <dd>{t(shortcut.descriptionKey)}</dd>
-                </div>
-              ))}
+              {section.shortcuts.map((shortcut) => {
+                const off = !singleKeysOn && isCharacterShortcut(shortcut.keys);
+                return (
+                  <div
+                    className={styles["row"]}
+                    data-state={off ? "off" : undefined}
+                    key={`${shortcut.descriptionKey}:${shortcut.keys.join("+")}`}
+                  >
+                    <dt>
+                      <KbdGroup>
+                        {shortcut.keys.map((key) => (
+                          <Kbd inactive={off} key={key}>
+                            {key}
+                          </Kbd>
+                        ))}
+                      </KbdGroup>
+                    </dt>
+                    <dd>{t(shortcut.descriptionKey)}</dd>
+                  </div>
+                );
+              })}
             </dl>
           </section>
         ))}

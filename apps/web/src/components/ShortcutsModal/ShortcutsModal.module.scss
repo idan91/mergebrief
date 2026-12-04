@@ -60,11 +60,6 @@
       flex: none;
     }
 
-    // A binding the switch has turned off: still listed, plainly not live.
-    &[data-state="off"] {
-      opacity: var(--opacity-disabled);
-    }
-
     dd {
       order: 1;
       flex: 1;
@@ -72,6 +67,12 @@
       color: var(--color-text-1);
       font-size: var(--font-size-2);
       line-height: var(--line-height-compact);
+    }
+
+    // A binding the switch has turned off: still listed and still read, so
+    // it steps down an ink beside its flat key caps and is never faded.
+    &[data-state="off"] dd {
+      color: var(--color-text-3);
     }
   }
 

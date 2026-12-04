@@ -113,6 +113,14 @@ describe("ShortcutsModal single-key switch", () => {
     expect(enter?.hasAttribute("data-state")).toBe(false);
   });
 
+  it("draws an off binding's key caps as off, never a named key's", () => {
+    writeSingleKeyShortcutsOn(false);
+    renderOpenModal();
+
+    expect(screen.getByText("?").dataset["state"]).toBe("off");
+    expect(screen.getByText("Enter").hasAttribute("data-state")).toBe(false);
+  });
+
   it("dims no binding while the switch is on", () => {
     renderOpenModal();
 
