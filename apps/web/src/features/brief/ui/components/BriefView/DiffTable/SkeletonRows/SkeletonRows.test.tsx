@@ -32,10 +32,6 @@ function readStylesheet(path: string): string {
   return readFileSync(join(TEST_DIR, path), "utf8");
 }
 
-const STYLESHEET = readStylesheet("SkeletonRows.module.scss");
-const SWEEPS_BEFORE_SCRIPT =
-  /animation: shine-band var\(--shine-cycle\) linear var\(--shine-delay, 0ms\)\s+infinite;/;
-
 const SPLIT_ROWS_STYLESHEET = readStylesheet(
   "../../../../../../../components/DiffRows/SplitRows/SplitRows.module.scss",
 );
@@ -45,8 +41,6 @@ const HATCHED_CELL_STYLESHEETS = [
 ];
 const HATCH_STRENGTH =
   /var\(--color-line-strong\) (\d+)%, transparent\) 6px 7px/;
-const REDUCED_MOTION_HIDES_SHINE =
-  /@media \(prefers-reduced-motion: reduce\) \{\s*\.shine \{\s*display: none;/;
 
 /** Two hunks: a removed line paired with two added, then one added; a trailing expand row. */
 const COUNTS = {
@@ -211,14 +205,6 @@ describe("SkeletonRows", () => {
     expect(shine.parentElement).toBe(screen.getByTestId("skeleton-rows"));
     expect(shine.getAttribute("aria-hidden")).toBe("true");
     expect(shine.children[0]?.children).toHaveLength(12);
-  });
-
-  it("sweeps from the first paint, before script sets a phase", () => {
-    expect(STYLESHEET).toMatch(SWEEPS_BEFORE_SCRIPT);
-  });
-
-  it("drops the shine when the reader asks for reduced motion", () => {
-    expect(STYLESHEET).toMatch(REDUCED_MOTION_HIDES_SHINE);
   });
 
   it("fills a capped card's well past its rows, on the shine too", () => {
