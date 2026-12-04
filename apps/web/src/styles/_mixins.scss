@@ -146,6 +146,18 @@
   @include forced-fill(Highlight);
 }
 
+// Content that replaces its own skeleton settles from part ink. Opacity
+// only, so a caller that runs it under reduced motion needs no other form.
+@mixin ink-settle {
+  animation: ink-settle var(--motion-base) var(--ease-out);
+
+  @keyframes ink-settle {
+    from {
+      opacity: 0.35;
+    }
+  }
+}
+
 @mixin user-select($value) {
   /* stylelint-disable-next-line property-no-vendor-prefix -- Safari reads only the prefixed user-select, and the build has no autoprefixer */
   -webkit-user-select: $value;

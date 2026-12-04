@@ -1,3 +1,5 @@
+@use "mixins";
+
 @layer components {
   .rail {
     --scroller-bg: var(--color-chrome);
@@ -7,14 +9,7 @@
     block-size: 100%;
 
     &[data-state="arrived"] {
-      animation: arrive var(--motion-base) var(--ease-out);
-    }
-  }
-
-  // Where the Brief's code starts when it replaces its own skeleton.
-  @keyframes arrive {
-    from {
-      opacity: 0.35;
+      @include mixins.ink-settle;
     }
   }
 

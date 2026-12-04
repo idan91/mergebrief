@@ -43,7 +43,7 @@ function readOnPhone(path: string, selector: string): Map<string, string> {
   return declarations;
 }
 
-const ARRIVAL = "arrive var(--motion-base) var(--ease-out)";
+const ARRIVAL = "ink-settle var(--motion-base) var(--ease-out)";
 
 describe("the wait page's arriving files", () => {
   it("eases the list and the rail in over the entrance time", () => {
@@ -63,7 +63,7 @@ describe("the wait page's arriving files", () => {
   it("moves nothing as they arrive, so reduced motion needs no other form", () => {
     for (const sheet of [SHEETS.list, SHEETS.rail]) {
       expect(compileStylesheet(fileOf(sheet))).toMatch(
-        /@keyframes arrive\s*\{\s*from\s*\{\s*opacity: 0\.35;\s*\}\s*\}/,
+        /@keyframes ink-settle\s*\{\s*from\s*\{\s*opacity: 0\.35;\s*\}\s*\}/,
       );
     }
   });

@@ -1,4 +1,5 @@
 @use "functions";
+@use "mixins";
 
 @layer components {
   .metadataDiff {
@@ -66,13 +67,7 @@
 
   @media (prefers-reduced-motion: no-preference) {
     .viewport[data-state="arrived"] {
-      animation: ink-settle var(--motion-base) var(--ease-out);
-    }
-  }
-
-  @keyframes ink-settle {
-    from {
-      opacity: 0.35;
+      @include mixins.ink-settle;
     }
   }
 
