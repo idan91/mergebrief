@@ -1,4 +1,5 @@
 @use "mixins";
+@use "skeleton";
 
 // Zero specificity: a caller's class sizes the box whichever stylesheet
 // loads first.
@@ -6,13 +7,13 @@
   :where(.rectangle) {
     display: block;
     inline-size: var(--rectangle-width, 100%);
-    block-size: var(--rectangle-height, 8px);
-    border-radius: var(--radius-xs);
-    background: color-mix(in srgb, var(--color-text-1) 7%, transparent);
+    block-size: var(--rectangle-height, #{skeleton.$bar-h});
+    border-radius: skeleton.$bar-radius;
+    background: skeleton.$bar-ink;
   }
 
   [data-layer="shine"] :where(.rectangle) {
-    background: color-mix(in srgb, var(--color-text-1) 15%, transparent);
+    background: skeleton.$bar-shine-ink;
   }
 
   .rectangle {

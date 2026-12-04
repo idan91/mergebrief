@@ -3,6 +3,7 @@
 @use "sass:string";
 @use "functions";
 @use "mixins";
+@use "skeleton";
 
 // Track the code row and text cell modules: the rail, cell padding, sign
 // slot and split number cell the fill repeats past the drawn rows.
@@ -10,7 +11,6 @@ $rail: functions.to-rem(14px);
 $cell-pad: functions.to-rem(14px);
 $sign: functions.to-rem(16px);
 $split-number: functions.to-rem(42px);
-$bar-h: 8px;
 $fill-widths: 62, 48, 74, 36, 58, 81, 44, 69, 27, 53, 77, 40;
 
 @function fill-layers($number-starts, $text-start) {
@@ -20,7 +20,7 @@ $fill-widths: 62, 48, 74, 36, 58, 81, 44, 69, 27, 53, 77, 40;
   $layers: ();
 
   @each $start in $number-starts {
-    $bar: "linear-gradient(transparent calc((#{$row} - #{$bar-h}) / 2), var(--skeleton-ink-number) 0 calc((#{$row} + #{$bar-h}) / 2), transparent 0)";
+    $bar: "linear-gradient(transparent calc((#{$row} - #{skeleton.$bar-h}) / 2), var(--skeleton-ink-number) 0 calc((#{$row} + #{skeleton.$bar-h}) / 2), transparent 0)";
     $layers: list.append(
       $layers,
       string.unquote(
@@ -33,7 +33,7 @@ $fill-widths: 62, 48, 74, 36, 58, 81, 44, 69, 27, 53, 77, 40;
   @for $index from 1 through $cycle {
     $share: math.div(list.nth($fill-widths, $index), 100);
     $top: "#{$row} * #{$index - 1}";
-    $bar: "linear-gradient(transparent calc(#{$top} + (#{$row} - #{$bar-h}) / 2), var(--skeleton-ink) 0 calc(#{$top} + (#{$row} + #{$bar-h}) / 2), transparent 0)";
+    $bar: "linear-gradient(transparent calc(#{$top} + (#{$row} - #{skeleton.$bar-h}) / 2), var(--skeleton-ink) 0 calc(#{$top} + (#{$row} + #{skeleton.$bar-h}) / 2), transparent 0)";
     $size: "calc(#{$text-room} * #{$share}) calc(#{$row} * #{$cycle})";
     $layers: list.append(
       $layers,
