@@ -1,12 +1,11 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+import { listMembers, readManifest, readRepoFile, REPO_ROOT } from "./utils";
+
 const PACKAGE_ENTRY = "./src/index.ts";
 const COVERAGE_FLOOR = 75;
-const WORKSPACE_GROUP = /^\s+-\s+"([^"/]+)\/\*"$/gm;
 const LINES_THRESHOLD = /thresholds:\s*\{[^}]*\blines:\s*(\d+)/;
 const NODE_IMAGE_DEFAULT = /^ARG NODE_IMAGE=node:([\d.]+)-/m;
 const PINNED_TOOLS = ["oxlint", "dependency-cruiser"];
@@ -31,45 +30,6 @@ interface CoverageException {
 
 /** A member still under the standard floor: held at exactly this floor until its catch-up ticket lands. */
 const COVERAGE_EXCEPTIONS: Readonly<Record<string, CoverageException>> = {};
-
-interface Manifest {
-  readonly exports?: Readonly<Record<string, unknown>>;
-  readonly scripts?: Readonly<Record<string, string>>;
-  readonly devDependencies?: Readonly<Record<string, string>>;
-}
-
-interface Member {
-  /** Repo-relative, such as `packages/types`. */
-  readonly path: string;
-  readonly manifest: Manifest;
-}
-
-function readRepoFile(path: string): string {
-  return readFileSync(join(REPO_ROOT, path), "utf8");
-}
-
-function readManifest(path: string): Manifest {
-  const parsed: unknown = JSON.parse(readRepoFile(path));
-  return parsed as Manifest;
-}
-
-/** Every workspace member under the `<group>/*` globs pnpm-workspace.yaml lists. */
-function listMembers(): Member[] {
-  const workspace = readRepoFile("pnpm-workspace.yaml");
-  const groups = [...workspace.matchAll(WORKSPACE_GROUP)].flatMap((match) =>
-    match[1] === undefined ? [] : [match[1]],
-  );
-
-  return groups.flatMap((group) =>
-    readdirSync(join(REPO_ROOT, group))
-      .map((name) => `${group}/${name}`)
-      .filter((path) => existsSync(join(REPO_ROOT, path, "package.json")))
-      .map((path) => ({
-        path,
-        manifest: readManifest(`${path}/package.json`),
-      })),
-  );
-}
 
 /** The config vitest reads first: `vitest.config.ts`, else `vite.config.ts`. */
 function readVitestConfig(member: string): string {
