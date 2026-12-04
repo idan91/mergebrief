@@ -5,7 +5,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { ProductActionIds, type ProductOperationId } from "contract";
 import type { Env, MiddlewareHandler } from "hono/types";
-import { afterEach, vi } from "vitest";
+import { afterAll, afterEach, vi } from "vitest";
 import type * as appModule from "../src/app";
 import type * as instanceAccessModule from "../src/access/instance-access";
 import type * as operationSpanModule from "../src/product-operations/operation-span";
@@ -102,9 +102,14 @@ vi.mock("../src/access/instance-access", async (importOriginal) => {
   return { ...actual, createInstanceAccessCheck };
 });
 
-afterEach(() => {
+function throwRecordedViolations(): void {
   const found = violations.splice(0);
   if (found.length > 0) {
     throw new Error(`operation answer contract broken: ${found.join("; ")}`);
   }
-});
+}
+
+afterEach(throwRecordedViolations);
+// A request made in an afterAll hook, or in a file whose tests all skip, has
+// no afterEach left to report it.
+afterAll(throwRecordedViolations);
