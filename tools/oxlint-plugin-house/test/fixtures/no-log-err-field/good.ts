@@ -23,3 +23,12 @@ export function reportFailure(
   log.warn("generate: refused", { error: `refused: ${error.name}` });
   fields.error = message;
 }
+
+export function reportDone(log: Logger, failures: Error[]): void {
+  const summary = { evt: "job.done" };
+  const firstCause = failures.map((failure) => {
+    const summary = { error: failure };
+    return summary.error;
+  })[0];
+  log.info(`generate: done: ${firstCause?.message ?? "clean"}`, summary);
+}

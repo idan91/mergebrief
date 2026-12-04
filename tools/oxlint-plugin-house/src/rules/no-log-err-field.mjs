@@ -25,10 +25,12 @@ const FUNCTION_NODES = [
 ];
 
 /**
- * One function's view: the error fields written onto each name, and the
- * names that reach a log call (passed to one, or typed `LogFields`).
+ * One function's view: the error fields written onto each name, the names it
+ * declares itself, and the names that reach a log call (passed to one, or
+ * typed `LogFields`).
  * @typedef {object} Frame
  * @property {Map<string, import("../types").RuleNode[]>} bound
+ * @property {Set<string>} declared
  * @property {Set<string>} logged
  * @property {boolean} returnsLogFields
  */
@@ -153,7 +155,12 @@ function readPassedNames(argument) {
  * @returns {Frame}
  */
 function createFrame(returnsLogFields) {
-  return { bound: new Map(), logged: new Set(), returnsLogFields };
+  return {
+    bound: new Map(),
+    declared: new Set(),
+    logged: new Set(),
+    returnsLogFields,
+  };
 }
 
 /** @type {import("../types").RuleDefinition} */
@@ -201,7 +208,8 @@ export const noLogErrField = {
       }
     }
 
-    // A name logged here but bound in an enclosing function resolves there.
+    // A name logged here but bound in an enclosing function resolves there,
+    // and so does a field a callback writes onto a name its caller logs.
     function closeFrame() {
       const frame = frames.pop();
       const outer = frames.at(-1);
@@ -211,6 +219,14 @@ export const noLogErrField = {
           outer?.logged.add(name);
         } else {
           reportAll(fields);
+        }
+      }
+      for (const [name, fields] of frame?.bound ?? []) {
+        const isOuterName =
+          frame?.logged.has(name) !== true &&
+          frame?.declared.has(name) !== true;
+        if (isOuterName && outer !== undefined) {
+          outer.bound.set(name, [...(outer.bound.get(name) ?? []), ...fields]);
         }
       }
     }
@@ -230,6 +246,9 @@ export const noLogErrField = {
       },
       VariableDeclarator(node) {
         const name = node.id?.name;
+        if (name !== undefined) {
+          frames.at(-1)?.declared.add(name);
+        }
         bindFields(name, findErrorFields(node.init));
         if (
           name !== undefined &&
@@ -253,6 +272,12 @@ export const noLogErrField = {
           return;
         }
         const field = readStaticName(target.property, target.computed);
+        // `.err =` is reported where it is written, whatever holds the fields
+        // and wherever they are logged from.
+        if (field === ERR_FIELD) {
+          context.report({ node: target, messageId: "violation" });
+          return;
+        }
         if (
           target.object?.type === "Identifier" &&
           isErrorField(field, node.right)
