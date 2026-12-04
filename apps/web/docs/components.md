@@ -11,7 +11,7 @@
 
 `data-testid` for test selection; `data-*` attributes for styling, most often `data-state` and `data-variant`, else one named for its axis (`data-size`, `data-selected`). CSS targets attributes, not toggled classes. Extracted components adopt both at birth.
 
-A behavioral third category (an attribute runtime code queries for) needs an exported constant and its own doc comment, never a bare literal, never doubling as a test or styling hook. Thirteen follow that:
+A behavioral third category (an attribute runtime code queries for) needs an exported constant and its own doc comment, never a bare literal, never doubling as a test or styling hook. Fifteen follow that:
 
 - `DiffRows` and its `SplitRows` write five, read through `components/DiffRows/consts.ts`: `data-line-origin` through its selectors, `data-line-old` / `data-line-new` through `LINE_ATTRIBUTES`, `data-line-number` through `EXPANDED_RIGHT_NUMBER_SELECTOR`, and `data-line-stop` through `LINE_STOP_SELECTOR`, whose `LineStops` value `useLineStops` reads to keep one line of a diff table in the Tab order and to step the arrow keys within one column.
 - `Callout` writes `data-callout` on its floating root, read through `CALLOUT_ROOT_SELECTOR` in `components/Callout/consts.ts`.
