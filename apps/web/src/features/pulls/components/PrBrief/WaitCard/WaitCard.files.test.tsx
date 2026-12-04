@@ -86,6 +86,18 @@ function renderWait(diff: string | null = DIFF): WaitView {
   };
 }
 
+/** Holds the diff's read in flight; the returned function answers it. */
+function holdDiffRead(): (answer: Response) => void {
+  let answerRead: (answer: Response) => void = () => {};
+  const read = new Promise<Response>((resolve) => {
+    answerRead = resolve;
+  });
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockReturnValue(read));
+  return (answer) => {
+    answerRead(answer);
+  };
+}
+
 function getRail(): HTMLElement {
   return screen.getByRole("navigation", { name: RAIL_NAME });
 }
@@ -299,6 +311,32 @@ describe("WaitCard while its diff loads", () => {
     await Promise.resolve();
 
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it("hands the rail's loading filter's focus to the retry on a timeout", async () => {
+    const answerRead = holdDiffRead();
+    renderWait(null);
+    getRailFilter().focus();
+
+    answerRead(answerDiffTimeout());
+
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(retry);
+    });
+  });
+
+  it("hands the list's loading filter's focus to the note on a dead read", async () => {
+    const answerRead = holdDiffRead();
+    renderWait(null);
+    getListFilter()?.focus();
+
+    answerRead(answerDiffUnavailable());
+
+    const note = await screen.findByText("The diff is not viewable right now.");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(note);
+    });
   });
 
   it("eases in files whose page first named no span", async () => {
