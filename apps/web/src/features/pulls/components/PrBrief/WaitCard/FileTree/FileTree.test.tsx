@@ -92,20 +92,16 @@ function getRow(name: RegExp): HTMLElement {
   return screen.getByRole("button", { name });
 }
 
+function readScopedRules(file: string, styles: typeof treeStyles) {
+  const path = join(TEST_DIR, file);
+  const rules = parseCompiledRules(compileStylesheet(path));
+  return scopeCompiledRules(rules, styles);
+}
+
 function compileTreeRules() {
   return [
-    ...scopeCompiledRules(
-      parseCompiledRules(
-        compileStylesheet(join(TEST_DIR, "FileTree.module.scss")),
-      ),
-      treeStyles,
-    ),
-    ...scopeCompiledRules(
-      parseCompiledRules(
-        compileStylesheet(join(TEST_DIR, "TreeFile/TreeFile.module.scss")),
-      ),
-      fileStyles,
-    ),
+    ...readScopedRules("FileTree.module.scss", treeStyles),
+    ...readScopedRules("TreeFile/TreeFile.module.scss", fileStyles),
   ];
 }
 
