@@ -62,19 +62,12 @@
     }
   }
 
+  // The type `Skeleton.DiffRow` measures its columns in.
   .lines {
     background: var(--color-well);
-  }
-
-  .line {
-    display: flex;
-    align-items: center;
-    block-size: var(--diff-line-box);
-
-    // DiffRows' number columns and a cell's padding each side: near where its code starts.
-    padding-inline-start: calc(
-      var(--diff-unified-number-w) + 2 * var(--space-4-5)
-    );
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-reading);
   }
 
   [data-layer="shine"] {

@@ -12,8 +12,7 @@ const file = fileURLToPath(
   new URL("./ListSkeleton.module.scss", import.meta.url),
 );
 const rules = parseCompiledRules(compileStylesheet(file));
-const line = readDeclarations(rules, ".line");
-const lineRules = rules.filter((rule) => rule.selectors.includes(".line"));
+const lines = readDeclarations(rules, ".lines");
 
 describe("ListSkeleton stylesheet", () => {
   it("holds the toolbar's line with no box ahead of the count", () => {
@@ -30,15 +29,10 @@ describe("ListSkeleton stylesheet", () => {
     );
   });
 
-  it("draws a line as tall as a diff row", () => {
-    expect(line.get("block-size")).toBe("var(--diff-line-box)");
-  });
-
-  it("starts a line past the diff's number columns at every width", () => {
-    expect(line.get("padding-inline-start")).toBe(
-      "calc(var(--diff-unified-number-w) + 2 * var(--space-4-5))",
-    );
-    expect(lineRules).toHaveLength(1);
+  it("sets a file's lines in the diff's own type, so a column is a character", () => {
+    expect(lines.get("font-family")).toBe("var(--font-mono)");
+    expect(lines.get("font-size")).toBe("var(--font-size-2)");
+    expect(lines.get("line-height")).toBe("var(--line-height-reading)");
   });
 
   it("clears its own fills and edges where the shine draws it again", () => {

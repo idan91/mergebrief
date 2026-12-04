@@ -52,7 +52,7 @@ export function DiffList({ reading }: DiffListProps) {
             value={reading.query}
           />
         </div>
-        <ListSkeleton />
+        <ListSkeleton view={reading.view} />
       </div>
     );
   } else if (landing.retry !== undefined) {
