@@ -13,9 +13,19 @@ import { findReadLine, resolveDrawnView, toFileRowId } from "./utils";
 /** What the reader was on when they switched views, and where it sat on screen. */
 interface ViewAnchor {
   fileId: string;
-  /** The line being read; absent when the file itself is the anchor. */
+  /** The line being read; absent when the file's end is the anchor. */
   line: LineOnSide | undefined;
-  top: number;
+  edge: number;
+}
+
+/**
+ * A line is held by its top. A file with no line under its pinned row is at
+ * its end, and is held by its bottom: its top stays where it is while the
+ * file changes height, and everything after the file would move.
+ */
+function readHeldEdge(held: Element, line: LineOnSide | undefined): number {
+  const box = held.getBoundingClientRect();
+  return line === undefined ? box.bottom : box.top;
 }
 
 function readAnchor(path: string | undefined): ViewAnchor | undefined {
@@ -28,7 +38,7 @@ function readAnchor(path: string | undefined): ViewAnchor | undefined {
   const line = cell === undefined ? undefined : readCellLine(cell);
   const held = cell === undefined || line === undefined ? file : cell;
 
-  return { fileId, line, top: held.getBoundingClientRect().top };
+  return { fileId, line, edge: readHeldEdge(held, line) };
 }
 
 function findAnchored(anchor: ViewAnchor): Element | null {
@@ -43,8 +53,8 @@ function findAnchored(anchor: ViewAnchor): Element | null {
 /**
  * The Brief's own diff view preference, switched from the wait page. Pairing
  * changes every open diff's height, so the line being read keeps its place
- * on screen across a switch, before the paint: the file's top when no line
- * of it is on screen.
+ * on screen across a switch, before the paint: the file's end when no line
+ * of it is left under its pinned row.
  */
 export function useDiffViewChoice({
   search,
@@ -78,7 +88,7 @@ export function useDiffViewChoice({
     if (anchor === undefined || held === null) {
       return;
     }
-    const drift = held.getBoundingClientRect().top - anchor.top;
+    const drift = readHeldEdge(held, anchor.line) - anchor.edge;
     if (drift !== 0) {
       window.scrollBy({ top: drift, behavior: "instant" });
     }

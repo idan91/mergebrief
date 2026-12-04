@@ -447,6 +447,18 @@ describe("WaitCard diff view switch", () => {
     expect(scrollBy).toHaveBeenCalledWith({ top: -22, behavior: "instant" });
   });
 
+  it("holds a file's end in place once its lines are past its pinned row", () => {
+    const scrollBy = vi.spyOn(window, "scrollBy").mockReturnValue();
+    renderWait();
+    vi.spyOn(getListedFile(/app\.ts/), "getBoundingClientRect")
+      .mockReturnValueOnce(new DOMRect(0, -350, 0, 410))
+      .mockReturnValue(new DOMRect(0, -350, 0, 360));
+
+    fireEvent.click(getSwitch());
+
+    expect(scrollBy).toHaveBeenCalledWith({ top: -50, behavior: "instant" });
+  });
+
   it("scrolls nowhere when the switch moves the current file nowhere", () => {
     const scrollBy = vi.spyOn(window, "scrollBy").mockReturnValue();
     renderWait();
