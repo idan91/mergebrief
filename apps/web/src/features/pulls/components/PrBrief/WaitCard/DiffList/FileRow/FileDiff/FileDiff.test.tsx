@@ -63,12 +63,32 @@ function renderFileDiff(view: DiffView): void {
   );
 }
 
+/** jsdom lays nothing out, so a test states where the diff sits and how tall it is. */
+const ESTIMATED_HEIGHT = 398;
+const MEASURED_HEIGHT = 415;
+
+function stubLayout(top: number): void {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    function measure(this: HTMLElement) {
+      const measured = this.tagName === "TABLE";
+      const height = measured ? MEASURED_HEIGHT : ESTIMATED_HEIGHT;
+      return new DOMRect(0, top, window.innerWidth, height);
+    },
+  );
+}
+
+function readReservedHeight(): string | undefined {
+  const scroller = screen.getByRole("table").parentElement;
+  return scroller?.style.getPropertyValue("--file-diff-reserved-size");
+}
+
 function readEmphasis(): (string | null)[] {
   return screen.queryAllByTestId("diff-emphasis").map((run) => run.textContent);
 }
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   tokenState.current = { status: ChunkTokenStatuses.PLAIN };
 });
 
@@ -127,5 +147,31 @@ describe("FileDiff waiting on its colours", () => {
     renderFileDiff(DiffViews.UNIFIED);
 
     expect(screen.getByRole("table").dataset["state"]).toBeUndefined();
+  });
+});
+
+describe("FileDiff reserving its height", () => {
+  it("reserves its measured height when it mounts on screen", () => {
+    stubLayout(0);
+
+    renderFileDiff(DiffViews.UNIFIED);
+
+    expect(readReservedHeight()).toBe("415px");
+  });
+
+  it("keeps its row estimate when it mounts below the screen", () => {
+    stubLayout(window.innerHeight);
+
+    renderFileDiff(DiffViews.UNIFIED);
+
+    expect(readReservedHeight()).toBe("");
+  });
+
+  it("keeps its row estimate when it mounts above the screen", () => {
+    stubLayout(-ESTIMATED_HEIGHT);
+
+    renderFileDiff(DiffViews.UNIFIED);
+
+    expect(readReservedHeight()).toBe("");
   });
 });

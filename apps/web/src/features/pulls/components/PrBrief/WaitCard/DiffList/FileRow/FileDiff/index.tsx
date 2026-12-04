@@ -15,6 +15,7 @@ import { useTokenPlan } from "@web/hooks/useTokenPlan";
 import { ChunkTokenStatuses, TokenizeModes } from "@web/utils/diffTokens/types";
 import { buildSnippetKey } from "@web/utils/diffTokens/utils";
 import type { ChangedFile } from "../../../changed-files/types";
+import { reserveOnScreenHeight } from "./utils";
 import styles from "./FileDiff.module.scss";
 
 export interface FileDiffProps {
@@ -72,7 +73,12 @@ export function FileDiff({ file, colour, view }: FileDiffProps) {
     // Chromium makes a scroller with no focusable child a Tab stop while it
     // overflows. A diff not yet painted reads as overflowing, takes focus, then
     // paints, stops overflowing and drops that focus to the body.
-    <div className={styles["scroller"]} style={style} tabIndex={-1}>
+    <div
+      className={styles["scroller"]}
+      ref={reserveOnScreenHeight}
+      style={style}
+      tabIndex={-1}
+    >
       <table
         className={styles["table"]}
         data-state={tokensPending ? "pending" : undefined}

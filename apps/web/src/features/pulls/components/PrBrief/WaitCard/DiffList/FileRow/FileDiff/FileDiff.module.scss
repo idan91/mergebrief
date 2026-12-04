@@ -1,8 +1,14 @@
 @layer components {
   .scroller {
     content-visibility: auto;
+
+    // The row estimate, or the measured height of a diff that mounted on
+    // screen (`./utils.ts`).
     contain-intrinsic-block-size: auto
-      calc(var(--file-diff-rows) * var(--diff-line-box));
+      var(
+        --file-diff-reserved-size,
+        calc(var(--file-diff-rows) * var(--diff-line-box))
+      );
 
     // Without it the paint containment above clips an unbroken token instead
     // of scrolling it.

@@ -10,10 +10,17 @@ import {
 
 const file = fileURLToPath(new URL("./FileDiff.module.scss", import.meta.url));
 const rules = parseCompiledRules(compileStylesheet(file));
+const scroller = readDeclarations(rules, ".scroller");
 const table = readDeclarations(rules, ".table");
 const waiting = readDeclarations(rules, ".table[data-state=pending]");
 
 describe("FileDiff stylesheet", () => {
+  it("reserves a measured height ahead of the row estimate", () => {
+    expect(scroller.get("contain-intrinsic-block-size")).toBe(
+      "auto var(--file-diff-reserved-size, calc(var(--file-diff-rows) * var(--diff-line-box)))",
+    );
+  });
+
   it("eases the code in over the fast time once its colours land", () => {
     expect(table.get("transition")).toBe(
       "opacity var(--motion-fast) var(--ease-out)",
