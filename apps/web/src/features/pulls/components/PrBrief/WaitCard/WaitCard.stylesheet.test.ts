@@ -54,9 +54,10 @@ describe("the wait page's arriving files", () => {
       ).get("animation"),
     ).toBe(ARRIVAL);
     expect(
-      readDeclarations(readRules(SHEETS.rail), ".rail[data-state=arrived]").get(
-        "animation",
-      ),
+      readDeclarations(
+        readRules(SHEETS.rail),
+        ".files[data-state=arrived]",
+      ).get("animation"),
     ).toBe(ARRIVAL);
   });
 

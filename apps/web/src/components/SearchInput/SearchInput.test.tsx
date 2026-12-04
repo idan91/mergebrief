@@ -9,6 +9,7 @@ function makeSearchInput(overrides: Partial<SearchInputProps> = {}) {
   return (
     <SearchInput
       clearLabel="Clear the search"
+      disabled={overrides.disabled ?? false}
       focusKey={overrides.focusKey}
       inputRef={createRef<HTMLInputElement>()}
       label="Search pull requests"
@@ -52,5 +53,27 @@ describe("SearchInput", () => {
     });
     expect(input.hasAttribute("aria-keyshortcuts")).toBe(false);
     expect(input.parentElement?.querySelector("kbd")).toBeNull();
+  });
+
+  it("reads as unavailable and takes no text while disabled", () => {
+    render(makeSearchInput({ disabled: true }));
+
+    const input = screen.getByRole<HTMLInputElement>("searchbox");
+    expect(input.getAttribute("aria-disabled")).toBe("true");
+    expect(input.readOnly).toBe(true);
+  });
+
+  it("says nothing of availability and takes text while enabled", () => {
+    render(makeSearchInput());
+
+    const input = screen.getByRole<HTMLInputElement>("searchbox");
+    expect(input.hasAttribute("aria-disabled")).toBe(false);
+    expect(input.readOnly).toBe(false);
+  });
+
+  it("offers no clear button while disabled, whatever it holds", () => {
+    render(makeSearchInput({ disabled: true, value: "auth" }));
+
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

@@ -260,6 +260,16 @@ describe("focusFirstShown", () => {
     expect(shown.selectionEnd).toBe(3);
   });
 
+  it("passes over a field marked unavailable", () => {
+    const unavailable = makeField("src");
+    unavailable.setAttribute("aria-disabled", "true");
+
+    const focused = focusFirstShown([unavailable]);
+
+    expect(focused).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("stops at the first field that takes focus", () => {
     const first = makeField("");
     const second = makeField("");

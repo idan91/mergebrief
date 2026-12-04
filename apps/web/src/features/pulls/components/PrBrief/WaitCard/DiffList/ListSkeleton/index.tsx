@@ -16,7 +16,6 @@ export function ListSkeleton() {
       <p className="sr-only">{t("pulls.wait.diffLoading")}</p>
       <div aria-hidden="true">
         <div className={styles["toolbar"]}>
-          <span className={styles["filter"]} />
           <span className={styles["facts"]}>
             <span className={styles["bar"]} data-size="count" />
             <span className={styles["bar"]} data-size="root" />

@@ -21,6 +21,18 @@
     font-size: var(--font-size-2);
     transition: background-color var(--motion-fast) var(--ease-out);
 
+    &:has(input[aria-disabled="true"]) {
+      background: functions.dim(var(--color-surface-2));
+      box-shadow: functions.inset-ring(
+        functions.dim(var(--color-control-edge))
+      );
+      cursor: default;
+
+      @include mixins.forced-colors {
+        border-color: GrayText;
+      }
+    }
+
     &:has(input:focus-visible) {
       background: var(--color-surface-3);
 

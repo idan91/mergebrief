@@ -9,6 +9,7 @@ import { FilesReadStates, type FilesReading } from "../files-reading/types";
 import { useFocusHandOffRef } from "../files-reading/useFocusHandOffRef";
 import { useFocusReleaseRef } from "../files-reading/useFocusReleaseRef";
 import { formatFilesTally, readOpen } from "../files-reading/utils";
+import { FilterField } from "../FilterField";
 import { FileRow } from "./FileRow";
 import { FilesToolbar } from "./FilesToolbar";
 import { ListSkeleton } from "./ListSkeleton";
@@ -42,6 +43,14 @@ export function DiffList({ reading }: DiffListProps) {
   if (state === FilesReadStates.PENDING) {
     body = (
       <div className={styles["files"]}>
+        <div className={styles["filter"]}>
+          <FilterField
+            disabled
+            fieldRef={reading.listFilterRef}
+            onChange={reading.changeQuery}
+            value={reading.query}
+          />
+        </div>
         <ListSkeleton />
       </div>
     );

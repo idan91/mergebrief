@@ -90,6 +90,11 @@ function getRail(): HTMLElement {
   return screen.getByRole("navigation", { name: RAIL_NAME });
 }
 
+/** The part of the rail the diff brings: its facts, its tree and its key hints. */
+function getRailFiles(): HTMLElement {
+  return within(getRail()).getByTestId("file-rail-files");
+}
+
 function getRailFilter(): HTMLInputElement {
   return within(getRail()).getByRole("searchbox", { name: FILTER_NAME });
 }
@@ -201,10 +206,9 @@ describe("WaitCard file rail", () => {
     expect(screen.queryByTestId("file-key-hints")).toBeNull();
   });
 
-  it("keeps the rail's column while the diff loads, with no nav yet", () => {
+  it("keeps the rail's column while the diff loads", () => {
     renderWait(null);
 
-    expect(screen.queryByRole("navigation", { name: RAIL_NAME })).toBeNull();
     expect(screen.getByRole("main").parentElement?.dataset["variant"]).toBe(
       "rail",
     );
@@ -241,6 +245,35 @@ describe("WaitCard while its diff loads", () => {
     expect(screen.getByTestId("diff-list-skeleton").children).toHaveLength(2);
   });
 
+  it("draws both layouts' filters unavailable while the diff loads", () => {
+    renderWait(null);
+
+    const states = screen
+      .getAllByRole("searchbox", { name: FILTER_NAME })
+      .map((filter) => filter.getAttribute("aria-disabled"));
+
+    expect(states).toEqual(["true", "true"]);
+  });
+
+  it("names no slash key on a filter with nothing to filter yet", () => {
+    renderWait(null);
+
+    expect(getRailFilter().hasAttribute("aria-keyshortcuts")).toBe(false);
+    expect(within(getRail()).queryByText("/")).toBeNull();
+  });
+
+  it("keeps the rail's own filter field, now usable, once the files land", async () => {
+    const view = renderWait(null);
+    const loading = getRailFilter();
+
+    view.landDiff(WAIT_SPAN, DIFF);
+    await screen.findByTestId("diff-files");
+
+    expect(getRailFilter()).toBe(loading);
+    expect(loading.hasAttribute("aria-disabled")).toBe(false);
+    expect(loading.readOnly).toBe(false);
+  });
+
   it("eases in files whose page first named no span", async () => {
     const client = makeWaitClient();
     const view = render(makeWaitPageOn(client, undefined));
@@ -259,7 +292,7 @@ describe("WaitCard while its diff loads", () => {
     view.landDiff(WAIT_SPAN, DIFF);
 
     await waitFor(() => {
-      expect(getRail().dataset["state"]).toBe("arrived");
+      expect(getRailFiles().dataset["state"]).toBe("arrived");
     });
     expect(screen.getByTestId("diff-files").dataset["state"]).toBe("arrived");
     expect(screen.queryByTestId("diff-list-skeleton")).toBeNull();
@@ -273,7 +306,7 @@ describe("WaitCard while its diff loads", () => {
     endAnimationOn(files);
 
     expect(files.dataset["state"]).toBeUndefined();
-    expect(getRail().dataset["state"]).toBeUndefined();
+    expect(getRailFiles().dataset["state"]).toBeUndefined();
   });
 
   it("keeps the mark while a row inside the list ends its own animation", async () => {
@@ -289,7 +322,7 @@ describe("WaitCard while its diff loads", () => {
   it("paints a diff the page mounts with at once", () => {
     renderWait();
 
-    expect(getRail().dataset["state"]).toBeUndefined();
+    expect(getRailFiles().dataset["state"]).toBeUndefined();
     expect(screen.getByTestId("diff-files").dataset["state"]).toBeUndefined();
   });
 });
@@ -907,7 +940,7 @@ describe("WaitCard file keys", () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves a slash to the browser while no filter is drawn", () => {
+  it("leaves a slash to the browser while the filter is unavailable", () => {
     renderWait(null);
 
     const leftToBrowser = fireEvent.keyDown(document.body, { key: "/" });
