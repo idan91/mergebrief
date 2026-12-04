@@ -2,10 +2,6 @@
 @use "mixins";
 
 @layer components {
-  .skeleton {
-    --skeleton-ink: color-mix(in srgb, var(--color-text-1) 7%, transparent);
-  }
-
   .toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -23,6 +19,7 @@
   .facts {
     display: flex;
     flex: 1 1 auto;
+    gap: var(--space-3-5);
     align-items: center;
     font-size: var(--font-size-3);
 
@@ -34,13 +31,11 @@
   // As tall as the button that folds every file, which sets a phone's second line.
   .action {
     inline-size: functions.to-rem(76px);
+    block-size: auto;
     padding-block: var(--space-2);
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
-    background: var(--skeleton-ink);
     font-size: var(--font-size-2);
-
-    @include mixins.forced-fill(GrayText);
 
     &::before {
       content: "\200b";
@@ -83,56 +78,18 @@
     padding-inline-start: calc(
       var(--diff-unified-number-w) + 2 * var(--space-4-5)
     );
-
-    &::before {
-      inline-size: 38%;
-      block-size: functions.to-rem(8px);
-      border-radius: var(--radius-sm);
-      background: var(--skeleton-ink);
-      content: "";
-
-      @include mixins.forced-fill(GrayText);
-    }
-
-    &:nth-child(4n + 2)::before {
-      inline-size: 56%;
-    }
-
-    &:nth-child(4n + 3)::before {
-      inline-size: 24%;
-    }
-
-    &:nth-child(4n)::before {
-      inline-size: 47%;
-    }
   }
 
-  .bar {
-    block-size: functions.to-rem(10px);
-    border-radius: var(--radius-sm);
-    background: var(--skeleton-ink);
-
-    @include mixins.forced-fill(GrayText);
-
-    &[data-size="count"] {
-      inline-size: functions.to-rem(64px);
-      margin-inline-end: var(--space-3-5);
+  [data-layer="shine"] {
+    .list,
+    .lines {
+      background: none;
     }
 
-    &[data-size="root"] {
-      inline-size: functions.to-rem(120px);
-    }
-
-    &[data-size="short"] {
-      inline-size: 22%;
-    }
-
-    &[data-size="mid"] {
-      inline-size: 34%;
-    }
-
-    &[data-size="long"] {
-      inline-size: 48%;
+    .list,
+    .row,
+    .file + .file {
+      border-color: transparent;
     }
   }
 }

@@ -1,4 +1,3 @@
-@use "functions";
 @use "mixins";
 
 @layer components {
@@ -32,26 +31,6 @@
       --tree-depth: 1;
 
       @include mixins.tree-file-inset;
-    }
-  }
-
-  .bar {
-    block-size: functions.to-rem(10px);
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--color-text-1) 7%, transparent);
-
-    @include mixins.forced-fill(GrayText);
-
-    &[data-size="short"] {
-      inline-size: 30%;
-    }
-
-    &[data-size="mid"] {
-      inline-size: 45%;
-    }
-
-    &[data-size="long"] {
-      inline-size: 65%;
     }
   }
 }
