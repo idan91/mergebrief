@@ -20,6 +20,8 @@ export interface FilesToolbarProps {
   query: string;
   onChangeQuery: (query: string) => void;
   filterRef: RefObject<HTMLInputElement | null>;
+  /** Where focus goes when the filter leaves the page holding it. */
+  findFocusFallback: () => HTMLElement | null;
 }
 
 /**
@@ -35,6 +37,7 @@ export function FilesToolbar({
   query,
   onChangeQuery,
   filterRef,
+  findFocusFallback,
 }: FilesToolbarProps) {
   const { t } = useTranslation();
   const hasFiles = totals.files > 0;
@@ -47,6 +50,7 @@ export function FilesToolbar({
       <div className={styles["filter"]}>
         <FilterField
           fieldRef={filterRef}
+          findFocusFallback={findFocusFallback}
           onChange={onChangeQuery}
           value={query}
         />

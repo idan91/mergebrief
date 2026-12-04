@@ -14,7 +14,10 @@ import { PrStates } from "types";
 import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
 import { I18nProvider } from "../../../../../i18n/I18nProvider";
 import { makeDiff } from "./changed-files/test-utils";
-import { answerDiffTimeout } from "./files-reading/test-utils";
+import {
+  answerDiffTimeout,
+  answerDiffUnavailable,
+} from "./files-reading/test-utils";
 import { WaitCard } from ".";
 
 const SPAN = { base: "base1234", head: "head1234" };
@@ -111,6 +114,12 @@ function getRail(): HTMLElement {
 
 function getRailFilter(): HTMLInputElement {
   return within(getRail()).getByRole("searchbox", { name: FILTER_NAME });
+}
+
+function getListFilter(): HTMLInputElement {
+  return within(screen.getByTestId("diff-files")).getByRole("searchbox", {
+    name: FILTER_NAME,
+  });
 }
 
 function typeFilter(text: string): void {
@@ -281,6 +290,67 @@ describe("WaitCard on a push mid-wait", () => {
     await waitFor(() => {
       expect(readListedFiles()).toEqual(["app.ts", "pushed.ts"]);
     });
+  });
+
+  it("hands the rail filter's focus to the retry when the push times out", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
+    );
+    const view = renderWait();
+    getRailFilter().focus();
+
+    view.showSpan(PUSHED_SPAN);
+
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(retry);
+    });
+  });
+
+  it("hands the list filter's focus to the retry when the push times out", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
+    );
+    const view = renderWait();
+    getListFilter().focus();
+
+    view.showSpan(PUSHED_SPAN);
+
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(retry);
+    });
+  });
+
+  it("hands a filter's focus to the note when the push will not load", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(answerDiffUnavailable()),
+    );
+    const view = renderWait();
+    getRailFilter().focus();
+
+    view.showSpan(PUSHED_SPAN);
+
+    const note = await screen.findByText("The diff is not viewable right now.");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(note);
+    });
+  });
+
+  it("leaves focus alone when the push fails and no filter held it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
+    );
+    const view = renderWait();
+
+    view.showSpan(PUSHED_SPAN);
+
+    await screen.findByRole("button", { name: "Try again" });
+    expect(document.activeElement).toBe(document.body);
   });
 });
 

@@ -23,7 +23,9 @@ export function DiffList({ reading }: DiffListProps) {
   if (state === FilesReadStates.PENDING) {
     body = <p className={styles["note"]}>{t("pulls.wait.diffLoading")}</p>;
   } else if (landing.retry !== undefined) {
-    body = <DiffTimeoutNotice retry={landing.retry} />;
+    body = (
+      <DiffTimeoutNotice retry={landing.retry} retryRef={reading.retryRef} />
+    );
   } else if (state === FilesReadStates.UNAVAILABLE) {
     body = (
       <p className={styles["note"]} ref={reading.unavailableRef} tabIndex={-1}>
@@ -45,6 +47,7 @@ export function DiffList({ reading }: DiffListProps) {
           <FilesToolbar
             allOpen={reading.allOpen}
             filterRef={reading.listFilterRef}
+            findFocusFallback={reading.findFailedReadTarget}
             onChangeQuery={reading.changeQuery}
             onToggleAll={reading.toggleAll}
             query={reading.query}

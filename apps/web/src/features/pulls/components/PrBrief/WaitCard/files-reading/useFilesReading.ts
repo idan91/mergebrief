@@ -80,6 +80,8 @@ export function useFilesReading({
     toggleFolder,
     filesRef: read.filesRef,
     unavailableRef: read.unavailableRef,
+    retryRef: read.retryRef,
+    findFailedReadTarget: read.findFailedReadTarget,
     railFilterRef,
     listFilterRef,
   };

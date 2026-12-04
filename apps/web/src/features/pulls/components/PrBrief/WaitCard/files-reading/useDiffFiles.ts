@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 
 import { useDiffRetryLanding } from "@web/features/brief";
 import { buildPrDiffQueryOptions } from "../../../../queries";
@@ -41,6 +41,12 @@ export function useDiffFiles({
   };
   const filesRef = useRef<HTMLDivElement>(null);
   const unavailableRef = useRef<HTMLParagraphElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
+  // One identity for the page's life: the filter fields key an effect on it.
+  const findFailedReadTarget = useCallback(
+    () => retryRef.current ?? unavailableRef.current,
+    [],
+  );
   const landing = useDiffRetryLanding(
     read,
     () => filesRef.current ?? unavailableRef.current,
@@ -74,5 +80,7 @@ export function useDiffFiles({
     planKey: `pr-diff:${repoId}:${String(prNumber)}`,
     filesRef,
     unavailableRef,
+    retryRef,
+    findFailedReadTarget,
   };
 }

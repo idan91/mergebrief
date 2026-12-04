@@ -33,6 +33,7 @@ export function FileRail({ reading }: FileRailProps) {
       <div className={styles["head"]}>
         <FilterField
           fieldRef={reading.railFilterRef}
+          findFocusFallback={reading.findFailedReadTarget}
           onChange={reading.changeQuery}
           value={reading.query}
         />

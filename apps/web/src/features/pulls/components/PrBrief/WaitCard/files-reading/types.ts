@@ -85,6 +85,8 @@ export interface DiffFiles {
   readonly planKey: string;
   readonly filesRef: RefObject<HTMLDivElement | null>;
   readonly unavailableRef: RefObject<HTMLParagraphElement | null>;
+  readonly retryRef: RefObject<HTMLButtonElement | null>;
+  readonly findFailedReadTarget: () => HTMLElement | null;
 }
 
 /** The filter and the files it leaves. */
@@ -161,6 +163,10 @@ export interface FilesReading {
   readonly filesRef: RefObject<HTMLDivElement | null>;
   /** Where focus lands when a retried read fails for good. */
   readonly unavailableRef: RefObject<HTMLParagraphElement | null>;
+  /** The timeout notice's retry button. */
+  readonly retryRef: RefObject<HTMLButtonElement | null>;
+  /** What a failed read offers focus: its retry, else the note that it will not come. */
+  readonly findFailedReadTarget: () => HTMLElement | null;
   /** The rail's filter field, drawn above the mobile breakpoint. */
   readonly railFilterRef: RefObject<HTMLInputElement | null>;
   /** The list's filter field, drawn at the mobile breakpoint and under. */
