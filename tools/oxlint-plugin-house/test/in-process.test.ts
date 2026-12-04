@@ -351,6 +351,12 @@ const CASES: readonly FixtureCase[] = [
     good: "good.ts",
     lines: [1, 1, 3, 7, 12],
   },
+  {
+    rule: "no-secret-in-log-message",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: [4, 5, 6, 7, 8, 8],
+  },
 ];
 
 for (const {

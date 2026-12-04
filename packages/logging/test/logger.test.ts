@@ -400,6 +400,7 @@ describe("createLogger credential scrubbing", () => {
   it.each(CASES)("redacts a %s token interpolated into msg", (_name, token) => {
     const destination = captureDestination();
     const log = createLogger({ env: {}, destination });
+    // oxlint-disable-next-line house/no-secret-in-log-message -- the msg scrub under test is what keeps this token out of the line
     log.error(`generation failed — invalid key ${token} for the request`);
     const raw = destination.raw()[0] ?? "";
     expect(raw).not.toContain(token);
