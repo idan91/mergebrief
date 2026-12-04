@@ -214,9 +214,8 @@ describe("KNOWN_FENCE_TAGS covers every fence the prompt uses", () => {
   });
 
   it("closes every listed fence somewhere in generation source", () => {
-    const closed = new Set(
-      listMatches(readGenerationFiles(), /<\/([a-z][\w-]*)>/g).map(readTag),
-    );
+    const located = listMatches(readGenerationFiles(), /<\/([a-z][\w-]*)>/g);
+    const closed = new Set(located.map(readTag));
 
     expect(KNOWN_FENCE_TAGS.filter((tag) => !closed.has(tag))).toEqual([]);
   });
