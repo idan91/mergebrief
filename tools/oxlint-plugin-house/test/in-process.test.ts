@@ -308,7 +308,9 @@ const CASES: readonly FixtureCase[] = [
     bad: "bad.ts",
     good: "good.ts",
     ignored: "ignored.ts",
-    lines: [4, 6, 7, 8, 8, 9, 10, 11, 12, 16, 18, 21, 29, 30, 34, 37],
+    lines: [
+      4, 6, 7, 8, 8, 9, 10, 11, 12, 16, 18, 21, 29, 30, 34, 37, 46, 51, 54,
+    ],
   },
   {
     rule: "support-file-name",

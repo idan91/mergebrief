@@ -35,3 +35,22 @@ export function buildFailFields(error: Error): LogFields {
 }
 
 export const buildRetryFields = (error: Error): LogFields => ({ error });
+
+export async function reportFromCallback(
+  log: Logger,
+  holder: { fields: Record<string, unknown> },
+  run: () => Promise<void>,
+): Promise<void> {
+  const caught: Record<string, unknown> = { evt: "job.fail" };
+  await run().catch((cause: Error) => {
+    caught.err = cause;
+  });
+  log.error("generate: failed", caught);
+  const retried: Record<string, unknown> = { evt: "job.retry" };
+  await run().catch((cause: Error) => {
+    retried.error = cause;
+  });
+  log.warn("generate: retrying", retried);
+  holder.fields.err = new Error("held");
+  log.error("generate: failed", holder.fields);
+}
