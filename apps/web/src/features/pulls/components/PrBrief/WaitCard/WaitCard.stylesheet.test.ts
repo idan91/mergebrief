@@ -22,12 +22,12 @@ const SHEETS = {
   rail: "./FileRail/FileRail.module.scss",
 } as const;
 
-function fileOf(path: string): string {
+function resolveFile(path: string): string {
   return fileURLToPath(new URL(path, import.meta.url));
 }
 
 function readRules(path: string): CompiledRule[] {
-  return parseCompiledRules(compileStylesheet(fileOf(path)));
+  return parseCompiledRules(compileStylesheet(resolveFile(path)));
 }
 
 function readOnPhone(path: string, selector: string): Map<string, string> {
@@ -62,7 +62,7 @@ describe("the wait page's arriving files", () => {
 
   it("moves nothing as they arrive, so reduced motion needs no other form", () => {
     for (const sheet of [SHEETS.list, SHEETS.rail]) {
-      expect(compileStylesheet(fileOf(sheet))).toMatch(
+      expect(compileStylesheet(resolveFile(sheet))).toMatch(
         /@keyframes ink-settle\s*\{\s*from\s*\{\s*opacity: 0\.35;\s*\}\s*\}/,
       );
     }
