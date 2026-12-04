@@ -3,8 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { buildBriefTimeline } from "./timeline";
 
-const headSequence = (points: { headSha: string; index: number }[]) =>
-  points.map((point) => ({ headSha: point.headSha, index: point.index }));
+function headSequence(points: { headSha: string; index: number }[]) {
+  return points.map((point) => ({
+    headSha: point.headSha,
+    index: point.index,
+  }));
+}
 
 describe("buildBriefTimeline", () => {
   it("groups a delta with its full-brief head instead of its own point", () => {

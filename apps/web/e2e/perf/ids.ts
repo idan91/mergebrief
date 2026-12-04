@@ -8,7 +8,9 @@ export const PERF_SHA_REV1 = "aaaaaaaa1111bbbb2222cccc3333dddd4444eeee";
 export const PERF_SHA_REV2 = "bbbbbbbb5555cccc6666dddd7777eeee8888ffff";
 export const PERF_SHA_BASE = "0000000011112222333344445555666677778888";
 
-const head8 = (sha: string): string => sha.slice(0, 8);
+function head8(sha: string): string {
+  return sha.slice(0, 8);
+}
 
 export const PERF_FIXTURE_REV1_ID = `${PERF_FIXTURE_STEM}_1_${head8(PERF_SHA_REV1)}`;
 export const PERF_FIXTURE_REV2_ID = `${PERF_FIXTURE_STEM}_2_${head8(PERF_SHA_REV2)}`;

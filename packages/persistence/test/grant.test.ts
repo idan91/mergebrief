@@ -64,11 +64,11 @@ async function makeGrant(auth: GrantAuth): Promise<GithubGrantRow> {
   return created.value;
 }
 
-const NEVER_CALLED = (): Promise<
+function NEVER_CALLED(): Promise<
   Result<GrantRefreshPatch, GrantRefreshRejection>
-> => {
+> {
   throw new Error("refresh callback must not be called");
-};
+}
 
 describe("createGrantAuth.createGrant / refreshGrant", () => {
   it("creates a grant row holding the sealed pair", async () => {

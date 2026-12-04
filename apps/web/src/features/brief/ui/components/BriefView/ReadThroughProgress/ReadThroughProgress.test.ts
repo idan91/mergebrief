@@ -5,7 +5,9 @@ import { buildBriefViewModel } from "../../../../model/utils/view-model";
 import { buildReadThroughSegments } from ".";
 
 const model = buildBriefViewModel(briefFixture);
-const titleOf = () => "Fix the cross-param leak";
+function titleOf() {
+  return "Fix the cross-param leak";
+}
 
 describe("buildReadThroughSegments", () => {
   it("marks no segment current or past when there is no active chunk", () => {

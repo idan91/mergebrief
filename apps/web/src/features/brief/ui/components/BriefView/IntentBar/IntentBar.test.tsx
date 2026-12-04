@@ -554,13 +554,15 @@ describe("IntentBar", () => {
 });
 
 /** One alarm-bucket item; `acknowledged` is the only axis these tests vary. */
-const item = (intent: string, acknowledged = false) => ({
-  intent,
-  quote: "keep the widget cache",
-  sourceUrl: "https://tracker.example/T-1",
-  groupIds: ["g1"],
-  acknowledged,
-});
+function item(intent: string, acknowledged = false) {
+  return {
+    intent,
+    quote: "keep the widget cache",
+    sourceUrl: "https://tracker.example/T-1",
+    groupIds: ["g1"],
+    acknowledged,
+  };
+}
 
 /** The expanded panel's text, for order assertions. */
 function bodyText(): string {

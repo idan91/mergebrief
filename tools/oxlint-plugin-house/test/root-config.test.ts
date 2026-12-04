@@ -245,6 +245,10 @@ const ONE_LETTER_COUNTER = `export function countOne(): number {
 }
 `;
 
+const TOP_LEVEL_ARROW = `export const formatCount = (count: number): string =>
+  String(count);
+`;
+
 function emDashComment(name: string): string {
   return `// A comment carrying an em dash — right here.\nexport const ${name} = 1;\n`;
 }
@@ -293,6 +297,8 @@ const MATRIX_FILES = {
   "apps/worker/src/boot-report.ts": LOGS_ERR_FIELD,
   "packages/brief-core/src/counter.ts": ONE_LETTER_COUNTER,
   "packages/brief-core/test/counter.ts": ONE_LETTER_COUNTER,
+  "packages/brief-core/src/format.ts": TOP_LEVEL_ARROW,
+  "packages/brief-core/src/types.ts": TOP_LEVEL_ARROW,
 };
 
 let matrix: LintResult | undefined;
@@ -533,6 +539,20 @@ describe("one-letter locals", () => {
     expect(
       rulesFor(lintMatrix(), "packages/brief-core/test/counter.ts"),
     ).toEqual([]);
+  });
+});
+
+describe("top-level arrow consts", () => {
+  it("reports a top-level arrow const in source", () => {
+    expect(rulesFor(lintMatrix(), "packages/brief-core/src/format.ts")).toEqual(
+      ["house/no-top-level-arrow@error"],
+    );
+  });
+
+  it("leaves brief-core's types.ts alone, the output schema's owner", () => {
+    expect(rulesFor(lintMatrix(), "packages/brief-core/src/types.ts")).toEqual(
+      [],
+    );
   });
 });
 

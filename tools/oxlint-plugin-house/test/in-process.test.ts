@@ -339,6 +339,12 @@ const CASES: readonly FixtureCase[] = [
     good: "good.ts",
     lines: [3, 4, 7, 7, 8, 11],
   },
+  {
+    rule: "no-top-level-arrow",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: [1, 3, 7],
+  },
 ];
 
 for (const {

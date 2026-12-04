@@ -19,7 +19,9 @@ import {
 } from "@web/components/Icon/types";
 import styles from "./FileCommentBand.module.scss";
 
-const noJump = () => undefined;
+function noJump() {
+  return undefined;
+}
 
 export interface FileCommentBandProps {
   /** Lets the card's menu reach an open composer. */

@@ -115,6 +115,8 @@
     // A declared local names what it holds. Parameters are out of scope:
     // Hono's `c` and sort comparators are the idiom there.
     "house/no-one-letter-local": "error",
+    // Function declarations over arrow consts at top level.
+    "house/no-top-level-arrow": "error",
     // Named exports only; the framework-required default exports are carved
     // out per-path in the overrides.
     "import/no-default-export": "error",
@@ -701,6 +703,13 @@
       ],
       "rules": {
         "house/no-one-letter-local": "off"
+      }
+    },
+    {
+      // Generation surface, changed only with an eval run.
+      "files": ["packages/brief-core/src/types.ts"],
+      "rules": {
+        "house/no-top-level-arrow": "off"
       }
     }
   ]
