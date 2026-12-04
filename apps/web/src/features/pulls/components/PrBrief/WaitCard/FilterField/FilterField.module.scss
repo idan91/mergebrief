@@ -34,9 +34,11 @@
     }
 
     &:has(input:focus-visible) {
-      background: var(--color-surface-3);
-
       @include mixins.focus-ring;
+    }
+
+    &:has(input:focus-visible:not([aria-disabled="true"])) {
+      background: var(--color-surface-3);
     }
 
     @include mixins.for-phone {
