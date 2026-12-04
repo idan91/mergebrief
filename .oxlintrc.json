@@ -120,8 +120,9 @@
     // Beside another type parameter, each one names what it stands for; a
     // lone `T` stays legal.
     "house/descriptive-type-params": "error",
-    // A secret-named value rides a structured field, where redaction reaches
-    // it, never the message text.
+    // A secret-named value never rides the message text. Leave it out, or pass
+    // it under a key `SECRET_KEYS` in packages/logging/src/logger.ts redacts
+    // (`{ token: operatorToken }`); any other field name prints verbatim.
     "house/no-secret-in-log-message": "error",
     // Named exports only; the framework-required default exports are carved
     // out per-path in the overrides.
