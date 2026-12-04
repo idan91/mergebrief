@@ -321,6 +321,24 @@ describe("WaitCard while its diff loads", () => {
     expect(landed).not.toBe(loading);
   });
 
+  it("draws the key hints as off until the files land", async () => {
+    const view = renderWait(null);
+    const hints = screen.getByTestId("file-key-hints");
+    const readCapStates = () =>
+      [...hints.querySelectorAll("kbd")].map((cap) =>
+        cap.getAttribute("data-state"),
+      );
+
+    expect(hints.getAttribute("data-state")).toBe("off");
+    expect(readCapStates()).toEqual(["off", "off", "off"]);
+
+    view.landDiff(WAIT_SPAN, DIFF);
+    await screen.findByTestId("diff-files");
+
+    expect(hints.hasAttribute("data-state")).toBe(false);
+    expect(readCapStates()).toEqual([null, null, null]);
+  });
+
   it("names the keys between files from the start", () => {
     renderWait(null);
 

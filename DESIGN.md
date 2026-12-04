@@ -151,6 +151,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - Ghost and `IconButton` have no edge or fill, in Text 2. Under the pointer they take Surface 3 and Text 1.
 - Press: `Button`, `IconButton` and the filter trigger scale to 0.97 over `--motion-fast` on the entrance curve. Rows and toolbar buttons step their background instead. Hover changes colour, never a control's position.
 - Disabled: `aria-disabled="true"` with `mixins.dimmed`, which dims to `--opacity-disabled` (45%). The control stays focusable and its focus ring keeps full strength; `dimmed-focus.test.ts` holds this.
+- Off, for words and key caps that name something unavailable right now: the words step down to `--color-text-3` and the cap lies flat (`Kbd`'s `inactive`). Never opacity, which takes the words under the contrast they hold everywhere else.
 
 ### Lists and rows
 

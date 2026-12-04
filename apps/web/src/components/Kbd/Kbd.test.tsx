@@ -10,6 +10,13 @@ describe("Kbd", () => {
     const cap = screen.getByText("Esc");
     expect(cap.tagName).toBe("KBD");
     expect(cap.getAttribute("data-size")).toBe(KbdSizes.MD);
+    expect(cap.hasAttribute("data-state")).toBe(false);
+  });
+
+  it("marks a key that does nothing right now as off", () => {
+    render(<Kbd inactive>J</Kbd>);
+
+    expect(screen.getByText("J").getAttribute("data-state")).toBe("off");
   });
 });
 

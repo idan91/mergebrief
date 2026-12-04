@@ -9,6 +9,10 @@
     border-block-start: 1px solid var(--color-line);
     color: var(--color-text-2);
     font-size: var(--font-size-1);
+
+    &[data-state="off"] {
+      color: var(--color-text-3);
+    }
   }
 
   .hint {

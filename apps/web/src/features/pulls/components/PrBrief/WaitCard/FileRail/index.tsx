@@ -20,7 +20,7 @@ export interface FileRailProps {
  * one being read marked, and the keys that step through them. Picking a file
  * scrolls the diff to it and leaves focus on the tree. While the diff loads
  * only what the diff brings is drawn as shapes: the filter stays, unavailable,
- * and the keys are named from the start. A read that fails takes the rail
+ * and the keys are named from the start, drawn as off. A read that fails takes the rail
  * away, and focus held in it goes to what the read left.
  */
 export function FileRail({ reading }: FileRailProps) {
@@ -78,7 +78,9 @@ export function FileRail({ reading }: FileRailProps) {
           {tree}
         </div>
       )}
-      {singleKeysOn ? <KeyHints namesViewKey={reading.fitsTwoSides} /> : null}
+      {singleKeysOn ? (
+        <KeyHints inactive={pending} namesViewKey={reading.fitsTwoSides} />
+      ) : null}
     </nav>
   );
 }
