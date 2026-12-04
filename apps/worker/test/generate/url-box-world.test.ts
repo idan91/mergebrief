@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import {
   createArtifactStore,
@@ -85,11 +86,9 @@ async function catchRejection(run: Promise<void>): Promise<unknown> {
   return undefined;
 }
 
+/** The message, the stack, every cause down the chain and the error's own fields. */
 function readThrownText(thrown: unknown): string {
-  if (thrown instanceof Error) {
-    return `${thrown.message}\n${thrown.stack ?? ""}`;
-  }
-  return JSON.stringify(thrown) ?? "";
+  return inspect(thrown, { depth: null });
 }
 
 /** Every row of every table the app and the queue own, as JSON text. */
