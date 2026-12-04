@@ -1,3 +1,4 @@
+@use "functions";
 @use "mixins";
 
 @layer components {
@@ -6,8 +7,14 @@
     color: var(--color-text-2);
   }
 
-  .dimmedIcon {
-    opacity: var(--opacity-disabled);
+  // The icon dims with the field it sits ahead of, as paint: it is one flat
+  // glyph, so dimmed ink reads as element opacity would.
+  .icon:has(~ .input[aria-disabled="true"]) {
+    color: functions.dim(var(--color-text-2));
+
+    @include mixins.forced-colors {
+      color: GrayText;
+    }
   }
 
   .input {

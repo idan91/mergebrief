@@ -4,7 +4,6 @@ import type {
   KeyboardEvent,
   RefObject,
 } from "react";
-import clsx from "clsx";
 
 import { Icon } from "../Icon";
 import { IconNames, IconSizes } from "../Icon/types";
@@ -62,12 +61,11 @@ export function SearchInput({
   const showsKeyHint = value === "" && focusKey !== undefined;
   const showsClear = value !== "" && !disabled;
   const unavailable = disabled ? true : undefined;
-  const iconClass = clsx(styles["icon"], disabled && styles["dimmedIcon"]);
 
   return (
     <>
       <Icon
-        className={iconClass}
+        className={styles["icon"]}
         name={IconNames.MAGNIFYING_GLASS}
         size={IconSizes.SM}
       />
