@@ -72,7 +72,7 @@ export const pr: FetchedPr = {
   links: [],
 };
 
-const lockfileSummaries = new Map<string, LockfileSummary>();
+export const lockfileSummaries = new Map<string, LockfileSummary>();
 const lockfileSummary = summarizeTexts(
   "pnpm-lock.yaml",
   makePnpmLockfile("18.2.0"),
