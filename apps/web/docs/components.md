@@ -22,8 +22,8 @@ A behavioral third category (an attribute runtime code queries for) needs an exp
 - The Sidebar sheet's `ChunkRows` writes `data-chunk-row`, read through `CHUNK_ROW_SELECTOR` in its `consts.ts`.
 - The wait page's `FileRow` writes `data-pinned-row` on the row that pins while its diff scrolls, read through `PINNED_ROW_SELECTOR` in `WaitCard/files-reading/consts.ts`.
 - `InboxRow` writes `data-row-link` on its link to the brief, read through `ROW_LINK_SELECTOR` in `features/inbox/components/InboxList/consts.ts`.
-
-Two more are still bare literals: `UnderRow` writes `data-conversation-thread`, read in `BriefView/scroll-to-target/targets.ts`, and `ThreadRowView` writes `data-conversation-section-thread`, read in `ConversationSection/hooks/useThreadLanding.ts`.
+- `UnderRow` writes `data-conversation-thread`, read through `CONVERSATION_THREAD_ATTRIBUTE` in `BriefView/scroll-to-target/consts.ts`.
+- `ThreadRowView` writes `data-conversation-section-thread`, read through `SECTION_THREAD_ATTRIBUTE` in `ConversationSection/hooks/useThreadLanding.ts`.
 
 One readiness mark sits beside them, read by the browser suite and by no runtime code: `useKeyboardShortcuts` writes `data-shortcuts-live` on the root element in the effect that binds its listener, read through `SHORTCUTS_LIVE_ATTRIBUTE` in `features/brief/ui/hooks/consts.ts`.
 
