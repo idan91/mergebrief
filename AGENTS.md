@@ -8,7 +8,7 @@ Every rule in both binds as written, casing and schema placement included. Where
 
 ## Workspace
 
-- A value two packages both need moves to the nearest package both already depend on, under a domain subfolder. Shapes, type helpers (`ValueOf`), and `as const` maps for closed vocabularies those packages both need as values go to `packages/types`. A new package is the exception, not the default, and names its reason.
+- A value two packages both need moves to the nearest package both already depend on, under a domain subfolder. Shapes, type helpers (`ValueOf`), and `as const` maps for closed vocabularies those packages both need as values go to `packages/types`; domain types stay with their domain. A new package is the exception, not the default, and names its reason.
 - CI selects changed packages plus their dependents (`--filter "...[<base>]"` off the real workspace graph). One hole needs a local run before pushing: an agreement that is not a package edge, such as a wire shape a separate service parses.
 
 ## Imports and exports
