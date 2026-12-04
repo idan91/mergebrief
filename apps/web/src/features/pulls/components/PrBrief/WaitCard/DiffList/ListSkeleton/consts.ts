@@ -3,7 +3,7 @@ const LINE_WIDTHS = ["38%", "56%", "24%", "47%"] as const;
 
 interface SkeletonLine {
   id: string;
-  width: string;
+  width: (typeof LINE_WIDTHS)[number];
 }
 
 function buildLines(count: number): readonly SkeletonLine[] {

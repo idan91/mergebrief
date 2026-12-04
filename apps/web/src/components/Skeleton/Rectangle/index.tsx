@@ -3,16 +3,19 @@ import type { CSSProperties } from "react";
 
 import styles from "./Rectangle.module.scss";
 
+/** A size `Rectangle` takes: a number and its unit, so a bare number never reaches the stylesheet. */
+export type RectangleSize = `${number}${"rem" | "em" | "ch" | "px" | "%"}`;
+
 interface RectangleStyle extends CSSProperties {
-  "--rectangle-width": string | undefined;
-  "--rectangle-height": string | undefined;
+  "--rectangle-width": RectangleSize | undefined;
+  "--rectangle-height": RectangleSize | undefined;
 }
 
 export interface RectangleProps {
-  /** Any CSS length or percentage. Without it the rectangle fills its room. */
-  width?: string | undefined;
-  /** Any CSS length. Without it the rectangle is as tall as a line's bar. */
-  height?: string | undefined;
+  /** Without it the rectangle fills its room. */
+  width?: RectangleSize;
+  /** Without it the rectangle is as tall as a line's bar. */
+  height?: RectangleSize;
   /** Where the size follows a breakpoint or a token: a class may set the box and its corner. */
   className?: string | undefined;
 }

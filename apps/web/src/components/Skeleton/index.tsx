@@ -9,9 +9,9 @@ import { alignShine } from "./utils";
 
 export interface SkeletonProps extends ComponentPropsWithoutRef<"div"> {
   /** What a screen reader hears while the shapes wait. Left out where the caller says it elsewhere. */
-  label?: string | undefined;
+  label?: string;
   /** The band that sweeps across the shapes. On unless the reader asks for reduced motion. */
-  shine?: boolean | undefined;
+  shine?: boolean;
 }
 
 /**
