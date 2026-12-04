@@ -1,6 +1,7 @@
 import { useMemo, type CSSProperties } from "react";
 
 import { DiffRows } from "@web/components/DiffRows";
+import { DiffHead } from "@web/components/DiffRows/DiffHead";
 import { computeIntraLineEmphasis } from "@web/components/DiffRows/diffPairedTokens";
 import { pairSplitRows } from "@web/components/DiffRows/pairSplitRows";
 import {
@@ -14,7 +15,6 @@ import { useTokenPlan } from "@web/hooks/useTokenPlan";
 import { ChunkTokenStatuses, TokenizeModes } from "@web/utils/diffTokens/types";
 import { buildSnippetKey } from "@web/utils/diffTokens/utils";
 import type { ChangedFile } from "../../../changed-files/types";
-import { FileDiffHead } from "./FileDiffHead";
 import styles from "./FileDiff.module.scss";
 
 export interface FileDiffProps {
@@ -73,7 +73,7 @@ export function FileDiff({ file, colour, view }: FileDiffProps) {
     // paints, stops overflowing and drops that focus to the body.
     <div className={styles["scroller"]} style={style} tabIndex={-1}>
       <table className={styles["table"]} data-view={resolvedView}>
-        <FileDiffHead path={file.path} split={split} />
+        <DiffHead file={file.path} split={split} />
         <DiffRows
           emphasisByRow={emphasisByRow}
           pairs={pairs}

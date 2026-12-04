@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import type { DigestThreadRow } from "@web/features/conversation/utils";
 import { DiffRows } from "@web/components/DiffRows";
+import { DiffHead } from "@web/components/DiffRows/DiffHead";
 import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import { DiffLineKinds, type DiffSide } from "types";
 import { type DiffLine } from "@web/utils/diffTokens/types";
@@ -12,7 +13,6 @@ import {
   NO_HIDDEN_THREADS,
   SELECT_ANCHOR_ATTRIBUTES,
 } from "./consts";
-import { DiffTableHead } from "./DiffTableHead";
 import styles from "./DiffTable.module.scss";
 import { ExpandControl } from "./ExpandControl";
 import { ExpandRow } from "./ExpandRow";
@@ -346,9 +346,9 @@ export function DiffTable(props: DiffTableProps) {
           ref={table.tableRef}
           data-view={model.resolvedView}
         >
-          <DiffTableHead
+          <DiffHead
             file={chunk.file}
-            overlayActive={table.overlayActive}
+            revisionColumn={{ named: table.overlayActive }}
             split={model.split}
           />
           <DiffRows
