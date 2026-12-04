@@ -56,16 +56,23 @@ export function DiffList({ repoId, prNumber, span }: DiffListProps) {
             totals={summary.totals}
           />
           <ul className={styles["list"]}>
-            {files.map((file) => (
-              <FileRow
-                file={file}
-                key={file.path}
-                largestChange={summary.largestChange}
-                onToggle={toggleFile}
-                open={readOpen(openByPath, file.path, summary.opensByDefault)}
-                root={summary.root}
-              />
-            ))}
+            {files.map((file) => {
+              const open = readOpen(
+                openByPath,
+                file.path,
+                summary.opensByDefault,
+              );
+              return (
+                <FileRow
+                  file={file}
+                  key={file.path}
+                  largestChange={summary.largestChange}
+                  onToggle={toggleFile}
+                  open={open}
+                  root={summary.root}
+                />
+              );
+            })}
           </ul>
         </div>
       </TokenPlanProvider>
