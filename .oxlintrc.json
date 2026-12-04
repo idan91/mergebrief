@@ -117,6 +117,9 @@
     "house/no-one-letter-local": "error",
     // Function declarations over arrow consts at top level.
     "house/no-top-level-arrow": "error",
+    // Beside another type parameter, each one names what it stands for; a
+    // lone `T` stays legal.
+    "house/descriptive-type-params": "error",
     // Named exports only; the framework-required default exports are carved
     // out per-path in the overrides.
     "import/no-default-export": "error",

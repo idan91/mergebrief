@@ -4,11 +4,11 @@ import type { Context, Env } from "hono";
 import type { z } from "zod/v4";
 import { BadRequest } from "../../../../shared-errors/api-error";
 
-export function parseQuery<S extends z.ZodType, E extends Env>(
-  c: Context<E>,
-  schema: S,
+export function parseQuery<QuerySchema extends z.ZodType, RouteEnv extends Env>(
+  c: Context<RouteEnv>,
+  schema: QuerySchema,
   keys: readonly string[],
-): z.infer<S> {
+): z.infer<QuerySchema> {
   const raw: Record<string, string | undefined> = {};
   for (const key of keys) {
     raw[key] = c.req.query(key);

@@ -7,8 +7,8 @@ export type ValueOf<T> = T[keyof T];
 
 export type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
-type SameKeys<A, B> = [keyof A] extends [keyof B]
-  ? [keyof B] extends [keyof A]
+type SameKeys<Left, Right> = [keyof Left] extends [keyof Right]
+  ? [keyof Right] extends [keyof Left]
     ? true
     : false
   : false;
@@ -19,16 +19,16 @@ type SameKeys<A, B> = [keyof A] extends [keyof B]
  * per-package path filtering cannot provide. Pin nested interfaces too; the
  * key-set half is top-level only.
  */
-export type Equals<A, B> = [A] extends [B]
-  ? [B] extends [A]
-    ? SameKeys<A, B>
+export type Equals<Left, Right> = [Left] extends [Right]
+  ? [Right] extends [Left]
+    ? SameKeys<Left, Right>
     : false
   : false;
 
-export type Result<T, E> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: E };
+export type Result<Value, Failure> =
+  | { readonly ok: true; readonly value: Value }
+  | { readonly ok: false; readonly error: Failure };
 
-export type Brand<K, T> = K & { readonly __brand: T };
+export type Brand<Base, Tag> = Base & { readonly __brand: Tag };
 
 export type MaybePromise<T> = T | Promise<T>;

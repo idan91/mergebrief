@@ -984,11 +984,14 @@ interface SelectableCase {
  * Select across BOTH sources: `--case` may name a single OR a pair case; an
  * id in neither is the error; an empty combined source is the error.
  */
-export function selectCases<S extends SelectableCase, P extends SelectableCase>(
-  singles: readonly S[],
-  pairs: readonly P[],
+export function selectCases<
+  Single extends SelectableCase,
+  Pair extends SelectableCase,
+>(
+  singles: readonly Single[],
+  pairs: readonly Pair[],
   caseId: string | undefined,
-): Result<{ singles: S[]; pairs: P[] }, string> {
+): Result<{ singles: Single[]; pairs: Pair[] }, string> {
   let selectedSingles = [...singles];
   let selectedPairs = [...pairs];
   if (caseId !== undefined) {
