@@ -1,6 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, join } from "node:path";
 import {
   createSourceFile,
   forEachChild,
@@ -20,7 +19,8 @@ import {
 } from "typescript";
 import { describe, expect, it } from "vitest";
 
-const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+import { listMembers, REPO_ROOT, type Member } from "./utils";
+
 const OBSERVABILITY_DOC = "docs/self-host/observability.md";
 const VOCABULARY_HEADING = "### Event vocabulary";
 const SECTION_HEADING = /^#{1,3} /m;
@@ -32,6 +32,11 @@ const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 const SOURCE_GROUPS = ["apps", "packages", "tools"];
 const PROCESS_COLUMN = 3;
 const SAMPLE_FILE = "apps/api/src/sample.ts";
+const PACKAGE_SAMPLE_FILE = "packages/github/src/sample.ts";
+const LOADED_GROUPS = new Set(["apps", "packages"]);
+
+type Vocabulary = ReadonlyMap<string, ReadonlySet<string>>;
+type Loaders = ReadonlyMap<string, ReadonlySet<string>>;
 
 interface Minted {
   /** Repo-relative path of the file that logs it. */
@@ -144,10 +149,77 @@ function readMinted(): Minted[] {
   });
 }
 
-/** The process an app's line logs under; a package logs under whichever app loads it. */
-function readOwningApp(file: string): string | undefined {
+/** The members an app loads through workspace dependencies, itself included. */
+function listLoadedMembers(
+  app: Member,
+  byName: ReadonlyMap<string, Member>,
+): Member[] {
+  const loaded = new Map([[app.path, app]]);
+  let pending = [app];
+  while (pending.length > 0) {
+    const names = pending.flatMap(({ manifest }) =>
+      Object.keys(manifest.dependencies ?? {}),
+    );
+    pending = names.flatMap((name) => {
+      const member = byName.get(name);
+      if (member === undefined || loaded.has(member.path)) {
+        return [];
+      }
+      loaded.set(member.path, member);
+      return [member];
+    });
+  }
+  return [...loaded.values()];
+}
+
+/** Each member's path to the apps (by folder, as the table names processes) that load it. */
+function readLoadingApps(): Map<string, Set<string>> {
+  const members = listMembers();
+  const byName = new Map(
+    members.map((member) => [member.manifest.name ?? member.path, member]),
+  );
+  const apps = members.filter(({ path }) => path.startsWith("apps/"));
+
+  const loaders = new Map<string, Set<string>>();
+  for (const app of apps) {
+    const process = basename(app.path);
+    for (const { path } of listLoadedMembers(app, byName)) {
+      const known = loaders.get(path) ?? new Set<string>();
+      known.add(process);
+      loaders.set(path, known);
+    }
+  }
+  return loaders;
+}
+
+/** The processes that can run a file's mint; a tool's mint is not placed. */
+function readLoadingProcesses(
+  file: string,
+  loaders: Loaders,
+): ReadonlySet<string> | undefined {
   const [group, member] = file.split("/");
-  return group === "apps" ? member : undefined;
+  if (group === undefined || !LOADED_GROUPS.has(group)) {
+    return undefined;
+  }
+  return loaders.get(`${group}/${member}`) ?? new Set<string>();
+}
+
+/** Mints whose row names no process that loads the minting file. */
+function findMisplaced(
+  minted: readonly Minted[],
+  vocabulary: Vocabulary,
+  loaders: Loaders,
+): string[] {
+  return minted
+    .filter(({ file, evt }) => {
+      const loading = readLoadingProcesses(file, loaders);
+      const processes = vocabulary.get(evt);
+      if (loading === undefined || processes === undefined) {
+        return false;
+      }
+      return ![...loading].some((process) => processes.has(process));
+    })
+    .map(({ file, evt }) => `${file}: ${evt}`);
 }
 
 describe("evt reader", () => {
@@ -175,6 +247,36 @@ describe("evt reader", () => {
   });
 });
 
+describe("evt placement", () => {
+  const loaders: Loaders = new Map([
+    ["packages/github", new Set(["api", "worker"])],
+  ]);
+  const vocabulary: Vocabulary = new Map([
+    ["job.fail", new Set(["worker"])],
+    ["web.render", new Set(["web"])],
+  ]);
+
+  it("passes a package evt whose row names a process that loads it", () => {
+    const minted = [{ file: PACKAGE_SAMPLE_FILE, evt: "job.fail" }];
+
+    expect(findMisplaced(minted, vocabulary, loaders)).toEqual([]);
+  });
+
+  it("flags a package evt whose row names no process that loads it", () => {
+    const minted = [{ file: PACKAGE_SAMPLE_FILE, evt: "web.render" }];
+
+    expect(findMisplaced(minted, vocabulary, loaders)).toEqual([
+      `${PACKAGE_SAMPLE_FILE}: web.render`,
+    ]);
+  });
+
+  it("reaches a package an app loads only through another package", () => {
+    const generators = readLoadingApps().get("packages/generators");
+
+    expect(generators).toContain("cli");
+  });
+});
+
 describe("event vocabulary", () => {
   it("logs every evt as a literal the taxonomy table lists", () => {
     const vocabulary = readVocabulary();
@@ -187,15 +289,13 @@ describe("event vocabulary", () => {
     expect(unlisted).toEqual([]);
   });
 
-  it("logs an app's evt only where its row names that process", () => {
+  it("logs each evt only in a process its row names", () => {
     const vocabulary = readVocabulary();
-    const misplaced = readMinted()
-      .filter(({ file, evt }) => {
-        const app = readOwningApp(file);
-        const processes = vocabulary.get(evt);
-        return app !== undefined && processes?.has(app) === false;
-      })
-      .map(({ file, evt }) => `${file}: ${evt}`);
+    const misplaced = findMisplaced(
+      readMinted(),
+      vocabulary,
+      readLoadingApps(),
+    );
 
     expect(vocabulary.size).toBeGreaterThan(0);
     expect(misplaced).toEqual([]);
