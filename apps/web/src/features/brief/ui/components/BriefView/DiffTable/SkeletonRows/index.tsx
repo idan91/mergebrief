@@ -11,8 +11,6 @@ import {
 } from "../../reading/chunk-height-model";
 import { MIN_LINE_DIGITS } from "./consts";
 import { planSkeletonRows } from "./row-plan";
-import { SkeletonCodeRow } from "./SkeletonCodeRow";
-import { SkeletonLane } from "./SkeletonLane";
 import styles from "./SkeletonRows.module.scss";
 import { SkeletonRowTypes } from "./types";
 
@@ -53,9 +51,9 @@ export function SkeletonRows({
   };
   const rows = plan.rows.map((row) =>
     row.type === SkeletonRowTypes.LANE ? (
-      <SkeletonLane key={row.key} lane={row} />
+      <Skeleton.DiffLane key={row.key} lane={row} />
     ) : (
-      <SkeletonCodeRow
+      <Skeleton.DiffRow
         columns={columns}
         key={row.key}
         row={row}

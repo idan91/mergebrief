@@ -2,8 +2,10 @@
 
 $arrow: 10px;
 $header-bar: 6px;
+$cell-pad: functions.to-rem(14px);
 
-// Arrow and header offsets track `ExpandControl`'s arrows and header text.
+// Arrow and header offsets track `ExpandControl`'s arrows and header text;
+// with no arrows the header starts at `DiffRows`' 14px cell padding.
 @layer components {
   .lane {
     --skeleton-lane-ink: color-mix(
@@ -55,6 +57,14 @@ $header-bar: 6px;
 
     &[data-arrows="2"]::after {
       inset-inline-start: functions.to-rem(62px);
+    }
+
+    &[data-arrows="0"]::before {
+      display: none;
+    }
+
+    &[data-arrows="0"]::after {
+      inset-inline-start: $cell-pad;
     }
 
     &[data-variant="expand"]::after {

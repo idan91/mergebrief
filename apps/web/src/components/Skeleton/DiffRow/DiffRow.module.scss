@@ -40,7 +40,7 @@ $split-number: functions.to-rem(42px);
         var(--skeleton-number-width) var(--skeleton-number-width)
         minmax(0, 1fr);
       /* stylelint-disable-next-line declaration-property-value-allowed-list -- $rail tracks the 14px rail DiffRows and SplitRows draw */
-      padding-inline-start: $rail;
+      padding-inline-start: var(--skeleton-rail, #{$rail});
 
       @include mixins.for-phone {
         grid-template-columns: 0 var(--diff-unified-number-w) minmax(0, 1fr);
@@ -53,8 +53,8 @@ $split-number: functions.to-rem(42px);
 
     &[data-view="split"] {
       grid-template-columns:
-        $rail $split-number minmax(0, 1fr)
-        $rail $split-number minmax(0, 1fr);
+        var(--skeleton-rail, #{$rail}) $split-number minmax(0, 1fr)
+        var(--skeleton-rail, #{$rail}) $split-number minmax(0, 1fr);
       background: linear-gradient(
           var(--skeleton-divider),
           var(--skeleton-divider)

@@ -2,15 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { ChunkLayoutCounts } from "brief-core/chunk-layout";
 import { DiffViews } from "@web/components/DiffRows/types";
+import { SkeletonInks } from "@web/components/Skeleton/types";
 import { DESKTOP_WRAP_COLUMNS } from "../../reading/chunk-height-model";
 import { MAX_SKELETON_ROWS } from "./consts";
 import { planSkeletonRows } from "./row-plan";
-import {
-  SkeletonInks,
-  SkeletonRowTypes,
-  type SkeletonPlan,
-  type PlannedRow,
-} from "./types";
+import { SkeletonRowTypes, type SkeletonPlan, type PlannedRow } from "./types";
 
 const NARROW = { counts: [9, 0, 0, 0, 0, 0, 0, 0, 0], overflowColumns: 0 };
 

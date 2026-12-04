@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 import { SkeletonSideKinds, type SkeletonSide } from "../../types";
 import { NO_BREAK, NO_WRAPS } from "./consts";
-import styles from "./SkeletonText.module.scss";
+import styles from "./DiffText.module.scss";
 import { planWrapLines } from "./utils";
 
 interface TextStyle extends CSSProperties {
@@ -17,24 +17,27 @@ interface WrapStyle extends CSSProperties {
   "--skeleton-columns": number;
 }
 
-export interface SkeletonTextProps {
+export interface DiffTextProps {
   side: SkeletonSide;
   /** Lines the row takes. */
   span: number;
-  /** Columns the view's code cell wraps at. */
-  columns: number;
+  /** Columns the view's code cell wraps at. Left out where code never wraps. */
+  columns: number | undefined;
 }
 
 /** One side's code: a bar from its indent, and a bar per line it wraps onto. */
-export function SkeletonText({ side, span, columns }: SkeletonTextProps) {
+export function DiffText({ side, span, columns }: DiffTextProps) {
   const style: TextStyle = {
     "--skeleton-indent": side.indent,
     "--skeleton-columns": Math.max(side.width - side.indent, 0),
     "--skeleton-token-first": side.breaks[0] ?? NO_BREAK,
     "--skeleton-token-second": side.breaks[1] ?? NO_BREAK,
   };
-  const empty = side.kind === SkeletonSideKinds.EMPTY;
-  const wraps = empty ? NO_WRAPS : planWrapLines(side.width, span, columns);
+  const wrapsNothing =
+    side.kind === SkeletonSideKinds.EMPTY || columns === undefined;
+  const wraps = wrapsNothing
+    ? NO_WRAPS
+    : planWrapLines(side.width, span, columns);
   const wrapBars = wraps.map((wrap) => {
     const wrapStyle: WrapStyle = {
       "--skeleton-line": wrap.line,

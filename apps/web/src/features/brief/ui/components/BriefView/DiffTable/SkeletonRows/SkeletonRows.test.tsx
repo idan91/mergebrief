@@ -23,8 +23,12 @@ const SPLIT_ROWS_STYLESHEET = readStylesheet(
   "../../../../../../../components/DiffRows/SplitRows/SplitRows.module.scss",
 );
 const HATCHED_CELL_STYLESHEETS = [
-  readStylesheet("SkeletonCodeRow/SkeletonCodeRow.module.scss"),
-  readStylesheet("SkeletonCodeRow/SkeletonText/SkeletonText.module.scss"),
+  readStylesheet(
+    "../../../../../../../components/Skeleton/DiffRow/DiffRow.module.scss",
+  ),
+  readStylesheet(
+    "../../../../../../../components/Skeleton/DiffRow/DiffText/DiffText.module.scss",
+  ),
 ];
 const HATCH_STRENGTH =
   /var\(--color-line-strong\) (\d+)%, transparent\) 6px 7px/;

@@ -6,6 +6,10 @@ import {
 } from "brief-core/chunk-layout";
 import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
 import {
+  SkeletonInks,
+  SkeletonSideKinds,
+} from "@web/components/Skeleton/types";
+import {
   countReservedLines,
   type WrapColumns,
 } from "../../reading/chunk-height-model";
@@ -18,13 +22,7 @@ import {
   type PlanContext,
   type RowKinds,
 } from "./row-shape";
-import {
-  SkeletonInks,
-  SkeletonRowTypes,
-  SkeletonSideKinds,
-  type SkeletonPlan,
-  type PlannedRow,
-} from "./types";
+import { SkeletonRowTypes, type SkeletonPlan, type PlannedRow } from "./types";
 
 interface PlanState {
   rows: PlannedRow[];
