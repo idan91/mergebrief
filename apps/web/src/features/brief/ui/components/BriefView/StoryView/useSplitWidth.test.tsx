@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { compileScss } from "@web/test/compiled-css";
 import { SPLIT_MIN_WIDTH_PX, useSplitWidth } from "./useSplitWidth";
 
 type ResizeCallback = (entries: { contentRect: { width: number } }[]) => void;
@@ -139,5 +140,16 @@ describe("useSplitWidth", () => {
     });
 
     expect(screen.getByRole("status").textContent).toBe("narrow");
+  });
+
+  // A skeleton row reads the floor in a container query, and nothing else
+  // in the toolchain compares the two.
+  it("keeps the narrowest split list equal in SCSS and TS", () => {
+    const css = compileScss(
+      '@use "layout";\na { width: layout.$story-diff-floor; }',
+    );
+    const floor = /width:\s*(\d+)px/.exec(css)?.[1];
+
+    expect(Number(floor)).toBe(SPLIT_MIN_WIDTH_PX);
   });
 });
