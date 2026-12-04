@@ -28,7 +28,8 @@ function readStepState(
   index: number,
   currentIndex: number | undefined,
 ): StepState {
-  if (currentIndex === undefined || index > currentIndex) {
+  const notReached = currentIndex === undefined || index > currentIndex;
+  if (notReached) {
     return StepStates.NOT_STARTED;
   }
   return index === currentIndex ? StepStates.ACTIVE : StepStates.DONE;
