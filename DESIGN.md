@@ -105,7 +105,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 | `--font-size-4` | 17px | Panel titles and the lead line.                                                 |
 | `--font-size-5` | 20px | Page and group titles, and the Header lockup.                                   |
 | `--font-size-6` | 24px | The Brief header's pull request title.                                          |
-| `--font-size-7` | 30px | The one line that owns a screen. Its site swaps in `--font-size-6` under 760px. |
+| `--font-size-7` | 30px | The one line that owns a screen. Three of its four sites swap in `--font-size-6` under 760px; `EmptyBlock` keeps 30px. |
 
 - Line height reads a `--line-height-*` step: control 1, display 1.1, heading 1.2, compact 1.35, body 1.5, reading 1.7. A row whose height other code counts sets a fixed line box with `functions.to-rem()`.
 - `--font-size-root` is the body's 14 to 15px clamp, the only fluid value. It is not a step; a component names a step.

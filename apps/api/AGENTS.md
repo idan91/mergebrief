@@ -40,6 +40,6 @@ Before editing a source file, run `git grep -n <file name without extension> -- 
 
 ## Verification
 
-- Tests: full-URL wire suites stay in `test/` (the byte-identity proof); unit tests colocate (`controller.test.ts`, `logic/x.test.ts`). The tell is whether the file drives the composed app from `createApp`; a colocated test may call `request` on a bare Hono app it builds itself. A few unit suites still sit in `test/` (`ttl-cache`, `update-check`, `pr-view`, `session/`).
+- Tests: full-URL wire suites stay in `test/` (the byte-identity proof); unit tests colocate (`controller.test.ts`, `logic/x.test.ts`). The tell is whether the file drives the composed app from `createApp`; a colocated test may call `request` on a bare Hono app it builds itself. A few unit suites still sit in `test/` (`ttl-cache`, `update-check`, `pr-view`, `operator-gate`, `product-operations`, and `session/` apart from its `read` and `writes` suites).
 - `test/product-operation-catalog.test.ts` proves the composed app matches the table and pins each operation's policy.
 - `test/refresh-postgres.test.ts` and `test/migrate-race-postgres.test.ts` are the real-Postgres suites: each reads `MERGEBRIEF_TEST_POSTGRES_URL`, skips locally when unset and fails under `CI`.
