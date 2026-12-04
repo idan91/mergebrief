@@ -1,0 +1,32 @@
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+import {
+  compileStylesheet,
+  parseCompiledRules,
+  readDeclarations,
+} from "@web/test/compiled-css";
+
+const file = fileURLToPath(
+  new URL("./FilesToolbar.module.scss", import.meta.url),
+);
+const rules = parseCompiledRules(compileStylesheet(file));
+
+describe("FilesToolbar stylesheet", () => {
+  it("holds the loading facts' line in the count's own type", () => {
+    const shapes = readDeclarations(rules, ".shapes");
+    const count = readDeclarations(rules, ".count");
+
+    expect(shapes.get("min-block-size")).toBe("1lh");
+    expect(shapes.get("font-size")).toBe(count.get("font-size"));
+  });
+
+  it("gives the loading facts the room the facts take", () => {
+    const pending = readDeclarations(rules, ".pendingFacts");
+    const facts = readDeclarations(rules, ".facts");
+
+    expect(pending.get("flex")).toBe("1 1 auto");
+    expect(pending.get("flex")).toBe(facts.get("flex"));
+  });
+});

@@ -31,6 +31,21 @@
     font-variant-numeric: tabular-nums;
   }
 
+  // The diff's facts while it loads: one line of the count's own type, so
+  // the controls beside it stand where they will.
+  .pendingFacts {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .shapes {
+    display: flex;
+    gap: var(--space-3-5);
+    align-items: center;
+    min-block-size: 1lh;
+    font-size: var(--font-size-3);
+  }
+
   .count {
     color: var(--color-text-1);
     font-size: var(--font-size-3);

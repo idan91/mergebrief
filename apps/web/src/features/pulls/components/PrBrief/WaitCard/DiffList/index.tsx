@@ -9,7 +9,6 @@ import { FilesReadStates, type FilesReading } from "../files-reading/types";
 import { useFocusHandOffRef } from "../files-reading/useFocusHandOffRef";
 import { useFocusReleaseRef } from "../files-reading/useFocusReleaseRef";
 import { formatFilesTally, readOpen } from "../files-reading/utils";
-import { FilterField } from "../FilterField";
 import { FileRow } from "./FileRow";
 import { FilesToolbar } from "./FilesToolbar";
 import { ListSkeleton } from "./ListSkeleton";
@@ -44,14 +43,20 @@ export function DiffList({ reading }: DiffListProps) {
   if (state === FilesReadStates.PENDING) {
     body = (
       <div className={styles["files"]} ref={handOffRef}>
-        <div className={styles["filter"]}>
-          <FilterField
-            disabled
-            fieldRef={reading.listFilterRef}
-            onChange={reading.changeQuery}
-            value={reading.query}
-          />
-        </div>
+        <FilesToolbar
+          allOpen={reading.allOpen}
+          filterRef={reading.listFilterRef}
+          fitsTwoSides={reading.fitsTwoSides}
+          onChangeQuery={reading.changeQuery}
+          onToggleAll={reading.toggleAll}
+          onToggleView={reading.toggleView}
+          pending
+          query={reading.query}
+          root={summary.root}
+          tallyLine={tallyLine}
+          totals={reading.totals}
+          viewTarget={reading.viewTarget}
+        />
         <ListSkeleton view={reading.view} />
       </div>
     );
@@ -81,8 +86,8 @@ export function DiffList({ reading }: DiffListProps) {
         >
           <FilesToolbar
             allOpen={reading.allOpen}
-            canSwitchView={reading.canSwitchView}
             filterRef={reading.listFilterRef}
+            fitsTwoSides={reading.fitsTwoSides}
             onChangeQuery={reading.changeQuery}
             onToggleAll={reading.toggleAll}
             onToggleView={reading.toggleView}

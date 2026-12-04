@@ -13,6 +13,8 @@ export interface DiffViewSwitchProps {
   testId: string;
   /** The key that makes the same switch, named to assistive tech. */
   shortcut?: string | undefined;
+  /** Nothing to switch yet: the control shows where it will be used, dimmed and out of reach. */
+  disabled?: boolean;
 }
 
 /** The one control that switches a diff between its split and unified views. */
@@ -21,6 +23,7 @@ export function DiffViewSwitch({
   onToggle,
   testId,
   shortcut,
+  disabled = false,
 }: DiffViewSwitchProps) {
   const { t } = useTranslation();
 
@@ -30,6 +33,8 @@ export function DiffViewSwitch({
       callout="left"
       data-target={target}
       data-testid={testId}
+      disabled={disabled}
+      inert={disabled}
       label={t(DIFF_VIEW_SWITCH_LABELS[target])}
       size={IconButtonSizes.MD}
       onClick={onToggle}

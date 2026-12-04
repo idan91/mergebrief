@@ -261,15 +261,69 @@ describe("WaitCard while its diff loads", () => {
     expect(screen.getByTestId("diff-list-skeleton").children).toHaveLength(3);
   });
 
-  it("sweeps the Brief's shine across the list's shapes and the rail's", () => {
+  it("sweeps the Brief's shine across the rail's shapes and the list's", () => {
     renderWait(null);
 
     const shines = screen.getAllByTestId("skeleton-shine");
 
     expect(shines.map((shine) => shine.parentElement)).toEqual([
       screen.getByTestId("file-rail-skeleton"),
+      screen.getByTestId("diff-facts-skeleton"),
       screen.getByTestId("diff-list-skeleton"),
     ]);
+  });
+
+  it("draws shapes only for what the diff brings, never for a control", () => {
+    renderWait(null);
+
+    const shapes = [
+      screen.getByTestId("file-rail-skeleton"),
+      screen.getByTestId("diff-facts-skeleton"),
+      screen.getByTestId("diff-list-skeleton"),
+    ];
+
+    expect(screen.getAllByRole("button").length).toBeGreaterThan(0);
+    for (const control of [
+      ...screen.getAllByRole("button"),
+      ...screen.getAllByRole("searchbox"),
+      screen.getByTestId("file-key-hints"),
+    ]) {
+      expect(shapes.some((shape) => shape.contains(control))).toBe(false);
+    }
+  });
+
+  it("shows the fold-all button at once, out of reach until the files land", async () => {
+    const view = renderWait(null);
+    const loading = screen.getByRole("button", { name: "Collapse all" });
+
+    expect(loading.getAttribute("aria-disabled")).toBe("true");
+    expect(loading.hasAttribute("inert")).toBe(true);
+
+    view.landDiff(WAIT_SPAN, DIFF);
+    await screen.findByTestId("diff-files");
+    const landed = screen.getByRole("button", { name: "Collapse all" });
+
+    expect(landed.hasAttribute("aria-disabled")).toBe(false);
+    expect(landed.hasAttribute("inert")).toBe(false);
+  });
+
+  it("names the keys between files from the start", () => {
+    renderWait(null);
+
+    const hints = screen.getByTestId("file-key-hints");
+
+    expect(hints.textContent).toContain("jkNext, previous file");
+  });
+
+  it("keeps the key hints out of the files' arrival", async () => {
+    const view = renderWait(null);
+    const loading = screen.getByTestId("file-key-hints");
+
+    view.landDiff(WAIT_SPAN, DIFF);
+    await screen.findByTestId("diff-files");
+
+    expect(screen.getByTestId("file-key-hints")).toBe(loading);
+    expect(screen.getByTestId("file-rail-files").contains(loading)).toBe(false);
   });
 
   it("draws both layouts' filters unavailable while the diff loads", () => {

@@ -33,10 +33,6 @@ function buildLines(count: number): readonly SkeletonLine[] {
   });
 }
 
-/** The toolbar's count and the root's name, as wide as the text they stand for. */
-export const COUNT_WIDTH = "4rem";
-export const ROOT_WIDTH = "7.5rem";
-
 /** Digits the line number columns are drawn for. */
 export const LINE_DIGITS = 3;
 
