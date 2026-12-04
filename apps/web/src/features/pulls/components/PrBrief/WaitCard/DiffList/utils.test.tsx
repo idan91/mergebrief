@@ -25,15 +25,20 @@ class StubResizeObserver {
 
 interface ProbeProps {
   paths: readonly string[];
+  /** The last file is open, its lines drawn under its row. */
+  lastOpen?: boolean;
 }
 
-function Probe({ paths }: ProbeProps) {
+function Probe({ paths, lastOpen = false }: ProbeProps) {
   return (
     <div data-testid="box">
       {paths.length === 0 ? null : (
         <ul ref={trackLastFileHeight}>
           {paths.map((path) => (
-            <li key={path}>{path}</li>
+            <li key={path}>
+              {path}
+              {lastOpen && path === paths.at(-1) ? <div>lines</div> : null}
+            </li>
           ))}
         </ul>
       )}
@@ -96,6 +101,48 @@ describe("trackLastFileHeight", () => {
     reportResize?.();
 
     expect(watched).toBe(last);
+    expect(readPublishedHeight()).toBe(`${SHORT_FILE_PX}px`);
+  });
+
+  it("counts a last file again as soon as it closes, with no resize heard", async () => {
+    const { rerender } = render(<Probe lastOpen paths={["src/a.ts"]} />);
+    const last = screen.getByText("src/a.ts");
+    stubHeight(last, TALL_FILE_PX);
+    reportResize?.();
+
+    stubHeight(last, SHORT_FILE_PX);
+    rerender(<Probe paths={["src/a.ts"]} />);
+    await settleRows();
+
+    expect(readPublishedHeight()).toBe(`${SHORT_FILE_PX}px`);
+  });
+
+  it("measures a changed last file with the room back at its widest", async () => {
+    const { rerender } = render(<Probe lastOpen paths={["src/a.ts"]} />);
+    const last = screen.getByText("src/a.ts");
+    stubHeight(last, TALL_FILE_PX);
+    reportResize?.();
+    const heightsAtMeasure: string[] = [];
+    vi.spyOn(last, "getBoundingClientRect").mockImplementation(() => {
+      heightsAtMeasure.push(readPublishedHeight());
+      return new DOMRect(0, 0, 0, SHORT_FILE_PX);
+    });
+
+    rerender(<Probe paths={["src/a.ts"]} />);
+    await settleRows();
+
+    expect(heightsAtMeasure).toEqual([""]);
+  });
+
+  it("counts the file a filter leaves last with no resize heard", async () => {
+    const { rerender } = render(<Probe paths={["src/a.ts", "src/b.ts"]} />);
+    stubHeight(screen.getByText("src/b.ts"), TALL_FILE_PX);
+    reportResize?.();
+
+    stubHeight(screen.getByText("src/a.ts"), SHORT_FILE_PX);
+    rerender(<Probe paths={["src/a.ts"]} />);
+    await settleRows();
+
     expect(readPublishedHeight()).toBe(`${SHORT_FILE_PX}px`);
   });
 
