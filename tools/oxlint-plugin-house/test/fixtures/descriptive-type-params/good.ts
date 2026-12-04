@@ -12,11 +12,11 @@ export interface Cache<Key, Entry> {
   read(key: Key): Entry | undefined;
 }
 
-export class Registry<T> {
+export class Registry<Entry> {
   merge<Other, Extra>(
     other: Other,
     extra: Extra,
-  ): [T, Other, Extra] | undefined {
+  ): [Entry, Other, Extra] | undefined {
     return undefined;
   }
 }
