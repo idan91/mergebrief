@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,9 +21,16 @@ const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const rules = parseCompiledRules(
   compileStylesheet(join(TEST_DIR, "DiffRow.module.scss")),
 );
+const HATCH_STRENGTH =
+  /var\(--color-line-strong\) (\d+)%, transparent\) 6px 7px/;
 const CONTEXT = makeSkeletonSide(SkeletonSideKinds.CONTEXT, 30, 2, 0);
 const ADDED = makeSkeletonSide(SkeletonSideKinds.ADDED, 30, 2, 0);
 const EMPTY = makeSkeletonSide(SkeletonSideKinds.EMPTY, 0, 0, 0);
+
+function readHatchStrength(path: string): string | undefined {
+  const sheet = readFileSync(join(TEST_DIR, path), "utf8");
+  return HATCH_STRENGTH.exec(sheet)?.[1];
+}
 
 function renderCells(row: SkeletonDiffRow, split: boolean): string[] {
   const { container } = render(<DiffRow row={row} split={split} />);
@@ -79,5 +87,16 @@ describe("DiffRow", () => {
     expect(split.get("grid-template-columns")).toBe(
       "var(--skeleton-rail, 0.875rem) 2.625rem minmax(0, 1fr) var(--skeleton-rail, 0.875rem) 2.625rem minmax(0, 1fr)",
     );
+  });
+
+  it("hatches an empty side as softly as the split table does", () => {
+    const table = readHatchStrength(
+      "../../DiffRows/SplitRows/SplitRows.module.scss",
+    );
+    const number = readHatchStrength("DiffRow.module.scss");
+    const code = readHatchStrength("DiffText/DiffText.module.scss");
+
+    expect(table).toBe("55");
+    expect([number, code]).toEqual([table, table]);
   });
 });

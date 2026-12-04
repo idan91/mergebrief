@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -12,26 +8,6 @@ import { SkeletonRows } from ".";
 import { MAX_SKELETON_ROWS } from "./consts";
 
 afterEach(cleanup);
-
-const TEST_DIR = dirname(fileURLToPath(import.meta.url));
-
-function readStylesheet(path: string): string {
-  return readFileSync(join(TEST_DIR, path), "utf8");
-}
-
-const SPLIT_ROWS_STYLESHEET = readStylesheet(
-  "../../../../../../../components/DiffRows/SplitRows/SplitRows.module.scss",
-);
-const HATCHED_CELL_STYLESHEETS = [
-  readStylesheet(
-    "../../../../../../../components/Skeleton/DiffRow/DiffRow.module.scss",
-  ),
-  readStylesheet(
-    "../../../../../../../components/Skeleton/DiffRow/DiffText/DiffText.module.scss",
-  ),
-];
-const HATCH_STRENGTH =
-  /var\(--color-line-strong\) (\d+)%, transparent\) 6px 7px/;
 
 /** Two hunks: a removed line paired with two added, then one added; a trailing expand row. */
 const COUNTS = {
@@ -219,15 +195,5 @@ describe("SkeletonRows", () => {
     expect(track?.lastElementChild?.getAttribute("data-testid")).toBe(
       "skeleton-fill",
     );
-  });
-
-  it("hatches an empty side as softly as the split table does", () => {
-    const table = HATCH_STRENGTH.exec(SPLIT_ROWS_STYLESHEET)?.[1];
-    const cells = HATCHED_CELL_STYLESHEETS.map(
-      (sheet) => HATCH_STRENGTH.exec(sheet)?.[1],
-    );
-
-    expect(table).toBe("55");
-    expect(cells).toEqual([table, table]);
   });
 });
