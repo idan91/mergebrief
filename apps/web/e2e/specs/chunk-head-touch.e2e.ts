@@ -1,6 +1,7 @@
 // On a phone the chunk head stacks the menu over the Viewed box, whose 44px
 // touch area would reach up into the menu's row: a tap on the menu's bottom
-// edge must still open the menu.
+// edge must still open the menu. Sideways the head is one row, so the box
+// keeps its whole touch area.
 import { expect, test } from "@playwright/test";
 
 import { FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
@@ -10,7 +11,31 @@ const UPRIGHT_PHONE = { width: 390, height: 844 };
 /** From the menu's padding box: two pixels above the Viewed row. */
 const MENU_BOTTOM_EDGE = { x: 22, y: 23 };
 
+const SIDEWAYS_PHONE = { width: 844, height: 390 };
+/** How far above the Viewed label a sideways tap lands, inside its 44px touch area. */
+const ABOVE_VIEWED_LABEL_PX = 8;
+
 test.use({ viewport: UPRIGHT_PHONE, hasTouch: true, isMobile: true });
+
+test.describe("sideways", () => {
+  test.use({ viewport: SIDEWAYS_PHONE });
+
+  test("a tap just above the Viewed label still checks the box", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    await page.getByRole("button", { name: "Next chunk" }).tap();
+    const chunk = page.getByTestId("brief-chunk").first();
+    const viewed = chunk.locator("label", { has: page.getByRole("checkbox") });
+
+    const box = await viewed.boundingBox();
+    await viewed.tap({
+      position: { x: (box?.width ?? 0) / 2, y: -ABOVE_VIEWED_LABEL_PX },
+    });
+
+    await expect(chunk.getByRole("checkbox")).toBeChecked();
+  });
+});
 
 test("a tap on the menu's bottom edge opens the menu, not the Viewed box", async ({
   page,

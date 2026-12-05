@@ -17,6 +17,7 @@ const TOP_RADII = ["border-start-start-radius", "border-start-end-radius"];
 const MOTION = "var(--motion-base) var(--ease-out)";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const PHONE_MEDIA = "(max-width: 880px)";
+const LANDSCAPE_QUERY = "(orientation: landscape)";
 
 function readTopRadii(selector: string): (string | undefined)[] {
   const declarations = readDeclarations(rules, selector);
@@ -71,6 +72,21 @@ describe("ChunkCard stylesheet", () => {
     const viewed = readDeclarations(rules, ".reviewToggle", PHONE_MEDIA);
 
     expect(viewed.get("overflow-y")).toBe("clip");
+  });
+
+  it("undoes the portrait rows' clip and end inset on a landscape phone", () => {
+    const landscape = rules.filter(
+      (rule) => rule.media?.includes(LANDSCAPE_QUERY) === true,
+    );
+    const readLandscape = (selector: string, property: string) =>
+      landscape
+        .filter((rule) => rule.selectors.includes(selector))
+        .map((rule) => rule.declarations.get(property))
+        .find((value) => value !== undefined);
+
+    expect(readLandscape(".reviewToggle", "overflow-y")).toBe("visible");
+    expect(readLandscape(".head .actions", "justify-items")).toBe("center");
+    expect(readLandscape(".head .actions", "padding-inline-end")).toBe("0");
   });
 
   it("ends both phone rows at one inset", () => {
