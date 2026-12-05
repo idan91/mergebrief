@@ -1,10 +1,9 @@
 @use "mixins";
 
-$line-start: 15px;
 $line-size: 16px;
 $line-size-hover: 20px;
 $mark-size: 9px;
-$mark-gap: 6px;
+$mark-gap: 4px;
 
 @layer components {
   .lines {
@@ -33,14 +32,14 @@ $mark-gap: 6px;
     &::before {
       position: absolute;
       inset-block-start: 50%;
-      inset-inline-start: $line-start;
+      inset-inline-start: 50%;
       inline-size: $line-size;
       block-size: 4px;
       border-radius: var(--radius-xs);
       background: var(--color-text-3);
       opacity: 0.45;
       content: "";
-      transform: translateY(-50%);
+      transform: translate(-50%, -50%);
       transition:
         inline-size var(--motion-fast) ease,
         opacity var(--motion-fast) ease,
@@ -74,7 +73,7 @@ $mark-gap: 6px;
   .threads {
     position: absolute;
     inset-block-start: 50%;
-    inset-inline-start: $line-start - $mark-gap - $mark-size;
+    inset-inline-end: calc(50% + #{$line-size * 0.5 + $mark-gap});
     inline-size: $mark-size;
     block-size: $mark-size;
     color: var(--color-text-2);
