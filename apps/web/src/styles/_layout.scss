@@ -44,7 +44,7 @@ $story-diff-reserve: $story-diff-floor + $story-diff-headroom;
     }
   }
 
-  @media (width <= 1268px) {
+  @media (width <= 1276px) {
     :global(.main[data-sidebar="collapsed"]) &,
     :global(.main[data-sidebar="expanded"]) & {
       @content;
@@ -54,7 +54,7 @@ $story-diff-reserve: $story-diff-floor + $story-diff-headroom;
 
 // Up to this width an expanded sidebar overlays the story and the page keeps
 // the collapsed reserve: its full reserve would take the story under the
-// 1268px stack point above. It is that point plus the panel's 23.5rem.
+// 1276px stack point above. It is that point plus the panel's 23rem.
 $sidebar-overlay-max: 1644px;
 
 // Equal columns that wrap to one once a column would fall under 340px. The

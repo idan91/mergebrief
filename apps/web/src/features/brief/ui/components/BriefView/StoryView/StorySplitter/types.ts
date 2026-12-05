@@ -5,7 +5,7 @@ import type { ValueOf } from "types/utils";
 // reserve would stack it, so it stacks where a collapsed one does.
 export const StackedQueries = {
   BARE: "(width <= 1220px)",
-  SIDEBAR: "(width <= 1268px)",
+  SIDEBAR: "(width <= 1276px)",
 } as const;
 
 export type StackedQuery = ValueOf<typeof StackedQueries>;

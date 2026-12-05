@@ -109,7 +109,7 @@ function readFullReserveMedia(): string | undefined {
 describe("sidebar reserve", () => {
   it.each([
     [1121, COLLAPSED_RESERVE],
-    [1269, COLLAPSED_RESERVE],
+    [1277, COLLAPSED_RESERVE],
     [1644, COLLAPSED_RESERVE],
     [1645, EXPANDED_RESERVE],
     [1920, EXPANDED_RESERVE],

@@ -435,7 +435,7 @@
     // A tab's block padding. A list of a fixed height narrows it, so its
     // tabs fill the row instead of sizing it.
     --tab-pad-block: var(--space-4) var(--space-3-5);
-    --sidebar-w-collapsed: 3rem;
+    --sidebar-w-collapsed: 3.5rem;
     --sidebar-w-expanded: 26.5rem;
     --sidebar-bar-h: calc(3.25rem + env(safe-area-inset-bottom));
     --wait-inset: clamp(var(--space-5), 3vw, #{functions.to-rem(28px)});
