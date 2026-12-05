@@ -43,6 +43,14 @@
     }
   }
 
+  /* The 44px aim on touch is an overlay, so no row grows to hold it. It may
+     reach over a neighbour's edge, and a parent's overflow clips it. */
+  @media (pointer: coarse) {
+    .root {
+      @include mixins.hit-area(44px);
+    }
+  }
+
   /* The real control, visually replaced: it keeps keyboard behaviour, form
      semantics and the state a screen reader reads. Not `display: none`, which
      would take it out of the tab order and the accessibility tree. */
