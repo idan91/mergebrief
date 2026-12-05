@@ -151,6 +151,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - Press: `Button`, `IconButton` and the filter trigger scale to 0.97 over `--motion-fast` on the entrance curve. Rows and toolbar buttons step their background instead. Hover changes colour, never a control's position.
 - Disabled: `aria-disabled="true"` with `mixins.dimmed`, which dims to `--opacity-disabled` (45%). The control stays focusable and its focus ring keeps full strength; `dimmed-focus.test.ts` holds this.
 - Off, for words and key caps that name something unavailable right now: the words step down to `--color-text-3` and the cap lies flat (`Kbd`'s `inactive`). Never opacity, which takes the words under the contrast they hold everywhere else.
+- `Checkbox`: one size, an 18px box with a 1px `--color-control-edge` edge and `--radius-xs` on Surface 2. Checked or mixed, it takes an accent edge, Surface 3 and an accent tick or dash 2px thick. A caller's `className` lands on its label.
 
 ### Lists and rows
 
@@ -195,6 +196,6 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 
 - Focus is one ring: `mixins.focus-ring` or `mixins.focus-visible`. 2px solid `--color-focus-ring` at a 2px offset, 3px under `prefers-contrast: more`. Never restate its geometry. The one exception is the Markdown field, which marks focus with an accent edge and `--shadow-field-focus`.
 - **The Hover Rule.** Every `:hover` sits inside `mixins.hover`, so a tap never leaves one stuck; stylelint holds it. A control that hover reveals needs a touch route.
-- A small control grows its hit area to the 24px floor with `mixins.hit-area`. Text that only a screen reader needs takes `.sr-only`.
+- A small control grows its hit area to the 24px floor with `mixins.hit-area`. On a coarse pointer the checkbox passes it 44px, an overlay that grows no row. Text that only a screen reader needs takes `.sr-only`.
 - Colour never carries a state alone: pair it with words, an icon or an edge style.
 - Forced colours: a state drawn by fill alone takes `mixins.forced-selected`, `mixins.forced-current` or `mixins.forced-fill`.

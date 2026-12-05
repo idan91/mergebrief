@@ -72,7 +72,11 @@ export function RowLead({
         onPointerEnter={handlePointerEnter}
         onPointerLeave={hover.disarm}
       >
-        <Checkbox checked={selected} onChange={handleChange}>
+        <Checkbox
+          checked={selected}
+          className={styles["checkbox"]}
+          onChange={handleChange}
+        >
           <ScreenReaderOnly>
             {t("home.inbox.select.row", { title })}
           </ScreenReaderOnly>

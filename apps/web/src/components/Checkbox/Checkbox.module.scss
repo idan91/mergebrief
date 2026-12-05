@@ -4,7 +4,9 @@
 @layer components {
   // The hidden input positions against this: outside a scrolling dialog's
   // content it would not scroll with it, and tabbing to it would not reveal it.
-  .root {
+  // Every rule on the root carries no class weight, so a class a caller passes
+  // wins whichever of the two stylesheets loads last.
+  :where(.root) {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -31,15 +33,23 @@
       }
     }
 
-    &:has(> .input:disabled) {
+    &:where(:has(> .input:disabled)) {
       cursor: default;
 
       @include mixins.dimmed(null);
     }
 
-    &[data-variant="bare"] {
+    &:where([data-variant="bare"]) {
       justify-content: center;
       min-inline-size: functions.to-rem(24px);
+    }
+  }
+
+  /* The 44px aim on touch is an overlay, so no row grows to hold it. It may
+     reach over a neighbour's edge. */
+  @media (pointer: coarse) {
+    :where(.root) {
+      @include mixins.hit-area(44px);
     }
   }
 
@@ -60,8 +70,8 @@
   .box {
     position: relative;
     flex-shrink: 0;
-    width: 14px;
-    height: 14px;
+    width: 18px;
+    height: 18px;
     border: 1px solid var(--color-control-edge);
     border-radius: var(--radius-xs);
     background: var(--color-surface-2);
@@ -71,20 +81,21 @@
   }
 
   /* The tick is drawn, not typed: a glyph would inherit the font stack and
-     land differently per platform. Two borders rotated into an L; the -1.5px
-     Y bias is measured — an L's ink sits bottom-right, so rotating about the
-     element centre otherwise leaves the mark low. */
+     land differently per platform. Two borders rotated into an L; the -1.75px
+     Y bias is measured for this 5px by 9px mark with its 2px stroke. An L's
+     ink sits bottom-right, so rotating about the element centre otherwise
+     leaves the mark low. */
   .box::after {
     content: "";
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 4px;
-    height: 7px;
+    width: 5px;
+    height: 9px;
     border: solid var(--color-accent);
-    border-width: 0 1.5px 1.5px 0;
+    border-width: 0 2px 2px 0;
     opacity: 0;
-    transform: translate(-50%, calc(-50% - 1.5px)) rotate(45deg) scale(0.6);
+    transform: translate(-50%, calc(-50% - 1.75px)) rotate(45deg) scale(0.6);
     transform-origin: center;
     transition:
       opacity var(--motion-fast),
@@ -100,7 +111,7 @@
 
   .input:checked + .box::after {
     opacity: 1;
-    transform: translate(-50%, calc(-50% - 1.5px)) rotate(45deg) scale(1);
+    transform: translate(-50%, calc(-50% - 1.75px)) rotate(45deg) scale(1);
   }
 
   /* The ring paints on the SIBLING the eye tracks, since the input itself is
@@ -115,9 +126,9 @@
   }
 
   .input:indeterminate + .box::after {
-    width: 6px;
+    width: 8px;
     height: 0;
-    border-width: 0 0 1.5px;
+    border-width: 0 0 2px;
     opacity: 1;
     transform: translate(-50%, -50%);
   }

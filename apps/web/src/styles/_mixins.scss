@@ -183,9 +183,9 @@ $ink-settle-start: 0.35;
   user-select: $value;
 }
 
-// Grows a small control's hit area to the 24px floor and leaves its box alone.
-// An ancestor's overflow clips the area with it.
-@mixin hit-area {
+// Grows a small control's hit area to a minimum, the 24px floor by default,
+// and leaves its box alone. An ancestor's overflow clips the area with it.
+@mixin hit-area($min-size: 24px) {
   position: relative;
 
   &::after {
@@ -193,9 +193,9 @@ $ink-settle-start: 0.35;
     inset-block-start: 50%;
     inset-inline-start: 50%;
     inline-size: 100%;
-    min-inline-size: functions.to-rem(24px);
+    min-inline-size: functions.to-rem($min-size);
     block-size: 100%;
-    min-block-size: functions.to-rem(24px);
+    min-block-size: functions.to-rem($min-size);
     content: "";
     transform: translate(-50%, -50%);
   }
