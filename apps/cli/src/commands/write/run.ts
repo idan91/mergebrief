@@ -176,10 +176,34 @@ export function buildSubmitPayload(input: SubmitInput): unknown {
 }
 
 /**
- * POST the review; the receipt ({reviewId, commentsDegraded}) is passthrough.
- * Takes the ALREADY-BUILT payload (`buildSubmitPayload`), the caller builds
- * it before any network work so usage errors (exit 2) fire before target
- * resolution can fail with exit 4.
+ * The stderr line a receipt with folded comments earns, counts included;
+ * `undefined` when nothing folded or the receipt carries no counts.
+ */
+function describeFoldWarning(bodyText: string): string | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(bodyText);
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(parsed)) {
+    return undefined;
+  }
+
+  const folded = parsed["commentsFolded"];
+  const total = parsed["commentsTotal"];
+  const counted = typeof folded === "number" && typeof total === "number";
+  if (!counted || folded < 1) {
+    return undefined;
+  }
+  return `WARNING: ${folded} of ${total} comments were folded into the review body because GitHub rejected their anchors`;
+}
+
+/**
+ * POST the review; the receipt ({reviewId, commentsFolded, commentsTotal})
+ * is passthrough. Takes the ALREADY-BUILT payload (`buildSubmitPayload`),
+ * the caller builds it before any network work so usage errors (exit 2) fire
+ * before target resolution can fail with exit 4.
  */
 export async function runSubmit(
   client: ApiClient,
@@ -199,20 +223,11 @@ export async function runSubmit(
     body: payload,
   });
 
-  // `commentsDegraded` must be PROMINENT in both output modes: the receipt
-  // carries it verbatim for --json consumers, and a stderr warning fires in
-  // both modes (stderr is free on exit-0 runs, the invariant governs stdout).
-  let degraded = false;
-  try {
-    const parsed: unknown = JSON.parse(response.bodyText);
-    degraded = isRecord(parsed) && parsed["commentsDegraded"] === true;
-  } catch {
-    // Non-JSON receipt: nothing to inspect; passthrough still applies.
-  }
-  if (degraded) {
-    io.stderr(
-      "WARNING: comment anchors were rejected upstream, so those comments were folded into the review body (commentsDegraded: true)",
-    );
+  // The fold warns on stderr in both output modes: stdout carries the
+  // receipt verbatim, and stderr is free on an exit-0 run.
+  const foldWarning = describeFoldWarning(response.bodyText);
+  if (foldWarning !== undefined) {
+    io.stderr(foldWarning);
   }
 
   if (io.json) {
