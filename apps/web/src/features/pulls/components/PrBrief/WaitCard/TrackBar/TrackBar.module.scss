@@ -28,7 +28,6 @@
 
   .track {
     inline-size: 100%;
-    max-inline-size: var(--wait-measure);
   }
 
   .pinnedParts {
@@ -51,7 +50,6 @@
     display: flex;
     gap: var(--space-5);
     justify-content: space-between;
-    max-inline-size: var(--wait-measure);
     min-block-size: calc(var(--font-size-2) * var(--line-height-body));
     margin-block-start: var(--space-2);
     color: var(--color-text-2);

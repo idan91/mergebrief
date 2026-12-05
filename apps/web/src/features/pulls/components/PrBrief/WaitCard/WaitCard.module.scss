@@ -28,7 +28,7 @@
   }
 
   .page {
-    --wait-column: #{functions.to-rem(1440px)};
+    --wait-column: #{functions.to-rem(1920px)};
 
     inline-size: 100%;
     max-inline-size: calc(var(--wait-column) + 2 * var(--wait-inset));
