@@ -2,6 +2,7 @@
 // so they are unit-testable directly, without rendering.
 import type { AttributeDisplayMeta } from "../../../model/utils/repo-config";
 import {
+  type ChangeGroupCategory,
   DiffLineKinds,
   type DiffSide,
   DiffSides,
@@ -52,6 +53,10 @@ import {
   type StoredChunkCounts,
 } from "../../../model/chunk-layout/useChunkLayout";
 import { getShortSha } from "../../../model/utils/short-sha";
+import {
+  isAttributedGroupView,
+  type GroupView,
+} from "../../../model/utils/view-model";
 import {
   LARGE_CHUNK_CHANGED_LINES,
   NO_REVIEW_REASON_KEY,
@@ -902,4 +907,18 @@ export function resolveChunkView(
   const drawsSplit = view === DiffViews.SPLIT && pairable && !guest;
 
   return drawsSplit ? DiffViews.SPLIT : DiffViews.UNIFIED;
+}
+
+/**
+ * A group's Dominant Category as the reader sees it: their Reclassification
+ * when the session holds one, else the model's. A remainder has none.
+ */
+export function resolveDominantCategory(
+  dominants: Readonly<Record<string, ChangeGroupCategory>>,
+  group: GroupView,
+): ChangeGroupCategory | undefined {
+  if (!isAttributedGroupView(group)) {
+    return undefined;
+  }
+  return dominants[group.id] ?? group.group.dominantCategory;
 }

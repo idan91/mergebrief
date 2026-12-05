@@ -7,6 +7,7 @@ import type {
 import { appI18n } from "../../../../../i18n/I18nProvider";
 import { ViewportBands } from "@web/hooks/useViewportBoundary";
 import { describe, expect, it, vi } from "vitest";
+import { ChangeGroupCategories } from "types";
 import { DiffViews } from "@web/components/DiffRows/types";
 
 import type { ConversationPlan } from "@web/features/conversation";
@@ -18,7 +19,11 @@ import {
 import type { ProgressTotals } from "../../utils/progress";
 import type { BriefChunk, ComparisonMarks } from "../../../model/types";
 import { GroupViewKinds } from "../../../model/utils/remainder";
-import { stubLazyDiff } from "../../../test-utils/fixtures";
+import { briefFixture, stubLazyDiff } from "../../../test-utils/fixtures";
+import {
+  buildBriefViewModel,
+  type GroupView,
+} from "../../../model/utils/view-model";
 import {
   buildRepoPolicyCaption,
   countGroupThreads,
@@ -62,6 +67,7 @@ import {
   buildAnnouncedRevisionNav,
   resolveChunkView,
   resolveChunkGithubUrl,
+  resolveDominantCategory,
 } from "./utils";
 import {
   NO_REVIEW_REASON_KEY,
@@ -1357,5 +1363,41 @@ describe("resolveChunkGithubUrl", () => {
     expect(
       resolveChunkGithubUrl({ file: "src/a.ts", loc: modifiedLoc }, undefined),
     ).toBe(undefined);
+  });
+});
+
+describe("resolveDominantCategory", () => {
+  const [attributed] = buildBriefViewModel(briefFixture).groups;
+  if (attributed?.kind !== GroupViewKinds.ATTRIBUTED) {
+    throw new Error("fixture has no attributed group");
+  }
+
+  it("takes the reader's reclassification over the model's category", () => {
+    const dominants = {
+      [attributed.id]: ChangeGroupCategories.LOGIC_REFACTOR,
+    };
+
+    expect(resolveDominantCategory(dominants, attributed)).toBe(
+      ChangeGroupCategories.LOGIC_REFACTOR,
+    );
+  });
+
+  it("falls back to the model's category when the session holds none", () => {
+    expect(resolveDominantCategory({}, attributed)).toBe(
+      ChangeGroupCategories.BUGFIX,
+    );
+  });
+
+  it("gives a remainder no category", () => {
+    const remainder: GroupView = {
+      kind: GroupViewKinds.UNATTRIBUTED_REMAINDER,
+      id: "remainder",
+      index: 1,
+      chunks: [],
+      added: 0,
+      deleted: 0,
+    };
+
+    expect(resolveDominantCategory({}, remainder)).toBeUndefined();
   });
 });
