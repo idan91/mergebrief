@@ -17,8 +17,8 @@ describe("GroupLines stylesheet", () => {
   it("centres each line on its button, so on the rail", () => {
     const line = readDeclarations(rules, ".line::before");
 
-    expect(line.get("inset-inline-start")).toBe("50%");
-    expect(line.get("transform")).toBe("translate(-50%, -50%)");
+    expect(line.get("inset-inline")).toBe("0");
+    expect(line.get("margin-inline")).toBe("auto");
   });
 
   it("hangs the thread mark off the centre, clear of the line", () => {

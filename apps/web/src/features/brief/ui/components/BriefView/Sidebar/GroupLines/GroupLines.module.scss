@@ -32,14 +32,15 @@ $mark-gap: 4px;
     &::before {
       position: absolute;
       inset-block-start: 50%;
-      inset-inline-start: 50%;
+      inset-inline: 0;
       inline-size: $line-size;
       block-size: 4px;
+      margin-inline: auto;
       border-radius: var(--radius-xs);
       background: var(--color-text-3);
       opacity: 0.45;
       content: "";
-      transform: translate(-50%, -50%);
+      transform: translateY(-50%);
       transition:
         inline-size var(--motion-fast) ease,
         opacity var(--motion-fast) ease,
