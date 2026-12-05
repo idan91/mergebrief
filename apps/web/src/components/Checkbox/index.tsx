@@ -3,6 +3,7 @@
 // div, so keyboard behaviour, form semantics, the screen-reader checked state
 // and `:focus-visible` all come free; the drawn box is a sibling reacting to
 // `:checked`.
+import clsx from "clsx";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 import styles from "./Checkbox.module.scss";
@@ -28,6 +29,8 @@ export interface CheckboxProps {
   testId?: string | undefined;
   /** The native input, for a caller that moves focus onto it. */
   inputRef?: RefObject<HTMLInputElement | null> | undefined;
+  /** Lands on the label, the root; its rules outrank the component's own there. */
+  className?: string | undefined;
 }
 
 export function Checkbox({
@@ -40,6 +43,7 @@ export function Checkbox({
   indeterminate = false,
   testId,
   inputRef,
+  className,
 }: CheckboxProps) {
   const ownRef = useRef<HTMLInputElement>(null);
 
@@ -63,7 +67,7 @@ export function Checkbox({
   const variant = labelled ? undefined : "bare";
 
   return (
-    <label className={styles["root"]} data-variant={variant}>
+    <label className={clsx(styles["root"], className)} data-variant={variant}>
       <input
         aria-checked={indeterminate ? "mixed" : undefined}
         aria-describedby={describedBy}

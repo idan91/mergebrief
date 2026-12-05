@@ -175,6 +175,7 @@ export function SelectionHeader({
       <span className={styles["lead"]}>
         <Checkbox
           checked={allSelected || allMatching}
+          className={styles["checkbox"]}
           disabled={busy}
           indeterminate={someSelected}
           inputRef={pageRef}

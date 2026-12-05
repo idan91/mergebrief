@@ -15,6 +15,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { Checkbox } from ".";
 
+const OWN_AND_CALLER_CLASSES = 2;
+
 describe("Checkbox", () => {
   it("is a real checkbox with the label as its accessible name", () => {
     render(
@@ -30,6 +32,18 @@ describe("Checkbox", () => {
     }
     expect(box.type).toBe("checkbox");
     expect(box.checked).toBe(false);
+  });
+
+  it("puts a caller's class on the label beside its own", () => {
+    render(
+      <Checkbox checked={false} className="lead" onChange={vi.fn()}>
+        Label
+      </Checkbox>,
+    );
+    const label = screen.getByRole("checkbox").closest("label");
+
+    expect(label?.classList.contains("lead")).toBe(true);
+    expect(label?.classList).toHaveLength(OWN_AND_CALLER_CLASSES);
   });
 
   it("reports the next checked state, not the event", () => {

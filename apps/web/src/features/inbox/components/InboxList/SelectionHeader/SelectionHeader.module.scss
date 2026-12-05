@@ -19,17 +19,17 @@
     }
   }
 
-  /* The 24px label overhangs the 20px slot, as the rows' does. */
   .lead {
     display: grid;
     place-items: center;
+  }
 
-    > label {
-      justify-content: center;
-      min-inline-size: functions.to-rem(24px);
-      min-block-size: functions.to-rem(24px);
-      margin: calc(var(--space-1) * -1);
-    }
+  /* The 24px label overhangs the 20px slot, as the rows' does. */
+  .checkbox {
+    justify-content: center;
+    min-inline-size: functions.to-rem(24px);
+    min-block-size: functions.to-rem(24px);
+    margin: calc(var(--space-1) * -1);
   }
 
   .total {
