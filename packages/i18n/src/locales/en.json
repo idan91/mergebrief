@@ -193,6 +193,21 @@
         "generating": "Generating the brief…",
         "writing": "Saving the brief…"
       },
+      "track": {
+        "label": "Generation progress",
+        "stepState": "{{step}}, {{state}}",
+        "step": {
+          "fetching": "Fetch",
+          "redacting": "Redact",
+          "generating": "Generate",
+          "writing": "Save"
+        },
+        "state": {
+          "done": "done",
+          "active": "in progress",
+          "notStarted": "not started"
+        }
+      },
       "diffPending": "The diff preview appears here once the span is known; the brief replaces it when ready.",
       "diffReady": "Read the raw diff while you wait. The brief replaces it when ready.",
       "diffLoading": "Loading the diff…",

@@ -279,8 +279,8 @@
 
     // ── Motion ───────────────────────────────────────────────────────────
     // Three durations, the focus panel's slide, the spinner period, the mark
-    // loader's pass and its stagger, and the curves; keyboard movement never
-    // animates.
+    // loader's pass and its stagger, the wait track's sweep, and the curves;
+    // keyboard movement never animates.
     // SIDEBAR_SLIDE_IN_MS and SIDEBAR_SLIDE_OUT_MS in
     // BriefView/Sidebar/consts.ts copy slide and base.
     --motion-fast: 120ms;
@@ -291,6 +291,7 @@
     --motion-read: 1.4s;
     --motion-read-stagger: 140ms;
     --motion-flash: 1.4s;
+    --motion-sweep: 1.4s;
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
     --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);

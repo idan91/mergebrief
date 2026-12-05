@@ -183,7 +183,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 
 ## Motion
 
-- Durations: `--motion-fast` 120ms (hover, colour, press, leaving), `--motion-base` 180ms (entering) and `--motion-slow` 320ms (a sheet rising, the first-load rise). Single-purpose durations: `--motion-slide` 260ms, `--motion-spin` 700ms, `--motion-read` and `--motion-flash` 1.4s.
+- Durations: `--motion-fast` 120ms (hover, colour, press, leaving), `--motion-base` 180ms (entering) and `--motion-slow` 320ms (a sheet rising, the first-load rise). Single-purpose durations: `--motion-slide` 260ms, `--motion-spin` 700ms, `--motion-read`, `--motion-flash` and `--motion-sweep` 1.4s.
 - **The entrance curve** is `--ease-out`, `cubic-bezier(0.23, 1, 0.32, 1)`: for anything entering and for a press. JavaScript that cannot read the token copies this value.
 - On-screen movement takes `--ease-in-out`, `cubic-bezier(0.77, 0, 0.175, 1)`. `--ease-drawer` belongs to the focus panel's slide alone.
 - What enters takes 180ms and leaves over 120ms: dialogs and the toast do both. A popover enters with opacity and scale from 0.97, a dialog from 0.98.
