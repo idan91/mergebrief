@@ -86,6 +86,35 @@
     // A folder's main file is its index; a source file never takes the
     // folder's name, outside a component's or hook's mirrored test.
     "house/no-file-named-after-folder": "error",
+    // An enum-like map keeps its own name on import.
+    "house/no-aliased-map-import": "error",
+    // Retired domain names, from CONTEXT.md's avoid-lines, stay out of
+    // identifiers, comments and test titles.
+    "house/no-retired-term": [
+      "error",
+      {
+        "terms": [
+          "soft gate",
+          "zen mode",
+          "critical area",
+          "risk category",
+          "coverage disclosure",
+          "delta overlay",
+          "blue diff",
+          "brief number",
+          "incremental brief",
+          "revision delta"
+        ]
+      }
+    ],
+    // In source `helpers` is `utils` and `constants` is `consts`; `helpers`
+    // stays legal under `test/`.
+    "house/support-file-name": "error",
+    // `z.enum` reads the vocabulary's map, never a literal list.
+    "house/no-literal-z-enum": "error",
+    // A declared local names what it holds. Parameters are out of scope:
+    // Hono's `c` and sort comparators are the idiom there.
+    "house/no-one-letter-local": "error",
     // Named exports only; the framework-required default exports are carved
     // out per-path in the overrides.
     "import/no-default-export": "error",
@@ -601,6 +630,77 @@
       ],
       "rules": {
         "no-console": "off"
+      }
+    },
+    {
+      // `resolveOperatorTokenFor` is the one reader of the operator PAT, so a
+      // pending or refused owner lookup answers like an instance with no PAT.
+      "files": ["apps/api/src/**"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "operatorToken",
+            "message": "Take the operator PAT from resolveOperatorTokenFor (access/operator-token.ts), never from deps."
+          }
+        ]
+      }
+    },
+    {
+      // The reader itself, the composition root reading the PAT from config,
+      // and tests building deps.
+      "files": [
+        "apps/api/src/access/operator-token.ts",
+        "apps/api/src/main.ts",
+        "apps/api/src/**/*.test.ts"
+      ],
+      "rules": {
+        "no-restricted-properties": "off"
+      }
+    },
+    {
+      // Job and provider failure logs are message-only: a provider cause
+      // chain can carry request contents the URL scrub does not cover. Boot
+      // failures in main.ts keep `err` for the stack.
+      "files": ["apps/worker/src/task/**"],
+      "rules": {
+        "house/no-log-err-field": "error"
+      }
+    },
+    {
+      // A literal z.enum list here is a throwaway schema under test, not a
+      // domain vocabulary: tests, the live adapter smoke and the enum probe.
+      // brief-core's types.ts is generation surface, changed only with an
+      // eval run; its `""` no-read sentinel stays literal.
+      "files": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/test/**",
+        "packages/generators/smoke/**",
+        "tools/categorizer/scripts/**",
+        "packages/brief-core/src/types.ts"
+      ],
+      "rules": {
+        "house/no-literal-z-enum": "off"
+      }
+    },
+    {
+      // Tests still carry one-letter locals; they are cleaned on their own
+      // ticket. The validator, the range checks it runs and the diff parsers
+      // are generation surface, changed only with an eval run, and the eval
+      // pair cases are eval data.
+      "files": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/test/**",
+        "apps/web/e2e/**",
+        "packages/brief-core/src/generation/validate.ts",
+        "packages/brief-core/src/generation/loc.ts",
+        "packages/brief-core/src/diff/**",
+        "tools/categorizer/eval/pair-cases/**"
+      ],
+      "rules": {
+        "house/no-one-letter-local": "off"
       }
     }
   ]

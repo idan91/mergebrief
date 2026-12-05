@@ -23,7 +23,7 @@ import {
   MAX_TRUSTED_BOTS,
   TRUSTED_BOT_LOGIN_PATTERN,
   UNSAFE_ATTRIBUTE_NAMES,
-} from "./constants";
+} from "./consts";
 
 // --- settings.yaml (v1) -----------------------------------------------------
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The mark-ready soft gate: a transient, non-blocking modal listing ALL risk
+// The mark-ready gate: a transient, non-blocking modal listing ALL risk
 // flags on the current head's Brief (no read-tracking filter), plus the
 // unposted-drafts reminder when any exist. "Mark ready anyway" is one click
 // and records nothing. The zero-flag bypass (modal skipped entirely) is the

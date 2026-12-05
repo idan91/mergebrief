@@ -9,12 +9,13 @@ import {
   mapGraphqlError,
   unexpectedResponseError,
   type GitHubApiError,
-} from "../errors";
-import { repoIdSchema } from "../ids";
+} from "../../errors";
+import { repoIdSchema } from "../../ids";
 import type { Result } from "types/utils";
-import { readPartialData } from "./partial-data";
-import type { PullRequestRef } from "./pull-request/types";
+import { readPartialData } from "../partial-data";
+import type { PullRequestRef } from "../pull-request/types";
 import type { RepoId } from "persistence";
+import { WirePullRequestStates } from "./types";
 
 /** Aliases per call; GitHub's own page size for connections. */
 export const LIVE_READ_PAGE_SIZE = 100;
@@ -55,7 +56,7 @@ export function getLiveReadKey(ref: PullRequestRef): string {
   return `${ref.owner}/${ref.repo}#${ref.prNumber}`;
 }
 
-const wireStateSchema = z.enum(["OPEN", "CLOSED", "MERGED"]);
+const wireStateSchema = z.enum(WirePullRequestStates);
 
 const wirePullRequestSchema = z.object({
   state: wireStateSchema,
@@ -111,8 +112,8 @@ function mapFacts(
   return {
     repoId: repository.databaseId,
     repoFullName: repository.nameWithOwner,
-    state: wire.state === "OPEN" ? "open" : "closed",
-    merged: wire.state === "MERGED",
+    state: wire.state === WirePullRequestStates.OPEN ? "open" : "closed",
+    merged: wire.state === WirePullRequestStates.MERGED,
     draft: wire.isDraft,
     title: wire.title,
     closedAt: wire.closedAt === null ? null : new Date(wire.closedAt),

@@ -56,15 +56,15 @@ function findDroppableElement(
   path: readonly (string | number)[],
   droppable: ReadonlySet<string>,
 ): Removal | undefined {
-  for (let i = path.length - 1; i > 0; i--) {
-    const index = path[i];
-    const field = path[i - 1];
+  for (let position = path.length - 1; position > 0; position--) {
+    const index = path[position];
+    const field = path[position - 1];
     const droppableElement =
       typeof index === "number" &&
       typeof field === "string" &&
       droppable.has(field);
     if (droppableElement) {
-      return { parent: path.slice(0, i), index };
+      return { parent: path.slice(0, position), index };
     }
   }
   return undefined;

@@ -49,6 +49,13 @@ export interface RuleNode {
   readonly quasis?: readonly {
     readonly value: { readonly cooked: string | null };
   }[];
+  readonly argument?: RuleNode | null;
+  readonly param?: RuleNode | null;
+  readonly params?: readonly RuleNode[];
+  readonly imported?: RuleNode;
+  readonly importKind?: string;
+  readonly computed?: boolean;
+  readonly shorthand?: boolean;
 }
 
 export interface RulePosition {

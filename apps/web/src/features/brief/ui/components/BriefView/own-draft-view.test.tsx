@@ -241,7 +241,7 @@ describe("own-draft Brief view", () => {
     expect(bar?.getAttribute("style")).toContain("--progress-scale: 1");
   });
 
-  it("soft gate: flags on the Brief open the modal, nothing posted", async () => {
+  it("mark-ready gate: flags on the Brief open the modal, nothing posted", async () => {
     const markReady = vi.fn();
     await renderBriefView({ markReady });
     fireEvent.click(
@@ -254,7 +254,7 @@ describe("own-draft Brief view", () => {
     expect(markReady).toHaveBeenCalledTimes(1);
   });
 
-  it("soft gate: intent gaps or tensions alone never open the modal", async () => {
+  it("mark-ready gate: intent gaps or tensions alone never open the modal", async () => {
     // A flagless, draft-free Brief that DOES carry precise stated-but-missing
     // asks AND a precise unacknowledged deviation. The intent check is the
     // AI's fallible read; both kinds of finding surface as secondary lines
@@ -303,7 +303,7 @@ describe("own-draft Brief view", () => {
     expect(markReady).toHaveBeenCalledTimes(1);
   });
 
-  it("soft gate: clicking the intent line closes the gate and expands it", async () => {
+  it("mark-ready gate: the intent line closes the gate, expands the bar", async () => {
     // The gate opens because of the flags (briefFixture carries them); the
     // intent line rides inside, proving the caller's computed intentGapCount
     // flows through. Clicking it dismisses the gate and, after
@@ -360,7 +360,7 @@ describe("own-draft Brief view", () => {
     vi.useRealTimers();
   });
 
-  it("soft gate: the tension line excludes acknowledged deviations", async () => {
+  it("mark-ready gate: the tension line excludes acknowledged deviations", async () => {
     // The caller derives the count, so this pins the derivation itself, not
     // just the modal's rendering. An acknowledged deviation is a
     // reversal the PR description already owns, nudging the author about
@@ -413,7 +413,7 @@ describe("own-draft Brief view", () => {
     expect(screen.queryByText(/stated ask.* not found/)).toBeNull();
   });
 
-  it("soft gate: unposted drafts open the gate with the batch checkbox", async () => {
+  it("mark-ready gate: unposted drafts open the gate with the batch checkbox", async () => {
     // A flags-only bypass would skip the gate on a zero-flag brief, leaving
     // the post-my-drafts checkbox unreachable, drafts silently stay local
     // while the PR goes ready. Drafts alone must open the gate.
@@ -531,7 +531,7 @@ describe("own-draft Brief view", () => {
     expect(cta.getAttribute("aria-disabled")).toBe("false");
   });
 
-  it("soft gate: pending mutation → the CTA does NOT reopen the gate", async () => {
+  it("mark-ready gate: pending mutation → the CTA does NOT reopen the gate", async () => {
     // A mutation that never settles: pending holds while we click again.
     const markReady = vi.fn(() => new Promise<MarkReadyResult>(() => {}));
     await renderBriefView({ markReady });
@@ -552,7 +552,7 @@ describe("own-draft Brief view", () => {
     expect(markReady).toHaveBeenCalledTimes(1);
   });
 
-  it("soft gate: the jump link closes the gate on the first draft chunk", async () => {
+  it("mark-ready gate: the jump link closes it on the first draft chunk", async () => {
     // Seed the persisted session for THIS briefId: two drafts + one already
     // posted, only the drafts may count.
     seedDrafts([

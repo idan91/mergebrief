@@ -279,6 +279,66 @@ const CASES: readonly FixtureCase[] = [
     ignored: "ignored.tsx",
     lines: readMarkedLines("no-toggled-module-class", "bad.tsx"),
   },
+  {
+    rule: "no-aliased-map-import",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: [1, 2],
+  },
+  {
+    rule: "no-retired-term",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: [3, 4, 5, 6, 10, 12, 13],
+    options: [
+      {
+        terms: [
+          "soft gate",
+          "zen mode",
+          "critical area",
+          "risk category",
+          "blue diff",
+          "incremental brief",
+        ],
+      },
+    ],
+  },
+  {
+    rule: "no-log-err-field",
+    bad: "bad.ts",
+    good: "good.ts",
+    ignored: "ignored.ts",
+    lines: [
+      4, 6, 7, 8, 8, 9, 10, 11, 12, 16, 18, 21, 29, 30, 34, 37, 46, 51, 54,
+    ],
+  },
+  {
+    rule: "support-file-name",
+    name: "support-file-name on a source helpers file",
+    bad: "bad-helpers/src/helpers.ts",
+    good: "good-source/src/utils.ts",
+    alsoGood: ["good-test/test/helpers.ts"],
+    lines: [1],
+  },
+  {
+    rule: "support-file-name",
+    name: "support-file-name on a constants file under test",
+    bad: "bad-constants/test/constants.ts",
+    good: "good-source/src/consts.ts",
+    lines: [1],
+  },
+  {
+    rule: "no-literal-z-enum",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: [4, 4, 5],
+  },
+  {
+    rule: "no-one-letter-local",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: [3, 4, 7, 7, 8, 11],
+  },
 ];
 
 for (const {

@@ -104,11 +104,6 @@
       "count": 1
     }
   },
-  "packages/repo-config/test/instructions.test.ts": {
-    "house/test-title": {
-      "count": 1
-    }
-  },
   "tools/categorizer/eval/run.ts": {
     "house/no-em-dash": {
       "count": 2

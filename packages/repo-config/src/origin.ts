@@ -9,7 +9,7 @@ import {
   IMPLICATION_MAX_CHARS,
   RepoConfigOutcomes,
   RepoConfigPaths,
-} from "./constants";
+} from "./consts";
 import { attributeNameSchema, deEmphasisRuleSchema } from "./schemas";
 
 const outcomeEnum = z.enum([

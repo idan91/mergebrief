@@ -228,6 +228,22 @@ const SHOUT_CASE_CATALOG_KEY = `export const FALLBACK_KEY = "conversation.digest
 
 const LOOSE_OPTIONAL_FIELD = `import { z } from "zod/v4";\n\nexport const memberSchema = z.object({ title: z.string().optional() });\n`;
 const DATA_ATTRIBUTE_QUERY = `export function findLine(table: HTMLElement): Element | null {\n  return table.querySelector("[data-line-number]");\n}\n`;
+const READS_OPERATOR_TOKEN = `export function readToken(deps: { operatorToken?: string }): string | undefined {
+  return deps.operatorToken;
+}
+`;
+
+const LOGS_ERR_FIELD = `export function report(log: { error(msg: string, fields: object): void }, error: Error): void {
+  log.error("failed", { err: error });
+}
+`;
+
+const ONE_LETTER_COUNTER = `export function countOne(): number {
+  let n = 0;
+  n += 1;
+  return n;
+}
+`;
 
 function emDashComment(name: string): string {
   return `// A comment carrying an em dash — right here.\nexport const ${name} = 1;\n`;
@@ -245,8 +261,8 @@ const MATRIX_FILES = {
   "apps/worker/src/task/spend.ts": READS_ENVIRONMENT,
   "packages/brief-core/test/long.test.ts": `import { it } from "vitest";\n\nit("${OVER_LONG_TITLE}", () => {});\n`,
   "packages/brief-core/src/dash.ts": emDashComment("value"),
-  "packages/brief-core/src/long.ts": `${CAP_COMMENT}\nexport const a = 1;\n`,
-  "packages/brief-core/src/wall.ts": `${OVER_CAP_COMMENT}\nexport const b = 1;\n`,
+  "packages/brief-core/src/long.ts": `${CAP_COMMENT}\nexport const first = 1;\n`,
+  "packages/brief-core/src/wall.ts": `${OVER_CAP_COMMENT}\nexport const second = 1;\n`,
   "apps/web/src/features/brief/Widget.tsx": RAW_BUTTON,
   "apps/web/src/components/Button/Button.tsx": RAW_BUTTON,
   "packages/brief-core/src/loose-absence.ts": LOOSE_ABSENCE,
@@ -271,6 +287,12 @@ const MATRIX_FILES = {
   "packages/brief-core/src/braced.ts": BRACED_IF,
   "packages/brief-core/src/tenant/tenant.ts": NAMED_CONTROLLER,
   "packages/brief-core/src/tenant/index.ts": NAMED_CONTROLLER,
+  "apps/api/src/access/operator-token.ts": READS_OPERATOR_TOKEN,
+  "apps/api/src/access/gate.ts": READS_OPERATOR_TOKEN,
+  "apps/worker/src/task/report.ts": LOGS_ERR_FIELD,
+  "apps/worker/src/boot-report.ts": LOGS_ERR_FIELD,
+  "packages/brief-core/src/counter.ts": ONE_LETTER_COUNTER,
+  "packages/brief-core/test/counter.ts": ONE_LETTER_COUNTER,
 };
 
 let matrix: LintResult | undefined;
@@ -469,6 +491,48 @@ describe("zod import path", () => {
     expect(rulesFor(lintMatrix(), "packages/brief-core/src/zod-v4.ts")).toEqual(
       [],
     );
+  });
+});
+
+describe("operator PAT reader", () => {
+  it("reports deps.operatorToken read outside the one reader", () => {
+    expect(rulesFor(lintMatrix(), "apps/api/src/access/gate.ts")).toEqual([
+      "eslint/no-restricted-properties@error",
+    ]);
+  });
+
+  it("passes the same read inside access/operator-token.ts", () => {
+    expect(
+      rulesFor(lintMatrix(), "apps/api/src/access/operator-token.ts"),
+    ).toEqual([]);
+  });
+});
+
+describe("message-only job failure logs", () => {
+  it("reports an err field on a worker task log", () => {
+    expect(rulesFor(lintMatrix(), "apps/worker/src/task/report.ts")).toEqual([
+      "house/no-log-err-field@error",
+    ]);
+  });
+
+  it("passes an err field outside the task, where boot keeps the stack", () => {
+    expect(rulesFor(lintMatrix(), "apps/worker/src/boot-report.ts")).toEqual(
+      [],
+    );
+  });
+});
+
+describe("one-letter locals", () => {
+  it("reports a one-letter local in source", () => {
+    expect(
+      rulesFor(lintMatrix(), "packages/brief-core/src/counter.ts"),
+    ).toEqual(["house/no-one-letter-local@error"]);
+  });
+
+  it("leaves the same local alone under test, cleaned on its own ticket", () => {
+    expect(
+      rulesFor(lintMatrix(), "packages/brief-core/test/counter.ts"),
+    ).toEqual([]);
   });
 });
 

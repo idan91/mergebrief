@@ -3,6 +3,7 @@
 import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod/v4";
+import { PrStates } from "types/pull-requests";
 
 /** Every flag is `--name`; the same two dashes alone are pnpm's separator. */
 const FLAG_PREFIX = "--";
@@ -27,7 +28,7 @@ const CliArgsSchema = z.object({
   target: z.string().regex(/^(user|installation):\d+$/),
   "repo-id": z.string().regex(/^\d+$/).optional(),
   [RESOLVE_REPOS_FLAG]: z.boolean().default(false),
-  state: z.enum(["open", "merged"]).default("open"),
+  state: z.enum([PrStates.OPEN, PrStates.MERGED]).default(PrStates.OPEN),
 });
 
 /** `--name value` pairs plus the one valueless flag, unvalidated. */
@@ -35,8 +36,8 @@ function collectFlags(
   argv: readonly string[],
 ): Record<string, string | boolean> {
   const args: Record<string, string | boolean> = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    const raw = argv[i];
+  for (let position = 0; position < argv.length; position += 1) {
+    const raw = argv[position];
     // pnpm forwards the separator through to the script, so a lone one is an
     // argument here, not a flag.
     if (raw === PNPM_SEPARATOR) {
@@ -50,13 +51,13 @@ function collectFlags(
       args[name] = true;
       continue;
     }
-    const value = argv[i + 1];
+    const value = argv[position + 1];
     if (value === undefined) {
       throw new Error(`--${name} needs a value`);
     }
     args[name] = value;
     // The value was this flag's, not the next flag, step over it.
-    i += 1;
+    position += 1;
   }
   return args;
 }

@@ -383,16 +383,16 @@ export class AnthropicGenerator implements Generator {
       clearInterval(heartbeat);
     }
 
-    const u = response.usage;
+    const usage = response.usage;
     log(
-      `done in ${elapsed()} — tokens in:${u.input_tokens} out:${u.output_tokens} ` +
-        `cache_read:${u.cache_read_input_tokens ?? 0}`,
+      `done in ${elapsed()} — tokens in:${usage.input_tokens} out:${usage.output_tokens} ` +
+        `cache_read:${usage.cache_read_input_tokens ?? 0}`,
     );
     req.onUsage?.({
-      inputTokens: u.input_tokens,
-      outputTokens: u.output_tokens,
-      cacheReadTokens: u.cache_read_input_tokens ?? 0,
-      cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
+      inputTokens: usage.input_tokens,
+      outputTokens: usage.output_tokens,
+      cacheReadTokens: usage.cache_read_input_tokens ?? 0,
+      cacheWriteTokens: usage.cache_creation_input_tokens ?? 0,
     });
     return { response };
   }

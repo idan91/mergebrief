@@ -305,9 +305,9 @@ export async function fetchCompareCommitCount(
     ],
     { maxBuffer: MAX_BUFFER },
   );
-  const n = Number(stdout.trim());
-  if (!Number.isInteger(n)) {
+  const totalCommits = Number(stdout.trim());
+  if (!Number.isInteger(totalCommits)) {
     throw new Error(`could not read total_commits for ${baseSha}...${headSha}`);
   }
-  return n;
+  return totalCommits;
 }

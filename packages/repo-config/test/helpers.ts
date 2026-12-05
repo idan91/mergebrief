@@ -1,5 +1,5 @@
 import { stringify } from "yaml";
-import { RepoConfigPaths } from "../src/constants";
+import { RepoConfigPaths } from "../src/consts";
 import type { RepoConfigFileInput } from "../src/validate";
 
 /** A file input with a deterministic fake blob SHA. */
