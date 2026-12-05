@@ -255,7 +255,7 @@ GitHub accepts each refresh token once. If GitHub rotates but the api never stor
 | Earlier line | What happened |
 | --- | --- |
 | `token.refresh.unavailable` with `refreshTokenPossiblyConsumed: true`, on a request that answered 502 | GitHub may have rotated before the call ran past 10 seconds, failed on the network, or got a 5xx. |
-| `unhandled route error` with a database error in `err`, on a request that answered 500 | GitHub rotated, but the api could not write the new pair to the database. |
+| A `request` line that answered 500, whose `reqId` also logged `unhandled route error` with a database error in `err` | GitHub rotated, but the api could not write the new pair to the database. |
 | None, and `docker compose logs api` shows `api listening` without `api shutting down` before it | The api process died between GitHub's rotation and the database write, so nothing was saved or logged. |
 
 No earlier line can also mean the refresh token expired or was revoked. In every case the instance needs no fix. The reviewer signs in again and creates new API tokens in `/settings`.
