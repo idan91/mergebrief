@@ -3,10 +3,10 @@ import clsx from "clsx";
 
 import styles from "./LinkButton.module.scss";
 
-export type LinkButtonBaseProps = {
+export interface LinkButtonBaseProps {
   /** aria-disabled + interaction guard, never the native attribute. */
   disabled?: boolean;
-};
+}
 
 export type LinkButtonProps = LinkButtonBaseProps &
   Omit<ComponentPropsWithRef<"button">, "disabled">;

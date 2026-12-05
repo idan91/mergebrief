@@ -176,7 +176,7 @@ describe("parseConversationFilter", () => {
       reviewers: "bob",
       reviews: "all",
     });
-    expect(parseConversationFilter(search)).toEqual(filter);
+    expect(parseConversationFilter({ ...search })).toEqual(filter);
   });
 });
 

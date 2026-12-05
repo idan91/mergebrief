@@ -28,10 +28,10 @@ export const ChipVariants = {
 } as const;
 export type ChipVariant = ValueOf<typeof ChipVariants>;
 
-export type ChipBaseProps = {
+export interface ChipBaseProps {
   tone?: ChipTone;
   variant?: ChipVariant;
-};
+}
 
 export type ChipAsButtonProps = {
   as?: typeof ChipElements.BUTTON;

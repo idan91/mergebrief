@@ -47,15 +47,13 @@ export interface ConversationFilter {
 }
 
 /** Search-param projection of the filter; `undefined` = key omitted from the URL. */
-// A type alias, not an interface: only aliases carry an implicit index
-// signature, and this shape is spread into route search objects. Keys are
-// OPTIONAL under `exactOptionalPropertyTypes`, an absent key, never an
-// explicit undefined.
-export type ConversationFilterSearch = {
+// Keys are OPTIONAL under `exactOptionalPropertyTypes`, an absent key, never
+// an explicit undefined.
+export interface ConversationFilterSearch {
   readonly verdicts?: string;
   readonly reviewers?: string;
   readonly reviews?: string;
-};
+}
 
 export const DEFAULT_CONVERSATION_FILTER: ConversationFilter = {
   verdicts: new Set<FilterVerdictState>(),
