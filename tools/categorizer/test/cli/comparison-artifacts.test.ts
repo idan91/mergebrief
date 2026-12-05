@@ -18,6 +18,7 @@ import {
   PRODUCT_DIFF_LABEL,
 } from "../canned-generator";
 import { JIRA_TRACKER } from "./helpers";
+import { SINGLE_CALL_MAX_HUNKS } from "brief-core";
 
 // Mock the github module so generateAndWrite / generateAndWriteDelta never
 // shell out to `gh`, same fixtures serve both the whole-PR and incremental
@@ -141,6 +142,27 @@ const incrementalDiff = `diff --git a/src/a.ts b/src/a.ts
 +inc2
  ctx2
 `;
+
+/** Lines between hunk starts, so no two hunks of the wide span touch. */
+const HUNK_LINE_STRIDE = 10;
+
+/** Incremental src/a.ts diff with `hunks` hunks of one added line each. */
+function makeWideSpanDiff(hunks: number): string {
+  const body = Array.from({ length: hunks }, (_, index) => {
+    const start = String(index * HUNK_LINE_STRIDE + 1);
+    return [`@@ -${start},1 +${start},2 @@`, " ctx", "+added"];
+  }).flat();
+  return [
+    "diff --git a/src/a.ts b/src/a.ts",
+    "--- a/src/a.ts",
+    "+++ b/src/a.ts",
+    ...body,
+    "",
+  ].join("\n");
+}
+
+/** Whole-PR size that keeps a wide span far under the huge-span ratio. */
+const LARGE_PR_ADDITIONS = 10_000;
 
 /** What the model "generates" for a full brief (CLI metadata omitted). */
 const briefGen = {
@@ -506,6 +528,56 @@ describe("generateAndWrite comparison artifacts", () => {
     expect(stub["skipped"]).toBe("span too large");
   });
 
+  describe("against the single-call limits", () => {
+    /** A follow-up brief whose span is `hunks` wide inside a PR the ratio calls small. */
+    async function runWideFollowUp(
+      generator: FakeGenerator,
+      hunks: number,
+      logs: string[],
+    ): Promise<void> {
+      await firstBrief(generator);
+      fetched.meta = {
+        ...makeMeta(HEAD_2),
+        files: [
+          { path: "src/a.ts", additions: LARGE_PR_ADDITIONS, deletions: 0 },
+        ],
+      };
+      fetched.compareDiff = makeWideSpanDiff(hunks);
+      await generateAndWrite(dir, URL, undefined, generator, (message) =>
+        logs.push(message),
+      );
+    }
+
+    it("writes a span-too-large stub and prints why, with no narrative call", async () => {
+      const generator = new FakeGenerator();
+      const logs: string[] = [];
+      await runWideFollowUp(generator, SINGLE_CALL_MAX_HUNKS + 1, logs);
+
+      expect(generator.labels).toEqual(["brief", "brief"]);
+      const stub = (await readJson(
+        join(dir, "o-r-1_2_bbbb2222.revision-narrative.json"),
+      )) as Record<string, unknown>;
+      expect(stub["artifactKind"]).toBe("revisionNarrativeSkipped");
+      expect(stub["skipped"]).toBe("span too large");
+      expect(
+        logs.some((line) =>
+          line.startsWith("revision span past the single-call limits"),
+        ),
+      ).toBe(true);
+    });
+
+    it("still makes the narrative call for a span at the hunk limit", async () => {
+      const generator = new FakeGenerator();
+      await runWideFollowUp(generator, SINGLE_CALL_MAX_HUNKS, []);
+
+      expect(generator.labels).toEqual([
+        "brief",
+        "brief",
+        "revision narrative",
+      ]);
+    });
+  });
+
   it("writes marks and a disabled-by-config stub when the gate is off", async () => {
     const generator = new FakeGenerator();
     await firstBrief(generator);
@@ -625,6 +697,47 @@ describe("generateAndWriteDelta checkpoint marks", () => {
     >;
     expect(record["skipped"]).toBe("span-too-large");
     expect(existsSync(marksFile())).toBe(false);
+  });
+
+  it("writes the skip record and prints why past the single-call limits", async () => {
+    const generator = new FakeGenerator();
+    fetched.compareDiff = makeWideSpanDiff(SINGLE_CALL_MAX_HUNKS + 1);
+    const logs: string[] = [];
+    const written = await generateAndWriteDelta(
+      dir,
+      URL,
+      CHECKPOINT,
+      HEAD_2,
+      generator,
+      (message) => logs.push(message),
+    );
+
+    expect(generator.labels).toEqual([]);
+    expect(written).toMatchObject({
+      artifactKind: "deltaSkipped",
+      skipped: "span-too-large",
+    });
+    expect(existsSync(marksFile())).toBe(true);
+    expect(
+      logs.some((line) =>
+        line.startsWith("span past the single-call limits for a delta"),
+      ),
+    ).toBe(true);
+  });
+
+  it("still makes the delta call for a span at the hunk limit", async () => {
+    const generator = new FakeGenerator();
+    fetched.compareDiff = makeWideSpanDiff(SINGLE_CALL_MAX_HUNKS);
+    await generateAndWriteDelta(
+      dir,
+      URL,
+      CHECKPOINT,
+      HEAD_2,
+      generator,
+      () => {},
+    );
+
+    expect(generator.labels).toEqual(["delta"]);
   });
 
   it("throws on a span it could not read for another reason", async () => {
