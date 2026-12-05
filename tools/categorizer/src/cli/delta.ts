@@ -6,6 +6,7 @@ import {
   buildContextQuery,
   categorizeDelta,
   DeltaSkipReasons,
+  exceedsDeltaCallLimits,
   fetchContextSnippets,
   listReadableTrackers,
   parsePrUrl,
@@ -15,6 +16,7 @@ import {
   toPrimaryTicket,
   writeComparisonMarks,
   type ContextProvider,
+  type DeltaInput,
   type DeltaSpanRef,
   type FetchContextSnippetsOptions,
 } from "brief-core";
@@ -161,7 +163,12 @@ export async function generateAndWriteDelta(
   };
   if (!spanRead.ok) {
     if (spanRead.error.kind === PrSpanFailureKinds.TOO_LARGE) {
-      return writeSkippedDelta(outDir, spanRef, log);
+      return writeSkippedDelta(
+        outDir,
+        spanRef,
+        log,
+        "span too large for a delta",
+      );
     }
     throw new Error(`revision span unread: ${spanRead.error.kind}`);
   }
@@ -199,6 +206,22 @@ export async function generateAndWriteDelta(
   );
   await writeComparisonMarks(outDir, stem, marks, log);
 
+  const deltaInput: DeltaInput = {
+    ...spanRef,
+    incrementalDiff,
+    links,
+    primaryTicket,
+    comments,
+  };
+  if (exceedsDeltaCallLimits(deltaInput)) {
+    return writeSkippedDelta(
+      outDir,
+      spanRef,
+      log,
+      "span past the single-call limits for a delta (hunks or input tokens)",
+    );
+  }
+
   log(
     `fetched ${links.length} linked refs, ${comments.length} review comments; generating delta…`,
   );
@@ -207,23 +230,7 @@ export async function generateAndWriteDelta(
     log(describeUnreadPrimary(toPrimaryTicket(primaryTicket)));
   }
 
-  const delta = await categorizeDelta(
-    {
-      locator,
-      meta,
-      baselineSha,
-      headSha,
-      baselineIndex,
-      headIndex,
-      incrementalDiff,
-      links,
-      primaryTicket,
-      comments,
-    },
-    generator,
-    log,
-    effort,
-  );
+  const delta = await categorizeDelta(deltaInput, generator, log, effort);
 
   const file = join(outDir, deltaOutName(delta));
   await writeFile(file, `${JSON.stringify(delta, null, 2)}\n`);
@@ -238,17 +245,18 @@ export async function generateAndWriteDelta(
   return delta;
 }
 
-/** A span GitHub will not render: the skip record, no marks, as the worker writes it. */
+/** The span-too-large skip record, as the worker writes it; `why` names the check that refused the span. */
 async function writeSkippedDelta(
   outDir: string,
   spanRef: DeltaSpanRef,
   log: (msg: string) => void,
+  why: string,
 ): Promise<DeltaSkipped> {
   await mkdir(outDir, { recursive: true });
   const record = shapeDeltaSkipped(spanRef, DeltaSkipReasons.SPAN_TOO_LARGE);
   const file = join(outDir, deltaOutName(record));
   await writeFile(file, `${JSON.stringify(record, null, 2)}\n`);
-  log(`span too large for a delta; wrote ${file}, no delta call`);
+  log(`${why}; wrote ${file}, no delta call`);
   return record;
 }
 
