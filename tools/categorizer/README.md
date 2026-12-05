@@ -20,7 +20,7 @@ PR URL ──▶ gh pr diff + gh pr view ──▶ the configured generator (Zod
 - **Diff source:** the `gh` CLI (`gh pr diff` + `gh pr view --json`). No GitHub token setup; it uses your existing `gh` auth.
 - **Model:** the generator `--config <mergebrief.config.yaml>` selects (see `docs/self-host/generators.md`). Without `--config` it is the zero-config default: the Anthropic adapter on `claude-opus-5-5`, adaptive thinking, with the taxonomy system prompt prompt-cached. The CLIs ignore an ambient `MERGEBRIEF_CONFIG`.
 - **Lockfiles:** the CLIs pass no lockfile contents, so every changed pnpm, npm or yarn lockfile carries `changes-package-source` in their briefs; the worker reads both sides and flags only a real source change.
-- **Output contract:** the model must return JSON matching the Zod `BriefSchema` (`packages/brief-core/src/types.ts`), whose enums mirror the closed vocabulary in `docs/vocabulary/labeling-schema.md` and the 19 attributes in `docs/vocabulary/risk-surface.md`.
+- **Output contract:** the model must return JSON matching the Zod `BriefSchema` (`packages/brief-core/src/types.ts`), whose enums mirror the closed vocabulary in `docs/vocabulary/labeling-schema.md` and the attributes in `docs/vocabulary/risk-surface.md`.
 
 ## Setup
 
@@ -72,7 +72,7 @@ pnpm categorize --context ticket.json https://github.com/o/r/pull/1
 { "url": "https://tasks.example/DS-42", "key": "DS-42", "tracker": "notion", "title": "…", "header": "Status: Now", "content": "…" }
 ```
 
-Only `url` and `content` are required. The file replaces the fetch for the primary and is stamped as read. An unread primary prints `error: <key> could not be read (<code>) — <reason>` on stderr and still exits 0: the brief was generated, the alignment read is absent. `delta` takes the same flag.
+Only `url` and `content` are required. The file replaces the fetch for the primary and is stamped as read. An unread primary prints `error: <key> could not be read (<code>); <reason>` on stderr and still exits 0: the brief was generated, the alignment read is absent. `delta` takes the same flag.
 
 ### Delta (re-review reload)
 
@@ -80,7 +80,7 @@ Only `url` and `content` are required. The file replaces the fetch for the prima
 pnpm delta [--config <file>] [--context <ticket.json>] <pr-url> <baseline-sha> <head-sha>
 ```
 
-Generates the **delta core**, "what changed since the baseline", for a reviewer returning to a PR. It reads the revision span the worker reads (`brief-core/pr-span` over `gh`: the PR's own diff at the baseline and at the head, compared, so a rebase or a base merge contributes nothing), then runs the delta categorizer. A span holding no change of the PR's own writes the `deltaUnchanged` record with zero-file marks and makes no model call. The baseline's base is the one its brief in `out/` was generated against, else the PR's current base. A brief run reads the same span for its marks and revision narrative; anchoring still reads the three-dot compare until the anchoring change lands. Writes `out/<owner>-<repo>-<num>-<base8>..<head8>.delta.json` plus a per-file `.delta.diffs.json` sidecar and a `.delta.comments.json` comments sidecar (same shapes as the brief's sidecars). Note: comment `outdated` is GitHub's flag relative to the PR's *current* head, not the delta's head (documented in `src/github/comments.ts`).
+Generates the **delta core**, "what changed since the baseline", for a reviewer returning to a PR. It reads the revision span the worker reads (`brief-core/pr-span` over `gh`: the PR's own diff at the baseline and at the head, compared, so a rebase or a base merge contributes nothing), then runs the delta categorizer. A span holding no change of the PR's own writes the `deltaUnchanged` record with zero-file marks and makes no model call. The baseline's base is the one its brief in `out/` was generated against, else the PR's current base. A brief run reads the same span for its marks, revision narrative and anchoring. Writes `out/<owner>-<repo>-<num>-<base8>..<head8>.delta.json` plus a per-file `.delta.diffs.json` sidecar and a `.delta.comments.json` comments sidecar (same shapes as the brief's sidecars). Note: comment `outdated` is GitHub's flag relative to the PR's *current* head, not the delta's head (documented in `src/github/comments.ts`).
 
 Each delta chunk belongs to exactly one change-group (a file appears in multiple groups only via different chunks), so no line is shown to the reviewer twice.
 
@@ -104,7 +104,7 @@ This is the delta **core** only. The per-reviewer **carry-over overlay** (reopen
 ### Known approximations (flagged, not hidden)
 
 - **Adjusted LoC ≈ git LoC.** Reliable move detection is out of scope; the model reports git added/deleted and notes likely relocations in the group summary rather than netting out moved lines.
-- **No automated gold scorer.** Validation here is a manual eyeball of a run's output; there is no hand-labeled gold set. Automated scoring is later work.
+- **Scored on properties, not whole briefs.** The eval harness (`eval/`) scores each run against its case's mechanical property checklist and compares pass counts with a committed baseline.
 
 ## Development
 

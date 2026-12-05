@@ -6,7 +6,7 @@ Repo-wide conventions apply (root AGENTS.md); refinements below.
 
 ## Map
 
-- `src/index.mjs` is the plugin (`meta.name: "house"`); `src/rules/` holds one file per rule, peers with no barrel.
+- `src/index.mjs` is the plugin (`meta.name: "house"`); `src/rules/` holds one file per rule, peers with no barrel, plus `test-titles.mjs`, the title reader `test-title` and `no-em-dash` share.
 - `test/fixtures/<rule>/` holds one `bad` and one `good` file per rule, plus an `ignored` file where the rule has ignore options, and the fixture config; a rule whose verdict depends on the filename adds a folder per shape (`no-re-export/bad-barrel/index.ts`). `test/in-process.test.ts` runs each rule over its fixtures through oxlint's `RuleTester`, asserting each reported line and message id. `test/rules.test.ts` spawns the pinned oxlint for the one thing `RuleTester` cannot do, disable directives.
 
 ## Invariants

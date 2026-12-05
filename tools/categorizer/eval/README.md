@@ -36,17 +36,19 @@ the knobs in the markdown header, the terminal lines and the JSON
 The default generator is `mergebrief.eval.claude-code.yaml`:
 `claude-code:claude-opus-5-5`, billed to the account the local
 `claude` CLI is logged into. The adapter strips API-key variables and
-refuses to start unless `claude auth status` reports a `claude.ai` login.
+refuses to start when `claude auth status` reports an API-key route; a
+`claude.ai` login or a `CLAUDE_CODE_OAUTH_TOKEN` (`oauth_token`) passes,
+and output with no route field only warns.
 
 Exit codes: `0` clean · `1` ≥1 REGRESSION · `2` config/usage error.
 Reports land in `out/eval-report.json` + `out/eval-report.md` (paste the
-markdown block into the PR; see the convention gate below). Every
+markdown block into the PR; see When to run below). Every
 scored run's brief is persisted to `out/eval-runs/<case>/run-N.brief.json`
 (N = true run number; failed runs leave gaps) for flaky-property
 diagnosis. Specimens are wiped per case per invocation, so a `--case` rerun refreshes
 that case and leaves the others' specimens from the last full run.
 
-## When to run (convention gate, not CI)
+## When to run
 
 Run before merging any change to the generation surface:
 `packages/brief-core/src/generation/prompt/`, the output schema
@@ -55,7 +57,10 @@ plan and stitch (`packages/brief-core/src/anchoring/`) with the diff
 parsers that decide them (`packages/brief-core/src/diff/`),
 repo-config injection, or output-affecting adapter defaults. Also once when a fixture
 lands (`--rebaseline` records its baseline) and after a model bump.
-Include the report in the PR body. Never wired into CI: live API spend.
+Include the report in the PR body, or an `Eval-harness gate:` line saying
+why none ran. CI's `eval-presence` workflow fails a surface PR whose body
+has neither an `Eval` heading nor that line; it never checks that a run
+happened. The harness itself never runs in CI: live API spend.
 
 **Scoped by default**: gate with one `--case <id>` run per
 case whose properties could plausibly move. The flag takes a single
@@ -107,7 +112,8 @@ case before believing a demotion.
 
 `cases/<id>/` = `fixture.json` + `expected.ts` + `baseline.json`. A
 large case stores its fixture gzipped as `fixture.json.gz` instead (never
-both); the loader reads either.
+both); the loader reads either. A case without `baseline.json` (today
+`intent-jira-primary`) reports its scores with verdicts withheld.
 
 - `fixture.json`: a fully cached generation input (FetchedPr shape +
   commitRange + optional PARSED `repoContext`). No GitHub at eval time.

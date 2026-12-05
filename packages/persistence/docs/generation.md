@@ -12,7 +12,7 @@
 - Fenced transitions name the holder's run id; unclaimed ones write only a row no live lease holds, and the terminal marks (`markFailed`, `markSuperseded`, `markCapped`) never an `awaiting-trigger` or `succeeded` one, answering `status-kept`.
 - `markAwaitingTrigger` and ingest's `releaseApprovedHold` take the pull request's row lock before the head, as every trigger and approval does, and read the approval under it, so the hold answers `trigger-approved` on an approved PR and the release moves only an approved PR's held head.
 - `endLapsedClaim` writes only a row a lapsed claim still names, and `endReleasedClaim` only a `pending` row no claim names that a recovery takeover handed back (`awaits_recovery`, set by a takeover's release or retried failure and cleared by every later claim, trigger and row write; a failed row an end leaves unwritten keeps it, read by no job, since only a claim queues a recovery job and a claim clears it); each returns `claim-lost` otherwise, and so do `claimRun` and `chargeRun` on a row that is gone, since nobody holds a claim on a missing row.
-- Every lease comparison uses the database clock, as freshness does (`../AGENTS.md`), and a `pickedUpAt` fence is a `DatabaseTimestamp` from `readClock`, compared as `::timestamptz`.
+- Every lease comparison uses the database clock, as every `generation.updated_at` write does (`../AGENTS.md`, Database clock), and a `pickedUpAt` fence is a `DatabaseTimestamp` from `readClock`, compared as `::timestamptz`.
 
 ## Spend ledger (`schema/generation-attempt.ts`)
 
