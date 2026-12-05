@@ -1,15 +1,16 @@
 @use "functions";
 @use "mixins";
 
+$pinned-track-w: functions.to-rem(340px);
+$pinned-title-floor: functions.to-rem(320px);
+
 @layer components {
   .bar {
     position: sticky;
     inset-block-start: 0;
     z-index: functions.get-z-index("header");
     display: flex;
-    gap: var(--space-6);
     align-items: center;
-    justify-content: space-between;
     block-size: var(--wait-bar-h);
     margin-block-start: var(--space-5);
     border-block-end: 1px solid transparent;
@@ -26,12 +27,120 @@
     }
   }
 
+  // No width until the bar pins: the track gives it room as it narrows.
+  .pinnedHead {
+    container-type: inline-size;
+    min-inline-size: 0;
+    flex: 1 1 0;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+
+    @include mixins.for-phone {
+      display: none;
+    }
+  }
+
+  .pinnedHeadRow {
+    display: flex;
+    gap: var(--space-3-5);
+    align-items: center;
+    padding-inline-end: var(--space-6);
+    white-space: nowrap;
+  }
+
+  // Shrink weights: the reference gives way first, then the title; the
+  // status keeps its words.
+  .pinnedStatus {
+    flex: none;
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .pinnedTitle {
+    min-inline-size: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    padding-inline-start: var(--space-3-5);
+    border-inline-start: 1px solid var(--color-line-strong);
+    color: var(--color-text-soft);
+    font-size: var(--font-size-2);
+    font-weight: 500;
+    text-overflow: ellipsis;
+  }
+
+  .pinnedRef {
+    min-inline-size: 0;
+    flex: 0 1000 auto;
+    overflow: hidden;
+    color: var(--color-text-2);
+    font-size: var(--font-size-1);
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+  }
+
+  // Under this the title would show as a bare rule and a letter or two.
+  @container (width < #{$pinned-title-floor}) {
+    .pinnedTitle,
+    .pinnedRef {
+      display: none;
+    }
+  }
+
   .track {
+    flex: none;
     inline-size: 100%;
+  }
+
+  .bar[data-stuck] {
+    .pinnedHead {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .track {
+      inline-size: $pinned-track-w;
+
+      // A phone has no room beside the track, so it keeps the row.
+      @include mixins.for-phone {
+        inline-size: 100%;
+      }
+    }
+  }
+
+  // The head waits for the track to clear before it fades in, and is gone
+  // before the track widens back over it.
+  .bar[data-motion="on"] {
+    .track {
+      transition: inline-size var(--motion-slow) var(--ease-out);
+    }
+
+    .pinnedHead {
+      transition:
+        opacity var(--motion-fast) var(--ease-out),
+        visibility 0s var(--motion-fast);
+    }
+
+    &[data-stuck] .pinnedHead {
+      transition:
+        opacity var(--motion-base) var(--ease-out) var(--motion-fast),
+        visibility 0s;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .track,
+      .pinnedHead,
+      &[data-stuck] .pinnedHead {
+        transition: none;
+      }
+    }
   }
 
   .pinnedParts {
     flex: none;
+    margin-inline-start: var(--space-6);
     color: var(--color-text-2);
     font-size: var(--font-size-2);
     font-variant-numeric: tabular-nums;

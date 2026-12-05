@@ -1,6 +1,8 @@
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
+import { MarkLoader } from "@web/components/MarkLoader";
+import { MarkLoaderTones } from "@web/components/MarkLoader/types";
 import { useStuckAttributes } from "@web/hooks/useStuckAttributes";
 import { renderedLocale } from "@web/i18n/locale";
 import { PhaseTrack } from "../PhaseTrack";
@@ -10,6 +12,11 @@ import { selectWaitProgress } from "../utils";
 import styles from "./TrackBar.module.scss";
 
 export interface TrackBarProps extends PhaseTrackInput {
+  /** The wait's status line, copied small into the pinned bar. */
+  heading: string;
+  prTitle: string | undefined;
+  /** The repository and number, already worded. */
+  prRef: string | undefined;
   /** When the running attempt started, ISO 8601. */
   startedAt: string | undefined;
   /** The bar itself, for the page that scrolls its files under it. */
@@ -18,10 +25,14 @@ export interface TrackBarProps extends PhaseTrackInput {
 
 /**
  * The phase track in the bar that pins to the top of the page, with the
- * progress line under it. Once the line has scrolled away the bar shows its
- * copy of the parts count for the eye; the line is the one read aloud.
+ * progress line under it. Once pinned, the bar shows small copies of the
+ * status head and the parts count for the eye; the head and the line are the
+ * ones read aloud.
  */
 export function TrackBar({
+  heading,
+  prTitle,
+  prRef,
   status,
   phase,
   parts,
@@ -41,6 +52,18 @@ export function TrackBar({
   return (
     <>
       <div className={styles["bar"]} data-testid="wait-track-bar" ref={barRef}>
+        <div aria-hidden="true" className={styles["pinnedHead"]}>
+          <div className={styles["pinnedHeadRow"]}>
+            <MarkLoader tone={MarkLoaderTones.BRAND} />
+            <span className={styles["pinnedStatus"]}>{heading}</span>
+            {prTitle === undefined ? null : (
+              <span className={styles["pinnedTitle"]}>{prTitle}</span>
+            )}
+            {prRef === undefined ? null : (
+              <span className={styles["pinnedRef"]}>{prRef}</span>
+            )}
+          </div>
+        </div>
         <div className={styles["track"]}>
           <PhaseTrack parts={parts} phase={phase} status={status} />
         </div>

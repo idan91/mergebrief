@@ -236,18 +236,28 @@ describe("WaitCard on a running run", () => {
   });
 });
 
+/** The page's status head, apart from the small copy the pinned bar keeps. */
+function readStatusHead() {
+  const head = screen.getByRole("heading").closest("header");
+  if (head === null) {
+    throw new Error("the status heading sits outside a header");
+  }
+  return within(head);
+}
+
 describe("WaitCard naming the pull request", () => {
   it("shows the title and the repository with the number", () => {
     render(makeWaitCard({ prTitle: "Fix the parser", repoSlug: "octo/hello" }));
 
-    expect(screen.getByText("Fix the parser")).toBeTruthy();
-    expect(screen.getByText("octo/hello #7")).toBeTruthy();
+    const head = readStatusHead();
+    expect(head.getByText("Fix the parser")).toBeTruthy();
+    expect(head.getByText("octo/hello #7")).toBeTruthy();
   });
 
   it("shows only the part its meta carries", () => {
     render(makeWaitCard({ prTitle: "Fix the parser" }));
 
-    expect(screen.getByText("Fix the parser")).toBeTruthy();
+    expect(readStatusHead().getByText("Fix the parser")).toBeTruthy();
     expect(screen.queryByText(/#7/)).toBeNull();
   });
 
