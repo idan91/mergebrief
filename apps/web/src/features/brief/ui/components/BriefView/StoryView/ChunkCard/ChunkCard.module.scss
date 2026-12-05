@@ -265,7 +265,7 @@
 
   @include mixins.for-breakpoint("mobile", max) {
     .chunk {
-      --chunk-head-h: #{functions.to-rem(56px)};
+      --chunk-head-h: #{functions.to-rem(64px)};
     }
 
     .head {

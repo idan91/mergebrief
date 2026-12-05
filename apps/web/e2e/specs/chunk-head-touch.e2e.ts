@@ -9,7 +9,7 @@ import { gotoSettledBrief } from "../support/page";
 
 const UPRIGHT_PHONE = { width: 390, height: 844 };
 /** From the menu's padding box: two pixels above the Viewed row. */
-const MENU_BOTTOM_EDGE = { x: 22, y: 23 };
+const MENU_BOTTOM_EDGE = { x: 22, y: 29 };
 
 const SIDEWAYS_PHONE = { width: 844, height: 390 };
 /** How far above the Viewed label a sideways tap lands, inside its 44px touch area. */

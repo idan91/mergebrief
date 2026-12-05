@@ -142,8 +142,8 @@ export const COLLAPSED_CARD_HEIGHT_PX = 56;
 /** Narrative card chrome: the head with its action, summary paragraph, margins. */
 export const NARRATIVE_CARD_OVERHEAD_PX = 145;
 
-/** The phone head's 56px border box over the desktop's: a 24px row, 11px padding and a 1px border each side. */
-export const PHONE_HEAD_EXTRA_PX = 8;
+/** The phone head's two 32px rows over the desktop's 48px row. */
+export const PHONE_HEAD_EXTRA_PX = 16;
 
 /** The sideways head's 44px row under the desktop's 48px. */
 export const LANDSCAPE_HEAD_SHORTFALL_PX = 4;
