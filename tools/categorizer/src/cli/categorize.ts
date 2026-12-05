@@ -9,6 +9,7 @@ import {
   countChangedLines,
   DEFAULT_HUGE_SPAN_RATIO,
   DEFAULT_REVISION_NARRATIVE_ENABLED,
+  exceedsNarrativeCallLimits,
   fetchContextSnippets,
   generateBrief,
   isHugeSpan,
@@ -24,6 +25,7 @@ import {
   type PrLocator,
   type RevisionChanges,
   type RevisionNarrativeConfig,
+  type RevisionNarrativeInput,
   type TrackerReads,
 } from "brief-core";
 import { isCompleteBrief, readStoredBrief } from "brief-core/artifact";
@@ -33,12 +35,13 @@ import {
   type PrSpan,
   type PrSpanFailure,
 } from "brief-core/pr-span";
-import type {
-  Brief,
-  CommitRange,
-  ReviewComment,
-  RevisionNarrativeSkipped,
-  RevisionNarrativeUnchanged,
+import {
+  RevisionNarrativeSkipReasons,
+  type Brief,
+  type CommitRange,
+  type ReviewComment,
+  type RevisionNarrativeSkipped,
+  type RevisionNarrativeUnchanged,
 } from "brief-core/types";
 import { ghPrSource, isCommitish, type PrSource } from "../github";
 import {
@@ -531,9 +534,10 @@ async function writeNarrativeFile(
 
 /**
  * Generate and write the revision narrative for a non-first brief, or a skip
- * stub when config-disabled or the incremental span is huge-span territory.
- * Never throws, a narrative failure must not fail the full brief, whose
- * artifacts are already written by the time this runs.
+ * stub when config-disabled, the incremental span is huge-span territory, or
+ * its one call would exceed the single-call limits. Never throws, a narrative
+ * failure must not fail the full brief, whose artifacts are already written by
+ * the time this runs.
  */
 async function generateAndWriteRevisionNarrative(args: {
   outDir: string;
@@ -562,19 +566,20 @@ async function generateAndWriteRevisionNarrative(args: {
     effort,
   } = args;
   const narrativeFile = join(outDir, revisionNarrativeName(brief));
-  const skipStub = (
+  const writeSkipStub = async (
     skipped: RevisionNarrativeSkipped["skipped"],
-  ): RevisionNarrativeSkipped =>
-    buildNarrativeSkipStub(brief, prevHeadSha, skipped);
+    why: string,
+  ): Promise<void> => {
+    const stub = buildNarrativeSkipStub(brief, prevHeadSha, skipped);
+    await writeFile(narrativeFile, `${JSON.stringify(stub, null, 2)}\n`);
+    log(`${why}; wrote skip stub ${narrativeFile}`);
+  };
 
   const config = args.revisionNarrative ?? { enabled: true };
   if (!config.enabled) {
-    await writeFile(
-      narrativeFile,
-      `${JSON.stringify(skipStub("disabled by config"), null, 2)}\n`,
-    );
-    log(
-      `revision narrative disabled by config; wrote skip stub ${narrativeFile}`,
+    await writeSkipStub(
+      RevisionNarrativeSkipReasons.DISABLED_BY_CONFIG,
+      "revision narrative disabled by config",
     );
     return;
   }
@@ -593,29 +598,38 @@ async function generateAndWriteRevisionNarrative(args: {
     args.hugeSpanRatio,
   );
   if (hugeSpan) {
-    await writeFile(
-      narrativeFile,
-      `${JSON.stringify(skipStub("span too large"), null, 2)}\n`,
+    await writeSkipStub(
+      RevisionNarrativeSkipReasons.SPAN_TOO_LARGE,
+      "revision span too large",
     );
-    log(`revision span too large; wrote skip stub ${narrativeFile}`);
     return;
   }
 
+  const narrativeInput: RevisionNarrativeInput = {
+    locator: pr.locator,
+    meta: pr.meta,
+    prevHeadSha,
+    headSha: brief.commitRange.head,
+    prevIndex,
+    headIndex: brief.index,
+    incrementalDiff,
+    links: pr.links,
+    primaryTicket: pr.primaryTicket,
+    brief,
+    marksFiles,
+  };
+
   try {
+    if (exceedsNarrativeCallLimits(narrativeInput)) {
+      await writeSkipStub(
+        RevisionNarrativeSkipReasons.SPAN_TOO_LARGE,
+        "revision span past the single-call limits (hunks or input tokens)",
+      );
+      return;
+    }
+
     const narrative = await categorizeRevisionNarrative(
-      {
-        locator: pr.locator,
-        meta: pr.meta,
-        prevHeadSha,
-        headSha: brief.commitRange.head,
-        prevIndex,
-        headIndex: brief.index,
-        incrementalDiff,
-        links: pr.links,
-        primaryTicket: pr.primaryTicket,
-        brief,
-        marksFiles,
-      },
+      narrativeInput,
       generator,
       log,
       effort,
