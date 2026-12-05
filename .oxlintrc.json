@@ -433,6 +433,41 @@
       }
     },
     {
+      // apps/web's component and data conventions (apps/web/docs/components.md
+      // and data.md): a queried data attribute reads through a constant, one
+      // facade per component folder, a query-options builder infers its return.
+      "files": ["apps/web/src/**/*.ts", "apps/web/src/**/*.tsx"],
+      "rules": {
+        "house/no-data-attribute-literal": "error",
+        "house/facade-named-after-folder": "error",
+        "house/no-query-options-return-type": "error"
+      }
+    },
+    {
+      // Props are an exported interface; CSS targets attributes, not toggled
+      // module classes.
+      "files": ["apps/web/src/**/*.tsx"],
+      "rules": {
+        "house/no-inline-props-type": "error",
+        "house/no-toggled-module-class": "error"
+      }
+    },
+    {
+      // An optional wire field is `.exactOptional()`, matching the interface.
+      "files": ["apps/web/src/**/schemas.ts"],
+      "rules": {
+        "house/no-zod-optional": "error"
+      }
+    },
+    {
+      // A test selects by attribute and mounts throwaway harness components.
+      "files": ["**/*.test.ts", "**/*.test.tsx", "**/test/**"],
+      "rules": {
+        "house/no-data-attribute-literal": "off",
+        "house/no-inline-props-type": "off"
+      }
+    },
+    {
       "files": [
         "apps/web/src/components/AccessibleLink/**",
         "apps/web/src/components/Button/**",

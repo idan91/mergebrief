@@ -10,7 +10,7 @@ import type { InboxItem } from "../../types";
 import { runWithConcurrency } from "../../utils";
 import type * as InboxUtilsModule from "../../utils";
 import { ArchiveScopes } from "./types";
-import { useInboxDeleteFacade } from "./useInboxDeleteFacade";
+import { useInboxDelete } from "./useInboxDelete";
 
 vi.mock("../../utils", async (importOriginal) => {
   const actual = await importOriginal<typeof InboxUtilsModule>();
@@ -67,7 +67,7 @@ function answerWith(status: number, body: unknown): void {
   );
 }
 
-function renderFacade() {
+function renderInboxDelete() {
   const queryClient = new QueryClient();
   const invalidate = vi.spyOn(queryClient, "invalidateQueries");
   const announce = vi.fn();
@@ -77,17 +77,16 @@ function renderFacade() {
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
   }
-  const { result } = renderHook(
-    () => useInboxDeleteFacade({ announce, onDeleted }),
-    { wrapper },
-  );
+  const { result } = renderHook(() => useInboxDelete({ announce, onDeleted }), {
+    wrapper,
+  });
   return { result, announce, onDeleted, invalidate };
 }
 
-describe("useInboxDeleteFacade", () => {
+describe("useInboxDelete", () => {
   it("confirming deletes the row, announces, moves focus and re-reads", async () => {
     answerWith(200, { ok: true });
-    const { result, announce, onDeleted, invalidate } = renderFacade();
+    const { result, announce, onDeleted, invalidate } = renderInboxDelete();
     act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
 
     await act(async () => {
@@ -105,7 +104,7 @@ describe("useInboxDeleteFacade", () => {
 
   it("a pasted row goes through the owner-only purge, not the gate", async () => {
     answerWith(200, { ok: true });
-    const { result } = renderFacade();
+    const { result } = renderInboxDelete();
     act(() =>
       result.current.requestDelete(
         [makeItem({ source: "url" })],
@@ -123,7 +122,7 @@ describe("useInboxDeleteFacade", () => {
 
   it("a repo-admin-only refusal announces the admin copy and keeps the row", async () => {
     answerWith(403, { error: "x", code: "repo-admin-only" });
-    const { result, announce, onDeleted, invalidate } = renderFacade();
+    const { result, announce, onDeleted, invalidate } = renderInboxDelete();
     act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
 
     await act(async () => {
@@ -140,7 +139,7 @@ describe("useInboxDeleteFacade", () => {
 
   it("a dropped connection announces the failure and frees the modal", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
-    const { result, announce } = renderFacade();
+    const { result, announce } = renderInboxDelete();
     act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
 
     await act(async () => {
@@ -168,7 +167,7 @@ describe("useInboxDeleteFacade", () => {
         status,
       });
     });
-    const { result, announce, onDeleted, invalidate } = renderFacade();
+    const { result, announce, onDeleted, invalidate } = renderInboxDelete();
     act(() => result.current.requestDelete(rows, ArchiveScopes.SELECTION));
 
     let gone: readonly InboxItem[] = [];
@@ -188,7 +187,7 @@ describe("useInboxDeleteFacade", () => {
 
   it("closes the modal before the re-read lands", async () => {
     answerWith(200, { ok: true });
-    const { result, invalidate, onDeleted } = renderFacade();
+    const { result, invalidate, onDeleted } = renderInboxDelete();
     invalidate.mockReturnValue(new Promise(() => {}));
     act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
 
@@ -208,7 +207,7 @@ describe("useInboxDeleteFacade", () => {
   });
 
   it("a finished bulk read never replaces an open row delete", () => {
-    const { result, announce } = renderFacade();
+    const { result, announce } = renderInboxDelete();
     const row = makeItem({ prNumber: 1 });
     act(() => result.current.requestDelete([row], ArchiveScopes.ROW));
 
@@ -228,7 +227,7 @@ describe("useInboxDeleteFacade", () => {
 
   it("a row delete settles as a row even after a bulk request", async () => {
     answerWith(200, { ok: true });
-    const { result, onDeleted } = renderFacade();
+    const { result, onDeleted } = renderInboxDelete();
     const row = makeItem({ prNumber: 1 });
     act(() => result.current.requestDelete([row], ArchiveScopes.ROW));
     act(() =>
@@ -252,7 +251,7 @@ describe("useInboxDeleteFacade", () => {
         release = resolve;
       }),
     );
-    const { result } = renderFacade();
+    const { result } = renderInboxDelete();
     act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
 
     let confirmed: Promise<readonly InboxItem[]> = Promise.resolve([]);
@@ -270,7 +269,7 @@ describe("useInboxDeleteFacade", () => {
 
   it("frees the modal when the run itself throws", async () => {
     vi.mocked(runWithConcurrency).mockRejectedValueOnce(new Error("run"));
-    const { result } = renderFacade();
+    const { result } = renderInboxDelete();
     act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
 
     let thrown: unknown;

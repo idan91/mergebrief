@@ -31,8 +31,8 @@ import { SelectionHeader } from "./SelectionHeader";
 import { ArchiveScopes, type ArchiveScope } from "./types";
 import { useInboxArchive } from "./useInboxArchive";
 import { useInboxCursor } from "./useInboxCursor";
-import { useInboxDeleteFacade } from "./useInboxDeleteFacade";
-import { useInboxPurgeFacade } from "./useInboxPurgeFacade";
+import { useInboxDelete } from "./useInboxDelete";
+import { useInboxPurge } from "./useInboxPurge";
 import { useInboxSelection } from "./useInboxSelection";
 import { useKeepCursorFocus } from "./useKeepCursorFocus";
 import { focusCursorRow, listMatchingRows, readSelectionText } from "./utils";
@@ -212,7 +212,7 @@ export function InboxList({
     },
     [handleGone, handleSelectionGone],
   );
-  const deletion = useInboxDeleteFacade({
+  const deletion = useInboxDelete({
     announce: toast.show,
     onDeleted: handleDeleted,
   });
@@ -259,7 +259,7 @@ export function InboxList({
     announceArchived,
     onRemoved: handleSelectionGone,
   });
-  const purge = useInboxPurgeFacade({ announce: toast.show });
+  const purge = useInboxPurge({ announce: toast.show });
   const { requestDelete } = deletion;
   const handleDelete = useCallback(
     (item: InboxItem): void => {

@@ -18,6 +18,12 @@
     "house/types-const-maps": "error",
     "house/no-re-export": "error",
     "house/no-file-named-after-folder": "error",
+    "house/no-data-attribute-literal": "error",
+    "house/facade-named-after-folder": "error",
+    "house/no-inline-props-type": "error",
+    "house/no-zod-optional": "error",
+    "house/no-query-options-return-type": "error",
+    "house/no-toggled-module-class": "error",
     "house/no-shout-case-copy": [
       "error",
       {

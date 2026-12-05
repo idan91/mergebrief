@@ -13,6 +13,8 @@ import styles from "./Modal.module.scss";
 export interface ModalProps {
   open: boolean;
   boxClassName?: string | undefined;
+  /** Written as `data-variant` on the box, for the caller's module to style. */
+  boxVariant?: string | undefined;
   /**
    * @description id of the element that names this dialog (its heading),
    * wired to `aria-labelledby`; without it the dialog announces nameless.
@@ -41,6 +43,7 @@ export interface ModalProps {
 function ModalRoot({
   open,
   boxClassName,
+  boxVariant,
   labelledBy,
   close,
   initialFocus,
@@ -138,6 +141,7 @@ function ModalRoot({
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <div
         className={clsx(styles["box"], boxClassName)}
+        data-variant={boxVariant}
         ref={boxRef}
         aria-labelledby={labelledBy}
         aria-modal="true"

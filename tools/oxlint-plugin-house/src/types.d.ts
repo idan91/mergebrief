@@ -21,6 +21,13 @@ export interface RuleNode {
   readonly key?: RuleNode;
   readonly consequent?: RuleNode;
   readonly alternate?: RuleNode;
+  readonly operator?: string;
+  readonly computed?: boolean;
+  // A function's parameters, or a type instantiation's arguments.
+  readonly params?: readonly RuleNode[];
+  readonly returnType?: RuleNode | null;
+  // The members of a union or an intersection type.
+  readonly types?: readonly RuleNode[];
   // Array holes arrive as `null`.
   readonly elements?: readonly (RuleNode | null)[];
   readonly exprName?: RuleNode;

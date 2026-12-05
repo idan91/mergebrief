@@ -1,6 +1,5 @@
 import type { ReviewOutcome } from "types/reviews";
 import type { ReactNode } from "react";
-import clsx from "clsx";
 
 import { Modal } from "@web/components/Modal";
 import type { MentionSource } from "@web/features/conversation/types";
@@ -88,10 +87,6 @@ export function SubmitModal({
     staleHead,
   });
   const { view, headingRef, reasonShown, submitAffordance } = facade;
-  const boxClassName = clsx(
-    styles["submitBox"],
-    view === "receipt" && styles["receiptBox"],
-  );
 
   let content: ReactNode;
   if (view === "advisory") {
@@ -142,7 +137,8 @@ export function SubmitModal({
   return (
     <Modal
       open={open}
-      boxClassName={boxClassName}
+      boxClassName={styles["submitBox"]}
+      boxVariant={view}
       close={close}
       labelledBy="submit-modal-heading"
     >

@@ -10,6 +10,7 @@ import {
   deriveGroupHeadingId,
   deriveGroupSectionId,
 } from "../utils";
+import { CONVERSATION_THREAD_ATTRIBUTE } from "./consts";
 import { CHUNK_SCROLL_GAP_PX } from "./engine/consts";
 import {
   ScrollActionKinds,
@@ -74,7 +75,7 @@ function findTargetRow(
   }
   if ("threadId" in row) {
     return card.querySelector<HTMLElement>(
-      `[data-conversation-thread="${String(row.threadId)}"]`,
+      `[${CONVERSATION_THREAD_ATTRIBUTE}="${String(row.threadId)}"]`,
     );
   }
 

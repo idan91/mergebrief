@@ -11,7 +11,7 @@
 
 `data-testid` for test selection; `data-*` attributes for styling, most often `data-state` and `data-variant`, else one named for its axis (`data-size`, `data-selected`). CSS targets attributes, not toggled classes. Extracted components adopt both at birth.
 
-A behavioral third category (an attribute runtime code queries for) needs an exported constant and its own doc comment, never a bare literal, never doubling as a test or styling hook. Fourteen follow that:
+A behavioral third category (an attribute runtime code queries for) needs an exported constant and its own doc comment, never a bare literal, never doubling as a test or styling hook. Sixteen follow that:
 
 - `DiffRows` and its `SplitRows` write five, read through `components/DiffRows/consts.ts`: `data-line-origin` through its selectors, `data-line-old` / `data-line-new` through `LINE_ATTRIBUTES`, `data-line-number` through `EXPANDED_RIGHT_NUMBER_SELECTOR`, and `data-line-stop` through `LINE_STOP_SELECTOR`, whose `LineStops` value `useLineStops` reads to keep one line of a diff table in the Tab order and to step the arrow keys within one column.
 - `Callout` writes `data-callout` on its floating root, read through `CALLOUT_ROOT_SELECTOR` in `components/Callout/consts.ts`.
@@ -22,8 +22,8 @@ A behavioral third category (an attribute runtime code queries for) needs an exp
 - The Sidebar sheet's `ChunkRows` writes `data-chunk-row`, read through `CHUNK_ROW_SELECTOR` in its `consts.ts`.
 - The wait page's `FileRow` writes `data-pinned-row` on the row that pins while its diff scrolls, read through `PINNED_ROW_SELECTOR` in `WaitCard/files-reading/consts.ts`.
 - `InboxRow` writes `data-row-link` on its link to the brief, read through `ROW_LINK_SELECTOR` in `features/inbox/components/InboxList/consts.ts`.
-
-Two more are still bare literals: `UnderRow` writes `data-conversation-thread`, read in `BriefView/scroll-to-target/targets.ts`, and `ThreadRowView` writes `data-conversation-section-thread`, read in `ConversationSection/hooks/useThreadLanding.ts`.
+- `UnderRow` writes `data-conversation-thread`, read through `CONVERSATION_THREAD_ATTRIBUTE` in `BriefView/scroll-to-target/consts.ts`.
+- `ThreadRowView` writes `data-conversation-section-thread`, read through `SECTION_THREAD_ATTRIBUTE` in `ConversationSection/hooks/useThreadLanding.ts`.
 
 One readiness mark sits beside them, read by the browser suite and by no runtime code: `useKeyboardShortcuts` writes `data-shortcuts-live` on the root element in the effect that binds its listener, read through `SHORTCUTS_LIVE_ATTRIBUTE` in `features/brief/ui/hooks/consts.ts`.
 

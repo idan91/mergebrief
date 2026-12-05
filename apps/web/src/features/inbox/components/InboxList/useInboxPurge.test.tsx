@@ -4,7 +4,7 @@ import { InboxReviewStates } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { InboxItem } from "../../types";
-import { useInboxPurgeFacade } from "./useInboxPurgeFacade";
+import { useInboxPurge } from "./useInboxPurge";
 
 const INDETERMINATE_COPY =
   "We could not confirm the attachment branch was deleted. Check the repository on GitHub.";
@@ -59,16 +59,16 @@ function answerWith(status: number, body: unknown): void {
   );
 }
 
-function renderFacade() {
+function renderInboxPurge() {
   const announce = vi.fn();
-  const { result } = renderHook(() => useInboxPurgeFacade({ announce }));
+  const { result } = renderHook(() => useInboxPurge({ announce }));
   return { result, announce };
 }
 
-describe("useInboxPurgeFacade", () => {
+describe("useInboxPurge", () => {
   it("confirming deletes the repository's branch once and announces it", async () => {
     answerWith(200, { ok: true });
-    const { result, announce } = renderFacade();
+    const { result, announce } = renderInboxPurge();
     act(() => result.current.requestPurge(makeItem()));
 
     await act(async () => {
@@ -88,7 +88,7 @@ describe("useInboxPurgeFacade", () => {
 
   it("an admin-only refusal announces the admin copy", async () => {
     answerWith(403, { error: "x", code: "attachments-admin-only" });
-    const { result, announce } = renderFacade();
+    const { result, announce } = renderInboxPurge();
     act(() => result.current.requestPurge(makeItem()));
 
     await act(async () => {
@@ -103,7 +103,7 @@ describe("useInboxPurgeFacade", () => {
 
   it("a refused delete names the branch to delete on GitHub", async () => {
     answerWith(403, { error: "x", code: "attachments-disabled" });
-    const { result, announce } = renderFacade();
+    const { result, announce } = renderInboxPurge();
     act(() => result.current.requestPurge(makeItem()));
 
     await act(async () => {
@@ -117,7 +117,7 @@ describe("useInboxPurgeFacade", () => {
 
   it("a permission the App lacks names the branch to delete on GitHub", async () => {
     answerWith(403, { error: "x", code: "github-permission" });
-    const { result, announce } = renderFacade();
+    const { result, announce } = renderInboxPurge();
     act(() => result.current.requestPurge(makeItem()));
 
     await act(async () => {
@@ -131,7 +131,7 @@ describe("useInboxPurgeFacade", () => {
 
   it("a dropped connection says the delete is unconfirmed", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
-    const { result, announce } = renderFacade();
+    const { result, announce } = renderInboxPurge();
     act(() => result.current.requestPurge(makeItem()));
 
     await act(async () => {
@@ -145,7 +145,7 @@ describe("useInboxPurgeFacade", () => {
 
   it("a bad gateway keeps the failed copy", async () => {
     answerWith(502, { error: "x", code: "github-unavailable" });
-    const { result, announce } = renderFacade();
+    const { result, announce } = renderInboxPurge();
     act(() => result.current.requestPurge(makeItem()));
 
     await act(async () => {

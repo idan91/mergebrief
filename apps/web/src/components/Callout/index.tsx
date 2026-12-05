@@ -69,7 +69,11 @@ const VIEWPORT_MARGIN_PX = 8;
  * A callout opened inside another joins its floating tree, so the outer one's
  * safePolygon reads the pointer resting on the inner one as still inside.
  */
-function CalloutTreeBoundary({ children }: { children: ReactNode }) {
+export interface CalloutTreeBoundaryProps {
+  children: ReactNode;
+}
+
+function CalloutTreeBoundary({ children }: CalloutTreeBoundaryProps) {
   const parentId = useFloatingParentNodeId();
   if (parentId !== null) {
     return children;
@@ -246,7 +250,12 @@ function CalloutNode({
   );
 }
 
-function CalloutEyebrow({ children }: { children: ReactNode }) {
+/** A text slot: the eyebrow, the body or the context line. */
+export interface CalloutSlotProps {
+  children: ReactNode;
+}
+
+function CalloutEyebrow({ children }: CalloutSlotProps) {
   return <span className={styles["eyebrow"]}>{children}</span>;
 }
 
@@ -271,12 +280,12 @@ function CalloutTitle({ children, clamp }: CalloutTitleProps) {
   );
 }
 
-function CalloutBody({ children }: { children: ReactNode }) {
+function CalloutBody({ children }: CalloutSlotProps) {
   return <span className={styles["body"]}>{children}</span>;
 }
 
 /** De-emphasized origin line under the payload ("In: <group>"). */
-function CalloutContext({ children }: { children: ReactNode }) {
+function CalloutContext({ children }: CalloutSlotProps) {
   return <span className={styles["context"]}>{children}</span>;
 }
 

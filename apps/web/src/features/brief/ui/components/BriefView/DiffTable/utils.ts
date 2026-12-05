@@ -33,6 +33,7 @@ import {
 import {
   EXPANDED_RIGHT_NUMBER_SELECTOR,
   EXPANDED_ROW_SELECTOR,
+  LINE_NUMBER_SELECTOR,
 } from "@web/components/DiffRows/consts";
 import {
   type DragSelection,
@@ -625,7 +626,7 @@ export function focusExpandedLine(
   const wanted = String(line);
   const unified = table.querySelectorAll(EXPANDED_ROW_SELECTOR);
   for (const row of unified) {
-    const numbers = row.querySelectorAll("[data-line-number]");
+    const numbers = row.querySelectorAll(LINE_NUMBER_SELECTOR);
     if (numbers[1]?.textContent !== wanted) {
       continue;
     }
