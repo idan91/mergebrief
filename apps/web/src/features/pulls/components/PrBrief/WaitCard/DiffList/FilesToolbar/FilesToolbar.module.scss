@@ -50,11 +50,17 @@
     font-size: var(--font-size-3);
   }
 
+  // Shortens only once the folder has given all it has: its basis is its
+  // own text, and the folder's is nothing.
   .count {
-    flex: none;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
     color: var(--color-text-1);
     font-size: var(--font-size-3);
     font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .viewSwitch {
@@ -70,8 +76,12 @@
     }
   }
 
+  // Grows from nothing to its own text, so it takes only what the count and
+  // the line counts leave and is the first to shorten.
   .root {
+    flex: 1 1 0;
     min-inline-size: 0;
+    max-inline-size: max-content;
     overflow: hidden;
     color: var(--color-text-2);
     font-family: var(--font-mono);

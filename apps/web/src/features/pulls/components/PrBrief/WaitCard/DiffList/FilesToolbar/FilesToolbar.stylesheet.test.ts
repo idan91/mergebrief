@@ -37,12 +37,20 @@ describe("FilesToolbar stylesheet", () => {
     expect(facts.get("min-inline-size")).toBe("0");
   });
 
-  it("lets the root give way before the count does", () => {
+  it("gives the root only the room the count and the lines leave", () => {
     const root = readDeclarations(rules, ".root");
-    const count = readDeclarations(rules, ".count");
 
+    expect(root.get("flex")).toBe("1 1 0");
+    expect(root.get("max-inline-size")).toBe("max-content");
     expect(root.get("min-inline-size")).toBe("0");
     expect(root.get("text-overflow")).toBe("ellipsis");
-    expect(count.get("flex")).toBe("none");
+  });
+
+  it("shortens a count with no room left, never runs it under the controls", () => {
+    const count = readDeclarations(rules, ".count");
+
+    expect(count.get("flex")).toBe("0 1 auto");
+    expect(count.get("min-inline-size")).toBe("0");
+    expect(count.get("text-overflow")).toBe("ellipsis");
   });
 });
