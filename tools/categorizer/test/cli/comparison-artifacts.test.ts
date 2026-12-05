@@ -18,7 +18,6 @@ import {
   PRODUCT_DIFF_LABEL,
 } from "../canned-generator";
 import { JIRA_TRACKER } from "./helpers";
-import { SINGLE_CALL_MAX_HUNKS } from "brief-core";
 
 // Mock the github module so generateAndWrite / generateAndWriteDelta never
 // shell out to `gh`, same fixtures serve both the whole-PR and incremental
@@ -90,7 +89,8 @@ vi.mock("brief-core", async (importOriginal) => {
   };
 });
 
-const { fetchContextSnippets } = await import("brief-core");
+const { fetchContextSnippets, SINGLE_CALL_MAX_HUNKS } =
+  await import("brief-core");
 const { generateAndWrite } = await import("../../src/cli/categorize");
 const { generateAndWriteDelta } = await import("../../src/cli/delta");
 
