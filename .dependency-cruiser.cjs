@@ -65,6 +65,10 @@ const appDirs = APPS.map((app) => `apps/${app}`);
 const WEB_FEATURE_PUBLIC_SHAPES =
   "^apps/web/src/features/[^/]+/(index\\.tsx?|[^/]+\\.tsx?|[^/]+/index\\.tsx?)$";
 
+// A global component's index, a file one segment below it, or that segment's index.
+const WEB_COMPONENT_PUBLIC_SHAPES =
+  "^apps/web/src/components/[^/]+/(index\\.tsx?|[^/]+\\.tsx?|[^/]+/index\\.tsx?)$";
+
 // A module inside a test-utils folder, or one named test-utils.
 const TEST_UTILS_MODULE = "/test-utils(/|\\.tsx?$)";
 
@@ -92,6 +96,11 @@ const GENERATION_GRAPH = [
   "^packages/brief-core/src/generation/",
   PROVIDER_SDKS,
 ];
+
+// The logging files that load the OTel SDK: the provider the tracing entry
+// imports dynamically, its two helpers, and the in-memory test tracer.
+const OTEL_SDK_HOLDERS =
+  "^packages/logging/src/(tracing/(provider|sampler|span-redaction)\\.ts$|testing/)";
 
 module.exports = {
   forbidden: [
@@ -197,6 +206,45 @@ module.exports = {
       to: { path: ".*", dependencyTypesNot: ["type-only"] },
     },
     {
+      name: "shortened-loads-no-generation-graph",
+      comment:
+        "The lockfile reader runs in the worker's child process without the generation graph: it reaches no other generation module, adapter, harness or provider SDK, type-only imports included.",
+      severity: "error",
+      from: { path: "^packages/brief-core/src/generation/shortened/" },
+      to: {
+        reachable: true,
+        path: GENERATION_GRAPH,
+        pathNot: "^packages/brief-core/src/generation/shortened/",
+      },
+    },
+    {
+      name: "diff-and-anchoring-load-no-generation-graph",
+      comment:
+        "Diff parsing and the anchored plan and stitch are mechanical: they reach no generation module, adapter, harness or provider SDK, type-only imports included.",
+      severity: "error",
+      from: { path: "^packages/brief-core/src/(diff|anchoring)/" },
+      to: { reachable: true, path: GENERATION_GRAPH },
+    },
+    {
+      name: "markdown-plugins-load-only-in-sanitized-markdown",
+      comment:
+        "People's text goes through one Markdown pipeline: only sanitized-markdown imports remark, rehype or a plugin of either, scoped ones included, and apps/web's renderer takes its plugin lists. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: {
+        path: "^(apps|packages|tools)/",
+        pathNot: "^packages/brief-core/src/sanitized-markdown/",
+      },
+      to: {
+        path: [
+          "(^|node_modules/)(remark|rehype)(/|$)",
+          "(^|node_modules/)(remark|rehype)-[^/]+(/|$)",
+          "(^|node_modules/)@[^/]+/(remark|rehype)(/|$)",
+          "(^|node_modules/)@[^/]+/(remark|rehype)-[^/]+(/|$)",
+        ],
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
       name: "repo-config-imports-generators-only-through-leaves",
       comment:
         "repo-config takes the tracker and trigger-condition schemas from generators and nothing else of it. A type-only import is erased and stays legal.",
@@ -219,6 +267,109 @@ module.exports = {
         path: ".*",
         pathNot: ["node_modules/zod/", "^packages/types/"],
         dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
+      name: "trigger-conditions-imports-only-zod-types-and-render-key",
+      comment:
+        "The trigger-conditions subpath parses for repo-config and the instance config: it imports zod, the types package, the config key renderer and its own folder, type-only imports included.",
+      severity: "error",
+      from: {
+        path: "^packages/generators/src/config/trigger-conditions/",
+        pathNot: "\\.test\\.ts$",
+      },
+      to: {
+        path: ".*",
+        pathNot: [
+          "node_modules/zod/",
+          "^packages/types/",
+          "^packages/generators/src/config/render-key\\.ts$",
+          "^packages/generators/src/config/trigger-conditions/",
+        ],
+      },
+    },
+    {
+      name: "generators-reads-yaml-only-in-read-root",
+      comment:
+        "The yaml dependency lives in the instance config's root reader alone, type-only imports included.",
+      severity: "error",
+      from: {
+        path: "^packages/generators/",
+        pathNot: "^packages/generators/src/config/readRoot\\.ts$",
+      },
+      to: { path: "(^|node_modules/)yaml(/|$)" },
+    },
+    {
+      name: "github-imports-persistence-only-as-types",
+      comment:
+        "The GitHub client loads no database layer: persistence is imported for its branded id types only, and drizzle-orm and pg never at runtime. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: { path: "^packages/github/" },
+      to: {
+        path: [
+          "^packages/persistence/",
+          "(^|node_modules/)(drizzle-orm|pg)(/|$)",
+        ],
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
+      name: "pino-constructed-only-in-logger",
+      comment:
+        "createLogger is the one place pino is built: no other module imports it, type-only imports included, so no pino type reaches an exported signature.",
+      severity: "error",
+      from: {
+        path: "^(apps|packages|tools)/",
+        pathNot: "^packages/logging/src/logger\\.ts$",
+      },
+      to: { path: "(^|node_modules/)pino(/|$)" },
+    },
+    {
+      name: "logging-tracing-off-loads-no-otel-sdk",
+      comment:
+        "With tracing off no OTel SDK, exporter or instrumentation loads: they are reached only through the tracing entry's dynamic import of the provider, so no other logging module imports them or the files that hold them. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: { path: "^packages/logging/src/", pathNot: OTEL_SDK_HOLDERS },
+      to: {
+        path: [
+          OTEL_SDK_HOLDERS,
+          "(^|node_modules/)@opentelemetry/(sdk-|exporter-|instrumentation|context-|(core|resources)(/|$))",
+        ],
+        dependencyTypesNot: ["type-only", "dynamic-import"],
+      },
+    },
+    {
+      name: "logging-sanitize-imports-only-scrub",
+      comment:
+        "The sanitize subpath runs in the browser: all it reaches is the scrub patterns and the types package, never the logger or pino, type-only imports included.",
+      severity: "error",
+      from: { path: "^packages/logging/src/(sanitize|scrub)\\.ts$" },
+      to: {
+        reachable: true,
+        path: ".*",
+        pathNot: [
+          "^packages/logging/src/(sanitize|scrub)\\.ts$",
+          "^packages/types/",
+        ],
+      },
+    },
+    {
+      name: "logging-imports-no-framework",
+      comment:
+        "Logging is framework-free: the graphile adapter is structurally typed and the Hono middleware lives in apps/api, type-only imports included.",
+      severity: "error",
+      from: { path: "^packages/logging/" },
+      to: { path: "(^|node_modules/)(hono|graphile-worker)(/|$)" },
+    },
+    {
+      name: "repo-config-imports-no-io-builtin",
+      comment:
+        "repo-config takes strings in and returns outcomes: it imports no Node module that reads files, opens a socket, spawns a process or loads and runs other code. github is held by declared-edges.",
+      severity: "error",
+      from: { path: "^packages/repo-config/src/" },
+      to: {
+        dependencyTypes: ["core"],
+        path: "^(node:)?(fs|http|https|http2|net|tls|dgram|dns|child_process|worker_threads|cluster|inspector|module|vm|repl|sqlite|wasi)(/|$)",
       },
     },
     {
@@ -333,6 +484,80 @@ module.exports = {
       to: { path: ".*", pathNot: "^packages/(contract|types)/" },
     },
     {
+      name: "api-error-bodies-built-only-by-on-error",
+      comment:
+        "A route or middleware throws and never builds an error body: only the two onError handlers, the root's and the product router's, import the one body producer. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: {
+        path: "^apps/api/",
+        pathNot: [
+          "^apps/api/src/(shared-errors/on-error|product-operations/product-router)\\.ts$",
+          "\\.test\\.ts$",
+        ],
+      },
+      to: {
+        path: "^apps/api/src/error-response\\.ts$",
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
+      name: "api-constructs-no-octokit",
+      comment:
+        "Every user-token GitHub call rides an injected binding: nothing in apps/api imports octokit. The webhook test signs its payloads with @octokit/webhooks-methods, which builds no client. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: { path: "^apps/api/" },
+      to: {
+        path: "(^|node_modules/)(octokit|@octokit/[^/]+)(/|$)",
+        pathNot: "node_modules/@octokit/webhooks-methods/",
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
+      name: "api-span-thread-loads-only-pr-span",
+      comment:
+        "The span thread starts with no flags and no environment: of the workspace it loads only brief-core/pr-span and its own folder at runtime. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: {
+        path: "^apps/api/src/routes/repos/pr/reads/logic/span-thread/",
+        pathNot: "\\.test\\.ts$",
+      },
+      to: {
+        path: "^(apps|packages|tools)/",
+        pathNot: [
+          "^apps/api/src/routes/repos/pr/reads/logic/span-thread/",
+          "^packages/brief-core/src/diff/pr-span/",
+        ],
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
+      name: "api-controllers-import-no-hono",
+      comment:
+        "A controller is Hono-free: it returns a Result for the handler to judge, type-only imports included.",
+      severity: "error",
+      from: { path: "^apps/api/src/.+/controller\\.ts$" },
+      to: { path: "(^|node_modules/)hono(/|$)" },
+    },
+    {
+      name: "api-controller-deps-never-take-app-deps",
+      comment:
+        "A domain's controller deps are narrow slices: its types.ts and controller.ts never import the module that declares AppDeps, type-only imports included.",
+      severity: "error",
+      from: { path: "^apps/api/src/routes/.+/(types|controller)\\.ts$" },
+      to: { path: "^apps/api/src/(routes/)?index\\.ts$" },
+    },
+    {
+      name: "api-repo-gate-mounted-only-by-repos-router",
+      comment:
+        "One gate per request: only the repos router imports the gate factory, so a route under a repo inherits it and never mounts its own.",
+      severity: "error",
+      from: {
+        path: "^apps/api/",
+        pathNot: ["^apps/api/src/routes/repos/index\\.ts$", "\\.test\\.ts$"],
+      },
+      to: { path: "^apps/api/src/access/index\\.ts$" },
+    },
+    {
       name: "no-app-imports-another-app",
       comment: "Apps talk over HTTP or the job queue, never by import.",
       severity: "error",
@@ -400,6 +625,42 @@ module.exports = {
       to: {
         path: "^apps/web/src/features/[^/]+/",
         pathNot: WEB_FEATURE_PUBLIC_SHAPES,
+      },
+    },
+    {
+      name: "web-feature-files-never-import-own-index",
+      comment:
+        "A feature's internal files import their targets directly, never their own feature's index. A test beside the index, which tests the entry, may.",
+      severity: "error",
+      from: {
+        path: "^apps/web/src/features/([^/]+)/",
+        pathNot: [
+          "^apps/web/src/features/[^/]+/index\\.tsx?$",
+          "^apps/web/src/features/[^/]+/[^/]+\\.test\\.tsx?$",
+        ],
+      },
+      to: { path: "^apps/web/src/features/$1/index\\.tsx?$" },
+    },
+    {
+      name: "web-components-import-each-other-one-segment-below",
+      comment:
+        "A global component reaches another one through its index or one segment below it.",
+      severity: "error",
+      from: { path: "^apps/web/src/components/([^/]+)/" },
+      to: {
+        path: "^apps/web/src/components/[^/]+/",
+        pathNot: ["^apps/web/src/components/$1/", WEB_COMPONENT_PUBLIC_SHAPES],
+      },
+    },
+    {
+      name: "web-components-imported-one-segment-below",
+      comment:
+        "Outside the components tree, a global component is imported through its index or one segment below it.",
+      severity: "error",
+      from: { path: "^apps/web/", pathNot: "^apps/web/src/components/" },
+      to: {
+        path: "^apps/web/src/components/[^/]+/",
+        pathNot: WEB_COMPONENT_PUBLIC_SHAPES,
       },
     },
     {
@@ -483,6 +744,24 @@ module.exports = {
         pathNot: ["\\.test\\.tsx?$", TEST_UTILS_MODULE],
       },
       to: { path: `^apps/web/.*${TEST_UTILS_MODULE}` },
+    },
+    {
+      name: "web-react-layer-calls-named-operations-not-request",
+      comment:
+        "Components, hooks and routes call a named operation function from a queries, writes, mutations or transport module, never request itself. The edge is the whole data/request module, so its other value exports are held too. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: {
+        path: [
+          "^apps/web/src/(|.*/)(components|hooks|routes)/",
+          "^apps/web/src/.*\\.tsx$",
+          "^apps/web/src/.*/use[A-Z][^/]*\\.ts$",
+        ],
+        pathNot: "\\.test\\.tsx?$",
+      },
+      to: {
+        path: "^apps/web/src/data/request/index\\.ts$",
+        dependencyTypesNot: ["type-only"],
+      },
     },
     {
       name: "web-global-never-imports-features",
