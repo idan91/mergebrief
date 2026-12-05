@@ -58,3 +58,28 @@ overrides:
   "knip>zod": "4.6.6"
   # List trie overflow and hash-collision DoS, fixed in 5.1.8; reached via sass.
   "immutable@5": "5.1.9"
+  # Absolute `ignore` patterns bypassed under a braced root, fixed only in
+  # 14.0.6; reached via stylus, which typescript-plugin-css-modules and vite
+  # pull in and no stylesheet here uses. stylus calls `glob.sync` alone, which
+  # the 14.x line still exports.
+  "glob@7": "14.0.6"
+  # Quadratic-time selector parsing, fixed in 7.1.6; reached via stylelint and
+  # the css-modules postcss plugins.
+  "postcss-selector-parser@7": "7.2.1"
+  # Quadratic-time parse() on key lines, fixed in 1.9.0; reached via knip, dev
+  # only.
+  "smol-toml@1": "1.9.1"
+  # Stack exhaustion on deeply nested values, fixed in 4.1.0; reached via
+  # pino-pretty.
+  "fast-copy@4": "4.3.4"
+  # Slow rejection of oversized colour strings, fixed in 2.9.4; reached via
+  # stylelint, dev only.
+  "colord@2": "2.14.1"
+  # Dev server file read on Windows, fixed in 0.28.1; tsup and vite 8 still
+  # resolve the 0.27 line, so `pnpm -C apps/cli build` and the web build are
+  # what prove this override holds.
+  "esbuild@0.27": "0.28.2"
+  # Dev server answers any origin, fixed in 0.25.0; drizzle-kit's bundled
+  # @esbuild-kit loader pins 0.18, so `pnpm check:migrations` is what proves
+  # this override holds.
+  "@esbuild-kit/core-utils>esbuild": "0.25.12"
