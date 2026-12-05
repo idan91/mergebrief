@@ -2,8 +2,15 @@ import type { TFunction } from "i18next";
 
 import type { PrSearchChange } from "../../search/types";
 import type { PrSummary } from "../../types";
+import type { BriefRouteState } from "../../utils/briefRouteState";
 import type { DbTimelineSelection } from "../../utils/dbTimeline";
-import type { ReadOnlyReason, RevisionPosture, RevisionSpan } from "./types";
+import type {
+  BriefHandOff,
+  BriefHandOffInput,
+  ReadOnlyReason,
+  RevisionPosture,
+  RevisionSpan,
+} from "./types";
 
 const SPAN_SEPARATOR = " ";
 const SPANS_SEPARATOR = "\n";
@@ -130,4 +137,40 @@ export function findJumpRevision(
   anchorSha: string,
 ): number | undefined {
   return spans.findLast((span) => span.headSha === anchorSha)?.headIndex;
+}
+
+type RenderRouteState = Extract<BriefRouteState, { kind: "render" }>;
+
+/** Whether `rendered` is the brief `handOff` waited for: its pull request, and its head when the wait named one. */
+function isAwaitedBrief(
+  handOff: BriefHandOff,
+  { repoId, prNumber }: BriefHandOffInput,
+  rendered: RenderRouteState,
+): boolean {
+  if (handOff.repoId !== repoId || handOff.prNumber !== prNumber) {
+    return false;
+  }
+  const awaited = handOff.wait.span;
+  return awaited === undefined || awaited.head === rendered.span.head;
+}
+
+/**
+ * The hand-off the page is in, if any: a wait starts one, and it stands until
+ * the wait ends another way or a brief its wait was not for is shown. The
+ * route keeps the page mounted across pull requests and revisions.
+ */
+export function selectBriefHandOff(
+  input: BriefHandOffInput,
+  handOff: BriefHandOff | undefined,
+): BriefHandOff | undefined {
+  const { repoId, prNumber, state } = input;
+  if (state.kind === "waiting") {
+    return handOff?.wait === state
+      ? handOff
+      : { repoId, prNumber, wait: state };
+  }
+  if (state.kind !== "render" || handOff === undefined) {
+    return undefined;
+  }
+  return isAwaitedBrief(handOff, input, state) ? handOff : undefined;
 }
