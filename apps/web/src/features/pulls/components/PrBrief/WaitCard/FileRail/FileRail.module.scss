@@ -1,3 +1,5 @@
+@use "mixins";
+
 @layer components {
   .rail {
     --scroller-bg: var(--color-chrome);
@@ -7,18 +9,30 @@
     block-size: 100%;
   }
 
-  .head {
-    display: grid;
+  .filter {
     flex: none;
-    gap: var(--space-3-5);
-    padding-block: var(--wait-inset) var(--space-3);
+    padding-block-start: var(--wait-inset);
     padding-inline: var(--wait-inset) var(--space-5);
+  }
+
+  .files {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-block-size: 0;
+
+    &[data-state="arrived"] {
+      @include mixins.ink-settle;
+    }
   }
 
   .facts {
     display: flex;
+    flex: none;
     gap: var(--space-4);
     justify-content: space-between;
+    padding-block: var(--space-3-5) var(--space-3);
+    padding-inline: var(--wait-inset) var(--space-5);
     color: var(--color-text-3);
     font-size: var(--font-size-1);
     font-variant-numeric: tabular-nums;

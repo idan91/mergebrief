@@ -2,12 +2,13 @@ import { useTranslation } from "react-i18next";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 
 import { useSingleKeyShortcutsOn } from "@web/components/ShortcutsModal/useSingleKeyShortcutsOn";
-import type { FilesReading } from "../files-reading/types";
+import { FilesReadStates, type FilesReading } from "../files-reading/types";
 import { useFocusHandOffRef } from "../files-reading/useFocusHandOffRef";
 import { formatFilesTally } from "../files-reading/utils";
 import { FileTree } from "../FileTree";
 import { FilterField } from "../FilterField";
 import { KeyHints } from "./KeyHints";
+import { RailSkeleton } from "./RailSkeleton";
 import styles from "./FileRail.module.scss";
 
 export interface FileRailProps {
@@ -17,15 +18,32 @@ export interface FileRailProps {
 /**
  * The changed files beside the diff: a filter, the files as folders with the
  * one being read marked, and the keys that step through them. Picking a file
- * scrolls the diff to it and leaves focus on the tree. A read that fails
- * takes the rail away, and focus held in it goes to what the read left.
+ * scrolls the diff to it and leaves focus on the tree. While the diff loads
+ * the filter stays, unavailable, over the shapes of what the diff brings. A
+ * read that fails takes the rail away, and focus held in it goes to what the
+ * read left.
  */
 export function FileRail({ reading }: FileRailProps) {
   const { t } = useTranslation();
   const singleKeysOn = useSingleKeyShortcutsOn();
+  const railRef = useFocusHandOffRef(reading.findFailedReadTarget);
+  const pending = reading.state === FilesReadStates.PENDING;
   const { root } = reading.summary;
   const tally = formatFilesTally(t, reading.tally);
-  const railRef = useFocusHandOffRef(reading.findFailedReadTarget);
+  const tree =
+    reading.files.length === 0 ? (
+      <p className={styles["empty"]}>{t("pulls.wait.files.noMatch")}</p>
+    ) : (
+      <FileTree
+        className={styles["tree"]}
+        closedFolders={reading.closedFolders}
+        current={reading.current}
+        nodes={reading.tree}
+        onPickFile={reading.showFile}
+        onReleaseFocus={reading.landing.releaseFocus}
+        onToggleFolder={reading.toggleFolder}
+      />
+    );
 
   return (
     <nav
@@ -34,33 +52,35 @@ export function FileRail({ reading }: FileRailProps) {
       data-testid="file-rail"
       ref={railRef}
     >
-      <div className={styles["head"]}>
+      <div className={styles["filter"]}>
         <FilterField
+          disabled={pending}
           fieldRef={reading.railFilterRef}
           onChange={reading.changeQuery}
           value={reading.query}
         />
-        <p className={styles["facts"]}>
-          {root === "" ? null : (
-            <span className={styles["root"]}>{formatDisplayPath(root)}</span>
-          )}
-          <span className={styles["tally"]}>{tally}</span>
-        </p>
       </div>
-      {reading.files.length === 0 ? (
-        <p className={styles["empty"]}>{t("pulls.wait.files.noMatch")}</p>
+      {pending ? (
+        <RailSkeleton />
       ) : (
-        <FileTree
-          className={styles["tree"]}
-          closedFolders={reading.closedFolders}
-          current={reading.current}
-          nodes={reading.tree}
-          onPickFile={reading.showFile}
-          onReleaseFocus={reading.landing.releaseFocus}
-          onToggleFolder={reading.toggleFolder}
-        />
+        <div
+          className={styles["files"]}
+          data-state={reading.arrival.state}
+          data-testid="file-rail-files"
+          onAnimationEnd={reading.arrival.endArrival}
+        >
+          <p className={styles["facts"]}>
+            {root === "" ? null : (
+              <span className={styles["root"]}>{formatDisplayPath(root)}</span>
+            )}
+            <span className={styles["tally"]}>{tally}</span>
+          </p>
+          {tree}
+          {singleKeysOn ? (
+            <KeyHints canSwitchView={reading.canSwitchView} />
+          ) : null}
+        </div>
       )}
-      {singleKeysOn ? <KeyHints canSwitchView={reading.canSwitchView} /> : null}
     </nav>
   );
 }

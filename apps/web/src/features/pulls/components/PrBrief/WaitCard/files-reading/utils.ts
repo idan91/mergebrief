@@ -138,17 +138,24 @@ export function readBarBottom(bar: Element | null): number {
   return bar === null ? 0 : bar.getBoundingClientRect().bottom;
 }
 
+function isUsableField(
+  field: HTMLInputElement | null,
+): field is HTMLInputElement {
+  return field !== null && field.getAttribute("aria-disabled") !== "true";
+}
+
 /**
  * Focuses the first field that takes focus and selects its text, and says
  * whether one did. The page draws one filter field per layout and hides the
- * other, and a hidden field refuses focus.
+ * other, and a hidden field refuses focus. A field with nothing to filter
+ * yet is passed over.
  */
 export function focusFirstShown(
   fields: readonly (HTMLInputElement | null)[],
 ): boolean {
-  for (const field of fields) {
-    field?.focus();
-    if (field !== null && document.activeElement === field) {
+  for (const field of fields.filter(isUsableField)) {
+    field.focus();
+    if (document.activeElement === field) {
       field.select();
       return true;
     }

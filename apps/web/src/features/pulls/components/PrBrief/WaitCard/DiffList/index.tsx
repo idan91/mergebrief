@@ -9,8 +9,10 @@ import { FilesReadStates, type FilesReading } from "../files-reading/types";
 import { useFocusHandOffRef } from "../files-reading/useFocusHandOffRef";
 import { useFocusReleaseRef } from "../files-reading/useFocusReleaseRef";
 import { formatFilesTally, readOpen } from "../files-reading/utils";
+import { FilterField } from "../FilterField";
 import { FileRow } from "./FileRow";
 import { FilesToolbar } from "./FilesToolbar";
+import { ListSkeleton } from "./ListSkeleton";
 import styles from "./DiffList.module.scss";
 
 export interface DiffListProps {
@@ -22,9 +24,10 @@ export function DiffList({ reading }: DiffListProps) {
   const { t } = useTranslation();
   const { state, landing, summary, files, tally } = reading;
   const tallyLine = formatFilesTally(t, tally);
-  // A read that fails takes the files away: focus held in them goes to what it left.
+  // A read that lands or fails replaces the list: focus held in it goes to the
+  // filter that lands, else to what the failed read left.
   const handOffRef = useFocusHandOffRef<HTMLDivElement>(
-    reading.findFailedReadTarget,
+    reading.findListFocusTarget,
   );
   const filesRef = useMergedRef(reading.filesRef, handOffRef);
   // A further push takes the note away: focus held on it goes to the diff that lands.
@@ -39,7 +42,19 @@ export function DiffList({ reading }: DiffListProps) {
 
   let body: ReactNode;
   if (state === FilesReadStates.PENDING) {
-    body = <p className={styles["note"]}>{t("pulls.wait.diffLoading")}</p>;
+    body = (
+      <div className={styles["files"]} ref={handOffRef}>
+        <div className={styles["filter"]}>
+          <FilterField
+            disabled
+            fieldRef={reading.listFilterRef}
+            onChange={reading.changeQuery}
+            value={reading.query}
+          />
+        </div>
+        <ListSkeleton />
+      </div>
+    );
   } else if (landing.retry !== undefined) {
     body = (
       <DiffTimeoutNotice retry={landing.retry} retryRef={reading.retryRef} />
@@ -58,7 +73,9 @@ export function DiffList({ reading }: DiffListProps) {
       >
         <div
           className={styles["files"]}
+          data-state={reading.arrival.state}
           data-testid="diff-files"
+          onAnimationEnd={reading.arrival.endArrival}
           ref={filesRef}
           tabIndex={-1}
         >

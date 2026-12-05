@@ -86,18 +86,37 @@ function renderWait(diff: string | null = DIFF): WaitView {
   };
 }
 
+/** Holds the diff's read in flight; the returned function answers it. */
+function holdDiffRead(): (answer: Response) => void {
+  let answerRead: (answer: Response) => void = () => {};
+  const read = new Promise<Response>((resolve) => {
+    answerRead = resolve;
+  });
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockReturnValue(read));
+  return (answer) => {
+    answerRead(answer);
+  };
+}
+
 function getRail(): HTMLElement {
   return screen.getByRole("navigation", { name: RAIL_NAME });
+}
+
+/** The part of the rail the diff brings: its facts, its tree and its key hints. */
+function getRailFiles(): HTMLElement {
+  return within(getRail()).getByTestId("file-rail-files");
 }
 
 function getRailFilter(): HTMLInputElement {
   return within(getRail()).getByRole("searchbox", { name: FILTER_NAME });
 }
 
-function getListFilter(): HTMLInputElement {
-  return within(screen.getByTestId("diff-files")).getByRole("searchbox", {
-    name: FILTER_NAME,
-  });
+/** The filter the list carries where no rail is drawn. */
+function getListFilter(): HTMLInputElement | undefined {
+  const railFilter = getRailFilter();
+  return screen
+    .getAllByRole<HTMLInputElement>("searchbox", { name: FILTER_NAME })
+    .find((filter) => filter !== railFilter);
 }
 
 function typeFilter(text: string): void {
@@ -139,6 +158,11 @@ function getListedFile(name: RegExp): HTMLElement {
     throw new Error("a file row sits in a list item");
   }
   return file;
+}
+
+/** jsdom has no AnimationEvent, so React binds `onAnimationEnd` to the webkit name. */
+function endAnimationOn(element: Element): void {
+  fireEvent(element, new Event("webkitAnimationEnd", { bubbles: true }));
 }
 
 function stubTop(element: HTMLElement, top: number): void {
@@ -196,10 +220,9 @@ describe("WaitCard file rail", () => {
     expect(screen.queryByTestId("file-key-hints")).toBeNull();
   });
 
-  it("keeps the rail's column while the diff loads, with no nav yet", () => {
+  it("keeps the rail's column while the diff loads", () => {
     renderWait(null);
 
-    expect(screen.queryByRole("navigation", { name: RAIL_NAME })).toBeNull();
     expect(screen.getByRole("main").parentElement?.dataset["variant"]).toBe(
       "rail",
     );
@@ -212,6 +235,160 @@ describe("WaitCard file rail", () => {
     expect(screen.getByRole("main").parentElement?.dataset["variant"]).toBe(
       "page",
     );
+  });
+});
+
+describe("WaitCard while its diff loads", () => {
+  beforeEach(() => {
+    // The read stays in flight; a test lands its diff.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+  });
+
+  it("hides the loading shapes from assistive tech and says so in text", () => {
+    renderWait(null);
+
+    const [label, shapes] = screen.getByTestId("diff-list-skeleton").children;
+
+    expect(screen.getByTestId("file-rail-skeleton").ariaHidden).toBe("true");
+    expect(label).toBe(screen.getByText("Loading the diff…"));
+    expect(label?.className).toBe("sr-only");
+    expect(shapes?.ariaHidden).toBe("true");
+    expect(screen.getByTestId("diff-list-skeleton").children).toHaveLength(2);
+  });
+
+  it("draws both layouts' filters unavailable while the diff loads", () => {
+    renderWait(null);
+
+    const states = screen
+      .getAllByRole("searchbox", { name: FILTER_NAME })
+      .map((filter) => filter.getAttribute("aria-disabled"));
+
+    expect(states).toEqual(["true", "true"]);
+  });
+
+  it("names no slash key on a filter with nothing to filter yet", () => {
+    renderWait(null);
+
+    expect(getRailFilter().hasAttribute("aria-keyshortcuts")).toBe(false);
+    expect(within(getRail()).queryByText("/")).toBeNull();
+  });
+
+  it("keeps the rail's own filter field, now usable, once the files land", async () => {
+    const view = renderWait(null);
+    const loading = getRailFilter();
+
+    view.landDiff(WAIT_SPAN, DIFF);
+    await screen.findByTestId("diff-files");
+
+    expect(getRailFilter()).toBe(loading);
+    expect(loading.hasAttribute("aria-disabled")).toBe(false);
+    expect(loading.readOnly).toBe(false);
+  });
+
+  it("hands focus from the list's loading filter to the one that lands", async () => {
+    const view = renderWait(null);
+    const loading = getListFilter();
+    loading?.focus();
+
+    view.landDiff(WAIT_SPAN, DIFF);
+    await screen.findByTestId("diff-files");
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(getListFilter());
+    });
+    expect(getListFilter()).not.toBe(loading);
+    expect(getListFilter()?.readOnly).toBe(false);
+  });
+
+  it("leaves focus on the page when no loading filter held it", async () => {
+    const view = renderWait(null);
+
+    view.landDiff(WAIT_SPAN, DIFF);
+    await screen.findByTestId("diff-files");
+    await Promise.resolve();
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("hands the rail's loading filter's focus to the retry on a timeout", async () => {
+    const answerRead = holdDiffRead();
+    renderWait(null);
+    getRailFilter().focus();
+
+    answerRead(answerDiffTimeout());
+
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(retry);
+    });
+  });
+
+  it("hands the list's loading filter's focus to the note on a dead read", async () => {
+    const answerRead = holdDiffRead();
+    renderWait(null);
+    getListFilter()?.focus();
+
+    answerRead(answerDiffUnavailable());
+
+    const note = await screen.findByText("The diff is not viewable right now.");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(note);
+    });
+  });
+
+  it("eases in files whose page first named no span", async () => {
+    const client = makeWaitClient();
+    const view = render(makeWaitPageOn(client, undefined));
+    view.rerender(makeWaitPageOn(client, WAIT_SPAN));
+
+    landDiff(client, WAIT_SPAN, DIFF);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("diff-files").dataset["state"]).toBe("arrived");
+    });
+  });
+
+  it("eases the rail and the list in where they replace the shapes", async () => {
+    const view = renderWait(null);
+
+    view.landDiff(WAIT_SPAN, DIFF);
+
+    await waitFor(() => {
+      expect(getRailFiles().dataset["state"]).toBe("arrived");
+    });
+    expect(screen.getByTestId("diff-files").dataset["state"]).toBe("arrived");
+    expect(screen.queryByTestId("diff-list-skeleton")).toBeNull();
+  });
+
+  it("drops the mark from both once the list has eased in", async () => {
+    const view = renderWait(null);
+    view.landDiff(WAIT_SPAN, DIFF);
+    const files = await screen.findByTestId("diff-files");
+
+    endAnimationOn(files);
+
+    expect(files.dataset["state"]).toBeUndefined();
+    expect(getRailFiles().dataset["state"]).toBeUndefined();
+  });
+
+  it("keeps the mark while a row inside the list ends its own animation", async () => {
+    const view = renderWait(null);
+    view.landDiff(WAIT_SPAN, DIFF);
+    const files = await screen.findByTestId("diff-files");
+
+    endAnimationOn(getListedFile(/app\.ts/));
+
+    expect(files.dataset["state"]).toBe("arrived");
+  });
+
+  it("paints a diff the page mounts with at once", () => {
+    renderWait();
+
+    expect(getRailFiles().dataset["state"]).toBeUndefined();
+    expect(screen.getByTestId("diff-files").dataset["state"]).toBeUndefined();
   });
 });
 
@@ -296,7 +473,7 @@ describe("WaitCard on a push mid-wait", () => {
       vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
     );
     const view = renderWait();
-    getListFilter().focus();
+    getListFilter()?.focus();
 
     view.showSpan(PUSHED_SPAN);
 
@@ -474,7 +651,7 @@ describe("WaitCard on a push mid-wait", () => {
     view.showSpan(PUSHED_SPAN);
     await screen.findByRole("button", { name: "Try again" });
     view.showSpan(SECOND_PUSH_SPAN);
-    getListFilter().focus();
+    getListFilter()?.focus();
 
     const retry = await screen.findByRole("button", { name: "Try again" });
     await waitFor(() => {
@@ -828,7 +1005,7 @@ describe("WaitCard file keys", () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves a slash to the browser while no filter is drawn", () => {
+  it("leaves a slash to the browser while the filter is unavailable", () => {
     renderWait(null);
 
     const leftToBrowser = fireEvent.keyDown(document.body, { key: "/" });

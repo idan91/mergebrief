@@ -22,6 +22,8 @@ export interface SearchInputProps {
   /** The key that hands focus to the input: named to assistive tech, and hinted while the input is empty. */
   focusKey?: string | undefined;
   maxLength?: number | undefined;
+  /** Nothing to search yet: the input reads as unavailable and takes focus, but no text. */
+  disabled?: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
@@ -37,7 +39,8 @@ export interface SearchInputProps {
 /**
  * What a search box holds: the magnifier, the input, and after it the focus
  * key's hint while empty or a clear button once it holds text. The caller
- * draws the box, a flex row, and its focus ring.
+ * draws the box, a flex row, and its focus ring, and dims the box's own fill
+ * while the input is disabled.
  */
 export function SearchInput({
   value,
@@ -47,6 +50,7 @@ export function SearchInput({
   clearLabel,
   focusKey,
   maxLength,
+  disabled = false,
   inputRef,
   onChange,
   onKeyDown,
@@ -55,6 +59,8 @@ export function SearchInput({
   onClear,
 }: SearchInputProps) {
   const showsKeyHint = value === "" && focusKey !== undefined;
+  const showsClear = value !== "" && !disabled;
+  const unavailable = disabled ? true : undefined;
 
   return (
     <>
@@ -64,6 +70,7 @@ export function SearchInput({
         size={IconSizes.SM}
       />
       <input
+        aria-disabled={unavailable}
         aria-keyshortcuts={focusKey}
         aria-label={label}
         autoComplete="off"
@@ -72,6 +79,7 @@ export function SearchInput({
         id={id}
         maxLength={maxLength}
         placeholder={placeholder}
+        readOnly={disabled}
         ref={inputRef}
         spellCheck={false}
         type="search"
@@ -86,11 +94,11 @@ export function SearchInput({
           <Kbd size={KbdSizes.SM}>{focusKey}</Kbd>
         </span>
       ) : null}
-      {value === "" ? null : (
+      {showsClear ? (
         <IconButton label={clearLabel} onClick={onClear}>
           <Icon name={IconNames.X} size={IconSizes.SM} />
         </IconButton>
-      )}
+      ) : null}
     </>
   );
 }

@@ -5,6 +5,7 @@ import {
   type FilesReading,
   type FilesReadingInput,
 } from "./types";
+import { useArrival } from "./useArrival";
 import { useDiffFiles } from "./useDiffFiles";
 import { useDiffViewChoice } from "./useDiffViewChoice";
 import { useFileJumps } from "./useFileJumps";
@@ -29,11 +30,18 @@ export function useFilesReading({
   clearDiffParam,
 }: FilesReadingInput): FilesReading {
   const read = useDiffFiles({ repoId, prNumber, span });
+  const arrival = useArrival(read.state);
   const filter = useFilesFilter(read.allTree);
   const { files } = filter;
   const openFiles = useOpenFiles(files, read.summary.opensByDefault);
   const railFilterRef = useRef<HTMLInputElement>(null);
   const listFilterRef = useRef<HTMLInputElement>(null);
+  const { findFailedReadTarget } = read;
+  // One identity for the page's life: the list's ref is keyed on it.
+  const findListFocusTarget = useCallback(
+    () => listFilterRef.current ?? findFailedReadTarget(),
+    [findFailedReadTarget],
+  );
   const [closedFolders, setClosedFolders] = useState(NO_FOLDERS);
   const { current, showFile, returnToListTop } = useFileJumps({
     files,
@@ -71,6 +79,7 @@ export function useFilesReading({
 
   return {
     state: read.state,
+    arrival,
     landing: read.landing,
     summary: read.summary,
     planKey: read.planKey,
@@ -96,7 +105,8 @@ export function useFilesReading({
     filesRef: read.filesRef,
     unavailableRef: read.unavailableRef,
     retryRef: read.retryRef,
-    findFailedReadTarget: read.findFailedReadTarget,
+    findFailedReadTarget,
+    findListFocusTarget,
     railFilterRef,
     listFilterRef,
     ...viewChoice,

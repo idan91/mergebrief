@@ -14,8 +14,11 @@ export interface SpanDiffPrefetch {
   span: Span;
   /** The router's hover preload, not a navigation. */
   preload: boolean;
-  /** The loader's brief read; a hover reads the diff's size off it. */
-  brief: Promise<Brief>;
+  /**
+   * The loader's brief read; a hover reads the diff's size off it. A pull
+   * request still generating has none, so a hover over it starts nothing.
+   */
+  brief?: Promise<Brief>;
 }
 
 function isServerRender(): boolean {
@@ -40,6 +43,9 @@ export function prefetchSpanDiff(
     void queryClient.prefetchQuery(
       buildPrDiffQueryOptions(repoId, prNumber, span.base, span.head),
     );
+    return;
+  }
+  if (input.brief === undefined) {
     return;
   }
 

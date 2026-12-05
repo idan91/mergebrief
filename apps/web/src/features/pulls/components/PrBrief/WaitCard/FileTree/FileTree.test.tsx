@@ -249,7 +249,7 @@ describe("FileTree files", () => {
     const counts = within(row).getByText("+3").parentElement;
 
     expect(resolveInheritedDeclaration(row, rules, "block-size")).toBe(
-      "1.75rem",
+      "var(--wait-tree-row-h)",
     );
     expect(resolveInheritedDeclaration(name, rules, "white-space")).toBe(
       "nowrap",

@@ -1,0 +1,138 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .skeleton {
+    --skeleton-ink: color-mix(in srgb, var(--color-text-1) 7%, transparent);
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
+    align-items: center;
+    min-block-size: functions.to-rem(40px);
+    padding-block-end: var(--space-3);
+
+    @include mixins.for-phone {
+      min-block-size: 0;
+    }
+  }
+
+  // An empty line in the count's own type: the list starts where it will.
+  .facts {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    font-size: var(--font-size-3);
+
+    &::before {
+      content: "\200b";
+    }
+  }
+
+  // As tall as the button that folds every file, which sets a phone's second line.
+  .action {
+    inline-size: functions.to-rem(76px);
+    padding-block: var(--space-2);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: var(--skeleton-ink);
+    font-size: var(--font-size-2);
+
+    @include mixins.forced-fill(GrayText);
+
+    &::before {
+      content: "\200b";
+    }
+  }
+
+  .list {
+    overflow: clip;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-1);
+  }
+
+  .file + .file {
+    border-block-start: 1px solid var(--color-line);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    block-size: var(--wait-file-row-h);
+    padding-inline: var(--space-5);
+    border-block-end: 1px solid var(--color-line);
+
+    @include mixins.for-breakpoint("small-mobile", "<=") {
+      padding-inline: var(--space-4);
+    }
+  }
+
+  .lines {
+    background: var(--color-well);
+  }
+
+  .line {
+    display: flex;
+    align-items: center;
+    block-size: var(--diff-line-box);
+
+    // DiffRows' number columns and a cell's padding each side: near where its code starts.
+    padding-inline-start: calc(
+      var(--diff-unified-number-w) + 2 * var(--space-4-5)
+    );
+
+    &::before {
+      inline-size: 38%;
+      block-size: functions.to-rem(8px);
+      border-radius: var(--radius-sm);
+      background: var(--skeleton-ink);
+      content: "";
+
+      @include mixins.forced-fill(GrayText);
+    }
+
+    &:nth-child(4n + 2)::before {
+      inline-size: 56%;
+    }
+
+    &:nth-child(4n + 3)::before {
+      inline-size: 24%;
+    }
+
+    &:nth-child(4n)::before {
+      inline-size: 47%;
+    }
+  }
+
+  .bar {
+    block-size: functions.to-rem(10px);
+    border-radius: var(--radius-sm);
+    background: var(--skeleton-ink);
+
+    @include mixins.forced-fill(GrayText);
+
+    &[data-size="count"] {
+      inline-size: functions.to-rem(64px);
+      margin-inline-end: var(--space-3-5);
+    }
+
+    &[data-size="root"] {
+      inline-size: functions.to-rem(120px);
+    }
+
+    &[data-size="short"] {
+      inline-size: 22%;
+    }
+
+    &[data-size="mid"] {
+      inline-size: 34%;
+    }
+
+    &[data-size="long"] {
+      inline-size: 48%;
+    }
+  }
+}

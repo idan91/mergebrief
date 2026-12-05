@@ -1,7 +1,7 @@
 import { useCallback, type RefCallback } from "react";
 
 /**
- * A ref for a container a failed read takes off the page. When it leaves
+ * A ref for a container the diff's read takes off the page. When it leaves
  * holding focus, on itself or on anything in it, focus goes to `findNext`'s
  * element, so the reader's place never drops to the page.
  */

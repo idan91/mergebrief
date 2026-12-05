@@ -146,6 +146,37 @@
   @include forced-fill(Highlight);
 }
 
+// A file tree row's start, from the `--tree-depth` its element carries. The
+// tree's skeleton rows take the same, so the files land on their lines.
+@mixin tree-row-inset {
+  --tree-inset: calc(var(--space-3) + var(--tree-depth) * var(--space-4));
+
+  padding-inline-start: var(--tree-inset);
+}
+
+// A file's start in that tree: past its folder's caret box and the row's gap,
+// so its name sits under the folder's.
+@mixin tree-file-inset {
+  padding-inline-start: calc(
+    var(--tree-inset) + var(--space-4) + var(--space-3)
+  );
+}
+
+// The part ink a settle starts from. Content that waits to settle rests at it.
+$ink-settle-start: 0.35;
+
+// Content that replaces its own skeleton settles from part ink. Opacity
+// only, so a caller that runs it under reduced motion needs no other form.
+@mixin ink-settle {
+  animation: ink-settle var(--motion-base) var(--ease-out);
+
+  @keyframes ink-settle {
+    from {
+      opacity: $ink-settle-start;
+    }
+  }
+}
+
 @mixin user-select($value) {
   /* stylelint-disable-next-line property-no-vendor-prefix -- Safari reads only the prefixed user-select, and the build has no autoprefixer */
   -webkit-user-select: $value;

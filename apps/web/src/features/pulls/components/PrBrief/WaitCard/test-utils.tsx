@@ -39,7 +39,7 @@ export function landDiff(
 /** The wait page of a running brief over `span`, reading its diff from `client`. */
 export function makeWaitPageOn(
   client: QueryClient,
-  span: WaitSpan,
+  span: WaitSpan | undefined,
   overrides: WaitPageOverrides = {},
 ): ReactNode {
   return (

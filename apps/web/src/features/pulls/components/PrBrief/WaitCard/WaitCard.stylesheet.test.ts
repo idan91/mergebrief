@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   compileStylesheet,
   parseCompiledRules,
+  readDeclarations,
   type CompiledRule,
 } from "@web/test/compiled-css";
 
@@ -18,11 +19,17 @@ const SHEETS = {
   list: "./DiffList/DiffList.module.scss",
   toolbar: "./DiffList/FilesToolbar/FilesToolbar.module.scss",
   filter: "./FilterField/FilterField.module.scss",
+  rail: "./FileRail/FileRail.module.scss",
 } as const;
 
-function readRules(path: string): CompiledRule[] {
+function readSheet(path: string): string {
   const file = fileURLToPath(new URL(path, import.meta.url));
-  return parseCompiledRules(compileStylesheet(file));
+  return compileStylesheet(file);
+}
+
+function readRules(path: string): CompiledRule[] {
+  const css = readSheet(path);
+  return parseCompiledRules(css);
 }
 
 function readOnPhone(path: string, selector: string): Map<string, string> {
@@ -37,6 +44,29 @@ function readOnPhone(path: string, selector: string): Map<string, string> {
   }
   return declarations;
 }
+
+const ARRIVAL = "ink-settle var(--motion-base) var(--ease-out)";
+
+function readArrival(path: string): string | undefined {
+  const rules = readRules(path);
+  return readDeclarations(rules, ".files[data-state=arrived]").get("animation");
+}
+
+describe("the wait page's arriving files", () => {
+  it("eases the list and the rail in over the entrance time", () => {
+    expect(readArrival(SHEETS.list)).toBe(ARRIVAL);
+    expect(readArrival(SHEETS.rail)).toBe(ARRIVAL);
+  });
+
+  it("moves nothing as they arrive, so reduced motion needs no other form", () => {
+    for (const sheet of [SHEETS.list, SHEETS.rail]) {
+      const css = readSheet(sheet);
+      expect(css).toMatch(
+        /@keyframes ink-settle\s*\{\s*from\s*\{\s*opacity: 0\.35;\s*\}\s*\}/,
+      );
+    }
+  });
+});
 
 describe("the wait page's phone layout", () => {
   it("drops the rail and its column on a phone held sideways too", () => {

@@ -1,9 +1,20 @@
+@use "functions";
 @use "mixins";
 
 @layer components {
   .icon {
     flex: none;
     color: var(--color-text-2);
+  }
+
+  // The icon dims with the field it sits ahead of, as paint: it is one flat
+  // glyph, so dimmed ink reads as element opacity would.
+  .icon:has(~ .input[aria-disabled="true"]) {
+    color: functions.dim(var(--color-text-2));
+
+    @include mixins.forced-colors {
+      color: GrayText;
+    }
   }
 
   .input {
@@ -25,6 +36,12 @@
 
     &::-webkit-search-cancel-button {
       appearance: none;
+    }
+
+    &[aria-disabled="true"] {
+      cursor: default;
+
+      @include mixins.dimmed;
     }
   }
 

@@ -16,18 +16,28 @@ export interface FilterFieldProps {
   onChange: (text: string) => void;
   /** The input, for the page key that hands focus to it. */
   fieldRef: RefObject<HTMLInputElement | null>;
+  /** No files to filter yet: the field shows, unavailable, where it will be used. */
+  disabled?: boolean;
 }
 
 /**
  * The path filter over a PR's changed files. A slash hint at rest gives way
- * to a clear button; Escape empties the field, then leaves it. The box is the
- * field's label, so a click anywhere in it lands in the field.
+ * to a clear button; Escape empties the field, then leaves it. An unavailable
+ * field keeps its text, so Escape only leaves it. The box is the field's
+ * label, so a click anywhere in it lands in the field.
  */
-export function FilterField({ value, onChange, fieldRef }: FilterFieldProps) {
+export function FilterField({
+  value,
+  onChange,
+  fieldRef,
+  disabled = false,
+}: FilterFieldProps) {
   const { t } = useTranslation();
   const fieldId = useId();
   const label = t("pulls.wait.files.filter");
-  const focusKey = useSingleKeyShortcutsOn() ? FILTER_FOCUS_KEY : undefined;
+  const singleKeysOn = useSingleKeyShortcutsOn();
+  const takesFocusKey = singleKeysOn && !disabled;
+  const focusKey = takesFocusKey ? FILTER_FOCUS_KEY : undefined;
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     onChange(event.target.value);
   };
@@ -40,7 +50,7 @@ export function FilterField({ value, onChange, fieldRef }: FilterFieldProps) {
     if (event.key !== "Escape" || event.nativeEvent.isComposing) {
       return;
     }
-    if (value === "") {
+    if (value === "" || disabled) {
       fieldRef.current?.blur();
       return;
     }
@@ -54,6 +64,7 @@ export function FilterField({ value, onChange, fieldRef }: FilterFieldProps) {
         <span className="sr-only">{label}</span>
         <SearchInput
           clearLabel={t("pulls.wait.files.clearFilter")}
+          disabled={disabled}
           focusKey={focusKey}
           id={fieldId}
           inputRef={fieldRef}

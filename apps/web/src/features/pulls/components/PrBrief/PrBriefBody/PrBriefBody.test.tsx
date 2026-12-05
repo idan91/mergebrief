@@ -381,7 +381,7 @@ describe("PrBriefBody between two waiting pull requests", () => {
 
     view.rerender(makeBodyFor(SECOND, undefined, client));
 
-    expect(screen.queryByRole("navigation", RAIL)).toBeNull();
+    expect(screen.queryByTestId("file-tree")).toBeNull();
     expect(screen.queryByText("src/first.ts")).toBeNull();
   });
 

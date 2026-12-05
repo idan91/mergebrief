@@ -8,13 +8,13 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MentionCandidateKinds } from "@web/components/MarkdownTextarea/types";
+import { compileStylesheet } from "@web/test/compiled-css";
 import type { ThreadComposerWiring } from "@web/features/conversation";
 import {
   buildInlineThreads,
@@ -234,12 +234,9 @@ function renderTable(
 }
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
-const STYLESHEET = readFileSync(
-  join(TEST_DIR, "DiffTable.module.scss"),
-  "utf8",
-);
+const STYLESHEET = compileStylesheet(join(TEST_DIR, "DiffTable.module.scss"));
 const SETTLES_WITH_MOTION_ONLY =
-  /@media \(prefers-reduced-motion: no-preference\) \{\s*\.viewport\[data-state="arrived"\] \{\s*animation: ink-settle/;
+  /@media \(prefers-reduced-motion: no-preference\) \{\s*\.viewport\[data-state=arrived\] \{\s*animation: ink-settle/;
 
 /** jsdom has no AnimationEvent, so React binds `onAnimationEnd` to the webkit name. */
 function fireAnimationEnd(element: Element): void {

@@ -5,6 +5,7 @@ export {
   resolveMetaPollMs,
   selectBriefRouteState,
   shouldPollMeta,
+  type BriefRouteState,
   type Span,
 } from "./briefRouteState";
 export {

@@ -1,4 +1,4 @@
-import type { RefCallback, RefObject } from "react";
+import type { AnimationEvent, RefCallback, RefObject } from "react";
 import type { ValueOf } from "types/utils";
 
 import type { DiffView } from "@web/components/DiffRows/types";
@@ -158,9 +158,19 @@ export interface DiffViewChoice {
   readonly listWidthRef: RefCallback<HTMLElement>;
 }
 
+/** The mark on files that replace the shapes drawn while their diff loaded. */
+export interface Arrival {
+  /** Set while the files ease in; absent on files the page mounted with. */
+  readonly state: "arrived" | undefined;
+  /** Drops the mark once the element carrying it has eased in. */
+  readonly endArrival: (event: AnimationEvent<HTMLElement>) => void;
+}
+
 /** A PR's changed files as the wait page reads them: one state the rail and the list both draw. */
 export interface FilesReading extends DiffViewChoice {
   readonly state: FilesReadState;
+  /** Eases the rail and the list in where they replace their loading shapes. */
+  readonly arrival: Arrival;
   readonly landing: ReturnType<typeof useDiffRetryLanding>;
   /** Over every file, whatever the filter shows. */
   readonly summary: ChangedFilesSummary;
@@ -197,6 +207,8 @@ export interface FilesReading extends DiffViewChoice {
   readonly retryRef: RefObject<HTMLButtonElement | null>;
   /** What a failed read offers focus: its retry, else the note that it will not come. */
   readonly findFailedReadTarget: () => HTMLElement | null;
+  /** What takes focus held in a list the read replaces: the filter that lands with the diff, else what a failed read offers. */
+  readonly findListFocusTarget: () => HTMLElement | null;
   /** The rail's filter field, drawn above the mobile breakpoint. */
   readonly railFilterRef: RefObject<HTMLInputElement | null>;
   /** The list's filter field, drawn at the mobile breakpoint and under. */

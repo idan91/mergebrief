@@ -21,6 +21,8 @@ import {
   readDiffPreloadPath,
   resolveDbTimeline,
   selectBriefRouteState,
+  type BriefRouteState,
+  type RevisionRequest,
   type Span,
 } from "@web/features/pulls/utils";
 import { AttachmentScopeProvider } from "@web/components/Markdown/context";
@@ -156,6 +158,42 @@ function buildLoaderData(
   return data;
 }
 
+/** The page's state as its own hook derives it, so the loader starts the reads that state makes. */
+function readRouteState(
+  meta: PrSummary,
+  request: RevisionRequest,
+  explicitSpan: Span | undefined,
+): BriefRouteState {
+  const timeline = resolveDbTimeline(meta.revisions, request);
+  return selectBriefRouteState(meta, timeline, {
+    explicitSpan,
+    rev: request.rev,
+  });
+}
+
+/** The span a wait page reads its diff on: the meta's, which a generating link's base can trail. */
+function readWaitSpan(state: BriefRouteState): Span | undefined {
+  return state.kind === "waiting" ? state.span : undefined;
+}
+
+interface WaitDiffTarget {
+  repoId: string;
+  prNumber: number;
+  preload: boolean;
+}
+
+/** Starts a wait page's diff read beside the route's own; no brief read carries it. */
+function prefetchWaitDiff(
+  queryClient: QueryClient,
+  target: WaitDiffTarget,
+  span: Span | undefined,
+): void {
+  if (span === undefined) {
+    return;
+  }
+  prefetchSpanDiff(queryClient, { ...target, span });
+}
+
 function prefetchSession(
   queryClient: QueryClient,
   repoId: string,
@@ -240,18 +278,24 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
             location.href,
           );
         }
-        return buildLoaderData(metaResult.value, repoId, explicit);
+        const linkedState = readRouteState(metaResult.value, deps, explicit);
+        if (linkedState.kind !== "waiting") {
+          return buildLoaderData(metaResult.value, repoId, explicit);
+        }
+        const linkedWaitSpan = readWaitSpan(linkedState);
+        prefetchWaitDiff(
+          context.queryClient,
+          { repoId, prNumber, preload },
+          linkedWaitSpan,
+        );
+        return buildLoaderData(metaResult.value, repoId, linkedWaitSpan);
       }
       const meta = await context.queryClient.ensureQueryData(
         buildPrMetaQueryOptions(repoId, prNumber),
       );
       // Prefetch the SELECTED revision's brief with ITS OWN base so a
       // historical revision SSRs correctly.
-      const timeline = resolveDbTimeline(meta.revisions, deps);
-      const state = selectBriefRouteState(meta, timeline, {
-        explicitSpan: undefined,
-        rev: deps.rev,
-      });
+      const state = readRouteState(meta, deps, undefined);
       if (state.kind === "render") {
         const briefRead = context.queryClient.ensureQueryData(
           buildDbBriefQueryOptions(
@@ -278,9 +322,15 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
             state.span,
           ),
         ]);
+        return buildLoaderData(meta, repoId, state.span);
       }
-      const renderedSpan = state.kind === "render" ? state.span : undefined;
-      return buildLoaderData(meta, repoId, renderedSpan);
+      const waitSpan = readWaitSpan(state);
+      prefetchWaitDiff(
+        context.queryClient,
+        { repoId, prNumber, preload },
+        waitSpan,
+      );
+      return buildLoaderData(meta, repoId, waitSpan);
     } catch (error) {
       return await mapLoaderError(error, location.href);
     } finally {

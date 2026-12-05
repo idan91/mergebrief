@@ -6,6 +6,15 @@
     font-size: var(--font-size-2);
   }
 
+  .filter {
+    display: none;
+
+    @include mixins.for-phone {
+      display: block;
+      margin-block-end: var(--space-3);
+    }
+  }
+
   .files {
     scroll-margin-block-start: calc(var(--wait-bar-h) + var(--space-4));
 
@@ -23,6 +32,10 @@
 
     @include mixins.for-phone {
       padding-block-end: 0;
+    }
+
+    &[data-state="arrived"] {
+      @include mixins.ink-settle;
     }
   }
 
