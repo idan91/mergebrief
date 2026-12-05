@@ -70,6 +70,7 @@ export type Catalog = typeof en & {
       partsPlanned_other: "Generating in {{count}} parts.";
       partsDone: "Part {{done}} of {{total}} done.";
       startedAt: "Started {{time}}.";
+      prRef: "{{repo}} #{{number}}";
       track: (typeof en)["pulls"]["wait"]["track"] & {
         stepState: "{{step}}, {{state}}";
       };

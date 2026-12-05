@@ -36,7 +36,7 @@ import { ChunkFacts } from "./ChunkFacts";
 import { ChunkFactsPlacements } from "./ChunkFacts/types";
 import { FileCommentBand } from "./FileCommentBand";
 import { useFileCommentComposer } from "./useFileCommentComposer";
-import { useStuckAttributes } from "../../hooks/useStuckAttributes";
+import { useStuckAttributes } from "@web/hooks/useStuckAttributes";
 import { Icon } from "@web/components/Icon";
 import {
   IconNames,

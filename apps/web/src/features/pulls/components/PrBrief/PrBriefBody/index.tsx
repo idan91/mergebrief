@@ -181,23 +181,23 @@ function PrBriefBodyState({
       );
     case "waiting":
       return (
-        <main className="main" id="main-content" tabIndex={-1}>
-          <WaitCard
-            parts={state.parts}
-            phase={state.phase}
-            prNumber={prNumber}
-            pendingNotice={policyNotice?.text}
-            repoId={repoId}
-            rerun={{
-              prState: meta.state,
-              appInstalled: meta.appInstalled,
-            }}
-            span={state.span}
-            startedAt={state.startedAt}
-            status={state.status}
-            waitReason={state.waitReason}
-          />
-        </main>
+        <WaitCard
+          parts={state.parts}
+          phase={state.phase}
+          prNumber={prNumber}
+          prTitle={meta.title}
+          pendingNotice={policyNotice?.text}
+          repoId={repoId}
+          repoSlug={meta.repoSlug}
+          rerun={{
+            prState: meta.state,
+            appInstalled: meta.appInstalled,
+          }}
+          span={state.span}
+          startedAt={state.startedAt}
+          status={state.status}
+          waitReason={state.waitReason}
+        />
       );
     case "failed":
       return (

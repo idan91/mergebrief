@@ -430,6 +430,9 @@
     --sidebar-w-collapsed: 3rem;
     --sidebar-w-expanded: 26.5rem;
     --sidebar-bar-h: calc(3.25rem + env(safe-area-inset-bottom));
+    --wait-inset: clamp(var(--space-5), 3vw, #{functions.to-rem(28px)});
+    --wait-bar-h: #{functions.to-rem(52px)};
+    --wait-measure: #{functions.to-rem(760px)};
 
     // Air between an under-stack target and the pinned stack, and where a
     // chunk head rests; the scroll engine reads both as numbers.

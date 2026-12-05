@@ -187,6 +187,7 @@
       "partsPlanned_other": "Generating in {{count}} parts.",
       "partsDone": "Part {{done}} of {{total}} done.",
       "startedAt": "Started {{time}}.",
+      "prRef": "{{repo}} #{{number}}",
       "phase": {
         "fetching": "Fetching the pull request…",
         "redacting": "Redacting secrets…",
@@ -209,7 +210,6 @@
         }
       },
       "diffPending": "The diff preview appears here once the span is known; the brief replaces it when ready.",
-      "diffReady": "Read the raw diff while you wait. The brief replaces it when ready.",
       "diffLoading": "Loading the diff…",
       "diffUnavailable": "The diff is not viewable right now."
     },

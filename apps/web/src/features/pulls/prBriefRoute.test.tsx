@@ -630,7 +630,7 @@ describe("DB brief route, explicit-span deep link while generating", () => {
         screen.getByRole("heading", { name: /generating the brief/i }),
       ).toBeTruthy(),
     );
-    expect(screen.getByText(/read the raw diff while you wait/i)).toBeTruthy();
+    expect(screen.getByTestId("wait-track-bar")).toBeTruthy();
     expect(
       screen.queryByRole("heading", { name: PR_NOT_FOUND_HEADING }),
     ).toBeNull();

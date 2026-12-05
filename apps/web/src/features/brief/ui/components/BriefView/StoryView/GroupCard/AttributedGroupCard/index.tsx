@@ -14,7 +14,7 @@ import {
   type AttributedGroupView,
 } from "../../../../../../model/utils/view-model";
 import { RiskSurface } from "../RiskSurface";
-import { useStuckAttributes } from "../../../hooks/useStuckAttributes";
+import { useStuckAttributes } from "@web/hooks/useStuckAttributes";
 import { useAttributedGroupCardFacade } from "./useAttributedGroupCardFacade";
 
 export interface AttributedGroupCardProps extends Omit<

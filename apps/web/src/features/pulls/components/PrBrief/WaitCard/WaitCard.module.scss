@@ -1,0 +1,23 @@
+@use "functions";
+
+@layer components {
+  .page {
+    --wait-column: #{functions.to-rem(1440px)};
+
+    inline-size: 100%;
+    max-inline-size: calc(var(--wait-column) + 2 * var(--wait-inset));
+    padding: var(--wait-inset) var(--wait-inset) var(--space-9);
+  }
+
+  .detail {
+    max-inline-size: 56ch;
+    margin-block-start: var(--space-4);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .diff {
+    margin-block-start: var(--space-6);
+  }
+}

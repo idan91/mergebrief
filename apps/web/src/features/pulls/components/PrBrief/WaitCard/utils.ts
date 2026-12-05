@@ -1,5 +1,6 @@
 import type { GenerationPartsView } from "contract";
 import type { TFunction } from "i18next";
+import type { Mutable } from "types/utils";
 
 import { formatDate } from "@web/i18n/locale";
 import type { Span } from "../../../utils/briefRouteState";
@@ -12,8 +13,15 @@ export interface WaitDetailInput {
   readonly rerun: RerunNoteInput;
 }
 
-/** A stalled head promises no brief, so its detail names none coming and how it runs again. */
-export function selectWaitDetail(t: TFunction, input: WaitDetailInput): string {
+/**
+ * A stalled head promises no brief, so its detail names none coming and how
+ * it runs again. A wait with a known span has no detail: the diff under the
+ * status says what there is to read.
+ */
+export function selectWaitDetail(
+  t: TFunction,
+  input: WaitDetailInput,
+): string | undefined {
   if (input.stalled) {
     const rerunNote = t(readSpentHeadRerunNoteKey(input.rerun));
     return `${t("pulls.wait.stalledDetail")} ${rerunNote}`;
@@ -21,7 +29,7 @@ export function selectWaitDetail(t: TFunction, input: WaitDetailInput): string {
   if (input.span === undefined) {
     return t("pulls.wait.diffPending");
   }
-  return t("pulls.wait.diffReady");
+  return undefined;
 }
 
 export interface WaitProgressInput {
@@ -36,24 +44,30 @@ const CLOCK_FORMAT: Intl.DateTimeFormatOptions = {
   minute: "2-digit",
 };
 
-/**
- * The quiet line under a running wait: the parts a multi-call run has
- * finished, and when the run started. A pending wait has neither.
- */
+export interface WaitProgress {
+  /** The parts a multi-call run has finished, or planned before any landed. */
+  readonly parts: string | undefined;
+  /** When the run started. */
+  readonly started: string | undefined;
+}
+
+const NO_PROGRESS: WaitProgress = { parts: undefined, started: undefined };
+
+/** The two quiet lines under a running wait. A pending wait has neither. */
 export function selectWaitProgress(
   t: TFunction,
   input: WaitProgressInput,
-): string | undefined {
+): WaitProgress {
   if (input.status !== "running") {
-    return undefined;
+    return NO_PROGRESS;
   }
-  const lines: string[] = [];
+  const progress: Mutable<WaitProgress> = { ...NO_PROGRESS };
   if (input.parts !== undefined) {
-    lines.push(describePartsProgress(t, input.parts));
+    progress.parts = describePartsProgress(t, input.parts);
   }
   if (input.startedAt !== undefined) {
     const time = formatDate(input.startedAt, input.locale, CLOCK_FORMAT);
-    lines.push(t("pulls.wait.startedAt", { time }));
+    progress.started = t("pulls.wait.startedAt", { time });
   }
-  return lines.length === 0 ? undefined : lines.join(" ");
+  return progress;
 }
