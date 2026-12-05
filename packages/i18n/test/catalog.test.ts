@@ -15,6 +15,35 @@ import {
 
 const LOCALES_DIR = fileURLToPath(new URL("../src/locales", import.meta.url));
 const INLINE_SUFFIX = "_inline";
+const CAMEL_SEGMENT = /^[a-z][a-zA-Z0-9]*$/;
+const CODE_SEGMENT = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const KEY_SUFFIX = /(_inline)?(_one|_other)?$/;
+
+interface CodeNamespace {
+  readonly namespace: string;
+  readonly reason: string;
+}
+
+/** Namespaces whose leaf is a code looked up verbatim, so it keeps the code's kebab-case. */
+const CODE_NAMESPACES: readonly CodeNamespace[] = [
+  { namespace: "errors", reason: "a wire error code" },
+  { namespace: "pulls.briefError", reason: "a wire error code" },
+  { namespace: "generationError", reason: "a generation failure code" },
+  {
+    namespace: "entryComment.failed.reason",
+    reason: "a generation failure code",
+  },
+  { namespace: "triggerCondition.reason", reason: "a trigger condition kind" },
+  { namespace: "triggerCondition.reason.bots", reason: "a bot state" },
+  {
+    namespace: "triggerCondition.reason.sizeMeasure",
+    reason: "a size measure",
+  },
+  { namespace: "brief.intent.reason", reason: "a ticket unread reason" },
+];
+const CODE_NAMESPACE_NAMES = new Set(
+  CODE_NAMESPACES.map((entry) => entry.namespace),
+);
 
 function localeFiles(): string[] {
   return readdirSync(LOCALES_DIR)
@@ -30,6 +59,23 @@ function parseLocale(file: string): object {
     throw new Error(`${file} is not a JSON object`);
   }
   return parsed;
+}
+
+function isLeafShaped(namespace: string, leaf: string): boolean {
+  const base = leaf.replace(KEY_SUFFIX, "");
+  if (CAMEL_SEGMENT.test(base)) {
+    return true;
+  }
+  return CODE_NAMESPACE_NAMES.has(namespace) && CODE_SEGMENT.test(base);
+}
+
+/** Dotted camelCase, a plural or `_inline` suffix on the leaf, codes verbatim. */
+function isKeyShaped(key: string): boolean {
+  const segments = key.split(".");
+  const leaf = segments.pop() ?? "";
+  const namespace = segments.join(".");
+  const camelPath = segments.every((segment) => CAMEL_SEGMENT.test(segment));
+  return camelPath && isLeafShaped(namespace, leaf);
 }
 
 // ---------------------------------------------------------------------------
@@ -75,6 +121,27 @@ describe("hard-fail catalog gates", () => {
       return orphaned;
     });
     expect(orphans).toEqual([]);
+  });
+
+  it("shapes every en key as dotted camelCase with a known suffix", () => {
+    const keys = Object.keys(flattenCatalog(parseLocale("en.json")));
+
+    expect(keys.filter((key) => !isKeyShaped(key))).toEqual([]);
+  });
+
+  it("carries no _zero key in English", () => {
+    const keys = Object.keys(flattenCatalog(parseLocale("en.json")));
+
+    expect(keys.filter((key) => key.endsWith("_zero"))).toEqual([]);
+  });
+
+  it("finds every code namespace in the en catalog", () => {
+    const keys = Object.keys(flattenCatalog(parseLocale("en.json")));
+    const missing = CODE_NAMESPACES.filter(
+      ({ namespace }) => !keys.some((key) => key.startsWith(`${namespace}.`)),
+    ).map((entry) => entry.namespace);
+
+    expect(missing).toEqual([]);
   });
 
   it("pins every slot-bearing key to its slot count", () => {
