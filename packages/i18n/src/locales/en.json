@@ -211,7 +211,14 @@
       },
       "diffPending": "The diff preview appears here once the span is known; the brief replaces it when ready.",
       "diffLoading": "Loading the diff…",
-      "diffUnavailable": "The diff is not viewable right now."
+      "diffUnavailable": "The diff is not viewable right now.",
+      "files": {
+        "count_one": "{{count}} file",
+        "count_other": "{{count}} files",
+        "expandAll": "Expand all",
+        "collapseAll": "Collapse all",
+        "noLines": "No line changes to show."
+      }
     },
     "capped": {
       "reached": "Daily generation cap reached.",

@@ -1,0 +1,126 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .file {
+    scroll-margin-block-start: var(--wait-bar-h);
+
+    & + & {
+      border-block-start: 1px solid var(--color-line);
+    }
+  }
+
+  .row {
+    --file-row-h: #{functions.to-rem(40px)};
+    --file-row-caret: 12px;
+    --file-row-count: #{functions.to-rem(48px)};
+
+    display: grid;
+    inline-size: 100%;
+    align-items: center;
+    grid-template-columns:
+      var(--file-row-caret) minmax(0, 1fr) auto var(--file-row-count)
+      var(--file-row-count) 72px;
+    column-gap: var(--space-4);
+    block-size: var(--file-row-h);
+
+    // Focus scrolls a control into the scrollport only, and the pinned track
+    // covers the top of that: without the margin a row tabbed to hides under it.
+    scroll-margin-block-start: var(--wait-bar-h);
+    padding-block: 0;
+    padding-inline: var(--space-5);
+    border: 0;
+    background: var(--color-surface-1);
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition: background-color var(--motion-fast) var(--ease-out);
+
+    @include mixins.hover {
+      &:hover {
+        background: var(--color-surface-2);
+      }
+    }
+
+    &:active {
+      background: var(--color-surface-3);
+    }
+
+    // Inside the row: the list clips at its edge, and a ring outside would go with it.
+    @include mixins.focus-visible {
+      outline-offset: -2px;
+    }
+
+    @include mixins.for-breakpoint("small-mobile", "<=") {
+      --file-row-count: #{functions.to-rem(40px)};
+
+      grid-template-columns:
+        var(--file-row-caret) minmax(0, 1fr) auto var(--file-row-count)
+        var(--file-row-count);
+      column-gap: var(--space-3);
+      padding-inline: var(--space-4);
+    }
+  }
+
+  .file[data-state="open"] .row {
+    position: sticky;
+    inset-block-start: var(--wait-bar-h);
+    z-index: functions.get-z-index("raised");
+    border-block-end: 1px solid var(--color-line);
+  }
+
+  .caret {
+    display: grid;
+    place-items: center;
+    color: var(--color-text-3);
+    transform: rotate(-90deg);
+    transition: transform var(--motion-fast) var(--ease-out);
+
+    [aria-expanded="true"] > & {
+      transform: rotate(0deg);
+    }
+  }
+
+  .path {
+    display: flex;
+    min-inline-size: 0;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+    white-space: nowrap;
+  }
+
+  .folder {
+    overflow: hidden;
+    flex: 0 1 auto;
+    color: var(--color-text-3);
+    text-overflow: ellipsis;
+  }
+
+  .name {
+    overflow: hidden;
+    flex: 0 0 auto;
+    max-inline-size: 100%;
+    color: var(--color-text-soft);
+    text-overflow: ellipsis;
+
+    .file[data-state="open"] & {
+      color: var(--color-text-1);
+    }
+  }
+
+  .status {
+    display: flex;
+    align-items: center;
+  }
+
+  .well {
+    background: var(--color-well);
+  }
+
+  .bare {
+    padding: var(--space-4) var(--space-5);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+  }
+}

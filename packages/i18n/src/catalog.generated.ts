@@ -74,6 +74,10 @@ export type Catalog = typeof en & {
       track: (typeof en)["pulls"]["wait"]["track"] & {
         stepState: "{{step}}, {{state}}";
       };
+      files: (typeof en)["pulls"]["wait"]["files"] & {
+        count_one: "{{count}} file";
+        count_other: "{{count}} files";
+      };
     };
     capped: (typeof en)["pulls"]["capped"] & {
       resumes: "Daily generation cap reached. Resumes {{resetsAt, datetime(dateStyle: medium; timeStyle: short)}}";

@@ -1,0 +1,8 @@
+@layer components {
+  .cell {
+    font-size: var(--font-size-2);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    white-space: nowrap;
+  }
+}

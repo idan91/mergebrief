@@ -1,0 +1,72 @@
+import { useMemo, type CSSProperties } from "react";
+import { useTranslation } from "react-i18next";
+import { formatDisplayPath } from "brief-core/hidden-chars";
+
+import { DiffRows } from "@web/components/DiffRows";
+import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
+import { useSnippetTokens } from "@web/hooks/useSnippetTokens";
+import { useTokenPlan } from "@web/hooks/useTokenPlan";
+import { ChunkTokenStatuses, TokenizeModes } from "@web/utils/diffTokens/types";
+import { buildSnippetKey } from "@web/utils/diffTokens/utils";
+import type { ChangedFile } from "../../../changed-files/types";
+import styles from "./FileDiff.module.scss";
+
+export interface FileDiffProps {
+  file: ChangedFile;
+  /** False holds the rows plain, so a diff the reader has not reached costs no tokens. */
+  colour: boolean;
+}
+
+interface FileDiffStyle extends CSSProperties {
+  "--file-diff-rows": number;
+}
+
+/** One file's diff as a table, coloured by the app's own worker once `colour` allows. */
+export function FileDiff({ file, colour }: FileDiffProps) {
+  const { t } = useTranslation();
+  const plan = useTokenPlan();
+  const snippetKey = useMemo(
+    () => buildSnippetKey(file.path, file.rows),
+    [file],
+  );
+  const tokens = useSnippetTokens({
+    briefKey: plan.briefKey,
+    snippetKey,
+    filePath: file.path,
+    rows: file.rows,
+    admitted: plan.admitted,
+    // Whole-PR rows arrive as a real unified diff, hunk headers included.
+    mode: TokenizeModes.HUNK,
+    enabled: colour,
+  });
+  const tokensByRow =
+    tokens.status === ChunkTokenStatuses.READY ? tokens.tokensByRow : undefined;
+  const caption = t("brief.diff.caption", {
+    file: formatDisplayPath(file.path),
+  });
+
+  const style: FileDiffStyle = { "--file-diff-rows": file.rows.length };
+
+  return (
+    // Chromium makes a scroller with no focusable child a Tab stop while it
+    // overflows. A diff not yet painted reads as overflowing, takes focus, then
+    // paints, stops overflowing and drops that focus to the body.
+    <div className={styles["scroller"]} style={style} tabIndex={-1}>
+      <table className={styles["table"]}>
+        <ScreenReaderOnly as="caption">{caption}</ScreenReaderOnly>
+        <ScreenReaderOnly as="thead">
+          <tr>
+            <th scope="col">{t("brief.diff.colOld")}</th>
+            <th scope="col">{t("brief.diff.colNew")}</th>
+            <th scope="col">{t("brief.diff.colContent")}</th>
+          </tr>
+        </ScreenReaderOnly>
+        <DiffRows
+          rows={file.rows}
+          tokensByRow={tokensByRow}
+          tokensPending={tokens.status === ChunkTokenStatuses.PENDING}
+        />
+      </table>
+    </div>
+  );
+}

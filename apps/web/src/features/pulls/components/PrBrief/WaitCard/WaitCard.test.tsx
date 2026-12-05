@@ -97,6 +97,16 @@ describe("WaitCard on a stalled head", () => {
     expect(screen.queryByTestId("wait-progress")).toBeNull();
   });
 
+  it("tells the page no track bar is drawn to pin under", () => {
+    const view = render(makeWaitCard({ waitReason: WaitReasons.STALLED }));
+
+    expect(screen.getByRole("main").dataset["state"]).toBe("stalled");
+
+    view.rerender(makeWaitCard());
+
+    expect(screen.getByRole("main").dataset["state"]).toBe("tracking");
+  });
+
   it("points a stalled url row at a paste", () => {
     const urlRow = { ...OPEN_INSTALLED, appInstalled: false };
     render(makeWaitCard({ rerun: urlRow, waitReason: WaitReasons.STALLED }));
