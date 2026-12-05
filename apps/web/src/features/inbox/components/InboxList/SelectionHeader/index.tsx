@@ -5,7 +5,6 @@ import { InboxArchivedFilters, type InboxArchivedFilter } from "types/inbox";
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { Checkbox } from "@web/components/Checkbox";
 import { LinkButton } from "@web/components/LinkButton";
-import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import styles from "./SelectionHeader.module.scss";
 
 export interface SelectionHeaderProps {
@@ -174,15 +173,14 @@ export function SelectionHeader({
     >
       <span className={styles["lead"]}>
         <Checkbox
+          ariaLabel={t("home.inbox.select.page")}
           checked={allSelected || allMatching}
           className={styles["checkbox"]}
           disabled={busy}
           indeterminate={someSelected}
           inputRef={pageRef}
           onChange={onSelectPage}
-        >
-          <ScreenReaderOnly>{t("home.inbox.select.page")}</ScreenReaderOnly>
-        </Checkbox>
+        />
       </span>
       <p className={styles["middle"]}>{middle}</p>
       <div className={styles["actions"]}>
