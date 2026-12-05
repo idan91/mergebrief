@@ -1,4 +1,3 @@
-@use "functions";
 @use "mixins";
 @use "skeleton";
 
@@ -6,43 +5,6 @@
   // The list's width decides whether its rows can draw two sides.
   .skeleton {
     container: skeleton.$diff-list-container / inline-size;
-  }
-
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3) var(--space-4);
-    align-items: center;
-    min-block-size: functions.to-rem(40px);
-    padding-block-end: var(--space-3);
-
-    @include mixins.for-phone {
-      min-block-size: 0;
-    }
-  }
-
-  // One line of the count's own type: the list starts where it will.
-  .facts {
-    display: flex;
-    flex: 1 1 auto;
-    gap: var(--space-3-5);
-    align-items: center;
-    min-block-size: 1lh;
-    font-size: var(--font-size-3);
-  }
-
-  // As tall as the button that folds every file, which sets a phone's second line.
-  .action {
-    inline-size: functions.to-rem(76px);
-    block-size: auto;
-    padding-block: var(--space-2);
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    font-size: var(--font-size-2);
-
-    &::before {
-      content: "\200b";
-    }
   }
 
   .list {

@@ -1,8 +1,11 @@
 @use "functions";
+@use "layout";
 @use "mixins";
 
 @layer components {
   .toolbar {
+    // Spans the list, so its width is the one the view switch is offered on.
+    container-type: inline-size;
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3) var(--space-4);
@@ -31,6 +34,21 @@
     font-variant-numeric: tabular-nums;
   }
 
+  // The diff's facts while it loads: one line of the count's own type, so
+  // the controls beside it stand where they will.
+  .pendingFacts {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .shapes {
+    display: flex;
+    gap: var(--space-3-5);
+    align-items: center;
+    min-block-size: 1lh;
+    font-size: var(--font-size-3);
+  }
+
   .count {
     color: var(--color-text-1);
     font-size: var(--font-size-3);
@@ -39,6 +57,15 @@
 
   .viewSwitch {
     display: grid;
+  }
+
+  // The script that offers the switch learns the list's width only after
+  // its first layout, and reads wide until then. Under the split floor the
+  // switch is left out from the first frame, not drawn and then taken away.
+  @container (width < #{layout.$story-diff-floor}) {
+    .viewSwitch {
+      display: none;
+    }
   }
 
   .root {

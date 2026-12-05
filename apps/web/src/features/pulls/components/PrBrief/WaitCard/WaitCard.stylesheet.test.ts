@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   compileStylesheet,
   parseCompiledRules,
+  readContainerDeclarations,
   readDeclarations,
   type CompiledRule,
 } from "@web/test/compiled-css";
@@ -13,6 +14,8 @@ import {
 const SIDEWAYS_PHONE = /orientation:\s*landscape/;
 const PORTRAIT_WIDTH = /width\s*(<=|>)\s*880px/;
 const ONE_COLUMN = "minmax(0, 1fr)";
+/** The toolbar's own width under the split floor, `SPLIT_MIN_WIDTH_PX`. */
+const NARROW_TOOLBAR = "(width < 500px)";
 
 const SHEETS = {
   page: "./WaitCard.module.scss",
@@ -65,6 +68,22 @@ describe("the wait page's arriving files", () => {
         /@keyframes ink-settle\s*\{\s*from\s*\{\s*opacity: 0\.35;\s*\}\s*\}/,
       );
     }
+  });
+});
+
+describe("the wait page's view switch", () => {
+  it("is left out of a toolbar too narrow for two sides", () => {
+    const rules = readRules(SHEETS.toolbar);
+    const narrow = readContainerDeclarations(
+      rules,
+      ".viewSwitch",
+      NARROW_TOOLBAR,
+    );
+
+    expect(readDeclarations(rules, ".toolbar").get("container-type")).toBe(
+      "inline-size",
+    );
+    expect(narrow.get("display")).toBe("none");
   });
 });
 

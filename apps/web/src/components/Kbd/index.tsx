@@ -15,6 +15,8 @@ export interface KbdProps {
   children: ReactNode;
   /** `md` for a shortcuts list; `sm` for a key named inside a sentence. */
   size?: KbdSize;
+  /** The key does nothing right now: the cap lies flat and its legend steps down an ink. */
+  inactive?: boolean;
   className?: string | undefined;
 }
 
@@ -22,9 +24,18 @@ export interface KbdProps {
  * @description A key cap with a physical-key face: bevelled, so a chord
  * reads as separate keys and a hint in a sentence still recedes.
  */
-export function Kbd({ children, size = KbdSizes.MD, className }: KbdProps) {
+export function Kbd({
+  children,
+  size = KbdSizes.MD,
+  inactive = false,
+  className,
+}: KbdProps) {
   return (
-    <kbd className={clsx(styles["kbd"], className)} data-size={size}>
+    <kbd
+      className={clsx(styles["kbd"], className)}
+      data-size={size}
+      data-state={inactive ? "off" : undefined}
+    >
       {children}
     </kbd>
   );

@@ -307,6 +307,17 @@ describe("WaitCard diff view preference", () => {
     expect(readDiffView()).toBe(DiffViews.UNIFIED);
   });
 
+  it("shows the switch at once, unavailable while the diff loads", () => {
+    render(makeWaitPage(null));
+
+    fireEvent.click(getSwitch());
+
+    expect(getSwitch().getAttribute("aria-disabled")).toBe("true");
+    expect(getSwitch().hasAttribute("inert")).toBe(false);
+    expect(getSwitch().hasAttribute("aria-keyshortcuts")).toBe(false);
+    expect(readDiffView()).toBe(DiffViews.UNIFIED);
+  });
+
   it("leaves the stored view alone on the d key while the diff loads", () => {
     render(makeWaitPage(null));
 
@@ -363,6 +374,16 @@ describe("WaitCard diff view on a narrow list", () => {
     runFrames();
 
     expect(screen.queryByTestId("wait-diff-view")).toBeNull();
+  });
+
+  it("draws no switch on a loading list with no room for two sides", () => {
+    stubListWidth(NARROW_LIST_PX);
+    render(makeWaitPage(null));
+
+    runFrames();
+
+    expect(screen.queryByTestId("wait-diff-view")).toBeNull();
+    expect(screen.getByRole("button", { name: "Collapse all" })).toBeTruthy();
   });
 
   it("leaves the d key out of the rail's hints where the switch is gone", () => {

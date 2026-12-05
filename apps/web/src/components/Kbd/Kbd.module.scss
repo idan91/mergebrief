@@ -42,6 +42,14 @@
     font-size: var(--font-size-1);
   }
 
+  // Off is drawn by ink and shape, never by opacity: the legend keeps the
+  // contrast every word on the page holds.
+  .kbd[data-state="off"] {
+    background: transparent;
+    box-shadow: none;
+    color: var(--color-text-3);
+  }
+
   .group {
     display: inline-flex;
     flex: none;

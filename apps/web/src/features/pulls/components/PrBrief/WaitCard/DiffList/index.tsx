@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { DIFF_VIEW_NOTICES } from "@web/components/DiffRows/consts";
@@ -9,9 +9,9 @@ import { FilesReadStates, type FilesReading } from "../files-reading/types";
 import { useFocusHandOffRef } from "../files-reading/useFocusHandOffRef";
 import { useFocusReleaseRef } from "../files-reading/useFocusReleaseRef";
 import { formatFilesTally, readOpen } from "../files-reading/utils";
-import { FilterField } from "../FilterField";
 import { FileRow } from "./FileRow";
 import { FilesToolbar } from "./FilesToolbar";
+import { findLandedControl } from "./FilesToolbar/utils";
 import { ListSkeleton } from "./ListSkeleton";
 import styles from "./DiffList.module.scss";
 
@@ -24,11 +24,17 @@ export function DiffList({ reading }: DiffListProps) {
   const { t } = useTranslation();
   const { state, landing, summary, files, tally } = reading;
   const tallyLine = formatFilesTally(t, tally);
+  const { filesRef: landedRef, findListFocusTarget } = reading;
   // A read that lands or fails replaces the list: focus held in it goes to the
-  // filter that lands, else to what the failed read left.
-  const handOffRef = useFocusHandOffRef<HTMLDivElement>(
-    reading.findListFocusTarget,
+  // landed control standing where the held one stood, else to the filter that
+  // lands, else to what the failed read left. Both names keep one identity
+  // for the page's life, so the ref below never detaches between renders.
+  const findNextFocus = useCallback(
+    (held: Element) =>
+      findLandedControl(landedRef.current, held) ?? findListFocusTarget(),
+    [landedRef, findListFocusTarget],
   );
+  const handOffRef = useFocusHandOffRef<HTMLDivElement>(findNextFocus);
   const filesRef = useMergedRef(reading.filesRef, handOffRef);
   // A further push takes the note away: focus held on it goes to the diff that lands.
   const releaseRef = useFocusReleaseRef<HTMLParagraphElement>(
@@ -44,14 +50,20 @@ export function DiffList({ reading }: DiffListProps) {
   if (state === FilesReadStates.PENDING) {
     body = (
       <div className={styles["files"]} ref={handOffRef}>
-        <div className={styles["filter"]}>
-          <FilterField
-            disabled
-            fieldRef={reading.listFilterRef}
-            onChange={reading.changeQuery}
-            value={reading.query}
-          />
-        </div>
+        <FilesToolbar
+          allOpen={reading.allOpen}
+          filterRef={reading.listFilterRef}
+          fitsTwoSides={reading.fitsTwoSides}
+          onChangeQuery={reading.changeQuery}
+          onToggleAll={reading.toggleAll}
+          onToggleView={reading.toggleView}
+          pending
+          query={reading.query}
+          root={summary.root}
+          tallyLine={tallyLine}
+          totals={reading.totals}
+          viewTarget={reading.viewTarget}
+        />
         <ListSkeleton view={reading.view} />
       </div>
     );
@@ -81,8 +93,8 @@ export function DiffList({ reading }: DiffListProps) {
         >
           <FilesToolbar
             allOpen={reading.allOpen}
-            canSwitchView={reading.canSwitchView}
             filterRef={reading.listFilterRef}
+            fitsTwoSides={reading.fitsTwoSides}
             onChangeQuery={reading.changeQuery}
             onToggleAll={reading.toggleAll}
             onToggleView={reading.toggleView}

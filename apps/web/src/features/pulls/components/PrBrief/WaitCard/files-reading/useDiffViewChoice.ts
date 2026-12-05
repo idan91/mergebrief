@@ -101,6 +101,7 @@ export function useDiffViewChoice({
   return {
     view: resolveDrawnView(chosen, wideEnough),
     viewTarget,
+    fitsTwoSides: wideEnough,
     canSwitchView,
     toggleView,
     viewNotice,
