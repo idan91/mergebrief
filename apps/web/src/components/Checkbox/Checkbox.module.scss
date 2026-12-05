@@ -46,7 +46,7 @@
   }
 
   /* The 44px aim on touch is an overlay, so no row grows to hold it. It may
-     reach over a neighbour's edge, and a parent's overflow clips it. */
+     reach over a neighbour's edge. */
   @media (pointer: coarse) {
     :where(.root) {
       @include mixins.hit-area(44px);
