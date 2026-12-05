@@ -19,8 +19,20 @@
     line-height: var(--line-height-compact);
   }
 
-  .preferenceHint {
-    color: var(--color-text-2);
+  // One line a state: the state's name, then what it does, in the ink the
+  // bindings' own descriptions take.
+  .states {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .state {
+    display: contents;
+
+    dt {
+      font-weight: 600;
+    }
   }
 
   .sectionHeading {
@@ -55,6 +67,12 @@
       color: var(--color-text-1);
       font-size: var(--font-size-2);
       line-height: var(--line-height-compact);
+    }
+
+    // A binding the switch has turned off: still listed and still read, so
+    // it steps down an ink beside its flat key caps and is never faded.
+    &[data-state="off"] dd {
+      color: var(--color-text-3);
     }
   }
 

@@ -13,7 +13,7 @@ test("single-key shortcuts turn off and back on from the shortcuts dialog", asyn
 }) => {
   await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
   const dialog = shortcutsDialog(page);
-  const toggle = page.getByText("Single-key shortcuts", { exact: true });
+  const toggle = page.getByText("Letter and symbol shortcuts", { exact: true });
 
   await page.keyboard.press("Shift+Slash");
   await toggle.click();
@@ -32,7 +32,7 @@ test("single-key shortcuts turn off and back on from the shortcuts dialog", asyn
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
   await expect(dialog).toBeVisible();
   await expect(
-    page.getByRole("checkbox", { name: "Single-key shortcuts" }),
+    page.getByRole("checkbox", { name: "Letter and symbol shortcuts" }),
   ).not.toBeChecked();
 
   await toggle.click();

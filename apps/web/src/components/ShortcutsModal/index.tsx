@@ -9,6 +9,7 @@ import { ReviewMarkGlyphs } from "../ReviewMark";
 import { Modal } from "../Modal";
 import styles from "./ShortcutsModal.module.scss";
 import { useSingleKeyShortcutsOn } from "./useSingleKeyShortcutsOn";
+import { isCharacterShortcut } from "./utils";
 
 export interface ShortcutsModalProps {
   open: boolean;
@@ -55,9 +56,17 @@ export function ShortcutsModal({ open, close, sections }: ShortcutsModalProps) {
           >
             {t("brief.shortcuts.singleKeys")}
           </Checkbox>
-          <p className={styles["preferenceHint"]} id={hintId}>
-            {t("brief.shortcuts.singleKeysHint")}
-          </p>
+          {/* What each state of the switch does, one line a state. */}
+          <dl className={styles["states"]} id={hintId}>
+            <div className={styles["state"]}>
+              <dt>{t("brief.shortcuts.singleKeysOn")}</dt>
+              <dd>{t("brief.shortcuts.singleKeysOnHint")}</dd>
+            </div>
+            <div className={styles["state"]}>
+              <dt>{t("brief.shortcuts.singleKeysOff")}</dt>
+              <dd>{t("brief.shortcuts.singleKeysOffHint")}</dd>
+            </div>
+          </dl>
         </div>
         {sections.map((section) => (
           <section key={section.id}>
@@ -67,21 +76,27 @@ export function ShortcutsModal({ open, close, sections }: ShortcutsModalProps) {
             {/* Key→description pairs are a definition list; <div> inside <dl>
                 is valid grouping markup and keeps the row layout untouched. */}
             <dl className={styles["list"]}>
-              {section.shortcuts.map((shortcut) => (
-                <div
-                  className={styles["row"]}
-                  key={`${shortcut.descriptionKey}:${shortcut.keys.join("+")}`}
-                >
-                  <dt>
-                    <KbdGroup>
-                      {shortcut.keys.map((key) => (
-                        <Kbd key={key}>{key}</Kbd>
-                      ))}
-                    </KbdGroup>
-                  </dt>
-                  <dd>{t(shortcut.descriptionKey)}</dd>
-                </div>
-              ))}
+              {section.shortcuts.map((shortcut) => {
+                const off = !singleKeysOn && isCharacterShortcut(shortcut.keys);
+                return (
+                  <div
+                    className={styles["row"]}
+                    data-state={off ? "off" : undefined}
+                    key={`${shortcut.descriptionKey}:${shortcut.keys.join("+")}`}
+                  >
+                    <dt>
+                      <KbdGroup>
+                        {shortcut.keys.map((key) => (
+                          <Kbd inactive={off} key={key}>
+                            {key}
+                          </Kbd>
+                        ))}
+                      </KbdGroup>
+                    </dt>
+                    <dd>{t(shortcut.descriptionKey)}</dd>
+                  </div>
+                );
+              })}
             </dl>
           </section>
         ))}
