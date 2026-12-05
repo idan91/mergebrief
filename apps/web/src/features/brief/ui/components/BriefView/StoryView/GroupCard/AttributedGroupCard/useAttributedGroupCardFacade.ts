@@ -7,6 +7,7 @@ import {
   useReviewSessionActions,
 } from "@web/features/review/session";
 import { useFlagSurface } from "../../../../../hooks/useFlagSurface";
+import { useDominantCategory } from "../../../hooks/useDominantCategory";
 import {
   getCategoryInlineLabel,
   type AttributedGroupView,
@@ -31,9 +32,7 @@ export function useAttributedGroupCardFacade({
 }: AttributedGroupCardFacadeParams) {
   const { t } = useTranslation();
   const groupFlags = model.flagsByGroup.get(group.id) ?? EMPTY_RISK_FLAGS;
-  const dominant = useReviewSession(
-    (state) => state.dominants[group.id] ?? group.group.dominantCategory,
-  );
+  const dominant = useDominantCategory(group);
   const isReclassified = useReviewSession((state) =>
     state.reclassifiedGroups.has(group.id),
   );
