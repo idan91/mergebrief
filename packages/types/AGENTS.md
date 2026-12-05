@@ -1,7 +1,5 @@
 # packages/types: agent notes
 
-Repo-wide conventions apply (root AGENTS.md); refinements below.
-
 ## Invariants
 
 - **A default object stays with the owner that parses it** (`DEFAULT_DRAFT_POLICY` lives in `generators`' `config/instancePolicy.ts`).
