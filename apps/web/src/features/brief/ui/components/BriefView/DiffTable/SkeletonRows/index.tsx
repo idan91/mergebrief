@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ChunkLayoutCounts } from "brief-core/chunk-layout";
 import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
-import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
+import { Skeleton } from "@web/components/Skeleton";
 import {
   estimateReservedRowsHeight,
   resolveWrapHistogram,
@@ -15,8 +15,6 @@ import { SkeletonCodeRow } from "./SkeletonCodeRow";
 import { SkeletonLane } from "./SkeletonLane";
 import styles from "./SkeletonRows.module.scss";
 import { SkeletonRowTypes } from "./types";
-import { useReducedMotion } from "./useReducedMotion";
-import { alignShine } from "./utils";
 
 interface SkeletonStyle extends CSSProperties {
   "--skeleton-block-size": string;
@@ -35,8 +33,8 @@ export interface SkeletonRowsProps {
  * The rows a card will draw once its code lands, at the height the stored
  * counts reserve, so the page's layout holds when the code replaces them:
  * the diff's own anatomy in muted ink where stored row runs say where the
- * changes sit, a colourless shape where none does. A soft band sweeps
- * across while the card waits.
+ * changes sit, a colourless shape where none does. The shared skeleton
+ * sweeps its band across while the card waits.
  */
 export function SkeletonRows({
   counts,
@@ -45,7 +43,6 @@ export function SkeletonRows({
   digits = MIN_LINE_DIGITS,
 }: SkeletonRowsProps) {
   const { t } = useTranslation();
-  const reducedMotion = useReducedMotion();
   const plan = planSkeletonRows(counts, view, wrapColumns);
   const split = view === DiffViews.SPLIT;
   const { columns } = resolveWrapHistogram(counts, view, wrapColumns);
@@ -71,34 +68,16 @@ export function SkeletonRows({
   ) : null;
 
   return (
-    <div
-      aria-busy="true"
+    <Skeleton
       className={styles["skeleton"]}
       data-ink={plan.ink}
       data-testid="skeleton-rows"
       data-view={view}
+      label={t("brief.diff.loading")}
       style={style}
     >
-      <ScreenReaderOnly>{t("brief.diff.loading")}</ScreenReaderOnly>
-      <div aria-hidden="true">
-        {rows}
-        {fill}
-      </div>
-      {reducedMotion ? null : (
-        <div
-          aria-hidden="true"
-          className={styles["shine"]}
-          data-testid="skeleton-shine"
-          onAnimationStart={(event) => {
-            alignShine(event.currentTarget, event.timeStamp);
-          }}
-        >
-          <div className={styles["shineTrack"]} data-layer="shine">
-            {rows}
-            {fill}
-          </div>
-        </div>
-      )}
-    </div>
+      {rows}
+      {fill}
+    </Skeleton>
   );
 }

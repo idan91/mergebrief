@@ -250,13 +250,26 @@ describe("WaitCard while its diff loads", () => {
   it("hides the loading shapes from assistive tech and says so in text", () => {
     renderWait(null);
 
-    const [label, shapes] = screen.getByTestId("diff-list-skeleton").children;
+    const [label, shapes, shine] =
+      screen.getByTestId("diff-list-skeleton").children;
 
     expect(screen.getByTestId("file-rail-skeleton").ariaHidden).toBe("true");
     expect(label).toBe(screen.getByText("Loading the diff…"));
     expect(label?.className).toBe("sr-only");
     expect(shapes?.ariaHidden).toBe("true");
-    expect(screen.getByTestId("diff-list-skeleton").children).toHaveLength(2);
+    expect(shine?.ariaHidden).toBe("true");
+    expect(screen.getByTestId("diff-list-skeleton").children).toHaveLength(3);
+  });
+
+  it("sweeps the Brief's shine across the list's shapes and the rail's", () => {
+    renderWait(null);
+
+    const shines = screen.getAllByTestId("skeleton-shine");
+
+    expect(shines.map((shine) => shine.parentElement)).toEqual([
+      screen.getByTestId("file-rail-skeleton"),
+      screen.getByTestId("diff-list-skeleton"),
+    ]);
   });
 
   it("draws both layouts' filters unavailable while the diff loads", () => {

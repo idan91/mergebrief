@@ -1,12 +1,12 @@
 @use "functions";
 @use "mixins";
+@use "skeleton";
 
 // Track `DiffRows` and `SplitRows`: a 14px rail, 14px cell padding and a
 // 42px split number cell.
 $rail: functions.to-rem(14px);
 $cell-pad: functions.to-rem(14px);
 $split-number: functions.to-rem(42px);
-$bar-h: 8px;
 
 @layer components {
   .code {
@@ -135,11 +135,11 @@ $bar-h: 8px;
 
     &:not([data-variant="empty"])::after {
       position: absolute;
-      inset-block-start: calc((var(--diff-line-box) - #{$bar-h}) / 2);
+      inset-block-start: calc((var(--diff-line-box) - #{skeleton.$bar-h}) / 2);
       inset-inline-start: $cell-pad;
       inline-size: calc(var(--skeleton-digits) * 1ch);
-      block-size: $bar-h;
-      border-radius: var(--radius-xs);
+      block-size: skeleton.$bar-h;
+      border-radius: skeleton.$bar-radius;
       background: var(--skeleton-number-ink);
       content: "";
     }

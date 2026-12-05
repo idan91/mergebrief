@@ -1,0 +1,7 @@
+// The bar a skeleton draws for a run of text: one height, one corner and one
+// ink, at rest and where the shine draws it again. `Skeleton.Rectangle` and
+// the Brief's loading code draw the same bar.
+$bar-h: 8px;
+$bar-radius: var(--radius-xs);
+$bar-ink: color-mix(in srgb, var(--color-text-1) 7%, transparent);
+$bar-shine-ink: color-mix(in srgb, var(--color-text-1) 15%, transparent);

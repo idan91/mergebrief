@@ -3,38 +3,21 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { act, cleanup, render, screen } from "@testing-library/react";
-import { hydrateRoot } from "react-dom/client";
-import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { DiffViews } from "@web/components/DiffRows/types";
 import { DESKTOP_WRAP_COLUMNS } from "../../reading/chunk-height-model";
 import { SkeletonRows } from ".";
 import { MAX_SKELETON_ROWS } from "./consts";
 
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
-
-function stubReducedMotion(reduce: boolean): void {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: reduce && query === "(prefers-reduced-motion: reduce)",
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  }));
-}
+afterEach(cleanup);
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 
 function readStylesheet(path: string): string {
   return readFileSync(join(TEST_DIR, path), "utf8");
 }
-
-const STYLESHEET = readStylesheet("SkeletonRows.module.scss");
-const SWEEPS_BEFORE_SCRIPT =
-  /animation: shine-band var\(--shine-cycle\) linear var\(--shine-delay, 0ms\)\s+infinite;/;
 
 const SPLIT_ROWS_STYLESHEET = readStylesheet(
   "../../../../../../../components/DiffRows/SplitRows/SplitRows.module.scss",
@@ -45,8 +28,6 @@ const HATCHED_CELL_STYLESHEETS = [
 ];
 const HATCH_STRENGTH =
   /var\(--color-line-strong\) (\d+)%, transparent\) 6px 7px/;
-const REDUCED_MOTION_HIDES_SHINE =
-  /@media \(prefers-reduced-motion: reduce\) \{\s*\.shine \{\s*display: none;/;
 
 /** Two hunks: a removed line paired with two added, then one added; a trailing expand row. */
 const COUNTS = {
@@ -213,14 +194,6 @@ describe("SkeletonRows", () => {
     expect(shine.children[0]?.children).toHaveLength(12);
   });
 
-  it("sweeps from the first paint, before script sets a phase", () => {
-    expect(STYLESHEET).toMatch(SWEEPS_BEFORE_SCRIPT);
-  });
-
-  it("drops the shine when the reader asks for reduced motion", () => {
-    expect(STYLESHEET).toMatch(REDUCED_MOTION_HIDES_SHINE);
-  });
-
   it("fills a capped card's well past its rows, on the shine too", () => {
     const counts = { ...NO_ROW_RUNS, rows: 5000 };
     render(
@@ -252,46 +225,5 @@ describe("SkeletonRows", () => {
 
     expect(table).toBe("55");
     expect(cells).toEqual([table, table]);
-  });
-
-  it("mounts no shine when the reader asks for reduced motion", () => {
-    stubReducedMotion(true);
-    render(
-      <SkeletonRows
-        counts={COUNTS}
-        view={DiffViews.UNIFIED}
-        wrapColumns={DESKTOP_WRAP_COLUMNS}
-      />,
-    );
-
-    expect(screen.getByTestId("skeleton-rows")).toBeTruthy();
-    expect(screen.queryByTestId("skeleton-shine")).toBeNull();
-  });
-
-  it("hydrates the server's shine, then drops it under reduced motion", async () => {
-    stubReducedMotion(true);
-    const element = (
-      <SkeletonRows
-        counts={COUNTS}
-        view={DiffViews.UNIFIED}
-        wrapColumns={DESKTOP_WRAP_COLUMNS}
-      />
-    );
-    const container = document.createElement("div");
-    container.innerHTML = renderToString(element);
-    document.body.append(container);
-    const recoverable = vi.fn();
-    const consoleError = vi.spyOn(console, "error");
-
-    await act(async () => {
-      hydrateRoot(container, element, { onRecoverableError: recoverable });
-    });
-
-    expect(recoverable).not.toHaveBeenCalled();
-    expect(consoleError).not.toHaveBeenCalled();
-    expect(
-      container.querySelector('[data-testid="skeleton-shine"]'),
-    ).toBeNull();
-    container.remove();
   });
 });

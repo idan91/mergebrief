@@ -1,0 +1,22 @@
+@use "mixins";
+@use "skeleton";
+
+// Zero specificity: a caller's class sizes the box whichever stylesheet
+// loads first.
+@layer components {
+  :where(.rectangle) {
+    display: block;
+    inline-size: var(--rectangle-width, 100%);
+    block-size: var(--rectangle-height, #{skeleton.$bar-h});
+    border-radius: skeleton.$bar-radius;
+    background: skeleton.$bar-ink;
+  }
+
+  [data-layer="shine"] :where(.rectangle) {
+    background: skeleton.$bar-shine-ink;
+  }
+
+  .rectangle {
+    @include mixins.forced-fill(GrayText);
+  }
+}
