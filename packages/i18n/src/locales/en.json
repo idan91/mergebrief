@@ -215,9 +215,17 @@
       "files": {
         "count_one": "{{count}} file",
         "count_other": "{{count}} files",
+        "countOf_one": "{{shown}} of {{count}} file",
+        "countOf_other": "{{shown}} of {{count}} files",
         "expandAll": "Expand all",
         "collapseAll": "Collapse all",
-        "noLines": "No line changes to show."
+        "noLines": "No line changes to show.",
+        "nav": "Changed files",
+        "filter": "Filter files",
+        "clearFilter": "Clear filter",
+        "noMatch": "No file matches.",
+        "noMatchFor": "No file matches “{{query}}”.",
+        "keysMove": "Next, previous file"
       }
     },
     "capped": {

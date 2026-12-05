@@ -1,12 +1,29 @@
+@use "mixins";
+
 @layer components {
   .note {
     color: var(--color-text-3);
     font-size: var(--font-size-2);
   }
 
-  // Focused by script when a retried read lands; never a tab stop.
-  .files:focus-visible {
-    outline: none;
+  .files {
+    scroll-margin-block-start: calc(var(--wait-bar-h) + var(--space-4));
+
+    // Beside the rail a pick or a key brings any file's row under the track,
+    // the last one included: room for one row under the track, less the
+    // page's own bottom padding.
+    padding-block-end: calc(
+      100dvh - var(--wait-bar-h) - var(--wait-file-row-h) - var(--space-9)
+    );
+
+    // Focused by script when a retried read lands; never a tab stop.
+    &:focus-visible {
+      outline: none;
+    }
+
+    @include mixins.for-phone {
+      padding-block-end: 0;
+    }
   }
 
   .list {
@@ -18,5 +35,14 @@
     border-radius: var(--radius-lg);
     background: var(--color-surface-1);
     list-style: none;
+  }
+
+  .empty {
+    padding: var(--space-6) var(--space-5);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-1);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
   }
 }

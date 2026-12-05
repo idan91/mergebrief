@@ -2,10 +2,12 @@
 @use "mixins";
 
 @layer components {
+  // The host sets --scroller-bg to the surface the tree sits on.
   .scroller {
-    overflow-y: auto;
     block-size: 100%;
     overscroll-behavior: contain;
+
+    @include mixins.rail-scroller;
   }
 
   .list {

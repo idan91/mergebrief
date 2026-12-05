@@ -3,6 +3,7 @@ import { formatDisplayPath } from "brief-core/hidden-chars";
 
 import { LocSign, LocSigns } from "@web/components/LocSign";
 import type { ChangedFile } from "../../changed-files/types";
+import { useFocusReleaseRef } from "../../files-reading/useFocusReleaseRef";
 import type { TreePrefixStyle, TreeRowStyle } from "../types";
 import { measurePrefixFloor } from "../utils";
 import treeStyles from "../FileTree.module.scss";
@@ -15,6 +16,7 @@ export interface TreeFileProps {
   depth: number;
   isCurrent: boolean;
   onPick: (path: string) => void;
+  onReleaseFocus: () => void;
 }
 
 /** A file row that picks the file. */
@@ -25,6 +27,7 @@ export const TreeFile = memo(function TreeFile({
   depth,
   isCurrent,
   onPick,
+  onReleaseFocus,
 }: TreeFileProps) {
   const folded = formatDisplayPath(prefix);
   const name = formatDisplayPath(file.name);
@@ -33,12 +36,13 @@ export const TreeFile = memo(function TreeFile({
     "--prefix-floor": measurePrefixFloor(folded),
   };
   const ariaCurrent = isCurrent ? "true" : undefined;
+  const releaseRef = useFocusReleaseRef<HTMLLIElement>(onReleaseFocus);
   const handlePick = () => {
     onPick(file.path);
   };
 
   return (
-    <li>
+    <li ref={releaseRef}>
       {/* oxlint-disable-next-line house/no-raw-button -- a dense 28px one-line tree row indented by depth; RowButton's full shape is a 44px bordered card that wraps and its slim shape carries an edge bar */}
       <button
         aria-current={ariaCurrent}

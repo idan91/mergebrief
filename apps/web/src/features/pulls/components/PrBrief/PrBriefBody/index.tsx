@@ -182,6 +182,10 @@ function PrBriefBodyState({
     case "waiting":
       return (
         <WaitCard
+          // Per pull request: the files kept on screen across a pushed head,
+          // and the reader's filter and open folders, never follow the page
+          // to another pull request.
+          key={`${repoId}/${String(prNumber)}`}
           parts={state.parts}
           phase={state.phase}
           prNumber={prNumber}

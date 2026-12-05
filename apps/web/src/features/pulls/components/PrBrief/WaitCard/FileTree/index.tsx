@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import clsx from "clsx";
 
 import type { FileTreeNode } from "../changed-files/types";
 import { TreeBranch } from "./TreeBranch";
@@ -13,6 +14,10 @@ export interface FileTreeProps {
   closedFolders: ReadonlySet<string>;
   onToggleFolder: (path: string) => void;
   onPickFile: (path: string) => void;
+  /** Told when a later diff takes a row off the page while it holds focus. */
+  onReleaseFocus: () => void;
+  /** Sizes and insets the tree's scroller in its host. */
+  className?: string | undefined;
 }
 
 const CURRENT_ROW = '[aria-current="true"]';
@@ -28,6 +33,8 @@ export function FileTree({
   closedFolders,
   onToggleFolder,
   onPickFile,
+  onReleaseFocus,
+  className,
 }: FileTreeProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
 
@@ -47,7 +54,7 @@ export function FileTree({
 
   return (
     <div
-      className={styles["scroller"]}
+      className={clsx(styles["scroller"], className)}
       data-testid="file-tree"
       ref={scrollerRef}
     >
@@ -57,6 +64,7 @@ export function FileTree({
         depth={0}
         nodes={nodes}
         onPickFile={onPickFile}
+        onReleaseFocus={onReleaseFocus}
         onToggleFolder={onToggleFolder}
       />
     </div>

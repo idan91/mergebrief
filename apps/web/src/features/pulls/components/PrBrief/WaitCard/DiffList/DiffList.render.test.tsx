@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeDiff } from "../changed-files/test-utils";
 import type { FileDiffProps } from "./FileRow/FileDiff";
-import { DiffList } from ".";
+import { SpanDiffList } from "./test-utils";
 
 const { rendersByPath } = vi.hoisted(() => ({
   rendersByPath: new Map<string, number>(),
@@ -34,7 +34,7 @@ function renderList(paths: readonly string[]): void {
   );
   render(
     <QueryClientProvider client={client}>
-      <DiffList prNumber={PR_NUMBER} repoId={REPO_ID} span={SPAN} />
+      <SpanDiffList prNumber={PR_NUMBER} repoId={REPO_ID} span={SPAN} />
     </QueryClientProvider>,
   );
 }

@@ -1,0 +1,40 @@
+@use "mixins";
+
+@layer components {
+  .icon {
+    flex: none;
+    color: var(--color-text-2);
+  }
+
+  .input {
+    flex: 1;
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    outline: 0;
+
+    @include mixins.touch-field-text;
+
+    &::placeholder {
+      color: var(--color-text-3);
+      opacity: 1;
+    }
+
+    &::-webkit-search-cancel-button {
+      appearance: none;
+    }
+  }
+
+  .hint {
+    display: inline-flex;
+    flex: none;
+    padding-inline-end: var(--space-2);
+
+    @media (pointer: coarse) {
+      display: none;
+    }
+  }
+}

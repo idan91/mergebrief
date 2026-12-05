@@ -2,10 +2,7 @@ import { InboxQueryBounds } from "contract";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Icon } from "@web/components/Icon";
-import { IconNames, IconSizes } from "@web/components/Icon/types";
-import { IconButton } from "@web/components/IconButton";
-import { Kbd, KbdSizes } from "@web/components/Kbd";
+import { SearchInput } from "@web/components/SearchInput";
 import type { SearchTextOverride } from "../../../types";
 import { FilterStates, type FilterState } from "../types";
 import { SEARCH_FOCUS_KEY } from "./consts";
@@ -52,37 +49,20 @@ export function SearchField({
 
   return (
     <search className={styles["field"]} data-state={state}>
-      <Icon
-        className={styles["icon"]}
-        name={IconNames.MAGNIFYING_GLASS}
-        size={IconSizes.SM}
-      />
-      <input
-        aria-keyshortcuts={SEARCH_FOCUS_KEY}
-        aria-label={t("home.search.ariaLabel")}
-        autoComplete="off"
-        className={styles["input"]}
-        enterKeyHint="search"
+      <SearchInput
+        clearLabel={t("home.search.clear")}
+        focusKey={SEARCH_FOCUS_KEY}
+        inputRef={facade.inputRef}
+        label={t("home.search.ariaLabel")}
         maxLength={InboxQueryBounds.MAX_SEARCH_TEXT_LENGTH}
         placeholder={t("home.search.placeholder")}
-        ref={facade.inputRef}
-        spellCheck={false}
-        type="search"
         value={facade.text}
         onChange={facade.change}
+        onClear={facade.clear}
         onCompositionEnd={facade.endComposing}
         onCompositionStart={facade.startComposing}
         onKeyDown={facade.pressKey}
       />
-      {facade.text === "" ? (
-        <span aria-hidden="true" className={styles["hint"]}>
-          <Kbd size={KbdSizes.SM}>{SEARCH_FOCUS_KEY}</Kbd>
-        </span>
-      ) : (
-        <IconButton label={t("home.search.clear")} onClick={facade.clear}>
-          <Icon name={IconNames.X} size={IconSizes.SM} />
-        </IconButton>
-      )}
       <span aria-live="polite" className="sr-only" role="status">
         {announcement}
       </span>

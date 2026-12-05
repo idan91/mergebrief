@@ -5,14 +5,17 @@ import { formatDisplayPath } from "brief-core/hidden-chars";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { FileStatusBadge } from "@web/features/brief";
+import { useMergedRef } from "@web/hooks/useMergedRef";
 import type { ChangedFile } from "../../changed-files/types";
-import { COLOUR_MARGIN_PX, INSTANT_TO_START } from "../consts";
-import { formatFolderLabel } from "../utils";
+import { INSTANT_TO_START } from "../../files-reading/consts";
+import { useFocusReleaseRef } from "../../files-reading/useFocusReleaseRef";
+import { toFileRowId } from "../../files-reading/utils";
+import { COLOUR_MARGIN_PX } from "../consts";
 import { ChangeBar } from "./ChangeBar";
 import { FileDiff } from "./FileDiff";
 import { LocCounts } from "./LocCounts";
 import { useNearViewport } from "./useNearViewport";
-import { isRowPinned } from "./utils";
+import { formatFolderLabel, isRowPinned } from "./utils";
 import styles from "./FileRow.module.scss";
 
 export interface FileRowProps {
@@ -23,6 +26,8 @@ export interface FileRowProps {
   /** The most lines one listed file changes: the change bar that fills its track. */
   largestChange: number;
   onToggle: (path: string) => void;
+  /** Told when a later diff takes the file off the page while it holds focus. */
+  onReleaseFocus: () => void;
 }
 
 /**
@@ -37,10 +42,13 @@ export const FileRow = memo(function FileRow({
   open,
   largestChange,
   onToggle,
+  onReleaseFocus,
 }: FileRowProps) {
   const { t } = useTranslation();
   const diffId = useId();
   const { targetRef, near } = useNearViewport<HTMLLIElement>(COLOUR_MARGIN_PX);
+  const releaseRef = useFocusReleaseRef<HTMLLIElement>(onReleaseFocus);
+  const fileRef = useMergedRef(targetRef, releaseRef);
   const folderLabel = formatDisplayPath(formatFolderLabel(file.folder, root));
   const name = formatDisplayPath(file.name);
   const hasLines = file.rows.length > 0;
@@ -65,7 +73,8 @@ export const FileRow = memo(function FileRow({
       className={styles["file"]}
       data-state={open ? "open" : "closed"}
       data-testid="diff-file"
-      ref={targetRef}
+      id={toFileRowId(file.path)}
+      ref={fileRef}
     >
       {/* oxlint-disable-next-line house/no-raw-button -- a one-height grid row that pins while its diff scrolls; RowButton's card and item shapes wrap and round */}
       <button

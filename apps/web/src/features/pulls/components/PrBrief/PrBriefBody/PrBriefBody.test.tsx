@@ -10,6 +10,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { WaitReasons } from "contract";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -25,10 +26,12 @@ import { apiFetch } from "../../../../../data/apiFetch";
 import { answerApiFetch, stubQueryClient } from "../../../test-utils";
 import type { BriefAddressPort } from "@web/features/brief";
 import { appI18n, I18nProvider } from "../../../../../i18n/I18nProvider";
+import { buildPrDiffQueryOptions } from "../../../queries";
 import { deriveBriefRouteState } from "../../../utils/briefRouteState";
 import type { DbTimelineSelection } from "../../../utils/dbTimeline";
 import type { Mutable } from "types/utils";
 import type { GenerationSummary, PrSummary } from "../../../types";
+import { makeDiff } from "../WaitCard/changed-files/test-utils";
 import { PrBriefBody, stateAnnouncement } from ".";
 
 const SLOT_LINE =
@@ -115,8 +118,8 @@ function makeBodyFor(
           meta={meta}
           address={IGNORED_ADDRESS}
           onConversationFilterChange={ignoreNavigation}
-          prNumber={7}
-          repoId="424242"
+          prNumber={meta.prNumber}
+          repoId={meta.repoId}
           searchParams={{}}
           state={deriveBriefRouteState(meta, undefined)}
           timeline={timeline}
@@ -335,6 +338,63 @@ describe("PrBriefBody every-push outcome", () => {
       );
     });
     expect(screen.queryByTestId("brief-held-card")).toBeNull();
+  });
+});
+
+/** A running generation whose span is known, so the wait page reads its diff. */
+function makeWaitingMeta(prNumber: number): PrSummary {
+  return {
+    ...makeMeta({ status: "running", phase: "generating" }),
+    prNumber,
+    baseSha: "base-1",
+  };
+}
+
+/** A client that holds one pull request's diff; any other read stays in flight. */
+function stubClientHolding(meta: PrSummary, diff: string): QueryClient {
+  vi.mocked(apiFetch).mockReturnValue(new Promise<Response>(() => {}));
+  const client = stubQueryClient();
+  const { queryKey } = buildPrDiffQueryOptions(
+    meta.repoId,
+    meta.prNumber,
+    meta.baseSha ?? "",
+    meta.headSha ?? "",
+  );
+  client.setQueryData(queryKey, diff);
+  return client;
+}
+
+describe("PrBriefBody between two waiting pull requests", () => {
+  const FIRST = makeWaitingMeta(7);
+  const SECOND = makeWaitingMeta(8);
+  const RAIL = { name: "Changed files" };
+
+  function getRailFilter(): HTMLInputElement {
+    const rail = screen.getByRole("navigation", RAIL);
+    return within(rail).getByRole("searchbox", { name: "Filter files" });
+  }
+
+  it("lists no file of the pull request the page just left", () => {
+    const client = stubClientHolding(FIRST, makeDiff(["src/first.ts"]));
+    const view = render(makeBodyFor(FIRST, undefined, client));
+    expect(screen.getByRole("navigation", RAIL)).toBeTruthy();
+
+    view.rerender(makeBodyFor(SECOND, undefined, client));
+
+    expect(screen.queryByRole("navigation", RAIL)).toBeNull();
+    expect(screen.queryByText("src/first.ts")).toBeNull();
+  });
+
+  it("starts the next pull request with an empty file filter", () => {
+    const client = stubClientHolding(FIRST, makeDiff(["src/first.ts"]));
+    const view = render(makeBodyFor(FIRST, undefined, client));
+    fireEvent.change(getRailFilter(), { target: { value: "first" } });
+    expect(getRailFilter().value).toBe("first");
+
+    view.rerender(makeBodyFor(SECOND, undefined, client));
+    view.rerender(makeBodyFor(FIRST, undefined, client));
+
+    expect(getRailFilter().value).toBe("");
   });
 });
 

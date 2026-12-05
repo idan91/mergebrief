@@ -433,6 +433,9 @@
     --wait-inset: clamp(var(--space-5), 3vw, #{functions.to-rem(28px)});
     --wait-bar-h: #{functions.to-rem(52px)};
     --wait-measure: #{functions.to-rem(760px)};
+    --wait-lead-h: #{functions.to-rem(32px)};
+    --wait-rail-w: #{functions.to-rem(320px)};
+    --wait-file-row-h: #{functions.to-rem(40px)};
 
     // Air between an under-stack target and the pinned stack, and where a
     // chunk head rests; the scroll engine reads both as numbers.

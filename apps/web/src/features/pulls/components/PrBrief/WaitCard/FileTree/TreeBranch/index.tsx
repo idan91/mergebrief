@@ -14,6 +14,7 @@ export interface TreeBranchProps {
   closedFolders: ReadonlySet<string>;
   onToggleFolder: (path: string) => void;
   onPickFile: (path: string) => void;
+  onReleaseFocus: () => void;
 }
 
 /** One level of the tree: its folders and files, each open folder holding the next level. */
@@ -24,6 +25,7 @@ export function TreeBranch({
   closedFolders,
   onToggleFolder,
   onPickFile,
+  onReleaseFocus,
 }: TreeBranchProps) {
   const childDepth = depth + 1;
 
@@ -39,6 +41,7 @@ export function TreeBranch({
               isCurrent={isCurrent}
               key={`file:${node.file.path}`}
               onPick={onPickFile}
+              onReleaseFocus={onReleaseFocus}
               prefix={node.prefix}
             />
           );
@@ -50,6 +53,7 @@ export function TreeBranch({
             depth={depth}
             folder={node}
             key={`folder:${node.path}`}
+            onReleaseFocus={onReleaseFocus}
             onToggle={onToggleFolder}
             open={open}
           >
@@ -60,6 +64,7 @@ export function TreeBranch({
                 depth={childDepth}
                 nodes={node.children}
                 onPickFile={onPickFile}
+                onReleaseFocus={onReleaseFocus}
                 onToggleFolder={onToggleFolder}
               />
             ) : null}

@@ -1,4 +1,5 @@
 @use "functions";
+@use "mixins";
 
 @layer components {
   .toolbar {
@@ -8,6 +9,15 @@
     align-items: center;
     min-block-size: functions.to-rem(40px);
     padding-block-end: var(--space-3);
+  }
+
+  .filter {
+    display: none;
+
+    @include mixins.for-phone {
+      display: block;
+      flex: 1 0 100%;
+    }
   }
 
   .facts {

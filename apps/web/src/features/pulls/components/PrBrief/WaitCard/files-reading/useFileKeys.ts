@@ -1,0 +1,70 @@
+import { useEffect, type RefObject } from "react";
+
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
+import { isInsideMenuOrDialog } from "@web/utils/overlay-target";
+import { isSuppressedSingleKey } from "@web/utils/single-key-shortcuts";
+import { isTypingTarget } from "@web/utils/typingTarget";
+import type { ChangedFile } from "../changed-files/types";
+import { FILTER_FOCUS_KEY, NEXT_FILE_KEY, PREVIOUS_FILE_KEY } from "./consts";
+import { focusFirstShown, stepFile } from "./utils";
+
+export interface FileKeysInput {
+  /** The shown files, in the order the keys step through them. */
+  files: readonly ChangedFile[];
+  current: string | undefined;
+  onShowFile: (path: string) => void;
+  /** Every filter field the page holds; the one on screen takes the focus key. */
+  filterRefs: readonly RefObject<HTMLInputElement | null>[];
+}
+
+const STEP_BY_KEY: Readonly<Record<string, number>> = {
+  [NEXT_FILE_KEY]: 1,
+  [PREVIOUS_FILE_KEY]: -1,
+};
+
+function isPageKey(event: KeyboardEvent): boolean {
+  if (event.metaKey || event.ctrlKey || event.altKey) {
+    return false;
+  }
+  if (isTypingTarget(event.target) || isInsideMenuOrDialog(event.target)) {
+    return false;
+  }
+  return !isSuppressedSingleKey(event);
+}
+
+/**
+ * The page's keys while files are listed: one focuses the filter, two step to
+ * the next and the previous shown file. A key typed into a field, pressed
+ * with a modifier, inside a menu or dialog, or with single-key shortcuts off
+ * is left alone.
+ */
+export function useFileKeys(input: FileKeysInput): void {
+  const inputRef = useCommittedRef(input);
+
+  useEffect(() => {
+    function pressKey(event: KeyboardEvent): void {
+      if (!isPageKey(event)) {
+        return;
+      }
+      const { files, current, onShowFile, filterRefs } = inputRef.current;
+      if (event.key === FILTER_FOCUS_KEY) {
+        // With no field on the page the key is the browser's, its quick find included.
+        if (focusFirstShown(filterRefs.map((fieldRef) => fieldRef.current))) {
+          event.preventDefault();
+        }
+        return;
+      }
+      const step = Object.hasOwn(STEP_BY_KEY, event.key)
+        ? STEP_BY_KEY[event.key]
+        : undefined;
+      const target =
+        step === undefined ? undefined : stepFile(files, current, step);
+      if (target !== undefined) {
+        event.preventDefault();
+        onShowFile(target);
+      }
+    }
+    window.addEventListener("keydown", pressKey);
+    return () => window.removeEventListener("keydown", pressKey);
+  }, [inputRef]);
+}
