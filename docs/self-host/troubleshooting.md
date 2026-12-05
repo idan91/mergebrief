@@ -248,7 +248,17 @@ A user who cancels on GitHub's consent page lands on Home with no message; the a
 | `token.refresh.fail` without `kind`: `api token died during refresh` | An API token expired or was revoked while its request was refreshing. | Nothing; the caller needs a live token. |
 | `token.refresh.unavailable` | GitHub did not answer the rotation within 10 seconds or answered with an outage, or another request held the same rotation for over 2 seconds. Sessions and tokens are kept and the request answers 502. | Try again. If it repeats, check GitHub's status and the host's route to `github.com`. |
 
-A user's GitHub token expires after eight hours, and the api rotates it with the stored refresh token on the first request that needs GitHub after that. A `token.refresh.unavailable` with `refreshTokenPossiblyConsumed: true` can be followed by a `token.refresh.fail` without `kind` for the same user: GitHub rotated before the answer was lost, so that user signs in again.
+A user's GitHub token expires after eight hours, and the api rotates it with the stored refresh token on the first request that needs GitHub after that.
+
+GitHub accepts each refresh token once. If GitHub rotates but the api never stores the new pair, the grant keeps the spent token, and the reviewer's next rotation ends in the `grant retired` line above. To find out why, look for an earlier line with the same `reviewerId`:
+
+| Earlier line | What happened |
+| --- | --- |
+| `token.refresh.unavailable` with `refreshTokenPossiblyConsumed: true`, on a request that answered 502 | GitHub may have rotated before the call ran past 10 seconds, failed on the network, or got a 5xx. |
+| `unhandled route error` with a database error in `err`, on a request that answered 500 | GitHub rotated, but the api could not write the new pair to the database. |
+| None, and `docker compose logs api` shows `api listening` without `api shutting down` before it | The api process died between GitHub's rotation and the database write, so nothing was saved or logged. |
+
+No earlier line can also mean the refresh token expired or was revoked. In every case the instance needs no fix. The reviewer signs in again and creates new API tokens in `/settings`.
 
 ## Webhook deliveries answer 401
 
