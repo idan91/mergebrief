@@ -909,10 +909,6 @@ export function resolveChunkView(
   return drawsSplit ? DiffViews.SPLIT : DiffViews.UNIFIED;
 }
 
-/**
- * A group's Dominant Category as the reader sees it: their Reclassification
- * when the session holds one, else the model's. A remainder has none.
- */
 export function resolveDominantCategory(
   dominants: Readonly<Record<string, ChangeGroupCategory>>,
   group: GroupView,
