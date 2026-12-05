@@ -8,7 +8,7 @@ none of them appear in `--help`.
 - Exit 0 means stdout is documented JSON, the raw unified diff for `diff`,
   or empty for a write whose success carries no body
   (`draft update|reanchor|delete`, `reclassify`, `chunk-read`, `ready`,
-  `auth use|owners`). Any other exit means stdout is empty and stderr
+  `generate <n>`, `auth use|owners`). Any other exit means stdout is empty and stderr
   carries one line. One exception: a local stdout write failure (EIO,
   ENOSPC) exits 1 and may leave a partial write.
 - `auth profiles` prints
@@ -82,7 +82,7 @@ the user instead of retrying. `capabilities --require` cannot see this
 gate, or the token's scope: it checks that an operation exists on both
 sides, not what the credential may do. `submit`, `reply`,
 `thread resolve|unresolve`, `ready` and `draft attach` write to GitHub and
-need a token created with external-write scope.
+need a token created with external-write scope, and so does `generate <n>`.
 
 ## The intent check
 

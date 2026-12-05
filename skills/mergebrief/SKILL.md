@@ -90,6 +90,9 @@ Never suggest a bare `auth login`: it writes over the default profile.
    command names this span with `--base`/`--head`. When `headBriefStored` is
    false, read `generation.status` in the same JSON:
    - `pending` or `running`: poll `mergebrief pr <n>` with backoff.
+   - `superseded`: a newer push replaced the one being briefed. Poll
+     `mergebrief pr <n>` with backoff. When `state` is `closed` or `merged`,
+     report it and stop.
    - `awaiting-trigger`: a collaborator must click Generate in MergeBrief.
      Tell the user and stop.
    - `held`: trigger conditions keep the head from generating;

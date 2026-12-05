@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { LastReviewUnavailableReasons } from "contract";
+import { LastReviewUnavailableReasons, ProductOperations } from "contract";
+import { AccessLevels, GenerationStatuses } from "types";
 import { cliCommandPaths } from "../scripts/command-paths";
+import { ExitCodes } from "../src/exit";
 import operationsMap from "../product-operations.map.json";
 import { runCliOffline } from "./harness/offline";
 
@@ -107,14 +109,70 @@ function collectInvocationFlags(
   return flags;
 }
 
-/** One `## ` section of the skill, heading to the next heading. */
-function readSkillSection(heading: string): string {
-  const start = skillText.indexOf(`## ${heading}\n`);
+/** One `## ` section of a skill file, heading to the next heading. */
+function readSection(text: string, heading: string): string {
+  const start = text.indexOf(`## ${heading}\n`);
   if (start === -1) {
     throw new Error(`the skill has no "${heading}" section`);
   }
-  const next = skillText.indexOf("\n## ", start + 1);
-  return skillText.slice(start, next === -1 ? undefined : next);
+  const next = text.indexOf("\n## ", start + 1);
+  return text.slice(start, next === -1 ? undefined : next);
+}
+
+/** `a b|c <n>` names the command paths `a b` and `a c`; placeholders drop. */
+function expandCommandSpan(span: string): readonly string[] {
+  let paths = [""];
+  for (const word of span.split(/\s+/)) {
+    if (word.startsWith("<") || word.startsWith("-")) {
+      continue;
+    }
+    const alternatives = word.split("|");
+    paths = paths.flatMap((path) =>
+      alternatives.map((alternative) => `${path} ${alternative}`.trim()),
+    );
+  }
+  return paths;
+}
+
+/** The registered command paths a passage names in backticks. */
+function collectNamedCommands(passage: string): readonly string[] {
+  const registered = cliCommandPaths();
+  const named = new Set<string>();
+  for (const match of passage.matchAll(/`([^`]+)`/g)) {
+    for (const path of expandCommandSpan(match[1] ?? "")) {
+      if (registered.has(path)) {
+        named.add(path);
+      }
+    }
+  }
+  return [...named].toSorted();
+}
+
+/** The commands whose mapped operation is an external-write row. */
+function deriveExternalWriteCommands(): readonly string[] {
+  const entries = new Map<string, object>(Object.entries(operationsMap));
+  const commands = new Set<string>();
+  for (const [id, row] of Object.entries(ProductOperations)) {
+    const entry = entries.get(id);
+    const external = row.classification === AccessLevels.EXTERNAL_WRITE;
+    if (!external || entry === undefined || !("command" in entry)) {
+      continue;
+    }
+    const command = String(entry.command).replace(/^mergebrief /, "");
+    for (const path of expandCommandSpan(command)) {
+      commands.add(path);
+    }
+  }
+  return [...commands].toSorted();
+}
+
+/** The contract's sentence naming what needs an external-write token. */
+function readExternalWriteSentence(): string {
+  const section = readSection(contractText, "Human-only operations");
+  const sentences = section.replace(/\s+/g, " ").split(/(?<=\.) /);
+  return (
+    sentences.find((sentence) => sentence.includes("external-write")) ?? ""
+  );
 }
 
 describe("skill drift", () => {
@@ -164,11 +222,11 @@ describe("skill drift", () => {
 
   it("the loop, the judgment and the handoff each cover the Product diff", () => {
     // Whitespace collapsed, so a re-wrapped sentence still reads as one.
-    const loop = readSkillSection("The loop").replace(/\s+/g, " ");
+    const loop = readSection(skillText, "The loop").replace(/\s+/g, " ");
     expect(loop).toContain("`productDiff`");
     expect(loop).toContain("Check it on every review");
-    expect(readSkillSection("Judgment")).toContain("Product diff");
-    expect(readSkillSection("Handoff")).toContain("Product diff");
+    expect(readSection(skillText, "Judgment")).toContain("Product diff");
+    expect(readSection(skillText, "Handoff")).toContain("Product diff");
   });
 
   it("the delta union names every reason the CLI emits, each with a move", () => {
@@ -192,5 +250,33 @@ describe("skill drift", () => {
         `invocation "mergebrief ${invocation}"`,
       ).toBe(true);
     }
+  });
+
+  it("both docs list exactly the commands an external-write row backs", () => {
+    const derived = deriveExternalWriteCommands();
+    expect(derived.length).toBeGreaterThan(0);
+
+    const authority = readSection(skillText, "Authority");
+    expect(collectNamedCommands(authority)).toEqual(derived);
+    expect(collectNamedCommands(readExternalWriteSentence())).toEqual(derived);
+  });
+
+  it("step 3 gives a move for every generation status but succeeded", () => {
+    const preflight = readSection(skillText, "Preflight");
+    const step = preflight.slice(preflight.indexOf("\n3. "));
+
+    const unnamed = Object.values(GenerationStatuses)
+      .filter((status) => status !== GenerationStatuses.SUCCEEDED)
+      .filter((status) => !step.includes(`\`${status}\``));
+    expect(unnamed).toEqual([]);
+  });
+
+  it("the exit table lists exactly the CLI's exit codes", () => {
+    const table = readSection(contractText, "Exit table");
+    const codes = [...table.matchAll(/^\| (\d+) /gm)].map((match) =>
+      Number(match[1]),
+    );
+
+    expect(codes).toEqual(Object.values(ExitCodes));
   });
 });
