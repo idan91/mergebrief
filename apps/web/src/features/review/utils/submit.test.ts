@@ -460,7 +460,7 @@ describe("describeFoldedComments", () => {
     expect(copy.announcement).toContain("1 of 2");
   });
 
-  it.each([1, 2])("never reads %i of %i on a full fold", (count) => {
+  it.each([1, 2])("never reads a full fold of %i as N of N", (count) => {
     const copy = describeFoldedComments(t, count, count);
     const fullFold = `${count} of ${count}`;
     expect(copy.note).not.toContain(fullFold);
