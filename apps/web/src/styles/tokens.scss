@@ -427,7 +427,15 @@
     --banner-stack-h: calc(
       var(--focus-indicator-h, 0px) + var(--reanchor-banner-h, 0px)
     );
-    --sidebar-w-collapsed: 3rem;
+
+    // One row of Brief chrome: the stuck reading toolbar and the Sidebar's
+    // head beside it share this height, so their bottom lines meet.
+    --chrome-row-h: #{functions.to-rem(42px)};
+
+    // A tab's block padding. A list of a fixed height narrows it, so its
+    // tabs fill the row instead of sizing it.
+    --tab-pad-block: var(--space-4) var(--space-3-5);
+    --sidebar-w-collapsed: 3.5rem;
     --sidebar-w-expanded: 26.5rem;
     --sidebar-bar-h: calc(3.25rem + env(safe-area-inset-bottom));
     --wait-inset: clamp(var(--space-5), 3vw, #{functions.to-rem(28px)});

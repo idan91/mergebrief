@@ -376,7 +376,7 @@ describe("warnings-chip trigger", () => {
 });
 
 describe("BriefDetailsPanel sections for a full brief", () => {
-  it("Artifact: kind, short SHAs with copy, count and the LOC caveat", () => {
+  it("Artifact: kind, short SHAs with copy, count and line counts", () => {
     renderPanel();
     fireEvent.click(infoTrigger());
     const artifact = document.querySelector(
@@ -400,8 +400,6 @@ describe("BriefDetailsPanel sections for a full brief", () => {
     expect(text).toContain("Core lines");
     expect(text).toContain("+104");
     expect(text).toContain("−41");
-    expect(text).toContain("Counts are derived from the diff.");
-    expect(text).toContain("reported as unattributed");
   });
 
   it("Generation: provider, model and effort, never the warnings", () => {

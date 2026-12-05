@@ -238,10 +238,6 @@ function ArtifactSection({
           <LocSign sign={LocSigns.DEL} count={totalCoreDeleted} />
         </dd>
       </dl>
-      <p className={styles["caveat"]}>
-        <b>{t("brief.details.countsCaveatLead")}</b>{" "}
-        {t("brief.details.countsCaveatBody")}
-      </p>
     </section>
   );
 }

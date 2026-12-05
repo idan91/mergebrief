@@ -406,13 +406,13 @@ describe("resolveChunkCardMetrics", () => {
 
   it("pins the phone chrome the two-line head reserves", () => {
     expect(PHONE_CARD_METRICS).toEqual({
-      overheadPx: 104,
-      collapsedPx: 64,
+      overheadPx: 112,
+      collapsedPx: 72,
       narrativeOverheadPx: 159,
     });
   });
 
-  it("prices the phone's 56px two-line head over the desktop head", () => {
+  it("prices the phone's 64px two-line head over the desktop head", () => {
     const counts = makeCounts();
     const phone = {
       counts,

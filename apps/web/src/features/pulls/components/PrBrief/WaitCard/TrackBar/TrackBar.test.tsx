@@ -11,6 +11,9 @@ function makeTrackBar(overrides: Partial<TrackBarProps> = {}) {
     <I18nProvider>
       <TrackBar
         barRef={createRef<HTMLDivElement>()}
+        heading="Generating the brief…"
+        prRef={overrides.prRef}
+        prTitle={overrides.prTitle}
         parts={overrides.parts}
         phase="generating"
         startedAt={undefined}
@@ -30,6 +33,28 @@ describe("TrackBar", () => {
       "Part 23 of 57 done.",
     );
     expect(copy.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("copies the status head into the bar, out of the reading order", () => {
+    render(makeTrackBar({ prTitle: "Fix the rail", prRef: "acme/widgets #7" }));
+
+    const bar = within(screen.getByTestId("wait-track-bar"));
+    const copy = bar
+      .getByText("Generating the brief…")
+      .closest("[aria-hidden]");
+    expect(copy?.textContent).toBe(
+      "Generating the brief…Fix the railacme/widgets #7",
+    );
+  });
+
+  it("copies the status alone for a pull request it cannot name", () => {
+    render(makeTrackBar());
+
+    const bar = within(screen.getByTestId("wait-track-bar"));
+    const copy = bar
+      .getByText("Generating the brief…")
+      .closest("[aria-hidden]");
+    expect(copy?.textContent).toBe("Generating the brief…");
   });
 
   it("copies nothing into the bar before the parts are planned", () => {

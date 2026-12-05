@@ -14,6 +14,7 @@ import {
   DEFAULT_REM_PX,
   DIFF_ROW_HEIGHT_PX,
   LANDSCAPE_HEAD_SHORTFALL_PX,
+  PHONE_HEAD_EXTRA_PX,
   MAIN_GUTTER_PX,
   NARROW_CARD_EDGE_PX,
   NARROW_MAIN_GUTTER_PX,
@@ -345,6 +346,28 @@ describe("sideways head stylesheet length", () => {
 
     expect(desktopPx - sidewaysPx).toBe(LANDSCAPE_HEAD_SHORTFALL_PX);
     expect(readValue(sideways, "min-block-size")).toBe("0");
+  });
+
+  it("stands the phone head its extra over the desktop head", () => {
+    const desktopChunk = findRule(
+      chunkCardRules,
+      ".chunk",
+      "--chunk-head-h",
+      isOutsideMedia,
+    );
+    const phoneChunk = findPhoneRule(
+      chunkCardRules,
+      ".chunk",
+      "--chunk-head-h",
+    );
+    const desktopPx = readLengthPx(
+      desktopChunk,
+      "--chunk-head-h",
+      desktopTokens,
+    );
+    const phonePx = readLengthPx(phoneChunk, "--chunk-head-h", phoneTokens);
+
+    expect(phonePx - desktopPx).toBe(PHONE_HEAD_EXTRA_PX);
   });
 });
 

@@ -265,7 +265,7 @@
 
   @include mixins.for-breakpoint("mobile", max) {
     .chunk {
-      --chunk-head-h: #{functions.to-rem(56px)};
+      --chunk-head-h: #{functions.to-rem(64px)};
     }
 
     .head {
@@ -273,18 +273,18 @@
       --twist-lane: #{functions.to-rem(22px)};
 
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto functions.to-rem(44px);
+      grid-template-columns: minmax(0, 1fr) functions.to-rem(44px);
       grid-template-rows: 1fr 1fr;
       align-items: stretch;
       block-size: var(--chunk-head-h);
-      gap: 0 var(--space-3);
+      gap: 0;
       padding: 0;
       padding-inline-start: var(--space-4);
     }
 
     .heading {
       grid-row: 1;
-      grid-column: 1 / 3;
+      grid-column: 1;
     }
 
     .toggle {
@@ -305,26 +305,34 @@
     }
 
     .loc {
-      font-size: var(--font-size-1);
       grid-row: 2;
-      grid-column: 1;
+      grid-column: 1 / -1;
+      justify-self: start;
       padding-inline-start: var(--twist-lane);
     }
 
+    // Clipped to its row: the Viewed box's 44px touch area would otherwise
+    // reach up over the menu and take taps on its lower edge.
     .reviewToggle {
       grid-row: 2;
-      grid-column: 2;
-      padding-inline-end: var(--space-2);
+      grid-column: 1 / -1;
+      align-items: center;
+      justify-self: end;
+      padding-inline-end: var(--space-4);
+      overflow-y: clip;
     }
 
-    // Nested under .head to outrank IconButton's own size rule: a 44px by
-    // 56px target, not the shared 24px glyph box.
+    // Nested under .head to outrank IconButton's own size rule: a 44px wide
+    // target the height of its row, not the shared 24px glyph box. The glyph
+    // sits at the end, its dots ending where the Viewed label does.
     .head .actions {
       display: grid;
-      grid-row: 1 / 3;
-      grid-column: 3;
+      grid-row: 1;
+      grid-column: 2;
+      justify-items: end;
       inline-size: 100%;
       block-size: 100%;
+      padding-inline-end: var(--space-3-5);
       border-radius: 0;
 
       // The head's own corner, frame by frame while it eases square.
@@ -380,16 +388,21 @@
       padding-inline-start: 0;
     }
 
+    // The portrait rules above also match a landscape phone this narrow:
+    // one row here, so nothing sits above the Viewed box to clip it for.
     .reviewToggle {
       flex: none;
       padding-inline-end: var(--space-2);
+      overflow-y: visible;
     }
 
     .head .actions {
       display: grid;
       flex: none;
+      justify-items: center;
       inline-size: functions.to-rem(44px);
       block-size: 100%;
+      padding-inline-end: 0;
       border-radius: 0;
 
       // The head's own corner, frame by frame while it eases square.

@@ -6,7 +6,6 @@ import type { InboxReviewState } from "types/inbox";
 import { Callout } from "@web/components/Callout";
 import { useCalloutHover } from "@web/components/Callout/useCalloutHover";
 import { Checkbox } from "@web/components/Checkbox";
-import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import type { UnknownValue } from "@web/utils/open-enum/types";
 import styles from "./RowLead.module.scss";
 import { readReviewStateTip } from "./utils";
@@ -73,14 +72,11 @@ export function RowLead({
         onPointerLeave={hover.disarm}
       >
         <Checkbox
+          ariaLabel={t("home.inbox.select.row", { title })}
           checked={selected}
           className={styles["checkbox"]}
           onChange={handleChange}
-        >
-          <ScreenReaderOnly>
-            {t("home.inbox.select.row", { title })}
-          </ScreenReaderOnly>
-        </Checkbox>
+        />
       </span>
       {showsTip ? (
         <Callout anchor={anchor} compact fit onClose={hover.close}>

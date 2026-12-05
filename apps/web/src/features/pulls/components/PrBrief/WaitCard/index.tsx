@@ -110,6 +110,9 @@ export function WaitCard({
         {stalled ? null : (
           <TrackBar
             barRef={barRef}
+            heading={heading}
+            prRef={prRef}
+            prTitle={prTitle}
             parts={parts}
             phase={phase}
             startedAt={startedAt}

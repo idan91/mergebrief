@@ -3,7 +3,7 @@
 
 @layer components {
   .tab {
-    padding-block: var(--space-4) var(--space-3-5);
+    padding-block: var(--tab-pad-block);
     padding-inline: var(--space-2-5);
     border: 0;
     border-block-end: 2px solid transparent;

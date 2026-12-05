@@ -577,8 +577,6 @@
       "span": "Span",
       "changedLines": "Changed lines",
       "coreLines": "Core lines",
-      "countsCaveatLead": "Counts are derived from the diff.",
-      "countsCaveatBody": "Chunk counts come from the model's attributed line ranges intersected with the diff's changed lines; lines outside every chunk are reported as unattributed.",
       "generationHeading": "Generation",
       "provider": "Provider",
       "model": "Model",

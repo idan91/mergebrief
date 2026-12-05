@@ -162,6 +162,14 @@ describe("RowLead", () => {
     expect(props.onSelect).toHaveBeenCalledWith(true, true);
   });
 
+  it("draws the box alone, so it centres on the mark's column", () => {
+    renderLead();
+    const label = screen.getByRole("checkbox").closest("label");
+
+    expect(label?.getAttribute("data-variant")).toBe("bare");
+    expect(label?.children.length).toBe(2);
+  });
+
   it("keeps the state out of the checkbox's name and description", () => {
     renderLead();
     const checkbox = screen.getByRole("checkbox", { name: "Select Alpha" });

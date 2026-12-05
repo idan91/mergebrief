@@ -14,6 +14,7 @@ const MOTION = "var(--motion-base) var(--ease-out)";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 const toolbarRules = readRules("./ReadingToolbar.module.scss");
+const sidebarRules = readRules("../Sidebar/Sidebar.module.scss");
 const baseRules = readRules("../../../../../../styles/base.scss");
 const resting = readDeclarations(toolbarRules, ".toolbar");
 const stuck = readDeclarations(toolbarRules, ".toolbar[data-stuck]");
@@ -34,6 +35,15 @@ function readRules(path: string): CompiledRule[] {
 }
 
 describe("ReadingToolbar stylesheet", () => {
+  it("shares one row height with the Sidebar's head", () => {
+    const tabList = readDeclarations(sidebarRules, ".tabList");
+    const railHead = readDeclarations(sidebarRules, ".head");
+
+    expect(resting.get("min-block-size")).toBe("var(--chrome-row-h)");
+    expect(tabList.get("block-size")).toBe("calc(var(--chrome-row-h) + 1px)");
+    expect(railHead.get("block-size")).toBe("var(--chrome-row-h)");
+  });
+
   it("rests as a rounded panel in the story column", () => {
     expect(resting.get("border-radius")).toBe("var(--radius-lg)");
     expect(resting.get("border")).toBe("1px solid var(--color-line)");
