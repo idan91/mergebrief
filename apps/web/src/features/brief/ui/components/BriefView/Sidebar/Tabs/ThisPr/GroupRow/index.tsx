@@ -12,6 +12,7 @@ import {
   type GroupView,
 } from "../../../../../../../model/utils/view-model";
 import { resolveGroupName } from "../../../../../../../model/utils/resolve-group-name";
+import { useDominantCategory } from "../../../../hooks/useDominantCategory";
 import type { JumpFromSidebar } from "../../../types";
 import { getChunkCountsLabel } from "./utils";
 import styles from "./GroupRow.module.scss";
@@ -36,9 +37,9 @@ export function GroupRow({
 
   const ordinal = group.index + 1;
   const name = resolveGroupName(t, group);
-  const categoryLabel = attributed
-    ? getCategoryLabel(t, group.group.dominantCategory)
-    : undefined;
+  const dominant = useDominantCategory(group);
+  const categoryLabel =
+    dominant === undefined ? undefined : getCategoryLabel(t, dominant);
   const chunkCounts = attributed ? getChunkCountsLabel(t, group) : undefined;
   const filesCount = attributed
     ? undefined

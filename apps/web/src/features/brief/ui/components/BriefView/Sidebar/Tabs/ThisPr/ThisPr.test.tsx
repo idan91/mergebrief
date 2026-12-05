@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import { ChangeGroupCategories } from "types";
 import { briefFixture } from "@web/features/brief/test-utils";
+import {
+  emptySessionPayload,
+  ReviewSessionProvider,
+  type ReviewSessionPayload,
+} from "@web/features/review/session";
 import { appI18n } from "@web/i18n/I18nProvider";
 import { GroupViewKinds } from "../../../../../../model/utils/remainder";
 import {
   buildBriefViewModel,
+  type BriefViewModel,
   type GroupView,
 } from "../../../../../../model/utils/view-model";
 import { ThisPr } from ".";
@@ -20,9 +27,25 @@ if (!first || first.kind !== GroupViewKinds.ATTRIBUTED) {
 }
 const firstName = first.group.title || first.group.summary;
 
+function renderInSession(
+  tab: ReactElement,
+  sessionModel: BriefViewModel = model,
+  session?: ReviewSessionPayload,
+) {
+  return render(
+    <ReviewSessionProvider
+      briefId="fixture-brief"
+      model={sessionModel}
+      session={session}
+    >
+      {tab}
+    </ReviewSessionProvider>,
+  );
+}
+
 describe("ThisPr", () => {
   it("lists every group as a numbered row", () => {
-    render(
+    renderInSession(
       <ThisPr
         activeGroupId={null}
         groups={model.groups}
@@ -47,7 +70,7 @@ describe("ThisPr", () => {
       coreDeleted: 3,
       supportingChunks: [...first.coreChunks],
     };
-    render(
+    renderInSession(
       <ThisPr
         activeGroupId={null}
         groups={[withSupporting]}
@@ -71,7 +94,7 @@ describe("ThisPr", () => {
       added: 12,
       deleted: 8,
     } as GroupView;
-    render(
+    renderInSession(
       <ThisPr
         activeGroupId={null}
         groups={[remainder]}
@@ -94,7 +117,7 @@ describe("ThisPr", () => {
       added: 0,
       deleted: 0,
     } as GroupView;
-    render(
+    renderInSession(
       <ThisPr
         activeGroupId={null}
         groups={[remainder]}
@@ -123,7 +146,7 @@ describe("ThisPr", () => {
         added: 5,
         deleted: 0,
       } as GroupView;
-      render(
+      renderInSession(
         <ThisPr
           activeGroupId={null}
           groups={[remainder]}
@@ -147,12 +170,13 @@ describe("ThisPr", () => {
     const movedBrief = { ...briefFixture, changeGroups: [movedGroup] };
     const movedModel = buildBriefViewModel(movedBrief);
 
-    render(
+    renderInSession(
       <ThisPr
         activeGroupId={null}
         groups={movedModel.groups}
         jumpToGroup={() => {}}
       />,
+      movedModel,
     );
 
     const row = screen.getByRole("button", { name: new RegExp(firstName) });
@@ -160,8 +184,33 @@ describe("ThisPr", () => {
     expect(row.textContent).not.toContain("with-edits");
   });
 
+  it("names a reclassified group by the reader's category", () => {
+    const session = {
+      ...emptySessionPayload(),
+      reclassifications: [
+        {
+          changeGroupId: first.id,
+          category: ChangeGroupCategories.LOGIC_REFACTOR,
+        },
+      ],
+    };
+    renderInSession(
+      <ThisPr
+        activeGroupId={null}
+        groups={model.groups}
+        jumpToGroup={() => {}}
+      />,
+      model,
+      session,
+    );
+
+    const row = screen.getByRole("button", { name: /Logic refactor/ });
+    expect(row.textContent).toContain(firstName);
+    expect(row.textContent).not.toContain("Bug fix");
+  });
+
   it("marks the current row and counts the threads a group carries", () => {
-    render(
+    renderInSession(
       <ThisPr
         activeGroupId={first.id}
         groupThreadCounts={new Map([[first.id, 12]])}
@@ -177,7 +226,7 @@ describe("ThisPr", () => {
   });
 
   it("draws the thread mark only on rows that carry threads", () => {
-    render(
+    renderInSession(
       <ThisPr
         activeGroupId={null}
         groupThreadCounts={new Map([[first.id, 1]])}
@@ -192,7 +241,7 @@ describe("ThisPr", () => {
   });
 
   it("lists no chunk rows when no chunk jump is wired", () => {
-    render(
+    renderInSession(
       <ThisPr
         activeGroupId={null}
         groups={model.groups}
