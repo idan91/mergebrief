@@ -16,6 +16,7 @@ const rules = parseCompiledRules(compileStylesheet(CARD_STYLESHEET));
 const TOP_RADII = ["border-start-start-radius", "border-start-end-radius"];
 const MOTION = "var(--motion-base) var(--ease-out)";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+const PHONE_MEDIA = "(max-width: 880px)";
 
 function readTopRadii(selector: string): (string | undefined)[] {
   const declarations = readDeclarations(rules, selector);
@@ -64,6 +65,22 @@ describe("ChunkCard stylesheet", () => {
     expect(
       menus.map((rule) => rule.declarations.get("border-start-end-radius")),
     ).toEqual(menus.map(() => "inherit"));
+  });
+
+  it("clips the Viewed box's touch area to its own phone row", () => {
+    const viewed = readDeclarations(rules, ".reviewToggle", PHONE_MEDIA);
+
+    expect(viewed.get("overflow-y")).toBe("clip");
+  });
+
+  it("ends both phone rows at one inset", () => {
+    const menu = readDeclarations(rules, ".head .actions", PHONE_MEDIA);
+    const viewed = readDeclarations(rules, ".reviewToggle", PHONE_MEDIA);
+
+    expect(menu.get("justify-items")).toBe("end");
+    expect(menu.get("padding-inline-end")).toBe("var(--space-3-5)");
+    expect(viewed.get("justify-self")).toBe("end");
+    expect(viewed.get("padding-inline-end")).toBe("var(--space-4)");
   });
 
   it("sizes the head and the diff line cover from one head height", () => {
