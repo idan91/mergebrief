@@ -115,6 +115,16 @@
     // A declared local names what it holds. Parameters are out of scope:
     // Hono's `c` and sort comparators are the idiom there.
     "house/no-one-letter-local": "error",
+    // Function declarations over arrow consts at top level.
+    "house/no-top-level-arrow": "error",
+    // Beside another type parameter, each one names what it stands for; a
+    // lone `T` stays legal.
+    "house/descriptive-type-params": "error",
+    // A secret-named value never rides the message text. Leave it out. Only the
+    // `logging` package's logger redacts, under a key in `SECRET_KEYS`
+    // (packages/logging/src/logger.ts, `{ token: operatorToken }`); any other
+    // field name prints verbatim, and `console` redacts nothing.
+    "house/no-secret-in-log-message": "error",
     // Named exports only; the framework-required default exports are carved
     // out per-path in the overrides.
     "import/no-default-export": "error",
@@ -701,6 +711,13 @@
       ],
       "rules": {
         "house/no-one-letter-local": "off"
+      }
+    },
+    {
+      // Generation surface, changed only with an eval run.
+      "files": ["packages/brief-core/src/types.ts"],
+      "rules": {
+        "house/no-top-level-arrow": "off"
       }
     }
   ]

@@ -80,13 +80,16 @@ function parseArgs(argv: string[]): Scale {
 }
 
 /** Deterministic pseudo-variety: stable per index, no RNG. */
-const vary = (index: number, span: number): number => (index * 7919) % span;
+function vary(index: number, span: number): number {
+  return (index * 7919) % span;
+}
 
 /** Context rows on each side of a generated hunk. */
 const PATCH_CONTEXT = 6;
 
-const chunkFile = (group: number, chunk: number): string =>
-  `apps/web/src/perf-fixture/area-${String(group)}/Module${String(chunk)}.ts`;
+function chunkFile(group: number, chunk: number): string {
+  return `apps/web/src/perf-fixture/area-${String(group)}/Module${String(chunk)}.ts`;
+}
 
 interface ChunkSpec {
   id: string;

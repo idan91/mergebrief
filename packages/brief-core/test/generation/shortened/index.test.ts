@@ -17,8 +17,9 @@ import { SecretKinds } from "../../../src/generation/redaction/types";
 import { FAKE_SECRETS } from "../../secret-fixtures";
 import { makeSides, readGitAttributeRules, summarizeTexts } from "./helpers";
 
-const PNPM = (packages: string) =>
-  `lockfileVersion: '9.0'\npackages:\n${packages}`;
+function PNPM(packages: string) {
+  return `lockfileVersion: '9.0'\npackages:\n${packages}`;
+}
 
 function indexOne(diff: string) {
   const [file] = indexDiff(diff);

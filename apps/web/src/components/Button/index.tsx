@@ -70,9 +70,9 @@ type ButtonSharedProps<E extends HTMLElement> = ButtonBaseProps & {
 /** The whole shared surface; presentation attrs + the inert-state click
     guard; declared once; the per-element branches only pick the tag. */
 function buttonAttributes<
-  E extends HTMLElement,
-  P extends ButtonSharedProps<E>,
->(props: P) {
+  HostElement extends HTMLElement,
+  SharedProps extends ButtonSharedProps<HostElement>,
+>(props: SharedProps) {
   const {
     variant = ButtonVariants.SECONDARY,
     size = ButtonSizes.MD,
@@ -84,7 +84,7 @@ function buttonAttributes<
     onClick,
     ...rest
   } = props;
-  const handleClick = (event: MouseEvent<E>) => {
+  const handleClick = (event: MouseEvent<HostElement>) => {
     if (disabled || loading) {
       event.preventDefault();
       return;

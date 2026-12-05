@@ -56,6 +56,7 @@ export interface RuleNode {
   readonly importKind?: string;
   readonly computed?: boolean;
   readonly shorthand?: boolean;
+  readonly operator?: string;
 }
 
 export interface RulePosition {

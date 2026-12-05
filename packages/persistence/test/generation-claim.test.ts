@@ -77,7 +77,7 @@ async function makeClaimWorld(): Promise<ClaimWorld> {
   return { harness, gen, pullRequestId: pr.id, target };
 }
 
-function unwrap<T, E>(result: Result<T, E>): T {
+function unwrap<Value, Failure>(result: Result<Value, Failure>): Value {
   if (!result.ok) {
     throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
   }

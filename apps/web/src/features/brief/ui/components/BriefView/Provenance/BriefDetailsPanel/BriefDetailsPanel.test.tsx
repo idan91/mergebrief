@@ -79,11 +79,18 @@ function renderPanel(
   );
 }
 
-const infoTrigger = () => screen.getByRole("button", { name: "Brief details" });
-const warningsChip = () =>
-  screen.getByRole("button", { name: /generation warning/ });
-const warningsNote = () => document.querySelector("[data-details-warnings]");
-const panelId = () => infoTrigger().getAttribute("aria-controls");
+function infoTrigger() {
+  return screen.getByRole("button", { name: "Brief details" });
+}
+function warningsChip() {
+  return screen.getByRole("button", { name: /generation warning/ });
+}
+function warningsNote() {
+  return document.querySelector("[data-details-warnings]");
+}
+function panelId() {
+  return infoTrigger().getAttribute("aria-controls");
+}
 
 afterEach(() => {
   vi.restoreAllMocks();

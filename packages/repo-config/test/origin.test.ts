@@ -6,11 +6,13 @@ import { describe, expect, it } from "vitest";
 import { FLOOR_ATTRIBUTES, RepoConfigPaths } from "../src/consts";
 import { repoConfigArtifactSchema } from "../src/origin";
 
-const APPLIED = (path: string) => ({
-  path,
-  blobSha: "abc",
-  outcome: "applied",
-});
+function APPLIED(path: string) {
+  return {
+    path,
+    blobSha: "abc",
+    outcome: "applied",
+  };
+}
 const CANONICAL = [
   APPLIED(RepoConfigPaths.INSTRUCTIONS),
   APPLIED(RepoConfigPaths.SETTINGS),

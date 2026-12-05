@@ -15,7 +15,9 @@ import styles from "./InlineThreads.module.scss";
 
 // Inline rows already sit at their chunk: the detail's jump is hidden, so
 // this callback is never reachable from here.
-const noJump = () => undefined;
+function noJump() {
+  return undefined;
+}
 
 export interface InlineThreadsProps {
   rows: readonly DigestRow[];

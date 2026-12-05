@@ -642,8 +642,9 @@ const aboutShape = z.object({
   subscriptionTier: z.string().nullish().catch(undefined),
 });
 
-const hasEvidence = (value: string | null | undefined): boolean =>
-  typeof value === "string" && value.length > 0;
+function hasEvidence(value: string | null | undefined): boolean {
+  return typeof value === "string" && value.length > 0;
+}
 
 const ABOUT_UNVERIFIABLE_WARNING =
   "warning: could not read the account identity from `cursor-agent about --format json` — authentication is unverifiable before the first generation (envelope drift?); update the CLI";

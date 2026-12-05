@@ -127,41 +127,45 @@ describe("RevisionNarrativeSchema", () => {
   });
 });
 
-const chunk = (riskSurface: string[]) => ({
-  id: "c1",
-  changeGroupId: "g1",
-  file: "services/billing/invoice.ts",
-  concern: "implementation",
-  role: "core",
-  loc: { added: 1, deleted: 0 },
-  addedRanges: [{ start: 1, end: 1 }],
-  removedRanges: [],
-  riskSurface,
-});
-const briefGen = (riskSurface: string[]) => ({
-  summary: "s",
-  intentCheck: {
-    ticketUrls: [],
-    ticketTitles: [],
-    specificity: "none",
-    scopeNote: "",
-    items: [],
-    alignment: { read: "", goal: "", response: "" },
-  },
-  changeGroups: [
-    {
-      id: "g1",
-      title: "t",
-      summary: "s",
-      dominantCategory: "new-feature",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
+function chunk(riskSurface: string[]) {
+  return {
+    id: "c1",
+    changeGroupId: "g1",
+    file: "services/billing/invoice.ts",
+    concern: "implementation",
+    role: "core",
+    loc: { added: 1, deleted: 0 },
+    addedRanges: [{ start: 1, end: 1 }],
+    removedRanges: [],
+    riskSurface,
+  };
+}
+function briefGen(riskSurface: string[]) {
+  return {
+    summary: "s",
+    intentCheck: {
+      ticketUrls: [],
+      ticketTitles: [],
+      specificity: "none",
+      scopeNote: "",
+      items: [],
+      alignment: { read: "", goal: "", response: "" },
     },
-  ],
-  chunks: [chunk(riskSurface)],
-  concernView: [{ concern: "implementation", added: 1, deleted: 0 }],
-});
+    changeGroups: [
+      {
+        id: "g1",
+        title: "t",
+        summary: "s",
+        dominantCategory: "new-feature",
+        secondaryCategories: [],
+        uncertain: false,
+        uncertainBetween: [],
+      },
+    ],
+    chunks: [chunk(riskSurface)],
+    concernView: [{ concern: "implementation", added: 1, deleted: 0 }],
+  };
+}
 
 const validIntentCheck = {
   ticketUrls: ["https://tracker.example/T-1"],

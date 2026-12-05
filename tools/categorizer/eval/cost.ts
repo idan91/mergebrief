@@ -43,8 +43,9 @@ export function loadPrices(path: string): Result<PriceTable | null, string> {
   return { ok: true, value: parsed.data };
 }
 
-const perTok = (tokens: number, perMTok: number): number =>
-  (tokens * perMTok) / 1_000_000;
+function perTok(tokens: number, perMTok: number): number {
+  return (tokens * perMTok) / 1_000_000;
+}
 
 /**
  * Providers whose reported `inputTokens` EXCLUDE cache reads (the two are

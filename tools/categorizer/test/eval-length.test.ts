@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { textLengthNotes } from "../eval/length";
 
-const over = (field: string, actual: number) => ({
-  surface: "group-summary" as const,
-  field,
-  actual,
-  cap: 250,
-});
+function over(field: string, actual: number) {
+  return {
+    surface: "group-summary" as const,
+    field,
+    actual,
+    cap: 250,
+  };
+}
 
 describe("textLengthNotes", () => {
   it("is silent when no run carries violations", () => {

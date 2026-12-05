@@ -137,12 +137,15 @@ function resolveActionRow(id: ProductOperationId): ProductActionRow {
 }
 
 /** At least one handler, matches Hono's own path-plus-handlers signature. */
-type RouteHandlers<E extends Env, P extends string> = [H<E, P>, ...H<E, P>[]];
+type RouteHandlers<RouteEnv extends Env, Path extends string> = [
+  H<RouteEnv, Path>,
+  ...H<RouteEnv, Path>[],
+];
 
-type MountAction = <E extends Env, P extends string>(
-  app: Hono<E>,
-  path: P,
-  handlers: RouteHandlers<E, P>,
+type MountAction = <RouteEnv extends Env, Path extends string>(
+  app: Hono<RouteEnv>,
+  path: Path,
+  handlers: RouteHandlers<RouteEnv, Path>,
 ) => void;
 
 const MOUNT_BY_ACTION_METHOD: Readonly<Record<ActionHttpMethod, MountAction>> =

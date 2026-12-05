@@ -6,37 +6,42 @@ import {
   type ShortcutState,
 } from "./useKeyboardShortcuts";
 
-const key = (k: string, over: Partial<ShortcutEvent> = {}): ShortcutEvent => ({
-  key: k,
-  metaKey: false,
-  ctrlKey: false,
-  altKey: false,
-  shiftKey: false,
-  isTyping: false,
-  ...over,
-});
+function key(k: string, over: Partial<ShortcutEvent> = {}): ShortcutEvent {
+  return {
+    key: k,
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    isTyping: false,
+    ...over,
+  };
+}
 
-const state = (over: Partial<ShortcutState> = {}): ShortcutState => ({
-  chunkIds: ["a", "b", "c"],
-  groupBoundaries: [],
-  activeChunkId: "b",
-  disabled: false,
-  sheetOpen: false,
-  focusModeActive: false,
-  viewedAvailable: true,
-  lineSelected: false,
-  reanchorArmed: false,
-  focusPanelOpen: false,
-  ...over,
-});
+function state(over: Partial<ShortcutState> = {}): ShortcutState {
+  return {
+    chunkIds: ["a", "b", "c"],
+    groupBoundaries: [],
+    activeChunkId: "b",
+    disabled: false,
+    sheetOpen: false,
+    focusModeActive: false,
+    viewedAvailable: true,
+    lineSelected: false,
+    reanchorArmed: false,
+    focusPanelOpen: false,
+    ...over,
+  };
+}
 
 // Three groups over five chunks, in Reading order: [a, b] [c, d] [e].
-const groupedState = (over: Partial<ShortcutState> = {}): ShortcutState =>
-  state({
+function groupedState(over: Partial<ShortcutState> = {}): ShortcutState {
+  return state({
     chunkIds: ["a", "b", "c", "d", "e"],
     groupBoundaries: [0, 2, 4],
     ...over,
   });
+}
 
 describe("resolveShortcut", () => {
   it("only S fires while the sidebar sheet is open", () => {

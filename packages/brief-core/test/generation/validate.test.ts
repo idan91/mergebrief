@@ -1716,11 +1716,13 @@ describe("fanOutIntentCheck within the grammar budget", () => {
   });
 });
 
-const group = (id: string, title: string, summary: string) => ({
-  id,
-  title,
-  summary,
-});
+function group(id: string, title: string, summary: string) {
+  return {
+    id,
+    title,
+    summary,
+  };
+}
 
 describe("validateTextLength with warn-only limits", () => {
   it("passes text at or under every cap with no violations", () => {
