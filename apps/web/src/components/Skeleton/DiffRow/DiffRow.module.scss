@@ -1,4 +1,5 @@
 @use "functions";
+@use "layout";
 @use "mixins";
 @use "skeleton";
 
@@ -7,6 +8,23 @@
 $rail: functions.to-rem(14px);
 $cell-pad: functions.to-rem(14px);
 $split-number: functions.to-rem(42px);
+
+// The unified row: both line numbers, then the code. A phone draws one number.
+@mixin unified-columns {
+  grid-template-columns:
+    var(--skeleton-number-width) var(--skeleton-number-width)
+    minmax(0, 1fr);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- $rail tracks the 14px rail DiffRows and SplitRows draw */
+  padding-inline-start: var(--skeleton-rail, #{$rail});
+
+  @include mixins.for-phone {
+    grid-template-columns: 0 var(--diff-unified-number-w) minmax(0, 1fr);
+
+    > .number:first-child:not([data-variant="removed"])::after {
+      content: none;
+    }
+  }
+}
 
 @layer components {
   .code {
@@ -35,26 +53,18 @@ $split-number: functions.to-rem(42px);
     display: grid;
     block-size: calc(var(--diff-line-box) * var(--skeleton-span));
 
+    // The diff's own type: the columns and the bars measure in its characters.
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+
     &[data-view="unified"] {
-      grid-template-columns:
-        var(--skeleton-number-width) var(--skeleton-number-width)
-        minmax(0, 1fr);
-      /* stylelint-disable-next-line declaration-property-value-allowed-list -- $rail tracks the 14px rail DiffRows and SplitRows draw */
-      padding-inline-start: $rail;
-
-      @include mixins.for-phone {
-        grid-template-columns: 0 var(--diff-unified-number-w) minmax(0, 1fr);
-
-        > .number:first-child:not([data-variant="removed"])::after {
-          content: none;
-        }
-      }
+      @include unified-columns;
     }
 
     &[data-view="split"] {
       grid-template-columns:
-        $rail $split-number minmax(0, 1fr)
-        $rail $split-number minmax(0, 1fr);
+        var(--skeleton-rail, #{$rail}) $split-number minmax(0, 1fr)
+        var(--skeleton-rail, #{$rail}) $split-number minmax(0, 1fr);
       background: linear-gradient(
           var(--skeleton-divider),
           var(--skeleton-divider)
@@ -75,6 +85,39 @@ $split-number: functions.to-rem(42px);
 
       > :nth-child(4) {
         grid-column: 6;
+      }
+    }
+  }
+
+  // A split row reads unified while its list is narrower than two sides need,
+  // as the landed table does: the left number, the right number, then the
+  // left side's code. That is right for a context row; a changed pair would
+  // need two rows. Only a skeleton that names itself this container is asked.
+  /* stylelint-disable-next-line container-name-pattern -- the name is `skeleton.$diff-list-container`, kebab-case where the partial declares it */
+  @container #{skeleton.$diff-list-container} (width < #{layout.$story-diff-floor}) {
+    .code[data-view="split"] {
+      @include unified-columns;
+
+      background: none;
+
+      > :nth-child(n) {
+        grid-row: 1;
+      }
+
+      > :nth-child(1) {
+        grid-column: 1;
+      }
+
+      > :nth-child(2) {
+        grid-column: 3;
+      }
+
+      > :nth-child(3) {
+        grid-column: 2;
+      }
+
+      > :nth-child(4) {
+        display: none;
       }
     }
   }
@@ -142,6 +185,9 @@ $split-number: functions.to-rem(42px);
       border-radius: skeleton.$bar-radius;
       background: var(--skeleton-number-ink);
       content: "";
+
+      // Forced colours drop a fill drawn by background alone.
+      @include mixins.forced-fill(GrayText);
     }
 
     &:is([data-variant="added"], [data-variant="removed"])::after {
@@ -150,6 +196,8 @@ $split-number: functions.to-rem(42px);
         var(--skeleton-hue) var(--skeleton-hue-number),
         transparent
       );
+
+      @include mixins.forced-fill(GrayText);
     }
   }
 }

@@ -2,6 +2,8 @@ import clsx from "clsx";
 import type { ComponentPropsWithoutRef } from "react";
 
 import { ScreenReaderOnly } from "../ScreenReaderOnly";
+import { DiffLane } from "./DiffLane";
+import { DiffRow } from "./DiffRow";
 import { Rectangle } from "./Rectangle";
 import styles from "./Skeleton.module.scss";
 import { useReducedMotion } from "./useReducedMotion";
@@ -52,4 +54,8 @@ function SkeletonRoot({ children, className, label, ...rest }: SkeletonProps) {
   );
 }
 
-export const Skeleton = Object.assign(SkeletonRoot, { Rectangle });
+export const Skeleton = Object.assign(SkeletonRoot, {
+  Rectangle,
+  DiffRow,
+  DiffLane,
+});

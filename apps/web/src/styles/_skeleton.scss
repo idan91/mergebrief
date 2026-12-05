@@ -5,3 +5,7 @@ $bar-h: 8px;
 $bar-radius: var(--radius-xs);
 $bar-ink: color-mix(in srgb, var(--color-text-1) 7%, transparent);
 $bar-shine-ink: color-mix(in srgb, var(--color-text-1) 15%, transparent);
+
+// The container a skeleton names itself when its diff rows can be too narrow
+// for two sides: `Skeleton.DiffRow` asks it for the list's width.
+$diff-list-container: skeleton-diff-list;

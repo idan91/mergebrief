@@ -1,9 +1,12 @@
 @use "functions";
+@use "mixins";
 
 $arrow: 10px;
 $header-bar: 6px;
+$cell-pad: functions.to-rem(14px);
 
-// Arrow and header offsets track `ExpandControl`'s arrows and header text.
+// Arrow and header offsets track `ExpandControl`'s arrows and header text;
+// with no arrows the header starts at `DiffRows`' 14px cell padding.
 @layer components {
   .lane {
     --skeleton-lane-ink: color-mix(
@@ -16,6 +19,7 @@ $header-bar: 6px;
     position: relative;
     block-size: calc(var(--diff-line-box) + 9px);
     background: var(--skeleton-lane-fill);
+    font-family: var(--font-mono);
     font-size: var(--font-size-1);
 
     &[data-variant="hunk"] {
@@ -30,6 +34,9 @@ $header-bar: 6px;
       background: var(--skeleton-lane-ink);
       content: "";
       translate: 0 -50%;
+
+      // Forced colours drop a fill drawn by background alone.
+      @include mixins.forced-fill(GrayText);
     }
 
     &::before {
@@ -55,6 +62,14 @@ $header-bar: 6px;
 
     &[data-arrows="2"]::after {
       inset-inline-start: functions.to-rem(62px);
+    }
+
+    &[data-arrows="0"]::before {
+      display: none;
+    }
+
+    &[data-arrows="0"]::after {
+      inset-inline-start: $cell-pad;
     }
 
     &[data-variant="expand"]::after {

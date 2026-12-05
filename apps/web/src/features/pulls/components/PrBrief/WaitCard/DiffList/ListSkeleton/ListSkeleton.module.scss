@@ -1,7 +1,13 @@
 @use "functions";
 @use "mixins";
+@use "skeleton";
 
 @layer components {
+  // The list's width decides whether its rows can draw two sides.
+  .skeleton {
+    container: skeleton.$diff-list-container / inline-size;
+  }
+
   .toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -64,17 +70,6 @@
 
   .lines {
     background: var(--color-well);
-  }
-
-  .line {
-    display: flex;
-    align-items: center;
-    block-size: var(--diff-line-box);
-
-    // DiffRows' number columns and a cell's padding each side: near where its code starts.
-    padding-inline-start: calc(
-      var(--diff-unified-number-w) + 2 * var(--space-4-5)
-    );
   }
 
   [data-layer="shine"] {

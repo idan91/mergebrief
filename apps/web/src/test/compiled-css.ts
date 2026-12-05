@@ -11,11 +11,15 @@ const STYLES_DIR = join(TEST_UTILS_DIR, "..", "styles");
 /** The short-screen query as a CompiledRule's `media` reads it. */
 export const SHORT_SCREEN_MEDIA = `(max-height: ${String(LANDSCAPE_HEIGHT_PX)}px)`;
 
+/** The forced-colours query as a CompiledRule's `media` reads it. */
+export const FORCED_COLORS_MEDIA = "(forced-colors: active)";
+
 const CLASS_SELECTOR = /\.([A-Za-z_][\w-]*)/g;
 
-/** A style rule from compiled CSS and the media query it sits under. */
+/** A style rule from compiled CSS, and the media and container queries it sits under. */
 export interface CompiledRule {
   media: string | undefined;
+  container: string | undefined;
   selectors: string[];
   declarations: Map<string, string>;
 }
@@ -107,17 +111,40 @@ function findLastDeclaration(
   const matching = rules.filter(
     (rule) =>
       rule.media === undefined &&
+      rule.container === undefined &&
       rule.declarations.has(property) &&
       rule.selectors.some((selector) => node.matches(selector)),
   );
   return matching.at(-1)?.declarations.get(property);
 }
 
-/** What every rule for `selector` under `media` declares, a later rule winning; no media means outside any. */
+/**
+ * What every rule for `selector` under `media` declares, a later rule winning;
+ * no media means outside any. Rules inside a container query are left out.
+ */
 export function readDeclarations(
   rules: readonly CompiledRule[],
   selector: string,
   media?: string,
+): Map<string, string> {
+  const outside = rules.filter((rule) => rule.container === undefined);
+  return mergeDeclarations(outside, selector, media);
+}
+
+/** What every rule for `selector` inside the `container` query declares, outside any media query. */
+export function readContainerDeclarations(
+  rules: readonly CompiledRule[],
+  selector: string,
+  container: string,
+): Map<string, string> {
+  const inside = rules.filter((rule) => rule.container === container);
+  return mergeDeclarations(inside, selector, undefined);
+}
+
+function mergeDeclarations(
+  rules: readonly CompiledRule[],
+  selector: string,
+  media: string | undefined,
 ): Map<string, string> {
   const declarations = new Map<string, string>();
   for (const rule of rules) {
@@ -137,6 +164,9 @@ function buildRule(
   ancestors: string[],
 ): CompiledRule {
   const media = ancestors.findLast((ancestor) => ancestor.startsWith("@media"));
+  const container = ancestors.findLast((ancestor) =>
+    ancestor.startsWith("@container"),
+  );
   const declarations = new Map<string, string>();
   for (const declaration of body.split(";")) {
     const colon = declaration.indexOf(":");
@@ -149,6 +179,7 @@ function buildRule(
 
   return {
     media: media?.replace(/^@media\s+/, ""),
+    container: container?.replace(/^@container\s+/, ""),
     selectors: prelude.split(",").map((selector) => selector.trim()),
     declarations,
   };

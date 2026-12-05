@@ -6,36 +6,26 @@ import {
   type BucketWrap,
   type WrapColumns,
 } from "../../reading/chunk-height-model";
+import { MIN_TAIL_COLUMNS } from "@web/components/Skeleton/consts";
+import {
+  SkeletonSideKinds,
+  type SkeletonSideKind,
+} from "@web/components/Skeleton/types";
+import { makeSkeletonSide } from "@web/components/Skeleton/utils";
 import {
   BUCKET_WIDTH_OFFSET,
   FALLBACK_ROW_COLUMNS,
-  FIRST_TOKEN_SPREAD,
   INDENT_RHYTHM,
   INDENT_STEP,
-  MIN_FIRST_TOKEN,
   MIN_INDENTED_BAR,
-  MIN_LAST_TOKEN,
-  MIN_SECOND_TOKEN,
-  MIN_SECOND_TOKEN_SHARE,
-  MIN_TAIL_COLUMNS,
-  MIN_TOKENED_COLUMNS,
   NOTE_COLUMNS,
   PADDING_WIDTH_SPREAD,
   PADDING_WIDTH_STRIDE,
   PAIRED_SIDE_FRACTIONS,
-  SECOND_TOKEN_SEED_STRIDE,
-  SECOND_TOKEN_SHARE_STEP,
-  SECOND_TOKEN_STEPS,
   WIDTH_FRACTIONS,
   WIDTH_STRIDES,
 } from "./consts";
-import {
-  SkeletonRowTypes,
-  SkeletonSideKinds,
-  type PlannedCodeRow,
-  type SkeletonSide,
-  type SkeletonSideKind,
-} from "./types";
+import { SkeletonRowTypes, type PlannedCodeRow } from "./types";
 
 /** What a code row needs to know about the card to take its shape. */
 export interface PlanContext {
@@ -99,7 +89,7 @@ export function makeCodeRow(
     type: SkeletonRowTypes.CODE,
     key,
     span: shape.span,
-    left: makeSide(kinds.left, shape.width, indent, widthIndex),
+    left: makeSkeletonSide(kinds.left, shape.width, indent, widthIndex),
   };
   if (kinds.right === undefined) {
     return row;
@@ -110,18 +100,18 @@ export function makeCodeRow(
     kinds.left !== SkeletonSideKinds.EMPTY &&
     kinds.right !== SkeletonSideKinds.EMPTY;
   if (!paired) {
-    row.right = makeSide(kinds.right, shape.width, indent, widthIndex);
+    row.right = makeSkeletonSide(kinds.right, shape.width, indent, widthIndex);
     return row;
   }
   const narrow = computeNarrowWidth(widthIndex, shape.width, indent);
   const leftWide = widthIndex % 2 === 0;
-  row.left = makeSide(
+  row.left = makeSkeletonSide(
     kinds.left,
     leftWide ? shape.width : narrow,
     indent,
     widthIndex,
   );
-  row.right = makeSide(
+  row.right = makeSkeletonSide(
     kinds.right,
     leftWide ? narrow : shape.width,
     indent,
@@ -132,7 +122,12 @@ export function makeCodeRow(
 
 /** A diff note's row: one short line on each side it shows on. */
 export function makeNoteRow(key: number, split: boolean): PlannedCodeRow {
-  const note = makeSide(SkeletonSideKinds.CONTEXT, NOTE_COLUMNS, 0, key);
+  const note = makeSkeletonSide(
+    SkeletonSideKinds.CONTEXT,
+    NOTE_COLUMNS,
+    0,
+    key,
+  );
   const row: PlannedCodeRow = {
     type: SkeletonRowTypes.CODE,
     key,
@@ -149,7 +144,12 @@ export function makeNoteRow(key: number, split: boolean): PlannedCodeRow {
 export function makePaddingRow(key: number, split: boolean): PlannedCodeRow {
   const spread = (key * PADDING_WIDTH_STRIDE) % PADDING_WIDTH_SPREAD;
   const width = FALLBACK_ROW_COLUMNS + spread;
-  const side = makeSide(SkeletonSideKinds.CONTEXT, width, INDENT_STEP, key);
+  const side = makeSkeletonSide(
+    SkeletonSideKinds.CONTEXT,
+    width,
+    INDENT_STEP,
+    key,
+  );
   const row: PlannedCodeRow = {
     type: SkeletonRowTypes.CODE,
     key,
@@ -197,24 +197,6 @@ function findEntryBucket(
   return undefined;
 }
 
-function makeSide(
-  kind: SkeletonSideKind,
-  width: number,
-  indent: number,
-  seed: number,
-): SkeletonSide {
-  if (kind === SkeletonSideKinds.EMPTY) {
-    return { kind, indent: 0, width: 0, breaks: [] };
-  }
-  const fitted = Math.min(indent, width);
-  return {
-    kind,
-    indent: fitted,
-    width,
-    breaks: makeBreaks(width - fitted, seed),
-  };
-}
-
 function readIndent(widthIndex: number, width: number): number {
   const level = INDENT_RHYTHM[widthIndex % INDENT_RHYTHM.length] ?? 1;
   return Math.min(level * INDENT_STEP, Math.max(width - MIN_INDENTED_BAR, 0));
@@ -228,20 +210,6 @@ function computeNarrowWidth(
   const fraction =
     PAIRED_SIDE_FRACTIONS[widthIndex % PAIRED_SIDE_FRACTIONS.length] ?? 1;
   return Math.max(Math.round(width * fraction), indent + 1);
-}
-
-/** Token edges for the neutral ink's bar: a keyword, an identifier, the rest. */
-function makeBreaks(length: number, seed: number): number[] {
-  if (length < MIN_TOKENED_COLUMNS) {
-    return [];
-  }
-  const first = MIN_FIRST_TOKEN + (seed % FIRST_TOKEN_SPREAD);
-  const shareStep = (seed * SECOND_TOKEN_SEED_STRIDE) % SECOND_TOKEN_STEPS;
-  const share = MIN_SECOND_TOKEN_SHARE + shareStep * SECOND_TOKEN_SHARE_STEP;
-  const secondLength = Math.max(MIN_SECOND_TOKEN, Math.round(length * share));
-  const second = first + 1 + secondLength;
-  const hasThirdToken = second < length - MIN_LAST_TOKEN;
-  return hasThirdToken ? [first, second] : [first];
 }
 
 function pickStride(rows: number): number {
