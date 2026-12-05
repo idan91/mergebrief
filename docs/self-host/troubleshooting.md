@@ -248,7 +248,20 @@ A user who cancels on GitHub's consent page lands on Home with no message; the a
 | `token.refresh.fail` without `kind`: `api token died during refresh` | An API token expired or was revoked while its request was refreshing. | Nothing; the caller needs a live token. |
 | `token.refresh.unavailable` | GitHub did not answer the rotation within 10 seconds or answered with an outage, or another request held the same rotation for over 2 seconds. Sessions and tokens are kept and the request answers 502. | Try again. If it repeats, check GitHub's status and the host's route to `github.com`. |
 
-A user's GitHub token expires after eight hours, and the api rotates it with the stored refresh token on the first request that needs GitHub after that. A `token.refresh.unavailable` with `refreshTokenPossiblyConsumed: true` can be followed by a `token.refresh.fail` without `kind` for the same user: GitHub rotated before the answer was lost, so that user signs in again.
+A user's GitHub token expires after eight hours, and the api rotates it with the stored refresh token on the first request that needs GitHub after that.
+
+GitHub accepts each refresh token once. If GitHub rotates but the api never stores the new pair, the grant keeps the spent token, and the reviewer's next rotation ends in the `grant retired` line above. To find out why, look for an earlier line with the same `reviewerId`:
+
+| Earlier line | What happened |
+| --- | --- |
+| `token.refresh.unavailable` with `refreshTokenPossiblyConsumed: true`, on a request that answered 502 | GitHub may have rotated before the call ran past 10 seconds, failed on the network, or got a 5xx. |
+| `token.refresh.fail` with `kind: seal-failed` | GitHub rotated, but the session key could not seal the new pair. Fix the session key first, as in the table above. |
+| An `api.access` line with `status: 500`, whose `reqId` also logged `unhandled route error` with a database error in `err` | GitHub rotated, but the api could not write the new pair to the database. On a repo route this line carries `reviewerId` only when the failure came after the repo access check, so match it by time when the field is missing. |
+| None, and between the reviewer's last request that reached GitHub and the `grant retired` line the api logged `api listening` with no `api shutting down` just before it | The api process died between GitHub's rotation and the database write, so nothing was saved or logged. |
+
+`docker compose logs api` covers only the current container. After the container was recreated, by an upgrade or by `docker compose up -d` following an `.env` change, read the earlier lines from the stack you ship logs to ([observability.md](./observability.md#wire-your-stack)).
+
+No earlier line can also mean the refresh token expired or was revoked. Apart from `seal-failed`, the instance needs no fix. The reviewer signs in again and creates new API tokens in `/settings`.
 
 ## Webhook deliveries answer 401
 
