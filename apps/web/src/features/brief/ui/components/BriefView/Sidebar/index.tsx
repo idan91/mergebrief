@@ -275,23 +275,25 @@ export function Sidebar({
       onKeyDown={handleKeyDown}
     >
       <div className={styles["column"]}>
-        <IconButton
-          aria-controls={SIDEBAR_PANEL_ID}
-          aria-expanded={expanded}
-          callout="left"
-          label={chevronLabel}
-          ref={chevronRef}
-          size="md"
-          onClick={state.toggle}
-        >
-          <Icon
-            name={IconNames.CARET_DOWN}
-            rotation={
-              expanded ? IconRotations.THREE_QUARTERS : IconRotations.QUARTER
-            }
-            size={IconSizes.MD}
-          />
-        </IconButton>
+        <div className={styles["head"]}>
+          <IconButton
+            aria-controls={SIDEBAR_PANEL_ID}
+            aria-expanded={expanded}
+            callout="left"
+            label={chevronLabel}
+            ref={chevronRef}
+            size="md"
+            onClick={state.toggle}
+          >
+            <Icon
+              name={IconNames.CARET_DOWN}
+              rotation={
+                expanded ? IconRotations.THREE_QUARTERS : IconRotations.QUARTER
+              }
+              size={IconSizes.MD}
+            />
+          </IconButton>
+        </div>
         <GroupLines
           activeGroupId={activeGroupId}
           groupThreadCounts={groupThreadCounts}
@@ -332,7 +334,10 @@ export function Sidebar({
       >
         {state.panelShown ? (
           <Tabs value={shownTab} onValueChange={selectTab}>
-            <Tabs.List label={t("brief.sidebar.tabs.ariaLabel")}>
+            <Tabs.List
+              className={styles["tabList"]}
+              label={t("brief.sidebar.tabs.ariaLabel")}
+            >
               <Tabs.Tab value={SidebarTabs.THIS_PR}>
                 {t("brief.sidebar.tabs.thisPr")}
               </Tabs.Tab>
