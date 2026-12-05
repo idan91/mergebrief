@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -7,10 +7,10 @@ import { fileURLToPath } from "node:url";
 
 // Built from the module's own path: a jsdom suite rewrites
 // `new URL("./x", import.meta.url)` into an asset URL.
-const TOKENS_PATH = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "tokens.scss",
-);
+const STYLES_DIR = dirname(fileURLToPath(import.meta.url));
+const TOKENS_PATH = join(STYLES_DIR, "tokens.scss");
+const SRC_DIR = dirname(STYLES_DIR);
+const TEST_FILE = /\.test\.tsx?$/;
 const MAX_ALIAS_DEPTH = 8;
 
 export type Rgb = readonly [number, number, number];
@@ -22,6 +22,27 @@ const OKLCH_LITERAL =
   /^oklch\(\s*([\d.]+)%\s+((?:calc\([^)]*\))|[\d.]+)\s+([\d.]+)\s*\)$/;
 const CALC_STEP = /^calc\(\s*([\d.]+)\s*([*/])\s*([\d.]+)\s*\)$/;
 const HEX_LITERAL = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i;
+
+export interface SourceFile {
+  /** Relative to `apps/web/src`. */
+  readonly path: string;
+  readonly source: string;
+}
+
+/** Every stylesheet and non-test TS module under `apps/web/src`, sorted by path. */
+export async function readSourceFiles(): Promise<SourceFile[]> {
+  const entries = await readdir(SRC_DIR, { recursive: true });
+  const paths = entries
+    .filter((entry) => /\.(scss|tsx?)$/.test(entry) && !TEST_FILE.test(entry))
+    .toSorted();
+
+  return Promise.all(
+    paths.map(async (path) => ({
+      path,
+      source: await readFile(join(SRC_DIR, path), "utf8"),
+    })),
+  );
+}
 
 export async function readTokenDeclarations(): Promise<Declarations> {
   const source = await readFile(TOKENS_PATH, "utf8");

@@ -4,7 +4,7 @@ Three rules here are judgment calls instead of fixed answers: when to split supp
 
 ## File shape
 
-- Two rules in this section are judgment calls, the split signals and the support-name list: review asks what changes together and what a caller must understand, and the shapes below are the defaults that answer that most often. Everything else here binds as written, casing and Zod placement included, and the package-entry rule is gated by knip and by dependency-cruiser.
+- Two rules in this section are judgment calls, the split signals and the support-name list: review asks what changes together and what a caller must understand, and the shapes below are the defaults that answer that most often. Everything else here binds as written, casing and Zod placement included, and the package-entry rule is gated by `pnpm check:config`.
 - A lean domain file stays a file. One that grows types, consts or utils becomes a folder with `index.ts` as the main file and `types.ts`, `consts.ts`, `utils.ts`, `schemas.ts` beside it.
 - A grouping folder holds peers and has no `index.ts`; callers import the member. Support two peers share sits at folder level.
 - Default support names: `index`, `types`, `consts`, `utils`, `schemas`, `logic/`. A domain-specific filename is better where it names the thing the file owns, and colocation is better where splitting would scatter one decision; either choice is argued in the PR, not in a comment. In source `helpers.ts` is `utils.ts` and `constants.ts` is `consts.ts`; `helpers.ts` stays legal under `test/`.
