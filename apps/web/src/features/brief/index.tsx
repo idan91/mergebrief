@@ -43,6 +43,8 @@ export { FileStatusBadge } from "./ui/components/BriefView/StoryView/ChunkCard/F
 export { DiffTimeoutNotice } from "./ui/components/DiffTimeoutNotice";
 export { useDiffRetryLanding } from "./ui/components/DiffTimeoutNotice/useDiffRetryLanding";
 export { readDiffView } from "./ui/components/BriefView/diff-view/diff-view-storage";
+export { useDiffViewPreference } from "./ui/components/BriefView/diff-view/useDiffViewPreference";
+export { useSplitWidth } from "./ui/components/BriefView/StoryView/useSplitWidth";
 
 export interface BriefPageProps {
   artifacts: LocalBriefSummary[];

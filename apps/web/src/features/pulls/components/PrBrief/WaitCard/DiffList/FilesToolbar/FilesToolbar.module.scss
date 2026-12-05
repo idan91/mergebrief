@@ -37,6 +37,10 @@
     font-weight: 600;
   }
 
+  .viewSwitch {
+    display: grid;
+  }
+
   .root {
     overflow: hidden;
     color: var(--color-text-2);

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DIFF_VIEW_NOTICES } from "@web/components/DiffRows/consts";
 import { DiffTimeoutNotice } from "@web/features/brief";
 import { useMergedRef } from "@web/hooks/useMergedRef";
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
@@ -31,6 +32,10 @@ export function DiffList({ reading }: DiffListProps) {
     landing.releaseFocus,
   );
   const noteRef = useMergedRef(reading.unavailableRef, releaseRef);
+  const viewNotice =
+    reading.viewNotice === undefined
+      ? null
+      : t(DIFF_VIEW_NOTICES[reading.viewNotice]);
 
   let body: ReactNode;
   if (state === FilesReadStates.PENDING) {
@@ -59,13 +64,16 @@ export function DiffList({ reading }: DiffListProps) {
         >
           <FilesToolbar
             allOpen={reading.allOpen}
+            canSwitchView={reading.canSwitchView}
             filterRef={reading.listFilterRef}
             onChangeQuery={reading.changeQuery}
             onToggleAll={reading.toggleAll}
+            onToggleView={reading.toggleView}
             query={reading.query}
             root={summary.root}
             tallyLine={tallyLine}
             totals={reading.totals}
+            viewTarget={reading.viewTarget}
           />
           {files.length === 0 ? (
             <p className={styles["empty"]}>
@@ -88,6 +96,7 @@ export function DiffList({ reading }: DiffListProps) {
                     onToggle={reading.toggleFile}
                     open={open}
                     root={summary.root}
+                    view={reading.view}
                   />
                 );
               })}
@@ -95,6 +104,13 @@ export function DiffList({ reading }: DiffListProps) {
           )}
           <p aria-live="polite" className="sr-only" data-testid="files-tally">
             {tally.isFiltering ? tallyLine : null}
+          </p>
+          <p
+            aria-live="polite"
+            className="sr-only"
+            data-testid="diff-view-notice"
+          >
+            {viewNotice}
           </p>
         </div>
       </TokenPlanProvider>

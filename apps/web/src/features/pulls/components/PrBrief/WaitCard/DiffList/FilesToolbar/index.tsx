@@ -3,8 +3,12 @@ import { useTranslation } from "react-i18next";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
+import { DiffViewSwitch } from "@web/components/DiffRows/DiffViewSwitch";
+import type { DiffView } from "@web/components/DiffRows/types";
 import { LocSign, LocSigns } from "@web/components/LocSign";
+import { useSingleKeyShortcutsOn } from "@web/components/ShortcutsModal/useSingleKeyShortcutsOn";
 import type { ChangedFilesTotals } from "../../changed-files/types";
+import { DIFF_VIEW_KEY } from "../../files-reading/consts";
 import { FilterField } from "../../FilterField";
 import styles from "./FilesToolbar.module.scss";
 
@@ -17,13 +21,19 @@ export interface FilesToolbarProps {
   root: string;
   allOpen: boolean;
   onToggleAll: () => void;
+  /** The list holds two sides; without the room there is no switch to offer. */
+  canSwitchView: boolean;
+  /** The view the switch leads to. */
+  viewTarget: DiffView;
+  onToggleView: () => void;
   query: string;
   onChangeQuery: (query: string) => void;
   filterRef: RefObject<HTMLInputElement | null>;
 }
 
 /**
- * What the list holds, and the one switch that opens or folds all of it.
+ * What the list holds, the switch between the diff views, and the one that
+ * opens or folds every file.
  * Where no rail is drawn, it carries the filter the rail would.
  */
 export function FilesToolbar({
@@ -32,12 +42,16 @@ export function FilesToolbar({
   root,
   allOpen,
   onToggleAll,
+  canSwitchView,
+  viewTarget,
+  onToggleView,
   query,
   onChangeQuery,
   filterRef,
 }: FilesToolbarProps) {
   const { t } = useTranslation();
   const hasFiles = totals.files > 0;
+  const viewKey = useSingleKeyShortcutsOn() ? DIFF_VIEW_KEY : undefined;
   const toggleAllLabel = allOpen
     ? t("pulls.wait.files.collapseAll")
     : t("pulls.wait.files.expandAll");
@@ -61,6 +75,16 @@ export function FilesToolbar({
           <LocSign count={totals.removed} sign={LocSigns.DEL} />
         ) : null}
       </p>
+      {canSwitchView ? (
+        <span className={styles["viewSwitch"]}>
+          <DiffViewSwitch
+            shortcut={viewKey}
+            target={viewTarget}
+            testId="wait-diff-view"
+            onToggle={onToggleView}
+          />
+        </span>
+      ) : null}
       {hasFiles ? (
         <Button
           onClick={onToggleAll}

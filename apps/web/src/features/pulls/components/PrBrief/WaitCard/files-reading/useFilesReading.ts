@@ -1,7 +1,12 @@
 import { useCallback, useRef, useState } from "react";
 
-import type { FilesReading, FilesReadingInput } from "./types";
+import {
+  FilesReadStates,
+  type FilesReading,
+  type FilesReadingInput,
+} from "./types";
 import { useDiffFiles } from "./useDiffFiles";
+import { useDiffViewChoice } from "./useDiffViewChoice";
 import { useFileJumps } from "./useFileJumps";
 import { useFileKeys } from "./useFileKeys";
 import { useFilesFilter } from "./useFilesFilter";
@@ -20,6 +25,8 @@ export function useFilesReading({
   prNumber,
   span,
   barRef,
+  diffSearch,
+  clearDiffParam,
 }: FilesReadingInput): FilesReading {
   const read = useDiffFiles({ repoId, prNumber, span });
   const filter = useFilesFilter(read.allTree);
@@ -33,6 +40,12 @@ export function useFilesReading({
     barRef,
     filesRef: read.filesRef,
     openFile: openFiles.openFile,
+  });
+  const viewChoice = useDiffViewChoice({
+    search: diffSearch,
+    clearDiffParam,
+    current,
+    listed: read.state === FilesReadStates.READY,
   });
 
   const toggleFolder = useCallback((path: string) => {
@@ -51,6 +64,8 @@ export function useFilesReading({
     files,
     current,
     onShowFile: showFile,
+    onToggleView: viewChoice.toggleView,
+    canSwitchView: viewChoice.canSwitchView,
     filterRefs: [railFilterRef, listFilterRef],
   });
 
@@ -84,5 +99,6 @@ export function useFilesReading({
     findFailedReadTarget: read.findFailedReadTarget,
     railFilterRef,
     listFilterRef,
+    ...viewChoice,
   };
 }

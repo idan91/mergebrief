@@ -2,11 +2,13 @@
 import type { TFunction } from "i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { DiffViews } from "@web/components/DiffRows/types";
 import { deriveChangedFiles } from "../changed-files";
 import { makeDiff, makeFileDiff } from "../changed-files/test-utils";
 import { OPEN_BY_DEFAULT_ROW_BUDGET } from "./consts";
 import { FilesReadStates, type FilesReadFacts } from "./types";
 import {
+  findFirstBelow,
   focusFirstShown,
   formatFilesTally,
   holdsFileRail,
@@ -14,6 +16,7 @@ import {
   isPageAtEnd,
   readBarBottom,
   readOpen,
+  resolveDrawnView,
   selectFilesReadState,
   setEveryOpen,
   stepFile,
@@ -293,6 +296,20 @@ describe("formatFilesTally", () => {
   });
 });
 
+describe("resolveDrawnView", () => {
+  it("draws the chosen split view where two sides have room", () => {
+    expect(resolveDrawnView(DiffViews.SPLIT, true)).toBe(DiffViews.SPLIT);
+  });
+
+  it("draws unified where a chosen split view has no room", () => {
+    expect(resolveDrawnView(DiffViews.SPLIT, false)).toBe(DiffViews.UNIFIED);
+  });
+
+  it("draws unified when unified is chosen, whatever the room", () => {
+    expect(resolveDrawnView(DiffViews.UNIFIED, true)).toBe(DiffViews.UNIFIED);
+  });
+});
+
 describe("toggleMember", () => {
   it("adds a member the set lacks", () => {
     expect([...toggleMember(new Set(["app"]), "lib")]).toEqual(["app", "lib"]);
@@ -328,5 +345,38 @@ describe("isKeptDiffExpired", () => {
     const read = { isPlaceholderData: false, errorUpdateCount: 1 };
 
     expect(isKeptDiffExpired(read)).toBe(false);
+  });
+});
+
+/** Boxes one under another, each ending at the given bottom edge. */
+function makeBoxesEndingAt(bottoms: readonly number[]): HTMLElement[] {
+  return bottoms.map((bottom) => {
+    const box = document.createElement("div");
+    vi.spyOn(box, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, bottom - 10, 0, 10),
+    );
+    return box;
+  });
+}
+
+describe("findFirstBelow", () => {
+  it("finds the first box that ends below the edge", () => {
+    const boxes = makeBoxesEndingAt([10, 20, 30, 40, 50]);
+
+    expect(findFirstBelow(boxes, 25)).toBe(boxes[2]);
+  });
+
+  it("skips a box that ends on the edge itself", () => {
+    const boxes = makeBoxesEndingAt([10, 20, 30]);
+
+    expect(findFirstBelow(boxes, 20)).toBe(boxes[2]);
+  });
+
+  it("finds nothing when every box ends above the edge", () => {
+    expect(findFirstBelow(makeBoxesEndingAt([10, 20]), 99)).toBeUndefined();
+  });
+
+  it("finds nothing among no boxes", () => {
+    expect(findFirstBelow([], 0)).toBeUndefined();
   });
 });

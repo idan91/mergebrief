@@ -73,7 +73,7 @@ describe("useBriefAddress", () => {
     expect(off?.search(PREVIOUS)).not.toHaveProperty("focus");
   });
 
-  it("drops the diff param with replace", () => {
+  it("drops the diff param with replace and keeps the scroll", () => {
     const navigate = stubNavigate();
     const { result } = renderHook(() => useBriefAddress(PREVIOUS, navigate));
 
@@ -81,6 +81,7 @@ describe("useBriefAddress", () => {
 
     const navigation = readSoleNavigation(navigate);
     expect(navigation.replace).toBe(true);
+    expect(navigation.resetScroll).toBe(false);
     expect(navigation.search(PREVIOUS)).toEqual({
       rev: 2,
       view: "changes",

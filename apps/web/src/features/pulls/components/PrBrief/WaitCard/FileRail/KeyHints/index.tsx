@@ -1,18 +1,39 @@
 import { useTranslation } from "react-i18next";
 
 import { Kbd, KbdSizes } from "@web/components/Kbd";
-import { NEXT_FILE_KEY, PREVIOUS_FILE_KEY } from "../../files-reading/consts";
+import {
+  DIFF_VIEW_KEY,
+  NEXT_FILE_KEY,
+  PREVIOUS_FILE_KEY,
+} from "../../files-reading/consts";
 import styles from "./KeyHints.module.scss";
 
-/** The keys that move between files, named where the reader's eye rests on the tree. */
-export function KeyHints() {
+export interface KeyHintsProps {
+  /** Whether the view key does anything: the hint follows the switch it names. */
+  canSwitchView: boolean;
+}
+
+/** The keys that move between files and switch the diff view, named where the reader's eye rests on the tree. */
+export function KeyHints({ canSwitchView }: KeyHintsProps) {
   const { t } = useTranslation();
 
   return (
     <p className={styles["hints"]} data-testid="file-key-hints">
-      <Kbd size={KbdSizes.SM}>{NEXT_FILE_KEY}</Kbd>
-      <Kbd size={KbdSizes.SM}>{PREVIOUS_FILE_KEY}</Kbd>
-      <span className={styles["label"]}>{t("pulls.wait.files.keysMove")}</span>
+      <span className={styles["hint"]}>
+        <Kbd size={KbdSizes.SM}>{NEXT_FILE_KEY}</Kbd>
+        <Kbd size={KbdSizes.SM}>{PREVIOUS_FILE_KEY}</Kbd>
+        <span className={styles["label"]}>
+          {t("pulls.wait.files.keysMove")}
+        </span>
+      </span>
+      {canSwitchView ? (
+        <span className={styles["hint"]}>
+          <Kbd size={KbdSizes.SM}>{DIFF_VIEW_KEY}</Kbd>
+          <span className={styles["label"]}>
+            {t("pulls.wait.files.keysView")}
+          </span>
+        </span>
+      ) : null}
     </p>
   );
 }

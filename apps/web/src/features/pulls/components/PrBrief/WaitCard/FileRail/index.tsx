@@ -60,7 +60,7 @@ export function FileRail({ reading }: FileRailProps) {
           onToggleFolder={reading.toggleFolder}
         />
       )}
-      {singleKeysOn ? <KeyHints /> : null}
+      {singleKeysOn ? <KeyHints canSwitchView={reading.canSwitchView} /> : null}
     </nav>
   );
 }

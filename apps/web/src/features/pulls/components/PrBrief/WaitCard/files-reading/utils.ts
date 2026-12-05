@@ -1,9 +1,15 @@
 import type { TFunction } from "i18next";
 
+import { LINE_CELL_SELECTOR } from "@web/components/DiffRows/consts";
+import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
 import { readLargestChange, sumChangedFiles } from "../changed-files";
 import { readSharedRoot } from "../changed-files/tree";
 import type { ChangedFile } from "../changed-files/types";
-import { FILE_ROW_ID_PREFIX, OPEN_BY_DEFAULT_ROW_BUDGET } from "./consts";
+import {
+  FILE_ROW_ID_PREFIX,
+  OPEN_BY_DEFAULT_ROW_BUDGET,
+  PINNED_ROW_SELECTOR,
+} from "./consts";
 import {
   FilesReadStates,
   type ChangedFilesSummary,
@@ -158,4 +164,48 @@ export function formatFilesTally(t: TFunction, tally: FilesTally): string {
     shown: tally.shown,
     count: tally.total,
   });
+}
+
+/** The first of `boxes`, which run down the page in order, to end below `edge`. */
+export function findFirstBelow<Box extends Element>(
+  boxes: readonly Box[],
+  edge: number,
+): Box | undefined {
+  let low = 0;
+  let high = boxes.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    const endsBelow =
+      (boxes[middle]?.getBoundingClientRect().bottom ?? edge) > edge;
+    if (endsBelow) {
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  return boxes[low];
+}
+
+/**
+ * The first numbered line of an open file to show below its pinned row: the
+ * line a reader partway down the file is on. Absent for a closed file, or
+ * one whose lines have all scrolled past.
+ */
+export function findReadLine(file: Element): Element | undefined {
+  const pinnedRow = file.querySelector(PINNED_ROW_SELECTOR);
+  if (pinnedRow === null) {
+    return undefined;
+  }
+  const cells = Array.from(file.querySelectorAll(LINE_CELL_SELECTOR));
+  return findFirstBelow(cells, pinnedRow.getBoundingClientRect().bottom);
+}
+
+/** The view the list draws: the chosen one, unified where two sides have no room. */
+export function resolveDrawnView(
+  chosen: DiffView,
+  wideEnough: boolean,
+): DiffView {
+  return chosen === DiffViews.SPLIT && wideEnough
+    ? DiffViews.SPLIT
+    : DiffViews.UNIFIED;
 }

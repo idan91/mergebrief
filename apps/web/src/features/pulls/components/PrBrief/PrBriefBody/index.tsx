@@ -186,6 +186,8 @@ function PrBriefBodyState({
           // and the reader's filter and open folders, never follow the page
           // to another pull request.
           key={`${repoId}/${String(prNumber)}`}
+          clearDiffParam={address.clearDiffParam}
+          diffSearch={searchParams.diff}
           parts={state.parts}
           phase={state.phase}
           prNumber={prNumber}

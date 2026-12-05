@@ -13,4 +13,8 @@
     inline-size: 100%;
     border-collapse: collapse;
   }
+
+  .table[data-view="split"] {
+    table-layout: fixed;
+  }
 }

@@ -1,8 +1,13 @@
-import { DiffLineKinds, type DiffSide } from "types";
+import { DiffLineKinds, DiffSides, type DiffSide } from "types";
 import { type DiffLine } from "@web/utils/diffTokens/types";
 
 import { LINE_ATTRIBUTES, LINE_STOP_ATTRIBUTE } from "./consts";
-import type { CodeIndentStyle } from "./types";
+import {
+  DiffViews,
+  type CodeIndentStyle,
+  type DiffView,
+  type LineOnSide,
+} from "./types";
 
 /** CSS's initial `tab-size`; the code cell sets none. */
 const TAB_SIZE_COLUMNS = 8;
@@ -53,6 +58,22 @@ export function buildDiffRowKeys(rows: readonly DiffLine[]): string[] {
 
     return count === 0 ? key : `${key}#${String(count)}`;
   });
+}
+
+/** The view a switch leads to from `view`. */
+export function flipDiffView(view: DiffView): DiffView {
+  return view === DiffViews.SPLIT ? DiffViews.UNIFIED : DiffViews.SPLIT;
+}
+
+/** The side and line a number cell shows, old side first; absent for a cell that shows none. */
+export function readCellLine(cell: Element): LineOnSide | undefined {
+  for (const side of [DiffSides.OLD, DiffSides.NEW]) {
+    const value = cell.getAttribute(LINE_ATTRIBUTES[side]);
+    if (value !== null) {
+      return { side, line: Number(value) };
+    }
+  }
+  return undefined;
 }
 
 /** The number cell showing a line on a side. */

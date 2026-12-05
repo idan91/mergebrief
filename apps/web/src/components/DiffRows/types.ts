@@ -198,3 +198,9 @@ export type EmphasisByRow = ReadonlyMap<number, readonly CharRange[]>;
 export interface CodeIndentStyle extends CSSProperties {
   "--code-indent": number;
 }
+
+/** The column of revision marks a diff table draws ahead of each side's numbers. */
+export interface RevisionColumn {
+  /** Marks are drawn, so assistive tech hears the column's header. */
+  named: boolean;
+}

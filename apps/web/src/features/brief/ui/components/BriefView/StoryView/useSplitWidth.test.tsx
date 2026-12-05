@@ -16,8 +16,13 @@ class StubResizeObserver {
   disconnect(): void {}
 }
 
-function Probe({ withDiff = true }: { withDiff?: boolean }) {
-  const splitWidth = useSplitWidth(true);
+interface ProbeProps {
+  withDiff?: boolean;
+  measuresOnAttach?: boolean;
+}
+
+function Probe({ withDiff = true, measuresOnAttach = false }: ProbeProps) {
+  const splitWidth = useSplitWidth(true, { measuresOnAttach });
   if (!withDiff) {
     return <output>{splitWidth.wideEnough ? "wide" : "narrow"}</output>;
   }
@@ -28,9 +33,16 @@ function Probe({ withDiff = true }: { withDiff?: boolean }) {
   );
 }
 
+function stubWrapperWidth(width: number): void {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ width }),
+  );
+}
+
 afterEach(() => {
   cleanup();
   observe = undefined;
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -39,6 +51,38 @@ describe("useSplitWidth", () => {
   it("reads wide before any measurement", () => {
     vi.stubGlobal("ResizeObserver", StubResizeObserver);
     render(<Probe />);
+
+    expect(screen.getByRole("status").textContent).toBe("wide");
+  });
+
+  it("leaves a narrow wrapper reading wide until its first resize", () => {
+    vi.stubGlobal("ResizeObserver", StubResizeObserver);
+    stubWrapperWidth(SPLIT_MIN_WIDTH_PX - 1);
+    render(<Probe />);
+
+    expect(screen.getByRole("status").textContent).toBe("wide");
+  });
+
+  it("reads a narrow wrapper as it attaches when asked to", () => {
+    vi.stubGlobal("ResizeObserver", StubResizeObserver);
+    stubWrapperWidth(SPLIT_MIN_WIDTH_PX - 1);
+    render(<Probe measuresOnAttach />);
+
+    expect(screen.getByRole("status").textContent).toBe("narrow");
+  });
+
+  it("reads a wrapper half a pixel under the minimum as narrow", () => {
+    vi.stubGlobal("ResizeObserver", StubResizeObserver);
+    stubWrapperWidth(SPLIT_MIN_WIDTH_PX - 0.5);
+    render(<Probe measuresOnAttach />);
+
+    expect(screen.getByRole("status").textContent).toBe("narrow");
+  });
+
+  it("ignores a hidden wrapper that measures zero as it attaches", () => {
+    vi.stubGlobal("ResizeObserver", StubResizeObserver);
+    stubWrapperWidth(0);
+    render(<Probe measuresOnAttach />);
 
     expect(screen.getByRole("status").textContent).toBe("wide");
   });

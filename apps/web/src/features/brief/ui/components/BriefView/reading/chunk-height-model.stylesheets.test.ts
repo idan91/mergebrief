@@ -287,7 +287,7 @@ describe("phone wrap model stylesheet lengths", () => {
 
   it("matches the split table's rail and number columns", () => {
     const headRules = readCompiledRules(
-      `${BRIEF_VIEW_DIRECTORY}/DiffTable/DiffTableHead/DiffTableHead.module.scss`,
+      `${SRC_DIRECTORY}components/DiffRows/DiffHead/DiffHead.module.scss`,
     );
     const railRule = findPhoneRule(headRules, ".rail", "inline-size");
     const numberRule = findPhoneRule(headRules, ".number", "inline-size");

@@ -225,7 +225,8 @@
         "clearFilter": "Clear filter",
         "noMatch": "No file matches.",
         "noMatchFor": "No file matches “{{query}}”.",
-        "keysMove": "Next, previous file"
+        "keysMove": "Next, previous file",
+        "keysView": "Diff view"
       }
     },
     "capped": {

@@ -5,6 +5,7 @@
 import type { GenerationPartsView, WaitReason } from "contract";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import type { DiffView } from "@web/components/DiffRows/types";
 import { deriveGenerationWait } from "@web/utils/generation-wait";
 import { GenerationWaits } from "@web/utils/generation-wait/types";
 import type { Span } from "../../../utils/briefRouteState";
@@ -44,6 +45,10 @@ export interface WaitCardProps {
   startedAt?: string | undefined;
   /** The row and PR facts that name how a stalled head runs again. */
   rerun: RerunNoteInput;
+  /** The `diff` URL param: a deep link to one diff view. */
+  diffSearch?: DiffView | undefined;
+  /** Drops `diff` from the URL once the reader chooses a view. */
+  clearDiffParam?: (() => void) | undefined;
 }
 
 export function WaitCard({
@@ -59,10 +64,19 @@ export function WaitCard({
   parts,
   startedAt,
   rerun,
+  diffSearch,
+  clearDiffParam,
 }: WaitCardProps) {
   const { t } = useTranslation();
   const barRef = useRef<HTMLDivElement>(null);
-  const reading = useFilesReading({ repoId, prNumber, span, barRef });
+  const reading = useFilesReading({
+    repoId,
+    prNumber,
+    span,
+    barRef,
+    diffSearch,
+    clearDiffParam,
+  });
   const railed = holdsFileRail(reading.state);
   const heading = waitLabel(t, { status, phase, waitReason, pendingNotice });
   const stalled =
@@ -108,7 +122,7 @@ export function WaitCard({
           <p className={styles["detail"]}>{detail}</p>
         )}
         {reading.state === FilesReadStates.IDLE ? null : (
-          <div className={styles["diff"]}>
+          <div className={styles["diff"]} ref={reading.listWidthRef}>
             <DiffList reading={reading} />
           </div>
         )}

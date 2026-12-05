@@ -1,0 +1,104 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
+import { I18nProvider } from "@web/i18n/I18nProvider";
+import {
+  ChunkTokenStatuses,
+  type ChunkTokensState,
+  type RowTokenMap,
+} from "@web/utils/diffTokens/types";
+import { deriveChangedFiles } from "../../../changed-files";
+import { FileDiff } from ".";
+
+const tokenState = vi.hoisted((): { current: ChunkTokensState } => ({
+  current: { status: "plain" },
+}));
+
+vi.mock("@web/hooks/useSnippetTokens", () => ({
+  useSnippetTokens: () => tokenState.current,
+}));
+
+const PATCH = [
+  "diff --git a/src/total.ts b/src/total.ts",
+  "--- a/src/total.ts",
+  "+++ b/src/total.ts",
+  "@@ -1,2 +1,2 @@",
+  " export {};",
+  "-const total = 1;",
+  "+const total = 2;",
+].join("\n");
+const DELETED_ROW = 2;
+const ADDED_ROW = 3;
+/** The worker's tokens for the changed pair: only the number differs. */
+const TOKENS: RowTokenMap = new Map([
+  [
+    DELETED_ROW,
+    [
+      { text: "const total = ", classId: 0 },
+      { text: "1", classId: 1 },
+      { text: ";", classId: 0 },
+    ],
+  ],
+  [
+    ADDED_ROW,
+    [
+      { text: "const total = ", classId: 0 },
+      { text: "2", classId: 1 },
+      { text: ";", classId: 0 },
+    ],
+  ],
+]);
+
+function renderFileDiff(view: DiffView): void {
+  const [file] = deriveChangedFiles(PATCH);
+  if (file === undefined) {
+    throw new Error("the patch holds one file");
+  }
+  render(
+    <I18nProvider>
+      <FileDiff colour file={file} view={view} />
+    </I18nProvider>,
+  );
+}
+
+function readEmphasis(): (string | null)[] {
+  return screen.queryAllByTestId("diff-emphasis").map((run) => run.textContent);
+}
+
+afterEach(() => {
+  cleanup();
+  tokenState.current = { status: ChunkTokenStatuses.PLAIN };
+});
+
+describe("FileDiff changed characters", () => {
+  it("marks what changed inside a paired line in the unified view", () => {
+    tokenState.current = {
+      status: ChunkTokenStatuses.READY,
+      tokensByRow: TOKENS,
+    };
+
+    renderFileDiff(DiffViews.UNIFIED);
+
+    expect(readEmphasis()).toEqual(["1", "2"]);
+  });
+
+  it("marks the same characters on each side of the split view", () => {
+    tokenState.current = {
+      status: ChunkTokenStatuses.READY,
+      tokensByRow: TOKENS,
+    };
+
+    renderFileDiff(DiffViews.SPLIT);
+
+    expect(screen.getByRole("table").dataset["view"]).toBe(DiffViews.SPLIT);
+    expect(readEmphasis()).toEqual(["1", "2"]);
+  });
+
+  it("marks nothing while the rows are plain", () => {
+    renderFileDiff(DiffViews.UNIFIED);
+
+    expect(readEmphasis()).toEqual([]);
+  });
+});
