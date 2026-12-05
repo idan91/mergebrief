@@ -5,7 +5,11 @@
 // text ever reaches a Result error.
 import { RequestError } from "octokit";
 import { describe, expect, it } from "vitest";
-import { GitHubApiErrorCodes, mapGraphqlError } from "../src/errors";
+import {
+  GitHubApiErrorCodes,
+  hasOnlyGraphqlErrorType,
+  mapGraphqlError,
+} from "../src/errors";
 import {
   LEAKED_TOKEN,
   UPSTREAM_TEXT,
@@ -95,5 +99,41 @@ describe("mapGraphqlError", () => {
     const mapped = mapGraphqlError("boom", "fetch pull request conversation");
     expect(mapped.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
     expect(mapped.message).not.toContain("boom");
+  });
+});
+
+describe("hasOnlyGraphqlErrorType", () => {
+  it("holds when every entry carries the type", () => {
+    const error = graphqlResponseError([
+      { type: "UNPROCESSABLE", message: "x" },
+      { type: "UNPROCESSABLE", message: "y" },
+    ]);
+    expect(hasOnlyGraphqlErrorType(error, "UNPROCESSABLE")).toBe(true);
+  });
+
+  it("refuses a mixed array, so a rate limit keeps its class", () => {
+    const error = graphqlResponseError([
+      { type: "UNPROCESSABLE", message: "x" },
+      { type: "RATE_LIMITED", message: "y" },
+    ]);
+    expect(hasOnlyGraphqlErrorType(error, "UNPROCESSABLE")).toBe(false);
+  });
+
+  it("refuses an empty error array", () => {
+    const error = graphqlResponseError([]);
+    expect(hasOnlyGraphqlErrorType(error, "UNPROCESSABLE")).toBe(false);
+  });
+
+  it("refuses an entry without a type", () => {
+    const error = graphqlResponseError([
+      { type: "UNPROCESSABLE", message: "x" },
+      { message: "untyped" },
+    ]);
+    expect(hasOnlyGraphqlErrorType(error, "UNPROCESSABLE")).toBe(false);
+  });
+
+  it("refuses a thrown value that is no GraphQL response", () => {
+    const error = new Error("UNPROCESSABLE");
+    expect(hasOnlyGraphqlErrorType(error, "UNPROCESSABLE")).toBe(false);
   });
 });
