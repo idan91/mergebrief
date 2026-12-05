@@ -10,10 +10,13 @@
     scroll-margin-block-start: calc(var(--wait-bar-h) + var(--space-4));
 
     // Beside the rail a pick or a key brings any file's row under the track,
-    // the last one included: room for one row under the track, less the
-    // page's own bottom padding.
+    // the last one included: the room the last file leaves under the track,
+    // less the page's own bottom padding. `trackLastFileHeight` measures that
+    // file; counted as one row, the page would end with its lines scrolled
+    // under its own pinned row. A file taller than the room computes below
+    // zero, which a browser reads as no padding.
     padding-block-end: calc(
-      100dvh - var(--wait-bar-h) - var(--wait-file-row-h) - var(--space-9)
+      100dvh - var(--wait-bar-h) - var(--wait-last-file-h) - var(--space-9)
     );
 
     // Focused by script when a retried read lands; never a tab stop.

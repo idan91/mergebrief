@@ -13,6 +13,7 @@ import { FileRow } from "./FileRow";
 import { FilesToolbar } from "./FilesToolbar";
 import { findLandedControl } from "./FilesToolbar/utils";
 import { ListSkeleton } from "./ListSkeleton";
+import { trackLastFileHeight } from "./utils";
 import styles from "./DiffList.module.scss";
 
 export interface DiffListProps {
@@ -109,7 +110,7 @@ export function DiffList({ reading }: DiffListProps) {
               {t("pulls.wait.files.noMatchFor", { query: reading.shownQuery })}
             </p>
           ) : (
-            <ul className={styles["list"]}>
+            <ul className={styles["list"]} ref={trackLastFileHeight}>
               {files.map((file) => {
                 const open = readOpen(
                   reading.openByPath,

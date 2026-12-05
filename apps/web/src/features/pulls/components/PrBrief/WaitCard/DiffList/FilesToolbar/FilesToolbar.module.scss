@@ -23,11 +23,12 @@
     }
   }
 
+  // A basis of nothing: the facts take what the controls leave, so a long
+  // root shortens instead of pushing the controls onto a row of their own.
   .facts {
     display: flex;
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3-5);
+    flex: 1 1 0;
+    gap: var(--space-3-5);
     align-items: baseline;
     min-inline-size: 0;
     font-size: var(--font-size-2);
@@ -37,7 +38,7 @@
   // The diff's facts while it loads: one line of the count's own type, so
   // the controls beside it stand where they will.
   .pendingFacts {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-inline-size: 0;
   }
 
@@ -49,10 +50,17 @@
     font-size: var(--font-size-3);
   }
 
+  // Shortens only once the folder has given all it has: its basis is its
+  // own text, and the folder's is nothing.
   .count {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
     color: var(--color-text-1);
     font-size: var(--font-size-3);
     font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .viewSwitch {
@@ -68,7 +76,12 @@
     }
   }
 
+  // Grows from nothing to its own text, so it takes only what the count and
+  // the line counts leave and is the first to shorten.
   .root {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    max-inline-size: max-content;
     overflow: hidden;
     color: var(--color-text-2);
     font-family: var(--font-mono);
