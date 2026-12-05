@@ -157,6 +157,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 
 - Container: Surface 1, a 1px `--color-line` edge, `--radius-lg`, and `--color-line` dividers between rows.
 - A row is 56px tall at least, with two lines: the title at `--font-size-3`, weight 500, on a 20px line; the second line at `--font-size-2` in Text 2 on an 18px line.
+- A row that holds one line is 40px tall: a file's header in a diff list, where the path, the counts and the fold control share that line.
 - The title is Text 1 when the row needs the reviewer and Text Soft otherwise.
 - Hover is Surface 2 and press is Surface 3. The keyboard cursor is Surface 3 plus a 1px inset ring in `--color-cursor-ring`, and never animates.
 - On first load, rows fade up 6px with a 30ms stagger, capped at twelve rows.
