@@ -1,0 +1,78 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .scroller {
+    overflow-y: auto;
+    block-size: 100%;
+    overscroll-behavior: contain;
+  }
+
+  .list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .row {
+    --tree-inset: calc(var(--space-3) + var(--tree-depth) * var(--space-4));
+
+    position: relative;
+    display: flex;
+    inline-size: 100%;
+    gap: var(--space-3);
+    align-items: center;
+    block-size: functions.to-rem(28px);
+    padding-block: 0;
+    padding-inline: var(--tree-inset) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-2);
+    font: inherit;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+    text-align: start;
+    cursor: pointer;
+    transition: background-color var(--motion-fast) var(--ease-out);
+
+    // Past TreeFolder's caret box and the row's gap, so a file sits under its
+    // folder's name. Above the hover rule: the two match in specificity, and
+    // the later one inks the row.
+    &[data-variant="file"] {
+      padding-inline-start: calc(
+        var(--tree-inset) + var(--space-4) + var(--space-3)
+      );
+      color: var(--color-text-soft);
+    }
+
+    @include mixins.hover {
+      &:hover {
+        background: var(--color-surface-2);
+        color: var(--color-text-1);
+      }
+    }
+
+    &:active {
+      background: var(--color-surface-3);
+    }
+
+    // Inside the row: the tree's scroller clips at its edge, and a ring outside would go with it.
+    @include mixins.focus-visible {
+      outline-offset: -2px;
+    }
+  }
+
+  // The current file follows the reader's scroll; a fill that eased in would trail it.
+  .row[aria-current="true"] {
+    background: var(--color-surface-3);
+    color: var(--color-text-1);
+    transition: none;
+
+    @include mixins.forced-current;
+  }
+
+  .row[aria-current="true"]::before {
+    @include mixins.current-edge(var(--space-2));
+  }
+}

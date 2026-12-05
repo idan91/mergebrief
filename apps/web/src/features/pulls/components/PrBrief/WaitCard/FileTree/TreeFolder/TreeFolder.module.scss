@@ -1,0 +1,31 @@
+@layer components {
+  .caret {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--space-4);
+    color: var(--color-text-3);
+    transform: rotate(-90deg);
+    transition: transform var(--motion-fast) var(--ease-out);
+
+    [aria-expanded="true"] > & {
+      transform: rotate(0deg);
+    }
+  }
+
+  .name {
+    overflow: hidden;
+    min-inline-size: 0;
+    flex: 1 1 auto;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .count {
+    flex: none;
+    color: var(--color-text-3);
+    font-family: var(--font-sans);
+    font-size: var(--font-size-1);
+    font-variant-numeric: tabular-nums;
+  }
+}
