@@ -2,7 +2,10 @@ import { useEffect, type RefObject } from "react";
 
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { isInsideMenuOrDialog } from "@web/utils/overlay-target";
-import { isSuppressedSingleKey } from "@web/utils/single-key-shortcuts";
+import {
+  isSuppressedSingleKey,
+  readShortcutKey,
+} from "@web/utils/single-key-shortcuts";
 import { isTypingTarget } from "@web/utils/typingTarget";
 import type { ChangedFile } from "../changed-files/types";
 import {
@@ -62,14 +65,15 @@ export function useFileKeys(input: FileKeysInput): void {
         canSwitchView,
         filterRefs,
       } = inputRef.current;
-      if (event.key === FILTER_FOCUS_KEY) {
+      const key = readShortcutKey(event);
+      if (key === FILTER_FOCUS_KEY) {
         // With no field on the page the key is the browser's, its quick find included.
         if (focusFirstShown(filterRefs.map((fieldRef) => fieldRef.current))) {
           event.preventDefault();
         }
         return;
       }
-      if (event.key === DIFF_VIEW_KEY) {
+      if (key === DIFF_VIEW_KEY) {
         // With no view to switch the key is the browser's, as the filter key is.
         if (!canSwitchView) {
           return;
@@ -81,8 +85,8 @@ export function useFileKeys(input: FileKeysInput): void {
         }
         return;
       }
-      const step = Object.hasOwn(STEP_BY_KEY, event.key)
-        ? STEP_BY_KEY[event.key]
+      const step = Object.hasOwn(STEP_BY_KEY, key)
+        ? STEP_BY_KEY[key]
         : undefined;
       const target =
         step === undefined ? undefined : stepFile(files, current, step);

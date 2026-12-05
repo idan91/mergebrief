@@ -68,6 +68,15 @@ export function subscribeSingleKeyShortcuts(listener: () => void): () => void {
   };
 }
 
+/**
+ * The key a shortcut is matched on. Caps Lock and Shift change a letter's
+ * case, never which key it is, so a letter reads lowercase; a named key
+ * stays as pressed.
+ */
+export function readShortcutKey(press: Pick<KeyPress, "key">): string {
+  return press.key.length === 1 ? press.key.toLowerCase() : press.key;
+}
+
 /** A letter, digit or symbol with no Ctrl, Alt or Meta; Space and named keys are not one. */
 function isCharacterKeyAlone(press: KeyPress): boolean {
   const modified = press.metaKey || press.ctrlKey || press.altKey;

@@ -210,7 +210,7 @@ describe("WaitCard file rail", () => {
     renderWait();
 
     const hints = screen.getByTestId("file-key-hints");
-    expect(hints.textContent).toContain("jkNext, previous file");
+    expect(hints.textContent).toContain("JKNext, previous file");
   });
 
   it("drops the key hints while single-key shortcuts are off", () => {
@@ -344,7 +344,7 @@ describe("WaitCard while its diff loads", () => {
 
     const hints = screen.getByTestId("file-key-hints");
 
-    expect(hints.textContent).toContain("jkNext, previous file");
+    expect(hints.textContent).toContain("JKNext, previous file");
   });
 
   it("keeps the key hints out of the files' arrival", async () => {
@@ -1129,6 +1129,16 @@ describe("WaitCard file keys", () => {
     typeFilter("util");
     typeFilter("");
 
+    expect(getCurrentTreeRow().textContent).toContain("app.ts");
+  });
+
+  it("steps between files with Caps Lock on", () => {
+    renderWait();
+
+    pressPageKey("J");
+    expect(getCurrentTreeRow().textContent).toContain("util.ts");
+
+    pressPageKey("K");
     expect(getCurrentTreeRow().textContent).toContain("app.ts");
   });
 

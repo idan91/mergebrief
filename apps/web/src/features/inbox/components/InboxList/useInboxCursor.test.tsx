@@ -84,6 +84,25 @@ describe("useInboxCursor", () => {
     expect(readCursor()).toBe("0");
   });
 
+  it("moves and ticks on the same keys with Caps Lock on", () => {
+    const onToggleSelect = vi.fn();
+    render(
+      <Harness
+        rowKeys={THREE_ROWS}
+        onOpen={vi.fn()}
+        onToggleSelect={onToggleSelect}
+      />,
+    );
+
+    fireEvent.keyDown(window, { key: "J" });
+    fireEvent.keyDown(window, { key: "J" });
+    fireEvent.keyDown(window, { key: "K" });
+    expect(readCursor()).toBe("0");
+
+    fireEvent.keyDown(window, { key: "X" });
+    expect(onToggleSelect).toHaveBeenCalledWith(0);
+  });
+
   it("leaves a key to the page when it would not move the cursor", () => {
     render(<Harness rowKeys={TWO_ROWS} onOpen={vi.fn()} />);
 

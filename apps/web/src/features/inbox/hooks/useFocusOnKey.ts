@@ -1,7 +1,10 @@
 import { useEffect, type RefObject } from "react";
 
 import { isInsideOverlay } from "@web/utils/overlay-target";
-import { isSuppressedSingleKey } from "@web/utils/single-key-shortcuts";
+import {
+  isSuppressedSingleKey,
+  readShortcutKey,
+} from "@web/utils/single-key-shortcuts";
 import { isTypingTarget } from "@web/utils/typingTarget";
 
 /**
@@ -16,7 +19,8 @@ export function useFocusOnKey(
 ): void {
   useEffect(() => {
     function focusOnKey(event: KeyboardEvent): void {
-      if (event.key !== key || event.metaKey || event.ctrlKey) {
+      const pressed = readShortcutKey(event) === key;
+      if (!pressed || event.metaKey || event.ctrlKey) {
         return;
       }
       if (isTypingTarget(event.target) || isInsideOverlay(event.target)) {

@@ -47,6 +47,15 @@ describe("UrlBox", () => {
     expect(document.activeElement).toBe(other);
   });
 
+  it("the U key focuses the field with Caps Lock on", async () => {
+    await renderInRouter(<UrlBox />);
+    const field = screen.getByRole("textbox", { name: "Pull request URL" });
+
+    fireEvent.keyDown(window, { key: "U" });
+
+    expect(document.activeElement).toBe(field);
+  });
+
   it("leaves the U key alone with single-key shortcuts off", async () => {
     writeSingleKeyShortcutsOn(false);
     await renderInRouter(<UrlBox />);

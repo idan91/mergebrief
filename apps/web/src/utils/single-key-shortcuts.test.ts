@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   isSuppressedSingleKey,
+  readShortcutKey,
   readSingleKeyShortcutsOn,
   SINGLE_KEY_SHORTCUTS_STORAGE_KEY,
   subscribeSingleKeyShortcuts,
@@ -59,6 +60,20 @@ describe("the single-key shortcut preference", () => {
     writeSingleKeyShortcutsOn(true);
 
     expect(onChange).toHaveBeenCalledOnce();
+  });
+});
+
+describe("readShortcutKey", () => {
+  it("reads a capital as the letter its key carries", () => {
+    expect(readShortcutKey({ key: "J" })).toBe("j");
+    expect(readShortcutKey({ key: "j" })).toBe("j");
+  });
+
+  it("leaves a symbol and a named key as pressed", () => {
+    expect(readShortcutKey({ key: "?" })).toBe("?");
+    expect(readShortcutKey({ key: "/" })).toBe("/");
+    expect(readShortcutKey({ key: "Enter" })).toBe("Enter");
+    expect(readShortcutKey({ key: "ArrowDown" })).toBe("ArrowDown");
   });
 });
 
