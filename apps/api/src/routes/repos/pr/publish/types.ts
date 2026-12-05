@@ -168,6 +168,13 @@ export interface PublishedReview {
 
 export type ReviewPublishResult = Result<PublishedReview, ReviewPublishFailure>;
 
+/** A pending review with its threads attached, ready for the submit. */
+export interface PreparedSubmit {
+  /** The review body with every rejected comment folded in. */
+  readonly body: string | undefined;
+  readonly commentsFolded: number;
+}
+
 export type PendingReviewResult = Result<
   PendingReview,
   GitHubCallFailure | PendingReviewHeldFailure

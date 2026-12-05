@@ -41,7 +41,9 @@ import type {
   PostedCommentLookupResult,
   PostedCommentQuery,
   PostThreadsFailure,
+  PreparedSubmit,
   PublishableDraft,
+  PublishComment,
   PublishDeps,
   PublishedReview,
   ReviewPublishFailure,
@@ -131,9 +133,10 @@ function isPublishFault(error: ReviewPublishFailure): boolean {
 
 /**
  * Post the held drafts as one review on the viewer's retry-off creates. A
- * thread GitHub rejects is folded into the body; any failure after the
+ * thread GitHub rejects is folded into the body. Any failure after the
  * pending review exists deletes it before returning, so the client's retry
- * starts clean.
+ * starts clean; a throw does too until the submit is sent, and never after,
+ * because a sent submit may have published the review.
  */
 export function publishReview(
   deps: PublishDeps,
@@ -150,11 +153,57 @@ export function publishReview(
   });
 }
 
+/** Attach the threads and fold the rejected ones into the body. */
+async function attachThreads(
+  deps: PublishDeps,
+  input: ReviewPublishInput,
+  pending: PendingReview,
+  comments: readonly PublishComment[],
+): Promise<Result<PreparedSubmit, ReviewPublishFailure>> {
+  const { prNumber } = input.pin;
+  const threads = await postReviewThreads(
+    createThreadPoster(deps.repo),
+    pending.reviewNodeId,
+    comments,
+    () => hasWriteDeadlinePassed(input.writeDeadline),
+  );
+  if (!threads.ok) {
+    await discardPendingReview(deps, prNumber, pending);
+    return shapeThreadsFailure(threads.error);
+  }
+
+  const { rejected } = threads.value;
+  const body = foldCommentsIntoBody(input.body, rejected, comments.length);
+  if (hasWriteDeadlinePassed(input.writeDeadline)) {
+    await discardPendingReview(deps, prNumber, pending);
+    return { ok: false, error: { kind: "publish-expired" } };
+  }
+  return { ok: true, value: { body, commentsFolded: rejected.length } };
+}
+
+/**
+ * Every step between opening the pending review and sending its submit. A
+ * throw deletes the review, which nothing has submitted yet, and rethrows.
+ * The delete never throws, so it runs at most once on any exit.
+ */
+async function prepareSubmit(
+  deps: PublishDeps,
+  input: ReviewPublishInput,
+  pending: PendingReview,
+  comments: readonly PublishComment[],
+): Promise<Result<PreparedSubmit, ReviewPublishFailure>> {
+  try {
+    return await attachThreads(deps, input, pending, comments);
+  } catch (error) {
+    await discardPendingReview(deps, input.pin.prNumber, pending);
+    throw error;
+  }
+}
+
 async function postReview(
   deps: PublishDeps,
   input: ReviewPublishInput,
 ): Promise<ReviewPublishResult> {
-  const { prNumber } = input.pin;
   const comments = input.drafts.map(shapePublishComment);
 
   const pending = await openPendingReview(deps.repo, input.pin);
@@ -165,37 +214,22 @@ async function postReview(
     return shapeMutationDenied(pending.error);
   }
 
-  const threads = await postReviewThreads(
-    createThreadPoster(deps.repo),
-    pending.value.reviewNodeId,
-    comments,
-    () => hasWriteDeadlinePassed(input.writeDeadline),
-  );
-  if (!threads.ok) {
-    await discardPendingReview(deps, prNumber, pending.value);
-    return shapeThreadsFailure(threads.error);
+  const prepared = await prepareSubmit(deps, input, pending.value, comments);
+  if (!prepared.ok) {
+    return prepared;
   }
 
-  const body = foldCommentsIntoBody(
-    input.body,
-    threads.value.rejected,
-    comments.length,
-  );
-  if (hasWriteDeadlinePassed(input.writeDeadline)) {
-    await discardPendingReview(deps, prNumber, pending.value);
-    return { ok: false, error: { kind: "publish-expired" } };
-  }
   const event = OutcomeToEvent[input.outcome];
   const submitted = await submitPendingReview(
     deps.repo,
     pending.value,
     event,
-    body,
+    prepared.value.body,
   );
   if (!submitted.ok) {
     const checked = await checkFailedSubmit(
       deps,
-      prNumber,
+      input.pin.prNumber,
       pending.value,
       submitted.error,
     );
@@ -206,7 +240,7 @@ async function postReview(
 
   const value: PublishedReview = {
     reviewId: pending.value.reviewId,
-    commentsFolded: threads.value.rejected.length,
+    commentsFolded: prepared.value.commentsFolded,
     commentsTotal: comments.length,
   };
   return { ok: true, value };

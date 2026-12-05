@@ -123,21 +123,25 @@ export async function readSubmitLanded(
 
 /**
  * Best effort: a pending review that outlives a failed submit makes the next
- * create 422, which the next request clears itself. Logged, never surfaced.
+ * create 422, which the next request clears itself. Logged, never surfaced:
+ * a throw included, so it never replaces the failure that called it.
  */
 export async function discardPendingReview(
   deps: PublishDeps,
   prNumber: number,
   pending: PendingReview,
 ): Promise<void> {
-  const deleted = await deps.repo.deletePendingPullRequestReview({
-    prNumber,
-    reviewId: pending.reviewId,
-  });
-  if (!deleted.ok) {
-    deps.log.warn("pending review left behind after a failed submit", {
-      reviewId: String(pending.reviewId),
-      kind: deleted.error.code,
+  const message = "pending review left behind after a failed submit";
+  const reviewId = String(pending.reviewId);
+  try {
+    const deleted = await deps.repo.deletePendingPullRequestReview({
+      prNumber,
+      reviewId: pending.reviewId,
     });
+    if (!deleted.ok) {
+      deps.log.warn(message, { reviewId, kind: deleted.error.code });
+    }
+  } catch (deleteError) {
+    deps.log.warn(message, { reviewId, err: deleteError });
   }
 }

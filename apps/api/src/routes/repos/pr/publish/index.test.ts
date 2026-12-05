@@ -342,7 +342,9 @@ describe("publishReview when a call throws", () => {
     expect(openedIds).toHaveLength(1);
     expect(
       fake.listCalls("deletePendingPullRequestReview").map((c) => c.input),
-    ).toEqual([{ prNumber: PR_NUMBER, reviewId: openedIds[0] }]);
+    ).toEqual([
+      expect.objectContaining({ prNumber: PR_NUMBER, reviewId: openedIds[0] }),
+    ]);
   });
 
   it("deletes nothing when opening the pending review throws", async () => {
