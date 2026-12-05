@@ -30,7 +30,7 @@ const firstName = first.group.title || first.group.summary;
 function renderInSession(
   tab: ReactElement,
   sessionModel: BriefViewModel = model,
-  session: ReviewSessionPayload | undefined = undefined,
+  session?: ReviewSessionPayload,
 ) {
   return render(
     <ReviewSessionProvider
