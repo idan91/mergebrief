@@ -269,3 +269,212 @@ describe("publishReview", () => {
     }
   });
 });
+
+describe("publishReview when a call throws", () => {
+  const threadThrow = new Error("thread post threw");
+
+  function makeWarnLog(): Logger {
+    const warnLog: Logger = {
+      error: vi.fn(),
+      warn: vi.fn(),
+      info: vi.fn(),
+      debug: vi.fn(),
+      child: () => warnLog,
+    };
+    return warnLog;
+  }
+
+  /** The fake's client with one or more calls replaced. */
+  function bindOverriddenClient(
+    fake: FakeGitHub,
+    overrides: (client: ReviewerRepoClient) => Partial<ReviewerRepoClient>,
+  ): ReviewerRepoClient {
+    const client = bindFakeRepoClient(fake);
+    return { ...client, ...overrides(client) };
+  }
+
+  function stubThrowingThreadPost(): Partial<ReviewerRepoClient> {
+    return {
+      async addPullRequestReviewThread() {
+        throw threadThrow;
+      },
+    };
+  }
+
+  it("deletes the pending review and rethrows when a thread post throws", async () => {
+    const fake = makeFakeWithPullRequest();
+    const repo = bindOverriddenClient(fake, stubThrowingThreadPost);
+
+    const published = publishReview(
+      { repo, log },
+      makeReviewInput([makeDraftCommentRow()]),
+    );
+
+    await expect(published).rejects.toBe(threadThrow);
+    expect(fake.listCalls("submitPullRequestReview")).toEqual([]);
+    expect(fake.listCalls("deletePendingPullRequestReview")).toHaveLength(1);
+    expect(await repo.findPendingPullRequestReview(PR_NUMBER)).toEqual({
+      ok: true,
+      value: undefined,
+    });
+  });
+
+  it("deletes only the pending review this run opened", async () => {
+    const fake = makeFakeWithPullRequest();
+    const openedIds: unknown[] = [];
+    const repo = bindOverriddenClient(fake, (client) => ({
+      ...stubThrowingThreadPost(),
+      async createPullRequestReview(pin) {
+        const opened = await client.createPullRequestReview(pin);
+        if (opened.ok) {
+          openedIds.push(opened.value.reviewId);
+        }
+        return opened;
+      },
+    }));
+
+    const published = publishReview(
+      { repo, log },
+      makeReviewInput([makeDraftCommentRow()]),
+    );
+
+    await expect(published).rejects.toBe(threadThrow);
+    expect(openedIds).toHaveLength(1);
+    expect(
+      fake.listCalls("deletePendingPullRequestReview").map((c) => c.input),
+    ).toEqual([
+      expect.objectContaining({ prNumber: PR_NUMBER, reviewId: openedIds[0] }),
+    ]);
+  });
+
+  it("deletes nothing when opening the pending review throws", async () => {
+    const fake = makeFakeWithPullRequest();
+    const openThrow = new Error("create threw");
+    const repo = bindOverriddenClient(fake, () => ({
+      async createPullRequestReview() {
+        throw openThrow;
+      },
+    }));
+
+    const published = publishReview(
+      { repo, log },
+      makeReviewInput([makeDraftCommentRow()]),
+    );
+
+    await expect(published).rejects.toBe(openThrow);
+    expect(fake.listCalls("deletePendingPullRequestReview")).toEqual([]);
+  });
+
+  it("keeps the pending review when the submit throws, since it may land", async () => {
+    const fake = makeFakeWithPullRequest();
+    const submitThrow = new Error("submit threw");
+    const repo = bindOverriddenClient(fake, () => ({
+      async submitPullRequestReview() {
+        throw submitThrow;
+      },
+    }));
+
+    const published = publishReview(
+      { repo, log },
+      makeReviewInput([makeDraftCommentRow()]),
+    );
+
+    await expect(published).rejects.toBe(submitThrow);
+    expect(fake.listCalls("deletePendingPullRequestReview")).toEqual([]);
+  });
+
+  it("keeps the pending review when the landed check throws", async () => {
+    const fake = makeFakeWithPullRequest();
+    fake.failOn("submitPullRequestReview", FakeFailures.SERVER_ERROR);
+    const checkThrow = new Error("landed check threw");
+    const repo = bindOverriddenClient(fake, () => ({
+      async hasPullRequestReviewPublished() {
+        throw checkThrow;
+      },
+    }));
+
+    const published = publishReview(
+      { repo, log },
+      makeReviewInput([makeDraftCommentRow()]),
+    );
+
+    await expect(published).rejects.toBe(checkThrow);
+    expect(fake.listCalls("deletePendingPullRequestReview")).toEqual([]);
+  });
+
+  it("rethrows the thread error when GitHub refuses the delete", async () => {
+    const fake = makeFakeWithPullRequest();
+    fake.failOn("deletePendingPullRequestReview", FakeFailures.SERVER_ERROR);
+    const repo = bindOverriddenClient(fake, stubThrowingThreadPost);
+    const warnLog = makeWarnLog();
+
+    const published = publishReview(
+      { repo, log: warnLog },
+      makeReviewInput([makeDraftCommentRow()]),
+    );
+
+    await expect(published).rejects.toBe(threadThrow);
+    expect(fake.listCalls("deletePendingPullRequestReview")).toHaveLength(1);
+    expect(warnLog.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("rethrows the thread error when the delete throws too", async () => {
+    const fake = makeFakeWithPullRequest();
+    const deleteThrow = new Error("delete threw");
+    let deleteAttempts = 0;
+    const repo = bindOverriddenClient(fake, () => ({
+      ...stubThrowingThreadPost(),
+      async deletePendingPullRequestReview() {
+        deleteAttempts += 1;
+        throw deleteThrow;
+      },
+    }));
+    const warnLog = makeWarnLog();
+
+    const published = publishReview(
+      { repo, log: warnLog },
+      makeReviewInput([makeDraftCommentRow()]),
+    );
+
+    await expect(published).rejects.toBe(threadThrow);
+    expect(deleteAttempts).toBe(1);
+    expect(warnLog.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers the thread refusal once when its delete throws", async () => {
+    const fake = makeFakeWithPullRequest();
+    fake.failOn("addPullRequestReviewThread", FakeFailures.SERVER_ERROR);
+    let deleteAttempts = 0;
+    const repo = bindOverriddenClient(fake, () => ({
+      async deletePendingPullRequestReview() {
+        deleteAttempts += 1;
+        throw new Error("delete threw");
+      },
+    }));
+
+    const result = await publishReview(
+      { repo, log: makeWarnLog() },
+      makeReviewInput([makeDraftCommentRow()]),
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { kind: "github-denied", phase: "mutation" },
+    });
+    expect(deleteAttempts).toBe(1);
+  });
+
+  it("deletes nothing on a submit that lands", async () => {
+    const fake = makeFakeWithPullRequest();
+    const repo = bindFakeRepoClient(fake);
+
+    const result = await publishReview(
+      { repo, log },
+      makeReviewInput([makeDraftCommentRow()]),
+    );
+
+    expect(result).toMatchObject({ ok: true });
+    expect(fake.listCalls("submitPullRequestReview")).toHaveLength(1);
+    expect(fake.listCalls("deletePendingPullRequestReview")).toEqual([]);
+  });
+});

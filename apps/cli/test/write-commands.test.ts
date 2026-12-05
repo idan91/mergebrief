@@ -329,6 +329,25 @@ describe("write relays over a scripted api", () => {
     expectRelayedRequest(result, submit, payload);
   });
 
+  it("submit warns on stderr how many of the comments were folded", async () => {
+    const receipt = JSON.stringify({
+      reviewId: 987001,
+      commentsDegraded: true,
+      commentsFolded: 1,
+      commentsTotal: 3,
+    });
+    const foldedSubmit = { ...submit, body: receipt };
+    const result = await runCliOffline(
+      ["submit", "7", "--outcome", "comment", ...SPAN, "--json"],
+      { routes: [OFFLINE_REPOS_ROUTE, foldedSubmit] },
+    );
+    expect(result.code).toBe(ExitCodes.OK);
+    expect(result.out).toBe(receipt);
+    expect(result.err).toEqual([
+      "WARNING: 1 of 3 comments were folded into the review body because GitHub rejected their anchors",
+    ]);
+  });
+
   it("submit with convenience flags posts a comment-less review", async () => {
     const result = await runCliOffline(
       [

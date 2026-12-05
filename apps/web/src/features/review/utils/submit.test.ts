@@ -454,6 +454,19 @@ describe("describeFoldedComments", () => {
     expect(copy.announcement).toContain("couldn't anchor 1 of 3 comments");
   });
 
+  it("interpolates the counts into both lines on a partial fold", () => {
+    const copy = describeFoldedComments(t, 1, 2);
+    expect(copy.note).toContain("1 of 2");
+    expect(copy.announcement).toContain("1 of 2");
+  });
+
+  it.each([1, 2])("never reads a full fold of %i as N of N", (count) => {
+    const copy = describeFoldedComments(t, count, count);
+    const fullFold = `${count} of ${count}`;
+    expect(copy.note).not.toContain(fullFold);
+    expect(copy.announcement).not.toContain(fullFold);
+  });
+
   it("reads a full fold of one comment as that comment", () => {
     const copy = describeFoldedComments(t, 1, 1);
     expect(copy.note).toBe(
