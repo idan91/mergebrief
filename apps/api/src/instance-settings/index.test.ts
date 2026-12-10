@@ -1,15 +1,26 @@
 // A settings save as a request sees it: the wire answer for each refusal, and
-// an audit row for every save whatever `audit.privateWrites` says. No
-// operation saves a setting yet, so the suite mounts the save on a bare
-// router under an operation the table already carries.
-import { ProductActionIds } from "contract";
+// an audit row for every save whatever `audit.privateWrites` says. The suite
+// mounts the save on a bare router under an operation the table already
+// carries, so it can drive the rules without a route's own steps.
+import {
+  ProductActionIds,
+  SETTINGS_PASSPHRASE_HEADER,
+  encodeSettingsPassphrase,
+} from "contract";
 import {
   createInstanceSettingsStore,
   SettingChangeKinds,
+  type InstanceSettingsStore,
   type SettingChange,
 } from "persistence";
-import { AccessLevels, type Mutable } from "types";
-import { describe, expect, it } from "vitest";
+import {
+  AccessLevels,
+  SaveEffects,
+  SettingsPassphraseLimits,
+  type Mutable,
+  type SaveEffect,
+} from "types";
+import { beforeEach, describe, expect, it } from "vitest";
 import { brandReviewerId, OPEN_POLICY, REVIEWER_ID } from "../../test/fixtures";
 import { testLogger } from "../../test/logging";
 import { registerSharedPglite } from "../../test/shared-pglite";
@@ -23,8 +34,9 @@ import { createProductOperationRegistry } from "../product-operations/registry";
 import type { RequestLogEnv } from "../request-logging";
 import { AuthChannels, type AuthChannel } from "../routes/auth/session/types";
 import { createErrorHandler } from "../shared-errors/on-error";
-import { saveSettingForRequest } from "./index";
-import type { OperatorSettingSave } from "./types";
+import { refuseDisallowedSave, saveSettingForRequest } from "./index";
+import { createSettingsPassphrase } from "./settings-passphrase";
+import type { OperatorSettingSave, SaveSettingDeps } from "./types";
 
 const harness = registerSharedPglite();
 
@@ -34,14 +46,23 @@ const OPERATOR = brandReviewerId(BigInt(REVIEWER_ID));
 const SAVE_PATH = "/api/repos/1/pulls/1/session/chunks/c1/read";
 const DAILY_CAP = "daily-cap";
 const ALLOWED_USERS = "allowed-users";
+const PASSPHRASE = "correct horse battery";
+const LOCK_SECONDS = SettingsPassphraseLimits.LOCK_MINUTES * 60;
 
 interface Arrangement {
   readonly change: SettingChange;
+  readonly effect?: SaveEffect;
   readonly readRevision?: bigint;
   readonly removedEntryKey?: string;
   readonly signedInMinutesAgo?: number;
   readonly channel?: AuthChannel;
   readonly operatorIds?: ReadonlySet<bigint>;
+  /** Sets `SETTINGS_PASSPHRASE` on the instance. */
+  readonly guarded?: boolean;
+  /** The header value the request carries, as sent. */
+  readonly passphraseHeader?: string;
+  /** Runs the early refusal first, as a route that calls GitHub does. */
+  readonly refusesEarly?: boolean;
 }
 
 const RAISE_CAP: SettingChange = {
@@ -59,6 +80,32 @@ const ADD_USER: SettingChange = {
 
 function makeStore() {
   return createInstanceSettingsStore(harness.handle);
+}
+
+const tryCounter = { tries: 0 };
+
+/** The real store, counting the passphrase tries made through it. */
+function makeCountingStore(): InstanceSettingsStore {
+  const store = makeStore();
+  return {
+    ...store,
+    tryPassphrase: (attempt) => {
+      tryCounter.tries += 1;
+      return store.tryPassphrase(attempt);
+    },
+  };
+}
+
+function offer(passphrase: string): string {
+  return encodeSettingsPassphrase(passphrase);
+}
+
+function makeSaveDeps(arrangement: Arrangement): SaveSettingDeps {
+  const deps = { store: makeCountingStore(), now: () => NOW };
+  if (arrangement.guarded !== true) {
+    return deps;
+  }
+  return { ...deps, passphrase: createSettingsPassphrase(PASSPHRASE) };
 }
 
 /** One request that saves `change`, on an instance that records no private writes. */
@@ -93,25 +140,46 @@ async function requestSave(arrangement: Arrangement): Promise<Response> {
     { id: ProductActionIds.MARK_CHUNK_READ, ...OPEN_POLICY },
     "/session/chunks/:chunkId/read",
     async (c) => {
+      const effect = arrangement.effect ?? SaveEffects.LOOSENING;
       const save: Mutable<OperatorSettingSave> = {
         change: arrangement.change,
         readRevision: arrangement.readRevision ?? 0n,
+        effect,
       };
       if (arrangement.removedEntryKey !== undefined) {
         save.removedEntryKey = arrangement.removedEntryKey;
       }
-      const saved = await saveSettingForRequest(
-        c,
-        { store: makeStore(), now: () => NOW },
-        save,
-      );
+      const deps = makeSaveDeps(arrangement);
+      if (arrangement.refusesEarly === true) {
+        await refuseDisallowedSave(c, deps, DAILY_CAP, effect);
+      }
+      const saved = await saveSettingForRequest(c, deps, save);
       return c.json({ revision: String(saved.revision) });
     },
   );
   root.route("/api/repos/:repoId/pulls/:prNumber", gated);
   root.commit(registry);
 
-  return root.app.request(SAVE_PATH, { method: "POST" });
+  const headers: Record<string, string> = {};
+  if (arrangement.passphraseHeader !== undefined) {
+    headers[SETTINGS_PASSPHRASE_HEADER] = arrangement.passphraseHeader;
+  }
+  return root.app.request(SAVE_PATH, { method: "POST", headers });
+}
+
+/** Sends the limit of wrong passphrases, which locks passphrase saves. */
+async function lockPassphraseSaves(): Promise<void> {
+  for (
+    let index = 0;
+    index < SettingsPassphraseLimits.MAX_WRONG_TRIES;
+    index += 1
+  ) {
+    await requestSave({
+      change: RAISE_CAP,
+      guarded: true,
+      passphraseHeader: offer("guess"),
+    });
+  }
 }
 
 async function readAuditRows(): Promise<Record<string, unknown>[]> {
@@ -130,6 +198,10 @@ async function readAuditEntryKeys(): Promise<unknown[]> {
 }
 
 describe("saveSettingForRequest", () => {
+  beforeEach(() => {
+    tryCounter.tries = 0;
+  });
+
   it("records a save although the instance records no private writes", async () => {
     const res = await requestSave({ change: RAISE_CAP });
 
@@ -270,5 +342,153 @@ describe("saveSettingForRequest", () => {
         reason: "not-found",
       },
     ]);
+  });
+
+  describe("on an instance with a host passphrase", () => {
+    it("saves a loosening change that carries the passphrase", async () => {
+      const res = await requestSave({
+        change: RAISE_CAP,
+        guarded: true,
+        passphraseHeader: offer(PASSPHRASE),
+      });
+
+      expect(res.status).toBe(200);
+      expect(await readAuditRows()).toMatchObject([
+        { outcome: "ok", setting: DAILY_CAP, reason: null },
+      ]);
+    });
+
+    it("asks a loosening change without it for the passphrase", async () => {
+      const res = await requestSave({ change: RAISE_CAP, guarded: true });
+
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({
+        error: "this change needs the host passphrase",
+        code: "settings-passphrase-required",
+      });
+      expect((await makeStore().read()).revision).toBe(0n);
+      expect(tryCounter.tries).toBe(0);
+      expect(await readAuditRows()).toMatchObject([
+        {
+          outcome: "denied",
+          setting: DAILY_CAP,
+          reason: "settings-passphrase-required",
+        },
+      ]);
+    });
+
+    it("answers a header it cannot read as no passphrase", async () => {
+      const res = await requestSave({
+        change: RAISE_CAP,
+        guarded: true,
+        passphraseHeader: "not base64!",
+      });
+
+      expect(await res.json()).toMatchObject({
+        code: "settings-passphrase-required",
+      });
+      expect(tryCounter.tries).toBe(0);
+    });
+
+    it("refuses a wrong passphrase and stores nothing", async () => {
+      const res = await requestSave({
+        change: RAISE_CAP,
+        guarded: true,
+        passphraseHeader: offer("guess"),
+      });
+
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({
+        code: "settings-passphrase-wrong",
+      });
+      expect((await makeStore().read()).revision).toBe(0n);
+      expect(await readAuditRows()).toMatchObject([
+        { outcome: "denied", reason: "settings-passphrase-wrong" },
+      ]);
+    });
+
+    it("locks passphrase saves after the last wrong try, with a retry time", async () => {
+      await lockPassphraseSaves();
+
+      const res = await requestSave({
+        change: RAISE_CAP,
+        guarded: true,
+        passphraseHeader: offer(PASSPHRASE),
+      });
+
+      expect(res.status).toBe(429);
+      expect(res.headers.get("retry-after")).toBe(String(LOCK_SECONDS));
+      expect(await res.json()).toMatchObject({
+        code: "settings-passphrase-locked",
+      });
+      const rows = await readAuditRows();
+      expect(rows.at(-1)).toMatchObject({
+        outcome: "denied",
+        reason: "settings-passphrase-locked",
+      });
+    });
+
+    it("saves a tightening change with no passphrase while locked", async () => {
+      await lockPassphraseSaves();
+
+      const res = await requestSave({
+        change: RAISE_CAP,
+        effect: SaveEffects.TIGHTENING,
+        guarded: true,
+      });
+
+      expect(res.status).toBe(200);
+    });
+
+    it("never counts a try from a sign-in older than 15 minutes", async () => {
+      for (
+        let index = 0;
+        index < SettingsPassphraseLimits.MAX_WRONG_TRIES;
+        index += 1
+      ) {
+        await requestSave({
+          change: RAISE_CAP,
+          guarded: true,
+          signedInMinutesAgo: 16,
+          passphraseHeader: offer("guess"),
+        });
+      }
+
+      const res = await requestSave({
+        change: RAISE_CAP,
+        guarded: true,
+        passphraseHeader: offer(PASSPHRASE),
+      });
+
+      expect(tryCounter.tries).toBe(1);
+      expect(res.status).toBe(200);
+    });
+
+    it("tries the passphrase once when the route refused early", async () => {
+      const res = await requestSave({
+        change: RAISE_CAP,
+        guarded: true,
+        refusesEarly: true,
+        passphraseHeader: offer(PASSPHRASE),
+      });
+
+      expect(res.status).toBe(200);
+      expect(tryCounter.tries).toBe(1);
+    });
+
+    it("answers the early refusal of a wrong passphrase, one try", async () => {
+      const res = await requestSave({
+        change: RAISE_CAP,
+        guarded: true,
+        refusesEarly: true,
+        passphraseHeader: offer("guess"),
+      });
+
+      expect(await res.json()).toMatchObject({
+        code: "settings-passphrase-wrong",
+      });
+      expect(tryCounter.tries).toBe(1);
+      expect(await readAuditRows()).toHaveLength(1);
+    });
   });
 });

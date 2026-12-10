@@ -5,6 +5,7 @@ import type {
 } from "github";
 import type { SettingValue } from "persistence";
 import type { Result, ValueOf } from "types/utils";
+import type { SettingsPassphrase } from "../../instance-settings/settings-passphrase";
 import type { AuthRouteDeps } from "../auth/session/types";
 
 /** The accounts the GitHub App is installed on, read on the App's own JWT. */
@@ -16,6 +17,8 @@ export interface AllowedListsRouteDeps extends AuthRouteDeps {
   readonly listAppInstallationAccounts: AppInstallationAccountsReader;
   /** The clock a save's sign-in age is judged on; omitted = the wall clock. */
   readonly now?: () => Date;
+  /** `SETTINGS_PASSPHRASE`; omitted, no save asks for one. */
+  readonly settingsPassphrase?: SettingsPassphrase | undefined;
 }
 
 /** The two lists, named as the routes name them. */

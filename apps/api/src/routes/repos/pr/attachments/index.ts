@@ -45,6 +45,7 @@ import {
   ServiceUnavailable,
   TooManyRequests,
 } from "../../../../shared-errors/api-error";
+import { RETRY_AFTER_HEADER } from "../../../../shared-errors/consts";
 import { readRawBodyWithinLimit } from "../../../read-body";
 import { createTtlCache } from "../../../ttl-cache";
 import { prNumberSchema } from "../../../wire-bounds";
@@ -66,7 +67,6 @@ import {
   MEDIA_SNIFF_WINDOW_BYTES,
   NO_STORE,
   RESIZE_TURN_WAIT_MS,
-  RETRY_AFTER_HEADER,
   SOURCES_CACHE_MAX_ENTRIES,
   THUMBNAIL_DEADLINE_MS,
   UPLOAD_QUOTA_MAX_ENTRIES,

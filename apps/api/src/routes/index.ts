@@ -8,6 +8,7 @@ import type { AppDatabase } from "persistence";
 import type { DraftPolicy } from "types/drafts";
 import type { RequestLogVariables } from "../request-logging";
 import type { AllowedAccessSource } from "../instance-settings/allowed-access";
+import type { SettingsPassphrase } from "../instance-settings/settings-passphrase";
 import type { AuditEmitConfig } from "../product-operations/audit";
 import {
   productRouter,
@@ -67,6 +68,8 @@ export interface AppDeps {
   readonly listAppInstallationAccounts: AppInstallationAccountsReader;
   /** The clock a settings save's sign-in age is judged on; omitted = the wall clock. */
   readonly now?: () => Date;
+  /** `SETTINGS_PASSPHRASE`, which every loosening settings save then needs; omitted = none. */
+  readonly settingsPassphrase?: SettingsPassphrase | undefined;
   /** Overrides the confirmation bound, so a test can time out in milliseconds. */
   readonly webhookConfirmationTimeoutMs?: number;
   /** Exposed by GET /api/version for skew visibility. */

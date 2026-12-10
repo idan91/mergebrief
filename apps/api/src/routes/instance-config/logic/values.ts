@@ -35,6 +35,14 @@ export function describeKey(
   return value === undefined ? { key, livesIn } : { key, livesIn, value };
 }
 
+/** A key the server's environment alone sets: no file line and no page can change it. */
+export function describeEnvironmentKey(
+  key: InstanceConfigKey,
+  value: ConfigValueView,
+): InstanceConfigKeyView {
+  return { key, livesIn: KeyLocations.ENVIRONMENT, value };
+}
+
 /**
  * A key that moved to Instance settings: its value is the database's, and
  * `path` rides along as the leftover when the file still sets it.

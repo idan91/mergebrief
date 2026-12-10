@@ -23,6 +23,10 @@ import {
   createFixedAllowedAccess,
   type AllowedAccess,
 } from "../src/instance-settings/allowed-access";
+import {
+  createSettingsPassphrase,
+  type SettingsPassphrase,
+} from "../src/instance-settings/settings-passphrase";
 import { testLogger } from "./logging";
 import {
   REVIEWER_ID,
@@ -98,6 +102,7 @@ describe("GET /api/instance-config", () => {
     instanceConfig?: LoadedInstanceConfig,
     operatorIds: ReadonlySet<bigint> = OPERATOR_IDS,
     allowed?: AllowedAccess,
+    settingsPassphrase?: SettingsPassphrase,
   ): ApiApp {
     const deps: Mutable<AppDeps> = {
       logger: testLogger(),
@@ -113,6 +118,9 @@ describe("GET /api/instance-config", () => {
     }
     if (allowed !== undefined) {
       deps.allowedAccess = createFixedAllowedAccess(allowed);
+    }
+    if (settingsPassphrase !== undefined) {
+      deps.settingsPassphrase = settingsPassphrase;
     }
     return createApp(deps);
   }
@@ -144,7 +152,7 @@ describe("GET /api/instance-config", () => {
     expect(findKey(view, InstanceConfigKeys.ATTACHMENT_FILES)).toBeDefined();
   });
 
-  it("marks every key as the default on a zero-config Instance", async () => {
+  it("marks every file key as the default on a zero-config Instance", async () => {
     const view = await readView(buildApp());
 
     expect(findKey(view, InstanceConfigKeys.DAILY_CAP)).toEqual({
@@ -176,6 +184,7 @@ describe("GET /api/instance-config", () => {
     expect(elsewhere.map((entry) => entry.key)).toEqual([
       InstanceConfigKeys.ALLOWED_USERS,
       InstanceConfigKeys.ALLOWED_ACCOUNTS,
+      InstanceConfigKeys.SETTINGS_PASSPHRASE,
     ]);
   });
 
@@ -196,6 +205,37 @@ describe("GET /api/instance-config", () => {
       key: InstanceConfigKeys.ALLOWED_ACCOUNTS,
       livesIn: KeyLocations.DATABASE,
       value: { type: ConfigValueTypes.LIST, items: [] },
+    });
+  });
+
+  it("says the host passphrase is off when the environment sets none", async () => {
+    const view = await readView(buildApp());
+
+    expect(findKey(view, InstanceConfigKeys.SETTINGS_PASSPHRASE)).toEqual({
+      key: InstanceConfigKeys.SETTINGS_PASSPHRASE,
+      livesIn: KeyLocations.ENVIRONMENT,
+      value: { type: ConfigValueTypes.SCALAR, scalar: false },
+    });
+  });
+
+  it("says the host passphrase is on and sends nothing of it", async () => {
+    const passphrase = `${PLANTED}PASSPHRASE`;
+    const app = buildApp(
+      undefined,
+      OPERATOR_IDS,
+      undefined,
+      createSettingsPassphrase(passphrase),
+    );
+
+    const res = await readAsCookie(app);
+
+    const text = await res.text();
+    expect(text).not.toContain(PLANTED);
+    const view = JSON.parse(text) as InstanceConfigView;
+    expect(findKey(view, InstanceConfigKeys.SETTINGS_PASSPHRASE)).toEqual({
+      key: InstanceConfigKeys.SETTINGS_PASSPHRASE,
+      livesIn: KeyLocations.ENVIRONMENT,
+      value: { type: ConfigValueTypes.SCALAR, scalar: true },
     });
   });
 
