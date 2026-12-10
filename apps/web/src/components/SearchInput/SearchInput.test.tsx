@@ -81,7 +81,9 @@ describe("SearchInput", () => {
   it("reads as a combobox over the list it filters, naming the active row", () => {
     render(makeSearchInput({ list: { id: "models", activeRowId: "row-2" } }));
 
-    const input = screen.getByRole("combobox", { name: "Search pull requests" });
+    const input = screen.getByRole("combobox", {
+      name: "Search pull requests",
+    });
     expect(input.getAttribute("aria-controls")).toBe("models");
     expect(input.getAttribute("aria-expanded")).toBe("true");
     expect(input.getAttribute("aria-autocomplete")).toBe("list");
