@@ -409,7 +409,7 @@ describe("connectionsSchema", () => {
   });
 
   it("reads a type and a state this bundle predates as unknown", () => {
-    const later = { ...WIRE_ACTIVE_CONNECTION, type: "jira", state: "paused" };
+    const later = { ...WIRE_ACTIVE_CONNECTION, type: "linear", state: "paused" };
 
     const parsed = parseWithSchema(connectionsSchema, { connections: [later] });
 
