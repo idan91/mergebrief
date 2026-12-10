@@ -51,19 +51,6 @@
     line-height: var(--line-height-compact);
   }
 
-  .mark {
-    display: inline-flex;
-    flex: none;
-
-    &[data-state="met"] {
-      color: var(--color-positive);
-    }
-
-    &[data-state="held"] {
-      color: var(--color-warning);
-    }
-  }
-
   .line {
     overflow: hidden;
     color: var(--color-text-2);

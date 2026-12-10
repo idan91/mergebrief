@@ -1,0 +1,14 @@
+@layer components {
+  .mark {
+    display: inline-flex;
+    flex: none;
+
+    &[data-state="met"] {
+      color: var(--color-positive);
+    }
+
+    &[data-state="held"] {
+      color: var(--color-warning);
+    }
+  }
+}
