@@ -1,0 +1,44 @@
+import type { GeneratorConfig } from "generators";
+import type { Logger } from "logging";
+import type {
+  ConnectionStore,
+  InstanceSettingsReader,
+  KeyProvider,
+} from "persistence";
+import type { OutputSecret } from "../generate/logic/output-secret";
+
+export interface CheckConnectionTaskDeps {
+  readonly store: Pick<ConnectionStore, "findSealed" | "activate" | "reject">;
+  readonly keyProvider: KeyProvider;
+  /** The config file's generator block, which decides each provider's host. */
+  readonly fileGenerator: GeneratorConfig;
+  /** Read for the provider and the model in effect. */
+  readonly settings: InstanceSettingsReader;
+  /** The secrets the env holds, masked out of a stored refusal with the row's own. */
+  readonly envSecrets: readonly OutputSecret[];
+  readonly log: Logger;
+  /** Injected for fetch-level test fixtures. */
+  readonly fetch?: typeof globalThis.fetch | undefined;
+  /** Injected so tests skip the SDK's retry backoff; absent keeps its default. */
+  readonly maxRetries?: number | undefined;
+}
+
+export const CheckOutcomeKinds = {
+  PASS: "pass",
+  /** The key is refused for good: no retry clears it. */
+  REJECT: "reject",
+  /** The provider did not answer: the same check may pass later. */
+  RETRY: "retry",
+} as const;
+
+/** What one check found. `error` is the provider's own words, not yet masked. */
+export type CheckOutcome =
+  | { readonly kind: typeof CheckOutcomeKinds.PASS }
+  | { readonly kind: typeof CheckOutcomeKinds.REJECT; readonly error: string }
+  | { readonly kind: typeof CheckOutcomeKinds.RETRY };
+
+/** The attempt counts graphile hands a task. */
+export interface JobAttempts {
+  readonly attempts: number;
+  readonly max_attempts: number;
+}

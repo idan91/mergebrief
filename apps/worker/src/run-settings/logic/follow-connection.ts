@@ -5,12 +5,11 @@
 import {
   GeneratorError,
   GeneratorErrorKinds,
-  redactSecrets,
   type Generator,
 } from "generators";
-import { maskSecrets } from "../../task/generate/logic/output-secret";
 import type { ActiveGenerator, FollowConnectionDeps } from "../types";
 import { findLiveConnection } from "../utils";
+import { markConnectionFailing } from "./mark-failing";
 
 /** Read at each check: a signal aborts while a call is in flight. */
 function isAborted(signal: AbortSignal | undefined): boolean {
@@ -21,34 +20,6 @@ function isAuthFailure(error: unknown): error is GeneratorError {
   return (
     error instanceof GeneratorError && error.kind === GeneratorErrorKinds.AUTH
   );
-}
-
-/**
- * Stores the refusal redacted and with every opened secret masked. A store
- * failure only warns: the run still ends on the provider's refusal.
- */
-async function markFailing(
-  deps: FollowConnectionDeps,
-  refused: ActiveGenerator,
-  error: GeneratorError,
-): Promise<void> {
-  const text = maskSecrets(redactSecrets(error.message), refused.secrets);
-  const fields = {
-    connectionType: deps.type,
-    connectionId: refused.connectionId,
-  };
-  try {
-    await deps.connections.markFailing(refused.connectionId, text);
-    deps.log.warn(
-      "the provider refused a Connection's key, so the Connection is marked failing",
-      fields,
-    );
-  } catch {
-    deps.log.warn(
-      "run settings: could not mark a Connection failing after the provider refused its key",
-      fields,
-    );
-  }
 }
 
 export function followConnection(
@@ -68,7 +39,7 @@ export function followConnection(
       return undefined;
     }
     if (live.id === refused.connectionId) {
-      await markFailing(deps, refused, error);
+      await markConnectionFailing(deps, refused, error.message);
       return undefined;
     }
     try {
@@ -117,7 +88,7 @@ export function followConnection(
           return await replacement.generator.generate(req);
         } catch (repeated) {
           if (isAuthFailure(repeated) && !isAborted(req.signal)) {
-            await markFailing(deps, replacement, repeated);
+            await markConnectionFailing(deps, replacement, repeated.message);
           }
           throw repeated;
         }

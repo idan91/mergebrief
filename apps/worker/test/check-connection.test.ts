@@ -1,0 +1,601 @@
+// The `check-connection` task against a real migrated schema and the
+// provider SDKs' own clients, their transport faked at fetch: a saved key is
+// sent to its provider's models endpoint, and the answer decides whether it
+// becomes the key in use.
+import { randomBytes } from "node:crypto";
+import type { GeneratorConfig } from "generators";
+import type { JobHelpers } from "graphile-worker";
+import {
+  createConnectionStore,
+  createEnvKeyProvider,
+  createInstanceSettingsReader,
+  createInstanceSettingsStore,
+  type ConnectionSummary,
+  type KeyProvider,
+} from "persistence";
+import { seedConnection, type SeedConnectionInput } from "persistence/testing";
+import { ConnectionStates, ConnectionTypes } from "types/connections";
+import { describe, expect, it } from "vitest";
+import { seedInstanceSettings } from "../src/first-boot";
+import { createCheckConnectionTask } from "../src/task/check-connection";
+import { UNREACHABLE_ERROR } from "../src/task/check-connection/consts";
+import { collectOutputSecrets } from "../src/task/generate/logic/output-secret";
+import { captureLogger } from "./generate/helpers";
+import { registerSharedPglite } from "./shared-pglite";
+
+const shared = registerSharedPglite();
+
+const KEY_REF = "SETTINGS_KEY_V1";
+const KEYS = createEnvKeyProvider({
+  [KEY_REF]: randomBytes(32).toString("base64"),
+});
+const LIVE_KEY = "sk-ant-api03-live-key-0123456789abcdef";
+const SAVED_KEY = "sk-ant-api03-saved-key-aaaabbbbccccdddd";
+const DEFAULT_MODEL = "claude-opus-5-5";
+const ANTHROPIC_FILE: GeneratorConfig = { provider: "anthropic" };
+const HOSTS = {
+  [ConnectionTypes.ANTHROPIC]: "https://api.anthropic.com",
+  [ConnectionTypes.OPENAI]: "https://api.openai.com",
+  [ConnectionTypes.OPENROUTER]: "https://openrouter.ai",
+};
+const FIRST_ATTEMPT = { attempts: 1, max_attempts: 5 };
+const LAST_ATTEMPT = { attempts: 5, max_attempts: 5 };
+
+function seed(
+  overrides: Partial<SeedConnectionInput> = {},
+): Promise<ConnectionSummary> {
+  const type = overrides.type ?? ConnectionTypes.ANTHROPIC;
+  return seedConnection(shared.handle, {
+    type,
+    state: ConnectionStates.PENDING,
+    secret: SAVED_KEY,
+    host: HOSTS[type],
+    keyProvider: KEYS,
+    keyRef: KEY_REF,
+    ...overrides,
+  });
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function refuse(status: number, message: string): Response {
+  return json({ type: "error", error: { type: "error", message } }, status);
+}
+
+function anthropicPage(ids: readonly string[]): Response {
+  return json({
+    data: ids.map((id) => ({
+      type: "model",
+      id,
+      display_name: id,
+      created_at: "2026-01-01T00:00:00Z",
+    })),
+    has_more: false,
+    first_id: ids[0] ?? null,
+    last_id: ids.at(-1) ?? null,
+  });
+}
+
+function openAiList(ids: readonly string[]): Response {
+  return json({
+    object: "list",
+    data: ids.map((id) => ({ id, object: "model", created: 1, owned_by: "x" })),
+  });
+}
+
+interface SentRequest {
+  readonly url: string;
+  readonly headers: Headers;
+}
+
+interface Provider {
+  readonly fetch: typeof globalThis.fetch;
+  readonly requests: SentRequest[];
+  /** What the provider answers; a test replaces it. */
+  answer: (path: string) => Response;
+}
+
+function stubProvider(answer: Provider["answer"]): Provider {
+  const provider: Provider = {
+    requests: [],
+    answer,
+    fetch: (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      provider.requests.push({ url, headers: new Headers(init?.headers) });
+      const parsed = new URL(url);
+      return Promise.resolve(
+        provider.answer(`${parsed.pathname}${parsed.search}`),
+      );
+    },
+  };
+  return provider;
+}
+
+interface CheckInputs {
+  readonly file?: GeneratorConfig;
+  readonly keyProvider?: KeyProvider;
+  readonly env?: Record<string, string>;
+}
+
+interface OpenedCheck {
+  /** Runs the task for one row id, as graphile hands it a job. */
+  readonly run: (
+    id: string,
+    attempts?: typeof FIRST_ATTEMPT,
+  ) => Promise<unknown>;
+  readonly readLogLines: () => Array<Record<string, unknown>>;
+}
+
+/** The real task over the real stores, after the first boot of `file`. */
+async function openCheck(
+  provider: Provider,
+  inputs: CheckInputs = {},
+): Promise<OpenedCheck> {
+  const file = inputs.file ?? ANTHROPIC_FILE;
+  const log = captureLogger();
+  await seedInstanceSettings(
+    shared.handle,
+    {
+      fileSettingValues: { maxGenerationsPerDay: null, debounceSeconds: null },
+      generator: file,
+    },
+    log.logger,
+  );
+  const task = createCheckConnectionTask({
+    store: createConnectionStore(shared.handle),
+    keyProvider: inputs.keyProvider ?? KEYS,
+    fileGenerator: file,
+    settings: createInstanceSettingsReader(
+      createInstanceSettingsStore(shared.handle),
+    ),
+    envSecrets: collectOutputSecrets(inputs.env ?? {}),
+    log: log.logger,
+    fetch: provider.fetch,
+    maxRetries: 0,
+  });
+  return {
+    run: async (id, attempts = FIRST_ATTEMPT) =>
+      task({ connection_id: id }, { job: attempts } as JobHelpers),
+    readLogLines: log.readLines,
+  };
+}
+
+function listConnections(): Promise<ConnectionSummary[]> {
+  return createConnectionStore(shared.handle).list();
+}
+
+async function findConnection(id: string): Promise<ConnectionSummary> {
+  const rows = await listConnections();
+  const found = rows.find((row) => row.id === id);
+  if (found === undefined) {
+    throw new Error("the Connection is gone");
+  }
+  return found;
+}
+
+async function readSealedSecret(id: string): Promise<unknown> {
+  const rows = await shared.raw(
+    "select sealed_secret from connection where id = $1",
+    [id],
+  );
+  return rows[0]?.["sealed_secret"];
+}
+
+function passes(): Provider {
+  return stubProvider(() => anthropicPage([DEFAULT_MODEL, "claude-other"]));
+}
+
+describe("a saved key the provider accepts", () => {
+  it("becomes the key in use", async () => {
+    const saved = await seed();
+    const check = await openCheck(passes());
+
+    await check.run(saved.id);
+
+    const row = await findConnection(saved.id);
+    expect(row.state).toBe(ConnectionStates.ACTIVE);
+    expect(row.lastCheckError).toBeUndefined();
+    expect(row.lastCheckAt).toBeInstanceOf(Date);
+    expect(check.readLogLines()).toContainEqual(
+      expect.objectContaining({
+        evt: "connection.check",
+        outcome: "passed",
+        connectionType: "anthropic",
+        connectionId: saved.id,
+      }),
+    );
+  });
+
+  it("is sent to the provider's models endpoint and nowhere else", async () => {
+    const saved = await seed();
+    const provider = passes();
+    const check = await openCheck(provider);
+
+    await check.run(saved.id);
+
+    expect(provider.requests.map((request) => request.url)).toEqual([
+      "https://api.anthropic.com/v1/models?limit=1000",
+    ]);
+    expect(provider.requests[0]?.headers.get("x-api-key")).toBe(SAVED_KEY);
+  });
+
+  it("retires the key it replaces", async () => {
+    const live = await seed({
+      state: ConnectionStates.ACTIVE,
+      secret: LIVE_KEY,
+    });
+    const saved = await seed();
+    const check = await openCheck(passes());
+
+    await check.run(saved.id);
+
+    expect((await findConnection(saved.id)).state).toBe(
+      ConnectionStates.ACTIVE,
+    );
+    const replaced = await findConnection(live.id);
+    expect(replaced.state).toBe(ConnectionStates.RETIRED);
+    expect(replaced.retiredAt).toBeInstanceOf(Date);
+    expect(await readSealedSecret(live.id)).toEqual(expect.any(String));
+  });
+
+  it("passes on a model the list lacks when the provider answers its id", async () => {
+    const saved = await seed();
+    const provider = stubProvider((path) =>
+      path === `/v1/models/${DEFAULT_MODEL}`
+        ? json({ type: "model", id: DEFAULT_MODEL, display_name: "Opus" })
+        : anthropicPage(["claude-other"]),
+    );
+    const check = await openCheck(provider);
+
+    await check.run(saved.id);
+
+    expect((await findConnection(saved.id)).state).toBe(
+      ConnectionStates.ACTIVE,
+    );
+    expect(provider.requests.map((request) => request.url)).toEqual([
+      "https://api.anthropic.com/v1/models?limit=1000",
+      `https://api.anthropic.com/v1/models/${DEFAULT_MODEL}`,
+    ]);
+  });
+
+  it("is checked against the model the instance stores", async () => {
+    const saved = await seed();
+    const provider = stubProvider((path) =>
+      path === "/v1/models/claude-stored"
+        ? refuse(404, "model: claude-stored")
+        : anthropicPage([DEFAULT_MODEL]),
+    );
+    const check = await openCheck(provider, {
+      file: { provider: "anthropic", model: "claude-stored" },
+    });
+
+    await check.run(saved.id);
+
+    const row = await findConnection(saved.id);
+    expect(row.state).toBe(ConnectionStates.REJECTED);
+    expect(row.lastCheckError).toContain('"claude-stored"');
+  });
+
+  it("of another provider is proved by its list alone", async () => {
+    const saved = await seed({
+      type: ConnectionTypes.OPENAI,
+      secret: "sk-proj-saved-openai-key-0000111122223333",
+    });
+    const provider = stubProvider((path) =>
+      path === "/v1/models"
+        ? openAiList(["gpt-any"])
+        : refuse(404, "no such model"),
+    );
+    const check = await openCheck(provider, {
+      file: { provider: "anthropic", model: "claude-stored" },
+    });
+
+    await check.run(saved.id);
+
+    expect((await findConnection(saved.id)).state).toBe(
+      ConnectionStates.ACTIVE,
+    );
+    expect(provider.requests.map((request) => request.url)).toEqual([
+      "https://api.openai.com/v1/models",
+    ]);
+  });
+});
+
+describe("a saved key the provider refuses", () => {
+  it("is deleted, and the key in use keeps working", async () => {
+    const live = await seed({
+      state: ConnectionStates.ACTIVE,
+      secret: LIVE_KEY,
+    });
+    const saved = await seed();
+    const check = await openCheck(
+      stubProvider(() => refuse(401, "invalid x-api-key")),
+    );
+
+    await check.run(saved.id);
+
+    const row = await findConnection(saved.id);
+    expect(row.state).toBe(ConnectionStates.REJECTED);
+    expect(row.lastCheckError).toContain("invalid x-api-key");
+    expect(await readSealedSecret(saved.id)).toBeNull();
+    expect((await findConnection(live.id)).state).toBe(ConnectionStates.ACTIVE);
+  });
+
+  it("keeps the provider's words without the key or an env secret", async () => {
+    const env = { GITHUB_WEBHOOK_SECRET: "whsec-env-secret-0123456789abcdef" };
+    const saved = await seed();
+    const check = await openCheck(
+      stubProvider(() =>
+        refuse(
+          401,
+          `key ${SAVED_KEY} is not valid for ${env.GITHUB_WEBHOOK_SECRET}`,
+        ),
+      ),
+      { env },
+    );
+
+    await check.run(saved.id);
+
+    const stored = (await findConnection(saved.id)).lastCheckError ?? "";
+    const logged = JSON.stringify(check.readLogLines());
+    expect(stored).toContain("is not valid for");
+    for (const text of [stored, logged]) {
+      expect(text).not.toContain(SAVED_KEY);
+      expect(text).not.toContain(env.GITHUB_WEBHOOK_SECRET);
+    }
+  });
+
+  it("is rejected when it cannot use the model in effect", async () => {
+    const saved = await seed();
+    const check = await openCheck(
+      stubProvider((path) =>
+        path.startsWith("/v1/models/")
+          ? refuse(404, "model not found")
+          : anthropicPage(["claude-other"]),
+      ),
+    );
+
+    await check.run(saved.id);
+
+    const row = await findConnection(saved.id);
+    expect(row.state).toBe(ConnectionStates.REJECTED);
+    expect(row.lastCheckError).toBe(
+      `the provider accepted the key, but the key cannot use the model "${DEFAULT_MODEL}"`,
+    );
+  });
+
+  it("logs the rejection by type and id", async () => {
+    const saved = await seed();
+    const check = await openCheck(
+      stubProvider(() => refuse(403, "permission denied")),
+    );
+
+    await check.run(saved.id);
+
+    expect(check.readLogLines()).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        evt: "connection.check",
+        outcome: "rejected",
+        connectionType: "anthropic",
+        connectionId: saved.id,
+        state: "rejected",
+      }),
+    );
+  });
+});
+
+describe("a provider that does not answer", () => {
+  it("is tried again, then the key passes", async () => {
+    const saved = await seed();
+    const provider = stubProvider(() => refuse(503, "overloaded"));
+    const check = await openCheck(provider);
+
+    const first = check.run(saved.id);
+    await expect(first).rejects.toThrow(
+      "check-connection: the provider of the anthropic Connection could not be reached",
+    );
+    const waiting = await findConnection(saved.id);
+    provider.answer = () => anthropicPage([DEFAULT_MODEL]);
+    await check.run(saved.id, { attempts: 2, max_attempts: 5 });
+
+    expect(waiting.state).toBe(ConnectionStates.PENDING);
+    expect(waiting.lastCheckError).toBeUndefined();
+    expect((await findConnection(saved.id)).state).toBe(
+      ConnectionStates.ACTIVE,
+    );
+  });
+
+  it("throws nothing of the provider's own text", async () => {
+    const saved = await seed();
+    const check = await openCheck(
+      stubProvider(() => refuse(500, `upstream echoed ${SAVED_KEY}`)),
+    );
+
+    const thrown = await check.run(saved.id).catch((error: unknown) => error);
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect(String(thrown)).not.toContain("upstream");
+    expect(String(thrown)).not.toContain(SAVED_KEY);
+  });
+
+  it("retries an answer the provider's client cannot read", async () => {
+    const saved = await seed();
+    const check = await openCheck(
+      stubProvider(
+        () =>
+          new Response("<html>gateway</html>", {
+            headers: { "content-type": "application/json" },
+          }),
+      ),
+    );
+
+    await expect(check.run(saved.id)).rejects.toThrow("could not be reached");
+    expect((await findConnection(saved.id)).state).toBe(
+      ConnectionStates.PENDING,
+    );
+  });
+
+  it("rejects a pending key on the last attempt with a plain text", async () => {
+    const saved = await seed();
+    const check = await openCheck(
+      stubProvider(() => refuse(503, "overloaded")),
+    );
+
+    await check.run(saved.id, LAST_ATTEMPT);
+
+    const row = await findConnection(saved.id);
+    expect(row.state).toBe(ConnectionStates.REJECTED);
+    expect(row.lastCheckError).toBe(UNREACHABLE_ERROR);
+  });
+
+  it("leaves a key in use as it is on the last attempt", async () => {
+    const live = await seed({
+      state: ConnectionStates.ACTIVE,
+      secret: LIVE_KEY,
+    });
+    const check = await openCheck(
+      stubProvider(() => refuse(503, "overloaded")),
+    );
+
+    await check.run(live.id, LAST_ATTEMPT);
+
+    const row = await findConnection(live.id);
+    expect(row.state).toBe(ConnectionStates.ACTIVE);
+    expect(row.lastCheckError).toBeUndefined();
+    expect(check.readLogLines()).toContainEqual(
+      expect.objectContaining({ level: "warn", outcome: "unreachable" }),
+    );
+  });
+});
+
+describe("a host that answers a page of its own", () => {
+  it("proves no key, so the saved key is rejected", async () => {
+    const saved = await seed();
+    const check = await openCheck(
+      stubProvider(() => new Response("<html>sign in</html>")),
+    );
+
+    await check.run(saved.id);
+
+    const row = await findConnection(saved.id);
+    expect(row.state).toBe(ConnectionStates.REJECTED);
+    expect(row.lastCheckError).toContain("answered no model list");
+  });
+});
+
+describe("a check whose row is not there to check", () => {
+  it("stands down for a row replaced before the check ran", async () => {
+    const replaced = await seed();
+    await shared.raw("delete from connection where id = $1", [replaced.id]);
+    const provider = passes();
+    const check = await openCheck(provider);
+
+    await check.run(replaced.id);
+
+    expect(provider.requests).toEqual([]);
+    expect(await listConnections()).toEqual([]);
+  });
+
+  it.each([ConnectionStates.RETIRED, ConnectionStates.REJECTED])(
+    "stands down for a %s row",
+    async (state) => {
+      const row = await seed({ state });
+      const provider = passes();
+      const check = await openCheck(provider);
+
+      await check.run(row.id);
+
+      expect(provider.requests).toEqual([]);
+      expect((await findConnection(row.id)).state).toBe(state);
+    },
+  );
+
+  it("drops a payload that names no Connection", async () => {
+    const provider = passes();
+    const check = await openCheck(provider);
+
+    await check.run("not-a-connection-id");
+
+    expect(provider.requests).toEqual([]);
+    expect(check.readLogLines()).toContainEqual(
+      expect.objectContaining({
+        level: "error",
+        msg: "check-connection: malformed payload dropped: connection_id is not a valid Connection id",
+      }),
+    );
+  });
+});
+
+describe("a saved key that does not open here", () => {
+  it("is rejected unsent when it was saved for another origin", async () => {
+    const saved = await seed({ host: "https://gateway.example.test" });
+    const provider = passes();
+    const check = await openCheck(provider);
+
+    await check.run(saved.id);
+
+    const row = await findConnection(saved.id);
+    expect(provider.requests).toEqual([]);
+    expect(row.state).toBe(ConnectionStates.REJECTED);
+    expect(row.lastCheckError).toBe(
+      "the anthropic Connection does not open on this instance, so its key was not checked: save the key again",
+    );
+  });
+
+  it("is rejected unsent when this instance lacks its settings key", async () => {
+    const saved = await seed();
+    const provider = passes();
+    const check = await openCheck(provider, {
+      keyProvider: createEnvKeyProvider({
+        [KEY_REF]: randomBytes(32).toString("base64"),
+      }),
+    });
+
+    await check.run(saved.id);
+
+    expect(provider.requests).toEqual([]);
+    expect((await findConnection(saved.id)).state).toBe(
+      ConnectionStates.REJECTED,
+    );
+  });
+});
+
+describe("a check of the key in use", () => {
+  it("marks a key the provider refuses failing and keeps its secret", async () => {
+    const live = await seed({
+      state: ConnectionStates.ACTIVE,
+      secret: LIVE_KEY,
+    });
+    const check = await openCheck(
+      stubProvider(() => refuse(401, "invalid x-api-key")),
+    );
+
+    await check.run(live.id);
+
+    const row = await findConnection(live.id);
+    expect(row.state).toBe(ConnectionStates.FAILING);
+    expect(row.lastCheckError).toContain("invalid x-api-key");
+    expect(await readSealedSecret(live.id)).toEqual(expect.any(String));
+  });
+
+  it("puts a failing key that passes back in use", async () => {
+    const failing = await seed({
+      state: ConnectionStates.FAILING,
+      secret: LIVE_KEY,
+      lastCheckError: "invalid x-api-key",
+    });
+    const check = await openCheck(passes());
+
+    await check.run(failing.id);
+
+    const row = await findConnection(failing.id);
+    expect(row.state).toBe(ConnectionStates.ACTIVE);
+    expect(row.lastCheckError).toBeUndefined();
+  });
+});

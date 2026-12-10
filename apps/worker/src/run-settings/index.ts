@@ -1,8 +1,14 @@
 // The settings a run generates on. A run takes one reading at its claim and
 // keeps it to its end, so a change saved mid-run reaches the next claim only.
-import type { ConfigError, Generator, GeneratorConfig } from "generators";
+import {
+  ConfigErrorReasons,
+  type ConfigError,
+  type ConfigErrorReason,
+  type Generator,
+  type GeneratorConfig,
+} from "generators";
 import { findConnectionType } from "generators/generator-settings";
-import type { InstanceSettingsReading } from "persistence";
+import type { ConnectionId, InstanceSettingsReading } from "persistence";
 import type { ConnectionType } from "types/connections";
 import { GenerationFailureCodes } from "types/generations";
 import type { Result } from "types/utils";
@@ -10,6 +16,7 @@ import type { ConnectionsReading, OpenedConnection } from "../connections";
 import { PermanentJobError } from "../task/failure";
 import { guardGeneratorOutput } from "../task/generate/logic/output-secret";
 import { followConnection } from "./logic/follow-connection";
+import { markConnectionFailing } from "./logic/mark-failing";
 import type {
   ActiveGenerator,
   ComposedRunValues,
@@ -34,18 +41,30 @@ export type { RunSettings, RunSettingsSource } from "./types";
 /**
  * A reading with no generator to run on: the stored provider's schema refused
  * its block, or the build failed. `transient` is a build a retry may clear,
- * such as a preflight that met a network fault.
+ * such as a preflight that met a network fault. `reason` is the adapter's
+ * own, where it gave one.
  */
 export class RunSettingsError extends Error {
   readonly issues: readonly string[];
   readonly transient: boolean;
+  readonly reason?: ConfigErrorReason;
 
   constructor(error: ConfigError) {
     super(`invalid generator configuration: ${error.issues.join("; ")}`);
     this.name = "RunSettingsError";
     this.issues = error.issues;
     this.transient = error.transient === true;
+    if (error.reason !== undefined) {
+      this.reason = error.reason;
+    }
   }
+}
+
+function isKeyRejected(error: unknown): error is RunSettingsError {
+  return (
+    error instanceof RunSettingsError &&
+    error.reason === ConfigErrorReasons.KEY_REJECTED
+  );
 }
 
 /**
@@ -65,6 +84,26 @@ export class ConnectionUnavailableError extends PermanentJobError {
     });
     this.name = "ConnectionUnavailableError";
     this.connectionType = connectionType;
+  }
+}
+
+/**
+ * A reading whose provider refused the Connection's key while the generator
+ * was built. The Connection is marked `failing` and no retry clears it, so a
+ * job that meets it ends `provider-auth` until an Operator saves a new key.
+ */
+export class ConnectionKeyRefusedError extends PermanentJobError {
+  readonly connectionType: ConnectionType;
+  readonly connectionId: ConnectionId;
+
+  constructor(connectionType: ConnectionType, connectionId: ConnectionId) {
+    super(
+      `the provider refused the key of ${nameConnection(connectionType)}: save a new key for it`,
+      { failure: { code: GenerationFailureCodes.PROVIDER_AUTH } },
+    );
+    this.name = "ConnectionKeyRefusedError";
+    this.connectionType = connectionType;
+    this.connectionId = connectionId;
   }
 }
 
@@ -170,7 +209,21 @@ export function createRunSettingsSource(
   ): Promise<ActiveGenerator> {
     const live = requireLiveConnection(type, connections);
     const secrets = collectGuardSecrets(options.envSecrets, connections);
-    const generator = await buildShared(config, live);
+    const generator = await buildShared(config, live).catch(
+      async (error: unknown) => {
+        if (!isKeyRejected(error)) {
+          throw error;
+        }
+        const refused = { connectionId: live.id, secrets };
+        const deps = {
+          type,
+          connections: options.connections,
+          log: options.log,
+        };
+        await markConnectionFailing(deps, refused, error.issues.join("; "));
+        throw new ConnectionKeyRefusedError(type, live.id);
+      },
+    );
     return {
       generator: guardGeneratorOutput(generator, secrets),
       connectionId: live.id,

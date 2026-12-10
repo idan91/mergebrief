@@ -4,6 +4,7 @@
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import {
+  ConfigErrorReasons,
   createGenerator,
   GeneratorError,
   GeneratorErrorKinds,
@@ -24,16 +25,20 @@ import { seedConnection, type SeedConnectionInput } from "persistence/testing";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
 import { GenerationFailureCodes } from "types/generations";
 import type { Mutable } from "types/utils";
+import type { JobHelpers } from "graphile-worker";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import { createConnectionSource } from "../src/connections";
 import { seedInstanceSettings } from "../src/first-boot";
 import {
+  ConnectionKeyRefusedError,
   ConnectionUnavailableError,
   createRunSettingsSource,
+  RunSettingsError,
   type RunSettingsSource,
 } from "../src/run-settings";
 import type { GeneratorBuilder } from "../src/run-settings/types";
+import { createCheckConnectionTask } from "../src/task/check-connection";
 import { classifyFailure, PermanentJobError } from "../src/task/failure";
 import {
   collectOutputSecrets,
@@ -668,5 +673,163 @@ describe("a call the provider refuses as provider-auth", () => {
     expect(builder.builds).toHaveLength(1);
     const states = (await listConnections()).map((row) => row.state);
     expect(states).not.toContain(ConnectionStates.FAILING);
+  });
+});
+
+describe("a reading whose stored key the provider refuses at the build", () => {
+  const OPENAI_FILE: GeneratorConfig = {
+    provider: "openai",
+    model: "gpt-test-1",
+  };
+
+  function refuseKeyAtBuild(issue: string): GeneratorBuilder {
+    return () =>
+      Promise.resolve({
+        ok: false,
+        error: {
+          code: "invalid",
+          message: "invalid generator configuration",
+          issues: [issue],
+          reason: ConfigErrorReasons.KEY_REJECTED,
+        },
+      });
+  }
+
+  it("ends provider-auth and marks the Connection failing", async () => {
+    const live = await seed({ type: ConnectionTypes.OPENAI });
+    vi.stubGlobal("fetch", async () =>
+      Response.json(
+        { error: { message: "Incorrect API key" } },
+        { status: 401 },
+      ),
+    );
+    const buildOnRegistry: GeneratorBuilder = (config, apiKey) => {
+      const deps: Mutable<CreateGeneratorDeps> = {
+        env: {},
+        failureDir: tmpdir(),
+      };
+      if (apiKey !== undefined) {
+        deps.apiKey = apiKey;
+      }
+      return createGenerator(config, deps);
+    };
+    const { source, readLogLines } = await openSource(buildOnRegistry, {
+      file: OPENAI_FILE,
+    });
+
+    const caught = await source.read().catch((error: unknown) => error);
+
+    expect(caught).toBeInstanceOf(ConnectionKeyRefusedError);
+    expect(caught).toBeInstanceOf(PermanentJobError);
+    expect(classifyFailure(caught)).toEqual({
+      code: GenerationFailureCodes.PROVIDER_AUTH,
+    });
+    const [row] = await listConnections();
+    expect(row?.state).toBe(ConnectionStates.FAILING);
+    expect(row?.lastCheckError).toContain("provider API key was rejected");
+    expect(readLogLines()).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        connectionType: "openai",
+        connectionId: live.id,
+      }),
+    );
+  });
+
+  it("names the Connection and what an Operator does, never the key", async () => {
+    await seed();
+    const { source } = await openSource(
+      refuseKeyAtBuild(`the provider refused ${LIVE_KEY}`),
+    );
+
+    const caught = await source.read().catch((error: unknown) => error);
+
+    expect(String(caught)).toContain(
+      "the provider refused the key of the anthropic Connection: save a new key for it",
+    );
+    expect(String(caught)).not.toContain(LIVE_KEY);
+    const [row] = await listConnections();
+    expect(row?.lastCheckError).toContain("the provider refused");
+    expect(row?.lastCheckError).not.toContain(LIVE_KEY);
+  });
+
+  it("leaves the process with no current reading", async () => {
+    await seed();
+    const { source } = await openSource(refuseKeyAtBuild("key rejected"));
+
+    await source.read().catch(() => undefined);
+
+    expect(source.current()).toBeUndefined();
+  });
+
+  it("still refuses a build that fails for any other reason", async () => {
+    await seed();
+    const refuseModel: GeneratorBuilder = () =>
+      Promise.resolve({
+        ok: false,
+        error: {
+          code: "invalid",
+          message: "invalid generator configuration",
+          issues: ['model "gpt-none" not found on this provider'],
+        },
+      });
+    const { source } = await openSource(refuseModel);
+
+    const caught = await source.read().catch((error: unknown) => error);
+
+    expect(caught).toBeInstanceOf(RunSettingsError);
+    expect(caught).not.toBeInstanceOf(PermanentJobError);
+    const [row] = await listConnections();
+    expect(row?.state).toBe(ConnectionStates.ACTIVE);
+    expect(row?.lastCheckError).toBeUndefined();
+  });
+});
+
+describe("a saved key that passed its check", () => {
+  it("is the next claim's key, with the old key still guarded", async () => {
+    await seed();
+    const builder = stubBuilder();
+    const { source } = await openSource(builder.build);
+    await source.read();
+    const saved = await seed({
+      state: ConnectionStates.PENDING,
+      secret: NEW_KEY,
+    });
+    const check = createCheckConnectionTask({
+      store: createConnectionStore(shared.handle),
+      keyProvider: KEYS,
+      fileGenerator: ANTHROPIC_FILE,
+      settings: createInstanceSettingsReader(
+        createInstanceSettingsStore(shared.handle),
+      ),
+      envSecrets: [],
+      log: captureLogger().logger,
+      fetch: async () =>
+        Response.json({
+          data: [{ type: "model", id: "claude-opus-5-5" }],
+          has_more: false,
+        }),
+      maxRetries: 0,
+    });
+
+    await check({ connection_id: saved.id }, {
+      job: { attempts: 1, max_attempts: 5 },
+    } as JobHelpers);
+    const reading = await source.read();
+    const onNewKey = await generate(reading.generator);
+    builder.answer = () => ({ summary: `leaked ${LIVE_KEY}` });
+    const leaking = generate(reading.generator);
+
+    expect(builder.builds.map((build) => build.apiKey?.value)).toEqual([
+      LIVE_KEY,
+      NEW_KEY,
+    ]);
+    expect(onNewKey).toEqual({ summary: "a brief with no secret in it" });
+    await expect(leaking).rejects.toBeInstanceOf(OutputSecretError);
+    const states = (await listConnections()).map((row) => row.state);
+    expect(states.toSorted()).toEqual([
+      ConnectionStates.ACTIVE,
+      ConnectionStates.RETIRED,
+    ]);
   });
 });

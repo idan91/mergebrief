@@ -4,6 +4,7 @@
 // choice, not an accident.
 import { describe, expect, it } from "vitest";
 import {
+  parseCheckConnectionPayload,
   parseGeneratePayload,
   readPayloadTraceparent,
   TRACEPARENT_MAX_LENGTH,
@@ -122,5 +123,34 @@ describe("readPayloadTraceparent", () => {
       traceparent: 7,
     };
     expect(parseGeneratePayload(payload).ok).toBe(true);
+  });
+});
+
+describe("parseCheckConnectionPayload", () => {
+  const CONNECTION_ID = "0b9f6d0e-2c53-4c8e-9a0e-6f1f0f4f7a11";
+
+  it("parses the row's id and reads nothing else", () => {
+    expect(
+      parseCheckConnectionPayload({
+        connection_id: CONNECTION_ID,
+        traceparent: "00-abc-def-01",
+      }),
+    ).toEqual({ ok: true, value: CONNECTION_ID });
+  });
+
+  it.each([
+    ["no id", {}],
+    ["an empty id", { connection_id: "" }],
+    ["an id that is no text", { connection_id: 7 }],
+    ["a payload that is no object", "check"],
+  ])("rejects %s", (_name, payload) => {
+    expect(parseCheckConnectionPayload(payload).ok).toBe(false);
+  });
+
+  it("rejects an id that is no Connection id by name", () => {
+    expect(parseCheckConnectionPayload({ connection_id: "42" })).toEqual({
+      ok: false,
+      error: "connection_id is not a valid Connection id",
+    });
   });
 });
