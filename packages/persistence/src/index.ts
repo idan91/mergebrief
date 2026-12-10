@@ -179,7 +179,9 @@ export {
   type SettingValuesReading,
 } from "./stores/instance-settings/setting-values";
 export {
+  auditRetentionSchema,
   listRetentionSeeds,
+  pullRequestRetentionSchema,
   readStoredRetention,
   type StoredRetention,
   type StoredRetentionReading,

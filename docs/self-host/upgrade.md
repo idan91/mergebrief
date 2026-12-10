@@ -231,16 +231,18 @@ docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 
 ## Turn off or mirror the update check
 
-The api fetches one file, `version.json`, from this project's GitHub Releases at most once an hour. It drives the version notice, the `update.available` log line and the `latest` fields of `GET /api/version`. To turn it off, or fetch the file from a mirror on a network that blocks github.com, set this in `mergebrief.config.yaml`:
+The api fetches one file, `version.json`, from this project's GitHub Releases at most once an hour. It drives the version notice, the `update.available` log line and the `latest` fields of `GET /api/version`.
+
+The switch is an Instance setting. On a new instance, `updateCheck.enabled` in `mergebrief.config.yaml` sets it, and the api copies it on its first start and does not read the line again. After that, an Operator turns the check off or on from a browser session with `PUT /api/instance-settings/update-check`, no restart needed ([API changelog](../api-changelog.md)). Off, the api fetches nothing and drops the answer it held; on again, it fetches when the version is next read.
+
+To fetch the file from a mirror on a network that blocks github.com, set the URL in `mergebrief.config.yaml`:
 
 ```yaml
 updateCheck:
-  enabled: false
-  # or keep it on and fetch from your mirror:
-  # url: https://mirror.example.com/version.json
+  url: https://mirror.example.com/version.json
 ```
 
-Then restart the api, which reads the block at boot ([Apply a change](./configuration.md#apply-a-change)):
+Then restart the api, which reads the URL at boot ([Apply a change](./configuration.md#apply-a-change)):
 
 ```sh
 docker compose restart api

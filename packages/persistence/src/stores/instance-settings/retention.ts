@@ -26,12 +26,14 @@ function buildRetentionDaysSchema(floorDays: number): z.ZodType<number | null> {
 }
 
 /** A closed pull request's window: whole days, at least one, or `null` for forever. */
-const pullRequestRetentionSchema = buildRetentionDaysSchema(
+export const pullRequestRetentionSchema = buildRetentionDaysSchema(
   RetentionFloorDays.PULL_REQUEST,
 );
 
 /** The audit history's window: whole days, at least 30, or `null` for forever. */
-const auditRetentionSchema = buildRetentionDaysSchema(RetentionFloorDays.AUDIT);
+export const auditRetentionSchema = buildRetentionDaysSchema(
+  RetentionFloorDays.AUDIT,
+);
 
 interface StoredWindow {
   readonly days: number | null;

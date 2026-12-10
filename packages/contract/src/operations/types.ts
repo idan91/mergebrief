@@ -113,6 +113,10 @@ export const ProductActionIds = {
   ADD_TRACKER: "add-tracker",
   CHANGE_TRACKER: "change-tracker",
   REMOVE_TRACKER: "remove-tracker",
+  SET_ATTACHMENT_LIMITS: "set-attachment-limits",
+  SET_PULL_REQUEST_RETENTION: "set-pull-request-retention",
+  SET_AUDIT_RETENTION: "set-audit-retention",
+  SET_UPDATE_CHECK: "set-update-check",
 } as const;
 export type ProductActionId = ValueOf<typeof ProductActionIds>;
 

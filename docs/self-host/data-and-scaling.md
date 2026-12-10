@@ -4,8 +4,8 @@ Pull requests and audit rows stay until you set a retention window, and capacity
 
 | To | Set or run | Section |
 | --- | --- | --- |
-| Erase closed pull requests after a window | `retention.pullRequestDays` | [Prune closed pull requests](#prune-closed-pull-requests) |
-| Erase old audit rows | `retention.auditDays` | [Prune the audit log](#prune-the-audit-log) |
+| Erase closed pull requests after a window | The `pull-request-retention` Instance setting | [Prune closed pull requests](#prune-closed-pull-requests) |
+| Erase old audit rows | The `audit-retention` Instance setting | [Prune the audit log](#prune-the-audit-log) |
 | Read the audit log | `psql` on `audit_log` | [Query the audit log](#query-the-audit-log) |
 | Find the largest tables | `psql` on `pg_class` | [See what uses disk](#see-what-uses-disk) |
 | Run more generations at once | `WORKER_CONCURRENCY`, `WORKER_COUNT` | [Add worker capacity](#add-worker-capacity) |
@@ -14,46 +14,29 @@ Pull requests and audit rows stay until you set a retention window, and capacity
 
 ## Prune closed pull requests
 
-`retention.pullRequestDays` makes the worker's daily sweep erase every pull request closed or merged longer ago than that many days, with its briefs and every reviewer's session, drafts and decisions on it. Without it nothing prunes them: closing or merging a pull request records the close time and nothing else, and briefs and their sidecars accumulate per pull request revision.
+The `pull-request-retention` Instance setting makes the worker's daily sweep erase every pull request closed or merged longer ago than that many days, with its briefs and every reviewer's session, drafts and decisions on it. Without it nothing prunes them: closing or merging a pull request records the close time and nothing else, and briefs and their sidecars accumulate per pull request revision.
 
 > [!WARNING]
-> The first sweep after you set it erases every pull request already past the window, however long ago it closed, across every installation and every pasted pull request. Only a backup brings them back. Take one first ([Back up and restore](./backup-restore.md)).
+> The first sweep after you set a window erases every pull request already past it, however long ago it closed, across every installation and every pasted pull request. Only a backup brings them back. Take one first ([Back up and restore](./backup-restore.md)).
 
-1. Add this to `mergebrief.config.yaml`, with your own window, at least 1:
+On a new instance, `retention.pullRequestDays` in `mergebrief.config.yaml` sets the first window: the first start of `api` or `worker` copies it into the database, and no service reads the line again ([`retention`, `audit`](./configuration.md#retention-audit)). After that first start, an Operator changes the window from a browser session with `PUT /api/instance-settings/pull-request-retention`, whole days of at least 1, or `null` to keep every row. A shorter window, or a window where there was none, asks for the host passphrase when one is set. The save deletes nothing and needs no restart: the next sweep reads the new window at its start and deletes what falls outside it.
 
-   ```yaml
-   retention:
-     pullRequestDays: 90
-   ```
-
-2. Restart the worker, which reads the file at boot:
-
-   ```sh
-   docker compose restart worker
-   ```
-
-**Check:** the worker's start line names the window:
+**Check:** the stored window, in days, or `null` for keep forever:
 
 ```sh
-docker compose logs worker | grep 'pull request retention'
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "
+  select key, value from instance_setting where key like '\''%-retention'\'';"'
 ```
 
-It reads `pull request retention 90d`. Unset, it reads `unset (rows kept forever)`. The sweep runs daily at 03:47 UTC; once it has deleted something, `docker compose logs worker | grep sweep-pull-requests` shows `sweep-pull-requests: deleted N pull requests past retention` ([When each sweep runs](#when-each-sweep-runs)).
+The sweep runs daily at 03:47 UTC; once it has deleted something, `docker compose logs worker | grep sweep-pull-requests` shows `sweep-pull-requests: deleted N pull requests past retention` ([When each sweep runs](#when-each-sweep-runs)). A stored window that does not parse reads as keep forever: the sweep deletes nothing and logs the setting's key.
 
 The window counts from the close on GitHub, not from the brief. A reopened pull request leaves the window. A pasted pull request that closed before the window is briefed, then erased by the next sweep. Each sweep writes one audit row per installation or owner, per batch of 500, with the count.
 
 ## Prune the audit log
 
-Set `retention.auditDays` in `mergebrief.config.yaml`, at least 30 and longer than your longest-open pull request, since audit has to outlive a review session:
+The `audit-retention` Instance setting works the same way, at least 30 days and longer than your longest-open pull request, since audit has to outlive a review session. On a new instance, `retention.auditDays` sets the first window; after that, an Operator changes it with `PUT /api/instance-settings/audit-retention`. A window under 30 days is refused when saved, and a stored one under 30 reads as keep forever when the sweep reads it. The save deletes nothing: the sweep runs daily at 03:17 UTC, reads its window at its start, and logs `sweep-audit: erased N audit rows past retention` when it deletes something. The same check query above shows the stored window.
 
-```yaml
-retention:
-  auditDays: 365
-```
-
-Then `docker compose restart worker`. **Check:** the worker's start line reads `audit retention 365d`. The sweep runs daily at 03:17 UTC and logs `sweep-audit: erased N audit rows past retention` when it deletes something.
-
-Unset, the audit log is append-only and the daily sweep keeps every row. Nothing on the web tier can trigger the sweep; it runs only inside the worker.
+With no window, the audit log is append-only and the daily sweep keeps every row. Nothing on the web tier can trigger the sweep; it runs only inside the worker.
 
 ## Query the audit log
 
@@ -183,7 +166,7 @@ Then run `docker compose up -d --wait`. On a managed database, the provider sets
 
 - **Uninstalling the App or removing a repository from an installation** purges that installation's or repository's pull requests and briefs at once.
 - **A repository admin can delete one pull request's briefs** from Home, and **a reviewer can delete a pull request they pasted**. Either takes the same set as the retention sweep, and the purge's audit row names who asked.
-- **Reviewer text** sits unencrypted in the database, so a database copy can read it. A draft comment's body is stored from the moment it is drafted and kept after it is posted. A reviewer can delete a comment they have not posted, but a push copies unposted comments into the new head's session, and deleting the copy leaves the earlier session's row. A risk's dismissal reason or note goes with its brief or pull request, and reopening the risk deletes it from that session. Without `retention.pullRequestDays`, all of it stays.
+- **Reviewer text** sits unencrypted in the database, so a database copy can read it. A draft comment's body is stored from the moment it is drafted and kept after it is posted. A reviewer can delete a comment they have not posted, but a push copies unposted comments into the new head's session, and deleting the copy leaves the earlier session's row. A risk's dismissal reason or note goes with its brief or pull request, and reopening the risk deletes it from that session. Without a `pull-request-retention` window, all of it stays.
 - **Sign-in credentials prune themselves.** Every hour the worker deletes expired sessions, then each stored GitHub token no session and no live API token still uses, and asks GitHub to revoke it. Those revokes are best-effort and stop after 30 seconds per sweep; a token the sweep does not reach stays valid at GitHub until it expires, and the worker logs how many it skipped. A revoked or expired API token stays listed in settings as revoked for 30 days, then the same sweep deletes it. Signing out and revoking the App on github.com delete at once.
 - **Saved parts of large briefs.** A pull request briefed in parts stores each finished part with the provider and model that wrote it, so a retry resumes on that model instead of paying again. The brief's write deletes them. Parts no run came back for, such as a superseded, capped or failed run's, go once the newest part is over a week old, unless a run still holds that head.
 - **Webhook signatures.** The api records the signature of each processed pull request, review, check run and status delivery, to skip a repeat within 72 hours. Older records are deleted every hour.
@@ -197,8 +180,8 @@ The worker runs every sweep itself, on a fixed schedule in UTC. With several wor
 | --- | --- | --- | --- |
 | `sweep-sessions` | Hourly at :41 | Expired sessions, unused GitHub tokens, API tokens 30 days past revoke or expiry | `sweep-sessions: N expired sessions and N tokens deleted, N grants orphaned` |
 | `sweep-webhook-deliveries` | Hourly at :23 | Delivery signatures older than 72 hours | `sweep-webhook-deliveries: deleted N webhook deliveries past the dedup window` |
-| `sweep-audit` | Daily at 03:17 | Audit rows past `retention.auditDays`; nothing when unset | `sweep-audit: erased N audit rows past retention` |
-| `sweep-pull-requests` | Daily at 03:47 | Pull requests closed past `retention.pullRequestDays`; nothing when unset | `sweep-pull-requests: deleted N pull requests past retention` |
+| `sweep-audit` | Daily at 03:17 | Audit rows past the `audit-retention` setting; nothing when it keeps forever | `sweep-audit: erased N audit rows past retention` |
+| `sweep-pull-requests` | Daily at 03:47 | Pull requests closed past the `pull-request-retention` setting; nothing when it keeps forever | `sweep-pull-requests: deleted N pull requests past retention` |
 | `sweep-generation-parts` | Daily at 04:29 | Saved parts of large briefs whose newest part is over a week old | `sweep-generation-parts: deleted N stored parts of idle spans` |
 | Failure dumps | At each worker's start, then every 24 hours | That worker's raw-output files older than seven days | `failure dump sweep: deleted N failure dumps older than 7 days` |
 
