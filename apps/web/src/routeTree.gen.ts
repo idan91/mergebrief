@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as BriefsBriefIdRouteImport } from './routes/briefs.$briefId'
+import { Route as SignInEndRouteImport } from './routes/sign-in.end'
 import { Route as ReposRepoIdPullsPrNumberRouteImport } from './routes/repos.$repoId.pulls.$prNumber'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const BriefsBriefIdRoute = BriefsBriefIdRouteImport.update({
   path: '/briefs/$briefId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SignInEndRoute = SignInEndRouteImport.update({
+  id: '/sign-in/end',
+  path: '/sign-in/end',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReposRepoIdPullsPrNumberRoute =
   ReposRepoIdPullsPrNumberRouteImport.update({
     id: '/repos/$repoId/pulls/$prNumber',
@@ -40,12 +46,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
   '/briefs/$briefId': typeof BriefsBriefIdRoute
+  '/sign-in/end': typeof SignInEndRoute
   '/repos/$repoId/pulls/$prNumber': typeof ReposRepoIdPullsPrNumberRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
   '/briefs/$briefId': typeof BriefsBriefIdRoute
+  '/sign-in/end': typeof SignInEndRoute
   '/repos/$repoId/pulls/$prNumber': typeof ReposRepoIdPullsPrNumberRoute
 }
 export interface FileRoutesById {
@@ -53,19 +61,30 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
   '/briefs/$briefId': typeof BriefsBriefIdRoute
+  '/sign-in/end': typeof SignInEndRoute
   '/repos/$repoId/pulls/$prNumber': typeof ReposRepoIdPullsPrNumberRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/settings' | '/briefs/$briefId' | '/repos/$repoId/pulls/$prNumber'
+    | '/'
+    | '/settings'
+    | '/briefs/$briefId'
+    | '/sign-in/end'
+    | '/repos/$repoId/pulls/$prNumber'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/settings' | '/briefs/$briefId' | '/repos/$repoId/pulls/$prNumber'
+  to:
+    | '/'
+    | '/settings'
+    | '/briefs/$briefId'
+    | '/sign-in/end'
+    | '/repos/$repoId/pulls/$prNumber'
   id:
     | '__root__'
     | '/'
     | '/settings'
     | '/briefs/$briefId'
+    | '/sign-in/end'
     | '/repos/$repoId/pulls/$prNumber'
   fileRoutesById: FileRoutesById
 }
@@ -73,6 +92,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SettingsRoute: typeof SettingsRoute
   BriefsBriefIdRoute: typeof BriefsBriefIdRoute
+  SignInEndRoute: typeof SignInEndRoute
   ReposRepoIdPullsPrNumberRoute: typeof ReposRepoIdPullsPrNumberRoute
 }
 
@@ -99,6 +119,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BriefsBriefIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sign-in/end': {
+      id: '/sign-in/end'
+      path: '/sign-in/end'
+      fullPath: '/sign-in/end'
+      preLoaderRoute: typeof SignInEndRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/repos/$repoId/pulls/$prNumber': {
       id: '/repos/$repoId/pulls/$prNumber'
       path: '/repos/$repoId/pulls/$prNumber'
@@ -113,6 +140,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SettingsRoute: SettingsRoute,
   BriefsBriefIdRoute: BriefsBriefIdRoute,
+  SignInEndRoute: SignInEndRoute,
   ReposRepoIdPullsPrNumberRoute: ReposRepoIdPullsPrNumberRoute,
 }
 export const routeTree = rootRouteImport
