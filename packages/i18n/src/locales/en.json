@@ -1948,12 +1948,12 @@
         "hint": "When a new revision is briefed from scratch.",
         "option": {
           "always": "Always",
-          "on-model-swap": "On model swap",
+          "onModelSwap": "On model swap",
           "never": "Never"
         },
         "word": {
           "always": "always",
-          "on-model-swap": "on model swap",
+          "onModelSwap": "on model swap",
           "never": "never"
         }
       },

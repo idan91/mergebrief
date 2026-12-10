@@ -21,7 +21,7 @@ import type { ListNotice } from "../allowed-lists/types";
 import { NumberKeypads } from "../NumberField";
 import type { ParsedDraft, ValueSaveCopy } from "../value-save/types";
 import { buildKeyCodec } from "../value-save/utils";
-import { MS_PER_SECOND } from "./consts";
+import { FULL_REGENERATION_WORD_KEYS, MS_PER_SECOND } from "./consts";
 import type { KnobSpec, NumberKnobSpec } from "./types";
 import {
   parseConcurrencyDraft,
@@ -85,7 +85,7 @@ export const FULL_REGENERATION_KNOB: KnobSpec<
   copy: SHAPE_COPY,
   send: (value, readRevision) =>
     setFullRegeneration({ value: value ?? null, readRevision }),
-  describe: (t, value) => t(`instance.knobs.fullRegeneration.word.${value}`),
+  describe: (t, value) => t(FULL_REGENERATION_WORD_KEYS[value]),
   savesOnChange: false,
 };
 

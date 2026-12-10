@@ -5,7 +5,10 @@ import { Dropdown } from "@web/components/Dropdown";
 import { KnobDefault } from "../KnobDefault";
 import { SaveOutcome } from "../SaveOutcome";
 import { SettingRow } from "../SettingRow";
-import { FULL_REGENERATION_ORDER } from "./consts";
+import {
+  FULL_REGENERATION_OPTION_KEYS,
+  FULL_REGENERATION_ORDER,
+} from "./consts";
 import {
   useFullRegenerationEditorFacade,
   type FullRegenerationEditorOptions,
@@ -32,7 +35,7 @@ export function FullRegenerationEditor({
 
   const items = FULL_REGENERATION_ORDER.map((word) => (
     <Dropdown.Item key={word} value={word}>
-      {t(`instance.knobs.fullRegeneration.option.${word}`)}
+      {t(FULL_REGENERATION_OPTION_KEYS[word])}
     </Dropdown.Item>
   ));
 
@@ -79,7 +82,7 @@ export function FullRegenerationEditor({
               >
                 {chosen === undefined
                   ? undefined
-                  : t(`instance.knobs.fullRegeneration.option.${chosen}`)}
+                  : t(FULL_REGENERATION_OPTION_KEYS[chosen])}
               </Dropdown.FieldTrigger>
               {mobile ? (
                 <Dropdown.Content label={label} sheet>
