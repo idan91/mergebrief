@@ -18,6 +18,7 @@ import {
   writeAudit,
   AuditActorTypes,
   AuditMetadataKeys,
+  AuditMetadataSchema,
   AuditChannels,
   AuditOutcomes,
   AuditRequestIdSchema,
@@ -57,6 +58,8 @@ declare module "hono" {
      * is recorded whatever `audit.privateWrites` says.
      */
     auditSetting?: string;
+    /** What the list entry a save adds or removes names; see `stampAuditEntryKey`. */
+    auditEntryKey?: string;
   }
 }
 
@@ -110,6 +113,22 @@ export function stampAuditSetting(
   setting: string,
 ): void {
   c.set("auditSetting", setting);
+}
+
+/**
+ * Name what the list entry a save adds or removes stands for, such as a
+ * GitHub id: the entry's own id says nothing once the entry is gone. A key
+ * the ledger would refuse, a host with its dots for one, is left out, so it
+ * can never be what loses the row.
+ */
+export function stampAuditEntryKey(
+  c: { set(key: "auditEntryKey", value: string): void },
+  entryKey: string,
+): void {
+  const candidate = { [AuditMetadataKeys.ENTRY_KEY]: entryKey };
+  if (AuditMetadataSchema.safeParse(candidate).success) {
+    c.set("auditEntryKey", entryKey);
+  }
 }
 
 /** Name a denial whose wire code is a deliberate collapse. */
@@ -217,17 +236,25 @@ function readAuditPrincipal(value: unknown): AuditPrincipal | undefined {
   return { reviewerId, credentialId: id, channel };
 }
 
-/** The row's tokens: why a denial was refused, and which Instance setting a save acted on. */
-function buildAuditMetadata(
-  reason: string | undefined,
-  setting: string | undefined,
-): AuditMetadata | undefined {
+interface AuditTokens {
+  /** Why a denial was refused. */
+  readonly reason: string | undefined;
+  /** Which Instance setting a save acted on. */
+  readonly setting: string | undefined;
+  /** What the list entry that save added or removed names. */
+  readonly entryKey: string | undefined;
+}
+
+function buildAuditMetadata(tokens: AuditTokens): AuditMetadata | undefined {
   const metadata: Record<string, string> = {};
-  if (reason !== undefined) {
-    metadata[AuditMetadataKeys.REASON] = reason;
+  if (tokens.reason !== undefined) {
+    metadata[AuditMetadataKeys.REASON] = tokens.reason;
   }
-  if (setting !== undefined) {
-    metadata[AuditMetadataKeys.SETTING] = setting;
+  if (tokens.setting !== undefined) {
+    metadata[AuditMetadataKeys.SETTING] = tokens.setting;
+  }
+  if (tokens.entryKey !== undefined) {
+    metadata[AuditMetadataKeys.ENTRY_KEY] = tokens.entryKey;
   }
   return Object.keys(metadata).length > 0 ? metadata : undefined;
 }
@@ -325,7 +352,8 @@ export function createAuditMiddleware(
     if (target?.id !== undefined) {
       row.targetId = target.id;
     }
-    const metadata = buildAuditMetadata(reason, setting);
+    const entryKey = c.get("auditEntryKey");
+    const metadata = buildAuditMetadata({ reason, setting, entryKey });
     if (metadata !== undefined) {
       row.metadata = metadata;
     }

@@ -13,7 +13,8 @@ import {
   type SettingSaver,
 } from "./types";
 
-function findRuleFailure(
+/** The first rule that refuses this saver now; `undefined` when none does. */
+export function findSaveRuleFailure(
   saver: SettingSaver,
   now: Date,
 ): SaveRuleFailure | undefined {
@@ -35,7 +36,7 @@ export async function saveInstanceSetting(
   saver: SettingSaver,
   save: OperatorSettingSave,
 ): Promise<SaveSettingResult> {
-  const ruleFailure = findRuleFailure(saver, deps.now());
+  const ruleFailure = findSaveRuleFailure(saver, deps.now());
   if (ruleFailure !== undefined) {
     return { ok: false, error: ruleFailure };
   }

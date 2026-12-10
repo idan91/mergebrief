@@ -24,6 +24,11 @@ export interface SettingSaver {
 export interface OperatorSettingSave {
   readonly change: SettingChange;
   readonly readRevision: bigint;
+  /**
+   * What the entry a removal names stands for, such as a GitHub id, where
+   * the route read it. The audit row records it; an add carries its own.
+   */
+  readonly removedEntryKey?: string;
 }
 
 export interface SaveSettingDeps {
