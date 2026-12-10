@@ -22,6 +22,8 @@ export type BriefRowId = Brand<bigint, "BriefRowId">;
 export type ApiTokenRowId = Brand<bigint, "ApiTokenRowId">;
 export type GrantRowId = Brand<bigint, "GrantRowId">;
 export type ReviewSessionId = Brand<bigint, "ReviewSessionId">;
+/** A `connection` row's id: a UUID the app mints, so the seal can bind it before the insert. */
+export type ConnectionId = Brand<string, "ConnectionId">;
 
 /**
  * Type guards for branding raw bigints at boundaries (webhook payloads,
@@ -55,6 +57,13 @@ export function isGrantRowId(value: bigint): value is GrantRowId {
 }
 export function isReviewSessionId(value: bigint): value is ReviewSessionId {
   return isPositiveBigInt(value);
+}
+
+const CONNECTION_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export function isConnectionId(value: string): value is ConnectionId {
+  return CONNECTION_ID_PATTERN.test(value);
 }
 
 /** GitHub's `X-GitHub-Delivery` header: unsigned, so a log field only, never a key. */
