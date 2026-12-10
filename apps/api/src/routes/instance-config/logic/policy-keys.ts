@@ -1,6 +1,7 @@
 import type { InstanceConfigKeyView } from "contract";
 import type { LoadedInstanceConfig } from "generators/instance-config";
 import { InstanceConfigKeys } from "types/instance-config";
+import type { DailyCap } from "types/instance-settings";
 import {
   DEFAULT_MEDIA_MAX_MB,
   DEFAULT_UPLOAD_QUOTA_FILES,
@@ -20,24 +21,22 @@ import {
   type KeyContext,
 } from "./values";
 
-const UNLIMITED_CAP = "unlimited";
-
 type LoadedInstancePolicy = LoadedInstanceConfig["policy"];
 type RetentionPolicy = LoadedInstanceConfig["config"]["retention"];
 
-/** Overview: the daily cap and the release check. */
+/** Overview: the daily cap, from the Instance settings, and the release check. */
 export function describeOverviewKeys(
   context: KeyContext,
   policy: LoadedInstancePolicy,
+  dailyCap: DailyCap,
 ): readonly InstanceConfigKeyView[] {
-  const cap = policy.spendPolicy.maxGenerationsPerDay;
   const updateCheck = policy.updateCheck;
   return [
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.DAILY_CAP,
       "spend.maxGenerationsPerDay",
-      toScalar(cap ?? UNLIMITED_CAP),
+      toScalar(dailyCap),
     ),
     describeKey(
       context,

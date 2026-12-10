@@ -158,6 +158,11 @@ const EXPECTED_POLICY = {
   [ProductActionIds.RESOLVE_THREAD]: ["requiresStoredPullRequest"],
   [ProductActionIds.REVOKE_SESSIONS]: [],
   [ProductActionIds.REVOKE_TOKEN]: [],
+  [ProductActionIds.SET_DAILY_CAP]: ["browserSessionOnly", "requiresOperator"],
+  [ProductActionIds.SET_DRAFT_DEBOUNCE]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductActionIds.SET_REVIEW_OUTCOME]: ["requiresStoredPullRequest"],
   [ProductActionIds.SUBMIT_REVIEW]: ["requiresStoredPullRequest"],
   [ProductActionIds.UNARCHIVE_PULL]: ["requiresStoredPullRequest"],

@@ -7,6 +7,7 @@ import type {
 } from "persistence";
 import type { SaveEffect } from "types/instance-settings";
 import type { Result, ValueOf } from "types/utils";
+import type { AuditValueChange } from "../product-operations/audit";
 import type { AuthChannel } from "../routes/auth/session/types";
 import type { SettingsPassphrase } from "./settings-passphrase";
 
@@ -32,6 +33,11 @@ export interface OperatorSettingSave {
    * the route read it. The audit row records it; an add carries its own.
    */
   readonly removedEntryKey?: string;
+  /**
+   * A single-value save's value in effect before it and the value it sets,
+   * as the audit row records them. The route reads the old one.
+   */
+  readonly valueChange?: AuditValueChange;
 }
 
 export interface SaveSettingDeps {

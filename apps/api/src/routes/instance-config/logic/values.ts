@@ -51,9 +51,11 @@ export function describeMovedKey(
   context: KeyContext,
   key: InstanceConfigKey,
   path: string,
-  value: ConfigValueView,
+  value?: ConfigValueView,
 ): InstanceConfigKeyView {
-  const moved = { key, livesIn: KeyLocations.DATABASE, value };
+  const livesIn = KeyLocations.DATABASE;
+  const moved =
+    value === undefined ? { key, livesIn } : { key, livesIn, value };
   return context.fileKeys.has(path) ? { ...moved, leftover: path } : moved;
 }
 

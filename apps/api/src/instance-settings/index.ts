@@ -11,6 +11,7 @@ import {
   stampAuditEntryKey,
   stampAuditSetting,
   stampAuditTarget,
+  stampAuditValueChange,
 } from "../product-operations/audit";
 import { RETRY_AFTER_HEADER } from "../shared-errors/consts";
 import { resolveSaveFailureError } from "./logic/wire-failures";
@@ -92,6 +93,9 @@ function stampChange(c: Context<AuthzEnv>, save: OperatorSettingSave): void {
   if (change.kind === SettingChangeKinds.SET_VALUE) {
     stampAuditSetting(c, change.key);
     stampAuditTarget(c, SETTING_TARGET);
+    if (save.valueChange !== undefined) {
+      stampAuditValueChange(c, save.valueChange);
+    }
     return;
   }
   stampAuditSetting(c, change.listKey);

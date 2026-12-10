@@ -11,6 +11,7 @@ import { HttpStatuses } from "types/http";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
 import { createFixedAllowedAccess } from "../../instance-settings/allowed-access";
+import type { SettingValuesSource } from "../../instance-settings/setting-values";
 import type { SettingsPassphrase } from "../../instance-settings/settings-passphrase";
 import {
   productRouter,
@@ -33,6 +34,8 @@ export interface InstanceConfigRouteDeps extends AuthRouteDeps {
   readonly instanceConfig?: LoadedInstanceConfig;
   /** Read only for whether it is set. */
   readonly settingsPassphrase?: SettingsPassphrase | undefined;
+  /** The daily cap and the draft wait as the Instance settings hold them. */
+  readonly settingValues: SettingValuesSource;
 }
 
 function readZeroConfig(): LoadedInstanceConfig {
@@ -60,6 +63,7 @@ export function instanceConfigRoute(
   const readDeps: ReadInstanceConfigDeps = {
     instanceConfig: deps.instanceConfig ?? readZeroConfig(),
     allowedAccess: deps.allowedAccess ?? NOBODY_ALLOWED,
+    settingValues: deps.settingValues,
     hasSettingsPassphrase: deps.settingsPassphrase !== undefined,
   };
   app.use("/", sessionLayer(deps), accessStampLayer());

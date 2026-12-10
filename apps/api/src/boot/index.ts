@@ -122,8 +122,6 @@ export function loadBootConfig(
     api: config.value,
     github: githubConfig.value,
     persistence: persistenceConfig.value,
-    draftPolicy: instancePolicy.value.draftPolicy,
-    spendPolicy: instancePolicy.value.spendPolicy,
     operatorIds: instancePolicy.value.operatorIds,
     attachmentLimits: attachmentLimits.value,
     auditPrivateWrites: instancePolicy.value.audit.privateWrites,

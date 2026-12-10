@@ -7,7 +7,7 @@ import type {
 } from "persistence";
 import type { LoadedInstanceConfig } from "generators/instance-config";
 import type { LoadedInstancePolicy } from "generators/instance-policy";
-import type { DraftPolicy, Result, ValueOf } from "types";
+import type { Result, ValueOf } from "types";
 import type { ApiConfig } from "../config";
 import type { AttachmentLimits } from "./attachment-limits";
 import type { UpdateCheckSource } from "./update-check-source";
@@ -26,8 +26,6 @@ export interface BootConfig {
   readonly api: ApiConfig;
   readonly github: GitHubConfig;
   readonly persistence: PersistenceConfig;
-  readonly draftPolicy: DraftPolicy;
-  readonly spendPolicy: LoadedInstancePolicy["spendPolicy"];
   readonly operatorIds: LoadedInstancePolicy["operatorIds"];
   readonly attachmentLimits: AttachmentLimits;
   /** `audit.privateWrites`: whether writes that stay inside the instance are recorded. */

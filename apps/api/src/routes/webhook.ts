@@ -37,7 +37,6 @@ import {
   type Mutable,
   type Result,
 } from "types";
-import { DEFAULT_DRAFT_POLICY } from "generators/instance-policy";
 import {
   GitHubAccountTypes,
   InstallationActions,
@@ -98,18 +97,15 @@ import type {
   InstallationBinder,
   InstallationPresenceReader,
 } from "../access/types";
+import type { SettingValuesSource } from "../instance-settings/setting-values";
 
 /** The access policy says which repository owners' deliveries may start a run. */
 export interface WebhookRouteDeps extends InstanceAccessPolicy {
   readonly handle: AppDatabase;
   /** `GITHUB_WEBHOOK_SECRET`, injected by the startup wiring. */
   readonly webhookSecret: string;
-  /**
-   * Instance draft-PR policy, loaded from `mergebrief.config.yaml` by the
-   * startup wiring. Omitted = the zero-config default (no damping), so a root that doesn't wire it is running defaults, not silently
-   * misconfigured.
-   */
-  readonly draftPolicy?: DraftPolicy;
+  /** The draft wait, read from the Instance settings before each dispatch. */
+  readonly settingValues: SettingValuesSource;
   /** A removal is confirmed against the installation's own repository list. */
   readonly bindInstallationGitHub: InstallationBinder;
   /** An uninstall is confirmed on the App's JWT: a gone installation cannot mint. */
@@ -952,7 +948,6 @@ async function recordUnlistedLifecycle(
 async function dispatch(
   deps: WebhookRouteDeps,
   event: ParsedWebhookEvent,
-  policy: DraftPolicy,
   log: Logger,
 ): Promise<Result<void, ConfirmationFailure>> {
   if (event.kind === ParsedWebhookEventKinds.IGNORED) {
@@ -966,9 +961,13 @@ async function dispatch(
   // revalidated through persistence's context schema.
   const ctx = parseTenantContext({ installationId: event.installationId });
   switch (event.kind) {
-    case ParsedWebhookEventKinds.PULL_REQUEST:
+    case ParsedWebhookEventKinds.PULL_REQUEST: {
+      // Read here, not per delivery: a push's status checks never use it.
+      const { draftDebounceSeconds } = await deps.settingValues.read();
+      const policy: DraftPolicy = { debounceSeconds: draftDebounceSeconds };
       await handlePullRequest(deps, ctx, event, policy, log);
       return DISPATCHED;
+    }
     case ParsedWebhookEventKinds.PULL_REQUEST_REVIEW:
       await handlePullRequestReview(deps, ctx, event, log);
       return DISPATCHED;
@@ -1027,10 +1026,9 @@ async function dispatchOnce(
     return DISPATCHED;
   }
 
-  const policy = deps.draftPolicy ?? DEFAULT_DRAFT_POLICY;
   const runDispatch = () =>
     traceStep("webhook.dispatch", readEventAttributes(event), () =>
-      dispatch(deps, event, policy, log),
+      dispatch(deps, event, log),
     );
   if (SEEN_SET_EXEMPT_KINDS.has(event.kind)) {
     return runDispatch();

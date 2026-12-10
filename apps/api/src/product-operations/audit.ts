@@ -60,7 +60,21 @@ declare module "hono" {
     auditSetting?: string;
     /** What the list entry a save adds or removes names; see `stampAuditEntryKey`. */
     auditEntryKey?: string;
+    /** A single-value save's value before and after; see `stampAuditValueChange`. */
+    auditValueChange?: AuditValueChange;
   }
+}
+
+/**
+ * A single-value setting's value as the ledger keeps it: a number, or a
+ * token for a fixed choice such as `unlimited` or `off`. Never free text.
+ */
+export type AuditSettingValue = number | string;
+
+/** What a single-value save changed, from the value in effect to the value sent. */
+export interface AuditValueChange {
+  readonly oldValue: AuditSettingValue;
+  readonly newValue: AuditSettingValue;
 }
 
 /** Denial reason for the per-repo gate's uniform 404. */
@@ -128,6 +142,24 @@ export function stampAuditEntryKey(
   const candidate = { [AuditMetadataKeys.ENTRY_KEY]: entryKey };
   if (AuditMetadataSchema.safeParse(candidate).success) {
     c.set("auditEntryKey", entryKey);
+  }
+}
+
+/**
+ * Record the old and new value of a single-value save. A pair the ledger
+ * would refuse is left out, as `stampAuditEntryKey` leaves a key out, so it
+ * can never be what loses the row.
+ */
+export function stampAuditValueChange(
+  c: { set(key: "auditValueChange", value: AuditValueChange): void },
+  change: AuditValueChange,
+): void {
+  const candidate = {
+    [AuditMetadataKeys.OLD_VALUE]: change.oldValue,
+    [AuditMetadataKeys.NEW_VALUE]: change.newValue,
+  };
+  if (AuditMetadataSchema.safeParse(candidate).success) {
+    c.set("auditValueChange", change);
   }
 }
 
@@ -243,10 +275,12 @@ interface AuditTokens {
   readonly setting: string | undefined;
   /** What the list entry that save added or removed names. */
   readonly entryKey: string | undefined;
+  /** A single-value save's value before and after. */
+  readonly valueChange: AuditValueChange | undefined;
 }
 
 function buildAuditMetadata(tokens: AuditTokens): AuditMetadata | undefined {
-  const metadata: Record<string, string> = {};
+  const metadata: Record<string, AuditSettingValue> = {};
   if (tokens.reason !== undefined) {
     metadata[AuditMetadataKeys.REASON] = tokens.reason;
   }
@@ -255,6 +289,10 @@ function buildAuditMetadata(tokens: AuditTokens): AuditMetadata | undefined {
   }
   if (tokens.entryKey !== undefined) {
     metadata[AuditMetadataKeys.ENTRY_KEY] = tokens.entryKey;
+  }
+  if (tokens.valueChange !== undefined) {
+    metadata[AuditMetadataKeys.OLD_VALUE] = tokens.valueChange.oldValue;
+    metadata[AuditMetadataKeys.NEW_VALUE] = tokens.valueChange.newValue;
   }
   return Object.keys(metadata).length > 0 ? metadata : undefined;
 }
@@ -352,8 +390,12 @@ export function createAuditMiddleware(
     if (target?.id !== undefined) {
       row.targetId = target.id;
     }
-    const entryKey = c.get("auditEntryKey");
-    const metadata = buildAuditMetadata({ reason, setting, entryKey });
+    const metadata = buildAuditMetadata({
+      reason,
+      setting,
+      entryKey: c.get("auditEntryKey"),
+      valueChange: c.get("auditValueChange"),
+    });
     if (metadata !== undefined) {
       row.metadata = metadata;
     }

@@ -2,11 +2,11 @@
 // for its Operators only. Mounted outside `/api/auth`, so an API token
 // reaches it as a session does.
 import { ProductQueryIds } from "contract";
-import { DEFAULT_INSTANCE_POLICY } from "generators/instance-policy";
 import type { Handler } from "hono";
 import { HttpStatuses } from "types/http";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
+import type { SettingValuesSource } from "../../instance-settings/setting-values";
 import {
   productRouter,
   type ProductRouter,
@@ -17,7 +17,8 @@ import { readSpend, type ReadSpendDeps } from "./read-spend";
 const NO_STORE = { "cache-control": "no-store" } as const;
 
 export interface SpendRouteDeps extends AuthRouteDeps {
-  readonly spendPolicy?: ReadSpendDeps["spendPolicy"];
+  /** The daily cap the read reports, read before each request. */
+  readonly settingValues: SettingValuesSource;
 }
 
 function createReadSpendHandler(deps: ReadSpendDeps): Handler<AuthzEnv> {
@@ -32,7 +33,7 @@ export function spendRoute(deps: SpendRouteDeps): ProductRouter<AuthzEnv> {
   const app = productRouter<AuthzEnv>();
   const readDeps: ReadSpendDeps = {
     handle: deps.handle,
-    spendPolicy: deps.spendPolicy ?? DEFAULT_INSTANCE_POLICY.spendPolicy,
+    settingValues: deps.settingValues,
   };
   app.use("/", sessionLayer(deps), accessStampLayer());
   app.query(
