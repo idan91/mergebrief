@@ -59,7 +59,7 @@ export function ModelPicker({
   const labelId = useId();
   const controlId = useId();
   const noteId = useId();
-  const picker = useModelPickerFacade({ type, name, shown });
+  const picker = useModelPickerFacade({ type, name, required, shown });
   const label = t("instance.key.model");
   const describedBy = [noteId, problemId].filter(Boolean).join(" ");
   const placeholder = required
@@ -83,9 +83,7 @@ export function ModelPicker({
       {search}
     </Dropdown.Content>
   ) : (
-    <Dropdown.Content label={label}>
-      {search}
-    </Dropdown.Content>
+    <Dropdown.Content label={label}>{search}</Dropdown.Content>
   );
 
   // A hidden sub-tab reads nothing, so it has nothing loading to show.

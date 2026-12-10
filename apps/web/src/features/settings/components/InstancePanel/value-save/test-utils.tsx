@@ -50,6 +50,7 @@ export interface StubSettingsServer {
   generatorSave?: (() => Response | Promise<Response>) | undefined;
   /** Each API provider's stored model list, by provider. */
   models: Record<string, StubModelList>;
+  modelsFail: boolean;
   /** What the next model list refresh answers; absent accepts it. */
   modelRefresh?: (() => Response | Promise<Response>) | undefined;
   /** The Connection rows the read answers, as the wire says them. */
@@ -236,7 +237,13 @@ function saveGenerator(
 }
 
 /** One page of a provider's stored models, as the server cuts it. */
-function readModels(server: StubSettingsServer, request: SentRequest): Response {
+function readModels(
+  server: StubSettingsServer,
+  request: SentRequest,
+): Response {
+  if (server.modelsFail) {
+    return refuse("internal-error", 500);
+  }
   const provider = request.path.slice(MODELS_PATH.length + 1);
   const list = server.models[provider] ?? { refreshedAt: null, items: [] };
   const query = new URLSearchParams(request.search);
@@ -255,7 +262,9 @@ function readModels(server: StubSettingsServer, request: SentRequest): Response 
   });
 }
 
-function refreshModels(server: StubSettingsServer): Response | Promise<Response> {
+function refreshModels(
+  server: StubSettingsServer,
+): Response | Promise<Response> {
   return server.modelRefresh?.() ?? new Response(null, { status: 202 });
 }
 
@@ -375,6 +384,7 @@ export function stubSettingsServer(): StubSettingsServer {
     generatorProviders: [],
     generator: undefined,
     models: {},
+    modelsFail: false,
     connections: [],
     connectionsFail: false,
     sent: [],

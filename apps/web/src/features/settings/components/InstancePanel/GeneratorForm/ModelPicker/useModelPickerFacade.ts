@@ -22,6 +22,7 @@ import {
 } from "../types";
 import {
   describeRefreshedAt,
+  describeTypedHint,
   explainRefreshFailure,
   readCursorOffset,
   toModelSearchPage,
@@ -32,6 +33,8 @@ export interface ModelPickerOptions {
   readonly type: ConnectionType;
   /** The provider's brand name. */
   readonly name: string;
+  /** The provider needs a model; a typed field says so. */
+  readonly required: boolean;
   /** The Generation sub-tab is the one shown; the list is read only then. */
   readonly shown: boolean;
 }
@@ -53,6 +56,7 @@ const IDLE: RefreshState = { phase: RefreshPhases.IDLE };
 export function useModelPickerFacade({
   type,
   name,
+  required,
   shown,
 }: ModelPickerOptions) {
   const { t, i18n } = useTranslation();
@@ -103,7 +107,10 @@ export function useModelPickerFacade({
   };
 
   async function readTime(): Promise<string | null> {
-    const page = await queryClient.fetchQuery({ ...stateOptions, staleTime: 0 });
+    const page = await queryClient.fetchQuery({
+      ...stateOptions,
+      staleTime: 0,
+    });
     return page.refreshedAt;
   }
 
@@ -145,11 +152,14 @@ export function useModelPickerFacade({
   }
 
   const notes: Record<RefreshPhase, string> = {
-    [RefreshPhases.IDLE]: describeRefreshedAt(
-      t,
-      state.data?.refreshedAt ?? null,
-      i18n.language,
-    ),
+    [RefreshPhases.IDLE]:
+      kind === ModelFieldKinds.TYPED
+        ? describeTypedHint(t, state.data !== undefined, required, name)
+        : describeRefreshedAt(
+            t,
+            state.data?.refreshedAt ?? null,
+            i18n.language,
+          ),
     [RefreshPhases.ASKING]: t("instance.generator.refreshWaiting", { name }),
     [RefreshPhases.WAITING]: t("instance.generator.refreshWaiting", { name }),
     [RefreshPhases.LANDED]: t("instance.generator.refreshLanded"),
@@ -166,8 +176,9 @@ export function useModelPickerFacade({
     sourceKey,
     fetchPage,
     getGroup,
-    /** The list has no time to show before its first read. */
-    noteShown: state.data !== undefined || refresh.phase !== RefreshPhases.IDLE,
+    /** The field has nothing to say while its list is loading. */
+    noteShown:
+      kind !== ModelFieldKinds.LOADING || refresh.phase !== RefreshPhases.IDLE,
     note: notes[refresh.phase],
     refused: refresh.phase === RefreshPhases.REFUSED,
     refreshing: busy,

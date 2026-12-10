@@ -63,14 +63,18 @@ function isSaveOff(): boolean {
   return getSave().getAttribute("aria-disabled") === "true";
 }
 
-/** Opens the provider list as a pointer would: the trigger takes focus, then the click. */
+/** Opens the provider list as a pointer would: the trigger takes focus, then the click, then the list moves focus to its row a frame later. */
 async function openProviders(current: string): Promise<HTMLElement> {
   const trigger = await findProviderTrigger(current);
   await act(async () => {
     trigger.focus();
     fireEvent.click(trigger);
   });
-  return screen.findByRole("listbox");
+  const list = await screen.findByRole("listbox");
+  await waitFor(() => {
+    expect(list.contains(document.activeElement)).toBe(true);
+  });
+  return list;
 }
 
 async function chooseProvider(current: string, next: string): Promise<void> {
@@ -230,6 +234,10 @@ describe("the generator form", () => {
     const alert = await screen.findByText(words);
     expect(alert.getAttribute("role")).toBe("alert");
     expect(getEffort("High").checked).toBe(true);
+    const form = screen.getByRole("form", { name: "Generator" });
+    expect(form.getAttribute("aria-describedby")?.split(" ")).toContain(
+      alert.id,
+    );
   });
 
   it("names both choices when another Operator saved first", async () => {
@@ -319,6 +327,12 @@ describe("the model control", () => {
       name: "Model",
     });
     expect(field.value).toBe("gpt-5.2");
+    const hint = screen.getByText(
+      "No model list yet. Type the model's id, or refresh the list.",
+    );
+    expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(
+      hint.id,
+    );
     fireEvent.change(field, { target: { value: "gpt-6" } });
     fireEvent.click(getSave());
 
@@ -327,6 +341,21 @@ describe("the model control", () => {
       value: { provider: "openai", model: "gpt-6" },
       readRevision: "12",
     });
+  });
+
+  it("takes a typed id when the list cannot be read, saying the provider needs one", async () => {
+    server.modelsFail = true;
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    const field = await screen.findByRole<HTMLInputElement>("textbox", {
+      name: "Model",
+    });
+    const hint = await screen.findByText(
+      "Type the model's id. OpenAI needs one.",
+    );
+    expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(
+      hint.id,
+    );
   });
 
   it("keeps Save off while a provider that needs a model has none", async () => {
@@ -339,7 +368,9 @@ describe("the model control", () => {
     fireEvent.change(field, { target: { value: "" } });
 
     expect(isSaveOff()).toBe(true);
-    expect(screen.getByText("OpenAI needs a model. Pick one before saving.")).toBeTruthy();
+    expect(
+      screen.getByText("OpenAI needs a model. Pick one before saving."),
+    ).toBeTruthy();
   });
 });
 

@@ -32,10 +32,7 @@ import {
   RefreshPollBounds,
   WORKER_DEFAULT_EFFORT,
 } from "./consts";
-import {
-  type GeneratorDraft,
-  type ProviderOption,
-} from "./types";
+import { type GeneratorDraft, type ProviderOption } from "./types";
 
 /** A Cursor model id names its effort variant; the CLI refuses a bracketed override. */
 const CURSOR_REFUSED_TEXT = "[";
@@ -216,11 +213,13 @@ export function listProviderOptions(
   providers: readonly (Provider | UnknownValue)[],
   keyed: ReadonlySet<ConnectionType> | undefined,
 ): readonly ProviderOption[] {
-  return providers.filter(isProvider).map((provider) =>
-    canSaveProvider(provider, keyed)
-      ? { provider }
-      : { provider, unavailableKey: "instance.generator.noKey" },
-  );
+  return providers
+    .filter(isProvider)
+    .map((provider) =>
+      canSaveProvider(provider, keyed)
+        ? { provider }
+        : { provider, unavailableKey: "instance.generator.noKey" },
+    );
 }
 
 export function labelEffort(t: TFunction, effort: Effort): string {
@@ -328,6 +327,21 @@ export function explainRefreshFailure(error: unknown): ListNotice {
   const refusal =
     error instanceof ApiError ? REFRESH_REFUSALS[error.code] : undefined;
   return refusal ?? { key: "instance.generator.refreshFailed" };
+}
+
+/** What a typed model field asks for: a list the worker has not stored yet, or, where the list cannot be read, the id itself. */
+export function describeTypedHint(
+  t: TFunction,
+  listRead: boolean,
+  required: boolean,
+  name: string,
+): string {
+  if (listRead) {
+    return t("instance.generator.modelNoList");
+  }
+  return required
+    ? t("instance.generator.modelTypedRequired", { name })
+    : t("instance.generator.modelTyped");
 }
 
 /** When the list was last read, in the viewer's locale; never, before its first read. */

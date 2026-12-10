@@ -51,6 +51,7 @@ export function GeneratorForm({
   const modelHintId = useId();
   const problemId = useId();
   const sentenceId = useId();
+  const refusalId = useId();
   const providerRef = useRef<HTMLButtonElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   const form = useGeneratorFormFacade({
@@ -68,6 +69,8 @@ export function GeneratorForm({
   const problemShown = form.draftProblem !== undefined;
   const describedByProblem = problemShown ? problemId : undefined;
   const providerLabel = t("instance.key.provider");
+  const formDescribedBy =
+    form.problem === undefined ? sentenceId : `${sentenceId} ${refusalId}`;
   const modelDescribedBy = problemShown
     ? `${modelHintId} ${problemId}`
     : modelHintId;
@@ -139,7 +142,7 @@ export function GeneratorForm({
 
   return (
     <form
-      aria-describedby={sentenceId}
+      aria-describedby={formDescribedBy}
       aria-label={t("instance.groups.generator")}
       className={styles["card"]}
       noValidate
@@ -198,6 +201,7 @@ export function GeneratorForm({
         dirty={form.dirty}
         holdsSave
         problem={form.problem}
+        problemId={refusalId}
         savable={!form.invalid}
         saved={form.saved}
         saveRef={saveRef}

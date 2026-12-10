@@ -24,6 +24,8 @@ export interface SaveOutcomeProps {
   stale: StaleValues | undefined;
   /** Why the last save was refused, for any other reason. */
   problem: ListNotice | undefined;
+  /** The refusal line's id, for a form that names it in its description. */
+  problemId?: string | undefined;
   saveRef: Ref<HTMLButtonElement>;
   onCancel: () => void;
   onKeep: () => void;
@@ -40,6 +42,7 @@ export function SaveOutcome({
   saved,
   stale,
   problem,
+  problemId,
   saveRef,
   onCancel,
   onKeep,
@@ -71,7 +74,7 @@ export function SaveOutcome({
         />
       )}
       {problem === undefined ? undefined : (
-        <p className={styles["problem"]} role="alert">
+        <p className={styles["problem"]} id={problemId} role="alert">
           {t(problem.key, problem.values)}
         </p>
       )}
