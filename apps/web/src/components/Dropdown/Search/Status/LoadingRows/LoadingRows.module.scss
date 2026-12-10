@@ -1,0 +1,24 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  // An option's box, so nothing moves when the rows land: one line of its
+  // text between its block padding. The inset clears the tick column, so a
+  // bar sits where a label will: the option's inline padding, the tick's box,
+  // the gap between them.
+  .row {
+    --tick-box: 16px;
+
+    display: flex;
+    align-items: center;
+    block-size: calc(
+      var(--font-size-2) * var(--line-height-body) + 2 * var(--space-3)
+    );
+    padding-inline: calc(var(--space-3-5) + var(--tick-box) + var(--space-3))
+      var(--space-3-5);
+
+    @include mixins.for-phone {
+      block-size: functions.to-rem(44px);
+    }
+  }
+}

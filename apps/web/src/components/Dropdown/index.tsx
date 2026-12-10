@@ -1,15 +1,20 @@
 import { useInteractions, type ElementProps } from "@floating-ui/react";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { PopoverContext, type PopoverContextValue } from "../Popover/context";
 import { PopoverTrigger } from "../Popover/Trigger";
 import { PopoverFocusTargets } from "../Popover/types";
 import { usePopover, type PopoverOptions } from "../Popover/usePopover";
 import { DropdownContent } from "./Content";
-import { DropdownContext, type DropdownContextValue } from "./context";
+import {
+  DropdownContext,
+  type DropdownContextValue,
+  type DropdownSearchPresence,
+} from "./context";
 import { DropdownGroup } from "./Group";
 import { DropdownItem } from "./Item";
 import { DropdownLabel } from "./Label";
+import { DropdownSearch } from "./Search";
 import { DropdownSeparator } from "./Separator";
 import {
   DropdownRoles,
@@ -36,7 +41,9 @@ export type DropdownProps = DropdownSingleProps | DropdownMultipleProps;
 /**
  * The select: a listbox beside its trigger. One value closes on choice and
  * returns focus to the trigger; many keep the panel open and toggle. Arrows
- * wrap, Home and End jump, typing jumps to a label, Escape closes.
+ * wrap, Home and End jump, typing jumps to a label, Escape closes. With a
+ * `Dropdown.Search` in its content the panel is a dialog instead: focus sits
+ * in the part's field, which owns the keys and the rows.
  */
 function DropdownRoot(props: DropdownProps) {
   const popover = usePopover({
@@ -45,12 +52,15 @@ function DropdownRoot(props: DropdownProps) {
     portal: props.portal,
     focusOnOpen: PopoverFocusTargets.LIST,
   });
+  const [searchPresent, setSearchPresent] = useState(false);
   const list = useDropdownList(popover.context, {
     role: DropdownRoles.LISTBOX,
+    searchable: searchPresent,
   });
   const selection = readSelection(props);
+  const panelTakesMany = selection.multiple === true && !searchPresent;
   const multiselectable: ElementProps = {
-    floating: { "aria-multiselectable": selection.multiple ? true : undefined },
+    floating: { "aria-multiselectable": panelTakesMany ? true : undefined },
   };
   const { getReferenceProps, getFloatingProps, getItemProps } = useInteractions(
     [...popover.interactions, ...list.interactions, multiselectable],
@@ -61,6 +71,10 @@ function DropdownRoot(props: DropdownProps) {
   );
   const { activeIndex, elementsRef, labelsRef, markSelected } = list;
   const { close } = popover;
+  const search = useMemo<DropdownSearchPresence>(
+    () => ({ present: searchPresent, setPresent: setSearchPresent }),
+    [searchPresent],
+  );
   const dropdownValue = useMemo<DropdownContextValue>(
     () => ({
       role: DropdownRoles.LISTBOX,
@@ -71,6 +85,7 @@ function DropdownRoot(props: DropdownProps) {
       getItemProps,
       markSelected,
       close,
+      search,
     }),
     [
       selection,
@@ -80,6 +95,7 @@ function DropdownRoot(props: DropdownProps) {
       getItemProps,
       markSelected,
       close,
+      search,
     ],
   );
 
@@ -99,4 +115,5 @@ export const Dropdown = Object.assign(DropdownRoot, {
   Group: DropdownGroup,
   Label: DropdownLabel,
   Separator: DropdownSeparator,
+  Search: DropdownSearch,
 });

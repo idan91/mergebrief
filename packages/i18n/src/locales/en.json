@@ -2246,6 +2246,20 @@
       "close": "Close the sheet",
       "expandToFull": "Expand the sheet to full height",
       "shrinkToHalf": "Shrink the sheet to half height"
+    },
+    "dropdownSearch": {
+      "clear": "Clear the search",
+      "loading": "Loading results",
+      "loadingMore": "Loading more results",
+      "loaded_one": "{{count}} result loaded",
+      "loaded_other": "{{count}} results loaded",
+      "matches_one": "{{count}} result matches “{{text}}”",
+      "matches_other": "{{count}} results match “{{text}}”",
+      "noResults": "No results.",
+      "noMatches": "No results match “{{text}}”.",
+      "failed": "Couldn't load the results.",
+      "moreFailed": "Couldn't load more results.",
+      "retry": "Try again"
     }
   },
   "briefError": {

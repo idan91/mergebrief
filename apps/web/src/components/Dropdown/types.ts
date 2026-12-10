@@ -23,3 +23,29 @@ export interface DropdownMultipleSelection {
 export type DropdownSelection =
   | DropdownSingleSelection
   | DropdownMultipleSelection;
+
+/** What the search part asks its source for: one page of the rows that match. */
+export interface DropdownSearchRequest {
+  /** The typed text, trimmed. Empty asks for the list as it opens. */
+  readonly text: string;
+  /** Where this page starts: the page before's `nextCursor`. Absent on page one. */
+  readonly cursor: string | undefined;
+  /** Aborted once the reader types past this request or the list closes. */
+  readonly signal: AbortSignal;
+}
+
+export interface DropdownSearchPage<Row> {
+  /** Best match first. */
+  readonly rows: readonly Row[];
+  /** Absent on the last page. */
+  readonly nextCursor?: string | undefined;
+}
+
+export type FetchDropdownSearchPage<Row> = (
+  request: DropdownSearchRequest,
+) => Promise<DropdownSearchPage<Row>>;
+
+/** What a search row's label and glyph are handed. */
+export interface DropdownSearchRowProps<Row> {
+  readonly row: Row;
+}

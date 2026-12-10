@@ -14,4 +14,13 @@
       min-block-size: functions.to-rem(44px);
     }
   }
+
+  // A search part scrolls its own rows under a field that stays put.
+  // Matched by what the list holds, so it is laid out so from the start.
+  .list:has(> [data-dropdown-search]) {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+  }
 }

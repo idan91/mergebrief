@@ -11,6 +11,8 @@ export interface DropdownSheetProps {
   /** Names both the sheet and its listbox. */
   label: string;
   className?: string | undefined;
+  /** A search part is inside: the BottomSheet is then the one dialog. */
+  searchable?: boolean | undefined;
   children: ReactNode;
 }
 
@@ -22,6 +24,7 @@ export interface DropdownSheetProps {
 export function DropdownSheet({
   label,
   className,
+  searchable = false,
   children,
 }: DropdownSheetProps) {
   const { t } = useTranslation();
@@ -29,6 +32,13 @@ export function DropdownSheet({
   if (!popover.open) {
     return null;
   }
+
+  // Around a search part the BottomSheet is the one dialog and this box only
+  // lays the part out: it takes no role, and so no name.
+  const boxProps = searchable
+    ? popover.getFloatingProps({ role: undefined })
+    : popover.getFloatingProps();
+  const boxLabel = searchable ? undefined : label;
 
   const sheet = (
     <div ref={popover.setFloating}>
@@ -38,8 +48,8 @@ export function DropdownSheet({
         label={label}
       >
         <div
-          {...popover.getFloatingProps()}
-          aria-label={label}
+          {...boxProps}
+          aria-label={boxLabel}
           className={clsx(styles["list"], className)}
           id={popover.panelId}
           tabIndex={-1}

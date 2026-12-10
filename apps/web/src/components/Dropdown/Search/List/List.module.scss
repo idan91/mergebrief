@@ -1,0 +1,13 @@
+@layer components {
+  .list {
+    position: relative;
+    inline-size: 100%;
+    transition: opacity var(--motion-fast);
+
+    // The dim waits out a quick answer, so rows only fade under a slow one.
+    &[data-state="busy"] {
+      opacity: var(--opacity-disabled);
+      transition: opacity var(--motion-base) var(--motion-slow);
+    }
+  }
+}

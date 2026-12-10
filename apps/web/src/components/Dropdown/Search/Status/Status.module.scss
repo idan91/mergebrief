@@ -1,0 +1,28 @@
+@use "functions";
+
+@layer components {
+  .failure {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    justify-content: space-between;
+    min-block-size: functions.to-rem(36px);
+    padding-block: var(--space-2);
+    padding-inline: var(--space-3-5) var(--space-2);
+  }
+
+  .message,
+  .empty {
+    min-inline-size: 0;
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-compact);
+    overflow-wrap: anywhere;
+  }
+
+  .empty {
+    padding-block: var(--space-3-5);
+    padding-inline: var(--space-3-5);
+  }
+}

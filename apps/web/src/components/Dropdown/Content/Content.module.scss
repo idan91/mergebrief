@@ -8,4 +8,17 @@
     padding: var(--space-2);
     overflow-y: auto;
   }
+
+  // A search part scrolls its own rows under a field that stays put, and
+  // its width holds while the rows under it change. Matched by what the
+  // panel holds, so the list has its height on the first layout: its rows
+  // are counted against it before the part has reported itself.
+  .panel:has(> [data-dropdown-search]) {
+    display: flex;
+    flex-direction: column;
+    inline-size: functions.to-rem(320px);
+    max-inline-size: calc(100vw - var(--space-5));
+    padding: 0;
+    overflow: hidden;
+  }
 }

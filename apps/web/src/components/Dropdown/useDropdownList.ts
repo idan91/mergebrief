@@ -17,6 +17,8 @@ import { DropdownRoles, type DropdownRole } from "./types";
 
 export interface DropdownListOptions {
   role: DropdownRole;
+  /** A search part holds the rows: its field takes the keys, and the panel is a dialog around both. */
+  searchable?: boolean;
 }
 
 /** The list machinery a root adds on top of `usePopover`. */
@@ -36,6 +38,11 @@ export interface DropdownListState {
 function keepReferenceAButton(role: ElementProps): ElementProps {
   const { role: _role, ...reference } = role.reference ?? {};
   return { ...role, reference };
+}
+
+/** A field, its list and a retry are three controls: the panel around them is a dialog, not the list. */
+function wrapListInDialog(role: ElementProps): ElementProps {
+  return { ...role, floating: { ...role.floating, role: "dialog" } };
 }
 
 /**
@@ -97,13 +104,14 @@ function pickOpenIndex(
  */
 export function useDropdownList(
   context: FloatingContext,
-  { role }: DropdownListOptions,
+  { role, searchable = false }: DropdownListOptions,
 ): DropdownListState {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const tickedRef = useRef(new Set<number>());
   const elementsRef = useRef<(HTMLElement | null)[]>([]);
   const labelsRef = useRef<(string | null)[]>([]);
-  const ariaRole = keepReferenceAButton(useRole(context, { role }));
+  const listRole = keepReferenceAButton(useRole(context, { role }));
+  const ariaRole = searchable ? wrapListInDialog(listRole) : listRole;
   const skipsRow = useCallback(
     (index: number) => isSkippedRow(elementsRef.current[index]),
     [],
@@ -115,6 +123,7 @@ export function useDropdownList(
     onNavigate: setActiveIndex,
     loop: true,
     focusItemOnOpen: false,
+    enabled: !searchable,
   });
   const { open } = context;
 
@@ -122,7 +131,7 @@ export function useDropdownList(
   // the settled set, where floating-ui's own open focus would race it and
   // land on the first row.
   useLayoutEffect(() => {
-    if (!open) {
+    if (!open || searchable) {
       return;
     }
     let cancelled = false;
@@ -141,12 +150,12 @@ export function useDropdownList(
     return () => {
       cancelled = true;
     };
-  }, [open, role]);
+  }, [open, role, searchable]);
   const typeahead = useTypeahead(context, {
     listRef: labelsRef,
     activeIndex,
     onMatch: setActiveIndex,
-    enabled: context.open,
+    enabled: context.open && !searchable,
   });
 
   // Stable: every row's layout effect keys on it.
