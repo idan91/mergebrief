@@ -152,6 +152,7 @@ describe("a provider's text the store cannot hold", () => {
     ["an empty id", ""],
     ["an id with a NUL in it", "gpt-\u0000-a"],
     ["an id with a line break in it", "gpt-a\nb"],
+    ["an id with half of a character pair in it", "gpt-\ud800"],
     ["an id over the length the store keeps", TOO_LONG],
   ])("leaves out a model with %s", (_case, id) => {
     const stored = arrangeStoredModels(ConnectionTypes.OPENAI, [

@@ -12,17 +12,20 @@ import type { ProviderModel, StoredProviderModel } from "../types";
 
 type MarkLead = (model: ProviderModel, place: number) => boolean;
 
-const CONTROL_CHARACTER = /\p{Cc}/u;
+// A control character, or half of a surrogate pair standing alone.
+const UNSTORABLE_CHARACTER = /[\p{Cc}\p{Cs}]/u;
 
 /**
  * Whether the store can hold a provider's text as it is: some of it, no
- * more than the store keeps, and no control character. Postgres refuses a
- * NUL, and one refused row would fail the whole list's write.
+ * more than the store keeps, and no character the database changes or
+ * refuses. Postgres refuses a NUL, and the driver turns a lone surrogate
+ * into U+FFFD, so two ids could become one. Either fails the whole list's
+ * write.
  */
 function isStorableText(text: string): boolean {
   const hasStorableLength =
     text.length > 0 && text.length <= STORED_MODEL_TEXT_MAX_LENGTH;
-  return hasStorableLength && !CONTROL_CHARACTER.test(text);
+  return hasStorableLength && !UNSTORABLE_CHARACTER.test(text);
 }
 
 function keepStorableText(text: string | undefined): string | undefined {
