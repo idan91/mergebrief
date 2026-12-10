@@ -160,7 +160,7 @@ The model provider's key is a Connection: one row of the database's `connection`
 - **The variable is never read again**, set or not, and neither is the `generator.apiKeyEnv` line. A new value in `.env` changes nothing. Each worker start logs a `warn` naming the variable while it is still set, and the Instance tab of Settings shows the key as **Database** and names the variable and the line to remove. Remove both, then run `docker compose up -d`.
 - **No key at that first start** leaves the provider with no Connection. The worker boots and logs `worker composition: the anthropic Connection holds no key in use`, and every generation fails with "Generator configuration is invalid", naming the Connection. A key added to `.env` later is not read.
 - **A key the provider refuses** (401 or 403) ends that run with "The model provider rejected the configured credentials." and marks the Connection `failing`. The worker sends the same key on the next run. `openrouter`, and `openai` without a `baseUrl`, also check the key as the worker starts, and a refused key stops the worker with `invalid generator configuration`.
-- **The key is sealed for one host:** the provider's own, or the one `generator.baseUrl` named at the first start. Point `baseUrl` at another host and the stored key does not open and is never sent there: generations fail, naming the Connection, until `baseUrl` names the first host again.
+- **The key is sealed for one host:** the provider's own, or the one `generator.baseUrl` named at the first start, as scheme, host name and port. Point `baseUrl` at another host, another port, or `http://` in place of `https://`, and the stored key does not open and is never sent there: generations fail, naming the Connection, until `baseUrl` names the first host again.
 
 > [!NOTE]
 > Nothing in this version replaces a stored key: not the Instance tab, and not a new value in the variable. Put the key you mean to keep in `.env` before the worker's first start.
@@ -171,7 +171,7 @@ The model provider's key is a Connection: one row of the database's `connection`
 docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select type, state, host, last_four from connection"'
 ```
 
-`anthropic|active|api.anthropic.com|…` means the worker generates on that key.
+`anthropic|active|https://api.anthropic.com|…` means the worker generates on that key.
 
 ## Rotate the settings key
 

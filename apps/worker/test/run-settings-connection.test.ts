@@ -64,9 +64,9 @@ function seed(
 ): Promise<ConnectionSummary> {
   const type = overrides.type ?? ConnectionTypes.ANTHROPIC;
   const hosts = {
-    [ConnectionTypes.ANTHROPIC]: "api.anthropic.com",
-    [ConnectionTypes.OPENAI]: "api.openai.com",
-    [ConnectionTypes.OPENROUTER]: "openrouter.ai",
+    [ConnectionTypes.ANTHROPIC]: "https://api.anthropic.com",
+    [ConnectionTypes.OPENAI]: "https://api.openai.com",
+    [ConnectionTypes.OPENROUTER]: "https://openrouter.ai",
   };
   return seedConnection(shared.handle, {
     type,

@@ -51,7 +51,7 @@ function seedLiveConnection(): Promise<ConnectionSummary> {
     type: ConnectionTypes.ANTHROPIC,
     state: ConnectionStates.ACTIVE,
     secret: CONNECTION_KEY,
-    host: "api.anthropic.com",
+    host: "https://api.anthropic.com",
     keyProvider: KEYS,
     keyRef: KEY_REF,
   });

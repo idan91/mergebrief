@@ -308,7 +308,9 @@ const PROVIDER_BASE_URLS: Readonly<Record<ConnectionType, string>> = {
 /**
  * The host a provider's key is sent to, which its Connection is sealed for:
  * the file block's `baseUrl` while the file names that provider and sets
- * one, else the provider's own. Host name and port, lower case.
+ * one, else the provider's own. The URL's origin: scheme, host name in lower
+ * case and port, so `http://` on a host never opens a key saved for
+ * `https://` on it.
  */
 export function resolveConnectionHost(
   type: ConnectionType,
@@ -317,7 +319,7 @@ export function resolveConnectionHost(
   const fileBaseUrl =
     file.provider === type && "baseUrl" in file ? file.baseUrl : undefined;
   const baseUrl = fileBaseUrl ?? PROVIDER_BASE_URLS[type];
-  return new URL(baseUrl).host.toLowerCase();
+  return new URL(baseUrl).origin;
 }
 
 const DEFAULT_KEY_VARIABLES: Readonly<Record<ConnectionType, string>> = {

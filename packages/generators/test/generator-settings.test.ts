@@ -448,21 +448,52 @@ describe("a provider's Connection", () => {
 
 describe("resolveConnectionHost", () => {
   it.each([
-    ["anthropic", "api.anthropic.com"],
-    ["openai", "api.openai.com"],
-    ["openrouter", "openrouter.ai"],
-  ] as const)("is the %s provider's own host with no baseUrl", (type, host) => {
-    expect(resolveConnectionHost(type, { provider: "claude-code" })).toBe(host);
-  });
+    ["anthropic", "https://api.anthropic.com"],
+    ["openai", "https://api.openai.com"],
+    ["openrouter", "https://openrouter.ai"],
+  ] as const)(
+    "is the %s provider's own origin with no baseUrl",
+    (type, host) => {
+      expect(resolveConnectionHost(type, { provider: "claude-code" })).toBe(
+        host,
+      );
+    },
+  );
 
-  it("is the file's baseUrl host and port, lower case", () => {
+  it("is the file's baseUrl origin, host in lower case, no path", () => {
     const host = resolveConnectionHost("openai", {
       provider: "openai",
       model: "gpt-5.2",
       baseUrl: "https://Gateway.Internal.Example:8443/v1",
     });
 
-    expect(host).toBe("gateway.internal.example:8443");
+    expect(host).toBe("https://gateway.internal.example:8443");
+  });
+
+  it("tells http from https on one host name", () => {
+    const secure = resolveConnectionHost("openai", {
+      provider: "openai",
+      model: "gpt-5.2",
+      baseUrl: "https://gateway.internal.example/v1",
+    });
+    const plain = resolveConnectionHost("openai", {
+      provider: "openai",
+      model: "gpt-5.2",
+      baseUrl: "http://gateway.internal.example/v1",
+    });
+
+    expect(secure).toBe("https://gateway.internal.example");
+    expect(plain).toBe("http://gateway.internal.example");
+  });
+
+  it("tells a port from the scheme's default one", () => {
+    const host = resolveConnectionHost("openai", {
+      provider: "openai",
+      model: "gpt-5.2",
+      baseUrl: "http://gateway.internal.example:443/v1",
+    });
+
+    expect(host).toBe("http://gateway.internal.example:443");
   });
 
   it("ignores a baseUrl the file sets for another provider", () => {
@@ -471,7 +502,7 @@ describe("resolveConnectionHost", () => {
       baseUrl: "https://gateway.internal.example",
     });
 
-    expect(host).toBe("api.openai.com");
+    expect(host).toBe("https://api.openai.com");
   });
 });
 

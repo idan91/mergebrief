@@ -98,7 +98,7 @@ describe("the first boot with a provider key in the environment", () => {
     expect(await listConnections()).toEqual([
       expect.objectContaining({
         type: ConnectionTypes.ANTHROPIC,
-        host: "api.anthropic.com",
+        host: "https://api.anthropic.com",
         state: ConnectionStates.ACTIVE,
         lastFour: "cdef",
         setBy: undefined,
@@ -134,7 +134,7 @@ describe("the first boot with a provider key in the environment", () => {
 
     const rows = await listConnections();
     expect(rows.map((row) => row.host)).toEqual([
-      "gateway.internal.example:8443",
+      "https://gateway.internal.example:8443",
     ]);
   });
 
@@ -164,7 +164,7 @@ describe("the first boot with a provider key in the environment", () => {
       type: ConnectionTypes.ANTHROPIC,
       state: ConnectionStates.ACTIVE,
       secret: "sk-ant-api03-saved-by-an-operator-000",
-      host: "api.anthropic.com",
+      host: "https://api.anthropic.com",
       keyProvider: createEnvKeyProvider(SETTINGS_KEYS),
       keyRef: KEY_REF,
     });

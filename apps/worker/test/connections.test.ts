@@ -25,7 +25,7 @@ const KEYS = createEnvKeyProvider({
 const NO_KEYS = createEnvKeyProvider({});
 const LIVE_SECRET = "sk-ant-api03-live-key-0123456789abcdef";
 const OLD_SECRET = "sk-ant-api03-retired-key-fedcba9876543210";
-const ANTHROPIC_HOST = "api.anthropic.com";
+const ANTHROPIC_HOST = "https://api.anthropic.com";
 const FILE: GeneratorConfig = { provider: "anthropic" };
 
 function seed(overrides: Partial<SeedConnectionInput> = {}) {
@@ -118,7 +118,7 @@ describe("a Connections reading", () => {
   });
 
   it("opens a row saved for the file's own gateway host", async () => {
-    await seed({ host: "gateway.internal.example:8443" });
+    await seed({ host: "https://gateway.internal.example:8443" });
     const gateway: GeneratorConfig = {
       provider: "anthropic",
       baseUrl: "https://gateway.internal.example:8443",
@@ -127,6 +127,24 @@ describe("a Connections reading", () => {
     const reading = await openSource(gateway).source.read();
 
     expect(reading.opened.map((row) => row.secret)).toEqual([LIVE_SECRET]);
+  });
+
+  it("does not open a row saved for https once the file says http", async () => {
+    const live = await seed({ host: "https://gateway.internal.example" });
+    const plain: GeneratorConfig = {
+      provider: "anthropic",
+      baseUrl: "http://gateway.internal.example",
+    };
+
+    const reading = await openSource(plain).source.read();
+
+    expect(reading.opened).toEqual([]);
+    expect(reading.unopenable).toEqual([
+      expect.objectContaining({
+        id: live.id,
+        reason: UnopenableReasons.HOST_CHANGED,
+      }),
+    ]);
   });
 
   it("does not open a row when the settings key is gone", async () => {
