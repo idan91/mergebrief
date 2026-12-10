@@ -63,6 +63,8 @@ export function announceSignInOutcome(
   if (channel === undefined) {
     return;
   }
+  // A BroadcastChannel's postMessage takes no target origin; the rule reads window's.
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin
   channel.postMessage({ outcome });
   channel.close();
 }

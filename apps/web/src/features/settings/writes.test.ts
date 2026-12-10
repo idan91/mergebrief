@@ -75,7 +75,7 @@ describe("the allowed-list saves", () => {
     expect(answer).toEqual(added);
     expect(readCall().url).toBe("/api/instance-settings/allowed/users");
     expect(readCall().init.method).toBe("POST");
-    expect(JSON.parse(String(readCall().init.body))).toEqual(body);
+    expect(readCall().init.body).toBe(JSON.stringify(body));
   });
 
   it("removes an entry by id, naming the reading's revision", async () => {

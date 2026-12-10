@@ -400,6 +400,30 @@ export type Catalog = typeof en & {
     rowActive: "Expires {{expires}} · last used {{lastUsed}}";
     revokedAnnouncement: "{{name}} revoked";
   };
+  instance: (typeof en)["instance"] & {
+    signIn: (typeof en)["instance"]["signIn"] & {
+      detail: "Saving a setting needs a GitHub sign-in from the last {{minutes}} minutes. You signed in {{age}}.";
+      detailNoAge: "Saving a setting needs a GitHub sign-in from the last {{minutes}} minutes.";
+    };
+    people: (typeof en)["instance"]["people"] & {
+      entryId: "GitHub user id {{id}}";
+      removeLabel: "Remove {{name}}";
+      removeSummary: "Remove {{name}} from the people who may sign in";
+      removed: "{{name}} was removed. They cannot sign in again or start a brief. A session they already have can keep reading until it is next renewed.";
+      found: "Found {{login}}. Confirm the account to add it.";
+      foundId: "GitHub user id {{id}}. MergeBrief stores the id, so a renamed account keeps its access.";
+      add: "Add {{login}}";
+      addSummary: "Let {{login}} sign in";
+      added: "{{login}} may now sign in.";
+      problem: (typeof en)["instance"]["people"]["problem"] & {
+        alreadyListed: "{{login}} is already on the list.";
+        listFull: "The list holds {{max}} people at most. Remove someone to add another.";
+        notFound: "No person on GitHub has the login {{login}}. An organization or a bot cannot be added here.";
+        moved: "GitHub no longer shows that account at {{login}}. Nothing was saved. Look the login up again.";
+        alreadyRemoved: "{{name}} was already removed.";
+      };
+    };
+  };
   spend: (typeof en)["spend"] & {
     startedOfCap_one: "This instance has started <0>{{started}} of its {{count}}</0> run today.";
     startedOfCap_other: "This instance has started <0>{{started}} of its {{count}}</0> runs today.";

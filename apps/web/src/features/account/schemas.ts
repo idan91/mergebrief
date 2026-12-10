@@ -4,11 +4,7 @@ import { dropInvalidKeys } from "@web/utils/drop-keys";
 import { parseWithSchema } from "@web/utils/parse-with-schema";
 import type { Mutable } from "types/utils";
 
-import {
-  ViewerStates,
-  type SignedInViewer,
-  type ViewerState,
-} from "./types";
+import { ViewerStates, type SignedInViewer, type ViewerState } from "./types";
 
 export const viewerSchema = dropInvalidKeys(
   z.object({

@@ -22,3 +22,12 @@ export class FakeBroadcastChannel extends EventTarget {
     FakeBroadcastChannel.open.delete(this);
   }
 }
+
+/** Delivers `data` to every open channel of that name, as a message from another window would arrive. */
+export function broadcast(name: string, data: unknown): void {
+  for (const peer of FakeBroadcastChannel.open) {
+    if (peer.name === name) {
+      peer.dispatchEvent(new MessageEvent("message", { data }));
+    }
+  }
+}

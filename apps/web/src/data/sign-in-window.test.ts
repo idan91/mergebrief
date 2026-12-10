@@ -2,7 +2,7 @@
 import { SignInOutcomes } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
+import { broadcast, FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import {
   announceSignInOutcome,
   listenForSignInOutcome,
@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 describe("openSignInWindow", () => {
-  it("opens blank, cuts the link back, then loads the separate-window sign-in", () => {
+  it("opens blank, cuts the link back, then loads the sign-in", () => {
     const opened = stubOpenedWindow();
     const open = vi.spyOn(window, "open").mockReturnValue(opened as never);
 
@@ -92,16 +92,19 @@ describe("the sign-in outcome channel", () => {
     expect(onOutcome).toHaveBeenCalledExactlyOnceWith(SignInOutcomes.SIGNED_IN);
   });
 
-  it("reads an outcome it does not know, or a message of any other shape, as unknown", () => {
+  it("reads an unknown outcome or any other message as unknown", () => {
     const onOutcome = vi.fn();
     listenForSignInOutcome(onOutcome);
-    const stranger = new FakeBroadcastChannel("mergebrief.sign-in");
 
     announceSignInOutcome(undefined);
-    stranger.postMessage({ outcome: "<script>" });
-    stranger.postMessage("signed-in");
+    broadcast("mergebrief.sign-in", { outcome: "<script>" });
+    broadcast("mergebrief.sign-in", "signed-in");
 
-    expect(onOutcome.mock.calls).toEqual([[undefined], [undefined], [undefined]]);
+    expect(onOutcome.mock.calls).toEqual([
+      [undefined],
+      [undefined],
+      [undefined],
+    ]);
   });
 
   it("hears nothing after the stop, and leaves no channel open", () => {
