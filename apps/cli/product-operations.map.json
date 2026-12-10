@@ -308,7 +308,55 @@
       "owner": "maintainer"
     }
   },
+  "set-detail-concurrency": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
   "set-draft-debounce": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
+  "set-force-multi-call": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
+  "set-full-regeneration": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
+  "set-generator": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
+  "set-hard-timeout": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
+  "set-huge-span-ratio": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
+  "set-inactivity-timeout": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
+  "set-kill-grace": {
     "webOnly": {
       "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
       "owner": "maintainer"
@@ -316,6 +364,12 @@
   },
   "set-review-outcome": {
     "command": "mergebrief outcome <number>"
+  },
+  "set-revision-narrative": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
   },
   "submit-review": {
     "command": "mergebrief submit <number>"

@@ -1,6 +1,7 @@
 // The `/api` router; composition only, no handlers. Every path inside a
 // route file is its LOCAL segment; `/api` itself exists in exactly one line
 // of app.ts.
+import type { Provider } from "generators/generator-config";
 import type { LoadedInstancePolicy } from "generators/instance-policy";
 import type { LoadedInstanceConfig } from "generators/instance-config";
 import type { Logger } from "logging";
@@ -98,6 +99,8 @@ export interface AppDeps {
   readonly settingsKeyRef?: string;
   /** The provider key variables the environment sets, by name: the Instance tab names one a Connection replaced; omitted = none. */
   readonly providerKeyVariables?: ReadonlySet<string> | undefined;
+  /** The generator providers this Instance can run: the API providers in the shipped image, every provider from a checkout; omitted = every provider. */
+  readonly generatorProviders?: readonly Provider[] | undefined;
   /** Audit knobs from persistence config; omitted = private writes on. */
   readonly audit?: AuditEmitConfig;
   /**

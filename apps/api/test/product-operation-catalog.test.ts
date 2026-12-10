@@ -183,6 +183,36 @@ const EXPECTED_POLICY = {
     "browserSessionOnly",
     "requiresOperator",
   ],
+  [ProductActionIds.SET_DETAIL_CONCURRENCY]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
+  [ProductActionIds.SET_FORCE_MULTI_CALL]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
+  [ProductActionIds.SET_FULL_REGENERATION]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
+  [ProductActionIds.SET_GENERATOR]: ["browserSessionOnly", "requiresOperator"],
+  [ProductActionIds.SET_HARD_TIMEOUT]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
+  [ProductActionIds.SET_HUGE_SPAN_RATIO]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
+  [ProductActionIds.SET_INACTIVITY_TIMEOUT]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
+  [ProductActionIds.SET_KILL_GRACE]: ["browserSessionOnly", "requiresOperator"],
+  [ProductActionIds.SET_REVISION_NARRATIVE]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductActionIds.SET_REVIEW_OUTCOME]: ["requiresStoredPullRequest"],
   [ProductActionIds.SUBMIT_REVIEW]: ["requiresStoredPullRequest"],
   [ProductActionIds.UNARCHIVE_PULL]: ["requiresStoredPullRequest"],

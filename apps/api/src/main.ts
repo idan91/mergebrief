@@ -3,6 +3,7 @@
 // below stays env-INJECTED. A misconfigured API must fail LOUDLY at boot
 // rather than serve a half-wired surface.
 import { serve, type ServerType } from "@hono/node-server";
+import { listRunnableProviders } from "generators/generator-settings";
 import {
   applyDefaultConfigPath,
   RUNTIME_MARKER_VAR,
@@ -120,6 +121,7 @@ async function main(): Promise<void> {
     settingValues: settings.settingValues,
     instanceConfig: boot.instanceConfig,
     providerKeyVariables: boot.providerKeyVariables,
+    generatorProviders: listRunnableProviders(env[RUNTIME_MARKER_VAR]),
     settingsPassphrase: boot.api.settingsPassphrase,
     settingsKeyRef: boot.api.settingsKeyRef,
     updateCheck,
