@@ -49,6 +49,7 @@ export const ApiErrorCodes = {
   GENERATION_NOT_REGENERABLE: "generation-not-regenerable",
   SETTING_CHANGED_SINCE_READ: "setting-changed-since-read",
   SETTING_ENTRY_EXISTS: "setting-entry-exists",
+  SETTING_LIST_FULL: "setting-list-full",
   GITHUB_UNAVAILABLE: "github-unavailable",
   ARTIFACT_UNREADABLE: "artifact-unreadable",
   INTERNAL_ERROR: "internal-error",
@@ -134,6 +135,7 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.GENERATION_NOT_REGENERABLE]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.SETTING_CHANGED_SINCE_READ]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.SETTING_ENTRY_EXISTS]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.SETTING_LIST_FULL]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.GITHUB_UNAVAILABLE]: HttpStatuses.BAD_GATEWAY,
   [ApiErrorCodes.ARTIFACT_UNREADABLE]: HttpStatuses.INTERNAL_SERVER_ERROR,
   [ApiErrorCodes.INTERNAL_ERROR]: HttpStatuses.INTERNAL_SERVER_ERROR,
@@ -212,6 +214,7 @@ export const ApiErrorEnglishByCode = {
   [ApiErrorCodes.SETTING_CHANGED_SINCE_READ]:
     "setting changed since it was read",
   [ApiErrorCodes.SETTING_ENTRY_EXISTS]: "this entry is already in the list",
+  [ApiErrorCodes.SETTING_LIST_FULL]: "this list is full",
   [ApiErrorCodes.GITHUB_UNAVAILABLE]: "github is unavailable or rate limited",
   [ApiErrorCodes.ARTIFACT_UNREADABLE]: "artifact unreadable",
   [ApiErrorCodes.INTERNAL_ERROR]: "internal error",

@@ -154,6 +154,7 @@
     "generation-not-regenerable": "this push's brief cannot be regenerated",
     "setting-changed-since-read": "setting changed since it was read",
     "setting-entry-exists": "this entry is already in the list",
+    "setting-list-full": "this list is full",
     "github-unavailable": "github is unavailable or rate limited",
     "artifact-unreadable": "artifact unreadable",
     "internal-error": "internal error"
@@ -408,6 +409,7 @@
       "generation-not-regenerable": "This push's brief can't be regenerated. Reload to see where it stands.",
       "setting-changed-since-read": "This setting changed since the page read it. Reload to see its current value, then try again.",
       "setting-entry-exists": "This is already in the list.",
+      "setting-list-full": "This list is full. Remove an entry before adding another.",
       "github-unavailable": "GitHub could not be reached or is limiting requests right now. Try again in a moment.",
       "artifact-unreadable": "This brief's files on disk could not be read. Check the server logs.",
       "internal-error": "The MergeBrief server is unreachable. Try again shortly.",
