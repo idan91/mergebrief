@@ -10,15 +10,24 @@ import { listTriggerConditionSeeds } from "generators/trigger-conditions";
 import type { Logger } from "logging";
 import {
   createInstanceSettingsStore,
+  listRetentionSeeds,
   seedSettingValues,
   type AppDatabase,
+  type StoredRetention,
 } from "persistence";
 import type { WorkerConfig } from "./config";
 
+/** No `retention` block: both purges keep their rows forever. */
+const KEEP_FOREVER: StoredRetention = {
+  pullRequestDays: null,
+  auditDays: null,
+};
+
 /**
  * The file's values the copy reads; no `triggerConditions` is a file that
- * sets none, no `linkFetch` is one that keeps the built-in policy, and no
- * `trackers` is one that names no board.
+ * sets none, no `linkFetch` is one that keeps the built-in policy, no
+ * `trackers` is one that names no board, and no `retention` is one that
+ * keeps rows forever.
  */
 export interface FirstBootFile extends Pick<
   WorkerConfig,
@@ -27,13 +36,15 @@ export interface FirstBootFile extends Pick<
   readonly triggerConditions?: WorkerConfig["triggerConditions"];
   readonly linkFetch?: WorkerConfig["linkFetch"];
   readonly trackers?: WorkerConfig["trackers"];
+  readonly retention?: WorkerConfig["retention"];
 }
 
 /**
  * Copies each moved value with no row yet: the daily cap, the draft wait,
- * the generator's keys, the trigger conditions and link fetching's mode and
- * budget in one write, then link fetching's hosts and the trackers. A key that has a row is
- * left as it is, so the file is read for a key exactly once.
+ * the generator's keys, the trigger conditions, link fetching's mode and
+ * budget and the two retention windows in one write, then link fetching's
+ * hosts and the trackers. A key that has a row is left as it is, so the
+ * file is read for a key exactly once.
  */
 export async function seedInstanceSettings(
   handle: AppDatabase,
@@ -46,6 +57,7 @@ export async function seedInstanceSettings(
       ...listGeneratorSeeds(file.generator),
       ...listTriggerConditionSeeds(file.triggerConditions),
       ...linkFetch.values,
+      ...listRetentionSeeds(file.retention ?? KEEP_FOREVER),
     ],
     // An unreadable trigger conditions or link fetching row reads narrower
     // rather than taking a default, so its reader logs it, not this line.

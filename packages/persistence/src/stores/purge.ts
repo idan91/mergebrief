@@ -19,10 +19,6 @@ import type { Mutable } from "types";
 import { insertAudit, type AuditEntry } from "./audit";
 import { type AppDatabase, type AppDrizzle, internal } from "../db/handle";
 import { auditLog } from "../schema/audit-log";
-import {
-  AUDIT_RETENTION_FLOOR_DAYS,
-  PR_RETENTION_FLOOR_DAYS,
-} from "../db/config";
 import { pullRequest } from "../schema/pull-request";
 import { resolveScope } from "./scope";
 import type { ScopeContext } from "./scope-context";
@@ -34,6 +30,7 @@ import {
   type RepoId,
   type ReviewerId,
 } from "../types";
+import { RetentionFloorDays } from "types/instance-settings";
 import { PullRequestSources } from "types/pull-requests";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -266,10 +263,11 @@ export async function sweepClosedPullRequests(
     return 0;
   }
   const isWholeWindow =
-    Number.isInteger(retentionDays) && retentionDays >= PR_RETENTION_FLOOR_DAYS;
+    Number.isInteger(retentionDays) &&
+    retentionDays >= RetentionFloorDays.PULL_REQUEST;
   if (!isWholeWindow) {
     throw new Error(
-      `pull request retention must be a whole number of days, at least ${PR_RETENTION_FLOOR_DAYS}, got ${retentionDays}`,
+      `pull request retention must be a whole number of days, at least ${RetentionFloorDays.PULL_REQUEST}, got ${retentionDays}`,
     );
   }
   const cutoff = new Date(now.getTime() - retentionDays * MS_PER_DAY);
@@ -390,10 +388,10 @@ export async function sweepAuditLog(
   // would erase history the operator never agreed to lose.
   if (
     !Number.isInteger(retentionDays) ||
-    retentionDays < AUDIT_RETENTION_FLOOR_DAYS
+    retentionDays < RetentionFloorDays.AUDIT
   ) {
     throw new Error(
-      `audit retention must be a whole number of days >= ${AUDIT_RETENTION_FLOOR_DAYS}, got ${retentionDays}`,
+      `audit retention must be a whole number of days >= ${RetentionFloorDays.AUDIT}, got ${retentionDays}`,
     );
   }
   const cutoff = new Date(now.getTime() - retentionDays * MS_PER_DAY);

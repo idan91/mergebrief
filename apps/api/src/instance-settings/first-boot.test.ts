@@ -303,6 +303,35 @@ describe("openInstanceSettings, the first-boot copy", () => {
     expect((await opened.settingValues.read()).trackers).toEqual([github]);
   });
 
+  it("copies the file's two retention windows once", async () => {
+    const file = makeFile();
+    await openQuietly({
+      ...file,
+      config: {
+        ...file.config,
+        retention: { pullRequestDays: 14, auditDays: 90 },
+      },
+    });
+
+    await openQuietly(makeFile());
+
+    const stored = await createInstanceSettingsStore(harness.handle).read();
+    expect(stored.settings.get(InstanceConfigKeys.PULL_REQUEST_RETENTION)).toBe(
+      14,
+    );
+    expect(stored.settings.get(InstanceConfigKeys.AUDIT_RETENTION)).toBe(90);
+  });
+
+  it("copies keep forever when the file sets no retention block", async () => {
+    await openQuietly(makeFile());
+
+    const stored = await createInstanceSettingsStore(harness.handle).read();
+    expect(
+      stored.settings.get(InstanceConfigKeys.PULL_REQUEST_RETENTION),
+    ).toBeNull();
+    expect(stored.settings.get(InstanceConfigKeys.AUDIT_RETENTION)).toBeNull();
+  });
+
   it("copies empty lists too, so a line added later is never read", async () => {
     await openQuietly(makeFile());
 

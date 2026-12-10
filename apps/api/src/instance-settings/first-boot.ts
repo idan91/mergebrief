@@ -18,6 +18,7 @@ import type { Logger } from "logging";
 import {
   createInstanceSettingsReader,
   createInstanceSettingsStore,
+  listRetentionSeeds,
   seedSettingValues,
   type AppDatabase,
 } from "persistence";
@@ -83,6 +84,7 @@ export async function openInstanceSettings(
         ...listTriggerConditionSeeds(file.config.triggerConditions),
         ...linkFetch.values,
         ...listJiraLinkHostSeeds(file.config.contextSources),
+        ...listRetentionSeeds(file.config.retention),
       ],
       // An unreadable trigger conditions or link fetching row reads narrower
       // rather than taking a default, so its reader logs it, not this line.

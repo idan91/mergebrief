@@ -17,6 +17,7 @@ import {
   parseSettingsKeyRef,
   type FileSettingValues,
   type ResolveDsnOptions,
+  type StoredRetention,
 } from "persistence";
 import type { TriggerConditionsBlock } from "generators/trigger-conditions";
 import type { Result, ValueOf } from "types/utils";
@@ -37,12 +38,12 @@ export interface WorkerConfig {
   readonly concurrency: number;
   /** Slots of the large pool, which drains the multi-call runs (WORKER_LARGE_CONCURRENCY). */
   readonly largeConcurrency: number;
-  /** Audit retention window the scheduled sweep enforces; null = keep forever
-   * (the default). Validated; floor included; by persistence's loader. */
-  readonly auditRetentionDays: number | null;
-  /** Days a closed pull request outlives its close before the scheduled
-   * sweep erases it; null = keep forever (the default). */
-  readonly prRetentionDays: number | null;
+  /**
+   * The file's two retention windows, null keeping rows forever. Read only
+   * for the first-boot copy into Instance settings; each sweep reads the
+   * settings when it starts.
+   */
+  readonly retention: StoredRetention;
   /**
    * The file's validated generator block, or the zero-config default. Its
    * moved keys are read only for the first-boot copy into Instance settings;
@@ -269,8 +270,7 @@ export function loadConfig(
       poolMax: persistence.value.poolMax,
       concurrency: knobs.value.concurrency,
       largeConcurrency: knobs.value.largeConcurrency,
-      auditRetentionDays: generatorConfig.value.retention.auditDays,
-      prRetentionDays: generatorConfig.value.retention.pullRequestDays,
+      retention: generatorConfig.value.retention,
       generator: generatorConfig.value.generator,
       publicBaseUrl: knobs.value.publicBaseUrl,
       fileSettingValues: {

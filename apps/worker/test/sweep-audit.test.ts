@@ -1,15 +1,24 @@
 // The scheduled audit sweep: the boot guard on its crontab line, and the
 // task itself against a real migrated schema (the `persistence/testing` PGlite
 // harness). Rows are seeded through the harness's raw window because ageing a
-// row is not something the audit writer offers.
+// row is not something the audit writer offers. The window is the Instance
+// setting the task reads once at its start.
 import { describe, expect, it } from "vitest";
 import { createLogger, type Logger } from "logging";
+import {
+  SettingChangeKinds,
+  createInstanceSettingsReader,
+  createInstanceSettingsStore,
+  type InstanceSettingsReader,
+} from "persistence";
+import { InstanceConfigKeys } from "types/instance-config";
 import { assertScheduledTasksRegistered, startWorker } from "../src/runner";
 import {
   createSweepAuditTask,
   SWEEP_AUDIT_CRONTAB,
   SWEEP_AUDIT_TASK,
 } from "../src/task/sweep-audit";
+import { captureLogger } from "./generate/helpers";
 import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
 
 const TENANT = 4001n;
@@ -41,6 +50,48 @@ async function auditRows(
 
 function silentLogger(): Logger {
   return createLogger({ env: { LOG_LEVEL: "error" } });
+}
+
+async function storeAuditWindow(
+  harness: SharedPglite,
+  value: unknown,
+): Promise<void> {
+  const store = createInstanceSettingsStore(harness.handle);
+  await store.save({
+    change: {
+      kind: SettingChangeKinds.SET_VALUE,
+      key: InstanceConfigKeys.AUDIT_RETENTION,
+      // A raw row, as a hand edit or an older release could leave it.
+      value: JSON.parse(JSON.stringify(value)),
+    },
+    readRevision: await store.readRevision(),
+  });
+}
+
+interface CountingReader {
+  readonly reader: InstanceSettingsReader;
+  readonly countReads: () => number;
+}
+
+function makeCountingReader(harness: SharedPglite): CountingReader {
+  const inner = createInstanceSettingsReader(
+    createInstanceSettingsStore(harness.handle),
+  );
+  let reads = 0;
+  return {
+    reader: {
+      read: () => {
+        reads += 1;
+        return inner.read();
+      },
+    },
+    countReads: () => reads,
+  };
+}
+
+async function seedAgedRows(harness: SharedPglite): Promise<void> {
+  await seedAged(harness, TENANT, daysAgo(400));
+  await seedAged(harness, TENANT, daysAgo(10));
 }
 
 describe("sweep-audit schedule", () => {
@@ -75,7 +126,8 @@ describe("sweep-audit schedule", () => {
 describe("sweep-audit task", () => {
   const harness = registerSharedPglite();
 
-  it("erases rows past the window in every installation, counting each", async () => {
+  it("erases rows past the stored window in every installation", async () => {
+    await storeAuditWindow(harness, 30);
     await seedAged(harness, TENANT, daysAgo(120));
     await seedAged(harness, TENANT, daysAgo(90));
     await seedAged(harness, TENANT, daysAgo(10));
@@ -83,7 +135,7 @@ describe("sweep-audit task", () => {
 
     await createSweepAuditTask({
       handle: harness.handle,
-      retentionDays: 30,
+      settings: makeCountingReader(harness).reader,
       log: silentLogger(),
     })();
 
@@ -103,13 +155,54 @@ describe("sweep-audit task", () => {
     );
   });
 
-  it("refuses a retention window under the floor", async () => {
-    await expect(
-      createSweepAuditTask({
+  it("erases nothing when no window is stored", async () => {
+    await seedAgedRows(harness);
+
+    await createSweepAuditTask({
+      handle: harness.handle,
+      settings: makeCountingReader(harness).reader,
+      log: silentLogger(),
+    })();
+
+    expect(await auditRows(harness)).toHaveLength(2);
+  });
+
+  it.each([["keep-a-month"], [7], [29], [-30], [30.5], [{ days: 30 }]])(
+    "reads a stored window of %j as forever and names only its key",
+    async (stored) => {
+      await storeAuditWindow(harness, stored);
+      await seedAgedRows(harness);
+      const capture = captureLogger();
+
+      await createSweepAuditTask({
         handle: harness.handle,
-        retentionDays: 7,
-        log: silentLogger(),
-      })(),
-    ).rejects.toThrow(/30/);
+        settings: makeCountingReader(harness).reader,
+        log: capture.logger,
+      })();
+
+      expect(await auditRows(harness)).toHaveLength(2);
+      const lines = capture.readLines();
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({
+        level: "error",
+        key: InstanceConfigKeys.AUDIT_RETENTION,
+      });
+      expect(lines[0]).not.toHaveProperty("value");
+      expect(JSON.stringify(lines)).not.toContain("keep-a-month");
+    },
+  );
+
+  it("takes one settings reading at its start", async () => {
+    await storeAuditWindow(harness, 30);
+    await seedAgedRows(harness);
+    const counting = makeCountingReader(harness);
+
+    await createSweepAuditTask({
+      handle: harness.handle,
+      settings: counting.reader,
+      log: silentLogger(),
+    })();
+
+    expect(counting.countReads()).toBe(1);
   });
 });

@@ -3,7 +3,6 @@
 import { describe, expect, it } from "vitest";
 
 const ROOT_EXPORTS = [
-  "AUDIT_RETENTION_FLOOR_DAYS",
   "AuditActorTypes",
   "AuditChannels",
   "AuditClientSchema",
@@ -41,7 +40,6 @@ const ROOT_EXPORTS = [
   "KEY_REF_PATTERN",
   "KeyErrorCodes",
   "MAX_GENERATION_ATTEMPTS",
-  "PR_RETENTION_FLOOR_DAYS",
   "PUBLISH_CLAIM_LEASE_MS",
   "PassphraseTryOutcomes",
   "RecheckOutcomes",
@@ -102,6 +100,7 @@ const ROOT_EXPORTS = [
   "isRepoId",
   "isReviewSessionId",
   "isReviewerId",
+  "listRetentionSeeds",
   "loadConfig",
   "migrateApp",
   "openConnectionSecret",
@@ -116,6 +115,7 @@ const ROOT_EXPORTS = [
   "readConditionStamps",
   "readSettingValues",
   "readSpendBreakdown",
+  "readStoredRetention",
   "resolveMigrateCommand",
   "resolveUrlBoxOwner",
   "safeParseScopeContext",

@@ -215,10 +215,6 @@ async function takeBootReading(source: RunSettingsSource): Promise<void> {
   }
 }
 
-function describeRetention(days: number | null): string {
-  return days === null ? "unset (rows kept forever)" : `${days}d`;
-}
-
 async function main(): Promise<void> {
   // The DATABASE_URL_FILE shadow warning must reach the operator.
   const config = loadConfig(env, {
@@ -318,7 +314,7 @@ async function main(): Promise<void> {
 
   const sweepAudit = createSweepAuditTask({
     handle,
-    retentionDays: config.value.auditRetentionDays,
+    settings: settingsReader,
     log: logger,
   });
   const sweepSessions = createSweepSessionsTask({
@@ -332,7 +328,7 @@ async function main(): Promise<void> {
   });
   const sweepPullRequests = createSweepPullRequestsTask({
     handle,
-    retentionDays: config.value.prRetentionDays,
+    settings: settingsReader,
     log: logger,
   });
   const sweepWebhookDeliveries = createSweepWebhookDeliveriesTask({
@@ -417,7 +413,7 @@ async function main(): Promise<void> {
       sweepConnections: () => sweepConnections(),
       reconcileWebhookDeliveries: () => reconcileWebhookDeliveries(),
     }),
-    // Unset retention → a retention job still runs and deletes nothing.
+    // No stored window → a retention job still runs and deletes nothing.
     crontab: [
       SWEEP_AUDIT_CRONTAB,
       SWEEP_SESSIONS_CRONTAB,
@@ -430,12 +426,8 @@ async function main(): Promise<void> {
     // graphile's lifecycle logs flow through the logging boundary.
     logger: new GraphileLogger(createGraphileLogFactory(logger)),
   });
-  const auditRetention = describeRetention(config.value.auditRetentionDays);
-  const prRetention = describeRetention(config.value.prRetentionDays);
   const slots = `${config.value.concurrency} + ${config.value.largeConcurrency} large`;
-  logger.info(
-    `worker: listening for generate jobs; slots ${slots}; audit retention ${auditRetention}; pull request retention ${prRetention}`,
-  );
+  logger.info(`worker: listening for generate jobs; slots ${slots}`);
 
   scheduleFailureDumpSweep({
     dir: FAILURE_DUMP_DIR,
