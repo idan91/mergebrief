@@ -11,16 +11,13 @@ export const MINUTES_PER_HOUR = 60;
 
 export const SPEND_HEADING_ID = "spend-heading";
 
-/** The cap the "Add a cap" example suggests on an uncapped Instance. */
-export const EXAMPLE_CAP = 50;
-
 /** Every Instance sub-tab, in tab order, and the rows each one shows. */
 export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
   {
     id: InstanceSectionIds.OVERVIEW,
     labelKey: "instance.sections.overview",
     groups: [
-      { id: "cap", keys: [InstanceConfigKeys.DAILY_CAP] },
+      { id: "cap", keys: [], editedKeys: [InstanceConfigKeys.DAILY_CAP] },
       {
         id: "updates",
         headingKey: "instance.groups.updates",
@@ -88,10 +85,8 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
       {
         id: "triggers",
         headingKey: "instance.groups.triggers",
-        keys: [
-          InstanceConfigKeys.TRIGGER_CONDITIONS,
-          InstanceConfigKeys.DRAFT_DEBOUNCE,
-        ],
+        keys: [InstanceConfigKeys.TRIGGER_CONDITIONS],
+        editedKeys: [InstanceConfigKeys.DRAFT_DEBOUNCE],
       },
     ],
   },

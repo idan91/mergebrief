@@ -6,6 +6,8 @@ import type {
   AllowedEntryRemovedResponse,
   AllowedListsView,
   AllowedPersonView,
+  DailyCapSavedResponse,
+  DraftDebounceSavedResponse,
   InstanceConfigView,
   SpendView,
 } from "contract";
@@ -22,6 +24,8 @@ import {
   allowedEntryRemovedSchema,
   allowedListsSchema,
   allowedPersonSchema,
+  dailyCapSavedSchema,
+  draftDebounceSavedSchema,
   instanceConfigSchema,
   spendViewSchema,
 } from "./schemas";
@@ -65,6 +69,7 @@ describe("spendViewSchema", () => {
 });
 
 const WIRE_INSTANCE_CONFIG = {
+  revision: "12",
   keys: [
     {
       key: "daily-cap",
@@ -101,6 +106,7 @@ describe("instanceConfigSchema", () => {
 
   it("reads an unknown location and value type, keeping the key", () => {
     const parsed = parseWithSchema(instanceConfigSchema, {
+      revision: "12",
       keys: [
         {
           key: "daily-cap",
@@ -113,6 +119,7 @@ describe("instanceConfigSchema", () => {
     expect(parsed).toEqual({
       ok: true,
       value: {
+        revision: "12",
         keys: [
           { key: "daily-cap", livesIn: "unknown", value: { type: "unknown" } },
         ],
@@ -127,26 +134,35 @@ describe("instanceConfigSchema", () => {
       value: { type: "scalar", scalar: true },
     };
 
-    const parsed = parseWithSchema(instanceConfigSchema, {
-      keys: [passphrase],
-    });
+    const read = { revision: "12", keys: [passphrase] };
 
-    expect(parsed).toEqual({ ok: true, value: { keys: [passphrase] } });
+    const parsed = parseWithSchema(instanceConfigSchema, read);
+
+    expect(parsed).toEqual({ ok: true, value: read });
   });
 
   it("keeps an unknown key rather than failing the list", () => {
     const parsed = parseWithSchema(instanceConfigSchema, {
+      revision: "12",
       keys: [{ key: "host-weather", livesIn: "default" }],
     });
 
     expect(parsed).toEqual({
       ok: true,
-      value: { keys: [{ key: "unknown", livesIn: "default" }] },
+      value: {
+        revision: "12",
+        keys: [{ key: "unknown", livesIn: "default" }],
+      },
     });
   });
 
-  it("rejects a body without its keys", () => {
-    expect(parseWithSchema(instanceConfigSchema, {}).ok).toBe(false);
+  it("rejects a body without its keys or without its revision", () => {
+    const { revision: _revision, ...unrevised } = WIRE_INSTANCE_CONFIG;
+
+    expect(parseWithSchema(instanceConfigSchema, { revision: "12" }).ok).toBe(
+      false,
+    );
+    expect(parseWithSchema(instanceConfigSchema, unrevised).ok).toBe(false);
   });
 });
 
@@ -248,6 +264,49 @@ describe("the allowed-list save answers", () => {
   });
 });
 
+describe("the single-value save answers", () => {
+  it("reads a saved cap as a number or as unlimited", () => {
+    const capped = { revision: "13", value: 40 };
+    const lifted = { revision: "14", value: "unlimited" };
+
+    expect(parseWithSchema(dailyCapSavedSchema, capped)).toEqual({
+      ok: true,
+      value: capped,
+    });
+    expect(parseWithSchema(dailyCapSavedSchema, lifted)).toEqual({
+      ok: true,
+      value: lifted,
+    });
+  });
+
+  it("rejects a saved cap that is another word, or has no revision", () => {
+    const worded = { revision: "13", value: "plenty" };
+
+    expect(parseWithSchema(dailyCapSavedSchema, worded).ok).toBe(false);
+    expect(parseWithSchema(dailyCapSavedSchema, { value: 40 }).ok).toBe(false);
+  });
+
+  it("reads a saved draft wait as seconds or as none", () => {
+    const waiting = { revision: "13", value: 90 };
+    const off = { revision: "14", value: null };
+
+    expect(parseWithSchema(draftDebounceSavedSchema, waiting)).toEqual({
+      ok: true,
+      value: waiting,
+    });
+    expect(parseWithSchema(draftDebounceSavedSchema, off)).toEqual({
+      ok: true,
+      value: off,
+    });
+  });
+
+  it("rejects a saved draft wait with no value", () => {
+    const valueless = { revision: "13" };
+
+    expect(parseWithSchema(draftDebounceSavedSchema, valueless).ok).toBe(false);
+  });
+});
+
 const PINS = {
   instanceConfigMatchesReadout: true satisfies Equals<
     z.output<typeof instanceConfigSchema>,
@@ -284,6 +343,14 @@ const PINS = {
   allowedEntryRemovedMatchesWire: true satisfies Equals<
     z.output<typeof allowedEntryRemovedSchema>,
     AllowedEntryRemovedResponse
+  >,
+  dailyCapSavedMatchesWire: true satisfies Equals<
+    z.output<typeof dailyCapSavedSchema>,
+    DailyCapSavedResponse
+  >,
+  draftDebounceSavedMatchesWire: true satisfies Equals<
+    z.output<typeof draftDebounceSavedSchema>,
+    DraftDebounceSavedResponse
   >,
 } as const;
 

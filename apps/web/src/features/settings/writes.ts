@@ -1,7 +1,8 @@
 // The saves the Instance tab sends. Each throws its `ApiError`; the caller
 // sends one at a time and names the revision of the reading it saved from.
-// An add loosens the guard, so it carries the host passphrase where one is
-// set: in its header, never the address or the body.
+// A save that loosens the guard (an add, a raised or lifted daily cap)
+// carries the host passphrase where one is set: in its header, never the
+// address or the body.
 import {
   AllowedListQueryKeys,
   encodeSettingsPassphrase,
@@ -11,12 +12,21 @@ import {
   type AddAllowedPersonBody,
   type AllowedEntryAddedResponse,
   type AllowedEntryRemovedResponse,
+  type DailyCapSavedResponse,
+  type DraftDebounceSavedResponse,
   type ProductActionId,
+  type SetDailyCapBody,
+  type SetDraftDebounceBody,
 } from "contract";
 
 import { request } from "../../data/request";
 import type { ApiRequest } from "../../data/request/types";
-import { allowedEntryAddedSchema, allowedEntryRemovedSchema } from "./schemas";
+import {
+  allowedEntryAddedSchema,
+  allowedEntryRemovedSchema,
+  dailyCapSavedSchema,
+  draftDebounceSavedSchema,
+} from "./schemas";
 import type { AllowedEntryRemoval } from "./types";
 
 function withPassphrase<Id extends ProductActionId>(
@@ -75,5 +85,26 @@ export function removeAllowedAccount(
       query: { [AllowedListQueryKeys.READ_REVISION]: removal.readRevision },
     },
     allowedEntryRemovedSchema,
+  );
+}
+
+export function setDailyCap(
+  body: SetDailyCapBody,
+  passphrase?: string,
+): Promise<DailyCapSavedResponse> {
+  return request(
+    ProductActionIds.SET_DAILY_CAP,
+    withPassphrase({ params: {}, body }, passphrase),
+    dailyCapSavedSchema,
+  );
+}
+
+export function setDraftDebounce(
+  body: SetDraftDebounceBody,
+): Promise<DraftDebounceSavedResponse> {
+  return request(
+    ProductActionIds.SET_DRAFT_DEBOUNCE,
+    { params: {}, body },
+    draftDebounceSavedSchema,
   );
 }

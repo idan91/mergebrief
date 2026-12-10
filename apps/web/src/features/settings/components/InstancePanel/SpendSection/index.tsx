@@ -1,6 +1,5 @@
 import { useTranslation } from "react-i18next";
 
-import { CapConfig } from "../CapConfig";
 import { CappedNote } from "../CappedNote";
 import { PanelSkeleton } from "../PanelSkeleton";
 import { SpendFailure } from "../SpendFailure";
@@ -75,7 +74,6 @@ export function SpendSection({ active }: SpendSectionProps) {
         />
       )}
       {capped ? <CappedNote /> : undefined}
-      <CapConfig cap={view.cap} />
     </section>
   );
 }

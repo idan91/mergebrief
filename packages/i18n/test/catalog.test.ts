@@ -211,7 +211,6 @@ describe("hard-fail catalog gates", () => {
       "shell.versionNotice.security": 1,
       "spend.allUsed_one": 1,
       "spend.allUsed_other": 1,
-      "spend.configCopy": 1,
       "spend.overCap": 1,
       "spend.startedOfCap_one": 1,
       "spend.startedOfCap_other": 1,

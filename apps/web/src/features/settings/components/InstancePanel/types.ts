@@ -38,12 +38,14 @@ export const InstanceEditors = {
 } as const;
 export type InstanceEditor = ValueOf<typeof InstanceEditors>;
 
-/** One group of rows on a sub-tab; a group whose keys the server sent none of is left out. */
+/** One group of rows on a sub-tab; a group the server sent no key of is left out. */
 export interface InstanceGroup {
   readonly id: string;
   /** Absent where the rows sit under a heading another part of the tab draws. */
   readonly headingKey?: TranslationKey;
   readonly keys: readonly InstanceConfigKey[];
+  /** Keys an Operator edits on the page, each a row with its control, after the read-only rows. */
+  readonly editedKeys?: readonly InstanceConfigKey[];
   /** Rows behind an Advanced disclosure. */
   readonly advancedKeys?: readonly InstanceConfigKey[];
   /** The editor that stands in for the group's rows. */

@@ -77,6 +77,8 @@ export interface InstanceConfigEntry {
 }
 
 export interface InstanceConfigReadout {
+  /** The Instance settings revision the read is at; a save of the daily cap or the draft wait sends it back. */
+  readonly revision: string;
   readonly keys: readonly InstanceConfigEntry[];
 }
 

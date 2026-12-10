@@ -16,6 +16,8 @@ import {
   addAllowedPerson,
   removeAllowedAccount,
   removeAllowedPerson,
+  setDailyCap,
+  setDraftDebounce,
 } from "./writes";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -232,5 +234,61 @@ describe("the allowed-list saves", () => {
 
     await expect(refusal).rejects.toBeInstanceOf(ApiError);
     await expect(refusal).rejects.toMatchObject({ code: "sign-in-too-old" });
+  });
+});
+
+describe("the single-value saves", () => {
+  it("saves the daily cap with the read's revision", async () => {
+    const saved = { revision: "13", value: 40 };
+    fetchMock.mockResolvedValue(Response.json(saved));
+    const body = { value: 40, readRevision: "12" };
+
+    const answer = await setDailyCap(body);
+
+    expect(answer).toEqual(saved);
+    expect(readCall().url).toBe("/api/instance-settings/daily-cap");
+    expect(readCall().init.method).toBe("PUT");
+    expect(readCall().init.body).toBe(JSON.stringify(body));
+    expect(Object.keys(readHeaders(readCall().init))).not.toContain(
+      SETTINGS_PASSPHRASE_HEADER,
+    );
+  });
+
+  it("lifts the cap with the passphrase in its header, never the body", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({ revision: "13", value: "unlimited" }),
+    );
+
+    await setDailyCap(
+      { value: "unlimited", readRevision: "12" },
+      "correct horse",
+    );
+
+    const { url, init } = readCall();
+    expect(readHeaders(init)).toMatchObject({
+      [SETTINGS_PASSPHRASE_HEADER]: encodeSettingsPassphrase("correct horse"),
+    });
+    expect(url).not.toContain("correct");
+    expect(init.body).not.toContain("correct");
+  });
+
+  it("saves the draft wait, and no wait as null", async () => {
+    fetchMock.mockResolvedValue(Response.json({ revision: "13", value: null }));
+    const body = { value: null, readRevision: "12" };
+
+    const answer = await setDraftDebounce(body);
+
+    expect(answer).toEqual({ revision: "13", value: null });
+    expect(readCall().url).toBe("/api/instance-settings/draft-debounce");
+    expect(readCall().init.method).toBe("PUT");
+    expect(readCall().init.body).toBe(JSON.stringify(body));
+  });
+
+  it("throws malformed for a saved cap the parser cannot read", async () => {
+    fetchMock.mockResolvedValue(Response.json({ revision: "13" }));
+
+    const save = setDailyCap({ value: 40, readRevision: "12" });
+
+    await expect(save).rejects.toMatchObject({ code: "malformed" });
   });
 });

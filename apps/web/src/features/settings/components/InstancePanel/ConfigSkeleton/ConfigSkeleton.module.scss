@@ -1,3 +1,4 @@
+@use "functions";
 @use "mixins";
 
 @layer components {
@@ -36,7 +37,34 @@
     }
   }
 
-  [data-layer="shine"] .row {
+  // An edited key's label and hint beside its field, on SettingRow's grid.
+  .edited {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr) 6rem;
+    gap: var(--space-4);
+    align-items: center;
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--color-line);
+
+    @include mixins.for-phone {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+  }
+
+  .text {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .field {
+    inline-size: functions.to-rem(128px);
+    block-size: functions.to-rem(38px);
+    border-radius: var(--radius-md);
+  }
+
+  [data-layer="shine"] .row,
+  [data-layer="shine"] .edited {
     border-block-end-color: transparent;
   }
 }

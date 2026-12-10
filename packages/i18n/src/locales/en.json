@@ -1829,6 +1829,43 @@
       "save": "Save",
       "cancel": "Cancel"
     },
+    "valueSave": {
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "saved": "Saved",
+      "stale": {
+        "lead": "Not saved: the value changed while you were editing",
+        "copy": "The saved value is now {{theirs}}. The field still holds {{mine}}.",
+        "keep": "Keep {{value}}",
+        "review": "Review my {{value}}"
+      },
+      "problem": {
+        "notOperator": "Only an operator of this instance can change this setting. Nothing was saved.",
+        "unconfirmed": "MergeBrief could not confirm this was saved. Your value is still in the field, so you can save it again."
+      }
+    },
+    "dailyCap": {
+      "hint": "The most runs this instance starts on one UTC day, across every repository.",
+      "unit": "runs a day",
+      "unlimited": "No daily cap",
+      "invalid": "Enter a whole number, 1 or more.",
+      "summary": "Daily cap from {{from}} to {{to}}",
+      "noCap": "no cap",
+      "problem": {
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Raising the cap is locked for {{minutes}} minutes. Lowering it still works."
+      }
+    },
+    "draftWait": {
+      "label": "Draft wait",
+      "hint": "How long a draft pull request waits after a push before it is briefed again. Leave empty for no extra wait.",
+      "unit": "seconds",
+      "invalid": "Enter a number of seconds above 0, or leave the field empty.",
+      "summary": "Draft wait from {{from}} to {{to}}",
+      "noWait": "no wait",
+      "seconds_one": "{{count}} second",
+      "seconds_other": "{{count}} seconds"
+    },
     "people": {
       "loading": "Loading the people who may sign in",
       "empty": "Nobody is listed.",
@@ -1895,9 +1932,6 @@
     "ticksLabel_one": "{{started}} of {{count}} run started today",
     "ticksLabel_other": "{{started}} of {{count}} runs started today",
     "cappedNote": "New pushes are skipped until the count resets, and nothing is queued for later. After the reset, a skipped open pull request on a repository with the MergeBrief App installed is briefed as usual on its next push, and one added from a URL when its URL is pasted again.",
-    "changeCap": "Change the cap",
-    "addCap": "Add a cap",
-    "configCopy": "Edit <0/>, then restart the API and the worker. Every run counts, in every repository, retries included, and a large pull request briefed in parts counts one more run for each part.",
     "loading": "Loading today's runs",
     "loadFailed": "Today's runs could not be read",
     "loadFailedDetail": "The server did not answer. Your cap and the count are unchanged.",

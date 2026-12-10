@@ -1,0 +1,18 @@
+@layer components {
+  .outcome {
+    display: grid;
+    gap: var(--space-3);
+
+    &[data-state="shown"] {
+      margin-block-start: var(--space-3);
+    }
+  }
+
+  .problem {
+    max-inline-size: 62ch;
+    margin: 0;
+    color: var(--color-negative);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+}

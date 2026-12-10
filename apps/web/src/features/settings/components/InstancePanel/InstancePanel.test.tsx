@@ -25,10 +25,11 @@ const SPEND = {
 };
 
 const CONFIG = {
+  revision: "12",
   keys: [
     {
       key: "daily-cap",
-      livesIn: "file",
+      livesIn: "database",
       value: { type: "scalar", scalar: 50 },
     },
     {
@@ -89,11 +90,13 @@ const ALLOWED = {
 
 /** The config with no moved key's line left in the file. */
 const CONFIG_WITHOUT_LEFTOVERS = {
+  revision: CONFIG.revision,
   keys: CONFIG.keys.map(({ key, livesIn, value }) => ({ key, livesIn, value })),
 };
 
 /** The config with both `allowed` lines left in the file. */
 const CONFIG_WITH_TWO_LEFTOVERS = {
+  revision: CONFIG.revision,
   keys: CONFIG.keys.map((entry) =>
     entry.key === "allowed-accounts"
       ? { ...entry, leftover: "allowed.accounts" }
@@ -184,9 +187,8 @@ describe("InstancePanel", () => {
     expect(
       await screen.findByRole("heading", { name: "Daily runs" }),
     ).toBeTruthy();
-    const cap = await findRow("Daily cap");
-    expect(cap.textContent).toContain("50");
-    expect(cap.textContent).toContain("Config file");
+    const cap = await screen.findByLabelText<HTMLInputElement>("Daily cap");
+    expect(cap.value).toBe("50");
     const check = await findRow("Version check");
     expect(check.textContent).toContain("On");
     expect(check.textContent).toContain("Default");
