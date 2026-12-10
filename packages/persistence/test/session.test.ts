@@ -135,6 +135,65 @@ describe("createSessionAuth.createSessionWithGrant", () => {
     expect(grants).toEqual([{ id: earlier.id }]);
   });
 
+  it("ends the same reviewer's older session and returns its grant", async () => {
+    const handle = shared.handle;
+    const older = await seedSession(handle, { hash: OTHER_HASH });
+
+    const created = await createSessionAuth(handle).createSessionWithGrant({
+      sessionTokenHash: HASH,
+      grant: GRANT_INPUT,
+      endsSessionTokenHash: OTHER_HASH,
+    });
+
+    if (!created.ok) {
+      throw new Error("unreachable");
+    }
+    expect(created.value.endedGrants).toEqual([
+      {
+        id: older.id,
+        ghTokenCiphertext: older.ghTokenCiphertext,
+        keyRef: older.keyRef,
+      },
+    ]);
+    const sessions = createSessionAuth(handle);
+    expect(await sessions.findSession(OTHER_HASH)).toBeUndefined();
+    expect(await sessions.findSession(HASH)).toBeDefined();
+  });
+
+  it("keeps an older session another reviewer holds", async () => {
+    const handle = shared.handle;
+    await seedSession(handle, {
+      hash: OTHER_HASH,
+      reviewerId: OTHER_REVIEWER_ID,
+    });
+
+    const created = await createSessionAuth(handle).createSessionWithGrant({
+      sessionTokenHash: HASH,
+      grant: GRANT_INPUT,
+      endsSessionTokenHash: OTHER_HASH,
+    });
+
+    expect(created).toMatchObject({ ok: true, value: { endedGrants: [] } });
+    const survivor = await createSessionAuth(handle).findSession(OTHER_HASH);
+    expect(survivor?.session.reviewerId).toBe(OTHER_REVIEWER_ID);
+  });
+
+  it("keeps the older session when the key cannot be resolved", async () => {
+    const handle = shared.handle;
+    await seedSession(handle, { hash: OTHER_HASH });
+
+    const created = await createSessionAuth(handle).createSessionWithGrant({
+      sessionTokenHash: HASH,
+      grant: { ...GRANT_INPUT, keyProvider: createEnvKeyProvider({}) },
+      endsSessionTokenHash: OTHER_HASH,
+    });
+
+    expect(created.ok).toBe(false);
+    expect(
+      await createSessionAuth(handle).findSession(OTHER_HASH),
+    ).toBeDefined();
+  });
+
   it("stores neither row when the key cannot be resolved", async () => {
     const handle = shared.handle;
 
