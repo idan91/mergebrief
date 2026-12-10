@@ -6,7 +6,7 @@ The people who maintain each repository can commit a `.mergebrief/` directory to
 
 | Setting | Who sets it | How they combine |
 | --- | --- | --- |
-| Provider, model, spend cap, who may sign in | You, in `mergebrief.config.yaml` ([configuration.md](./configuration.md)) | Repositories cannot change these. |
+| Provider, model, spend cap, who may sign in | You, on the Instance tab of Settings, or in `mergebrief.config.yaml` before the first start ([configuration.md](./configuration.md)) | Repositories cannot change these. |
 | Trigger conditions | You for every repository, and each repository for itself | Merged per kind: a kind the repository sets replaces yours, and it can switch yours off ([How the instance's conditions merge](../repo-config/trigger-conditions.md#how-the-instances-conditions-merge-with-yours)). Only a repository sets `paths`. |
 | Ticket trackers | You for every repository, and each repository for itself | A repository that lists any tracker replaces your list whole. Notion and Jira credentials stay yours ([trackers.md](./trackers.md)). |
 | Trusted bots, Entry comment on drafts, risk policy, instructions | Each repository | Yours has no equivalent. |

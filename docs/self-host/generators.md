@@ -1,14 +1,14 @@
 # Choose a model provider
 
-MergeBrief writes each brief with one model, chosen in the `generator:` block of `mergebrief.config.yaml`. With no block it uses Anthropic's Claude Opus 5.5 and the key the worker read from `ANTHROPIC_API_KEY` on its first start.
+MergeBrief writes each brief with one model. Before the instance's first start, the `generator:` block of `mergebrief.config.yaml` chooses it; after that, an Operator changes the provider, the model and the effort on the **Generation** sub-tab of Settings, Instance. With no block it uses Anthropic's Claude Opus 5.5 and the key the worker read from `ANTHROPIC_API_KEY` on its first start.
 
 | To | Set | Section |
 | --- | --- | --- |
 | Keep the default | `ANTHROPIC_API_KEY` and `SETTINGS_KEY_V1` in `.env`, no `generator:` block | [Use the default](#use-the-default) |
-| Use another model | `model:` | [Switch the model](#switch-the-model) |
-| Use OpenAI or OpenRouter | `provider: openai` or `provider: openrouter`, and its key | [Switch the provider](#switch-the-provider) |
+| Use another model | **Model** on the Generation sub-tab, or `model:` before the first start | [Switch the model](#switch-the-model) |
+| Use OpenAI or OpenRouter | its key on Connections, then **Provider** on the Generation sub-tab, or `provider:` and the key before the first start | [Switch the provider](#switch-the-provider) |
 | Go through a company gateway or your own server | `baseUrl:` | [Route through a gateway](#route-through-a-gateway-or-your-own-server) |
-| Change the reasoning effort | `effort:` | [Set the reasoning effort](#set-the-reasoning-effort) |
+| Change the reasoning effort | **Effort** on the Generation sub-tab, or `effort:` before the first start | [Set the reasoning effort](#set-the-reasoning-effort) |
 | Run a vendor CLI under your subscription | `provider: claude-code`, `codex` or `cursor`, host only | [Subscription CLI providers](#subscription-cli-providers) |
 | See which model wrote a brief | nothing: read the brief's details | [Check which model wrote a brief](#check-which-model-wrote-a-brief) |
 
@@ -37,7 +37,11 @@ Then [check which model wrote a brief](#check-which-model-wrote-a-brief).
 
 ## Switch the model
 
-Name the model's id under `generator:`:
+On a running instance, open Settings, Instance, **Generation**. The Generator group's card holds **Provider**, **Model** and **Effort**, which save together with one **Save**, with no restart. A brief already running finishes on the model it started with; the next run takes the new one. Changing the provider or the model asks for the host passphrase first when one is set; a change of effort alone does not.
+
+**Model** searches the list the provider gave at the worker's last check of its key, current models first. **Refresh** beside it asks the worker to read that list again, at most once a minute, and the line under the field says when it was last read. A provider that gives no list, and a CLI provider, take the model's id typed by hand. Anthropic, Claude Code, Codex and Cursor can leave it empty for their default model; OpenAI and OpenRouter need one.
+
+Before the instance's first start, name the model's id under `generator:` instead:
 
 ```yaml
 # mergebrief.config.yaml
@@ -55,6 +59,8 @@ Claude Sonnet 5.5 costs less per token than the default ([Anthropic pricing](htt
 Briefs already written keep their text, and the next push re-uses the groups it did not touch. To have the first push after a model change write a whole new brief, add `fullRegeneration: on-model-swap` to the block ([configuration.md](./configuration.md#generator)).
 
 ## Switch the provider
+
+On a running instance, save the provider's key on **Connections**, then pick the provider on **Generation** ([Switch the model](#switch-the-model)). The provider list there marks a provider with no key in use as unavailable. The steps below set the provider before the first start.
 
 Each provider's key is read from its own variable, once: on the worker's first start with that provider, which seals it in the database. Put the `generator:` block in `mergebrief.config.yaml` and the key in `.env`, then run `docker compose up -d`. A new variable recreates the worker, which then reads the config file too; if the key was already in `.env`, also run `docker compose restart worker`. You can leave `ANTHROPIC_API_KEY` in `.env`; nothing reads it once another provider is set.
 
@@ -168,7 +174,7 @@ A brief written before the change still names the model that wrote it. So does a
 
 ## Set the reasoning effort
 
-`effort` takes `low`, `medium` (the default) or `high` and applies to every generation:
+`effort` takes `low`, `medium` (the default) or `high` and applies to every generation. On a running instance, pick it under **Effort** on the Generation sub-tab; with none saved it shows as Medium. Before the first start, set it in the block:
 
 ```yaml
 generator:
