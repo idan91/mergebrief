@@ -21,11 +21,12 @@ Run these in the folder that holds `docker-compose.yml`. What applies a change d
 
 | Block in `mergebrief.config.yaml` | Restart |
 | --- | --- |
-| `generator`'s `baseUrl`, `providerRouting`, `referer`, `title` and `command`, `contextSources`, `trackers`, `triggerConditions`, `linkFetch`, `retention` | `docker compose restart worker` |
+| `generator`'s `baseUrl`, `providerRouting`, `referer`, `title` and `command`, `contextSources`, `trackers`, `linkFetch`, `retention` | `docker compose restart worker` |
 | Every other `generator` key | Nothing. The first start copied each into the database, and no service reads the line again ([The generator's keys](#the-generators-keys)). |
 | `operators`, `attachments`, `audit`, `updateCheck` | `docker compose restart api` |
 | `allowed` | Nothing. `api` copied it into the database on its first start and does not read the block again ([`allowed`](#drafts-spend-operators-allowed)). |
 | `spend.maxGenerationsPerDay`, `drafts.debounceSeconds` | Nothing. The first start copied each into the database, and no service reads the line again ([The daily cap and the draft wait](#the-daily-cap-and-the-draft-wait)). |
+| `triggerConditions` | Nothing. The first start copied the block into the database, and no service reads it again ([`triggerConditions`](#triggerconditions)). |
 
 `docker compose restart api worker` is always safe. After changing both files, run `docker compose up -d` first, then the restart the config change needs: `up -d` leaves a service alone when its environment did not change.
 
@@ -233,7 +234,7 @@ A process reads `mergebrief.config.yaml` from its workspace root, or the file `M
 | `allowed` | api, on its first start only; worker validates | Operators alone | Who else may sign in and start a brief. `api` copies it into the database once. |
 | `contextSources` | worker | built-in sources only | Ticket trackers that need a deployment credential. |
 | `trackers` | worker | none: GitHub issues only | The boards and Jira projects every repository reads tickets from. |
-| `triggerConditions` | worker | none | Conditions every push must meet before it generates; a repository's own block merges over them per kind. |
+| `triggerConditions` | api and worker, on the first start only | none | Conditions every push must meet before it generates; a repository's own block merges over them per kind. Copied into the database once. |
 | `linkFetch` | worker | `mode: public` | Which links in a PR description the worker may fetch. |
 | `retention` | worker | keep forever | How long the daily sweeps keep audit rows and closed pull requests. |
 | `audit` | api; worker validates | `privateWrites: true` | Whether writes that stay inside the instance are recorded. |
@@ -305,7 +306,9 @@ While either line is still in the file, `api` and `worker` each log one `warn` p
 
 ### `triggerConditions`
 
-The same block a repository writes in its `settings.yaml`, with the same kinds ([Trigger conditions](../repo-config/trigger-conditions.md)), except `paths`, which only a repository sets. A repository's block merges over this one per kind: a kind it sets replaces this one, a kind it leaves out is inherited, and `off` drops one kind or the whole block. Only `worker` reads it, and a bad block refuses `worker` boot.
+The same block a repository writes in its `settings.yaml`, with the same kinds ([Trigger conditions](../repo-config/trigger-conditions.md)), except `paths`, which only a repository sets. A repository's block merges over this one per kind: a kind it sets replaces this one, a kind it leaves out is inherited, and `off` drops one kind or the whole block.
+
+The block is copied into the database on the first start of `api` or `worker`, whichever comes first, and the file's block is not read after that: a change to it changes nothing. The worker reads the stored block before each check, so a change saved through the API applies to the next push with no restart, and a push already held stays held. While the block is still in the file, both services log one `warn` at each start and the Instance tab names it as leftover. The block is still validated, so a bad block refuses boot. The API saves a new block from a browser session: `PUT /api/instance-settings/trigger-conditions` ([API changelog](../api-changelog.md)).
 
 ### `contextSources`, `trackers`
 

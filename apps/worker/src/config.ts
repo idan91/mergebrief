@@ -65,7 +65,7 @@ export interface WorkerConfig {
   readonly trackers: readonly TrackerConfig[];
   /** Whether issue references resolve beyond the PR's repo and its `issuesRepo`; off by default. */
   readonly siblingRepos: boolean;
-  /** The instance's trigger conditions; a repo's settings merge over them per kind. Absent: none. */
+  /** The file's trigger conditions, read only for the first-boot copy into Instance settings (`seedInstanceSettings`). Absent: none. */
   readonly triggerConditions: TriggerConditionsBlock | undefined;
   /** What the generic link fetcher may read; public when the block is absent. */
   readonly linkFetch: LinkFetchPolicy;

@@ -106,6 +106,12 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/instance-settings/models/:provider",
   },
+  [ProductQueryIds.READ_TRIGGER_CONDITIONS]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/instance-settings/trigger-conditions",
+  },
   [ProductQueryIds.READ_BRIEF]: {
     kind: OperationKinds.QUERY,
     classification: AccessLevels.READ,
@@ -513,6 +519,12 @@ export const ProductOperations = {
     classification: AccessLevels.PRIVATE_WRITE,
     method: HttpMethods.POST,
     path: "/api/instance-settings/models/:provider/refresh",
+  },
+  [ProductActionIds.SET_TRIGGER_CONDITIONS]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/instance-settings/trigger-conditions",
   },
 } as const satisfies ProductOperationTable;
 

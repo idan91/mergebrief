@@ -4,6 +4,8 @@
 import {
   InstanceConfigKeys,
   TriggerConditionKinds,
+  type StoredConditionValue,
+  type StoredTriggerConditions,
   type TriggerConditionKind,
 } from "types";
 
@@ -11,8 +13,6 @@ import { parseInstanceTriggerConditions } from "./parse";
 import { ANY_KEY, CONFIG_KEYS, SIZE_KEYS } from "./schemas";
 import {
   CiModes,
-  type StoredConditionValue,
-  type StoredTriggerConditions,
   type StoredTriggerConditionsReading,
   type TriggerConditionSetting,
   type TriggerConditionsBlock,

@@ -114,6 +114,10 @@ const EXPECTED_POLICY = {
     "requiresOperator",
   ],
   [ProductQueryIds.READ_COMMITTED_FILE]: [],
+  [ProductQueryIds.READ_TRIGGER_CONDITIONS]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductQueryIds.LIST_VIDEO_ASSETS]: [],
   [ProductQueryIds.READ_BRIEF]: ["requiresStoredPullRequest"],
   [ProductQueryIds.READ_BRIEF_CONTEXT]: ["requiresStoredPullRequest"],
@@ -214,6 +218,10 @@ const EXPECTED_POLICY = {
     "requiresOperator",
   ],
   [ProductActionIds.SET_REVIEW_OUTCOME]: ["requiresStoredPullRequest"],
+  [ProductActionIds.SET_TRIGGER_CONDITIONS]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductActionIds.SUBMIT_REVIEW]: ["requiresStoredPullRequest"],
   [ProductActionIds.UNARCHIVE_PULL]: ["requiresStoredPullRequest"],
   [ProductActionIds.TURN_ON_GENERATE_EVERY_PUSH]: [

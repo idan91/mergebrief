@@ -15,7 +15,7 @@ A broken instance file refuses boot. A broken repository file only degrades that
 
 ## Set conditions for every repository
 
-Write a `triggerConditions:` block in `mergebrief.config.yaml`. It takes the same kinds and recipes as a repository's ([Trigger conditions](../repo-config/trigger-conditions.md)) except `paths`. For example, to hold every draft until it is marked ready for review:
+On a new instance, write a `triggerConditions:` block in `mergebrief.config.yaml` before the first start, which copies it into the database once; after that the file's block is not read ([`triggerConditions`](./configuration.md#triggerconditions)). It takes the same kinds and recipes as a repository's ([Trigger conditions](../repo-config/trigger-conditions.md)) except `paths`. For example, to hold every draft until it is marked ready for review:
 
 ```yaml
 # mergebrief.config.yaml
@@ -23,13 +23,7 @@ triggerConditions:
   readyForReview: on
 ```
 
-Only the worker reads the block:
-
-```sh
-docker compose restart worker
-```
-
-A bad block refuses `worker` boot, and the last line of `docker compose logs worker` names it ([configuration.md](./configuration.md#triggerconditions)).
+A bad block refuses boot, and the last line of `docker compose logs worker` names it ([configuration.md](./configuration.md#triggerconditions)).
 
 **Check:** push to a draft pull request in a repository whose own `settings.yaml` does not switch the condition off. MergeBrief shows **No brief for this push yet**, and the held push lists `readyForReview` as an **Instance** condition. A held push names each unmet condition as the instance's or the repository's, so authors know whom to ask.
 

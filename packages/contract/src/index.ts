@@ -137,6 +137,10 @@ export {
   type SetDailyCapBody,
   type SetDraftDebounceBody,
 } from "./setting-values";
+export type {
+  SetTriggerConditionsBody,
+  TriggerConditionsView,
+} from "./trigger-conditions";
 export {
   MentionBounds,
   MentionPatterns,

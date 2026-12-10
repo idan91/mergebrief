@@ -27,6 +27,7 @@ export const ProductQueryIds = {
   LIST_ALLOWED_ACCOUNT_CANDIDATES: "list-allowed-account-candidates",
   READ_CONNECTIONS: "read-connections",
   LIST_PROVIDER_MODELS: "list-provider-models",
+  READ_TRIGGER_CONDITIONS: "read-trigger-conditions",
   READ_BRIEF: "read-brief",
   READ_BRIEF_CONTEXT: "read-brief-context",
   READ_BRIEF_LAYOUT: "read-brief-layout",
@@ -103,6 +104,7 @@ export const ProductActionIds = {
   SAVE_CONNECTION: "save-connection",
   REMOVE_CONNECTION: "remove-connection",
   REFRESH_PROVIDER_MODELS: "refresh-provider-models",
+  SET_TRIGGER_CONDITIONS: "set-trigger-conditions",
 } as const;
 export type ProductActionId = ValueOf<typeof ProductActionIds>;
 

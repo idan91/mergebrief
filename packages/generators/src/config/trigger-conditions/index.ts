@@ -74,8 +74,6 @@ export type {
   EffectiveTriggerConditions,
   SizeBounds,
   SizeSetting,
-  StoredConditionValue,
-  StoredTriggerConditions,
   StoredTriggerConditionsReading,
   TriggerConditionSetting,
   TriggerConditionsBlock,
