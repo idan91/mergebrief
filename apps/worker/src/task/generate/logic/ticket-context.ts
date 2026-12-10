@@ -88,6 +88,7 @@ export function createTicketContextLoader(
     prInfo,
     locator,
     meta,
+    linkFetch,
     repoConfig,
     coreMessageLog,
     log,
@@ -134,7 +135,7 @@ export function createTicketContextLoader(
         readable,
         contextSources: trackerRoot.contextSources,
       }),
-      deps.contextProviders,
+      deps.buildContextProviders(linkFetch),
       coreMessageLog,
       { reads: reads.ok ? reads.value : {} },
     );

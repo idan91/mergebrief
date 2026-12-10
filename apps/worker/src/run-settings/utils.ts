@@ -10,6 +10,11 @@ import {
   type GeneratorSettings,
 } from "generators/generator-settings";
 import {
+  readStoredLinkFetch,
+  type StoredLinkFetchSource,
+} from "generators/link-fetch";
+import type { LinkFetchPolicy } from "types/link-fetch";
+import {
   ConnectionStates,
   type ConnectionState,
   type ConnectionType,
@@ -33,9 +38,11 @@ import { FullRegenerations } from "types/generator-config";
 function resolveRunValues(
   generator: GeneratorConfig,
   stored: GeneratorSettings,
+  linkFetch: LinkFetchPolicy,
 ): RunValues {
   const values: Mutable<RunValues> = {
     generator,
+    linkFetch,
     fullRegeneration: stored.fullRegeneration ?? FullRegenerations.NEVER,
     revisionNarrative: {
       enabled: stored.revisionNarrative ?? DEFAULT_REVISION_NARRATIVE_ENABLED,
@@ -53,25 +60,28 @@ function resolveRunValues(
 }
 
 /**
- * The one place a reading's generator values are decided: each from the
- * reading's settings, and the block's file-only keys from `fileGenerator`.
- * A `pin` replaces the stored provider and model in the block, nothing else.
+ * The one place a reading's run values are decided: each from the reading's
+ * settings, and the block's file-only keys from `fileGenerator`. A `pin`
+ * replaces the stored provider and model in the block, nothing else.
  */
 export function composeRunValues(
   fileGenerator: GeneratorConfig,
-  settings: ReadonlyMap<string, unknown>,
+  reading: StoredLinkFetchSource,
   pin?: RunModel,
 ): ComposedRunValues {
-  const stored = readGeneratorSettings(settings);
+  const stored = readGeneratorSettings(reading.settings);
+  const linkFetch = readStoredLinkFetch(reading);
+  const unreadable = {
+    unreadableKeys: stored.unreadableKeys,
+    unreadableLinkFetchKeys: linkFetch.unreadableKeys,
+  };
   const block = composeGeneratorConfig(fileGenerator, stored.values, pin);
   if (!block.ok) {
-    return { values: block, unreadableKeys: stored.unreadableKeys };
+    return { values: block, ...unreadable };
   }
 
-  return {
-    values: { ok: true, value: resolveRunValues(block.value, stored.values) },
-    unreadableKeys: stored.unreadableKeys,
-  };
+  const value = resolveRunValues(block.value, stored.values, linkFetch.policy);
+  return { values: { ok: true, value }, ...unreadable };
 }
 
 function sortObjectKeys(_key: string, value: unknown): unknown {
@@ -116,6 +126,7 @@ export function shapeRunSettings(
     hugeSpanRatio: values.hugeSpanRatio,
     detailConcurrency: values.detailConcurrency,
     forceMultiCall: values.forceMultiCall,
+    linkFetch: values.linkFetch,
   };
 
   if (values.effort !== undefined) {

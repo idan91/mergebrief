@@ -11,6 +11,7 @@ import {
   type GeneratorConfig,
 } from "generators";
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
+import { DEFAULT_LINK_FETCH } from "generators/link-fetch";
 import type { Logger } from "logging";
 import {
   createInstanceSettingsReader,
@@ -18,6 +19,7 @@ import {
 } from "persistence";
 import { setTestDailyCap, setTestSettingValue } from "persistence/testing";
 import { InstanceConfigKeys } from "types/instance-config";
+import { LinkFetchModes } from "types/link-fetch";
 import type { Result } from "types/utils";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig, type WorkerConfig } from "../src/config";
@@ -659,6 +661,102 @@ describe("a stored generator value the worker cannot use", () => {
 
     expect(builder.configs).toEqual([{ provider: "openai", model: "gpt-5.2" }]);
     expect(readBuild(reading.generator)).toBe("stub-build-0");
+  });
+});
+
+describe("a reading's link fetching", () => {
+  const ALLOWLIST_FILE = [
+    "linkFetch:",
+    "  mode: allowlist",
+    "  hosts: [docs.example.com, wiki.example.org]",
+    "  maxTotalChars: 9000",
+  ].join("\n");
+
+  it("holds what the first boot copied, hosts included", async () => {
+    const boot = await bootFirst(ALLOWLIST_FILE);
+
+    const reading = await openSource(boot, recordBuilds().build).read();
+
+    expect(reading.linkFetch).toEqual({
+      mode: LinkFetchModes.ALLOWLIST,
+      hosts: ["docs.example.com", "wiki.example.org"],
+      maxTotalChars: 9000,
+    });
+  });
+
+  it("keeps the first boot's copy when the file is edited afterwards", async () => {
+    await bootFirst(ALLOWLIST_FILE);
+    const edited = await bootFirst("linkFetch:\n  mode: public\n");
+
+    const reading = await openSource(edited, recordBuilds().build).read();
+
+    expect(reading.linkFetch.mode).toBe(LinkFetchModes.ALLOWLIST);
+  });
+
+  it("holds the built-in policy with no row stored", async () => {
+    const file = loadBootConfig(ALLOWLIST_FILE);
+
+    const reading = await openSource(file, recordBuilds().build).read();
+
+    expect(reading.linkFetch).toEqual(DEFAULT_LINK_FETCH);
+  });
+
+  it("follows a save to the next reading", async () => {
+    const boot = await bootFirst("");
+    const source = openSource(boot, recordBuilds().build);
+    await source.read();
+
+    await setTestSettingValue(
+      shared.handle,
+      InstanceConfigKeys.LINK_FETCH_MODE,
+      "off",
+    );
+
+    expect((await source.read()).linkFetch.mode).toBe(LinkFetchModes.OFF);
+  });
+
+  it("reads an unparseable stored value as off, logging its key per reading", async () => {
+    const boot = await bootFirst("");
+    await setTestSettingValue(
+      shared.handle,
+      InstanceConfigKeys.LINK_FETCH_MAX_CHARS,
+      "a-secret-looking-word",
+    );
+    const captured = captureLogger();
+    const source = openSource(boot, recordBuilds().build, captured.logger);
+
+    const reading = await source.read();
+    await source.read();
+
+    expect(reading.linkFetch).toEqual({
+      mode: LinkFetchModes.OFF,
+      hosts: [],
+      maxTotalChars: DEFAULT_LINK_FETCH.maxTotalChars,
+    });
+    const errors = captured
+      .readLines()
+      .filter((line) => line["level"] === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.["key"]).toBe(InstanceConfigKeys.LINK_FETCH_MAX_CHARS);
+    expect(JSON.stringify(captured.readLines())).not.toContain(
+      "a-secret-looking-word",
+    );
+  });
+
+  it("holds the newest link fetching on a reading pinned to a run model", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+    await setTestSettingValue(
+      shared.handle,
+      InstanceConfigKeys.LINK_FETCH_MODE,
+      "off",
+    );
+
+    const pinned = await openSource(boot, recordBuilds().build).read({
+      provider: "claude-code",
+      model: "claude-opus-5-5",
+    });
+
+    expect(pinned.linkFetch.mode).toBe(LinkFetchModes.OFF);
   });
 });
 

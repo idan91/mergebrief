@@ -277,7 +277,7 @@ describe("generate task, anchored generation", () => {
     let rowLeavesScope = false;
 
     if (options.rev2RowLeavesScope === true) {
-      overrides.contextProviders = [
+      overrides.buildContextProviders = () => [
         stubRowMovingProvider(first.pr.id, () => rowLeavesScope),
       ];
     }

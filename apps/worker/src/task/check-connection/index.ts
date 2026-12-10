@@ -89,7 +89,7 @@ async function readCheckedModel(
   type: ConnectionType,
 ): Promise<string | undefined> {
   const reading = await deps.settings.read();
-  const { values } = composeRunValues(deps.fileGenerator, reading.settings);
+  const { values } = composeRunValues(deps.fileGenerator, reading);
   if (!values.ok) {
     return undefined;
   }

@@ -67,7 +67,7 @@ export interface WorkerConfig {
   readonly siblingRepos: boolean;
   /** The file's trigger conditions, read only for the first-boot copy into Instance settings (`seedInstanceSettings`). Absent: none. */
   readonly triggerConditions: TriggerConditionsBlock | undefined;
-  /** What the generic link fetcher may read; public when the block is absent. */
+  /** The file's link fetching, read only for the first-boot copy into Instance settings (`seedInstanceSettings`); public when the block is absent. */
   readonly linkFetch: LinkFetchPolicy;
   /** `SERVER_VERSION`, recorded in `instance_version` at boot; `dev` when unset. */
   readonly serverVersion: string;

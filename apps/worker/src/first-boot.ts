@@ -4,36 +4,59 @@ import {
   listGeneratorSeeds,
   listUnreadableGeneratorKeys,
 } from "generators/generator-settings";
+import { DEFAULT_LINK_FETCH, listLinkFetchSeeds } from "generators/link-fetch";
 import { listTriggerConditionSeeds } from "generators/trigger-conditions";
 import type { Logger } from "logging";
-import { seedSettingValues, type AppDatabase } from "persistence";
+import {
+  createInstanceSettingsStore,
+  seedSettingValues,
+  type AppDatabase,
+} from "persistence";
 import type { WorkerConfig } from "./config";
 
-/** The file's values the copy reads; no `triggerConditions` is a file that sets none. */
+/**
+ * The file's values the copy reads; no `triggerConditions` is a file that
+ * sets none, and no `linkFetch` is one that keeps the built-in policy.
+ */
 export interface FirstBootFile extends Pick<
   WorkerConfig,
   "fileSettingValues" | "generator"
 > {
   readonly triggerConditions?: WorkerConfig["triggerConditions"];
+  readonly linkFetch?: WorkerConfig["linkFetch"];
 }
 
 /**
  * Copies each moved value with no row yet: the daily cap, the draft wait,
- * the generator's keys and the trigger conditions, in one write. A key that
- * has a row is left as it is, so the file is read for a key exactly once.
+ * the generator's keys, the trigger conditions and link fetching's mode and
+ * budget in one write, then link fetching's hosts. A key that has a row is
+ * left as it is, so the file is read for a key exactly once.
  */
 export async function seedInstanceSettings(
   handle: AppDatabase,
   file: FirstBootFile,
   log: Logger,
 ): Promise<void> {
+  const linkFetch = listLinkFetchSeeds(file.linkFetch ?? DEFAULT_LINK_FETCH);
   await seedSettingValues(handle, file.fileSettingValues, log, {
     seeds: [
       ...listGeneratorSeeds(file.generator),
       ...listTriggerConditionSeeds(file.triggerConditions),
+      ...linkFetch.values,
     ],
-    // An unreadable trigger conditions row holds pushes rather than taking a
-    // default, so its reader logs it, not this line.
+    // An unreadable trigger conditions or link fetching row reads narrower
+    // rather than taking a default, so its reader logs it, not this line.
     listUnreadableKeys: listUnreadableGeneratorKeys,
   });
+  // After the mode: an allowlist whose hosts a stopped boot never copied
+  // reads as off, never wider.
+  const copied = await createInstanceSettingsStore(handle).seedLists([
+    linkFetch.hosts,
+  ]);
+  if (copied.length > 0) {
+    log.info(
+      "instance settings: copied from the config file on this first boot",
+      { keys: copied },
+    );
+  }
 }

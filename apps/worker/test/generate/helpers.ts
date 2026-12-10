@@ -1281,6 +1281,7 @@ function shapeStubRunSettings(initial: StubRunSettings): RunSettings {
     detailConcurrency: initial.detailConcurrency ?? DEFAULT_DETAIL_CONCURRENCY,
     forceMultiCall: initial.forceMultiCall ?? false,
     runModel: initial.runModel ?? TEST_RUN_MODEL,
+    linkFetch: initial.linkFetch ?? DEFAULT_LINK_FETCH,
   };
   if (initial.effort !== undefined) {
     settings.effort = initial.effort;
@@ -1374,6 +1375,7 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
     detailConcurrency,
     forceMultiCall,
     runModel,
+    linkFetch,
     ...rest
   } = overrides;
   const settingsReader = createInstanceSettingsReader(
@@ -1401,8 +1403,9 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
         detailConcurrency,
         forceMultiCall,
         runModel,
+        linkFetch,
       }),
-      contextProviders: createBuiltInContextProviders(DEFAULT_LINK_FETCH),
+      buildContextProviders: createBuiltInContextProviders,
       settingsReadRetryDelaysMs: NO_SETTINGS_READ_PAUSES,
       ...rest,
       github: openTestPort(github, operatorToken),

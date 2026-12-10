@@ -210,7 +210,7 @@ describe("generate task, url-box world", () => {
         return { ok: true, value: [] };
       },
     };
-    const task = makeTask({ contextProviders: [provider] });
+    const task = makeTask({ buildContextProviders: () => [provider] });
 
     await task({
       owner_user_id: "555",
