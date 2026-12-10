@@ -382,6 +382,8 @@ The worker fetches up to five links from a PR description as context ([trackers.
 
 The block is copied into the database on the first start of `api` or `worker`, whichever comes first: the mode and `maxTotalChars` as values, each host as its own entry, the defaults included when the file sets no block. The file's block is not read after that, so a change to it changes nothing. While a key is still in the file, both services log one `warn` per key at each start and the Instance tab names it as leftover; the block is still validated, so a bad block refuses boot.
 
+After the first start, an Operator changes link fetching on the Instance tab, under Connections: one form holds the mode, the hosts and `maxTotalChars`, and one Save writes them together. A save that widens the mode or adds a host asks for the host passphrase when one is set. A save that leaves the mode `public` shows a note saying so.
+
 | Key | Default | Accepts |
 | --- | --- | --- |
 | `linkFetch.mode` | `public` | `public`: any link that passes the address and port checks. `off`: no link is fetched. `allowlist`: only links whose host is listed in `hosts`. |
