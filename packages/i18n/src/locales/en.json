@@ -1923,6 +1923,107 @@
         "listFull": "The list holds {{max}} accounts at most. Remove one to add another.",
         "notCandidate": "MergeBrief's GitHub App is no longer installed on {{login}}. Nothing was saved."
       }
+    },
+    "connections": {
+      "lead": "A key is write-only. After you save it, this page shows its last four characters and nothing more.",
+      "loading": "Loading connections",
+      "loadFailed": "The connections could not be read.",
+      "generatorAside": "used by the generator",
+      "aside": {
+        "github": "token for pull requests added by URL"
+      },
+      "purpose": {
+        "notion": "Reads tickets from a Notion database.",
+        "jira": "Reads tickets from Jira.",
+        "github": "Reads pull requests added by URL."
+      },
+      "status": {
+        "checking": "Checking",
+        "failing": "Failing",
+        "connected": "Connected",
+        "keyRefused": "Key refused",
+        "notConnected": "Not connected",
+        "unknown": "Unknown",
+        "onHost": "On the host",
+        "notSet": "Not set"
+      },
+      "detail": {
+        "purpose": "A model provider the generator can use.",
+        "checking": "Checking the key with {{name}}.",
+        "checkingNew": "Checking the new key with {{name}}. The key ending {{lastFour}} stays in use until it passes.",
+        "refused": "{{name}} refused this key.",
+        "newKeyRefused": "{{name}} refused the new key. The key ending {{lastFour}} is still in use.",
+        "replaced": "Ends in {{lastFour}}, set {{date}}. The previous key is deleted after {{when}}.",
+        "replacedNoFour": "Set {{date}}. The previous key is deleted after {{when}}.",
+        "removed": "Removed. The key is deleted after {{when}}.",
+        "unknown": "This page does not know this state. Reload to update.",
+        "deletionTime": "{{day}} at {{time}}",
+        "readFrom": "Read from {{variable}} on the host",
+        "readFromCode": "Read from <0/> on the host",
+        "keyLine": {
+          "withFour": {
+            "byYou": {
+              "checked": "Ends in {{lastFour}}, set {{date}} by you, checked {{checked}}",
+              "unchecked": "Ends in {{lastFour}}, set {{date}} by you"
+            },
+            "byOther": {
+              "checked": "Ends in {{lastFour}}, set {{date}}, checked {{checked}}",
+              "unchecked": "Ends in {{lastFour}}, set {{date}}"
+            }
+          },
+          "noFour": {
+            "byYou": {
+              "checked": "Set {{date}} by you, checked {{checked}}",
+              "unchecked": "Set {{date}} by you"
+            },
+            "byOther": {
+              "checked": "Set {{date}}, checked {{checked}}",
+              "unchecked": "Set {{date}}"
+            }
+          }
+        }
+      },
+      "refusedAgo": "{{name}} refused this key {{ago}}",
+      "action": {
+        "connect": "Connect",
+        "replace": "Replace",
+        "connectNamed": "Connect {{name}}",
+        "replaceNamed": "Replace the {{name}} key"
+      },
+      "form": {
+        "keyLabel": "Key",
+        "newKeyLabel": "New key",
+        "placeholder": "Paste the key",
+        "adviceConnect": "Use a key made for this instance alone, with a spend limit set at {{name}}. It is checked before any run uses it.",
+        "adviceReplace": "Use a key made for this instance alone, with a spend limit set at {{name}}. It is checked before it replaces the one in use.",
+        "save": "Save and check",
+        "cancel": "Cancel",
+        "remove": "Remove connection",
+        "confirmRemove": "Remove the {{name}} key?",
+        "confirmGenerator": "The generator uses it, so runs fail until a new key is saved.",
+        "keep": "Keep",
+        "confirm": "Remove"
+      },
+      "summary": {
+        "connect": "Connect {{name}}",
+        "replace": "Replace the {{name}} key",
+        "remove": "Remove the {{name}} key"
+      },
+      "outcome": {
+        "saved": "Key saved. Checking it with {{name}}.",
+        "removed": "The {{name}} key is removed.",
+        "connected": "The {{name}} key is connected.",
+        "refused": "{{name}} refused the key."
+      },
+      "problem": {
+        "secretInvalid": "A key is {{min}} to {{max}} characters, with no spaces or line breaks.",
+        "keyUnavailable": "This instance cannot store keys until its settings key is set on the host.",
+        "notOperator": "Only an operator of this instance can change its connections. Nothing was saved.",
+        "signedOut": "Your session ended, so nothing was saved. Reload the page and sign in, then make the change again.",
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Saving is locked for {{minutes}} minutes.",
+        "saveUnconfirmed": "The key may or may not have been saved. The row above shows what the instance holds.",
+        "removeUnconfirmed": "The key may or may not have been removed. The row above shows what the instance holds."
+      }
     }
   },
   "spend": {
