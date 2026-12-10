@@ -3,6 +3,7 @@
 import type { ConfigError, Generator, GeneratorConfig } from "generators";
 import type { Result } from "types/utils";
 import type {
+  PrebuiltGenerator,
   RunSettings,
   RunSettingsSource,
   RunSettingsSourceOptions,
@@ -44,12 +45,24 @@ function requireBuilt(built: Result<Generator, ConfigError>): Generator {
   return built.value;
 }
 
+function keepPrebuilt(
+  prebuilt: PrebuiltGenerator | undefined,
+): BuiltGenerator | undefined {
+  if (prebuilt === undefined) {
+    return undefined;
+  }
+  return {
+    key: serializeGeneratorConfig(prebuilt.config),
+    generator: Promise.resolve(prebuilt.generator),
+  };
+}
+
 export function createRunSettingsSource(
   options: RunSettingsSourceOptions,
 ): RunSettingsSource {
   // One entry: a run in flight holds its own generator, so only the newest
   // block's build is worth keeping.
-  let built: BuiltGenerator | undefined;
+  let built = keepPrebuilt(options.prebuilt);
   let last: RunSettings | undefined;
 
   function buildShared(config: GeneratorConfig): Promise<Generator> {

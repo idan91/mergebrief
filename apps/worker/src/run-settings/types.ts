@@ -53,8 +53,16 @@ export type GeneratorBuilder = (
   config: GeneratorConfig,
 ) => Promise<Result<Generator, ConfigError>>;
 
+/** A block's generator, built before the source existed. */
+export interface PrebuiltGenerator {
+  readonly config: GeneratorConfig;
+  readonly generator: Generator;
+}
+
 export interface RunSettingsSourceOptions {
   readonly reader: InstanceSettingsReader;
   readonly file: RunSettingsFile;
   readonly buildGenerator: GeneratorBuilder;
+  /** Boot's build of the file's block; a reading of the same block reuses it. */
+  readonly prebuilt?: PrebuiltGenerator;
 }

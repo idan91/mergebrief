@@ -162,11 +162,26 @@ async function buildGuardedGenerator(
   return { ok: true, value: guardGeneratorOutput(built.value, outputSecrets) };
 }
 
+interface GeneratorRefusal {
+  readonly issues: readonly string[];
+  readonly transient: boolean;
+}
+
 /**
- * The first settings reading, taken before any job is claimed, so a
- * misconfigured instance refuses boot. A transient build failure (a preflight
- * hitting network/5xx) keeps the throw → exit(1) → restart self-heal; only a
- * deterministic config error stays down.
+ * A transient refusal (a preflight hitting network/5xx) keeps the throw →
+ * exit(1) → restart self-heal; only a deterministic config error stays down.
+ */
+function refuseGenerator(refusal: GeneratorRefusal, cause?: unknown): never {
+  const message = `worker composition: invalid generator configuration — ${refusal.issues.join("; ")}`;
+  if (refusal.transient) {
+    throw new Error(message, { cause });
+  }
+  exitOnConfigError(message);
+}
+
+/**
+ * The first settings reading, taken before any job is claimed, so a block
+ * the reading names and boot did not build yet is refused here too.
  */
 async function takeBootReading(source: RunSettingsSource): Promise<void> {
   try {
@@ -175,11 +190,7 @@ async function takeBootReading(source: RunSettingsSource): Promise<void> {
     if (!(error instanceof RunSettingsError)) {
       throw error;
     }
-    const message = `worker composition: invalid generator configuration — ${error.issues.join("; ")}`;
-    if (error.transient) {
-      throw new Error(message, { cause: error });
-    }
-    exitOnConfigError(message);
+    refuseGenerator(error, error);
   }
 }
 
@@ -208,6 +219,28 @@ async function main(): Promise<void> {
     );
   }
 
+  // The resolved values join the env so a file-sourced database URL or
+  // private key is scanned for too.
+  const guardInputs: GuardedGeneratorInputs = {
+    secretEnv: {
+      ...env,
+      DATABASE_URL: config.value.databaseUrl,
+      GITHUB_APP_PRIVATE_KEY: githubConfig.value.privateKey,
+    },
+    contextSources: config.value.contextSources,
+  };
+  // Before any DDL: a block that cannot run is a config error, and a config
+  // error must not migrate first.
+  const fileGenerator = await buildGuardedGenerator(
+    config.value.generator,
+    guardInputs,
+  );
+  if (!fileGenerator.ok) {
+    refuseGenerator({
+      issues: fileGenerator.error.issues,
+      transient: fileGenerator.error.transient === true,
+    });
+  }
   const linkFetch = buildLinkFetchWarning(config.value.linkFetch.mode);
   if (linkFetch !== undefined) {
     logger.warn(linkFetch.message, linkFetch.fields);
@@ -250,22 +283,16 @@ async function main(): Promise<void> {
       { log: logger },
     );
   }
-  // The resolved values join the env so a file-sourced database URL or
-  // private key is scanned for too.
-  const secretEnv = {
-    ...env,
-    DATABASE_URL: config.value.databaseUrl,
-    GITHUB_APP_PRIVATE_KEY: githubConfig.value.privateKey,
-  };
   const settingsStore = createInstanceSettingsStore(handle);
   const runSettings = createRunSettingsSource({
     reader: createInstanceSettingsReader(settingsStore),
     file: config.value,
     buildGenerator: (generatorConfig) =>
-      buildGuardedGenerator(generatorConfig, {
-        secretEnv,
-        contextSources: config.value.contextSources,
-      }),
+      buildGuardedGenerator(generatorConfig, guardInputs),
+    prebuilt: {
+      config: config.value.generator,
+      generator: fileGenerator.value,
+    },
   });
   const appClient = createAppClient(githubConfig.value);
   const generateDeps: GenerateTaskDeps = {

@@ -15,7 +15,7 @@ import {
   createInstanceSettingsStore,
 } from "persistence";
 import { setTestDailyCap } from "persistence/testing";
-import type { Result } from "types/utils";
+import type { Mutable, Result } from "types/utils";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig, type WorkerConfig } from "../src/config";
 import {
@@ -23,7 +23,10 @@ import {
   RunSettingsError,
   type RunSettingsSource,
 } from "../src/run-settings";
-import type { GeneratorBuilder } from "../src/run-settings/types";
+import type {
+  GeneratorBuilder,
+  RunSettingsSourceOptions,
+} from "../src/run-settings/types";
 import { serializeGeneratorConfig } from "../src/run-settings/utils";
 import { registerSharedPglite } from "./shared-pglite";
 
@@ -102,13 +105,18 @@ function recordBuilds(): RecordingBuilder {
 function openSource(
   file: WorkerConfig,
   buildGenerator: GeneratorBuilder,
+  prebuilt?: Generator,
 ): RunSettingsSource {
   const store = createInstanceSettingsStore(shared.handle);
-  return createRunSettingsSource({
+  const options: Mutable<RunSettingsSourceOptions> = {
     reader: createInstanceSettingsReader(store),
     file,
     buildGenerator,
-  });
+  };
+  if (prebuilt !== undefined) {
+    options.prebuilt = { config: file.generator, generator: prebuilt };
+  }
+  return createRunSettingsSource(options);
 }
 
 /** One Instance settings save, which moves the revision by one. */
@@ -210,6 +218,17 @@ describe("a run settings source's generator", () => {
     expect(second.revision).toBe(first.revision + 1n);
     expect(builder.configs).toHaveLength(1);
     expect(second.generator).toBe(first.generator);
+  });
+
+  it("is the one boot built for the file's block, with no second build", async () => {
+    const builder = recordBuilds();
+    const prebuilt = stubBuiltGenerator();
+    const source = openSource(loadBootConfig(""), builder.build, prebuilt);
+
+    const reading = await source.read();
+
+    expect(reading.generator).toBe(prebuilt);
+    expect(builder.configs).toHaveLength(0);
   });
 
   it("is built once for readers that arrive together", async () => {
