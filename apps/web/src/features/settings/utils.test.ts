@@ -11,6 +11,8 @@ import {
   decideConnectionsPollMs,
   deriveEnabledTabs,
   isOperatorOnlyFailure,
+  listFailingProviders,
+  nameProvider,
   parseSettingsSearch,
   resolveActiveTab,
 } from "./utils";
@@ -128,5 +130,73 @@ describe("decideConnectionsPollMs", () => {
 
     expect(decideConnectionsPollMs(readout)).toBe(false);
     expect(decideConnectionsPollMs(undefined)).toBe(false);
+  });
+});
+
+function makeEntry(
+  type: ConnectionEntry["type"],
+  state: ConnectionEntry["state"],
+): ConnectionEntry {
+  return {
+    id: `${type}-${state}`,
+    type,
+    host: "api.example",
+    state,
+    lastFour: "4f2a",
+    setAt: "2026-12-10T09:00:00.000Z",
+  };
+}
+
+describe("listFailingProviders", () => {
+  it("lists each type whose key in use is failing, in the list's order", () => {
+    const readout = {
+      connections: [
+        makeEntry("openai", "failing"),
+        makeEntry("anthropic", "active"),
+        makeEntry("openrouter", "failing"),
+      ],
+    };
+
+    expect(listFailingProviders(readout)).toEqual(["openrouter", "openai"]);
+  });
+
+  it("counts a failing key still in use while a new one waits", () => {
+    const readout = {
+      connections: [
+        makeEntry("anthropic", "failing"),
+        makeEntry("anthropic", "pending"),
+      ],
+    };
+
+    expect(listFailingProviders(readout)).toEqual(["anthropic"]);
+  });
+
+  it("leaves out a refused or waiting key with no failing one", () => {
+    const readout = {
+      connections: [
+        makeEntry("anthropic", "rejected"),
+        makeEntry("openai", "pending"),
+        makeEntry("openrouter", "retired"),
+      ],
+    };
+
+    expect(listFailingProviders(readout)).toEqual([]);
+  });
+
+  it("leaves out a type or a state this bundle predates", () => {
+    const readout = {
+      connections: [
+        makeEntry("unknown", "failing"),
+        makeEntry("anthropic", "unknown"),
+      ],
+    };
+
+    expect(listFailingProviders(readout)).toEqual([]);
+  });
+});
+
+describe("nameProvider", () => {
+  it("names a model provider by its brand", () => {
+    expect(nameProvider("openrouter")).toBe("OpenRouter");
   });
 });

@@ -12,6 +12,7 @@ import {
 import { ApiError } from "@web/data/apiFetch";
 import { appI18n } from "@web/i18n/I18nProvider";
 import { UnknownValues } from "@web/utils/open-enum/types";
+import { MODEL_PROVIDERS } from "../../../consts";
 import type {
   ConnectionEntry,
   ConnectionsReadout,
@@ -20,7 +21,6 @@ import type {
 import {
   HOST_CREDENTIALS,
   KEY_UNAVAILABLE,
-  MODEL_PROVIDERS,
   NOT_OPERATOR,
   PASSPHRASE_LOCKED,
   REMOVE_UNCONFIRMED,

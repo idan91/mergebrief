@@ -6,9 +6,11 @@ import type { ConnectionType, InstanceConfigKey } from "types";
 import { useToast } from "@web/components/Toast/useToast";
 import { useViewerId } from "@web/features/account";
 import { renderedLocale } from "@web/i18n/locale";
+import { MODEL_PROVIDERS } from "../../../consts";
 import { buildConnectionsQueryOptions } from "../../../queries";
 import type { ConnectionsReadout, InstanceConfigEntry } from "../../../types";
-import { HOST_CREDENTIALS, MODEL_PROVIDERS } from "../connections/consts";
+import { nameProvider } from "../../../utils";
+import { HOST_CREDENTIALS } from "../connections/consts";
 import type { ProviderRowView } from "../connections/types";
 import {
   useConnectionWrites,
@@ -19,7 +21,6 @@ import {
   buildProviderRow,
   listLeftoverVariables,
   listSettledChecks,
-  nameProvider,
   readGeneratorProvider,
 } from "../connections/utils";
 import type { SettingSaver } from "../setting-save/types";

@@ -1,13 +1,10 @@
 import { ConnectionSecretBounds } from "contract";
 import type { TranslationKey } from "i18n";
-import {
-  ConnectionTypes,
-  InstanceConfigKeys,
-  SettingsPassphraseLimits,
-} from "types";
+import { InstanceConfigKeys, SettingsPassphraseLimits } from "types";
 
 import { BadgeColors } from "@web/components/Badge";
 import { IconNames } from "@web/components/Icon/types";
+import { MODEL_PROVIDERS } from "../../../consts";
 import type { ListNotice } from "../allowed-lists/types";
 import { MINUTES_PER_HOUR, MS_PER_MINUTE } from "../consts";
 import { HOURS_PER_DAY } from "../setting-save/consts";
@@ -19,33 +16,10 @@ import {
   type ConnectionStatus,
   type HostCredential,
   type HostStatus,
-  type ModelProvider,
   type StatusBadge,
 } from "./types";
 
 export const MS_PER_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR * MS_PER_MINUTE;
-
-/** The model providers, in the list's order. */
-export const MODEL_PROVIDERS: readonly ModelProvider[] = [
-  {
-    type: ConnectionTypes.ANTHROPIC,
-    configKey: InstanceConfigKeys.ANTHROPIC_KEY,
-    name: "Anthropic",
-    mark: IconNames.ANTHROPIC,
-  },
-  {
-    type: ConnectionTypes.OPENROUTER,
-    configKey: InstanceConfigKeys.OPENROUTER_KEY,
-    name: "OpenRouter",
-    mark: IconNames.OPENROUTER,
-  },
-  {
-    type: ConnectionTypes.OPENAI,
-    configKey: InstanceConfigKeys.OPENAI_KEY,
-    name: "OpenAI",
-    mark: IconNames.OPENAI,
-  },
-];
 
 /** The credentials only the host sets, after the model providers. */
 export const HOST_CREDENTIALS: readonly HostCredential[] = [

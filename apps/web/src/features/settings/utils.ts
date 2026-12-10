@@ -1,7 +1,7 @@
 import { ApiError, ApiErrorCodes } from "../../data/apiFetch";
-import { ConnectionStates, type Mutable } from "types";
+import { ConnectionStates, type ConnectionType, type Mutable } from "types";
 
-import { CONNECTIONS_POLL_MS } from "./consts";
+import { CONNECTIONS_POLL_MS, MODEL_PROVIDERS } from "./consts";
 
 import {
   InstanceSectionIds,
@@ -83,4 +83,29 @@ export function decideConnectionsPollMs(
     (row) => row.state === ConnectionStates.PENDING,
   );
   return waiting === true ? CONNECTIONS_POLL_MS : false;
+}
+
+/** A Connection type's brand name; a type with no name here reads as itself. */
+export function nameProvider(type: ConnectionType): string {
+  const provider = MODEL_PROVIDERS.find((item) => item.type === type);
+  return provider?.name ?? type;
+}
+
+function holdsFailingKey(
+  readout: ConnectionsReadout,
+  type: ConnectionType,
+): boolean {
+  return readout.connections.some(
+    (row) => row.type === type && row.state === ConnectionStates.FAILING,
+  );
+}
+
+/** The model providers whose key in use the provider has since refused, in the list's order. A refused or waiting new key alone never counts; a type or a state this bundle predates never does. */
+export function listFailingProviders(
+  readout: ConnectionsReadout,
+): readonly ConnectionType[] {
+  const failing = MODEL_PROVIDERS.filter((provider) =>
+    holdsFailingKey(readout, provider.type),
+  );
+  return failing.map((provider) => provider.type);
 }

@@ -142,11 +142,13 @@ describe("the Connections list", () => {
     ];
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
-    const variable = await screen.findByText("ACME_ANTHROPIC_KEY");
-    expect(variable.tagName).toBe("CODE");
-    expect(variable.parentElement?.textContent).toBe(
-      "Remove ACME_ANTHROPIC_KEY from the environment. That variable is no longer read.",
-    );
+    await waitFor(() => {
+      const variable = screen.getByText("ACME_ANTHROPIC_KEY");
+      expect(variable.tagName).toBe("CODE");
+      expect(variable.parentElement?.textContent).toBe(
+        "Remove ACME_ANTHROPIC_KEY from the environment. That variable is no longer read.",
+      );
+    });
   });
 
   it("shows six row shapes while the connections are read", async () => {

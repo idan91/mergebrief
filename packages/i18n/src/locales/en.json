@@ -1,6 +1,7 @@
 {
   "a11y": {
-    "opensInNewTab": " (opens in a new tab)"
+    "opensInNewTab": " (opens in a new tab)",
+    "nameSeparator": ","
   },
   "entryComment": {
     "capped": {
@@ -1688,7 +1689,9 @@
       "access": "Access",
       "generation": "Generation",
       "connections": "Connections",
-      "data": "Data"
+      "data": "Data",
+      "failing_one": "{{count}} failing",
+      "failing_other": "{{count}} failing"
     },
     "groups": {
       "updates": "Updates",

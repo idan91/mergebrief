@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -16,6 +21,7 @@ import { InstanceSectionIds, type InstanceSectionId } from "../../types";
 import { InstancePanel } from ".";
 
 const fetchMock = vi.fn<typeof fetch>();
+const CONNECTIONS_PATH = "/api/instance-settings/connections";
 
 const SPEND = {
   startedRuns: 3,
@@ -108,14 +114,17 @@ function respond(body: object, status = 200): Promise<Response> {
   return Promise.resolve(Response.json(body, { status }));
 }
 
-function answer(config: () => Promise<Response>): void {
+function answer(
+  config: () => Promise<Response>,
+  connections: () => Promise<Response> = () => respond({ connections: [] }),
+): void {
   fetchMock.mockImplementation((input) => {
     const url = input instanceof Request ? input.url : input.toString();
     if (url.includes("/api/instance-config")) {
       return config();
     }
-    if (url.includes("/api/instance-settings/connections")) {
-      return respond({ connections: [] });
+    if (url.includes(CONNECTIONS_PATH)) {
+      return connections();
     }
     return url.includes("/api/instance-settings/allowed")
       ? respond(ALLOWED)
@@ -164,6 +173,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   cleanup();
   fetchMock.mockReset();
+  focusManager.setFocused(undefined);
 });
 
 describe("InstancePanel", () => {
@@ -241,13 +251,15 @@ describe("InstancePanel", () => {
     answer(() => respond(CONFIG));
     mountPanel({ section: InstanceSectionIds.CONNECTIONS });
 
-    const variable = await screen.findByText("ANTHROPIC_API_KEY");
-    const anthropic = variable.closest("li");
-    expect(variable.tagName).toBe("CODE");
-    expect(anthropic?.textContent).toContain(
-      "The next worker start reads ANTHROPIC_API_KEY once",
-    );
-    expect(anthropic?.textContent).toContain("Not connected");
+    await waitFor(() => {
+      const variable = screen.getByText("ANTHROPIC_API_KEY");
+      const anthropic = variable.closest("li");
+      expect(variable.tagName).toBe("CODE");
+      expect(anthropic?.textContent).toContain(
+        "The next worker start reads ANTHROPIC_API_KEY once",
+      );
+      expect(anthropic?.textContent).toContain("Not connected");
+    });
     expect(screen.queryByText("Not shown")).toBeNull();
   });
 
@@ -267,11 +279,13 @@ describe("InstancePanel", () => {
     );
     mountPanel({ section: InstanceSectionIds.CONNECTIONS });
 
-    const variable = await screen.findByText("ACME_ANTHROPIC_KEY");
-    expect(variable.tagName).toBe("CODE");
-    expect(variable.parentElement?.textContent).toBe(
-      "Remove ACME_ANTHROPIC_KEY from the environment. That variable is no longer read.",
-    );
+    await waitFor(() => {
+      const variable = screen.getByText("ACME_ANTHROPIC_KEY");
+      expect(variable.tagName).toBe("CODE");
+      expect(variable.parentElement?.textContent).toBe(
+        "Remove ACME_ANTHROPIC_KEY from the environment. That variable is no longer read.",
+      );
+    });
   });
 
   it("says what a key with no value means", async () => {
@@ -319,7 +333,7 @@ describe("InstancePanel", () => {
       input instanceof Request ? input.url : input.toString(),
     );
     expect(
-      requested.filter((url) => url.includes("/api/instance-settings")),
+      requested.filter((url) => url.includes("/api/instance-settings/allowed")),
     ).toEqual([]);
   });
 
@@ -377,6 +391,107 @@ describe("InstancePanel", () => {
       expect(screen.getAllByRole("tab")).toHaveLength(5);
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+function makeConnection(type: string, state: string) {
+  return {
+    id: `${type}-${state}`,
+    type,
+    host: "api.example",
+    state,
+    lastFour: "4f2a",
+    setAt: "2026-12-10T09:00:00.000Z",
+  };
+}
+
+function countConnectionReads(): number {
+  const urls = fetchMock.mock.calls.map(([input]) =>
+    input instanceof Request ? input.url : input.toString(),
+  );
+  return urls.filter((url) => url.includes(CONNECTIONS_PATH)).length;
+}
+
+describe("the failing Connections badge", () => {
+  it("counts a failing key on the Connections tab from Overview", async () => {
+    answer(
+      () => respond(CONFIG),
+      () =>
+        respond({
+          connections: [
+            makeConnection("anthropic", "failing"),
+            makeConnection("openai", "active"),
+          ],
+        }),
+    );
+    mountPanel({ section: InstanceSectionIds.OVERVIEW });
+
+    const tab = await screen.findByRole("tab", {
+      name: "Connections, 1 failing",
+    });
+    expect(tab.getAttribute("aria-selected")).toBe("false");
+    expect(tab.querySelector("[data-color]")?.getAttribute("data-color")).toBe(
+      "negative",
+    );
+  });
+
+  it("counts every failing provider on its own sub-tab", async () => {
+    answer(
+      () => respond(CONFIG),
+      () =>
+        respond({
+          connections: [
+            makeConnection("anthropic", "failing"),
+            makeConnection("openrouter", "failing"),
+            makeConnection("openai", "rejected"),
+          ],
+        }),
+    );
+    mountPanel({ section: InstanceSectionIds.CONNECTIONS });
+
+    expect(
+      await screen.findByRole("tab", { name: "Connections, 2 failing" }),
+    ).toBeTruthy();
+  });
+
+  it("badges nothing while no key in use is failing", async () => {
+    answer(
+      () => respond(CONFIG),
+      () =>
+        respond({
+          connections: [
+            makeConnection("anthropic", "rejected"),
+            makeConnection("openai", "pending"),
+          ],
+        }),
+    );
+    mountPanel();
+
+    await waitFor(() => {
+      expect(countConnectionReads()).toBe(1);
+    });
+    await findRow("Version check");
+    expect(screen.getByRole("tab", { name: "Connections" })).toBeTruthy();
+  });
+
+  it("asks once for Connections the viewer may no longer read", async () => {
+    answer(
+      () => respond(CONFIG),
+      () => respond({ error: "operator only", code: "operator-only" }, 403),
+    );
+    mountPanel();
+    await waitFor(() => {
+      expect(countConnectionReads()).toBe(1);
+    });
+
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await Promise.resolve();
+    });
+
+    expect(countConnectionReads()).toBe(1);
+    expect(screen.getByRole("tab", { name: "Connections" })).toBeTruthy();
   });
 });
 

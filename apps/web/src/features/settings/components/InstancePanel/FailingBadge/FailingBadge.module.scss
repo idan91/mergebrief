@@ -1,0 +1,17 @@
+@use "mixins";
+
+@layer components {
+  .number {
+    display: none;
+  }
+
+  @include mixins.for-phone {
+    .words {
+      display: none;
+    }
+
+    .number {
+      display: inline;
+    }
+  }
+}

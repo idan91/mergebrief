@@ -401,6 +401,10 @@ export type Catalog = typeof en & {
     revokedAnnouncement: "{{name}} revoked";
   };
   instance: (typeof en)["instance"] & {
+    sections: (typeof en)["instance"]["sections"] & {
+      failing_one: "{{count}} failing";
+      failing_other: "{{count}} failing";
+    };
     leftovers: (typeof en)["instance"]["leftovers"] & {
       lead_one: "{{count}} line in the config file is no longer read";
       lead_other: "{{count}} lines in the config file are no longer read";
