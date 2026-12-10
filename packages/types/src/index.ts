@@ -121,7 +121,11 @@ export {
   ComparisonBaselineLabels,
   type ComparisonBaselineLabel,
 } from "./comparisons";
-export { TicketTrackers, type TicketTracker } from "./trackers";
+export {
+  TicketTrackers,
+  TrackerEntryRules,
+  type TicketTracker,
+} from "./trackers";
 export { SettingsPassphraseLimits } from "./settings-passphrase";
 export {
   ConnectionLimits,

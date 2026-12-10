@@ -1,5 +1,5 @@
 import { InstanceConfigKeys } from "types/instance-config";
-import { TicketTrackers } from "types/trackers";
+import { TicketTrackers, TrackerEntryRules } from "types/trackers";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -11,7 +11,7 @@ import {
   toTrackerEntryKey,
   type StoredTrackerEntry,
 } from "../src/config/stored-trackers";
-import { MAX_TRACKERS, type TrackerConfig } from "../src/config/trackers";
+import type { TrackerConfig } from "../src/config/trackers";
 
 const KEY = InstanceConfigKeys.TRACKERS;
 const DATABASE_ID = "a".repeat(32);
@@ -102,10 +102,13 @@ describe("checkTrackerList", () => {
   });
 
   it("refuses more entries than the file holds", () => {
-    const boards = Array.from({ length: MAX_TRACKERS + 1 }, (_, index) => ({
-      ...NOTION,
-      keyPrefix: `B${index}`,
-    }));
+    const boards = Array.from(
+      { length: TrackerEntryRules.MAX_TRACKERS + 1 },
+      (_, index) => ({
+        ...NOTION,
+        keyPrefix: `B${index}`,
+      }),
+    );
 
     expect(checkTrackerList(boards).ok).toBe(false);
   });
@@ -183,14 +186,17 @@ describe("readStoredTrackers", () => {
   });
 
   it("reads no more entries than the file holds", () => {
-    const boards = Array.from({ length: MAX_TRACKERS + 1 }, (_, index) =>
-      makeEntry(index + 1, { ...NOTION, keyPrefix: `B${index}` }),
+    const boards = Array.from(
+      { length: TrackerEntryRules.MAX_TRACKERS + 1 },
+      (_, index) => makeEntry(index + 1, { ...NOTION, keyPrefix: `B${index}` }),
     );
 
     const stored = readStoredTrackers(makeEntries(boards));
 
-    expect(stored.entries).toHaveLength(MAX_TRACKERS);
-    expect(stored.unreadableEntryIds).toEqual([BigInt(MAX_TRACKERS + 1)]);
+    expect(stored.entries).toHaveLength(TrackerEntryRules.MAX_TRACKERS);
+    expect(stored.unreadableEntryIds).toEqual([
+      BigInt(TrackerEntryRules.MAX_TRACKERS + 1),
+    ]);
   });
 });
 

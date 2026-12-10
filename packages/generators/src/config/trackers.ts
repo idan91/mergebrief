@@ -1,19 +1,20 @@
 import { z } from "zod/v4";
-import { TicketTrackers, type TicketTracker } from "types/trackers";
+import {
+  TicketTrackers,
+  TrackerEntryRules,
+  type TicketTracker,
+} from "types/trackers";
 import type { Mutable, Result } from "types/utils";
 import { configError, type ConfigError } from "../contract/errors";
 
-/** Key prefixes are short identifier words; anything else refuses the block. */
-const KEY_PREFIX = /^[A-Za-z][A-Za-z0-9_]{0,19}$/;
-/** Jira's own project key rule: a letter, then letters or digits, 2 to 255 in all. */
-const JIRA_PROJECT_KEY = /^[A-Za-z][A-Za-z0-9]{1,254}$/;
-/** The most projects one Jira entry lists; the keys share one scan per location. */
-export const MAX_JIRA_PROJECT_KEYS = 50;
-/** Notion hands out ids bare (URL) or dashed (the "Copy data source ID" button). */
-const NOTION_ID =
-  /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
-/** `.` and `..` are never an owner or repo: either would rewrite the API route. */
-const OWNER_REPO = /^(?!\.\.?\/)[A-Za-z0-9_.-]+\/(?!\.\.?$)[A-Za-z0-9_.-]+$/;
+const {
+  KEY_PREFIX_PATTERN,
+  JIRA_PROJECT_KEY_PATTERN,
+  MAX_JIRA_PROJECT_KEYS,
+  NOTION_ID_PATTERN,
+  OWNER_REPO_PATTERN,
+  MAX_TRACKERS,
+} = TrackerEntryRules;
 
 /**
  * One tracker entry, the same shape in the instance config's `trackers:`
@@ -24,10 +25,10 @@ const OWNER_REPO = /^(?!\.\.?\/)[A-Za-z0-9_.-]+\/(?!\.\.?$)[A-Za-z0-9_.-]+$/;
 const NotionTrackerSchema = z
   .object({
     kind: z.literal(TicketTrackers.NOTION),
-    keyPrefix: z.string().regex(KEY_PREFIX),
+    keyPrefix: z.string().regex(KEY_PREFIX_PATTERN),
     databaseId: z
       .string()
-      .regex(NOTION_ID)
+      .regex(NOTION_ID_PATTERN)
       .transform((id) => id.replaceAll("-", "")),
   })
   .strict();
@@ -38,7 +39,7 @@ const JiraTrackerSchema = z
       .array(
         z
           .string()
-          .regex(JIRA_PROJECT_KEY)
+          .regex(JIRA_PROJECT_KEY_PATTERN)
           .transform((key) => key.toUpperCase()),
       )
       .min(1)
@@ -48,7 +49,7 @@ const JiraTrackerSchema = z
 const GitHubTrackerSchema = z
   .object({
     kind: z.literal(TicketTrackers.GITHUB),
-    issuesRepo: z.string().regex(OWNER_REPO).optional(),
+    issuesRepo: z.string().regex(OWNER_REPO_PATTERN).optional(),
   })
   .strict();
 
@@ -92,9 +93,6 @@ export function findIssuesRepo(
   const [owner = "", repo = ""] = configured.split("/");
   return { owner, repo };
 }
-
-/** A deployment rarely spans more boards than this; the cap bounds the scan per location. */
-export const MAX_TRACKERS = 8;
 
 /** `trackers:`, one entry per board, so an organization with several boards names every prefix. */
 export const TrackerListSchema = z

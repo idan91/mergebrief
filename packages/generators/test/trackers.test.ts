@@ -1,6 +1,6 @@
+import { TrackerEntryRules } from "types/trackers";
 import { describe, expect, it } from "vitest";
 import {
-  MAX_JIRA_PROJECT_KEYS,
   resolveEffectiveTrackers,
   resolveTrackerConfigs,
   validateTrackersBlock,
@@ -112,7 +112,7 @@ describe("validateTrackersBlock: jira", () => {
     expect(
       validateTrackersBlock([{ kind: "jira", projectKeys: [longest] }]).ok,
     ).toBe(true);
-    const most = makeProjectKeys(MAX_JIRA_PROJECT_KEYS);
+    const most = makeProjectKeys(TrackerEntryRules.MAX_JIRA_PROJECT_KEYS);
     expect(
       validateTrackersBlock([{ kind: "jira", projectKeys: most }]).ok,
     ).toBe(true);
@@ -135,7 +135,12 @@ describe("validateTrackersBlock: jira", () => {
     ["the any-project star", { kind: "jira", projectKeys: ["*"] }],
     [
       "more keys than an entry holds",
-      { kind: "jira", projectKeys: makeProjectKeys(MAX_JIRA_PROJECT_KEYS + 1) },
+      {
+        kind: "jira",
+        projectKeys: makeProjectKeys(
+          TrackerEntryRules.MAX_JIRA_PROJECT_KEYS + 1,
+        ),
+      },
     ],
   ])("refuses a jira entry with %s", (_label, entry) => {
     expect(validateTrackersBlock([entry]).ok).toBe(false);
