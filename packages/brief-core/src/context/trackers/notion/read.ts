@@ -548,6 +548,28 @@ async function readNotionPrimary(
   }
 }
 
+/** The token a root hands in, or, where it hands none, the one its env holds by the entry's NAME. */
+function resolveNotionToken(
+  shared: SharedRootDeps,
+  tokenEnv: string | undefined,
+): Result<string, ConfigError> {
+  if (shared.credentials !== undefined) {
+    const handed = shared.credentials.notion;
+    if (handed === undefined) {
+      return refuseTrackerRead([
+        "notion: no Notion Connection is in use on this instance",
+      ]);
+    }
+    return { ok: true, value: handed.token };
+  }
+  return resolveCredentialByName(shared.env, {
+    owner: "notion",
+    field: "tokenEnv",
+    name: tokenEnv ?? DEFAULT_NOTION_TOKEN_ENV,
+    holds: "integration token",
+  });
+}
+
 /**
  * Notion's read for one root: no slot, no read. Then it needs a
  * `contextSources:` entry of type `notion` and its token in the shared env,
@@ -569,12 +591,7 @@ export function createNotionRead(
       "notion: no `contextSources` entry of type notion on this deployment",
     ]);
   }
-  const token = resolveCredentialByName(shared.env, {
-    owner: "notion",
-    field: "tokenEnv",
-    name: entry.tokenEnv ?? DEFAULT_NOTION_TOKEN_ENV,
-    holds: "integration token",
-  });
+  const token = resolveNotionToken(shared, entry.tokenEnv);
   if (!token.ok) {
     return token;
   }

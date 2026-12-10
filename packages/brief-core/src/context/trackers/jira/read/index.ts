@@ -225,6 +225,15 @@ export function resolveJiraAccount(
   if (entry === undefined) {
     return { ok: true, value: undefined };
   }
+  if (shared.credentials !== undefined) {
+    const handed = shared.credentials.jira;
+    if (handed === undefined) {
+      return refuseTrackerRead([
+        "jira: no Jira Connection is in use on this instance",
+      ]);
+    }
+    return { ok: true, value: { site: entry.site, ...handed } };
+  }
   const email = resolveCredentialByName(shared.env, {
     owner: "jira",
     field: "emailEnv",

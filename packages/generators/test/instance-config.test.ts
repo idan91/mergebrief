@@ -256,6 +256,29 @@ describe("listMovedConfigKeys", () => {
     );
   });
 
+  it("names each context source entry its Connection replaced", () => {
+    const fileKeys = readFileKeys(
+      [
+        "contextSources:",
+        "  - type: notion",
+        "  - type: jira",
+        "    site: acme.atlassian.net",
+        "    linkHosts: [jira.acme.example]",
+      ].join("\n"),
+    );
+
+    expect(listMovedConfigKeys(fileKeys)).toEqual([
+      "contextSources.notion",
+      "contextSources.jira",
+    ]);
+    expect(describeLeftoverLine("contextSources.notion")).toContain(
+      "the Notion Connection holds its token",
+    );
+    expect(describeLeftoverLine("contextSources.jira")).toContain(
+      "the Jira Connection holds its token, email and site",
+    );
+  });
+
   it("names nothing for a file that sets no moved key", () => {
     const fileKeys = readFileKeys("operators: [583231]");
 

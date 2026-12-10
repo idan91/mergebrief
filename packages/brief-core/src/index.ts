@@ -16,6 +16,7 @@ export {
   type JiraScopeCheck,
   type JiraTransport,
   type SharedRootDeps,
+  type TrackerCredentials,
   type TrackerReads,
   type TrackerRootDeps,
   fetchContextSnippets,

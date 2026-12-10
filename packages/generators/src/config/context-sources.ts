@@ -1,4 +1,9 @@
 import { z } from "zod/v4";
+import {
+  DNS_LABEL_PATTERN,
+  JIRA_CLOUD_DOMAIN,
+  JiraLinkHostLimits,
+} from "types/connections";
 import type { Result, ValueOf } from "types/utils";
 import type { ConfigError } from "../contract/errors";
 import { ENV_VAR_NAME } from "./consts";
@@ -22,12 +27,17 @@ export const DEFAULT_NOTION_TOKEN_ENV = "NOTION_TOKEN";
 export const DEFAULT_JIRA_EMAIL_ENV = "JIRA_EMAIL";
 export const DEFAULT_JIRA_TOKEN_ENV = "JIRA_API_TOKEN";
 
-/** A custom domain or two covers a site; the cap bounds the link scan. */
-const MAX_JIRA_LINK_HOSTS = 4;
-const HOST_LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+const MAX_JIRA_LINK_HOSTS = JiraLinkHostLimits.MAX_HOSTS;
+const ESCAPED_JIRA_DOMAIN = JIRA_CLOUD_DOMAIN.replaceAll(".", "\\.");
 /** One Jira Cloud site: a single label before `.atlassian.net`. */
-export const JIRA_SITE = new RegExp(`^${HOST_LABEL}\\.atlassian\\.net$`, "i");
-const HOST_NAME = new RegExp(`^(?:${HOST_LABEL}\\.)+${HOST_LABEL}$`, "i");
+export const JIRA_SITE = new RegExp(
+  `^${DNS_LABEL_PATTERN}\\.${ESCAPED_JIRA_DOMAIN}$`,
+  "i",
+);
+const HOST_NAME = new RegExp(
+  `^(?:${DNS_LABEL_PATTERN}\\.)+${DNS_LABEL_PATTERN}$`,
+  "i",
+);
 const ATLASSIAN_HOST = /(?:^|\.)atlassian\.net$/i;
 const MAX_HOST_CHARS = 253;
 
@@ -51,7 +61,7 @@ const LINK_HOST_MESSAGE = "must be a bare host name: no scheme, path or port";
 const LINK_HOST_ATLASSIAN_MESSAGE =
   "must not be an atlassian.net host; list only the site's custom domains";
 
-const LinkHostListSchema = z
+export const LinkHostListSchema = z
   .array(
     z
       .string()

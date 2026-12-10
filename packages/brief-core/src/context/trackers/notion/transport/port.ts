@@ -47,6 +47,8 @@ export interface NotionUniqueIdFilter {
 export interface NotionTransport {
   /** One budget for a whole read; the read enforces it through the session signal. */
   readonly timeoutMs: number;
+  /** The integration's own bot user: the cheapest read that proves a token. Nothing of the answer is kept. */
+  readBotUser(session: NotionSession): Promise<ReadResult<void>>;
   getDatabase(
     session: NotionSession,
     databaseId: string,

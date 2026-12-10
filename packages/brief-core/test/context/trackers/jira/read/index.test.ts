@@ -163,6 +163,28 @@ describe("resolveJiraAccount", () => {
   });
 });
 
+describe("a root that hands its Jira credential", () => {
+  const HANDED = { email: "handed@example.invalid", token: "handed-token" };
+
+  it("answers the handed email and token, reading no variable", () => {
+    const account = resolveJiraAccount({
+      ...SHARED,
+      env: {},
+      credentials: { jira: HANDED },
+    });
+
+    expect(account).toEqual({ ok: true, value: { site: SITE, ...HANDED } });
+  });
+
+  it("refuses a root that hands none, whatever its env holds", () => {
+    const account = resolveJiraAccount({ ...SHARED, credentials: {} });
+
+    expect(account.ok || account.error.issues).toEqual([
+      "jira: no Jira Connection is in use on this instance",
+    ]);
+  });
+});
+
 describe("the Jira read's request", () => {
   it("asks the entry's site for the issue once, with the root's credential", async () => {
     const { calls } = await readRecorded(EVERY_NODE);

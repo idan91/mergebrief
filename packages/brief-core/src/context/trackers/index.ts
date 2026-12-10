@@ -96,4 +96,9 @@ export function resolveTrackerReads(
   return { ok: true, value: reads };
 }
 
-export type { PrimaryRead, SharedRootDeps, TrackerRootDeps } from "./types";
+export type {
+  PrimaryRead,
+  SharedRootDeps,
+  TrackerCredentials,
+  TrackerRootDeps,
+} from "./types";

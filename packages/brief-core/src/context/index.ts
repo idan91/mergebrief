@@ -34,6 +34,7 @@ export {
   listReadableTrackers,
   resolveTrackerReads,
   type SharedRootDeps,
+  type TrackerCredentials,
   type TrackerReads,
   type TrackerRootDeps,
 } from "./trackers";
