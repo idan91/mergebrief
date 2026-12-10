@@ -136,7 +136,9 @@ operators: # example; no default
 # --- Trackers (the boards every repo reads tickets from) ---------------------
 # No block reads GitHub issues only. A repo's own `.mergebrief/settings.yaml`
 # replaces this list for that repo. A notion or jira entry reads only while
-# its tracker's Connection is in use. docs/self-host/trackers.md
+# its tracker's Connection is in use. The first start copies each entry into
+# the database and no start reads them again, except `siblingRepos`, which
+# stays here. docs/self-host/trackers.md
 # trackers:
 #   - kind: notion # required
 #     keyPrefix: ACME # required

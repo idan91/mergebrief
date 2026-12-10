@@ -1,14 +1,16 @@
 // The single values the Instance settings hold: the daily cap, the draft
-// wait, the generator's, the instance's trigger conditions, link fetching
-// and the Jira site's link hosts, with the provider key variables the worker read for the last
-// time. Read before each use, so a save reaches the next read with no
+// wait, the generator's, the instance's trigger conditions, link fetching,
+// the Jira site's link hosts and the trackers, with the provider key
+// variables the worker read for the last time. Read before each use, so a save reaches the next read with no
 // restart.
 import {
   readGeneratorSettings,
   type GeneratorSettings,
 } from "generators/generator-settings";
 import { readStoredLinkFetch } from "generators/link-fetch";
+import { readStoredTrackers } from "generators/stored-trackers";
 import { readStoredJiraLinkHosts } from "generators/tracker-connections";
+import type { TrackerConfig } from "generators/trackers";
 import {
   readStoredTriggerConditions,
   type TriggerConditionsBlock,
@@ -38,6 +40,8 @@ export interface SettingValuesReading extends SettingValues {
   readonly linkFetch: LinkFetchPolicy;
   /** The Jira site's link hosts as the worker reads them: none when the stored value does not parse. */
   readonly jiraLinkHosts: readonly string[];
+  /** The trackers as the worker reads them: an entry that does not parse or clashes with another is left out. */
+  readonly trackers: readonly TrackerConfig[];
 }
 
 export interface SettingValuesSource {
@@ -68,6 +72,13 @@ export function createSettingsSettingValues(
       const triggers = readStoredTriggerConditions(reading.settings);
       const linkFetch = readStoredLinkFetch(reading);
       const jiraLinkHosts = readStoredJiraLinkHosts(reading.settings);
+      const trackers = readStoredTrackers(reading.entries);
+      for (const id of trackers.unreadableEntryIds) {
+        log.error(
+          "instance settings: a stored tracker entry does not parse or clashes with another, so no run reads it",
+          { key: InstanceConfigKeys.TRACKERS, entryId: String(id) },
+        );
+      }
       if (jiraLinkHosts.unreadable) {
         log.error(
           "instance settings: the stored Jira link hosts do not parse, so no other host's link counts as the site's",
@@ -98,6 +109,7 @@ export function createSettingsSettingValues(
         generator: generator.values,
         linkFetch: linkFetch.policy,
         jiraLinkHosts: jiraLinkHosts.hosts,
+        trackers: trackers.entries.map((entry) => entry.tracker),
         keyVariablesRead: new Set(
           reading.entries
             .get(ENV_KEYS_READ_SETTING_KEY)

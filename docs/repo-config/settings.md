@@ -77,7 +77,7 @@ To check: open a pull request with a ticket key in its title, such as `[ACME-12]
 
 ### Your list and the instance's
 
-An operator whose repositories share boards lists them once in `mergebrief.config.yaml`'s `trackers:`. A repository with no tracker in its file reads the instance's list. A file that names any tracker replaces that list whole for this repository.
+An operator whose repositories share boards lists them once as the instance's trackers ([The instance's trackers](../self-host/configuration.md#the-instances-trackers)). A repository with no tracker in its file reads the instance's list. A file that names any tracker replaces that list whole for this repository.
 
 A pull request reads issues in its own repository and in `issuesRepo`, so whoever writes this file chooses that second repository. Reaching any other repository takes the instance's `siblingRepos`, which this file cannot set. Either way an issue in another repository is read only when that repository is at least as widely visible as the pull request ([Credential and reach](../self-host/trackers.md#credential-and-reach)).
 

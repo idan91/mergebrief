@@ -113,6 +113,7 @@ const EXPECTED_POLICY = {
     "browserSessionOnly",
     "requiresOperator",
   ],
+  [ProductQueryIds.READ_TRACKERS]: ["browserSessionOnly", "requiresOperator"],
   [ProductQueryIds.READ_COMMITTED_FILE]: [],
   [ProductQueryIds.READ_TRIGGER_CONDITIONS]: [
     "browserSessionOnly",
@@ -226,6 +227,9 @@ const EXPECTED_POLICY = {
     "browserSessionOnly",
     "requiresOperator",
   ],
+  [ProductActionIds.ADD_TRACKER]: ["browserSessionOnly", "requiresOperator"],
+  [ProductActionIds.CHANGE_TRACKER]: ["browserSessionOnly", "requiresOperator"],
+  [ProductActionIds.REMOVE_TRACKER]: ["browserSessionOnly", "requiresOperator"],
   [ProductActionIds.SET_REVISION_NARRATIVE]: [
     "browserSessionOnly",
     "requiresOperator",

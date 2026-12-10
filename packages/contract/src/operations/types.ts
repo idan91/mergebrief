@@ -26,6 +26,7 @@ export const ProductQueryIds = {
   FIND_ALLOWED_PERSON: "find-allowed-person",
   LIST_ALLOWED_ACCOUNT_CANDIDATES: "list-allowed-account-candidates",
   READ_CONNECTIONS: "read-connections",
+  READ_TRACKERS: "read-trackers",
   LIST_PROVIDER_MODELS: "list-provider-models",
   READ_TRIGGER_CONDITIONS: "read-trigger-conditions",
   LIST_TRIGGER_CONDITION_PULLS: "list-trigger-condition-pulls",
@@ -109,6 +110,9 @@ export const ProductActionIds = {
   SET_TRIGGER_CONDITIONS: "set-trigger-conditions",
   SET_LINK_FETCH: "set-link-fetch",
   SET_JIRA_LINK_HOSTS: "set-jira-link-hosts",
+  ADD_TRACKER: "add-tracker",
+  CHANGE_TRACKER: "change-tracker",
+  REMOVE_TRACKER: "remove-tracker",
 } as const;
 export type ProductActionId = ValueOf<typeof ProductActionIds>;
 

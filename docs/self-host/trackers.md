@@ -21,7 +21,7 @@ trackers:
     siblingRepos: true # default false
 ```
 
-Only the worker reads `trackers` ([Apply a change](./configuration.md#apply-a-change)):
+The worker reads `siblingRepos` at each start ([Apply a change](./configuration.md#apply-a-change)), and it holds only while the instance's stored trackers hold a GitHub entry: one the first start copied from this file, or one an Operator added since ([The instance's trackers](./configuration.md#the-instances-trackers)):
 
 ```sh
 docker compose restart worker
@@ -95,7 +95,7 @@ Notion's token, and Jira's account email and API token with its site, are Connec
        projectKeys: [WEB, OPS]
    ```
 
-   Leave out the entries you do not use. `contextSources:` is one list with at most one entry per tracker: with both Notion and Jira, put both entries under the one key. Writing `contextSources:` twice is a duplicate YAML key, and the worker and the api refuse to boot.
+   Leave out the entries you do not use. The first start of `api` or `worker` copies the `trackers:` entries into the database and no service reads them again, so an entry added to the file after that start reads nothing ([The instance's trackers](./configuration.md#the-instances-trackers)). `contextSources:` is one list with at most one entry per tracker: with both Notion and Jira, put both entries under the one key. Writing `contextSources:` twice is a duplicate YAML key, and the worker and the api refuse to boot.
 
 3. **Apply both files:**
 
@@ -109,7 +109,7 @@ Notion's token, and Jira's account email and API token with its site, are Connec
 
 5. **Remove the variables.** From then on each worker start logs a `warn` naming every tracker variable still set: `NOTION_TOKEN is still set and no longer read`. Delete those lines from `.env` and run `docker compose up -d`. A token changed in `.env` changes nothing; replace it on its Connection ([Rotate a tracker credential](./secrets.md#rotate-a-tracker-credential)). Then delete the `contextSources:` entries too. Only the first start reads them: the Connection keeps the token, and the Jira site is sealed with it. Until an entry is gone, each start of `api` and `worker` logs a `warn` naming it: `contextSources.notion is no longer read: the Notion Connection holds its token, so a change to it changes nothing; remove it from mergebrief.config.yaml`. A Jira entry whose two variables were not both set at that first start sealed nothing and is not read again either; save it on the Jira row of the **Connections** sub-tab instead ([Rotate a tracker credential](./secrets.md#rotate-a-tracker-credential)).
 
-A board under `trackers:` whose tracker has no Connection that opens does not stop the worker. Each run skips that tracker alone and logs `generate: tracker skipped` with the tracker type and `no Connection in use`; the other trackers and GitHub's issues still read. Under other names, set the variables on the entry: `tokenEnv` for Notion, `emailEnv` and `tokenEnv` for Jira. Every key is in [configuration.md](./configuration.md#contextsources-trackers).
+A stored tracker with no Connection that opens does not stop the worker. Each run skips that tracker alone and logs `generate: tracker skipped` with the tracker type and `no Connection in use`; the other trackers and GitHub's issues still read. Under other names, set the variables on the entry: `tokenEnv` for Notion, `emailEnv` and `tokenEnv` for Jira. Every key is in [configuration.md](./configuration.md#contextsources-trackers).
 
 ### Check that a ticket is read
 

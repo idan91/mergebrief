@@ -21,13 +21,14 @@ Run these in the folder that holds `docker-compose.yml`. What applies a change d
 
 | Block in `mergebrief.config.yaml` | Restart |
 | --- | --- |
-| `generator`'s `baseUrl`, `providerRouting`, `referer`, `title` and `command`, `contextSources`, `trackers`, `retention` | `docker compose restart worker` |
+| `generator`'s `baseUrl`, `providerRouting`, `referer`, `title` and `command`, `contextSources`, `trackers[].siblingRepos`, `retention` | `docker compose restart worker` |
 | Every other `generator` key | Nothing. The first start copied each into the database, and no service reads the line again ([The generator's keys](#the-generators-keys)). |
 | `operators`, `attachments`, `audit`, `updateCheck` | `docker compose restart api` |
 | `allowed` | Nothing. `api` copied it into the database on its first start and does not read the block again ([`allowed`](#drafts-spend-operators-allowed)). |
 | `spend.maxGenerationsPerDay`, `drafts.debounceSeconds` | Nothing. The first start copied each into the database, and no service reads the line again ([The daily cap and the draft wait](#the-daily-cap-and-the-draft-wait)). |
 | `triggerConditions` | Nothing. The first start copied the block into the database, and no service reads it again ([`triggerConditions`](#triggerconditions)). |
 | `linkFetch` | Nothing. The first start copied each key into the database, and no service reads the block again ([`linkFetch`](#linkfetch)). |
+| `trackers`, except `siblingRepos` | Nothing. The first start copied each entry into the database, and no service reads the list again ([`contextSources`, `trackers`](#contextsources-trackers)). |
 
 `docker compose restart api worker` is always safe. After changing both files, run `docker compose up -d` first, then the restart the config change needs: `up -d` leaves a service alone when its environment did not change.
 
@@ -234,7 +235,7 @@ A process reads `mergebrief.config.yaml` from its workspace root, or the file `M
 | `operators` | api; worker validates | nobody, so nobody can sign in | The GitHub user ids of the instance's Operators. |
 | `allowed` | api, on its first start only; worker validates | Operators alone | Who else may sign in and start a brief. `api` copies it into the database once. |
 | `contextSources` | worker | built-in sources only | Ticket trackers that need a deployment credential. |
-| `trackers` | worker | none: GitHub issues only | The boards and Jira projects every repository reads tickets from. |
+| `trackers` | api and worker, on the first start only; worker reads `siblingRepos` | none: GitHub issues only | The boards and Jira projects every repository reads tickets from. Copied into the database once. |
 | `triggerConditions` | api and worker, on the first start only | none | Conditions every push must meet before it generates; a repository's own block merges over them per kind. Copied into the database once. |
 | `linkFetch` | api and worker, on the first start only | `mode: public` | Which links in a PR description the worker may fetch. Copied into the database once. |
 | `retention` | worker | keep forever | How long the daily sweeps keep audit rows and closed pull requests. |
@@ -321,13 +322,23 @@ The block is copied into the database on the first start of `api` or `worker`, w
 | `contextSources[].emailEnv` | `JIRA_EMAIL` | `jira` only: the NAME of the variable holding the email of the account that owns the token. |
 | `contextSources[].site` | | `jira` only, required: the Jira Cloud site host alone, one label before `.atlassian.net` (`acme.atlassian.net`), with no scheme, path or port. One deployment reads one site. Read on the first start only: the Jira Connection is sealed for it. |
 | `contextSources[].linkHosts` | none | `jira` only, optional: up to 4 bare host names, such as a custom domain, whose issue links count as the site's. An `atlassian.net` host or a host listed twice refuses boot. The first start copies the list into the database as the Jira link hosts, and no service reads the line again. |
-| `trackers` | none | A list of 1 to 8 entries, at most one `github` entry and one `jira` entry, and no prefix on two trackers: a `keyPrefix` or Jira project key appears once (compared case-insensitively). A repository's own `trackers:` replaces this list ([trackers.md](./trackers.md)). |
+| `trackers` | none | Copied into the database on the first start, then no longer read ([below](#the-instances-trackers)). A list of 1 to 8 entries, at most one `github` entry and one `jira` entry, and no prefix on two trackers: a `keyPrefix` or Jira project key appears once (compared case-insensitively). A repository's own `trackers:` replaces this list ([trackers.md](./trackers.md)). |
 | `trackers[].kind` | | `notion`, `jira` or `github`. A `notion` or `jira` entry with no Connection of its type in use is skipped alone: each run logs `generate: tracker skipped` with the tracker type and `no Connection in use`, and the other entries and GitHub's issues still read. |
 | `trackers[].keyPrefix` | | `notion` only, required: a letter followed by up to 19 letters, digits or underscores. |
 | `trackers[].databaseId` | | `notion` only, required: the database or data source id, 32 hex characters with or without dashes. |
 | `trackers[].projectKeys` | | `jira` only, required: 1 to 50 Jira project keys, each a letter followed by letters or digits, 2 to 255 characters in all ([trackers.md](./trackers.md#connect-jira)). |
 | `trackers[].issuesRepo` | the pull request's repository | `github` only, optional: `owner/name`, where a bare `#N` resolves. `.` and `..` are refused as either part. |
-| `trackers[].siblingRepos` | `false` | `github` only, instance config only: `true` lets issue references resolve in every repository the installation covers, not only the pull request's repository and its `issuesRepo`. An issue in another repository is still read only when that repository is at least as widely visible as the pull request's ([trackers.md](./trackers.md#credential-and-reach)). Anything but `true` or `false` refuses boot. |
+| `trackers[].siblingRepos` | `false` | `github` only, instance config only: `true` lets issue references resolve in every repository the installation covers, not only the pull request's repository and its `issuesRepo`. An issue in another repository is still read only when that repository is at least as widely visible as the pull request's ([trackers.md](./trackers.md#credential-and-reach)). Anything but `true` or `false` refuses boot. Stays in the file and is read at each worker start, and holds only while the database holds a GitHub entry. |
+
+#### The instance's trackers
+
+The `trackers` list is copied into the database on the first start of `api` or `worker`, whichever comes first, one entry per tracker, an empty list included: a file with no `trackers` copies none. The copy logs `instance settings: copied from the config file on this first boot`. From then on the worker reads the entries from the database at the start of each run, and the file's list is no longer read: an entry added to the file after that first start reads nothing. A stored entry that does not parse, or that breaks a rule against an earlier one, is skipped, and the worker logs its key and entry id, never its value.
+
+`siblingRepos` stays in the file. The worker reads it at each start, and it holds only while the database holds a GitHub entry, so removing the GitHub entry stops sibling repositories' issues from resolving even if the line still says `true`.
+
+While an entry is still in the file, `api` and `worker` each log one `warn` per entry at each start, such as `api composition: trackers.jira moved to Instance settings and the config file's line is no longer read, so a change to it changes nothing; remove the line from mergebrief.config.yaml`, and the Instance tab names the line as leftover. A GitHub entry that still sets `siblingRepos` is named by its `issuesRepo` line alone, so the entry can stay with only `siblingRepos` in it. The list is still validated, so a bad `trackers` block refuses boot.
+
+The API saves one entry at a time: `POST /api/instance-settings/trackers`, and `PUT` or `DELETE /api/instance-settings/trackers/:entryId` ([API changelog](../api-changelog.md)). A Notion or Jira entry saves only while a Connection of its type is active. A Connection removed or failing after the save leaves the entry stored, and each run skips that tracker alone (`generate: tracker skipped`).
 
 ### `retention`, `audit`
 

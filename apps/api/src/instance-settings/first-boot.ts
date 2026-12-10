@@ -11,6 +11,7 @@ import {
   type LoadedInstanceConfig,
 } from "generators/instance-config";
 import { listLinkFetchSeeds } from "generators/link-fetch";
+import { listTrackerSeeds } from "generators/stored-trackers";
 import { listJiraLinkHostSeeds } from "generators/tracker-connections";
 import { listTriggerConditionSeeds } from "generators/trigger-conditions";
 import type { Logger } from "logging";
@@ -89,12 +90,16 @@ export async function openInstanceSettings(
     },
   );
   // After the mode: an allowlist whose hosts a stopped boot never copied
-  // reads as off, never wider.
-  const copiedHosts = await store.seedLists([linkFetch.hosts]);
-  if (copiedHosts.length > 0) {
+  // reads as off, never wider. The trackers go with them; `siblingRepos`
+  // stays the file's.
+  const copiedLists = await store.seedLists([
+    linkFetch.hosts,
+    listTrackerSeeds(file.config.trackers),
+  ]);
+  if (copiedLists.length > 0) {
     log.info(
       "instance settings: copied from the config file on this first boot",
-      { keys: copiedHosts },
+      { keys: copiedLists },
     );
   }
   for (const key of listMovedConfigKeys(file.fileKeys)) {

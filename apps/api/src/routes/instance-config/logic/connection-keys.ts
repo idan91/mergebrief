@@ -1,12 +1,14 @@
 import type { InstanceConfigKeyView } from "contract";
 import {
   findContextSources,
+  listMovedConfigKeys,
   resolveCredentialVariables,
   type CredentialVariable,
   type CredentialVariables,
   type LoadedInstanceConfig,
 } from "generators/instance-config";
 import { readJiraSite } from "generators/tracker-connections";
+import type { TrackerConfig } from "generators/trackers";
 import { FALLBACK_TOKEN_KEY } from "github";
 import type { ConnectionSummary } from "persistence";
 import {
@@ -41,6 +43,7 @@ type LoadedConfig = LoadedInstanceConfig["config"];
 const API_KEY_ENV_PATH = "generator.apiKeyEnv";
 const NOTION_PATH = "contextSources.notion";
 const JIRA_PATH = "contextSources.jira";
+const TRACKERS_PATH = "trackers";
 
 /** The states of a row whose key the provider is sent. */
 const LIVE_STATES: readonly ConnectionState[] = [
@@ -260,21 +263,32 @@ function describeContextSourceKeys(
   ];
 }
 
-/** Trackers: the boards every repo reads by default, and whether sibling repos' issues resolve. */
+/** The first tracker line the file still sets, which the page asks to have removed. */
+function findTrackerLeftover(context: KeyContext): string | undefined {
+  return listMovedConfigKeys(context.fileKeys).find((key) =>
+    key.startsWith(`${TRACKERS_PATH}.`),
+  );
+}
+
+/**
+ * Trackers: the boards every repo reads by default, as the Instance settings
+ * hold them, and whether sibling repos' issues resolve, which stays the
+ * file's.
+ */
 export function describeTrackerKeys(
   context: KeyContext,
   config: LoadedConfig,
+  trackers: readonly TrackerConfig[],
 ): readonly InstanceConfigKeyView[] {
-  const lines = config.trackers.map(({ kind, ...fields }) =>
+  const lines = trackers.map(({ kind, ...fields }) =>
     Object.keys(fields).length === 0 ? kind : `${kind}: ${renderFlow(fields)}`,
   );
+  const value = lines.length === 0 ? undefined : toList(lines);
+  const leftover = findTrackerLeftover(context);
   return [
-    describeKey(
-      context,
-      InstanceConfigKeys.TRACKERS,
-      "trackers",
-      toList(lines),
-    ),
+    leftover === undefined
+      ? describeStoredKey(InstanceConfigKeys.TRACKERS, value)
+      : describeMovedKey(context, InstanceConfigKeys.TRACKERS, leftover, value),
     describeKey(
       context,
       InstanceConfigKeys.SIBLING_REPOS,

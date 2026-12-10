@@ -284,6 +284,25 @@ describe("openInstanceSettings, the first-boot copy", () => {
     expect(stored.settings.get(InstanceConfigKeys.JIRA_LINK_HOSTS)).toEqual([]);
   });
 
+  it("copies the file's trackers once, siblingRepos left in the file", async () => {
+    const file = makeFile();
+    const github = { kind: "github", issuesRepo: "acme/tracker" } as const;
+    const withTrackers: LoadedInstanceConfig = {
+      ...file,
+      config: { ...file.config, trackers: [github], siblingRepos: true },
+    };
+    const opened = await openQuietly(withTrackers);
+
+    await openQuietly(makeFile());
+
+    const stored = await createInstanceSettingsStore(harness.handle).read();
+    const entries = stored.entries.get(InstanceConfigKeys.TRACKERS) ?? [];
+    expect(entries.map(({ entryKey, value }) => ({ entryKey, value }))).toEqual(
+      [{ entryKey: "github", value: github }],
+    );
+    expect((await opened.settingValues.read()).trackers).toEqual([github]);
+  });
+
   it("copies empty lists too, so a line added later is never read", async () => {
     await openQuietly(makeFile());
 
