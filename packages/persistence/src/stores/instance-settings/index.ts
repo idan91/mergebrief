@@ -62,17 +62,42 @@ async function lockRevision(tx: AppDrizzle): Promise<bigint> {
   return row.revision;
 }
 
-async function isChangedSince(
+/** What a save needs to know of the row it is about to change. */
+interface SettingRow {
+  readonly changedAtRevision: bigint;
+  /** NULL on a list's row: its entries hold the values. */
+  readonly value: string | null;
+}
+
+async function findSettingRow(
   tx: AppDrizzle,
   key: string,
-  readRevision: bigint,
-): Promise<boolean> {
+): Promise<SettingRow | undefined> {
   const rows = await tx
-    .select({ changedAtRevision: instanceSetting.changedAtRevision })
+    .select({
+      changedAtRevision: instanceSetting.changedAtRevision,
+      value: instanceSetting.value,
+    })
     .from(instanceSetting)
     .where(eq(instanceSetting.key, key));
-  const changedAtRevision = rows[0]?.changedAtRevision;
-  return changedAtRevision !== undefined && changedAtRevision > readRevision;
+  return rows[0];
+}
+
+/**
+ * A key holds a value or a list for good. A change of the other kind is the
+ * caller's bug, not a refusal: taken, it would hide the list's entries from
+ * every reading.
+ */
+function assertKindHolds(change: SettingChange, row: SettingRow): void {
+  const key = resolveSettingKey(change);
+  const holdsList = row.value === null;
+  const isValueChange = change.kind === SettingChangeKinds.SET_VALUE;
+  if (holdsList && isValueChange) {
+    throw new Error(`instance setting ${key} holds a list, not a value`);
+  }
+  if (!holdsList && !isValueChange) {
+    throw new Error(`instance setting ${key} holds a value, not a list`);
+  }
 }
 
 async function setValue(step: SaveStep, change: SetValueChange): Promise<void> {
@@ -257,9 +282,12 @@ export function createInstanceSettingsStore(
     async save({ change, readRevision, savedBy }) {
       return db.transaction(async (tx) => {
         const current = await lockRevision(tx);
-        const key = resolveSettingKey(change);
-        if (await isChangedSince(tx, key, readRevision)) {
-          return { ok: false, error: SettingSaveFailures.STALE };
+        const row = await findSettingRow(tx, resolveSettingKey(change));
+        if (row !== undefined) {
+          assertKindHolds(change, row);
+          if (row.changedAtRevision > readRevision) {
+            return { ok: false, error: SettingSaveFailures.STALE };
+          }
         }
         const step: SaveStep = { tx, revision: current + 1n, savedBy };
         return applyChange(step, change);
@@ -268,19 +296,48 @@ export function createInstanceSettingsStore(
   });
 }
 
-/** Keeps the process's last reading and reads again only when the revision moved. */
+/**
+ * Keeps the process's last reading and reads again only when the revision
+ * moved. Callers that arrive together share one full read, and none is handed
+ * a reading older than the revision it saw.
+ */
 export function createInstanceSettingsReader(
   store: InstanceSettingsStore,
 ): InstanceSettingsReader {
   let last: InstanceSettingsReading | undefined;
+  let fullRead: Promise<InstanceSettingsReading> | undefined;
+
+  /** One full read runs at a time, so the one that just ended is the newest. */
+  function keepReading(reading: InstanceSettingsReading) {
+    if (last?.revision !== reading.revision) {
+      last = reading;
+    }
+    return last;
+  }
+
+  function readShared(): Promise<InstanceSettingsReading> {
+    fullRead ??= store
+      .read()
+      .then(keepReading)
+      .finally(() => {
+        fullRead = undefined;
+      });
+    return fullRead;
+  }
 
   return {
     async read() {
       const revision = await store.readRevision();
-      if (last === undefined || last.revision !== revision) {
-        last = await store.read();
+      if (last?.revision === revision) {
+        return last;
       }
-      return last;
+      const reading = await readShared();
+      if (reading.revision >= revision) {
+        return reading;
+      }
+      // The shared read began before this caller's revision was saved, so
+      // one that begins now is the first that can hold it.
+      return readShared();
     },
   };
 }

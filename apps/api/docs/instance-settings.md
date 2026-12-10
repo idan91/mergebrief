@@ -5,4 +5,5 @@
 - **A refusal stores nothing.** A request on an old sign-in must not stage a change for the next sign-in to apply.
 - **The sign-in time is `auth_session.created_at`, read only on the cookie channel.** An API token's principal carries the day the token was minted in the same field. The check stops a copied session cookie; it is not a defence against script running in the Operator's browser, because GitHub signs an already-authorized user in again without asking.
 - **Stale is judged per setting**, or per list: a change to another setting is not a conflict. The page sends the revision of the reading it changed.
-- **A reading is used through `createInstanceSettingsReader`** (persistence): it checks the revision before each use and reads again only when it moved. No timer, no `LISTEN`.
+- **A reading is used through `createInstanceSettingsReader`** (persistence), one per process: it checks the revision before each use and reads again only when it moved. Callers that arrive together share that read, and none gets a reading older than the revision it saw, so a removal acts on the next request. No timer, no `LISTEN`.
+- **A key holds a value or a list for good.** The store throws on a change of the other kind: taken, it would hide the list's entries from every reading. A route names its key from a constant, never from the request.

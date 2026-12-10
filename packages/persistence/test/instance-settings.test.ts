@@ -8,6 +8,7 @@ import {
 import {
   SettingChangeKinds,
   SettingSaveFailures,
+  type InstanceSettingsReading,
   type InstanceSettingsStore,
   type SettingChange,
 } from "../src/stores/instance-settings/types";
@@ -46,6 +47,24 @@ async function saveFresh(store: InstanceSettingsStore, change: SettingChange) {
     throw new Error(`fixture save refused: ${saved.error}`);
   }
   return saved.value;
+}
+
+function makeReading(revision: bigint): InstanceSettingsReading {
+  return { revision, settings: new Map(), entries: new Map() };
+}
+
+/** The same store, counting the full reads made through it. */
+function stubCountedStore(store: InstanceSettingsStore) {
+  const counter = { fullReads: 0 };
+  const counted: InstanceSettingsStore = {
+    readRevision: () => store.readRevision(),
+    read: () => {
+      counter.fullReads += 1;
+      return store.read();
+    },
+    save: (save) => store.save(save),
+  };
+  return { counted, counter };
 }
 
 describe("instance settings store", () => {
@@ -265,6 +284,44 @@ describe("instance settings store, lists", () => {
   });
 });
 
+describe("instance settings store, a key holds one kind", () => {
+  it("refuses a value for a key that holds a list and keeps its entries", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    await saveFresh(store, addUser(4100));
+
+    const save = store.save({
+      change: setValue(ALLOWED_USERS, 40),
+      readRevision: 1n,
+    });
+
+    await expect(save).rejects.toThrow("allowed-users holds a list");
+    const reading = await store.read();
+    expect(reading.revision).toBe(1n);
+    expect(reading.entries.get(ALLOWED_USERS)).toHaveLength(1);
+  });
+
+  it("refuses an entry for a key that holds a value", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    await saveFresh(store, setValue(DAILY_CAP, 40));
+
+    const save = store.save({
+      change: {
+        kind: SettingChangeKinds.ADD_ENTRY,
+        listKey: DAILY_CAP,
+        entryKey: "4100",
+        value: { githubId: 4100 },
+      },
+      readRevision: 1n,
+    });
+
+    await expect(save).rejects.toThrow("daily-cap holds a value");
+    const reading = await store.read();
+    expect(reading.revision).toBe(1n);
+    expect(reading.settings.get(DAILY_CAP)).toBe(40);
+    expect(reading.entries.has(DAILY_CAP)).toBe(false);
+  });
+});
+
 describe("instance settings reader", () => {
   it("hands back its last reading while the revision stands", async () => {
     const store = createInstanceSettingsStore(shared.handle);
@@ -300,5 +357,42 @@ describe("instance settings reader", () => {
     await saveFresh(createInstanceSettingsStore(shared.handle), addUser(4100));
 
     expect((await reader.read()).entries.get(ALLOWED_USERS)).toHaveLength(1);
+  });
+
+  it("shares one full read between callers that arrive together", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    await saveFresh(store, setValue(DAILY_CAP, 40));
+    const { counted, counter } = stubCountedStore(store);
+    const reader = createInstanceSettingsReader(counted);
+
+    const readings = await Promise.all([
+      reader.read(),
+      reader.read(),
+      reader.read(),
+    ]);
+
+    expect(counter.fullReads).toBe(1);
+    expect(readings[1]).toBe(readings[0]);
+    expect(readings[2]).toBe(readings[0]);
+  });
+
+  it("never hands a caller a reading older than the revision it saw", async () => {
+    const firstFullRead = Promise.withResolvers<InstanceSettingsReading>();
+    const revisions = [1n, 2n];
+    const fullReads = [firstFullRead.promise, Promise.resolve(makeReading(2n))];
+    const reader = createInstanceSettingsReader({
+      readRevision: async () => revisions.shift() ?? 2n,
+      read: async () => fullReads.shift() ?? makeReading(2n),
+      save: async () => {
+        throw new Error("the reader never saves");
+      },
+    });
+
+    const early = reader.read();
+    const late = reader.read();
+    firstFullRead.resolve(makeReading(1n));
+
+    expect((await early).revision).toBe(1n);
+    expect((await late).revision).toBe(2n);
   });
 });
