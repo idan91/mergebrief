@@ -399,6 +399,45 @@ describe("generate task", () => {
     });
   });
 
+  it("skips a board whose tracker has no Connection and still reads GitHub", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_1);
+    github.updatePullRequest(PR_REF, { body: "fixes #42" });
+    github.addIssue(
+      { owner: "acme", repo: "private-tracker", number: 42 },
+      SIBLING_ISSUE,
+    );
+    const databaseId = "d".repeat(32);
+    const trackers: TrackerConfig[] = [
+      { kind: "notion", keyPrefix: "ACME", databaseId },
+      { kind: "github", issuesRepo: "acme/private-tracker" },
+    ];
+    const { logger, readLines } = captureLogger();
+
+    await makeTask({ github, trackers, log: logger })(payload);
+
+    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
+      pr.id,
+      BASE,
+      HEAD_1,
+    );
+    expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
+      intentCheck: {
+        primaryTicket: { status: "read", title: "Secret roadmap" },
+      },
+    });
+    const skipped = readLines().filter((line) =>
+      String(line["msg"]).startsWith("generate: tracker skipped"),
+    );
+    expect(skipped).toEqual([
+      expect.objectContaining({
+        tracker: "notion",
+        reason: "no Connection in use",
+      }),
+    ]);
+    expect(JSON.stringify(readLines())).not.toContain(databaseId);
+  });
+
   it("reads a sibling repo's issue when the instance allows sibling repos", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);

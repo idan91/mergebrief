@@ -109,7 +109,7 @@ Notion's token, and Jira's account email and API token with its site, are Connec
 
 5. **Remove the variables.** From then on each worker start logs a `warn` naming every tracker variable still set: `NOTION_TOKEN is still set and no longer read`. Delete those lines from `.env` and run `docker compose up -d`. A token changed in `.env` changes nothing; replace it on its Connection ([Rotate a tracker credential](./secrets.md#rotate-a-tracker-credential)). The `contextSources:` entries stay in the file, but only the first start reads them: the Connection keeps the token, and the Jira site is sealed with it.
 
-A board under `trackers:` whose tracker has no Connection that opens does not stop the worker. Each run then logs `generate: tracker read unavailable` with the problem, and no ticket is read for that repository. Under other names, set the variables on the entry: `tokenEnv` for Notion, `emailEnv` and `tokenEnv` for Jira. Every key is in [configuration.md](./configuration.md#contextsources-trackers).
+A board under `trackers:` whose tracker has no Connection that opens does not stop the worker. Each run skips that tracker alone and logs `generate: tracker skipped` with the tracker type and `no Connection in use`; the other trackers and GitHub's issues still read. Under other names, set the variables on the entry: `tokenEnv` for Notion, `emailEnv` and `tokenEnv` for Jira. Every key is in [configuration.md](./configuration.md#contextsources-trackers).
 
 ### Check that a ticket is read
 
