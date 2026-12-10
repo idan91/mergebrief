@@ -10,7 +10,8 @@ export const DNS_QUERY_TRIES = 2;
 
 /**
  * Across one lookup, the backstop over c-ares' own budget; the cap bounds
- * how many a provider keeps in flight across concurrent jobs.
+ * how many the process keeps in flight across concurrent jobs, through the
+ * one lookup every provider shares.
  */
 export const LINK_LOOKUP_BOUNDS: LookupBounds = {
   timeoutMs: 5_000,

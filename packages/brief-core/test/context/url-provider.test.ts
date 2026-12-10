@@ -611,6 +611,40 @@ describe("the linkFetch policy", () => {
   });
 });
 
+describe("the lookup the providers share", () => {
+  it("is one for every provider the process builds, whatever its policy", async () => {
+    const lookups: (LookupFunction | undefined)[] = [];
+    vi.mocked(fetchText).mockImplementation(async (_url, _signal, lookup) => {
+      lookups.push(lookup);
+      return { text: "page" };
+    });
+    try {
+      const policies: LinkFetchPolicy[] = [
+        DEFAULT_LINK_FETCH,
+        {
+          mode: LinkFetchModes.ALLOWLIST,
+          hosts: ["docs.example"],
+          maxTotalChars: 100,
+        },
+      ];
+      for (const policy of policies) {
+        for (const provider of createBuiltInContextProviders(policy)) {
+          await provider.fetch(
+            makeQuery("see https://docs.example/a"),
+            stubDeps(),
+          );
+        }
+      }
+    } finally {
+      vi.mocked(fetchText).mockReset();
+    }
+
+    expect(lookups).toHaveLength(2);
+    expect(lookups[0]).toBeDefined();
+    expect(lookups[1]).toBe(lookups[0]);
+  });
+});
+
 describe("the linkFetch policy at each caller", () => {
   it("is required, never defaulted to public", () => {
     expectTypeOf(createBuiltInContextProviders).parameters.toEqualTypeOf<
