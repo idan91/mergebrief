@@ -72,6 +72,8 @@ export interface InstanceConfigEntry {
   readonly key: InstanceConfigKey | UnknownValue;
   readonly livesIn: KeyLocation | UnknownValue;
   readonly value?: ConfigValue;
+  /** The config file's dotted key still set for a key that moved to the database. */
+  readonly leftover?: string;
 }
 
 export interface InstanceConfigReadout {

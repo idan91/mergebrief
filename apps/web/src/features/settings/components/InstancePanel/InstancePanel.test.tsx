@@ -42,6 +42,17 @@ const CONFIG = {
       value: { type: "list", items: ["101", "202"] },
     },
     {
+      key: "allowed-users",
+      livesIn: "database",
+      value: { type: "list", items: ["4100"] },
+      leftover: "allowed.users",
+    },
+    {
+      key: "allowed-accounts",
+      livesIn: "database",
+      value: { type: "list", items: [] },
+    },
+    {
       key: "provider",
       livesIn: "file",
       value: { type: "scalar", scalar: "anthropic" },
@@ -161,6 +172,21 @@ describe("InstancePanel", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Data" }));
     expect(onSectionChange).toHaveBeenCalledWith(InstanceSectionIds.DATA);
+  });
+
+  it("says a moved key lives in the database and names the line it left", async () => {
+    answer(() => respond(CONFIG));
+    mountPanel({ section: InstanceSectionIds.ACCESS });
+
+    const people = await findRow("People who may sign in");
+    expect(people.textContent).toContain("Database");
+    expect(within(people).getByText("allowed.users").tagName).toBe("CODE");
+    expect(people.textContent).toContain(
+      "Remove allowed.users from the config file. That line is no longer read.",
+    );
+    const accounts = await findRow("Organizations and accounts");
+    expect(accounts.textContent).toContain("Database");
+    expect(accounts.textContent).not.toContain("no longer read");
   });
 
   it("names the variable that holds a credential and never a value", async () => {

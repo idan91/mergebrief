@@ -67,6 +67,12 @@ const WIRE_INSTANCE_CONFIG = {
     },
     { key: "openai-key", livesIn: "file", value: { type: "withheld" } },
     { key: "model", livesIn: "default" },
+    {
+      key: "allowed-users",
+      livesIn: "database",
+      value: { type: "list", items: ["4100"] },
+      leftover: "allowed.users",
+    },
   ],
 };
 
@@ -82,7 +88,7 @@ describe("instanceConfigSchema", () => {
       keys: [
         {
           key: "daily-cap",
-          livesIn: "database",
+          livesIn: "vault",
           value: { type: "encrypted", ciphertext: "x" },
         },
       ],

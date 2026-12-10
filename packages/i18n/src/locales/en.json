@@ -1682,11 +1682,13 @@
       "attachments": "Attachments",
       "retention": "Retention"
     },
-    "readOnly": "To change a key, edit <0/> on the host, then restart the API and the worker.",
+    "readOnly": "To change a key marked Config file or Default, edit <0/> on the host, then restart the API and the worker.",
     "livesIn": {
       "file": "Config file",
-      "default": "Default"
+      "default": "Default",
+      "database": "Database"
     },
+    "leftover": "Remove <0/> from the config file. That line is no longer read.",
     "value": {
       "on": "On",
       "off": "Off",
