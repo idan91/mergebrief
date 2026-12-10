@@ -1961,6 +1961,8 @@
         "deletionTime": "{{day}} at {{time}}",
         "readFrom": "Read from {{variable}} on the host",
         "readFromCode": "Read from <0/> on the host",
+        "readOnce": "No key saved. The next worker start reads {{variable}} once if the generator uses {{name}}.",
+        "readOnceCode": "No key saved. The next worker start reads <0/> once if the generator uses {{name}}.",
         "keyLine": {
           "withFour": {
             "byYou": {

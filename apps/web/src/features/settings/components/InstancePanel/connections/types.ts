@@ -108,6 +108,13 @@ export interface ConnectionProblem {
   readonly onField: boolean;
 }
 
+/** The sentences a second line sets around a host variable: a credential the host holds, or a provider key the worker has yet to read. */
+export type VariableLineKey = Extract<
+  TranslationKey,
+  | "instance.connections.detail.readFromCode"
+  | "instance.connections.detail.readOnceCode"
+>;
+
 /** One row of the list as it draws: mark, name, aside, badge and second line. */
 export interface ConnectionRowView {
   readonly id: string;
@@ -119,6 +126,8 @@ export interface ConnectionRowView {
   readonly detail: string;
   /** The second line names this host variable, which the row sets in code type. */
   readonly hostVariable: string | undefined;
+  /** The second line's sentence around the variable; read only when the row names one. */
+  readonly variableLineKey: VariableLineKey;
   /** The second line is a refusal, in the negative ink. */
   readonly refused: boolean;
 }

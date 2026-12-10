@@ -103,10 +103,12 @@ describe("readProvider", () => {
     });
   });
 
-  it("names the host variable a type with no row is read from", () => {
+  it("names the variable the worker reads once for a type with no row", () => {
     const context = { ...CONTEXT, hostVariable: "ANTHROPIC_API_KEY" };
     const reading = readProvider(t, [], context);
-    expect(reading.detail).toBe("Read from ANTHROPIC_API_KEY on the host");
+    expect(reading.detail).toBe(
+      "No key saved. The next worker start reads ANTHROPIC_API_KEY once if the generator uses Anthropic.",
+    );
     expect(reading.hostVariable).toBe("ANTHROPIC_API_KEY");
   });
 
@@ -483,6 +485,7 @@ describe("buildHostRow", () => {
       badgeColor: "neutral",
       detail: "Read from NOTION_TOKEN on the host",
       hostVariable: "NOTION_TOKEN",
+      variableLineKey: "instance.connections.detail.readFromCode",
       refused: false,
     });
   });

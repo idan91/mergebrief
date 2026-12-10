@@ -245,7 +245,7 @@ describe("InstancePanel", () => {
     const anthropic = variable.closest("li");
     expect(variable.tagName).toBe("CODE");
     expect(anthropic?.textContent).toContain(
-      "Read from ANTHROPIC_API_KEY on the host",
+      "The next worker start reads ANTHROPIC_API_KEY once",
     );
     expect(anthropic?.textContent).toContain("Not connected");
     expect(screen.queryByText("Not shown")).toBeNull();

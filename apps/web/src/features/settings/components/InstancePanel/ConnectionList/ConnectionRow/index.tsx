@@ -43,7 +43,8 @@ export function ConnectionRow({ view, action, children }: ConnectionRowProps) {
                     {view.hostVariable}
                   </code>,
                 ]}
-                i18nKey="instance.connections.detail.readFromCode"
+                i18nKey={view.variableLineKey}
+                values={{ name: view.name }}
               />
             )}
           </p>

@@ -269,8 +269,9 @@ function decideStatus(
     return { status: ConnectionStatuses.NOT_CONNECTED, detail };
   }
   if (context.hostVariable !== undefined) {
-    const detail = t("instance.connections.detail.readFrom", {
+    const detail = t("instance.connections.detail.readOnce", {
       variable: context.hostVariable,
+      name: context.name,
     });
     return { status: ConnectionStatuses.NOT_CONNECTED, detail };
   }
@@ -423,6 +424,7 @@ export function buildProviderRow(
     badgeColor: badge.color,
     detail: reading.detail,
     hostVariable: reading.hostVariable,
+    variableLineKey: "instance.connections.detail.readOnceCode",
     refused: REFUSED_STATUSES.has(reading.status),
     action: reading.action,
     actionLabel: t(actionCopy.labelKey),
@@ -459,6 +461,7 @@ export function buildHostRow(
     badgeColor: badge.color,
     detail,
     hostVariable: variable,
+    variableLineKey: "instance.connections.detail.readFromCode",
     refused: false,
   };
 }
