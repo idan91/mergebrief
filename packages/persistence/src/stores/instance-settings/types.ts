@@ -91,6 +91,8 @@ export type SettingSaveResult = Result<SavedSetting, SettingSaveFailure>;
 export interface SavedSettings {
   /** The revision the save moved the instance to; the current one for a save of no change. */
   readonly revision: bigint;
+  /** The entry each add inserted, in the order of the changes. */
+  readonly addedEntryIds: readonly bigint[];
 }
 
 export type SettingsSaveResult = Result<SavedSettings, SettingSaveFailure>;

@@ -278,18 +278,23 @@ async function applyChanges(
     }
   }
   if (changes.length === 0) {
-    return { ok: true, value: { revision: current } };
+    return { ok: true, value: { revision: current, addedEntryIds: [] } };
   }
   const step: SaveStep = { tx, revision: current + 1n, savedBy };
+  const addedEntryIds: bigint[] = [];
   for (const change of changes) {
     // In order: a later change reads the rows an earlier one wrote.
     const written = await writeChange(step, change);
     if (!written.ok) {
       throw new RefusedChange(written.error);
     }
+    const isAdd = change.kind === SettingChangeKinds.ADD_ENTRY;
+    if (isAdd && written.value !== undefined) {
+      addedEntryIds.push(written.value);
+    }
   }
   await moveRevision(step);
-  return { ok: true, value: { revision: step.revision } };
+  return { ok: true, value: { revision: step.revision, addedEntryIds } };
 }
 
 /** Writes one list and its entries; answers whether its key was free. */
