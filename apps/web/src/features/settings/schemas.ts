@@ -7,6 +7,8 @@ import {
   InstanceConfigKeys,
   KeyLocations,
   Providers,
+  type StoredConditionValue,
+  type StoredTriggerConditions,
 } from "types";
 
 import { buildOpenEnumSchema } from "@web/utils/open-enum";
@@ -186,5 +188,30 @@ export const providerModelsSchema = z
     hasList: z.boolean(),
     items: z.array(providerModelSchema).readonly(),
     nextOffset: z.number().nullable(),
+  })
+  .readonly();
+
+/** One value of the stored trigger conditions block, in the config file's shape. */
+const storedConditionValueSchema: z.ZodType<StoredConditionValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number(),
+    z.array(storedConditionValueSchema).readonly(),
+    z.record(z.string(), storedConditionValueSchema).readonly(),
+  ]),
+);
+
+const storedTriggerConditionsSchema: z.ZodType<StoredTriggerConditions> =
+  z.union([
+    z.string(),
+    z.record(z.string(), storedConditionValueSchema).readonly(),
+  ]);
+
+/** The instance's trigger conditions as read and as a save answers them; the page checks the block with the save's own parser. */
+export const triggerConditionsViewSchema = z
+  .object({
+    revision: z.string(),
+    value: storedTriggerConditionsSchema.nullable(),
+    unreadable: z.boolean(),
   })
   .readonly();

@@ -38,6 +38,8 @@ export const InstanceEditors = {
   CONNECTIONS: "connections",
   /** The provider, model and effort as one form over the group's other rows. */
   GENERATOR: "generator",
+  /** The trigger conditions block as one form over the group's other rows. */
+  TRIGGER_CONDITIONS: "trigger-conditions",
 } as const;
 export type InstanceEditor = ValueOf<typeof InstanceEditors>;
 

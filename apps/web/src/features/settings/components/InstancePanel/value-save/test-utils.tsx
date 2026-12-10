@@ -22,6 +22,8 @@ export const DRAFT_WAIT_PATH = "/api/instance-settings/draft-debounce";
 export const CONNECTIONS_PATH = "/api/instance-settings/connections";
 export const GENERATOR_PATH = "/api/instance-settings/generator";
 export const MODELS_PATH = "/api/instance-settings/models";
+export const TRIGGER_CONDITIONS_PATH =
+  "/api/instance-settings/trigger-conditions";
 const SETTINGS_PATH = "/api/instance-settings";
 
 export interface SentRequest {
@@ -67,6 +69,15 @@ export interface StubSettingsServer {
   /** What the next save of each value answers; absent is the success. */
   capSave?: (() => Response | Promise<Response>) | undefined;
   waitSave?: (() => Response | Promise<Response>) | undefined;
+  /** The config read lists the trigger conditions key, so the Generation sub-tab draws their form. */
+  triggersListed: boolean;
+  /** The stored trigger conditions block as the wire says it; `null` for none. */
+  triggers: unknown;
+  /** The stored block is one the save's check refuses. */
+  triggersUnreadable: boolean;
+  triggersFail: boolean;
+  /** What the next trigger conditions save answers; absent stores the block. */
+  triggersSave?: (() => Response | Promise<Response>) | undefined;
   readonly sent: SentRequest[];
 }
 
@@ -159,11 +170,9 @@ function readConfig(server: StubSettingsServer): Response {
       livesIn: "default",
       value: { type: "scalar", scalar: true },
     },
-    {
-      key: "trigger-conditions",
-      livesIn: "file",
-      value: { type: "list", items: ["readyForReview: on"] },
-    },
+    ...(server.triggersListed
+      ? [{ key: "trigger-conditions", livesIn: "database" }]
+      : []),
     wait,
     {
       key: "settings-passphrase",
@@ -368,6 +377,30 @@ function removeConnection(
   return Response.json({ connections: server.connections });
 }
 
+function readTriggers(server: StubSettingsServer): Response {
+  if (server.triggersFail) {
+    return refuse("internal-error", 500);
+  }
+  return Response.json({
+    revision: String(server.revision),
+    value: server.triggers,
+    unreadable: server.triggersUnreadable,
+  });
+}
+
+function saveTriggers(
+  server: StubSettingsServer,
+  body: unknown,
+): Response | Promise<Response> {
+  if (server.triggersSave !== undefined) {
+    return server.triggersSave();
+  }
+  server.triggers = readValue(body) ?? null;
+  server.triggersUnreadable = false;
+  server.revision += 1;
+  return readTriggers(server);
+}
+
 function route(
   server: StubSettingsServer,
   request: SentRequest,
@@ -387,6 +420,9 @@ function route(
   }
   if (request.path === DRAFT_WAIT_PATH && saving) {
     return saveWait(server, request.body);
+  }
+  if (request.path === TRIGGER_CONDITIONS_PATH) {
+    return saving ? saveTriggers(server, request.body) : readTriggers(server);
   }
   if (request.path === GENERATOR_PATH && saving) {
     return saveGenerator(server, request.body);
@@ -415,7 +451,7 @@ function route(
   return refuse("not-found", 404);
 }
 
-/** Stubs `fetch` with a server holding a cap of 50, no draft wait, no Connection and revision 12. Call from `beforeEach`; the caller unstubs. */
+/** Stubs `fetch` with a server holding a cap of 50, no draft wait, no Connection, no trigger conditions block and revision 12. Call from `beforeEach`; the caller unstubs. */
 export function stubSettingsServer(): StubSettingsServer {
   const server: StubSettingsServer = {
     cap: 50,
@@ -431,6 +467,10 @@ export function stubSettingsServer(): StubSettingsServer {
     modelsFail: false,
     connections: [],
     connectionsFail: false,
+    triggersListed: false,
+    triggers: null,
+    triggersUnreadable: false,
+    triggersFail: false,
     sent: [],
   };
   const fetchMock = vi.fn<typeof fetch>((input, init) => {

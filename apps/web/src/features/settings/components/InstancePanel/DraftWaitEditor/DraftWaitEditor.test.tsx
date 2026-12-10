@@ -78,11 +78,12 @@ describe("the draft wait's row", () => {
     ]);
   });
 
-  it("sits after the read-only trigger conditions in its group", async () => {
+  it("sits after the trigger conditions form in its group", async () => {
+    server.triggersListed = true;
     mountInstance(InstanceSectionIds.GENERATION);
     const field = await findWaitField();
 
-    const conditions = screen.getByText("readyForReview: on");
+    const conditions = screen.getByRole("form", { name: "Trigger conditions" });
     expect(
       conditions.compareDocumentPosition(field) &
         Node.DOCUMENT_POSITION_FOLLOWING,

@@ -14,6 +14,7 @@ import type {
   InstanceConfigView,
   ProviderModelsView,
   SpendView,
+  TriggerConditionsView,
 } from "contract";
 import { describe, expect, it } from "vitest";
 import type { Equals } from "types/utils";
@@ -36,6 +37,7 @@ import {
   instanceConfigSchema,
   providerModelsSchema,
   spendViewSchema,
+  triggerConditionsViewSchema,
 } from "./schemas";
 import type {
   ConnectionEntry,
@@ -515,7 +517,49 @@ describe("generatorSavedSchema", () => {
   });
 });
 
+describe("triggerConditionsViewSchema", () => {
+  it("reads a stored block in the file's shape", () => {
+    const view = {
+      revision: "21",
+      value: {
+        readyForReview: "on",
+        size: { changedLines: { max: 800 } },
+        any: { ci: "required", labels: ["needs-brief"] },
+      },
+      unreadable: false,
+    };
+
+    expect(parseWithSchema(triggerConditionsViewSchema, view)).toEqual({
+      ok: true,
+      value: view,
+    });
+  });
+
+  it("reads off, no block and an unreadable one", () => {
+    const views = [
+      { revision: "3", value: "off", unreadable: false },
+      { revision: "3", value: null, unreadable: false },
+      { revision: "3", value: null, unreadable: true },
+    ];
+
+    const parsed = views.map((view) =>
+      parseWithSchema(triggerConditionsViewSchema, view),
+    );
+    expect(parsed.every((result) => result.ok)).toBe(true);
+  });
+
+  it("refuses a view with no unreadable flag", () => {
+    const view = { revision: "3", value: "off" };
+
+    expect(parseWithSchema(triggerConditionsViewSchema, view).ok).toBe(false);
+  });
+});
+
 const PINS = {
+  triggerConditionsViewMatchesWire: true satisfies Equals<
+    z.output<typeof triggerConditionsViewSchema>,
+    TriggerConditionsView
+  >,
   generatorSavedMatchesReceipt: true satisfies Equals<
     z.output<typeof generatorSavedSchema>,
     GeneratorSavedReceipt

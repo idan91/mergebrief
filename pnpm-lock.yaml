@@ -238,6 +238,9 @@ importers:
       contract:
         specifier: workspace:*
         version: link:../../packages/contract
+      generators:
+        specifier: workspace:*
+        version: link:../../packages/generators
       i18n:
         specifier: workspace:*
         version: link:../../packages/i18n

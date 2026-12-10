@@ -86,6 +86,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
       {
         id: "triggers",
         headingKey: "instance.groups.triggers",
+        editor: InstanceEditors.TRIGGER_CONDITIONS,
         keys: [InstanceConfigKeys.TRIGGER_CONDITIONS],
         editedKeys: [InstanceConfigKeys.DRAFT_DEBOUNCE],
       },

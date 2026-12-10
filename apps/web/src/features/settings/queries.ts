@@ -11,6 +11,7 @@ import {
   type AllowedListsView,
   type AllowedPersonView,
   type SpendView,
+  type TriggerConditionsView,
 } from "contract";
 import type { ConnectionType } from "types";
 
@@ -23,6 +24,7 @@ import {
   instanceConfigSchema,
   providerModelsSchema,
   spendViewSchema,
+  triggerConditionsViewSchema,
 } from "./schemas";
 import type {
   ConnectionsReadout,
@@ -62,6 +64,24 @@ export function buildInstanceConfigQueryOptions() {
   return queryOptions({
     queryKey: ["instance-config"],
     queryFn: readInstanceConfig,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+}
+
+function readTriggerConditions(): Promise<TriggerConditionsView> {
+  return request(
+    ProductQueryIds.READ_TRIGGER_CONDITIONS,
+    { params: {} },
+    triggerConditionsViewSchema,
+  );
+}
+
+/** Another Operator can save at any time, so the block is read when its sub-tab shows and on focus. */
+export function buildTriggerConditionsQueryOptions() {
+  return queryOptions({
+    queryKey: ["instance-settings", "trigger-conditions"],
+    queryFn: readTriggerConditions,
     staleTime: 0,
     refetchOnWindowFocus: true,
   });

@@ -1,0 +1,182 @@
+import { useId, useRef } from "react";
+import { Trans, useTranslation } from "react-i18next";
+
+import { Button, ButtonSizes } from "@web/components/Button";
+import {
+  SegmentedControl,
+  SegmentedDensities,
+} from "@web/components/SegmentedControl";
+import { Skeleton } from "@web/components/Skeleton";
+import { ReadBackLines } from "../ReadBackLines";
+import { SaveOutcome } from "../SaveOutcome";
+import type { SettingSaver } from "../setting-save/types";
+import { ConditionEditor } from "./ConditionEditor";
+import { ConditionNotes } from "./ConditionNotes";
+import { ConditionRow } from "./ConditionRow";
+import { INSTANCE_CONDITION_KINDS } from "./consts";
+import { useTriggerConditionsFacade } from "./useTriggerConditionsFacade";
+import styles from "./TriggerConditions.module.scss";
+
+export interface TriggerConditionsProps {
+  /** Its sub-tab is the one shown; the block is read only then. */
+  shown: boolean;
+  /** The panel's one save, which asks for a sign-in when this one is too old. */
+  saver: SettingSaver;
+  /** The config file's dotted key still set for the block, which is no longer read. */
+  leftover?: string | undefined;
+}
+
+/**
+ * When the instance briefs a push: the mode, the eight fixed rows with
+ * their place in the block, the block read back as lines, and its Save. The
+ * rows stay on the page under Every push and Only on Generate, kept but not
+ * in force. Focus lands on the chosen mode after a save, Cancel, Keep and
+ * Review; a refused save leaves it on Save and says why under it.
+ */
+export function TriggerConditions({
+  shown,
+  saver,
+  leftover,
+}: TriggerConditionsProps) {
+  const { t } = useTranslation();
+  const saveRef = useRef<HTMLButtonElement>(null);
+  const modeRef = useRef<HTMLDivElement>(null);
+  const readsAsId = useId();
+  const refusalId = useId();
+  const form = useTriggerConditionsFacade({ shown, saver, saveRef, modeRef });
+  const { draft } = form;
+  const ready = !form.loading && !form.failed;
+
+  const describedBy =
+    form.problem === undefined ? readsAsId : `${readsAsId} ${refusalId}`;
+
+  return (
+    <form
+      aria-describedby={describedBy}
+      aria-label={t("instance.groups.triggers")}
+      className={styles["card"]}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        form.submit();
+      }}
+    >
+      {leftover === undefined ? null : (
+        <p className={styles["leftover"]}>
+          <Trans
+            components={[
+              <code key="line" className={styles["code"]}>
+                {leftover}
+              </code>,
+            ]}
+            i18nKey="instance.leftover"
+          />
+        </p>
+      )}
+      {form.unreadable ? (
+        <p className={styles["unreadable"]} role="status">
+          {t("instance.triggerConditions.unreadable")}
+        </p>
+      ) : null}
+      {form.failed ? (
+        <div className={styles["failed"]} role="alert">
+          <p className={styles["failedText"]}>
+            {t("instance.triggerConditions.loadFailed")}
+          </p>
+          <Button
+            disabled={form.retrying}
+            loading={form.retrying}
+            size={ButtonSizes.SM}
+            onClick={form.retry}
+          >
+            {t("instance.retry")}
+          </Button>
+        </div>
+      ) : null}
+      <fieldset className={styles["frame"]} disabled={!ready}>
+        <div ref={modeRef}>
+          <SegmentedControl
+            className={styles["mode"]}
+            density={SegmentedDensities.FIELD}
+            legend={t("instance.triggerConditions.mode.legend")}
+            name="trigger-mode"
+            options={form.modeOptions}
+            showLegend
+            value={draft.mode}
+            onChange={form.choose}
+          />
+        </div>
+        {form.modeNote === undefined ? null : (
+          <p className={styles["modeNote"]}>
+            {form.modeNote} {t("instance.triggerConditions.mode.rowsKept")}
+          </p>
+        )}
+        {ready ? (
+          <ul className={styles["rows"]}>
+            {form.rows.map((row) => (
+              <ConditionRow
+                key={row.kind}
+                editor={
+                  row.takesValue ? (
+                    <ConditionEditor
+                      kind={row.kind}
+                      values={draft.values}
+                      onEdit={form.editValue}
+                    />
+                  ) : undefined
+                }
+                placementOptions={form.placementOptions}
+                row={row}
+                onPlace={form.place}
+              />
+            ))}
+          </ul>
+        ) : (
+          <Skeleton
+            className={styles["rows"]}
+            label={t("instance.triggerConditions.loading")}
+          >
+            {INSTANCE_CONDITION_KINDS.map((kind) => (
+              <div key={kind} className={styles["shape"]}>
+                <Skeleton.Rectangle width="38%" />
+                <Skeleton.Rectangle width="64%" />
+              </div>
+            ))}
+          </Skeleton>
+        )}
+        {form.faults?.empty === true ? (
+          <p className={styles["fault"]}>
+            {t("instance.triggerConditions.fault.empty")}
+          </p>
+        ) : null}
+        {form.faults?.anyGroup === true ? (
+          <p className={styles["fault"]}>
+            {t("instance.triggerConditions.fault.anyGroup")}
+          </p>
+        ) : null}
+        <section className={styles["readsAs"]} id={readsAsId}>
+          <h3 className={styles["readsAsLabel"]}>
+            {t("instance.triggerConditions.readBack.readsAs")}
+          </h3>
+          <ReadBackLines readBack={form.readBack} />
+        </section>
+        <ConditionNotes />
+      </fieldset>
+      <SaveOutcome
+        busy={form.busy}
+        dirty={form.dirty}
+        holdsSave
+        problem={form.problem}
+        problemId={refusalId}
+        savable={form.savable}
+        saved={form.saved}
+        saveRef={saveRef}
+        sending={form.sending}
+        stale={form.stale}
+        onCancel={form.cancel}
+        onKeep={form.keepTheirs}
+        onReview={form.reviewOwn}
+      />
+    </form>
+  );
+}

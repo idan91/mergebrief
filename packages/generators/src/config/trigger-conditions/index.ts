@@ -111,7 +111,13 @@ export type {
   TriggerConditionsSeed,
   UnreadableTriggerConditions,
 } from "./types";
-export { ANY_KEY, CONFIG_KEYS, SIZE_KEYS } from "./schemas";
+export {
+  ANY_KEY,
+  CONFIG_KEYS,
+  MAX_LISTED_NAMES,
+  MAX_NAME_CHARS,
+  SIZE_KEYS,
+} from "./schemas";
 export {
   parseInstanceTriggerConditions,
   parseRepoTriggerConditions,

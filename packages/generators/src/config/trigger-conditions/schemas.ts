@@ -15,8 +15,9 @@ import {
   type TriggerConditionSetting,
 } from "./types";
 
-const MAX_LISTED_NAMES = 50;
-const MAX_NAME_CHARS = 200;
+/** The most names a list condition holds, and the longest name, for a page to mirror. */
+export const MAX_LISTED_NAMES = 50;
+export const MAX_NAME_CHARS = 200;
 
 /** YAML 1.2 reads `on`/`off` as strings, so both they and booleans are taken. */
 const onSchema = z

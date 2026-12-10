@@ -1,0 +1,33 @@
+@layer components {
+  .notes {
+    display: grid;
+    gap: var(--space-2-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .note {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: baseline;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+
+    > svg {
+      flex: none;
+      align-self: start;
+      margin-block-start: var(--space-1);
+      color: var(--color-text-3);
+    }
+  }
+
+  .file {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+    overflow-wrap: anywhere;
+  }
+}

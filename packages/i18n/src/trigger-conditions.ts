@@ -14,7 +14,7 @@ import {
 } from "types/trigger-conditions";
 
 /** Each review bot's product name, a proper noun shown as is. */
-const ReviewBotNames = {
+export const ReviewBotNames = {
   [ReviewBots.UNBLOCKED]: "Unblocked",
   [ReviewBots.CODERABBIT]: "CodeRabbit",
   [ReviewBots.CLAUDE]: "Claude Code Review",
