@@ -87,6 +87,7 @@ const CONFIG = {
       },
     },
   ],
+  generatorProviders: ["anthropic", "openai", "openrouter"],
 };
 
 const ALLOWED = {
@@ -97,13 +98,13 @@ const ALLOWED = {
 
 /** The config with no moved key's line left in the file. */
 const CONFIG_WITHOUT_LEFTOVERS = {
-  revision: CONFIG.revision,
+  ...CONFIG,
   keys: CONFIG.keys.map(({ key, livesIn, value }) => ({ key, livesIn, value })),
 };
 
 /** The config with both `allowed` lines left in the file. */
 const CONFIG_WITH_TWO_LEFTOVERS = {
-  revision: CONFIG.revision,
+  ...CONFIG,
   keys: CONFIG.keys.map((entry) =>
     entry.key === "allowed-accounts"
       ? { ...entry, leftover: "allowed.accounts" }
@@ -267,7 +268,7 @@ describe("InstancePanel", () => {
   it("names the variable a Connection's key left in the environment", async () => {
     answer(() =>
       respond({
-        revision: CONFIG.revision,
+        ...CONFIG,
         keys: [
           {
             key: "anthropic-key",

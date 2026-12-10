@@ -5,11 +5,14 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import {
   AllowedListQueryKeys,
   ProductQueryIds,
+  ProviderModelsBounds,
+  ProviderModelsQueryKeys,
   type AllowedAccountCandidatesView,
   type AllowedListsView,
   type AllowedPersonView,
   type SpendView,
 } from "contract";
+import type { ConnectionType } from "types";
 
 import { request } from "../../data/request";
 import {
@@ -18,9 +21,14 @@ import {
   allowedPersonSchema,
   connectionsSchema,
   instanceConfigSchema,
+  providerModelsSchema,
   spendViewSchema,
 } from "./schemas";
-import type { ConnectionsReadout, InstanceConfigReadout } from "./types";
+import type {
+  ConnectionsReadout,
+  InstanceConfigReadout,
+  ProviderModelsPage,
+} from "./types";
 import { CONNECTION_NOTICE_STALE_MS } from "./consts";
 import { decideConnectionsPollMs } from "./utils";
 
@@ -149,5 +157,53 @@ export function prefetchConnectionNotice(
     ...buildConnectionsQueryOptions(),
     staleTime: CONNECTION_NOTICE_STALE_MS,
     retry: false,
+  });
+}
+
+/** Which page of a provider's stored models to read, and for what text. */
+export interface ProviderModelsRequest {
+  readonly text: string;
+  readonly offset: number;
+  readonly limit: number;
+  readonly signal?: AbortSignal;
+}
+
+/** One page of the models the worker stored at its last check of the provider's key; the provider itself is never asked. */
+export function listProviderModels(
+  type: ConnectionType,
+  page: ProviderModelsRequest,
+): Promise<ProviderModelsPage> {
+  const window = {
+    [ProviderModelsQueryKeys.OFFSET]: String(page.offset),
+    [ProviderModelsQueryKeys.LIMIT]: String(page.limit),
+  };
+  const query =
+    page.text === ""
+      ? window
+      : { ...window, [ProviderModelsQueryKeys.TEXT]: page.text };
+  const base = { params: { provider: type }, query };
+  return request(
+    ProductQueryIds.LIST_PROVIDER_MODELS,
+    page.signal === undefined ? base : { ...base, signal: page.signal },
+    providerModelsSchema,
+  );
+}
+
+function readModelListState(type: ConnectionType): Promise<ProviderModelsPage> {
+  const limit = ProviderModelsBounds.LIMIT_MIN;
+  return listProviderModels(type, { text: "", offset: 0, limit });
+}
+
+/**
+ * Whether a provider has a stored list, and when it was last read: one row
+ * is enough to tell. After a Refresh the caller polls it until the time
+ * moves, then reads the list again; its key sits apart from the list's.
+ */
+export function buildModelListStateQueryOptions(type: ConnectionType) {
+  return queryOptions({
+    queryKey: ["instance-settings", "model-list-state", type],
+    queryFn: () => readModelListState(type),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 }

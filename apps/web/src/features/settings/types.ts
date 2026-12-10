@@ -11,6 +11,7 @@ import type {
   ConnectionType,
   InstanceConfigKey,
   KeyLocation,
+  Provider,
   ValueOf,
 } from "types";
 
@@ -85,9 +86,35 @@ export interface InstanceConfigEntry {
 }
 
 export interface InstanceConfigReadout {
-  /** The Instance settings revision the read is at; a save of the daily cap or the draft wait sends it back. */
+  /** The Instance settings revision the read is at; a single-value save sends it back. */
   readonly revision: string;
+  /** The generator providers this Instance runs, in picker order; one this bundle predates reads `unknown`. */
+  readonly generatorProviders: readonly (Provider | UnknownValue)[];
   readonly keys: readonly InstanceConfigEntry[];
+}
+
+/** One stored model of a provider, as the Model field shows it. */
+export interface ProviderModelEntry {
+  readonly id: string;
+  readonly displayName?: string;
+  /** It sits in the provider's current line, which the list opens on. */
+  readonly isLead: boolean;
+}
+
+/** One page of a provider's stored models. */
+export interface ProviderModelsPage {
+  /** When the stored list was last read from the provider; null while it never was. */
+  readonly refreshedAt: string | null;
+  /** The instance holds a list for the provider at all. */
+  readonly hasList: boolean;
+  readonly items: readonly ProviderModelEntry[];
+  /** The next page's offset; null on the last one. */
+  readonly nextOffset: number | null;
+}
+
+/** What a saved generator choice answers that the form reads: the revision now stored. */
+export interface GeneratorSavedReceipt {
+  readonly revision: string;
 }
 
 /** One entry leaving an `allowed` list, and the revision of the reading it was removed from. */

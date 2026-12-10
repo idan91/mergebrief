@@ -128,6 +128,7 @@ describe("listLeftovers", () => {
           leftover: "allowed.accounts",
         },
       ],
+      generatorProviders: [],
     } as const;
 
     expect(listLeftovers(readout)).toEqual([
@@ -141,6 +142,7 @@ describe("listLeftovers", () => {
     const readout = {
       revision: "7",
       keys: [{ key: "operators", livesIn: "file" }],
+      generatorProviders: [],
     } as const;
 
     expect(listLeftovers(readout)).toEqual([]);
@@ -153,6 +155,7 @@ describe("isPassphraseOn", () => {
     return {
       revision: "7",
       keys: [{ key: "settings-passphrase", livesIn: "environment", value }],
+      generatorProviders: [],
     } as InstanceConfigReadout;
   }
 
@@ -173,11 +176,12 @@ describe("isPassphraseOn", () => {
           value: { type: UnknownValues.UNKNOWN },
         },
       ],
+      generatorProviders: [],
     } as InstanceConfigReadout;
 
     expect(isPassphraseOn(undefined)).toBe(false);
     expect(
-      isPassphraseOn(indexConfigEntries({ revision: "7", keys: [] })),
+      isPassphraseOn(indexConfigEntries({ revision: "7", keys: [], generatorProviders: [] })),
     ).toBe(false);
     expect(isPassphraseOn(indexConfigEntries(withheld))).toBe(false);
     expect(isPassphraseOn(indexConfigEntries(readPassphrase("on")))).toBe(

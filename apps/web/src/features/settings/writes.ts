@@ -1,9 +1,9 @@
 // The saves the Instance tab sends. Each throws its `ApiError`; the caller
 // sends one at a time. A settings save names the revision of the reading it
 // saved from; a Connection write names none, and the newest wins. A save
-// that loosens the guard (an add, a raised or lifted daily cap, every
-// Connection write) carries the host passphrase where one is set: in its
-// header, never the address or the body.
+// that loosens the guard (an add, a raised or lifted daily cap, a changed
+// generator provider or model, every Connection write) carries the host
+// passphrase where one is set: in its header, never the address or the body.
 import {
   AllowedListQueryKeys,
   encodeSettingsPassphrase,
@@ -19,6 +19,7 @@ import {
   type ProductActionId,
   type SetDailyCapBody,
   type SetDraftDebounceBody,
+  type SetGeneratorBody,
 } from "contract";
 
 import { request } from "../../data/request";
@@ -32,11 +33,13 @@ import {
   connectionsSchema,
   dailyCapSavedSchema,
   draftDebounceSavedSchema,
+  generatorSavedSchema,
 } from "./schemas";
 import type {
   AllowedEntryRemoval,
   ConnectionEntry,
   ConnectionsReadout,
+  GeneratorSavedReceipt,
 } from "./types";
 
 function withPassphrase<Id extends ProductActionId>(
@@ -117,6 +120,27 @@ export function setDraftDebounce(
     { params: {}, body },
     draftDebounceSavedSchema,
   );
+}
+
+/** Saves the provider, its model and its effort together; a changed provider or model loosens the guard. */
+export function setGenerator(
+  body: SetGeneratorBody,
+  passphrase?: string,
+): Promise<GeneratorSavedReceipt> {
+  return request(
+    ProductActionIds.SET_GENERATOR,
+    withPassphrase({ params: {}, body }, passphrase),
+    generatorSavedSchema,
+  );
+}
+
+/** Queues the worker's check of the provider's key in use, which stores its model list again; answers before the list moves. */
+export async function refreshProviderModels(
+  type: ConnectionType,
+): Promise<void> {
+  await request(ProductActionIds.REFRESH_PROVIDER_MODELS, {
+    params: { provider: type },
+  });
 }
 
 /** Seals the key as the type's row waiting for its check; the answer is that row, never the key. */

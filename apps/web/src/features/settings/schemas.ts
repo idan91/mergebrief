@@ -6,6 +6,7 @@ import {
   DailyCaps,
   InstanceConfigKeys,
   KeyLocations,
+  Providers,
 } from "types";
 
 import { buildOpenEnumSchema } from "@web/utils/open-enum";
@@ -68,6 +69,7 @@ const configValueSchema = z.preprocess(
 export const instanceConfigSchema = z
   .object({
     revision: z.string(),
+    generatorProviders: z.array(buildOpenEnumSchema(Providers)).readonly(),
     keys: z
       .array(
         z
@@ -162,4 +164,27 @@ export const connectionSchema = z
 
 export const connectionsSchema = z
   .object({ connections: z.array(connectionSchema).readonly() })
+  .readonly();
+
+/** A save of the generator form; the page reads only the revision now stored. */
+export const generatorSavedSchema = z
+  .object({ revision: z.string() })
+  .readonly();
+
+const providerModelSchema = z
+  .object({
+    id: z.string(),
+    displayName: z.string().exactOptional(),
+    isLead: z.boolean(),
+  })
+  .readonly();
+
+/** One page of a provider's stored models: what the Model field shows of it. */
+export const providerModelsSchema = z
+  .object({
+    refreshedAt: z.string().nullable(),
+    hasList: z.boolean(),
+    items: z.array(providerModelSchema).readonly(),
+    nextOffset: z.number().nullable(),
+  })
   .readonly();
