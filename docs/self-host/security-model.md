@@ -18,6 +18,7 @@ The defaults suit one person on a loopback-only machine. Before you point a doma
 10. **Back up `.env` with the database.** It holds the session key that seals every stored GitHub token ([backup-restore.md](./backup-restore.md#what-to-back-up)).
 11. **Stop tunnels** when you are not testing. A tunnel puts the instance on the internet ([compose.md](./compose.md#4-a-tunnel-is-production-exposure)).
 12. **Optionally, put sign-in behind your identity provider** ([below](#put-it-behind-an-identity-aware-proxy)).
+13. **Optionally, require a host passphrase** before an Operator session can let anyone new in ([below](#require-a-host-passphrase-for-loosening-changes)).
 
 **Check** from the host, with your own domain:
 
@@ -93,6 +94,44 @@ Sign-in runs through your own GitHub App ([github-app.md](./github-app.md#review
 
 Signed out, a visitor sees one sign-in page. Without a session every `/api` route answers 401, apart from the webhook, the sign-in redirect and its callback, and sign-out. `/healthz` and `/readyz` answer without a session and carry no data ([observability.md](./observability.md#health-checks)).
 
+## Require a host passphrase for loosening changes
+
+An Operator's browser session can add a person or an account who may sign in. Whoever steals that session while its GitHub sign-in is under 15 minutes old can add themselves a way back in. `SETTINGS_PASSPHRASE` puts a second secret in front of those saves. It lives in the host's `.env`, never in a browser, and it is off by default: the install steps do not generate one.
+
+1. Generate a value on the host:
+
+   ```sh
+   openssl rand -base64 24
+   ```
+
+2. Add it to the `.env` beside `docker-compose.yml` as `SETTINGS_PASSPHRASE=<the value>`.
+3. Run `docker compose up -d`, which recreates the api with the new environment ([Apply a change](./configuration.md#apply-a-change)).
+4. Hand the passphrase to each Operator outside MergeBrief.
+
+**Check:** on **Settings**, **Instance**, **Access**, the **Host passphrase** row reads **On**. Add a person: the page asks for the passphrase before it saves.
+
+With the passphrase set:
+
+- **A loosening save needs three things,** checked in this order: the Operator's browser session, a GitHub sign-in from the last 15 minutes, and the passphrase. Today the loosening saves are adding a person and adding an account. A request on an older sign-in is refused before the passphrase is read, so it never counts as a try.
+- **A tightening save never asks for it.** Removing a person or an account needs only the session and the recent sign-in.
+- **Five wrong tries within 15 minutes lock every save that needs the passphrase for 15 minutes,** for every Operator. The count lives in the database, so every api replica shares it and a restart does not clear it. A correct passphrase clears the count. Removals stay open while the lock holds.
+- **Every refused try is in the audit log** as a denied row whose reason is `settings-passphrase-required`, `settings-passphrase-wrong` or `settings-passphrase-locked` ([Query the audit log](./data-and-scaling.md#query-the-audit-log)). A save that carried the right passphrase is recorded as the save itself. No row holds anything of the passphrase.
+- **It is not a setting.** The Settings page shows whether it is on and cannot change it, so a session cannot turn it off. To change or remove it, edit `.env` and run `docker compose up -d`.
+
+What a stolen Operator session can do, with a GitHub sign-in from the last 15 minutes:
+
+| | No passphrase set | Passphrase set |
+| --- | --- | --- |
+| Add a person or an account who may sign in | Yes | No, not without the passphrase |
+| Remove a person or an account | Yes | Yes |
+| Read what the Operator can read | Yes | Yes |
+| Stop Operators adding anyone, 15 minutes at a time, by guessing wrong five times | Does not apply | Yes |
+| Stop Operators removing anyone | No | No |
+
+A session whose sign-in is older than 15 minutes saves nothing either way. It needs the Operator's GitHub account to sign in again.
+
+The lock allows five guesses every 15 minutes, about 480 a day, so use a generated value and not a word. The browser sends the passphrase over your TLS in a request header, only with the save it belongs to, and keeps it out of storage, cookies and the address. The api holds a SHA-256 digest of the configured value, compares in constant time, and redacts the header from its logs. Anyone who can read `.env` on the host has the passphrase, as they have every other credential.
+
 ## If an account or token leaks
 
 Do all three steps. Each one closes a different door.
@@ -133,7 +172,7 @@ A reviewer's own GitHub access decides every read. [How MergeBrief works](../arc
 
 - **Is** a GitHub user whose numeric id is in the instance config's `operators` list ([Who can sign in](#who-can-sign-in)).
 - **Reads** everything their reviewer access gives them, plus instance-wide state no repository scopes: today's started runs against the daily cap, on the Instance tab of Settings or with `mergebrief spend`, and every key of the instance config with where it is set, on the same tab. A credential shows the name of the environment variable that holds it, never its value. An address shows its origin and path only, so keep a secret out of an address's path.
-- **Writes** nothing beyond their reviewer access. The role grants no repository reach.
+- **Writes** the two sign-in lists on the Instance tab: the accounts whose installations count and the people who may sign in. Each save needs their browser session and a GitHub sign-in from the last 15 minutes, and an API token cannot save. On an instance that sets `SETTINGS_PASSPHRASE`, adding to either list needs the host passphrase too ([Require a host passphrase for loosening changes](#require-a-host-passphrase-for-loosening-changes)). The role grants no repository reach.
 
 Owning the URL fallback token does not make anyone an operator; only the `operators` list does. Every signed-in user sees the version notice.
 

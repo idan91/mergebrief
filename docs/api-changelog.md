@@ -17,6 +17,12 @@ deprecation note here, removal only at a major.
 
 ## dev (2026-12-10)
 
+- **Added** the host passphrase for loosening Instance settings saves, on when the API's environment sets `SETTINGS_PASSPHRASE`. Today the loosening saves are `POST /api/instance-settings/allowed/users` and `POST .../accounts`; a removal never needs it. The request carries it in the `MergeBrief-Settings-Passphrase` header, as base64url without padding of its UTF-8, never in the address or the body. The server checks the browser session, the Operator and the sign-in age first, and reads the header only after they pass.
+  - `403 settings-passphrase-required`: the save needs the passphrase and the header is missing, empty, longer than 1024 characters or not base64url of UTF-8. It does not count as a try.
+  - `403 settings-passphrase-wrong`: the passphrase is wrong. It counts as a try.
+  - `429 settings-passphrase-locked`: five wrong tries within 15 minutes lock every save that needs the passphrase, instance-wide, for 15 minutes. The response carries `Retry-After` in seconds. Removals and the lookups stay open.
+- **Added** `environment` to `livesIn` on `GET /api/instance-config`: the server's environment alone sets the key, and no page can change it. Today only `settings-passphrase` answers it. Treat a location you do not know as unlabelled.
+- **Added** the `settings-passphrase` key to `GET /api/instance-config`: `{ type: "scalar", scalar: true }` when the host passphrase is set and `false` when it is not, with `livesIn: "environment"`. The value itself is never sent.
 - **Added** `signedInAt` on `GET /api/auth/session`: when this browser session signed in with GitHub, ISO 8601.
 - **Added** `viewer.id` on `GET /api/auth/session` and the Inbox: the viewer's GitHub user id, a decimal string.
 - **Added** `window=separate` on `GET /api/auth/github`: the callback lands on `/sign-in/end?outcome=<outcome>` instead of an app page, for every outcome. The mark lives ten minutes, like the state, and a sign-in started later without the parameter replaces it. `outcome` is `signed-in`, `cancelled`, or the failure code the same-tab sign-in carries home in `error` (`sign-in-failed`, `github-unavailable`, `account-not-allowed`); treat a value you do not know as a sign-in that did not finish.
