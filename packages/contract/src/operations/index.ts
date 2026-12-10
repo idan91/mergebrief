@@ -100,6 +100,12 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/instance-settings/connections",
   },
+  [ProductQueryIds.LIST_PROVIDER_MODELS]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/instance-settings/models/:provider",
+  },
   [ProductQueryIds.READ_BRIEF]: {
     kind: OperationKinds.QUERY,
     classification: AccessLevels.READ,
@@ -447,6 +453,12 @@ export const ProductOperations = {
     classification: AccessLevels.PRIVATE_WRITE,
     method: HttpMethods.DELETE,
     path: "/api/instance-settings/connections/:type",
+  },
+  [ProductActionIds.REFRESH_PROVIDER_MODELS]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.POST,
+    path: "/api/instance-settings/models/:provider/refresh",
   },
 } as const satisfies ProductOperationTable;
 

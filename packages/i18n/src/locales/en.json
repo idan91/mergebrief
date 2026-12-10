@@ -162,6 +162,8 @@
     "settings-passphrase-locked": "too many wrong host passphrases, saves that need it are locked for 15 minutes",
     "connection-secret-invalid": "a key is 16 to 512 characters with no spaces",
     "settings-key-unavailable": "this server has no settings key, so it cannot store a key",
+    "provider-not-connected": "this provider has no key in use, so its models cannot be refreshed",
+    "model-refresh-too-soon": "this provider was checked under a minute ago, try again shortly",
     "github-unavailable": "github is unavailable or rate limited",
     "artifact-unreadable": "artifact unreadable",
     "internal-error": "internal error"
@@ -424,6 +426,8 @@
       "settings-passphrase-locked": "Too many wrong passphrases. Saves that need the passphrase are locked for 15 minutes.",
       "connection-secret-invalid": "A key is 16 to 512 characters with no spaces. Paste the key again.",
       "settings-key-unavailable": "This server has no settings key, so it can't store a key. Set the settings key on the server, restart it, then save again.",
+      "provider-not-connected": "This provider has no key in use, so its models can't be refreshed. Save a key first.",
+      "model-refresh-too-soon": "This provider was checked less than a minute ago. Try again in a minute.",
       "github-unavailable": "GitHub could not be reached or is limiting requests right now. Try again in a moment.",
       "artifact-unreadable": "This brief's files on disk could not be read. Check the server logs.",
       "internal-error": "The MergeBrief server is unreachable. Try again shortly.",

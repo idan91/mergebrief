@@ -117,6 +117,12 @@ export {
   type SaveConnectionBody,
 } from "./connections";
 export {
+  ProviderModelsBounds,
+  ProviderModelsQueryKeys,
+  type ProviderModelView,
+  type ProviderModelsView,
+} from "./provider-models";
+export {
   decideDailyCapEffect,
   type DailyCapSavedResponse,
   type DraftDebounceSavedResponse,

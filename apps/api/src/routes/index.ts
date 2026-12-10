@@ -42,6 +42,7 @@ import type { AppInstallationAccountsReader } from "./allowed-lists/types";
 import { capabilitiesRoute } from "./capabilities";
 import { connectionsRoute } from "./connections";
 import { instanceConfigRoute } from "./instance-config";
+import { providerModelsRoute } from "./provider-models";
 import { spendRoute } from "./spend";
 import { createInstallationResolver } from "./installation-resolver";
 import { reposRoutes } from "./repos";
@@ -162,6 +163,7 @@ export function apiRoutes(appDeps: AppDeps): ProductRouter<ApiRoutesEnv> {
   app.route("/instance-config", instanceConfigRoute(deps));
   app.route("/instance-settings/allowed", allowedListsRoute(deps));
   app.route("/instance-settings/connections", connectionsRoute(deps));
+  app.route("/instance-settings/models", providerModelsRoute(deps));
   app.route("/instance-settings", settingValuesRoute(deps));
   app.route("/repos", reposRoutes(deps, resolver, instanceAccess));
   // Session-gated only: the pasted URL's repo is outside the installation

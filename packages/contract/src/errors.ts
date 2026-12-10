@@ -57,6 +57,8 @@ export const ApiErrorCodes = {
   SETTINGS_PASSPHRASE_LOCKED: "settings-passphrase-locked",
   CONNECTION_SECRET_INVALID: "connection-secret-invalid",
   SETTINGS_KEY_UNAVAILABLE: "settings-key-unavailable",
+  PROVIDER_NOT_CONNECTED: "provider-not-connected",
+  MODEL_REFRESH_TOO_SOON: "model-refresh-too-soon",
   GITHUB_UNAVAILABLE: "github-unavailable",
   ARTIFACT_UNREADABLE: "artifact-unreadable",
   INTERNAL_ERROR: "internal-error",
@@ -150,6 +152,8 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED]: HttpStatuses.TOO_MANY_REQUESTS,
   [ApiErrorCodes.CONNECTION_SECRET_INVALID]: HttpStatuses.BAD_REQUEST,
   [ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE]: HttpStatuses.INTERNAL_SERVER_ERROR,
+  [ApiErrorCodes.PROVIDER_NOT_CONNECTED]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.MODEL_REFRESH_TOO_SOON]: HttpStatuses.TOO_MANY_REQUESTS,
   [ApiErrorCodes.GITHUB_UNAVAILABLE]: HttpStatuses.BAD_GATEWAY,
   [ApiErrorCodes.ARTIFACT_UNREADABLE]: HttpStatuses.INTERNAL_SERVER_ERROR,
   [ApiErrorCodes.INTERNAL_ERROR]: HttpStatuses.INTERNAL_SERVER_ERROR,
@@ -240,6 +244,10 @@ export const ApiErrorEnglishByCode = {
     "a key is 16 to 512 characters with no spaces",
   [ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE]:
     "this server has no settings key, so it cannot store a key",
+  [ApiErrorCodes.PROVIDER_NOT_CONNECTED]:
+    "this provider has no key in use, so its models cannot be refreshed",
+  [ApiErrorCodes.MODEL_REFRESH_TOO_SOON]:
+    "this provider was checked under a minute ago, try again shortly",
   [ApiErrorCodes.GITHUB_UNAVAILABLE]: "github is unavailable or rate limited",
   [ApiErrorCodes.ARTIFACT_UNREADABLE]: "artifact unreadable",
   [ApiErrorCodes.INTERNAL_ERROR]: "internal error",
