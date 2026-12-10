@@ -3,10 +3,45 @@ import {
   ModelLifecycles,
   type ConnectionType,
 } from "types/connections";
-import { OPENROUTER_LEAD_COUNT } from "../consts";
+import {
+  OPENROUTER_LEAD_COUNT,
+  STORED_MODEL_TEXT_MAX_LENGTH,
+  STORED_MODELS_MAX,
+} from "../consts";
 import type { ProviderModel, StoredProviderModel } from "../types";
 
 type MarkLead = (model: ProviderModel, place: number) => boolean;
+
+const CONTROL_CHARACTER = /\p{Cc}/u;
+
+/**
+ * Whether the store can hold a provider's text as it is: some of it, no
+ * more than the store keeps, and no control character. Postgres refuses a
+ * NUL, and one refused row would fail the whole list's write.
+ */
+function isStorableText(text: string): boolean {
+  const hasStorableLength =
+    text.length > 0 && text.length <= STORED_MODEL_TEXT_MAX_LENGTH;
+  return hasStorableLength && !CONTROL_CHARACTER.test(text);
+}
+
+function keepStorableText(text: string | undefined): string | undefined {
+  return text !== undefined && isStorableText(text) ? text : undefined;
+}
+
+/**
+ * The listed models the store can hold: one whose id it cannot is left
+ * out, and a name or line it cannot is left off its model.
+ */
+function keepStorable(models: readonly ProviderModel[]): ProviderModel[] {
+  return models
+    .filter((model) => isStorableText(model.id))
+    .map((model) => ({
+      ...model,
+      displayName: keepStorableText(model.displayName),
+      line: keepStorableText(model.line),
+    }));
+}
 
 /** The listed models with each id once, at its first place: the store keys a model by its id. */
 function dropRepeatedIds(models: readonly ProviderModel[]): ProviderModel[] {
@@ -22,7 +57,8 @@ function toStoredModels(
   models: readonly ProviderModel[],
   markLead: MarkLead,
 ): StoredProviderModel[] {
-  return dropRepeatedIds(models).map((model, rank) => ({
+  const kept = dropRepeatedIds(models).slice(0, STORED_MODELS_MAX);
+  return kept.map((model, rank) => ({
     id: model.id,
     displayName: model.displayName,
     releasedAt: model.releasedAt,
@@ -96,11 +132,13 @@ const ARRANGE_BY_TYPE: Readonly<
 /**
  * The rows to store for a provider's list: which models an Operator may
  * pick, in what order, and which lead. A provider that says whether a model
- * answers a schema (Anthropic, OpenRouter) keeps only those that do.
+ * answers a schema (Anthropic, OpenRouter) keeps only those that do. The
+ * text is a provider's, or a gateway's standing in for one, so only what
+ * the store can hold goes in, and no more than `STORED_MODELS_MAX` models.
  */
 export function arrangeStoredModels(
   type: ConnectionType,
   models: readonly ProviderModel[],
 ): StoredProviderModel[] {
-  return ARRANGE_BY_TYPE[type](models);
+  return ARRANGE_BY_TYPE[type](keepStorable(models));
 }

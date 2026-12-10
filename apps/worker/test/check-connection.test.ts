@@ -14,6 +14,7 @@ import {
   type ConnectionSummary,
   type KeyProvider,
   type ProviderModelListing,
+  type ProviderModelStore,
 } from "persistence";
 import { seedConnection, type SeedConnectionInput } from "persistence/testing";
 import {
@@ -124,6 +125,7 @@ function stubProvider(answer: Provider["answer"]): Provider {
 
 interface CheckInputs {
   readonly file?: GeneratorConfig;
+  readonly models?: Pick<ProviderModelStore, "replace">;
   readonly keyProvider?: KeyProvider;
   readonly env?: Record<string, string>;
 }
@@ -154,7 +156,7 @@ async function openCheck(
   );
   const task = createCheckConnectionTask({
     store: createConnectionStore(shared.handle),
-    models: createProviderModelStore(shared.handle),
+    models: inputs.models ?? createProviderModelStore(shared.handle),
     keyProvider: inputs.keyProvider ?? KEYS,
     fileGenerator: file,
     settings: createInstanceSettingsReader(
@@ -709,6 +711,19 @@ describe("the model list a check reads", () => {
       DEFAULT_MODEL,
       "claude-opus-older",
     ]);
+  });
+
+  it("settles the key before a failed store of the list is tried again", async () => {
+    const saved = await seed();
+    const check = await openCheck(describes(), {
+      models: { replace: () => Promise.reject(new Error("the store is down")) },
+    });
+
+    await expect(check.run(saved.id)).rejects.toThrow("the store is down");
+
+    expect((await findConnection(saved.id)).state).toBe(
+      ConnectionStates.ACTIVE,
+    );
   });
 
   it("replaces the list stored before it", async () => {

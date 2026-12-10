@@ -1,6 +1,10 @@
 import { ConnectionTypes, ModelLifecycles } from "types/connections";
 import { describe, expect, it } from "vitest";
-import { OPENROUTER_LEAD_COUNT } from "../src/model-list/consts";
+import {
+  OPENROUTER_LEAD_COUNT,
+  STORED_MODEL_TEXT_MAX_LENGTH,
+  STORED_MODELS_MAX,
+} from "../src/model-list/consts";
 import { arrangeStoredModels } from "../src/model-list/logic/stored-models";
 import type { ProviderModel } from "../src/model-list/types";
 
@@ -138,5 +142,49 @@ describe("a provider that lists one id twice", () => {
     ]);
 
     expect(stored.map((model) => model.id)).toEqual(["a/one", "b/two"]);
+  });
+});
+
+describe("a provider's text the store cannot hold", () => {
+  const TOO_LONG = "m".repeat(STORED_MODEL_TEXT_MAX_LENGTH + 1);
+
+  it.each([
+    ["an empty id", ""],
+    ["an id with a NUL in it", "gpt-\u0000-a"],
+    ["an id with a line break in it", "gpt-a\nb"],
+    ["an id over the length the store keeps", TOO_LONG],
+  ])("leaves out a model with %s", (_case, id) => {
+    const stored = arrangeStoredModels(ConnectionTypes.OPENAI, [
+      { id },
+      { id: "gpt-kept" },
+    ]);
+
+    expect(stored.map((model) => model.id)).toEqual(["gpt-kept"]);
+  });
+
+  it.each([
+    ["a control character", "Claude\u0000Opus"],
+    ["more characters than the store keeps", TOO_LONG],
+  ])("keeps the model and leaves out a name or line with %s", (_case, text) => {
+    const [stored] = arrangeStoredModels(ConnectionTypes.ANTHROPIC, [
+      claude("claude-kept", text, { displayName: text }),
+    ]);
+
+    expect(stored).toMatchObject({ id: "claude-kept", isLead: false });
+    expect(stored?.displayName).toBeUndefined();
+    expect(stored?.line).toBeUndefined();
+  });
+
+  it("stores no more models than the most one provider may list", () => {
+    const listed = Array.from(
+      { length: STORED_MODELS_MAX + 1 },
+      (_, place) => ({
+        id: `gpt-${String(place)}`,
+      }),
+    );
+
+    const stored = arrangeStoredModels(ConnectionTypes.OPENAI, listed);
+
+    expect(stored).toHaveLength(STORED_MODELS_MAX);
   });
 });

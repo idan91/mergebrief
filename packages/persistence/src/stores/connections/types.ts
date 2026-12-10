@@ -116,7 +116,7 @@ export interface ConnectionStore {
    * error first. Answers the new state, or `undefined` for a row left alone.
    */
   reject(id: ConnectionId, error: string): Promise<ConnectionState | undefined>;
-  /** Queue the type's live row's check again: nothing for a type with no live row, or one checked under `CONNECTION_RECHECK_MIN_INTERVAL_MS` before `now`. */
+  /** Queue the type's live row's check again: nothing for a type with no live row, one checked under `CONNECTION_RECHECK_MIN_INTERVAL_MS` before `now`, or one whose earlier request still waits, runs or retries. */
   requestRecheck(type: ConnectionType, now: Date): Promise<RecheckRequest>;
   /** Retire the type's live row, kept sealed for the output secret guard, and delete its pending and rejected rows. */
   remove(type: ConnectionType): Promise<ConnectionRemoval>;

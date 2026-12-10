@@ -1,4 +1,5 @@
 import {
+  LATEST_KNOWN_TIME_MS,
   MODEL_LIST_MAX_PAGES,
   MS_PER_SECOND,
   NOT_FOUND_STATUS,
@@ -68,6 +69,7 @@ export function readIsoTime(raw: unknown): string | undefined {
     return undefined;
   }
   const time = isSeconds ? raw * MS_PER_SECOND : Date.parse(raw);
-  const isKnown = Number.isFinite(time) && time > 0;
+  const isKnown =
+    Number.isFinite(time) && time > 0 && time <= LATEST_KNOWN_TIME_MS;
   return isKnown ? new Date(time).toISOString() : undefined;
 }

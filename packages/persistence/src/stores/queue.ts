@@ -183,9 +183,11 @@ export function getConnectionRecheckJobKey(type: ConnectionType): string {
 }
 
 /**
- * The check of a type's live row again, as an Operator's Refresh asks. A
- * request while one waits keeps that job's time, so asking again never
- * pulls a retry's backoff forward.
+ * The check of a type's live row again, as an Operator's Refresh asks. The
+ * key alone holds no limit: graphile adds a second job beside a locked one
+ * and resets the attempts and due time of one that failed before. The
+ * caller reads `readQueueJob` first and adds nothing while a job is under
+ * way, so this only ever replaces a job that spent its attempts.
  */
 export async function addConnectionRecheckJob(
   executor: QueueExecutor,

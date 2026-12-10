@@ -658,6 +658,28 @@ describe("a 200 that is no model list", () => {
   });
 });
 
+describe("a release time no calendar holds", () => {
+  it("is left out and the list still answers", async () => {
+    // Milliseconds sent where seconds belong: a year far past 9999.
+    const capturing = stubCapturingFetch(() =>
+      json({
+        object: "list",
+        data: [
+          { id: "gpt-a", object: "model", created: 1e13, owned_by: "x" },
+          { id: "gpt-b", object: "model", created: 1e300, owned_by: "x" },
+        ],
+      }),
+    );
+
+    const listed = await list(ConnectionTypes.OPENAI, capturing);
+
+    expect(listed).toEqual({
+      ok: true,
+      value: { models: [{ id: "gpt-a" }, { id: "gpt-b" }] },
+    });
+  });
+});
+
 describe("a provider that never answers", () => {
   // Resolves nothing: it rejects only when the SDK's own timer aborts the call.
   const hang: typeof globalThis.fetch = (_input, init) =>

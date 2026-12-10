@@ -13,7 +13,12 @@ import type { CryptoError } from "../../auth/crypto";
 import { type AppDatabase, type AppDrizzle, internal } from "../../db/handle";
 import { connection } from "../../schema/connection";
 import { isConnectionId, type ConnectionId } from "../../types";
-import { addConnectionCheckJob, addConnectionRecheckJob } from "../queue";
+import {
+  addConnectionCheckJob,
+  addConnectionRecheckJob,
+  getConnectionRecheckJobKey,
+  readQueueJob,
+} from "../queue";
 import { traceStore } from "../trace-store";
 import {
   CONNECTION_CHECK_ERROR_MAX_LENGTH,
@@ -527,6 +532,21 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
         if (waitMs > 0) {
           const retryAfterSeconds = Math.ceil(waitMs / MS_PER_SECOND);
           return { outcome: RecheckOutcomes.TOO_SOON, retryAfterSeconds };
+        }
+
+        // `last_check_at` moves only when a check ends with a verdict, and
+        // graphile runs a keyed job again at once when one is locked or has
+        // failed before. So a check that waits, runs or sits in a retry's
+        // backoff refuses the request itself.
+        const queued = await readQueueJob(tx, getConnectionRecheckJobKey(type));
+        const isUnderWay =
+          queued !== undefined && (queued.locked || queued.hasAttemptsLeft);
+        if (isUnderWay) {
+          return {
+            outcome: RecheckOutcomes.TOO_SOON,
+            retryAfterSeconds:
+              CONNECTION_RECHECK_MIN_INTERVAL_MS / MS_PER_SECOND,
+          };
         }
 
         await addConnectionRecheckJob(tx, live.id, type);

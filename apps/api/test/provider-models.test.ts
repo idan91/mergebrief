@@ -496,14 +496,16 @@ describe("a provider's stored models", () => {
       expect(await readCheckJobs()).toHaveLength(1);
     });
 
-    it("keeps one check waiting when it is pressed twice", async () => {
+    it("refuses a second press while the first one's check waits", async () => {
       await seedKey();
       const cookie = await signInOperator();
 
       await refresh(buildApp(), cookie);
       const second = await refresh(buildApp(), cookie);
 
-      expect(second.status).toBe(202);
+      expect(second.status).toBe(429);
+      expect(second.headers.get("retry-after")).toBe("60");
+      expect(await readCode(second)).toBe(ApiErrorCodes.MODEL_REFRESH_TOO_SOON);
       expect(await readCheckJobs()).toHaveLength(1);
     });
 
