@@ -17,6 +17,7 @@ export const ApiErrorCodes = {
   NO_REPO_WRITE_ACCESS: "no-repo-write-access",
   REPO_ADMIN_ONLY: "repo-admin-only",
   OPERATOR_ONLY: "operator-only",
+  SIGN_IN_TOO_OLD: "sign-in-too-old",
   ATTACHMENTS_DISABLED: "attachments-disabled",
   ATTACHMENTS_ADMIN_ONLY: "attachments-admin-only",
   NOT_FOUND: "not-found",
@@ -46,6 +47,8 @@ export const ApiErrorCodes = {
   PR_REWRITTEN_SINCE_READ: "pr-rewritten-since-read",
   GENERATION_RUNNING: "generation-running",
   GENERATION_NOT_REGENERABLE: "generation-not-regenerable",
+  SETTING_CHANGED_SINCE_READ: "setting-changed-since-read",
+  SETTING_ENTRY_EXISTS: "setting-entry-exists",
   GITHUB_UNAVAILABLE: "github-unavailable",
   ARTIFACT_UNREADABLE: "artifact-unreadable",
   INTERNAL_ERROR: "internal-error",
@@ -99,6 +102,7 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.NO_REPO_WRITE_ACCESS]: HttpStatuses.FORBIDDEN,
   [ApiErrorCodes.REPO_ADMIN_ONLY]: HttpStatuses.FORBIDDEN,
   [ApiErrorCodes.OPERATOR_ONLY]: HttpStatuses.FORBIDDEN,
+  [ApiErrorCodes.SIGN_IN_TOO_OLD]: HttpStatuses.FORBIDDEN,
   [ApiErrorCodes.ATTACHMENTS_DISABLED]: HttpStatuses.FORBIDDEN,
   [ApiErrorCodes.ATTACHMENTS_ADMIN_ONLY]: HttpStatuses.FORBIDDEN,
   [ApiErrorCodes.NOT_FOUND]: HttpStatuses.NOT_FOUND,
@@ -128,6 +132,8 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.PR_REWRITTEN_SINCE_READ]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.GENERATION_RUNNING]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.GENERATION_NOT_REGENERABLE]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.SETTING_CHANGED_SINCE_READ]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.SETTING_ENTRY_EXISTS]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.GITHUB_UNAVAILABLE]: HttpStatuses.BAD_GATEWAY,
   [ApiErrorCodes.ARTIFACT_UNREADABLE]: HttpStatuses.INTERNAL_SERVER_ERROR,
   [ApiErrorCodes.INTERNAL_ERROR]: HttpStatuses.INTERNAL_SERVER_ERROR,
@@ -153,6 +159,8 @@ export const ApiErrorEnglishByCode = {
     "only a repository admin can delete a pull request's briefs",
   [ApiErrorCodes.OPERATOR_ONLY]:
     "only an operator of this instance can read this",
+  [ApiErrorCodes.SIGN_IN_TOO_OLD]:
+    "saving a setting needs a sign-in from the last 15 minutes",
   [ApiErrorCodes.ATTACHMENTS_DISABLED]:
     "attachments are disabled for this repository",
   [ApiErrorCodes.ATTACHMENTS_ADMIN_ONLY]:
@@ -201,6 +209,9 @@ export const ApiErrorEnglishByCode = {
     "a brief is already generating for this push",
   [ApiErrorCodes.GENERATION_NOT_REGENERABLE]:
     "this push's brief cannot be regenerated",
+  [ApiErrorCodes.SETTING_CHANGED_SINCE_READ]:
+    "setting changed since it was read",
+  [ApiErrorCodes.SETTING_ENTRY_EXISTS]: "this entry is already in the list",
   [ApiErrorCodes.GITHUB_UNAVAILABLE]: "github is unavailable or rate limited",
   [ApiErrorCodes.ARTIFACT_UNREADABLE]: "artifact unreadable",
   [ApiErrorCodes.INTERNAL_ERROR]: "internal error",
