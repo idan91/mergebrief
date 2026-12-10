@@ -113,6 +113,12 @@ export {
 export { TicketTrackers, type TicketTracker } from "./trackers";
 export { SettingsPassphraseLimits } from "./settings-passphrase";
 export {
+  ConnectionStates,
+  ConnectionTypes,
+  type ConnectionState,
+  type ConnectionType,
+} from "./connections";
+export {
   SaveEffects,
   DailyCaps,
   type DailyCap,

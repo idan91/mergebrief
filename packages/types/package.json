@@ -10,6 +10,7 @@
     "./access-levels": "./src/access-levels.ts",
     "./comments": "./src/comments.ts",
     "./comparisons": "./src/comparisons.ts",
+    "./connections": "./src/connections.ts",
     "./conversation": "./src/conversation.ts",
     "./diff-lines": "./src/diff-lines.ts",
     "./dispositions": "./src/dispositions.ts",
