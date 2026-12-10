@@ -2,6 +2,10 @@
 // copy of each moved key out of the config file, the line that names a key
 // the file still sets, and the reader every later use goes through.
 import {
+  listGeneratorSeeds,
+  listUnreadableGeneratorKeys,
+} from "generators/generator-settings";
+import {
   describeLeftoverLine,
   listMovedConfigKeys,
   type LoadedInstanceConfig,
@@ -28,7 +32,7 @@ import {
 export interface OpenedInstanceSettings {
   /** Who besides Operators may use the instance, read from the settings before each use. */
   readonly allowedAccess: AllowedAccessSource;
-  /** The daily cap and the draft wait, read from the settings before each use. */
+  /** The daily cap, the draft wait and the generator's values, read from the settings before each use. */
   readonly settingValues: SettingValuesSource;
 }
 
@@ -68,6 +72,10 @@ export async function openInstanceSettings(
       debounceSeconds: file.policy.draftPolicy.debounceSeconds,
     },
     log,
+    {
+      seeds: listGeneratorSeeds(file.config.generator),
+      listUnreadableKeys: listUnreadableGeneratorKeys,
+    },
   );
   for (const key of listMovedConfigKeys(file.fileKeys)) {
     log.warn(`api composition: ${describeLeftoverLine(key)}`);

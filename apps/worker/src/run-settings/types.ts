@@ -6,9 +6,9 @@ import type {
   Generator,
   GeneratorConfig,
 } from "generators";
+import type { Logger } from "logging";
 import type { InstanceSettingsReader } from "persistence";
 import type { Result } from "types/utils";
-import type { WorkerConfig } from "../config";
 
 /** The generator values of one reading, before the generator is built. */
 export interface RunValues {
@@ -38,31 +38,26 @@ export interface RunSettingsSource {
   current(): RunSettings;
 }
 
-/** The config file's generator values, as boot loaded them. */
-export type RunSettingsFile = Pick<
-  WorkerConfig,
-  | "generator"
-  | "detailConcurrency"
-  | "forceMultiCall"
-  | "revisionNarrative"
-  | "hugeSpanRatio"
->;
-
 /** Builds the guarded generator for one block; a refusal names its issues. */
 export type GeneratorBuilder = (
   config: GeneratorConfig,
 ) => Promise<Result<Generator, ConfigError>>;
 
-/** A block's generator, built before the source existed. */
-export interface PrebuiltGenerator {
-  readonly config: GeneratorConfig;
-  readonly generator: Generator;
-}
-
 export interface RunSettingsSourceOptions {
   readonly reader: InstanceSettingsReader;
-  readonly file: RunSettingsFile;
+  /**
+   * The config file's generator block, read for the keys no Instance setting
+   * holds, such as `command` and `apiKeyEnv`.
+   */
+  readonly fileGenerator: GeneratorConfig;
   readonly buildGenerator: GeneratorBuilder;
-  /** Boot's build of the file's block; a reading of the same block reuses it. */
-  readonly prebuilt?: PrebuiltGenerator;
+  readonly log: Pick<Logger, "error">;
+}
+
+/** One reading's values as composed from its settings. */
+export interface ComposedRunValues {
+  /** Refused when the stored provider's own schema refuses the block. */
+  readonly values: Result<RunValues, ConfigError>;
+  /** Stored generator keys that did not parse and read as not set. */
+  readonly unreadableKeys: readonly string[];
 }

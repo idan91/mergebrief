@@ -59,6 +59,18 @@ export function describeMovedKey(
   return context.fileKeys.has(path) ? { ...moved, leftover: path } : moved;
 }
 
+/**
+ * A key the Instance settings hold whose file line names no leftover: the
+ * file's own schema requires the line, so the page never asks for its removal.
+ */
+export function describeStoredKey(
+  key: InstanceConfigKey,
+  value?: ConfigValueView,
+): InstanceConfigKeyView {
+  const livesIn = KeyLocations.DATABASE;
+  return value === undefined ? { key, livesIn } : { key, livesIn, value };
+}
+
 /** A value only where there is one: an absent key carries no value on the wire. */
 export function toOptional<Value>(
   value: Value | undefined,

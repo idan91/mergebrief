@@ -1,6 +1,6 @@
 // The settings a run generates on: one reading from the real settings store,
-// equal to what the config file handed boot, with the generator built once
-// per generator config.
+// holding what the first boot copied from the config file, with the generator
+// built once per generator block.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,24 +10,26 @@ import {
   type Generator,
   type GeneratorConfig,
 } from "generators";
+import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
+import type { Logger } from "logging";
 import {
   createInstanceSettingsReader,
   createInstanceSettingsStore,
 } from "persistence";
-import { setTestDailyCap } from "persistence/testing";
-import type { Mutable, Result } from "types/utils";
+import { setTestDailyCap, setTestSettingValue } from "persistence/testing";
+import { InstanceConfigKeys } from "types/instance-config";
+import type { Result } from "types/utils";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig, type WorkerConfig } from "../src/config";
+import { seedInstanceSettings } from "../src/first-boot";
 import {
   createRunSettingsSource,
   RunSettingsError,
   type RunSettingsSource,
 } from "../src/run-settings";
-import type {
-  GeneratorBuilder,
-  RunSettingsSourceOptions,
-} from "../src/run-settings/types";
+import type { GeneratorBuilder } from "../src/run-settings/types";
 import { serializeGeneratorConfig } from "../src/run-settings/utils";
+import { captureLogger } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 
 const shared = registerSharedPglite();
@@ -102,21 +104,27 @@ function recordBuilds(): RecordingBuilder {
   };
 }
 
+const silent = captureLogger().logger;
+
+/** The first boot of a worker whose config file holds `contents`: the copy into Instance settings. */
+async function bootFirst(contents: string): Promise<WorkerConfig> {
+  const boot = loadBootConfig(contents);
+  await seedInstanceSettings(shared.handle, boot, silent);
+  return boot;
+}
+
 function openSource(
   file: WorkerConfig,
   buildGenerator: GeneratorBuilder,
-  prebuilt?: Generator,
+  log: Logger = silent,
 ): RunSettingsSource {
   const store = createInstanceSettingsStore(shared.handle);
-  const options: Mutable<RunSettingsSourceOptions> = {
+  return createRunSettingsSource({
     reader: createInstanceSettingsReader(store),
-    file,
+    fileGenerator: file.generator,
     buildGenerator,
-  };
-  if (prebuilt !== undefined) {
-    options.prebuilt = { config: file.generator, generator: prebuilt };
-  }
-  return createRunSettingsSource(options);
+    log,
+  });
 }
 
 /** One Instance settings save, which moves the revision by one. */
@@ -128,9 +136,9 @@ async function readStoredRevision(): Promise<bigint> {
   return createInstanceSettingsStore(shared.handle).readRevision();
 }
 
-describe("a run settings reading against the config boot received", () => {
-  it("holds every generator value the file sets, field by field", async () => {
-    const boot = loadBootConfig(FULL_GENERATOR_BLOCK);
+describe("a run settings reading after the first boot's copy", () => {
+  it("holds every generator value the first boot copied, field by field", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
     const builder = recordBuilds();
 
     const reading = await openSource(boot, builder.build).read();
@@ -140,16 +148,9 @@ describe("a run settings reading against the config boot received", () => {
         provider: "claude-code",
         model: "claude-sonnet-5-5",
         command: "/opt/bin/claude",
-        effort: "high",
-        fullRegeneration: "on-model-swap",
-        forceMultiCall: true,
-        revisionNarrative: false,
-        hugeSpanRatio: 0.4,
-        detailConcurrency: 3,
         timeouts: { hardMs: 900_000, inactivityMs: 120_000, killGraceMs: 5000 },
       },
     ]);
-    expect(builder.configs[0]).toEqual(boot.generator);
     expect(reading.generator).toBe(builder.generators[0]);
     expect(reading.effort).toBe("high");
     expect(reading.fullRegeneration).toBe("on-model-swap");
@@ -157,14 +158,10 @@ describe("a run settings reading against the config boot received", () => {
     expect(reading.revisionNarrative).toEqual({ enabled: false });
     expect(reading.hugeSpanRatio).toBe(0.4);
     expect(reading.detailConcurrency).toBe(3);
-    expect(reading.forceMultiCall).toBe(boot.forceMultiCall);
-    expect(reading.revisionNarrative).toEqual(boot.revisionNarrative);
-    expect(reading.hugeSpanRatio).toBe(boot.hugeSpanRatio);
-    expect(reading.detailConcurrency).toBe(boot.detailConcurrency);
   });
 
   it("holds the built-in defaults for a file with no generator block", async () => {
-    const boot = loadBootConfig("");
+    const boot = await bootFirst("");
     const builder = recordBuilds();
 
     const reading = await openSource(boot, builder.build).read();
@@ -178,8 +175,78 @@ describe("a run settings reading against the config boot received", () => {
     expect(reading.detailConcurrency).toBe(8);
   });
 
-  it("stamps the file's provider and model through the real registry", async () => {
-    const boot = loadBootConfig(
+  it("holds the zero-config provider and the defaults with no row stored", async () => {
+    const builder = recordBuilds();
+    const file = loadBootConfig(FULL_GENERATOR_BLOCK);
+
+    const reading = await openSource(file, builder.build).read();
+
+    expect(builder.configs).toEqual([{ provider: "anthropic" }]);
+    expect(reading.effort).toBeUndefined();
+    expect(reading.detailConcurrency).toBe(8);
+  });
+
+  it("keeps the first boot's values when the file is edited afterwards", async () => {
+    await bootFirst(FULL_GENERATOR_BLOCK);
+    const edited = await bootFirst(`generator:
+  provider: claude-code
+  model: claude-opus-5-5
+  command: /opt/bin/claude
+  effort: low
+  fullRegeneration: always
+  forceMultiCall: false
+  revisionNarrative: true
+  hugeSpanRatio: 0.9
+  detailConcurrency: 1
+  timeouts:
+    hardMs: 1000
+`);
+    const builder = recordBuilds();
+
+    const reading = await openSource(edited, builder.build).read();
+
+    expect(builder.configs).toEqual([
+      {
+        provider: "claude-code",
+        model: "claude-sonnet-5-5",
+        command: "/opt/bin/claude",
+        timeouts: { hardMs: 900_000, inactivityMs: 120_000, killGraceMs: 5000 },
+      },
+    ]);
+    expect(reading.effort).toBe("high");
+    expect(reading.fullRegeneration).toBe("on-model-swap");
+    expect(reading.forceMultiCall).toBe(true);
+    expect(reading.revisionNarrative).toEqual({ enabled: false });
+    expect(reading.hugeSpanRatio).toBe(0.4);
+    expect(reading.detailConcurrency).toBe(3);
+  });
+
+  it("takes a file-only key from a file that names the stored provider", async () => {
+    await bootFirst(FULL_GENERATOR_BLOCK);
+    const moved = loadBootConfig(
+      "generator:\n  provider: claude-code\n  command: /usr/local/bin/claude\n",
+    );
+    const another = loadBootConfig(
+      "generator:\n  provider: codex\n  command: /usr/local/bin/codex\n",
+    );
+    const builder = recordBuilds();
+
+    await openSource(moved, builder.build).read();
+    await openSource(another, builder.build).read();
+
+    expect(builder.configs[0]).toMatchObject({
+      provider: "claude-code",
+      command: "/usr/local/bin/claude",
+    });
+    expect(builder.configs[1]).toEqual({
+      provider: "claude-code",
+      model: "claude-sonnet-5-5",
+      timeouts: { hardMs: 900_000, inactivityMs: 120_000, killGraceMs: 5000 },
+    });
+  });
+
+  it("stamps the stored provider and model through the real registry", async () => {
+    const boot = await bootFirst(
       "generator:\n  provider: anthropic\n  model: claude-sonnet-5-5\n",
     );
     const env = { ANTHROPIC_API_KEY: "test-key-not-a-real-credential" };
@@ -220,15 +287,57 @@ describe("a run settings source's generator", () => {
     expect(second.generator).toBe(first.generator);
   });
 
-  it("is the one boot built for the file's block, with no second build", async () => {
+  it("is built again when the stored model changes, earlier readings kept", async () => {
+    const boot = await bootFirst(
+      "generator:\n  provider: anthropic\n  model: claude-sonnet-5-5\n",
+    );
+    const env = { ANTHROPIC_API_KEY: "test-key-not-a-real-credential" };
     const builder = recordBuilds();
-    const prebuilt = stubBuiltGenerator();
-    const source = openSource(loadBootConfig(""), builder.build, prebuilt);
+    const source = openSource(boot, async (config) => {
+      await builder.build(config);
+      return createGenerator(config, { env, failureDir: tmpdir() });
+    });
 
-    const reading = await source.read();
+    const inFlight = await source.read();
+    await setTestSettingValue(shared.handle, GENERATOR_SETTING_KEY, {
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+    });
+    const next = await source.read();
 
-    expect(reading.generator).toBe(prebuilt);
-    expect(builder.configs).toHaveLength(0);
+    expect(builder.configs).toEqual([
+      { provider: "anthropic", model: "claude-sonnet-5-5" },
+      { provider: "anthropic", model: "claude-opus-5-5" },
+    ]);
+    expect(next.generator).not.toBe(inFlight.generator);
+    expect(next.generator.origin("high").model).toBe("claude-opus-5-5");
+    expect(inFlight.generator.origin("high").model).toBe("claude-sonnet-5-5");
+  });
+
+  it("is kept when a knob changes, and the next reading holds the new value", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+    const builder = recordBuilds();
+    const source = openSource(boot, builder.build);
+
+    const first = await source.read();
+    await setTestSettingValue(
+      shared.handle,
+      InstanceConfigKeys.DETAIL_CONCURRENCY,
+      5,
+    );
+    await setTestSettingValue(shared.handle, GENERATOR_SETTING_KEY, {
+      provider: "claude-code",
+      model: "claude-sonnet-5-5",
+      effort: "low",
+    });
+    const second = await source.read();
+
+    expect(first.detailConcurrency).toBe(3);
+    expect(first.effort).toBe("high");
+    expect(second.detailConcurrency).toBe(5);
+    expect(second.effort).toBe("low");
+    expect(builder.configs).toHaveLength(1);
+    expect(second.generator).toBe(first.generator);
   });
 
   it("is built once for readers that arrive together", async () => {
@@ -287,6 +396,110 @@ describe("a run settings source's generator", () => {
     const refused = await source.read().catch((error: unknown) => error);
 
     expect(refused).toMatchObject({ transient: true });
+  });
+});
+
+describe("a stored generator value the worker cannot use", () => {
+  it("reads as not set, logged by key once per reading, never by value", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+    await setTestSettingValue(
+      shared.handle,
+      InstanceConfigKeys.HUGE_SPAN_RATIO,
+      "a-secret-looking-word",
+    );
+    const captured = captureLogger();
+    const source = openSource(boot, recordBuilds().build, captured.logger);
+
+    const reading = await source.read();
+    await source.read();
+
+    expect(reading.hugeSpanRatio).toBe(0.65);
+    expect(reading.detailConcurrency).toBe(3);
+    const errors = captured
+      .readLines()
+      .filter((line) => line["level"] === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.["key"]).toBe(InstanceConfigKeys.HUGE_SPAN_RATIO);
+    expect(JSON.stringify(errors)).not.toContain("a-secret-looking-word");
+  });
+
+  it("is logged again by the reading a later save moves to", async () => {
+    const boot = await bootFirst("");
+    await setTestSettingValue(
+      shared.handle,
+      InstanceConfigKeys.KILL_GRACE,
+      "soon",
+    );
+    const captured = captureLogger();
+    const source = openSource(boot, recordBuilds().build, captured.logger);
+
+    await source.read();
+    await moveRevision(12);
+    await source.read();
+
+    const errors = captured
+      .readLines()
+      .filter((line) => line["level"] === "error");
+    expect(errors.map((line) => line["key"])).toEqual([
+      InstanceConfigKeys.KILL_GRACE,
+      InstanceConfigKeys.KILL_GRACE,
+    ]);
+  });
+
+  it("reads a generator row that does not parse as the zero-config provider", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+    await setTestSettingValue(shared.handle, GENERATOR_SETTING_KEY, {
+      provider: "claude-code",
+      apiKeyEnv: "NOT_A_STORED_FIELD",
+    });
+    const captured = captureLogger();
+    const builder = recordBuilds();
+
+    await openSource(boot, builder.build, captured.logger).read();
+
+    expect(builder.configs).toEqual([{ provider: "anthropic" }]);
+    const errors = captured
+      .readLines()
+      .filter((line) => line["level"] === "error");
+    expect(errors.map((line) => line["key"])).toEqual([GENERATOR_SETTING_KEY]);
+  });
+
+  it("refuses a stored provider that needs a model with none stored", async () => {
+    const boot = await bootFirst("");
+    await setTestSettingValue(shared.handle, GENERATOR_SETTING_KEY, {
+      provider: "openai",
+    });
+    const builder = recordBuilds();
+    const source = openSource(boot, builder.build);
+
+    const refused = await source.read().catch((error: unknown) => error);
+
+    expect(refused).toBeInstanceOf(RunSettingsError);
+    expect(refused).toMatchObject({ transient: false });
+    expect(refused).toHaveProperty(
+      "issues.0",
+      expect.stringMatching(/^model: /),
+    );
+    expect(builder.configs).toEqual([]);
+  });
+
+  it("reads again once the stored value is saved right", async () => {
+    const boot = await bootFirst("");
+    await setTestSettingValue(shared.handle, GENERATOR_SETTING_KEY, {
+      provider: "openai",
+    });
+    const builder = recordBuilds();
+    const source = openSource(boot, builder.build);
+    await source.read().catch((error: unknown) => error);
+
+    await setTestSettingValue(shared.handle, GENERATOR_SETTING_KEY, {
+      provider: "openai",
+      model: "gpt-5.2",
+    });
+    const reading = await source.read();
+
+    expect(builder.configs).toEqual([{ provider: "openai", model: "gpt-5.2" }]);
+    expect(reading.generator).toBe(builder.generators[0]);
   });
 });
 

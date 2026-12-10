@@ -30,21 +30,24 @@ const JIRA_PATH = "contextSources.jira";
 
 /**
  * Connections: each credential names the variable that holds it, never a
- * value. A provider's key lives in the file only while that provider is the
- * configured one and the file names its variable.
+ * value. `provider` is the one the Instance settings hold. A provider's key
+ * lives in the file only while that provider is the stored one, the file's
+ * block names it too, and the file names the key's variable.
  */
 export function describeCredentialKeys(
   context: KeyContext,
   config: LoadedConfig,
+  provider: Provider,
 ): readonly InstanceConfigKeyView[] {
-  const variables = resolveCredentialVariables(config);
-  const provider = config.generator.provider;
+  const variables = resolveCredentialVariables(config, provider);
+  const fileNamesProvider = config.generator.provider === provider;
   const providerKey = (
     key: InstanceConfigKey,
     owner: Provider,
     credential: CredentialVariable,
   ): InstanceConfigKeyView => {
-    const path = owner === provider ? API_KEY_ENV_PATH : null;
+    const readsFile = fileNamesProvider && owner === provider;
+    const path = readsFile ? API_KEY_ENV_PATH : null;
     return describeKey(context, key, path, toVariable(credential));
   };
 
