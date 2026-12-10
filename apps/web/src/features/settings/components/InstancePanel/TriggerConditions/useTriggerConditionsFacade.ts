@@ -34,6 +34,8 @@ import {
   PLACEMENT_NAME_KEYS,
   PLACEMENT_ORDER,
   TRIGGER_MODE_ORDER,
+  VIEW_NAME_KEYS,
+  VIEW_ORDER,
 } from "./consts";
 import { buildChangeReadBack, buildReadBack } from "./read-back";
 import { useTrial } from "./TryPull/useTrial";
@@ -44,12 +46,14 @@ import {
 } from "./stored-block";
 import {
   TriggerModes,
+  TriggerViews,
   type ConditionPlacement,
   type ConditionValues,
   type InstanceConditionKind,
   type SavedConditions,
   type TriggerConditionsDraft,
   type TriggerMode,
+  type TriggerView,
 } from "./types";
 import {
   chooseMode,
@@ -108,6 +112,7 @@ export function useTriggerConditionsFacade({
   const query = useQuery({ ...queryOptions, enabled: shown });
   const [state, setState] = useState<ConditionsState>(CLEAN_ROW);
   const [sending, setSending] = useState(false);
+  const [view, setView] = useState<TriggerView>(TriggerViews.LIST);
   const pendingFocus = useRef(false);
   const committedState = useCommittedRef(state);
 
@@ -265,6 +270,10 @@ export function useTriggerConditionsFacade({
     value: mode,
     label: t(MODE_NAME_KEYS[mode]),
   }));
+  const viewOptions = VIEW_ORDER.map((option) => ({
+    value: option,
+    label: t(VIEW_NAME_KEYS[option]),
+  }));
   const placementOptions = PLACEMENT_ORDER.map((placement) => ({
     value: placement,
     label: t(PLACEMENT_NAME_KEYS[placement]),
@@ -293,6 +302,10 @@ export function useTriggerConditionsFacade({
     unreadable: read !== undefined && read.value === undefined,
     draft,
     modeOptions,
+    /** The list or the flow: two drawings of one draft, chosen per viewer and kept only while the page is open. */
+    view,
+    viewOptions,
+    chooseView: setView,
     placementOptions,
     /** What Every push or Only on Generate does, while one of them is chosen. */
     modeNote,

@@ -92,6 +92,8 @@ export function useTrial({ shown, draft }: TrialOptions) {
             error: tryQuery.error,
             answer,
           }),
+    /** What a push to the pull request tried would do now, while the answer shown matches the draft. */
+    outcome: answer?.outcome,
     /** Each row's mark, while the answer shown matches the draft. */
     marks:
       answer === undefined || tried === undefined

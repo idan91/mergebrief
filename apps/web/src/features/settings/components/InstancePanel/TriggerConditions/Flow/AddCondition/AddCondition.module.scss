@@ -1,0 +1,22 @@
+@use "functions";
+
+@layer components {
+  .add[data-size] {
+    border-style: dashed;
+    border-radius: var(--radius-circle);
+    background: var(--color-surface-1);
+
+    &[aria-expanded="true"] {
+      border-style: solid;
+      border-color: var(--color-accent-edge);
+      color: var(--color-text-1);
+    }
+
+    @media (pointer: coarse) {
+      &[data-variant] {
+        inline-size: functions.to-rem(44px);
+        block-size: functions.to-rem(44px);
+      }
+    }
+  }
+}

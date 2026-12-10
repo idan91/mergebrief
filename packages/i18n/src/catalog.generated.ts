@@ -487,6 +487,10 @@ export type Catalog = typeof en & {
           held: "Not met on {{pull}}";
         };
       };
+      flow: (typeof en)["instance"]["triggerConditions"]["flow"] & {
+        remove: "Remove {{name}}";
+        placement: "Where {{name}} sits";
+      };
       editLabel: "Edit {{name}}";
       short: (typeof en)["instance"]["triggerConditions"]["short"] & {
         conditions_one: "{{count}} condition";

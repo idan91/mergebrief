@@ -1,0 +1,276 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .panel {
+    --flow-link: #{functions.to-rem(28px)};
+    --flow-stub: #{functions.to-rem(20px)};
+    --flow-rail: 1.5px;
+    --flow-fork-edge: #{functions.to-rem(48px)};
+    --flow-rail-ink: var(--color-line-strong);
+
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+    padding-block: var(--space-7);
+    padding-inline: var(--space-6);
+    overflow-x: auto;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-1);
+
+    @include mixins.focus-visible;
+
+    @include mixins.forced-colors {
+      --flow-rail-ink: GrayText;
+    }
+
+    @include mixins.for-phone {
+      padding-block: var(--space-6);
+      padding-inline: var(--space-5);
+    }
+  }
+
+  .path {
+    display: flex;
+    align-items: center;
+    inline-size: max-content;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @include mixins.for-phone {
+      flex-direction: column;
+      align-items: flex-start;
+      inline-size: auto;
+    }
+  }
+
+  .step {
+    position: relative;
+    flex: none;
+
+    & + & {
+      margin-inline-start: var(--flow-link);
+    }
+
+    & + &::before {
+      position: absolute;
+      inset-block-start: calc(50% - var(--flow-rail) / 2);
+      inset-inline-start: calc(var(--flow-link) * -1);
+      inline-size: var(--flow-link);
+      border-block-start: var(--flow-rail) solid var(--flow-rail-ink);
+      content: "";
+    }
+
+    @include mixins.for-phone {
+      & + & {
+        margin-block-start: var(--flow-link);
+        margin-inline-start: 0;
+      }
+
+      & + &::before {
+        inset-block-start: calc(var(--flow-link) * -1);
+        inset-inline-start: var(--flow-stub);
+        inline-size: 0;
+        block-size: var(--flow-link);
+        border-block-start: 0;
+        border-inline-start: var(--flow-rail) solid var(--flow-rail-ink);
+      }
+    }
+  }
+
+  .terminal {
+    display: inline-flex;
+    align-items: center;
+    block-size: functions.to-rem(36px);
+    padding-inline: var(--space-5);
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface-3);
+    color: var(--color-text-1);
+    font-size: var(--font-size-2);
+    font-weight: 600;
+    line-height: var(--line-height-control);
+    white-space: nowrap;
+    transition:
+      background var(--motion-base),
+      border-color var(--motion-base),
+      color var(--motion-base);
+
+    &[data-end="rest"] {
+      border-color: var(--color-accent-edge);
+      background: var(--color-accent-tint-subtle);
+      color: var(--color-accent);
+    }
+
+    &[data-end="briefed"] {
+      border-color: var(--color-positive);
+      background: var(--color-positive-tint-faint);
+      color: var(--color-positive);
+    }
+
+    &[data-end="held"] {
+      border-color: var(--color-warning);
+      background: var(--color-warning-tint-subtle);
+      color: var(--color-warning);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  .generate {
+    display: inline-flex;
+    align-items: center;
+    block-size: functions.to-rem(36px);
+    padding-inline: var(--space-5);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
+    color: var(--color-text-1);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-control);
+    white-space: nowrap;
+  }
+
+  .fork {
+    display: grid;
+    grid-template-rows: var(--flow-fork-edge) auto var(--flow-fork-edge);
+
+    @include mixins.for-phone {
+      grid-template-rows: auto;
+      gap: var(--space-3);
+      padding: var(--space-4);
+      border: var(--flow-rail) solid var(--flow-rail-ink);
+      border-radius: var(--radius-md);
+    }
+  }
+
+  .forkLabel {
+    align-self: end;
+    margin: 0;
+    padding-block-end: var(--space-3);
+    padding-inline-start: var(--flow-stub);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-compact);
+    white-space: nowrap;
+
+    .fork[data-fault] & {
+      color: var(--color-negative);
+    }
+
+    @include mixins.for-phone {
+      padding: 0;
+    }
+  }
+
+  .forkFoot {
+    align-self: start;
+    padding-block-start: var(--space-3);
+    padding-inline-start: var(--flow-stub);
+
+    @include mixins.for-phone {
+      padding: 0;
+
+      &:empty {
+        display: none;
+      }
+    }
+  }
+
+  .branches {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @include mixins.for-phone {
+      gap: var(--space-4);
+    }
+  }
+
+  .branch {
+    display: flex;
+    align-items: center;
+    padding-block: var(--space-3);
+    background-image:
+      linear-gradient(var(--flow-rail-ink), var(--flow-rail-ink)),
+      linear-gradient(var(--flow-rail-ink), var(--flow-rail-ink));
+    background-repeat: no-repeat;
+    background-position:
+      left top,
+      right top;
+    background-size:
+      var(--flow-rail) 100%,
+      var(--flow-rail) 100%;
+
+    &:first-child {
+      background-position:
+        left bottom,
+        right bottom;
+    }
+
+    &:first-child,
+    &:last-child {
+      background-size:
+        var(--flow-rail) 50%,
+        var(--flow-rail) 50%;
+    }
+
+    &:only-child {
+      background: none;
+    }
+
+    &::before,
+    &::after {
+      border-block-start: var(--flow-rail) solid var(--flow-rail-ink);
+      content: "";
+    }
+
+    &::before {
+      flex: none;
+      inline-size: var(--flow-stub);
+    }
+
+    &::after {
+      flex: 1;
+      min-inline-size: var(--flow-stub);
+    }
+
+    @include mixins.for-phone {
+      padding-block: 0;
+      background: none;
+
+      &::before,
+      &::after {
+        content: none;
+      }
+    }
+  }
+
+  .kept {
+    display: grid;
+    gap: var(--space-4);
+    padding-block-start: var(--space-5);
+    border-block-start: 1px dashed var(--color-line-strong);
+  }
+
+  .keptLabel {
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    font-weight: 500;
+    line-height: var(--line-height-compact);
+  }
+
+  .keptNodes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}

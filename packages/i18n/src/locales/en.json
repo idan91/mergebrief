@@ -2067,6 +2067,25 @@
         },
         "heldNoReason": "Not met on this pull request."
       },
+      "view": {
+        "legend": "View",
+        "list": "List",
+        "flow": "Flow"
+      },
+      "flow": {
+        "label": "The path a push takes",
+        "start": "A push",
+        "end": "A brief",
+        "briefed": "Briefed",
+        "held": "Held",
+        "generate": "Someone presses Generate",
+        "oneOf": "One of these is enough",
+        "kept": "Kept, not in force",
+        "remove": "Remove {{name}}",
+        "addRequired": "Add a Required condition",
+        "addOneOf": "Add a One of condition",
+        "placement": "Where {{name}} sits"
+      },
       "edit": "Edit",
       "editLabel": "Edit {{name}}",
       "unreadable": "The saved trigger conditions cannot be read, so every push is being held. Set new conditions and save them to replace the saved ones.",

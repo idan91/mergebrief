@@ -47,6 +47,7 @@ export const IconNames = {
   OPENROUTER: "openrouter",
   PENCIL_SIMPLE_LINE: "pencil-simple-line",
   PLAY: "play",
+  PLUS: "plus",
   QUESTION: "question",
   QUOTES: "quotes",
   RECORD: "record",

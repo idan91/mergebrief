@@ -12,9 +12,11 @@ import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
 import { ConditionEditor } from "./ConditionEditor";
 import { ConditionNotes } from "./ConditionNotes";
+import { Flow } from "./Flow";
 import { TryPull } from "./TryPull";
 import { ConditionRow } from "./ConditionRow";
 import { INSTANCE_CONDITION_KINDS } from "./consts";
+import { TriggerViews } from "./types";
 import { useTriggerConditionsFacade } from "./useTriggerConditionsFacade";
 import styles from "./TriggerConditions.module.scss";
 
@@ -99,16 +101,28 @@ export function TriggerConditions({
         </div>
       ) : null}
       <fieldset className={styles["frame"]} disabled={!ready}>
-        <div ref={modeRef}>
+        <div className={styles["switches"]}>
+          <div ref={modeRef}>
+            <SegmentedControl
+              className={styles["mode"]}
+              density={SegmentedDensities.FIELD}
+              legend={t("instance.triggerConditions.mode.legend")}
+              name="trigger-mode"
+              options={form.modeOptions}
+              showLegend
+              value={draft.mode}
+              onChange={form.choose}
+            />
+          </div>
           <SegmentedControl
             className={styles["mode"]}
             density={SegmentedDensities.FIELD}
-            legend={t("instance.triggerConditions.mode.legend")}
-            name="trigger-mode"
-            options={form.modeOptions}
+            legend={t("instance.triggerConditions.view.legend")}
+            name="trigger-view"
+            options={form.viewOptions}
             showLegend
-            value={draft.mode}
-            onChange={form.choose}
+            value={form.view}
+            onChange={form.chooseView}
           />
         </div>
         {form.modeNote === undefined ? null : (
@@ -116,7 +130,19 @@ export function TriggerConditions({
             {form.modeNote} {t("instance.triggerConditions.mode.rowsKept")}
           </p>
         )}
-        {ready ? (
+        {ready && form.view === TriggerViews.FLOW ? (
+          <Flow
+            mode={draft.mode}
+            oneOfFault={form.faults?.anyGroup === true}
+            outcome={form.trial.outcome}
+            placementOptions={form.placementOptions}
+            rows={form.rows}
+            values={draft.values}
+            onEdit={form.editValue}
+            onPlace={form.place}
+          />
+        ) : null}
+        {ready && form.view === TriggerViews.LIST ? (
           <ul className={styles["rows"]}>
             {form.rows.map((row) => (
               <ConditionRow
@@ -136,7 +162,8 @@ export function TriggerConditions({
               />
             ))}
           </ul>
-        ) : (
+        ) : null}
+        {ready ? null : (
           <Skeleton
             className={styles["rows"]}
             label={t("instance.triggerConditions.loading")}

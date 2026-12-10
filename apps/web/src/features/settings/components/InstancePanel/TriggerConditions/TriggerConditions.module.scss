@@ -21,6 +21,14 @@
     border: 0;
   }
 
+  .switches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-6);
+    align-items: end;
+    justify-content: space-between;
+  }
+
   .mode {
     display: grid;
     gap: var(--space-2);
