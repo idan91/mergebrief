@@ -7,6 +7,7 @@ import { SignInEndPage } from "@web/components/SignInEndPage";
 import {
   getSignInEndCopy,
   parseSignInEndSearch,
+  parseSignInOutcome,
 } from "@web/components/SignInEndPage/utils";
 import { appI18n } from "../i18n/I18nProvider";
 import { buildPageTitle } from "@web/utils/pageTitle";
@@ -14,7 +15,7 @@ import { buildPageTitle } from "@web/utils/pageTitle";
 export const Route = createFileRoute("/sign-in/end")({
   validateSearch: parseSignInEndSearch,
   head: ({ match }) => {
-    const copy = getSignInEndCopy(match.search.outcome);
+    const copy = getSignInEndCopy(parseSignInOutcome(match.search.outcome));
     const title = buildPageTitle(appI18n.t, [appI18n.t(copy.heading)]);
 
     return { meta: [{ title }] };
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/sign-in/end")({
 });
 
 function SignInEnd() {
-  const { outcome } = Route.useSearch();
+  const search = Route.useSearch();
 
-  return <SignInEndPage outcome={outcome} />;
+  return <SignInEndPage outcome={parseSignInOutcome(search.outcome)} />;
 }
