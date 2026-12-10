@@ -11,6 +11,14 @@ import { IconButton } from "../IconButton";
 import { Kbd, KbdSizes } from "../Kbd";
 import styles from "./SearchInput.module.scss";
 
+/** The list an input filters, where its rows stay out of the focus order. */
+export interface SearchInputList {
+  /** The listbox's id. */
+  readonly id: string;
+  /** The row the arrows are on. Absent while the list holds none. */
+  readonly activeRowId: string | undefined;
+}
+
 export interface SearchInputProps {
   value: string;
   /** The input's id, for a caller whose box is its `<label>`. */
@@ -22,6 +30,8 @@ export interface SearchInputProps {
   /** The key that hands focus to the input: named to assistive tech, and hinted while the input is empty. */
   focusKey?: string | undefined;
   maxLength?: number | undefined;
+  /** Makes the input a combobox over this list; without it, a plain search box. */
+  list?: SearchInputList | undefined;
   /** Nothing to search yet: the input reads as unavailable and takes focus, but no text. */
   disabled?: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
@@ -40,7 +50,8 @@ export interface SearchInputProps {
  * What a search box holds: the magnifier, the input, and after it the focus
  * key's hint while empty or a clear button once it holds text. The caller
  * draws the box, a flex row, and its focus ring, and dims the box's own fill
- * while the input is disabled.
+ * while the input is disabled. Given a `list`, the input is the combobox
+ * over it: focus stays here and the list's active row is named to it.
  */
 export function SearchInput({
   value,
@@ -50,6 +61,7 @@ export function SearchInput({
   clearLabel,
   focusKey,
   maxLength,
+  list,
   disabled = false,
   inputRef,
   onChange,
@@ -61,6 +73,7 @@ export function SearchInput({
   const showsKeyHint = value === "" && focusKey !== undefined;
   const showsClear = value !== "" && !disabled;
   const unavailable = disabled ? true : undefined;
+  const filtersList = list !== undefined;
 
   return (
     <>
@@ -70,7 +83,11 @@ export function SearchInput({
         size={IconSizes.SM}
       />
       <input
+        aria-activedescendant={list?.activeRowId}
+        aria-autocomplete={filtersList ? "list" : undefined}
+        aria-controls={list?.id}
         aria-disabled={unavailable}
+        aria-expanded={filtersList ? true : undefined}
         aria-keyshortcuts={focusKey}
         aria-label={label}
         autoComplete="off"
@@ -81,6 +98,7 @@ export function SearchInput({
         placeholder={placeholder}
         readOnly={disabled}
         ref={inputRef}
+        role={filtersList ? "combobox" : undefined}
         spellCheck={false}
         type="search"
         value={value}

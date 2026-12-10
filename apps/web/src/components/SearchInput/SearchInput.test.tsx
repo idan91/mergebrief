@@ -13,6 +13,7 @@ function makeSearchInput(overrides: Partial<SearchInputProps> = {}) {
       focusKey={overrides.focusKey}
       inputRef={createRef<HTMLInputElement>()}
       label="Search pull requests"
+      list={overrides.list}
       placeholder="Search"
       value={overrides.value ?? ""}
       onChange={overrides.onChange ?? vi.fn()}
@@ -75,5 +76,30 @@ describe("SearchInput", () => {
     render(makeSearchInput({ disabled: true, value: "auth" }));
 
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("reads as a combobox over the list it filters, naming the active row", () => {
+    render(makeSearchInput({ list: { id: "models", activeRowId: "row-2" } }));
+
+    const input = screen.getByRole("combobox", { name: "Search pull requests" });
+    expect(input.getAttribute("aria-controls")).toBe("models");
+    expect(input.getAttribute("aria-expanded")).toBe("true");
+    expect(input.getAttribute("aria-autocomplete")).toBe("list");
+    expect(input.getAttribute("aria-activedescendant")).toBe("row-2");
+  });
+
+  it("names no active row while the list it filters has none", () => {
+    render(makeSearchInput({ list: { id: "models", activeRowId: undefined } }));
+
+    const input = screen.getByRole("combobox");
+    expect(input.hasAttribute("aria-activedescendant")).toBe(false);
+  });
+
+  it("stays a plain search box while it filters no list", () => {
+    render(makeSearchInput());
+
+    const input = screen.getByRole("searchbox");
+    expect(input.hasAttribute("aria-controls")).toBe(false);
+    expect(input.hasAttribute("aria-expanded")).toBe(false);
   });
 });
