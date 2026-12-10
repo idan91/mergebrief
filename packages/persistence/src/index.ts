@@ -219,6 +219,11 @@ export {
 export { RecheckOutcomes } from "./stores/connections/types";
 export { openConnectionSecret } from "./stores/connections/seal";
 export {
+  formatJiraCredential,
+  parseJiraCredential,
+  type JiraCredential,
+} from "./stores/connections/jira-credential";
+export {
   ConnectionWriteError,
   parseSettingsKeyRef,
 } from "./stores/connections/utils";
@@ -240,6 +245,7 @@ export type {
 // The stored models: what each provider lists, instance-wide and unscoped.
 export { createProviderModelStore } from "./stores/provider-models";
 export type {
+  ProviderConnectionRef,
   ProviderModelInput,
   ProviderModelListing,
   ProviderModelStore,

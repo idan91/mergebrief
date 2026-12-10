@@ -1,7 +1,7 @@
 import {
-  ConnectionTypes,
+  ProviderConnectionTypes,
   ModelLifecycles,
-  type ConnectionType,
+  type ProviderConnectionType,
 } from "types/connections";
 import {
   OPENROUTER_LEAD_COUNT,
@@ -123,13 +123,13 @@ function arrangeOpenAi(
 
 const ARRANGE_BY_TYPE: Readonly<
   Record<
-    ConnectionType,
+    ProviderConnectionType,
     (models: readonly ProviderModel[]) => StoredProviderModel[]
   >
 > = {
-  [ConnectionTypes.ANTHROPIC]: arrangeAnthropic,
-  [ConnectionTypes.OPENAI]: arrangeOpenAi,
-  [ConnectionTypes.OPENROUTER]: arrangeOpenRouter,
+  [ProviderConnectionTypes.ANTHROPIC]: arrangeAnthropic,
+  [ProviderConnectionTypes.OPENAI]: arrangeOpenAi,
+  [ProviderConnectionTypes.OPENROUTER]: arrangeOpenRouter,
 };
 
 /**
@@ -140,7 +140,7 @@ const ARRANGE_BY_TYPE: Readonly<
  * the store can hold goes in, and no more than `STORED_MODELS_MAX` models.
  */
 export function arrangeStoredModels(
-  type: ConnectionType,
+  type: ProviderConnectionType,
   models: readonly ProviderModel[],
 ): StoredProviderModel[] {
   return ARRANGE_BY_TYPE[type](keepStorable(models));

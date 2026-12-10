@@ -5,13 +5,15 @@ import {
   ConnectionTypes,
   ModelLifecycles,
   type ConnectionState,
-  type ConnectionType,
+  type ProviderConnectionType,
 } from "types/connections";
 import { describe, expect, it } from "vitest";
-import type { ConnectionSummary } from "../src/stores/connections/types";
 import { createProviderModelStore } from "../src/stores/provider-models";
 import { PROVIDER_MODEL_INSERT_CHUNK } from "../src/stores/provider-models/consts";
-import type { ProviderModelInput } from "../src/stores/provider-models/types";
+import type {
+  ProviderConnectionRef,
+  ProviderModelInput,
+} from "../src/stores/provider-models/types";
 import { seedConnection } from "../src/testing";
 import {
   TEST_KEY_PROVIDER,
@@ -38,17 +40,18 @@ function openStore() {
 }
 
 /** The row a check read the list for, in the state its verdict left it. */
-function seedChecked(
-  type: ConnectionType,
+async function seedChecked(
+  type: ProviderConnectionType,
   state: ConnectionState = ConnectionStates.ACTIVE,
-): Promise<ConnectionSummary> {
-  return seedConnection(shared.handle, {
+): Promise<ProviderConnectionRef> {
+  const row = await seedConnection(shared.handle, {
     type,
     state,
     secret: "sk-not-a-real-key-0123456789abcdef",
     keyProvider: TEST_KEY_PROVIDER,
     keyRef: TEST_KEY_REF,
   });
+  return { id: row.id, type };
 }
 
 describe("replacing a provider's stored models", () => {

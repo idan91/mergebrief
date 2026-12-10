@@ -1,8 +1,8 @@
-import { ConnectionTypes } from "types/connections";
+import { ProviderConnectionTypes } from "types/connections";
 import { z } from "zod/v4";
 
-/** The `:type` segment: a Connection type the instance knows. */
-export const connectionTypeSchema = z.enum(ConnectionTypes);
+/** The `:type` and `:provider` segments: a provider whose key a Connection holds. */
+export const providerConnectionTypeSchema = z.enum(ProviderConnectionTypes);
 
 /**
  * `save-connection`'s body as the wire carries it. `secret` is any text

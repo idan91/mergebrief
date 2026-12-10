@@ -7,7 +7,7 @@ import type {
   PendingSave,
   ReviewerId,
 } from "persistence";
-import type { ConnectionType } from "types/connections";
+import type { ProviderConnectionType } from "types/connections";
 import type { Result } from "types/utils";
 
 export interface SaveConnectionDeps {
@@ -21,7 +21,7 @@ export interface SaveConnectionDeps {
 }
 
 export interface SaveConnectionInput {
-  readonly type: ConnectionType;
+  readonly type: ProviderConnectionType;
   /** Trimmed and checked by the caller. */
   readonly secret: string;
   readonly setBy: ReviewerId;

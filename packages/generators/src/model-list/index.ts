@@ -2,7 +2,7 @@
 // of a saved key today. It runs on the adapters' own clients, so the key
 // goes to the pinned host only, no redirect is followed and no ambient
 // account variable is read.
-import { ConnectionTypes, type ConnectionType } from "types/connections";
+import { ProviderConnectionTypes, type ProviderConnectionType } from "types/connections";
 import type { Result } from "types/utils";
 import { DEFAULT_ANTHROPIC_MODEL } from "../adapters/anthropic";
 import { GeneratorError, GeneratorErrorKinds } from "../contract/errors";
@@ -19,19 +19,19 @@ import {
 } from "./types";
 
 const SOURCE_BY_TYPE: Readonly<
-  Record<ConnectionType, (options: ListProviderModelsOptions) => ModelSource>
+  Record<ProviderConnectionType, (options: ListProviderModelsOptions) => ModelSource>
 > = {
-  [ConnectionTypes.ANTHROPIC]: createAnthropicModelSource,
-  [ConnectionTypes.OPENAI]: createOpenAiModelSource,
-  [ConnectionTypes.OPENROUTER]: createOpenRouterModelSource,
+  [ProviderConnectionTypes.ANTHROPIC]: createAnthropicModelSource,
+  [ProviderConnectionTypes.OPENAI]: createOpenAiModelSource,
+  [ProviderConnectionTypes.OPENROUTER]: createOpenRouterModelSource,
 };
 
 /**
  * The model a provider's calls use while the instance names none; absent
  * for a provider whose config must name one.
  */
-export function findDefaultModel(type: ConnectionType): string | undefined {
-  return type === ConnectionTypes.ANTHROPIC
+export function findDefaultModel(type: ProviderConnectionType): string | undefined {
+  return type === ProviderConnectionTypes.ANTHROPIC
     ? DEFAULT_ANTHROPIC_MODEL
     : undefined;
 }

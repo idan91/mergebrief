@@ -1,7 +1,7 @@
 // The models a provider lists, as an Operator picks one: read from the rows
 // the worker stored at its last check of the provider's key. The api never
 // asks the provider itself.
-import type { ConnectionType, ModelLifecycle } from "types/connections";
+import type { ProviderConnectionType, ModelLifecycle } from "types/connections";
 
 /** What `list-provider-models` takes in its query string. */
 export const ProviderModelsQueryKeys = {
@@ -36,7 +36,7 @@ export interface ProviderModelView {
 
 /** What `list-provider-models` answers: one page of a provider's stored models. */
 export interface ProviderModelsView {
-  readonly provider: ConnectionType;
+  readonly provider: ProviderConnectionType;
   /** ISO 8601: when the stored list was last read from the provider. Null while none was. */
   readonly refreshedAt: string | null;
   /** Whether the instance holds a list for the provider at all, whatever the typed text matched. */

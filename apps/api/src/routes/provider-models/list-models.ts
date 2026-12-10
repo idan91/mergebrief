@@ -1,6 +1,6 @@
 import type { ProviderModelView, ProviderModelsView } from "contract";
 import type { ProviderModelStore, StoredModel } from "persistence";
-import type { ConnectionType } from "types/connections";
+import type { ProviderConnectionType } from "types/connections";
 import type { Mutable } from "types/utils";
 import { rankModels } from "./logic/rank-models";
 import type { ModelsPageInput } from "./types";
@@ -35,7 +35,7 @@ function toModelView(
  */
 export async function listModels(
   store: Pick<ProviderModelStore, "list">,
-  provider: ConnectionType,
+  provider: ProviderConnectionType,
   page: ModelsPageInput,
 ): Promise<ProviderModelsView> {
   const listing = await store.list(provider);

@@ -25,7 +25,7 @@ import {
 import {
   ConnectionStates,
   ConnectionTypes,
-  type ConnectionType,
+  type ProviderConnectionType,
 } from "types/connections";
 import { FullRegenerations } from "types/generator-config";
 import { InstanceConfigKeys } from "types/instance-config";
@@ -137,7 +137,7 @@ describe("the generator settings", () => {
 
   function storeModels(
     models: readonly ProviderModelInput[],
-    provider: ConnectionType = ConnectionTypes.ANTHROPIC,
+    provider: ProviderConnectionType = ConnectionTypes.ANTHROPIC,
   ): Promise<void> {
     return seedProviderModels(harness.handle, provider, models);
   }

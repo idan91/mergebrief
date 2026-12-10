@@ -1,10 +1,11 @@
 import { sql } from "drizzle-orm";
-import type { ConnectionType } from "types/connections";
+import { ConnectionTypes, type ConnectionType } from "types/connections";
 import type { Result } from "types/utils";
 import { KEY_REF_PATTERN } from "../../auth/crypto";
 import type { AppDrizzle } from "../../db/handle";
 import { CONNECTION_LAST_FOUR_LENGTH } from "../../schema/connection";
 import { DEFAULT_SETTINGS_KEY_REF } from "./consts";
+import { parseJiraCredential } from "./jira-credential";
 
 /**
  * Serializes the writes of one type. Two saves that race would both find no
@@ -23,8 +24,15 @@ export async function lockTypeSaves(
 /** The shortest secret that shows its last characters: a shorter one would be mostly shown. */
 const SHOWN_SECRET_MIN_LENGTH = 16;
 
-/** The characters of `secret` a row may show, counted in code points; none for a short secret. */
-export function deriveLastFour(secret: string): string {
+/**
+ * The characters of a sealed secret a row may show, counted in code points;
+ * none for a short secret. A Jira row shows its token's, never its email's.
+ */
+export function deriveLastFour(type: ConnectionType, sealed: string): string {
+  const secret =
+    type === ConnectionTypes.JIRA
+      ? (parseJiraCredential(sealed)?.token ?? "")
+      : sealed;
   const characters = Array.from(secret);
   if (characters.length < SHOWN_SECRET_MIN_LENGTH) {
     return "";

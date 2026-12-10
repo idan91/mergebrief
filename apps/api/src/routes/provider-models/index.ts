@@ -18,7 +18,7 @@ import {
   type ConnectionStore,
   type ProviderModelStore,
 } from "persistence";
-import type { ConnectionType } from "types/connections";
+import type { ProviderConnectionType } from "types/connections";
 import { HttpStatuses } from "types/http";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
@@ -37,7 +37,7 @@ import {
   TooManyRequests,
 } from "../../shared-errors/api-error";
 import { RETRY_AFTER_HEADER } from "../../shared-errors/consts";
-import { connectionTypeSchema } from "../connections/schemas";
+import { providerConnectionTypeSchema } from "../connections/schemas";
 import { PROVIDER_MODELS_TARGET } from "./consts";
 import { listModels } from "./list-models";
 import { listModelsQuerySchema } from "./schemas";
@@ -56,8 +56,8 @@ const OPERATOR_POLICY = {
 } as const;
 
 /** The provider the path names: one the instance can hold a key for. */
-function readProvider(c: Context<AuthzEnv>): ConnectionType {
-  const parsed = connectionTypeSchema.safeParse(c.req.param("provider"));
+function readProvider(c: Context<AuthzEnv>): ProviderConnectionType {
+  const parsed = providerConnectionTypeSchema.safeParse(c.req.param("provider"));
   if (!parsed.success) {
     throw new NotFound();
   }

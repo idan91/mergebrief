@@ -20,7 +20,7 @@ import {
   createInstanceSettingsStore,
   type ConnectionStore,
 } from "persistence";
-import type { ConnectionType } from "types/connections";
+import type { ProviderConnectionType } from "types/connections";
 import { HttpStatuses } from "types/http";
 import { SaveEffects } from "types/instance-settings";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
@@ -51,7 +51,7 @@ import {
 import { readConnections, toConnectionView } from "./read-connections";
 import { removeConnection } from "./remove-connection";
 import { saveConnection, type SaveConnectionDeps } from "./save-connection";
-import { connectionTypeSchema, saveConnectionBodySchema } from "./schemas";
+import { providerConnectionTypeSchema, saveConnectionBodySchema } from "./schemas";
 import type { ConnectionsRouteDeps } from "./types";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
@@ -85,8 +85,8 @@ function createReadConnectionsHandler(
  * The type the path names, with the audit row stamped for it before any
  * rule runs, so a refused write's row names the type too.
  */
-function readConnectionType(c: Context<AuthzEnv>): ConnectionType {
-  const parsed = connectionTypeSchema.safeParse(c.req.param("type"));
+function readConnectionType(c: Context<AuthzEnv>): ProviderConnectionType {
+  const parsed = providerConnectionTypeSchema.safeParse(c.req.param("type"));
   if (!parsed.success) {
     throw new NotFound();
   }

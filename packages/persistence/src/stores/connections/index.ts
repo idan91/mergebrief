@@ -398,7 +398,7 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
               state: ConnectionStates.PENDING,
               sealedSecret: sealed.value,
               keyRef: input.keyRef,
-              lastFour: deriveLastFour(input.secret),
+              lastFour: deriveLastFour(input.type, input.secret),
               setBy: input.setBy ?? null,
             })
             .returning(SUMMARY_COLUMNS);
@@ -444,7 +444,7 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
               state: ConnectionStates.ACTIVE,
               sealedSecret: sealed.value,
               keyRef: input.keyRef,
-              lastFour: deriveLastFour(input.secret),
+              lastFour: deriveLastFour(input.type, input.secret),
               setBy: null,
             })
             .returning(SUMMARY_COLUMNS);
