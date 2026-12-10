@@ -442,6 +442,23 @@ describe("reviewer auth routes", () => {
       expect(listTokenDeletes(fetchFn)).toHaveLength(1);
     });
 
+    it("stores nothing and revokes the token when the lists cannot be read", async () => {
+      const fetchFn = stubGitHub({
+        token: makeTokenSuccess(ACCESS_TOKEN, REFRESH_TOKEN),
+        installations: [{ id: INSTALLATION_ID, accountId: LISTED_ACCOUNT }],
+      });
+      const unreadable = {
+        read: () => Promise.reject(new Error("the settings read failed")),
+      };
+
+      const res = await signIn(buildListingApp({ allowedAccess: unreadable }));
+
+      expect(res.headers.get("location")).toBe("/?error=sign-in-failed");
+      expect(await countRows(harness, "auth_session")).toBe(0);
+      expect(await countRows(harness, "github_grant")).toBe(0);
+      expect(listTokenDeletes(fetchFn)).toHaveLength(1);
+    });
+
     it("refuses everyone on an instance with nothing configured", async () => {
       const fetchFn = stubGitHub({
         token: makeTokenSuccess(ACCESS_TOKEN, REFRESH_TOKEN),

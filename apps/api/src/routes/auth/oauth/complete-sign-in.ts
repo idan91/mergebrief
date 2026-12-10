@@ -57,6 +57,26 @@ async function revokeUnusedToken(
   }
 }
 
+/**
+ * The access rule on a token nothing holds yet. The lists come from the
+ * database, so the read can throw; the fresh token is revoked before the
+ * error travels on, because no session will ever own it.
+ */
+async function checkFreshTokenAccess(
+  deps: AuthRouteDeps,
+  oauthApp: GitHubOAuthApp,
+  accessToken: string,
+  reviewerId: ReviewerId,
+  log: Logger,
+): ReturnType<typeof checkTokenAccess> {
+  try {
+    return await checkTokenAccess(deps, accessToken, reviewerId);
+  } catch (error) {
+    await revokeUnusedToken(oauthApp, accessToken, log);
+    throw error;
+  }
+}
+
 /** Answers the session token the cookie carries; `olderSessionToken` is the cookie the browser already held. */
 export async function completeSignIn(
   deps: AuthRouteDeps,
@@ -85,7 +105,13 @@ export async function completeSignIn(
 
   const { accessToken } = tokens.value;
   const { reviewerId } = user.value;
-  const allowed = await checkTokenAccess(deps, accessToken, reviewerId);
+  const allowed = await checkFreshTokenAccess(
+    deps,
+    oauthApp,
+    accessToken,
+    reviewerId,
+    log,
+  );
   if (!allowed.ok) {
     await revokeUnusedToken(oauthApp, accessToken, log);
     if (allowed.error === TokenAccessFailures.UNAVAILABLE) {
