@@ -1,12 +1,9 @@
 import { useListItem } from "@floating-ui/react";
-import clsx from "clsx";
 import { useLayoutEffect, type ReactNode } from "react";
 
-import { Icon } from "../../Icon";
-import { IconNames, IconSizes } from "../../Icon/types";
 import { useDropdownContext } from "../context";
+import { DropdownOption } from "../Option";
 import { chooseValue, isValueSelected } from "../utils";
-import styles from "./Item.module.scss";
 
 export interface DropdownItemProps {
   value: string;
@@ -62,24 +59,17 @@ export function DropdownItem({
   });
 
   return (
-    <button
+    <DropdownOption
       {...itemProps}
       aria-disabled={disabled ? true : undefined}
-      aria-selected={selected}
-      className={clsx(styles["item"], className)}
+      className={className}
+      glyph={glyph}
       lang={lang}
       ref={ref}
-      role="option"
+      selected={selected}
       tabIndex={active ? 0 : -1}
-      type="button"
     >
-      <span aria-hidden="true" className={styles["check"]}>
-        {selected ? <Icon name={IconNames.CHECK} size={IconSizes.MD} /> : null}
-      </span>
-      {glyph === undefined ? null : (
-        <span className={styles["glyph"]}>{glyph}</span>
-      )}
-      <span className={styles["label"]}>{children}</span>
-    </button>
+      {children}
+    </DropdownOption>
   );
 }

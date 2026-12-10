@@ -1,7 +1,7 @@
 @use "mixins";
 
 @layer components {
-  .item {
+  .option {
     display: flex;
     gap: var(--space-3);
     align-items: center;
