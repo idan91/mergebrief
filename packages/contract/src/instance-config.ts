@@ -39,6 +39,8 @@ export interface InstanceConfigKeyView {
   readonly livesIn: KeyLocation;
   /** Absent when the key is unset and unset has a meaning of its own, or when the generator applies a default the server does not hold. */
   readonly value?: ConfigValueView;
+  /** The config file's dotted key that is still set though this key moved to the database. The file's line is no longer read. */
+  readonly leftover?: string;
 }
 
 /** What `read-instance-config` answers: every key that applies to this Instance, in no particular order. */
