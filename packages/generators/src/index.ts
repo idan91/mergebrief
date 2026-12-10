@@ -173,6 +173,7 @@ export {
 
 // --- model-list/: what a provider's key can use ----------------------------
 export { findDefaultModel, listProviderModels } from "./model-list";
+export { arrangeStoredModels } from "./model-list/logic/stored-models";
 export {
   ModelListFailureKinds,
   type ListProviderModelsOptions,
@@ -180,6 +181,7 @@ export {
   type ModelListFailureKind,
   type ProviderModel,
   type ProviderModelList,
+  type StoredProviderModel,
 } from "./model-list/types";
 
 // --- harness/: how the CLI adapters RUN local binaries ---------------------

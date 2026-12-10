@@ -6,7 +6,21 @@ import type {
   ModelSource,
   ProviderModel,
 } from "../types";
-import { answersById, collectPages, isIdentifiedModel } from "../utils";
+import {
+  answersById,
+  collectPages,
+  isIdentifiedModel,
+  readIsoTime,
+} from "../utils";
+
+/** OpenAI says when a model was created and, once announced, when it shuts down. Nothing about structured output. */
+function toProviderModel(listed: { id: string }): ProviderModel {
+  return {
+    id: listed.id,
+    releasedAt: readIsoTime(Reflect.get(listed, "created")),
+    retiresAt: readIsoTime(Reflect.get(listed, "shutdown_date")),
+  };
+}
 
 /** OpenAI's `GET /models`, one response, and `GET /models/{id}`. */
 export function createOpenAiModelSource(
@@ -23,9 +37,7 @@ export function createOpenAiModelSource(
     list: async (): Promise<ProviderModel[]> => {
       const first = await client.models.list({ timeout });
       const listed = await collectPages(first);
-      return listed
-        .filter(isIdentifiedModel)
-        .map((model) => ({ id: model.id }));
+      return listed.filter(isIdentifiedModel).map(toProviderModel);
     },
     retrieve: (model) =>
       answersById(() => client.models.retrieve(model, { timeout })),

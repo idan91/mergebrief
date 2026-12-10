@@ -25,3 +25,15 @@ export const ConnectionStates = {
   REJECTED: "rejected",
 } as const;
 export type ConnectionState = ValueOf<typeof ConnectionStates>;
+
+/**
+ * Where a provider says one of its models stands. Only Anthropic says it; a
+ * retired model can no longer be called and is never stored.
+ */
+export const ModelLifecycles = {
+  ACTIVE: "active",
+  /** Still callable, with a retirement on its way. */
+  DEPRECATED: "deprecated",
+  RETIRED: "retired",
+} as const;
+export type ModelLifecycle = ValueOf<typeof ModelLifecycles>;

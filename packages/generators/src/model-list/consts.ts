@@ -6,6 +6,11 @@ export const ANTHROPIC_PAGE_LIMIT = 1000;
 
 export const NOT_FOUND_STATUS = 404;
 
+/** How many models lead OpenRouter's stored list: the first of its top-weekly order. */
+export const OPENROUTER_LEAD_COUNT = 10;
+
+export const MS_PER_SECOND = 1000;
+
 /**
  * How long one call to a provider may take. The SDKs wait ten minutes by
  * default, and the check runs beside generations, so a host that never

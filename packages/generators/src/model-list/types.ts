@@ -1,4 +1,4 @@
-import type { ConnectionType } from "types/connections";
+import type { ConnectionType, ModelLifecycle } from "types/connections";
 import type { ValueOf } from "types/utils";
 
 /** Why a provider's model list could not be read. */
@@ -18,11 +18,33 @@ export interface ModelListFailure {
   readonly message: string;
 }
 
+/** What a provider says of a model beyond its id; each fact is absent where the provider does not say. */
+export interface ProviderModelFacts {
+  /** The provider's name for it. */
+  readonly displayName?: string | undefined;
+  /** When it was released, ISO 8601. */
+  readonly releasedAt?: string | undefined;
+  /** When the provider plans to stop serving it, ISO 8601. */
+  readonly retiresAt?: string | undefined;
+  /** The family the provider files it under, in the provider's own word. */
+  readonly line?: string | undefined;
+  readonly lifecycle?: ModelLifecycle | undefined;
+}
+
 /** One model a key can use, as its provider lists it. */
-export interface ProviderModel {
+export interface ProviderModel extends ProviderModelFacts {
   readonly id: string;
-  /** The provider's name for it, where it gives one. */
-  readonly displayName?: string;
+  /** Whether the provider says it answers a schema; absent where the list does not say. */
+  readonly supportsStructuredOutput?: boolean | undefined;
+}
+
+/** One model as the instance stores it for an Operator to pick from. */
+export interface StoredProviderModel extends ProviderModelFacts {
+  readonly id: string;
+  /** Its place in the provider's stored order, from 0. */
+  readonly rank: number;
+  /** Whether it sits in the group the list opens on. */
+  readonly isLead: boolean;
 }
 
 export interface ListProviderModelsOptions {

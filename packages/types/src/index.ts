@@ -116,8 +116,10 @@ export { SettingsPassphraseLimits } from "./settings-passphrase";
 export {
   ConnectionStates,
   ConnectionTypes,
+  ModelLifecycles,
   type ConnectionState,
   type ConnectionType,
+  type ModelLifecycle,
 } from "./connections";
 export {
   SaveEffects,
