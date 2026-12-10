@@ -1,0 +1,8 @@
+# Instance settings (enforced, don't weaken)
+
+- **Every save goes through `saveSettingForRequest`** (`instance-settings/index.ts`). It reads the saver off the request, runs `saveInstanceSetting`, throws a refusal as its wire answer and stamps the audit row. A route never calls the store's `save` itself.
+- **The rules answer in this order**: an API token 403 `human-only`, someone the config's `operators` list does not name 403 `operator-only`, a GitHub sign-in older than 15 minutes 403 `sign-in-too-old`, then the store: 409 `setting-changed-since-read` for a save that read the setting before its last change, 409 `setting-entry-exists`, 404 for an entry the list does not hold. A route that saves a setting still declares `browserSessionOnly` and `requiresOperator`, so the router refuses first and the rules are the second check.
+- **A refusal stores nothing.** A request on an old sign-in must not stage a change for the next sign-in to apply.
+- **The sign-in time is `auth_session.created_at`, read only on the cookie channel.** An API token's principal carries the day the token was minted in the same field. The check stops a copied session cookie; it is not a defence against script running in the Operator's browser, because GitHub signs an already-authorized user in again without asking.
+- **Stale is judged per setting**, or per list: a change to another setting is not a conflict. The page sends the revision of the reading it changed.
+- **A reading is used through `createInstanceSettingsReader`** (persistence): it checks the revision before each use and reads again only when it moved. No timer, no `LISTEN`.

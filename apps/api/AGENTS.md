@@ -14,6 +14,7 @@ Before editing a source file, run `git grep -n <file name without extension> -- 
 - **Sessions**: touching `access/session-layer.ts`, `access/session-credential.ts`, `access/instance-access.ts` or `routes/auth/`; adding a route that queues a paid run, mints a credential or serves a cookie principal outside `sessionLayer`; touching instance access, the cookie same-origin check, token refresh or rotation, a grant's revoke, or a path that deletes a session or revokes an API token: read `docs/sessions.md`.
 - **Operations**: touching `product-operations/` other than `audit.ts`, adding or renaming an operation, or changing a policy field or the refusal order: read `docs/operations.md`.
 - **Audit**: touching `product-operations/audit.ts` or the audit stamp in `error-response.ts`, adding a route that acts on a row or collapses a refusal into a 404, or changing what an audit row holds: read `docs/audit.md`.
+- **Instance settings**: touching `instance-settings/`, or adding a route that saves an Instance setting: read `docs/instance-settings.md`.
 - **Webhook**: changing `routes/webhook.ts`, an event's ingest or kind, the seen-set or the generate job key: read `docs/webhook.md`.
 - **Diff read**: changing `read-diff`, its cache, or the span thread: read `docs/diff-read.md`.
 - **Submit**: changing the review submit or post-now flow: read `docs/submit.md`.
