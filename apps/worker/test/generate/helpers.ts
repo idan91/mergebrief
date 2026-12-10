@@ -24,6 +24,7 @@ import {
   type RepoId,
   type ReviewerId,
   type PullRequestUpsertInput,
+  type SettingValue,
 } from "persistence";
 import {
   ConnectionStates,
@@ -57,6 +58,7 @@ import { createLogger, type Logger } from "logging";
 import type { Mutable } from "types/utils";
 import { DailyCaps, type DailyCap } from "types/instance-settings";
 import { InstanceConfigKeys } from "types/instance-config";
+import type { StoredTriggerConditions } from "types/trigger-conditions";
 import {
   DEFAULT_DETAIL_CONCURRENCY,
   DEFAULT_HUGE_SPAN_RATIO,
@@ -1337,6 +1339,8 @@ export interface TaskOverrides
   readonly github?: FakeGitHub;
   /** The instance's trigger conditions when the task runs, saved as an Operator would; absent is none. */
   readonly triggerConditions?: TriggerConditionsBlock;
+  /** A raw stored value in place of `triggerConditions`, for a row the check a save runs refuses. */
+  readonly storedTriggerConditions?: SettingValue;
   readonly operatorToken?: OwnedOperatorToken;
   /** The cap the instance holds when the task runs; absent is unlimited. */
   readonly dailyCap?: DailyCap;
@@ -1351,6 +1355,7 @@ interface TestTaskSetup {
   readonly deps: GenerateTaskDeps;
   readonly dailyCap: DailyCap;
   readonly triggerConditions: TriggerConditionsBlock | undefined;
+  readonly storedTriggerConditions: SettingValue | undefined;
 }
 
 function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
@@ -1359,6 +1364,7 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
     operatorToken,
     dailyCap = DailyCaps.UNLIMITED,
     triggerConditions,
+    storedTriggerConditions,
     settingsRevision = TEST_SETTINGS_REVISION,
     generator,
     effort,
@@ -1376,6 +1382,7 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
   return {
     dailyCap,
     triggerConditions,
+    storedTriggerConditions,
     deps: {
       handle: harness.handle,
       triggerConditions: createSettingsTriggerConditions(
@@ -1403,15 +1410,19 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
   };
 }
 
+function formatStoredConditions(
+  block: TriggerConditionsBlock | undefined,
+): StoredTriggerConditions | null {
+  return block === undefined ? null : formatTriggerConditions(block);
+}
+
 /** The task saving the setup's cap and trigger conditions before each run, as an Operator would have. */
 function runUnderDailyCap(
   task: GenerateTask,
-  { dailyCap, triggerConditions }: TestTaskSetup,
+  { dailyCap, triggerConditions, storedTriggerConditions }: TestTaskSetup,
 ): GenerateTask {
   const storedConditions =
-    triggerConditions === undefined
-      ? null
-      : formatTriggerConditions(triggerConditions);
+    storedTriggerConditions ?? formatStoredConditions(triggerConditions);
   return async (payload, helpers) => {
     await setTestDailyCap(harness.handle, dailyCap);
     await setTestSettingValue(

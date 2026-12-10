@@ -18,6 +18,7 @@ import {
   type InstanceSettingsReading,
   type SettingValues,
 } from "persistence";
+import { InstanceConfigKeys } from "types/instance-config";
 import type { Mutable } from "types/utils";
 
 /** Every value, with the revision of the reading they came from. */
@@ -57,14 +58,16 @@ export function createSettingsSettingValues(
       const { values, unreadableKeys } = readSettingValues(reading.settings);
       const generator = readGeneratorSettings(reading.settings);
       const triggers = readStoredTriggerConditions(reading.settings);
-      for (const key of [
-        ...unreadableKeys,
-        ...generator.unreadableKeys,
-        ...triggers.unreadableKeys,
-      ]) {
+      for (const key of [...unreadableKeys, ...generator.unreadableKeys]) {
         log.error(
           "instance settings: a stored value does not parse, so its built-in default applies",
           { key },
+        );
+      }
+      if (triggers.unreadable) {
+        log.error(
+          "instance settings: the stored trigger conditions do not parse, so the worker holds every push",
+          { key: InstanceConfigKeys.TRIGGER_CONDITIONS },
         );
       }
       const answer: Mutable<SettingValuesReading> = {
@@ -77,7 +80,7 @@ export function createSettingsSettingValues(
             ?.map((entry) => entry.entryKey),
         ),
       };
-      if (triggers.block !== undefined) {
+      if (!triggers.unreadable && triggers.block !== undefined) {
         answer.triggerConditions = triggers.block;
       }
       parsed.set(reading, answer);

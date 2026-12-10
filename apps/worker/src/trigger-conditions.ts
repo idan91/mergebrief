@@ -2,22 +2,23 @@
 // before each check, so a save reaches the next push with no restart.
 import {
   readStoredTriggerConditions,
-  type TriggerConditionsBlock,
+  type StoredTriggerConditionsReading,
 } from "generators/trigger-conditions";
 import type { Logger } from "logging";
 import type {
   InstanceSettingsReader,
   InstanceSettingsReading,
 } from "persistence";
+import { InstanceConfigKeys } from "types/instance-config";
 
 export interface TriggerConditionsSource {
-  /** The conditions in effect now; absent means none, so only a repository's own hold a push. */
-  read(): Promise<TriggerConditionsBlock | undefined>;
+  /** The stored block now: a block, none, or unreadable, which holds every push. */
+  read(): Promise<StoredTriggerConditionsReading>;
 }
 
 /**
- * Parsed once per reading. A stored block that does not parse reads as no
- * conditions and logs its key once per reading, never the value.
+ * Parsed once per reading. A stored block that does not parse reads as
+ * unreadable and logs its key once per reading, never the value.
  */
 export function createSettingsTriggerConditions(
   reader: InstanceSettingsReader,
@@ -25,24 +26,25 @@ export function createSettingsTriggerConditions(
 ): TriggerConditionsSource {
   const parsed = new WeakMap<
     InstanceSettingsReading,
-    TriggerConditionsBlock | undefined
+    StoredTriggerConditionsReading
   >();
 
   return {
     async read() {
       const reading = await reader.read();
-      if (parsed.has(reading)) {
-        return parsed.get(reading);
+      const cached = parsed.get(reading);
+      if (cached !== undefined) {
+        return cached;
       }
       const stored = readStoredTriggerConditions(reading.settings);
-      for (const key of stored.unreadableKeys) {
+      if (stored.unreadable) {
         log.error(
-          "instance settings: the stored trigger conditions do not parse, so none apply",
-          { key },
+          "instance settings: the stored trigger conditions do not parse, so every push is held",
+          { key: InstanceConfigKeys.TRIGGER_CONDITIONS },
         );
       }
-      parsed.set(reading, stored.block);
-      return stored.block;
+      parsed.set(reading, stored);
+      return stored;
     },
   };
 }

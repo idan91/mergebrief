@@ -76,24 +76,26 @@ describe("the instance's trigger conditions after the first boot's copy", () => 
   it("are the file's block, read from the Instance settings", async () => {
     await boot(READY_FILE);
 
-    expect(await openSource().read()).toEqual(
-      parseInstance({ readyForReview: "on" }),
-    );
+    expect(await openSource().read()).toEqual({
+      unreadable: false,
+      block: parseInstance({ readyForReview: "on" }),
+    });
   });
 
   it("are none for a file that sets no block", async () => {
     await boot("");
 
-    expect(await openSource().read()).toBeUndefined();
+    expect(await openSource().read()).toEqual({ unreadable: false });
   });
 
   it("keep the first boot's block when the file is edited afterwards", async () => {
     await boot(READY_FILE);
     await boot("triggerConditions:\n  never: on\n");
 
-    expect(await openSource().read()).toEqual(
-      parseInstance({ readyForReview: "on" }),
-    );
+    expect(await openSource().read()).toEqual({
+      unreadable: false,
+      block: parseInstance({ readyForReview: "on" }),
+    });
   });
 
   it("follow a save on the next read, with no restart", async () => {
@@ -103,10 +105,13 @@ describe("the instance's trigger conditions after the first boot's copy", () => 
 
     await setTestSettingValue(shared.handle, KEY, { labels: ["ready"] });
 
-    expect(await source.read()).toEqual(parseInstance({ labels: ["ready"] }));
+    expect(await source.read()).toEqual({
+      unreadable: false,
+      block: parseInstance({ labels: ["ready"] }),
+    });
   });
 
-  it("read an unparsable block as none, logged by key once per reading", async () => {
+  it("read an unparsable block as unreadable, logged once per reading", async () => {
     await boot("");
     await setTestSettingValue(shared.handle, KEY, { paths: ["secret/**"] });
     const captured = captureLogger();
@@ -115,7 +120,7 @@ describe("the instance's trigger conditions after the first boot's copy", () => 
     const first = await source.read();
     await source.read();
 
-    expect(first).toBeUndefined();
+    expect(first).toEqual({ unreadable: true });
     const errors = captured
       .readLines()
       .filter((line) => line["level"] === "error");

@@ -4,10 +4,7 @@ import {
   listGeneratorSeeds,
   listUnreadableGeneratorKeys,
 } from "generators/generator-settings";
-import {
-  listTriggerConditionSeeds,
-  listUnreadableTriggerConditionKeys,
-} from "generators/trigger-conditions";
+import { listTriggerConditionSeeds } from "generators/trigger-conditions";
 import type { Logger } from "logging";
 import { seedSettingValues, type AppDatabase } from "persistence";
 import type { WorkerConfig } from "./config";
@@ -35,9 +32,8 @@ export async function seedInstanceSettings(
       ...listGeneratorSeeds(file.generator),
       ...listTriggerConditionSeeds(file.triggerConditions),
     ],
-    listUnreadableKeys: (settings) => [
-      ...listUnreadableGeneratorKeys(settings),
-      ...listUnreadableTriggerConditionKeys(settings),
-    ],
+    // An unreadable trigger conditions row holds pushes rather than taking a
+    // default, so its reader logs it, not this line.
+    listUnreadableKeys: listUnreadableGeneratorKeys,
   });
 }

@@ -103,8 +103,18 @@ export type TriggerConditionsSeed = readonly [
   value: StoredTriggerConditions | null,
 ];
 
-/** The stored block, parsed; absent when none is set or it does not parse. */
-export interface StoredTriggerConditionsReading {
+/** The stored block, parsed; no block is none. */
+export interface ReadableTriggerConditions {
+  readonly unreadable: false;
   readonly block?: TriggerConditionsBlock;
-  readonly unreadableKeys: readonly string[];
 }
+
+/** A stored value the check a save runs refuses: never read as none. */
+export interface UnreadableTriggerConditions {
+  readonly unreadable: true;
+}
+
+/** The stored block in one of three states: a block, none, or unreadable. */
+export type StoredTriggerConditionsReading =
+  | ReadableTriggerConditions
+  | UnreadableTriggerConditions;

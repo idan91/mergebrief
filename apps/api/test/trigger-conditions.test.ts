@@ -191,6 +191,7 @@ describe("the instance's trigger conditions", () => {
       expect((await res.json()) as TriggerConditionsView).toEqual({
         revision: "0",
         value: null,
+        unreadable: false,
       });
     });
 
@@ -202,6 +203,20 @@ describe("the instance's trigger conditions", () => {
       expect((await res.json()) as TriggerConditionsView).toEqual({
         revision: await readRevision(),
         value: READY_AND_LABELLED,
+        unreadable: false,
+      });
+    });
+
+    it("answers a stored block that does not parse as unreadable, not none", async () => {
+      await setTestSettingValue(harness.handle, KEY, { paths: ["src/**"] });
+
+      const res = await read(buildApp(), await signInOperator());
+
+      expect(res.status).toBe(200);
+      expect((await res.json()) as TriggerConditionsView).toEqual({
+        revision: await readRevision(),
+        value: null,
+        unreadable: true,
       });
     });
   });
@@ -218,8 +233,28 @@ describe("the instance's trigger conditions", () => {
       expect((await res.json()) as TriggerConditionsView).toEqual({
         revision: await readRevision(),
         value: READY_AND_LABELLED,
+        unreadable: false,
       });
       expect(await readStored()).toEqual(READY_AND_LABELLED);
+    });
+
+    it("saves a good block over one that does not parse", async () => {
+      await setTestSettingValue(harness.handle, KEY, { paths: ["src/**"] });
+      const app = buildApp();
+      const cookie = await signInOperator();
+      const page = (await (
+        await read(app, cookie)
+      ).json()) as TriggerConditionsView;
+
+      const res = await save(app, cookie, {
+        value: READY_AND_LABELLED,
+        readRevision: page.revision,
+      });
+
+      expect(res.status).toBe(200);
+      expect(await readStored()).toEqual(READY_AND_LABELLED);
+      const rows = await readAuditRows();
+      expect(rows.at(-1)?.["old_value"]).toBe("unreadable");
     });
 
     it("stores none when the body sends null", async () => {

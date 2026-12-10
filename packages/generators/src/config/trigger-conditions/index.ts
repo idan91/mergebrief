@@ -1,4 +1,5 @@
 import {
+  TriggerConditionKinds,
   TriggerConditionSetters,
   type TriggerConditionKind,
   type TriggerConditionSetter,
@@ -7,6 +8,7 @@ import {
 import type {
   EffectiveCondition,
   EffectiveTriggerConditions,
+  StoredTriggerConditionsReading,
   TriggerConditionSetting,
   TriggerConditionsBlock,
 } from "./types";
@@ -67,11 +69,38 @@ export function resolveEffectiveTriggerConditions(
   return { all, any };
 }
 
+/** One instance condition that never passes: the hold an unreadable stored block puts on every push. */
+const HOLD_EVERY_PUSH: EffectiveTriggerConditions = {
+  all: [
+    {
+      setting: { kind: TriggerConditionKinds.NEVER, value: true },
+      setBy: TriggerConditionSetters.INSTANCE,
+    },
+  ],
+  any: [],
+};
+
+/**
+ * The conditions a push meets under the stored block. A block that does not
+ * parse holds every push whatever the repo sets, since reading it as none
+ * would send every push to a paid run.
+ */
+export function resolveStoredTriggerConditions(
+  stored: StoredTriggerConditionsReading | undefined,
+  repo: TriggerConditionsBlock | undefined,
+): EffectiveTriggerConditions {
+  if (stored?.unreadable === true) {
+    return HOLD_EVERY_PUSH;
+  }
+  return resolveEffectiveTriggerConditions(stored?.block, repo);
+}
+
 export type {
   BotsSetting,
   CiSetting,
   EffectiveCondition,
   EffectiveTriggerConditions,
+  ReadableTriggerConditions,
   SizeBounds,
   SizeSetting,
   StoredTriggerConditionsReading,
@@ -80,6 +109,7 @@ export type {
   TriggerConditionsIssue,
   TriggerConditionValues,
   TriggerConditionsSeed,
+  UnreadableTriggerConditions,
 } from "./types";
 export { ANY_KEY, CONFIG_KEYS, SIZE_KEYS } from "./schemas";
 export {
@@ -90,6 +120,5 @@ export { CiModes } from "./types";
 export {
   formatTriggerConditions,
   listTriggerConditionSeeds,
-  listUnreadableTriggerConditionKeys,
   readStoredTriggerConditions,
 } from "./instance-setting";

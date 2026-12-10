@@ -429,6 +429,38 @@ describe("generate task, trigger conditions", () => {
     expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
+  it("holds every push on a stored block that does not parse", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_1);
+    addSettings(github, "version: 1\ntriggerConditions: off\n");
+
+    await makeTask({
+      github,
+      storedTriggerConditions: { paths: ["src/**"] },
+    })(payload);
+
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
+    expect(await readUnmet(pr)).toEqual([{ kind: "never", setBy: "instance" }]);
+  });
+
+  it("generates a click-released head under an unreadable block", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const broken = { storedTriggerConditions: "everything" };
+    await makeTask(broken)(payload);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
+
+    await createIngestRoutines(harness.handle, ctx).triggerOnDemand({
+      pullRequestId: pr.id,
+      approverId: makeReviewerId(900n),
+    });
+    const released = await harness.raw(
+      "select payload from graphile_worker.jobs where task_identifier = 'generate' order by id desc limit 1",
+    );
+    await makeTask(broken)(released[0]?.["payload"]);
+
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
+  });
+
   it("generates a head a Generate click released, skipping the conditions", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const never = makeInstanceConditions({ never: "on" });

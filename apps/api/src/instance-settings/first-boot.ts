@@ -10,10 +10,7 @@ import {
   listMovedConfigKeys,
   type LoadedInstanceConfig,
 } from "generators/instance-config";
-import {
-  listTriggerConditionSeeds,
-  listUnreadableTriggerConditionKeys,
-} from "generators/trigger-conditions";
+import { listTriggerConditionSeeds } from "generators/trigger-conditions";
 import type { Logger } from "logging";
 import {
   createInstanceSettingsReader,
@@ -81,10 +78,9 @@ export async function openInstanceSettings(
         ...listGeneratorSeeds(file.config.generator),
         ...listTriggerConditionSeeds(file.config.triggerConditions),
       ],
-      listUnreadableKeys: (settings) => [
-        ...listUnreadableGeneratorKeys(settings),
-        ...listUnreadableTriggerConditionKeys(settings),
-      ],
+      // An unreadable trigger conditions row holds pushes rather than taking
+      // a default, so its reader logs it, not this line.
+      listUnreadableKeys: listUnreadableGeneratorKeys,
     },
   );
   for (const key of listMovedConfigKeys(file.fileKeys)) {

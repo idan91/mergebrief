@@ -1,11 +1,17 @@
 import { InstanceConfigKeys } from "types/instance-config";
+import {
+  TriggerConditionKinds,
+  TriggerConditionSetters,
+} from "types/trigger-conditions";
 import { describe, expect, it } from "vitest";
 
 import {
   formatTriggerConditions,
   listTriggerConditionSeeds,
   parseInstanceTriggerConditions,
+  parseRepoTriggerConditions,
   readStoredTriggerConditions,
+  resolveStoredTriggerConditions,
   type TriggerConditionsBlock,
 } from "../src/config/trigger-conditions";
 
@@ -69,10 +75,10 @@ describe("the stored form of the instance's trigger conditions", () => {
 
   it("reads no conditions from a missing row or a null one", () => {
     expect(readStoredTriggerConditions(new Map())).toEqual({
-      unreadableKeys: [],
+      unreadable: false,
     });
     expect(readStoredTriggerConditions(new Map([[KEY, null]]))).toEqual({
-      unreadableKeys: [],
+      unreadable: false,
     });
   });
 
@@ -82,16 +88,80 @@ describe("the stored form of the instance's trigger conditions", () => {
     ]);
 
     expect(readStoredTriggerConditions(settings)).toEqual({
+      unreadable: false,
       block: parseInstance({ readyForReview: "on", labels: ["ready"] }),
-      unreadableKeys: [],
     });
   });
 
-  it("reads a refused stored block as no conditions, naming its key", () => {
+  it("reads a refused stored block as unreadable, never as none", () => {
     const settings = new Map<string, unknown>([[KEY, { paths: ["src/**"] }]]);
 
     expect(readStoredTriggerConditions(settings)).toEqual({
-      unreadableKeys: [KEY],
+      unreadable: true,
+    });
+  });
+});
+
+describe("the conditions a push meets under the stored block", () => {
+  const HOLD_EVERY_PUSH = {
+    all: [
+      {
+        setting: { kind: TriggerConditionKinds.NEVER, value: true },
+        setBy: TriggerConditionSetters.INSTANCE,
+      },
+    ],
+    any: [],
+  };
+
+  function parseRepo(raw: unknown): TriggerConditionsBlock {
+    const parsed = parseRepoTriggerConditions(raw);
+    if (!parsed.ok) {
+      throw new Error(parsed.error.map((issue) => issue.message).join("; "));
+    }
+    return parsed.value;
+  }
+
+  it("holds every push while the stored block does not parse", () => {
+    const stored = readStoredTriggerConditions(
+      new Map<string, unknown>([[KEY, { paths: ["src/**"] }]]),
+    );
+
+    expect(resolveStoredTriggerConditions(stored, undefined)).toEqual(
+      HOLD_EVERY_PUSH,
+    );
+  });
+
+  it("keeps the hold over a repo that switches its conditions off", () => {
+    const stored = readStoredTriggerConditions(new Map([[KEY, "everything"]]));
+
+    expect(resolveStoredTriggerConditions(stored, parseRepo("off"))).toEqual(
+      HOLD_EVERY_PUSH,
+    );
+    expect(
+      resolveStoredTriggerConditions(stored, parseRepo({ never: "off" })),
+    ).toEqual(HOLD_EVERY_PUSH);
+  });
+
+  it("merges a readable block with the repo's as before", () => {
+    const stored = readStoredTriggerConditions(
+      new Map<string, unknown>([[KEY, { readyForReview: "on" }]]),
+    );
+
+    expect(resolveStoredTriggerConditions(stored, undefined)).toEqual({
+      all: [
+        {
+          setting: {
+            kind: TriggerConditionKinds.READY_FOR_REVIEW,
+            value: true,
+          },
+          setBy: TriggerConditionSetters.INSTANCE,
+        },
+      ],
+      any: [],
+    });
+    expect(resolveStoredTriggerConditions(undefined, undefined)).toEqual({
+      all: [],
+      any: [],
     });
   });
 });

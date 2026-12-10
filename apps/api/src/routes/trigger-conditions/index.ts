@@ -25,7 +25,6 @@ import {
 import { HttpStatuses } from "types/http";
 import { InstanceConfigKeys } from "types/instance-config";
 import { SaveEffects } from "types/instance-settings";
-import type { StoredTriggerConditions } from "types/trigger-conditions";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
 import { saveSettingForRequest } from "../../instance-settings";
@@ -38,7 +37,10 @@ import { BadRequest } from "../../shared-errors/api-error";
 import { chooseStaleCheckRevision } from "../setting-values/logic/save-effect";
 import { settingValueBodySchema } from "../setting-values/schemas";
 import type { SettingValuesRouteDeps } from "../setting-values/types";
-import { summarizeTriggerConditions } from "./logic/audit-summary";
+import {
+  summarizeStoredTriggerConditions,
+  summarizeTriggerConditions,
+} from "./logic/audit-summary";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 const KEY = InstanceConfigKeys.TRIGGER_CONDITIONS;
@@ -59,14 +61,20 @@ interface RouteContext {
 }
 
 /**
- * The stored block in the file's shape, written again from its parse so a
- * row that no longer parses reads as none, as the worker reads it.
+ * The stored block in the file's shape, written again from its parse. A row
+ * that no longer parses answers unreadable, never none: the worker holds
+ * every push on it.
  */
 function readStoredView(
   settings: ReadonlyMap<string, unknown>,
-): StoredTriggerConditions | null {
-  const { block } = readStoredTriggerConditions(settings);
-  return block === undefined ? null : formatTriggerConditions(block);
+): Omit<TriggerConditionsView, "revision"> {
+  const stored = readStoredTriggerConditions(settings);
+  if (stored.unreadable) {
+    return { value: null, unreadable: true };
+  }
+  const value =
+    stored.block === undefined ? null : formatTriggerConditions(stored.block);
+  return { value, unreadable: false };
 }
 
 /** The conditions a refused save named, by their place in the block; never the value sent. */
@@ -87,7 +95,7 @@ function createReadHandler(route: RouteContext): Handler<AuthzEnv> {
     const reading = await route.store.read();
     const view: TriggerConditionsView = {
       revision: String(reading.revision),
-      value: readStoredView(reading.settings),
+      ...readStoredView(reading.settings),
     };
     return c.json(view, HttpStatuses.OK, NO_STORE);
   };
@@ -116,7 +124,7 @@ function createSaveHandler(route: RouteContext): Handler<AuthzEnv> {
     const block = next?.value;
     const value = block === undefined ? null : formatTriggerConditions(block);
     const current = await route.store.read();
-    const { block: oldBlock } = readStoredTriggerConditions(current.settings);
+    const old = readStoredTriggerConditions(current.settings);
 
     const saved = await saveSettingForRequest(c, route.saveDeps, {
       change: { kind: SettingChangeKinds.SET_VALUE, key: KEY, value },
@@ -128,13 +136,14 @@ function createSaveHandler(route: RouteContext): Handler<AuthzEnv> {
       // only triggers what the default would: no block loosens the guard.
       effect: SaveEffects.NEITHER,
       valueChange: {
-        oldValue: summarizeTriggerConditions(oldBlock),
+        oldValue: summarizeStoredTriggerConditions(old),
         newValue: summarizeTriggerConditions(block),
       },
     });
     const response: TriggerConditionsView = {
       revision: String(saved.revision),
       value,
+      unreadable: false,
     };
     return c.json(response, HttpStatuses.OK, NO_STORE);
   };

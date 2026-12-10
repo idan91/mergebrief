@@ -98,25 +98,19 @@ export function listTriggerConditionSeeds(
 
 /**
  * The stored block, parsed by the check a save runs. No row and a null row
- * read as no conditions; so does a value the check refuses, named by key.
+ * read as no conditions; a value the check refuses reads as unreadable,
+ * which holds every push rather than lifting the guard.
  */
 export function readStoredTriggerConditions(
   settings: ReadonlyMap<string, unknown>,
 ): StoredTriggerConditionsReading {
   const stored = settings.get(SETTING_KEY);
   if (stored === undefined || stored === null) {
-    return { unreadableKeys: [] };
+    return { unreadable: false };
   }
   const parsed = parseInstanceTriggerConditions(stored);
   if (!parsed.ok) {
-    return { unreadableKeys: [SETTING_KEY] };
+    return { unreadable: true };
   }
-  return { block: parsed.value, unreadableKeys: [] };
-}
-
-/** The stored key that does not parse, for the first boot's one error line. */
-export function listUnreadableTriggerConditionKeys(
-  settings: ReadonlyMap<string, unknown>,
-): readonly string[] {
-  return readStoredTriggerConditions(settings).unreadableKeys;
+  return { unreadable: false, block: parsed.value };
 }
