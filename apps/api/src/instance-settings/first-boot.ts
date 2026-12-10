@@ -55,7 +55,7 @@ export async function openInstanceSettings(
   }
   for (const key of listMovedConfigKeys(file.fileKeys)) {
     log.warn(
-      `api composition: ${key} moved to Instance settings and the config file's line is no longer read; remove it from mergebrief.config.yaml`,
+      `api composition: ${key} moved to Instance settings and the config file's line is no longer read, so an id added to it or taken off it changes nothing; remove the line from mergebrief.config.yaml`,
     );
   }
 

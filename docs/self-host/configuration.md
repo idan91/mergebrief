@@ -277,7 +277,7 @@ The harness providers are refused in the shipped image ([generators.md](./genera
 
 `api` reads `allowed` from the file once. The first time it starts on a database that holds no `allowed` lists, it copies `allowed.users` and `allowed.accounts` into the database, empty lists included, and logs `instance settings: copied from the config file on this first boot`. From then on it reads the lists from the database before each sign-in and each new brief, and never reads the file's block again. An id added to the file after that first start lets nobody in.
 
-While the block is still in the file, `api` logs one `warn` per list at each start, such as `api composition: allowed.users moved to Instance settings and the config file's line is no longer read; remove it from mergebrief.config.yaml`, and the Instance tab says so on the list's row. The block is still validated, so a bad `allowed` block refuses boot.
+While the block is still in the file, `api` logs one `warn` per list at each start, such as `api composition: allowed.users moved to Instance settings and the config file's line is no longer read, so an id added to it or taken off it changes nothing; remove the line from mergebrief.config.yaml`, and the Instance tab says so on the list's row. The block is still validated, so a bad `allowed` block refuses boot.
 
 ### `triggerConditions`
 
