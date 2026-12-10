@@ -7,6 +7,7 @@ import {
   DailyCaps,
   InstanceConfigKeys,
   KeyLocations,
+  LinkFetchModes,
   Providers,
   TriggerConditionKinds,
   type StoredConditionValue,
@@ -149,6 +150,19 @@ export const dailyCapSavedSchema = z
 
 export const draftDebounceSavedSchema = z
   .object({ revision: z.string(), value: z.number().nullable() })
+  .readonly();
+
+export const linkFetchSavedSchema = z
+  .object({
+    revision: z.string(),
+    value: z
+      .object({
+        mode: z.enum(LinkFetchModes),
+        hosts: z.array(z.string()).readonly(),
+        maxTotalChars: z.number(),
+      })
+      .readonly(),
+  })
   .readonly();
 
 /** One saved secret's row; a type or a state this bundle predates reads `unknown`, so no row fails the list. */

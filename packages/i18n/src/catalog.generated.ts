@@ -620,6 +620,19 @@ export type Catalog = typeof en & {
         passphraseLocked: "Too many wrong passphrases, so nothing was saved. Saving is locked for {{minutes}} minutes.";
       };
     };
+    linkFetch: (typeof en)["instance"]["linkFetch"] & {
+      hostLabel: "Host {{number}}";
+      removeHost: "Remove host {{number}}";
+      summary: "Link fetching from {{from}} to {{to}}";
+      describe: (typeof en)["instance"]["linkFetch"]["describe"] & {
+        allowlist_one: "allowlist ({{count}} host)";
+        allowlist_other: "allowlist ({{count}} hosts)";
+      };
+      problem: (typeof en)["instance"]["linkFetch"]["problem"] & {
+        tooManyHosts: "An allowlist holds at most {{count}} hosts.";
+        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Widening link fetching is locked for {{minutes}} minutes. Narrowing it still works.";
+      };
+    };
   };
   spend: (typeof en)["spend"] & {
     startedOfCap_one: "This instance has started <0>{{started}} of its {{count}}</0> run today.";

@@ -2339,6 +2339,40 @@
         "saveUnconfirmed": "The key may or may not have been saved. The row above shows what the instance holds.",
         "removeUnconfirmed": "The key may or may not have been removed. The row above shows what the instance holds."
       }
+    },
+    "linkFetch": {
+      "mode": {
+        "off": "Off",
+        "allowlist": "Allowlist",
+        "public": "Public"
+      },
+      "modeHint": {
+        "off": "The worker fetches no link from a pull request description.",
+        "allowlist": "The worker fetches links only on the hosts listed here.",
+        "public": "The worker fetches up to five public http(s) links from each pull request description."
+      },
+      "hostsHint": "An exact lowercase host name, such as docs.example.com. No scheme, port or path.",
+      "hostLabel": "Host {{number}}",
+      "removeHost": "Remove host {{number}}",
+      "addHost": "Add host",
+      "budgetLabel": "Linked text per brief",
+      "budgetHint": "The most text all fetched links add to one brief.",
+      "budgetUnit": "characters",
+      "summary": "Link fetching from {{from}} to {{to}}",
+      "describe": {
+        "off": "off",
+        "public": "public",
+        "allowlist_one": "allowlist ({{count}} host)",
+        "allowlist_other": "allowlist ({{count}} hosts)"
+      },
+      "publicNote": "Link fetching is public. The worker fetches up to five public links from each pull request description. Choose Off or Allowlist to narrow it.",
+      "problem": {
+        "badHost": "Each host must be an exact lowercase host name, like docs.example.com, with no scheme, port or path.",
+        "noHost": "Add at least one host, or choose another mode.",
+        "tooManyHosts": "An allowlist holds at most {{count}} hosts.",
+        "budget": "Enter a whole number of characters, 1 or more.",
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Widening link fetching is locked for {{minutes}} minutes. Narrowing it still works."
+      }
     }
   },
   "spend": {
