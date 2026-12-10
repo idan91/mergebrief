@@ -1,6 +1,10 @@
 import OpenAI, { type ClientOptions } from "openai";
 import type { Result } from "types/utils";
-import { configError, type ConfigError } from "../contract/errors";
+import {
+  configError,
+  ConfigErrorReasons,
+  type ConfigError,
+} from "../contract/errors";
 import type { Logger } from "../contract/generator";
 import { OpenAiCompatibleCore, type OpenAiChatTransport } from "./openaiCore";
 import { DEFAULT_OPENAI_BASE_URL } from "../config/consts";
@@ -35,6 +39,45 @@ export interface OpenAiAssemblyOptions {
   maxRetries?: number;
 }
 
+export interface OpenAiClientOptions {
+  apiKey: string;
+  /** The host root every request goes to; never read from the env. */
+  baseUrl: string;
+  defaultHeaders?: Record<string, string> | undefined;
+  /** Injected for fetch-level test fixtures. */
+  fetch?: typeof globalThis.fetch | undefined;
+  /** Injected so tests skip the SDK's retry backoff; absent keeps its default. */
+  maxRetries?: number | undefined;
+}
+
+/**
+ * The one OpenAI SDK client every OpenAI-compatible call is made on. The
+ * explicit host and nulls keep the SDK from reading `OPENAI_BASE_URL`,
+ * `OPENAI_ORG_ID`, `OPENAI_PROJECT_ID` and `OPENAI_ADMIN_KEY`.
+ */
+export function createOpenAiClient(options: OpenAiClientOptions): OpenAI {
+  const clientOptions: ClientOptions = {
+    apiKey: options.apiKey,
+    logLevel: SDK_LOG_LEVEL,
+    baseURL: options.baseUrl,
+    organization: null,
+    project: null,
+    adminAPIKey: null,
+    fetchOptions: NO_REDIRECT_FETCH_OPTIONS,
+  };
+
+  if (options.defaultHeaders) {
+    clientOptions.defaultHeaders = options.defaultHeaders;
+  }
+  if (options.fetch) {
+    clientOptions.fetch = options.fetch;
+  }
+  if (options.maxRetries !== undefined) {
+    clientOptions.maxRetries = options.maxRetries;
+  }
+  return new OpenAI(clientOptions);
+}
+
 /** Wrap the official SDK into the core's transport boundary. */
 export function sdkTransport(client: OpenAI): OpenAiChatTransport {
   return {
@@ -54,29 +97,13 @@ export function sdkTransport(client: OpenAI): OpenAiChatTransport {
 export async function createOpenAiCore(
   options: OpenAiAssemblyOptions,
 ): Promise<Result<OpenAiCompatibleCore, ConfigError>> {
-  const clientOptions: ClientOptions = {
+  const client = createOpenAiClient({
     apiKey: options.apiKey,
-    logLevel: SDK_LOG_LEVEL,
-    baseURL: options.baseUrl ?? DEFAULT_OPENAI_BASE_URL,
-    // Explicit values keep the SDK from reading OPENAI_BASE_URL, OPENAI_ORG_ID,
-    // OPENAI_PROJECT_ID and OPENAI_ADMIN_KEY.
-    organization: null,
-    project: null,
-    adminAPIKey: null,
-    fetchOptions: NO_REDIRECT_FETCH_OPTIONS,
-  };
-
-  if (options.defaultHeaders) {
-    clientOptions.defaultHeaders = options.defaultHeaders;
-  }
-  if (options.fetch) {
-    clientOptions.fetch = options.fetch;
-  }
-  if (options.maxRetries !== undefined) {
-    clientOptions.maxRetries = options.maxRetries;
-  }
-
-  const client = new OpenAI(clientOptions);
+    baseUrl: options.baseUrl ?? DEFAULT_OPENAI_BASE_URL,
+    defaultHeaders: options.defaultHeaders,
+    fetch: options.fetch,
+    maxRetries: options.maxRetries,
+  });
   const log = options.log ?? (() => {});
 
   const probe = await modelPreflight(
@@ -135,9 +162,10 @@ async function modelPreflight(
         ? Reflect.get(error, "status")
         : undefined;
     if (status === 401 || status === 403) {
-      return configError([
-        `provider API key was rejected (401/403): ${rejectedKeyAdvice}`,
-      ]);
+      return configError(
+        [`provider API key was rejected (401/403): ${rejectedKeyAdvice}`],
+        { reason: ConfigErrorReasons.KEY_REJECTED },
+      );
     }
     if (status === 404) {
       return configError([`model "${model}" not found on this provider`]);

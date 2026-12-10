@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import { APIUserAbortError } from "openai";
-import { GeneratorError, GeneratorErrorKinds } from "../src/contract/errors";
+import {
+  ConfigErrorReasons,
+  GeneratorError,
+  GeneratorErrorKinds,
+} from "../src/contract/errors";
 import {
   GeneratorWarningKinds,
   type GeneratorWarning,
@@ -554,6 +558,7 @@ describe("OpenRouter preflight", () => {
     expect(text).not.toContain("SENTINEL");
     // Deterministic, must stay down, never restart.
     expect(result.error.transient).toBeUndefined();
+    expect(result.error.reason).toBe(ConfigErrorReasons.KEY_REJECTED);
   });
 
   it("tags 5xx and network preflight failures transient", async () => {

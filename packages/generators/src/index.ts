@@ -31,9 +31,11 @@ export {
   type Generation,
 } from "./contract/generation";
 export {
+  ConfigErrorReasons,
   GeneratorError,
   GeneratorErrorKinds,
   type ConfigError,
+  type ConfigErrorReason,
   type GeneratorErrorKind,
 } from "./contract/errors";
 
@@ -168,6 +170,17 @@ export {
   toStrictJsonSchema,
   type ParseableOutputFormat,
 } from "./validation/jsonSchema";
+
+// --- model-list/: what a provider's key can use ----------------------------
+export { findDefaultModel, listProviderModels } from "./model-list";
+export {
+  ModelListFailureKinds,
+  type ListProviderModelsOptions,
+  type ModelListFailure,
+  type ModelListFailureKind,
+  type ProviderModel,
+  type ProviderModelList,
+} from "./model-list/types";
 
 // --- harness/: how the CLI adapters RUN local binaries ---------------------
 export {

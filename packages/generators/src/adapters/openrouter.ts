@@ -1,15 +1,18 @@
-import OpenAI, { type ClientOptions } from "openai";
+import type OpenAI from "openai";
 import type { Result } from "types/utils";
-import { configError, type ConfigError } from "../contract/errors";
+import {
+  configError,
+  ConfigErrorReasons,
+  type ConfigError,
+} from "../contract/errors";
 import type { Logger } from "../contract/generator";
 import { GeneratorWarningKinds } from "../contract/types";
 import { OPENROUTER_BASE_URL } from "../config/consts";
+import { createOpenAiClient } from "./openai";
 import {
   CHECK_KEY_VARIABLE_ADVICE,
   isRefusedRedirect,
-  NO_REDIRECT_FETCH_OPTIONS,
   REFUSED_REDIRECT_MESSAGE,
-  SDK_LOG_LEVEL,
 } from "./utils";
 import {
   OpenAiCompatibleCore,
@@ -77,27 +80,13 @@ export async function createOpenRouterCore(
     defaultHeaders["X-Title"] = options.title;
   }
 
-  const clientOptions: ClientOptions = {
+  const client = createOpenAiClient({
     apiKey: options.apiKey,
-    logLevel: SDK_LOG_LEVEL,
-    baseURL: options.baseUrl ?? OPENROUTER_BASE_URL,
+    baseUrl: options.baseUrl ?? OPENROUTER_BASE_URL,
     defaultHeaders,
-    // Explicit nulls keep the SDK from reading OPENAI_ORG_ID,
-    // OPENAI_PROJECT_ID and OPENAI_ADMIN_KEY.
-    organization: null,
-    project: null,
-    adminAPIKey: null,
-    fetchOptions: NO_REDIRECT_FETCH_OPTIONS,
-  };
-
-  if (options.fetch) {
-    clientOptions.fetch = options.fetch;
-  }
-  if (options.maxRetries !== undefined) {
-    clientOptions.maxRetries = options.maxRetries;
-  }
-
-  const client = new OpenAI(clientOptions);
+    fetch: options.fetch,
+    maxRetries: options.maxRetries,
+  });
 
   const listing = await modelListing(
     client,
@@ -235,9 +224,10 @@ async function modelListing(
         ? Reflect.get(error, "status")
         : undefined;
     if (status === 401 || status === 403) {
-      return configError([
-        `OpenRouter rejected the API key (401/403): ${rejectedKeyAdvice}`,
-      ]);
+      return configError(
+        [`OpenRouter rejected the API key (401/403): ${rejectedKeyAdvice}`],
+        { reason: ConfigErrorReasons.KEY_REJECTED },
+      );
     }
     if (isRefusedRedirect(error)) {
       return configError([REFUSED_REDIRECT_MESSAGE]);
