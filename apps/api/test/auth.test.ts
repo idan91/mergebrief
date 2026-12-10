@@ -905,10 +905,9 @@ describe("reviewer auth routes", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toStrictEqual({
       viewer: {
+        id: String(REVIEWER_ID),
         login: "octocat",
-        avatarUrl: expect.stringMatching(
-          /^https:\/\/avatars\.githubusercontent\.com\/u\/\d+$/,
-        ),
+        avatarUrl: `https://avatars.githubusercontent.com/u/${String(REVIEWER_ID)}`,
       },
       operator: false,
       signedInAt,

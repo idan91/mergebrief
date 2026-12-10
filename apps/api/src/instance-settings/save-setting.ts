@@ -2,8 +2,8 @@
 // a browser session, an Operator, a GitHub sign-in within the last 15
 // minutes, then the store's own stale check. A refusal stores nothing, so a
 // request on an old sign-in cannot stage a change for the next one to apply.
+import { SAVE_SIGN_IN_MAX_AGE_MS } from "contract";
 import { AuthChannels } from "../routes/auth/session/types";
-import { SIGN_IN_MAX_AGE_MS } from "./consts";
 import {
   SaveRuleFailures,
   type OperatorSettingSave,
@@ -25,7 +25,7 @@ export function findSaveRuleFailure(
     return SaveRuleFailures.NOT_OPERATOR;
   }
   const signInAgeMs = now.getTime() - saver.signedInAt.getTime();
-  if (signInAgeMs > SIGN_IN_MAX_AGE_MS) {
+  if (signInAgeMs > SAVE_SIGN_IN_MAX_AGE_MS) {
     return SaveRuleFailures.SIGN_IN_TOO_OLD;
   }
   return undefined;

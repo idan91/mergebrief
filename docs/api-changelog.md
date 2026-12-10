@@ -18,6 +18,7 @@ deprecation note here, removal only at a major.
 ## dev (2026-12-10)
 
 - **Added** `signedInAt` on `GET /api/auth/session`: when this browser session signed in with GitHub, ISO 8601.
+- **Added** `viewer.id` on `GET /api/auth/session` and the Inbox: the viewer's GitHub user id, a decimal string.
 - **Added** `window=separate` on `GET /api/auth/github`: the callback lands on `/sign-in/end?outcome=<outcome>` instead of an app page, for every outcome. The mark lives ten minutes, like the state, and a sign-in started later without the parameter replaces it. `outcome` is `signed-in`, `cancelled`, or the failure code the same-tab sign-in carries home in `error` (`sign-in-failed`, `github-unavailable`, `account-not-allowed`); treat a value you do not know as a sign-in that did not finish.
 - **Changed** a GitHub sign-in from a browser that already holds a session for the same person ends that older session (was: it stayed live until it expired). An older session that belongs to someone else is not ended: its cookie is replaced, as before, and the session stays until it expires.
 - **Added** the `allowed` lists under `/api/instance-settings/allowed`, for Operators on a browser session (anyone else gets `403 operator-only`, an API token `403 human-only`). Ids and revisions are decimal strings.

@@ -18,6 +18,7 @@ import {
   SIGN_IN_FAILURE_PARAM,
   SIGN_IN_OUTCOME_PARAM,
   SIGN_IN_RETURN_PARAM,
+  SIGN_IN_ROUND_TRIP_SECONDS,
   SIGN_IN_WINDOW_PARAM,
   SignInFailures,
   SignInOutcomes,
@@ -44,8 +45,6 @@ const WINDOW_COOKIE = "__Host-mergebrief_oauth_window";
 const STATE_BYTES = 32;
 /** What a minted state measures once base64url-encoded. */
 const STATE_LENGTH = Buffer.alloc(STATE_BYTES).toString("base64url").length;
-/** The state cookie is short-lived, it only has to survive the round-trip. */
-const STATE_TTL_SECONDS = 600;
 /** GitHub's callback `error` when the user cancels on the consent page. */
 const ACCESS_DENIED = "access_denied";
 
@@ -77,7 +76,7 @@ export function oauthRoute(deps: AuthRouteDeps): Hono<AuthzEnv> {
 
     setCookie(c, STATE_COOKIE, state, {
       ...HOST_COOKIE_ATTRIBUTES,
-      maxAge: STATE_TTL_SECONDS,
+      maxAge: SIGN_IN_ROUND_TRIP_SECONDS,
     });
     storeReturnTo(c);
     storeSignInWindow(c);
@@ -154,7 +153,7 @@ function storeReturnTo(c: Context): void {
   }
   setCookie(c, RETURN_COOKIE, returnTo.data, {
     ...HOST_COOKIE_ATTRIBUTES,
-    maxAge: STATE_TTL_SECONDS,
+    maxAge: SIGN_IN_ROUND_TRIP_SECONDS,
   });
 }
 
@@ -162,7 +161,7 @@ function storeSignInWindow(c: Context): void {
   if (c.req.query(SIGN_IN_WINDOW_PARAM) === SEPARATE_SIGN_IN_WINDOW) {
     setCookie(c, WINDOW_COOKIE, SEPARATE_SIGN_IN_WINDOW, {
       ...HOST_COOKIE_ATTRIBUTES,
-      maxAge: STATE_TTL_SECONDS,
+      maxAge: SIGN_IN_ROUND_TRIP_SECONDS,
     });
     return;
   }
