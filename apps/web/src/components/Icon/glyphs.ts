@@ -29,15 +29,18 @@ import GearGlyph from "../icons/gear.svg?react";
 import GitMergeGlyph from "../icons/git-merge.svg?react";
 import GitPullRequestGlyph from "../icons/git-pull-request.svg?react";
 import GithubLogoGlyph from "../icons/github-logo.svg?react";
+import GithubMarkGlyph from "../icons/github-mark.svg?react";
 import HandPalmGlyph from "../icons/hand-palm.svg?react";
 import HourglassMediumGlyph from "../icons/hourglass-medium.svg?react";
 import ImageGlyph from "../icons/image.svg?react";
+import JiraGlyph from "../icons/jira.svg?react";
 import KeyboardGlyph from "../icons/keyboard.svg?react";
 import LinkGlyph from "../icons/link.svg?react";
 import ListBulletsGlyph from "../icons/list-bullets.svg?react";
 import ListChecksGlyph from "../icons/list-checks.svg?react";
 import ListNumbersGlyph from "../icons/list-numbers.svg?react";
 import MagnifyingGlassGlyph from "../icons/magnifying-glass.svg?react";
+import NotionGlyph from "../icons/notion.svg?react";
 import OpenaiGlyph from "../icons/openai.svg?react";
 import OpenrouterGlyph from "../icons/openrouter.svg?react";
 import PencilSimpleLineGlyph from "../icons/pencil-simple-line.svg?react";
@@ -123,4 +126,7 @@ export const GLYPHS: Readonly<Record<IconName, Glyph>> = {
   [IconNames.CURSOR_CLICK]: CursorClickGlyph,
   [IconNames.OPENAI]: OpenaiGlyph,
   [IconNames.OPENROUTER]: OpenrouterGlyph,
+  [IconNames.NOTION]: NotionGlyph,
+  [IconNames.JIRA]: JiraGlyph,
+  [IconNames.GITHUB_MARK]: GithubMarkGlyph,
 };
