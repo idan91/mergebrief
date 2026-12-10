@@ -5,10 +5,14 @@ import type {
   FullRegeneration,
   Generator,
   GeneratorConfig,
+  HandedApiKey,
 } from "generators";
 import type { Logger } from "logging";
-import type { InstanceSettingsReader } from "persistence";
+import type { ConnectionId, InstanceSettingsReader } from "persistence";
+import type { ConnectionType } from "types/connections";
 import type { Result } from "types/utils";
+import type { ConnectionSource, ConnectionsReading } from "../connections";
+import type { OutputSecret } from "../task/generate/logic/output-secret";
 
 /** The generator values of one reading, before the generator is built. */
 export interface RunValues {
@@ -34,24 +38,33 @@ export interface RunSettings extends Omit<RunValues, "generator"> {
 export interface RunSettingsSource {
   /** A new reading; a run takes one at its claim and keeps it. */
   read(): Promise<RunSettings>;
-  /** The process's last reading. Throws before the first one. */
-  current(): RunSettings;
+  /** The process's last reading; none before the first one that built a generator. */
+  current(): RunSettings | undefined;
 }
 
-/** Builds the guarded generator for one block; a refusal names its issues. */
+/**
+ * Builds the adapter for one block, its output not yet guarded; a refusal
+ * names its issues. `apiKey` is the provider's Connection key, absent for a
+ * harness provider.
+ */
 export type GeneratorBuilder = (
   config: GeneratorConfig,
+  apiKey?: HandedApiKey,
 ) => Promise<Result<Generator, ConfigError>>;
 
 export interface RunSettingsSourceOptions {
   readonly reader: InstanceSettingsReader;
   /**
    * The config file's generator block, read for the keys no Instance setting
-   * holds, such as `command` and `apiKeyEnv`.
+   * holds, such as `command` and `baseUrl`.
    */
   readonly fileGenerator: GeneratorConfig;
   readonly buildGenerator: GeneratorBuilder;
-  readonly log: Pick<Logger, "error">;
+  /** Read once per reading: the provider's key, and every secret the guard scans for. */
+  readonly connections: ConnectionSource;
+  /** The secrets the env holds, in every form the output secret guard scans for. */
+  readonly envSecrets: readonly OutputSecret[];
+  readonly log: Pick<Logger, "error" | "warn">;
 }
 
 /** One reading's values as composed from its settings. */
@@ -60,4 +73,23 @@ export interface ComposedRunValues {
   readonly values: Result<RunValues, ConfigError>;
   /** Stored generator keys that did not parse and read as not set. */
   readonly unreadableKeys: readonly string[];
+}
+
+/** The generator a reading's calls run on now, and the Connection whose key it holds. */
+export interface ActiveGenerator {
+  /** Its output already guarded. */
+  readonly generator: Generator;
+  readonly connectionId: ConnectionId;
+  /** What the guard scans for, to mask a stored refusal with. */
+  readonly secrets: readonly OutputSecret[];
+}
+
+export interface FollowConnectionDeps {
+  readonly type: ConnectionType;
+  readonly connections: ConnectionSource;
+  /** Builds the guarded generator on the live Connection of a fresh reading. */
+  readonly buildOn: (
+    connections: ConnectionsReading,
+  ) => Promise<ActiveGenerator>;
+  readonly log: Pick<Logger, "warn">;
 }

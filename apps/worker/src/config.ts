@@ -11,7 +11,9 @@ import {
   type MovedConfigKey,
 } from "generators/instance-config";
 import {
+  DEFAULT_SETTINGS_KEY_REF,
   isHttpUrl,
+  KEY_REF_PATTERN,
   loadConfig as loadPersistenceConfig,
   parseServerVersion,
   type FileSettingValues,
@@ -46,7 +48,7 @@ export interface WorkerConfig {
    * The file's validated generator block, or the zero-config default. Its
    * moved keys are read only for the first-boot copy into Instance settings;
    * every run reads the settings, and takes from this block the keys no
-   * setting holds, such as `command` and `apiKeyEnv`.
+   * setting holds, such as `command` and `baseUrl`.
    */
   readonly generator: GeneratorConfig;
   /** The web deployment's public origin; the Entry comment's deep-link base. */
@@ -70,6 +72,8 @@ export interface WorkerConfig {
   readonly linkFetch: LinkFetchPolicy;
   /** `SERVER_VERSION`, recorded in `instance_version` at boot; `dev` when unset. */
   readonly serverVersion: string;
+  /** `SETTINGS_KEY_REF`: the env var NAME Connections are sealed under. */
+  readonly settingsKeyRef: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -104,6 +108,25 @@ interface WorkerKnobs {
   readonly largeConcurrency: number;
   readonly publicBaseUrl: string;
   readonly serverVersion: string;
+  readonly settingsKeyRef: string;
+}
+
+/**
+ * Read the key ref. Unset and empty both mean the default. A ref names a
+ * variable, so a value shaped like key material is refused before it could
+ * be logged as a name.
+ */
+function parseSettingsKeyRef(raw: string | undefined): Result<string, string> {
+  if (raw === undefined || raw === "") {
+    return { ok: true, value: DEFAULT_SETTINGS_KEY_REF };
+  }
+  if (!KEY_REF_PATTERN.test(raw)) {
+    return {
+      ok: false,
+      error: "must name an env var, such as SETTINGS_KEY_V2",
+    };
+  }
+  return { ok: true, value: raw };
 }
 
 /**
@@ -156,12 +179,14 @@ function parseWorkerKnobs(
   );
   const publicBaseUrl = parsePublicBaseUrl(env["PUBLIC_BASE_URL"]);
   const serverVersion = parseServerVersion(env["SERVER_VERSION"]);
+  const settingsKeyRef = parseSettingsKeyRef(env["SETTINGS_KEY_REF"]);
 
   const allParsed =
     concurrency.ok &&
     largeConcurrency.ok &&
     publicBaseUrl.ok &&
-    serverVersion.ok;
+    serverVersion.ok &&
+    settingsKeyRef.ok;
   if (allParsed) {
     return {
       ok: true,
@@ -170,6 +195,7 @@ function parseWorkerKnobs(
         largeConcurrency: largeConcurrency.value,
         publicBaseUrl: publicBaseUrl.value,
         serverVersion: serverVersion.value,
+        settingsKeyRef: settingsKeyRef.value,
       },
     };
   }
@@ -179,6 +205,7 @@ function parseWorkerKnobs(
     ["WORKER_LARGE_CONCURRENCY", largeConcurrency],
     ["PUBLIC_BASE_URL", publicBaseUrl],
     ["SERVER_VERSION", serverVersion],
+    ["SETTINGS_KEY_REF", settingsKeyRef],
   ] as const;
   const issues = keyed.flatMap(([key, parsed]) =>
     parsed.ok ? [] : [`${key}: ${parsed.error}`],
@@ -193,7 +220,7 @@ function parseWorkerKnobs(
 /**
  * Parse worker config from an injected env map, or a `ConfigError` listing the
  * invalid fields (values omitted; keys and connection strings are secrets).
- * API keys resolve by env-var NAME inside `createGenerator`.
+ * No provider key is read here: a run takes it from the provider's Connection.
  */
 export function loadConfig(
   env: NodeJS.ProcessEnv | Record<string, string | undefined>,
@@ -212,7 +239,7 @@ export function loadConfig(
   // a deployment that still sets it believes it controls the key source.
   if (env["GENERATOR_API_KEY_ENV"] !== undefined) {
     issues.push(
-      "GENERATOR_API_KEY_ENV: removed — set generator.apiKeyEnv in mergebrief.config.yaml instead",
+      "GENERATOR_API_KEY_ENV: removed, unset it: the provider's Connection holds its key",
     );
   }
 
@@ -277,6 +304,7 @@ export function loadConfig(
       triggerConditions: generatorConfig.value.triggerConditions,
       linkFetch: generatorConfig.value.linkFetch,
       serverVersion: knobs.value.serverVersion,
+      settingsKeyRef: knobs.value.settingsKeyRef,
     },
   };
 }

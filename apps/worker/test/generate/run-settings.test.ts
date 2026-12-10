@@ -30,6 +30,7 @@ import {
   makeTask,
   PR_REF,
   setUpHarness,
+  stubConnectionSource,
   stubGenerator,
   stubRunSettingsSource,
   trigger,
@@ -155,6 +156,8 @@ async function openStoredSettingsSource(): Promise<StoredSettingsSource> {
       builds.push(config);
       return Promise.resolve({ ok: true, value: stubStampedGenerator(config) });
     },
+    connections: stubConnectionSource(),
+    envSecrets: [],
     log,
   });
   return { source, builds };

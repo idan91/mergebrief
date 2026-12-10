@@ -1,0 +1,173 @@
+// The Connections a run reads at its claim: every sealed row opened under
+// the host in effect now, and a row that does not open named without
+// anything of its secret.
+import { randomBytes } from "node:crypto";
+import type { GeneratorConfig } from "generators";
+import {
+  createConnectionStore,
+  createEnvKeyProvider,
+  type KeyProvider,
+} from "persistence";
+import { seedConnection, type SeedConnectionInput } from "persistence/testing";
+import { ConnectionStates, ConnectionTypes } from "types/connections";
+import { describe, expect, it } from "vitest";
+import { createConnectionSource, UnopenableReasons } from "../src/connections";
+import type { ConnectionSource } from "../src/connections";
+import { captureLogger, type CapturedLogger } from "./generate/helpers";
+import { registerSharedPglite } from "./shared-pglite";
+
+const shared = registerSharedPglite();
+
+const KEY_REF = "SETTINGS_KEY_V1";
+const KEYS = createEnvKeyProvider({
+  [KEY_REF]: randomBytes(32).toString("base64"),
+});
+const NO_KEYS = createEnvKeyProvider({});
+const LIVE_SECRET = "sk-ant-api03-live-key-0123456789abcdef";
+const OLD_SECRET = "sk-ant-api03-retired-key-fedcba9876543210";
+const ANTHROPIC_HOST = "api.anthropic.com";
+const FILE: GeneratorConfig = { provider: "anthropic" };
+
+function seed(overrides: Partial<SeedConnectionInput> = {}) {
+  return seedConnection(shared.handle, {
+    type: ConnectionTypes.ANTHROPIC,
+    state: ConnectionStates.ACTIVE,
+    secret: LIVE_SECRET,
+    host: ANTHROPIC_HOST,
+    keyProvider: KEYS,
+    keyRef: KEY_REF,
+    ...overrides,
+  });
+}
+
+interface OpenedSource {
+  readonly source: ConnectionSource;
+  readonly log: CapturedLogger;
+}
+
+function openSource(
+  fileGenerator: GeneratorConfig = FILE,
+  keyProvider: KeyProvider = KEYS,
+): OpenedSource {
+  const log = captureLogger();
+  const source = createConnectionSource({
+    store: createConnectionStore(shared.handle),
+    keyProvider,
+    fileGenerator,
+    log: log.logger,
+  });
+  return { source, log };
+}
+
+describe("a Connections reading", () => {
+  it("opens every row that holds a secret, whatever its state", async () => {
+    const live = await seed();
+    const retired = await seed({
+      state: ConnectionStates.RETIRED,
+      secret: OLD_SECRET,
+      setAt: new Date("2026-12-01T00:00:00.000Z"),
+    });
+
+    const reading = await openSource().source.read();
+
+    expect(reading).toEqual({
+      opened: [
+        {
+          id: retired.id,
+          type: ConnectionTypes.ANTHROPIC,
+          state: ConnectionStates.RETIRED,
+          secret: OLD_SECRET,
+        },
+        {
+          id: live.id,
+          type: ConnectionTypes.ANTHROPIC,
+          state: ConnectionStates.ACTIVE,
+          secret: LIVE_SECRET,
+        },
+      ],
+      unopenable: [],
+    });
+  });
+
+  it("holds nothing for an instance with no Connection", async () => {
+    const reading = await openSource().source.read();
+
+    expect(reading).toEqual({ opened: [], unopenable: [] });
+  });
+
+  it("does not open a row saved for another host", async () => {
+    const live = await seed();
+    const moved: GeneratorConfig = {
+      provider: "anthropic",
+      baseUrl: "https://gateway.internal.example",
+    };
+
+    const reading = await openSource(moved).source.read();
+
+    expect(reading).toEqual({
+      opened: [],
+      unopenable: [
+        {
+          id: live.id,
+          type: ConnectionTypes.ANTHROPIC,
+          state: ConnectionStates.ACTIVE,
+          reason: UnopenableReasons.HOST_CHANGED,
+        },
+      ],
+    });
+  });
+
+  it("opens a row saved for the file's own gateway host", async () => {
+    await seed({ host: "gateway.internal.example:8443" });
+    const gateway: GeneratorConfig = {
+      provider: "anthropic",
+      baseUrl: "https://gateway.internal.example:8443",
+    };
+
+    const reading = await openSource(gateway).source.read();
+
+    expect(reading.opened.map((row) => row.secret)).toEqual([LIVE_SECRET]);
+  });
+
+  it("does not open a row when the settings key is gone", async () => {
+    const live = await seed();
+
+    const reading = await openSource(FILE, NO_KEYS).source.read();
+
+    expect(reading.opened).toEqual([]);
+    expect(reading.unopenable).toEqual([
+      expect.objectContaining({ id: live.id, reason: UnopenableReasons.SEAL }),
+    ]);
+  });
+
+  it("names an unopenable row by type and id, once, with no secret", async () => {
+    const live = await seed();
+    const { source, log } = openSource(FILE, NO_KEYS);
+
+    await source.read();
+    await source.read();
+
+    const lines = log.readLines();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      connectionType: ConnectionTypes.ANTHROPIC,
+      connectionId: live.id,
+      reason: UnopenableReasons.SEAL,
+    });
+    expect(JSON.stringify(lines)).not.toContain(LIVE_SECRET);
+    expect(JSON.stringify(lines)).not.toContain("v1.");
+  });
+
+  it("marks a live row failing through the store", async () => {
+    const live = await seed();
+
+    const marked = await openSource().source.markFailing(live.id, "401");
+
+    const rows = await createConnectionStore(shared.handle).list();
+    expect(marked).toBe(true);
+    expect(rows[0]).toMatchObject({
+      state: ConnectionStates.FAILING,
+      lastCheckError: "401",
+    });
+  });
+});

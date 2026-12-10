@@ -51,15 +51,16 @@ const SPACING = /\s+|\\[nrt]/g;
 /** The space an auth scheme sits before, as an unparsed header value writes it. */
 const HEADER_VALUE_SPACE = /(?:%20|%09|\s)+/;
 
-/** One value no generation output may contain, named by its env var. */
+/** One value no generation output may contain, named by what holds it. */
 export interface OutputSecret {
+  /** The env var that holds the value, or the Connection's name for a Connection's secret. */
   readonly envVar: string;
   readonly value: string;
   /** Text matches only with its spacing as written. */
   readonly exactMatchOnly?: boolean;
 }
 
-/** Where a secret sat: the output field and the env var, never the value. */
+/** Where a secret sat: the output field and the env var or Connection that holds it, never the value. */
 export interface OutputSecretHit {
   readonly fieldPath: string;
   readonly envVar: string;
@@ -212,7 +213,22 @@ function buildSecretForms(envVar: string, part: string): OutputSecret[] {
 }
 
 /**
- * Every secret value the worker holds, from the env the composition root read.
+ * Every form the guard scans for of one secret value. `holder` is what a hit
+ * and a mask call it: an env var's name, or a Connection's.
+ */
+export function buildOutputSecrets(
+  holder: string,
+  value: string,
+): OutputSecret[] {
+  const forms = splitSecretValue(holder, value).flatMap((part) =>
+    buildSecretForms(holder, part),
+  );
+  const formsByValue = new Map(forms.map((form) => [form.value, form]));
+  return [...formsByValue.values()];
+}
+
+/**
+ * Every secret value the env holds, from the env the composition root read.
  * `credentialVars` names the vars the instance config points a credential at,
  * which need not carry a secret word.
  */
@@ -227,11 +243,7 @@ export function collectOutputSecrets(
     if (value === undefined || !secretVar) {
       continue;
     }
-    const forms = splitSecretValue(envVar, value).flatMap((part) =>
-      buildSecretForms(envVar, part),
-    );
-    const formsByValue = new Map(forms.map((form) => [form.value, form]));
-    secrets.push(...formsByValue.values());
+    secrets.push(...buildOutputSecrets(envVar, value));
   }
   return secrets;
 }
@@ -324,7 +336,10 @@ function maskLiteralSecrets(
 }
 
 /** A spaced secret can only be masked with the spacing closed up, so only such a line loses its spacing. */
-function maskSecrets(text: string, secrets: readonly OutputSecret[]): string {
+export function maskSecrets(
+  text: string,
+  secrets: readonly OutputSecret[],
+): string {
   const masked = maskLiteralSecrets(text, secrets);
   const unspaced = removeSpacing(masked);
   const spacedSecrets = secrets.filter(

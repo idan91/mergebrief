@@ -118,12 +118,15 @@ export function emitProviderError(
   if (!isProviderFailure) {
     return;
   }
-  // origin() is pure metadata; any effort yields the same provider name.
+  // No reading at all: a process whose provider never had a Connection to build on.
   const settings = inputs.settings ?? inputs.deps.runSettings.current();
-  const provider = settings.generator.origin(
-    settings.effort ?? "medium",
-  ).provider;
-  const fields: LogFields = { evt: "provider.error", provider };
+  const fields: LogFields = { evt: "provider.error" };
+  if (settings !== undefined) {
+    // origin() is pure metadata; any effort yields the same provider name.
+    fields["provider"] = settings.generator.origin(
+      settings.effort ?? "medium",
+    ).provider;
+  }
 
   if (typeof status === "number") {
     fields["status"] = status;
