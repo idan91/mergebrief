@@ -114,10 +114,10 @@ export {
 export { TicketTrackers, type TicketTracker } from "./trackers";
 export { SettingsPassphraseLimits } from "./settings-passphrase";
 export {
+  ConnectionLimits,
   ConnectionStates,
   ConnectionTypes,
   ModelLifecycles,
-  RETIRED_CONNECTION_RETENTION_MS,
   type ConnectionState,
   type ConnectionType,
   type ModelLifecycle,

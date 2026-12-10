@@ -2,9 +2,9 @@ import { ApiErrorCodes } from "contract";
 import type { TFunction } from "i18next";
 import {
   ConfigValueTypes,
+  ConnectionLimits,
   ConnectionStates,
   InstanceConfigKeys,
-  RETIRED_CONNECTION_RETENTION_MS,
   type ConnectionType,
   type InstanceConfigKey,
 } from "types";
@@ -86,7 +86,7 @@ function readDeletionMs(row: ConnectionEntry): number | undefined {
   if (row.retiredAt === undefined) {
     return undefined;
   }
-  return Date.parse(row.retiredAt) + RETIRED_CONNECTION_RETENTION_MS;
+  return Date.parse(row.retiredAt) + ConnectionLimits.RETIRED_RETENTION_MS;
 }
 
 /** A replaced or removed key still sealed: its deletion lies ahead. */

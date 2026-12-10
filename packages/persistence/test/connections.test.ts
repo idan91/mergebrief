@@ -3,9 +3,9 @@
 // the sealed read hands back what opening needs.
 import { randomBytes, randomUUID } from "node:crypto";
 import {
+  ConnectionLimits,
   ConnectionStates,
   ConnectionTypes,
-  RETIRED_CONNECTION_RETENTION_MS,
 } from "types/connections";
 import { describe, expect, it, onTestFinished } from "vitest";
 import {
@@ -1116,10 +1116,10 @@ describe("removing a type's Connection", () => {
 describe("purging retired Connections", () => {
   const NOW = new Date("2026-12-10T12:00:00.000Z");
   const JUST_INSIDE = new Date(
-    NOW.getTime() - RETIRED_CONNECTION_RETENTION_MS + 1000,
+    NOW.getTime() - ConnectionLimits.RETIRED_RETENTION_MS + 1000,
   );
   const JUST_PAST = new Date(
-    NOW.getTime() - RETIRED_CONNECTION_RETENTION_MS - 1000,
+    NOW.getTime() - ConnectionLimits.RETIRED_RETENTION_MS - 1000,
   );
 
   it("deletes only retired rows past the retention", async () => {
@@ -1152,6 +1152,6 @@ describe("purging retired Connections", () => {
   });
 
   it("keeps a secret for 24 hours after it is retired", () => {
-    expect(RETIRED_CONNECTION_RETENTION_MS).toBe(24 * 60 * 60 * 1000);
+    expect(ConnectionLimits.RETIRED_RETENTION_MS).toBe(24 * 60 * 60 * 1000);
   });
 });
