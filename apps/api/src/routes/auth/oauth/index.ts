@@ -102,7 +102,13 @@ export function oauthRoute(deps: AuthRouteDeps): Hono<AuthzEnv> {
 
     let signedIn;
     try {
-      signedIn = await completeSignIn(deps, oauthApp, query.data, log);
+      signedIn = await completeSignIn(
+        deps,
+        oauthApp,
+        query.data,
+        getCookie(c, SESSION_COOKIE),
+        log,
+      );
     } catch (error) {
       log.error("sign-in failed unexpectedly", { err: error });
       return redirectHomeWithFailure(c, SignInFailures.SIGN_IN_FAILED);

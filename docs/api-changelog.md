@@ -17,6 +17,8 @@ deprecation note here, removal only at a major.
 
 ## dev (2026-12-10)
 
+- **Added** `signedInAt` on `GET /api/auth/session`: when this browser session signed in with GitHub, ISO 8601.
+- **Changed** a GitHub sign-in from a browser that already holds a session for the same person ends that older session (was: it stayed live until it expired). A session the browser holds for someone else is kept.
 - **Added** `GET /api/instance-config`: every key of the instance config with `livesIn` (`file` or `default`) and, where the server knows one, the value in effect. A value is `{ type: "scalar", scalar }`, `{ type: "list", items }`, `{ type: "variable", variable }` for a credential (the name of the environment variable that holds it, never its value) or `{ type: "withheld" }` for text the server will not send. A URL comes back as its origin and path only. Operators only, on a browser session: anyone else gets `403 operator-only`, and an API token gets `403 human-only`. `key`, `livesIn` and `type` are open vocabularies: treat a value you do not know as unknown, not as an error.
 
 ## dev (2026-11-21)

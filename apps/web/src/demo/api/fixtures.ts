@@ -92,6 +92,7 @@ const BOT_REVIEWED_AT = "2026-10-20T14:20:00.000Z";
 const BOT_REPLIED_AT = "2026-10-20T15:05:00.000Z";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HELD_PUSHED_AT = "2026-10-21T08:30:00.000Z";
+const VIEWER_SIGNED_IN_AT = "2026-10-19T09:00:00.000Z";
 const HELD_HEAD = "3f9c2ab7e41d0c58b6a9f2e7d3c1b0a4958e6f21";
 const HELD_BEHIND_HEAD = "77d1c0e5a2b94f3e8d6c1a0b9f7e2d4c3b5a6e81";
 const HELD_SIZE_LIMIT = 500;
@@ -113,7 +114,11 @@ const viewer: AuthSessionResponse["viewer"] = {
   avatarUrl: demoAvatarUrl,
 };
 
-export const sessionAnswer: AuthSessionResponse = { viewer, operator: false };
+export const sessionAnswer: AuthSessionResponse = {
+  viewer,
+  operator: false,
+  signedInAt: VIEWER_SIGNED_IN_AT,
+};
 
 export const versionAnswer: VersionResponse = { version: DEMO_VERSION };
 

@@ -9,4 +9,6 @@ export interface AuthSessionResponse {
   readonly viewer: ViewerView;
   /** The config's `operators` list names this viewer. */
   readonly operator: boolean;
+  /** When this session signed in with GitHub, ISO 8601. */
+  readonly signedInAt: string;
 }

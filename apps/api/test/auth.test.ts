@@ -327,6 +327,57 @@ describe("reviewer auth routes", () => {
     );
   });
 
+  it("a new sign-in ends the browser's older session of the same person", async () => {
+    const fetchFn = stubGitHub({
+      token: makeTokenSuccess(ROTATED_ACCESS, ROTATED_REFRESH),
+    });
+    const older = await seedSignIn(harness.handle, kp);
+    const state = "state-older-session";
+
+    const res = await app.request(
+      `/api/auth/github/callback?code=c&state=${state}`,
+      {
+        headers: {
+          Cookie: `__Host-mergebrief_oauth_state=${state}; __Host-mergebrief_session=${older.cookie}`,
+        },
+      },
+    );
+
+    expect(res.headers.get("location")).toBe("/");
+    const sessions = await harness.raw("select grant_id from auth_session");
+    expect(sessions).toHaveLength(1);
+    expect(String(sessions[0]?.["grant_id"])).not.toBe(String(older.grantId));
+    expect(readTokenDeleteCalls(fetchFn)).toEqual([
+      {
+        url: "https://api.github.com/applications/Iv1.test-client-id/token",
+        method: "DELETE",
+        body: { access_token: ACCESS_TOKEN },
+      },
+    ]);
+  });
+
+  it("a new sign-in keeps the browser's older session of someone else", async () => {
+    const fetchFn = stubGitHub({
+      token: makeTokenSuccess(ROTATED_ACCESS, ROTATED_REFRESH),
+    });
+    const someoneElse = await seedSignIn(harness.handle, kp, {
+      reviewer: {
+        id: brandReviewerId(BigInt(REVIEWER_ID) + 1n),
+        login: "hubot",
+      },
+    });
+    const state = "state-someone-else";
+
+    await app.request(`/api/auth/github/callback?code=c&state=${state}`, {
+      headers: {
+        Cookie: `__Host-mergebrief_oauth_state=${state}; __Host-mergebrief_session=${someoneElse.cookie}`,
+      },
+    });
+
+    expect(await countRows(harness, "auth_session")).toBe(2);
+    expect(readTokenDeleteCalls(fetchFn)).toEqual([]);
+  });
+
   describe("who may sign in", () => {
     const LISTED_ACCOUNT = 9919;
     const OTHER_ACCOUNT = 7070;
@@ -827,6 +878,8 @@ describe("reviewer auth routes", () => {
 
   it("GET /api/auth/session with a live session answers the viewer", async () => {
     const { cookie: token } = await seedSignIn(harness.handle, kp);
+    const signedInAt = "2026-12-01T09:30:00.000Z";
+    await harness.raw(`update auth_session set created_at = '${signedInAt}'`);
 
     const res = await app.request("/api/auth/session", {
       headers: { cookie: `__Host-mergebrief_session=${token}` },
@@ -840,6 +893,7 @@ describe("reviewer auth routes", () => {
         ),
       },
       operator: false,
+      signedInAt,
     });
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
