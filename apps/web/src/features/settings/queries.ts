@@ -16,10 +16,12 @@ import {
   allowedAccountCandidatesSchema,
   allowedListsSchema,
   allowedPersonSchema,
+  connectionsSchema,
   instanceConfigSchema,
   spendViewSchema,
 } from "./schemas";
-import type { InstanceConfigReadout } from "./types";
+import type { ConnectionsReadout, InstanceConfigReadout } from "./types";
+import { decideConnectionsPollMs } from "./utils";
 
 const SPEND_POLL_MS = 60_000;
 
@@ -102,5 +104,29 @@ export function buildAccountCandidatesQueryOptions() {
     queryFn: readAccountCandidates,
     staleTime: 0,
     refetchOnWindowFocus: false,
+  });
+}
+
+function readConnections(): Promise<ConnectionsReadout> {
+  return request(
+    ProductQueryIds.READ_CONNECTIONS,
+    { params: {} },
+    connectionsSchema,
+  );
+}
+
+/**
+ * Every saved secret's row. A saved key's check runs on the worker, so the
+ * read asks again every few seconds while one waits; a caller enables it
+ * only while its sub-tab shows, which also stops the polling.
+ */
+export function buildConnectionsQueryOptions() {
+  return queryOptions({
+    queryKey: ["instance-settings", "connections"],
+    queryFn: readConnections,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => decideConnectionsPollMs(query.state.data),
+    refetchIntervalInBackground: false,
   });
 }

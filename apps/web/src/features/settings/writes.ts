@@ -1,8 +1,9 @@
 // The saves the Instance tab sends. Each throws its `ApiError`; the caller
-// sends one at a time and names the revision of the reading it saved from.
-// A save that loosens the guard (an add, a raised or lifted daily cap)
-// carries the host passphrase where one is set: in its header, never the
-// address or the body.
+// sends one at a time. A settings save names the revision of the reading it
+// saved from; a Connection write names none, and the newest wins. A save
+// that loosens the guard (an add, a raised or lifted daily cap, every
+// Connection write) carries the host passphrase where one is set: in its
+// header, never the address or the body.
 import {
   AllowedListQueryKeys,
   encodeSettingsPassphrase,
@@ -13,6 +14,7 @@ import {
   type AllowedEntryAddedResponse,
   type AllowedEntryRemovedResponse,
   type DailyCapSavedResponse,
+  type SaveConnectionBody,
   type DraftDebounceSavedResponse,
   type ProductActionId,
   type SetDailyCapBody,
@@ -21,13 +23,21 @@ import {
 
 import { request } from "../../data/request";
 import type { ApiRequest } from "../../data/request/types";
+import type { ConnectionType } from "types/connections";
+
 import {
   allowedEntryAddedSchema,
   allowedEntryRemovedSchema,
+  connectionSchema,
+  connectionsSchema,
   dailyCapSavedSchema,
   draftDebounceSavedSchema,
 } from "./schemas";
-import type { AllowedEntryRemoval } from "./types";
+import type {
+  AllowedEntryRemoval,
+  ConnectionEntry,
+  ConnectionsReadout,
+} from "./types";
 
 function withPassphrase<Id extends ProductActionId>(
   args: ApiRequest<Id>,
@@ -106,5 +116,30 @@ export function setDraftDebounce(
     ProductActionIds.SET_DRAFT_DEBOUNCE,
     { params: {}, body },
     draftDebounceSavedSchema,
+  );
+}
+
+/** Seals the key as the type's row waiting for its check; the answer is that row, never the key. */
+export function saveConnection(
+  type: ConnectionType,
+  body: SaveConnectionBody,
+  passphrase?: string,
+): Promise<ConnectionEntry> {
+  return request(
+    ProductActionIds.SAVE_CONNECTION,
+    withPassphrase({ params: { type }, body }, passphrase),
+    connectionSchema,
+  );
+}
+
+/** Retires the type's key in use and deletes one waiting or refused; answers every row left. */
+export function removeConnection(
+  type: ConnectionType,
+  passphrase?: string,
+): Promise<ConnectionsReadout> {
+  return request(
+    ProductActionIds.REMOVE_CONNECTION,
+    withPassphrase({ params: { type } }, passphrase),
+    connectionsSchema,
   );
 }

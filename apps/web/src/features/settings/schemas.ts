@@ -1,6 +1,8 @@
 import { z } from "zod/v4";
 import {
   ConfigValueTypes,
+  ConnectionStates,
+  ConnectionTypes,
   DailyCaps,
   InstanceConfigKeys,
   KeyLocations,
@@ -140,4 +142,24 @@ export const dailyCapSavedSchema = z
 
 export const draftDebounceSavedSchema = z
   .object({ revision: z.string(), value: z.number().nullable() })
+  .readonly();
+
+/** One saved secret's row; a type or a state this bundle predates reads `unknown`, so no row fails the list. */
+export const connectionSchema = z
+  .object({
+    id: z.string(),
+    type: buildOpenEnumSchema(ConnectionTypes),
+    host: z.string(),
+    state: buildOpenEnumSchema(ConnectionStates),
+    lastFour: z.string(),
+    setBy: z.string().exactOptional(),
+    setAt: z.string(),
+    lastCheckAt: z.string().exactOptional(),
+    lastCheckError: z.string().exactOptional(),
+    retiredAt: z.string().exactOptional(),
+  })
+  .readonly();
+
+export const connectionsSchema = z
+  .object({ connections: z.array(connectionSchema).readonly() })
   .readonly();

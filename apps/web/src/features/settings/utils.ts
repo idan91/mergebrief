@@ -1,9 +1,12 @@
 import { ApiError, ApiErrorCodes } from "../../data/apiFetch";
-import type { Mutable } from "types/utils";
+import { ConnectionStates, type Mutable } from "types";
+
+import { CONNECTIONS_POLL_MS } from "./consts";
 
 import {
   InstanceSectionIds,
   SettingsTabIds,
+  type ConnectionsReadout,
   type InstanceSectionId,
   type SettingsSearch,
   type SettingsTab,
@@ -70,4 +73,14 @@ export function isOperatorOnlyFailure(error: unknown): boolean {
   return (
     error instanceof ApiError && error.code === ApiErrorCodes.OPERATOR_ONLY
   );
+}
+
+/** The Connections read asks again every few seconds while a saved key waits for its check, and not at all otherwise. */
+export function decideConnectionsPollMs(
+  readout: ConnectionsReadout | undefined,
+): number | false {
+  const waiting = readout?.connections.some(
+    (row) => row.state === ConnectionStates.PENDING,
+  );
+  return waiting === true ? CONNECTIONS_POLL_MS : false;
 }

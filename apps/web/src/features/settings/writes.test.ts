@@ -9,6 +9,7 @@ import { ApiError } from "../../data/apiFetch";
 import {
   buildAccountCandidatesQueryOptions,
   buildAllowedListsQueryOptions,
+  buildConnectionsQueryOptions,
   findAllowedPerson,
 } from "./queries";
 import {
@@ -16,6 +17,8 @@ import {
   addAllowedPerson,
   removeAllowedAccount,
   removeAllowedPerson,
+  removeConnection,
+  saveConnection,
   setDailyCap,
   setDraftDebounce,
 } from "./writes";
@@ -290,5 +293,81 @@ describe("the single-value saves", () => {
     const save = setDailyCap({ value: 40, readRevision: "12" });
 
     await expect(save).rejects.toMatchObject({ code: "malformed" });
+  });
+});
+
+const PENDING_ROW = {
+  id: "c0a8f2d4",
+  type: "anthropic",
+  host: "api.anthropic.com",
+  state: "pending",
+  lastFour: "4f2a",
+  setBy: "4012345",
+  setAt: "2026-12-10T09:00:00.000Z",
+};
+
+describe("the Connection read and writes", () => {
+  it("reads every saved secret's row through the parser", async () => {
+    const view = { connections: [PENDING_ROW] };
+    fetchMock.mockResolvedValue(Response.json(view));
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    const read = await client.fetchQuery(buildConnectionsQueryOptions());
+
+    expect(read).toEqual(view);
+    expect(readCall().url).toBe("/api/instance-settings/connections");
+  });
+
+  it("saves a key by type with the secret in the body alone", async () => {
+    fetchMock.mockResolvedValue(Response.json(PENDING_ROW, { status: 202 }));
+
+    const answer = await saveConnection(
+      "anthropic",
+      { secret: "sk-ant-0123456789abcdef" },
+      "correct horse",
+    );
+
+    const { url, init } = readCall();
+    expect(answer).toEqual(PENDING_ROW);
+    expect(url).toBe("/api/instance-settings/connections/anthropic");
+    expect(init.method).toBe("PUT");
+    expect(init.body).toBe(
+      JSON.stringify({ secret: "sk-ant-0123456789abcdef" }),
+    );
+    expect(readHeaders(init)).toMatchObject({
+      [SETTINGS_PASSPHRASE_HEADER]: encodeSettingsPassphrase("correct horse"),
+    });
+  });
+
+  it("removes a type's key with the passphrase in its header", async () => {
+    fetchMock.mockResolvedValue(Response.json({ connections: [] }));
+
+    const answer = await removeConnection("openrouter", "correct horse");
+
+    const { url, init } = readCall();
+    expect(answer).toEqual({ connections: [] });
+    expect(url).toBe("/api/instance-settings/connections/openrouter");
+    expect(init.method).toBe("DELETE");
+    expect(readHeaders(init)).toMatchObject({
+      [SETTINGS_PASSPHRASE_HEADER]: encodeSettingsPassphrase("correct horse"),
+    });
+  });
+
+  it("throws the wire code of a refused key", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json(
+        { error: "bad", code: "connection-secret-invalid" },
+        { status: 400 },
+      ),
+    );
+
+    const save = saveConnection("openai", { secret: "short" });
+
+    await expect(save).rejects.toBeInstanceOf(ApiError);
+    await expect(save).rejects.toMatchObject({
+      code: "connection-secret-invalid",
+    });
   });
 });

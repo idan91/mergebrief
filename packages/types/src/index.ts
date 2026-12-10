@@ -117,6 +117,7 @@ export {
   ConnectionStates,
   ConnectionTypes,
   ModelLifecycles,
+  RETIRED_CONNECTION_RETENTION_MS,
   type ConnectionState,
   type ConnectionType,
   type ModelLifecycle,
