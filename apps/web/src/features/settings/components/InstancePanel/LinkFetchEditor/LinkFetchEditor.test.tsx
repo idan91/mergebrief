@@ -99,6 +99,7 @@ function stubLinkFetchRoute(): void {
       saves.push({
         method: init?.method ?? "GET",
         path: LINK_FETCH_PATH,
+        search: url.split("?")[1] ?? "",
         body,
         passphrase:
           new Headers(init?.headers).get(SETTINGS_PASSPHRASE_HEADER) ??
