@@ -100,6 +100,22 @@ export const allowedPersonSchema = z
   })
   .readonly();
 
+export const allowedAccountCandidatesSchema = z
+  .object({
+    accounts: z
+      .array(
+        z
+          .object({
+            githubId: z.string(),
+            login: z.string(),
+            avatarUrl: z.string().exactOptional(),
+          })
+          .readonly(),
+      )
+      .readonly(),
+  })
+  .readonly();
+
 export const allowedEntryAddedSchema = z
   .object({ revision: z.string(), entry: allowedEntrySchema })
   .readonly();

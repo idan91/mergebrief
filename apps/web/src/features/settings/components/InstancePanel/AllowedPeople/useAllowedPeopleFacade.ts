@@ -1,78 +1,50 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AllowedEntryView } from "contract";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InstanceConfigKeys } from "types";
 
 import { useAnnouncer } from "@web/hooks/useAnnouncer";
-import {
-  buildAllowedListsQueryOptions,
-  findAllowedPerson,
-} from "../../../queries";
-import { addAllowedPerson, removeAllowedPerson } from "../../../writes";
+import { findAllowedPerson } from "../../../queries";
+import { addAllowedPerson } from "../../../writes";
+import { SentChangeKinds, type ListNotice } from "../allowed-lists/types";
+import { useAllowedEntries } from "../allowed-lists/useAllowedEntries";
+import { explainSaveFailure, findListBlock } from "../allowed-lists/utils";
 import type { SettingSaver } from "../setting-save/types";
 import { TYPING_FLOW } from "./consts";
-import {
-  AddSteps,
-  SentChangeKinds,
-  type AddFlow,
-  type LoginFieldHandle,
-  type PeopleNotice,
-  type PersonRow,
-  type SentChange,
-} from "./types";
+import { AddSteps, type AddFlow, type LoginFieldHandle } from "./types";
 import {
   checkLogin,
   explainLookupFailure,
-  explainSaveFailure,
-  findListBlock,
-  pickFocusAfterRemoval,
   showFound,
   showProblem,
   startLookup,
-  withEntryAdded,
-  withEntryRemoved,
 } from "./utils";
 
+const LIST_KEY = InstanceConfigKeys.ALLOWED_USERS;
+
 /**
- * The people list and its two saves. Each save goes through the panel's one
- * save, which asks for a sign-in when this one is too old; the list is the
- * server's, so a saved change lands in the cached reading at the revision
- * the save answered and a refused one reads the list again.
+ * The people list and the lookup that adds to it. Each save goes through the
+ * panel's one save, which asks for a sign-in when this one is too old.
  *
  * Focus: a lookup that finds nobody returns to the login field; an add
- * lands there too; a removal lands on the next row's Remove, else the one
- * before, else the field. A saved change is said in a line under the list.
+ * lands there too; a removal follows the shared rule, ending on the field.
  */
 export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const listsQuery = buildAllowedListsQueryOptions();
-  const lists = useQuery({ ...listsQuery, enabled: shown });
-  const [flow, setFlow] = useState<AddFlow>(TYPING_FLOW);
-  const [removalProblem, setRemovalProblem] = useState<PeopleNotice>();
-  const [sent, setSent] = useState<SentChange>();
-  const lookups = useRef(0);
   const field = useRef<LoginFieldHandle>(null);
-  const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+  const list = useAllowedEntries({
+    listKey: LIST_KEY,
+    shown,
+    saver,
+    addStart: field,
+  });
+  const [flow, setFlow] = useState<AddFlow>(TYPING_FLOW);
+  const lookups = useRef(0);
   const { text: announcement, announce } = useAnnouncer();
-  const { text: savedLine, announce: showSaved } = useAnnouncer();
 
-  const users = lists.data?.users;
+  const users = list.entries;
   const found = flow.kind === AddSteps.FOUND ? flow.person : undefined;
   const listBlock =
-    users === undefined ? undefined : findListBlock(users, found);
-
-  function readLists() {
-    return queryClient.getQueryData(listsQuery.queryKey);
-  }
-
-  function rereadLists(): void {
-    void queryClient.invalidateQueries({ queryKey: listsQuery.queryKey });
-  }
-
-  function nameEntry(entry: AllowedEntryView): string {
-    return entry.login ?? t("instance.people.entryId", { id: entry.githubId });
-  }
+    users === undefined ? undefined : findListBlock(LIST_KEY, users, found);
 
   function dropLookup(): void {
     // A lookup still out answers a login the field no longer holds.
@@ -80,7 +52,7 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
     setFlow(TYPING_FLOW);
   }
 
-  function showLookupProblem(problem: PeopleNotice): void {
+  function showLookupProblem(problem: ListNotice): void {
     setFlow(showProblem(problem));
     field.current?.focus();
   }
@@ -120,7 +92,7 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
   }
 
   function confirmAdd(opener: HTMLElement): void {
-    const reading = readLists();
+    const reading = list.readLists();
     if (
       found === undefined ||
       reading === undefined ||
@@ -134,96 +106,30 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
       githubId: person.githubId,
       readRevision: reading.revision,
     };
-    showSaved("");
-    setSent({ kind: SentChangeKinds.ADD });
+    const change = { kind: SentChangeKinds.ADD, githubId: person.githubId };
+    list.clearSaved();
     setFlow(showFound(person));
     saver.submit({
       summary: t("instance.people.addSummary", { login: person.login }),
       opener,
-      send: () => addAllowedPerson(body),
+      send: () => list.sendMarked(change, () => addAllowedPerson(body)),
       onSaved: (answer) => {
-        queryClient.setQueryData(listsQuery.queryKey, (current) =>
-          current === undefined ? undefined : withEntryAdded(current, answer),
-        );
+        list.writeAdded(answer);
         lookups.current += 1;
         field.current?.clear();
         setFlow(TYPING_FLOW);
-        showSaved(t("instance.people.added", { login: person.login }));
+        list.showSaved(t("instance.people.added", { login: person.login }));
         field.current?.focus();
       },
       onFailed: (error) => {
-        const problem = explainSaveFailure(error, { name: person.login });
+        const name = person.login;
+        const problem = explainSaveFailure(error, { listKey: LIST_KEY, name });
         setFlow(showFound(person, problem));
-        rereadLists();
+        list.rereadLists();
       },
     });
   }
 
-  function remove(entryId: string, opener: HTMLElement): void {
-    const reading = readLists();
-    const entry = reading?.users.find((user) => user.id === entryId);
-    if (reading === undefined || entry === undefined) {
-      return;
-    }
-    const name = nameEntry(entry);
-    const removal = { entryId, readRevision: reading.revision };
-    showSaved("");
-    setSent({ kind: SentChangeKinds.REMOVE, entryId });
-    setRemovalProblem(undefined);
-    saver.submit({
-      summary: t("instance.people.removeSummary", { name }),
-      opener,
-      send: () => removeAllowedPerson(removal),
-      onSaved: (answer) => {
-        const latest = readLists()?.users ?? [];
-        const nextId = pickFocusAfterRemoval(latest, entryId);
-        const nextButton =
-          nextId === undefined ? undefined : removeButtons.current.get(nextId);
-        // Before the row goes, so focus never falls to the page.
-        (nextButton ?? field.current)?.focus();
-        queryClient.setQueryData(listsQuery.queryKey, (current) =>
-          current === undefined
-            ? undefined
-            : withEntryRemoved(current, entryId, answer.revision),
-        );
-        showSaved(t("instance.people.removed", { name }));
-      },
-      onFailed: (error) => {
-        setRemovalProblem(explainSaveFailure(error, { name, removal: true }));
-        rereadLists();
-      },
-    });
-  }
-
-  function registerRemove(
-    entryId: string,
-    button: HTMLButtonElement | null,
-  ): void {
-    if (button === null) {
-      removeButtons.current.delete(entryId);
-    } else {
-      removeButtons.current.set(entryId, button);
-    }
-  }
-
-  function retry(): void {
-    void lists.refetch();
-  }
-
-  const sentWhileSaving = saver.saving ? sent : undefined;
-  const removingId =
-    sentWhileSaving?.kind === SentChangeKinds.REMOVE
-      ? sentWhileSaving.entryId
-      : undefined;
-  const rows: readonly PersonRow[] | undefined = users?.map((entry) => ({
-    id: entry.id,
-    name: nameEntry(entry),
-    detail:
-      entry.login === undefined
-        ? t("instance.people.fromFile")
-        : t("instance.people.entryId", { id: entry.githubId }),
-    removing: entry.id === removingId,
-  }));
   const flowProblem = flow.kind === AddSteps.LOOKING ? undefined : flow.problem;
   const lookupProblem = flow.kind === AddSteps.TYPING ? flowProblem : undefined;
   const addProblem = flow.kind === AddSteps.FOUND ? flowProblem : undefined;
@@ -231,10 +137,10 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
   const foundBlock = found === undefined ? undefined : listBlock;
 
   return {
-    rows,
-    failed: lists.data === undefined && lists.isError,
-    retrying: lists.isFetching,
-    retry,
+    rows: list.rows,
+    failed: list.failed,
+    retrying: list.retrying,
+    retry: list.retry,
     field,
     dropLookup,
     lookUp,
@@ -246,15 +152,14 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
     /** The add is off for the found person, in words. */
     addBlock: foundBlock,
     addProblem,
-    adding: sentWhileSaving?.kind === SentChangeKinds.ADD,
+    adding: list.addingId !== undefined,
     confirmAdd,
     dismissFound,
-    remove,
-    registerRemove,
-    removalProblem,
+    remove: list.remove,
+    registerRemove: list.registerRemove,
+    removalProblem: list.removalProblem,
     busy: saver.busy,
-    /** What the last save did, shown under the list until the next change is sent. */
-    savedLine,
+    savedLine: list.savedLine,
     /** Heard only: the card that follows shows the same thing. */
     announcement,
   };

@@ -401,13 +401,23 @@ export type Catalog = typeof en & {
     revokedAnnouncement: "{{name}} revoked";
   };
   instance: (typeof en)["instance"] & {
+    leftovers: (typeof en)["instance"]["leftovers"] & {
+      lead_one: "{{count}} line in the config file is no longer read";
+      lead_other: "{{count}} lines in the config file are no longer read";
+    };
     signIn: (typeof en)["instance"]["signIn"] & {
       detail: "Saving a setting needs a GitHub sign-in from the last {{minutes}} minutes. You signed in {{age}}.";
       detailNoAge: "Saving a setting needs a GitHub sign-in from the last {{minutes}} minutes.";
     };
+    allowed: (typeof en)["instance"]["allowed"] & {
+      removeLabel: "Remove {{name}}";
+      problem: (typeof en)["instance"]["allowed"]["problem"] & {
+        alreadyListed: "{{login}} is already on the list.";
+        alreadyRemoved: "{{name}} was already removed.";
+      };
+    };
     people: (typeof en)["instance"]["people"] & {
       entryId: "GitHub user id {{id}}";
-      removeLabel: "Remove {{name}}";
       removeSummary: "Remove {{name}} from the people who may sign in";
       removed: "{{name}} was removed. They cannot sign in again or start a brief. A session they already have can keep reading until it is next renewed.";
       found: "Found {{login}}. Confirm the account to add it.";
@@ -416,11 +426,21 @@ export type Catalog = typeof en & {
       addSummary: "Let {{login}} sign in";
       added: "{{login}} may now sign in.";
       problem: (typeof en)["instance"]["people"]["problem"] & {
-        alreadyListed: "{{login}} is already on the list.";
         listFull: "The list holds {{max}} people at most. Remove someone to add another.";
         notFound: "No person on GitHub has the login {{login}}. An organization or a bot cannot be added here.";
         moved: "GitHub no longer shows that account at {{login}}. Nothing was saved. Look the login up again.";
-        alreadyRemoved: "{{name}} was already removed.";
+      };
+    };
+    accounts: (typeof en)["instance"]["accounts"] & {
+      entryId: "GitHub account id {{id}}";
+      removeSummary: "Remove {{name}} from the accounts whose installations count";
+      removed: "{{name}} was removed. People it let in cannot sign in again or start a brief unless another entry still names them. A session they already have can keep reading until it is next renewed.";
+      addLabel: "Add {{login}}";
+      addSummary: "Let anyone in an installation on {{login}} sign in";
+      added: "Anyone in an installation on {{login}} may now sign in.";
+      problem: (typeof en)["instance"]["accounts"]["problem"] & {
+        listFull: "The list holds {{max}} accounts at most. Remove one to add another.";
+        notCandidate: "MergeBrief's GitHub App is no longer installed on {{login}}. Nothing was saved.";
       };
     };
   };

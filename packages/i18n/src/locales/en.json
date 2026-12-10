@@ -1691,6 +1691,14 @@
       "database": "Database"
     },
     "leftover": "Remove <0/> from the config file. That line is no longer read.",
+    "leftovers": {
+      "label": "Leftover settings",
+      "lead_one": "{{count}} line in the config file is no longer read",
+      "lead_other": "{{count}} lines in the config file are no longer read",
+      "body": "MergeBrief copied them into its database, and this page is where they change now. Remove them from <0/> before the next minor release, which will not start while they are there.",
+      "show": "Show them",
+      "hide": "Hide them"
+    },
     "value": {
       "on": "On",
       "off": "Off",
@@ -1780,15 +1788,26 @@
         "unconfirmed": "MergeBrief could not confirm the sign-in. Nothing was saved."
       }
     },
-    "people": {
-      "loading": "Loading the people who may sign in",
+    "allowed": {
       "loadFailed": "The list could not be read.",
-      "empty": "Nobody is listed.",
-      "entryId": "GitHub user id {{id}}",
       "fromFile": "Copied from the config file",
       "remove": "Remove",
       "removing": "Removing…",
       "removeLabel": "Remove {{name}}",
+      "problem": {
+        "alreadyListed": "{{login}} is already on the list.",
+        "changed": "The list changed since this page read it. Nothing was saved. The list now shows what is stored.",
+        "alreadyRemoved": "{{name}} was already removed.",
+        "notOperator": "Only an operator of this instance can change this list. Nothing was saved.",
+        "signedOut": "Your session ended, so nothing was saved. Reload the page and sign in, then make the change again.",
+        "unconfirmed": "MergeBrief could not confirm this was saved. The list now shows what is stored.",
+        "githubUnavailable": "GitHub did not answer, so nothing was saved. Try again in a moment."
+      }
+    },
+    "people": {
+      "loading": "Loading the people who may sign in",
+      "empty": "Nobody is listed.",
+      "entryId": "GitHub user id {{id}}",
       "removeSummary": "Remove {{name}} from the people who may sign in",
       "removed": "{{name}} was removed. They cannot sign in again or start a brief. A session they already have can keep reading until it is next renewed.",
       "loginLabel": "GitHub login",
@@ -1805,16 +1824,33 @@
       "added": "{{login}} may now sign in.",
       "problem": {
         "loginInvalid": "A GitHub login holds letters, digits, hyphens and underscores, and starts with a letter or a digit.",
-        "alreadyListed": "{{login}} is already on the list.",
         "listFull": "The list holds {{max}} people at most. Remove someone to add another.",
         "notFound": "No person on GitHub has the login {{login}}. An organization or a bot cannot be added here.",
         "lookupFailed": "MergeBrief could not look that login up on GitHub. Try again in a moment.",
-        "changed": "The list changed since this page read it. Nothing was saved. The list now shows what is stored.",
-        "moved": "GitHub no longer shows that account at {{login}}. Nothing was saved. Look the login up again.",
-        "alreadyRemoved": "{{name}} was already removed.",
-        "notOperator": "Only an operator of this instance can change this list. Nothing was saved.",
-        "signedOut": "Your session ended, so nothing was saved. Reload the page and sign in, then make the change again.",
-        "unconfirmed": "MergeBrief could not confirm this was saved. The list now shows what is stored."
+        "moved": "GitHub no longer shows that account at {{login}}. Nothing was saved. Look the login up again."
+      }
+    },
+    "accounts": {
+      "description": "Anyone in an installation of MergeBrief's GitHub App on these accounts may sign in.",
+      "loading": "Loading the accounts whose installations count",
+      "empty": "No account is listed.",
+      "entryId": "GitHub account id {{id}}",
+      "removeSummary": "Remove {{name}} from the accounts whose installations count",
+      "removed": "{{name}} was removed. People it let in cannot sign in again or start a brief unless another entry still names them. A session they already have can keep reading until it is next renewed.",
+      "open": "Add an account",
+      "close": "Close",
+      "candidatesLabel": "Accounts MergeBrief's GitHub App is installed on",
+      "candidatesLoading": "Reading the App's installations from GitHub",
+      "candidatesFailed": "MergeBrief could not read the App's installations from GitHub. Try again in a moment.",
+      "noCandidates": "MergeBrief's GitHub App is installed on no account that is not already listed.",
+      "add": "Add",
+      "addLabel": "Add {{login}}",
+      "adding": "Adding…",
+      "addSummary": "Let anyone in an installation on {{login}} sign in",
+      "added": "Anyone in an installation on {{login}} may now sign in.",
+      "problem": {
+        "listFull": "The list holds {{max}} accounts at most. Remove one to add another.",
+        "notCandidate": "MergeBrief's GitHub App is no longer installed on {{login}}. Nothing was saved."
       }
     }
   },
@@ -1998,6 +2034,7 @@
     "editorModeWrite": "Write",
     "editorModePreview": "Preview",
     "unsavedCommentLeavePrompt": "You have an unsaved comment. Leave this page and discard it?",
+    "unsavedSettingLeavePrompt": "A change on this page is not saved. Leave and discard it?",
     "signInEnd": {
       "signedInHeading": "You're signed in",
       "signedInDetail": "Close this window to go back to MergeBrief.",

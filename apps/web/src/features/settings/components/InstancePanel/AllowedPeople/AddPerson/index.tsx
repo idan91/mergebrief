@@ -2,7 +2,8 @@ import { useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@web/components/Button";
-import type { LoginFieldHandle, PeopleNotice } from "../types";
+import type { ListNotice } from "../../allowed-lists/types";
+import type { LoginFieldHandle } from "../types";
 import styles from "./AddPerson.module.scss";
 
 export interface AddPersonProps {
@@ -11,9 +12,9 @@ export interface AddPersonProps {
   /** The panel's save is busy; the page sends one change at a time. */
   busy: boolean;
   /** Why no lookup can start, such as a full list. */
-  block: PeopleNotice | undefined;
+  block: ListNotice | undefined;
   /** Why the last lookup found nobody to confirm. */
-  problem: PeopleNotice | undefined;
+  problem: ListNotice | undefined;
   /** The field changed, so a lookup still out or a person found no longer answers it. */
   onEdit: () => void;
   onLookUp: (login: string) => void;

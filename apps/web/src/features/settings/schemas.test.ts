@@ -1,6 +1,7 @@
 // Parser tests against realistic wire bodies: route tests that seed the query
 // cache bypass the parser, so a shape drift would otherwise ship green.
 import type {
+  AllowedAccountCandidatesView,
   AllowedEntryAddedResponse,
   AllowedEntryRemovedResponse,
   AllowedListsView,
@@ -16,6 +17,7 @@ import { parseWithSchema } from "@web/utils/parse-with-schema";
 import type { ReadsWireFields } from "@web/test/wire-fields";
 
 import {
+  allowedAccountCandidatesSchema,
   allowedEntryAddedSchema,
   allowedEntryRemovedSchema,
   allowedListsSchema,
@@ -184,6 +186,33 @@ describe("allowedPersonSchema", () => {
   });
 });
 
+describe("allowedAccountCandidatesSchema", () => {
+  it("reads each account the App is installed on, with or without an avatar", () => {
+    const candidates = {
+      accounts: [
+        {
+          githubId: "9000",
+          login: "acme",
+          avatarUrl: "https://avatars.githubusercontent.com/u/9000",
+        },
+        { githubId: "9100", login: "octo-org" },
+      ],
+    };
+
+    expect(parseWithSchema(allowedAccountCandidatesSchema, candidates)).toEqual(
+      { ok: true, value: candidates },
+    );
+  });
+
+  it("rejects an account without a login", () => {
+    const loginless = { accounts: [{ githubId: "9000" }] };
+
+    expect(parseWithSchema(allowedAccountCandidatesSchema, loginless).ok).toBe(
+      false,
+    );
+  });
+});
+
 describe("the allowed-list save answers", () => {
   it("reads an add's new revision and entry", () => {
     const added = {
@@ -229,6 +258,10 @@ const PINS = {
   allowedPersonMatchesWire: true satisfies Equals<
     z.output<typeof allowedPersonSchema>,
     AllowedPersonView
+  >,
+  allowedAccountCandidatesMatchWire: true satisfies Equals<
+    z.output<typeof allowedAccountCandidatesSchema>,
+    AllowedAccountCandidatesView
   >,
   allowedEntryAddedMatchesWire: true satisfies Equals<
     z.output<typeof allowedEntryAddedSchema>,

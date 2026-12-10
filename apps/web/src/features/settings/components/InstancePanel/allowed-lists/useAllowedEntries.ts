@@ -1,0 +1,189 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AllowedEntryAddedResponse } from "contract";
+import { useRef, useState, type RefObject } from "react";
+import { useTranslation } from "react-i18next";
+
+import { useAnnouncer } from "@web/hooks/useAnnouncer";
+import { buildAllowedListsQueryOptions } from "../../../queries";
+import type { SettingSaver } from "../setting-save/types";
+import { ENTRY_REMOVERS, LIST_COPY } from "./consts";
+import {
+  SentChangeKinds,
+  type AllowedListKey,
+  type FocusTarget,
+  type ListNotice,
+  type SentChange,
+} from "./types";
+import {
+  explainSaveFailure,
+  listEntryRows,
+  nameEntry,
+  pickFocusAfterRemoval,
+  readListEntries,
+  withEntryAdded,
+  withEntryRemoved,
+} from "./utils";
+
+export interface AllowedEntriesOptions {
+  readonly listKey: AllowedListKey;
+  /** The block's sub-tab is the one shown; the lists are read only then. */
+  readonly shown: boolean;
+  readonly saver: SettingSaver;
+  /** Where focus lands when a removal leaves no row to land on: the start of the block's add. */
+  readonly addStart: RefObject<FocusTarget | null>;
+}
+
+/**
+ * One `allowed` list as a block edits it: the shared lists read, the removal
+ * and its focus rule, the cache writes and the saved line. The lists are the
+ * server's, so a saved change lands in the cached reading at the revision
+ * the save answered, and a refused one reads them again.
+ *
+ * Focus after a removal: the next row's Remove, else the one before, else
+ * `addStart`. A saved change is said in a line under the list.
+ */
+export function useAllowedEntries({
+  listKey,
+  shown,
+  saver,
+  addStart,
+}: AllowedEntriesOptions) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const listsQuery = buildAllowedListsQueryOptions();
+  const lists = useQuery({ ...listsQuery, enabled: shown });
+  const [removalProblem, setRemovalProblem] = useState<ListNotice>();
+  const [sent, setSent] = useState<SentChange>();
+  const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+  const { text: savedLine, announce: showSaved } = useAnnouncer();
+
+  const entries =
+    lists.data === undefined ? undefined : readListEntries(lists.data, listKey);
+
+  function readLists() {
+    return queryClient.getQueryData(listsQuery.queryKey);
+  }
+
+  function rereadLists(): void {
+    void queryClient.invalidateQueries({ queryKey: listsQuery.queryKey });
+  }
+
+  /** The last outcome no longer says what the list is doing once a new change is handed over. */
+  function clearSaved(): void {
+    showSaved("");
+  }
+
+  /**
+   * Sends a save and marks its change for as long as it is on the wire. The
+   * mark is this block's own: the other list shares the panel's save, and a
+   * change dropped at the sign-in dialog was never sent.
+   */
+  async function sendMarked<Answer>(
+    change: SentChange,
+    send: () => Promise<Answer>,
+  ): Promise<Answer> {
+    setSent(change);
+    try {
+      return await send();
+    } finally {
+      setSent(undefined);
+    }
+  }
+
+  function writeAdded(answer: AllowedEntryAddedResponse): void {
+    queryClient.setQueryData(listsQuery.queryKey, (current) =>
+      current === undefined
+        ? undefined
+        : withEntryAdded(current, listKey, answer),
+    );
+  }
+
+  function remove(entryId: string, opener: HTMLElement): void {
+    const reading = readLists();
+    const entry =
+      reading === undefined
+        ? undefined
+        : readListEntries(reading, listKey).find((item) => item.id === entryId);
+    if (reading === undefined || entry === undefined) {
+      return;
+    }
+    const name = nameEntry(t, listKey, entry);
+    const removal = { entryId, readRevision: reading.revision };
+    const removeEntry = ENTRY_REMOVERS[listKey];
+    const change = { kind: SentChangeKinds.REMOVE, entryId };
+    clearSaved();
+    setRemovalProblem(undefined);
+    saver.submit({
+      summary: t(LIST_COPY[listKey].removeSummary, { name }),
+      opener,
+      send: () => sendMarked(change, () => removeEntry(removal)),
+      onSaved: (answer) => {
+        const latest = readLists();
+        const latestEntries =
+          latest === undefined ? [] : readListEntries(latest, listKey);
+        const nextId = pickFocusAfterRemoval(latestEntries, entryId);
+        const nextButton =
+          nextId === undefined ? undefined : removeButtons.current.get(nextId);
+        // Before the row goes, so focus never falls to the page.
+        (nextButton ?? addStart.current)?.focus();
+        queryClient.setQueryData(listsQuery.queryKey, (current) =>
+          current === undefined
+            ? undefined
+            : withEntryRemoved(current, listKey, entryId, answer.revision),
+        );
+        showSaved(t(LIST_COPY[listKey].removed, { name }));
+      },
+      onFailed: (error) => {
+        setRemovalProblem(
+          explainSaveFailure(error, { listKey, name, removal: true }),
+        );
+        rereadLists();
+      },
+    });
+  }
+
+  function registerRemove(
+    entryId: string,
+    button: HTMLButtonElement | null,
+  ): void {
+    if (button === null) {
+      removeButtons.current.delete(entryId);
+    } else {
+      removeButtons.current.set(entryId, button);
+    }
+  }
+
+  function retry(): void {
+    void lists.refetch();
+  }
+
+  const removingId =
+    sent?.kind === SentChangeKinds.REMOVE ? sent.entryId : undefined;
+  const addingId =
+    sent?.kind === SentChangeKinds.ADD ? sent.githubId : undefined;
+  const rows =
+    entries === undefined
+      ? undefined
+      : listEntryRows(t, listKey, entries, removingId);
+
+  return {
+    entries,
+    rows,
+    failed: lists.data === undefined && lists.isError,
+    retrying: lists.isFetching,
+    retry,
+    readLists,
+    rereadLists,
+    clearSaved,
+    sendMarked,
+    writeAdded,
+    showSaved,
+    remove,
+    registerRemove,
+    removalProblem,
+    /** The GitHub id whose add is on the wire. */
+    addingId,
+    /** What the last save did, shown under the list until the next change is sent. */
+    savedLine,
+  };
+}

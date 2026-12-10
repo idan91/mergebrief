@@ -5,6 +5,7 @@ import { queryOptions } from "@tanstack/react-query";
 import {
   AllowedListQueryKeys,
   ProductQueryIds,
+  type AllowedAccountCandidatesView,
   type AllowedListsView,
   type AllowedPersonView,
   type SpendView,
@@ -12,6 +13,7 @@ import {
 
 import { request } from "../../data/request";
 import {
+  allowedAccountCandidatesSchema,
   allowedListsSchema,
   allowedPersonSchema,
   instanceConfigSchema,
@@ -79,4 +81,26 @@ export function findAllowedPerson(login: string): Promise<AllowedPersonView> {
     { params: {}, query: { [AllowedListQueryKeys.LOGIN]: login } },
     allowedPersonSchema,
   );
+}
+
+function readAccountCandidates(): Promise<AllowedAccountCandidatesView> {
+  return request(
+    ProductQueryIds.LIST_ALLOWED_ACCOUNT_CANDIDATES,
+    { params: {} },
+    allowedAccountCandidatesSchema,
+  );
+}
+
+/**
+ * Every account the GitHub App is installed on. The read calls GitHub, so a
+ * caller enables it only once the Operator asks for the accounts; its key
+ * sits outside the lists' key, which every refused save re-reads.
+ */
+export function buildAccountCandidatesQueryOptions() {
+  return queryOptions({
+    queryKey: ["instance-settings", "account-candidates"],
+    queryFn: readAccountCandidates,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
 }

@@ -3,6 +3,7 @@
 import {
   AllowedListQueryKeys,
   ProductActionIds,
+  type AddAllowedAccountBody,
   type AddAllowedPersonBody,
   type AllowedEntryAddedResponse,
   type AllowedEntryRemovedResponse,
@@ -27,6 +28,29 @@ export function removeAllowedPerson(
 ): Promise<AllowedEntryRemovedResponse> {
   return request(
     ProductActionIds.REMOVE_ALLOWED_PERSON,
+    {
+      params: { entryId: removal.entryId },
+      query: { [AllowedListQueryKeys.READ_REVISION]: removal.readRevision },
+    },
+    allowedEntryRemovedSchema,
+  );
+}
+
+export function addAllowedAccount(
+  body: AddAllowedAccountBody,
+): Promise<AllowedEntryAddedResponse> {
+  return request(
+    ProductActionIds.ADD_ALLOWED_ACCOUNT,
+    { params: {}, body },
+    allowedEntryAddedSchema,
+  );
+}
+
+export function removeAllowedAccount(
+  removal: AllowedEntryRemoval,
+): Promise<AllowedEntryRemovedResponse> {
+  return request(
+    ProductActionIds.REMOVE_ALLOWED_ACCOUNT,
     {
       params: { entryId: removal.entryId },
       query: { [AllowedListQueryKeys.READ_REVISION]: removal.readRevision },

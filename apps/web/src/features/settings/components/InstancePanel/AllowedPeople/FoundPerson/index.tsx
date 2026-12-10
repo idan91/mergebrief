@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AuthorChip } from "@web/components/AuthorChip";
 import { AuthorChipSizes } from "@web/components/AuthorChip/types";
 import { Button, ButtonVariants } from "@web/components/Button";
-import type { PeopleNotice } from "../types";
+import type { ListNotice } from "../../allowed-lists/types";
 import styles from "./FoundPerson.module.scss";
 
 export interface FoundPersonProps {
@@ -13,9 +13,9 @@ export interface FoundPersonProps {
   /** The panel's save is busy; the page sends one change at a time. */
   busy: boolean;
   /** Why this person cannot be added, such as already being listed. */
-  block: PeopleNotice | undefined;
+  block: ListNotice | undefined;
   /** Why the last add of this person was not saved. */
-  problem: PeopleNotice | undefined;
+  problem: ListNotice | undefined;
   /** The Add button is the control focus returns to. */
   onConfirm: (opener: HTMLElement) => void;
   onDismiss: () => void;

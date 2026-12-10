@@ -1,0 +1,114 @@
+@use "functions";
+
+@layer components {
+  .root {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .heading {
+    margin: 0;
+    color: var(--color-text-1);
+    font-size: var(--font-size-4);
+    font-weight: 600;
+    line-height: var(--line-height-compact);
+  }
+
+  .note {
+    max-inline-size: 62ch;
+    margin: 0;
+    color: var(--color-text-soft);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  .line {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+  }
+
+  .list,
+  .empty,
+  .failed {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-1);
+  }
+
+  // A column, not the root's grid: the saved line is always mounted and takes
+  // no gap while it is empty.
+  .listing {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .saved {
+    max-inline-size: 62ch;
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+
+    &:not(:empty) {
+      margin-block-start: var(--space-3);
+    }
+  }
+
+  .list {
+    margin: 0;
+    padding: 0;
+    overflow: clip;
+    list-style: none;
+  }
+
+  // The shape's box tracks AllowedEntry's row, so the rows land where their shapes sat.
+  .shape {
+    display: grid;
+    gap: var(--space-2);
+    align-content: center;
+    min-block-size: functions.to-rem(56px);
+    padding-inline: var(--space-5);
+
+    & + & {
+      border-block-start: 1px solid var(--color-line);
+    }
+  }
+
+  [data-layer="shine"] .shape {
+    border-block-start-color: transparent;
+  }
+
+  .empty,
+  .failed {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    align-items: center;
+    justify-content: space-between;
+    min-block-size: functions.to-rem(56px);
+    margin: 0;
+    padding-block: var(--space-3);
+    padding-inline: var(--space-5);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .failedText {
+    margin: 0;
+  }
+
+  .retry {
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+
+  .problem {
+    margin: 0;
+    color: var(--color-negative);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+}
