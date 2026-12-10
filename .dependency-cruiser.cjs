@@ -84,6 +84,7 @@ const LEAF_SUBPATH_FILES = [
   "^packages/generators/src/contract/generation\\.ts$",
   "^packages/generators/src/config/(instancePolicy|instance-config|generator-config|generator-settings|trackers|render-key)\\.ts$",
   "^packages/generators/src/config/trigger-conditions/",
+  "^packages/generators/src/config/link-fetch/",
 ];
 
 // Matches the resolved file and the bare name of an import that did not resolve.

@@ -1,5 +1,5 @@
 import type { LookupAddress } from "node:dns";
-import type { LinkFetchPolicy } from "generators";
+import type { LinkFetchPolicy } from "types/link-fetch";
 import type { ProviderSnippet } from "../../types";
 
 export interface BlockedSubnet {

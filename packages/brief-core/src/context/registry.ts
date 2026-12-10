@@ -1,4 +1,4 @@
-import type { LinkFetchPolicy } from "generators";
+import type { LinkFetchPolicy } from "types/link-fetch";
 import { createUrlContextProvider } from "./providers/url";
 import type { ContextProvider } from "./types";
 

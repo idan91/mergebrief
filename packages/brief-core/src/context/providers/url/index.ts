@@ -1,5 +1,5 @@
 import type { LookupFunction } from "node:net";
-import { LinkFetchModes, type LinkFetchPolicy } from "generators";
+import { LinkFetchModes, type LinkFetchPolicy } from "types/link-fetch";
 import type { Result } from "types/utils";
 import { trimTrailingPunctuation } from "../../embedded-urls";
 import { canonicalizeTicketUrl } from "../../references";

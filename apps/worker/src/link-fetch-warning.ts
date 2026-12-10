@@ -1,4 +1,4 @@
-import { LinkFetchModes, type LinkFetchMode } from "generators";
+import { LinkFetchModes, type LinkFetchMode } from "types/link-fetch";
 
 export interface LinkFetchWarning {
   message: string;

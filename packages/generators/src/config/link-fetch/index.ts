@@ -1,56 +1,23 @@
-import { z } from "zod/v4";
+import type { z } from "zod/v4";
+import { LinkFetchModes, type LinkFetchPolicy } from "types/link-fetch";
 import type { Result } from "types/utils";
 import { configError, type ConfigError } from "../../contract/errors";
 import { renderKey } from "../render-key";
-import { LinkFetchModes, type LinkFetchPolicy } from "./types";
+import { DEFAULT_MAX_TOTAL_CHARS, linkFetchBlockSchema } from "./schemas";
 
-/** Two full linked pages: a token bound, set well under any model's window. */
-const DEFAULT_MAX_TOTAL_CHARS = 40_000;
+export {
+  listLinkFetchSeeds,
+  readStoredLinkFetch,
+  type LinkFetchSeeds,
+  type StoredLinkFetch,
+  type StoredLinkFetchSource,
+} from "./instance-setting";
 
 export const DEFAULT_LINK_FETCH: LinkFetchPolicy = {
   mode: LinkFetchModes.PUBLIC,
   hosts: [],
   maxTotalChars: DEFAULT_MAX_TOTAL_CHARS,
 };
-
-const HOSTNAME = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*$/;
-const HOST_ISSUE =
-  "must be an exact lowercase hostname, no scheme, port, path or wildcard";
-const BUDGET_ISSUE = "must be a whole number of characters above zero";
-const MODE_ISSUE = `must be one of ${Object.values(LinkFetchModes).join(", ")}`;
-
-const linkFetchBlockSchema = z
-  .strictObject(
-    {
-      mode: z
-        .enum(LinkFetchModes, { error: MODE_ISSUE })
-        .default(LinkFetchModes.PUBLIC),
-      hosts: z.array(z.string().regex(HOSTNAME, HOST_ISSUE)).optional(),
-      maxTotalChars: z
-        .number({ error: BUDGET_ISSUE })
-        .int({ error: BUDGET_ISSUE })
-        .positive({ error: BUDGET_ISSUE })
-        .default(DEFAULT_MAX_TOTAL_CHARS),
-    },
-    { error: "must be a mapping" },
-  )
-  .superRefine((block, ctx) => {
-    const hostCount = block.hosts?.length ?? 0;
-    if (block.mode === LinkFetchModes.ALLOWLIST && hostCount === 0) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["hosts"],
-        message: "the allowlist mode needs at least one host",
-      });
-    }
-    if (block.mode !== LinkFetchModes.ALLOWLIST && block.hosts !== undefined) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["hosts"],
-        message: "only the allowlist mode takes hosts",
-      });
-    }
-  });
 
 type ZodIssue = z.ZodError["issues"][number];
 

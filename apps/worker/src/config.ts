@@ -2,7 +2,6 @@ import {
   loadGeneratorConfig,
   type ContextSourcesConfig,
   type GeneratorConfig,
-  type LinkFetchPolicy,
   type TrackerConfig,
 } from "generators";
 import {
@@ -10,6 +9,7 @@ import {
   loadInstanceConfig,
   type MovedConfigKey,
 } from "generators/instance-config";
+import type { LinkFetchPolicy } from "types/link-fetch";
 import {
   isHttpUrl,
   loadConfig as loadPersistenceConfig,

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { validateLinkFetchBlock } from "../src/config/link-fetch";
-import { LinkFetchModes } from "../src/config/link-fetch/types";
+import { LinkFetchModes } from "types/link-fetch";
 import { loadGeneratorConfigFile } from "../src/config/loader";
 
 const tempDirs: string[] = [];
@@ -91,6 +91,7 @@ describe("validateLinkFetchBlock", () => {
     "docs.example.com/path",
     "",
     "docs..example.com",
+    `${"a".repeat(250)}.com`,
   ])("refuses %j as a host without echoing it", (host) => {
     const issues = readIssues({ mode: "allowlist", hosts: [host] });
     expect(issues).toBe(

@@ -7,11 +7,8 @@ import {
   type LookupFunction,
 } from "node:net";
 import { gzipSync } from "node:zlib";
-import {
-  DEFAULT_LINK_FETCH,
-  LinkFetchModes,
-  type LinkFetchPolicy,
-} from "generators";
+import { DEFAULT_LINK_FETCH } from "generators";
+import { LinkFetchModes, type LinkFetchPolicy } from "types/link-fetch";
 import type { Mutable } from "types/utils";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { createBuiltInContextProviders } from "../../src/context/registry";

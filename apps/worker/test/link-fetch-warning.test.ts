@@ -1,4 +1,4 @@
-import { LinkFetchModes } from "generators";
+import { LinkFetchModes } from "types/link-fetch";
 import { describe, expect, it } from "vitest";
 import { buildLinkFetchWarning } from "../src/link-fetch-warning";
 
