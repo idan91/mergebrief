@@ -1,0 +1,49 @@
+@layer components {
+  .readBack {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .lead {
+    margin: 0;
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  .lines {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding-inline-start: var(--space-4);
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    line-height: var(--line-height-body);
+
+    .lines {
+      margin-block-start: var(--space-1);
+    }
+  }
+
+  .line {
+    overflow-wrap: anywhere;
+  }
+
+  .mark {
+    display: inline-block;
+    margin-inline-end: var(--space-2);
+    padding-inline: var(--space-2);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-chip);
+    color: var(--color-text-2);
+    font-size: var(--font-size-1);
+    font-weight: 600;
+    line-height: var(--line-height-compact);
+  }
+
+  .line[data-mark="removed"] > .text {
+    color: var(--color-text-2);
+  }
+}

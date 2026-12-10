@@ -1842,7 +1842,12 @@
       }
     },
     "heldChange": {
-      "label": "Change"
+      "label": "Change",
+      "mark": {
+        "new": "New",
+        "changed": "Changed",
+        "removed": "Removed"
+      }
     },
     "passphrase": {
       "title": "Enter the host passphrase to save",

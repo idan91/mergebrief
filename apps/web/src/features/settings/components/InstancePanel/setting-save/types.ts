@@ -2,10 +2,35 @@ import type { SaveEffect, ValueOf } from "types";
 
 import type { ViewerSignIn } from "@web/features/account";
 
+/** How one read-back line differs from the stored setting; words mark it, never colour alone. */
+export const ChangeMarks = {
+  NEW: "new",
+  CHANGED: "changed",
+  REMOVED: "removed",
+} as const;
+export type ChangeMark = ValueOf<typeof ChangeMarks>;
+
+/** One line of a setting read back; a line can hold the lines under it. */
+export interface ReadBackLine {
+  /** Stable among its siblings, for a list key. */
+  readonly id: string;
+  readonly text: string;
+  readonly mark?: ChangeMark | undefined;
+  readonly lines?: readonly ReadBackLine[] | undefined;
+}
+
+/** A setting read back as lines under a lead, never as one long sentence. */
+export interface ReadBack {
+  readonly lead: string;
+  readonly lines: readonly ReadBackLine[];
+}
+
 /** One save an Operator asked for. It lives in page memory only, until it is sent or dropped. */
 export interface SettingChange<Answer> {
   /** The change in words, for the dialog that holds it. */
   readonly summary: string;
+  /** The new value as marked lines, for a setting a sentence cannot say. */
+  readonly readBack?: ReadBack | undefined;
   /** A loosening change needs the host passphrase on an instance that set one. */
   readonly effect: SaveEffect;
   /** Sends the save with the host passphrase where it needs one; a refusal rejects with its `ApiError`. */
@@ -20,6 +45,7 @@ export interface SettingChange<Answer> {
 /** A change as the flow holds it, its answer's type folded away. */
 export interface HeldChange {
   readonly summary: string;
+  readonly readBack?: ReadBack | undefined;
   /** The dialog asks for the host passphrase and the save carries it. */
   readonly needsPassphrase: boolean;
   readonly run: (passphrase: string | undefined) => Promise<void>;

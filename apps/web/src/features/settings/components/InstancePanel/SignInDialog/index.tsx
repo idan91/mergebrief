@@ -94,7 +94,10 @@ function SignInSteps({
         title={t("instance.signIn.title")}
       />
       <div className={styles["body"]}>
-        <HeldChangeSummary summary={flow.change.summary} />
+        <HeldChangeSummary
+          summary={flow.change.summary}
+          readBack={flow.change.readBack}
+        />
         {needsPassphrase ? (
           <PassphraseField
             problem={entry.problem}

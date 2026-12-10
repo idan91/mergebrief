@@ -113,6 +113,7 @@ export function holdChange<Answer>(
   const loosening = change.effect === SaveEffects.LOOSENING;
   return {
     summary: change.summary,
+    readBack: change.readBack,
     needsPassphrase: loosening && instanceHasPassphrase,
     run: (passphrase) => change.send(passphrase).then(change.onSaved),
     onFailed: change.onFailed,
