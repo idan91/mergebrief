@@ -112,6 +112,11 @@ describe("the trigger conditions form", () => {
     fireEvent.click(findPlacement(form, "Labels", "Required"));
 
     expect(within(form).getByText("Add at least one label.")).toBeTruthy();
+    expect(
+      within(form).queryByText(
+        "Holds a push unless the pull request has one of these labels.",
+      ),
+    ).toBe(null);
     expect(getSave(form).getAttribute("aria-disabled")).toBe("true");
   });
 
@@ -141,7 +146,7 @@ describe("the trigger conditions form", () => {
 
     expect(findPlacement(form, "Out of draft", "Required").checked).toBe(true);
     expect(readReadsAs(form)).toBe(
-      "Reads as:Brief every push. The rows set below are kept but not in force.",
+      "Reads as:Brief every push. The conditions you set are kept but not in force.",
     );
   });
 
@@ -240,6 +245,9 @@ describe("the trigger conditions form", () => {
     const alert = await within(form).findByRole("alert");
     expect(alert.textContent).toContain(
       "The trigger conditions could not be read. Nothing has changed.",
+    );
+    expect(within(form).queryByRole("heading", { name: "Reads as:" })).toBe(
+      null,
     );
     server.triggersFail = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));

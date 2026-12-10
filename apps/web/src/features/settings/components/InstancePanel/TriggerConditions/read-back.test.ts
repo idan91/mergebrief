@@ -156,7 +156,7 @@ describe("buildReadBack", () => {
     const onGenerate = { ...EMPTY_DRAFT, mode: TriggerModes.ONLY_ON_GENERATE };
 
     expect(buildReadBack(t, everyPush)).toEqual({
-      lead: "Brief every push. The rows set below are kept but not in force.",
+      lead: "Brief every push. The conditions you set are kept but not in force.",
       lines: [],
     });
     expect(buildReadBack(t, onGenerate).lead).toBe(
@@ -239,7 +239,7 @@ describe("buildChangeReadBack", () => {
     const readBack = buildChangeReadBack(t, SAVED, draft);
 
     expect(readBack.lead).toBe(
-      "Brief every push. The rows set below are kept but not in force.",
+      "Brief every push. The conditions you set are kept but not in force.",
     );
     expect(readBack.lines.map((line) => line.mark)).toEqual([
       ChangeMarks.REMOVED,

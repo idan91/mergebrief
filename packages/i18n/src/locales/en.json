@@ -1977,9 +1977,9 @@
       "readBack": {
         "readsAs": "Reads as:",
         "everyPush": "Brief every push.",
-        "everyPushKept": "Brief every push. The rows set below are kept but not in force.",
+        "everyPushKept": "Brief every push. The conditions you set are kept but not in force.",
         "onlyOnGenerate": "Brief a push only when someone presses Generate.",
-        "onlyOnGenerateKept": "Brief a push only when someone presses Generate. The rows set below are kept but not in force.",
+        "onlyOnGenerateKept": "Brief a push only when someone presses Generate. The conditions you set are kept but not in force.",
         "none": "No condition is set yet.",
         "allOf": "Brief a push when all of these are true:",
         "anyOf": "Brief a push when at least one of these is true:",

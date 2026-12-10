@@ -47,8 +47,12 @@ export function TriggerConditions({
   const { draft } = form;
   const ready = !form.loading && !form.failed;
 
-  const describedBy =
-    form.problem === undefined ? readsAsId : `${readsAsId} ${refusalId}`;
+  // The read-back renders once the block is read; until then it says nothing.
+  let describedBy: string | undefined;
+  if (ready) {
+    describedBy =
+      form.problem === undefined ? readsAsId : `${readsAsId} ${refusalId}`;
+  }
 
   return (
     <form
@@ -154,12 +158,14 @@ export function TriggerConditions({
             {t("instance.triggerConditions.fault.anyGroup")}
           </p>
         ) : null}
-        <section className={styles["readsAs"]} id={readsAsId}>
-          <h3 className={styles["readsAsLabel"]}>
-            {t("instance.triggerConditions.readBack.readsAs")}
-          </h3>
-          <ReadBackLines readBack={form.readBack} />
-        </section>
+        {ready ? (
+          <section className={styles["readsAs"]} id={readsAsId}>
+            <h3 className={styles["readsAsLabel"]}>
+              {t("instance.triggerConditions.readBack.readsAs")}
+            </h3>
+            <ReadBackLines readBack={form.readBack} />
+          </section>
+        ) : null}
         <ConditionNotes />
       </fieldset>
       <SaveOutcome

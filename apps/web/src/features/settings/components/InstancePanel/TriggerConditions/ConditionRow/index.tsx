@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -28,7 +29,8 @@ export interface ConditionRowProps {
 /**
  * One condition: its name, one line under it, an Edit button on a row that
  * takes a value, and where it sits in the block. A One of row carries a bar
- * on its leading edge, so the group reads as one down the list.
+ * on its leading edge, so the group reads as one down the list. A fault the
+ * server would refuse takes the line's place, so every row keeps one height.
  */
 export function ConditionRow({
   row,
@@ -48,9 +50,19 @@ export function ConditionRow({
     >
       <div className={styles["text"]}>
         <span className={styles["name"]}>{row.name}</span>
-        <span className={styles["line"]} title={row.line}>
-          {row.line}
-        </span>
+        {row.fault === undefined ? (
+          <span className={styles["line"]} title={row.line}>
+            {row.line}
+          </span>
+        ) : (
+          <span
+            className={clsx(styles["line"], styles["fault"])}
+            id={faultId}
+            title={row.fault}
+          >
+            {row.fault}
+          </span>
+        )}
       </div>
       <div className={styles["controls"]}>
         {editor === undefined ? null : (
@@ -90,11 +102,6 @@ export function ConditionRow({
           }}
         />
       </div>
-      {row.fault === undefined ? null : (
-        <p className={styles["fault"]} id={faultId}>
-          {row.fault}
-        </p>
-      )}
     </li>
   );
 }

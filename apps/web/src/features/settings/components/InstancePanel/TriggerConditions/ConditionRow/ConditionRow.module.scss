@@ -19,6 +19,17 @@
       border-inline-start-color: var(--color-accent);
     }
 
+    // Forced colours paint a transparent border in the text ink, so every
+    // row would carry the bar; the rest take the canvas and the One of rows
+    // a system colour.
+    @include mixins.forced-colors {
+      border-inline-start-color: Canvas;
+
+      &[data-placement="any"] {
+        border-inline-start-color: Highlight;
+      }
+    }
+
     @include mixins.for-phone {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -64,7 +75,8 @@
   }
 
   .placement {
-    margin: 0;
+    margin-block: 0;
+    margin-inline: auto 0;
     padding: 0;
     border: 0;
   }
@@ -77,10 +89,6 @@
   }
 
   .fault {
-    grid-column: 1 / -1;
-    margin: 0;
     color: var(--color-negative);
-    font-size: var(--font-size-2);
-    line-height: var(--line-height-body);
   }
 }
