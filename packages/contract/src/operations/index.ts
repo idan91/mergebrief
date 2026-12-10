@@ -70,6 +70,12 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/spend",
   },
+  [ProductQueryIds.READ_INSTANCE_CONFIG]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/instance-config",
+  },
   [ProductQueryIds.READ_BRIEF]: {
     kind: OperationKinds.QUERY,
     classification: AccessLevels.READ,

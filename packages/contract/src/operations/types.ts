@@ -21,6 +21,7 @@ export const ProductQueryIds = {
   READ_PULL: "read-pull",
   READ_GENERATION_CLAIMS: "read-generation-claims",
   READ_SPEND: "read-spend",
+  READ_INSTANCE_CONFIG: "read-instance-config",
   READ_BRIEF: "read-brief",
   READ_BRIEF_CONTEXT: "read-brief-context",
   READ_BRIEF_LAYOUT: "read-brief-layout",

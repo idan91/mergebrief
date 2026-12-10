@@ -85,6 +85,15 @@ export {
   type ReachableInstallationView,
 } from "./inbox";
 export type { SpendLargeRuns, SpendView } from "./spend";
+export type {
+  ConfigValueView,
+  InstanceConfigKeyView,
+  InstanceConfigView,
+  ListConfigValue,
+  ScalarConfigValue,
+  VariableConfigValue,
+  WithheldConfigValue,
+} from "./instance-config";
 export {
   MentionBounds,
   MentionPatterns,
