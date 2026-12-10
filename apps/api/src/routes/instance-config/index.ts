@@ -2,6 +2,8 @@
 // and where it lives, for the Instance's Operators only. Mounted outside
 // `/api/auth`, so an API token reaches it as a session does.
 import { ProductQueryIds } from "contract";
+import type { Provider } from "generators/generator-config";
+import { listRunnableProviders } from "generators/generator-settings";
 import {
   loadInstanceConfig,
   type LoadedInstanceConfig,
@@ -39,6 +41,8 @@ export interface InstanceConfigRouteDeps extends AuthRouteDeps {
   readonly settingValues: SettingValuesSource;
   /** The provider key variables the environment sets, by name; omitted = none. */
   readonly providerKeyVariables?: ReadonlySet<string> | undefined;
+  /** The generator providers this Instance can run; omitted = every provider. */
+  readonly generatorProviders?: readonly Provider[] | undefined;
 }
 
 function readZeroConfig(): LoadedInstanceConfig {
@@ -70,6 +74,8 @@ export function instanceConfigRoute(
     hasSettingsPassphrase: deps.settingsPassphrase !== undefined,
     connections: createConnectionStore(deps.handle),
     providerKeyVariables: deps.providerKeyVariables ?? new Set(),
+    generatorProviders:
+      deps.generatorProviders ?? listRunnableProviders(undefined),
   };
   app.use("/", sessionLayer(deps), accessStampLayer());
   app.query(

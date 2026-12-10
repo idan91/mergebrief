@@ -1,4 +1,5 @@
 import type { InstanceConfigView } from "contract";
+import { HARNESS_PROVIDERS, type Provider } from "generators/generator-config";
 import type { LoadedInstanceConfig } from "generators/instance-config";
 import type { ConnectionStore } from "persistence";
 import type { AllowedAccessSource } from "../../instance-settings/allowed-access";
@@ -29,6 +30,8 @@ export interface ReadInstanceConfigDeps {
   readonly connections: Pick<ConnectionStore, "list">;
   /** The provider key variables this process's environment sets, by name. */
   readonly providerKeyVariables: ReadonlySet<string>;
+  /** The generator providers this Instance can run, in picker order. */
+  readonly generatorProviders: readonly Provider[];
 }
 
 /**
@@ -46,8 +49,12 @@ export async function readInstanceConfig(
   const allowed = await deps.allowedAccess.read();
   const values = await deps.settingValues.read();
   const connections = await deps.connections.list();
+  const runsCliProvider = deps.generatorProviders.some((provider) =>
+    HARNESS_PROVIDERS.has(provider),
+  );
   return {
     revision: String(values.revision),
+    generatorProviders: deps.generatorProviders,
     keys: [
       ...describeOverviewKeys(context, policy, values.dailyCap),
       ...describeAccessKeys(
@@ -56,7 +63,12 @@ export async function readInstanceConfig(
         allowed,
         deps.hasSettingsPassphrase,
       ),
-      ...describeGeneratorKeys(context, values.generator, config.generator),
+      ...describeGeneratorKeys(
+        context,
+        values.generator,
+        config.generator,
+        runsCliProvider,
+      ),
       ...describeTriggerKeys(
         context,
         config.triggerConditions,

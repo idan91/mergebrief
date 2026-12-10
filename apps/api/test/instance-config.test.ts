@@ -8,7 +8,10 @@ import {
   loadInstanceConfig,
   type LoadedInstanceConfig,
 } from "generators/instance-config";
-import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
+import {
+  GENERATOR_SETTING_KEY,
+  listRunnableProviders,
+} from "generators/generator-settings";
 import {
   createInstanceSettingsStore,
   ENV_KEYS_READ_SETTING_KEY,
@@ -31,6 +34,7 @@ import {
   InstanceConfigKeys,
   KeyLocations,
   DailyCaps,
+  Runtimes,
   type InstanceConfigKey,
   type Mutable,
 } from "types";
@@ -159,6 +163,19 @@ describe("GET /api/instance-config", () => {
     return createApp(deps);
   }
 
+  /** The app as the shipped image serves it, over the zero-config defaults. */
+  function buildImageApp(): ApiApp {
+    return createApp({
+      logger: testLogger(),
+      handle: harness.handle,
+      webhookSecret: SECRET,
+      auth: buildAuthDeps(kp),
+      operatorIds: OPERATOR_IDS,
+      generatorProviders: listRunnableProviders(Runtimes.COMPOSE_WORKER),
+      ...UNUSED_INSTALLATION_DEPS,
+    });
+  }
+
   /** The app over `contents` after its first boot copied the file into the settings; `setVariables` are the provider key variables its environment sets. */
   async function bootApp(
     contents: string,
@@ -263,6 +280,9 @@ describe("GET /api/instance-config", () => {
       InstanceConfigKeys.MODEL,
       InstanceConfigKeys.EFFORT,
       InstanceConfigKeys.FULL_REGENERATION,
+      InstanceConfigKeys.HARD_TIMEOUT,
+      InstanceConfigKeys.INACTIVITY_TIMEOUT,
+      InstanceConfigKeys.KILL_GRACE,
       InstanceConfigKeys.DETAIL_CONCURRENCY,
       InstanceConfigKeys.HUGE_SPAN_RATIO,
       InstanceConfigKeys.REVISION_NARRATIVE,
@@ -695,6 +715,50 @@ describe("GET /api/instance-config", () => {
     expect(findKey(view, InstanceConfigKeys.HARD_TIMEOUT)).toBeDefined();
     expect(findKey(view, InstanceConfigKeys.BASE_URL)).toBeUndefined();
     expect(findKey(view, InstanceConfigKeys.REFERER)).toBeUndefined();
+  });
+
+  it("answers every provider from a checkout, the CLI providers last", async () => {
+    const view = await readView(buildApp());
+
+    expect(view.generatorProviders).toEqual([
+      "anthropic",
+      "openai",
+      "openrouter",
+      "claude-code",
+      "codex",
+      "cursor",
+    ]);
+  });
+
+  it("answers only the API providers in the shipped image", async () => {
+    const view = await readView(buildImageApp());
+
+    expect(view.generatorProviders).toEqual([
+      "anthropic",
+      "openai",
+      "openrouter",
+    ]);
+  });
+
+  it("lists the CLI timers for an API provider outside the image", async () => {
+    const view = await readView(buildApp());
+
+    expect(findKey(view, InstanceConfigKeys.HARD_TIMEOUT)).toEqual({
+      key: InstanceConfigKeys.HARD_TIMEOUT,
+      livesIn: KeyLocations.DATABASE,
+    });
+    expect(findKey(view, InstanceConfigKeys.KILL_GRACE)).toBeDefined();
+    expect(findKey(view, InstanceConfigKeys.COMMAND)).toBeUndefined();
+  });
+
+  it("lists no CLI timer in the shipped image", async () => {
+    const view = await readView(buildImageApp());
+
+    expect(findKey(view, InstanceConfigKeys.HARD_TIMEOUT)).toBeUndefined();
+    expect(
+      findKey(view, InstanceConfigKeys.INACTIVITY_TIMEOUT),
+    ).toBeUndefined();
+    expect(findKey(view, InstanceConfigKeys.KILL_GRACE)).toBeUndefined();
   });
 
   it.each([
