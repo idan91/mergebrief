@@ -3,8 +3,8 @@
 
 @layer components {
   .panel {
-    --flow-link: #{functions.to-rem(28px)};
-    --flow-stub: #{functions.to-rem(20px)};
+    --flow-link: #{functions.to-rem(24px)};
+    --flow-stub: #{functions.to-rem(16px)};
     --flow-rail: 1.5px;
     --flow-fork-edge: #{functions.to-rem(48px)};
     --flow-rail-ink: var(--color-line-strong);
@@ -13,7 +13,7 @@
     gap: var(--space-6);
     min-inline-size: 0;
     padding-block: var(--space-7);
-    padding-inline: var(--space-6);
+    padding-inline: var(--space-5);
     overflow-x: auto;
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
@@ -84,7 +84,7 @@
     display: inline-flex;
     align-items: center;
     block-size: functions.to-rem(36px);
-    padding-inline: var(--space-5);
+    padding-inline: var(--space-4);
     border: 1px solid transparent;
     border-radius: var(--radius-pill);
     background: var(--color-surface-3);
@@ -221,6 +221,15 @@
 
     &:only-child {
       background: none;
+    }
+
+    // Forced colours drops gradient backgrounds, so the rails opt out; their ink is already GrayText there.
+    @include mixins.forced-colors {
+      forced-color-adjust: none;
+
+      > * {
+        forced-color-adjust: auto;
+      }
     }
 
     &::before,
