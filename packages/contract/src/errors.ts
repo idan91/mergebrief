@@ -59,6 +59,12 @@ export const ApiErrorCodes = {
   SETTINGS_KEY_UNAVAILABLE: "settings-key-unavailable",
   PROVIDER_NOT_CONNECTED: "provider-not-connected",
   MODEL_REFRESH_TOO_SOON: "model-refresh-too-soon",
+  GENERATOR_MODEL_INVALID: "generator-model-invalid",
+  MODEL_NOT_LISTED: "model-not-listed",
+  CLI_PROVIDERS_UNAVAILABLE: "cli-providers-unavailable",
+  DETAIL_CONCURRENCY_INVALID: "detail-concurrency-invalid",
+  HUGE_SPAN_RATIO_INVALID: "huge-span-ratio-invalid",
+  GENERATOR_TIMEOUT_INVALID: "generator-timeout-invalid",
   GITHUB_UNAVAILABLE: "github-unavailable",
   ARTIFACT_UNREADABLE: "artifact-unreadable",
   INTERNAL_ERROR: "internal-error",
@@ -154,6 +160,12 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE]: HttpStatuses.INTERNAL_SERVER_ERROR,
   [ApiErrorCodes.PROVIDER_NOT_CONNECTED]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.MODEL_REFRESH_TOO_SOON]: HttpStatuses.TOO_MANY_REQUESTS,
+  [ApiErrorCodes.GENERATOR_MODEL_INVALID]: HttpStatuses.BAD_REQUEST,
+  [ApiErrorCodes.MODEL_NOT_LISTED]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.DETAIL_CONCURRENCY_INVALID]: HttpStatuses.BAD_REQUEST,
+  [ApiErrorCodes.HUGE_SPAN_RATIO_INVALID]: HttpStatuses.BAD_REQUEST,
+  [ApiErrorCodes.GENERATOR_TIMEOUT_INVALID]: HttpStatuses.BAD_REQUEST,
   [ApiErrorCodes.GITHUB_UNAVAILABLE]: HttpStatuses.BAD_GATEWAY,
   [ApiErrorCodes.ARTIFACT_UNREADABLE]: HttpStatuses.INTERNAL_SERVER_ERROR,
   [ApiErrorCodes.INTERNAL_ERROR]: HttpStatuses.INTERNAL_SERVER_ERROR,
@@ -244,10 +256,18 @@ export const ApiErrorEnglishByCode = {
     "a key is 16 to 512 characters with no spaces",
   [ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE]:
     "this server has no settings key, so it cannot store a key",
-  [ApiErrorCodes.PROVIDER_NOT_CONNECTED]:
-    "this provider has no key in use, so its models cannot be refreshed",
+  [ApiErrorCodes.PROVIDER_NOT_CONNECTED]: "this provider has no key in use",
   [ApiErrorCodes.MODEL_REFRESH_TOO_SOON]:
     "this provider was checked under a minute ago, try again shortly",
+  [ApiErrorCodes.GENERATOR_MODEL_INVALID]:
+    "this provider does not take that model id",
+  [ApiErrorCodes.MODEL_NOT_LISTED]:
+    "this model is not in the provider's stored list",
+  [ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE]:
+    "this instance runs the shipped image, which has no cli providers",
+  [ApiErrorCodes.DETAIL_CONCURRENCY_INVALID]: "detail concurrency invalid",
+  [ApiErrorCodes.HUGE_SPAN_RATIO_INVALID]: "huge span ratio invalid",
+  [ApiErrorCodes.GENERATOR_TIMEOUT_INVALID]: "timeout invalid",
   [ApiErrorCodes.GITHUB_UNAVAILABLE]: "github is unavailable or rate limited",
   [ApiErrorCodes.ARTIFACT_UNREADABLE]: "artifact unreadable",
   [ApiErrorCodes.INTERNAL_ERROR]: "internal error",

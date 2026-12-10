@@ -45,12 +45,12 @@ import {
   DEFAULT_CURSOR_COMMAND,
   DEFAULT_OPENAI_KEY_ENV,
   DEFAULT_OPENROUTER_KEY_ENV,
+  HARNESS_PROVIDERS,
   openaiOptions,
   openrouterOptions,
   Providers,
   validateGeneratorConfig,
   type GeneratorConfig,
-  type Provider,
 } from "./generator-config";
 import { RUNTIME_MARKER_VAR } from "./instancePolicy";
 
@@ -357,12 +357,6 @@ const unionCoversRegistry: AssertUnionCoversRegistry = true;
 const registryCoversUnion: AssertRegistryCoversUnion = true;
 void unionCoversRegistry;
 void registryCoversUnion;
-
-const HARNESS_PROVIDERS: ReadonlySet<Provider> = new Set([
-  Providers.CLAUDE_CODE,
-  Providers.CODEX,
-  Providers.CURSOR,
-]);
 
 /**
  * Validate a generator config and construct its adapter. Async because

@@ -13,6 +13,7 @@ import { z } from "zod/v4";
 import type { ConfigError } from "../contract/errors";
 import type { Effort } from "../contract/generation";
 import {
+  COMPOSE_WORKER_RUNTIME,
   DEFAULT_ANTHROPIC_BASE_URL,
   DEFAULT_OPENAI_BASE_URL,
   ENV_VAR_NAME,
@@ -28,6 +29,7 @@ import {
   forceMultiCallSchema,
   fullRegenerationSchema,
   GeneratorConfigSchema,
+  HARNESS_PROVIDERS,
   harnessTimeoutSchema,
   hugeSpanRatioSchema,
   modelIdSchema,
@@ -289,6 +291,24 @@ export function composeGeneratorConfig(
   }
 
   return validateGeneratorConfig(block);
+}
+
+/**
+ * The providers this instance can generate with, as a picker lists them:
+ * the API providers, then the CLI providers unless `runtime` marks the
+ * shipped image, which installs no CLI.
+ */
+export function listRunnableProviders(
+  runtime: string | undefined,
+): readonly Provider[] {
+  const providers = Object.values(Providers);
+  const apiProviders = providers.filter(
+    (provider) => !HARNESS_PROVIDERS.has(provider),
+  );
+  if (runtime === COMPOSE_WORKER_RUNTIME) {
+    return apiProviders;
+  }
+  return [...apiProviders, ...HARNESS_PROVIDERS];
 }
 
 const CONNECTION_TYPES: readonly string[] = Object.values(ConnectionTypes);

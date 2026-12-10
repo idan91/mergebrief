@@ -18,6 +18,13 @@ export const Providers = {
 } as const;
 export type Provider = ValueOf<typeof Providers>;
 
+/** The providers that run a CLI on the worker's host; the shipped image installs none. */
+export const HARNESS_PROVIDERS: ReadonlySet<Provider> = new Set([
+  Providers.CLAUDE_CODE,
+  Providers.CODEX,
+  Providers.CURSOR,
+]);
+
 export const DEFAULT_ANTHROPIC_KEY_ENV = "ANTHROPIC_API_KEY";
 
 /**
