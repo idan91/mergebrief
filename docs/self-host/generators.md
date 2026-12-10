@@ -164,7 +164,7 @@ What to know about a gateway:
 
 2. **The next brief names it.** Push a commit to an open pull request in an installed repository and open its brief in MergeBrief. Click the **i** button (Brief details) in the brief's header: under **Generation**, **Provider** and **Model** name what wrote it, and **Effort** the reasoning effort.
 
-A brief written before the change still names the model that wrote it.
+A brief written before the change still names the model that wrote it. So does a large brief that was partway through when you changed the model: its retry finishes on the provider and model that wrote the parts already saved, so one brief never mixes two models. Only when that provider and model can no longer run, such as a provider whose Connection you removed, does the retry drop the saved parts and start again on the new one.
 
 ## Set the reasoning effort
 
