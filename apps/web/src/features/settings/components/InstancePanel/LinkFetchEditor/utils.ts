@@ -19,10 +19,10 @@ import {
   type ValueEdit,
   type ValueReading,
 } from "../value-save/types";
-import { SAVED_HOST_ID_PREFIX } from "./consts";
+import { SAVED_HOST_ID_PREFIX } from "../HostList/consts";
+import type { HostDraft } from "../HostList/types";
 import type {
   CheckedLinkFetch,
-  HostDraft,
   LinkFetchDraft,
   LinkFetchProblems,
 } from "./types";

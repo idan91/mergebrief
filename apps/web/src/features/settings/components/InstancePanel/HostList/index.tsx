@@ -2,10 +2,11 @@ import { useId, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
-import type { HostDraft } from "../types";
+import type { HostDraft, HostListCopy } from "./types";
 import styles from "./HostList.module.scss";
 
 export interface HostListProps {
+  copy: HostListCopy;
   rows: readonly HostDraft[];
   /** The rows whose text is no exact lowercase host name. */
   badHostIds: ReadonlySet<string>;
@@ -20,12 +21,13 @@ export interface HostListProps {
 }
 
 /**
- * The allowlist's hosts, one field per row, each with its Remove, and Add
+ * A list of hosts, one field per row, each with its Remove, and Add
  * host under them. A row names its place in the list, since a new row has
  * no text to name it by. The alert under the rows stays mounted while
  * empty, so a problem that arrives is read out.
  */
 export function HostList({
+  copy,
   rows,
   badHostIds,
   problem,
@@ -42,10 +44,10 @@ export function HostList({
   return (
     <fieldset className={styles["list"]}>
       <legend className={styles["legend"]}>
-        {t("instance.key.linkFetchHosts")}
+        {t(copy.legend)}
       </legend>
       <p className={styles["hint"]} id={hintId}>
-        {t("instance.linkFetch.hostsHint")}
+        {t(copy.hint)}
       </p>
       <ul className={styles["rows"]}>
         {rows.map((row, index) => {
@@ -56,7 +58,7 @@ export function HostList({
               <input
                 aria-describedby={`${hintId} ${problemId}`}
                 aria-invalid={bad ? true : undefined}
-                aria-label={t("instance.linkFetch.hostLabel", { number })}
+                aria-label={t(copy.hostLabel, { number })}
                 autoCapitalize="none"
                 autoComplete="off"
                 className={styles["field"]}
@@ -71,7 +73,7 @@ export function HostList({
                 }}
               />
               <Button
-                aria-label={t("instance.linkFetch.removeHost", { number })}
+                aria-label={t(copy.removeHost, { number })}
                 className={styles["action"]}
                 size={ButtonSizes.SM}
                 variant={ButtonVariants.GHOST}
@@ -91,7 +93,7 @@ export function HostList({
         size={ButtonSizes.SM}
         onClick={onAdd}
       >
-        {t("instance.linkFetch.addHost")}
+        {t(copy.addHost)}
       </Button>
       <p className={styles["problem"]} id={problemId} role="alert">
         {problem}
