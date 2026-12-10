@@ -22,6 +22,9 @@ export const ProductQueryIds = {
   READ_GENERATION_CLAIMS: "read-generation-claims",
   READ_SPEND: "read-spend",
   READ_INSTANCE_CONFIG: "read-instance-config",
+  READ_ALLOWED_LISTS: "read-allowed-lists",
+  FIND_ALLOWED_PERSON: "find-allowed-person",
+  LIST_ALLOWED_ACCOUNT_CANDIDATES: "list-allowed-account-candidates",
   READ_BRIEF: "read-brief",
   READ_BRIEF_CONTEXT: "read-brief-context",
   READ_BRIEF_LAYOUT: "read-brief-layout",
@@ -80,6 +83,10 @@ export const ProductActionIds = {
   REOPEN_RISK: "reopen-risk",
   SET_REVIEW_OUTCOME: "set-review-outcome",
   DISMISS_VERSION_NOTICE: "dismiss-version-notice",
+  ADD_ALLOWED_PERSON: "add-allowed-person",
+  REMOVE_ALLOWED_PERSON: "remove-allowed-person",
+  ADD_ALLOWED_ACCOUNT: "add-allowed-account",
+  REMOVE_ALLOWED_ACCOUNT: "remove-allowed-account",
 } as const;
 export type ProductActionId = ValueOf<typeof ProductActionIds>;
 

@@ -45,6 +45,14 @@ function readPolicyFlags(
 // The policy every operation declares, by id: only the flags it sets. The
 // table holds kind, classification and path; this pins who may call it.
 const EXPECTED_POLICY = {
+  [ProductActionIds.ADD_ALLOWED_ACCOUNT]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
+  [ProductActionIds.ADD_ALLOWED_PERSON]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductActionIds.ADDRESS_RISK]: [
     "browserSessionOnly",
     "requiresStoredPullRequest",
@@ -67,7 +75,15 @@ const EXPECTED_POLICY = {
     "requiresStoredPullRequest",
   ],
   [ProductActionIds.DISMISS_VERSION_NOTICE]: ["browserSessionOnly"],
+  [ProductQueryIds.FIND_ALLOWED_PERSON]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductActionIds.GENERATE_BRIEF]: [],
+  [ProductQueryIds.LIST_ALLOWED_ACCOUNT_CANDIDATES]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductQueryIds.LIST_COLLABORATORS]: [
     "requiresPushAccess",
     "requiresInstallation",
@@ -83,6 +99,10 @@ const EXPECTED_POLICY = {
   [ProductActionIds.PURGE_ATTACHMENTS]: [
     "browserSessionOnly",
     "requiresInstallation",
+  ],
+  [ProductQueryIds.READ_ALLOWED_LISTS]: [
+    "browserSessionOnly",
+    "requiresOperator",
   ],
   [ProductQueryIds.READ_ATTACHMENT]: [],
   [ProductQueryIds.READ_COMMITTED_FILE]: [],
@@ -121,6 +141,14 @@ const EXPECTED_POLICY = {
     "requiresPushAccess",
     "requiresInstallation",
     "requiresStoredPullRequest",
+  ],
+  [ProductActionIds.REMOVE_ALLOWED_ACCOUNT]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
+  [ProductActionIds.REMOVE_ALLOWED_PERSON]: [
+    "browserSessionOnly",
+    "requiresOperator",
   ],
   [ProductActionIds.REOPEN_RISK]: [
     "browserSessionOnly",

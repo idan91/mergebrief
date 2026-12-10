@@ -29,6 +29,8 @@ import type {
   InstallationPresenceReader,
 } from "../access/types";
 import type { UpdateCheck, VersionSnapshot } from "../update-check";
+import { allowedListsRoute } from "./allowed-lists";
+import type { AppInstallationAccountsReader } from "./allowed-lists/types";
 import { capabilitiesRoute } from "./capabilities";
 import { instanceConfigRoute } from "./instance-config";
 import { spendRoute } from "./spend";
@@ -61,6 +63,10 @@ export interface AppDeps {
   readonly bindInstallationGitHub: InstallationBinder;
   /** The App-JWT presence read a destructive webhook event confirms against. */
   readonly readInstallationPresence: InstallationPresenceReader;
+  /** The accounts the App is installed on, read on the App's own JWT; an Operator picks `allowed.accounts` from them. */
+  readonly listAppInstallationAccounts: AppInstallationAccountsReader;
+  /** The clock a settings save's sign-in age is judged on; omitted = the wall clock. */
+  readonly now?: () => Date;
   /** Overrides the confirmation bound, so a test can time out in milliseconds. */
   readonly webhookConfirmationTimeoutMs?: number;
   /** Exposed by GET /api/version for skew visibility. */
@@ -124,6 +130,7 @@ export function apiRoutes(deps: AppDeps): ProductRouter<ApiRoutesEnv> {
   app.route("/capabilities", capabilitiesRoute(deps));
   app.route("/spend", spendRoute(deps));
   app.route("/instance-config", instanceConfigRoute(deps));
+  app.route("/instance-settings/allowed", allowedListsRoute(deps));
   app.route("/repos", reposRoutes(deps, resolver, instanceAccess));
   // Session-gated only: the pasted URL's repo is outside the installation
   // model, so the engine's viewer-token fetch is the access check.

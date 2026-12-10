@@ -12,6 +12,7 @@ import {
   bindOperatorGitHub,
   bindReviewerGitHub,
   createAppClient,
+  listAppInstallationAccounts,
   readInstallationPresence,
   resolveOperatorTokenOwner,
 } from "github";
@@ -128,6 +129,7 @@ async function main(): Promise<void> {
       bindInstallationGitHub(githubApp, installationId),
     readInstallationPresence: (installationId) =>
       readInstallationPresence(githubApp, installationId),
+    listAppInstallationAccounts: () => listAppInstallationAccounts(githubApp),
     operatorToken,
     githubAppSlug: boot.github.appSlug,
     attachmentQuota: boot.attachmentLimits.attachmentQuota,
