@@ -1,6 +1,10 @@
 import { ApiError, ApiErrorCodes } from "../../data/apiFetch";
+import type { Mutable } from "types/utils";
+
 import {
+  InstanceSectionIds,
   SettingsTabIds,
+  type InstanceSectionId,
   type SettingsSearch,
   type SettingsTab,
   type SettingsTabId,
@@ -11,15 +15,27 @@ function isSettingsTabId(value: unknown): value is SettingsTabId {
   return known;
 }
 
-/** `?tab=` as the address spells it; an unknown value reads as no choice. */
+export function isInstanceSectionId(
+  value: unknown,
+): value is InstanceSectionId {
+  const known = Object.values(InstanceSectionIds).some((id) => id === value);
+  return known;
+}
+
+/** `?tab=` and `?section=` as the address spells them; an unknown value reads as no choice. */
 export function parseSettingsSearch(
   search: Record<string, unknown>,
 ): SettingsSearch {
+  const parsed: Mutable<SettingsSearch> = {};
   const tab = search["tab"];
-  if (!isSettingsTabId(tab)) {
-    return {};
+  if (isSettingsTabId(tab)) {
+    parsed.tab = tab;
   }
-  return { tab };
+  const section = search["section"];
+  if (isInstanceSectionId(section)) {
+    parsed.section = section;
+  }
+  return parsed;
 }
 
 function canOpenTab(tab: SettingsTab, operator: boolean): boolean {

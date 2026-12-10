@@ -1,4 +1,8 @@
 import type { SpendView } from "contract";
+import type { InstanceConfigKey } from "types";
+
+import { UnknownValues } from "@web/utils/open-enum/types";
+import type { InstanceConfigEntry, InstanceConfigReadout } from "../../types";
 
 import {
   FULL_PERCENT,
@@ -100,4 +104,17 @@ export function deriveMeterFillPercent(
   const counted = Math.min(startedRuns, cap);
   const percent = (counted / cap) * FULL_PERCENT;
   return percent;
+}
+
+/** The rows by key; a key this bundle predates has no row to sit in, so it is left out. */
+export function indexConfigEntries(
+  readout: InstanceConfigReadout,
+): ReadonlyMap<InstanceConfigKey, InstanceConfigEntry> {
+  const entries = new Map<InstanceConfigKey, InstanceConfigEntry>();
+  for (const entry of readout.keys) {
+    if (entry.key !== UnknownValues.UNKNOWN) {
+      entries.set(entry.key, entry);
+    }
+  }
+  return entries;
 }

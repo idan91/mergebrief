@@ -4,20 +4,40 @@ import { Icon } from "@web/components/Icon";
 import { IconSizes } from "@web/components/Icon/types";
 import { Tabs } from "@web/components/Tabs";
 import { TabsVariants } from "@web/components/Tabs/types";
-import type { SettingsTab, SettingsTabId } from "../../types";
+import type {
+  InstanceSectionId,
+  SettingsTab,
+  SettingsTabId,
+} from "../../types";
 
 export interface SettingsTabsProps {
   tabs: readonly SettingsTab[];
   active: SettingsTab;
   onSelect: (id: SettingsTabId) => void;
+  /** The sub-tab the address names, handed to every panel. */
+  section?: InstanceSectionId | undefined;
+  onSectionChange?: ((section: InstanceSectionId) => void) | undefined;
 }
 
-export function SettingsTabs({ tabs, active, onSelect }: SettingsTabsProps) {
+export function SettingsTabs({
+  tabs,
+  active,
+  onSelect,
+  section,
+  onSectionChange,
+}: SettingsTabsProps) {
   const { t } = useTranslation();
   const ActivePanel = active.Panel;
 
   if (tabs.length < 2) {
-    return <ActivePanel active namedByRail={false} />;
+    return (
+      <ActivePanel
+        active
+        namedByRail={false}
+        section={section}
+        onSectionChange={onSectionChange}
+      />
+    );
   }
 
   function selectById(value: string) {
@@ -45,7 +65,12 @@ export function SettingsTabs({ tabs, active, onSelect }: SettingsTabsProps) {
         const shown = tab.id === active.id;
         return (
           <Tabs.Panel key={tab.id} value={tab.id}>
-            <tab.Panel active={shown} namedByRail />
+            <tab.Panel
+              active={shown}
+              namedByRail
+              section={section}
+              onSectionChange={onSectionChange}
+            />
           </Tabs.Panel>
         );
       })}

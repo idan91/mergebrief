@@ -1,0 +1,10 @@
+@layer components {
+  .code {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+  }
+
+  .number {
+    font-variant-numeric: tabular-nums;
+  }
+}

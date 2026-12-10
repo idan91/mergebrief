@@ -18,6 +18,7 @@ import {
   resolveActiveTab,
   SETTINGS_TABS,
   SettingsTabs,
+  type InstanceSectionId,
   type SettingsTabId,
 } from "@web/features/settings";
 import { AccountMenu } from "@web/features/account";
@@ -110,10 +111,23 @@ function SettingsPage() {
   const selectTab = (tab: SettingsTabId) => {
     void navigate({ search: { tab }, hash: true, replace: true });
   };
+  const selectSection = (section: InstanceSectionId) => {
+    void navigate({
+      search: (previous) => ({ ...previous, section }),
+      hash: true,
+      replace: true,
+    });
+  };
 
   return (
     <SettingsShell>
-      <SettingsTabs active={active} onSelect={selectTab} tabs={tabs} />
+      <SettingsTabs
+        active={active}
+        section={search.section}
+        tabs={tabs}
+        onSectionChange={selectSection}
+        onSelect={selectTab}
+      />
     </SettingsShell>
   );
 }

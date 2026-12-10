@@ -3,7 +3,7 @@ export {
   type SettingsTabsProps,
 } from "./components/SettingsTabs";
 export { SETTINGS_TABS } from "./tabs";
-export type { SettingsSearch, SettingsTabId } from "./types";
+export type { InstanceSectionId, SettingsSearch, SettingsTabId } from "./types";
 export {
   deriveEnabledTabs,
   parseSettingsSearch,

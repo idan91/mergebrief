@@ -34,6 +34,18 @@ describe("parseSettingsSearch", () => {
     expect(parseSettingsSearch({ tab: "billing" })).toEqual({});
     expect(parseSettingsSearch({})).toEqual({});
   });
+
+  it("reads a known Instance sub-tab beside the tab", () => {
+    expect(
+      parseSettingsSearch({ tab: "instance", section: "connections" }),
+    ).toEqual({ tab: "instance", section: "connections" });
+  });
+
+  it("reads an unknown sub-tab as no choice and keeps the tab", () => {
+    expect(
+      parseSettingsSearch({ tab: "instance", section: "billing" }),
+    ).toEqual({ tab: "instance" });
+  });
 });
 
 describe("deriveEnabledTabs", () => {
