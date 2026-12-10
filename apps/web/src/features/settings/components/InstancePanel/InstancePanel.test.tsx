@@ -76,6 +76,12 @@ const CONFIG = {
   ],
 };
 
+const ALLOWED = {
+  revision: "7",
+  users: [{ id: "1", githubId: "4100", login: "cara" }],
+  accounts: [],
+};
+
 function respond(body: object, status = 200): Promise<Response> {
   return Promise.resolve(Response.json(body, { status }));
 }
@@ -83,7 +89,12 @@ function respond(body: object, status = 200): Promise<Response> {
 function answer(config: () => Promise<Response>): void {
   fetchMock.mockImplementation((input) => {
     const url = input instanceof Request ? input.url : input.toString();
-    return url.includes("/api/instance-config") ? config() : respond(SPEND);
+    if (url.includes("/api/instance-config")) {
+      return config();
+    }
+    return url.includes("/api/instance-settings/allowed")
+      ? respond(ALLOWED)
+      : respond(SPEND);
   });
 }
 
@@ -178,8 +189,9 @@ describe("InstancePanel", () => {
     answer(() => respond(CONFIG));
     mountPanel({ section: InstanceSectionIds.ACCESS });
 
-    const people = await findRow("People who may sign in");
-    expect(people.textContent).toContain("Database");
+    const people = await screen.findByRole("region", {
+      name: "People who may sign in",
+    });
     expect(within(people).getByText("allowed.users").tagName).toBe("CODE");
     expect(people.textContent).toContain(
       "Remove allowed.users from the config file. That line is no longer read.",
@@ -230,11 +242,25 @@ describe("InstancePanel", () => {
     const { container } = mountPanel({ section: InstanceSectionIds.ACCESS });
 
     await findRow("Operators");
+    await screen.findByText("cara");
     const requested = fetchMock.mock.calls.map(([input]) =>
       input instanceof Request ? input.url : input.toString(),
     );
     expect(requested.filter((url) => url.includes("/api/spend"))).toEqual([]);
     expect(container.querySelector("[aria-busy='true']")).toBeNull();
+  });
+
+  it("leaves the people unread until the Access sub-tab shows", async () => {
+    answer(() => respond(CONFIG));
+    mountPanel({ section: InstanceSectionIds.DATA });
+
+    await findRow("Audit history (days)");
+    const requested = fetchMock.mock.calls.map(([input]) =>
+      input instanceof Request ? input.url : input.toString(),
+    );
+    expect(
+      requested.filter((url) => url.includes("/api/instance-settings")),
+    ).toEqual([]);
   });
 
   it("shows the rows' shapes while the config is read", () => {

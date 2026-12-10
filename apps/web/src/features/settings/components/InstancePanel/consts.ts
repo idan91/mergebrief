@@ -2,7 +2,7 @@ import type { TranslationKey } from "i18n";
 import { InstanceConfigKeys, type InstanceConfigKey } from "types";
 
 import { InstanceSectionIds } from "../../types";
-import type { InstanceSection } from "./types";
+import { InstanceEditors, type InstanceSection } from "./types";
 
 export const FULL_PERCENT = 100;
 export const NEAR_CAP_SHARE = 0.8;
@@ -40,9 +40,14 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
         headingKey: "instance.groups.access",
         keys: [
           InstanceConfigKeys.OPERATORS,
-          InstanceConfigKeys.ALLOWED_USERS,
           InstanceConfigKeys.ALLOWED_ACCOUNTS,
         ],
+      },
+      {
+        id: "people",
+        headingKey: "instance.key.allowedUsers",
+        keys: [InstanceConfigKeys.ALLOWED_USERS],
+        editor: InstanceEditors.ALLOWED_PEOPLE,
       },
     ],
   },

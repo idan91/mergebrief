@@ -1,14 +1,20 @@
 import { useCallback, useState } from "react";
 import { Trans } from "react-i18next";
-import type { InstanceConfigKey } from "types";
+import { InstanceConfigKeys, type InstanceConfigKey } from "types";
 
 import { CONFIG_FILE } from "@web/utils/instance-config";
 import type { InstanceConfigEntry } from "../../../types";
+import { AllowedPeople } from "../AllowedPeople";
 import { ConfigFailure } from "../ConfigFailure";
 import { ConfigGroup } from "../ConfigGroup";
 import { ConfigSkeleton } from "../ConfigSkeleton";
 import { useHandedOffFocus } from "../hooks/useHandedOffFocus";
-import type { InstanceSection } from "../types";
+import type { SettingSaver } from "../setting-save/types";
+import {
+  InstanceEditors,
+  type InstanceGroup,
+  type InstanceSection,
+} from "../types";
 import styles from "./SectionBody.module.scss";
 
 export interface SectionBodyProps {
@@ -17,7 +23,32 @@ export interface SectionBodyProps {
   entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry> | undefined;
   failed: boolean;
   retrying: boolean;
+  /** This sub-tab is the one shown; an editor reads its own data only then. */
+  shown: boolean;
+  /** The panel's one save, for the groups an Operator edits here. */
+  saver: SettingSaver;
   onRetry: () => void;
+}
+
+export interface SectionGroupProps {
+  group: InstanceGroup;
+  entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>;
+  shown: boolean;
+  saver: SettingSaver;
+}
+
+/** A group as rows, or as its editor when the server sent the key the editor saves. */
+function SectionGroup({ group, entries, shown, saver }: SectionGroupProps) {
+  if (group.editor !== InstanceEditors.ALLOWED_PEOPLE) {
+    return <ConfigGroup entries={entries} group={group} />;
+  }
+  const people = entries.get(InstanceConfigKeys.ALLOWED_USERS);
+  if (people === undefined) {
+    return null;
+  }
+  return (
+    <AllowedPeople leftover={people.leftover} saver={saver} shown={shown} />
+  );
 }
 
 /** One sub-tab's groups, or their shapes, or the failed read's retry; a retry that brings the rows hands focus to them. */
@@ -26,6 +57,8 @@ export function SectionBody({
   entries,
   failed,
   retrying,
+  shown,
+  saver,
   onRetry,
 }: SectionBodyProps) {
   const [focusHandedOff, setFocusHandedOff] = useState(false);
@@ -56,7 +89,13 @@ export function SectionBody({
   return (
     <div ref={bodyRef} className={styles["body"]} tabIndex={-1}>
       {section.groups.map((group) => (
-        <ConfigGroup key={group.id} entries={entries} group={group} />
+        <SectionGroup
+          key={group.id}
+          entries={entries}
+          group={group}
+          saver={saver}
+          shown={shown}
+        />
       ))}
       <p className={styles["note"]}>
         <Trans

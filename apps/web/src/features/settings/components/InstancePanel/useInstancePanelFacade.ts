@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { buildInstanceConfigQueryOptions } from "../../queries";
 import { isOperatorOnlyFailure } from "../../utils";
+import { useSettingSave } from "./setting-save/useSettingSave";
 import { indexConfigEntries } from "./utils";
 
 /**
@@ -9,8 +10,10 @@ import { indexConfigEntries } from "./utils";
  * mounted, so the read asks only while its tab shows. The failure shows
  * until a read answers: a refetch with no data clears the error but keeps
  * `errorUpdatedAt`. An operator-only refusal settles, as the count's does.
+ * The panel also holds the one save every editor on it sends through.
  */
 export function useInstancePanelFacade(active: boolean) {
+  const save = useSettingSave();
   const config = useQuery({
     ...buildInstanceConfigQueryOptions(),
     enabled: (query) => {
@@ -30,5 +33,15 @@ export function useInstancePanelFacade(active: boolean) {
     void config.refetch();
   }
 
-  return { entries, failed, refused, retrying: config.isFetching, retry };
+  return {
+    entries,
+    failed,
+    refused,
+    retrying: config.isFetching,
+    retry,
+    saver: save.saver,
+    signInFlow: save.signInFlow,
+    continueWithGitHub: save.continueWithGitHub,
+    cancelSignIn: save.cancel,
+  };
 }

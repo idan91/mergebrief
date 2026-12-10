@@ -1,0 +1,75 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3) var(--space-4);
+    align-items: end;
+  }
+
+  .field {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+
+    input {
+      inline-size: 100%;
+      block-size: functions.to-rem(38px);
+      padding-inline: var(--space-4);
+      border: 1px solid var(--color-control-edge);
+      border-radius: var(--radius-md);
+      background: var(--color-ground);
+      color: var(--color-text-1);
+      font-size: var(--font-size-2);
+
+      @include mixins.touch-field-text;
+      @include mixins.focus-visible;
+
+      &::placeholder {
+        color: var(--color-text-3);
+      }
+
+      &[aria-invalid="true"] {
+        border-color: var(--color-negative);
+      }
+
+      @media (pointer: coarse) {
+        block-size: functions.to-rem(44px);
+      }
+    }
+  }
+
+  .lookUp {
+    min-block-size: functions.to-rem(38px);
+
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+
+  .hint,
+  .problem {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .hint {
+    color: var(--color-text-2);
+  }
+
+  .problem {
+    color: var(--color-negative);
+  }
+
+  @include mixins.for-breakpoint("small-mobile", "<") {
+    .form {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
