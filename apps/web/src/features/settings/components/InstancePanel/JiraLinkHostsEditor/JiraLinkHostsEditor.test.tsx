@@ -57,7 +57,9 @@ describe("the Jira link hosts", () => {
     const editor = await findEditor();
     expect(getHost(1).value).toBe("jira.acme.example");
     expect(editor.textContent).toContain("atlassian.net");
-    expect(screen.queryByText("Jira link hosts", { selector: "dt" })).toBeNull();
+    expect(
+      screen.queryByText("Jira link hosts", { selector: "dt" }),
+    ).toBeNull();
   });
 
   it("offers an empty list to add to when none is stored", async () => {
@@ -69,7 +71,7 @@ describe("the Jira link hosts", () => {
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
-  it("saves the list with the read's revision, each host once, with no passphrase", async () => {
+  it("saves each host once with the read's revision and no passphrase", async () => {
     server.passphraseOn = true;
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findEditor();
@@ -91,18 +93,14 @@ describe("the Jira link hosts", () => {
     expect(saves[0]?.passphrase).toBeUndefined();
   });
 
-  it("lands on the new row after Add link host, and on Add after the last Remove", async () => {
+  it("lands on the new row after Add, and on Add after the last Remove", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findEditor();
 
     addHost();
     expect(document.activeElement).toBe(getHost(2));
-    fireEvent.click(
-      screen.getByRole("button", { name: "Remove link host 2" }),
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Remove link host 1" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Remove link host 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove link host 1" }));
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "Add link host" }),
     );

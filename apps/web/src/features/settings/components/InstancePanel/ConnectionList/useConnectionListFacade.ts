@@ -146,7 +146,12 @@ export function useConnectionListFacade({
     opener: HTMLElement | undefined,
     outcome: ConnectionWriteOutcome,
   ): void {
-    const target = { type: view.type, name: view.name, copy: view.copy, opener };
+    const target = {
+      type: view.type,
+      name: view.name,
+      copy: view.copy,
+      opener,
+    };
     writes.save(target, view.action, body, outcome);
   }
 
@@ -155,7 +160,12 @@ export function useConnectionListFacade({
     opener: HTMLElement | undefined,
     outcome: ConnectionWriteOutcome,
   ): void {
-    const target = { type: view.type, name: view.name, copy: view.copy, opener };
+    const target = {
+      type: view.type,
+      name: view.name,
+      copy: view.copy,
+      opener,
+    };
     writes.remove(target, outcome);
   }
 

@@ -4,7 +4,9 @@ import type { ListNotice } from "../../allowed-lists/types";
 import type { ConnectionField, SecretCopy } from "../../connections/types";
 
 /** Each field's refusal; a field with none is absent. */
-export type FieldProblems = Readonly<Partial<Record<ConnectionField, ListNotice>>>;
+export type FieldProblems = Readonly<
+  Partial<Record<ConnectionField, ListNotice>>
+>;
 
 /** The text the form holds, as typed. */
 export interface ConnectionFormText {

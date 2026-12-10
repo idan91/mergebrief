@@ -67,19 +67,15 @@ describe("checkLinkHostsDraft", () => {
   it("refuses text that is no host name of two labels or more", () => {
     const draft = makeDraft("https://jira.acme.example", "localhost");
     const checked = checkLinkHostsDraft(draft);
-    expect(checked.ok).toBe(false);
-    if (!checked.ok) {
-      expect([...checked.problems.badHostIds]).toEqual(["row-0", "row-1"]);
-    }
+    const problems = checked.ok ? undefined : checked.problems;
+    expect([...(problems?.badHostIds ?? [])]).toEqual(["row-0", "row-1"]);
   });
 
   it("refuses a host on atlassian.net, which is the site itself", () => {
     const checked = checkLinkHostsDraft(makeDraft("ACME.atlassian.net"));
-    expect(checked.ok).toBe(false);
-    if (!checked.ok) {
-      expect([...checked.problems.atlassianHostIds]).toEqual(["row-0"]);
-      expect(checked.problems.badHostIds.size).toBe(0);
-    }
+    const problems = checked.ok ? undefined : checked.problems;
+    expect([...(problems?.atlassianHostIds ?? [])]).toEqual(["row-0"]);
+    expect(problems?.badHostIds.size).toBe(0);
   });
 
   it("refuses a fifth distinct host and takes four", () => {
@@ -93,7 +89,9 @@ describe("checkLinkHostsDraft", () => {
 
 describe("isSameHosts", () => {
   it("reads the list as a set", () => {
-    expect(isSameHosts(["a.example", "b.example"], ["b.example", "a.example"])).toBe(true);
+    expect(
+      isSameHosts(["a.example", "b.example"], ["b.example", "a.example"]),
+    ).toBe(true);
     expect(isSameHosts(["a.example"], ["a.example", "b.example"])).toBe(false);
   });
 });

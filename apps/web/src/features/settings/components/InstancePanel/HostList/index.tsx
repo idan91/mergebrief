@@ -43,9 +43,7 @@ export function HostList({
 
   return (
     <fieldset className={styles["list"]}>
-      <legend className={styles["legend"]}>
-        {t(copy.legend)}
-      </legend>
+      <legend className={styles["legend"]}>{t(copy.legend)}</legend>
       <p className={styles["hint"]} id={hintId}>
         {t(copy.hint)}
       </p>

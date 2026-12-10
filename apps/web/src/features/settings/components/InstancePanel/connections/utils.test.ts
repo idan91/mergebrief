@@ -334,7 +334,11 @@ describe("explainConnectionFailure", () => {
   });
 
   it.each([
-    [ApiErrorCodes.CONNECTION_SITE_INVALID, SITE_INVALID, ConnectionFields.SITE],
+    [
+      ApiErrorCodes.CONNECTION_SITE_INVALID,
+      SITE_INVALID,
+      ConnectionFields.SITE,
+    ],
     [
       ApiErrorCodes.CONNECTION_EMAIL_INVALID,
       EMAIL_INVALID,

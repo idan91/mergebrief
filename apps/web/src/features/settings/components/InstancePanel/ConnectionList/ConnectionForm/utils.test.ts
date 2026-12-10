@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { EMAIL_INVALID, SECRET_COPY, SITE_INVALID } from "../../connections/consts";
+import {
+  EMAIL_INVALID,
+  SECRET_COPY,
+  SITE_INVALID,
+} from "../../connections/consts";
 import { checkConnectionForm } from "./utils";
 
 const TOKEN = "ntn_0123456789abcdefghij";
@@ -9,7 +13,11 @@ const JIRA_RULES = { isJira: true, copy: SECRET_COPY.token };
 
 describe("checkConnectionForm", () => {
   it("sends only the secret for a service that takes no site", () => {
-    const text = { secret: ` ${TOKEN} `, email: "ops@acme.example", site: "acme" };
+    const text = {
+      secret: ` ${TOKEN} `,
+      email: "ops@acme.example",
+      site: "acme",
+    };
     expect(checkConnectionForm(text, TOKEN_RULES)).toEqual({
       body: { secret: TOKEN },
       problems: {},

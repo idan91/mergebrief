@@ -180,9 +180,11 @@ describe("the Connections list", () => {
       name: "The connections could not be read",
     });
     expect(
-      (await screen.findByRole<HTMLInputElement>("textbox", {
-        name: "Link host 1",
-      })).value,
+      (
+        await screen.findByRole<HTMLInputElement>("textbox", {
+          name: "Link host 1",
+        })
+      ).value,
     ).toBe("jira.acme.example");
     server.connectionsFail = false;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -529,14 +531,12 @@ describe("a Notion or Jira Connection", () => {
     server.connections = [makeJira()];
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
-    expect((await findRow("Jira")).textContent).toContain(
-      "acme.atlassian.net",
-    );
+    expect((await findRow("Jira")).textContent).toContain("acme.atlassian.net");
     await openTokenForm("Replace the Jira token");
     expect(screen.getByLabelText<HTMLInputElement>("Site").value).toBe("acme");
-    expect(
-      screen.getByLabelText<HTMLInputElement>("Account email").value,
-    ).toBe("");
+    expect(screen.getByLabelText<HTMLInputElement>("Account email").value).toBe(
+      "",
+    );
   });
 
   it("says a refused Notion token is a token", async () => {
