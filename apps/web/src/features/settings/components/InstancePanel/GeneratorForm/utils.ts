@@ -1,0 +1,354 @@
+import { ApiErrorCodes, type GeneratorChoice } from "contract";
+import type { TFunction } from "i18next";
+import {
+  ConfigValueTypes,
+  ConnectionTypes,
+  Efforts,
+  InstanceConfigKeys,
+  Providers,
+  type ConnectionType,
+  type Effort,
+  type InstanceConfigKey,
+  type Provider,
+} from "types";
+
+import type { DropdownSearchPage } from "@web/components/Dropdown/types";
+import { ApiError } from "@web/data/apiFetch";
+import type { UnknownValue } from "@web/utils/open-enum/types";
+import type {
+  ConfigValue,
+  ConnectionsReadout,
+  InstanceConfigEntry,
+  ProviderModelEntry,
+  ProviderModelsPage,
+} from "../../../types";
+import { isLive } from "../connections/utils";
+import type { ListNotice } from "../allowed-lists/types";
+import type { ParsedDraft, SavedValue, ValueCodec } from "../value-save/types";
+import { withEntryValue } from "../value-save/utils";
+import {
+  MODEL_REQUIRED_PROVIDERS,
+  PROVIDER_BRANDS,
+  RefreshPollBounds,
+} from "./consts";
+import {
+  EffortChoices,
+  type EffortChoice,
+  type GeneratorDraft,
+  type ProviderOption,
+} from "./types";
+
+/** A Cursor model id names its effort variant; the CLI refuses a bracketed override. */
+const CURSOR_REFUSED_TEXT = "[";
+
+export function isProvider(value: unknown): value is Provider {
+  return Object.values(Providers).some((provider) => provider === value);
+}
+
+function isEffort(value: unknown): value is Effort {
+  return Object.values(Efforts).some((effort) => effort === value);
+}
+
+/** The provider's Connection type; absent for a CLI provider, which has none. */
+export function findConnectionType(
+  provider: Provider,
+): ConnectionType | undefined {
+  return Object.values(ConnectionTypes).find((type) => type === provider);
+}
+
+function findEntry(
+  keys: readonly InstanceConfigEntry[],
+  key: InstanceConfigKey,
+): InstanceConfigEntry | undefined {
+  return keys.find((entry) => entry.key === key);
+}
+
+/** A scalar the entry holds: absent value is `null`, a value of any other shape `undefined`. */
+function readScalar(
+  entry: InstanceConfigEntry | undefined,
+): string | null | undefined {
+  if (entry?.value === undefined) {
+    return null;
+  }
+  const { value } = entry;
+  if (value.type !== ConfigValueTypes.SCALAR) {
+    return undefined;
+  }
+  return typeof value.scalar === "string" ? value.scalar : undefined;
+}
+
+/** The choice the read's three generator keys hold; absent where one holds a value this bundle cannot read. */
+export function readGeneratorChoice(
+  keys: readonly InstanceConfigEntry[],
+): SavedValue<GeneratorChoice> | undefined {
+  const provider = readScalar(findEntry(keys, InstanceConfigKeys.PROVIDER));
+  const model = readScalar(findEntry(keys, InstanceConfigKeys.MODEL));
+  const effort = readScalar(findEntry(keys, InstanceConfigKeys.EFFORT));
+  const readable =
+    isProvider(provider) &&
+    model !== undefined &&
+    (effort === null || isEffort(effort));
+  if (!readable) {
+    return undefined;
+  }
+  return { value: shapeChoice(provider, model ?? "", effort ?? undefined) };
+}
+
+function toScalar(scalar: string | undefined): ConfigValue | undefined {
+  return scalar === undefined
+    ? undefined
+    : { type: ConfigValueTypes.SCALAR, scalar };
+}
+
+/** The read's keys with the choice written into its three generator keys. */
+export function writeGeneratorChoice(
+  keys: readonly InstanceConfigEntry[],
+  choice: GeneratorChoice,
+): readonly InstanceConfigEntry[] {
+  return keys.map((entry) => {
+    switch (entry.key) {
+      case InstanceConfigKeys.PROVIDER:
+        return withEntryValue(entry, toScalar(choice.provider));
+      case InstanceConfigKeys.MODEL:
+        return withEntryValue(entry, toScalar(choice.model));
+      case InstanceConfigKeys.EFFORT:
+        return withEntryValue(entry, toScalar(choice.effort));
+      default:
+        return entry;
+    }
+  });
+}
+
+export function isSameChoice(
+  one: GeneratorChoice,
+  other: GeneratorChoice,
+): boolean {
+  return (
+    one.provider === other.provider &&
+    one.model === other.model &&
+    one.effort === other.effort
+  );
+}
+
+/** The choice as the wire takes it: an empty model and no effort are left out. */
+function shapeChoice(
+  provider: Provider,
+  model: string,
+  effort: Effort | undefined,
+): GeneratorChoice {
+  const withModel = model === "" ? { provider } : { provider, model };
+  return effort === undefined ? withModel : { ...withModel, effort };
+}
+
+export function toGeneratorDraft(choice: GeneratorChoice): GeneratorDraft {
+  return {
+    provider: choice.provider,
+    model: choice.model ?? "",
+    effort: choice.effort,
+  };
+}
+
+export function isModelRequired(provider: Provider): boolean {
+  return MODEL_REQUIRED_PROVIDERS.includes(provider);
+}
+
+/** Whether the model text breaks the provider's rule, as the server has it. */
+export function isModelRefused(provider: Provider, model: string): boolean {
+  if (model === "") {
+    return isModelRequired(provider);
+  }
+  return provider === Providers.CURSOR && model.includes(CURSOR_REFUSED_TEXT);
+}
+
+/** The choice the draft would save; none for a provider that cannot be saved now or a model its rule refuses. */
+export function parseGeneratorDraft(
+  draft: GeneratorDraft,
+  canSave: (provider: Provider) => boolean,
+): ParsedDraft<GeneratorChoice> {
+  const model = draft.model.trim();
+  if (!canSave(draft.provider) || isModelRefused(draft.provider, model)) {
+    return { ok: false };
+  }
+  return { ok: true, value: shapeChoice(draft.provider, model, draft.effort) };
+}
+
+/** The codec for the form, given which providers can be saved now. */
+export function buildGeneratorCodec(
+  canSave: (provider: Provider) => boolean,
+): ValueCodec<GeneratorDraft, GeneratorChoice> {
+  return {
+    readValue: readGeneratorChoice,
+    writeValue: writeGeneratorChoice,
+    isSameValue: isSameChoice,
+    toDraft: toGeneratorDraft,
+    parseDraft: (draft) => parseGeneratorDraft(draft, canSave),
+  };
+}
+
+/** The API providers whose key is in use; a CLI provider never holds one. */
+export function listKeyedProviders(
+  readout: ConnectionsReadout,
+): ReadonlySet<ConnectionType> {
+  const live = readout.connections.filter(isLive);
+  return new Set(
+    live.flatMap((row) =>
+      Object.values(ConnectionTypes).filter((type) => type === row.type),
+    ),
+  );
+}
+
+/** Whether a provider can be saved: a CLI provider always, an API provider with a key in use, or any while the keys are unread. */
+export function canSaveProvider(
+  provider: Provider,
+  keyed: ReadonlySet<ConnectionType> | undefined,
+): boolean {
+  const type = findConnectionType(provider);
+  return type === undefined || keyed === undefined || keyed.has(type);
+}
+
+/** The picker's providers in the read's order, each with why it cannot be saved where it cannot; one this bundle predates is left out. */
+export function listProviderOptions(
+  providers: readonly (Provider | UnknownValue)[],
+  keyed: ReadonlySet<ConnectionType> | undefined,
+): readonly ProviderOption[] {
+  return providers.filter(isProvider).map((provider) =>
+    canSaveProvider(provider, keyed)
+      ? { provider }
+      : { provider, unavailableKey: "instance.generator.noKey" },
+  );
+}
+
+export function toEffortChoice(effort: Effort | undefined): EffortChoice {
+  return effort ?? EffortChoices.DEFAULT;
+}
+
+export function fromEffortChoice(choice: EffortChoice): Effort | undefined {
+  return isEffort(choice) ? choice : undefined;
+}
+
+export function labelEffortChoice(t: TFunction, choice: EffortChoice): string {
+  return isEffort(choice)
+    ? t(`instance.generator.effortLevel.${choice}`)
+    : t("instance.generator.effortDefault");
+}
+
+/** A choice in words, for a dialog that holds a change and a stale refusal's two values. */
+export function describeChoice(t: TFunction, choice: GeneratorChoice): string {
+  const effort =
+    choice.effort === undefined
+      ? t("instance.generator.defaultEffort")
+      : t(`instance.generator.effortWord.${choice.effort}`);
+  return t("instance.generator.choice", {
+    provider: PROVIDER_BRANDS[choice.provider].name,
+    model: choice.model ?? t("instance.generator.defaultModel"),
+    effort,
+  });
+}
+
+/** One page of the stored models as the search part takes it: the next offset rides as its cursor. */
+export function toModelSearchPage(
+  page: ProviderModelsPage,
+): DropdownSearchPage<ProviderModelEntry> {
+  return page.nextOffset === null
+    ? { rows: page.items }
+    : { rows: page.items, nextCursor: String(page.nextOffset) };
+}
+
+export function readCursorOffset(cursor: string | undefined): number {
+  return cursor === undefined ? 0 : Number(cursor);
+}
+
+/** The wait before the next read of the list's time: half the time waited so far, within the bounds. */
+export function decideRefreshPollMs(elapsedMs: number): number {
+  const half = elapsedMs / 2;
+  return Math.min(
+    RefreshPollBounds.MAX_MS,
+    Math.max(RefreshPollBounds.MIN_MS, half),
+  );
+}
+
+/** Whether a Refresh landed: the list's time moved off the one read before it. */
+export function hasRefreshLanded(
+  before: string | null,
+  now: string | null,
+): boolean {
+  return now !== null && now !== before;
+}
+
+/** Waits `ms`, or less once `signal` aborts. */
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+}
+
+export interface RefreshWait {
+  /** The list's time as read before the Refresh. */
+  readonly before: string | null;
+  /** Reads the list's time again. */
+  readonly readTime: () => Promise<string | null>;
+  readonly signal: AbortSignal;
+  readonly now?: () => number;
+}
+
+/** Reads the list's time, less often the longer it waits, until it moves; false once it gives up or is aborted. A failed read waits for the next. */
+export async function waitForRefresh({
+  before,
+  readTime,
+  signal,
+  now = Date.now,
+}: RefreshWait): Promise<boolean> {
+  const startedAt = now();
+  while (!signal.aborted) {
+    const elapsed = now() - startedAt;
+    if (elapsed > RefreshPollBounds.GIVE_UP_MS) {
+      return false;
+    }
+    await pause(decideRefreshPollMs(elapsed), signal);
+    const time = await readTime().catch(() => before);
+    if (!signal.aborted && hasRefreshLanded(before, time)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const REFRESH_REFUSALS: Partial<Record<string, ListNotice>> = {
+  [ApiErrorCodes.PROVIDER_NOT_CONNECTED]: {
+    key: "pulls.briefError.provider-not-connected",
+  },
+  [ApiErrorCodes.MODEL_REFRESH_TOO_SOON]: {
+    key: "pulls.briefError.model-refresh-too-soon",
+  },
+};
+
+/** Why a Refresh was not taken, in words. */
+export function explainRefreshFailure(error: unknown): ListNotice {
+  const refusal =
+    error instanceof ApiError ? REFRESH_REFUSALS[error.code] : undefined;
+  return refusal ?? { key: "instance.generator.refreshFailed" };
+}
+
+/** When the list was last read, in the viewer's locale; never, before its first read. */
+export function describeRefreshedAt(
+  t: TFunction,
+  refreshedAt: string | null,
+  locale: string | undefined,
+): string {
+  if (refreshedAt === null) {
+    return t("instance.generator.neverRefreshed");
+  }
+  const when = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(refreshedAt));
+  return t("instance.generator.refreshedAt", { when });
+}

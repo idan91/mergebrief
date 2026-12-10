@@ -1,8 +1,13 @@
 import { useCallback, useState } from "react";
 import { Trans } from "react-i18next";
-import { InstanceConfigKeys, type InstanceConfigKey } from "types";
+import {
+  InstanceConfigKeys,
+  type InstanceConfigKey,
+  type Provider,
+} from "types";
 
 import { CONFIG_FILE } from "@web/utils/instance-config";
+import type { UnknownValue } from "@web/utils/open-enum/types";
 import type { InstanceConfigEntry } from "../../../types";
 import { AllowedAccounts } from "../AllowedAccounts";
 import { AllowedPeople } from "../AllowedPeople";
@@ -10,6 +15,8 @@ import { ConfigFailure } from "../ConfigFailure";
 import { ConfigGroup } from "../ConfigGroup";
 import { ConfigSkeleton } from "../ConfigSkeleton";
 import { ConnectionList } from "../ConnectionList";
+import { GeneratorForm } from "../GeneratorForm";
+import { readGeneratorChoice } from "../GeneratorForm/utils";
 import { useHandedOffFocus } from "../hooks/useHandedOffFocus";
 import type { SettingSaver } from "../setting-save/types";
 import {
@@ -25,6 +32,8 @@ export interface SectionBodyProps {
   entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry> | undefined;
   /** The Instance settings revision the read is at; absent until the config is read. */
   revision: string | undefined;
+  /** The providers this instance runs, in picker order. */
+  generatorProviders: readonly (Provider | UnknownValue)[];
   failed: boolean;
   retrying: boolean;
   /** This sub-tab is the one shown; an editor reads its own data only then. */
@@ -40,9 +49,59 @@ export interface SectionGroupProps {
   group: InstanceGroup;
   entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>;
   revision: string;
+  generatorProviders: readonly (Provider | UnknownValue)[];
   shown: boolean;
   saver: SettingSaver;
   refreshConfig: () => Promise<boolean>;
+}
+
+const GENERATOR_FORM_KEYS: readonly InstanceConfigKey[] = [
+  InstanceConfigKeys.PROVIDER,
+  InstanceConfigKeys.MODEL,
+  InstanceConfigKeys.EFFORT,
+];
+
+/** The generator group: its form over the rows it does not save, or every row where this bundle cannot read the choice. */
+function GeneratorGroup({
+  group,
+  entries,
+  revision,
+  generatorProviders,
+  shown,
+  saver,
+  refreshConfig,
+}: SectionGroupProps) {
+  const choice = readGeneratorChoice([...entries.values()]);
+  if (choice === undefined) {
+    return (
+      <ConfigGroup
+        entries={entries}
+        group={group}
+        refreshConfig={refreshConfig}
+        revision={revision}
+        saver={saver}
+      />
+    );
+  }
+  const rest = group.keys.filter((key) => !GENERATOR_FORM_KEYS.includes(key));
+  return (
+    <ConfigGroup
+      entries={entries}
+      group={{ ...group, keys: rest }}
+      lead={
+        <GeneratorForm
+          providers={generatorProviders}
+          refreshConfig={refreshConfig}
+          saved={{ value: choice.value, revision }}
+          saver={saver}
+          shown={shown}
+        />
+      }
+      refreshConfig={refreshConfig}
+      revision={revision}
+      saver={saver}
+    />
+  );
 }
 
 /** A group as rows, or as its editor when the server sent the key the editor saves. */
@@ -50,10 +109,24 @@ function SectionGroup({
   group,
   entries,
   revision,
+  generatorProviders,
   shown,
   saver,
   refreshConfig,
 }: SectionGroupProps) {
+  if (group.editor === InstanceEditors.GENERATOR) {
+    return (
+      <GeneratorGroup
+        entries={entries}
+        generatorProviders={generatorProviders}
+        group={group}
+        refreshConfig={refreshConfig}
+        revision={revision}
+        saver={saver}
+        shown={shown}
+      />
+    );
+  }
   if (group.editor === InstanceEditors.ALLOWED_ACCOUNTS) {
     const accounts = entries.get(InstanceConfigKeys.ALLOWED_ACCOUNTS);
     return accounts === undefined ? null : (
@@ -94,6 +167,7 @@ export function SectionBody({
   section,
   entries,
   revision,
+  generatorProviders,
   failed,
   retrying,
   shown,
@@ -132,6 +206,7 @@ export function SectionBody({
         <SectionGroup
           key={group.id}
           entries={entries}
+          generatorProviders={generatorProviders}
           group={group}
           refreshConfig={refreshConfig}
           revision={revision}

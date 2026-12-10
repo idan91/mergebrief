@@ -36,6 +36,8 @@ export const InstanceEditors = {
   ALLOWED_ACCOUNTS: "allowed-accounts",
   ALLOWED_PEOPLE: "allowed-people",
   CONNECTIONS: "connections",
+  /** The provider, model and effort as one form over the group's other rows. */
+  GENERATOR: "generator",
 } as const;
 export type InstanceEditor = ValueOf<typeof InstanceEditors>;
 

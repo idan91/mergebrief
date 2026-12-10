@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { ApiError } from "@web/data/apiFetch";
 import type { InstanceConfigReadout } from "../../../types";
+import type { ListNotice } from "../allowed-lists/types";
 import { DAILY_CAP_CODEC, DAILY_CAP_COPY } from "../DailyCapEditor/consts";
 import { DRAFT_WAIT_CODEC, DRAFT_WAIT_COPY } from "../DraftWaitEditor/consts";
 import { CLEAN_ROW } from "./consts";
@@ -204,7 +205,9 @@ describe("explainValueSaveFailure", () => {
   });
 
   it("says a setting's own refusal in its words, ahead of the shared ones", () => {
-    const notConnected = { key: "pulls.briefError.provider-not-connected" };
+    const notConnected: ListNotice = {
+      key: "pulls.briefError.provider-not-connected",
+    };
     const copy = {
       ...DAILY_CAP_COPY,
       refusals: { [ApiErrorCodes.PROVIDER_NOT_CONNECTED]: notConnected },

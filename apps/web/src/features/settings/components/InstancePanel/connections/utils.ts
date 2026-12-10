@@ -68,7 +68,8 @@ export function listTypeRows(
   return connections.filter((row) => row.type === type);
 }
 
-function isLive(row: ConnectionEntry): boolean {
+/** A key in use: one that passed its check, or one the provider has since refused. */
+export function isLive(row: ConnectionEntry): boolean {
   return (
     row.state === ConnectionStates.ACTIVE ||
     row.state === ConnectionStates.FAILING

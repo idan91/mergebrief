@@ -23,6 +23,15 @@ import { InstancePanel } from ".";
 
 const fetchMock = vi.fn<typeof fetch>();
 const CONNECTIONS_PATH = "/api/instance-settings/connections";
+const MODELS_PATH = "/api/instance-settings/models";
+const NO_MODELS = {
+  provider: "anthropic",
+  refreshedAt: null,
+  hasList: false,
+  total: 0,
+  items: [],
+  nextOffset: null,
+};
 
 const SPEND = {
   startedRuns: 3,
@@ -127,6 +136,9 @@ function answer(
     }
     if (url.includes(CONNECTIONS_PATH)) {
       return connections();
+    }
+    if (url.includes(MODELS_PATH)) {
+      return respond(NO_MODELS);
     }
     return url.includes("/api/instance-settings/allowed")
       ? respond(ALLOWED)
@@ -294,7 +306,8 @@ describe("InstancePanel", () => {
     answer(() => respond(CONFIG));
     mountPanel({ section: InstanceSectionIds.GENERATION });
 
-    expect((await findRow("Model")).textContent).toContain("Built-in default");
+    const model = await screen.findByRole("textbox", { name: "Model" });
+    expect(model.getAttribute("placeholder")).toBe("Provider's default");
     expect(screen.queryByText("Command", { selector: "dt" })).toBeNull();
   });
 

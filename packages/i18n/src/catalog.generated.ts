@@ -439,6 +439,17 @@ export type Catalog = typeof en & {
       seconds_one: "{{count}} second";
       seconds_other: "{{count}} seconds";
     };
+    generator: (typeof en)["instance"]["generator"] & {
+      noKeyDetail: "{{name}} has no key in use. Save its key on Connections first.";
+      modelTypedRequired: "Type the model's id. {{name}} needs one.";
+      modelRequired: "{{name}} needs a model. Pick one before saving.";
+      refreshLabel: "Refresh the {{name}} model list";
+      refreshedAt: "List refreshed {{when}}";
+      refreshWaiting: "Asking {{name}} for its models";
+      refreshSlow: "{{name}} has not answered yet. The list updates the next time this page reads it.";
+      summary: "Generator from {{from}} to {{to}}";
+      choice: "{{provider}}, {{model}}, {{effort}} effort";
+    };
     people: (typeof en)["instance"]["people"] & {
       entryId: "GitHub user id {{id}}";
       removeSummary: "Remove {{name}} from the people who may sign in";

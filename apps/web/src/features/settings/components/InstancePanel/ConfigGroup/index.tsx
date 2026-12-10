@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { InstanceConfigKeys, type InstanceConfigKey } from "types";
 
@@ -21,6 +21,8 @@ export interface ConfigGroupProps {
   saver: SettingSaver;
   /** Reads the config again; false when the read failed. */
   refreshConfig: () => Promise<boolean>;
+  /** An editor drawn under the heading, ahead of the rows. */
+  lead?: ReactNode;
 }
 
 interface PresentKey {
@@ -100,6 +102,7 @@ export function ConfigGroup({
   revision,
   saver,
   refreshConfig,
+  lead,
 }: ConfigGroupProps) {
   const { t } = useTranslation();
   const headingId = useId();
@@ -107,7 +110,10 @@ export function ConfigGroup({
   const edited = listPresentKeys(group.editedKeys ?? [], entries);
   const advanced = listPresentKeys(group.advancedKeys ?? [], entries);
   const empty =
-    rows.length === 0 && edited.length === 0 && advanced.length === 0;
+    lead === undefined &&
+    rows.length === 0 &&
+    edited.length === 0 &&
+    advanced.length === 0;
 
   if (empty) {
     return null;
@@ -123,6 +129,7 @@ export function ConfigGroup({
           {t(group.headingKey)}
         </h2>
       )}
+      {lead}
       {rows.length > 0 ? <ConfigRows rows={rows} /> : undefined}
       {edited.map((row) => (
         <EditedRow

@@ -1892,6 +1892,48 @@
       "seconds_one": "{{count}} second",
       "seconds_other": "{{count}} seconds"
     },
+    "generator": {
+      "together": "These three save together. A brief already running finishes on the model it started with.",
+      "providerPlaceholder": "Pick a provider",
+      "noKey": "No key in use",
+      "noKeyDetail": "{{name}} has no key in use. Save its key on Connections first.",
+      "modelDefault": "Provider's default",
+      "modelPick": "Pick a model",
+      "modelSearch": "Search models",
+      "modelUseDefault": "Use the provider's default",
+      "modelTyped": "Type the model's id. Empty uses the provider's default.",
+      "modelTypedRequired": "Type the model's id. {{name}} needs one.",
+      "modelNoList": "No model list yet. Type the model's id, or refresh the list.",
+      "modelRequired": "{{name}} needs a model. Pick one before saving.",
+      "modelLoading": "Loading the model list",
+      "groups": {
+        "lead": "Current models",
+        "rest": "Other models"
+      },
+      "refresh": "Refresh",
+      "refreshLabel": "Refresh the {{name}} model list",
+      "refreshedAt": "List refreshed {{when}}",
+      "neverRefreshed": "List never refreshed",
+      "refreshWaiting": "Asking {{name}} for its models",
+      "refreshLanded": "The model list is refreshed.",
+      "refreshSlow": "{{name}} has not answered yet. The list updates the next time this page reads it.",
+      "refreshFailed": "MergeBrief couldn't ask for a new list. Try again.",
+      "effortDefault": "Default",
+      "effortLevel": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "summary": "Generator from {{from}} to {{to}}",
+      "choice": "{{provider}}, {{model}}, {{effort}} effort",
+      "defaultModel": "default model",
+      "defaultEffort": "default",
+      "effortWord": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      }
+    },
     "people": {
       "loading": "Loading the people who may sign in",
       "empty": "Nobody is listed.",

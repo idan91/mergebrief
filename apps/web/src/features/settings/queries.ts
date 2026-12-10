@@ -189,6 +189,11 @@ export function listProviderModels(
   );
 }
 
+/** Names a provider's model search in the query cache; resetting it reads the list again. */
+export function buildModelSearchKey(type: ConnectionType) {
+  return ["instance-settings", "models", type] as const;
+}
+
 function readModelListState(type: ConnectionType): Promise<ProviderModelsPage> {
   const limit = ProviderModelsBounds.LIMIT_MIN;
   return listProviderModels(type, { text: "", offset: 0, limit });

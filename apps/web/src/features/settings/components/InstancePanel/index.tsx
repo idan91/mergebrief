@@ -23,6 +23,7 @@ export function InstancePanel({
   const { t } = useTranslation();
   const {
     entries,
+    generatorProviders,
     revision,
     refreshConfig,
     leftovers,
@@ -85,6 +86,7 @@ export function InstancePanel({
               <SectionBody
                 entries={entries}
                 failed={failed}
+                generatorProviders={generatorProviders}
                 refreshConfig={refreshConfig}
                 retrying={retrying}
                 revision={revision}

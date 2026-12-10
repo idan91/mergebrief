@@ -1,0 +1,78 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .card {
+    display: grid;
+    gap: var(--space-4);
+    margin-block: var(--space-2) var(--space-3);
+    padding: var(--space-5);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-card);
+  }
+
+  // Provider and model share the room; effort keeps its own width.
+  .fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+    gap: var(--space-5);
+    align-items: start;
+
+    @include mixins.for-phone {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  // A grid lays the floated legend out as a row over the options.
+  .effort {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    > legend {
+      color: var(--color-text-2);
+      font-size: var(--font-size-2);
+      line-height: var(--line-height-compact);
+    }
+  }
+
+  .option {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    align-items: baseline;
+  }
+
+  .reason {
+    color: var(--color-text-3);
+    font-size: var(--font-size-1);
+  }
+
+  .hint,
+  .problem,
+  .sentence {
+    margin: 0;
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  .hint {
+    color: var(--color-text-3);
+    font-size: var(--font-size-1);
+  }
+
+  .problem {
+    color: var(--color-negative);
+  }
+
+  .sentence {
+    max-inline-size: 62ch;
+    color: var(--color-text-2);
+  }
+}

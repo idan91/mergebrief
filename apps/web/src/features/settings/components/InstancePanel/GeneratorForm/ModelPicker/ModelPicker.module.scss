@@ -1,0 +1,71 @@
+@use "functions";
+
+@layer components {
+  .row {
+    display: flex;
+    gap: var(--space-3);
+    align-items: baseline;
+    min-inline-size: 0;
+  }
+
+  .name,
+  .id {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .name {
+    flex: none;
+    max-inline-size: 60%;
+  }
+
+  .id {
+    min-inline-size: 0;
+    color: var(--color-text-3);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-1);
+  }
+
+  // The field's own height while the list is read.
+  .shape {
+    block-size: functions.to-rem(38px);
+    border-radius: var(--radius-md);
+
+    @media (pointer: coarse) {
+      block-size: functions.to-rem(44px);
+    }
+  }
+
+  .refresh {
+    flex: none;
+    min-block-size: functions.to-rem(38px);
+
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+
+  .notes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .note {
+    margin: 0;
+    color: var(--color-text-3);
+    font-size: var(--font-size-1);
+    line-height: var(--line-height-body);
+
+    &:empty {
+      display: none;
+    }
+
+    &[data-tone="problem"] {
+      color: var(--color-negative);
+    }
+  }
+}

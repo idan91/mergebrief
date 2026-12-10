@@ -61,6 +61,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
       {
         id: "generator",
         headingKey: "instance.groups.generator",
+        editor: InstanceEditors.GENERATOR,
         keys: [
           InstanceConfigKeys.PROVIDER,
           InstanceConfigKeys.MODEL,
