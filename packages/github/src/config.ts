@@ -64,7 +64,8 @@ const WEBHOOK_SECRET_MIN_LENGTH = 32;
 const REMOVED_REVIEWERS_KEY = "MERGEBRIEF_URL_BOX_TOKEN_REVIEWERS";
 const REMOVED_REVIEWERS_WARNING = `${REMOVED_REVIEWERS_KEY} is no longer read: the URL fallback token now serves only the GitHub account that owns it. Remove the key.`;
 
-const FALLBACK_TOKEN_KEY = "MERGEBRIEF_URL_FALLBACK_TOKEN";
+/** The variable that holds the URL fallback token. */
+export const FALLBACK_TOKEN_KEY = "MERGEBRIEF_URL_FALLBACK_TOKEN";
 const RENAMED_TOKEN_KEY = "MERGEBRIEF_URL_BOX_TOKEN";
 const RENAMED_TOKEN_WARNING = `${RENAMED_TOKEN_KEY} is no longer read: rename it to ${FALLBACK_TOKEN_KEY}.`;
 

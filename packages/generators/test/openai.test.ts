@@ -13,7 +13,8 @@ import {
   createOpenAiCore,
   type OpenAiAssemblyOptions,
 } from "../src/adapters/openai";
-import { createGenerator, Providers } from "../src/config/registry";
+import { Providers } from "../src/config/generator-config";
+import { createGenerator } from "../src/config/registry";
 import {
   expectNoAmbientAccountHeaders,
   getRequestUrl,

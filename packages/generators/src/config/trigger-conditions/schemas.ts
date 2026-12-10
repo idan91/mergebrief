@@ -52,7 +52,7 @@ const sizeBoundsSchema = z
   );
 
 /** The YAML key each `size` measure takes. */
-const SIZE_KEYS = {
+export const SIZE_KEYS = {
   changedLines: SizeMeasures.CHANGED_LINES,
   additions: SizeMeasures.ADDITIONS,
   deletions: SizeMeasures.DELETIONS,

@@ -16,7 +16,8 @@ import {
   type GeneratorWarning,
   type GeneratorWarningSink,
 } from "../src/contract/types";
-import { createGenerator, Providers } from "../src/config/registry";
+import { Providers } from "../src/config/generator-config";
+import { createGenerator } from "../src/config/registry";
 import { expectEmptyRemovedCwds, stubShimCommand } from "./helpers";
 
 /**

@@ -1,0 +1,180 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  findContextSources,
+  loadInstanceConfig,
+  resolveCredentialVariables,
+  type LoadedInstanceConfig,
+} from "../src/config/instance-config";
+
+const tempDirs: string[] = [];
+
+function writeConfigFile(contents: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "mergebrief-instance-config-"));
+  tempDirs.push(dir);
+  const path = join(dir, "mergebrief.config.yaml");
+  writeFileSync(path, contents);
+  return path;
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe("loadInstanceConfig", () => {
+  it("reads zero-config defaults with no key from a file", () => {
+    const result = loadInstanceConfig(null);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.value.fileKeys.size).toBe(0);
+    expect(result.value.config.generator).toEqual({ provider: "anthropic" });
+    expect(result.value.policy.operatorIds.size).toBe(0);
+  });
+
+  it("reads every block of the file and names each key the file sets", () => {
+    const path = writeConfigFile(
+      [
+        "operators: [101]",
+        "spend:",
+        "  maxGenerationsPerDay: 300",
+        "generator:",
+        "  provider: claude-code",
+        "  timeouts:",
+        "    hardMs: 600000",
+        "contextSources:",
+        "  - type: jira",
+        "    site: acme.atlassian.net",
+        "trackers:",
+        "  - kind: github",
+        "    siblingRepos: true",
+        "x-notes:",
+        "  owner: platform",
+      ].join("\n"),
+    );
+
+    const result = loadInstanceConfig(path);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect([...result.value.fileKeys].toSorted()).toEqual([
+      "contextSources",
+      "contextSources.jira",
+      "contextSources.jira.site",
+      "contextSources.jira.type",
+      "generator",
+      "generator.provider",
+      "generator.timeouts",
+      "generator.timeouts.hardMs",
+      "operators",
+      "spend",
+      "spend.maxGenerationsPerDay",
+      "trackers",
+      "trackers.github",
+      "trackers.github.kind",
+      "trackers.github.siblingRepos",
+    ]);
+    expect(result.value.config.spend.maxGenerationsPerDay).toBe(300);
+    expect(result.value.policy.operatorIds.has(101n)).toBe(true);
+  });
+
+  it("refuses a file the full loader refuses, as the worker does", () => {
+    const path = writeConfigFile("generator:\n  provider: nope\n");
+
+    const result = loadInstanceConfig(path);
+
+    expect(result.ok).toBe(false);
+  });
+
+  it("refuses a file the policy loader refuses", () => {
+    const path = writeConfigFile("drafts:\n  debounceSeconds: -1\n");
+
+    const result = loadInstanceConfig(path);
+
+    expect(result.ok).toBe(false);
+  });
+
+  it("refuses a file it cannot read", () => {
+    const result = loadInstanceConfig(join(tmpdir(), "missing-config.yaml"));
+
+    expect(result.ok).toBe(false);
+  });
+});
+
+function loadFromText(contents: string): LoadedInstanceConfig {
+  const result = loadInstanceConfig(writeConfigFile(contents));
+  if (!result.ok) {
+    throw new Error(result.error.issues.join("; "));
+  }
+  return result.value;
+}
+
+describe("resolveCredentialVariables", () => {
+  it("names default key variables and no tracker token without an entry", () => {
+    const variables = resolveCredentialVariables(loadFromText("").config);
+
+    expect(variables).toEqual({
+      anthropicKey: { name: "ANTHROPIC_API_KEY" },
+      openaiKey: { name: "OPENAI_API_KEY" },
+      openrouterKey: { name: "OPENROUTER_API_KEY" },
+    });
+  });
+
+  it("names the variables the file gives the provider and context sources", () => {
+    const loaded = loadFromText(
+      [
+        "generator:",
+        "  provider: openrouter",
+        "  model: anthropic/claude-opus-4.8",
+        "  apiKeyEnv: ROUTER_KEY",
+        "contextSources:",
+        "  - type: notion",
+        "  - type: jira",
+        "    site: acme.atlassian.net",
+        "    tokenEnv: ACME_JIRA_TOKEN",
+      ].join("\n"),
+    );
+
+    const variables = resolveCredentialVariables(loaded.config);
+
+    expect(variables).toEqual({
+      anthropicKey: { name: "ANTHROPIC_API_KEY" },
+      openaiKey: { name: "OPENAI_API_KEY" },
+      openrouterKey: { name: "ROUTER_KEY" },
+      notionToken: { name: "NOTION_TOKEN" },
+      jiraToken: { name: "ACME_JIRA_TOKEN" },
+      jiraEmail: { name: "JIRA_EMAIL" },
+    });
+  });
+
+  it("withholds an apiKeyEnv not shaped like a variable name", () => {
+    const loaded = loadFromText(
+      "generator:\n  provider: anthropic\n  apiKeyEnv: sk-ant-api03-pasted\n",
+    );
+
+    const variables = resolveCredentialVariables(loaded.config);
+
+    expect(variables.anthropicKey).toEqual({});
+  });
+});
+
+describe("findContextSources", () => {
+  it("finds each configured context source by its type", () => {
+    const loaded = loadFromText(
+      "contextSources:\n  - type: jira\n    site: acme.atlassian.net\n",
+    );
+
+    const sources = findContextSources(loaded.config);
+
+    expect(sources.notion).toBeUndefined();
+    expect(sources.jira?.site).toBe("acme.atlassian.net");
+  });
+});

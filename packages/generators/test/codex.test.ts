@@ -13,7 +13,8 @@ import { z } from "zod/v4";
 import { CodexGenerator } from "../src/adapters/codex";
 import { GeneratorError, GeneratorErrorKinds } from "../src/contract/errors";
 import type { GenerateRequest } from "../src/contract/generator";
-import { createGenerator, Providers } from "../src/config/registry";
+import { Providers } from "../src/config/generator-config";
+import { createGenerator } from "../src/config/registry";
 import { expectEmptyRemovedCwds, stubShimCommand } from "./helpers";
 
 /**

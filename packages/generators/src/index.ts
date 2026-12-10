@@ -41,18 +41,20 @@ export {
 export { COMPOSE_WORKER_RUNTIME, ENV_VAR_NAME } from "./config/consts";
 export {
   createGenerator,
+  GENERATOR_REGISTRY,
+  type CreateGeneratorDeps,
+  type PlainHttpWarning,
+} from "./config/registry";
+export {
   defaultGeneratorConfig,
   FullRegenerations,
-  GENERATOR_REGISTRY,
   GeneratorConfigSchema,
   Providers,
   validateGeneratorConfig,
-  type CreateGeneratorDeps,
-  type PlainHttpWarning,
   type FullRegeneration,
   type GeneratorConfig,
   type Provider,
-} from "./config/registry";
+} from "./config/generator-config";
 export {
   loadGeneratorConfig,
   loadGeneratorConfigFile,

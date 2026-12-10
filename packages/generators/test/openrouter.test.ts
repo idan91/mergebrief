@@ -10,7 +10,8 @@ import {
   type GeneratorWarning,
 } from "../src/contract/types";
 import { createOpenRouterCore } from "../src/adapters/openrouter";
-import { createGenerator, Providers } from "../src/config/registry";
+import { Providers } from "../src/config/generator-config";
+import { createGenerator } from "../src/config/registry";
 import {
   describeGeneratorContract,
   type ContractGeneratorHandle,
