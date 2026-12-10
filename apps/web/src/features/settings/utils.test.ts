@@ -2,11 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { ApiError } from "../../data/apiFetch";
 import { CONNECTIONS_POLL_MS } from "./consts";
-import {
-  SettingsTabIds,
-  type ConnectionEntry,
-  type SettingsTab,
-} from "./types";
+import { makeConnectionEntry } from "./test-utils/fixtures";
+import { SettingsTabIds, type SettingsTab } from "./types";
 import {
   decideConnectionsPollMs,
   deriveEnabledTabs,
@@ -102,23 +99,12 @@ describe("isOperatorOnlyFailure", () => {
   });
 });
 
-function makeRow(type: string, state: string): ConnectionEntry {
-  return {
-    id: `${type}-${state}`,
-    type: type === "anthropic" ? "anthropic" : "openai",
-    host: "api.example",
-    state: state === "pending" ? "pending" : "active",
-    lastFour: "4f2a",
-    setAt: "2026-12-10T09:00:00.000Z",
-  };
-}
-
 describe("decideConnectionsPollMs", () => {
   it("polls while any type holds a key waiting for its check", () => {
     const readout = {
       connections: [
-        makeRow("anthropic", "active"),
-        makeRow("openai", "pending"),
+        makeConnectionEntry("anthropic", "active"),
+        makeConnectionEntry("openai", "pending"),
       ],
     };
 
@@ -126,34 +112,22 @@ describe("decideConnectionsPollMs", () => {
   });
 
   it("stops once nothing waits, and before the first read", () => {
-    const readout = { connections: [makeRow("anthropic", "active")] };
+    const readout = {
+      connections: [makeConnectionEntry("anthropic", "active")],
+    };
 
     expect(decideConnectionsPollMs(readout)).toBe(false);
     expect(decideConnectionsPollMs(undefined)).toBe(false);
   });
 });
 
-function makeEntry(
-  type: ConnectionEntry["type"],
-  state: ConnectionEntry["state"],
-): ConnectionEntry {
-  return {
-    id: `${type}-${state}`,
-    type,
-    host: "api.example",
-    state,
-    lastFour: "4f2a",
-    setAt: "2026-12-10T09:00:00.000Z",
-  };
-}
-
 describe("listFailingProviders", () => {
   it("lists each type whose key in use is failing, in the list's order", () => {
     const readout = {
       connections: [
-        makeEntry("openai", "failing"),
-        makeEntry("anthropic", "active"),
-        makeEntry("openrouter", "failing"),
+        makeConnectionEntry("openai", "failing"),
+        makeConnectionEntry("anthropic", "active"),
+        makeConnectionEntry("openrouter", "failing"),
       ],
     };
 
@@ -163,8 +137,8 @@ describe("listFailingProviders", () => {
   it("counts a failing key still in use while a new one waits", () => {
     const readout = {
       connections: [
-        makeEntry("anthropic", "failing"),
-        makeEntry("anthropic", "pending"),
+        makeConnectionEntry("anthropic", "failing"),
+        makeConnectionEntry("anthropic", "pending"),
       ],
     };
 
@@ -174,9 +148,9 @@ describe("listFailingProviders", () => {
   it("leaves out a refused or waiting key with no failing one", () => {
     const readout = {
       connections: [
-        makeEntry("anthropic", "rejected"),
-        makeEntry("openai", "pending"),
-        makeEntry("openrouter", "retired"),
+        makeConnectionEntry("anthropic", "rejected"),
+        makeConnectionEntry("openai", "pending"),
+        makeConnectionEntry("openrouter", "retired"),
       ],
     };
 
@@ -186,8 +160,8 @@ describe("listFailingProviders", () => {
   it("leaves out a type or a state this bundle predates", () => {
     const readout = {
       connections: [
-        makeEntry("unknown", "failing"),
-        makeEntry("anthropic", "unknown"),
+        makeConnectionEntry("unknown", "failing"),
+        makeConnectionEntry("anthropic", "unknown"),
       ],
     };
 

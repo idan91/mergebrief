@@ -1,0 +1,1 @@
+export { makeConnectionEntry } from "./fixtures";

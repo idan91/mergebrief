@@ -13,6 +13,7 @@ import {
 import { AccountMenu } from "@web/features/account";
 import { buildViewerQueryOptions } from "../features/account/queries";
 import { LocalBriefsSection } from "@web/features/brief";
+import { ConnectionNotice } from "@web/features/settings";
 import { NoticeSurfaces, VersionNotice } from "@web/features/version";
 import { buildVersionQueryOptions } from "../features/version/queries";
 import { buildLocalBriefsQueryOptions } from "../features/brief/queries";
@@ -240,6 +241,7 @@ function HomeShell({ children, shortcuts }: HomeShellProps) {
   return (
     <div className={styles["page"]}>
       <Header end={<AccountMenu onOpenShortcuts={shortcuts?.open} />} />
+      <ConnectionNotice surface={NoticeSurfaces.HOME} />
       <VersionNotice surface={NoticeSurfaces.HOME} />
       <main className={styles["home"]} id="main-content" tabIndex={-1}>
         {children}

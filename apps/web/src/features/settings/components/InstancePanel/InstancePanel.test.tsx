@@ -17,6 +17,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { appI18n } from "../../../../i18n/I18nProvider";
+import { makeConnectionEntry } from "../../test-utils/fixtures";
 import { InstanceSectionIds, type InstanceSectionId } from "../../types";
 import { InstancePanel } from ".";
 
@@ -394,17 +395,6 @@ describe("InstancePanel", () => {
   });
 });
 
-function makeConnection(type: string, state: string) {
-  return {
-    id: `${type}-${state}`,
-    type,
-    host: "api.example",
-    state,
-    lastFour: "4f2a",
-    setAt: "2026-12-10T09:00:00.000Z",
-  };
-}
-
 function countConnectionReads(): number {
   const urls = fetchMock.mock.calls.map(([input]) =>
     input instanceof Request ? input.url : input.toString(),
@@ -419,8 +409,8 @@ describe("the failing Connections badge", () => {
       () =>
         respond({
           connections: [
-            makeConnection("anthropic", "failing"),
-            makeConnection("openai", "active"),
+            makeConnectionEntry("anthropic", "failing"),
+            makeConnectionEntry("openai", "active"),
           ],
         }),
     );
@@ -441,9 +431,9 @@ describe("the failing Connections badge", () => {
       () =>
         respond({
           connections: [
-            makeConnection("anthropic", "failing"),
-            makeConnection("openrouter", "failing"),
-            makeConnection("openai", "rejected"),
+            makeConnectionEntry("anthropic", "failing"),
+            makeConnectionEntry("openrouter", "failing"),
+            makeConnectionEntry("openai", "rejected"),
           ],
         }),
     );
@@ -460,8 +450,8 @@ describe("the failing Connections badge", () => {
       () =>
         respond({
           connections: [
-            makeConnection("anthropic", "rejected"),
-            makeConnection("openai", "pending"),
+            makeConnectionEntry("anthropic", "rejected"),
+            makeConnectionEntry("openai", "pending"),
           ],
         }),
     );
