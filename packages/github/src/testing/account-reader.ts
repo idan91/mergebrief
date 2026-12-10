@@ -114,7 +114,9 @@ export function buildAccountReader(
 
 type ReviewerAccount = Pick<
   ReviewerGitHub,
-  "listUserInstallations" | "listInstallationRepositories" | "fetchPersonByLogin"
+  | "listUserInstallations"
+  | "listInstallationRepositories"
+  | "fetchPersonByLogin"
 >;
 
 export function buildReviewerAccount(
