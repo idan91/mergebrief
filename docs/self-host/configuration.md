@@ -22,9 +22,9 @@ Run these in the folder that holds `docker-compose.yml`. What applies a change d
 | Block in `mergebrief.config.yaml` | Restart |
 | --- | --- |
 | `generator`, `contextSources`, `trackers`, `triggerConditions`, `linkFetch`, `retention` | `docker compose restart worker` |
-| `drafts`, `operators`, `attachments`, `audit`, `updateCheck` | `docker compose restart api` |
-| `spend` | `docker compose restart api worker` |
+| `operators`, `attachments`, `audit`, `updateCheck` | `docker compose restart api` |
 | `allowed` | Nothing. `api` copied it into the database on its first start and does not read the block again ([`allowed`](#drafts-spend-operators-allowed)). |
+| `spend.maxGenerationsPerDay`, `drafts.debounceSeconds` | Nothing. The first start copied each into the database, and no service reads the line again ([The daily cap and the draft wait](#the-daily-cap-and-the-draft-wait)). |
 
 `docker compose restart api worker` is always safe. After changing both files, run `docker compose up -d` first, then the restart the config change needs: `up -d` leaves a service alone when its environment did not change.
 
@@ -81,7 +81,7 @@ Columns: **Read by** names every process that parses the variable, so a bad valu
 | `GITHUB_OAUTH_CLIENT_SECRET` | api, worker | none | yes | The App's OAuth client secret. |
 | `GITHUB_APP_SLUG` | api, worker | unset | no | The App's URL name, the last segment of `https://github.com/apps/<slug>`: lowercase letters, digits and hyphens. Set, Home links a viewer with no reachable installation to the install page; unset, that line carries no link. Empty reads as unset. |
 | `MERGEBRIEF_URL_FALLBACK_TOKEN` | api, worker | unset | no | A GitHub token (fine-grained, Contents and Pull requests read) tried after a reviewer's own token is denied on a pasted pull request. A sign-in token is scoped to the App's installations, so it cannot read a private repository the App is not installed on; a public repository needs no such token. It serves only the GitHub account that owns it ([compose.md](./compose.md#hardening-before-real-exposure)). Empty reads as unset. |
-| `SETTINGS_PASSPHRASE` | api | unset | no | A host passphrase. Set, the Settings page asks an Operator for it before it saves a change that loosens the instance. Today that is adding a person or an account who may sign in; a removal never asks. The value counts exactly as set, inner and outer spaces included. Five wrong tries within 15 minutes lock those saves for 15 minutes, for the whole instance. Generate one with `openssl rand -base64 24` ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)). Empty or only spaces reads as unset. Longer than 256 characters, the API refuses to start. |
+| `SETTINGS_PASSPHRASE` | api | unset | no | A host passphrase. Set, the Settings page asks an Operator for it before it saves a change that loosens the instance. Today that is adding a person or an account who may sign in, and raising the daily cap or setting it `unlimited`; a removal or a lower cap never asks. The value counts exactly as set, inner and outer spaces included. Five wrong tries within 15 minutes lock those saves for 15 minutes, for the whole instance. Generate one with `openssl rand -base64 24` ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)). Empty or only spaces reads as unset. Longer than 256 characters, the API refuses to start. |
 | `SESSION_KEY_REF` | api | `SESSION_KEY_V1` | no | The NAME of the variable new GitHub tokens are sealed under: an uppercase letter, then uppercase letters, digits or underscores. Anything else refuses boot. Empty takes the default. |
 | `SESSION_KEY_V1` (or the name `SESSION_KEY_REF` gives) | api, worker | none | api: yes | Base64 of exactly 32 bytes (`openssl rand -base64 32`). `api` resolves the variable `SESSION_KEY_REF` names at boot and refuses when it is missing, not base64, or the wrong length. Each stored grant names its own key variable, and both services open it by that name when they need it (the worker for pasted pull requests and the hourly sweep's GitHub revokes), so a rotated-out key stays set until no grant names it ([Tokens at rest](./secrets.md#how-github-tokens-are-stored)). |
 | `SESSION_KEY_V2`, and any later `SESSION_KEY_V<n>` | api, worker | none | api: when `SESSION_KEY_REF` names it | A rotated session key, in the same format as `SESSION_KEY_V1`. Nothing reads it until `SESSION_KEY_REF` names it; from then on new tokens are sealed under it, and it stays set while any stored grant names it. The numbering is a convention, not a rule: any name `SESSION_KEY_REF` accepts works the same way. Rotate under a new name, never by changing a value in place ([Tokens at rest](./secrets.md#how-github-tokens-are-stored)). |
@@ -224,8 +224,8 @@ A process reads `mergebrief.config.yaml` from its workspace root, or the file `M
 | Key | Read by | Default when absent | What it holds |
 | --- | --- | --- | --- |
 | `generator` | worker | `provider: anthropic` | The generation backend. |
-| `drafts` | api; worker validates | no extra debounce | Draft pull request debounce. |
-| `spend` | worker; api reads it too | `maxGenerationsPerDay: 300` | The daily generation cap. |
+| `drafts` | api and worker, on the first start only | no extra debounce | Draft pull request debounce. Copied into the database once. |
+| `spend` | api and worker, on the first start only | `maxGenerationsPerDay: 300` | The daily generation cap. Copied into the database once. |
 | `operators` | api; worker validates | nobody, so nobody can sign in | The GitHub user ids of the instance's Operators. |
 | `allowed` | api, on its first start only; worker validates | Operators alone | Who else may sign in and start a brief. `api` copies it into the database once. |
 | `contextSources` | worker | built-in sources only | Ticket trackers that need a deployment credential. |
@@ -278,7 +278,15 @@ The harness providers are refused in the shipped image ([generators.md](./genera
 
 `api` reads `allowed` from the file once. The first time it starts on a database that holds no `allowed` lists, it copies `allowed.users` and `allowed.accounts` into the database, empty lists included, and logs `instance settings: copied from the config file on this first boot`. From then on it reads the lists from the database before each sign-in and each new brief, and never reads the file's block again. An id added to the file after that first start lets nobody in. To add or remove a person or an account after it, an Operator uses the Settings page ([Add or remove a person who may sign in](../use/reviewing.md#add-or-remove-a-person-who-may-sign-in), [Add or remove an account whose installations count](../use/reviewing.md#add-or-remove-an-account-whose-installations-count)).
 
-While the block is still in the file, `api` logs one `warn` per list at each start, such as `api composition: allowed.users moved to Instance settings and the config file's line is no longer read, so an id added to it or taken off it changes nothing; remove the line from mergebrief.config.yaml`, and the Instance tab says so on the list and in a **Leftover settings** band above its sub-tabs. The block is still validated, so a bad `allowed` block refuses boot.
+While the block is still in the file, `api` and `worker` each log one `warn` per list at each start, such as `api composition: allowed.users moved to Instance settings and the config file's line is no longer read, so an id added to it or taken off it changes nothing; remove the line from mergebrief.config.yaml`, and the Instance tab says so on the list and in a **Leftover settings** band above its sub-tabs. The block is still validated, so a bad `allowed` block refuses boot.
+
+#### The daily cap and the draft wait
+
+`spend.maxGenerationsPerDay` and `drafts.debounceSeconds` are copied into the database on the first start of `api` or `worker`, whichever comes first. Each is copied once, as the value in effect at that start, the default included: a file with no `spend` block copies a cap of 300, and one with no `debounceSeconds` copies no wait. The copy logs `instance settings: copied from the config file on this first boot`. From then on both services read the value from the database, and the file's line is no longer read. A change to the line after that first start changes nothing.
+
+An Operator changes either value through the API, signed in on the browser: `PUT /api/instance-settings/daily-cap` and `PUT /api/instance-settings/draft-debounce` ([API changelog](../api-changelog.md)). A change applies to the next run with no restart. Raising the cap or setting it `unlimited` needs the host passphrase when one is set; lowering it and changing the draft wait never do.
+
+While either line is still in the file, `api` and `worker` each log one `warn` per line at each start, such as `api composition: spend.maxGenerationsPerDay moved to Instance settings and the config file's line is no longer read, so a change to it changes nothing; remove the line from mergebrief.config.yaml`, and the Instance tab names the line as leftover. The lines are still validated, so a bad value refuses boot.
 
 ### `triggerConditions`
 
