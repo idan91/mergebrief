@@ -12,7 +12,7 @@ import {
   type SearchWindowEntry,
 } from "./types";
 
-type StepDirection = 1 | -1;
+export type StepDirection = 1 | -1;
 
 function isOptionRow<Row>(
   row: SearchListRow<Row> | undefined,
@@ -84,23 +84,27 @@ export function findEdgeOptionIndex<Row>(
 }
 
 /**
- * The option one step from `from`, over any header, wrapping past either
- * end. With no row active, the step lands on the end it started from.
+ * The option one step from `from`, over any header. Past either end, a list
+ * that `wraps` carries on from the other one; a list still loading stays on
+ * its end row, since its last loaded row is not its last. With no row
+ * active, the step lands on the end it started from, or on the first row of
+ * a list that does not wrap.
  */
 export function findSteppedOptionIndex<Row>(
   rows: readonly SearchListRow<Row>[],
   from: number | undefined,
   direction: StepDirection,
+  wraps: boolean,
 ): number | undefined {
   if (from === undefined) {
-    return findEdgeOptionIndex(rows, direction);
+    return findEdgeOptionIndex(rows, wraps ? direction : 1);
   }
   for (let index = from + direction; index in rows; index += direction) {
     if (isOptionRow(rows[index])) {
       return index;
     }
   }
-  return findEdgeOptionIndex(rows, direction);
+  return wraps ? findEdgeOptionIndex(rows, direction) : from;
 }
 
 /** The row the list opens on: its first chosen row that is loaded, else its first option. */

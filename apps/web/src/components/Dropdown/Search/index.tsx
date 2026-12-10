@@ -13,15 +13,23 @@ export interface DropdownSearchProps<Row> {
   /** The field's accessible name, and its list's. */
   label: string;
   placeholder: string;
-  /** Names the source in the query cache, so two sources never share pages. */
+  /**
+   * Names the source in the query cache, so two sources never share pages.
+   * Loaded pages stay as they are until the caller says the source changed:
+   * invalidating or resetting the queries under this key reads them again.
+   */
   sourceKey: QueryKey;
   /** One page of the rows that match the text, best match first. */
   fetchPage: FetchDropdownSearchPage<Row>;
   /** The value a row is chosen by; unique in the source. */
   getValue: (row: Row) => string;
-  /** What a row shows: one line, cut short where it runs out of room. */
+  /**
+   * What a row shows: one line, cut short where it runs out of room. A stable
+   * component: one declared inline is a new type each render and remounts
+   * every row.
+   */
   Label: ComponentType<DropdownSearchRowProps<Row>>;
-  /** A mark before the label. */
+  /** A mark before the label. A stable component, as `Label` is. */
   Glyph?: ComponentType<DropdownSearchRowProps<Row>> | undefined;
   /** The group a row sits under, read only while the field is empty. */
   getGroup?: ((row: Row) => string | undefined) | undefined;
@@ -33,7 +41,7 @@ export interface DropdownSearchProps<Row> {
  * A search field over the Dropdown's rows, for a list too long to hand over
  * whole. Rendered inside `Dropdown.Content` in place of items: it asks its
  * source for the rows that match the typed text, a pause after the last
- * keystroke, and for the next page as the list scrolls to its end. Focus
+ * keystroke, and for the next page as the list scrolls toward its end. Focus
  * stays in the field; the arrows move an active row, Enter chooses it.
  * `DROPDOWN_SEARCH_PAGE_SIZE` is the page a source should answer with.
  */
@@ -70,7 +78,13 @@ export function DropdownSearch<Row>({
           onKeyDown={facade.pressKey}
         />
       </div>
-      <div className={styles["viewport"]} ref={facade.viewportRef}>
+      <div
+        className={styles["viewport"]}
+        ref={facade.viewportRef}
+        onPointerDown={facade.noteListMove}
+        onScroll={facade.trackListScroll}
+        onWheel={facade.noteListMove}
+      >
         <SearchList
           activeIndex={facade.activeIndex}
           busy={facade.busy}

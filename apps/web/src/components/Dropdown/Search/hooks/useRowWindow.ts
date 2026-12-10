@@ -41,7 +41,11 @@ export function useRowWindow<Row>(
     },
   });
 
-  /** Scrolls a row into the window; the first option brings its group's header with it. */
+  /**
+   * Scrolls a row into the window. The first option brings its group's
+   * header with it; the last row brings what follows the list, since the
+   * virtualizer takes its last index to the scroller's own end.
+   */
   function revealRow(index: number | undefined): void {
     if (index === undefined) {
       return;

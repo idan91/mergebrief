@@ -24,3 +24,12 @@ export const LOADING_BAR_WIDTHS = [
   "41%",
   "69%",
 ] as const;
+
+/** Loaded pages stay fresh until their caller invalidates the source: a refetch replays every one. */
+export const SEARCH_PAGES_STALE_MS = Number.POSITIVE_INFINITY;
+
+/** Where the end watch looks until the reader scrolls: at the list's own edge. */
+export const END_WATCH_EDGE_MARGIN = "0px";
+
+/** Where it looks after: one list height past the lower edge, ahead of the end. */
+export const END_WATCH_AHEAD_MARGIN = "0px 0px 100% 0px";

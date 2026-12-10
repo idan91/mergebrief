@@ -23,7 +23,11 @@ import type {
   DropdownSearchRequest,
   FetchDropdownSearchPage,
 } from "../types";
-import { SEARCH_DEBOUNCE_MS } from "./consts";
+import {
+  END_WATCH_AHEAD_MARGIN,
+  END_WATCH_EDGE_MARGIN,
+  SEARCH_DEBOUNCE_MS,
+} from "./consts";
 
 interface Fruit {
   id: string;
@@ -103,6 +107,7 @@ interface SearchSetup {
   value?: string | undefined;
   grouped?: boolean;
   sheet?: boolean;
+  client?: QueryClient;
 }
 
 function buildPart(fetchPage: FetchFruitPage, grouped: boolean) {
@@ -119,11 +124,15 @@ function buildPart(fetchPage: FetchFruitPage, grouped: boolean) {
   );
 }
 
-function wrapInQueryClient(tree: React.ReactNode) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return <QueryClientProvider client={queryClient}>{tree}</QueryClientProvider>;
+function makeQueryClient(): QueryClient {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function wrapInQueryClient(
+  tree: React.ReactNode,
+  client: QueryClient = makeQueryClient(),
+) {
+  return <QueryClientProvider client={client}>{tree}</QueryClientProvider>;
 }
 
 function renderSearch({
@@ -131,6 +140,7 @@ function renderSearch({
   value,
   grouped = false,
   sheet = false,
+  client,
 }: SearchSetup) {
   const onValueChange = vi.fn<(value: string) => void>();
   const part = buildPart(fetchPage, grouped);
@@ -148,6 +158,7 @@ function renderSearch({
           <Dropdown.Content label="Fruit">{part}</Dropdown.Content>
         )}
       </Dropdown>,
+      client,
     ),
   );
   return { onValueChange };
@@ -218,6 +229,29 @@ async function showListEnd(): Promise<void> {
         {} as IntersectionObserver,
       );
   });
+}
+
+/** The list lands at `offset` with no hand on it, as when it opens on its chosen row. */
+async function settleListAt(offset: number): Promise<void> {
+  const viewport = screen.getByRole("listbox").parentElement;
+  await act(async () => {
+    fireEvent.scroll(viewport!, { target: { scrollTop: offset } });
+  });
+}
+
+/** The reader wheels the list to `offset`. */
+async function scrollList(offset: number): Promise<void> {
+  const viewport = screen.getByRole("listbox").parentElement;
+  await act(async () => {
+    fireEvent.wheel(viewport!);
+  });
+  await settleListAt(offset);
+}
+
+async function findLoadedCount(message: string): Promise<void> {
+  await waitFor(() =>
+    expect(screen.getByRole("status").textContent).toBe(message),
+  );
 }
 
 function readActiveText(input: HTMLElement): string | undefined {
@@ -418,6 +452,50 @@ describe("Dropdown.Search: typing", () => {
     expect(list.hasAttribute("aria-busy")).toBe(false);
   });
 
+  it("keeps the old list's loading row while the next text loads", async () => {
+    const { fetchPage, held } = stubHeldSource();
+    renderSearch({ fetchPage });
+    const { input } = await openSearch();
+    await act(async () => {
+      held[0]?.answer(cutPage(makeFruits(25), { text: "", cursor: undefined }));
+    });
+    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
+    expect(screen.getByText("Loading more results")).toBeTruthy();
+
+    await type(input, "Fruit 2");
+    await waitOutDebounce();
+    expect(held).toHaveLength(2);
+    expect(screen.getByText("Loading more results")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("10 results loaded");
+  });
+
+  it("watches a new text's list at its edge after a scrolled one", async () => {
+    const { fetchPage, held } = stubHeldSource();
+    renderSearch({ fetchPage });
+    const { input } = await openSearch();
+    const fruits = makeFruits(40);
+    await act(async () => {
+      held[0]?.answer(cutPage(fruits, { text: "", cursor: undefined }));
+    });
+    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
+    await scrollList(2 * ROW_PX);
+    expect(intersectionObservers.at(-1)?.rootMargin).toBe(
+      END_WATCH_AHEAD_MARGIN,
+    );
+
+    await type(input, "Fruit 2");
+    await waitOutDebounce();
+    await act(async () => {
+      held[1]?.answer(cutPage(fruits, { text: "Fruit 2", cursor: undefined }));
+    });
+    await waitFor(() => expect(readOptionTexts()[0]).toBe("Fruit 2"));
+    expect(intersectionObservers.at(-1)?.rootMargin).toBe(
+      END_WATCH_EDGE_MARGIN,
+    );
+    expect(intersectionObservers.at(-1)?.disconnected).toBe(false);
+    expect(held).toHaveLength(2);
+  });
+
   it("drops an answer for text the reader has typed past", async () => {
     const { fetchPage, held } = stubHeldSource();
     renderSearch({ fetchPage });
@@ -500,6 +578,49 @@ describe("Dropdown.Search: the keys", () => {
     await press(input, "ArrowDown");
     expect(readActiveText(input)).toBe("Fruit 1");
     expect(document.activeElement).toBe(input);
+  });
+
+  it("stays on the last loaded row and asks for the next page", async () => {
+    const { fetchPage, held } = stubHeldSource();
+    renderSearch({ fetchPage });
+    const { input } = await openSearch();
+    const fruits = makeFruits(25);
+    await act(async () => {
+      held[0]?.answer(cutPage(fruits, { text: "", cursor: undefined }));
+    });
+    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
+    await press(input, "End");
+    expect(readActiveText(input)).toBe("Fruit 10");
+
+    await press(input, "ArrowDown");
+    expect(readActiveText(input)).toBe("Fruit 10");
+    expect(held).toHaveLength(2);
+    expect(held[1]?.request.cursor).toBe(String(DROPDOWN_SEARCH_PAGE_SIZE));
+
+    await press(input, "ArrowDown");
+    expect(readActiveText(input)).toBe("Fruit 10");
+    expect(held).toHaveLength(2);
+
+    await act(async () => {
+      held[1]?.answer(
+        cutPage(fruits, {
+          text: "",
+          cursor: String(DROPDOWN_SEARCH_PAGE_SIZE),
+        }),
+      );
+    });
+    await findLoadedCount("20 results loaded");
+    await press(input, "ArrowDown");
+    expect(readActiveText(input)).toBe("Fruit 11");
+  });
+
+  it("stays on the first row on ArrowUp while more rows may load", async () => {
+    renderSearch({ fetchPage: stubSource(makeFruits(25)) });
+    const { input } = await openSearch();
+    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
+
+    await press(input, "ArrowUp");
+    expect(readActiveText(input)).toBe("Fruit 1");
   });
 
   it("jumps to the first and last loaded row on Home and End", async () => {
@@ -647,6 +768,117 @@ describe("Dropdown.Search: pages and groups", () => {
       expect(screen.getByRole("status").textContent).toBe("25 results loaded"),
     );
     expect(intersectionObservers.at(-1)?.disconnected).toBe(true);
+  });
+
+  it("watches the list's edge alone until the reader scrolls", async () => {
+    const fetchPage = stubSource(makeFruits(25));
+    renderSearch({ fetchPage });
+    await openSearch();
+    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
+    expect(intersectionObservers.at(-1)?.rootMargin).toBe(
+      END_WATCH_EDGE_MARGIN,
+    );
+
+    await scrollList(2 * ROW_PX);
+    expect(intersectionObservers.at(-1)?.rootMargin).toBe(
+      END_WATCH_AHEAD_MARGIN,
+    );
+    expect(intersectionObservers.at(-2)?.disconnected).toBe(true);
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+
+    await showListEnd();
+    await findLoadedCount("20 results loaded");
+    expect(fetchPage).toHaveBeenCalledTimes(2);
+
+    await scrollList(0);
+    expect(intersectionObservers.at(-1)?.rootMargin).toBe(
+      END_WATCH_EDGE_MARGIN,
+    );
+  });
+
+  it("watches the edge alone when it opens scrolled to its chosen row", async () => {
+    const fetchPage = stubSource(makeFruits(25));
+    renderSearch({ fetchPage, value: "fruit-9" });
+    await openSearch();
+    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
+
+    await settleListAt(ROW_PX);
+    expect(intersectionObservers.at(-1)?.rootMargin).toBe(
+      END_WATCH_EDGE_MARGIN,
+    );
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("looks ahead once the keys have moved the list", async () => {
+    renderSearch({ fetchPage: stubSource(makeFruits(25)) });
+    const { input } = await openSearch();
+    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
+
+    await press(input, "ArrowDown");
+    await settleListAt(ROW_PX);
+    expect(intersectionObservers.at(-1)?.rootMargin).toBe(
+      END_WATCH_AHEAD_MARGIN,
+    );
+  });
+
+  it("watches the end again once a refetch has settled", async () => {
+    const { fetchPage, held } = stubHeldSource();
+    const client = makeQueryClient();
+    renderSearch({ fetchPage, client });
+    await openSearch();
+    const firstPage = cutPage(makeFruits(25), { text: "", cursor: undefined });
+    await act(async () => {
+      held[0]?.answer(firstPage);
+    });
+    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
+    const watches = intersectionObservers.length;
+
+    await act(async () => {
+      void client.invalidateQueries({ queryKey: ["fruit"] });
+    });
+    await waitFor(() => expect(held).toHaveLength(2));
+    expect(intersectionObservers.at(-1)?.disconnected).toBe(true);
+
+    await act(async () => {
+      held[1]?.answer(firstPage);
+    });
+    await waitFor(() =>
+      expect(intersectionObservers).toHaveLength(watches + 1),
+    );
+    expect(intersectionObservers.at(-1)?.disconnected).toBe(false);
+
+    await showListEnd();
+    await waitFor(() => expect(held).toHaveLength(3));
+    expect(held[2]?.request.cursor).toBe(String(DROPDOWN_SEARCH_PAGE_SIZE));
+  });
+
+  it("asks nothing more when reopened with its pages loaded", async () => {
+    const fetchPage = stubSource(makeFruits(25));
+    renderSearch({ fetchPage });
+    const { input } = await openSearch();
+    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
+    await showListEnd();
+    await findLoadedCount("20 results loaded");
+
+    await press(input, "Escape");
+    expect(screen.queryByRole("combobox")).toBeNull();
+    await openSearch();
+    await findLoadedCount("20 results loaded");
+    await act(async () => {});
+    expect(fetchPage).toHaveBeenCalledTimes(2);
+  });
+
+  it("loads again when the caller invalidates its source key", async () => {
+    const fetchPage = stubSource(makeFruits(3));
+    const client = makeQueryClient();
+    renderSearch({ fetchPage, client });
+    await openSearch();
+    await findOptions(3);
+
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["fruit"] });
+    });
+    expect(fetchPage).toHaveBeenCalledTimes(2);
   });
 
   it("offers a retry under the rows when the next page fails", async () => {

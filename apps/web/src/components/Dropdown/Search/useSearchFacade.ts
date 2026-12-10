@@ -25,6 +25,7 @@ import {
   describeSearchResults,
   findEdgeOptionIndex,
   findSteppedOptionIndex,
+  type StepDirection,
 } from "./utils";
 
 interface SearchRoot {
@@ -76,17 +77,46 @@ export function useSearchFacade<Row>(source: SearchSource<Row>) {
   const rowWindow = useRowWindow(rows, active.index, shownText);
   const { revealRow } = rowWindow;
 
-  const listKey = `${shownText ?? ""}\n${pages.pageCount}`;
-  const awaitsMore = status === SearchStatuses.MORE;
-  const endRef = useEndSeen(listKey, awaitsMore, () => {
-    if (canLoadMore) {
-      void loadMore();
-    }
+  const endWatch = useEndSeen({
+    viewportRef: rowWindow.viewportRef,
+    shownText,
+    listKey: `${shownText ?? ""}\n${pages.pageCount}\n${pages.landedAt}`,
+    watching: canLoadMore,
+    onSeen() {
+      if (canLoadMore) {
+        void loadMore();
+      }
+    },
   });
 
+  // The last loaded row is the list's last only once every page is in.
+  const listIsComplete = status === SearchStatuses.COMPLETE;
+
+  /** Puts the keys' active row at `index` and in view. */
   function moveActiveTo(index: number | undefined): void {
+    endWatch.noteReaderMove();
     active.moveTo(index);
     revealRow(index);
+  }
+
+  /**
+   * Moves the active row one option on. Past the last loaded row of a list
+   * with more to come, the row stays, what follows it is in view and the
+   * next page is asked for, so the next press has a row to go to.
+   */
+  function stepActive(direction: StepDirection): void {
+    const next = findSteppedOptionIndex(
+      rows,
+      active.index,
+      direction,
+      listIsComplete,
+    );
+    const heldAtLoadedEnd =
+      direction === 1 && active.index !== undefined && next === active.index;
+    moveActiveTo(next);
+    if (heldAtLoadedEnd && canLoadMore) {
+      void loadMore();
+    }
   }
 
   function chooseRow(index: number | undefined): void {
@@ -116,11 +146,11 @@ export function useSearchFacade<Row>(source: SearchSource<Row>) {
 
     switch (event.key) {
       case "ArrowDown": {
-        moveActiveTo(findSteppedOptionIndex(rows, active.index, 1));
+        stepActive(1);
         break;
       }
       case "ArrowUp": {
-        moveActiveTo(findSteppedOptionIndex(rows, active.index, -1));
+        stepActive(-1);
         break;
       }
       case "Home": {
@@ -189,7 +219,9 @@ export function useSearchFacade<Row>(source: SearchSource<Row>) {
     pointAtRow: active.moveTo,
     chooseRow,
     retry,
-    endRef,
+    endRef: endWatch.endRef,
+    trackListScroll: endWatch.trackScroll,
+    noteListMove: endWatch.noteReaderMove,
     viewportRef: rowWindow.viewportRef,
     entries: rowWindow.entries,
     totalSize: rowWindow.totalSize,

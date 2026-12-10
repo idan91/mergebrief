@@ -80,22 +80,31 @@ const GROUPED = buildListRows([SUMMER, WINTER], readId, readSeason);
 
 describe("findSteppedOptionIndex", () => {
   it("steps over a group header", () => {
-    expect(findSteppedOptionIndex(GROUPED, 2, 1)).toBe(4);
-    expect(findSteppedOptionIndex(GROUPED, 4, -1)).toBe(2);
+    expect(findSteppedOptionIndex(GROUPED, 2, 1, true)).toBe(4);
+    expect(findSteppedOptionIndex(GROUPED, 4, -1, true)).toBe(2);
   });
 
-  it("wraps past either end", () => {
-    expect(findSteppedOptionIndex(GROUPED, 4, 1)).toBe(1);
-    expect(findSteppedOptionIndex(GROUPED, 1, -1)).toBe(4);
+  it("wraps past either end of a list that wraps", () => {
+    expect(findSteppedOptionIndex(GROUPED, 4, 1, true)).toBe(1);
+    expect(findSteppedOptionIndex(GROUPED, 1, -1, true)).toBe(4);
+  });
+
+  it("stays on the end row of a list that does not wrap", () => {
+    expect(findSteppedOptionIndex(GROUPED, 4, 1, false)).toBe(4);
+    expect(findSteppedOptionIndex(GROUPED, 1, -1, false)).toBe(1);
   });
 
   it("starts from the nearest end when no row is active", () => {
-    expect(findSteppedOptionIndex(GROUPED, undefined, 1)).toBe(1);
-    expect(findSteppedOptionIndex(GROUPED, undefined, -1)).toBe(4);
+    expect(findSteppedOptionIndex(GROUPED, undefined, 1, true)).toBe(1);
+    expect(findSteppedOptionIndex(GROUPED, undefined, -1, true)).toBe(4);
+  });
+
+  it("starts from the first row when no row is active and nothing wraps", () => {
+    expect(findSteppedOptionIndex(GROUPED, undefined, -1, false)).toBe(1);
   });
 
   it("finds nothing in a list with no option", () => {
-    expect(findSteppedOptionIndex([], undefined, 1)).toBeUndefined();
+    expect(findSteppedOptionIndex([], undefined, 1, true)).toBeUndefined();
   });
 });
 
