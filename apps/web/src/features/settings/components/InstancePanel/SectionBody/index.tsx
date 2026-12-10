@@ -50,7 +50,7 @@ export function SectionBody({
     );
   }
   if (entries === undefined) {
-    return <ConfigSkeleton />;
+    return <ConfigSkeleton section={section} />;
   }
 
   return (

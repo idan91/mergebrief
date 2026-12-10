@@ -1,3 +1,5 @@
+import type { InlineSpan } from "./types";
+
 export function deriveTabId(baseId: string, value: string): string {
   return `${baseId}-tab-${value}`;
 }
@@ -37,4 +39,18 @@ export function resolveNextIndex(
     return count - 1;
   }
   return -1;
+}
+
+/** How far a row scrolls sideways to hold a tab wholly inside it; 0 when it already does. */
+export function resolveRevealDistance(
+  list: InlineSpan,
+  tab: InlineSpan,
+): number {
+  if (tab.start < list.start) {
+    return tab.start - list.start;
+  }
+  if (tab.end > list.end) {
+    return tab.end - list.end;
+  }
+  return 0;
 }

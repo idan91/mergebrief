@@ -1,6 +1,11 @@
 @use "mixins";
 
 @layer components {
+  .groups {
+    display: grid;
+    gap: var(--space-8);
+  }
+
   .group {
     display: grid;
   }
@@ -16,7 +21,7 @@
 
   .row {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr) 6rem;
     gap: var(--space-4);
     align-items: center;
     min-block-size: calc(

@@ -3,7 +3,7 @@
 @layer components {
   .row {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr) 6rem;
     gap: var(--space-4);
     align-items: baseline;
     padding-block: var(--space-3);
@@ -15,19 +15,14 @@
     }
   }
 
-  .label,
-  .where {
+  .label {
     min-width: 0;
     margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    line-height: var(--line-height-body);
-  }
-
-  .label {
     color: var(--color-text-1);
     font-size: var(--font-size-3);
+    line-height: var(--line-height-body);
+    overflow-wrap: break-word;
+    text-wrap: pretty;
   }
 
   .value {
@@ -40,7 +35,13 @@
   }
 
   .where {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
     color: var(--color-text-soft);
     font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

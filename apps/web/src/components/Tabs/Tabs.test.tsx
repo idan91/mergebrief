@@ -6,6 +6,7 @@ import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { Tabs } from ".";
 import { TabsVariants } from "./types";
+import { resolveRevealDistance } from "./utils";
 
 function renderTabs(value: string, onValueChange: (value: string) => void) {
   return render(
@@ -159,6 +160,31 @@ describe("Tabs", () => {
     scrollIntoView.mockRestore();
   });
 
+  it("scrolls a row sideways to hold a tab selected from outside", () => {
+    const scrollBy = vi.fn();
+    Element.prototype.scrollBy = scrollBy;
+    const boxes = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function measure(this: Element) {
+        const tab = this.getAttribute("role") === "tab";
+        return tab ? new DOMRect(280, 0, 90, 40) : new DOMRect(0, 0, 320, 40);
+      });
+
+    renderTabs("b", () => {});
+
+    expect(scrollBy).toHaveBeenCalledWith({ left: 50 });
+    boxes.mockRestore();
+  });
+
+  it("leaves a row alone when the selected tab already sits inside it", () => {
+    const scrollBy = vi.fn();
+    Element.prototype.scrollBy = scrollBy;
+
+    renderTabs("a", () => {});
+
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
   it("adds a caller's class to the tablist", () => {
     render(
       <Tabs value="a" onValueChange={() => {}}>
@@ -203,5 +229,21 @@ describe("Tabs", () => {
     );
 
     vi.restoreAllMocks();
+  });
+});
+
+describe("resolveRevealDistance", () => {
+  const list = { start: 0, end: 320 };
+
+  it("scrolls forward by what a tab hangs past the end", () => {
+    expect(resolveRevealDistance(list, { start: 280, end: 370 })).toBe(50);
+  });
+
+  it("scrolls back by what a tab hangs before the start", () => {
+    expect(resolveRevealDistance(list, { start: -30, end: 60 })).toBe(-30);
+  });
+
+  it("stays put for a tab inside the row", () => {
+    expect(resolveRevealDistance(list, { start: 10, end: 100 })).toBe(0);
   });
 });
