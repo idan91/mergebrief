@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
 import {
   ConnectionStates,
+  RETIRED_CONNECTION_RETENTION_MS,
   type ConnectionState,
   type ConnectionType,
 } from "types/connections";
@@ -24,7 +25,6 @@ import {
   CONNECTION_CHECK_ERROR_MAX_LENGTH,
   CONNECTION_RECHECK_MIN_INTERVAL_MS,
   MS_PER_SECOND,
-  RETIRED_CONNECTION_RETENTION_MS,
 } from "./consts";
 import { openConnectionSecret, sealConnectionSecret } from "./seal";
 import {

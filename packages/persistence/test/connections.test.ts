@@ -2,7 +2,11 @@
 // summary read carries nothing of it but its last four characters, and only
 // the sealed read hands back what opening needs.
 import { randomBytes, randomUUID } from "node:crypto";
-import { ConnectionStates, ConnectionTypes } from "types/connections";
+import {
+  ConnectionStates,
+  ConnectionTypes,
+  RETIRED_CONNECTION_RETENTION_MS,
+} from "types/connections";
 import { describe, expect, it, onTestFinished } from "vitest";
 import {
   createEnvKeyProvider,
@@ -13,7 +17,6 @@ import { createConnectionStore } from "../src/stores/connections";
 import {
   CONNECTION_CHECK_ERROR_MAX_LENGTH,
   CONNECTION_RECHECK_MIN_INTERVAL_MS,
-  RETIRED_CONNECTION_RETENTION_MS,
 } from "../src/stores/connections/consts";
 import { openConnectionSecret } from "../src/stores/connections/seal";
 import {

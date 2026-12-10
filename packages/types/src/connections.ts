@@ -26,6 +26,13 @@ export const ConnectionStates = {
 } as const;
 export type ConnectionState = ValueOf<typeof ConnectionStates>;
 
+/**
+ * How long a replaced or removed secret stays sealed, for the output secret
+ * guard alone: a run claimed before the change may still echo it. The purge
+ * runs hourly, so a row may outlive it by up to an hour.
+ */
+export const RETIRED_CONNECTION_RETENTION_MS = 24 * 60 * 60 * 1000;
+
 /** Where a provider says a model stands. A retired model can no longer be called and is never stored. */
 export const ModelLifecycles = {
   ACTIVE: "active",
