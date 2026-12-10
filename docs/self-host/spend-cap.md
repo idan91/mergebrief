@@ -30,7 +30,7 @@ The cap counts runs, not money. It is a ceiling on what you are willing to spend
 
 Only an [operator](./security-model.md#an-operator) can read it.
 
-- **In the browser:** open Settings, then the **Instance** tab. **Daily runs** says "This instance has started 37 of its 50 runs today." and when the count resets in your time zone.
+- **In the browser:** open Settings, then the **Instance** tab. **Daily runs**, on **Overview**, says "This instance has started 37 of its 50 runs today." and when the count resets in your time zone.
 - **From the terminal:**
 
   ```sh
