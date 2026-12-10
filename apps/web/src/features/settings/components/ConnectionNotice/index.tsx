@@ -7,10 +7,11 @@ import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { useViewerOperator } from "@web/features/account";
 import type { NoticeSurface } from "@web/features/version";
+import { CONNECTION_NOTICE_STALE_MS } from "../../consts";
 import { useFailingProviders } from "../../hooks/useFailingProviders";
 import { nameProvider } from "../../utils";
 import styles from "./ConnectionNotice.module.scss";
-import { NOTICE_STALE_MS, OPEN_CONNECTIONS_SEARCH } from "./consts";
+import { OPEN_CONNECTIONS_SEARCH } from "./consts";
 
 export interface ConnectionNoticeProps {
   /** Which Header the band sits under; it sets the gutter the text aligns to. */
@@ -20,7 +21,7 @@ export interface ConnectionNoticeProps {
 export function ConnectionNotice({ surface }: ConnectionNoticeProps) {
   const { t } = useTranslation();
   const operator = useViewerOperator();
-  const failing = useFailingProviders(operator, NOTICE_STALE_MS);
+  const failing = useFailingProviders(operator, CONNECTION_NOTICE_STALE_MS);
   const [first] = failing;
 
   if (!operator || first === undefined) {

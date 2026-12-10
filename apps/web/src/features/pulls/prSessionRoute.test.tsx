@@ -24,6 +24,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { buildViewerQueryOptions } from "@web/features/account/queries";
+import { ViewerStates, type ViewerState } from "@web/features/account/types";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { buildVersionQueryOptions } from "@web/features/version/queries";
 import { VersionStates } from "@web/features/version/types";
@@ -122,6 +124,15 @@ async function renderRoute() {
   queryClient.setQueryData(buildVersionQueryOptions().queryKey, {
     kind: VersionStates.UNKNOWN,
   });
+  // The loader reads the viewer too, to know whether the failing-key band's
+  // read starts; cached for the same reason.
+  const viewer: ViewerState = {
+    kind: ViewerStates.SIGNED_IN,
+    login: "octocat",
+    avatarUrl: "https://avatars.example/octocat.png",
+    operator: false,
+  };
+  queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
   const router = createRouter({
     routeTree,
     context: { queryClient },

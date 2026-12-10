@@ -47,7 +47,18 @@ const VERSION: VersionState = {
   },
 };
 
-async function loadHome(operator = false): Promise<void> {
+const CONNECTIONS_PATH = "/api/instance-settings/connections";
+const FAILING_KEY = {
+  connections: [makeConnectionEntry("anthropic", "failing")],
+};
+
+interface HomeSeed {
+  operator: boolean;
+  /** Whether the Connections read is already cached; without it the loader reads it. */
+  connectionsCached: boolean;
+}
+
+function seedHome({ operator, connectionsCached }: HomeSeed): QueryClient {
   const viewer: ViewerState = {
     kind: ViewerStates.SIGNED_IN,
     login: "octocat",
@@ -78,19 +89,40 @@ async function loadHome(operator = false): Promise<void> {
   queryClient.setQueryData(buildInboxQueryOptions({}).queryKey, inbox);
   queryClient.setQueryData(buildLocalBriefsQueryOptions().queryKey, []);
   queryClient.setQueryData(buildVersionQueryOptions().queryKey, VERSION);
-  queryClient.setQueryData(buildConnectionsQueryOptions().queryKey, {
-    connections: [makeConnectionEntry("anthropic", "failing")],
+  if (connectionsCached) {
+    queryClient.setQueryData(
+      buildConnectionsQueryOptions().queryKey,
+      FAILING_KEY,
+    );
+  }
+  fetchMock.mockImplementation((input) => {
+    const url = input instanceof Request ? input.url : input.toString();
+    const body = url.includes(CONNECTIONS_PATH) ? FAILING_KEY : { items: [] };
+    return Promise.resolve(Response.json(body));
   });
-  fetchMock.mockImplementation(() =>
-    Promise.resolve(Response.json({ items: [] })),
-  );
+  return queryClient;
+}
 
+async function runHomeLoader(queryClient: QueryClient) {
   const router = createRouter({
     routeTree,
     context: { queryClient },
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   await router.load();
+  return router;
+}
+
+function countConnectionReads(): number {
+  const urls = fetchMock.mock.calls.map(([input]) =>
+    input instanceof Request ? input.url : input.toString(),
+  );
+  return urls.filter((url) => url.includes(CONNECTIONS_PATH)).length;
+}
+
+async function loadHome(operator = false): Promise<void> {
+  const queryClient = seedHome({ operator, connectionsCached: true });
+  const router = await runHomeLoader(queryClient);
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
@@ -122,6 +154,26 @@ describe("version notice mounts", () => {
     const band = screen.getByRole("status", { name: "New version notice" });
     expect(banner.nextElementSibling).toBe(failing);
     expect(failing.nextElementSibling).toBe(band);
+  });
+
+  it("reads an Operator's Connections in the Home loader, before the page", async () => {
+    const queryClient = seedHome({ operator: true, connectionsCached: false });
+
+    await runHomeLoader(queryClient);
+
+    const cached = queryClient.getQueryData(
+      buildConnectionsQueryOptions().queryKey,
+    );
+    expect(cached).toEqual(FAILING_KEY);
+    expect(countConnectionReads()).toBe(1);
+  });
+
+  it("reads no Connections in the Home loader for another viewer", async () => {
+    const queryClient = seedHome({ operator: false, connectionsCached: false });
+
+    await runHomeLoader(queryClient);
+
+    expect(countConnectionReads()).toBe(0);
   });
 
   it("sits under the Header and the failing-key band on the Brief page", () => {

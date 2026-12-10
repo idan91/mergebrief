@@ -6,6 +6,9 @@ import type { ModelProvider } from "./types";
 /** How often the Connections read asks again while a saved key waits for its check. */
 export const CONNECTIONS_POLL_MS = 3000;
 
+/** How long the failing-key band's Connections read stays fresh before a focus or a navigation reads it again. */
+export const CONNECTION_NOTICE_STALE_MS = 60_000;
+
 /** The model providers, in the Connections list's order. */
 export const MODEL_PROVIDERS: readonly ModelProvider[] = [
   {

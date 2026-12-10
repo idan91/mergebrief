@@ -42,3 +42,18 @@ export function isViewerSignedOutSince(
   const signedOut = viewer?.data?.kind === ViewerStates.SIGNED_OUT;
   return signedOut && viewer.dataUpdatedAt > since;
 }
+
+/**
+ * Whether the viewer is an Operator, read through the cache for a loader. A
+ * read that fails answers no: the page's own reads decide the load.
+ */
+export function ensureViewerOperator(
+  queryClient: QueryClient,
+): Promise<boolean> {
+  return queryClient
+    .ensureQueryData({ ...buildViewerQueryOptions(), retry: false })
+    .then(
+      (viewer) => viewer.kind === ViewerStates.SIGNED_IN && viewer.operator,
+      () => false,
+    );
+}
