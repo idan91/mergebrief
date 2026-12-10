@@ -1678,7 +1678,7 @@
     },
     "readOnly": "To change a key, edit <0/> on the host, then restart the API and the worker.",
     "livesIn": {
-      "file": "Set in <0/> on the host",
+      "file": "Config file",
       "default": "Default"
     },
     "value": {

@@ -9,17 +9,7 @@
   }
 
   .tabList {
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scroll-padding-inline: functions.to-rem(10px);
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-
-    > [role="tab"] {
-      flex: none;
-      white-space: nowrap;
-      scroll-snap-align: start;
-    }
+    @include mixins.scrolling-tab-list;
   }
 
   .count {

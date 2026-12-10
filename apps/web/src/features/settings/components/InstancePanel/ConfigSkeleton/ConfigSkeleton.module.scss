@@ -1,19 +1,37 @@
 @use "mixins";
 
 @layer components {
-  .skeleton {
+  .group {
     display: grid;
-    gap: var(--space-4);
+  }
+
+  // The heading and row boxes track ConfigGroup's and ConfigRow's, so the
+  // rows land where their shapes sat.
+  .heading {
+    display: flex;
+    align-items: center;
+    block-size: calc(var(--font-size-4) * var(--line-height-compact));
+    margin-block-end: var(--space-2);
   }
 
   .row {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 2fr);
     gap: var(--space-4);
+    align-items: center;
+    min-block-size: calc(
+      var(--font-size-3) * var(--line-height-body) + 2 * var(--space-3) + 1px
+    );
+    border-block-end: 1px solid var(--color-line);
 
     @include mixins.for-phone {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-2);
+      padding-block: var(--space-3);
     }
+  }
+
+  [data-layer="shine"] .row {
+    border-block-end-color: transparent;
   }
 }

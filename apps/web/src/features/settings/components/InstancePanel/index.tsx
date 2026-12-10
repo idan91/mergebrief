@@ -20,6 +20,8 @@ export function InstancePanel({
   const { entries, failed, refused, retrying, retry } =
     useInstancePanelFacade(active);
   const shown = section ?? InstanceSectionIds.OVERVIEW;
+  const spendSectionId =
+    shown === InstanceSectionIds.OVERVIEW ? shown : undefined;
 
   if (refused) {
     return <ConfigRefused />;
@@ -33,7 +35,10 @@ export function InstancePanel({
 
   return (
     <Tabs value={shown} onValueChange={selectSection}>
-      <Tabs.List label={t("instance.sections.label")}>
+      <Tabs.List
+        className={styles["sections"]}
+        label={t("instance.sections.label")}
+      >
         {INSTANCE_SECTIONS.map((entry) => (
           <Tabs.Tab key={entry.id} value={entry.id}>
             {t(entry.labelKey)}
@@ -43,10 +48,8 @@ export function InstancePanel({
       {INSTANCE_SECTIONS.map((entry) => (
         <Tabs.Panel key={entry.id} value={entry.id}>
           <div className={styles["section"]}>
-            {entry.id === InstanceSectionIds.OVERVIEW ? (
-              <SpendSection
-                active={active && shown === InstanceSectionIds.OVERVIEW}
-              />
+            {entry.id === spendSectionId ? (
+              <SpendSection active={active} />
             ) : undefined}
             <SectionBody
               entries={entries}

@@ -303,6 +303,22 @@ $ink-settle-start: 0.35;
   }
 }
 
+// A horizontal tab list that scrolls inside itself where its tabs outgrow it,
+// so a narrow screen never scrolls the page sideways.
+@mixin scrolling-tab-list {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline: functions.to-rem(10px);
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+
+  > [role="tab"] {
+    flex: none;
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+}
+
 // A fenced code block: one panel, its code unstyled inside it. Inline code's
 // fill on the `code` would otherwise paint one strip per wrapped line.
 @mixin code-block {

@@ -2,7 +2,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { ConfigValueTypes, type InstanceConfigKey } from "types";
 
 import type { ConfigValue } from "../../../types";
-import { UNSET_LABELS } from "../consts";
+import { LINE_LIST_KEYS, UNSET_LABELS } from "../consts";
 import styles from "./ConfigValueText.module.scss";
 
 export interface ConfigValueTextProps {
@@ -11,7 +11,7 @@ export interface ConfigValueTextProps {
   value: ConfigValue | undefined;
 }
 
-/** A key's value as one line: a credential shows the variable that holds it, never a value. */
+/** A key's value as text: a credential shows the variable that holds it, never a value. */
 export function ConfigValueText({ configKey, value }: ConfigValueTextProps) {
   const { t } = useTranslation();
 
@@ -29,11 +29,24 @@ export function ConfigValueText({ configKey, value }: ConfigValueTextProps) {
         return <span className={styles["number"]}>{value.scalar}</span>;
       }
       return <code className={styles["code"]}>{value.scalar}</code>;
-    case ConfigValueTypes.LIST:
+    case ConfigValueTypes.LIST: {
       if (value.items.length === 0) {
         return <>{t("instance.value.none")}</>;
       }
-      return <code className={styles["code"]}>{value.items.join(", ")}</code>;
+      if (LINE_LIST_KEYS.has(configKey)) {
+        return (
+          <ul className={styles["lines"]}>
+            {value.items.map((item) => (
+              <li key={item}>
+                <code className={styles["code"]}>{item}</code>
+              </li>
+            ))}
+          </ul>
+        );
+      }
+      const joined = value.items.join(", ");
+      return <code className={styles["code"]}>{joined}</code>;
+    }
     case ConfigValueTypes.VARIABLE:
       return (
         <Trans

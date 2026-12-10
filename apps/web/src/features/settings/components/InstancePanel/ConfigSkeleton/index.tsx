@@ -10,15 +10,19 @@ export function ConfigSkeleton() {
   const { t } = useTranslation();
 
   return (
-    <Skeleton className={styles["skeleton"]} label={t("instance.loading")}>
-      <Skeleton.Rectangle height="1.25rem" width="10rem" />
-      {ROWS.map((row) => (
-        <div key={row} className={styles["row"]}>
-          <Skeleton.Rectangle width="60%" />
-          <Skeleton.Rectangle width="80%" />
-          <Skeleton.Rectangle width="50%" />
+    <Skeleton label={t("instance.loading")}>
+      <div className={styles["group"]}>
+        <div className={styles["heading"]}>
+          <Skeleton.Rectangle width="10rem" />
         </div>
-      ))}
+        {ROWS.map((row) => (
+          <div key={row} className={styles["row"]}>
+            <Skeleton.Rectangle width="60%" />
+            <Skeleton.Rectangle width="80%" />
+            <Skeleton.Rectangle width="50%" />
+          </div>
+        ))}
+      </div>
     </Skeleton>
   );
 }

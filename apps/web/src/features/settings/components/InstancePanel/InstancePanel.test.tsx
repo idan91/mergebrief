@@ -54,6 +54,14 @@ const CONFIG = {
     },
     { key: "openai-key", livesIn: "file", value: { type: "withheld" } },
     { key: "audit-retention", livesIn: "default" },
+    {
+      key: "trigger-conditions",
+      livesIn: "file",
+      value: {
+        type: "list",
+        items: ["readyForReview: on", "any.labels: [needs-brief]"],
+      },
+    },
   ],
 };
 
@@ -137,9 +145,7 @@ describe("InstancePanel", () => {
     ).toBeTruthy();
     const cap = await findRow("Daily cap");
     expect(cap.textContent).toContain("50");
-    expect(cap.textContent).toContain(
-      "Set in mergebrief.config.yaml on the host",
-    );
+    expect(cap.textContent).toContain("Config file");
     const check = await findRow("Version check");
     expect(check.textContent).toContain("On");
     expect(check.textContent).toContain("Default");
@@ -176,6 +182,33 @@ describe("InstancePanel", () => {
 
     expect((await findRow("Model")).textContent).toContain("Built-in default");
     expect(screen.queryByText("Command", { selector: "dt" })).toBeNull();
+  });
+
+  it("lists the trigger conditions one to a line and other lists on one", async () => {
+    answer(() => respond(CONFIG));
+    mountPanel({ section: InstanceSectionIds.GENERATION });
+
+    const conditions = await findRow("Conditions");
+    const lines = within(conditions).getAllByRole("listitem");
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "readyForReview: on",
+      "any.labels: [needs-brief]",
+    ]);
+    const operators = await findRow("Operators");
+    expect(within(operators).queryAllByRole("listitem")).toEqual([]);
+    expect(operators.textContent).toContain("101, 202");
+  });
+
+  it("leaves the daily runs unread and nothing busy on another sub-tab", async () => {
+    answer(() => respond(CONFIG));
+    const { container } = mountPanel({ section: InstanceSectionIds.ACCESS });
+
+    await findRow("Operators");
+    const requested = fetchMock.mock.calls.map(([input]) =>
+      input instanceof Request ? input.url : input.toString(),
+    );
+    expect(requested.filter((url) => url.includes("/api/spend"))).toEqual([]);
+    expect(container.querySelector("[aria-busy='true']")).toBeNull();
   });
 
   it("shows the rows' shapes while the config is read", () => {

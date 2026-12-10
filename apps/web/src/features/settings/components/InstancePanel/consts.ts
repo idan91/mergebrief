@@ -196,6 +196,12 @@ export const KEY_LABELS: Readonly<Record<InstanceConfigKey, TranslationKey>> = {
   [InstanceConfigKeys.AUDIT_PRIVATE_WRITES]: "instance.key.auditPrivateWrites",
 };
 
+/** The list keys whose every item is a whole entry, shown one to a line. */
+export const LINE_LIST_KEYS: ReadonlySet<InstanceConfigKey> = new Set([
+  InstanceConfigKeys.TRIGGER_CONDITIONS,
+  InstanceConfigKeys.TRACKERS,
+]);
+
 /** What a key with no value means, where it means more than "not set". */
 export const UNSET_LABELS: Readonly<
   Partial<Record<InstanceConfigKey, TranslationKey>>

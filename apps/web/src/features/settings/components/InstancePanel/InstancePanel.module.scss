@@ -1,4 +1,10 @@
+@use "mixins";
+
 @layer components {
+  .sections {
+    @include mixins.scrolling-tab-list;
+  }
+
   .section {
     display: grid;
     gap: var(--space-8);
