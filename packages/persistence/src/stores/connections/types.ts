@@ -39,11 +39,20 @@ export interface PendingConnectionInput {
   readonly type: ConnectionType;
   readonly host: string;
   readonly secret: string;
-  /** Absent for a secret the instance seals itself. */
   readonly setBy: ReviewerId | undefined;
   readonly keyProvider: KeyProvider;
-  /** Names the key the secret is sealed under. */
   readonly keyRef: string;
+}
+
+export interface PendingSave {
+  readonly connection: ConnectionSummary;
+  /** Whether the type held a secret in use at the save: the new one takes its place once its check passes. */
+  readonly replacesLive: boolean;
+}
+
+export interface ConnectionRemoval {
+  readonly retiredLive: boolean;
+  readonly deletedUnused: number;
 }
 
 /** A secret the instance read itself, such as a key its environment held before Connections. */
@@ -73,13 +82,31 @@ export interface ConnectionStore {
   list(): Promise<ConnectionSummary[]>;
   /** Every row that holds a secret, for the process that opens them. */
   listSealed(): Promise<SealedConnection[]>;
+  /** One row that holds a secret, for its check; `undefined` when the row is gone or holds none. */
+  findSealed(id: ConnectionId): Promise<SealedConnection | undefined>;
   /**
-   * Seal the secret into a new `pending` row, replacing the type's older
-   * pending and rejected rows. A key failure stores nothing.
+   * Seal the secret into a new `pending` row in place of the type's older
+   * pending and rejected ones, and queue its check in the same transaction.
    */
   savePending(
     input: PendingConnectionInput,
-  ): Promise<Result<ConnectionSummary, CryptoError>>;
+  ): Promise<Result<PendingSave, CryptoError>>;
+  /**
+   * A check passed: a `pending` row becomes `active` and the live row it
+   * replaces `retired`, in one transaction; a live row is `active` again.
+   * False for a row that is gone, `retired` or `rejected`.
+   */
+  activate(id: ConnectionId): Promise<boolean>;
+  /**
+   * A check failed for good: a `pending` row becomes `rejected` and loses its
+   * secret, a live row becomes `failing` and keeps it. The caller redacts the
+   * error first. Answers the new state, or `undefined` for a row left alone.
+   */
+  reject(id: ConnectionId, error: string): Promise<ConnectionState | undefined>;
+  /** Retire the type's live row, kept sealed for the output secret guard, and delete its pending and rejected rows. */
+  remove(type: ConnectionType): Promise<ConnectionRemoval>;
+  /** Delete every `retired` row retired more than `RETIRED_CONNECTION_RETENTION_MS` before `now`; answers how many. */
+  purgeRetired(now: Date): Promise<number>;
   /**
    * Seal a secret the instance read itself into the type's live `active` row,
    * saved by nobody. Stores nothing and answers `undefined` when the type

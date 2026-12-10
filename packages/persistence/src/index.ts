@@ -206,13 +206,19 @@ export {
   ENV_KEYS_READ_SETTING_KEY,
 } from "./stores/connections/consts";
 export { openConnectionSecret } from "./stores/connections/seal";
+export {
+  ConnectionWriteError,
+  parseSettingsKeyRef,
+} from "./stores/connections/utils";
 export type {
   ConnectionRef,
+  ConnectionRemoval,
   ConnectionSealBinding,
   ConnectionStore,
   ConnectionSummary,
   FirstActiveConnectionInput,
   PendingConnectionInput,
+  PendingSave,
   ResealInput,
   ResealOutcome,
   SealedConnection,

@@ -3,22 +3,31 @@
 // the sealed read hands back what opening needs.
 import { randomBytes, randomUUID } from "node:crypto";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import {
   createEnvKeyProvider,
   CryptoErrorCodes,
   type KeyProvider,
 } from "../src/auth/crypto";
 import { createConnectionStore } from "../src/stores/connections";
-import { CONNECTION_CHECK_ERROR_MAX_LENGTH } from "../src/stores/connections/consts";
+import {
+  CONNECTION_CHECK_ERROR_MAX_LENGTH,
+  RETIRED_CONNECTION_RETENTION_MS,
+} from "../src/stores/connections/consts";
 import { openConnectionSecret } from "../src/stores/connections/seal";
 import type {
   ConnectionSummary,
   PendingConnectionInput,
   SealedConnection,
 } from "../src/stores/connections/types";
-import { seedConnection, type SeedConnectionInput } from "../src/testing";
-import { isReviewerId } from "../src/types";
+import { ConnectionWriteError } from "../src/stores/connections/utils";
+import { CONNECTION_CHECK_MAX_ATTEMPTS } from "../src/stores/queue";
+import {
+  createPgliteHarness,
+  seedConnection,
+  type SeedConnectionInput,
+} from "../src/testing";
+import { isConnectionId, isReviewerId } from "../src/types";
 import {
   TEST_KEY_PROVIDER,
   TEST_KEY_REF,
@@ -58,7 +67,20 @@ async function savePending(
   if (!saved.ok) {
     throw new Error(`setup: save failed (${saved.error.code})`);
   }
-  return saved.value;
+  return saved.value.connection;
+}
+
+/** The check jobs queued so far, as the worker would read them. */
+function readCheckJobs(): Promise<Record<string, unknown>[]> {
+  return shared.harness.raw(
+    `select task_identifier, payload, key, max_attempts
+       from graphile_worker.jobs order by id`,
+  );
+}
+
+async function findRow(id: string): Promise<ConnectionSummary | undefined> {
+  const rows = await createConnectionStore(shared.handle).list();
+  return rows.find((row) => row.id === id);
 }
 
 function seed(
@@ -618,5 +640,376 @@ describe("re-sealing under the current key ref", () => {
     expect(await createConnectionStore(shared.handle).listSealed()).toEqual(
       before,
     );
+  });
+});
+
+describe("queueing a saved secret's check", () => {
+  it("queues one check job that names the row and nothing else", async () => {
+    const saved = await savePending();
+
+    expect(await readCheckJobs()).toEqual([
+      {
+        task_identifier: "check-connection",
+        payload: { connection_id: saved.id },
+        key: `check-connection:${saved.id}`,
+        max_attempts: CONNECTION_CHECK_MAX_ATTEMPTS,
+      },
+    ]);
+  });
+
+  it("queues nothing when the secret does not seal", async () => {
+    const store = createConnectionStore(shared.handle);
+
+    await store.savePending(makePending({ keyRef: "SETTINGS_KEY_V9" }));
+
+    expect(await readCheckJobs()).toEqual([]);
+  });
+
+  /** Its own database: the shared one resets rows, not a dropped function. */
+  async function openStoreWithoutQueue() {
+    const harness = await createPgliteHarness();
+    onTestFinished(() => harness.close());
+    await harness.raw(
+      "drop function graphile_worker.add_job(text, json, text, timestamptz, int, text)",
+    );
+    return createConnectionStore(harness.handle);
+  }
+
+  it("stores no row when the check cannot be queued", async () => {
+    const store = await openStoreWithoutQueue();
+
+    await expect(store.savePending(makePending())).rejects.toBeInstanceOf(
+      ConnectionWriteError,
+    );
+
+    expect(await store.list()).toEqual([]);
+  });
+
+  it("names nothing a refused write bound in its error", async () => {
+    const store = await openStoreWithoutQueue();
+
+    const failure: unknown = await store
+      .savePending(makePending())
+      .catch((error: unknown) => error);
+
+    const shown = `${String(failure)} ${JSON.stringify(failure)}`;
+    expect(failure).toMatchObject({ sqlState: "42883" });
+    expect(shown).not.toContain("v1.");
+    expect(shown).not.toContain(TEST_KEY_REF);
+    expect((failure as Error).cause).toBeUndefined();
+  });
+
+  it("says whether the type holds a secret in use", async () => {
+    const store = createConnectionStore(shared.handle);
+    const first = await store.savePending(makePending());
+    await seed({ state: ConnectionStates.FAILING });
+
+    const second = await store.savePending(makePending());
+
+    expect(first).toMatchObject({ ok: true, value: { replacesLive: false } });
+    expect(second).toMatchObject({ ok: true, value: { replacesLive: true } });
+  });
+});
+
+describe("reading one sealed row", () => {
+  it("hands back the row its id names, ready to open", async () => {
+    const saved = await savePending();
+    await seed({ type: ConnectionTypes.OPENAI });
+
+    const sealed = await createConnectionStore(shared.handle).findSealed(
+      saved.id,
+    );
+
+    expect(sealed).toMatchObject({
+      id: saved.id,
+      state: ConnectionStates.PENDING,
+    });
+    expect(await openSealed(sealed)).toEqual({ ok: true, value: SECRET });
+  });
+
+  it("answers nothing for a rejected row or an unknown id", async () => {
+    const rejected = await seed({ state: ConnectionStates.REJECTED });
+    const unknown = brandWith(isConnectionId, randomUUID());
+    const store = createConnectionStore(shared.handle);
+
+    expect(await store.findSealed(rejected.id)).toBeUndefined();
+    expect(await store.findSealed(unknown)).toBeUndefined();
+  });
+});
+
+describe("activating a checked Connection", () => {
+  it("makes a pending row the type's active row", async () => {
+    const pending = await savePending();
+
+    const activated = await createConnectionStore(shared.handle).activate(
+      pending.id,
+    );
+
+    const row = await findRow(pending.id);
+    expect(activated).toBe(true);
+    expect(row).toMatchObject({
+      state: ConnectionStates.ACTIVE,
+      lastCheckError: undefined,
+    });
+    expect(row?.lastCheckAt).toBeInstanceOf(Date);
+  });
+
+  it.each([ConnectionStates.ACTIVE, ConnectionStates.FAILING])(
+    "retires the %s row a pending one replaces, secret kept",
+    async (state) => {
+      const older = await seed({ state, setAt: EARLIER });
+      const pending = await savePending({ secret: OTHER_SECRET });
+      const store = createConnectionStore(shared.handle);
+
+      await store.activate(pending.id);
+
+      const retired = await findRow(older.id);
+      expect(await listStates()).toEqual([
+        "anthropic:retired",
+        "anthropic:active",
+      ]);
+      expect(retired?.retiredAt).toBeInstanceOf(Date);
+      expect(await openSealed(await store.findSealed(older.id))).toEqual({
+        ok: true,
+        value: SECRET,
+      });
+    },
+  );
+
+  it("leaves another type's live row alone", async () => {
+    await seed({ type: ConnectionTypes.OPENAI });
+    const pending = await savePending();
+
+    await createConnectionStore(shared.handle).activate(pending.id);
+
+    expect(await listStates()).toEqual(["anthropic:active", "openai:active"]);
+  });
+
+  it("makes a failing row active again and clears its error", async () => {
+    const failing = await seed({
+      state: ConnectionStates.FAILING,
+      lastCheckError: "401 invalid x-api-key",
+    });
+
+    const activated = await createConnectionStore(shared.handle).activate(
+      failing.id,
+    );
+
+    expect(activated).toBe(true);
+    expect(await findRow(failing.id)).toMatchObject({
+      state: ConnectionStates.ACTIVE,
+      lastCheckError: undefined,
+    });
+  });
+
+  it.each([ConnectionStates.RETIRED, ConnectionStates.REJECTED])(
+    "refuses a %s row and moves nothing",
+    async (state) => {
+      const live = await seed({ setAt: EARLIER });
+      const row = await seed({ state, setAt: LATER });
+
+      const activated = await createConnectionStore(shared.handle).activate(
+        row.id,
+      );
+
+      expect(activated).toBe(false);
+      expect((await findRow(row.id))?.state).toBe(state);
+      expect((await findRow(live.id))?.state).toBe(ConnectionStates.ACTIVE);
+    },
+  );
+
+  it("refuses a row that is gone", async () => {
+    const live = await seed();
+    const gone = brandWith(isConnectionId, randomUUID());
+
+    const activated = await createConnectionStore(shared.handle).activate(gone);
+
+    expect(activated).toBe(false);
+    expect((await findRow(live.id))?.state).toBe(ConnectionStates.ACTIVE);
+  });
+});
+
+describe("rejecting a checked Connection", () => {
+  it("deletes a pending row's secret and keeps the error", async () => {
+    const pending = await savePending();
+    const store = createConnectionStore(shared.handle);
+
+    const state = await store.reject(pending.id, "401 invalid x-api-key");
+
+    const raw = await shared.harness.raw(
+      "select sealed_secret from connection",
+    );
+    const row = await findRow(pending.id);
+    expect(state).toBe(ConnectionStates.REJECTED);
+    expect(raw).toEqual([{ sealed_secret: null }]);
+    expect(row).toMatchObject({
+      state: ConnectionStates.REJECTED,
+      lastCheckError: "401 invalid x-api-key",
+    });
+    expect(row?.lastCheckAt).toBeInstanceOf(Date);
+  });
+
+  it("leaves the key in use working when its replacement fails", async () => {
+    const live = await seed({ setAt: EARLIER });
+    const pending = await savePending({ secret: OTHER_SECRET });
+    const store = createConnectionStore(shared.handle);
+
+    await store.reject(pending.id, "401");
+
+    expect(await listStates()).toEqual([
+      "anthropic:active",
+      "anthropic:rejected",
+    ]);
+    expect(await openSealed(await store.findSealed(live.id))).toEqual({
+      ok: true,
+      value: SECRET,
+    });
+  });
+
+  it.each([ConnectionStates.ACTIVE, ConnectionStates.FAILING])(
+    "marks a %s row failing and keeps its secret",
+    async (seeded) => {
+      const live = await seed({ state: seeded });
+      const store = createConnectionStore(shared.handle);
+
+      const state = await store.reject(live.id, "401 key revoked");
+
+      expect(state).toBe(ConnectionStates.FAILING);
+      expect(await findRow(live.id)).toMatchObject({
+        state: ConnectionStates.FAILING,
+        lastCheckError: "401 key revoked",
+      });
+      expect(await openSealed(await store.findSealed(live.id))).toEqual({
+        ok: true,
+        value: SECRET,
+      });
+    },
+  );
+
+  it.each([ConnectionStates.RETIRED, ConnectionStates.REJECTED])(
+    "leaves a %s row as it is",
+    async (seeded) => {
+      const row = await seed({ state: seeded, lastCheckError: "first" });
+
+      const state = await createConnectionStore(shared.handle).reject(
+        row.id,
+        "second",
+      );
+
+      expect(state).toBeUndefined();
+      expect(await findRow(row.id)).toMatchObject({
+        state: seeded,
+        lastCheckError: "first",
+      });
+    },
+  );
+
+  it("keeps no more of the error than the cap", async () => {
+    const pending = await savePending();
+
+    await createConnectionStore(shared.handle).reject(
+      pending.id,
+      "x".repeat(CONNECTION_CHECK_ERROR_MAX_LENGTH + 50),
+    );
+
+    expect((await findRow(pending.id))?.lastCheckError).toHaveLength(
+      CONNECTION_CHECK_ERROR_MAX_LENGTH,
+    );
+  });
+});
+
+describe("removing a type's Connection", () => {
+  it("retires the live row and deletes pending and rejected", async () => {
+    const live = await seed({ setAt: EARLIER });
+    await savePending({ secret: OTHER_SECRET });
+    await seed({ state: ConnectionStates.REJECTED });
+    const store = createConnectionStore(shared.handle);
+
+    const removal = await store.remove(ConnectionTypes.ANTHROPIC);
+
+    const retired = await findRow(live.id);
+    expect(removal).toEqual({ retiredLive: true, deletedUnused: 2 });
+    expect(await listStates()).toEqual(["anthropic:retired"]);
+    expect(retired?.retiredAt).toBeInstanceOf(Date);
+    expect(await openSealed(await store.findSealed(live.id))).toEqual({
+      ok: true,
+      value: SECRET,
+    });
+  });
+
+  it("removes only the type it names", async () => {
+    await seed({ type: ConnectionTypes.OPENAI });
+    await seed();
+
+    await createConnectionStore(shared.handle).remove(
+      ConnectionTypes.ANTHROPIC,
+    );
+
+    expect(await listStates()).toEqual(["anthropic:retired", "openai:active"]);
+  });
+
+  it("finds nothing to remove where only retired rows are left", async () => {
+    await seed({ state: ConnectionStates.RETIRED });
+
+    const removal = await createConnectionStore(shared.handle).remove(
+      ConnectionTypes.ANTHROPIC,
+    );
+
+    expect(removal).toEqual({ retiredLive: false, deletedUnused: 0 });
+    expect(await listStates()).toEqual(["anthropic:retired"]);
+  });
+
+  it("leaves a removed pending row's check nothing to activate", async () => {
+    const pending = await savePending();
+    const store = createConnectionStore(shared.handle);
+    await store.remove(ConnectionTypes.ANTHROPIC);
+
+    const activated = await store.activate(pending.id);
+
+    expect(activated).toBe(false);
+    expect(await store.list()).toEqual([]);
+  });
+});
+
+describe("purging retired Connections", () => {
+  const NOW = new Date("2026-12-10T12:00:00.000Z");
+  const JUST_INSIDE = new Date(
+    NOW.getTime() - RETIRED_CONNECTION_RETENTION_MS + 1000,
+  );
+  const JUST_PAST = new Date(
+    NOW.getTime() - RETIRED_CONNECTION_RETENTION_MS - 1000,
+  );
+
+  it("deletes only retired rows past the retention", async () => {
+    const kept = await seed({
+      state: ConnectionStates.RETIRED,
+      retiredAt: JUST_INSIDE,
+    });
+    await seed({ state: ConnectionStates.RETIRED, retiredAt: JUST_PAST });
+
+    const purged = await createConnectionStore(shared.handle).purgeRetired(NOW);
+
+    const rows = await createConnectionStore(shared.handle).list();
+    expect(purged).toBe(1);
+    expect(rows.map((row) => row.id)).toEqual([kept.id]);
+  });
+
+  it("keeps every row that is not retired, however old", async () => {
+    await seed({ state: ConnectionStates.ACTIVE, setAt: JUST_PAST });
+    await seed({
+      type: ConnectionTypes.OPENAI,
+      state: ConnectionStates.REJECTED,
+      setAt: JUST_PAST,
+    });
+    await savePending({ type: ConnectionTypes.OPENROUTER });
+
+    const purged = await createConnectionStore(shared.handle).purgeRetired(NOW);
+
+    expect(purged).toBe(0);
+    expect(await listStates()).toHaveLength(3);
+  });
+
+  it("keeps a secret for 24 hours after it is retired", () => {
+    expect(RETIRED_CONNECTION_RETENTION_MS).toBe(24 * 60 * 60 * 1000);
   });
 });

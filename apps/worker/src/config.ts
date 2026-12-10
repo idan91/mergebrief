@@ -11,11 +11,10 @@ import {
   type MovedConfigKey,
 } from "generators/instance-config";
 import {
-  DEFAULT_SETTINGS_KEY_REF,
   isHttpUrl,
-  KEY_REF_PATTERN,
   loadConfig as loadPersistenceConfig,
   parseServerVersion,
+  parseSettingsKeyRef,
   type FileSettingValues,
   type ResolveDsnOptions,
 } from "persistence";
@@ -109,24 +108,6 @@ interface WorkerKnobs {
   readonly publicBaseUrl: string;
   readonly serverVersion: string;
   readonly settingsKeyRef: string;
-}
-
-/**
- * Read the key ref. Unset and empty both mean the default. A ref names a
- * variable, so a value shaped like key material is refused before it could
- * be logged as a name.
- */
-function parseSettingsKeyRef(raw: string | undefined): Result<string, string> {
-  if (raw === undefined || raw === "") {
-    return { ok: true, value: DEFAULT_SETTINGS_KEY_REF };
-  }
-  if (!KEY_REF_PATTERN.test(raw)) {
-    return {
-      ok: false,
-      error: "must name an env var, such as SETTINGS_KEY_V2",
-    };
-  }
-  return { ok: true, value: raw };
 }
 
 /**

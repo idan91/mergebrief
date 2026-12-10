@@ -5,7 +5,7 @@
 // migrations turns the stub off. `raw` is an unscoped SQL surface for TEST
 // ASSERTIONS only, and production never sees this module.
 import type { PGlite } from "@electric-sql/pglite";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import type { AnchorStatus } from "types/comments";
 import { type AppDatabase, fromDrizzle, internal } from "../db/handle";
@@ -94,6 +94,14 @@ returns graphile_worker.jobs language sql as $$
   returning *;
 $$;
 `;
+
+/**
+ * Install the `graphile_worker` stub in a real Postgres database a suite
+ * owns, so a store write that queues a job runs there without graphile.
+ */
+export async function installGraphileStub(handle: AppDatabase): Promise<void> {
+  await internal(handle).execute(sql.raw(GRAPHILE_WORKER_STUB_SQL));
+}
 
 export interface PgliteHarness {
   /** Opaque handle: feed it to the tenant, ingest and purge factories. */
