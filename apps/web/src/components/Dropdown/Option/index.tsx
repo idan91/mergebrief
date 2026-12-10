@@ -11,6 +11,8 @@ export interface DropdownOptionProps extends ComponentPropsWithRef<"button"> {
   glyph?: ReactNode;
   /** The arrows are on this row while focus stays in a search field. */
   active?: boolean | undefined;
+  /** The label keeps to one line, cut short where its room ends. */
+  singleLine?: boolean | undefined;
 }
 
 /**
@@ -21,6 +23,7 @@ export function DropdownOption({
   selected,
   glyph,
   active,
+  singleLine,
   className,
   children,
   ...rest
@@ -31,6 +34,7 @@ export function DropdownOption({
       aria-selected={selected}
       className={clsx(styles["option"], className)}
       data-active={active ? "" : undefined}
+      data-single-line={singleLine ? "" : undefined}
       role="option"
       type="button"
     >
