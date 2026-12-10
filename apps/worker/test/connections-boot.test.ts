@@ -494,4 +494,25 @@ describe("the first boot with tracker tokens in the environment", () => {
     expect(variables).toEqual(["NOTION_TOKEN", "JIRA_EMAIL", "JIRA_API_TOKEN"]);
     expect(JSON.stringify(log.readLines())).not.toContain(JIRA_EMAIL);
   });
+
+  it("names the Jira variable that was missing and claims no Connection", async () => {
+    const halfSet = { ...TRACKER_ENV, JIRA_EMAIL: "" };
+    await bootTrackers(halfSet);
+
+    const { log } = await bootTrackers(halfSet);
+
+    const jira = readLeftoverLines(log).filter(
+      (line) => line["connectionType"] === ConnectionTypes.JIRA,
+    );
+    expect(jira).toEqual([
+      expect.objectContaining({
+        variable: "JIRA_API_TOKEN",
+        missingVariables: ["JIRA_EMAIL"],
+      }),
+    ]);
+    const message = String(jira[0]?.["msg"]);
+    expect(message).toContain("JIRA_EMAIL was not set");
+    expect(message).not.toContain("Connection holds");
+    expect(JSON.stringify(log.readLines())).not.toContain(JIRA_TOKEN);
+  });
 });
