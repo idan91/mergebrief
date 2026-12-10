@@ -197,6 +197,7 @@ export type {
 export {
   SETTINGS_PASSPHRASE_HEADER,
   SETTINGS_PASSPHRASE_HEADER_MAX_LENGTH,
+  SETTINGS_PASSPHRASE_MAX_LENGTH,
   decodeSettingsPassphrase,
   encodeSettingsPassphrase,
 } from "./settings-passphrase";

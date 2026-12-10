@@ -8,6 +8,17 @@ export const SETTINGS_PASSPHRASE_HEADER = "mergebrief-settings-passphrase";
 /** The longest header value the API reads; a longer one carries no passphrase. */
 export const SETTINGS_PASSPHRASE_HEADER_MAX_LENGTH = 1024;
 
+/** Header characters one UTF-16 unit can cost: up to 3 UTF-8 bytes, which base64 spends 4 characters on. */
+const HEADER_CHARACTERS_PER_UNIT = 4;
+
+/**
+ * The longest passphrase a save can carry, in UTF-16 units, as `length` and
+ * an input's `maxLength` count them. Any text this long fits the header
+ * bound. Boot refuses a longer one, which no save could ever offer.
+ */
+export const SETTINGS_PASSPHRASE_MAX_LENGTH =
+  SETTINGS_PASSPHRASE_HEADER_MAX_LENGTH / HEADER_CHARACTERS_PER_UNIT;
+
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 const BASE64_QUANTUM = 4;
 /** A base64 length that leaves one character over is no whole byte. */

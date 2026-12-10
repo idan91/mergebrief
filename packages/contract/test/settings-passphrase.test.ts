@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   SETTINGS_PASSPHRASE_HEADER,
   SETTINGS_PASSPHRASE_HEADER_MAX_LENGTH,
+  SETTINGS_PASSPHRASE_MAX_LENGTH,
   decodeSettingsPassphrase,
   encodeSettingsPassphrase,
 } from "../src/index";
@@ -49,5 +50,27 @@ describe("the settings passphrase header", () => {
 
     expect(atBound).toHaveLength(SETTINGS_PASSPHRASE_HEADER_MAX_LENGTH);
     expect(decodeSettingsPassphrase(atBound)).toBe(passphrase);
+  });
+});
+
+describe("the longest settings passphrase", () => {
+  it("is 256 UTF-16 units", () => {
+    expect(SETTINGS_PASSPHRASE_MAX_LENGTH).toBe(256);
+  });
+
+  it.each([
+    ["three-byte units", "€"],
+    ["surrogate pairs", "🔑"],
+    ["one-byte units", "a"],
+  ])("fits the header bound in %s", (_kind, unit) => {
+    const longest = unit.repeat(SETTINGS_PASSPHRASE_MAX_LENGTH / unit.length);
+
+    const encoded = encodeSettingsPassphrase(longest);
+
+    expect(longest).toHaveLength(SETTINGS_PASSPHRASE_MAX_LENGTH);
+    expect(encoded.length).toBeLessThanOrEqual(
+      SETTINGS_PASSPHRASE_HEADER_MAX_LENGTH,
+    );
+    expect(decodeSettingsPassphrase(encoded)).toBe(longest);
   });
 });

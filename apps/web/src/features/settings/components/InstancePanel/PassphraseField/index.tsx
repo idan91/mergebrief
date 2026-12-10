@@ -1,8 +1,8 @@
+import { SETTINGS_PASSPHRASE_MAX_LENGTH } from "contract";
 import type { TranslationKey } from "i18n";
 import { useId, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PASSPHRASE_MAX_LENGTH } from "./consts";
 import styles from "./PassphraseField.module.scss";
 
 export interface PassphraseFieldProps {
@@ -44,7 +44,7 @@ export function PassphraseField({
         autoComplete="off"
         className={styles["input"]}
         id={inputId}
-        maxLength={PASSPHRASE_MAX_LENGTH}
+        maxLength={SETTINGS_PASSPHRASE_MAX_LENGTH}
         readOnly={readOnly}
         ref={ref}
         type="password"
