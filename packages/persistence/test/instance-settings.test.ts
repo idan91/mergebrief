@@ -25,6 +25,7 @@ const OPERATOR = brandWith(isReviewerId, 777001n);
 const DAILY_CAP = "daily-cap";
 const DRAFT_DEBOUNCE = "draft-debounce";
 const ALLOWED_USERS = "allowed-users";
+const ALLOWED_ACCOUNTS = "allowed-accounts";
 
 function setValue(key: string, value: number): SettingChange {
   return { kind: SettingChangeKinds.SET_VALUE, key, value };
@@ -56,13 +57,12 @@ function makeReading(revision: bigint): InstanceSettingsReading {
 /** The same store, counting the full reads made through it. */
 function stubCountedStore(store: InstanceSettingsStore) {
   const counter = { fullReads: 0 };
-  const counted: InstanceSettingsStore = {
+  const counted = {
     readRevision: () => store.readRevision(),
     read: () => {
       counter.fullReads += 1;
       return store.read();
     },
-    save: (save) => store.save(save),
   };
   return { counted, counter };
 }
@@ -284,6 +284,69 @@ describe("instance settings store, lists", () => {
   });
 });
 
+describe("instance settings store, first-boot copy", () => {
+  it("copies a list onto an instance that never held its key", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+
+    const copied = await store.seedLists([
+      {
+        listKey: ALLOWED_USERS,
+        entries: [
+          { entryKey: "4100", value: { githubId: 4100 } },
+          { entryKey: "4200", value: { githubId: 4200 } },
+        ],
+      },
+    ]);
+
+    expect(copied).toEqual([ALLOWED_USERS]);
+    const reading = await store.read();
+    expect(reading.revision).toBe(1n);
+    expect(
+      reading.entries.get(ALLOWED_USERS)?.map((entry) => entry.entryKey),
+    ).toEqual(["4100", "4200"]);
+  });
+
+  it("copies several lists at one revision", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+
+    const copied = await store.seedLists([
+      { listKey: ALLOWED_USERS, entries: [] },
+      {
+        listKey: ALLOWED_ACCOUNTS,
+        entries: [{ entryKey: "9919", value: { githubId: 9919 } }],
+      },
+    ]);
+
+    expect(copied).toEqual([ALLOWED_USERS, ALLOWED_ACCOUNTS]);
+    const reading = await store.read();
+    expect(reading.revision).toBe(1n);
+    expect(reading.entries.get(ALLOWED_USERS)).toEqual([]);
+    expect(reading.entries.get(ALLOWED_ACCOUNTS)).toHaveLength(1);
+  });
+
+  it("leaves a list an Operator emptied, and the revision", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    const added = await saveFresh(store, addUser(4100));
+    await saveFresh(store, {
+      kind: SettingChangeKinds.REMOVE_ENTRY,
+      listKey: ALLOWED_USERS,
+      entryId: added.entryId ?? 0n,
+    });
+
+    const copied = await store.seedLists([
+      {
+        listKey: ALLOWED_USERS,
+        entries: [{ entryKey: "4100", value: { githubId: 4100 } }],
+      },
+    ]);
+
+    expect(copied).toEqual([]);
+    const reading = await store.read();
+    expect(reading.revision).toBe(2n);
+    expect(reading.entries.get(ALLOWED_USERS)).toEqual([]);
+  });
+});
+
 describe("instance settings store, a key holds one kind", () => {
   it("refuses a value for a key that holds a list and keeps its entries", async () => {
     const store = createInstanceSettingsStore(shared.handle);
@@ -383,9 +446,6 @@ describe("instance settings reader", () => {
     const reader = createInstanceSettingsReader({
       readRevision: async () => revisions.shift() ?? 2n,
       read: async () => fullReads.shift() ?? makeReading(2n),
-      save: async () => {
-        throw new Error("the reader never saves");
-      },
     });
 
     const early = reader.read();

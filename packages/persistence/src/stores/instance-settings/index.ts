@@ -16,6 +16,7 @@ import {
   type InstanceSettingsReader,
   type InstanceSettingsReading,
   type InstanceSettingsStore,
+  type ListSeed,
   type RemoveEntryChange,
   type SetValueChange,
   type SettingChange,
@@ -215,6 +216,26 @@ async function applyChange(
   return { ok: true, value: { revision: step.revision, entryId } };
 }
 
+/** Writes one list and its entries; answers whether its key was free. */
+async function seedList(step: SaveStep, seed: ListSeed): Promise<boolean> {
+  const row = await findSettingRow(step.tx, seed.listKey);
+  if (row !== undefined) {
+    return false;
+  }
+  await touchList(step, seed.listKey);
+  if (seed.entries.length > 0) {
+    await step.tx.insert(instanceSettingEntry).values(
+      seed.entries.map((entry) => ({
+        listKey: seed.listKey,
+        entryKey: entry.entryKey,
+        value: JSON.stringify(entry.value),
+        createdBy: null,
+      })),
+    );
+  }
+  return true;
+}
+
 function groupEntries(
   lists: readonly string[],
   rows: readonly (StoredSettingEntry & { readonly listKey: string })[],
@@ -293,6 +314,28 @@ export function createInstanceSettingsStore(
         return applyChange(step, change);
       });
     },
+
+    async seedLists(seeds) {
+      return db.transaction(async (tx) => {
+        const current = await lockRevision(tx);
+        const step: SaveStep = {
+          tx,
+          revision: current + 1n,
+          savedBy: undefined,
+        };
+        const copied: string[] = [];
+        for (const seed of seeds) {
+          // One list after another: each reads the rows the last one wrote.
+          if (await seedList(step, seed)) {
+            copied.push(seed.listKey);
+          }
+        }
+        if (copied.length > 0) {
+          await moveRevision(step);
+        }
+        return copied;
+      });
+    },
   });
 }
 
@@ -302,7 +345,7 @@ export function createInstanceSettingsStore(
  * a reading older than the revision it saw.
  */
 export function createInstanceSettingsReader(
-  store: InstanceSettingsStore,
+  store: Pick<InstanceSettingsStore, "readRevision" | "read">,
 ): InstanceSettingsReader {
   let last: InstanceSettingsReading | undefined;
   let fullRead: Promise<InstanceSettingsReading> | undefined;

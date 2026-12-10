@@ -80,6 +80,17 @@ export interface SavedSetting {
 
 export type SettingSaveResult = Result<SavedSetting, SettingSaveFailure>;
 
+interface SeedEntry {
+  readonly entryKey: string;
+  readonly value: SettingValue;
+}
+
+/** One list as the instance copies it on first boot, from where its key lived before. */
+export interface ListSeed {
+  readonly listKey: string;
+  readonly entries: readonly SeedEntry[];
+}
+
 export interface InstanceSettingsStore {
   /** The current revision alone: the cheap check a process makes before using its last reading. */
   readRevision(): Promise<bigint>;
@@ -91,6 +102,12 @@ export interface InstanceSettingsStore {
    * after `readRevision`; a change to another setting is not a conflict.
    */
   save(save: SettingSave): Promise<SettingSaveResult>;
+  /**
+   * Write each list whose key has no row yet, all at one new revision, with
+   * nobody as the saver. A key that has a row is left as it is, an emptied
+   * list included, so a copy happens once. Answers the keys it wrote.
+   */
+  seedLists(seeds: readonly ListSeed[]): Promise<readonly string[]>;
 }
 
 export interface InstanceSettingsReader {
