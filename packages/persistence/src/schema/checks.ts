@@ -47,3 +47,23 @@ export function matchesPattern(column: AnyPgColumn, pattern: RegExp): SQL {
   const literal = quoteLiteral(pattern.source);
   return sql`${column} ~ ${sql.raw(literal)}`;
 }
+
+/** `column` is NULL on the rows whose `discriminator` holds `value`, and on no other. */
+export function isNullOnlyWhere(
+  column: AnyPgColumn,
+  discriminator: AnyPgColumn,
+  value: string,
+): SQL {
+  const literal = quoteLiteral(value);
+  return sql`(${discriminator} = ${sql.raw(literal)}) = (${column} is null)`;
+}
+
+/** `column` holds a value on the rows whose `discriminator` holds `value`, and on no other. */
+export function isSetOnlyWhere(
+  column: AnyPgColumn,
+  discriminator: AnyPgColumn,
+  value: string,
+): SQL {
+  const literal = quoteLiteral(value);
+  return sql`(${discriminator} = ${sql.raw(literal)}) = (${column} is not null)`;
+}

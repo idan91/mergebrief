@@ -17,6 +17,7 @@ export {
   isApiTokenRowId,
   isGrantRowId,
   isReviewSessionId,
+  isConnectionId,
   isDeliveryId,
   isDatabaseTimestamp,
   UncoveredWorks,
@@ -41,6 +42,7 @@ export type {
   ApiTokenRowId,
   GrantRowId,
   ReviewSessionId,
+  ConnectionId,
   DeliveryId,
   DatabaseTimestamp,
   WebhookSignatureDigest,
@@ -194,6 +196,18 @@ export {
   type StoredSettingEntry,
   type ValueSeed,
 } from "./stores/instance-settings/types";
+// Connections: the secrets the instance holds for outside services,
+// instance-wide and unscoped. `list` selects no sealed column; only a process
+// that opens secrets calls `listSealed` and `openConnectionSecret`.
+export { createConnectionStore } from "./stores/connections";
+export { openConnectionSecret } from "./stores/connections/seal";
+export type {
+  ConnectionSealBinding,
+  ConnectionStore,
+  ConnectionSummary,
+  PendingConnectionInput,
+  SealedConnection,
+} from "./stores/connections/types";
 // The webhook delivery seen-set and its instance-wide sweep: unscoped, read
 // before any tenant write.
 export {

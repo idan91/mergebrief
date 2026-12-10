@@ -64,6 +64,13 @@
       "when": 1796892248076,
       "tag": "0008_settings_revision",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796896971726,
+      "tag": "0009_connection",
+      "breakpoints": true
     }
   ]
 }

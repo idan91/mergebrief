@@ -7,6 +7,7 @@ export { brief } from "./brief";
 export { checkpoint } from "./checkpoint";
 export { chunkLayout } from "./chunk-layout";
 export { comparisonMarks } from "./comparison-marks";
+export { connection } from "./connection";
 export { delta } from "./delta";
 export { disposition } from "./disposition";
 export { generation } from "./generation";
