@@ -105,6 +105,7 @@ export {
 export {
   Efforts,
   FullRegenerations,
+  GeneratorKnobLimits,
   Providers,
   type Effort,
   type FullRegeneration,

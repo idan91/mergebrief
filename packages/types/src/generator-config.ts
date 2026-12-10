@@ -37,3 +37,11 @@ export const FullRegenerations = {
   NEVER: "never",
 } as const;
 export type FullRegeneration = ValueOf<typeof FullRegenerations>;
+
+/** An `_ABOVE` bound is exclusive; `MIN_` and `MAX_` bounds are inclusive. */
+export const GeneratorKnobLimits = {
+  MIN_DETAIL_CONCURRENCY: 1,
+  HUGE_SPAN_RATIO_ABOVE: 0,
+  MAX_HUGE_SPAN_RATIO: 1,
+  TIMEOUT_ABOVE_MS: 0,
+} as const;
