@@ -64,7 +64,7 @@ allowed:
     - 12345678  # organizations or personal accounts whose installations count
 ```
 
-Find a person's id with `gh api users/<login> --jq .id`, or in their avatar URL (`avatars.githubusercontent.com/u/<id>`), and an organization's with `gh api orgs/<org> --jq .id`. List ids, never logins: GitHub frees a login when its owner renames, and whoever registers it next would inherit the access. Write `allowed` before the api's first start: it copies the two lists into its database on that start and never reads the file's block again ([`allowed`](./configuration.md#drafts-spend-operators-allowed)). It reads `operators` from the file at every start, so after an edit to `operators`, restart it ([Apply a change](./configuration.md#apply-a-change)):
+Find a person's id with `gh api users/<login> --jq .id`, or in their avatar URL (`avatars.githubusercontent.com/u/<id>`), and an organization's with `gh api orgs/<org> --jq .id`. List ids, never logins: GitHub frees a login when its owner renames, and whoever registers it next would inherit the access. Write `allowed` before the api's first start: it copies the two lists into its database on that start and never reads the file's block again ([`allowed`](./configuration.md#drafts-spend-operators-allowed)). After that, an Operator adds or removes a person on the Settings page, which looks the login up and stores the id ([Add or remove a person who may sign in](../use/reviewing.md#add-or-remove-a-person-who-may-sign-in)). It reads `operators` from the file at every start, so after an edit to `operators`, restart it ([Apply a change](./configuration.md#apply-a-change)):
 
 ```sh
 docker compose restart api
