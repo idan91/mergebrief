@@ -247,6 +247,31 @@ describe("InstancePanel", () => {
     expect(openai.textContent).toContain("Not shown");
   });
 
+  it("names the variable a Connection's key left in the environment", async () => {
+    answer(() =>
+      respond({
+        revision: CONFIG.revision,
+        keys: [
+          {
+            key: "anthropic-key",
+            livesIn: "database",
+            value: { type: "withheld" },
+            leftoverVariable: "ACME_ANTHROPIC_KEY",
+          },
+        ],
+      }),
+    );
+    mountPanel({ section: InstanceSectionIds.CONNECTIONS });
+
+    const anthropic = await findRow("Anthropic");
+    expect(within(anthropic).getByText("ACME_ANTHROPIC_KEY").tagName).toBe(
+      "CODE",
+    );
+    expect(anthropic.textContent).toBe(
+      "AnthropicNot shownRemove ACME_ANTHROPIC_KEY from the environment. That variable is no longer read.Database",
+    );
+  });
+
   it("says what a key with no value means", async () => {
     answer(() => respond(CONFIG));
     mountPanel({ section: InstanceSectionIds.GENERATION });

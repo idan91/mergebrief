@@ -20,7 +20,7 @@ export interface ConfigRowProps {
   entry: InstanceConfigEntry;
 }
 
-/** One key, read-only: its label, its value in effect, where it lives, and the config file's line a moved key left behind. */
+/** One key, read-only: its label, its value in effect, where it lives, and the config file's line or the environment variable a moved key left behind. */
 export function ConfigRow({ configKey, entry }: ConfigRowProps) {
   const { t } = useTranslation();
   // A location this bundle predates has no label; the row leaves the cell empty.
@@ -43,6 +43,18 @@ export function ConfigRow({ configKey, entry }: ConfigRowProps) {
                 </code>,
               ]}
               i18nKey="instance.leftover"
+            />
+          </p>
+        )}
+        {entry.leftoverVariable === undefined ? undefined : (
+          <p className={styles["leftover"]}>
+            <Trans
+              components={[
+                <code key="variable" className={styles["line"]}>
+                  {entry.leftoverVariable}
+                </code>,
+              ]}
+              i18nKey="instance.leftoverVariable"
             />
           </p>
         )}

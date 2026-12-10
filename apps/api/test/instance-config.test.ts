@@ -9,15 +9,25 @@ import {
   type LoadedInstanceConfig,
 } from "generators/instance-config";
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
-import type { KeyProvider } from "persistence";
 import {
+  createInstanceSettingsStore,
+  ENV_KEYS_READ_SETTING_KEY,
+  SettingChangeKinds,
+  type ConnectionSummary,
+  type KeyProvider,
+} from "persistence";
+import {
+  seedConnection,
   setTestDailyCap,
   setTestDraftDebounce,
   setTestSettingValue,
+  type SeedConnectionInput,
 } from "persistence/testing";
 import {
   AccessLevels,
   ConfigValueTypes,
+  ConnectionStates,
+  ConnectionTypes,
   InstanceConfigKeys,
   KeyLocations,
   DailyCaps,
@@ -37,6 +47,7 @@ import {
 } from "../src/instance-settings/settings-passphrase";
 import { testLogger } from "./logging";
 import {
+  KEY_REF,
   REVIEWER_ID,
   SECRET,
   buildAuthDeps,
@@ -122,6 +133,7 @@ describe("GET /api/instance-config", () => {
     operatorIds: ReadonlySet<bigint> = OPERATOR_IDS,
     allowed?: AllowedAccess,
     settingsPassphrase?: SettingsPassphrase,
+    providerKeyVariables?: ReadonlySet<string>,
   ): ApiApp {
     const deps: Mutable<AppDeps> = {
       logger: testLogger(),
@@ -141,14 +153,49 @@ describe("GET /api/instance-config", () => {
     if (settingsPassphrase !== undefined) {
       deps.settingsPassphrase = settingsPassphrase;
     }
+    if (providerKeyVariables !== undefined) {
+      deps.providerKeyVariables = providerKeyVariables;
+    }
     return createApp(deps);
   }
 
-  /** The app over `contents` after its first boot copied the file into the settings. */
-  async function bootApp(contents: string): Promise<ApiApp> {
+  /** The app over `contents` after its first boot copied the file into the settings; `setVariables` are the provider key variables its environment sets. */
+  async function bootApp(
+    contents: string,
+    setVariables?: ReadonlySet<string>,
+  ): Promise<ApiApp> {
     const config = loadFile(contents);
     await openInstanceSettings(harness.handle, config, testLogger());
-    return buildApp(config);
+    return buildApp(config, OPERATOR_IDS, undefined, undefined, setVariables);
+  }
+
+  function seedProviderConnection(
+    overrides: Partial<SeedConnectionInput> = {},
+  ): Promise<ConnectionSummary> {
+    return seedConnection(harness.handle, {
+      type: ConnectionTypes.ANTHROPIC,
+      state: ConnectionStates.ACTIVE,
+      secret: `sk-ant-api03-${PLANTED}CONNECTIONKEY`,
+      keyProvider: kp,
+      keyRef: KEY_REF,
+      ...overrides,
+    });
+  }
+
+  /** What the worker records once it read a provider's key variable for the last time. */
+  async function markKeyVariableRead(type: string): Promise<void> {
+    const store = createInstanceSettingsStore(harness.handle);
+    const reading = await store.read();
+    const saved = await store.save({
+      change: {
+        kind: SettingChangeKinds.ADD_ENTRY,
+        listKey: ENV_KEYS_READ_SETTING_KEY,
+        entryKey: type,
+        value: null,
+      },
+      readRevision: reading.revision,
+    });
+    expect(saved.ok).toBe(true);
   }
 
   async function readAsCookie(app: ApiApp): Promise<Response> {
@@ -527,6 +574,111 @@ describe("GET /api/instance-config", () => {
     expect(findKey(view, InstanceConfigKeys.PULL_REQUEST_RETENTION)).toEqual({
       key: InstanceConfigKeys.PULL_REQUEST_RETENTION,
       livesIn: KeyLocations.DEFAULT,
+    });
+  });
+
+  const ACME_KEY_FILE = [
+    "generator:",
+    "  provider: anthropic",
+    "  apiKeyEnv: ACME_ANTHROPIC_KEY",
+  ].join("\n");
+
+  it("answers a provider key its Connection holds as the database's", async () => {
+    await seedProviderConnection();
+    const app = await bootApp(ACME_KEY_FILE);
+
+    const res = await readAsCookie(app);
+
+    const body = await res.text();
+    const view = JSON.parse(body) as InstanceConfigView;
+    expect(findKey(view, InstanceConfigKeys.ANTHROPIC_KEY)).toEqual({
+      key: InstanceConfigKeys.ANTHROPIC_KEY,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.WITHHELD },
+      leftover: "generator.apiKeyEnv",
+    });
+    expect(body).not.toContain(PLANTED);
+  });
+
+  it("answers a failing Connection's key as the database's too", async () => {
+    await seedProviderConnection({ state: ConnectionStates.FAILING });
+
+    const view = await readView(
+      await bootApp("generator:\n  provider: anthropic\n"),
+    );
+
+    expect(findKey(view, InstanceConfigKeys.ANTHROPIC_KEY)).toEqual({
+      key: InstanceConfigKeys.ANTHROPIC_KEY,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.WITHHELD },
+    });
+  });
+
+  it("names the variable a Connection replaced while it is still set", async () => {
+    await seedProviderConnection();
+    await markKeyVariableRead(ConnectionTypes.ANTHROPIC);
+    const app = await bootApp(
+      ACME_KEY_FILE,
+      new Set(["ACME_ANTHROPIC_KEY", "OPENAI_API_KEY"]),
+    );
+
+    const view = await readView(app);
+
+    expect(findKey(view, InstanceConfigKeys.ANTHROPIC_KEY)).toEqual({
+      key: InstanceConfigKeys.ANTHROPIC_KEY,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.WITHHELD },
+      leftover: "generator.apiKeyEnv",
+      leftoverVariable: "ACME_ANTHROPIC_KEY",
+    });
+    expect(findKey(view, InstanceConfigKeys.OPENAI_KEY)).toEqual({
+      key: InstanceConfigKeys.OPENAI_KEY,
+      livesIn: KeyLocations.DEFAULT,
+      value: { type: ConfigValueTypes.VARIABLE, variable: "OPENAI_API_KEY" },
+    });
+  });
+
+  it("names no leftover variable once the environment drops it", async () => {
+    await seedProviderConnection();
+    await markKeyVariableRead(ConnectionTypes.ANTHROPIC);
+
+    const view = await readView(await bootApp(ACME_KEY_FILE, new Set()));
+
+    expect(findKey(view, InstanceConfigKeys.ANTHROPIC_KEY)).not.toHaveProperty(
+      "leftoverVariable",
+    );
+  });
+
+  it("answers a key the worker read and no Connection holds as not set", async () => {
+    await markKeyVariableRead(ConnectionTypes.ANTHROPIC);
+    await seedProviderConnection({ state: ConnectionStates.PENDING });
+
+    const view = await readView(
+      await bootApp(ACME_KEY_FILE, new Set(["ACME_ANTHROPIC_KEY"])),
+    );
+
+    expect(findKey(view, InstanceConfigKeys.ANTHROPIC_KEY)).toEqual({
+      key: InstanceConfigKeys.ANTHROPIC_KEY,
+      livesIn: KeyLocations.DATABASE,
+      leftover: "generator.apiKeyEnv",
+      leftoverVariable: "ACME_ANTHROPIC_KEY",
+    });
+  });
+
+  it("keeps naming the variable of a key the worker has not read yet", async () => {
+    await seedProviderConnection({ state: ConnectionStates.PENDING });
+
+    const view = await readView(
+      await bootApp(ACME_KEY_FILE, new Set(["ACME_ANTHROPIC_KEY"])),
+    );
+
+    expect(findKey(view, InstanceConfigKeys.ANTHROPIC_KEY)).toEqual({
+      key: InstanceConfigKeys.ANTHROPIC_KEY,
+      livesIn: KeyLocations.FILE,
+      value: {
+        type: ConfigValueTypes.VARIABLE,
+        variable: "ACME_ANTHROPIC_KEY",
+      },
     });
   });
 

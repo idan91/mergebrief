@@ -7,6 +7,7 @@ import {
   type LoadedInstanceConfig,
 } from "generators/instance-config";
 import type { Handler } from "hono";
+import { createConnectionStore } from "persistence";
 import { HttpStatuses } from "types/http";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
@@ -36,6 +37,8 @@ export interface InstanceConfigRouteDeps extends AuthRouteDeps {
   readonly settingsPassphrase?: SettingsPassphrase | undefined;
   /** The daily cap and the draft wait as the Instance settings hold them. */
   readonly settingValues: SettingValuesSource;
+  /** The provider key variables the environment sets, by name; omitted = none. */
+  readonly providerKeyVariables?: ReadonlySet<string> | undefined;
 }
 
 function readZeroConfig(): LoadedInstanceConfig {
@@ -65,6 +68,8 @@ export function instanceConfigRoute(
     allowedAccess: deps.allowedAccess ?? NOBODY_ALLOWED,
     settingValues: deps.settingValues,
     hasSettingsPassphrase: deps.settingsPassphrase !== undefined,
+    connections: createConnectionStore(deps.handle),
+    providerKeyVariables: deps.providerKeyVariables ?? new Set(),
   };
   app.use("/", sessionLayer(deps), accessStampLayer());
   app.query(

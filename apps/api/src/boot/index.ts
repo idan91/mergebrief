@@ -1,6 +1,8 @@
 // The pieces both entries (`main.ts`, `migrate.ts`) share: build the logger,
 // load every config block or exit. Each entry reads env itself (the
 // composition-root rule); nothing here constructs a database or a server.
+import type { GeneratorConfig } from "generators/generator-config";
+import { listProviderKeyVariables } from "generators/generator-settings";
 import { loadInstanceConfig } from "generators/instance-config";
 import { loadInstancePolicy } from "generators/instance-policy";
 import { loadConfig as loadGitHubConfig } from "github";
@@ -15,6 +17,15 @@ import {
   type MigrateConfig,
 } from "./types";
 import { resolveUpdateCheckSource } from "./update-check-source";
+
+/** The provider key variables `env` sets, by name: no value leaves this function. */
+function findSetKeyVariables(
+  file: GeneratorConfig,
+  env: NodeJS.ProcessEnv,
+): ReadonlySet<string> {
+  const names = listProviderKeyVariables(file);
+  return new Set(names.filter((name) => (env[name] ?? "") !== ""));
+}
 
 /** The logging boundary, or exit with the entry's config-error code: with
  * no logger there is no channel left but the bare console. */
@@ -127,6 +138,10 @@ export function loadBootConfig(
     auditPrivateWrites: instancePolicy.value.audit.privateWrites,
     updateCheck: updateCheck.value,
     instanceConfig: instanceConfig.value,
+    providerKeyVariables: findSetKeyVariables(
+      instanceConfig.value.config.generator,
+      env,
+    ),
   };
 }
 

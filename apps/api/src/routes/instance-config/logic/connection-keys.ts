@@ -6,14 +6,24 @@ import {
   type CredentialVariables,
   type LoadedInstanceConfig,
 } from "generators/instance-config";
-import { Providers, type Provider } from "generators/generator-config";
+import type { Provider } from "generators/generator-config";
 import { FALLBACK_TOKEN_KEY } from "github";
+import type { ConnectionSummary } from "persistence";
 import {
+  ConnectionStates,
+  ConnectionTypes,
+  type ConnectionState,
+  type ConnectionType,
+} from "types/connections";
+import {
+  ConfigValueTypes,
   InstanceConfigKeys,
   type InstanceConfigKey,
 } from "types/instance-config";
 import {
   describeKey,
+  describeMovedKey,
+  describeStoredKey,
   renderFlow,
   toList,
   toOptional,
@@ -28,43 +38,89 @@ const API_KEY_ENV_PATH = "generator.apiKeyEnv";
 const NOTION_PATH = "contextSources.notion";
 const JIRA_PATH = "contextSources.jira";
 
+/** The states of a row whose key the provider is sent. */
+const LIVE_STATES: readonly ConnectionState[] = [
+  ConnectionStates.ACTIVE,
+  ConnectionStates.FAILING,
+];
+/** A type with one of these never has its variable read again: the worker seals no key over it. */
+const HELD_STATES: readonly ConnectionState[] = [
+  ...LIVE_STATES,
+  ConnectionStates.RETIRED,
+];
+
+/** What the provider keys' rows read besides the file: the database's Connections and the api's own environment, by name only. */
+export interface ProviderKeyHomes {
+  readonly connections: readonly ConnectionSummary[];
+  /** The Connection types whose key variable the worker read for the last time. */
+  readonly keyVariablesRead: ReadonlySet<string>;
+  /** The provider key variables this process's environment sets. */
+  readonly setVariables: ReadonlySet<string>;
+}
+
+function holdsState(
+  homes: ProviderKeyHomes,
+  type: ConnectionType,
+  states: readonly ConnectionState[],
+): boolean {
+  return homes.connections.some(
+    (row) => row.type === type && states.includes(row.state),
+  );
+}
+
 /**
  * Connections: each credential names the variable that holds it, never a
  * value. `provider` is the one the Instance settings hold. A provider's key
- * lives in the file only while that provider is the stored one, the file's
- * block names it too, and the file names the key's variable.
+ * a Connection holds lives in the database and is never shown; so does one
+ * whose variable the worker read for the last time, set or not. Until then
+ * the row names the variable the worker will read: the file's while that
+ * provider is the stored one and the file's block names it too.
  */
 export function describeCredentialKeys(
   context: KeyContext,
   config: LoadedConfig,
   provider: Provider,
+  homes: ProviderKeyHomes,
 ): readonly InstanceConfigKeyView[] {
   const variables = resolveCredentialVariables(config, provider);
   const fileNamesProvider = config.generator.provider === provider;
   const providerKey = (
     key: InstanceConfigKey,
-    owner: Provider,
+    owner: ConnectionType,
     credential: CredentialVariable,
   ): InstanceConfigKeyView => {
     const readsFile = fileNamesProvider && owner === provider;
-    const path = readsFile ? API_KEY_ENV_PATH : null;
-    return describeKey(context, key, path, toVariable(credential));
+    const isMoved =
+      homes.keyVariablesRead.has(owner) ||
+      holdsState(homes, owner, HELD_STATES);
+    if (!isMoved) {
+      const path = readsFile ? API_KEY_ENV_PATH : null;
+      return describeKey(context, key, path, toVariable(credential));
+    }
+    const moved = describeHeldKey(context, key, {
+      isLive: holdsState(homes, owner, LIVE_STATES),
+      namesFileLine: config.generator.provider === owner,
+    });
+    const { name } = credential;
+    return name !== undefined && homes.setVariables.has(name)
+      ? { ...moved, leftoverVariable: name }
+      : moved;
   };
 
   return [
     providerKey(
       InstanceConfigKeys.ANTHROPIC_KEY,
-      Providers.ANTHROPIC,
+      ConnectionTypes.ANTHROPIC,
       variables.anthropicKey,
     ),
     providerKey(
       InstanceConfigKeys.OPENAI_KEY,
-      Providers.OPENAI,
+      ConnectionTypes.OPENAI,
       variables.openaiKey,
     ),
     providerKey(
       InstanceConfigKeys.OPENROUTER_KEY,
-      Providers.OPENROUTER,
+      ConnectionTypes.OPENROUTER,
       variables.openrouterKey,
     ),
     ...describeContextSourceKeys(context, config, variables),
@@ -75,6 +131,25 @@ export function describeCredentialKeys(
       toVariable({ name: FALLBACK_TOKEN_KEY }),
     ),
   ];
+}
+
+interface HeldKey {
+  /** Whether a Connection holds a key the provider is sent. */
+  readonly isLive: boolean;
+  /** Whether the file's block names this key's provider, so its `apiKeyEnv` line was this key's. */
+  readonly namesFileLine: boolean;
+}
+
+/** A provider key out of the environment: withheld while a Connection holds it, no value while none does. */
+function describeHeldKey(
+  context: KeyContext,
+  key: InstanceConfigKey,
+  held: HeldKey,
+): InstanceConfigKeyView {
+  const value = held.isLive ? { type: ConfigValueTypes.WITHHELD } : undefined;
+  return held.namesFileLine
+    ? describeMovedKey(context, key, API_KEY_ENV_PATH, value)
+    : describeStoredKey(key, value);
 }
 
 /** Notion and Jira: no value at all while the file lists no entry of that type. */
