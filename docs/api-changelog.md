@@ -15,6 +15,10 @@ The contract discipline: response shapes change additively
 within a major; removals/renames ship expand/contract: new field first,
 deprecation note here, removal only at a major.
 
+## dev (2026-12-10)
+
+- **Added** `GET /api/instance-config`: every key of the instance config with `livesIn` (`file` or `default`) and, where the server knows one, the value in effect. A value is `{ type: "scalar", scalar }`, `{ type: "list", items }`, `{ type: "variable", variable }` for a credential (the name of the environment variable that holds it, never its value) or `{ type: "withheld" }` for text the server will not send. A URL comes back as its origin and path only. Operators only, on a browser session: anyone else gets `403 operator-only`, and an API token gets `403 human-only`. `key`, `livesIn` and `type` are open vocabularies: treat a value you do not know as unknown, not as an error.
+
 ## dev (2026-11-21)
 
 - **Added** `POST /api/repos/:repoId/pulls/:prNumber/generate-every-push/on` and `/off`: a per-PR switch that skips trigger conditions for every push of the pull request while it is on. Both answer `204` with no body, from a signed-in browser only (an API token gets `403 human-only`), for a viewer who can push to a repository in an installation (`404` otherwise). Turning it on confirms push access with GitHub at the call and, on an open pull request whose current head is `held`, releases that head as `POST .../regenerate` would; turning it off writes no generation row: a head released while it was on keeps skipping the conditions, and any other head, queued or pushed later, is checked when it runs. `GET /api/repos/:repoId/pulls/:prNumber` and each `GET /api/inbox` item carry `generateEveryPush` (`false` on a url row).

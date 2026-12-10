@@ -1,0 +1,135 @@
+import type { InstanceConfigKeyView } from "contract";
+import type { LoadedInstanceConfig } from "generators/instance-config";
+import { InstanceConfigKeys } from "types/instance-config";
+import {
+  DEFAULT_MEDIA_MAX_MB,
+  DEFAULT_UPLOAD_QUOTA_FILES,
+  DEFAULT_UPLOAD_QUOTA_MB,
+  DEFAULT_UPLOAD_QUOTA_WINDOW_MINUTES,
+} from "../../repos/pr/attachments/consts";
+import { DEFAULT_UPDATE_CHECK_URL } from "../../../update-check/consts";
+import {
+  describeKey,
+  toAddress,
+  toIdList,
+  toOptional,
+  toScalar,
+  type KeyContext,
+} from "./values";
+
+const UNLIMITED_CAP = "unlimited";
+
+type LoadedInstancePolicy = LoadedInstanceConfig["policy"];
+type RetentionPolicy = LoadedInstanceConfig["config"]["retention"];
+
+/** Overview: the daily cap and the release check. */
+export function describeOverviewKeys(
+  context: KeyContext,
+  policy: LoadedInstancePolicy,
+): readonly InstanceConfigKeyView[] {
+  const cap = policy.spendPolicy.maxGenerationsPerDay;
+  const updateCheck = policy.updateCheck;
+  return [
+    describeKey(
+      context,
+      InstanceConfigKeys.DAILY_CAP,
+      "spend.maxGenerationsPerDay",
+      toScalar(cap ?? UNLIMITED_CAP),
+    ),
+    describeKey(
+      context,
+      InstanceConfigKeys.UPDATE_CHECK,
+      "updateCheck.enabled",
+      toScalar(updateCheck.enabled),
+    ),
+    describeKey(
+      context,
+      InstanceConfigKeys.UPDATE_CHECK_URL,
+      "updateCheck.url",
+      toAddress(updateCheck.url ?? DEFAULT_UPDATE_CHECK_URL),
+    ),
+  ];
+}
+
+/** Access: the Operators, and who besides them may sign in. */
+export function describeAccessKeys(
+  context: KeyContext,
+  policy: LoadedInstancePolicy,
+): readonly InstanceConfigKeyView[] {
+  const allowed = policy.allowedAccess;
+  return [
+    describeKey(
+      context,
+      InstanceConfigKeys.OPERATORS,
+      "operators",
+      toIdList(policy.operatorIds),
+    ),
+    describeKey(
+      context,
+      InstanceConfigKeys.ALLOWED_USERS,
+      "allowed.users",
+      toIdList(allowed?.users ?? new Set()),
+    ),
+    describeKey(
+      context,
+      InstanceConfigKeys.ALLOWED_ACCOUNTS,
+      "allowed.accounts",
+      toIdList(allowed?.accounts ?? new Set()),
+    ),
+  ];
+}
+
+/** Data: attachment limits, how long rows are kept (no days keeps them forever), and whether private writes are recorded. */
+export function describeDataKeys(
+  context: KeyContext,
+  policy: LoadedInstancePolicy,
+  retention: RetentionPolicy,
+): readonly InstanceConfigKeyView[] {
+  const attachments = policy.attachments;
+  return [
+    describeKey(
+      context,
+      InstanceConfigKeys.ATTACHMENT_FILES,
+      "attachments.quotaFiles",
+      toScalar(attachments.quotaFiles ?? DEFAULT_UPLOAD_QUOTA_FILES),
+    ),
+    describeKey(
+      context,
+      InstanceConfigKeys.ATTACHMENT_MEGABYTES,
+      "attachments.quotaMb",
+      toScalar(attachments.quotaMb ?? DEFAULT_UPLOAD_QUOTA_MB),
+    ),
+    describeKey(
+      context,
+      InstanceConfigKeys.ATTACHMENT_WINDOW,
+      "attachments.quotaWindowMinutes",
+      toScalar(
+        attachments.quotaWindowMinutes ?? DEFAULT_UPLOAD_QUOTA_WINDOW_MINUTES,
+      ),
+    ),
+    describeKey(
+      context,
+      InstanceConfigKeys.MEDIA_MAX_MEGABYTES,
+      "attachments.mediaMaxMb",
+      toScalar(attachments.mediaMaxMb ?? DEFAULT_MEDIA_MAX_MB),
+    ),
+    describeKey(
+      context,
+      InstanceConfigKeys.PULL_REQUEST_RETENTION,
+      "retention.pullRequestDays",
+      toOptional(retention.pullRequestDays ?? undefined, toScalar),
+    ),
+    describeKey(
+      context,
+      InstanceConfigKeys.AUDIT_RETENTION,
+      "retention.auditDays",
+      toOptional(retention.auditDays ?? undefined, toScalar),
+    ),
+    describeKey(
+      context,
+      InstanceConfigKeys.AUDIT_PRIVATE_WRITES,
+      "audit.privateWrites",
+      toScalar(policy.audit.privateWrites),
+    ),
+  ];
+}

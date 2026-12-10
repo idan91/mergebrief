@@ -403,11 +403,14 @@ describe("the descriptor policy over every operation", () => {
     const codes: string[] = [];
     for (const descriptor of operations) {
       const { method, path } = buildOperationRequest(descriptor);
-      const res = await app.request(path, {
+      const init: RequestInit = {
         method,
         headers: { Authorization: `Bearer ${bearer}` },
-        body: "{not json",
-      });
+      };
+      if (hasBody(descriptor)) {
+        init.body = "{not json";
+      }
+      const res = await app.request(path, init);
       const body = (await res.json()) as { code?: string };
       codes.push(`${descriptor.id}: ${res.status} ${body.code ?? ""}`);
     }

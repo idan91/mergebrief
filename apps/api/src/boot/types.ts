@@ -5,6 +5,7 @@ import type {
   PersistenceConfig,
   SchemaCheckError,
 } from "persistence";
+import type { LoadedInstanceConfig } from "generators/instance-config";
 import type { LoadedInstancePolicy } from "generators/instance-policy";
 import type { DraftPolicy, Result, ValueOf } from "types";
 import type { ApiConfig } from "../config";
@@ -34,6 +35,8 @@ export interface BootConfig {
   readonly auditPrivateWrites: boolean;
   /** `updateCheck`: the hourly fetch of the release manifest. */
   readonly updateCheck: UpdateCheckSource;
+  /** The whole file, read for the Operator's Instance tab. */
+  readonly instanceConfig: LoadedInstanceConfig;
 }
 
 /** The two values the migrate entry loads: nothing about GitHub, sessions

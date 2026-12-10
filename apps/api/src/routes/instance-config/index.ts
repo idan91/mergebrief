@@ -1,0 +1,69 @@
+// `GET /api/instance-config`: every Instance config key, its value in effect
+// and where it lives, for the Instance's Operators only. Mounted outside
+// `/api/auth`, so an API token reaches it as a session does.
+import { ProductQueryIds } from "contract";
+import {
+  loadInstanceConfig,
+  type LoadedInstanceConfig,
+} from "generators/instance-config";
+import type { Handler } from "hono";
+import { HttpStatuses } from "types/http";
+import { accessStampLayer, sessionLayer } from "../../access/session-layer";
+import type { AuthzEnv } from "../../access/types";
+import {
+  productRouter,
+  type ProductRouter,
+} from "../../product-operations/product-router";
+import type { AuthRouteDeps } from "../auth/session/types";
+import {
+  readInstanceConfig,
+  type ReadInstanceConfigDeps,
+} from "./read-instance-config";
+
+const NO_STORE = { "cache-control": "no-store" } as const;
+
+export interface InstanceConfigRouteDeps extends AuthRouteDeps {
+  /** The whole file as boot read it; omitted = the zero-config defaults. */
+  readonly instanceConfig?: LoadedInstanceConfig;
+}
+
+function readZeroConfig(): LoadedInstanceConfig {
+  const loaded = loadInstanceConfig(null);
+  if (!loaded.ok) {
+    throw new Error("the zero-config Instance config failed to load");
+  }
+  return loaded.value;
+}
+
+function createReadInstanceConfigHandler(
+  deps: ReadInstanceConfigDeps,
+): Handler<AuthzEnv> {
+  return (c) => {
+    const view = readInstanceConfig(deps);
+
+    return c.json(view, HttpStatuses.OK, NO_STORE);
+  };
+}
+
+export function instanceConfigRoute(
+  deps: InstanceConfigRouteDeps,
+): ProductRouter<AuthzEnv> {
+  const app = productRouter<AuthzEnv>();
+  const readDeps: ReadInstanceConfigDeps = {
+    instanceConfig: deps.instanceConfig ?? readZeroConfig(),
+  };
+  app.use("/", sessionLayer(deps), accessStampLayer());
+  app.query(
+    {
+      id: ProductQueryIds.READ_INSTANCE_CONFIG,
+      browserSessionOnly: true,
+      requiresOperator: true,
+      requiresPushAccess: false,
+      requiresInstallation: false,
+      requiresStoredPullRequest: false,
+    },
+    "/",
+    createReadInstanceConfigHandler(readDeps),
+  );
+  return app;
+}

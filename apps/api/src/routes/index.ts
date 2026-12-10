@@ -2,6 +2,7 @@
 // route file is its LOCAL segment; `/api` itself exists in exactly one line
 // of app.ts.
 import type { LoadedInstancePolicy } from "generators/instance-policy";
+import type { LoadedInstanceConfig } from "generators/instance-config";
 import type { Logger } from "logging";
 import type { AppDatabase } from "persistence";
 import type { DraftPolicy } from "types/drafts";
@@ -28,6 +29,7 @@ import type {
 } from "../access/types";
 import type { UpdateCheck, VersionSnapshot } from "../update-check";
 import { capabilitiesRoute } from "./capabilities";
+import { instanceConfigRoute } from "./instance-config";
 import { spendRoute } from "./spend";
 import { createInstallationResolver } from "./installation-resolver";
 import { reposRoutes } from "./repos";
@@ -72,6 +74,8 @@ export interface AppDeps {
   readonly operatorIds?: LoadedInstancePolicy["operatorIds"];
   /** Who besides Operators may use the instance; omitted = nobody. */
   readonly allowedAccess?: LoadedInstancePolicy["allowedAccess"];
+  /** The whole Instance config the Operator's Instance tab reads; omitted = the zero-config defaults. */
+  readonly instanceConfig?: LoadedInstanceConfig;
   /** Audit knobs from persistence config; omitted = private writes on. */
   readonly audit?: AuditEmitConfig;
   /**
@@ -118,6 +122,7 @@ export function apiRoutes(deps: AppDeps): ProductRouter<ApiRoutesEnv> {
   app.route("/version/dismiss", versionDismissRoutes(versionDeps));
   app.route("/capabilities", capabilitiesRoute(deps));
   app.route("/spend", spendRoute(deps));
+  app.route("/instance-config", instanceConfigRoute(deps));
   app.route("/repos", reposRoutes(deps, resolver, instanceAccess));
   // Session-gated only: the pasted URL's repo is outside the installation
   // model, so the engine's viewer-token fetch is the access check.
