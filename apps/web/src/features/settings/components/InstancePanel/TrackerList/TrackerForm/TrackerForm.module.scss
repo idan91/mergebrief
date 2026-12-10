@@ -1,0 +1,15 @@
+@use "mixins";
+
+@layer components {
+  .form {
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-4) var(--space-5);
+    padding-inline: var(--space-5);
+    background: var(--color-ground);
+
+    @include mixins.for-phone {
+      padding-inline: var(--space-4);
+    }
+  }
+}

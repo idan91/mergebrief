@@ -21,6 +21,7 @@ import { JiraLinkHostsEditor } from "../JiraLinkHostsEditor";
 import { readJiraLinkHosts } from "../JiraLinkHostsEditor/utils";
 import { LinkFetchEditor } from "../LinkFetchEditor";
 import { readLinkFetchValue } from "../LinkFetchEditor/utils";
+import { TrackerList } from "../TrackerList";
 import { useHandedOffFocus } from "../hooks/useHandedOffFocus";
 import type { SettingSaver } from "../setting-save/types";
 import { TriggerConditions } from "../TriggerConditions";
@@ -201,6 +202,16 @@ function SectionGroup({
     const people = entries.get(InstanceConfigKeys.ALLOWED_USERS);
     return people === undefined ? null : (
       <AllowedPeople leftover={people.leftover} saver={saver} shown={shown} />
+    );
+  }
+  if (group.editor === InstanceEditors.TRACKERS) {
+    return (
+      <TrackerList
+        saver={saver}
+        shown={shown}
+        siblingRepos={entries.get(InstanceConfigKeys.SIBLING_REPOS)}
+        trackers={entries.get(InstanceConfigKeys.TRACKERS)}
+      />
     );
   }
   const rows = (

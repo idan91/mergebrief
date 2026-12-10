@@ -1,0 +1,152 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .root {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .intro {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .heading {
+    margin: 0;
+    color: var(--color-text-1);
+    font-size: var(--font-size-4);
+    font-weight: 600;
+    line-height: var(--line-height-compact);
+  }
+
+  .note {
+    max-inline-size: 62ch;
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  .line {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+  }
+
+  // A column, not the root's grid: the saved line is always mounted and takes
+  // no gap while it is empty.
+  .listing {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .list,
+  .empty,
+  .failed,
+  .card {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-1);
+  }
+
+  .list {
+    margin: 0;
+    padding: 0;
+    overflow: clip;
+    list-style: none;
+  }
+
+  .card {
+    overflow: clip;
+  }
+
+  .rowForm {
+    border-block-start: 1px solid var(--color-line);
+  }
+
+  .empty,
+  .failedText {
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .empty {
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .failed {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-3) var(--space-5);
+  }
+
+  .saved {
+    max-inline-size: 62ch;
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+
+    &:not(:empty) {
+      margin-block-start: var(--space-3);
+    }
+  }
+
+  .problem {
+    max-inline-size: 62ch;
+    margin: 0;
+    color: var(--color-negative);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+  }
+
+  .file {
+    margin: 0;
+  }
+
+  // The shape's box tracks TrackerRow's, so the rows land where their shapes sat.
+  .shape {
+    display: grid;
+    grid-template-columns: functions.to-rem(20px) minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: center;
+    block-size: functions.to-rem(60px);
+    padding-inline: var(--space-5);
+
+    & + & {
+      border-block-start: 1px solid var(--color-line);
+    }
+
+    @include mixins.for-phone {
+      block-size: functions.to-rem(100px);
+      padding-inline: var(--space-4);
+    }
+  }
+
+  [data-layer="shine"] .shape {
+    border-block-start-color: transparent;
+  }
+
+  .shapeMark {
+    inline-size: functions.to-rem(20px);
+    block-size: functions.to-rem(20px);
+  }
+
+  .shapeText {
+    display: grid;
+    gap: var(--space-2);
+  }
+}

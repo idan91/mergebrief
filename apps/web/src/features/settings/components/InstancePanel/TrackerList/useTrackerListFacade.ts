@@ -1,0 +1,248 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type {
+  TrackerEntryView,
+  TrackerForm,
+  TrackerSavedResponse,
+  TrackersView,
+} from "contract";
+import { useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { SaveEffects, TrackerEntryRules } from "types";
+
+import type { InstanceConfigEntry } from "../../../types";
+import {
+  buildInstanceConfigQueryOptions,
+  buildTrackersQueryOptions,
+} from "../../../queries";
+import { addTracker, changeTracker, removeTracker } from "../../../writes";
+import type { ListNotice } from "../allowed-lists/types";
+import type { SettingSaver } from "../setting-save/types";
+import { explainValueSaveFailure } from "../value-save/utils";
+import { TRACKER_SAVE_COPY } from "./consts";
+import { TrackerFormModes, type OpenTrackerForm } from "./types";
+import {
+  describeTrackerLabel,
+  isSiblingReposOnInFile,
+  listTakenKinds,
+  toTrackerRowView,
+} from "./utils";
+
+export interface TrackerListOptions {
+  /** The config file's siblingRepos row, as the config read holds it. */
+  readonly siblingRepos: InstanceConfigEntry | undefined;
+  readonly saver: SettingSaver;
+  readonly shown: boolean;
+}
+
+/** The view with one entry replaced or added, as the save answered it. */
+function writeSavedEntry(
+  view: TrackersView,
+  saved: TrackerSavedResponse,
+  replacedId: string | undefined,
+): TrackersView {
+  const kept = view.entries.filter((entry) => entry.id !== replacedId);
+  return {
+    ...view,
+    revision: saved.revision,
+    entries: [...kept, saved.entry],
+  };
+}
+
+/**
+ * The instance's trackers: read while the sub-tab shows, one form open at a
+ * time, and each add, change and removal sent through the panel's one save.
+ * An add or a change widens what runs read, so it asks for the passphrase
+ * where one is set; a removal never does. Each save names the revision the
+ * list was read at when it was asked for.
+ */
+export function useTrackerListFacade({
+  siblingRepos,
+  saver,
+  shown,
+}: TrackerListOptions) {
+  const { t } = useTranslation();
+  const formIdBase = useId();
+  const addFormId = `${formIdBase}-add`;
+  const fullHintId = `${formIdBase}-full`;
+  const queryClient = useQueryClient();
+  const trackersQuery = buildTrackersQueryOptions();
+  const read = useQuery({ ...trackersQuery, enabled: shown });
+  const [open, setOpen] = useState<OpenTrackerForm>();
+  const [sending, setSending] = useState(false);
+  const [removingId, setRemovingId] = useState<string>();
+  const [problem, setProblem] = useState<ListNotice>();
+  const [removalProblem, setRemovalProblem] = useState<ListNotice>();
+  const [savedLine, setSavedLine] = useState("");
+  const addRef = useRef<HTMLButtonElement>(null);
+
+  const view = read.data;
+  const entries = view?.entries ?? [];
+  const editingId =
+    open?.mode === TrackerFormModes.EDIT ? open.entryId : undefined;
+  const editing = entries.find((entry) => entry.id === editingId);
+  const full = entries.length >= TrackerEntryRules.MAX_TRACKERS;
+
+  function settle(): void {
+    void queryClient.invalidateQueries({ queryKey: trackersQuery.queryKey });
+    void queryClient.invalidateQueries({
+      queryKey: buildInstanceConfigQueryOptions().queryKey,
+    });
+  }
+
+  function close(): void {
+    setOpen(undefined);
+    setProblem(undefined);
+  }
+
+  function toggle(next: OpenTrackerForm): void {
+    const same =
+      open?.mode === next.mode &&
+      (next.mode === TrackerFormModes.ADD || editingId === next.entryId);
+    setProblem(undefined);
+    setRemovalProblem(undefined);
+    setOpen(same ? undefined : next);
+  }
+
+  function refuse(error: unknown, setNotice: (notice: ListNotice) => void) {
+    setNotice(explainValueSaveFailure(error, TRACKER_SAVE_COPY));
+    settle();
+  }
+
+  function save(tracker: TrackerForm, opener: HTMLElement | undefined): void {
+    if (view === undefined || saver.busy) {
+      return;
+    }
+    const readRevision = view.revision;
+    const replacedId = editing?.id;
+    const label = describeTrackerLabel(tracker);
+    const body = { tracker, readRevision };
+    setProblem(undefined);
+    saver.submit({
+      summary: t(
+        replacedId === undefined
+          ? "instance.trackers.summary.add"
+          : "instance.trackers.summary.change",
+        { tracker: label },
+      ),
+      effect: SaveEffects.LOOSENING,
+      opener,
+      send: async (passphrase) => {
+        setSending(true);
+        try {
+          return replacedId === undefined
+            ? await addTracker(body, passphrase)
+            : await changeTracker(replacedId, body, passphrase);
+        } finally {
+          setSending(false);
+        }
+      },
+      onSaved: (answer) => {
+        queryClient.setQueryData(trackersQuery.queryKey, (current) =>
+          current === undefined
+            ? undefined
+            : writeSavedEntry(current, answer, replacedId),
+        );
+        settle();
+        setSavedLine(
+          t(
+            replacedId === undefined
+              ? "instance.trackers.added"
+              : "instance.trackers.changed",
+            { tracker: label },
+          ),
+        );
+        close();
+        addRef.current?.focus();
+      },
+      onFailed: (error) => {
+        refuse(error, setProblem);
+      },
+    });
+  }
+
+  function remove(entry: TrackerEntryView, opener: HTMLElement): void {
+    if (view === undefined || saver.busy) {
+      return;
+    }
+    const removal = { entryId: entry.id, readRevision: view.revision };
+    const label = describeTrackerLabel(entry.tracker);
+    setRemovalProblem(undefined);
+    saver.submit({
+      summary: t("instance.trackers.summary.remove", { tracker: label }),
+      effect: SaveEffects.TIGHTENING,
+      opener,
+      send: async () => {
+        setRemovingId(entry.id);
+        try {
+          return await removeTracker(removal);
+        } finally {
+          setRemovingId(undefined);
+        }
+      },
+      onSaved: (answer) => {
+        queryClient.setQueryData(trackersQuery.queryKey, (current) =>
+          current === undefined
+            ? undefined
+            : {
+                ...current,
+                revision: answer.revision,
+                entries: current.entries.filter((kept) => kept.id !== entry.id),
+              },
+        );
+        settle();
+        setSavedLine(t("instance.trackers.removed", { tracker: label }));
+        if (editingId === entry.id) {
+          close();
+        }
+        addRef.current?.focus();
+      },
+      onFailed: (error) => {
+        refuse(error, setRemovalProblem);
+      },
+    });
+  }
+
+  return {
+    rows: view?.entries.map((entry) => {
+      const row = toTrackerRowView(t, entry);
+      return {
+        entry,
+        row,
+        editing: entry.id === editingId,
+        removing: entry.id === removingId,
+        formId: `${formIdBase}-${entry.id}`,
+        formLabel: t("instance.trackers.form.edit", { tracker: row.label }),
+      };
+    }),
+    loading: shown && view === undefined && !read.isError,
+    failed: read.isError && view === undefined,
+    retrying: read.isFetching,
+    retry: () => {
+      void read.refetch();
+    },
+    /** The file turns siblingRepos on, but no GitHub tracker is stored for it to widen. */
+    siblingReposIdle:
+      view?.siblingRepos === false && isSiblingReposOnInFile(siblingRepos),
+    full,
+    fullHintId,
+    fullHint: t("instance.trackers.full", {
+      count: TrackerEntryRules.MAX_TRACKERS,
+    }),
+    addDescribedBy: full ? fullHintId : undefined,
+    adding: open?.mode === TrackerFormModes.ADD,
+    addFormId,
+    empty: view !== undefined && entries.length === 0,
+    editing,
+    takenKinds: listTakenKinds(entries, editingId),
+    busy: saver.busy,
+    sending,
+    problem,
+    removalProblem,
+    savedLine,
+    addRef,
+    toggle,
+    close,
+    save,
+    remove,
+  };
+}

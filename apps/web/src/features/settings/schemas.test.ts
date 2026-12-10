@@ -14,6 +14,9 @@ import type {
   InstanceConfigView,
   ProviderModelsView,
   SpendView,
+  TrackerRemovedResponse,
+  TrackerSavedResponse,
+  TrackersView,
   TriggerConditionsPullsView,
   TriggerConditionsTryView,
   TriggerConditionsView,
@@ -39,6 +42,9 @@ import {
   instanceConfigSchema,
   providerModelsSchema,
   spendViewSchema,
+  trackerRemovedSchema,
+  trackerSavedSchema,
+  trackersViewSchema,
   triedPullSchema,
   triggerConditionPullsSchema,
   triggerConditionsViewSchema,
@@ -643,6 +649,59 @@ describe("triedPullSchema", () => {
   });
 });
 
+describe("trackersViewSchema", () => {
+  it("drops an entry of a kind this bundle predates, keeping the rest", () => {
+    const view = {
+      revision: "7",
+      siblingRepos: false,
+      entries: [
+        { id: "31", tracker: { kind: "linear", team: "ENG" } },
+        { id: "32", tracker: { kind: "github" } },
+      ],
+    };
+
+    expect(parseWithSchema(trackersViewSchema, view)).toEqual({
+      ok: true,
+      value: {
+        revision: "7",
+        siblingRepos: false,
+        entries: [{ id: "32", tracker: { kind: "github" } }],
+      },
+    });
+  });
+
+  it("refuses a view without its revision", () => {
+    const view = { siblingRepos: false, entries: [] };
+
+    expect(parseWithSchema(trackersViewSchema, view).ok).toBe(false);
+  });
+});
+
+describe("the tracker save answers", () => {
+  it("reads an add or a change as the entry stored", () => {
+    const answer = {
+      revision: "8",
+      entry: { id: "40", tracker: { kind: "github" } },
+    };
+
+    expect(parseWithSchema(trackerSavedSchema, answer)).toEqual({
+      ok: true,
+      value: answer,
+    });
+    expect(parseWithSchema(trackerSavedSchema, { revision: "8" }).ok).toBe(
+      false,
+    );
+  });
+
+  it("reads a removal as its revision", () => {
+    expect(parseWithSchema(trackerRemovedSchema, { revision: "9" })).toEqual({
+      ok: true,
+      value: { revision: "9" },
+    });
+    expect(parseWithSchema(trackerRemovedSchema, {}).ok).toBe(false);
+  });
+});
+
 const PINS = {
   triggerConditionPullsMatchWire: true satisfies Equals<
     z.output<typeof triggerConditionPullsSchema>,
@@ -735,6 +794,18 @@ const PINS = {
   draftDebounceSavedMatchesWire: true satisfies Equals<
     z.output<typeof draftDebounceSavedSchema>,
     DraftDebounceSavedResponse
+  >,
+  trackersViewMatchesWire: true satisfies Equals<
+    z.output<typeof trackersViewSchema>,
+    TrackersView
+  >,
+  trackerSavedMatchesWire: true satisfies Equals<
+    z.output<typeof trackerSavedSchema>,
+    TrackerSavedResponse
+  >,
+  trackerRemovedMatchesWire: true satisfies Equals<
+    z.output<typeof trackerRemovedSchema>,
+    TrackerRemovedResponse
   >,
 } as const;
 

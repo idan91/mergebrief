@@ -311,16 +311,10 @@ describe("InstancePanel", () => {
     expect(screen.queryByText("Command", { selector: "dt" })).toBeNull();
   });
 
-  it("lists the trackers one to a line and other lists on one", async () => {
+  it("lists a list of ids on one line", async () => {
     answer(() => respond(CONFIG));
     mountPanel({ section: InstanceSectionIds.CONNECTIONS });
 
-    const trackers = await findRow("Boards");
-    const lines = within(trackers).getAllByRole("listitem");
-    expect(lines.map((line) => line.textContent)).toEqual([
-      "jira: acme.atlassian.net",
-      "notion: workspace",
-    ]);
     const operators = await findRow("Operators");
     expect(within(operators).queryAllByRole("listitem")).toEqual([]);
     expect(operators.textContent).toContain("101, 202");

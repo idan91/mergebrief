@@ -16,6 +16,7 @@ import {
   type AllowedListsView,
   type AllowedPersonView,
   type SpendView,
+  type TrackersView,
   type TriggerConditionsPullsView,
   type TriggerConditionsView,
 } from "contract";
@@ -30,6 +31,7 @@ import {
   instanceConfigSchema,
   providerModelsSchema,
   spendViewSchema,
+  trackersViewSchema,
   triedPullSchema,
   triggerConditionPullsSchema,
   triggerConditionsViewSchema,
@@ -304,6 +306,24 @@ export function buildModelListStateQueryOptions(type: ConnectionType) {
   return queryOptions({
     queryKey: ["instance-settings", "model-list-state", type],
     queryFn: ({ signal }) => readModelListState(type, signal),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+}
+
+function readTrackers(): Promise<TrackersView> {
+  return request(
+    ProductQueryIds.READ_TRACKERS,
+    { params: {} },
+    trackersViewSchema,
+  );
+}
+
+/** Another Operator can save at any time, so the list is read when its sub-tab shows and on focus. */
+export function buildTrackersQueryOptions() {
+  return queryOptions({
+    queryKey: ["instance-settings", "trackers"],
+    queryFn: readTrackers,
     staleTime: 0,
     refetchOnWindowFocus: true,
   });

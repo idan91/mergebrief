@@ -338,6 +338,8 @@ The `trackers` list is copied into the database on the first start of `api` or `
 
 While an entry is still in the file, `api` and `worker` each log one `warn` per entry at each start, such as `api composition: trackers.jira moved to Instance settings and the config file's line is no longer read, so a change to it changes nothing; remove the line from mergebrief.config.yaml`, and the Instance tab names the line as leftover. A GitHub entry that still sets `siblingRepos` is named by its `issuesRepo` line alone, so the entry can stay with only `siblingRepos` in it. The list is still validated, so a bad `trackers` block refuses boot.
 
+An Operator adds, edits and removes the entries on Settings, **Instance**, **Connections**, under **Trackers**: one row per tracker with its kind's mark, **Edit** and **Remove**, and **Add tracker** under them, up to 8. The form checks each field against the rules above before it sends, and offers no second GitHub or Jira entry. Adding or changing a tracker asks for the host passphrase where one is set; removing one never does. The `siblingRepos` row under the list is the file's and has no control; a note under it says so when the file turns it on but no GitHub entry is stored.
+
 The API saves one entry at a time: `POST /api/instance-settings/trackers`, and `PUT` or `DELETE /api/instance-settings/trackers/:entryId` ([API changelog](../api-changelog.md)). A Notion or Jira entry saves only while a Connection of its type is active. A Connection removed or failing after the save leaves the entry stored, and each run skips that tracker alone (`generate: tracker skipped`).
 
 ### `retention`, `audit`

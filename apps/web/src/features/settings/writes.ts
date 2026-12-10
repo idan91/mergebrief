@@ -7,6 +7,7 @@
 // the address or the body.
 import {
   AllowedListQueryKeys,
+  TrackerQueryKeys,
   encodeSettingsPassphrase,
   ProductActionIds,
   SETTINGS_PASSPHRASE_HEADER,
@@ -27,6 +28,9 @@ import {
   type SetJiraLinkHostsBody,
   type SetLinkFetchBody,
   type SetTriggerConditionsBody,
+  type SaveTrackerBody,
+  type TrackerRemovedResponse,
+  type TrackerSavedResponse,
   type TriggerConditionsView,
 } from "contract";
 
@@ -45,6 +49,8 @@ import {
   generatorSavedSchema,
   jiraLinkHostsSavedSchema,
   linkFetchSavedSchema,
+  trackerRemovedSchema,
+  trackerSavedSchema,
   triggerConditionsViewSchema,
 } from "./schemas";
 import type {
@@ -278,5 +284,44 @@ export function removeConnection(
     ProductActionIds.REMOVE_CONNECTION,
     withPassphrase({ params: { type } }, passphrase),
     connectionsSchema,
+  );
+}
+
+/** A new tracker; it widens what runs read, so it carries the passphrase. */
+export function addTracker(
+  body: SaveTrackerBody,
+  passphrase?: string,
+): Promise<TrackerSavedResponse> {
+  return request(
+    ProductActionIds.ADD_TRACKER,
+    withPassphrase({ params: {}, body }, passphrase),
+    trackerSavedSchema,
+  );
+}
+
+/** A tracker's new fields; the entry comes back under a new id. */
+export function changeTracker(
+  entryId: string,
+  body: SaveTrackerBody,
+  passphrase?: string,
+): Promise<TrackerSavedResponse> {
+  return request(
+    ProductActionIds.CHANGE_TRACKER,
+    withPassphrase({ params: { entryId }, body }, passphrase),
+    trackerSavedSchema,
+  );
+}
+
+/** A removal narrows what runs read, so no passphrase rides it. */
+export function removeTracker(
+  removal: AllowedEntryRemoval,
+): Promise<TrackerRemovedResponse> {
+  return request(
+    ProductActionIds.REMOVE_TRACKER,
+    {
+      params: { entryId: removal.entryId },
+      query: { [TrackerQueryKeys.READ_REVISION]: removal.readRevision },
+    },
+    trackerRemovedSchema,
   );
 }

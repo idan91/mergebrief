@@ -26,6 +26,7 @@ export const TRIGGER_CONDITIONS_PATH =
   "/api/instance-settings/trigger-conditions";
 const SETTINGS_PATH = "/api/instance-settings";
 export const JIRA_LINK_HOSTS_PATH = `${CONNECTIONS_PATH}/jira/link-hosts`;
+const TRACKERS_PATH = "/api/instance-settings/trackers";
 
 export interface SentRequest {
   readonly method: string;
@@ -506,6 +507,10 @@ function route(
   }
   if (request.path === CONNECTIONS_PATH) {
     return readConnections(server);
+  }
+  if (request.path === TRACKERS_PATH) {
+    const revision = String(server.revision);
+    return Response.json({ revision, entries: [], siblingRepos: false });
   }
   if (request.path === JIRA_LINK_HOSTS_PATH && saving) {
     return saveLinkHosts(server, request.body);

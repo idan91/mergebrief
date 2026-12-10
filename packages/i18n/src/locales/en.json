@@ -2432,6 +2432,63 @@
         "emailHint": "The email of the Atlassian account that made the token. It is sealed with the token, so this page never shows it."
       }
     },
+    "trackers": {
+      "lead": "The boards a brief reads ticket context from. Each one reads through its Connection above.",
+      "loading": "Reading the trackers…",
+      "loadFailed": "The trackers could not be read.",
+      "empty": "No tracker yet. Briefs read no ticket context until one is added.",
+      "add": "Add tracker",
+      "full_one": "An instance holds {{count}} tracker at most. Remove one to add another.",
+      "full_other": "An instance holds {{count}} trackers at most. Remove one to add another.",
+      "edit": "Edit",
+      "editLabel": "Edit {{name}}",
+      "remove": "Remove",
+      "removing": "Removing…",
+      "removeLabel": "Remove {{name}}",
+      "form": {
+        "add": "New tracker",
+        "edit": "Change {{tracker}}"
+      },
+      "kindLegend": "Tracker",
+      "kindTaken": "This instance already has a {{tracker}} tracker.",
+      "field": {
+        "keyPrefix": "Key prefix",
+        "databaseId": "Database ID",
+        "projectKeys": "Project keys",
+        "issuesRepo": "Issues repository"
+      },
+      "hint": {
+        "keyPrefix": "The letters a ticket key starts with, such as ACME in ACME-12.",
+        "databaseId": "The 32 characters at the end of the database's link, before any question mark.",
+        "projectKeys": "The Jira projects whose tickets a brief reads, such as WEB, OPS.",
+        "issuesRepo": "Where the issues live, as owner/repo. Leave it empty to read each pull request's own repository."
+      },
+      "problem": {
+        "keyPrefix": "Start with a letter, then up to 19 letters, digits or underscores.",
+        "databaseId": "A Notion database ID is 32 hex characters, with or without dashes.",
+        "projectKeys": "List 1 to 50 project keys. Each starts with a letter, then letters or digits.",
+        "issuesRepo": "Write it as owner/repo.",
+        "changed": "The trackers changed since this page read them. Nothing was saved. The list now shows what is stored.",
+        "gone": "That tracker was already removed. The list now shows what is stored.",
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Adding or changing a tracker is locked for {{minutes}} minutes. Removing still works."
+      },
+      "detail": {
+        "notion": "Database {{id}}",
+        "jira_one": "Project {{keys}}",
+        "jira_other": "Projects {{keys}}",
+        "githubOwn": "Issues in each pull request's own repository",
+        "githubRepo": "Issues in {{repo}}"
+      },
+      "summary": {
+        "add": "Add the {{tracker}} tracker",
+        "change": "Save the {{tracker}} tracker",
+        "remove": "Remove the {{tracker}} tracker"
+      },
+      "added": "{{tracker}} tracker added.",
+      "changed": "{{tracker}} tracker saved.",
+      "removed": "{{tracker}} tracker removed.",
+      "siblingIdle": "The config file turns on issues in sibling repositories, but no GitHub Issues tracker is stored, so none are read."
+    },
     "linkFetch": {
       "mode": {
         "off": "Off",
