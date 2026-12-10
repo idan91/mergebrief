@@ -4,11 +4,14 @@ import type {
   ConnectionStore,
   InstanceSettingsReader,
   KeyProvider,
+  ProviderModelStore,
 } from "persistence";
 import type { OutputSecret } from "../generate/logic/output-secret";
 
 export interface CheckConnectionTaskDeps {
   readonly store: Pick<ConnectionStore, "findSealed" | "activate" | "reject">;
+  /** Where a list the provider answered is stored for the api to read. */
+  readonly models: Pick<ProviderModelStore, "replace">;
   readonly keyProvider: KeyProvider;
   /** The config file's generator block, which decides each provider's host. */
   readonly fileGenerator: GeneratorConfig;

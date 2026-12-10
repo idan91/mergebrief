@@ -20,6 +20,7 @@ import {
   createGenerationProjection,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
+  createProviderModelStore,
   createIngestRoutines,
   createTenantRepository,
   ensureAppSchema,
@@ -551,6 +552,7 @@ describe.skipIf(databaseUrl === undefined)("a saved key, save to use", () => {
       });
       const checkConnection = createCheckConnectionTask({
         store,
+        models: createProviderModelStore(handle),
         keyProvider,
         fileGenerator: ANTHROPIC_FILE,
         settings: createInstanceSettingsReader(

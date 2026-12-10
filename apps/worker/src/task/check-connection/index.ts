@@ -3,6 +3,7 @@
 // this job with the row's id; only here is the key opened and sent. A pass
 // puts it in use and retires the key it replaces; a refusal deletes it and
 // keeps the provider's words for the page, and the old key keeps working.
+// Every list a provider answers is also stored, for the api's model read.
 import {
   findDefaultModel,
   listProviderModels,
@@ -35,6 +36,7 @@ import {
 import { parseCheckConnectionPayload } from "../payload";
 import { CHECKABLE_STATES, UNREACHABLE_ERROR } from "./consts";
 import { decideCheckOutcome } from "./logic/check-outcome";
+import { buildStoredList } from "./logic/stored-list";
 import {
   CheckOutcomeKinds,
   type CheckConnectionTaskDeps,
@@ -201,6 +203,14 @@ async function checkRow(
   if (listed === undefined) {
     await giveUpOrRetry(deps, row, job);
     return;
+  }
+  if (listed.ok) {
+    // The list is the provider's whatever the key's verdict on one model: a
+    // list that did not answer stores nothing and the stored rows stay.
+    await deps.models.replace(
+      row.type,
+      buildStoredList(row.type, listed.value.models),
+    );
   }
   const outcome = decideCheckOutcome(listed, model);
   if (outcome.kind === CheckOutcomeKinds.RETRY) {
