@@ -95,3 +95,27 @@ export interface TriggerConditionsIssue {
   readonly path: readonly TriggerConditionsPathSegment[];
   readonly message: string;
 }
+
+/** One value of a stored block, in the file's shape. */
+export type StoredConditionValue =
+  | string
+  | number
+  | readonly StoredConditionValue[]
+  | { readonly [key: string]: StoredConditionValue };
+
+/** The instance's block as Instance settings hold it: the file's shape, or `off`. */
+export type StoredTriggerConditions =
+  | string
+  | { readonly [key: string]: StoredConditionValue };
+
+/** The first-boot copy of the file's block; null when the file sets none. */
+export type TriggerConditionsSeed = readonly [
+  key: string,
+  value: StoredTriggerConditions | null,
+];
+
+/** The stored block, parsed; absent when none is set or it does not parse. */
+export interface StoredTriggerConditionsReading {
+  readonly block?: TriggerConditionsBlock;
+  readonly unreadableKeys: readonly string[];
+}

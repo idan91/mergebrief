@@ -56,6 +56,7 @@ const MOVED_CONFIG_KEYS = [
   "generator.timeouts.hardMs",
   "generator.timeouts.inactivityMs",
   "generator.timeouts.killGraceMs",
+  "triggerConditions",
 ] as const;
 export type MovedConfigKey = (typeof MOVED_CONFIG_KEYS)[number];
 
