@@ -25,6 +25,8 @@ import {
 } from "../value-save/test-utils";
 
 const REFRESH_WAIT_MS = 4_000;
+/** Longer than the wait's first pause, so a read it should not make has time to show. */
+const FIRST_POLL_MS = 1_300;
 const VIEWPORT_PX = 300;
 const ROW_PX = 36;
 const READ_AT = "2026-12-01T09:00:00.000Z";
@@ -103,6 +105,13 @@ function countModelReads(provider: string): number {
       request.method === "GET" &&
       request.path === path &&
       request.search.includes("limit=10"),
+  ).length;
+}
+
+function countListReads(provider: string): number {
+  const path = `${MODELS_PATH}/${provider}`;
+  return server.sent.filter(
+    (request) => request.method === "GET" && request.path === path,
   ).length;
 }
 
@@ -428,6 +437,29 @@ describe("Refresh", () => {
     await openModels("gpt-5.2");
     await screen.findByRole("option", { name: /gpt-6/ });
     expect(countModelReads("openai")).toBeGreaterThan(before);
+  });
+
+  it("starts no wait when the provider changes while the refresh is out", async () => {
+    let take: (answer: Response) => void = () => undefined;
+    server.modelRefresh = () =>
+      new Promise<Response>((resolve) => {
+        take = resolve;
+      });
+    mountInstance(InstanceSectionIds.GENERATION);
+    await findModelTrigger("gpt-5.2");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Refresh the OpenAI model list" }),
+    );
+    await chooseProvider("OpenAI", "Anthropic");
+    await findModelTrigger("Provider's default");
+    const before = countListReads("openai");
+
+    await act(async () => {
+      take(new Response(null, { status: 202 }));
+      await new Promise((resolve) => setTimeout(resolve, FIRST_POLL_MS));
+    });
+
+    expect(countListReads("openai")).toBe(before);
   });
 
   it.each([

@@ -194,9 +194,12 @@ export function buildModelSearchKey(type: ConnectionType) {
   return ["instance-settings", "models", type] as const;
 }
 
-function readModelListState(type: ConnectionType): Promise<ProviderModelsPage> {
+function readModelListState(
+  type: ConnectionType,
+  signal: AbortSignal,
+): Promise<ProviderModelsPage> {
   const limit = ProviderModelsBounds.LIMIT_MIN;
-  return listProviderModels(type, { text: "", offset: 0, limit });
+  return listProviderModels(type, { text: "", offset: 0, limit, signal });
 }
 
 /**
@@ -207,7 +210,7 @@ function readModelListState(type: ConnectionType): Promise<ProviderModelsPage> {
 export function buildModelListStateQueryOptions(type: ConnectionType) {
   return queryOptions({
     queryKey: ["instance-settings", "model-list-state", type],
-    queryFn: () => readModelListState(type),
+    queryFn: ({ signal }) => readModelListState(type, signal),
     staleTime: 0,
     refetchOnWindowFocus: true,
   });

@@ -116,6 +116,10 @@ export function useModelPickerFacade({
 
   async function startRefresh(): Promise<void> {
     const before = state.data?.refreshedAt ?? null;
+    // Held from before the ask: a field gone while the ask is out starts no wait.
+    const controller = new AbortController();
+    waiting.current = controller;
+    const { signal } = controller;
     setRefresh({ phase: RefreshPhases.ASKING });
     try {
       await refreshProviderModels(type);
@@ -126,10 +130,10 @@ export function useModelPickerFacade({
       });
       return;
     }
+    if (signal.aborted) {
+      return;
+    }
     setRefresh({ phase: RefreshPhases.WAITING });
-    const controller = new AbortController();
-    waiting.current = controller;
-    const { signal } = controller;
     const landed = await waitForRefresh({ before, readTime, signal });
     if (signal.aborted) {
       return;

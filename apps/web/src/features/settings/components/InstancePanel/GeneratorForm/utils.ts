@@ -306,6 +306,9 @@ export async function waitForRefresh({
       return false;
     }
     await pause(decideRefreshPollMs(elapsed), signal);
+    if (signal.aborted) {
+      return false;
+    }
     const time = await readTime().catch(() => before);
     if (!signal.aborted && hasRefreshLanded(before, time)) {
       return true;
