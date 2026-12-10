@@ -15,7 +15,11 @@ import {
   type GenerationProjection,
   type TenantContext,
 } from "../src/index";
-import { succeedTestRun, type PgliteHarness } from "../src/testing";
+import {
+  setTestDailyCap,
+  succeedTestRun,
+  type PgliteHarness,
+} from "../src/testing";
 import {
   isInstallationId,
   isRepoId,
@@ -99,15 +103,14 @@ function readRunId(outcome: ClaimRunOutcome): string {
   return outcome.runId;
 }
 
-async function claim(
-  world: ClaimWorld,
-  cap?: number,
-): Promise<ClaimRunOutcome> {
-  const input = { target: world.target, leaseMs: LEASE_MS, ...WINDOW };
-  if (cap === undefined) {
-    return unwrap(await world.gen.claimRun(input));
-  }
-  return unwrap(await world.gen.claimRun({ ...input, cap }));
+async function claim(world: ClaimWorld): Promise<ClaimRunOutcome> {
+  return unwrap(
+    await world.gen.claimRun({
+      target: world.target,
+      leaseMs: LEASE_MS,
+      ...WINDOW,
+    }),
+  );
 }
 
 /** A claim as the worker makes it: the Entry sync named, and the stored brief when the run stands on one. */
@@ -211,10 +214,12 @@ describe("claimRun", () => {
     const runId = readRunId(await claim(world));
     unwrap(await world.gen.finishRun(world.target, runId, FAILED_RUN));
 
-    const keptFailed = await claimAsRun(world, { cap: 1 });
+    await setTestDailyCap(world.harness.handle, 1);
+    const keptFailed = await claimAsRun(world);
 
     expect(keptFailed).toEqual({
       kind: ClaimOutcomes.CAPPED,
+      cap: 1,
       startedRuns: 1,
       end: ClaimEnds.KEPT_FAILED,
       errorCode: GenerationFailureCodes.UNKNOWN,
@@ -227,10 +232,11 @@ describe("claimRun", () => {
     );
 
     await world.gen.upsertPending(world.target);
-    const marked = await claimAsRun(world, { cap: 1 });
+    const marked = await claimAsRun(world);
 
     expect(marked).toEqual({
       kind: ClaimOutcomes.CAPPED,
+      cap: 1,
       startedRuns: 1,
       end: ClaimEnds.MARKED,
     });
@@ -249,13 +255,14 @@ describe("claimRun", () => {
     const runId = readRunId(await claim(world));
     unwrap(await world.gen.finishRun(world.target, runId, FAILED_RUN));
 
+    await setTestDailyCap(world.harness.handle, 1);
     const settled = await claimAsRun(world, {
-      cap: 1,
       storedBrief: { pickedUpAt: await readLater(world) },
     });
 
     expect(settled).toEqual({
       kind: ClaimOutcomes.CAPPED,
+      cap: 1,
       startedRuns: 1,
       end: ClaimEnds.SETTLED,
     });
@@ -271,13 +278,12 @@ describe("claimRun", () => {
     const pickedUpAt = await world.gen.readClock();
     await world.gen.upsertPending(world.target);
 
-    const left = await claimAsRun(world, {
-      cap: 1,
-      storedBrief: { pickedUpAt },
-    });
+    await setTestDailyCap(world.harness.handle, 1);
+    const left = await claimAsRun(world, { storedBrief: { pickedUpAt } });
 
     expect(left).toEqual({
       kind: ClaimOutcomes.CAPPED,
+      cap: 1,
       startedRuns: 1,
       end: ClaimEnds.LEFT,
     });
@@ -467,9 +473,10 @@ describe("chargeRun", () => {
   it("writes one attempt and leaves a succeeded row as found", async () => {
     const world = await makeClaimWorld();
     const before = await succeedTestRun(world.gen, world.target);
+    await setTestDailyCap(world.harness.handle, 2);
 
     const charged = unwrap(
-      await world.gen.chargeRun({ target: world.target, cap: 2, ...WINDOW }),
+      await world.gen.chargeRun({ target: world.target, ...WINDOW }),
     );
 
     expect(charged.kind).toBe(ChargeOutcomes.CHARGED);
@@ -480,12 +487,17 @@ describe("chargeRun", () => {
   it("refuses at the cap and writes nothing", async () => {
     const world = await makeClaimWorld();
     await succeedTestRun(world.gen, world.target);
+    await setTestDailyCap(world.harness.handle, 1);
 
     const refused = unwrap(
-      await world.gen.chargeRun({ target: world.target, cap: 1, ...WINDOW }),
+      await world.gen.chargeRun({ target: world.target, ...WINDOW }),
     );
 
-    expect(refused).toEqual({ kind: ChargeOutcomes.CAPPED, startedRuns: 1 });
+    expect(refused).toEqual({
+      kind: ChargeOutcomes.CAPPED,
+      cap: 1,
+      startedRuns: 1,
+    });
     expect(await countAttemptRows(world)).toBe(1);
   });
 });

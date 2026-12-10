@@ -151,7 +151,7 @@ describe("generate task, run claim", () => {
     );
     const generator = stubGenerator();
 
-    await makeTask({ generator, spend: { maxGenerationsPerDay: 1 } })(payload);
+    await makeTask({ generator, dailyCap: 1 })(payload);
 
     expect(generator.calls).toEqual([]);
     expect(await countAttempts()).toBe(1);

@@ -37,35 +37,30 @@ import { queueEntrySync, queueEntrySyncOnLostWrite } from "./entry-sync";
 import { ClaimLostSignal, SpendCappedSignal } from "./run-signals";
 
 /**
- * The daily generation cap, one number for the whole instance. The count and
- * the claim happen in one store transaction under the instance advisory lock,
- * so a run never counts itself and N slots or processes cannot start past the
- * cap together. The claim queues the head's recovery job in the same
- * transaction; a takeover's claim queues its successor, which ends the
- * takeover job's own retries and carries them on. A capped or exhausted claim
- * writes the row's end itself; a running or finished row is reported untouched.
- * A row that is gone (its pull request deleted) stands the run down.
+ * The daily cap, read by the store from Instance settings under its lock.
+ * Count, claim and the head's recovery job share one transaction under it,
+ * so a run never counts itself and no two slots or processes pass the cap
+ * together. A takeover's claim queues its successor, which ends the takeover
+ * job's own retries and carries them on. A capped or exhausted claim writes
+ * the row's end itself, a running or finished row is reported untouched, and
+ * a gone row (its pull request deleted) stands the run down.
  */
 export async function applySpendGate(
   payload: ParsedGeneratePayload,
   inputs: SpendGateInputs,
 ): Promise<ClaimRunOutcome> {
-  const { deps, projection, job, log } = inputs;
+  const { projection, job, log } = inputs;
 
-  const { day, cap, storeInput } = readTodayCap(deps);
+  const day = readToday();
   const claim = await projection.claimRun(
-    buildClaimInput(payload, inputs, storeInput),
+    buildClaimInput(payload, inputs, day),
   );
   if (!claim.ok) {
     throw new ClaimLostSignal(claim.error.message);
   }
 
   if (claim.value.kind === ClaimOutcomes.CAPPED) {
-    if (cap === undefined) {
-      throw new Error("generate: claimRun capped a run with no cap");
-    }
     await recordCappedRun(payload, inputs, claim.value, {
-      cap,
       resetsAt: day.to,
       dayUtc: day.label,
     });
@@ -86,11 +81,12 @@ export async function applySpendGate(
 function buildClaimInput(
   payload: ParsedGeneratePayload,
   inputs: SpendGateInputs,
-  storeInput: CapStoreInput,
+  day: UtcDay,
 ): ClaimRunInput {
   const { target, existingBrief, pickedUpAt } = inputs;
   const claimInput: Mutable<ClaimRunInput> = {
-    ...storeInput,
+    from: day.from,
+    to: day.to,
     target,
     phase: GenerationPhases.FETCHING,
     leaseMs: CLAIM_LEASE_MS,
@@ -122,23 +118,25 @@ export async function refuseAtCap(
   payload: ParsedGeneratePayload,
   inputs: SpendGateInputs,
 ): Promise<boolean> {
-  const { deps, projection, repoSlug, log } = inputs;
+  const { projection, repoSlug, log } = inputs;
 
-  const { day, cap } = readTodayCap(deps);
-  if (cap === undefined) {
-    return false;
-  }
-  const started = await projection.countStartedRuns({
+  const day = readToday();
+  const reached = await projection.readCapReached({
     from: day.from,
     to: day.to,
   });
-  if (started < cap) {
+  if (reached === undefined) {
     return false;
   }
 
   log.warn(
     "generate: daily generation cap reached, stored-brief run refused",
-    buildCapTripFields({ repoSlug, cap, day, headSha: payload.headSha }),
+    buildCapTripFields({
+      repoSlug,
+      cap: reached.cap,
+      day,
+      headSha: payload.headSha,
+    }),
   );
   return true;
 }
@@ -162,10 +160,10 @@ export function createSpendCharge(context: RunContext): SpendCharge {
 }
 
 async function chargeStoredBriefRun(context: RunContext): Promise<void> {
-  const { deps, payload, projection, target, repoSlug, log } = context;
+  const { payload, projection, target, repoSlug, log } = context;
 
-  const { day, cap, storeInput } = readTodayCap(deps);
-  const chargeInput: ChargeRunInput = { ...storeInput, target };
+  const day = readToday();
+  const chargeInput: ChargeRunInput = { from: day.from, to: day.to, target };
   const charge = await projection.chargeRun(chargeInput);
   if (!charge.ok) {
     throw new ClaimLostSignal(charge.error.message);
@@ -177,7 +175,12 @@ async function chargeStoredBriefRun(context: RunContext): Promise<void> {
 
   log.warn(
     "generate: daily generation cap reached, stored-brief run refused",
-    buildCapTripFields({ repoSlug, cap, day, headSha: payload.headSha }),
+    buildCapTripFields({
+      repoSlug,
+      cap: charge.value.cap,
+      day,
+      headSha: payload.headSha,
+    }),
   );
   throw new SpendCappedSignal("daily generation cap reached");
 }
@@ -192,14 +195,19 @@ export async function claimRunUnits(
   context: RunContext,
   units: number,
 ): Promise<void> {
-  const { deps, payload, projection, target, run, repoSlug, log } = context;
+  const { payload, projection, target, run, repoSlug, log } = context;
   const runId = run.runId;
   if (runId === undefined) {
     throw new Error("generate: claimRunUnits needs a claimed run");
   }
 
-  const { day, cap, storeInput } = readTodayCap(deps);
-  const unitsInput: ClaimUnitsInput = { ...storeInput, runId, units };
+  const day = readToday();
+  const unitsInput: ClaimUnitsInput = {
+    from: day.from,
+    to: day.to,
+    runId,
+    units,
+  };
   const claim = await projection.claimUnits(unitsInput);
   if (!claim.ok) {
     throw new ClaimLostSignal(claim.error.message);
@@ -217,7 +225,12 @@ export async function claimRunUnits(
     ? "generate: large run needs more runs than the daily cap allows, refused"
     : "generate: daily generation cap reached, large run refused";
   log.warn(message, {
-    ...buildCapTripFields({ repoSlug, cap, day, headSha: payload.headSha }),
+    ...buildCapTripFields({
+      repoSlug,
+      cap: needs.cap,
+      day,
+      headSha: payload.headSha,
+    }),
     needed: needs.needed,
     left: needs.left,
   });
@@ -235,31 +248,14 @@ export async function claimRunUnits(
   throw new SpendCappedSignal("daily generation cap reached");
 }
 
-/** What every store call under the cap takes: the day's bounds, and the cap unless the Instance has none. */
-type CapStoreInput = Pick<ClaimRunInput, "cap" | "from" | "to">;
-
-interface TodayCap {
-  readonly day: UtcDay;
-  readonly cap?: number;
-  readonly storeInput: CapStoreInput;
-}
-
-/** Today's UTC day and the Instance's cap over it, read once per store call. */
-function readTodayCap(deps: SpendGateInputs["deps"]): TodayCap {
-  const day = utcDayBounds(new Date());
-  const cap = deps.spend?.maxGenerationsPerDay ?? null;
-  const storeInput: Mutable<CapStoreInput> = { from: day.from, to: day.to };
-  const todayCap: Mutable<TodayCap> = { day, storeInput };
-  if (cap !== null) {
-    storeInput.cap = cap;
-    todayCap.cap = cap;
-  }
-  return todayCap;
+/** Today's UTC day, the window every store call under the cap counts in. */
+function readToday(): UtcDay {
+  return utcDayBounds(new Date());
 }
 
 interface CapTripFacts {
   readonly repoSlug: string;
-  readonly cap: number | undefined;
+  readonly cap: number;
   readonly day: UtcDay;
   readonly headSha: string;
 }
@@ -290,7 +286,6 @@ function measureQueueWait(
 }
 
 interface CappedRunFacts {
-  readonly cap: number;
   readonly resetsAt: Date;
   readonly dayUtc: string;
 }
@@ -394,7 +389,7 @@ async function recordCappedRun(
   log.warn("generate: daily generation cap reached, skipping this run", {
     evt: "spend.cap.trip",
     repo: repoSlug,
-    cap: facts.cap,
+    cap: claim.cap,
     dayUtc: facts.dayUtc,
   });
 

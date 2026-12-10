@@ -13,13 +13,7 @@ import type {
 import type { ArtifactIssue, StoredBrief } from "brief-core/artifact";
 import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { PrSpan, PrSpanResult } from "brief-core/pr-span";
-import type {
-  Anchor,
-  Effort,
-  FullRegeneration,
-  Generator,
-  SpendPolicy,
-} from "generators";
+import type { Anchor, Effort, FullRegeneration, Generator } from "generators";
 import type { TriggerConditionsBlock } from "generators/trigger-conditions";
 import type { TFunction } from "i18next";
 import type { Logger } from "logging";
@@ -82,11 +76,6 @@ export interface GenerateTaskDeps {
   readonly effort?: Effort;
   /** Cross-revision regeneration policy; absent → `never` (anchored). */
   readonly fullRegeneration?: FullRegeneration;
-  /**
-   * The instance daily generation cap; absent → uncapped. Only test
-   * harnesses omit it: a config file with no `spend` block means 300.
-   */
-  readonly spend?: SpendPolicy;
   /** The context providers main.ts built from the instance's `linkFetch` policy. */
   readonly contextProviders: readonly ContextProvider[];
   /** What main.ts offers every tracker's read; GitHub's transport is bound per job. */

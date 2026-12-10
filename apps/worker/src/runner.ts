@@ -59,6 +59,8 @@ export interface StartWorkerOptions {
   readonly log?: Logger;
   /** Named in a check-only refusal; omitted = the checkout command. */
   readonly migrateCommand?: MigrateCommand;
+  /** Runs once the schema is current and before any job is claimed: the first-boot copy of Instance settings. */
+  readonly afterMigrations?: () => Promise<void>;
 }
 
 /**
@@ -114,6 +116,7 @@ export async function startWorker(
   if (!ensured.ok) {
     throw new Error(`worker boot: ${ensured.error.message}`);
   }
+  await options.afterMigrations?.();
 
   const runnerOptions: RunnerOptions = {
     connectionString: options.databaseUrl,

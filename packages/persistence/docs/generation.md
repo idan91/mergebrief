@@ -17,6 +17,7 @@
 ## Spend ledger (`schema/generation-attempt.ts`)
 
 - `generation_attempt` holds one row per claimed or paid run (`claimRun`, or `chargeRun` for a paid run over a stored brief) and is the daily cap's only counter (`countStartedRuns`, instance-wide, the sum of `units`).
+- `claimRun`, `chargeRun` and `claimUnits` read the cap themselves, from the `daily-cap` Instance setting (`selectDailyCap`), inside their transaction after the instance lock, on every call: a save lands on the next start with no restart, and the caller never passes a cap. An `unlimited` cap skips the count. A refusal returns the cap it applied, for the caller's log and Entry.
 - A row starts at 1 unit. `refundRun` sets it to 0 for a claimed run that finished without a model call, keeping the row (only lowering the count, so no lock).
 - `claimUnits` adds more under the same instance lock and refuses past the cap with the units needed, the units left and the cap, which the run's `finishRun` stores as a `capped` row's `error_params`. A run started before the claim's UTC day moves onto it with every unit it holds, so a claim after midnight counts against that day's cap (conservatively: that day also pays for the units the run carries).
 - `recordPartsPlanned` stores the grouping's plan (`parts_total`, and `parts_done` starting at the parts an earlier attempt stored), `recordPartDone` counts each further part, and `readRunAttempt` reads a run's row for the PR meta's progress, its start from `recorded_at`, which nothing moves (`started_at` is the cap's day key).

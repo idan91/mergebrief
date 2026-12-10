@@ -390,7 +390,7 @@ describe("a multi-call run", () => {
       generator,
       github: makeMultiCallGitHub(HEAD_1),
       forceMultiCall: true,
-      spend: { maxGenerationsPerDay: 10 },
+      dailyCap: 10,
     });
 
     await task(payload);
@@ -635,7 +635,7 @@ describe("a multi-call run", () => {
       generator,
       github,
       forceMultiCall: true,
-      spend: { maxGenerationsPerDay: 2 },
+      dailyCap: 2,
       log: logger,
     });
 

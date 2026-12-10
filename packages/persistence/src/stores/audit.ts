@@ -41,6 +41,10 @@ export const AuditMetadataKeys = {
   SETTING: "setting",
   /** What a list entry a save added or removed names, such as a GitHub id. */
   ENTRY_KEY: "entry_key",
+  /** A single-value setting's value before the save: a number or a fixed-choice token. */
+  OLD_VALUE: "old_value",
+  /** The value the save set, in the same form as `old_value`. */
+  NEW_VALUE: "new_value",
 } as const;
 export type AuditMetadataKey = ValueOf<typeof AuditMetadataKeys>;
 

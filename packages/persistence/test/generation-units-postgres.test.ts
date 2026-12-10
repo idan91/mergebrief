@@ -26,11 +26,14 @@ import {
   deleteTenantRows,
   makeBriefTarget,
   makeFixture,
+  registerOwnPostgres,
   waitMs,
 } from "./helpers";
-import { readTestPostgresUrl } from "../src/testing";
+import { readTestPostgresUrl, setTestDailyCap } from "../src/testing";
 
 const databaseUrl = readTestPostgresUrl(process.env);
+// The cap is instance-wide: this file sets it on a database of its own.
+const own = registerOwnPostgres(databaseUrl);
 const HOLD_MS = 300;
 const RACE_DAY = utcDayBounds(new Date("2150-03-14T12:00:00Z"));
 const HELD_DAY = utcDayBounds(new Date("2150-03-15T12:00:00Z"));
@@ -98,7 +101,8 @@ describe.skipIf(databaseUrl === undefined)(
         throw new Error("unreachable");
       }
       const { tenant, repoId, ctx } = makeFixture();
-      const handle = await connectMigrated(databaseUrl);
+      const handle = await connectMigrated(own.url);
+      await setTestDailyCap(handle, 10);
 
       try {
         const { projection, runIds } = await seedRuns(handle, {
@@ -114,7 +118,6 @@ describe.skipIf(databaseUrl === undefined)(
             projection.claimUnits({
               runId,
               units: 6,
-              cap: 10,
               ...RACE_DAY,
             }),
           ),
@@ -147,8 +150,9 @@ describe.skipIf(databaseUrl === undefined)(
         throw new Error("unreachable");
       }
       const { tenant, repoId, ctx } = makeFixture();
-      const handle = await connectMigrated(databaseUrl);
-      const holder = new Pool({ connectionString: databaseUrl, max: 1 });
+      const handle = await connectMigrated(own.url);
+      await setTestDailyCap(handle, 10);
+      const holder = new Pool({ connectionString: own.url, max: 1 });
       const holding = await holder.connect();
 
       try {
@@ -171,7 +175,6 @@ describe.skipIf(databaseUrl === undefined)(
         const start = projection.claimUnits({
           runId,
           units: 2,
-          cap: 10,
           ...HELD_DAY,
         });
         const whileHeld = await Promise.race([start, waitMs(HOLD_MS)]);

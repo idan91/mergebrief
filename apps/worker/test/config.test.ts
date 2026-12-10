@@ -122,6 +122,38 @@ describe("loadConfig", () => {
     });
   });
 
+  it("carries the file's cap and draft wait for the first-boot copy", () => {
+    const path = configFile(
+      "spend:\n  maxGenerationsPerDay: 40\ndrafts:\n  debounceSeconds: 90\n",
+    );
+    const result = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: path });
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.value.fileSettingValues).toEqual({
+      maxGenerationsPerDay: 40,
+      debounceSeconds: 90,
+    });
+    expect(result.value.leftoverKeys).toEqual([
+      "spend.maxGenerationsPerDay",
+      "drafts.debounceSeconds",
+    ]);
+  });
+
+  it("carries the defaults and no leftover line with no config file", () => {
+    const result = loadConfig(VALID_ENV);
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.value.fileSettingValues).toEqual({
+      maxGenerationsPerDay: 300,
+      debounceSeconds: null,
+    });
+    expect(result.value.leftoverKeys).toEqual([]);
+  });
+
   it("carries the instance's siblingRepos, off when the config is silent", () => {
     const path = configFile(
       "trackers:\n  - kind: github\n    siblingRepos: true\n",

@@ -164,6 +164,15 @@ export {
   createInstanceSettingsStore,
 } from "./stores/instance-settings";
 export {
+  dailyCapSchema,
+  draftDebounceSecondsSchema,
+  readSettingValues,
+  seedSettingValues,
+  type FileSettingValues,
+  type SettingValues,
+  type SettingValuesReading,
+} from "./stores/instance-settings/setting-values";
+export {
   PassphraseTryOutcomes,
   SettingChangeKinds,
   SettingSaveFailures,
@@ -182,6 +191,7 @@ export {
   type SettingSaveResult,
   type SettingValue,
   type StoredSettingEntry,
+  type ValueSeed,
 } from "./stores/instance-settings/types";
 // The webhook delivery seen-set and its instance-wide sweep: unscoped, read
 // before any tenant write.

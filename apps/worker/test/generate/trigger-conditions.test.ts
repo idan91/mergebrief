@@ -368,7 +368,7 @@ describe("generate task, trigger conditions", () => {
     }
 
     const generator = stubGenerator();
-    const spend = { maxGenerationsPerDay: 1 };
+    const dailyCap = 1;
     for (const prNumber of prNumbers) {
       github.updatePullRequest({ ...PR_REF, prNumber }, { draft: false });
     }
@@ -376,7 +376,7 @@ describe("generate task, trigger conditions", () => {
       await makeTask({
         github,
         generator,
-        spend,
+        dailyCap,
         triggerConditions: readyForReview,
       })(payload);
     }

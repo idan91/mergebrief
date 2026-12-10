@@ -6,6 +6,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { and, eq } from "drizzle-orm";
 import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
+import { createLogger, type Logger } from "logging";
 import {
   afterAll,
   beforeAll,
@@ -38,7 +39,9 @@ import { createMigratedPglite } from "../src/testing/pglite-snapshot";
 import { seedGrant } from "../src/testing/seed-grant";
 import {
   approveTestTrigger,
+  createFreshPostgresDatabase,
   createPgliteHarness,
+  type FreshPostgresDatabase,
   type PgliteHarness,
   resetPgliteHarness,
 } from "../src/testing";
@@ -106,6 +109,49 @@ export async function connectMigrated(url: string): Promise<AppDatabase> {
     throw new Error(ensured.error.message);
   }
   return createDb(url);
+}
+
+export interface OwnPostgres {
+  /** The file's own migrated database; readable only while a test runs. */
+  readonly url: string;
+}
+
+/**
+ * A migrated database of the file's own on the server `serverUrl` names, made
+ * before the first test and dropped after the last. For a suite that writes an
+ * instance-wide setting, such as the daily cap, which every other suite on the
+ * shared database would otherwise read.
+ */
+export function registerOwnPostgres(
+  serverUrl: string | undefined,
+): OwnPostgres {
+  let database: FreshPostgresDatabase | undefined;
+
+  beforeAll(async () => {
+    if (serverUrl === undefined) {
+      return;
+    }
+    database = await createFreshPostgresDatabase(serverUrl);
+    const ensured = await ensureAppSchema(database.url, { autoMigrate: true });
+    if (!ensured.ok) {
+      throw new Error(ensured.error.message);
+    }
+  });
+  afterAll(async () => {
+    await database?.drop();
+    database = undefined;
+  });
+
+  return {
+    get url() {
+      if (database === undefined) {
+        throw new Error(
+          "the file's own database is open only while a test runs",
+        );
+      }
+      return database.url;
+    },
+  };
 }
 
 /** Delete the fixture tenant's own rows, then close the handle. */
@@ -490,5 +536,39 @@ export function makeInboxListInput(
     page: 1,
     pageSize: 25,
     ...overrides,
+  };
+}
+
+/** One NDJSON line a captured logger wrote. */
+export interface CapturedLogLine {
+  readonly [field: string]: unknown;
+}
+
+export interface CapturedLog {
+  readonly log: Logger;
+  lines(): CapturedLogLine[];
+}
+
+function isCapturedLogLine(value: unknown): value is CapturedLogLine {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A debug-level logger whose lines a test reads back as objects. */
+export function captureLogLines(): CapturedLog {
+  const written: string[] = [];
+  const log = createLogger({
+    env: { LOG_LEVEL: "debug" },
+    destination: { write: (line: string) => void written.push(line) },
+  });
+  return {
+    log,
+    lines: () =>
+      written.map((line) => {
+        const parsed: unknown = JSON.parse(line);
+        if (!isCapturedLogLine(parsed)) {
+          throw new Error(`expected an NDJSON object line, got: ${line}`);
+        }
+        return parsed;
+      }),
   };
 }

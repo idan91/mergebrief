@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as graphileModule from "graphile-worker";
 import type * as persistenceModule from "persistence";
 import { run, type Runner } from "graphile-worker";
+import { ensureAppSchema } from "persistence";
 import { startWorker } from "../src/runner";
 
 vi.mock("graphile-worker", async (importOriginal) => ({
@@ -50,6 +51,30 @@ describe("startWorker", () => {
     expect(vi.mocked(run).mock.calls[0]?.[0]).toMatchObject({
       maxPoolSize: POOL_MAX,
     });
+  });
+
+  it("runs the after-migrations step once the schema is current", async () => {
+    vi.mocked(run).mockResolvedValue(stubRunner());
+    const order: string[] = [];
+    vi.mocked(ensureAppSchema).mockImplementationOnce(async () => {
+      order.push("schema");
+      return { ok: true, value: undefined };
+    });
+    vi.mocked(run).mockImplementationOnce(async () => {
+      order.push("run");
+      return stubRunner();
+    });
+
+    await startWorker({
+      databaseUrl: DATABASE_URL,
+      taskList: { generate: () => Promise.resolve() },
+      crontab: "",
+      afterMigrations: async () => {
+        order.push("seed");
+      },
+    });
+
+    expect(order).toEqual(["schema", "seed", "run"]);
   });
 
   it("starts the large pool as a second runner with nothing scheduled", async () => {

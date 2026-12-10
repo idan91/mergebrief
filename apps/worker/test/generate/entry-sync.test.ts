@@ -429,7 +429,7 @@ const LOST_SWAP_CASES: readonly LostSwapCase[] = [
       await makeTask({ github })(briefedHead);
       const { pr, payload } = await trigger(HEAD_2);
       github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
-      const overrides = { spend: { maxGenerationsPerDay: 1 } };
+      const overrides = { dailyCap: 1 };
       return { pr, payload, headSha: HEAD_2, overrides };
     },
     isTarget: (body) => body.includes(CAPPED_LINE),
@@ -472,7 +472,7 @@ const OLDER_HEAD_CASES: readonly OlderHeadCase[] = [
   {
     terminal: "capped",
     triggerOptions: {},
-    overrides: { spend: { maxGenerationsPerDay: 1 } },
+    overrides: { dailyCap: 1 },
     carries: [CAPPED_LINE, HEAD_2_SHORT_SHA],
   },
   {
@@ -1043,7 +1043,7 @@ describe("generate task, Entry sync", () => {
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     const outage = failEntryPostsDuring(github);
 
-    await makeTask({ github, spend: { maxGenerationsPerDay: 1 } })(payload);
+    await makeTask({ github, dailyCap: 1 })(payload);
 
     expect(readLiveBodies(github)).toEqual([]);
     const [job] = await readEntrySyncJobs();
