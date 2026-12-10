@@ -105,6 +105,10 @@ const EXPECTED_POLICY = {
     "requiresOperator",
   ],
   [ProductQueryIds.READ_ATTACHMENT]: [],
+  [ProductQueryIds.READ_CONNECTIONS]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductQueryIds.READ_COMMITTED_FILE]: [],
   [ProductQueryIds.LIST_VIDEO_ASSETS]: [],
   [ProductQueryIds.READ_BRIEF]: ["requiresStoredPullRequest"],

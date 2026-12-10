@@ -94,6 +94,12 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/instance-settings/allowed/accounts/candidates",
   },
+  [ProductQueryIds.READ_CONNECTIONS]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/instance-settings/connections",
+  },
   [ProductQueryIds.READ_BRIEF]: {
     kind: OperationKinds.QUERY,
     classification: AccessLevels.READ,

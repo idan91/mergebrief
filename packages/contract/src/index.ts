@@ -109,6 +109,7 @@ export {
   type AllowedListsView,
   type AllowedPersonView,
 } from "./allowed-lists";
+export type { ConnectionView, ConnectionsView } from "./connections";
 export {
   decideDailyCapEffect,
   type DailyCapSavedResponse,

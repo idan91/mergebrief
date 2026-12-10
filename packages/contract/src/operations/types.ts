@@ -25,6 +25,7 @@ export const ProductQueryIds = {
   READ_ALLOWED_LISTS: "read-allowed-lists",
   FIND_ALLOWED_PERSON: "find-allowed-person",
   LIST_ALLOWED_ACCOUNT_CANDIDATES: "list-allowed-account-candidates",
+  READ_CONNECTIONS: "read-connections",
   READ_BRIEF: "read-brief",
   READ_BRIEF_CONTEXT: "read-brief-context",
   READ_BRIEF_LAYOUT: "read-brief-layout",
