@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { SaveConnectionBody } from "contract";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ConnectionType, InstanceConfigKey } from "types";
@@ -6,28 +7,28 @@ import type { ConnectionType, InstanceConfigKey } from "types";
 import { useToast } from "@web/components/Toast/useToast";
 import { useViewerId } from "@web/features/account";
 import { renderedLocale } from "@web/i18n/locale";
-import { MODEL_PROVIDERS } from "../../../consts";
+import { CONNECTION_SERVICES } from "../../../consts";
 import { buildConnectionsQueryOptions } from "../../../queries";
 import type { ConnectionsReadout, InstanceConfigEntry } from "../../../types";
-import { nameProvider } from "../../../utils";
-import { HOST_CREDENTIALS } from "../connections/consts";
-import type { ProviderRowView } from "../connections/types";
+import { findConnectionService } from "../../../utils";
+import { HOST_CREDENTIALS, SECRET_COPY } from "../connections/consts";
+import type { ServiceRowView } from "../connections/types";
 import {
   useConnectionWrites,
   type ConnectionWriteOutcome,
 } from "../connections/useConnectionWrites";
 import {
   buildHostRow,
-  buildProviderRow,
+  buildServiceRow,
   listLeftoverVariables,
   listSettledChecks,
   readGeneratorProvider,
 } from "../connections/utils";
 import type { SettingSaver } from "../setting-save/types";
 
-/** A model provider's row with what its form needs from the list. */
-export interface ProviderItem {
-  readonly view: ProviderRowView;
+/** A service's row with what its form needs from the list. */
+export interface ServiceItem {
+  readonly view: ServiceRowView;
   readonly open: boolean;
   /** The id of the form's holder, which the row's action controls. */
   readonly formId: string;
@@ -77,11 +78,15 @@ export function useConnectionListFacade({
     const settled = listSettledChecks(previousRead.current, readout);
     previousRead.current = readout;
     for (const check of settled) {
-      const name = nameProvider(check.type);
+      const service = findConnectionService(check.type);
+      if (service === undefined) {
+        continue;
+      }
+      const copy = SECRET_COPY[service.secretKind];
       const outcomeKey = check.passed
-        ? "instance.connections.outcome.connected"
-        : "instance.connections.outcome.refused";
-      showToast(t(outcomeKey, { name }));
+        ? copy.outcomeConnected
+        : copy.outcomeRefused;
+      showToast(t(outcomeKey, { name: service.name }));
     }
   }, [readout, t, showToast]);
 
@@ -92,21 +97,21 @@ export function useConnectionListFacade({
     generatorProvider: readGeneratorProvider(entries),
     entries,
   };
-  const providers: readonly ProviderItem[] | undefined =
+  const services: readonly ServiceItem[] | undefined =
     readout === undefined
       ? undefined
-      : MODEL_PROVIDERS.map((provider) => {
-          const view = buildProviderRow(
+      : CONNECTION_SERVICES.map((service) => {
+          const view = buildServiceRow(
             t,
-            provider,
+            service,
             readout.connections,
             rowContext,
           );
           return {
             view,
-            open: openType === provider.type,
-            formId: `${formIdPrefix}-${provider.type}`,
-            sending: writes.sendingType === provider.type,
+            open: openType === service.type,
+            formId: `${formIdPrefix}-${service.type}`,
+            sending: writes.sendingType === service.type,
           };
         });
   const hosts = HOST_CREDENTIALS.map((credential) =>
@@ -136,21 +141,22 @@ export function useConnectionListFacade({
   }
 
   function save(
-    view: ProviderRowView,
-    secret: string,
+    view: ServiceRowView,
+    body: SaveConnectionBody,
     opener: HTMLElement | undefined,
     outcome: ConnectionWriteOutcome,
   ): void {
-    const target = { type: view.type, name: view.name, opener };
-    writes.save(target, view.action, secret, outcome);
+    const target = { type: view.type, name: view.name, copy: view.copy, opener };
+    writes.save(target, view.action, body, outcome);
   }
 
   function remove(
-    view: ProviderRowView,
+    view: ServiceRowView,
     opener: HTMLElement | undefined,
     outcome: ConnectionWriteOutcome,
   ): void {
-    writes.remove({ type: view.type, name: view.name, opener }, outcome);
+    const target = { type: view.type, name: view.name, copy: view.copy, opener };
+    writes.remove(target, outcome);
   }
 
   function retry(): void {
@@ -158,12 +164,12 @@ export function useConnectionListFacade({
   }
 
   return {
-    providers,
+    services,
     hosts,
     leftoverVariables: listLeftoverVariables(entries),
     failed,
     /** Shapes stand in for the rows while the shown list is read; a hidden one draws none. */
-    loading: shown && providers === undefined && !failed,
+    loading: shown && services === undefined && !failed,
     retrying: connections.isFetching,
     retry,
     toggle,

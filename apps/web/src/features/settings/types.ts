@@ -141,20 +141,32 @@ export interface ConnectionEntry {
   /** The provider's own words for the last failed check. */
   readonly lastCheckError?: string;
   readonly retiredAt?: string;
+  /** A Jira row's site: the one name before `.atlassian.net`. */
+  readonly site?: string;
 }
 
 export interface ConnectionsReadout {
   readonly connections: readonly ConnectionEntry[];
 }
 
-/** A model provider an Operator connects on the Connections sub-tab. */
-export interface ModelProvider {
+/** What a Connection's secret is called on the page: a model provider's key, a tracker's token. */
+export const SecretKinds = {
+  KEY: "key",
+  TOKEN: "token",
+} as const;
+export type SecretKind = ValueOf<typeof SecretKinds>;
+
+/** A service an Operator connects on the Connections sub-tab: a model provider or a ticket tracker. */
+export interface ConnectionService {
   readonly type: ConnectionType;
-  /** The config key that says where the generator reads this provider's key from the host. */
+  /** The config key that says where the worker reads this service's secret from the host. */
   readonly configKey: InstanceConfigKey;
   /** The brand's name, the same in every language. */
   readonly name: string;
   readonly mark: IconName;
+  readonly secretKind: SecretKind;
+  /** What the service is for, said while it holds no secret. */
+  readonly purposeKey: TranslationKey;
 }
 
 /** One condition of a tried draft as this bundle reads it, with the unmet items it reads. */

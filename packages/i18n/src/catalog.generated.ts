@@ -521,6 +521,16 @@ export type Catalog = typeof en & {
         show_other: "Show {{count}} advanced settings";
       };
     };
+    jiraLinkHosts: (typeof en)["instance"]["jiraLinkHosts"] & {
+      hostLabel: "Link host {{number}}";
+      removeHost: "Remove link host {{number}}";
+      summary: "Jira link hosts from {{from}} to {{to}}";
+      describe_one: "{{count}} host";
+      describe_other: "{{count}} hosts";
+      problem: (typeof en)["instance"]["jiraLinkHosts"]["problem"] & {
+        tooManyHosts: "A Jira site takes at most {{max}} link hosts.";
+      };
+    };
     people: (typeof en)["instance"]["people"] & {
       entryId: "GitHub user id {{id}}";
       removeSummary: "Remove {{name}} from the people who may sign in";
@@ -618,6 +628,36 @@ export type Catalog = typeof en & {
       problem: (typeof en)["instance"]["connections"]["problem"] & {
         secretInvalid: "A key is {{min}} to {{max}} characters, with no spaces or line breaks.";
         passphraseLocked: "Too many wrong passphrases, so nothing was saved. Saving is locked for {{minutes}} minutes.";
+      };
+      token: (typeof en)["instance"]["connections"]["token"] & {
+        detail: (typeof en)["instance"]["connections"]["token"]["detail"] & {
+          checking: "Checking the token with {{name}}.";
+          checkingNew: "Checking the new token with {{name}}. The token ending {{lastFour}} stays in use until it passes.";
+          refused: "{{name}} refused this token.";
+          newRefused: "{{name}} refused the new token. The token ending {{lastFour}} is still in use.";
+          replaced: "Ends in {{lastFour}}, set {{date}}. The previous token is deleted after {{when}}.";
+          replacedNoFour: "Set {{date}}. The previous token is deleted after {{when}}.";
+          removed: "Removed. The token is deleted after {{when}}.";
+          readOnce: "No token saved. The next worker start reads {{variable}} once.";
+        };
+        refusedAgo: "{{name}} refused this token {{ago}}";
+        replaceNamed: "Replace the {{name}} token";
+        form: (typeof en)["instance"]["connections"]["token"]["form"] & {
+          confirmRemove: "Remove the {{name}} token?";
+        };
+        summary: (typeof en)["instance"]["connections"]["token"]["summary"] & {
+          replace: "Replace the {{name}} token";
+          remove: "Remove the {{name}} token";
+        };
+        outcome: (typeof en)["instance"]["connections"]["token"]["outcome"] & {
+          saved: "Token saved. Checking it with {{name}}.";
+          removed: "The {{name}} token is removed.";
+          connected: "The {{name}} token is connected.";
+          refused: "{{name}} refused the token.";
+        };
+        problem: (typeof en)["instance"]["connections"]["token"]["problem"] & {
+          secretInvalid: "A token is {{min}} to {{max}} characters, with no spaces or line breaks.";
+        };
       };
     };
     linkFetch: (typeof en)["instance"]["linkFetch"] & {

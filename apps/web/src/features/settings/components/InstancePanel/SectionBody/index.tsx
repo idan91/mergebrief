@@ -17,6 +17,8 @@ import { ConfigSkeleton } from "../ConfigSkeleton";
 import { ConnectionList } from "../ConnectionList";
 import { GeneratorForm } from "../GeneratorForm";
 import { readGeneratorChoice } from "../GeneratorForm/utils";
+import { JiraLinkHostsEditor } from "../JiraLinkHostsEditor";
+import { readJiraLinkHosts } from "../JiraLinkHostsEditor/utils";
 import { LinkFetchEditor } from "../LinkFetchEditor";
 import { readLinkFetchValue } from "../LinkFetchEditor/utils";
 import { useHandedOffFocus } from "../hooks/useHandedOffFocus";
@@ -224,9 +226,18 @@ function SectionGroup({
     );
   }
   if (group.editor === InstanceEditors.CONNECTIONS) {
+    const linkHosts = readJiraLinkHosts([...entries.values()]);
     return (
       <ConnectionList entries={entries} saver={saver} shown={shown}>
-        {rows}
+        {linkHosts === undefined ? (
+          rows
+        ) : (
+          <JiraLinkHostsEditor
+            refreshConfig={refreshConfig}
+            saved={{ value: linkHosts.value, revision }}
+            saver={saver}
+          />
+        )}
       </ConnectionList>
     );
   }

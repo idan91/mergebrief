@@ -12,45 +12,51 @@ import {
 import { ApiError } from "@web/data/apiFetch";
 import { appI18n } from "@web/i18n/I18nProvider";
 import { UnknownValues } from "@web/utils/open-enum/types";
-import { MODEL_PROVIDERS } from "../../../consts";
+import { MODEL_PROVIDERS, TRACKER_SERVICES } from "../../../consts";
 import type {
   ConnectionEntry,
   ConnectionsReadout,
   InstanceConfigEntry,
 } from "../../../types";
 import {
+  EMAIL_INVALID,
   HOST_CREDENTIALS,
   KEY_UNAVAILABLE,
   NOT_OPERATOR,
   PASSPHRASE_LOCKED,
-  REMOVE_UNCONFIRMED,
-  SAVE_UNCONFIRMED,
-  SECRET_INVALID,
+  SECRET_COPY,
   SIGNED_OUT,
+  SITE_INVALID,
 } from "./consts";
 import {
   ConnectionActions,
+  ConnectionFields,
   ConnectionStatuses,
   ConnectionWrites,
+  type ReadingContext,
 } from "./types";
 import {
   buildHostRow,
-  buildProviderRow,
+  buildServiceRow,
   explainConnectionFailure,
   listLeftoverVariables,
   listSettledChecks,
   listTypeRows,
   readGeneratorProvider,
   readHostVariable,
-  readProvider,
+  readService,
 } from "./utils";
 
 const t = appI18n.t;
 const NOW_MS = Date.parse("2026-12-10T12:00:00Z");
 const HOUR_MS = 60 * 60 * 1000;
 const VIEWER_ID = "4012345";
-const CONTEXT = {
+const KEY_COPY = SECRET_COPY.key;
+const TOKEN_COPY = SECRET_COPY.token;
+const CONTEXT: ReadingContext = {
   name: "Anthropic",
+  copy: KEY_COPY,
+  purposeKey: "instance.connections.detail.purpose",
   nowMs: NOW_MS,
   locale: "en",
   viewerId: VIEWER_ID,
@@ -91,9 +97,9 @@ function refuse(code: ApiError["code"], status: number): ApiError {
   return new ApiError(code, status, "/api/instance-settings/connections/x");
 }
 
-describe("readProvider", () => {
+describe("readService", () => {
   it("says nothing is connected when the type holds no row", () => {
-    expect(readProvider(t, [], CONTEXT)).toEqual({
+    expect(readService(t, [], CONTEXT)).toEqual({
       status: ConnectionStatuses.NOT_CONNECTED,
       detail: "A model provider the generator can use.",
       action: ConnectionActions.CONNECT,
@@ -105,7 +111,7 @@ describe("readProvider", () => {
 
   it("names the variable the worker reads once for a type with no row", () => {
     const context = { ...CONTEXT, hostVariable: "ANTHROPIC_API_KEY" };
-    const reading = readProvider(t, [], context);
+    const reading = readService(t, [], context);
     expect(reading.detail).toBe(
       "No key saved. The next worker start reads ANTHROPIC_API_KEY once if the generator uses Anthropic.",
     );
@@ -113,7 +119,7 @@ describe("readProvider", () => {
   });
 
   it("checks a first key without naming one in use", () => {
-    const reading = readProvider(
+    const reading = readService(
       t,
       [makeRow({ state: ConnectionStates.PENDING })],
       CONTEXT,
@@ -129,7 +135,7 @@ describe("readProvider", () => {
       makeRow({ id: "2", state: ConnectionStates.PENDING, lastFour: "77ab" }),
       makeRow({ state: ConnectionStates.ACTIVE }),
     ];
-    expect(readProvider(t, rows, CONTEXT).detail).toBe(
+    expect(readService(t, rows, CONTEXT).detail).toBe(
       "Checking the new key with Anthropic. The key ending 9c1d stays in use until it passes.",
     );
   });
@@ -139,7 +145,7 @@ describe("readProvider", () => {
       makeRow({ id: "2", state: ConnectionStates.PENDING }),
       makeRow({ state: ConnectionStates.FAILING }),
     ];
-    expect(readProvider(t, rows, CONTEXT).status).toBe(
+    expect(readService(t, rows, CONTEXT).status).toBe(
       ConnectionStatuses.CHECKING,
     );
   });
@@ -150,7 +156,7 @@ describe("readProvider", () => {
       lastCheckAt: hoursAgo(0.15),
       lastCheckError: "invalid x-api-key",
     });
-    expect(readProvider(t, [failing], CONTEXT)).toEqual({
+    expect(readService(t, [failing], CONTEXT)).toEqual({
       status: ConnectionStatuses.FAILING,
       detail: "invalid x-api-key",
       action: ConnectionActions.REPLACE,
@@ -165,7 +171,7 @@ describe("readProvider", () => {
 
   it("falls back to a plain refusal when the provider said nothing", () => {
     const failing = makeRow({ state: ConnectionStates.FAILING });
-    const reading = readProvider(t, [failing], CONTEXT);
+    const reading = readService(t, [failing], CONTEXT);
     expect(reading.detail).toBe("Anthropic refused this key.");
     expect(reading.refusal).toEqual({
       lead: "Anthropic refused this key.",
@@ -184,7 +190,7 @@ describe("readProvider", () => {
       }),
       makeRow({ state: ConnectionStates.ACTIVE }),
     ];
-    const reading = readProvider(t, rows, CONTEXT);
+    const reading = readService(t, rows, CONTEXT);
     expect(reading.status).toBe(ConnectionStatuses.CONNECTED);
     expect(reading.detail).toBe(
       "Anthropic refused the new key. The key ending 9c1d is still in use.",
@@ -201,7 +207,7 @@ describe("readProvider", () => {
       lastFour: "",
       lastCheckError: "invalid x-api-key",
     });
-    const reading = readProvider(t, [rejected], CONTEXT);
+    const reading = readService(t, [rejected], CONTEXT);
     expect(reading.status).toBe(ConnectionStatuses.KEY_REFUSED);
     expect(reading.detail).toBe("invalid x-api-key");
     expect(reading.action).toBe(ConnectionActions.CONNECT);
@@ -213,28 +219,28 @@ describe("readProvider", () => {
       makeRow({ id: "2" }),
       makeRow({ state: ConnectionStates.RETIRED, retiredAt: hoursAgo(3) }),
     ];
-    expect(readProvider(t, rows, CONTEXT).detail).toBe(
+    expect(readService(t, rows, CONTEXT).detail).toBe(
       "Ends in 9c1d, set Dec 1, 2026. The previous key is deleted after tomorrow at 09:00.",
     );
   });
 
   it("says the key in use, who set it and when it was checked", () => {
     const active = makeRow({ setBy: VIEWER_ID, lastCheckAt: hoursAgo(2) });
-    expect(readProvider(t, [active], CONTEXT).detail).toBe(
+    expect(readService(t, [active], CONTEXT).detail).toBe(
       "Ends in 9c1d, set Dec 1, 2026 by you, checked 2 hours ago",
     );
   });
 
   it("leaves out the setter when someone else set the key", () => {
     const active = makeRow({ setBy: "999" });
-    expect(readProvider(t, [active], CONTEXT).detail).toBe(
+    expect(readService(t, [active], CONTEXT).detail).toBe(
       "Ends in 9c1d, set Dec 1, 2026",
     );
   });
 
   it("says only the date when the key has no last four", () => {
     const active = makeRow({ lastFour: "", lastCheckAt: hoursAgo(2) });
-    expect(readProvider(t, [active], CONTEXT).detail).toBe(
+    expect(readService(t, [active], CONTEXT).detail).toBe(
       "Set Dec 1, 2026, checked 2 hours ago",
     );
   });
@@ -244,7 +250,7 @@ describe("readProvider", () => {
       state: ConnectionStates.RETIRED,
       retiredAt: hoursAgo(23),
     });
-    const reading = readProvider(t, [retired], CONTEXT);
+    const reading = readService(t, [retired], CONTEXT);
     expect(reading.status).toBe(ConnectionStatuses.NOT_CONNECTED);
     expect(reading.detail).toBe(
       "Removed. The key is deleted after today at 13:00.",
@@ -258,14 +264,14 @@ describe("readProvider", () => {
       state: ConnectionStates.RETIRED,
       retiredAt: hoursAgo(25),
     });
-    expect(readProvider(t, [retired], CONTEXT).detail).toBe(
+    expect(readService(t, [retired], CONTEXT).detail).toBe(
       "A model provider the generator can use.",
     );
   });
 
   it("says a state this page does not know", () => {
     const unknown = makeRow({ state: UnknownValues.UNKNOWN });
-    expect(readProvider(t, [unknown], CONTEXT)).toEqual({
+    expect(readService(t, [unknown], CONTEXT)).toEqual({
       status: ConnectionStatuses.UNKNOWN,
       detail: "This page does not know this state. Reload to update.",
       action: ConnectionActions.REPLACE,
@@ -319,10 +325,26 @@ describe("listSettledChecks", () => {
 describe("explainConnectionFailure", () => {
   it("puts a refused key under the field", () => {
     const error = refuse(ApiErrorCodes.CONNECTION_SECRET_INVALID, 400);
-    expect(explainConnectionFailure(error, ConnectionWrites.SAVE)).toEqual({
-      notice: SECRET_INVALID,
-      onField: true,
+    expect(
+      explainConnectionFailure(error, ConnectionWrites.SAVE, KEY_COPY),
+    ).toEqual({
+      notice: KEY_COPY.secretInvalid,
+      field: ConnectionFields.SECRET,
     });
+  });
+
+  it.each([
+    [ApiErrorCodes.CONNECTION_SITE_INVALID, SITE_INVALID, ConnectionFields.SITE],
+    [
+      ApiErrorCodes.CONNECTION_EMAIL_INVALID,
+      EMAIL_INVALID,
+      ConnectionFields.EMAIL,
+    ],
+  ])("puts the %s refusal under its field", (code, notice, field) => {
+    const error = refuse(code, 400);
+    expect(
+      explainConnectionFailure(error, ConnectionWrites.SAVE, TOKEN_COPY),
+    ).toEqual({ notice, field });
   });
 
   it.each([
@@ -331,28 +353,33 @@ describe("explainConnectionFailure", () => {
     [ApiErrorCodes.HUMAN_ONLY, 403, NOT_OPERATOR],
     [ApiErrorCodes.SIGNED_OUT, 401, SIGNED_OUT],
     [ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED, 429, PASSPHRASE_LOCKED],
-    [ApiErrorCodes.INTERNAL_ERROR, 500, SAVE_UNCONFIRMED],
+    [ApiErrorCodes.INTERNAL_ERROR, 500, KEY_COPY.saveUnconfirmed],
   ])("says the %s refusal of a save", (code, status, notice) => {
     expect(
-      explainConnectionFailure(refuse(code, status), ConnectionWrites.SAVE),
+      explainConnectionFailure(
+        refuse(code, status),
+        ConnectionWrites.SAVE,
+        KEY_COPY,
+      ),
     ).toEqual({
       notice,
-      onField: false,
+      field: undefined,
     });
   });
 
   it("cannot say whether a save it never heard back from landed", () => {
+    const unheard = new TypeError("fetch");
     expect(
-      explainConnectionFailure(new TypeError("fetch"), ConnectionWrites.SAVE),
+      explainConnectionFailure(unheard, ConnectionWrites.SAVE, TOKEN_COPY),
     ).toEqual({
-      notice: SAVE_UNCONFIRMED,
-      onField: false,
+      notice: TOKEN_COPY.saveUnconfirmed,
+      field: undefined,
     });
     expect(
-      explainConnectionFailure(new TypeError("fetch"), ConnectionWrites.REMOVE),
+      explainConnectionFailure(unheard, ConnectionWrites.REMOVE, KEY_COPY),
     ).toEqual({
-      notice: REMOVE_UNCONFIRMED,
-      onField: false,
+      notice: KEY_COPY.removeUnconfirmed,
+      field: undefined,
     });
   });
 });
@@ -407,7 +434,7 @@ describe("listLeftoverVariables", () => {
   });
 });
 
-describe("buildProviderRow", () => {
+describe("buildServiceRow", () => {
   const [anthropic] = MODEL_PROVIDERS;
   const rowContext = {
     nowMs: NOW_MS,
@@ -421,7 +448,7 @@ describe("buildProviderRow", () => {
     if (anthropic === undefined) {
       throw new Error("no provider");
     }
-    const row = buildProviderRow(t, anthropic, [makeRow()], rowContext);
+    const row = buildServiceRow(t, anthropic, [makeRow()], rowContext);
     expect(row).toMatchObject({
       id: "anthropic",
       name: "Anthropic",
@@ -440,7 +467,7 @@ describe("buildProviderRow", () => {
       throw new Error("no provider");
     }
     const context = { ...rowContext, generatorProvider: "openai" };
-    const row = buildProviderRow(t, anthropic, [], context);
+    const row = buildServiceRow(t, anthropic, [], context);
     expect(row).toMatchObject({
       aside: undefined,
       badge: "Not connected",
@@ -455,36 +482,64 @@ describe("buildProviderRow", () => {
       throw new Error("no provider");
     }
     const failing = makeRow({ state: ConnectionStates.FAILING });
-    const row = buildProviderRow(t, anthropic, [failing], rowContext);
+    const row = buildServiceRow(t, anthropic, [failing], rowContext);
     expect(row.badge).toBe("Failing");
     expect(row.refused).toBe(true);
+  });
+
+  it("says a tracker's secret as a token and names a Jira row's site", () => {
+    const [notion, jira] = TRACKER_SERVICES;
+    if (notion === undefined || jira === undefined) {
+      throw new Error("no tracker");
+    }
+    const refused = makeRow({
+      type: ConnectionTypes.NOTION,
+      host: "https://api.notion.com",
+      state: ConnectionStates.REJECTED,
+    });
+    expect(buildServiceRow(t, notion, [refused], rowContext)).toMatchObject({
+      badge: "Token refused",
+      detail: "Notion refused this token.",
+      actionName: "Connect Notion",
+      site: undefined,
+      aside: undefined,
+    });
+    const live = makeRow({
+      type: ConnectionTypes.JIRA,
+      host: "https://acme.atlassian.net",
+    });
+    expect(buildServiceRow(t, jira, [live], rowContext)).toMatchObject({
+      actionName: "Replace the Jira token",
+      site: "acme",
+      aside: "acme.atlassian.net",
+    });
   });
 });
 
 describe("buildHostRow", () => {
-  const [notion, , github] = HOST_CREDENTIALS;
+  const [github] = HOST_CREDENTIALS;
 
   it("names the variable a credential set on the host is read from", () => {
-    if (notion === undefined) {
+    if (github === undefined) {
       throw new Error("no credential");
     }
     const entries = makeEntries([
       [
-        InstanceConfigKeys.NOTION_TOKEN,
+        InstanceConfigKeys.URL_FALLBACK_TOKEN,
         {
-          value: { type: ConfigValueTypes.VARIABLE, variable: "NOTION_TOKEN" },
+          value: { type: ConfigValueTypes.VARIABLE, variable: "GITHUB_TOKEN" },
         },
       ],
     ]);
-    expect(buildHostRow(t, notion, entries)).toEqual({
-      id: "notion",
-      name: "Notion",
-      mark: notion.mark,
-      aside: undefined,
+    expect(buildHostRow(t, github, entries)).toEqual({
+      id: "github",
+      name: "GitHub",
+      mark: github.mark,
+      aside: "token for pull requests added by URL",
       badge: "On the host",
       badgeColor: "neutral",
-      detail: "Read from NOTION_TOKEN on the host",
-      hostVariable: "NOTION_TOKEN",
+      detail: "Read from GITHUB_TOKEN on the host",
+      hostVariable: "GITHUB_TOKEN",
       variableLineKey: "instance.connections.detail.readFromCode",
       refused: false,
     });

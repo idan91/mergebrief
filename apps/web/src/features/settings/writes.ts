@@ -17,12 +17,14 @@ import {
   type DailyCapSavedResponse,
   type SaveConnectionBody,
   type DraftDebounceSavedResponse,
+  type JiraLinkHostsSavedResponse,
   type LinkFetchSavedResponse,
   type ProductActionId,
   type SetDailyCapBody,
   type SetDraftDebounceBody,
   type SetGeneratorBody,
   type SetGeneratorKnobBody,
+  type SetJiraLinkHostsBody,
   type SetLinkFetchBody,
   type SetTriggerConditionsBody,
   type TriggerConditionsView,
@@ -41,6 +43,7 @@ import {
   dailyCapSavedSchema,
   draftDebounceSavedSchema,
   generatorSavedSchema,
+  jiraLinkHostsSavedSchema,
   linkFetchSavedSchema,
   triggerConditionsViewSchema,
 } from "./schemas";
@@ -239,6 +242,17 @@ export function setLinkFetch(
     ProductActionIds.SET_LINK_FETCH,
     withPassphrase({ params: {}, body }, passphrase),
     linkFetchSavedSchema,
+  );
+}
+
+/** The Jira link hosts, saved whole; they never loosen the guard, so no passphrase rides them. */
+export function setJiraLinkHosts(
+  body: SetJiraLinkHostsBody,
+): Promise<JiraLinkHostsSavedResponse> {
+  return request(
+    ProductActionIds.SET_JIRA_LINK_HOSTS,
+    { params: {}, body },
+    jiraLinkHostsSavedSchema,
   );
 }
 

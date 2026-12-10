@@ -165,6 +165,10 @@ export const linkFetchSavedSchema = z
   })
   .readonly();
 
+export const jiraLinkHostsSavedSchema = z
+  .object({ revision: z.string(), hosts: z.array(z.string()).readonly() })
+  .readonly();
+
 /** One saved secret's row; a type or a state this bundle predates reads `unknown`, so no row fails the list. */
 export const connectionSchema = z
   .object({
@@ -178,6 +182,7 @@ export const connectionSchema = z
     lastCheckAt: z.string().exactOptional(),
     lastCheckError: z.string().exactOptional(),
     retiredAt: z.string().exactOptional(),
+    site: z.string().exactOptional(),
   })
   .readonly();
 

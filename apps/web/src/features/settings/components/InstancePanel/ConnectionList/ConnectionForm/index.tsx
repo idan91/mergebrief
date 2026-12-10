@@ -1,7 +1,10 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
+import { JiraSiteRules } from "types";
 
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
+import { ConnectionField } from "./ConnectionField";
+import { ConnectionFieldInputs } from "./ConnectionField/types";
 import {
   useConnectionFormFacade,
   type ConnectionFormOptions,
@@ -16,9 +19,10 @@ export interface ConnectionFormProps extends ConnectionFormOptions {
 }
 
 /**
- * A model provider's key form under its row: the provider's refusal when it
- * refused the key, the key field, what makes a good key, and Remove, Cancel
- * and Save and check. Remove asks once more in place.
+ * A service's secret form under its row: the service's refusal when it
+ * refused the secret, Jira's site and account email, the secret field, what
+ * makes a good secret, and Remove, Cancel and Save and check. Remove asks
+ * once more in place.
  */
 export function ConnectionForm({
   view,
@@ -29,8 +33,6 @@ export function ConnectionForm({
   onClose,
 }: ConnectionFormProps) {
   const { t } = useTranslation();
-  const fieldId = useId();
-  const fieldProblemId = useId();
   const adviceId = useId();
   const form = useConnectionFormFacade({ view, onSave, onRemove, onClose });
   const saveBlocked = form.emptySecret || busy;
@@ -50,41 +52,46 @@ export function ConnectionForm({
           )}
         </div>
       )}
-      <div className={styles["field"]}>
-        <label className={styles["label"]} htmlFor={fieldId}>
-          {form.keyLabel}
-        </label>
-        <input
-          aria-describedby={`${fieldProblemId} ${adviceId}`}
-          aria-invalid={form.fieldInvalid ? true : undefined}
-          autoCapitalize="off"
-          autoComplete="off"
-          className={styles["input"]}
-          id={fieldId}
-          placeholder={t("instance.connections.form.placeholder")}
-          ref={form.fieldRef}
-          spellCheck={false}
-          type="password"
-          value={form.secret}
-          onChange={(event) => {
-            form.edit(event.target.value);
-          }}
-        />
-        <p className={styles["fieldProblem"]} id={fieldProblemId} role="alert">
-          {form.fieldProblemText}
-        </p>
-      </div>
+      {form.isJira ? (
+        <>
+          <ConnectionField
+            hint={t("instance.connections.jira.siteHint")}
+            inputRef={form.siteRef}
+            label={t("instance.connections.jira.siteLabel")}
+            problem={form.siteProblem}
+            suffix={`.${JiraSiteRules.CLOUD_DOMAIN}`}
+            type={ConnectionFieldInputs.TEXT}
+            value={form.site}
+            onChange={form.editSite}
+          />
+          <ConnectionField
+            hint={t("instance.connections.jira.emailHint")}
+            inputRef={form.emailRef}
+            label={t("instance.connections.jira.emailLabel")}
+            problem={form.emailProblem}
+            type={ConnectionFieldInputs.EMAIL}
+            value={form.email}
+            onChange={form.editEmail}
+          />
+        </>
+      ) : undefined}
+      <ConnectionField
+        describedBy={adviceId}
+        inputRef={form.secretRef}
+        label={form.secretLabel}
+        placeholder={form.placeholder}
+        problem={form.secretProblem}
+        type={ConnectionFieldInputs.PASSWORD}
+        value={form.secret}
+        onChange={form.editSecret}
+      />
       <p className={styles["advice"]} id={adviceId}>
         {form.advice}
       </p>
       {form.confirming ? (
         <div className={styles["confirm"]}>
           <div className={styles["question"]}>
-            <p className={styles["ask"]}>
-              {t("instance.connections.form.confirmRemove", {
-                name: view.name,
-              })}
-            </p>
+            <p className={styles["ask"]}>{form.confirmQuestion}</p>
             {view.usedByGenerator ? (
               <p className={styles["warn"]}>
                 {t("instance.connections.form.confirmGenerator")}
