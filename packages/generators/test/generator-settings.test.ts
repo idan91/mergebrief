@@ -328,6 +328,60 @@ describe("composeGeneratorConfig", () => {
     });
   });
 
+  it("builds the pinned provider and model in place of the stored ones", () => {
+    const composed = composeGeneratorConfig(
+      {
+        provider: "openai",
+        model: "gpt-5.2",
+        baseUrl: "https://gateway.internal.example",
+      },
+      { ...NOT_SET, provider: "openai", model: "gpt-5.2" },
+      { provider: "anthropic", model: "claude-opus-5-5" },
+    );
+
+    expect(composed).toEqual({
+      ok: true,
+      value: { provider: "anthropic", model: "claude-opus-5-5" },
+    });
+  });
+
+  it("keeps the file's file-only keys when its provider is the pinned one", () => {
+    const composed = composeGeneratorConfig(
+      { provider: "anthropic", baseUrl: "https://gateway.internal.example" },
+      { ...NOT_SET, provider: "openai", model: "gpt-5.2" },
+      { provider: "anthropic", model: "claude-opus-5-5" },
+    );
+
+    expect(composed).toEqual({
+      ok: true,
+      value: {
+        provider: "anthropic",
+        model: "claude-opus-5-5",
+        baseUrl: "https://gateway.internal.example",
+      },
+    });
+  });
+
+  it("builds a pin with no model on the adapter's default", () => {
+    const composed = composeGeneratorConfig(
+      { provider: "anthropic" },
+      { ...NOT_SET, provider: "anthropic", model: "claude-sonnet-5-5" },
+      { provider: "anthropic" },
+    );
+
+    expect(composed).toEqual({ ok: true, value: { provider: "anthropic" } });
+  });
+
+  it("refuses a pinned provider this release does not know", () => {
+    const composed = composeGeneratorConfig(
+      { provider: "anthropic" },
+      { ...NOT_SET, provider: "anthropic" },
+      { provider: "retired", model: "old-model" },
+    );
+
+    expect(composed.ok).toBe(false);
+  });
+
   it("builds no timeouts block when no stored timeout is set", () => {
     const composed = composeGeneratorConfig(
       { provider: "codex", timeouts: { hardMs: 5 } },

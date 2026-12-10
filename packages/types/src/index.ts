@@ -99,6 +99,7 @@ export {
   type GenerationPhase,
   type GenerationStatus,
   type GenerationUnitsParams,
+  type RunModel,
   type TakeoverJobState,
 } from "./generations";
 export {
