@@ -518,6 +518,22 @@ describe("a reading pinned to a run model", () => {
     expect(readBuild(next.generator)).toBe(readBuild(stored.generator));
   });
 
+  it("drops the older pinned build, not the stored block's still in use", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+    await saveLaterSettings();
+    const builder = recordBuilds();
+    const source = openSource(boot, builder.build);
+    const stored = await source.read();
+    await source.read(PINNED);
+    await source.read();
+    await source.read({ provider: "claude-code", model: "claude-haiku-5-5" });
+
+    const next = await source.read();
+
+    expect(builder.configs).toHaveLength(3);
+    expect(readBuild(next.generator)).toBe(readBuild(stored.generator));
+  });
+
   it("is not the process's current reading", async () => {
     const boot = await bootFirst(FULL_GENERATOR_BLOCK);
     const source = openSource(boot, recordBuilds().build);

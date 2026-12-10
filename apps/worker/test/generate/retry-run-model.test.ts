@@ -19,6 +19,7 @@ import {
 import { setTestSettingValue } from "persistence/testing";
 import { ConnectionTypes, type ConnectionType } from "types/connections";
 import { GenerationStatuses } from "types/generations";
+import { DailyCaps, type DailyCap } from "types/instance-settings";
 import type { Result } from "types/utils";
 import { describe, expect, it } from "vitest";
 import {
@@ -165,8 +166,8 @@ async function bootInstance(): Promise<Instance> {
 
 interface FailedFirstAttempt {
   readonly pr: PullRequestRow;
-  /** Runs the head's retry on `runSettings`. */
-  retry(runSettings: RunSettingsSource): Promise<void>;
+  /** Runs the head's retry on `runSettings`, under `dailyCap` when one is given. */
+  retry(runSettings: RunSettingsSource, dailyCap?: DailyCap): Promise<void>;
 }
 
 /** A first attempt on `WRITER` that stores the grouping and detail:1, then fails detail:2 for a retry. */
@@ -184,11 +185,13 @@ async function failFirstAttempt(
   writer.calls.length = 0;
   return {
     pr,
-    retry: (source) =>
-      makeTask({ github, runSettings: source, log: instance.log.logger })(
-        payload,
-        { job: SECOND_ATTEMPT },
-      ),
+    retry: (source, dailyCap = DailyCaps.UNLIMITED) =>
+      makeTask({
+        github,
+        runSettings: source,
+        log: instance.log.logger,
+        dailyCap,
+      })(payload, { job: SECOND_ATTEMPT }),
   };
 }
 
@@ -295,8 +298,25 @@ describe("a retry over stored parts", () => {
     ]);
     expect((await readBrief(pr))?.model).toBe(OTHER_PROVIDER_MODEL);
     expect(listWarnings(instance.log)).toContain(
-      "generate: stored part(s) written on a provider and model this instance can no longer run, starting the run over",
+      "generate: the provider and model that wrote the stored part(s) can no longer run, taking the newest reading",
     );
+  });
+
+  it("keeps the parts when the claim that would start over is capped", async () => {
+    const instance = await bootInstance();
+    const runSettings = instance.openSource();
+    const { pr, retry } = await failFirstAttempt(instance, runSettings);
+    await setTestSettingValue(
+      harness.handle,
+      GENERATOR_SETTING_KEY,
+      OTHER_PROVIDER,
+    );
+    instance.removeConnection(ConnectionTypes.ANTHROPIC);
+
+    await retry(runSettings, 1);
+
+    expect(instance.generatorFor(OTHER_PROVIDER).calls).toEqual([]);
+    expect(await listPartKeys(pr)).toEqual(["grouping", "detail:1"]);
   });
 
   it("keeps the parts while the gone Connection's provider is still saved", async () => {

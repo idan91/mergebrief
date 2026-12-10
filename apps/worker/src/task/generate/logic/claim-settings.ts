@@ -5,7 +5,7 @@ import {
 } from "../../../run-settings";
 import { isSameRunModel } from "../../../run-settings/utils";
 import type { RunContext } from "../types";
-import { deleteSpanParts, getBriefSpan } from "./generation-parts";
+import { getBriefSpan } from "./generation-parts";
 import type { RunModel } from "types/generations";
 
 /**
@@ -42,11 +42,10 @@ async function readPinnedSettings(
 /**
  * The claim's one settings reading. A span that holds parts is read pinned to
  * the provider and model that wrote them, so the brief never mixes two
- * models, and every other value is the newest. Only when that provider and
- * model cannot be built for good does the run take the newest reading whole
- * and drop the parts; a newest reading that does not build either throws
- * first, so the parts stay for the run that follows an Operator's fix. A run
- * over a stored brief reads no parts: they are dead once the brief is stored.
+ * models; every other value is the newest. Only when that block cannot be
+ * built for good does the run take the newest reading whole, and one that
+ * does not build either throws, so the parts stay. Nothing is deleted ahead
+ * of the claim: the run that wins it wipes the parts another model wrote.
  */
 export async function readClaimSettings(
   context: RunContext,
@@ -69,9 +68,8 @@ export async function readClaimSettings(
     return newest;
   }
   log.warn(
-    "generate: stored part(s) written on a provider and model this instance can no longer run, starting the run over",
+    "generate: the provider and model that wrote the stored part(s) can no longer run, taking the newest reading",
     { provider: writer.provider, model: writer.model },
   );
-  await deleteSpanParts(context);
   return newest;
 }

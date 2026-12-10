@@ -130,7 +130,7 @@ export function createRunSettingsSource(
   options: RunSettingsSourceOptions,
 ): RunSettingsSource {
   // Keyed by the block's canonical text and the row id of the Connection
-  // whose key it was built on; the oldest entry goes first.
+  // whose key it was built on; the entry read longest ago goes first.
   const built = new Map<string, Promise<Generator>>();
   let composedLast: ComposedReading | undefined;
   let last: RunSettings | undefined;
@@ -168,6 +168,9 @@ export function createRunSettingsSource(
     const key = `${serializeGeneratorConfig(config)}\n${connection?.id ?? ""}`;
     const kept = built.get(key);
     if (kept !== undefined) {
+      // Read again, so the build in use outlives one a single retry asked for.
+      built.delete(key);
+      built.set(key, kept);
       return kept;
     }
 
