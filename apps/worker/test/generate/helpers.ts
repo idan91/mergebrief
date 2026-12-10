@@ -1294,6 +1294,7 @@ function shapeStubRunSettings(initial: StubRunSettings): RunSettings {
     runModel: initial.runModel ?? TEST_RUN_MODEL,
     linkFetch: initial.linkFetch ?? DEFAULT_LINK_FETCH,
     trackerAccess: initial.trackerAccess ?? NO_TRACKER_ACCESS,
+    trackers: initial.trackers ?? [],
   };
   if (initial.effort !== undefined) {
     settings.effort = initial.effort;
@@ -1401,6 +1402,7 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
     runModel,
     linkFetch,
     trackerAccess,
+    trackers,
     ...rest
   } = overrides;
   const settingsReader = createInstanceSettingsReader(
@@ -1430,6 +1432,7 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
         runModel,
         linkFetch,
         trackerAccess,
+        trackers,
       }),
       buildContextProviders: createBuiltInContextProviders,
       settingsReadRetryDelaysMs: NO_SETTINGS_READ_PAUSES,

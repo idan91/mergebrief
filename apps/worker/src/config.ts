@@ -61,9 +61,9 @@ export interface WorkerConfig {
   readonly leftoverKeys: readonly MovedConfigKey[];
   /** The credentialed context providers to construct; empty = built-ins only. */
   readonly contextSources: ContextSourcesConfig;
-  /** The instance's default boards; a repo's own settings replace them. */
+  /** The file's boards, read only for the first-boot copy into Instance settings (`seedInstanceSettings`). */
   readonly trackers: readonly TrackerConfig[];
-  /** Whether issue references resolve beyond the PR's repo and its `issuesRepo`; off by default. */
+  /** Whether issue references resolve beyond the PR's repo and its `issuesRepo`, while a GitHub tracker is stored; off by default. */
   readonly siblingRepos: boolean;
   /** The file's trigger conditions, read only for the first-boot copy into Instance settings (`seedInstanceSettings`). Absent: none. */
   readonly triggerConditions: TriggerConditionsBlock | undefined;

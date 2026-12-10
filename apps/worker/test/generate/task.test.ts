@@ -447,7 +447,9 @@ describe("generate task", () => {
       SIBLING_ISSUE,
     );
 
-    await makeTask({ github, siblingRepos: true })(payload);
+    const trackers: TrackerConfig[] = [{ kind: "github" }];
+
+    await makeTask({ github, trackers, siblingRepos: true })(payload);
 
     const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
       pr.id,
@@ -459,6 +461,29 @@ describe("generate task", () => {
         primaryTicket: { status: "read", title: "Secret roadmap" },
       },
     });
+  });
+
+  it("reads no sibling repo's issue once the GitHub tracker is removed", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_1);
+    github.updatePullRequest(PR_REF, { body: "fixes acme/private-tracker#42" });
+    github.addIssue(
+      { owner: "acme", repo: "private-tracker", number: 42 },
+      SIBLING_ISSUE,
+    );
+
+    await makeTask({ github, trackers: [], siblingRepos: true })(payload);
+
+    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
+      pr.id,
+      BASE,
+      HEAD_1,
+    );
+    const body = brief?.body ?? "{}";
+    expect(JSON.parse(body)).toMatchObject({
+      intentCheck: { primaryTicket: { status: "unread", reason: "not-found" } },
+    });
+    expect(body).not.toContain("Secret roadmap");
   });
 
   const { PRIVATE, INTERNAL } = RepositoryVisibilities;

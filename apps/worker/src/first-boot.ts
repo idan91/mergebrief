@@ -5,6 +5,7 @@ import {
   listUnreadableGeneratorKeys,
 } from "generators/generator-settings";
 import { DEFAULT_LINK_FETCH, listLinkFetchSeeds } from "generators/link-fetch";
+import { listTrackerSeeds } from "generators/stored-trackers";
 import { listTriggerConditionSeeds } from "generators/trigger-conditions";
 import type { Logger } from "logging";
 import {
@@ -16,7 +17,8 @@ import type { WorkerConfig } from "./config";
 
 /**
  * The file's values the copy reads; no `triggerConditions` is a file that
- * sets none, and no `linkFetch` is one that keeps the built-in policy.
+ * sets none, no `linkFetch` is one that keeps the built-in policy, and no
+ * `trackers` is one that names no board.
  */
 export interface FirstBootFile extends Pick<
   WorkerConfig,
@@ -24,12 +26,13 @@ export interface FirstBootFile extends Pick<
 > {
   readonly triggerConditions?: WorkerConfig["triggerConditions"];
   readonly linkFetch?: WorkerConfig["linkFetch"];
+  readonly trackers?: WorkerConfig["trackers"];
 }
 
 /**
  * Copies each moved value with no row yet: the daily cap, the draft wait,
  * the generator's keys, the trigger conditions and link fetching's mode and
- * budget in one write, then link fetching's hosts. A key that has a row is
+ * budget in one write, then link fetching's hosts and the trackers. A key that has a row is
  * left as it is, so the file is read for a key exactly once.
  */
 export async function seedInstanceSettings(
@@ -52,6 +55,7 @@ export async function seedInstanceSettings(
   // reads as off, never wider.
   const copied = await createInstanceSettingsStore(handle).seedLists([
     linkFetch.hosts,
+    listTrackerSeeds(file.trackers ?? []),
   ]);
   if (copied.length > 0) {
     log.info(

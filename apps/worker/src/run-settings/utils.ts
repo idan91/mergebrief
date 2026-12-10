@@ -10,13 +10,12 @@ import {
   readGeneratorSettings,
   type GeneratorSettings,
 } from "generators/generator-settings";
-import {
-  readStoredLinkFetch,
-  type StoredLinkFetchSource,
-} from "generators/link-fetch";
+import { readStoredLinkFetch } from "generators/link-fetch";
+import { readStoredTrackers } from "generators/stored-trackers";
 import { readStoredJiraLinkHosts } from "generators/tracker-connections";
+import type { TrackerConfig } from "generators/trackers";
+import type { InstanceSettingsReading } from "persistence";
 import { InstanceConfigKeys } from "types/instance-config";
-import type { LinkFetchPolicy } from "types/link-fetch";
 import {
   ConnectionStates,
   type ConnectionState,
@@ -47,13 +46,11 @@ import { FullRegenerations } from "types/generator-config";
 function resolveRunValues(
   generator: GeneratorConfig,
   stored: GeneratorSettings,
-  linkFetch: LinkFetchPolicy,
-  jiraLinkHosts: readonly string[],
+  reads: Pick<RunValues, "linkFetch" | "jiraLinkHosts" | "trackers">,
 ): RunValues {
   const values: Mutable<RunValues> = {
     generator,
-    linkFetch,
-    jiraLinkHosts,
+    ...reads,
     fullRegeneration: stored.fullRegeneration ?? FullRegenerations.NEVER,
     revisionNarrative: {
       enabled: stored.revisionNarrative ?? DEFAULT_REVISION_NARRATIVE_ENABLED,
@@ -77,31 +74,38 @@ function resolveRunValues(
  */
 export function composeRunValues(
   fileGenerator: GeneratorConfig,
-  reading: StoredLinkFetchSource,
+  reading: Pick<InstanceSettingsReading, "settings" | "entries">,
   pin?: RunModel,
 ): ComposedRunValues {
   const stored = readGeneratorSettings(reading.settings);
   const linkFetch = readStoredLinkFetch(reading);
   const linkHosts = readStoredJiraLinkHosts(reading.settings);
+  const trackers = readStoredTrackers(reading.entries);
   const unreadable = {
     unreadableKeys: stored.unreadableKeys,
     unreadableLinkFetchKeys: linkFetch.unreadableKeys,
     unreadableTrackerKeys: linkHosts.unreadable
       ? [InstanceConfigKeys.JIRA_LINK_HOSTS]
       : [],
+    unreadableTrackerEntryIds: trackers.unreadableEntryIds,
   };
   const block = composeGeneratorConfig(fileGenerator, stored.values, pin);
   if (!block.ok) {
     return { values: block, ...unreadable };
   }
 
-  const value = resolveRunValues(
-    block.value,
-    stored.values,
-    linkFetch.policy,
-    linkHosts.hosts,
-  );
+  const value = resolveRunValues(block.value, stored.values, {
+    linkFetch: linkFetch.policy,
+    jiraLinkHosts: linkHosts.hosts,
+    trackers: readTrackerConfigs(trackers.entries),
+  });
   return { values: { ok: true, value }, ...unreadable };
+}
+
+function readTrackerConfigs(
+  entries: readonly { readonly tracker: TrackerConfig }[],
+): readonly TrackerConfig[] {
+  return entries.map((entry) => entry.tracker);
 }
 
 function sortObjectKeys(_key: string, value: unknown): unknown {
@@ -149,6 +153,7 @@ export function shapeRunSettings(
     detailConcurrency: values.detailConcurrency,
     forceMultiCall: values.forceMultiCall,
     linkFetch: values.linkFetch,
+    trackers: values.trackers,
   };
 
   if (values.effort !== undefined) {

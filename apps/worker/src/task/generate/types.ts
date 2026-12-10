@@ -84,11 +84,9 @@ export interface GenerateTaskDeps {
   readonly buildContextProviders: (
     policy: LinkFetchPolicy,
   ) => readonly ContextProvider[];
-  /** The instance's default boards; a repo whose settings name none reads these. Absent means none. */
-  readonly trackers?: readonly TrackerConfig[];
   /** Absent means no job reads Jira. */
   readonly jiraTransport?: JiraTransport;
-  /** The instance's `siblingRepos`; absent means off: an installation job reads its own repo and `issuesRepo` only. */
+  /** The config file's `siblingRepos`, in effect while the stored trackers hold a GitHub entry; absent means off: an installation job reads its own repo and `issuesRepo` only. */
   readonly siblingRepos?: boolean;
   /** Pauses before each in-run retry of a transient `settings.yaml` read; absent means `SETTINGS_READ_RETRY_DELAYS_MS`. */
   readonly settingsReadRetryDelaysMs?: readonly number[];
@@ -760,6 +758,8 @@ export interface TicketContextInputs {
   readonly linkFetch: LinkFetchPolicy;
   /** The trackers whose Connection was live at the run's claim, each with its credential. */
   readonly trackerAccess: TrackerAccess;
+  /** The instance's boards at the run's claim; a repo whose settings name none reads these. */
+  readonly trackers: readonly TrackerConfig[];
   /** Already acquired for fresh runs and draft drains; the loader fetches it otherwise. */
   readonly repoConfig: AcquiredRepoConfig | undefined;
   readonly coreMessageLog: CoreMessageLog;

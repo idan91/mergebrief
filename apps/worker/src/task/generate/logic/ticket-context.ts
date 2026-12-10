@@ -11,6 +11,7 @@ import {
   type TrackerCredentials,
   type TrackerRootDeps,
 } from "brief-core";
+import { resolveSiblingRepos } from "generators/stored-trackers";
 import {
   findIssuesRepo,
   resolveEffectiveTrackers,
@@ -125,6 +126,7 @@ export function createTicketContextLoader(
     meta,
     linkFetch,
     trackerAccess,
+    trackers: instanceTrackers,
     repoConfig,
     coreMessageLog,
     log,
@@ -133,7 +135,7 @@ export function createTicketContextLoader(
   // Credentials come from the claim's Connections only: no tracker reads one from env.
   const root: SharedRootDeps = {
     env: {},
-    trackers: deps.trackers ?? [],
+    trackers: instanceTrackers,
     ...trackerAccess,
   };
   let contextLoad: Promise<ContextFetch> | undefined;
@@ -152,14 +154,13 @@ export function createTicketContextLoader(
       locator,
       trackers,
       urlBox: payload.grantId !== undefined,
-      siblingRepos: deps.siblingRepos === true,
+      siblingRepos: resolveSiblingRepos(
+        deps.siblingRepos === true,
+        instanceTrackers,
+      ),
       jira: deps.jiraTransport,
     });
-    const usable = dropBoardsWithoutConnection(
-      trackers,
-      root.credentials,
-      log,
-    );
+    const usable = dropBoardsWithoutConnection(trackers, root.credentials, log);
     const reads = resolveTrackerReads(usable, {
       ...root,
       transports,
