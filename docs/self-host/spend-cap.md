@@ -12,9 +12,15 @@ spend:
   maxGenerationsPerDay: 50
 ```
 
-After that first start the file's line is no longer read, and changing it changes nothing ([The daily cap and the draft wait](./configuration.md#the-daily-cap-and-the-draft-wait)). An Operator changes the cap through the API, signed in on the browser: `PUT /api/instance-settings/daily-cap` with `{ "value": 50, "readRevision": "<revision>" }` ([API changelog](../api-changelog.md)). The value is a positive whole number, or `unlimited` to run with no cap. It applies to the next run, with no restart.
+After that first start the file's line is no longer read, and changing it changes nothing ([The daily cap and the draft wait](./configuration.md#the-daily-cap-and-the-draft-wait)). An Operator changes the cap in the browser:
 
-Raising the cap or setting `unlimited` needs the host passphrase when the instance sets one ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)); lowering it never does.
+1. Open Settings, then the **Instance** tab. **Daily cap** is on **Overview**, below **Daily runs**.
+2. Type a whole number, 1 or more. To run with no cap, tick **No daily cap** instead.
+3. Click **Save**.
+
+The new cap applies to the next run, with no restart. The save needs a GitHub sign-in from the last 15 minutes, and the page asks for one when yours is older ([Change the daily cap](../use/reviewing.md#change-the-daily-cap)). The API takes the same change, from a browser session only: `PUT /api/instance-settings/daily-cap` ([API changelog](../api-changelog.md)).
+
+Raising the cap or lifting it needs the host passphrase when the instance sets one ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)); lowering it never does.
 
 **Check:** [see today's count](#see-todays-count): the line now ends "of its 50 runs today" (Settings) or "of 50 runs started today" (CLI).
 
