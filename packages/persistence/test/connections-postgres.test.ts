@@ -60,5 +60,43 @@ describe.skipIf(databaseUrl === undefined)(
         await closeDb(handle);
       }
     });
+
+    it("seals one live row when first boots of a type race", async () => {
+      if (databaseUrl === undefined) {
+        throw new Error("unreachable");
+      }
+      await closeDb(await connectMigrated(databaseUrl));
+      const handle = createDb(databaseUrl, {
+        maxConnections: CONCURRENT_SAVES,
+      });
+      const db = internal(handle);
+      await db.execute(sql`delete from connection`);
+
+      try {
+        const store = createConnectionStore(handle);
+        const saves = await Promise.all(
+          Array.from({ length: CONCURRENT_SAVES }, (_unused, index) =>
+            store.saveFirstActive({
+              type: ConnectionTypes.ANTHROPIC,
+              host: "api.anthropic.com",
+              secret: `${SECRET_PREFIX}${index}`,
+              keyProvider: TEST_KEY_PROVIDER,
+              keyRef: TEST_KEY_REF,
+            }),
+          ),
+        );
+
+        const stored = saves.filter(
+          (save) => save.ok && save.value !== undefined,
+        );
+        const rows = await store.list();
+        expect(saves.every((save) => save.ok)).toBe(true);
+        expect(stored).toHaveLength(1);
+        expect(rows.map((row) => row.state)).toEqual([ConnectionStates.ACTIVE]);
+      } finally {
+        await db.execute(sql`delete from connection`);
+        await closeDb(handle);
+      }
+    });
   },
 );

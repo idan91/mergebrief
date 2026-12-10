@@ -52,6 +52,9 @@ export interface KeyProvider {
   resolveKey(keyRef: string): MaybePromise<Result<Buffer, KeyError>>;
 }
 
+/** What a key ref must look like to the env key provider: an environment variable's name. Every process that reads a key ref from its config checks it against this. */
+export const KEY_REF_PATTERN = /^[A-Z][A-Z0-9_]*$/;
+
 /** Environment source: the composition root passes it in. */
 type EnvSource = Record<string, string | undefined>;
 
