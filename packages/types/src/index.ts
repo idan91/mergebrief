@@ -111,6 +111,8 @@ export {
   type ComparisonBaselineLabel,
 } from "./comparisons";
 export { TicketTrackers, type TicketTracker } from "./trackers";
+export { SettingsPassphraseLimits } from "./settings-passphrase";
+export { SaveEffects, type SaveEffect } from "./instance-settings";
 export {
   ConfigValueTypes,
   InstanceConfigKeys,

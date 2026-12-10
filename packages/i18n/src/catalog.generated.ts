@@ -414,6 +414,7 @@ export type Catalog = typeof en & {
       problem: (typeof en)["instance"]["allowed"]["problem"] & {
         alreadyListed: "{{login}} is already on the list.";
         alreadyRemoved: "{{name}} was already removed.";
+        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Adding is locked for {{minutes}} minutes. Removing still works.";
       };
     };
     people: (typeof en)["instance"]["people"] & {

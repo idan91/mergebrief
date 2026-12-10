@@ -18,10 +18,12 @@
     "./http": "./src/http.ts",
     "./inbox": "./src/inbox.ts",
     "./instance-config": "./src/instance-config.ts",
+    "./instance-settings": "./src/instance-settings.ts",
     "./jobs": "./src/jobs.ts",
     "./pull-requests": "./src/pull-requests.ts",
     "./reviews": "./src/reviews.ts",
     "./runtime": "./src/runtime.ts",
+    "./settings-passphrase": "./src/settings-passphrase.ts",
     "./trackers": "./src/trackers.ts",
     "./trigger-conditions": "./src/trigger-conditions.ts",
     "./utils": "./src/utils.ts"
