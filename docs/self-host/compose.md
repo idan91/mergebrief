@@ -231,7 +231,7 @@ allowed:
 
 Ids, never logins. `allowed.users` adds single people, such as an outside reviewer ([Who can sign in](./security-model.md#who-can-sign-in)).
 
-The file must exist and stay readable by UID 1000, which is what the `chmod 644` is for. It holds variable names, never keys. Once the stack runs, an edit to `operators` or `allowed` applies after `docker compose restart api` ([Apply a change](./configuration.md#apply-a-change)).
+The file must exist and stay readable by UID 1000, which is what the `chmod 644` is for. It holds variable names, never keys. Once the stack runs, an edit to `operators` applies after `docker compose restart api` ([Apply a change](./configuration.md#apply-a-change)). The api copies `allowed` into its database on its first start and does not read the block again, so write it before you start the stack ([`allowed`](./configuration.md#drafts-spend-operators-allowed)).
 
 ## Start the stack
 
