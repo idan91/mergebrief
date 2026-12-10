@@ -105,7 +105,11 @@ describe("parseGeneratorDraft", () => {
   });
 
   it("refuses a provider that cannot be saved now", () => {
-    const draft = { provider: Providers.ANTHROPIC, model: "", effort: undefined };
+    const draft = {
+      provider: Providers.ANTHROPIC,
+      model: "",
+      effort: undefined,
+    };
 
     expect(parseGeneratorDraft(draft, () => false)).toEqual({ ok: false });
   });
@@ -175,7 +179,11 @@ describe("describeChoice", () => {
       "Anthropic, default model, medium effort",
     );
     expect(
-      describeChoice(t, { provider: "openai", model: "gpt-5.2", effort: "low" }),
+      describeChoice(t, {
+        provider: "openai",
+        model: "gpt-5.2",
+        effort: "low",
+      }),
     ).toBe("OpenAI, gpt-5.2, low effort");
   });
 });
@@ -206,13 +214,13 @@ describe("the wait after a Refresh", () => {
 
   it("lands once the list's time moves off the one read before", () => {
     expect(hasRefreshLanded(null, null)).toBe(false);
-    expect(hasRefreshLanded("2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z")).toBe(
-      false,
-    );
+    expect(
+      hasRefreshLanded("2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z"),
+    ).toBe(false);
     expect(hasRefreshLanded(null, "2026-12-10T08:00:00Z")).toBe(true);
-    expect(hasRefreshLanded("2026-12-01T00:00:00Z", "2026-12-10T08:00:00Z")).toBe(
-      true,
-    );
+    expect(
+      hasRefreshLanded("2026-12-01T00:00:00Z", "2026-12-10T08:00:00Z"),
+    ).toBe(true);
   });
 });
 

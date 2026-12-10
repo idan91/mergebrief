@@ -181,7 +181,9 @@ describe("isPassphraseOn", () => {
 
     expect(isPassphraseOn(undefined)).toBe(false);
     expect(
-      isPassphraseOn(indexConfigEntries({ revision: "7", keys: [], generatorProviders: [] })),
+      isPassphraseOn(
+        indexConfigEntries({ revision: "7", keys: [], generatorProviders: [] }),
+      ),
     ).toBe(false);
     expect(isPassphraseOn(indexConfigEntries(withheld))).toBe(false);
     expect(isPassphraseOn(indexConfigEntries(readPassphrase("on")))).toBe(

@@ -317,7 +317,12 @@ describe("the generator form's wire", () => {
   });
 
   it("reads a page of a provider's models by text, offset and limit", async () => {
-    const page = { refreshedAt: null, hasList: false, items: [], nextOffset: null };
+    const page = {
+      refreshedAt: null,
+      hasList: false,
+      items: [],
+      nextOffset: null,
+    };
     fetchMock.mockResolvedValue(Response.json({ ...page, provider: "openai" }));
 
     const answer = await listProviderModels("openai", {
@@ -337,7 +342,12 @@ describe("the generator form's wire", () => {
   });
 
   it("leaves blank text off the models address", async () => {
-    const page = { refreshedAt: null, hasList: false, items: [], nextOffset: null };
+    const page = {
+      refreshedAt: null,
+      hasList: false,
+      items: [],
+      nextOffset: null,
+    };
     fetchMock.mockResolvedValue(Response.json(page));
 
     await listProviderModels("anthropic", { text: "", offset: 0, limit: 10 });

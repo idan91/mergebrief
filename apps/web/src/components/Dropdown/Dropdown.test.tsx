@@ -257,7 +257,10 @@ describe("Dropdown", () => {
               {value === undefined ? undefined : "Banana"}
             </Dropdown.FieldTrigger>
             <Dropdown.Content label="Fruit">
-              <Dropdown.Item glyph={<span data-testid="row-mark" />} value="banana">
+              <Dropdown.Item
+                glyph={<span data-testid="row-mark" />}
+                value="banana"
+              >
                 Banana
               </Dropdown.Item>
             </Dropdown.Content>
