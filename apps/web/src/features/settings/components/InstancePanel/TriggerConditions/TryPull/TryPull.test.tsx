@@ -152,6 +152,30 @@ describe("try a pull request", () => {
     expect(listTries()).toHaveLength(2);
   });
 
+  it("sends one try when pressed again while it is trying again", async () => {
+    server.triggerTry = () => Response.json(HELD);
+    mountInstance(InstanceSectionIds.GENERATION);
+    const area = await findTry();
+    const pull = await within(area).findByRole("button", { name: "#12" });
+    fireEvent.click(pull);
+    await within(area).findByText("A push to it now would be held.");
+    let answerSecond: (response: Response) => void = () => undefined;
+    server.triggerTry = () =>
+      new Promise<Response>((resolve) => {
+        answerSecond = resolve;
+      });
+
+    fireEvent.click(pull);
+    await waitFor(() => {
+      expect(listTries()).toHaveLength(2);
+    });
+    fireEvent.click(pull);
+    answerSecond(Response.json(HELD));
+
+    await within(area).findByText("A push to it now would be held.");
+    expect(listTries()).toHaveLength(2);
+  });
+
   it("keeps a draft with a fault from being tried and says why", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     const area = await findTry();

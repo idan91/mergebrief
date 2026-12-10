@@ -62,7 +62,10 @@ export function useTrial({ shown, draft }: TrialOptions) {
       draft: encoded,
     };
     if (trial !== undefined && isSameTrial(trial, next)) {
-      void tryQuery.refetch();
+      // A press while its try is out would drop that read and send another.
+      if (!tryQuery.isFetching) {
+        void tryQuery.refetch();
+      }
       return;
     }
     setTrial(next);
