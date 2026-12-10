@@ -245,6 +245,36 @@ describe("listMovedConfigKeys", () => {
     ]);
   });
 
+  it("names each attachments, retention and update check line", () => {
+    const fileKeys = readFileKeys(
+      [
+        "attachments:",
+        "  quotaFiles: 5",
+        "  quotaMb: 20",
+        "  quotaWindowMinutes: 15",
+        "  mediaMaxMb: 50",
+        "retention:",
+        "  pullRequestDays: 90",
+        "  auditDays: 365",
+        "updateCheck:",
+        "  enabled: false",
+        "  url: https://mirror.example/manifest.json",
+        "audit:",
+        "  privateWrites: false",
+      ].join("\n"),
+    );
+
+    expect(listMovedConfigKeys(fileKeys)).toEqual([
+      "attachments.quotaFiles",
+      "attachments.quotaMb",
+      "attachments.quotaWindowMinutes",
+      "attachments.mediaMaxMb",
+      "retention.pullRequestDays",
+      "retention.auditDays",
+      "updateCheck.enabled",
+    ]);
+  });
+
   it("names the apiKeyEnv line a Connection replaced", () => {
     const fileKeys = readFileKeys(
       "generator:\n  provider: anthropic\n  apiKeyEnv: MY_KEY\n",

@@ -71,6 +71,13 @@ const MOVED_CONFIG_KEYS = [
   "trackers.jira",
   "trackers.github",
   "trackers.github.issuesRepo",
+  "attachments.quotaFiles",
+  "attachments.quotaMb",
+  "attachments.quotaWindowMinutes",
+  "attachments.mediaMaxMb",
+  "retention.pullRequestDays",
+  "retention.auditDays",
+  "updateCheck.enabled",
 ] as const;
 export type MovedConfigKey = (typeof MOVED_CONFIG_KEYS)[number];
 

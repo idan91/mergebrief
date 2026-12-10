@@ -23,3 +23,14 @@ export const DailyCaps = {
 
 /** The most run units the Instance starts on one UTC day, or no limit. */
 export type DailyCap = number | typeof DailyCaps.UNLIMITED;
+
+/**
+ * The shortest window each nightly purge keeps rows for, in days. Audit
+ * history must outlive a review session; a closed pull request goes the day
+ * after its close at the soonest. A save, the purge's reading and the purge
+ * itself each hold them.
+ */
+export const RetentionFloorDays = {
+  AUDIT: 30,
+  PULL_REQUEST: 1,
+} as const;

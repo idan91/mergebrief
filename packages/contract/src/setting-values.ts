@@ -51,3 +51,51 @@ export function decideDailyCapEffect(
   }
   return next > current ? SaveEffects.LOOSENING : SaveEffects.TIGHTENING;
 }
+
+/** `set-pull-request-retention` and `set-audit-retention`: whole days, or `null` to keep rows forever. */
+export interface SetRetentionBody {
+  readonly value: number | null;
+  readonly readRevision: string;
+}
+
+export interface RetentionSavedResponse {
+  readonly revision: string;
+  readonly value: number | null;
+}
+
+/** `set-update-check`: whether the instance asks the update URL for new releases. */
+export interface SetUpdateCheckBody {
+  readonly value: boolean;
+  readonly readRevision: string;
+}
+
+export interface UpdateCheckSavedResponse {
+  readonly revision: string;
+  readonly value: boolean;
+}
+
+/**
+ * What a save of a retention window does to the Instance's guard, `null`
+ * being forever. A shorter window, or a number after forever, lets the next
+ * nightly purge delete rows it kept, so it is loosening; a longer window, or
+ * forever after a number, is tightening. A window saved unchanged is
+ * neither. The server judges it against the stored window, where one that
+ * does not parse reads as forever; the page judges it against the window it
+ * read, to know whether to ask for the typed confirmation and the host
+ * passphrase first.
+ */
+export function decideRetentionEffect(
+  current: number | null,
+  next: number | null,
+): SaveEffect {
+  if (current === next) {
+    return SaveEffects.NEITHER;
+  }
+  if (current === null) {
+    return SaveEffects.LOOSENING;
+  }
+  if (next === null) {
+    return SaveEffects.TIGHTENING;
+  }
+  return next < current ? SaveEffects.LOOSENING : SaveEffects.TIGHTENING;
+}

@@ -54,6 +54,8 @@ describe("ApiError classes", () => {
     new BadRequest(ApiErrorCodes.DRAFT_DEBOUNCE_INVALID),
     new BadRequest(ApiErrorCodes.TRIGGER_CONDITIONS_INVALID),
     new BadRequest(ApiErrorCodes.LINK_FETCH_INVALID),
+    new BadRequest(ApiErrorCodes.ATTACHMENT_LIMITS_INVALID),
+    new BadRequest(ApiErrorCodes.RETENTION_DAYS_INVALID),
     new BadRequest(ApiErrorCodes.CONNECTION_SECRET_INVALID),
     new BadRequest(ApiErrorCodes.CONNECTION_SITE_INVALID),
     new BadRequest(ApiErrorCodes.CONNECTION_EMAIL_INVALID),
