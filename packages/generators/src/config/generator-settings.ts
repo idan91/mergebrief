@@ -1,0 +1,273 @@
+// The generator keys that moved out of the config file into Instance
+// settings: their stored shapes, the first-boot copy of a file's block, and
+// the block a reading's generator is built from. Adapter-free, so the api
+// reads them without loading an SDK.
+import { InstanceConfigKeys, type Result } from "types";
+import { z } from "zod/v4";
+import type { ConfigError } from "../contract/errors";
+import type { Effort } from "../contract/generation";
+import {
+  defaultGeneratorConfig,
+  detailConcurrencySchema,
+  effortSchema,
+  forceMultiCallSchema,
+  fullRegenerationSchema,
+  GeneratorConfigSchema,
+  harnessTimeoutSchema,
+  hugeSpanRatioSchema,
+  modelIdSchema,
+  Providers,
+  revisionNarrativeSchema,
+  validateGeneratorConfig,
+  type FullRegeneration,
+  type GeneratorConfig,
+  type Provider,
+} from "./generator-config";
+
+/** The one row that holds the provider with its model and effort. */
+export const GENERATOR_SETTING_KEY = "generator";
+
+/**
+ * The block keys no Instance setting holds. The built block takes them from
+ * the file, and only while the file names the stored provider.
+ */
+export const FILE_ONLY_GENERATOR_KEYS: readonly string[] = [
+  "apiKeyEnv",
+  "baseUrl",
+  "command",
+  "providerRouting",
+  "referer",
+  "title",
+];
+
+const storedGeneratorSchema = z.strictObject({
+  provider: z.enum(Providers),
+  model: modelIdSchema.optional(),
+  effort: effortSchema.optional(),
+});
+
+/** The harness timers as stored: one row each, so each is set or not on its own. */
+export interface StoredTimeouts {
+  readonly hardMs: number | undefined;
+  readonly inactivityMs: number | undefined;
+  readonly killGraceMs: number | undefined;
+}
+
+/** The stored generator values of one reading. `undefined` is not set: the consumer's default applies. */
+export interface GeneratorSettings {
+  readonly provider: Provider;
+  readonly model: string | undefined;
+  readonly effort: Effort | undefined;
+  readonly fullRegeneration: FullRegeneration | undefined;
+  readonly forceMultiCall: boolean | undefined;
+  readonly revisionNarrative: boolean | undefined;
+  readonly detailConcurrency: number | undefined;
+  readonly hugeSpanRatio: number | undefined;
+  readonly timeouts: StoredTimeouts;
+}
+
+export interface GeneratorSettingsReading {
+  readonly values: GeneratorSettings;
+  /** Keys whose stored value did not parse and read as not set instead. */
+  readonly unreadableKeys: readonly string[];
+}
+
+/** What one stored row holds: a JSON value with no absent field in it. */
+export type GeneratorSeedValue =
+  | string
+  | number
+  | boolean
+  | null
+  | Readonly<Record<string, string>>;
+
+/** One key with the value the first boot copies for it. */
+export type GeneratorSeed = readonly [key: string, value: GeneratorSeedValue];
+
+interface RowReader {
+  readonly settings: ReadonlyMap<string, unknown>;
+  /** Filled as rows are read. */
+  readonly unreadableKeys: string[];
+}
+
+function readRow<Value>(
+  reader: RowReader,
+  key: string,
+  schema: z.ZodType<Value>,
+): Value | undefined {
+  if (!reader.settings.has(key)) {
+    return undefined;
+  }
+  const parsed = schema.safeParse(reader.settings.get(key));
+  if (!parsed.success) {
+    reader.unreadableKeys.push(key);
+    return undefined;
+  }
+  return parsed.data;
+}
+
+/** A knob's row: null is stored for not set. */
+function readKnob<Value>(
+  reader: RowReader,
+  key: string,
+  schema: z.ZodType<Value>,
+): Value | undefined {
+  return readRow(reader, key, schema.nullable()) ?? undefined;
+}
+
+/**
+ * Reads every generator value from a settings reading. A generator row that
+ * is missing or does not parse reads as the zero-config provider, and any
+ * other row that does not parse reads as not set. A row that does not parse
+ * is named by its key; a missing one is not.
+ */
+export function readGeneratorSettings(
+  settings: ReadonlyMap<string, unknown>,
+): GeneratorSettingsReading {
+  const reader: RowReader = { settings, unreadableKeys: [] };
+  const generator = readRow(
+    reader,
+    GENERATOR_SETTING_KEY,
+    storedGeneratorSchema,
+  );
+  const values: GeneratorSettings = {
+    provider: generator?.provider ?? defaultGeneratorConfig.provider,
+    model: generator?.model,
+    effort: generator?.effort,
+    fullRegeneration: readKnob(
+      reader,
+      InstanceConfigKeys.FULL_REGENERATION,
+      fullRegenerationSchema,
+    ),
+    forceMultiCall: readKnob(
+      reader,
+      InstanceConfigKeys.FORCE_MULTI_CALL,
+      forceMultiCallSchema,
+    ),
+    revisionNarrative: readKnob(
+      reader,
+      InstanceConfigKeys.REVISION_NARRATIVE,
+      revisionNarrativeSchema,
+    ),
+    detailConcurrency: readKnob(
+      reader,
+      InstanceConfigKeys.DETAIL_CONCURRENCY,
+      detailConcurrencySchema,
+    ),
+    hugeSpanRatio: readKnob(
+      reader,
+      InstanceConfigKeys.HUGE_SPAN_RATIO,
+      hugeSpanRatioSchema,
+    ),
+    timeouts: {
+      hardMs: readKnob(
+        reader,
+        InstanceConfigKeys.HARD_TIMEOUT,
+        harnessTimeoutSchema,
+      ),
+      inactivityMs: readKnob(
+        reader,
+        InstanceConfigKeys.INACTIVITY_TIMEOUT,
+        harnessTimeoutSchema,
+      ),
+      killGraceMs: readKnob(
+        reader,
+        InstanceConfigKeys.KILL_GRACE,
+        harnessTimeoutSchema,
+      ),
+    },
+  };
+  return { values, unreadableKeys: reader.unreadableKeys };
+}
+
+/** The stored generator keys that do not parse, as the first-boot copy names them. */
+export function listUnreadableGeneratorKeys(
+  settings: ReadonlyMap<string, unknown>,
+): readonly string[] {
+  return readGeneratorSettings(settings).unreadableKeys;
+}
+
+function shapeGeneratorRow(file: GeneratorConfig): Record<string, string> {
+  const row: Record<string, string> = { provider: file.provider };
+  if (file.model !== undefined) {
+    row["model"] = file.model;
+  }
+  if (file.effort !== undefined) {
+    row["effort"] = file.effort;
+  }
+  return row;
+}
+
+/**
+ * What the first boot copies for a file's block: every key, a knob the block
+ * leaves out as null, so a key is read from the file exactly once. The
+ * timers come from the block's `timeouts` when its provider takes them.
+ */
+export function listGeneratorSeeds(
+  file: GeneratorConfig,
+): readonly GeneratorSeed[] {
+  const timeouts = "timeouts" in file ? file.timeouts : undefined;
+  return [
+    [GENERATOR_SETTING_KEY, shapeGeneratorRow(file)],
+    [InstanceConfigKeys.FULL_REGENERATION, file.fullRegeneration ?? null],
+    [InstanceConfigKeys.FORCE_MULTI_CALL, file.forceMultiCall ?? null],
+    [InstanceConfigKeys.REVISION_NARRATIVE, file.revisionNarrative ?? null],
+    [InstanceConfigKeys.DETAIL_CONCURRENCY, file.detailConcurrency ?? null],
+    [InstanceConfigKeys.HUGE_SPAN_RATIO, file.hugeSpanRatio ?? null],
+    [InstanceConfigKeys.HARD_TIMEOUT, timeouts?.hardMs ?? null],
+    [InstanceConfigKeys.INACTIVITY_TIMEOUT, timeouts?.inactivityMs ?? null],
+    [InstanceConfigKeys.KILL_GRACE, timeouts?.killGraceMs ?? null],
+  ];
+}
+
+/** Whether a provider's block takes `timeouts`: the harness providers. */
+function takesTimeouts(provider: Provider): boolean {
+  const options = GeneratorConfigSchema.options.find(
+    (candidate) => candidate.shape.provider.value === provider,
+  );
+  return options !== undefined && "timeouts" in options.shape;
+}
+
+function pickSetTimeouts(timeouts: StoredTimeouts): Record<string, number> {
+  const set: Record<string, number> = {};
+  for (const [name, value] of Object.entries(timeouts)) {
+    if (value !== undefined) {
+      set[name] = value;
+    }
+  }
+  return set;
+}
+
+function pickFileOnlyKeys(file: GeneratorConfig): Record<string, unknown> {
+  const kept = Object.entries(file).filter(([key]) =>
+    FILE_ONLY_GENERATOR_KEYS.includes(key),
+  );
+  return Object.fromEntries(kept);
+}
+
+/**
+ * The block a reading's generator is built from: the stored provider and
+ * model, the stored timers for a provider that takes them, and the file's
+ * file-only keys while the file names the same provider. The effort and the
+ * worker's knobs stay out: no adapter reads them when it is built. Refused
+ * when the provider's own schema refuses the block, such as a stored
+ * provider that needs a model with none stored.
+ */
+export function composeGeneratorConfig(
+  file: GeneratorConfig,
+  stored: GeneratorSettings,
+): Result<GeneratorConfig, ConfigError> {
+  const block: Record<string, unknown> = { provider: stored.provider };
+  if (stored.model !== undefined) {
+    block["model"] = stored.model;
+  }
+
+  const timeouts = pickSetTimeouts(stored.timeouts);
+  if (takesTimeouts(stored.provider) && Object.keys(timeouts).length > 0) {
+    block["timeouts"] = timeouts;
+  }
+  if (file.provider === stored.provider) {
+    Object.assign(block, pickFileOnlyKeys(file));
+  }
+
+  return validateGeneratorConfig(block);
+}
