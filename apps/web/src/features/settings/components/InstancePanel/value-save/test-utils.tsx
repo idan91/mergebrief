@@ -22,6 +22,7 @@ export const DRAFT_WAIT_PATH = "/api/instance-settings/draft-debounce";
 export const CONNECTIONS_PATH = "/api/instance-settings/connections";
 export const GENERATOR_PATH = "/api/instance-settings/generator";
 export const MODELS_PATH = "/api/instance-settings/models";
+const SETTINGS_PATH = "/api/instance-settings";
 
 export interface SentRequest {
   readonly method: string;
@@ -48,6 +49,10 @@ export interface StubSettingsServer {
   /** The choice the read's three generator keys hold; absent leaves them out of the read. */
   generator: StubGeneratorChoice | undefined;
   generatorSave?: (() => Response | Promise<Response>) | undefined;
+  /** The knob and CLI timer keys the read lists, `null` for not set; a key left out is not listed. */
+  knobs: Record<string, string | number | boolean | null>;
+  /** What the next save of a knob answers; absent stores its value. */
+  knobSave?: ((key: string) => Response | Promise<Response>) | undefined;
   /** Each API provider's stored model list, by provider. */
   models: Record<string, StubModelList>;
   modelsFail: boolean;
@@ -117,6 +122,19 @@ function listGeneratorKeys(choice: StubGeneratorChoice | undefined): object[] {
   ];
 }
 
+/** Where a knob or CLI timer saves. */
+export function buildKnobPath(key: string): string {
+  return `${SETTINGS_PATH}/${key}`;
+}
+
+function listKnobKeys(server: StubSettingsServer): object[] {
+  return Object.entries(server.knobs).map(([key, scalar]) =>
+    scalar === null
+      ? { key, livesIn: "database" }
+      : { key, livesIn: "database", value: { type: "scalar", scalar } },
+  );
+}
+
 function readConfig(server: StubSettingsServer): Response {
   if (server.configFails) {
     return refuse("internal-error", 500);
@@ -153,6 +171,7 @@ function readConfig(server: StubSettingsServer): Response {
       value: { type: "scalar", scalar: server.passphraseOn },
     },
     ...listGeneratorKeys(server.generator),
+    ...listKnobKeys(server),
     ...server.extraKeys,
   ];
   return Response.json({
@@ -231,6 +250,26 @@ function saveGenerator(
   const value = readValue(body);
   if (isStubChoice(value)) {
     server.generator = value;
+  }
+  server.revision += 1;
+  return Response.json({ revision: String(server.revision), value });
+}
+
+function saveKnob(
+  server: StubSettingsServer,
+  key: string,
+  body: unknown,
+): Response | Promise<Response> {
+  if (server.knobSave !== undefined) {
+    return server.knobSave(key);
+  }
+  const value = readValue(body);
+  const scalar =
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean";
+  if (scalar || value === null) {
+    server.knobs[key] = value;
   }
   server.revision += 1;
   return Response.json({ revision: String(server.revision), value });
@@ -352,6 +391,10 @@ function route(
   if (request.path === GENERATOR_PATH && saving) {
     return saveGenerator(server, request.body);
   }
+  const knobKey = request.path.slice(SETTINGS_PATH.length + 1);
+  if (saving && knobKey in server.knobs) {
+    return saveKnob(server, knobKey, request.body);
+  }
   if (request.path.startsWith(`${MODELS_PATH}/`)) {
     return request.method === "POST"
       ? refreshModels(server)
@@ -383,6 +426,7 @@ export function stubSettingsServer(): StubSettingsServer {
     extraKeys: [],
     generatorProviders: [],
     generator: undefined,
+    knobs: {},
     models: {},
     modelsFail: false,
     connections: [],

@@ -71,8 +71,8 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
           InstanceConfigKeys.PROVIDER_ROUTING,
           InstanceConfigKeys.REFERER,
           InstanceConfigKeys.TITLE,
-          InstanceConfigKeys.FULL_REGENERATION,
         ],
+        editedKeys: [InstanceConfigKeys.FULL_REGENERATION],
         advancedKeys: [
           InstanceConfigKeys.DETAIL_CONCURRENCY,
           InstanceConfigKeys.HUGE_SPAN_RATIO,

@@ -20,6 +20,8 @@ export interface CheckboxProps {
   children?: ReactNode;
   /** The accessible name of a control with no visible label beside it. */
   ariaLabel?: string;
+  /** The id a `label` elsewhere names the input by. */
+  id?: string | undefined;
   /** The id of text beside the control that explains it. */
   describedBy?: string;
   disabled?: boolean | undefined;
@@ -38,6 +40,7 @@ export function Checkbox({
   onChange,
   children,
   ariaLabel,
+  id,
   describedBy,
   disabled,
   indeterminate = false,
@@ -77,6 +80,7 @@ export function Checkbox({
         checked={checked}
         className={styles["input"]}
         disabled={disabled}
+        id={id}
         ref={setInput}
         type="checkbox"
         data-testid={testId}

@@ -1,0 +1,20 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+  }
+
+  // As wide as the longest word, so the trigger keeps its width as the word changes.
+  .menu {
+    inline-size: functions.to-rem(208px);
+
+    @include mixins.for-phone {
+      inline-size: 100%;
+    }
+  }
+}

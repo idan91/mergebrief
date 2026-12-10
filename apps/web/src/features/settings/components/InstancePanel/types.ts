@@ -1,7 +1,7 @@
 import type { TranslationKey } from "i18n";
 import type { InstanceConfigKey, ValueOf } from "types";
 
-import type { InstanceSectionId } from "../../types";
+import type { InstanceConfigEntry, InstanceSectionId } from "../../types";
 
 /** How close today's started runs sit to the daily cap. */
 export const SpendLevels = {
@@ -53,6 +53,12 @@ export interface InstanceGroup {
   readonly advancedKeys?: readonly InstanceConfigKey[];
   /** The editor that stands in for the group's rows; the Connections list draws them under itself. */
   readonly editor?: InstanceEditor;
+}
+
+/** A group's key the config read sent, with what the read holds for it. */
+export interface PresentKey {
+  readonly configKey: InstanceConfigKey;
+  readonly entry: InstanceConfigEntry;
 }
 
 /** One Instance sub-tab: its label and its groups, in order. */
