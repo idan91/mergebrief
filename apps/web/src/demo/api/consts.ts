@@ -18,6 +18,8 @@ export const DEMO_HELD_BEHIND_PR_NUMBER = 627;
 export const DEMO_PR_PATH = `/repos/${DEMO_PR.repoId}/pulls/${String(DEMO_PR.prNumber)}`;
 
 export const DEMO_VIEWER_LOGIN = "demo-reviewer";
+/** No GitHub account holds id 0. */
+export const DEMO_VIEWER_ID = "0";
 
 export const DEMO_VERSION = "0.1.0";
 

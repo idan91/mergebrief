@@ -2,18 +2,31 @@ import { z } from "zod/v4";
 
 import { dropInvalidKeys } from "@web/utils/drop-keys";
 import { parseWithSchema } from "@web/utils/parse-with-schema";
+import type { Mutable } from "types/utils";
 
-import { ViewerStates, type ViewerState } from "./types";
+import {
+  ViewerStates,
+  type SignedInViewer,
+  type ViewerState,
+} from "./types";
 
 export const viewerSchema = dropInvalidKeys(
-  z.object({ login: z.string().exactOptional(), avatarUrl: z.string() }),
-  ["login"],
+  z.object({
+    id: z.string().exactOptional(),
+    login: z.string().exactOptional(),
+    avatarUrl: z.string(),
+  }),
+  ["id", "login"],
 );
 
-export const sessionBodySchema = z.object({
-  viewer: viewerSchema,
-  operator: z.boolean().catch(false),
-});
+export const sessionBodySchema = dropInvalidKeys(
+  z.object({
+    viewer: viewerSchema,
+    operator: z.boolean().catch(false),
+    signedInAt: z.iso.datetime().exactOptional(),
+  }),
+  ["signedInAt"],
+);
 
 /** The `viewer` of the session response; anything else is unknown, never a throw. */
 export function parseViewer(body: unknown): ViewerState {
@@ -21,9 +34,14 @@ export function parseViewer(body: unknown): ViewerState {
   if (!parsed.ok) {
     return { kind: ViewerStates.UNKNOWN };
   }
-  return {
+  const { viewer, operator, signedInAt } = parsed.value;
+  const state: Mutable<SignedInViewer> = {
     kind: ViewerStates.SIGNED_IN,
-    ...parsed.value.viewer,
-    operator: parsed.value.operator,
+    ...viewer,
+    operator,
   };
+  if (signedInAt !== undefined) {
+    state.signedInAt = signedInAt;
+  }
+  return state;
 }

@@ -51,6 +51,7 @@ import {
   DEMO_PR,
   DEMO_REVIEWER_LOGIN,
   DEMO_VERSION,
+  DEMO_VIEWER_ID,
   DEMO_VIEWER_LOGIN,
 } from "./consts";
 import demoAvatarUrl from "./demo-avatar.svg?url";
@@ -110,6 +111,7 @@ function readPullTitle(briefText: string): string {
 const pullTitle = readPullTitle(briefRev2Text);
 
 const viewer: AuthSessionResponse["viewer"] = {
+  id: DEMO_VIEWER_ID,
   login: DEMO_VIEWER_LOGIN,
   avatarUrl: demoAvatarUrl,
 };
