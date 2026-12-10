@@ -79,3 +79,9 @@ export interface InstanceConfigEntry {
 export interface InstanceConfigReadout {
   readonly keys: readonly InstanceConfigEntry[];
 }
+
+/** One entry leaving an `allowed` list, and the revision of the reading it was removed from. */
+export interface AllowedEntryRemoval {
+  readonly entryId: string;
+  readonly readRevision: string;
+}

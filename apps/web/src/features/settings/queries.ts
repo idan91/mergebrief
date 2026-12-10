@@ -1,11 +1,22 @@
-// The Instance tab's two reads. The count moves with every run the Instance
+// The Instance tab's reads. The count moves with every run the Instance
 // starts and resets at 00:00 UTC, so it refetches on focus and once a minute
 // while the page is visible; the panel reads its relative time off the fetch.
 import { queryOptions } from "@tanstack/react-query";
-import { ProductQueryIds, type SpendView } from "contract";
+import {
+  AllowedListQueryKeys,
+  ProductQueryIds,
+  type AllowedListsView,
+  type AllowedPersonView,
+  type SpendView,
+} from "contract";
 
 import { request } from "../../data/request";
-import { instanceConfigSchema, spendViewSchema } from "./schemas";
+import {
+  allowedListsSchema,
+  allowedPersonSchema,
+  instanceConfigSchema,
+  spendViewSchema,
+} from "./schemas";
 import type { InstanceConfigReadout } from "./types";
 
 const SPEND_POLL_MS = 60_000;
@@ -41,4 +52,31 @@ export function buildInstanceConfigQueryOptions() {
     staleTime: 0,
     refetchOnWindowFocus: true,
   });
+}
+
+function readAllowedLists(): Promise<AllowedListsView> {
+  return request(
+    ProductQueryIds.READ_ALLOWED_LISTS,
+    { params: {} },
+    allowedListsSchema,
+  );
+}
+
+/** Another Operator can save at any time, so the lists are read when their sub-tab shows and on focus. */
+export function buildAllowedListsQueryOptions() {
+  return queryOptions({
+    queryKey: ["instance-settings", "allowed"],
+    queryFn: readAllowedLists,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** The person at exactly this login, for the Operator to confirm; nobody, an organization and a bot all answer `not-found`. */
+export function findAllowedPerson(login: string): Promise<AllowedPersonView> {
+  return request(
+    ProductQueryIds.FIND_ALLOWED_PERSON,
+    { params: {}, query: { [AllowedListQueryKeys.LOGIN]: login } },
+    allowedPersonSchema,
+  );
 }

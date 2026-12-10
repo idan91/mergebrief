@@ -74,3 +74,36 @@ export const instanceConfigSchema = z
       .readonly(),
   })
   .readonly();
+
+const allowedEntrySchema = z
+  .object({
+    id: z.string(),
+    githubId: z.string(),
+    login: z.string().exactOptional(),
+  })
+  .readonly();
+
+export const allowedListsSchema = z
+  .object({
+    revision: z.string(),
+    users: z.array(allowedEntrySchema).readonly(),
+    accounts: z.array(allowedEntrySchema).readonly(),
+  })
+  .readonly();
+
+export const allowedPersonSchema = z
+  .object({
+    githubId: z.string(),
+    login: z.string(),
+    name: z.string().exactOptional(),
+    avatarUrl: z.string(),
+  })
+  .readonly();
+
+export const allowedEntryAddedSchema = z
+  .object({ revision: z.string(), entry: allowedEntrySchema })
+  .readonly();
+
+export const allowedEntryRemovedSchema = z
+  .object({ revision: z.string() })
+  .readonly();
