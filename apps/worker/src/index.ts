@@ -14,6 +14,11 @@ export type { WorkerConfig, ConfigError } from "./config";
 export { assertScheduledTasksRegistered, startWorker } from "./runner";
 export type { StartWorkerOptions } from "./runner";
 
+// The settings a run generates on: `GenerateTaskDeps.runSettings`, one
+// reading per run, the generator built once per generator block.
+export { createRunSettingsSource, RunSettingsError } from "./run-settings";
+export type { RunSettings, RunSettingsSource } from "./run-settings";
+
 // --- task/: the `generate` task + its collaborators -------------------------
 
 // The `generate` task: the drain side of the ingest→queue→worker pipeline.
