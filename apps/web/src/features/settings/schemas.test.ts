@@ -14,6 +14,8 @@ import type {
   InstanceConfigView,
   ProviderModelsView,
   SpendView,
+  TriggerConditionsPullsView,
+  TriggerConditionsTryView,
   TriggerConditionsView,
 } from "contract";
 import { describe, expect, it } from "vitest";
@@ -37,12 +39,15 @@ import {
   instanceConfigSchema,
   providerModelsSchema,
   spendViewSchema,
+  triedPullSchema,
+  triggerConditionPullsSchema,
   triggerConditionsViewSchema,
 } from "./schemas";
 import type {
   ConnectionEntry,
   ConnectionsReadout,
   GeneratorSavedReceipt,
+  TriedPull,
   InstanceConfigReadout,
   ProviderModelsPage,
 } from "./types";
@@ -555,7 +560,98 @@ describe("triggerConditionsViewSchema", () => {
   });
 });
 
+describe("triggerConditionPullsSchema", () => {
+  it("reads the pull requests, a name or title not filled yet as null", () => {
+    const view = {
+      pulls: [
+        {
+          repoId: "7",
+          prNumber: 12,
+          repoSlug: "acme/web",
+          title: "Fix the login flow",
+          pushedAt: "2026-12-10T09:00:00Z",
+        },
+        {
+          repoId: "8",
+          prNumber: 3,
+          repoSlug: null,
+          title: null,
+          pushedAt: "2026-12-09T09:00:00Z",
+        },
+      ],
+    };
+
+    expect(parseWithSchema(triggerConditionPullsSchema, view)).toEqual({
+      ok: true,
+      value: view,
+    });
+  });
+});
+
+describe("triedPullSchema", () => {
+  const LABELS_UNMET = {
+    kind: "labels",
+    setBy: "instance",
+    labels: ["needs-brief"],
+  };
+
+  it("reads a held head with each condition and what held it", () => {
+    const view = {
+      headSha: "abc1234",
+      outcome: "held",
+      conditions: [
+        { kind: "ready-for-review", inAny: false, met: true, unmet: [] },
+        { kind: "labels", inAny: true, met: false, unmet: [LABELS_UNMET] },
+      ],
+    };
+
+    expect(parseWithSchema(triedPullSchema, view)).toEqual({
+      ok: true,
+      value: view,
+    });
+  });
+
+  it("drops a kind it predates and reads a new outcome as unknown", () => {
+    const view = {
+      headSha: "abc1234",
+      outcome: "deferred",
+      conditions: [
+        { kind: "moon-phase", inAny: false, met: false, unmet: [] },
+        {
+          kind: "labels",
+          inAny: false,
+          met: false,
+          unmet: [{ kind: "moon-phase", setBy: "instance" }, LABELS_UNMET],
+        },
+      ],
+    };
+
+    expect(parseWithSchema(triedPullSchema, view)).toEqual({
+      ok: true,
+      value: {
+        headSha: "abc1234",
+        outcome: "unknown",
+        conditions: [
+          { kind: "labels", inAny: false, met: false, unmet: [LABELS_UNMET] },
+        ],
+      },
+    });
+  });
+});
+
 const PINS = {
+  triggerConditionPullsMatchWire: true satisfies Equals<
+    z.output<typeof triggerConditionPullsSchema>,
+    TriggerConditionsPullsView
+  >,
+  triedPullMatchesView: true satisfies Equals<
+    z.output<typeof triedPullSchema>,
+    TriedPull
+  >,
+  triedPullReadsOnlyWireFields: true satisfies ReadsWireFields<
+    z.output<typeof triedPullSchema>,
+    TriggerConditionsTryView
+  >,
   triggerConditionsViewMatchesWire: true satisfies Equals<
     z.output<typeof triggerConditionsViewSchema>,
     TriggerConditionsView

@@ -12,6 +12,7 @@ import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
 import { ConditionEditor } from "./ConditionEditor";
 import { ConditionNotes } from "./ConditionNotes";
+import { TryPull } from "./TryPull";
 import { ConditionRow } from "./ConditionRow";
 import { INSTANCE_CONDITION_KINDS } from "./consts";
 import { useTriggerConditionsFacade } from "./useTriggerConditionsFacade";
@@ -165,6 +166,19 @@ export function TriggerConditions({
             </h3>
             <ReadBackLines readBack={form.readBack} />
           </section>
+        ) : null}
+        {ready ? (
+          <TryPull
+            blocked={form.trial.blocked}
+            pressedKey={form.trial.pressedKey}
+            pulls={form.trial.pulls}
+            pullsFailed={form.trial.pullsFailed}
+            pullsLoading={form.trial.pullsLoading}
+            pullsRetrying={form.trial.pullsRetrying}
+            report={form.trial.report}
+            onPress={form.trial.press}
+            onRetryPulls={form.trial.retryPulls}
+          />
         ) : null}
         <ConditionNotes />
       </fieldset>

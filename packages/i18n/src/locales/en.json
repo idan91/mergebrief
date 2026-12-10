@@ -2029,6 +2029,36 @@
         "merge": "These apply to every repository. A repository can replace any one of them, or switch it off, in its own {{path}}. Conditions on file paths are set there only.",
         "releases": "Changing a condition releases nothing already held. A held pull request is looked at again on its next push, or when someone presses Generate."
       },
+      "try": {
+        "heading": "Try a pull request",
+        "lead": "Check these conditions against a pull request pushed recently. Nothing is saved and nothing is briefed.",
+        "loading": "Reading the pull requests pushed recently",
+        "none": "No pull request to try yet. Once a push reaches MergeBrief, its pull request shows here.",
+        "pullsFailed": "The pull requests pushed recently could not be read.",
+        "pull": "#{{number}}",
+        "pullIn": "{{repo}} #{{number}}",
+        "trying": "Trying {{pull}}…",
+        "outcome": {
+          "met": "A push to it now would be briefed.",
+          "held": "A push to it now would be held.",
+          "unknown": "This page cannot read what the server answered for it."
+        },
+        "failure": {
+          "gone": "{{pull}} is no longer open, so it cannot be tried.",
+          "refused": "The server refused to try these conditions. Fix the condition marked, then press the pull request again.",
+          "other": "{{pull}} could not be tried. Nothing has changed. Press it again to try once more."
+        },
+        "blocked": {
+          "faulty": "Fix the condition marked before trying a pull request.",
+          "tooLong": "These conditions are too long to try against a pull request. Shorten a list to try them."
+        },
+        "changed": "The conditions changed after {{pull}} was tried. Press it again to try them.",
+        "mark": {
+          "met": "Met on {{pull}}",
+          "held": "Not met on {{pull}}"
+        },
+        "heldNoReason": "Not met on this pull request."
+      },
       "edit": "Edit",
       "editLabel": "Edit {{name}}",
       "unreadable": "The saved trigger conditions cannot be read, so every push is being held. Set new conditions and save them to replace the saved ones.",

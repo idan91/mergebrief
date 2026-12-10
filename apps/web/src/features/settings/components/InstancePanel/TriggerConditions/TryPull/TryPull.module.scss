@@ -1,0 +1,118 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .try {
+    display: grid;
+    gap: var(--space-2-5);
+    padding-block: var(--space-3-5);
+    padding-inline: var(--space-4);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+  }
+
+  .heading {
+    margin: 0;
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    font-weight: 600;
+    line-height: var(--line-height-compact);
+  }
+
+  .lead,
+  .none,
+  .blocked,
+  .status {
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  .pulls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .shape {
+    inline-size: functions.to-rem(64px);
+    block-size: functions.to-rem(32px);
+    border-radius: var(--radius-sm);
+  }
+
+  // A pressed pull request reads as chosen by its edge and fill, and by
+  // aria-pressed to assistive tech; the attribute outranks the button's own
+  // one-class rule whichever stylesheet loads last.
+  .pull {
+    font-variant-numeric: tabular-nums;
+
+    &[aria-pressed="true"] {
+      border-color: var(--color-accent-edge);
+      background: var(--color-accent-tint-subtle);
+      color: var(--color-text-1);
+
+      @include mixins.forced-selected;
+    }
+
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+
+  .failed {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+  }
+
+  .failedText {
+    flex: 1 1 16em;
+    margin: 0;
+    color: var(--color-text-1);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .report {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .result {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .resultPull {
+    display: flex;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .resultLabel {
+    flex: none;
+    color: var(--color-text-1);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .resultTitle {
+    overflow: hidden;
+    color: var(--color-text-1);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .verdict {
+    color: var(--color-text-2);
+  }
+}

@@ -1,16 +1,22 @@
 // The Instance tab's reads. The count moves with every run the Instance
 // starts and resets at 00:00 UTC, so it refetches on focus and once a minute
 // while the page is visible; the panel reads its relative time off the fetch.
-import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  skipToken,
+  type QueryClient,
+} from "@tanstack/react-query";
 import {
   AllowedListQueryKeys,
   ProductQueryIds,
   ProviderModelsBounds,
   ProviderModelsQueryKeys,
+  TriggerConditionsTryQueryKeys,
   type AllowedAccountCandidatesView,
   type AllowedListsView,
   type AllowedPersonView,
   type SpendView,
+  type TriggerConditionsPullsView,
   type TriggerConditionsView,
 } from "contract";
 import type { ConnectionType } from "types";
@@ -24,12 +30,15 @@ import {
   instanceConfigSchema,
   providerModelsSchema,
   spendViewSchema,
+  triedPullSchema,
+  triggerConditionPullsSchema,
   triggerConditionsViewSchema,
 } from "./schemas";
 import type {
   ConnectionsReadout,
   InstanceConfigReadout,
   ProviderModelsPage,
+  TriedPull,
 } from "./types";
 import { CONNECTION_NOTICE_STALE_MS } from "./consts";
 import { decideConnectionsPollMs } from "./utils";
@@ -84,6 +93,70 @@ export function buildTriggerConditionsQueryOptions() {
     queryFn: readTriggerConditions,
     staleTime: 0,
     refetchOnWindowFocus: true,
+  });
+}
+
+function listTriggerConditionPulls(): Promise<TriggerConditionsPullsView> {
+  return request(
+    ProductQueryIds.LIST_TRIGGER_CONDITION_PULLS,
+    { params: {} },
+    triggerConditionPullsSchema,
+  );
+}
+
+/** The pull requests pushed most recently, read when the sub-tab shows and on focus; their own key, so a save's refetch of the block leaves them be. */
+export function buildTriggerConditionPullsQueryOptions() {
+  return queryOptions({
+    queryKey: ["instance-settings", "trigger-condition-pulls"],
+    queryFn: listTriggerConditionPulls,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** A draft to try on one pull request: the block as the JSON text the route reads. */
+export interface TrialRequest {
+  readonly repoId: string;
+  readonly prNumber: number;
+  readonly draft: string;
+}
+
+function tryTriggerConditions(trial: TrialRequest): Promise<TriedPull> {
+  return request(
+    ProductQueryIds.TRY_TRIGGER_CONDITIONS,
+    {
+      params: {},
+      query: {
+        [TriggerConditionsTryQueryKeys.REPO_ID]: trial.repoId,
+        [TriggerConditionsTryQueryKeys.PR_NUMBER]: String(trial.prNumber),
+        [TriggerConditionsTryQueryKeys.DRAFT]: trial.draft,
+      },
+    },
+    triedPullSchema,
+  );
+}
+
+/**
+ * Each try reads the pull request from GitHub, so it runs only when the
+ * Operator presses one, never on focus or by going stale; pressing it again
+ * refetches. No trial yet reads nothing.
+ */
+export function buildTriggerConditionsTryQueryOptions(
+  trial: TrialRequest | undefined,
+) {
+  return queryOptions({
+    queryKey: [
+      "instance-settings",
+      "trigger-condition-try",
+      trial?.repoId,
+      trial?.prNumber,
+      trial?.draft,
+    ],
+    queryFn:
+      trial === undefined ? skipToken : () => tryTriggerConditions(trial),
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    retry: false,
   });
 }
 

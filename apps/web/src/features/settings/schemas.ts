@@ -1,3 +1,4 @@
+import { TriggerConditionsTryOutcomes } from "contract";
 import { z } from "zod/v4";
 import {
   ConfigValueTypes,
@@ -7,10 +8,12 @@ import {
   InstanceConfigKeys,
   KeyLocations,
   Providers,
+  TriggerConditionKinds,
   type StoredConditionValue,
   type StoredTriggerConditions,
 } from "types";
 
+import { unmetPlainConditionSchema } from "@web/features/pulls/schemas";
 import { buildOpenEnumSchema } from "@web/utils/open-enum";
 import { UnknownValues } from "@web/utils/open-enum/types";
 import { isRecord } from "@web/utils/typeGuards";
@@ -215,3 +218,70 @@ export const triggerConditionsViewSchema = z
     unreadable: z.boolean(),
   })
   .readonly();
+
+/** The open pull requests a draft can be tried on, newest push first. */
+export const triggerConditionPullsSchema = z
+  .object({
+    pulls: z
+      .array(
+        z
+          .object({
+            repoId: z.string(),
+            prNumber: z.number(),
+            repoSlug: z.string().nullable(),
+            title: z.string().nullable(),
+            pushedAt: z.string(),
+          })
+          .readonly(),
+      )
+      .readonly(),
+  })
+  .readonly();
+
+const triedConditionSchema = z
+  .object({
+    kind: z.enum(TriggerConditionKinds),
+    inAny: z.boolean(),
+    met: z.boolean(),
+    unmet: z.array(unmetPlainConditionSchema).readonly(),
+  })
+  .readonly();
+
+function isReadableUnmet(entry: unknown): boolean {
+  return z.safeParse(unmetPlainConditionSchema, entry).success;
+}
+
+/** One tried condition with the unmet items this bundle reads, or nothing when the condition itself is one it predates. */
+function keepReadableTriedCondition(entry: unknown): unknown[] {
+  if (!isRecord(entry)) {
+    return [];
+  }
+  const unmet = entry["unmet"];
+  const kept = Array.isArray(unmet)
+    ? { ...entry, unmet: unmet.filter(isReadableUnmet) }
+    : entry;
+  return z.safeParse(triedConditionSchema, kept).success ? [kept] : [];
+}
+
+/** A condition kind or an unmet item this bundle predates drops alone, so the rest of the answer still reads. */
+function keepReadableTriedConditions(value: unknown): unknown {
+  if (!isRecord(value) || !Array.isArray(value["conditions"])) {
+    return value;
+  }
+  return {
+    ...value,
+    conditions: value["conditions"].flatMap(keepReadableTriedCondition),
+  };
+}
+
+/** A draft tried on a pull request's head: the outcome and each condition, judged on its own. */
+export const triedPullSchema = z.preprocess(
+  keepReadableTriedConditions,
+  z
+    .object({
+      headSha: z.string(),
+      outcome: buildOpenEnumSchema(TriggerConditionsTryOutcomes),
+      conditions: z.array(triedConditionSchema).readonly(),
+    })
+    .readonly(),
+);

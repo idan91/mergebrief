@@ -68,6 +68,15 @@ export interface ConditionFaults {
 export type SavedConditions = TriggerConditionsDraft | undefined;
 
 /** One row as the list draws it. */
+/** How the pull request last tried bears on one row. */
+export interface TrialMark {
+  readonly met: boolean;
+  /** Met or not met, and on which pull request, for assistive tech; the mark itself is an icon. */
+  readonly label: string;
+  /** What held the row on that pull request, in place of its line; absent when met. */
+  readonly line: string | undefined;
+}
+
 export interface ConditionRowView {
   readonly kind: InstanceConditionKind;
   readonly name: string;
@@ -78,4 +87,6 @@ export interface ConditionRowView {
   readonly placement: ConditionPlacement;
   /** The row has an editor; Out of draft and Review requested take no value. */
   readonly takesValue: boolean;
+  /** Its mark for the pull request last tried, while that try matches the draft. */
+  readonly mark: TrialMark | undefined;
 }
