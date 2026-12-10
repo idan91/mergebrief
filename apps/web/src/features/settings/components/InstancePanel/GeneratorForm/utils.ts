@@ -269,17 +269,18 @@ export function hasRefreshLanded(
 
 /** Waits `ms`, or less once `signal` aborts. */
 function pause(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
+  let release: (() => void) | undefined;
+  const done = new Promise<void>((resolve) => {
+    release = resolve;
   });
+  function finish(): void {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", finish);
+    release?.();
+  }
+  const timer = setTimeout(finish, ms);
+  signal.addEventListener("abort", finish, { once: true });
+  return done;
 }
 
 export interface RefreshWait {

@@ -55,11 +55,11 @@ export interface SectionGroupProps {
   refreshConfig: () => Promise<boolean>;
 }
 
-const GENERATOR_FORM_KEYS: readonly InstanceConfigKey[] = [
+const GENERATOR_FORM_KEYS: ReadonlySet<InstanceConfigKey> = new Set([
   InstanceConfigKeys.PROVIDER,
   InstanceConfigKeys.MODEL,
   InstanceConfigKeys.EFFORT,
-];
+]);
 
 /** The generator group: its form over the rows it does not save, or every row where this bundle cannot read the choice. */
 function GeneratorGroup({
@@ -83,7 +83,7 @@ function GeneratorGroup({
       />
     );
   }
-  const rest = group.keys.filter((key) => !GENERATOR_FORM_KEYS.includes(key));
+  const rest = group.keys.filter((key) => !GENERATOR_FORM_KEYS.has(key));
   return (
     <ConfigGroup
       entries={entries}

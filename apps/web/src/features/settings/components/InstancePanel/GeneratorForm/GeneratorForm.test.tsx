@@ -343,7 +343,7 @@ describe("the model control", () => {
     });
   });
 
-  it("takes a typed id when the list cannot be read, saying the provider needs one", async () => {
+  it("takes a typed id when the list cannot be read, saying one is needed", async () => {
     server.modelsFail = true;
     mountInstance(InstanceSectionIds.GENERATION);
 
@@ -397,7 +397,8 @@ describe("Refresh", () => {
   it("says when the list was last read", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
 
-    await screen.findByText(/^List refreshed /);
+    const note = await screen.findByText(/^List refreshed /);
+    expect(note.getAttribute("role")).toBe("status");
   });
 
   it("reads the list again once the refresh lands, and says so", async () => {
@@ -449,6 +450,7 @@ describe("Refresh", () => {
       screen.getByRole("button", { name: "Refresh the OpenAI model list" }),
     );
 
-    await screen.findByText(words);
+    const note = await screen.findByText(words);
+    expect(note.getAttribute("role")).toBe("status");
   });
 });

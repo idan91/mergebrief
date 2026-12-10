@@ -26,7 +26,9 @@ import {
 } from "./utils";
 
 const t = appI18n.t.bind(appI18n);
-const always = (): boolean => true;
+function always(): boolean {
+  return true;
+}
 
 function scalar(scalarValue: string | number): ScalarConfigValue {
   return { type: "scalar", scalar: scalarValue };
@@ -245,7 +247,7 @@ describe("waitForRefresh", () => {
     expect(readTime).toHaveBeenCalledTimes(3);
   });
 
-  it("gives up after a minute with the time unmoved, and at once when aborted", async () => {
+  it("gives up after a minute unmoved, and at once when aborted", async () => {
     vi.useFakeTimers();
     const readTime = vi.fn(async () => null);
     const signal = new AbortController().signal;
