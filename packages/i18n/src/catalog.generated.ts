@@ -455,6 +455,7 @@ export type Catalog = typeof en & {
       useDefaultFor: "Use the default for {{label}}";
       seconds_one: "{{count}} second";
       seconds_other: "{{count}} seconds";
+      timerRule: "Enter seconds above 0 and up to {{max}}, to the millisecond at most, or leave it empty for the default.";
       detailConcurrency: (typeof en)["instance"]["knobs"]["detailConcurrency"] & {
         rule: "Enter a whole number of {{min}} or more, or leave it empty for the default.";
       };

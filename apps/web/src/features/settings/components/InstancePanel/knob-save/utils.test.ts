@@ -77,8 +77,13 @@ describe("the timer's seconds and milliseconds", () => {
     expect(parseTimerDraft("")).toEqual({ ok: true, value: undefined });
   });
 
-  it.each(["0", "0.0004", "1.0005", "-1", "1e3", "soon", "."])(
-    "refuses %j, which is no whole millisecond above 0",
+  it("takes the longest delay a timer holds", () => {
+    const parsed = parseTimerDraft("2147483.647");
+    expect(parsed).toEqual({ ok: true, value: 2_147_483_647 });
+  });
+
+  it.each(["0", "0.0004", "1.0005", "-1", "1e3", "soon", ".", "2147483.648"])(
+    "refuses %j, as the server does",
     (text) => {
       expect(parseTimerDraft(text)).toEqual({ ok: false });
     },

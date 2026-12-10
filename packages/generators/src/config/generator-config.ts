@@ -113,7 +113,8 @@ export const anthropicOptions = z
 export const harnessTimeoutSchema = z
   .number()
   .int()
-  .gt(GeneratorKnobLimits.TIMEOUT_ABOVE_MS);
+  .gt(GeneratorKnobLimits.TIMEOUT_ABOVE_MS)
+  .lte(GeneratorKnobLimits.MAX_TIMEOUT_MS);
 
 /** Harness timer tunables. */
 const harnessTimeouts = z

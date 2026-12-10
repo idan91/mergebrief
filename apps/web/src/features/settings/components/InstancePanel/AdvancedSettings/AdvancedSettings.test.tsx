@@ -155,6 +155,20 @@ describe("an advanced number row", () => {
     expect(save?.body).toEqual({ value: 1500, readRevision: "12" });
   });
 
+  it("refuses a timer longer than a timer holds before the save", async () => {
+    server.knobs = { ...GENERATOR_KNOBS, ...CLI_TIMERS };
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(7);
+
+    fireEvent.change(findField("Time limit"), { target: { value: "2147484" } });
+
+    expect(findField("Time limit").getAttribute("aria-invalid")).toBe("true");
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(save);
+    expect(listSaves(server, buildKnobPath("hard-timeout"))).toHaveLength(0);
+  });
+
   it("marks a value that is not set as the built-in default", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     await openAdvanced(4);

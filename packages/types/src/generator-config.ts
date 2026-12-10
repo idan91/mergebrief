@@ -44,4 +44,6 @@ export const GeneratorKnobLimits = {
   HUGE_SPAN_RATIO_ABOVE: 0,
   MAX_HUGE_SPAN_RATIO: 1,
   TIMEOUT_ABOVE_MS: 0,
+  /** The longest delay a Node timer holds; a longer one fires at once. */
+  MAX_TIMEOUT_MS: 2_147_483_647,
 } as const;

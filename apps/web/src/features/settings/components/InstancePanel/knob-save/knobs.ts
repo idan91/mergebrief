@@ -55,7 +55,10 @@ const TIMER_COPY: ValueSaveCopy = {
   },
 };
 
-const TIMER_RULE: ListNotice = { key: "instance.knobs.timerRule" };
+const TIMER_RULE: ListNotice = {
+  key: "instance.knobs.timerRule",
+  values: { max: GeneratorKnobLimits.MAX_TIMEOUT_MS / MS_PER_SECOND },
+};
 
 function takeChoice<Value>(draft: Value): ParsedDraft<Value> {
   return { ok: true, value: draft };

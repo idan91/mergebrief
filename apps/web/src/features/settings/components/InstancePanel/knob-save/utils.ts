@@ -83,7 +83,9 @@ export function parseTimerDraft(
   const wholeMs = Number(whole) * MS_PER_SECOND;
   const ms = wholeMs + Number(kept.padEnd(TIMER_DECIMALS, "0"));
   const valid =
-    Number.isSafeInteger(ms) && ms > GeneratorKnobLimits.TIMEOUT_ABOVE_MS;
+    Number.isSafeInteger(ms) &&
+    ms > GeneratorKnobLimits.TIMEOUT_ABOVE_MS &&
+    ms <= GeneratorKnobLimits.MAX_TIMEOUT_MS;
   return valid ? { ok: true, value: ms } : REFUSED;
 }
 

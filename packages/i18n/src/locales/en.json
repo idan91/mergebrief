@@ -1943,7 +1943,7 @@
       "seconds_one": "{{count}} second",
       "seconds_other": "{{count}} seconds",
       "secondsUnit": "seconds",
-      "timerRule": "Enter seconds above 0, to the millisecond at most, or leave it empty for the default.",
+      "timerRule": "Enter seconds above 0 and up to {{max}}, to the millisecond at most, or leave it empty for the default.",
       "fullRegeneration": {
         "hint": "When a new revision is briefed from scratch.",
         "option": {
