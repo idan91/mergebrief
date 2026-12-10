@@ -221,6 +221,7 @@ const EXPECTED_POLICY = {
     "requiresOperator",
   ],
   [ProductActionIds.SET_KILL_GRACE]: ["browserSessionOnly", "requiresOperator"],
+  [ProductActionIds.SET_LINK_FETCH]: ["browserSessionOnly", "requiresOperator"],
   [ProductActionIds.SET_REVISION_NARRATIVE]: [
     "browserSessionOnly",
     "requiresOperator",

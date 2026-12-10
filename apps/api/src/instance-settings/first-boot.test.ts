@@ -9,6 +9,10 @@ import {
   GENERATOR_SETTING_KEY,
   listGeneratorSeeds,
 } from "generators/generator-settings";
+import {
+  DEFAULT_LINK_FETCH,
+  validateLinkFetchBlock,
+} from "generators/link-fetch";
 import { parseInstanceTriggerConditions } from "generators/trigger-conditions";
 import { createInstanceSettingsStore } from "persistence";
 import { InstanceConfigKeys } from "types/instance-config";
@@ -57,6 +61,16 @@ function makeTriggerFile(raw: unknown): LoadedInstanceConfig {
     ...file,
     config: { ...file.config, triggerConditions: parsed.value },
   };
+}
+
+/** The zero-config file with `raw` as its `linkFetch` block. */
+function makeLinkFetchFile(raw: unknown): LoadedInstanceConfig {
+  const parsed = validateLinkFetchBlock(raw);
+  if (!parsed.ok) {
+    throw new Error("the test's link fetching failed to parse");
+  }
+  const file = makeFile();
+  return { ...file, config: { ...file.config, linkFetch: parsed.value } };
 }
 
 async function openQuietly(file: LoadedInstanceConfig) {
@@ -192,6 +206,46 @@ describe("openInstanceSettings, the first-boot copy", () => {
     );
     expect((await opened.settingValues.read()).triggerConditions).toBe(
       undefined,
+    );
+  });
+
+  it("copies the file's link fetching once: two values and a row per host", async () => {
+    const file = makeLinkFetchFile({
+      mode: "allowlist",
+      hosts: ["docs.example.com", "wiki.example.org"],
+      maxTotalChars: 9000,
+    });
+    const opened = await openQuietly(file);
+
+    await openQuietly(makeLinkFetchFile({ mode: "public" }));
+
+    const stored = await createInstanceSettingsStore(harness.handle).read();
+    expect(stored.settings.get(InstanceConfigKeys.LINK_FETCH_MODE)).toBe(
+      "allowlist",
+    );
+    expect(stored.settings.get(InstanceConfigKeys.LINK_FETCH_MAX_CHARS)).toBe(
+      9000,
+    );
+    expect(
+      stored.entries
+        .get(InstanceConfigKeys.LINK_FETCH_HOSTS)
+        ?.map((entry) => entry.entryKey),
+    ).toEqual(["docs.example.com", "wiki.example.org"]);
+    expect((await opened.settingValues.read()).linkFetch).toEqual(
+      file.config.linkFetch,
+    );
+  });
+
+  it("copies the built-in link fetching when the file sets none", async () => {
+    const opened = await openQuietly(makeFile());
+
+    const stored = await createInstanceSettingsStore(harness.handle).read();
+    expect(stored.settings.get(InstanceConfigKeys.LINK_FETCH_MODE)).toBe(
+      "public",
+    );
+    expect(stored.entries.get(InstanceConfigKeys.LINK_FETCH_HOSTS)).toEqual([]);
+    expect((await opened.settingValues.read()).linkFetch).toEqual(
+      DEFAULT_LINK_FETCH,
     );
   });
 

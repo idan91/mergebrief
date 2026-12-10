@@ -53,6 +53,7 @@ describe("ApiError classes", () => {
     new BadRequest(ApiErrorCodes.DAILY_CAP_INVALID),
     new BadRequest(ApiErrorCodes.DRAFT_DEBOUNCE_INVALID),
     new BadRequest(ApiErrorCodes.TRIGGER_CONDITIONS_INVALID),
+    new BadRequest(ApiErrorCodes.LINK_FETCH_INVALID),
     new BadRequest(ApiErrorCodes.CONNECTION_SECRET_INVALID),
     new InternalError(ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE),
     new Conflict(ApiErrorCodes.PROVIDER_NOT_CONNECTED),

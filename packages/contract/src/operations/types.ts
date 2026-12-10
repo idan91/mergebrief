@@ -107,6 +107,7 @@ export const ProductActionIds = {
   REMOVE_CONNECTION: "remove-connection",
   REFRESH_PROVIDER_MODELS: "refresh-provider-models",
   SET_TRIGGER_CONDITIONS: "set-trigger-conditions",
+  SET_LINK_FETCH: "set-link-fetch",
 } as const;
 export type ProductActionId = ValueOf<typeof ProductActionIds>;
 

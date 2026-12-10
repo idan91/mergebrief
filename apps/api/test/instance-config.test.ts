@@ -289,6 +289,9 @@ describe("GET /api/instance-config", () => {
       InstanceConfigKeys.FORCE_MULTI_CALL,
       InstanceConfigKeys.TRIGGER_CONDITIONS,
       InstanceConfigKeys.DRAFT_DEBOUNCE,
+      InstanceConfigKeys.LINK_FETCH_MODE,
+      InstanceConfigKeys.LINK_FETCH_HOSTS,
+      InstanceConfigKeys.LINK_FETCH_MAX_CHARS,
     ]);
   });
 
@@ -595,6 +598,77 @@ describe("GET /api/instance-config", () => {
         ],
       },
       leftover: "triggerConditions",
+    });
+  });
+
+  it("answers link fetching as the database's, naming each leftover line", async () => {
+    const config = loadFile(
+      [
+        "linkFetch:",
+        "  mode: allowlist",
+        "  hosts: [from-file.example.com]",
+        "  maxTotalChars: 5000",
+      ].join("\n"),
+    );
+    const store = createInstanceSettingsStore(harness.handle);
+    const saved = await store.saveChanges({
+      changes: [
+        {
+          kind: SettingChangeKinds.SET_VALUE,
+          key: InstanceConfigKeys.LINK_FETCH_MODE,
+          value: "allowlist",
+        },
+        {
+          kind: SettingChangeKinds.SET_VALUE,
+          key: InstanceConfigKeys.LINK_FETCH_MAX_CHARS,
+          value: 9000,
+        },
+        {
+          kind: SettingChangeKinds.ADD_ENTRY,
+          listKey: InstanceConfigKeys.LINK_FETCH_HOSTS,
+          entryKey: "docs.example.com",
+          value: null,
+        },
+      ],
+      readRevision: await store.readRevision(),
+    });
+    expect(saved.ok).toBe(true);
+
+    const view = await readView(buildApp(config));
+
+    expect(findKey(view, InstanceConfigKeys.LINK_FETCH_MODE)).toEqual({
+      key: InstanceConfigKeys.LINK_FETCH_MODE,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: "allowlist" },
+      leftover: "linkFetch.mode",
+    });
+    expect(findKey(view, InstanceConfigKeys.LINK_FETCH_HOSTS)).toEqual({
+      key: InstanceConfigKeys.LINK_FETCH_HOSTS,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.LIST, items: ["docs.example.com"] },
+      leftover: "linkFetch.hosts",
+    });
+    expect(findKey(view, InstanceConfigKeys.LINK_FETCH_MAX_CHARS)).toEqual({
+      key: InstanceConfigKeys.LINK_FETCH_MAX_CHARS,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: 9000 },
+      leftover: "linkFetch.maxTotalChars",
+    });
+  });
+
+  it("answers a stored link fetching mode that does not parse as off", async () => {
+    await setTestSettingValue(
+      harness.handle,
+      InstanceConfigKeys.LINK_FETCH_MODE,
+      "everything",
+    );
+
+    const view = await readView(buildApp());
+
+    expect(findKey(view, InstanceConfigKeys.LINK_FETCH_MODE)).toEqual({
+      key: InstanceConfigKeys.LINK_FETCH_MODE,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: "off" },
     });
   });
 

@@ -1,11 +1,13 @@
 // The single values the Instance settings hold: the daily cap, the draft
-// wait, the generator's and the instance's trigger conditions, with the
-// provider key variables the worker read for the last time. Read before each use, so a save reaches the next read
-// with no restart.
+// wait, the generator's, the instance's trigger conditions and link
+// fetching, with the provider key variables the worker read for the last
+// time. Read before each use, so a save reaches the next read with no
+// restart.
 import {
   readGeneratorSettings,
   type GeneratorSettings,
 } from "generators/generator-settings";
+import { readStoredLinkFetch } from "generators/link-fetch";
 import {
   readStoredTriggerConditions,
   type TriggerConditionsBlock,
@@ -19,6 +21,7 @@ import {
   type SettingValues,
 } from "persistence";
 import { InstanceConfigKeys } from "types/instance-config";
+import type { LinkFetchPolicy } from "types/link-fetch";
 import type { Mutable } from "types/utils";
 
 /** Every value, with the revision of the reading they came from. */
@@ -30,6 +33,8 @@ export interface SettingValuesReading extends SettingValues {
   readonly keyVariablesRead: ReadonlySet<string>;
   /** The instance's trigger conditions; absent when none are stored or the stored block does not parse. */
   readonly triggerConditions?: TriggerConditionsBlock;
+  /** Link fetching as the worker reads it: off when a stored value does not parse. */
+  readonly linkFetch: LinkFetchPolicy;
 }
 
 export interface SettingValuesSource {
@@ -58,6 +63,7 @@ export function createSettingsSettingValues(
       const { values, unreadableKeys } = readSettingValues(reading.settings);
       const generator = readGeneratorSettings(reading.settings);
       const triggers = readStoredTriggerConditions(reading.settings);
+      const linkFetch = readStoredLinkFetch(reading);
       for (const key of [...unreadableKeys, ...generator.unreadableKeys]) {
         log.error(
           "instance settings: a stored value does not parse, so its built-in default applies",
@@ -70,10 +76,17 @@ export function createSettingsSettingValues(
           { key: InstanceConfigKeys.TRIGGER_CONDITIONS },
         );
       }
+      for (const key of linkFetch.unreadableKeys) {
+        log.error(
+          "instance settings: a stored link fetching value does not parse, so the worker fetches no link",
+          { key },
+        );
+      }
       const answer: Mutable<SettingValuesReading> = {
         ...values,
         revision: reading.revision,
         generator: generator.values,
+        linkFetch: linkFetch.policy,
         keyVariablesRead: new Set(
           reading.entries
             .get(ENV_KEYS_READ_SETTING_KEY)

@@ -12,6 +12,7 @@ import {
 import { Efforts, Providers } from "types/generator-config";
 import { InstanceConfigKeys } from "types/instance-config";
 import { DailyCaps } from "types/instance-settings";
+import { LinkFetchModes } from "types/link-fetch";
 import { describe, expect, it } from "vitest";
 import { testLogging } from "../../test/logging";
 import { registerSharedPglite } from "../../test/shared-pglite";
@@ -157,6 +158,56 @@ describe("createSettingsSettingValues", () => {
     const errors = lines().filter((line) => line["level"] === "error");
     expect(errors).toHaveLength(1);
     expect(errors[0]?.["key"]).toBe(InstanceConfigKeys.DAILY_CAP);
+    expect(JSON.stringify(lines())).not.toContain("a-secret-word");
+  });
+
+  it("reads stored link fetching with each host the list holds", async () => {
+    const store = createInstanceSettingsStore(harness.handle);
+    const saved = await store.saveChanges({
+      changes: [
+        {
+          kind: SettingChangeKinds.SET_VALUE,
+          key: InstanceConfigKeys.LINK_FETCH_MODE,
+          value: "allowlist",
+        },
+        {
+          kind: SettingChangeKinds.ADD_ENTRY,
+          listKey: InstanceConfigKeys.LINK_FETCH_HOSTS,
+          entryKey: "docs.example.com",
+          value: null,
+        },
+      ],
+      readRevision: await store.readRevision(),
+    });
+    expect(saved.ok).toBe(true);
+    const source = createSettingsSettingValues(
+      createInstanceSettingsReader(store),
+      testLogging().logger,
+    );
+
+    expect((await source.read()).linkFetch).toEqual({
+      mode: LinkFetchModes.ALLOWLIST,
+      hosts: ["docs.example.com"],
+      maxTotalChars: 40_000,
+    });
+  });
+
+  it("reads an unparseable stored link fetching mode as off, logging its key", async () => {
+    const store = createInstanceSettingsStore(harness.handle);
+    await saveValue(store, InstanceConfigKeys.LINK_FETCH_MODE, "a-secret-word");
+    const { logger, lines } = testLogging();
+    const source = createSettingsSettingValues(
+      createInstanceSettingsReader(store),
+      logger,
+    );
+
+    const first = await source.read();
+    await source.read();
+
+    expect(first.linkFetch.mode).toBe(LinkFetchModes.OFF);
+    const errors = lines().filter((line) => line["level"] === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.["key"]).toBe(InstanceConfigKeys.LINK_FETCH_MODE);
     expect(JSON.stringify(lines())).not.toContain("a-secret-word");
   });
 });

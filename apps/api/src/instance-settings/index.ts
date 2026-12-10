@@ -4,7 +4,11 @@
 // saves an Instance setting saves through here.
 import { SETTINGS_PASSPHRASE_HEADER, decodeSettingsPassphrase } from "contract";
 import type { Context } from "hono";
-import { SettingChangeKinds, type SavedSetting } from "persistence";
+import {
+  SettingChangeKinds,
+  type SavedSetting,
+  type SavedSettings,
+} from "persistence";
 import type { SaveEffect } from "types/instance-settings";
 import type { AuthzEnv } from "../access/types";
 import {
@@ -18,11 +22,13 @@ import { resolveSaveFailureError } from "./logic/wire-failures";
 import {
   findSaveRefusal,
   saveInstanceSetting,
+  saveInstanceSettings,
   trySettingsPassphrase,
 } from "./save-setting";
 import {
   SaveRuleFailures,
   type OperatorSettingSave,
+  type OperatorSettingsSave,
   type PassphraseRule,
   type SaveSettingDeps,
   type SettingSaver,
@@ -158,6 +164,34 @@ export async function saveSettingForRequest(
 
   if (saved.value.entryId !== undefined) {
     stampAuditTarget(c, ENTRY_TARGET, saved.value.entryId);
+  }
+  return saved.value;
+}
+
+/**
+ * Save a form's changes as one for the request's Operator, or throw the
+ * refusal's wire answer. Stamped first with the form's name, so a refused
+ * save's audit row names it too.
+ */
+export async function saveSettingsForRequest(
+  c: Context<AuthzEnv>,
+  deps: SaveSettingDeps,
+  save: OperatorSettingsSave,
+): Promise<SavedSettings> {
+  stampAuditSetting(c, save.setting);
+  stampAuditTarget(c, SETTING_TARGET);
+  if (save.valueChange !== undefined) {
+    stampAuditValueChange(c, save.valueChange);
+  }
+
+  const saved = await saveInstanceSettings(
+    deps,
+    readSaver(c),
+    save,
+    createPassphraseRule(c, deps),
+  );
+  if (!saved.ok) {
+    throw resolveSaveFailureError(saved.error);
   }
   return saved.value;
 }

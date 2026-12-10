@@ -57,6 +57,9 @@ const MOVED_CONFIG_KEYS = [
   "generator.timeouts.inactivityMs",
   "generator.timeouts.killGraceMs",
   "triggerConditions",
+  "linkFetch.mode",
+  "linkFetch.hosts",
+  "linkFetch.maxTotalChars",
 ] as const;
 export type MovedConfigKey = (typeof MOVED_CONFIG_KEYS)[number];
 

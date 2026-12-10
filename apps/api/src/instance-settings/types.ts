@@ -2,6 +2,7 @@ import type {
   InstanceSettingsStore,
   ReviewerId,
   SavedSetting,
+  SavedSettings,
   SettingChange,
   SettingSaveFailure,
 } from "persistence";
@@ -37,6 +38,17 @@ export interface OperatorSettingSave {
    * A single-value save's value in effect before it and the value it sets,
    * as the audit row records them. The route reads the old one.
    */
+  readonly valueChange?: AuditValueChange;
+}
+
+/** A form an Operator saved as one: several changes, all stored at one revision or none. */
+export interface OperatorSettingsSave {
+  readonly changes: readonly SettingChange[];
+  readonly readRevision: bigint;
+  readonly effect: SaveEffect;
+  /** What the audit row names as the setting saved: the form's name, never a value. */
+  readonly setting: string;
+  /** The form's one recorded value before and after, as the audit row records them. */
   readonly valueChange?: AuditValueChange;
 }
 
@@ -86,3 +98,5 @@ export type PassphraseRule = (
 export type SaveSettingFailure = SaveRuleFailure | SettingSaveFailure;
 
 export type SaveSettingResult = Result<SavedSetting, SaveSettingFailure>;
+
+export type SaveSettingsResult = Result<SavedSettings, SaveSettingFailure>;

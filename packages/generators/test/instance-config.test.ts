@@ -228,6 +228,23 @@ describe("listMovedConfigKeys", () => {
     expect(listMovedConfigKeys(fileKeys)).toEqual(["triggerConditions"]);
   });
 
+  it("names each linkFetch line the file still sets", () => {
+    const fileKeys = readFileKeys(
+      [
+        "linkFetch:",
+        "  mode: allowlist",
+        "  hosts: [docs.example.com]",
+        "  maxTotalChars: 9000",
+      ].join("\n"),
+    );
+
+    expect(listMovedConfigKeys(fileKeys)).toEqual([
+      "linkFetch.mode",
+      "linkFetch.hosts",
+      "linkFetch.maxTotalChars",
+    ]);
+  });
+
   it("names the apiKeyEnv line a Connection replaced", () => {
     const fileKeys = readFileKeys(
       "generator:\n  provider: anthropic\n  apiKeyEnv: MY_KEY\n",
