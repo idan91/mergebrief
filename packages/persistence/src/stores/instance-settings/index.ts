@@ -9,6 +9,7 @@ import { instanceSetting } from "../../schema/instance-setting";
 import { instanceSettingEntry } from "../../schema/instance-setting-entry";
 import type { ReviewerId } from "../../types";
 import { traceStore } from "../trace-store";
+import { tryPassphraseUnderLock } from "./passphrase-lock";
 import {
   SettingChangeKinds,
   SettingSaveFailures,
@@ -335,6 +336,10 @@ export function createInstanceSettingsStore(
         }
         return copied;
       });
+    },
+
+    async tryPassphrase(attempt) {
+      return db.transaction((tx) => tryPassphraseUnderLock(tx, attempt));
     },
   });
 }

@@ -164,12 +164,16 @@ export {
   createInstanceSettingsStore,
 } from "./stores/instance-settings";
 export {
+  PassphraseTryOutcomes,
   SettingChangeKinds,
   SettingSaveFailures,
   type InstanceSettingsReader,
   type InstanceSettingsReading,
   type InstanceSettingsStore,
   type ListSeed,
+  type PassphraseAttempt,
+  type PassphraseTry,
+  type PassphraseTryOutcome,
   type SavedSetting,
   type SettingChange,
   type SettingChangeKind,

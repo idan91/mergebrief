@@ -34,6 +34,7 @@ import {
   reviewReadMark,
   reviewSession,
   reviewSubmittedReview,
+  settingsPassphraseLock,
   userSettings,
   webhookDelivery,
 } from "../src/schema";
@@ -76,6 +77,7 @@ const SCHEMA_TABLES = {
   reviewReadMark,
   reviewSession,
   reviewSubmittedReview,
+  settingsPassphraseLock,
   userSettings,
   webhookDelivery,
 };

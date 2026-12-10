@@ -26,5 +26,6 @@ export { reviewGroupReclassification } from "./review-group-reclassification";
 export { reviewReadMark } from "./review-read-mark";
 export { reviewSession } from "./review-session";
 export { reviewSubmittedReview } from "./review-submitted-review";
+export { settingsPassphraseLock } from "./settings-passphrase-lock";
 export { userSettings } from "./user-settings";
 export { webhookDelivery } from "./webhook-delivery";
