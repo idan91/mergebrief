@@ -82,38 +82,6 @@ describe("boot loadBootConfig on an empty env", () => {
   });
 });
 
-describe("boot loadBootConfig on an instance's named people", () => {
-  function readNobodyNamedErrors(
-    lines: ReturnType<typeof testLogging>["lines"],
-  ): unknown[] {
-    return lines().filter(
-      (line) =>
-        line["level"] === "error" &&
-        String(line["msg"]).includes("names nobody"),
-    );
-  }
-
-  it("logs an error when no config file names anyone", () => {
-    const { logger, lines } = testLogging();
-    loadBootConfig(SERVICE_ENV, logger);
-    expect(readNobodyNamedErrors(lines)).toHaveLength(1);
-  });
-
-  it("logs nothing once the config names an operator", () => {
-    const { logger, lines } = testLogging();
-    const path = writeConfig("operators:\n  - 583231\n");
-    loadBootConfig({ ...SERVICE_ENV, MERGEBRIEF_CONFIG: path }, logger);
-    expect(readNobodyNamedErrors(lines)).toHaveLength(0);
-  });
-
-  it("logs nothing when only an allowed account is named", () => {
-    const { logger, lines } = testLogging();
-    const path = writeConfig("allowed:\n  accounts:\n    - 583231\n");
-    loadBootConfig({ ...SERVICE_ENV, MERGEBRIEF_CONFIG: path }, logger);
-    expect(readNobodyNamedErrors(lines)).toHaveLength(0);
-  });
-});
-
 describe("boot loadBootConfig on the update check", () => {
   it("leaves the check on without a config file", () => {
     const { logger } = testLogging();

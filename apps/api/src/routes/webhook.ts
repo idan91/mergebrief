@@ -895,15 +895,16 @@ function isRepositoryDelivery(
  * ahead of the seen-set: a drop records nothing, so a redelivery after the
  * account is listed still runs.
  */
-function findUnlistedOwnerDelivery(
+async function findUnlistedOwnerDelivery(
   deps: WebhookRouteDeps,
   event: ParsedWebhookEvent,
-): RepositoryDelivery | undefined {
+): Promise<RepositoryDelivery | undefined> {
   if (!isRepositoryDelivery(event)) {
     return undefined;
   }
   const ownerId = event.repoOwnerId;
-  const listed = ownerId !== undefined && isAccountListed(deps, ownerId);
+  const listed =
+    ownerId !== undefined && (await isAccountListed(deps, ownerId));
   return listed ? undefined : event;
 }
 
@@ -1019,7 +1020,7 @@ async function dispatchOnce(
   delivery: VerifiedDelivery,
   log: Logger,
 ): Promise<Result<void, ConfirmationFailure>> {
-  const unlisted = findUnlistedOwnerDelivery(deps, event);
+  const unlisted = await findUnlistedOwnerDelivery(deps, event);
   if (unlisted !== undefined) {
     logUnlistedDrop(log, unlisted);
     await recordUnlistedLifecycle(deps, unlisted);

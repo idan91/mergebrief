@@ -34,6 +34,7 @@ import {
   getRequestUrl,
 } from "./fixtures";
 import { ACCESS_TOKEN } from "./sign-in";
+import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
 
 export const ROTATED_ACCESS_TOKEN = "ghu_ROTATED_ACCESS_PLAINTEXT";
 
@@ -244,10 +245,10 @@ export const UNUSED_INSTALLATION_DEPS: InstallationDeps = {
 
 /** The instance closes to everyone it omits, so a suite lists its reviewer. */
 export const LISTED_REVIEWER_DEPS = {
-  allowedAccess: {
+  allowedAccess: createFixedAllowedAccess({
     users: new Set([BigInt(REVIEWER_ID)]),
     accounts: new Set<bigint>(),
-  },
+  }),
 };
 
 /** The installation binding and presence read served by `fake`. */

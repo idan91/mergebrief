@@ -7,6 +7,7 @@ import type { Logger } from "logging";
 import type { AppDatabase } from "persistence";
 import type { DraftPolicy } from "types/drafts";
 import type { RequestLogVariables } from "../request-logging";
+import type { AllowedAccessSource } from "../instance-settings/allowed-access";
 import type { AuditEmitConfig } from "../product-operations/audit";
 import {
   productRouter,
@@ -72,8 +73,8 @@ export interface AppDeps {
   readonly spendPolicy?: LoadedInstancePolicy["spendPolicy"];
   /** GitHub user ids of the Instance's Operators; omitted = nobody. */
   readonly operatorIds?: LoadedInstancePolicy["operatorIds"];
-  /** Who besides Operators may use the instance; omitted = nobody. */
-  readonly allowedAccess?: LoadedInstancePolicy["allowedAccess"];
+  /** Who besides Operators may use the instance, read before each use; omitted = nobody. */
+  readonly allowedAccess?: AllowedAccessSource;
   /** The whole Instance config the Operator's Instance tab reads; omitted = the zero-config defaults. */
   readonly instanceConfig?: LoadedInstanceConfig;
   /** Audit knobs from persistence config; omitted = private writes on. */

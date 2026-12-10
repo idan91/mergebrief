@@ -31,6 +31,7 @@ import { loadEnvFiles } from "./boot/env-file";
 import { resolveLocalBriefsDir } from "./boot/local-briefs-dir";
 import { ExitCodes } from "./boot/types";
 import { handleHealthRequest } from "./health";
+import { openInstanceSettings } from "./instance-settings/first-boot";
 import { migrateQueue } from "./queue";
 import { createUpdateCheck, type UpdateCheck } from "./update-check";
 
@@ -78,6 +79,13 @@ async function main(): Promise<void> {
     maxConnections: boot.persistence.poolMax,
   });
 
+  // Before anything serves: the one copy of each moved key out of the file.
+  const settings = await openInstanceSettings(
+    handle,
+    boot.instanceConfig,
+    logger,
+  );
+
   const updateCheck = createUpdateCheck({
     serverVersion: boot.api.serverVersion,
     enabled: boot.updateCheck.enabled,
@@ -109,7 +117,7 @@ async function main(): Promise<void> {
     draftPolicy: boot.draftPolicy,
     spendPolicy: boot.spendPolicy,
     operatorIds: boot.operatorIds,
-    allowedAccess: boot.allowedAccess,
+    allowedAccess: settings.allowedAccess,
     instanceConfig: boot.instanceConfig,
     updateCheck,
     audit: {

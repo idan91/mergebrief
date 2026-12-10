@@ -54,6 +54,7 @@ import {
   registerSharedPglite,
   type SharedPglite,
 } from "./shared-pglite";
+import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
 
 // ---------------------------------------------------------------------------
 // Fixtures + deps.
@@ -416,10 +417,10 @@ describe("reviewer auth routes", () => {
         .map((call) => String(call[0]));
     }
 
-    const listingAccounts = {
+    const listingAccounts = createFixedAllowedAccess({
       users: new Set<bigint>(),
       accounts: new Set([BigInt(LISTED_ACCOUNT)]),
-    };
+    });
 
     it("refuses an unlisted account and revokes its token", async () => {
       const fetchFn = stubGitHub({
@@ -476,10 +477,10 @@ describe("reviewer auth routes", () => {
 
       const res = await signIn(
         buildListingApp({
-          allowedAccess: {
+          allowedAccess: createFixedAllowedAccess({
             users: new Set([BigInt(REVIEWER_ID)]),
             accounts: new Set(),
-          },
+          }),
         }),
       );
 
@@ -535,10 +536,10 @@ describe("reviewer auth routes", () => {
   describe("a token rotation re-asks who may use the instance", () => {
     const LISTED_ACCOUNT = 9919;
     const listing = {
-      allowedAccess: {
+      allowedAccess: createFixedAllowedAccess({
         users: new Set<bigint>(),
         accounts: new Set([BigInt(LISTED_ACCOUNT)]),
-      },
+      }),
     };
 
     async function rotate(
