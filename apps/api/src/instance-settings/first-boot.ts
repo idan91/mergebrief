@@ -10,6 +10,10 @@ import {
   listMovedConfigKeys,
   type LoadedInstanceConfig,
 } from "generators/instance-config";
+import {
+  listTriggerConditionSeeds,
+  listUnreadableTriggerConditionKeys,
+} from "generators/trigger-conditions";
 import type { Logger } from "logging";
 import {
   createInstanceSettingsReader,
@@ -32,7 +36,7 @@ import {
 export interface OpenedInstanceSettings {
   /** Who besides Operators may use the instance, read from the settings before each use. */
   readonly allowedAccess: AllowedAccessSource;
-  /** The daily cap, the draft wait and the generator's values, read from the settings before each use. */
+  /** The daily cap, the draft wait, the generator's values and the trigger conditions, read from the settings before each use. */
   readonly settingValues: SettingValuesSource;
 }
 
@@ -73,8 +77,14 @@ export async function openInstanceSettings(
     },
     log,
     {
-      seeds: listGeneratorSeeds(file.config.generator),
-      listUnreadableKeys: listUnreadableGeneratorKeys,
+      seeds: [
+        ...listGeneratorSeeds(file.config.generator),
+        ...listTriggerConditionSeeds(file.config.triggerConditions),
+      ],
+      listUnreadableKeys: (settings) => [
+        ...listUnreadableGeneratorKeys(settings),
+        ...listUnreadableTriggerConditionKeys(settings),
+      ],
     },
   );
   for (const key of listMovedConfigKeys(file.fileKeys)) {

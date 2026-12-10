@@ -287,6 +287,7 @@ describe("GET /api/instance-config", () => {
       InstanceConfigKeys.HUGE_SPAN_RATIO,
       InstanceConfigKeys.REVISION_NARRATIVE,
       InstanceConfigKeys.FORCE_MULTI_CALL,
+      InstanceConfigKeys.TRIGGER_CONDITIONS,
       InstanceConfigKeys.DRAFT_DEBOUNCE,
     ]);
   });
@@ -563,6 +564,45 @@ describe("GET /api/instance-config", () => {
     });
     expect(findKey(view, InstanceConfigKeys.DRAFT_DEBOUNCE)).toEqual({
       key: InstanceConfigKeys.DRAFT_DEBOUNCE,
+      livesIn: KeyLocations.DATABASE,
+    });
+  });
+
+  it("answers trigger conditions as the database's, naming the leftover", async () => {
+    const config = loadFile(
+      ["triggerConditions:", "  labels: [from-file]"].join("\n"),
+    );
+    await setTestSettingValue(
+      harness.handle,
+      InstanceConfigKeys.TRIGGER_CONDITIONS,
+      {
+        readyForReview: "on",
+        any: { labels: ["ready"], baseBranches: ["main"] },
+      },
+    );
+
+    const view = await readView(buildApp(config));
+
+    expect(findKey(view, InstanceConfigKeys.TRIGGER_CONDITIONS)).toEqual({
+      key: InstanceConfigKeys.TRIGGER_CONDITIONS,
+      livesIn: KeyLocations.DATABASE,
+      value: {
+        type: ConfigValueTypes.LIST,
+        items: [
+          "readyForReview: on",
+          "any.labels: [ready]",
+          "any.baseBranches: [main]",
+        ],
+      },
+      leftover: "triggerConditions",
+    });
+  });
+
+  it("answers no trigger conditions stored as the database's, no value", async () => {
+    const view = await readView(buildApp());
+
+    expect(findKey(view, InstanceConfigKeys.TRIGGER_CONDITIONS)).toEqual({
+      key: InstanceConfigKeys.TRIGGER_CONDITIONS,
       livesIn: KeyLocations.DATABASE,
     });
   });
