@@ -13,6 +13,7 @@
     "./instance-config": "./src/config/instance-config.ts",
     "./instance-policy": "./src/config/instancePolicy.ts",
     "./link-fetch": "./src/config/link-fetch/index.ts",
+    "./stored-trackers": "./src/config/stored-trackers.ts",
     "./tracker-connections": "./src/config/tracker-connections.ts",
     "./trackers": "./src/config/trackers.ts",
     "./trigger-conditions": "./src/config/trigger-conditions/index.ts"

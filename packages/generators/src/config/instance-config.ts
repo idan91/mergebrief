@@ -41,7 +41,8 @@ export interface LoadedInstanceConfig {
 /**
  * Config-file keys whose setting moved into the database, as Instance
  * settings or as a Connection: `generator.apiKeyEnv` and each context
- * source entry, named whole because its `site` is required by the entry. The
+ * source entry, named whole because its `site` is required by the entry, and
+ * each tracker entry but a GitHub one that still sets `siblingRepos`. The
  * file's line is copied on the first boot that finds no setting and never
  * read again, so a line left in the file is named.
  */
@@ -66,14 +67,31 @@ const MOVED_CONFIG_KEYS = [
   "linkFetch.maxTotalChars",
   "contextSources.notion",
   "contextSources.jira",
+  "trackers.notion",
+  "trackers.jira",
+  "trackers.github",
+  "trackers.github.issuesRepo",
 ] as const;
 export type MovedConfigKey = (typeof MOVED_CONFIG_KEYS)[number];
+
+const GITHUB_TRACKER_PATH = "trackers.github";
+/** The one tracker line the file still holds: a GitHub entry that sets it is read for it. */
+const SIBLING_REPOS_PATH = "trackers.github.siblingRepos";
+const GITHUB_ISSUES_REPO_PATH = "trackers.github.issuesRepo";
 
 /** The moved keys the file still sets, as the dotted paths `fileKeys` holds. */
 export function listMovedConfigKeys(
   fileKeys: ReadonlySet<string>,
 ): readonly MovedConfigKey[] {
-  return MOVED_CONFIG_KEYS.filter((key) => fileKeys.has(key));
+  // The entry is named whole unless it still sets `siblingRepos`, and then
+  // only its `issuesRepo`.
+  const keepsGitHubEntry = fileKeys.has(SIBLING_REPOS_PATH);
+  const namedApart = keepsGitHubEntry
+    ? GITHUB_TRACKER_PATH
+    : GITHUB_ISSUES_REPO_PATH;
+  return MOVED_CONFIG_KEYS.filter(
+    (key) => key !== namedApart && fileKeys.has(key),
+  );
 }
 
 /** The moved keys a Connection replaced, and what it holds in their place. */
