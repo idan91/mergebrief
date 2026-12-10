@@ -19,26 +19,36 @@ import type {
 } from "../../../types";
 import { formatSignInAge } from "../setting-save/utils";
 import {
+  ACTION_COPY,
+  HOST_BADGES,
   KEY_LINES,
   KEY_UNAVAILABLE,
   MODEL_PROVIDERS,
   MS_PER_DAY,
   NOT_OPERATOR,
   PASSPHRASE_LOCKED,
+  REFUSED_STATUSES,
   REMOVE_UNCONFIRMED,
   SAVE_UNCONFIRMED,
   SECRET_INVALID,
   SIGNED_OUT,
+  STATUS_BADGES,
 } from "./consts";
 import {
   ConnectionActions,
   ConnectionStatuses,
   ConnectionWrites,
+  HostStatuses,
   type ConnectionProblem,
+  type ConnectionRowView,
   type ConnectionStatus,
   type ConnectionWrite,
+  type HostCredential,
+  type ModelProvider,
   type ProviderReading,
   type ProviderRefusal,
+  type ProviderRowContext,
+  type ProviderRowView,
   type ReadingContext,
   type SettledCheck,
 } from "./types";
@@ -276,15 +286,12 @@ export function readProvider(
 ): ProviderReading {
   const live = rows.find(isLive);
   const rejected = findState(rows, ConnectionStates.REJECTED);
-  const holdsKey = rows.some(
-    (row) => row.state !== ConnectionStates.RETIRED,
-  );
+  const holdsKey = rows.some((row) => row.state !== ConnectionStates.RETIRED);
   const waitsOrLive =
     live !== undefined ||
     rows.some((row) => row.state === ConnectionStates.PENDING) ||
     findState(rows, UnknownValues.UNKNOWN) !== undefined;
-  const refused =
-    live?.state === ConnectionStates.FAILING ? live : rejected;
+  const refused = live?.state === ConnectionStates.FAILING ? live : rejected;
   const { status, detail } = decideStatus(t, rows, context);
 
   return {
@@ -292,7 +299,8 @@ export function readProvider(
     detail,
     action: waitsOrLive ? ConnectionActions.REPLACE : ConnectionActions.CONNECT,
     removable: holdsKey,
-    refusal: refused === undefined ? undefined : sayRefusal(t, refused, context),
+    refusal:
+      refused === undefined ? undefined : sayRefusal(t, refused, context),
     hostVariable: rows.length === 0 ? context.hostVariable : undefined,
   };
 }
@@ -381,4 +389,82 @@ export function listLeftoverVariables(
     const variable = entries.get(provider.configKey)?.leftoverVariable;
     return variable === undefined ? [] : [variable];
   });
+}
+
+/** A model provider's row as the list draws it, from every row the read holds. */
+export function buildProviderRow(
+  t: TFunction,
+  provider: ModelProvider,
+  connections: readonly ConnectionEntry[],
+  context: ProviderRowContext,
+): ProviderRowView {
+  const { name } = provider;
+  const rows = listTypeRows(connections, provider.type);
+  const reading = readProvider(t, rows, {
+    name,
+    nowMs: context.nowMs,
+    locale: context.locale,
+    viewerId: context.viewerId,
+    hostVariable: readHostVariable(context.entries, provider.configKey),
+  });
+  const badge = STATUS_BADGES[reading.status];
+  const actionCopy = ACTION_COPY[reading.action];
+  const usedByGenerator = context.generatorProvider === provider.type;
+
+  return {
+    id: provider.type,
+    type: provider.type,
+    name,
+    mark: provider.mark,
+    aside: usedByGenerator
+      ? t("instance.connections.generatorAside")
+      : undefined,
+    badge: t(badge.labelKey),
+    badgeColor: badge.color,
+    detail: reading.detail,
+    hostVariable: reading.hostVariable,
+    refused: REFUSED_STATUSES.has(reading.status),
+    action: reading.action,
+    actionLabel: t(actionCopy.labelKey),
+    actionName: t(actionCopy.nameKey, { name }),
+    removable: reading.removable,
+    refusal: reading.refusal,
+    usedByGenerator,
+  };
+}
+
+/** A credential only the host sets, as the list draws it. */
+export function buildHostRow(
+  t: TFunction,
+  credential: HostCredential,
+  entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>,
+): ConnectionRowView {
+  const variable = readHostVariable(entries, credential.configKey);
+  const badge =
+    HOST_BADGES[
+      variable === undefined ? HostStatuses.NOT_SET : HostStatuses.SET
+    ];
+  const detail =
+    variable === undefined
+      ? t(credential.purposeKey)
+      : t("instance.connections.detail.readFrom", { variable });
+
+  return {
+    id: credential.id,
+    name: credential.name,
+    mark: credential.mark,
+    aside:
+      credential.asideKey === undefined ? undefined : t(credential.asideKey),
+    badge: t(badge.labelKey),
+    badgeColor: badge.color,
+    detail,
+    hostVariable: variable,
+    refused: false,
+  };
+}
+
+/** A Connection type's brand name; a type with no name here reads as itself. */
+export function nameProvider(type: ConnectionType): string {
+  const provider = MODEL_PROVIDERS.find((item) => item.type === type);
+  return provider?.name ?? type;
 }

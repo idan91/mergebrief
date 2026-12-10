@@ -12,8 +12,10 @@ import type { ListNotice } from "../allowed-lists/types";
 import { MINUTES_PER_HOUR, MS_PER_MINUTE } from "../consts";
 import { HOURS_PER_DAY } from "../setting-save/consts";
 import {
+  ConnectionActions,
   ConnectionStatuses,
   HostStatuses,
+  type ConnectionAction,
   type ConnectionStatus,
   type HostCredential,
   type HostStatus,
@@ -174,3 +176,20 @@ export const KEY_LINES = {
 } as const satisfies Readonly<
   Record<string, Record<string, Record<string, TranslationKey>>>
 >;
+
+/** Each action's visible label, and its accessible name that names the provider. */
+export const ACTION_COPY: Readonly<
+  Record<
+    ConnectionAction,
+    { readonly labelKey: TranslationKey; readonly nameKey: TranslationKey }
+  >
+> = {
+  [ConnectionActions.CONNECT]: {
+    labelKey: "instance.connections.action.connect",
+    nameKey: "instance.connections.action.connectNamed",
+  },
+  [ConnectionActions.REPLACE]: {
+    labelKey: "instance.connections.action.replace",
+    nameKey: "instance.connections.action.replaceNamed",
+  },
+};

@@ -1,0 +1,88 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .root {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .intro {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .heading {
+    margin: 0;
+    color: var(--color-text-1);
+    font-size: var(--font-size-4);
+    font-weight: 600;
+    line-height: var(--line-height-compact);
+  }
+
+  .lead,
+  .note {
+    max-inline-size: 62ch;
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  .variable {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+  }
+
+  .list {
+    margin: 0;
+    padding: 0;
+    overflow: clip;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-1);
+    list-style: none;
+  }
+
+  // The shape's box tracks ConnectionRow's, so the rows land where their shapes sat.
+  .shape {
+    display: grid;
+    grid-template-columns: functions.to-rem(20px) minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: center;
+    block-size: functions.to-rem(60px);
+    padding-inline: var(--space-5);
+
+    & + & {
+      border-block-start: 1px solid var(--color-line);
+    }
+
+    @include mixins.for-phone {
+      block-size: functions.to-rem(100px);
+      padding-inline: var(--space-4);
+    }
+  }
+
+  [data-layer="shine"] .shape {
+    border-block-start-color: transparent;
+  }
+
+  .shapeMark {
+    inline-size: functions.to-rem(20px);
+    block-size: functions.to-rem(20px);
+  }
+
+  .shapeText {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .failedHeading {
+    margin: 0;
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    font-weight: 600;
+    line-height: var(--line-height-compact);
+  }
+}

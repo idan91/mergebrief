@@ -1,6 +1,6 @@
-// A stubbed server for the suites that drive a single-value editor through
-// the Instance panel that mounts it: the real save, its dialogs and the
-// config read the editor follows.
+// A stubbed server for the suites that drive an editor through the Instance
+// panel that mounts it: the real save, its dialogs and the reads the editor
+// follows.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { SETTINGS_PASSPHRASE_HEADER } from "contract";
@@ -8,7 +8,10 @@ import { vi } from "vitest";
 
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
-import { buildInstanceConfigQueryOptions } from "../../../queries";
+import {
+  buildConnectionsQueryOptions,
+  buildInstanceConfigQueryOptions,
+} from "../../../queries";
 import type { InstanceSectionId } from "../../../types";
 import { InstancePanel } from "..";
 
@@ -16,6 +19,7 @@ const MINUTE_MS = 60_000;
 const OPERATOR_ID = "4012345";
 export const DAILY_CAP_PATH = "/api/instance-settings/daily-cap";
 export const DRAFT_WAIT_PATH = "/api/instance-settings/draft-debounce";
+export const CONNECTIONS_PATH = "/api/instance-settings/connections";
 
 export interface SentRequest {
   readonly method: string;
@@ -33,10 +37,32 @@ export interface StubSettingsServer {
   /** The Instance config read says the host passphrase is on. */
   passphraseOn: boolean;
   configFails: boolean;
+  /** Config keys the read lists after its own, such as a credential's variable. */
+  extraKeys: object[];
+  /** The Connection rows the read answers, as the wire says them. */
+  connections: StubConnection[];
+  connectionsFail: boolean;
+  /** What the next Connection save or removal answers; absent is the stub's own. */
+  connectionSave?: (() => Response | Promise<Response>) | undefined;
+  connectionRemove?: (() => Response | Promise<Response>) | undefined;
   /** What the next save of each value answers; absent is the success. */
   capSave?: (() => Response | Promise<Response>) | undefined;
   waitSave?: (() => Response | Promise<Response>) | undefined;
   readonly sent: SentRequest[];
+}
+
+/** One Connection row as the wire says it. */
+export interface StubConnection {
+  id: string;
+  type: string;
+  host: string;
+  state: string;
+  lastFour: string;
+  setBy?: string;
+  setAt: string;
+  lastCheckAt?: string;
+  lastCheckError?: string;
+  retiredAt?: string;
 }
 
 export function refuse(code: string, status: number): Response {
@@ -78,6 +104,7 @@ function readConfig(server: StubSettingsServer): Response {
       livesIn: "environment",
       value: { type: "scalar", scalar: server.passphraseOn },
     },
+    ...server.extraKeys,
   ];
   return Response.json({ revision: String(server.revision), keys });
 }
@@ -136,6 +163,67 @@ function saveWait(
   return Response.json({ revision: String(server.revision), value });
 }
 
+function readConnections(server: StubSettingsServer): Response {
+  if (server.connectionsFail) {
+    return refuse("internal-error", 500);
+  }
+  return Response.json({ connections: server.connections });
+}
+
+/** Holds the key as pending in place of the type's waiting or refused one, as the server does. */
+function saveConnection(
+  server: StubSettingsServer,
+  type: string,
+): Response | Promise<Response> {
+  if (server.connectionSave !== undefined) {
+    return server.connectionSave();
+  }
+  const row: StubConnection = {
+    id: `saved-${String(server.sent.length)}`,
+    type,
+    host: "api.example.com",
+    state: "pending",
+    lastFour: "wxyz",
+    setBy: OPERATOR_ID,
+    setAt: new Date().toISOString(),
+  };
+  server.connections = [
+    ...server.connections.filter(
+      (item) =>
+        item.type !== type ||
+        (item.state !== "pending" && item.state !== "rejected"),
+    ),
+    row,
+  ];
+  return Response.json(row, { status: 202 });
+}
+
+/** Retires the type's live key and drops its waiting and refused ones; 404 when it holds none. */
+function removeConnection(
+  server: StubSettingsServer,
+  type: string,
+): Response | Promise<Response> {
+  if (server.connectionRemove !== undefined) {
+    return server.connectionRemove();
+  }
+  const held = server.connections.some(
+    (item) => item.type === type && item.state !== "retired",
+  );
+  if (!held) {
+    return refuse("not-found", 404);
+  }
+  server.connections = server.connections.flatMap((item) => {
+    if (item.type !== type || item.state === "retired") {
+      return [item];
+    }
+    const live = item.state === "active" || item.state === "failing";
+    return live
+      ? [{ ...item, state: "retired", retiredAt: new Date().toISOString() }]
+      : [];
+  });
+  return Response.json({ connections: server.connections });
+}
+
 function route(
   server: StubSettingsServer,
   request: SentRequest,
@@ -156,10 +244,22 @@ function route(
   if (request.path === DRAFT_WAIT_PATH && saving) {
     return saveWait(server, request.body);
   }
+  if (request.path === CONNECTIONS_PATH) {
+    return readConnections(server);
+  }
+  const type = request.path.startsWith(`${CONNECTIONS_PATH}/`)
+    ? request.path.slice(CONNECTIONS_PATH.length + 1)
+    : undefined;
+  if (type !== undefined && saving) {
+    return saveConnection(server, type);
+  }
+  if (type !== undefined && request.method === "DELETE") {
+    return removeConnection(server, type);
+  }
   return refuse("not-found", 404);
 }
 
-/** Stubs `fetch` with a server holding a cap of 50, no draft wait and revision 12. Call from `beforeEach`; the caller unstubs. */
+/** Stubs `fetch` with a server holding a cap of 50, no draft wait, no Connection and revision 12. Call from `beforeEach`; the caller unstubs. */
 export function stubSettingsServer(): StubSettingsServer {
   const server: StubSettingsServer = {
     cap: 50,
@@ -167,6 +267,9 @@ export function stubSettingsServer(): StubSettingsServer {
     revision: 12,
     passphraseOn: false,
     configFails: false,
+    extraKeys: [],
+    connections: [],
+    connectionsFail: false,
     sent: [],
   };
   const fetchMock = vi.fn<typeof fetch>((input, init) => {
@@ -230,6 +333,11 @@ export function mountInstance(section: InstanceSectionId) {
     showSection: (shown: InstanceSectionId) => {
       view.rerender(buildPanel(shown));
     },
+    /** Reads the Connections again, as the list's poll would. */
+    rereadConnections: () =>
+      queryClient.refetchQueries({
+        queryKey: buildConnectionsQueryOptions().queryKey,
+      }),
     /** Reads the config again, as a refocused window would. */
     rereadConfig: () =>
       queryClient.refetchQueries({

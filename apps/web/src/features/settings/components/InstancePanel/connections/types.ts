@@ -3,6 +3,7 @@ import type { ConnectionType, InstanceConfigKey, ValueOf } from "types";
 
 import type { BadgeColor } from "@web/components/Badge";
 import type { IconName } from "@web/components/Icon/types";
+import type { InstanceConfigEntry } from "../../../types";
 import type { ListNotice } from "../allowed-lists/types";
 
 /** Where one model provider's Connection stands, as its row's badge says it. */
@@ -105,4 +106,41 @@ export interface ConnectionProblem {
   readonly notice: ListNotice;
   /** The refusal is the key's own, so it sits under the field. */
   readonly onField: boolean;
+}
+
+/** One row of the list as it draws: mark, name, aside, badge and second line. */
+export interface ConnectionRowView {
+  readonly id: string;
+  readonly name: string;
+  readonly mark: IconName;
+  readonly aside: string | undefined;
+  readonly badge: string;
+  readonly badgeColor: BadgeColor;
+  readonly detail: string;
+  /** The second line names this host variable, which the row sets in code type. */
+  readonly hostVariable: string | undefined;
+  /** The second line is a refusal, in the negative ink. */
+  readonly refused: boolean;
+}
+
+/** A model provider's row: the row, its action and what its form says. */
+export interface ProviderRowView extends ConnectionRowView {
+  readonly type: ConnectionType;
+  readonly action: ConnectionAction;
+  readonly actionLabel: string;
+  /** The action's accessible name, which names the provider. */
+  readonly actionName: string;
+  readonly removable: boolean;
+  readonly refusal: ProviderRefusal | undefined;
+  /** The generator runs on this provider, so removing its key stops runs. */
+  readonly usedByGenerator: boolean;
+}
+
+/** What a model provider's row is read against besides its own rows. */
+export interface ProviderRowContext {
+  readonly nowMs: number;
+  readonly locale: string;
+  readonly viewerId: string | undefined;
+  readonly generatorProvider: string | undefined;
+  readonly entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>;
 }

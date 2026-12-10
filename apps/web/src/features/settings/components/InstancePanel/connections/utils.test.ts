@@ -18,7 +18,9 @@ import type {
   InstanceConfigEntry,
 } from "../../../types";
 import {
+  HOST_CREDENTIALS,
   KEY_UNAVAILABLE,
+  MODEL_PROVIDERS,
   NOT_OPERATOR,
   PASSPHRASE_LOCKED,
   REMOVE_UNCONFIRMED,
@@ -32,6 +34,8 @@ import {
   ConnectionWrites,
 } from "./types";
 import {
+  buildHostRow,
+  buildProviderRow,
   explainConnectionFailure,
   listLeftoverVariables,
   listSettledChecks,
@@ -70,7 +74,10 @@ function hoursAgo(hours: number): string {
 }
 
 function makeEntries(
-  pairs: readonly (readonly [InstanceConfigKey, Partial<InstanceConfigEntry>])[],
+  pairs: readonly (readonly [
+    InstanceConfigKey,
+    Partial<InstanceConfigEntry>,
+  ])[],
 ): ReadonlyMap<InstanceConfigKey, InstanceConfigEntry> {
   return new Map(
     pairs.map(([key, entry]) => [
@@ -292,7 +299,9 @@ describe("listSettledChecks", () => {
   });
 
   it("says a waiting key that was refused", () => {
-    const next = readout(makeRow({ id: "7", state: ConnectionStates.REJECTED }));
+    const next = readout(
+      makeRow({ id: "7", state: ConnectionStates.REJECTED }),
+    );
     expect(listSettledChecks(readout(waiting), next)).toEqual([
       { type: ConnectionTypes.ANTHROPIC, passed: false },
     ]);
@@ -322,18 +331,24 @@ describe("explainConnectionFailure", () => {
     [ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED, 429, PASSPHRASE_LOCKED],
     [ApiErrorCodes.INTERNAL_ERROR, 500, SAVE_UNCONFIRMED],
   ])("says the %s refusal of a save", (code, status, notice) => {
-    expect(explainConnectionFailure(refuse(code, status), ConnectionWrites.SAVE)).toEqual({
+    expect(
+      explainConnectionFailure(refuse(code, status), ConnectionWrites.SAVE),
+    ).toEqual({
       notice,
       onField: false,
     });
   });
 
   it("cannot say whether a save it never heard back from landed", () => {
-    expect(explainConnectionFailure(new TypeError("fetch"), ConnectionWrites.SAVE)).toEqual({
+    expect(
+      explainConnectionFailure(new TypeError("fetch"), ConnectionWrites.SAVE),
+    ).toEqual({
       notice: SAVE_UNCONFIRMED,
       onField: false,
     });
-    expect(explainConnectionFailure(new TypeError("fetch"), ConnectionWrites.REMOVE)).toEqual({
+    expect(
+      explainConnectionFailure(new TypeError("fetch"), ConnectionWrites.REMOVE),
+    ).toEqual({
       notice: REMOVE_UNCONFIRMED,
       onField: false,
     });
@@ -345,7 +360,9 @@ describe("readHostVariable", () => {
     const entries = makeEntries([
       [
         InstanceConfigKeys.NOTION_TOKEN,
-        { value: { type: ConfigValueTypes.VARIABLE, variable: "NOTION_TOKEN" } },
+        {
+          value: { type: ConfigValueTypes.VARIABLE, variable: "NOTION_TOKEN" },
+        },
       ],
       [InstanceConfigKeys.JIRA_TOKEN, {}],
     ]);
@@ -385,5 +402,100 @@ describe("listLeftoverVariables", () => {
       [InstanceConfigKeys.NOTION_TOKEN, { leftoverVariable: "NOTION_TOKEN" }],
     ]);
     expect(listLeftoverVariables(entries)).toEqual(["ANTHROPIC_API_KEY"]);
+  });
+});
+
+describe("buildProviderRow", () => {
+  const [anthropic] = MODEL_PROVIDERS;
+  const rowContext = {
+    nowMs: NOW_MS,
+    locale: "en",
+    viewerId: VIEWER_ID,
+    generatorProvider: "anthropic",
+    entries: makeEntries([]),
+  };
+
+  it("names the provider in its action and marks the generator's", () => {
+    if (anthropic === undefined) {
+      throw new Error("no provider");
+    }
+    const row = buildProviderRow(t, anthropic, [makeRow()], rowContext);
+    expect(row).toMatchObject({
+      id: "anthropic",
+      name: "Anthropic",
+      aside: "used by the generator",
+      badge: "Connected",
+      badgeColor: "positive",
+      actionLabel: "Replace",
+      actionName: "Replace the Anthropic key",
+      refused: false,
+      usedByGenerator: true,
+    });
+  });
+
+  it("offers to connect a provider the generator does not use", () => {
+    if (anthropic === undefined) {
+      throw new Error("no provider");
+    }
+    const context = { ...rowContext, generatorProvider: "openai" };
+    const row = buildProviderRow(t, anthropic, [], context);
+    expect(row).toMatchObject({
+      aside: undefined,
+      badge: "Not connected",
+      actionLabel: "Connect",
+      actionName: "Connect Anthropic",
+      usedByGenerator: false,
+    });
+  });
+
+  it("puts a failing key's line in the refusal ink", () => {
+    if (anthropic === undefined) {
+      throw new Error("no provider");
+    }
+    const failing = makeRow({ state: ConnectionStates.FAILING });
+    const row = buildProviderRow(t, anthropic, [failing], rowContext);
+    expect(row.badge).toBe("Failing");
+    expect(row.refused).toBe(true);
+  });
+});
+
+describe("buildHostRow", () => {
+  const [notion, , github] = HOST_CREDENTIALS;
+
+  it("names the variable a credential set on the host is read from", () => {
+    if (notion === undefined) {
+      throw new Error("no credential");
+    }
+    const entries = makeEntries([
+      [
+        InstanceConfigKeys.NOTION_TOKEN,
+        {
+          value: { type: ConfigValueTypes.VARIABLE, variable: "NOTION_TOKEN" },
+        },
+      ],
+    ]);
+    expect(buildHostRow(t, notion, entries)).toEqual({
+      id: "notion",
+      name: "Notion",
+      mark: notion.mark,
+      aside: undefined,
+      badge: "On the host",
+      badgeColor: "neutral",
+      detail: "Read from NOTION_TOKEN on the host",
+      hostVariable: "NOTION_TOKEN",
+      refused: false,
+    });
+  });
+
+  it("says what an unset credential is for", () => {
+    if (github === undefined) {
+      throw new Error("no credential");
+    }
+    expect(buildHostRow(t, github, makeEntries([]))).toMatchObject({
+      aside: "token for pull requests added by URL",
+      badge: "Not set",
+      detail: "Reads pull requests added by URL.",
+      hostVariable: undefined,
+    });
   });
 });

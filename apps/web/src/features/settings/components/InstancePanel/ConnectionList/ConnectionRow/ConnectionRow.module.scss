@@ -1,0 +1,95 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .item {
+    & + & {
+      border-block-start: 1px solid var(--color-line);
+    }
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns:
+      functions.to-rem(20px) minmax(0, 1fr) auto
+      functions.to-rem(96px);
+    gap: var(--space-4);
+    align-items: center;
+    block-size: functions.to-rem(60px);
+    padding-inline: var(--space-5);
+
+    @include mixins.for-phone {
+      grid-template-columns: functions.to-rem(20px) minmax(0, 1fr) auto;
+      row-gap: var(--space-2);
+      align-content: center;
+      block-size: functions.to-rem(100px);
+      padding-inline: var(--space-4);
+    }
+  }
+
+  .text {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  .title {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+    min-inline-size: 0;
+    margin: 0;
+    line-height: functions.to-rem(22px);
+    white-space: nowrap;
+  }
+
+  .name {
+    flex: none;
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    font-weight: 500;
+  }
+
+  .aside {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    text-overflow: ellipsis;
+  }
+
+  .detail {
+    min-inline-size: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: functions.to-rem(18px);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &[data-tone="refused"] {
+      color: var(--color-negative);
+    }
+  }
+
+  .variable {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+  }
+
+  .badge {
+    justify-self: end;
+  }
+
+  .action {
+    display: flex;
+    justify-content: flex-end;
+
+    @include mixins.for-phone {
+      grid-column: 2 / -1;
+      justify-content: flex-start;
+      min-block-size: functions.to-rem(28px);
+    }
+  }
+}

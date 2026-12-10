@@ -1927,7 +1927,8 @@
     "connections": {
       "lead": "A key is write-only. After you save it, this page shows its last four characters and nothing more.",
       "loading": "Loading connections",
-      "loadFailed": "The connections could not be read.",
+      "loadFailed": "The connections could not be read",
+      "loadFailedDetail": "The server did not answer. Nothing has changed.",
       "generatorAside": "used by the generator",
       "aside": {
         "github": "token for pull requests added by URL"
