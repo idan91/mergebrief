@@ -52,7 +52,7 @@ describe("typed text against a provider's models", () => {
 });
 
 describe("the order of matches", () => {
-  it("puts the exact id first, then an id that starts with the text, then a word, then anywhere", () => {
+  it("puts the exact id, an id prefix, a word start, then anywhere", () => {
     const models = [
       model("chatgpt-4o-latest", 0),
       model("openai/gpt-4o", 1),

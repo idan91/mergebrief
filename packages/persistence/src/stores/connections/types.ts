@@ -55,12 +55,9 @@ export interface ConnectionRemoval {
   readonly deletedUnused: number;
 }
 
-/** How a request to check a type's key in use again ended. */
 export const RecheckOutcomes = {
   QUEUED: "queued",
-  /** The type holds no key in use, so there is nothing to check. */
   NO_CONNECTION: "no-connection",
-  /** The key was checked under `CONNECTION_RECHECK_MIN_INTERVAL_MS` ago. */
   TOO_SOON: "too-soon",
 } as const;
 export type RecheckOutcome = ValueOf<typeof RecheckOutcomes>;
@@ -119,11 +116,7 @@ export interface ConnectionStore {
    * error first. Answers the new state, or `undefined` for a row left alone.
    */
   reject(id: ConnectionId, error: string): Promise<ConnectionState | undefined>;
-  /**
-   * Queue the check of the type's live row again, as an Operator's Refresh
-   * asks. One job per type waits at a time, and a row checked under
-   * `CONNECTION_RECHECK_MIN_INTERVAL_MS` before `now` queues nothing.
-   */
+  /** Queue the type's live row's check again: nothing for a type with no live row, or one checked under `CONNECTION_RECHECK_MIN_INTERVAL_MS` before `now`. */
   requestRecheck(type: ConnectionType, now: Date): Promise<RecheckRequest>;
   /** Retire the type's live row, kept sealed for the output secret guard, and delete its pending and rejected rows. */
   remove(type: ConnectionType): Promise<ConnectionRemoval>;

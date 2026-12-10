@@ -971,7 +971,7 @@ describe("asking for a key in use to be checked again", () => {
     expect(await readCheckJobs()).toEqual(queuedBySave);
   });
 
-  it("queues nothing for a key checked under a minute ago and says how long to wait", async () => {
+  it("queues nothing for a key checked under a minute ago", async () => {
     const checkedAgoMs = 20_000;
     await seed({ lastCheckAt: agoMs(checkedAgoMs) });
 

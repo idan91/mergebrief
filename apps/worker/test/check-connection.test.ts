@@ -658,7 +658,7 @@ async function seedStoredModel(): Promise<void> {
 }
 
 describe("the model list a check reads", () => {
-  it("is stored when the key passes, in the provider's order with its lead group", async () => {
+  it("is stored in the provider's order with its lead group", async () => {
     const saved = await seed();
     const check = await openCheck(describes());
 
@@ -746,7 +746,7 @@ describe("the model list a check reads", () => {
       stubProvider(() => refuse(503, "overloaded")),
     );
 
-    await expect(check.run(saved.id)).rejects.toThrow();
+    await expect(check.run(saved.id)).rejects.toThrow("could not be reached");
 
     const stored = await readStoredModels();
     expect(stored.models.map((model) => model.id)).toEqual([

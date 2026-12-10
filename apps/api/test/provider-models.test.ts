@@ -217,7 +217,7 @@ describe("a provider's stored models", () => {
       expect(view.total).toBe(CLAUDE.length);
     });
 
-    it("answers what the provider said of each model and leaves out what it did not", async () => {
+    it("answers what the provider said of a model and nothing else", async () => {
       await store(CLAUDE);
 
       const view = await readView("anthropic");
