@@ -50,7 +50,11 @@ import {
 } from "./consts";
 import { readConnections, toConnectionView } from "./read-connections";
 import { removeConnection } from "./remove-connection";
-import { readSaveTarget, SaveTargetRefusals, type SaveTarget } from "./logic/save-target";
+import {
+  readSaveTarget,
+  SaveTargetRefusals,
+  type SaveTarget,
+} from "./logic/save-target";
 import { saveConnection, type SaveConnectionDeps } from "./save-connection";
 import { connectionTypeSchema, saveConnectionBodySchema } from "./schemas";
 import type { ConnectionsRouteDeps } from "./types";

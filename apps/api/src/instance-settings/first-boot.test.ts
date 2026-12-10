@@ -256,7 +256,11 @@ describe("openInstanceSettings, the first-boot copy", () => {
       config: {
         ...file.config,
         contextSources: [
-          { type: "jira", site: "acme.atlassian.net", linkHosts: ["jira.acme.com"] },
+          {
+            type: "jira",
+            site: "acme.atlassian.net",
+            linkHosts: ["jira.acme.com"],
+          },
         ],
       },
     };
@@ -273,7 +277,7 @@ describe("openInstanceSettings, the first-boot copy", () => {
     ]);
   });
 
-  it("copies no Jira link hosts as an empty list when the file lists no Jira site", async () => {
+  it("copies no Jira link hosts when the file lists no Jira site", async () => {
     await openQuietly(makeFile());
 
     const stored = await createInstanceSettingsStore(harness.handle).read();

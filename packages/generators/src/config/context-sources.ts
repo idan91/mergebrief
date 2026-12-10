@@ -1,8 +1,8 @@
 import { z } from "zod/v4";
 import {
-  DNS_LABEL_PATTERN,
-  JIRA_CLOUD_DOMAIN,
+  DnsLabelRules,
   JiraLinkHostLimits,
+  JiraSiteRules,
 } from "types/connections";
 import type { Result, ValueOf } from "types/utils";
 import type { ConfigError } from "../contract/errors";
@@ -28,14 +28,14 @@ export const DEFAULT_JIRA_EMAIL_ENV = "JIRA_EMAIL";
 export const DEFAULT_JIRA_TOKEN_ENV = "JIRA_API_TOKEN";
 
 const MAX_JIRA_LINK_HOSTS = JiraLinkHostLimits.MAX_HOSTS;
-const ESCAPED_JIRA_DOMAIN = JIRA_CLOUD_DOMAIN.replaceAll(".", "\\.");
+const ESCAPED_JIRA_DOMAIN = JiraSiteRules.CLOUD_DOMAIN.replaceAll(".", "\\.");
 /** One Jira Cloud site: a single label before `.atlassian.net`. */
 export const JIRA_SITE = new RegExp(
-  `^${DNS_LABEL_PATTERN}\\.${ESCAPED_JIRA_DOMAIN}$`,
+  `^${DnsLabelRules.PATTERN}\\.${ESCAPED_JIRA_DOMAIN}$`,
   "i",
 );
 const HOST_NAME = new RegExp(
-  `^(?:${DNS_LABEL_PATTERN}\\.)+${DNS_LABEL_PATTERN}$`,
+  `^(?:${DnsLabelRules.PATTERN}\\.)+${DnsLabelRules.PATTERN}$`,
   "i",
 );
 const ATLASSIAN_HOST = /(?:^|\.)atlassian\.net$/i;

@@ -301,9 +301,7 @@ describe("the Jira site's link hosts", () => {
         const res = await saveHosts(buildGuardedApp(), hosts, "guess");
 
         expect(res.status).toBe(400);
-        expect(await readCode(res)).toBe(
-          ApiErrorCodes.JIRA_LINK_HOSTS_INVALID,
-        );
+        expect(await readCode(res)).toBe(ApiErrorCodes.JIRA_LINK_HOSTS_INVALID);
         expect(await readRevision()).toBe("0");
         expect(await readWrongTries()).not.toContain(1);
       },

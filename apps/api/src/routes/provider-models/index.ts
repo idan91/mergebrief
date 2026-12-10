@@ -57,7 +57,9 @@ const OPERATOR_POLICY = {
 
 /** The provider the path names: one the instance can hold a key for. */
 function readProvider(c: Context<AuthzEnv>): ProviderConnectionType {
-  const parsed = providerConnectionTypeSchema.safeParse(c.req.param("provider"));
+  const parsed = providerConnectionTypeSchema.safeParse(
+    c.req.param("provider"),
+  );
   if (!parsed.success) {
     throw new NotFound();
   }

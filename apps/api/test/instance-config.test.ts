@@ -942,7 +942,9 @@ describe("GET /api/instance-config", () => {
       type,
       state,
       host: isJira ? "https://acme.atlassian.net" : "https://api.notion.com",
-      secret: isJira ? formatJiraCredential({ email: JIRA_EMAIL, token }) : token,
+      secret: isJira
+        ? formatJiraCredential({ email: JIRA_EMAIL, token })
+        : token,
       keyProvider: kp,
       keyRef: KEY_REF,
     });
@@ -956,7 +958,10 @@ describe("GET /api/instance-config", () => {
     const body = await res.text();
     const view = JSON.parse(body) as InstanceConfigView;
 
-    for (const key of [InstanceConfigKeys.JIRA_TOKEN, InstanceConfigKeys.JIRA_EMAIL]) {
+    for (const key of [
+      InstanceConfigKeys.JIRA_TOKEN,
+      InstanceConfigKeys.JIRA_EMAIL,
+    ]) {
       expect(findKey(view, key)).toEqual({
         key,
         livesIn: KeyLocations.DATABASE,
@@ -973,9 +978,12 @@ describe("GET /api/instance-config", () => {
     expect(body).not.toContain(PLANTED);
   });
 
-  it("answers a Notion token the worker read and no Connection holds as not set", async () => {
+  it("answers a Notion token read once with no Connection as not set", async () => {
     await markKeyVariableRead(ConnectionTypes.NOTION);
-    await seedTrackerConnection(ConnectionTypes.NOTION, ConnectionStates.PENDING);
+    await seedTrackerConnection(
+      ConnectionTypes.NOTION,
+      ConnectionStates.PENDING,
+    );
 
     const view = await readView(await bootApp(""));
 
@@ -989,14 +997,22 @@ describe("GET /api/instance-config", () => {
     });
   });
 
-  it("answers the Jira link hosts as the database's, first copied from the file", async () => {
+  it("answers the Jira link hosts from the database, copied from the file", async () => {
     const app = await bootApp(TRACKERS_FILE);
-    const copied = findKey(await readView(app), InstanceConfigKeys.JIRA_LINK_HOSTS);
+    const copied = findKey(
+      await readView(app),
+      InstanceConfigKeys.JIRA_LINK_HOSTS,
+    );
 
-    await setTestSettingValue(harness.handle, InstanceConfigKeys.JIRA_LINK_HOSTS, [
-      "tix.acme.io",
-    ]);
-    const saved = findKey(await readView(app), InstanceConfigKeys.JIRA_LINK_HOSTS);
+    await setTestSettingValue(
+      harness.handle,
+      InstanceConfigKeys.JIRA_LINK_HOSTS,
+      ["tix.acme.io"],
+    );
+    const saved = findKey(
+      await readView(app),
+      InstanceConfigKeys.JIRA_LINK_HOSTS,
+    );
 
     expect(copied).toEqual({
       key: InstanceConfigKeys.JIRA_LINK_HOSTS,

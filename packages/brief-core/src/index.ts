@@ -11,7 +11,6 @@ export {
   NotionTransports,
   type NotionTransport,
   listReadableTrackers,
-  resolveJiraAccount,
   resolveTrackerReads,
   type JiraScopeCheck,
   type JiraTransport,

@@ -866,10 +866,26 @@ describe("saving and removing a Connection", () => {
     );
 
     it.each([
-      ["a Jira save with no site", ConnectionTypes.JIRA, { secret: JIRA_TOKEN, email: JIRA_EMAIL }],
-      ["a Jira save with no email", ConnectionTypes.JIRA, { secret: JIRA_TOKEN, site: "acme" }],
-      ["a Notion save with a site", ConnectionTypes.NOTION, { secret: NOTION_TOKEN, site: "acme" }],
-      ["a provider save with an email", ConnectionTypes.ANTHROPIC, { secret: NEW_SECRET, email: JIRA_EMAIL }],
+      [
+        "a Jira save with no site",
+        ConnectionTypes.JIRA,
+        { secret: JIRA_TOKEN, email: JIRA_EMAIL },
+      ],
+      [
+        "a Jira save with no email",
+        ConnectionTypes.JIRA,
+        { secret: JIRA_TOKEN, site: "acme" },
+      ],
+      [
+        "a Notion save with a site",
+        ConnectionTypes.NOTION,
+        { secret: NOTION_TOKEN, site: "acme" },
+      ],
+      [
+        "a provider save with an email",
+        ConnectionTypes.ANTHROPIC,
+        { secret: NEW_SECRET, email: JIRA_EMAIL },
+      ],
     ])("refuses %s with invalid-request", async (_name, type, body) => {
       const res = await save(buildApp(), {
         cookie: await signInOperator(),
@@ -908,7 +924,7 @@ describe("saving and removing a Connection", () => {
       expect(await readStates()).toEqual([ConnectionStates.RETIRED]);
     });
 
-    it("keeps the Jira token, its email and its sealed text out of every answer", async () => {
+    it("keeps the Jira token, email and sealed text out of every answer", async () => {
       const app = buildApp();
       const cookie = await signInOperator();
 
@@ -919,7 +935,9 @@ describe("saving and removing a Connection", () => {
       });
       const savedBody = await saved.text();
       const [row] = await readRows();
-      const read = await app.request(ROOT, { headers: buildHeaders({ cookie }) });
+      const read = await app.request(ROOT, {
+        headers: buildHeaders({ cookie }),
+      });
       const readBody = await read.text();
       const audit = JSON.stringify(
         await harness.raw("select row_to_json(audit_log)::text from audit_log"),

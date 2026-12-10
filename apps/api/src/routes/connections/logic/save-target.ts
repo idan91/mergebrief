@@ -10,7 +10,10 @@ import {
   type SaveConnectionBody,
 } from "contract";
 import type { GeneratorConfig } from "generators/generator-config";
-import { resolveConnectionHost } from "generators/generator-settings";
+import {
+  isProviderConnectionType,
+  resolveConnectionHost,
+} from "generators/generator-settings";
 import {
   NOTION_API_ORIGIN,
   buildJiraSiteOrigin,
@@ -18,8 +21,7 @@ import {
 import { formatJiraCredential } from "persistence";
 import {
   ConnectionTypes,
-  JIRA_CLOUD_DOMAIN,
-  isProviderConnectionType,
+  JiraSiteRules,
   type ConnectionType,
 } from "types/connections";
 import type { Result, ValueOf } from "types/utils";
@@ -58,7 +60,7 @@ function readJiraTarget(
   const host =
     label === undefined
       ? undefined
-      : buildJiraSiteOrigin(`${label}.${JIRA_CLOUD_DOMAIN}`);
+      : buildJiraSiteOrigin(`${label}.${JiraSiteRules.CLOUD_DOMAIN}`);
   if (host === undefined) {
     return { ok: false, error: SaveTargetRefusals.SITE_INVALID };
   }
@@ -66,7 +68,10 @@ function readJiraTarget(
   if (email === undefined) {
     return { ok: false, error: SaveTargetRefusals.EMAIL_INVALID };
   }
-  return { ok: true, value: { host, secret: formatJiraCredential({ email, token }) } };
+  return {
+    ok: true,
+    value: { host, secret: formatJiraCredential({ email, token }) },
+  };
 }
 
 /**

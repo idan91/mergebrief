@@ -1,4 +1,7 @@
-import { ProviderConnectionTypes, type ProviderConnectionType } from "types/connections";
+import {
+  ProviderConnectionTypes,
+  type ProviderConnectionType,
+} from "types/connections";
 import type { Provider } from "types/generator-config";
 import type { Result } from "types/utils";
 import type { ConfigError } from "../contract/errors";

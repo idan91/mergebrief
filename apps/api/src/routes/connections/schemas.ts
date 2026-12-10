@@ -1,7 +1,4 @@
-import {
-  ConnectionTypes,
-  ProviderConnectionTypes,
-} from "types/connections";
+import { ConnectionTypes, ProviderConnectionTypes } from "types/connections";
 import { z } from "zod/v4";
 
 /** The `:type` segment: a Connection type the instance knows. */

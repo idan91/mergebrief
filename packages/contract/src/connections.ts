@@ -2,8 +2,8 @@
 // outside services. A Connection is write-only: no response carries a
 // secret, a sealed secret or the name of the key that sealed it.
 import {
-  DNS_LABEL_PATTERN,
-  JIRA_CLOUD_DOMAIN,
+  DnsLabelRules,
+  JiraSiteRules,
   type ConnectionState,
   type ConnectionType,
 } from "types/connections";
@@ -74,9 +74,9 @@ export function parseConnectionSecret(raw: string): string | undefined {
   return secret;
 }
 
-const JIRA_SITE_LABEL = new RegExp(`^${DNS_LABEL_PATTERN}$`);
+const JIRA_SITE_LABEL = new RegExp(`^${DnsLabelRules.PATTERN}$`);
 const HTTPS_PREFIX = "https://";
-const JIRA_DOMAIN_SUFFIX = `.${JIRA_CLOUD_DOMAIN}`;
+const JIRA_DOMAIN_SUFFIX = `.${JiraSiteRules.CLOUD_DOMAIN}`;
 
 /**
  * A Jira site as it is stored: one DNS label, lowercased and trimmed, or
@@ -111,8 +111,7 @@ export const JiraEmailBounds = {
 export function parseJiraEmail(raw: string): string | undefined {
   const email = raw.trim();
   const parts = email.split("@");
-  const isShaped =
-    parts.length === 2 && parts.every((part) => part.length > 0);
+  const isShaped = parts.length === 2 && parts.every((part) => part.length > 0);
   if (
     !isShaped ||
     email.length > JiraEmailBounds.MAX_LENGTH ||

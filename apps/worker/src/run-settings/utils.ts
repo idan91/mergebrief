@@ -6,6 +6,7 @@ import {
 import type { Generator, GeneratorConfig } from "generators";
 import {
   composeGeneratorConfig,
+  isProviderConnectionType,
   readGeneratorSettings,
   type GeneratorSettings,
 } from "generators/generator-settings";
@@ -18,7 +19,6 @@ import { InstanceConfigKeys } from "types/instance-config";
 import type { LinkFetchPolicy } from "types/link-fetch";
 import {
   ConnectionStates,
-  isProviderConnectionType,
   type ConnectionState,
   type ConnectionType,
 } from "types/connections";

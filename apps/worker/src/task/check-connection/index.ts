@@ -13,6 +13,7 @@ import {
 } from "generators";
 import {
   findConnectionType,
+  isProviderConnectionType,
   resolveConnectionBaseUrl,
 } from "generators/generator-settings";
 import { readJiraSite } from "generators/tracker-connections";
@@ -25,7 +26,6 @@ import {
 } from "persistence";
 import {
   ConnectionStates,
-  isProviderConnectionType,
   TrackerConnectionTypes,
   type ConnectionState,
   type ConnectionType,

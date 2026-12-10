@@ -25,21 +25,15 @@ export const ConnectionTypes = {
 } as const;
 export type ConnectionType = ValueOf<typeof ConnectionTypes>;
 
-const PROVIDER_CONNECTION_TYPES: readonly string[] = Object.values(
-  ProviderConnectionTypes,
-);
+/** One DNS label: letters, digits and inner hyphens, at most 63 characters. `PATTERN` is a pattern's source, matched without regard to case. */
+export const DnsLabelRules = {
+  PATTERN: "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?",
+} as const;
 
-export function isProviderConnectionType(
-  type: string,
-): type is ProviderConnectionType {
-  return PROVIDER_CONNECTION_TYPES.includes(type);
-}
-
-/** One DNS label, as a pattern's source: letters, digits and inner hyphens, at most 63 characters. Matched without regard to case. */
-export const DNS_LABEL_PATTERN = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
-
-/** A Jira Cloud site is one DNS label before this domain, such as `acme.atlassian.net`. */
-export const JIRA_CLOUD_DOMAIN = "atlassian.net";
+/** A Jira Cloud site is one DNS label before `CLOUD_DOMAIN`, such as `acme.atlassian.net`. */
+export const JiraSiteRules = {
+  CLOUD_DOMAIN: "atlassian.net",
+} as const;
 
 /** The hosts besides its site whose issue links count as a Jira site's: a custom domain or two covers one, and the cap bounds the link scan. */
 export const JiraLinkHostLimits = {

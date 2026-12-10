@@ -91,7 +91,7 @@ describe("a Connections reading", () => {
     });
   });
 
-  it("opens a tracker's row under its own origin, whatever the file's provider", async () => {
+  it("opens a tracker row under its own origin, whatever the provider", async () => {
     await seed({
       type: ConnectionTypes.NOTION,
       host: "https://api.notion.com",

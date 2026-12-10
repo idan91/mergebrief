@@ -1275,7 +1275,10 @@ export type StubRunSettings = {
 };
 
 /** A reading with no tracker Connection live: no Notion or Jira read builds. */
-const NO_TRACKER_ACCESS: TrackerAccess = { contextSources: [], credentials: {} };
+const NO_TRACKER_ACCESS: TrackerAccess = {
+  contextSources: [],
+  credentials: {},
+};
 
 function shapeStubRunSettings(initial: StubRunSettings): RunSettings {
   const settings: Mutable<RunSettings> = {

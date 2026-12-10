@@ -358,7 +358,10 @@ describe("a tracker's Connection", () => {
     await savePending({
       type: ConnectionTypes.JIRA,
       host: JIRA_SITE_HOST,
-      secret: formatJiraCredential({ email: "ops@acme.test", token: JIRA_TOKEN }),
+      secret: formatJiraCredential({
+        email: "ops@acme.test",
+        token: JIRA_TOKEN,
+      }),
     });
 
     expect(await listStates()).toEqual([
@@ -372,7 +375,10 @@ describe("a tracker's Connection", () => {
     const saved = await savePending({
       type: ConnectionTypes.JIRA,
       host: JIRA_SITE_HOST,
-      secret: formatJiraCredential({ email: "ops@acme.test", token: JIRA_TOKEN }),
+      secret: formatJiraCredential({
+        email: "ops@acme.test",
+        token: JIRA_TOKEN,
+      }),
     });
 
     expect(saved.lastFour).toBe("wxyz");
@@ -382,7 +388,10 @@ describe("a tracker's Connection", () => {
     await savePending({
       type: ConnectionTypes.JIRA,
       host: JIRA_SITE_HOST,
-      secret: formatJiraCredential({ email: "ops@acme.test", token: JIRA_TOKEN }),
+      secret: formatJiraCredential({
+        email: "ops@acme.test",
+        token: JIRA_TOKEN,
+      }),
     });
     const [sealed] = await createConnectionStore(shared.handle).listSealed();
     if (sealed === undefined) {
@@ -405,12 +414,15 @@ describe("a tracker's Connection", () => {
     });
   });
 
-  it.each(["", "not json", "[]", '{"email":"a@b.test"}', '{"email":1,"token":"t"}'])(
-    "reads no Jira credential out of %j",
-    (plaintext) => {
-      expect(parseJiraCredential(plaintext)).toBeUndefined();
-    },
-  );
+  it.each([
+    "",
+    "not json",
+    "[]",
+    '{"email":"a@b.test"}',
+    '{"email":1,"token":"t"}',
+  ])("reads no Jira credential out of %j", (plaintext) => {
+    expect(parseJiraCredential(plaintext)).toBeUndefined();
+  });
 });
 
 describe("the connection table's own rules", () => {

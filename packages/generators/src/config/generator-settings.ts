@@ -6,7 +6,6 @@ import {
   ProviderConnectionTypes,
   InstanceConfigKeys,
   Providers,
-  isProviderConnectionType,
   type ProviderConnectionType,
   type Effort,
   type FullRegeneration,
@@ -312,6 +311,17 @@ export function listRunnableProviders(
   return [...apiProviders, ...HARNESS_PROVIDERS];
 }
 
+const PROVIDER_CONNECTION_TYPES: readonly string[] = Object.values(
+  ProviderConnectionTypes,
+);
+
+/** Whether a Connection type holds a model provider's key, not a tracker's credential. */
+export function isProviderConnectionType(
+  type: string,
+): type is ProviderConnectionType {
+  return PROVIDER_CONNECTION_TYPES.includes(type);
+}
+
 /** The Connection that holds a provider's key; none for a harness provider, which signs in through its CLI. */
 export function findConnectionType(
   provider: Provider,
@@ -352,11 +362,12 @@ export function resolveConnectionHost(
   return new URL(resolveConnectionBaseUrl(type, file)).origin;
 }
 
-const DEFAULT_KEY_VARIABLES: Readonly<Record<ProviderConnectionType, string>> = {
-  [ProviderConnectionTypes.ANTHROPIC]: DEFAULT_ANTHROPIC_KEY_ENV,
-  [ProviderConnectionTypes.OPENAI]: DEFAULT_OPENAI_KEY_ENV,
-  [ProviderConnectionTypes.OPENROUTER]: DEFAULT_OPENROUTER_KEY_ENV,
-};
+const DEFAULT_KEY_VARIABLES: Readonly<Record<ProviderConnectionType, string>> =
+  {
+    [ProviderConnectionTypes.ANTHROPIC]: DEFAULT_ANTHROPIC_KEY_ENV,
+    [ProviderConnectionTypes.OPENAI]: DEFAULT_OPENAI_KEY_ENV,
+    [ProviderConnectionTypes.OPENROUTER]: DEFAULT_OPENROUTER_KEY_ENV,
+  };
 
 /**
  * The variable a provider's key was read from before a Connection held it:

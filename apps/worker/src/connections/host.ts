@@ -3,17 +3,16 @@
 // another host is not sent to this one. Notion's is fixed. Jira's is the
 // site the row was sealed for, and only while it names a Jira Cloud site.
 import type { GeneratorConfig } from "generators";
-import { resolveConnectionHost } from "generators/generator-settings";
+import {
+  isProviderConnectionType,
+  resolveConnectionHost,
+} from "generators/generator-settings";
 import {
   buildJiraSiteOrigin,
   NOTION_API_ORIGIN,
   readJiraSite,
 } from "generators/tracker-connections";
-import {
-  isProviderConnectionType,
-  TrackerConnectionTypes,
-  type ConnectionType,
-} from "types/connections";
+import { TrackerConnectionTypes, type ConnectionType } from "types/connections";
 
 /** Where the row's secret may open; none for a Jira row whose origin names no site. */
 export function resolveOpenHost(

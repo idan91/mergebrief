@@ -25,7 +25,6 @@ export {
   JiraCloudIdFailureReasons,
   JiraScopeChecks,
   JiraTransports,
-  resolveJiraAccount,
   type JiraScopeCheck,
   type JiraTransport,
 } from "./trackers/jira";
