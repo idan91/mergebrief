@@ -35,6 +35,20 @@ export function describeKey(
   return value === undefined ? { key, livesIn } : { key, livesIn, value };
 }
 
+/**
+ * A key that moved to Instance settings: its value is the database's, and
+ * `path` rides along as the leftover when the file still sets it.
+ */
+export function describeMovedKey(
+  context: KeyContext,
+  key: InstanceConfigKey,
+  path: string,
+  value: ConfigValueView,
+): InstanceConfigKeyView {
+  const moved = { key, livesIn: KeyLocations.DATABASE, value };
+  return context.fileKeys.has(path) ? { ...moved, leftover: path } : moved;
+}
+
 /** A value only where there is one: an absent key carries no value on the wire. */
 export function toOptional<Value>(
   value: Value | undefined,

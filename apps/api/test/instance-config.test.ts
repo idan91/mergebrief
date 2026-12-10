@@ -19,6 +19,10 @@ import {
 } from "types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
+import {
+  createFixedAllowedAccess,
+  type AllowedAccess,
+} from "../src/instance-settings/allowed-access";
 import { testLogger } from "./logging";
 import {
   REVIEWER_ID,
@@ -93,6 +97,7 @@ describe("GET /api/instance-config", () => {
   function buildApp(
     instanceConfig?: LoadedInstanceConfig,
     operatorIds: ReadonlySet<bigint> = OPERATOR_IDS,
+    allowed?: AllowedAccess,
   ): ApiApp {
     const deps: Mutable<AppDeps> = {
       logger: testLogger(),
@@ -105,6 +110,9 @@ describe("GET /api/instance-config", () => {
     };
     if (instanceConfig !== undefined) {
       deps.instanceConfig = instanceConfig;
+    }
+    if (allowed !== undefined) {
+      deps.allowedAccess = createFixedAllowedAccess(allowed);
     }
     return createApp(deps);
   }
@@ -162,9 +170,53 @@ describe("GET /api/instance-config", () => {
         variable: "MERGEBRIEF_URL_FALLBACK_TOKEN",
       },
     });
+    const elsewhere = view.keys.filter(
+      (entry) => entry.livesIn !== KeyLocations.DEFAULT,
+    );
+    expect(elsewhere.map((entry) => entry.key)).toEqual([
+      InstanceConfigKeys.ALLOWED_USERS,
+      InstanceConfigKeys.ALLOWED_ACCOUNTS,
+    ]);
+  });
+
+  it("answers the allowed lists from the settings, as the database's", async () => {
+    const app = buildApp(undefined, OPERATOR_IDS, {
+      users: new Set([4200n, 4100n]),
+      accounts: new Set(),
+    });
+
+    const view = await readView(app);
+
+    expect(findKey(view, InstanceConfigKeys.ALLOWED_USERS)).toEqual({
+      key: InstanceConfigKeys.ALLOWED_USERS,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.LIST, items: ["4100", "4200"] },
+    });
+    expect(findKey(view, InstanceConfigKeys.ALLOWED_ACCOUNTS)).toEqual({
+      key: InstanceConfigKeys.ALLOWED_ACCOUNTS,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.LIST, items: [] },
+    });
+  });
+
+  it("names the file's leftover line and shows the database's value", async () => {
+    const config = loadFile(["allowed:", "  users: [777]"].join("\n"));
+    const app = buildApp(config, OPERATOR_IDS, {
+      users: new Set([4100n]),
+      accounts: new Set(),
+    });
+
+    const view = await readView(app);
+
+    expect(findKey(view, InstanceConfigKeys.ALLOWED_USERS)).toEqual({
+      key: InstanceConfigKeys.ALLOWED_USERS,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.LIST, items: ["4100"] },
+      leftover: "allowed.users",
+    });
     expect(
-      view.keys.every((entry) => entry.livesIn === KeyLocations.DEFAULT),
-    ).toBe(true);
+      findKey(view, InstanceConfigKeys.ALLOWED_ACCOUNTS),
+    ).not.toHaveProperty("leftover");
   });
 
   it("names the file as where each key the file sets lives", async () => {
