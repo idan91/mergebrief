@@ -25,7 +25,7 @@ export async function reportJobFailure(
   error: unknown,
   inputs: JobFailureInputs,
 ): Promise<JobFailureReport> {
-  const { deps, job, log } = inputs;
+  const { job, log } = inputs;
 
   const failure = classifyFailure(error);
   const permanent = isPermanentFailure(error);
@@ -46,7 +46,7 @@ export async function reportJobFailure(
   }
 
   const message = error instanceof Error ? error.message : String(error);
-  emitProviderError(log, deps, error);
+  emitProviderError(log, inputs, error);
   const attempt = job?.attempts;
   const maxAttempts = job?.max_attempts;
   const failFields: LogFields = { evt: "job.fail", permanent };

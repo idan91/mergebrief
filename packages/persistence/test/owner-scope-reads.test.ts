@@ -25,6 +25,7 @@ import {
   type BriefRowId,
   type ReviewerId,
 } from "../src/types";
+import { TEST_SETTINGS_REVISION } from "../src/testing";
 import {
   brandWith,
   makeBriefTarget,
@@ -523,6 +524,7 @@ describe("generation reads across owners", () => {
     const target = makeBriefTarget(pullRequestId, HEAD);
     await owner.upsertPending(target);
     const claim = await owner.claimRun({
+      settingsRevision: TEST_SETTINGS_REVISION,
       target,
       leaseMs: LEASE_MS,
       ...WINDOW,
@@ -599,6 +601,7 @@ describe("generation reads across owners", () => {
     const target = makeBriefTarget(pullRequestId, HEAD);
     await owner.upsertPending(target);
     await owner.claimRun({
+      settingsRevision: TEST_SETTINGS_REVISION,
       target,
       leaseMs: LEASE_MS,
       recovery: { delaySeconds: RECOVERY_DELAY_SECONDS, grantId: GRANT },

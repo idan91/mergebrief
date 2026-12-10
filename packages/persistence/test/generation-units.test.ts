@@ -23,7 +23,7 @@ import {
   type RepoId,
 } from "../src/types";
 import { generationAttempt } from "../src/schema/generation-attempt";
-import { setTestDailyCap } from "../src/testing";
+import { setTestDailyCap, TEST_SETTINGS_REVISION } from "../src/testing";
 import { GenerationStatuses, PrStates, DailyCaps } from "types";
 import {
   STALE_RUN_ID,
@@ -85,6 +85,7 @@ async function makeUnitsHarness(
       const target = makeBriefTarget(pr.id, head);
       await projection.upsertPending(target);
       const claimed = await projection.claimRun({
+        settingsRevision: TEST_SETTINGS_REVISION,
         target,
         leaseMs: LEASE_MS,
         ...DAY,

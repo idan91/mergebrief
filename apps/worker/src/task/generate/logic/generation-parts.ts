@@ -20,6 +20,7 @@ import {
   type MultiCallRunInputs,
   type RunContext,
 } from "../types";
+import { requireRunSettings } from "../utils";
 import { isClassifiedThrow, isPermanentFailure } from "./errors";
 import { postLargeGeneratingEntry } from "./generating-entry";
 import { claimRunUnits } from "./spend-gate";
@@ -275,7 +276,8 @@ export function createMultiCallRun(
   runId: string,
   gitAttributesRead: GitAttributesRead,
 ): MultiCallRunInputs {
-  const { deps, parts, projection, log } = context;
+  const { parts, projection, log } = context;
+  const settings = requireRunSettings(context.run);
   const span = getBriefSpan(context);
   const gitAttributes =
     gitAttributesRead.kind === GitAttributesReadings.CONTENT
@@ -388,8 +390,8 @@ export function createMultiCallRun(
   return {
     hooks,
     gitAttributes,
-    detailConcurrency: deps.detailConcurrency,
-    forceMultiCall: deps.forceMultiCall,
+    detailConcurrency: settings.detailConcurrency,
+    forceMultiCall: settings.forceMultiCall,
     deleteParts: () => sweepSpanParts(context),
     loadStoredParts: (previous) =>
       runHookStep(async () => {

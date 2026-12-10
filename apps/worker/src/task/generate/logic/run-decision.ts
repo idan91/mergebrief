@@ -59,6 +59,8 @@ export async function decideRun(context: RunContext): Promise<RunDecision> {
     "generation.claim",
     listRunStops(context),
     async (span) => {
+      // The run's one settings reading: the claim records its revision.
+      run.settings = await context.deps.runSettings.read();
       const claimed = await applySpendGate(payload, context);
       span.setAttributes({ "mergebrief.claim": claimed.kind });
       return claimed;
@@ -94,6 +96,9 @@ async function decideUnclaimedStoredBriefRun(
   if (refused) {
     return { kind: RunDecisionKinds.CAPPED, storedBrief };
   }
+
+  // Taken only once the cap let the run on; its charge records the revision.
+  run.settings = await context.deps.runSettings.read();
   return { kind: RunDecisionKinds.STORED_BRIEF, storedBrief };
 }
 

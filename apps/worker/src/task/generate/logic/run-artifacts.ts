@@ -27,7 +27,11 @@ import {
   type RunContext,
   type RunInputs,
 } from "../types";
-import { buildAttemptFields, getGenerationOrigin } from "../utils";
+import {
+  buildAttemptFields,
+  getGenerationOrigin,
+  requireRunSettings,
+} from "../utils";
 import { listRunStops, traceRunStep } from "./step-span";
 import {
   backfillMissingChunkLayout,
@@ -97,6 +101,7 @@ async function generateFreshBrief(
   generator: Generator,
 ): Promise<ProducedBrief> {
   const { deps, payload } = context;
+  const settings = requireRunSettings(context.run);
   const gitAttributesRead = await readDefaultBranchGitAttributes(
     context.source,
     context.log,
@@ -107,9 +112,10 @@ async function generateFreshBrief(
     gitAttributesRead,
   );
   const generated = await writeFreshBriefOverParts(payload, multiCall, {
-    fullRegeneration: deps.fullRegeneration,
-    anchorGenerator: deps.generator,
-    effort: deps.effort,
+    fullRegeneration: settings.fullRegeneration,
+    anchorGenerator: settings.generator,
+    effort: settings.effort,
+    settingsRevision: settings.revision,
     store: context.store,
     source: context.source,
     projection: context.projection,
@@ -169,7 +175,8 @@ export async function writeFollowOnArtifacts(
   brief: ProducedBrief,
   generator: Generator,
 ): Promise<void> {
-  const { deps, payload, watch, log } = context;
+  const { payload, watch, log } = context;
+  const settings = requireRunSettings(context.run);
   const chargeSpend = createSpendCharge(context);
   const checkpointShas = await listCheckpointBaselines(
     context.repo,
@@ -187,7 +194,7 @@ export async function writeFollowOnArtifacts(
     listRunStops(context),
     async (span) => {
       const written = await generateCheckpointDeltas(payload, {
-        hugeSpanRatio: deps.hugeSpanRatio,
+        hugeSpanRatio: settings.hugeSpanRatio,
         store: context.store,
         baselineShas: checkpointShas,
         locator: inputs.locator,
@@ -200,7 +207,7 @@ export async function writeFollowOnArtifacts(
         generator,
         watch,
         chargeSpend,
-        effort: deps.effort,
+        effort: settings.effort,
         briefHeadIndex: brief.briefRef.headIndex,
         wholePrChangedLines: countPrChangedLines(inputs.files),
         loadContext: inputs.loadContext,
@@ -269,7 +276,8 @@ async function writeRevisionSpan(
   spend: Pick<RevisionArtifactInputs, "generator" | "chargeSpend">,
   checkpointShas: readonly string[],
 ): Promise<PrefetchedSpan | undefined> {
-  const { deps, payload, prevBrief, log } = context;
+  const { payload, prevBrief, log } = context;
+  const settings = requireRunSettings(context.run);
   const spanRead = inputs.prevSpanRead;
   if (prevBrief === undefined || spanRead === undefined) {
     return undefined;
@@ -289,8 +297,8 @@ async function writeRevisionSpan(
   const span = spanRead.value;
   const refs = readSpanBaseRefs(prevBrief, context.prInfo.baseSha);
   const marksDuty = await writeRevisionArtifacts(payload, {
-    revisionNarrative: deps.revisionNarrative,
-    hugeSpanRatio: deps.hugeSpanRatio,
+    revisionNarrative: settings.revisionNarrative,
+    hugeSpanRatio: settings.hugeSpanRatio,
     store: context.store,
     locator: inputs.locator,
     meta: inputs.meta,
@@ -304,7 +312,7 @@ async function writeRevisionSpan(
     chargeSpend: spend.chargeSpend,
     watch: context.watch,
     stops: listRunStops(context),
-    effort: deps.effort,
+    effort: settings.effort,
     wholePrChangedLines: countPrChangedLines(inputs.files),
     loadContext: inputs.loadContext,
     log,
@@ -318,9 +326,10 @@ async function writeRefusedSpanSkip(
   prevBrief: RevisionArtifactInputs["prevBrief"],
   brief: ProducedBrief,
 ): Promise<void> {
-  const { deps, payload, store, log } = context;
+  const { payload, store, log } = context;
   const { generatedBrief, briefRef } = brief;
-  const skipped = resolveNarrativeSkip(deps.revisionNarrative, true);
+  const { revisionNarrative } = requireRunSettings(context.run);
+  const skipped = resolveNarrativeSkip(revisionNarrative, true);
   if (generatedBrief === undefined || skipped === undefined) {
     return;
   }

@@ -70,6 +70,8 @@ export const brief = pgTable(
     sessionChunkCount: integer("session_chunk_count"),
     sessionGroupCount: integer("session_group_count"),
     sessionFlagCount: integer("session_flag_count"),
+    /** The Instance settings revision of the run that wrote the body; NULL from a non-generation writer or before the column. */
+    settingsRevision: bigint("settings_revision", { mode: "bigint" }),
     ...artifactColumns(),
   },
   (table) => {

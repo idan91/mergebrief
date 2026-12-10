@@ -148,6 +148,7 @@ export async function writeFreshBrief(
     headSha,
     headIndex,
     commitCount: prInfo.commitCount,
+    settingsRevision: inputs.settingsRevision,
     ...getGenerationOrigin(brief.generation),
     body: JSON.stringify(stamped),
     bodyVersion: STORED_BODY_VERSION,

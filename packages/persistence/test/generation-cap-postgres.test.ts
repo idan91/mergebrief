@@ -25,7 +25,11 @@ import {
   registerOwnPostgres,
   waitMs,
 } from "./helpers";
-import { readTestPostgresUrl, setTestDailyCap } from "../src/testing";
+import {
+  readTestPostgresUrl,
+  setTestDailyCap,
+  TEST_SETTINGS_REVISION,
+} from "../src/testing";
 
 const databaseUrl = readTestPostgresUrl(process.env);
 // The cap is instance-wide: this file sets it on a database of its own.
@@ -63,7 +67,13 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
       }
 
       const outcomes = await Promise.all(
-        targets.map((target) => projection.claimRun({ target, ...WINDOW })),
+        targets.map((target) =>
+          projection.claimRun({
+            settingsRevision: TEST_SETTINGS_REVISION,
+            target,
+            ...WINDOW,
+          }),
+        ),
       );
 
       const kinds = outcomes.map((outcome) => outcome.ok && outcome.value.kind);
@@ -117,7 +127,13 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
       }
 
       const outcomes = await Promise.all(
-        targets.map((target) => projection.claimRun({ target, ...WINDOW })),
+        targets.map((target) =>
+          projection.claimRun({
+            settingsRevision: TEST_SETTINGS_REVISION,
+            target,
+            ...WINDOW,
+          }),
+        ),
       );
 
       const claimed = outcomes.filter(
@@ -154,7 +170,11 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
         "generation-cap",
       ]);
 
-      const start = projection.claimRun({ target, ...WINDOW });
+      const start = projection.claimRun({
+        settingsRevision: TEST_SETTINGS_REVISION,
+        target,
+        ...WINDOW,
+      });
       const whileHeld = await Promise.race([start, waitMs(HOLD_MS)]);
       await holding.query("commit");
       const released = await start;
@@ -197,13 +217,21 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
       }
       await projection.upsertPending(spent);
       await projection.upsertPending(waiting);
-      await projection.claimRun({ target: spent, ...WINDOW });
+      await projection.claimRun({
+        settingsRevision: TEST_SETTINGS_REVISION,
+        target: spent,
+        ...WINDOW,
+      });
       await holding.query("begin");
       await holding.query("select pg_advisory_xact_lock(hashtext($1))", [
         "generation-cap",
       ]);
 
-      const start = projection.claimRun({ target: waiting, ...WINDOW });
+      const start = projection.claimRun({
+        settingsRevision: TEST_SETTINGS_REVISION,
+        target: waiting,
+        ...WINDOW,
+      });
       await waitMs(HOLD_MS);
       await setTestDailyCap(handle, 1);
       await holding.query("commit");
@@ -257,7 +285,11 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
       });
       await resetWritten;
 
-      const start = projection.claimRun({ target, ...WINDOW });
+      const start = projection.claimRun({
+        settingsRevision: TEST_SETTINGS_REVISION,
+        target,
+        ...WINDOW,
+      });
       const whileReset = await Promise.race([start, waitMs(HOLD_MS)]);
       releaseReset();
       await reset;
@@ -293,7 +325,13 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
       await projection.upsertPending(target);
 
       const outcomes = await Promise.all(
-        [1, 2].map(() => projection.claimRun({ target, ...WINDOW })),
+        [1, 2].map(() =>
+          projection.claimRun({
+            settingsRevision: TEST_SETTINGS_REVISION,
+            target,
+            ...WINDOW,
+          }),
+        ),
       );
 
       const kinds = outcomes.map((outcome) => outcome.ok && outcome.value.kind);

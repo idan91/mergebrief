@@ -24,10 +24,15 @@ import {
 } from "persistence";
 import type { GenerationStatus } from "types/generations";
 import { PrStates } from "types/pull-requests";
-import { seedGrant, setTestDailyCap } from "persistence/testing";
+import {
+  seedGrant,
+  setTestDailyCap,
+  TEST_SETTINGS_REVISION,
+} from "persistence/testing";
 import type { z } from "zod/v4";
 import {
   DEFAULT_LINK_FETCH,
+  FullRegenerations,
   GeneratorError,
   GeneratorErrorKinds,
   type Effort,
@@ -40,6 +45,9 @@ import { createLogger, type Logger } from "logging";
 import type { Mutable } from "types/utils";
 import { DailyCaps, type DailyCap } from "types/instance-settings";
 import {
+  DEFAULT_DETAIL_CONCURRENCY,
+  DEFAULT_HUGE_SPAN_RATIO,
+  DEFAULT_REVISION_NARRATIVE_ENABLED,
   SINGLE_CALL_MAX_HUNKS,
   createBuiltInContextProviders,
   parseChangedRanges,
@@ -65,6 +73,10 @@ import {
 import { buildEntryCommentCappedBody } from "../../src/task/entry-comment";
 import type { EntryCommentLink } from "../../src/task/entry-comment/types";
 import { RunPools, type GenerateTask } from "../../src/task/generate/types";
+import type {
+  RunSettings,
+  RunSettingsSource,
+} from "../../src/run-settings/types";
 import { SETTINGS_READ_RETRY_DELAYS_MS } from "../../src/task/generate/logic/run-gates";
 import {
   openPerTestPglite,
@@ -1223,15 +1235,61 @@ export function makeEntryLink(
   return { ...ENTRY_PR_VIEW, headIndex, headSha };
 }
 
+/** The generator values a test varies; each is one field of every reading the task's stub source hands out. */
+export type RunSettingsOverrides = Partial<Omit<RunSettings, "revision">>;
+
+/** A source whose readings a test swaps; a run that already read keeps its own. */
+export interface StubRunSettingsSource extends RunSettingsSource {
+  /** Replaces the named fields of every later reading. */
+  set(next: Partial<RunSettings>): void;
+}
+
+/** A stub source's first reading: a field left absent takes its default. */
+export type StubRunSettings = {
+  readonly [Field in keyof RunSettings]?: RunSettings[Field] | undefined;
+};
+
+function shapeStubRunSettings(initial: StubRunSettings): RunSettings {
+  const settings: Mutable<RunSettings> = {
+    revision: initial.revision ?? TEST_SETTINGS_REVISION,
+    generator: initial.generator ?? stubGenerator(),
+    fullRegeneration: initial.fullRegeneration ?? FullRegenerations.NEVER,
+    revisionNarrative: initial.revisionNarrative ?? {
+      enabled: DEFAULT_REVISION_NARRATIVE_ENABLED,
+    },
+    hugeSpanRatio: initial.hugeSpanRatio ?? DEFAULT_HUGE_SPAN_RATIO,
+    detailConcurrency: initial.detailConcurrency ?? DEFAULT_DETAIL_CONCURRENCY,
+    forceMultiCall: initial.forceMultiCall ?? false,
+  };
+  if (initial.effort !== undefined) {
+    settings.effort = initial.effort;
+  }
+  return settings;
+}
+
+/** Readings at `TEST_SETTINGS_REVISION` over a fresh stub generator and the built-in defaults, unless `initial` says otherwise. */
+export function stubRunSettingsSource(
+  initial: StubRunSettings = {},
+): StubRunSettingsSource {
+  let settings = shapeStubRunSettings(initial);
+  return {
+    read: () => Promise.resolve(settings),
+    current: () => settings,
+    set(next) {
+      settings = { ...settings, ...next };
+    },
+  };
+}
+
 /** Deps a test varies; `github` is the fake the task's port binds. */
-export interface TaskOverrides extends Omit<
-  Partial<GenerateTaskDeps>,
-  "github"
-> {
+export interface TaskOverrides
+  extends Omit<Partial<GenerateTaskDeps>, "github">, RunSettingsOverrides {
   readonly github?: FakeGitHub;
   readonly operatorToken?: OwnedOperatorToken;
   /** The cap the instance holds when the task runs; absent is unlimited. */
   readonly dailyCap?: DailyCap;
+  /** The revision the stub source's readings name; absent is `TEST_SETTINGS_REVISION`. */
+  readonly settingsRevision?: bigint;
 }
 
 const NO_SETTINGS_READ_PAUSES = SETTINGS_READ_RETRY_DELAYS_MS.map(() => 0);
@@ -1247,6 +1305,14 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
     github = makeGitHub(HEAD_1),
     operatorToken,
     dailyCap = DailyCaps.UNLIMITED,
+    settingsRevision = TEST_SETTINGS_REVISION,
+    generator,
+    effort,
+    fullRegeneration,
+    revisionNarrative,
+    hugeSpanRatio,
+    detailConcurrency,
+    forceMultiCall,
     ...rest
   } = overrides;
   return {
@@ -1255,7 +1321,16 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
       handle: harness.handle,
       publicBaseUrl: PUBLIC_URL,
       translate: createI18n().t,
-      generator: stubGenerator(),
+      runSettings: stubRunSettingsSource({
+        revision: settingsRevision,
+        generator,
+        effort,
+        fullRegeneration,
+        revisionNarrative,
+        hugeSpanRatio,
+        detailConcurrency,
+        forceMultiCall,
+      }),
       contextProviders: createBuiltInContextProviders(DEFAULT_LINK_FETCH),
       settingsReadRetryDelaysMs: NO_SETTINGS_READ_PAUSES,
       ...rest,

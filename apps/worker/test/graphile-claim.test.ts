@@ -49,6 +49,7 @@ import {
   readLiveBodies,
   REPO,
   stubGenerator,
+  stubRunSettingsSource,
 } from "./generate/helpers";
 
 const databaseUrl = readTestPostgresUrl(process.env);
@@ -408,7 +409,7 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
     const generator = stubGenerator();
     const syncEntry = createSyncEntryTask({
       handle,
-      generator,
+      runSettings: stubRunSettingsSource({ generator }),
       contextProviders: createBuiltInContextProviders(DEFAULT_LINK_FETCH),
       github: createGitHubPort(github),
       publicBaseUrl: PUBLIC_URL,

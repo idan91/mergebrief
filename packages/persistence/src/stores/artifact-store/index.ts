@@ -95,6 +95,7 @@ function shapeBriefColumns(input: BriefWriteInput) {
     carriedChunkIds:
       input.carriedChunkIds === undefined ? null : [...input.carriedChunkIds],
     usedGroupIds: [...input.usedGroupIds],
+    settingsRevision: input.settingsRevision ?? null,
     ...deriveSessionRecordCounts(input.body),
   };
 }

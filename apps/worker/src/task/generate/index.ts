@@ -70,6 +70,7 @@ import {
   createNoopLogger,
   getBriefTarget,
   isFinalRunAttempt,
+  requireRunSettings,
 } from "./utils";
 
 export type { GenerateTaskDeps, GenerateTaskOptions } from "./types";
@@ -266,6 +267,7 @@ async function settleFailedRun(
     target,
     leaveRow: run.leaveRow,
     runId: run.runId,
+    settings: run.settings,
     recovering: start.recovering,
     job: start.job,
     queueEntrySync: () => queueEntrySync(start),
@@ -450,12 +452,13 @@ async function generateUnderWatch(
   decision: GeneratingRun,
   reads: PreClaimReads,
 ): Promise<void> {
-  const { deps, watch, shutdownSignal } = context;
+  const { watch, shutdownSignal } = context;
+  const settings = requireRunSettings(context.run);
   const generatorSignal =
     shutdownSignal === undefined
       ? watch.signal
       : AbortSignal.any([watch.signal, shutdownSignal]);
-  const bound = bindAbortSignal(deps.generator, generatorSignal);
+  const bound = bindAbortSignal(settings.generator, generatorSignal);
   const traced = traceProviderCalls(bound, generatorSignal);
   const generator = countProviderCalls(traced, context.run);
   try {

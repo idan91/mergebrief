@@ -97,6 +97,11 @@ export interface BriefWriteInput extends Origin, BodyVersionStamp {
    * it drops the sidecar, since a rewritten body's counts are unknown.
    */
   readonly chunkLayout?: unknown;
+  /**
+   * The Instance settings revision the writing run read at its claim. Omit
+   * only for a writer that is not a run; the worker always stamps.
+   */
+  readonly settingsRevision?: bigint;
 }
 
 export interface DeltaWriteInput extends Origin, BodyVersionStamp {

@@ -16,7 +16,7 @@ import {
   type TenantContext,
   utcDayBounds,
 } from "../src/index";
-import { setTestDailyCap } from "../src/testing";
+import { setTestDailyCap, TEST_SETTINGS_REVISION } from "../src/testing";
 import {
   isInstallationId,
   isRepoId,
@@ -85,6 +85,7 @@ async function makeHarness(): Promise<Harness> {
       const projection = createGenerationProjection(handle, ctx);
       await projection.upsertPending(target);
       const claimed = await projection.claimRun({
+        settingsRevision: TEST_SETTINGS_REVISION,
         target,
         leaseMs: LEASE_MS,
         ...ALL_TIME,
@@ -259,6 +260,7 @@ describe("claimRun under the cap", () => {
     await setTestDailyCap(handle, 1);
 
     const started = await projection.claimRun({
+      settingsRevision: TEST_SETTINGS_REVISION,
       target,
       phase: GenerationPhases.FETCHING,
       ...WINDOW,
