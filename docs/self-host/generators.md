@@ -202,7 +202,7 @@ On Windows, run a host worker under WSL2, the tested path.
 
 - **Permissions.** The containers run as UID 1000, so that user must read the file. Under a restrictive `umask`, or when root created it, run `chmod 644 mergebrief.config.yaml`.
 - **Another location.** Replace the mount's source in `docker-compose.override.yml`; leave `docker-compose.yml` alone, since an upgrade replaces it ([compose.md](./compose.md#what-the-host-holds)).
-- **Refusals.** A problem the worker can find at boot refuses boot with one issue per field, never echoing a value: an unknown provider or key, a model the provider check rejects. A provider with no key does not refuse boot: the worker logs a warning and every generation fails, naming the provider's Connection. Keys starting with `x-` are ignored; any other unknown root key refuses boot.
+- **Refusals.** A problem the worker can find at boot refuses boot with one issue per field, never echoing a value: an unknown provider or key, a model the provider check rejects. A provider with no key does not refuse boot, and neither does a key the provider's boot check refuses: the worker logs a warning and every generation fails, naming the provider's Connection or the refused credentials, until an Operator saves a key ([Replace or remove the provider key](./secrets.md#replace-or-remove-the-provider-key)). Keys starting with `x-` are ignored; any other unknown root key refuses boot.
 
 A source checkout reads the file from the workspace root instead ([CONTRIBUTING.md](../../CONTRIBUTING.md#environment-in-a-source-checkout)).
 
