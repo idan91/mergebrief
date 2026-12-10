@@ -14,6 +14,8 @@ export interface StaleValues {
 
 export interface SaveOutcomeProps {
   dirty: boolean;
+  /** Save stays in view while clean, off until there is a draft. */
+  holdsSave?: boolean | undefined;
   savable: boolean;
   sending: boolean;
   busy: boolean;
@@ -31,6 +33,7 @@ export interface SaveOutcomeProps {
 /** Everything a row shows under its control: its save, or the two values a stale refusal left, and the line that says why a save failed. */
 export function SaveOutcome({
   dirty,
+  holdsSave = false,
   savable,
   sending,
   busy,
@@ -43,7 +46,7 @@ export function SaveOutcome({
   onReview,
 }: SaveOutcomeProps) {
   const { t } = useTranslation();
-  const shows = dirty || saved;
+  const shows = dirty || saved || holdsSave;
 
   return (
     <div className={styles["outcome"]} data-state={shows ? "shown" : "empty"}>
@@ -51,6 +54,7 @@ export function SaveOutcome({
         <SaveActions
           busy={busy}
           dirty={dirty}
+          holdsSave={holdsSave}
           savable={savable}
           saved={saved}
           saveRef={saveRef}

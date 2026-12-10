@@ -9,6 +9,8 @@ import styles from "./SaveActions.module.scss";
 export interface SaveActionsProps {
   /** The row holds a draft: Cancel and Save show. */
   dirty: boolean;
+  /** Save stays in view while clean, off until there is a draft. */
+  holdsSave?: boolean | undefined;
   /** The draft can be saved; a draft that breaks its rule cannot. */
   savable: boolean;
   /** This row's save is on the wire. */
@@ -29,6 +31,7 @@ export interface SaveActionsProps {
  */
 export function SaveActions({
   dirty,
+  holdsSave = false,
   savable,
   sending,
   busy,
@@ -40,32 +43,32 @@ export function SaveActions({
   const saveLabel = sending
     ? t("instance.valueSave.saving")
     : t("instance.valueSave.save");
-  const saveOff = !savable || busy;
+  const saveOff = !dirty || !savable || busy;
 
   return (
     <div className={styles["bar"]}>
       {dirty ? (
-        <>
-          <Button
-            className={styles["action"]}
-            size={ButtonSizes.SM}
-            variant={ButtonVariants.GHOST}
-            onClick={onCancel}
-          >
-            {t("instance.valueSave.cancel")}
-          </Button>
-          <Button
-            className={styles["action"]}
-            disabled={saveOff}
-            loading={sending}
-            ref={saveRef}
-            size={ButtonSizes.SM}
-            type="submit"
-            variant={ButtonVariants.PRIMARY}
-          >
-            {saveLabel}
-          </Button>
-        </>
+        <Button
+          className={styles["action"]}
+          size={ButtonSizes.SM}
+          variant={ButtonVariants.GHOST}
+          onClick={onCancel}
+        >
+          {t("instance.valueSave.cancel")}
+        </Button>
+      ) : undefined}
+      {dirty || holdsSave ? (
+        <Button
+          className={styles["action"]}
+          disabled={saveOff}
+          loading={sending}
+          ref={saveRef}
+          size={ButtonSizes.SM}
+          type="submit"
+          variant={ButtonVariants.PRIMARY}
+        >
+          {saveLabel}
+        </Button>
       ) : undefined}
       <p aria-live="polite" className={styles["saved"]} role="status">
         {saved ? (

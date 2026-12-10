@@ -103,6 +103,18 @@
     padding-inline: var(--space-3-5);
   }
 
+  // The group's padding and edge take 10px, so a 28px label stands 38px
+  // tall, a form field's height.
+  .group[data-density="field"] .label {
+    display: inline-grid;
+    place-items: center;
+    min-block-size: functions.to-rem(28px);
+
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+
   .tip {
     position: absolute;
     inset-block-start: calc(100% + functions.to-rem(6px));

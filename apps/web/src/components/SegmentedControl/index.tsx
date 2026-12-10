@@ -11,6 +11,8 @@ import styles from "./SegmentedControl.module.scss";
 export const SegmentedDensities = {
   COMPACT: "compact",
   ROOMY: "roomy",
+  /** As tall as a form field beside it, and a finger's height on touch. */
+  FIELD: "field",
 } as const;
 export type SegmentedDensity = ValueOf<typeof SegmentedDensities>;
 
