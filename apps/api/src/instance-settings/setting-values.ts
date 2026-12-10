@@ -1,6 +1,6 @@
 // The single values the Instance settings hold: the daily cap, the draft
-// wait, the generator's, the instance's trigger conditions and link
-// fetching, with the provider key variables the worker read for the last
+// wait, the generator's, the instance's trigger conditions, link fetching
+// and the Jira site's link hosts, with the provider key variables the worker read for the last
 // time. Read before each use, so a save reaches the next read with no
 // restart.
 import {
@@ -8,6 +8,7 @@ import {
   type GeneratorSettings,
 } from "generators/generator-settings";
 import { readStoredLinkFetch } from "generators/link-fetch";
+import { readStoredJiraLinkHosts } from "generators/tracker-connections";
 import {
   readStoredTriggerConditions,
   type TriggerConditionsBlock,
@@ -35,6 +36,8 @@ export interface SettingValuesReading extends SettingValues {
   readonly triggerConditions?: TriggerConditionsBlock;
   /** Link fetching as the worker reads it: off when a stored value does not parse. */
   readonly linkFetch: LinkFetchPolicy;
+  /** The Jira site's link hosts as the worker reads them: none when the stored value does not parse. */
+  readonly jiraLinkHosts: readonly string[];
 }
 
 export interface SettingValuesSource {
@@ -64,6 +67,13 @@ export function createSettingsSettingValues(
       const generator = readGeneratorSettings(reading.settings);
       const triggers = readStoredTriggerConditions(reading.settings);
       const linkFetch = readStoredLinkFetch(reading);
+      const jiraLinkHosts = readStoredJiraLinkHosts(reading.settings);
+      if (jiraLinkHosts.unreadable) {
+        log.error(
+          "instance settings: the stored Jira link hosts do not parse, so no other host's link counts as the site's",
+          { key: InstanceConfigKeys.JIRA_LINK_HOSTS },
+        );
+      }
       for (const key of [...unreadableKeys, ...generator.unreadableKeys]) {
         log.error(
           "instance settings: a stored value does not parse, so its built-in default applies",
@@ -87,6 +97,7 @@ export function createSettingsSettingValues(
         revision: reading.revision,
         generator: generator.values,
         linkFetch: linkFetch.policy,
+        jiraLinkHosts: jiraLinkHosts.hosts,
         keyVariablesRead: new Set(
           reading.entries
             .get(ENV_KEYS_READ_SETTING_KEY)

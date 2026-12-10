@@ -63,13 +63,15 @@ The token reaches every project its account can browse on the site, whatever its
 3. Pick **Jira**, then the scope `read:jira-work` and nothing else.
 4. Copy the token. Atlassian does not show it again.
 
-A classic token with no scopes also works, but it can do everything its account can, writes included; the worker warns at boot when it sees one.
+A classic token with no scopes also works, but it can do everything its account can, writes included; the worker's check of the Connection passes it with a warning.
 
 Then [add it to the instance](#add-the-credentials-and-boards-to-the-instance).
 
 ## Add the credentials and boards to the instance
 
-1. **Put the credentials in `.env`.** Add only the lines for the trackers you use:
+Notion's token, and Jira's account email and API token with its site, are Connections: rows of the database's `connection` table, sealed under the settings key like the model provider's key ([Where the tracker credentials live](./secrets.md#where-the-tracker-credentials-live)). The worker seals them from `.env` on its first start with each tracker, and never reads `.env` for them again.
+
+1. **Put the credentials in `.env`** before the worker's first start with the tracker. Add only the lines for the trackers you use:
 
    ```dotenv
    NOTION_TOKEN=ntn_your-integration-token
@@ -77,13 +79,13 @@ Then [add it to the instance](#add-the-credentials-and-boards-to-the-instance).
    JIRA_API_TOKEN=your-jira-api-token
    ```
 
-2. **List the trackers in `mergebrief.config.yaml`.** `contextSources:` lists the trackers that need a credential, and `trackers:` names the boards and projects every repository reads unless it lists its own:
+2. **List the trackers in `mergebrief.config.yaml`.** `contextSources:` names the variables each tracker's first start reads and the Jira site, and `trackers:` names the boards and projects every repository reads unless it lists its own:
 
    ```yaml
    # mergebrief.config.yaml
    contextSources:
-     - type: notion            # reads NOTION_TOKEN
-     - type: jira              # reads JIRA_EMAIL and JIRA_API_TOKEN
+     - type: notion            # the first start reads NOTION_TOKEN
+     - type: jira              # the first start reads JIRA_EMAIL and JIRA_API_TOKEN
        site: acme.atlassian.net   # the Jira Cloud host alone: no scheme, path or port
    trackers:
      - kind: notion
@@ -93,7 +95,7 @@ Then [add it to the instance](#add-the-credentials-and-boards-to-the-instance).
        projectKeys: [WEB, OPS]
    ```
 
-   Leave out the entries you do not use. `contextSources:` is one list with at most one entry per tracker: with both Notion and Jira, put both entries under the one key. Writing `contextSources:` twice is a duplicate YAML key, and the worker and the api refuse to boot. A `notion` or `jira` entry under `trackers:` refuses boot unless `contextSources:` has an entry of the same type.
+   Leave out the entries you do not use. `contextSources:` is one list with at most one entry per tracker: with both Notion and Jira, put both entries under the one key. Writing `contextSources:` twice is a duplicate YAML key, and the worker and the api refuse to boot.
 
 3. **Apply both files:**
 
@@ -101,11 +103,13 @@ Then [add it to the instance](#add-the-credentials-and-boards-to-the-instance).
    docker compose up -d
    ```
 
-   `up -d` recreates the services with the new `.env`, and they read the config file as they start. If you changed only `mergebrief.config.yaml`, `docker compose restart worker` is enough ([Apply a change](./configuration.md#apply-a-change)).
+   `up -d` recreates the services with the new `.env`, and they read the config file as they start.
 
-4. **Check the worker started.** `docker compose ps -a` shows `worker` as `Up`. A worker at `Exited (0)` names the problem on the last line of `docker compose logs worker`: an unset variable, a `site` where no Jira site answers, or a duplicate key ([A service exits with code 0](./troubleshooting.md#a-service-exits-with-code-0)).
+4. **Check the worker sealed them.** `docker compose logs worker | grep 'now sealed in its Connection'` shows one line per tracker, naming its type and variables, never a value. A Jira entry seals only when both its variables are set, and a variable named but empty seals nothing.
 
-The file names the variables, never their values. Under other names, set them on the entry: `tokenEnv` for Notion, `emailEnv` and `tokenEnv` for Jira. Every key is in [configuration.md](./configuration.md#contextsources-trackers).
+5. **Remove the variables.** From then on each worker start logs a `warn` naming every tracker variable still set: `NOTION_TOKEN is still set and no longer read`. Delete those lines from `.env` and run `docker compose up -d`. A token changed in `.env` changes nothing; replace it on its Connection ([Rotate a tracker credential](./secrets.md#rotate-a-tracker-credential)). The `contextSources:` entries stay in the file, but only the first start reads them: the Connection keeps the token, and the Jira site is sealed with it.
+
+A board under `trackers:` whose tracker has no Connection that opens does not stop the worker. Each run then logs `generate: tracker read unavailable` with the problem, and no ticket is read for that repository. Under other names, set the variables on the entry: `tokenEnv` for Notion, `emailEnv` and `tokenEnv` for Jira. Every key is in [configuration.md](./configuration.md#contextsources-trackers).
 
 ### Check that a ticket is read
 
@@ -137,10 +141,10 @@ The card and the CLI carry one of five codes:
 | Code | The card says | What happened | What to do |
 | --- | --- | --- | --- |
 | `not-found` | "returned not found" | The tracker answered "no such page". For Notion this also covers a board not shared with the integration and a page outside the repository's boards. For Jira it covers an issue that does not exist, one the account cannot see, an unknown project, and an issue moved to a project the repository does not list. | Check the key or URL. For Notion, share the board and any related database with the integration. For Jira, check the account's access and the `projectKeys` list. |
-| `no-credential` | "refused the read" | The tracker refused the credential (`401`), or it lacks a permission (`403`): an expired or revoked token, a Notion integration without **Read content**, a Jira token without `read:jira-work`. | Replace the token in `.env`, then `docker compose up -d`. For Notion, also check that the integration has **Read content**. |
+| `no-credential` | "refused the read" | The tracker refused the credential (`401`), or it lacks a permission (`403`): an expired or revoked token, a Notion integration without **Read content**, a Jira token without `read:jira-work`. | Replace the token on its Connection ([Rotate a tracker credential](./secrets.md#rotate-a-tracker-credential)). For Notion, also check that the integration has **Read content**. |
 | `timeout` | "did not answer in time" | No usable answer within the 10-second budget, including network errors and `5xx` answers, or a Jira site whose cloud id could not be looked up. | Nothing to configure; the next push reads again. Sustained timeouts point at the worker's connectivity. |
 | `rate-limited` | "rate-limited the read" | The tracker answered `429`. | Nothing to configure. If it persists, something else shares the integration or token. |
-| `unsupported` | "No ... reader is configured on this deployment" | A Notion or Jira reference with no `contextSources:` entry of its type, or a Jira key in a brief started from a pasted pull request URL. | Add the entry and its credential, or leave it: the brief still generates. |
+| `unsupported` | "No ... reader is configured on this deployment" | A Notion or Jira reference with no Connection of its type in use, or a Jira key in a brief started from a pasted pull request URL. | Save the tracker's Connection, or leave it: the brief still generates. |
 
 None of these fails a generation. The worker logs one `warn` with `{ tracker, reason, key }`.
 
@@ -178,17 +182,17 @@ GitHub Issues are read with the credential the job already holds:
 
 ### Jira
 
-- One instance reads one Jira site. `linkHosts` lists up to 4 custom domains whose issue links count as the site's; an `atlassian.net` host there refuses boot.
+- One instance reads one Jira site, the one its Connection is sealed for. A token saved for another site does not open there, so a new site means saving the email and token again. The Jira link hosts, an Instance setting copied from `linkHosts` on the first start, list up to 4 custom domains whose issue links count as the site's; an `atlassian.net` host or a host listed twice is refused.
 - **Which issues count:** a key such as `ACME-12` in the description, title or branch name, matched without case, or a link on the site or a `linkHosts` host whose last issue-key path segment, or `selectedIssue` query value, names a listed project. An issue moved to another listed project is quoted under its new key.
 - **What the model sees:** a header line (`summary · status · type · priority · assignee · labels · key`), a `Parent: KEY summary` line when the parent sits in a listed project, and the description, one line per block, with an image or file shown as an `[attachment]` marker. Comments, attachment contents, linked issues, subtasks, sprints and custom fields are not read, so acceptance criteria kept in a custom field are not seen.
-- **Token expiry:** at most 365 days. Replace it before then and run `docker compose up -d`.
+- **Token expiry:** at most 365 days. Replace it on its Connection before then ([Rotate a tracker credential](./secrets.md#rotate-a-tracker-credential)).
 
 #### What the worker asks Atlassian
 
 - **Per brief:** one request to `api.atlassian.com` for the primary ticket, with the email and token.
 - **Per worker process:** one lookup of the site's cloud id at `https://<site>/_edge/tenant_info`, with no credential, tried again after a failure.
 - **Budget:** the lookup and the read share 10 seconds. No redirect is followed, and a `429` is never retried inside a generation.
-- **At boot:** a `site` where no Jira site answers refuses boot; one that cannot be reached lets boot go on. The worker then asks once what the token can do, and logs `jira.token.check` when Atlassian refuses it or it can do more than read ([observability.md](./observability.md#event-vocabulary)). No line is not proof that the token is scoped right.
+- **When a Connection is saved:** the worker's check looks up the site's cloud id, then sends the email and token once to `/myself` on `api.atlassian.com`: a token scoped to `read:jira-work` alone is refused for scope there, which proves it is a token of that account. A site where no Jira site answers, or an email and token Atlassian refuses, rejects the Connection; a token that can do more than read passes, and the worker logs `connection.check` at `warn` saying so ([observability.md](./observability.md#event-vocabulary)). No warning is not proof that the token is scoped right.
 
 ### Links in the description
 

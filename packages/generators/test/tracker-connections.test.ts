@@ -7,6 +7,7 @@ import {
   listJiraLinkHostSeeds,
   readJiraSite,
   readStoredJiraLinkHosts,
+  checkJiraLinkHosts,
 } from "../src/config/tracker-connections";
 
 const LINK_HOSTS = InstanceConfigKeys.JIRA_LINK_HOSTS;
@@ -99,5 +100,24 @@ describe("listJiraLinkHostSeeds", () => {
     expect(
       listJiraLinkHostSeeds([{ type: "jira", site: "acme.atlassian.net" }]),
     ).toEqual([[LINK_HOSTS, []]]);
+  });
+});
+
+describe("checkJiraLinkHosts", () => {
+  it("answers the list lowercased", () => {
+    expect(checkJiraLinkHosts(["Jira.Acme.com"])).toEqual({
+      ok: true,
+      value: ["jira.acme.com"],
+    });
+  });
+
+  it("names the position of each host it refuses, never the host", () => {
+    const checked = checkJiraLinkHosts(["jira.acme.com", "acme.atlassian.net"]);
+
+    expect(checked).toEqual({ ok: false, error: ["1"] });
+  });
+
+  it("refuses a host twice in any case", () => {
+    expect(checkJiraLinkHosts(["a.acme.com", "A.acme.com"]).ok).toBe(false);
   });
 });

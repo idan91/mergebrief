@@ -54,6 +54,10 @@ const NEW_SECRET = "sk-ant-new-0123456789abcdefNEWK";
 const OLD_SECRET = "sk-ant-old-0123456789abcdefOLDK";
 const ANTHROPIC_ORIGIN = "https://api.anthropic.com";
 const RETIRED_AT = new Date("2026-12-03T11:00:00.000Z");
+const NOTION_TOKEN = "ntn_saved_0123456789abcdefNOTN";
+const JIRA_TOKEN = "ATATT3x-saved-0123456789abcdefJIRA";
+const JIRA_EMAIL = "ops@acme.example";
+const JIRA_BODY = { secret: JIRA_TOKEN, email: JIRA_EMAIL, site: "acme" };
 const GATEWAY_FILE = [
   "generator:",
   "  provider: openai",
@@ -755,6 +759,179 @@ describe("saving and removing a Connection", () => {
       expect(await readCode(byToken)).toBe(ApiErrorCodes.HUMAN_ONLY);
       expect(await readCode(byOther)).toBe(ApiErrorCodes.OPERATOR_ONLY);
       expect(await readStates()).toEqual([ConnectionStates.ACTIVE]);
+    });
+  });
+
+  describe("a Notion or Jira Connection", () => {
+    it("seals a Notion token for Notion's API", async () => {
+      const res = await save(buildApp(), {
+        cookie: await signInOperator(),
+        type: ConnectionTypes.NOTION,
+        body: { secret: NOTION_TOKEN },
+      });
+      const [row] = await readRows();
+
+      expect(res.status).toBe(202);
+      expect(row).toMatchObject({
+        type: ConnectionTypes.NOTION,
+        host: "https://api.notion.com",
+        state: ConnectionStates.PENDING,
+        last_four: "NOTN",
+      });
+      expect(await readCheckJobs()).toHaveLength(1);
+    });
+
+    it("seals a Jira account for its site, lowercased", async () => {
+      const res = await save(buildApp(), {
+        cookie: await signInOperator(),
+        type: ConnectionTypes.JIRA,
+        body: { ...JIRA_BODY, site: " Acme " },
+      });
+      const view = (await res.json()) as ConnectionView;
+      const [row] = await readRows();
+
+      expect(res.status).toBe(202);
+      expect(row).toMatchObject({
+        type: ConnectionTypes.JIRA,
+        host: "https://acme.atlassian.net",
+        state: ConnectionStates.PENDING,
+        last_four: "JIRA",
+      });
+      expect(view).toMatchObject({
+        type: ConnectionTypes.JIRA,
+        host: "https://acme.atlassian.net",
+        site: "acme",
+        lastFour: "JIRA",
+      });
+      expect(await readCheckJobs()).toHaveLength(1);
+    });
+
+    it("answers no site on a row of another type", async () => {
+      const res = await save(buildApp(), {
+        cookie: await signInOperator(),
+        type: ConnectionTypes.NOTION,
+        body: { secret: NOTION_TOKEN },
+      });
+
+      expect(await res.json()).not.toHaveProperty("site");
+    });
+
+    it.each([
+      ["a whole host", "acme.atlassian.net"],
+      ["another domain", "evil.example"],
+      ["a scheme", "https://acme"],
+      ["a path", "acme/rest/api"],
+      ["a port", "acme:8443"],
+      ["a user part", "me@evil.example"],
+      ["an address", "127.0.0.1"],
+      ["a percent escape", "acme%2eevil"],
+      ["a label of 64 characters", "a".repeat(64)],
+      ["an empty site", ""],
+    ])(
+      "refuses a Jira site that is %s with connection-site-invalid",
+      async (_name, site) => {
+        const res = await save(buildGuardedApp(), {
+          cookie: await signInOperator(),
+          type: ConnectionTypes.JIRA,
+          body: { ...JIRA_BODY, site },
+        });
+        const text = await res.text();
+
+        expect(res.status).toBe(400);
+        expect(text).toContain(ApiErrorCodes.CONNECTION_SITE_INVALID);
+        expect(text).not.toContain(JIRA_TOKEN);
+        await expectNothingStored();
+      },
+    );
+
+    it.each([
+      ["no at sign", "ops.acme.example"],
+      ["a space inside", "ops @acme.example"],
+      ["an empty email", ""],
+    ])(
+      "refuses a Jira email with %s with connection-email-invalid",
+      async (_name, email) => {
+        const res = await save(buildApp(), {
+          cookie: await signInOperator(),
+          type: ConnectionTypes.JIRA,
+          body: { ...JIRA_BODY, email },
+        });
+
+        expect(res.status).toBe(400);
+        expect(await readCode(res)).toBe(
+          ApiErrorCodes.CONNECTION_EMAIL_INVALID,
+        );
+        await expectNothingStored();
+      },
+    );
+
+    it.each([
+      ["a Jira save with no site", ConnectionTypes.JIRA, { secret: JIRA_TOKEN, email: JIRA_EMAIL }],
+      ["a Jira save with no email", ConnectionTypes.JIRA, { secret: JIRA_TOKEN, site: "acme" }],
+      ["a Notion save with a site", ConnectionTypes.NOTION, { secret: NOTION_TOKEN, site: "acme" }],
+      ["a provider save with an email", ConnectionTypes.ANTHROPIC, { secret: NEW_SECRET, email: JIRA_EMAIL }],
+    ])("refuses %s with invalid-request", async (_name, type, body) => {
+      const res = await save(buildApp(), {
+        cookie: await signInOperator(),
+        type,
+        body,
+      });
+
+      expect(res.status).toBe(400);
+      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      await expectNothingStored();
+    });
+
+    it("asks for the host passphrase for a Jira save", async () => {
+      const res = await save(buildGuardedApp(), {
+        cookie: await signInOperator(),
+        type: ConnectionTypes.JIRA,
+        body: JIRA_BODY,
+      });
+
+      expect(res.status).toBe(403);
+      expect(await readCode(res)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
+      );
+      await expectNothingStored();
+    });
+
+    it("retires a Notion token in use on remove", async () => {
+      await seed(ConnectionStates.ACTIVE, ConnectionTypes.NOTION);
+
+      const res = await remove(buildApp(), {
+        cookie: await signInOperator(),
+        type: ConnectionTypes.NOTION,
+      });
+
+      expect(res.status).toBe(200);
+      expect(await readStates()).toEqual([ConnectionStates.RETIRED]);
+    });
+
+    it("keeps the Jira token, its email and its sealed text out of every answer", async () => {
+      const app = buildApp();
+      const cookie = await signInOperator();
+
+      const saved = await save(app, {
+        cookie,
+        type: ConnectionTypes.JIRA,
+        body: JIRA_BODY,
+      });
+      const savedBody = await saved.text();
+      const [row] = await readRows();
+      const read = await app.request(ROOT, { headers: buildHeaders({ cookie }) });
+      const readBody = await read.text();
+      const audit = JSON.stringify(
+        await harness.raw("select row_to_json(audit_log)::text from audit_log"),
+      );
+      const logged = JSON.stringify(logging.lines());
+      const jobs = JSON.stringify(await readCheckJobs());
+
+      for (const text of [savedBody, readBody, audit, logged, jobs]) {
+        expect(text).not.toContain(JIRA_TOKEN);
+        expect(text).not.toContain(JIRA_EMAIL);
+        expect(text).not.toContain(String(row?.["sealed_secret"]));
+      }
     });
   });
 

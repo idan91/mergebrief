@@ -77,6 +77,7 @@ export async function readInstanceConfig(
       ),
       ...describeCredentialKeys(context, config, values.generator.provider, {
         connections,
+        jiraLinkHosts: values.jiraLinkHosts,
         keyVariablesRead: values.keyVariablesRead,
         setVariables: deps.providerKeyVariables,
       }),

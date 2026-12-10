@@ -111,10 +111,16 @@ export {
 } from "./allowed-lists";
 export {
   ConnectionSecretBounds,
+  JiraEmailBounds,
   parseConnectionSecret,
+  parseJiraEmail,
+  parseJiraSiteLabel,
+  readJiraSiteLabel,
   type ConnectionView,
   type ConnectionsView,
+  type JiraLinkHostsSavedResponse,
   type SaveConnectionBody,
+  type SetJiraLinkHostsBody,
 } from "./connections";
 export {
   ProviderModelsBounds,

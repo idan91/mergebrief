@@ -1,5 +1,5 @@
 import type { ConnectionRemoval, ConnectionStore } from "persistence";
-import type { ProviderConnectionType } from "types/connections";
+import type { ConnectionType } from "types/connections";
 import type { Result, ValueOf } from "types/utils";
 
 export const RemoveConnectionFailures = {
@@ -15,7 +15,7 @@ export type RemoveConnectionFailure = ValueOf<typeof RemoveConnectionFailures>;
  */
 export async function removeConnection(
   store: Pick<ConnectionStore, "remove">,
-  type: ProviderConnectionType,
+  type: ConnectionType,
 ): Promise<Result<ConnectionRemoval, RemoveConnectionFailure>> {
   const removal = await store.remove(type);
   const removedNothing = !removal.retiredLive && removal.deletedUnused === 0;

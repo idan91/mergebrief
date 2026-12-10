@@ -10,7 +10,6 @@ export {
   JiraTransports,
   NotionTransports,
   type NotionTransport,
-  checkConfiguredTrackerReads,
   listReadableTrackers,
   resolveJiraAccount,
   resolveTrackerReads,

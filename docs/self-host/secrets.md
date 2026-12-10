@@ -1,6 +1,6 @@
 # Rotate secrets
 
-Every secret but one lives in `.env`, or in a file a `.env` variable names, and `api` and `worker` read it once, at boot. The exception is the model provider's key, which the worker seals in the database ([Where the provider key lives](#where-the-provider-key-lives)). A value in `.env` takes effect with `docker compose up -d` ([Apply a change](./configuration.md#apply-a-change)). A file, such as the one `GITHUB_APP_PRIVATE_KEY_PATH` or `DATABASE_URL_FILE` names, takes `docker compose restart api worker`, because compose cannot see a file's contents change. `web` holds none of these secrets and never needs a restart for them. Run every command in the folder that holds `docker-compose.yml` and `.env`.
+Every secret but three lives in `.env`, or in a file a `.env` variable names, and `api` and `worker` read it once, at boot. The exceptions are the model provider's key and the Notion and Jira credentials, which the worker seals in the database ([Where the provider key lives](#where-the-provider-key-lives), [Where the tracker credentials live](#where-the-tracker-credentials-live)). A value in `.env` takes effect with `docker compose up -d` ([Apply a change](./configuration.md#apply-a-change)). A file, such as the one `GITHUB_APP_PRIVATE_KEY_PATH` or `DATABASE_URL_FILE` names, takes `docker compose restart api worker`, because compose cannot see a file's contents change. `web` holds none of these secrets and never needs a restart for them. Run every command in the folder that holds `docker-compose.yml` and `.env`.
 
 | Secret | Variable | Steps |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Every secret but one lives in `.env`, or in a file a `.env` variable names, and 
 | URL fallback token | `MERGEBRIEF_URL_FALLBACK_TOKEN` | [Replace the URL fallback token](#replace-the-url-fallback-token) |
 | Model provider key | none after the worker's first start: the provider's Connection in the database | [Where the provider key lives](#where-the-provider-key-lives) |
 | Settings key | `SETTINGS_KEY_V1`, `SETTINGS_KEY_REF` | [Rotate the settings key](#rotate-the-settings-key) |
-| Tracker token | `NOTION_TOKEN`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | [Rotate a tracker token](#rotate-a-tracker-token) |
+| Tracker credential | none after the worker's first start with the tracker: its Connection in the database | [Rotate a tracker credential](#rotate-a-tracker-credential) |
 | OTLP header credential | the collector's own file, or `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | [Rotate an OTLP header credential](#rotate-an-otlp-header-credential) |
 | A user's account or MergeBrief API token, not an instance secret | none | [If an account or token leaks](./security-model.md#if-an-account-or-token-leaks) |
 
@@ -174,7 +174,7 @@ docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 
 An Operator saves, replaces or removes a model provider's key on the Instance tab of Settings, with no restart. The page never shows a saved key, only its last four characters.
 
-1. **Open the list.** Open Settings, then the **Instance** tab, then **Connections**. Anthropic, OpenRouter and OpenAI each have a row with a button. Notion, Jira and GitHub are read from the host's environment and have none.
+1. **Open the list.** Open Settings, then the **Instance** tab, then **Connections**. Anthropic, OpenRouter and OpenAI each have a row with a button. GitHub is read from the host's environment and has none; Notion and Jira are saved through the API ([Rotate a tracker credential](#rotate-a-tracker-credential)).
 2. **Save the new key.** Select **Connect** on a provider with no key, or **Replace** on one that has a key. Paste the key in the field and select **Save and check**.
 3. **Answer what the page asks.** With a host passphrase set ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)), the page asks for it before it saves. With a GitHub sign-in older than 15 minutes, it asks you to sign in again in a separate window, then saves. An API token is refused.
 4. **The worker checks the key** within seconds: it sends the key to the provider's models endpoint and, for the provider the instance generates on, checks that the key can use the model. The page says "Key saved. Checking it with Anthropic." and the row reads **Checking** until the check ends. A provider that does not answer is tried five times over about two minutes.
@@ -193,6 +193,15 @@ The API takes the same calls from a browser session only: `PUT /api/instance-set
 | "Too many wrong passphrases, so nothing was saved. Saving is locked for 15 minutes." | Too many wrong passphrases in a row. | Wait 15 minutes, then save again with the right one. |
 | "Only an operator of this instance can change its connections. Nothing was saved." | Your account is not an Operator. | Ask an Operator to save the key. |
 | "This instance cannot store keys until its settings key is set on the host." | The api's environment has no usable settings key, so it cannot seal the key. Its log has a `connection.seal.fail` line naming the variable. | Set `SETTINGS_KEY_V1` to the worker's value in the api's environment too, run `docker compose up -d`, then save again. |
+
+## Where the tracker credentials live
+
+Notion's token and Jira's account email and API token are Connections too, sealed and opened as the provider's key is. The Jira email rides inside the sealed secret beside the token, and the Jira site is sealed into the row's host (`https://<label>.atlassian.net`), so a credential saved for one site never opens for another.
+
+- **The first start with each tracker reads its variables once:** `NOTION_TOKEN`, `JIRA_EMAIL` and `JIRA_API_TOKEN`, or the names a `contextSources:` entry gives, and the Jira site from that entry ([trackers.md](./trackers.md#add-the-credentials-and-boards-to-the-instance)). A Jira entry seals only when both its variables are set; a variable named but empty seals nothing.
+- **The variables are never read again.** Each worker start logs a `warn` naming every one still set. Remove them, then run `docker compose up -d`.
+- **A removed Connection is never sealed back** from `.env`: save a new credential instead ([Rotate a tracker credential](#rotate-a-tracker-credential)).
+- **Only the worker opens them**, at each run's claim, and sends them only to `api.notion.com` and `api.atlassian.com`. The site's cloud-id lookup on `https://<label>.atlassian.net` carries no credential. The api seals a saved credential and never opens it; no API answer carries a token or the email, only the row's state, its Jira site and when it was checked.
 
 ## Rotate the settings key
 
@@ -223,13 +232,13 @@ The worker refuses boot with `worker composition: SETTINGS_KEY_V1: ...` while th
 
 **Fix:** put the old value back under its old name and run `docker compose up -d`.
 
-## Rotate a tracker token
+## Rotate a tracker credential
 
-Only the worker reads the tracker credentials, at boot: `NOTION_TOKEN` for Notion, `JIRA_EMAIL` and `JIRA_API_TOKEN` for Jira, or the variables an entry's `tokenEnv` and `emailEnv` name ([trackers.md](./trackers.md#add-the-credentials-and-boards-to-the-instance)).
+Replace the Notion token, or the Jira email and token, through the tracker's Connection with no restart: `PUT /api/instance-settings/connections/notion` with `{ "secret": "<the token>" }`, or `PUT /api/instance-settings/connections/jira` with `{ "secret": "<the token>", "email": "<the account email>", "site": "<the site label>" }`, from an Operator's browser session. `DELETE` on the same path removes it ([API changelog](../api-changelog.md)). A token changed in `.env` changes nothing after the first start ([Where the tracker credentials live](#where-the-tracker-credentials-live)).
 
 1. Create the new token: in the Notion integration's settings, or on Atlassian's API token page with only the `read:jira-work` scope ([trackers.md](./trackers.md#2-create-an-api-token-with-one-scope)). If the service replaces the old token at once, ticket reads fail until step 2 lands.
-2. Set it in `.env` and run `docker compose up -d`.
-3. **Check:** for Jira, `docker compose logs worker | grep jira.token.check` shows no line with `outcome: refused` ([Jira refused the token at boot](./troubleshooting.md#jira-refused-the-token-at-boot)). For either, push to a pull request whose title names a ticket and confirm its brief reads it ([Check that a ticket is read](./trackers.md#check-that-a-ticket-is-read)).
+2. Save it on the Connection.
+3. **Check:** `docker compose logs worker | grep connection.check` shows `outcome: passed` for the Connection. A rejected one keeps the old credential in use. Then push to a pull request whose title names a ticket and confirm its brief reads it ([Check that a ticket is read](./trackers.md#check-that-a-ticket-is-read)).
 4. Revoke the old token in Notion or Atlassian.
 
 ## Rotate an OTLP header credential

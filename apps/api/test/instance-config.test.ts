@@ -18,6 +18,7 @@ import {
   SettingChangeKinds,
   type ConnectionSummary,
   type KeyProvider,
+  formatJiraCredential,
 } from "persistence";
 import {
   seedConnection,
@@ -289,6 +290,7 @@ describe("GET /api/instance-config", () => {
       InstanceConfigKeys.FORCE_MULTI_CALL,
       InstanceConfigKeys.TRIGGER_CONDITIONS,
       InstanceConfigKeys.DRAFT_DEBOUNCE,
+      InstanceConfigKeys.JIRA_LINK_HOSTS,
       InstanceConfigKeys.LINK_FETCH_MODE,
       InstanceConfigKeys.LINK_FETCH_HOSTS,
       InstanceConfigKeys.LINK_FETCH_MAX_CHARS,
@@ -918,6 +920,92 @@ describe("GET /api/instance-config", () => {
     expect(findKey(view, InstanceConfigKeys.UPDATE_CHECK_URL)).toMatchObject({
       livesIn: KeyLocations.FILE,
       value: { scalar: "https://mirror.example.com/manifest.json" },
+    });
+  });
+
+  const TRACKERS_FILE = [
+    "contextSources:",
+    "  - type: notion",
+    "  - type: jira",
+    "    site: acme.atlassian.net",
+    "    linkHosts: [jira.acme.com]",
+  ].join("\n");
+  const JIRA_EMAIL = `ops-${PLANTED}@acme.example`;
+
+  function seedTrackerConnection(
+    type: typeof ConnectionTypes.NOTION | typeof ConnectionTypes.JIRA,
+    state: SeedConnectionInput["state"] = ConnectionStates.ACTIVE,
+  ): Promise<ConnectionSummary> {
+    const isJira = type === ConnectionTypes.JIRA;
+    const token = `${PLANTED}TRACKERTOKEN0123`;
+    return seedConnection(harness.handle, {
+      type,
+      state,
+      host: isJira ? "https://acme.atlassian.net" : "https://api.notion.com",
+      secret: isJira ? formatJiraCredential({ email: JIRA_EMAIL, token }) : token,
+      keyProvider: kp,
+      keyRef: KEY_REF,
+    });
+  }
+
+  it("answers a Jira Connection's account and site as the database's", async () => {
+    await seedTrackerConnection(ConnectionTypes.JIRA);
+    const app = await bootApp(TRACKERS_FILE);
+
+    const res = await readAsCookie(app);
+    const body = await res.text();
+    const view = JSON.parse(body) as InstanceConfigView;
+
+    for (const key of [InstanceConfigKeys.JIRA_TOKEN, InstanceConfigKeys.JIRA_EMAIL]) {
+      expect(findKey(view, key)).toEqual({
+        key,
+        livesIn: KeyLocations.DATABASE,
+        value: { type: ConfigValueTypes.WITHHELD },
+        leftover: "contextSources.jira",
+      });
+    }
+    expect(findKey(view, InstanceConfigKeys.JIRA_SITE)).toEqual({
+      key: InstanceConfigKeys.JIRA_SITE,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: "acme.atlassian.net" },
+      leftover: "contextSources.jira",
+    });
+    expect(body).not.toContain(PLANTED);
+  });
+
+  it("answers a Notion token the worker read and no Connection holds as not set", async () => {
+    await markKeyVariableRead(ConnectionTypes.NOTION);
+    await seedTrackerConnection(ConnectionTypes.NOTION, ConnectionStates.PENDING);
+
+    const view = await readView(await bootApp(""));
+
+    expect(findKey(view, InstanceConfigKeys.NOTION_TOKEN)).toEqual({
+      key: InstanceConfigKeys.NOTION_TOKEN,
+      livesIn: KeyLocations.DATABASE,
+    });
+    expect(findKey(view, InstanceConfigKeys.JIRA_SITE)).toEqual({
+      key: InstanceConfigKeys.JIRA_SITE,
+      livesIn: KeyLocations.DEFAULT,
+    });
+  });
+
+  it("answers the Jira link hosts as the database's, first copied from the file", async () => {
+    const app = await bootApp(TRACKERS_FILE);
+    const copied = findKey(await readView(app), InstanceConfigKeys.JIRA_LINK_HOSTS);
+
+    await setTestSettingValue(harness.handle, InstanceConfigKeys.JIRA_LINK_HOSTS, [
+      "tix.acme.io",
+    ]);
+    const saved = findKey(await readView(app), InstanceConfigKeys.JIRA_LINK_HOSTS);
+
+    expect(copied).toEqual({
+      key: InstanceConfigKeys.JIRA_LINK_HOSTS,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.LIST, items: ["jira.acme.com"] },
+      leftover: "contextSources.jira",
+    });
+    expect(saved).toMatchObject({
+      value: { type: ConfigValueTypes.LIST, items: ["tix.acme.io"] },
     });
   });
 

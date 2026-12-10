@@ -222,6 +222,10 @@ const EXPECTED_POLICY = {
   ],
   [ProductActionIds.SET_KILL_GRACE]: ["browserSessionOnly", "requiresOperator"],
   [ProductActionIds.SET_LINK_FETCH]: ["browserSessionOnly", "requiresOperator"],
+  [ProductActionIds.SET_JIRA_LINK_HOSTS]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductActionIds.SET_REVISION_NARRATIVE]: [
     "browserSessionOnly",
     "requiresOperator",

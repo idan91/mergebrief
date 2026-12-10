@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ConnectionSecretBounds, parseConnectionSecret } from "../src/index";
+import {
+  ConnectionSecretBounds,
+  JiraEmailBounds,
+  parseConnectionSecret,
+  parseJiraEmail,
+  parseJiraSiteLabel,
+  readJiraSiteLabel,
+} from "../src/index";
 
 const KEY = "sk-test-0123456789abcdef";
 
@@ -43,5 +50,71 @@ describe("parseConnectionSecret", () => {
     ["a no-break space", "sk-test-01234567 89abcdef"],
   ])("refuses a key with %s inside it", (_name, secret) => {
     expect(parseConnectionSecret(secret)).toBeUndefined();
+  });
+});
+
+describe("parseJiraSiteLabel", () => {
+  it("answers the label of a site, lowercased and trimmed", () => {
+    expect(parseJiraSiteLabel(" Acme-Eng ")).toBe("acme-eng");
+  });
+
+  it("takes a label of 63 characters", () => {
+    const longest = "a".repeat(63);
+
+    expect(parseJiraSiteLabel(longest)).toBe(longest);
+  });
+
+  it.each([
+    ["an empty site", ""],
+    ["a whole host", "acme.atlassian.net"],
+    ["another domain", "acme.example.com"],
+    ["a scheme", "https://acme"],
+    ["a path", "acme/rest"],
+    ["a port", "acme:443"],
+    ["a user part", "user@acme"],
+    ["a query", "acme?x=1"],
+    ["a leading hyphen", "-acme"],
+    ["a trailing hyphen", "acme-"],
+    ["an underscore", "ac_me"],
+    ["a space inside", "ac me"],
+    ["a label of 64 characters", "a".repeat(64)],
+    ["a percent escape", "acme%2e"],
+    ["a non-ASCII letter", "acmé"],
+  ])("refuses %s", (_name, site) => {
+    expect(parseJiraSiteLabel(site)).toBeUndefined();
+  });
+});
+
+describe("readJiraSiteLabel", () => {
+  it("reads the label off the origin a Jira Connection is sealed for", () => {
+    expect(readJiraSiteLabel("https://acme.atlassian.net")).toBe("acme");
+  });
+
+  it.each([
+    ["another domain", "https://acme.example.com"],
+    ["two labels", "https://eu.acme.atlassian.net"],
+    ["plain http", "http://acme.atlassian.net"],
+    ["no URL", "acme"],
+  ])("reads none off %s", (_name, host) => {
+    expect(readJiraSiteLabel(host)).toBeUndefined();
+  });
+});
+
+describe("parseJiraEmail", () => {
+  it("answers an email trimmed", () => {
+    expect(parseJiraEmail(" ops@acme.example\n")).toBe("ops@acme.example");
+  });
+
+  it.each([
+    ["an empty email", ""],
+    ["no at sign", "ops.acme.example"],
+    ["two at signs", "ops@team@acme.example"],
+    ["nothing before the at sign", "@acme.example"],
+    ["nothing after the at sign", "ops@"],
+    ["a space inside", "ops @acme.example"],
+    ["a line break inside", "ops\n@acme.example"],
+    ["too many characters", `${"o".repeat(JiraEmailBounds.MAX_LENGTH)}@a`],
+  ])("refuses %s", (_name, email) => {
+    expect(parseJiraEmail(email)).toBeUndefined();
   });
 });

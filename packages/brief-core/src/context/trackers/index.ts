@@ -34,23 +34,6 @@ function createTrackerRead(
   return getTracker(kind).createRead(root, root.transports[kind]);
 }
 
-/**
- * Boot-time check for a root: every tracker the instance config lists must
- * be able to build its read here, so an unset token refuses boot like a
- * missing generator key instead of surfacing job by job.
- */
-export function checkConfiguredTrackerReads(
-  root: TrackerRootDeps,
-): Result<void, ConfigError> {
-  for (const entry of root.contextSources) {
-    const read = createTrackerRead(entry.type, root);
-    if (!read.ok) {
-      return read;
-    }
-  }
-  return { ok: true, value: undefined };
-}
-
 /** The reads a root runs, one per tracker it can read; a primary dispatches to its own tracker's. */
 export type TrackerReads = {
   readonly [Kind in TicketTracker]?: PrimaryRead | undefined;

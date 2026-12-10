@@ -6,6 +6,7 @@ import {
   InstanceConfigKeys,
   type InstanceConfigKey,
 } from "types/instance-config";
+import type { Result } from "types/utils";
 import {
   ContextSourceTypes,
   JIRA_SITE,
@@ -39,6 +40,24 @@ export function readJiraSite(origin: string): string | undefined {
   }
   const site = url.hostname;
   return buildJiraSiteOrigin(site) === origin ? site : undefined;
+}
+
+/**
+ * The one check of a Jira link hosts list, the file's own: bare host names,
+ * none on atlassian.net, none twice, at most `JiraLinkHostLimits.MAX_HOSTS`.
+ * A refusal names each refused position, never a host.
+ */
+export function checkJiraLinkHosts(
+  hosts: unknown,
+): Result<readonly string[], readonly string[]> {
+  const parsed = LinkHostListSchema.safeParse(hosts);
+  if (parsed.success) {
+    return { ok: true, value: parsed.data };
+  }
+  return {
+    ok: false,
+    error: parsed.error.issues.map((issue) => issue.path.join(".")),
+  };
 }
 
 export interface StoredJiraLinkHosts {

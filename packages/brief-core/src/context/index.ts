@@ -30,7 +30,6 @@ export {
   type JiraTransport,
 } from "./trackers/jira";
 export {
-  checkConfiguredTrackerReads,
   listReadableTrackers,
   resolveTrackerReads,
   type SharedRootDeps,

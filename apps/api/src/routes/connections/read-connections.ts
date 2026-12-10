@@ -1,5 +1,10 @@
-import type { ConnectionView, ConnectionsView } from "contract";
+import {
+  readJiraSiteLabel,
+  type ConnectionView,
+  type ConnectionsView,
+} from "contract";
 import type { ConnectionStore, ConnectionSummary } from "persistence";
+import { ConnectionTypes } from "types/connections";
 import type { Mutable } from "types/utils";
 
 /** One row as an Operator sees it: nothing of the secret past its last four characters. */
@@ -12,6 +17,13 @@ export function toConnectionView(summary: ConnectionSummary): ConnectionView {
     lastFour: summary.lastFour,
     setAt: summary.setAt.toISOString(),
   };
+  const site =
+    summary.type === ConnectionTypes.JIRA
+      ? readJiraSiteLabel(summary.host)
+      : undefined;
+  if (site !== undefined) {
+    view.site = site;
+  }
   if (summary.setBy !== undefined) {
     view.setBy = String(summary.setBy);
   }

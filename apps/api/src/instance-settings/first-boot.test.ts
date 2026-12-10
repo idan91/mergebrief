@@ -249,6 +249,37 @@ describe("openInstanceSettings, the first-boot copy", () => {
     );
   });
 
+  it("copies the file's Jira link hosts once", async () => {
+    const file = makeFile();
+    const withJira: LoadedInstanceConfig = {
+      ...file,
+      config: {
+        ...file.config,
+        contextSources: [
+          { type: "jira", site: "acme.atlassian.net", linkHosts: ["jira.acme.com"] },
+        ],
+      },
+    };
+    const opened = await openQuietly(withJira);
+
+    await openQuietly(makeFile());
+
+    const stored = await createInstanceSettingsStore(harness.handle).read();
+    expect(stored.settings.get(InstanceConfigKeys.JIRA_LINK_HOSTS)).toEqual([
+      "jira.acme.com",
+    ]);
+    expect((await opened.settingValues.read()).jiraLinkHosts).toEqual([
+      "jira.acme.com",
+    ]);
+  });
+
+  it("copies no Jira link hosts as an empty list when the file lists no Jira site", async () => {
+    await openQuietly(makeFile());
+
+    const stored = await createInstanceSettingsStore(harness.handle).read();
+    expect(stored.settings.get(InstanceConfigKeys.JIRA_LINK_HOSTS)).toEqual([]);
+  });
+
   it("copies empty lists too, so a line added later is never read", async () => {
     await openQuietly(makeFile());
 

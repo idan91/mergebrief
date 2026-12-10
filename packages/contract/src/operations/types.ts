@@ -108,6 +108,7 @@ export const ProductActionIds = {
   REFRESH_PROVIDER_MODELS: "refresh-provider-models",
   SET_TRIGGER_CONDITIONS: "set-trigger-conditions",
   SET_LINK_FETCH: "set-link-fetch",
+  SET_JIRA_LINK_HOSTS: "set-jira-link-hosts",
 } as const;
 export type ProductActionId = ValueOf<typeof ProductActionIds>;
 
