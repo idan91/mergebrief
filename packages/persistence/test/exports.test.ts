@@ -75,6 +75,7 @@ const ROOT_EXPORTS = [
   "createSessionAuth",
   "createTenantRepository",
   "createTokenAuth",
+  "createTryPullStore",
   "createUserSettingsStore",
   "createWebhookDeliveryStore",
   "dailyCapSchema",
