@@ -397,7 +397,19 @@ A token acts as you in every organization you reach. Click **Revoke** to stop on
 
 Operators of the instance also see an **Instance** tab. On **Overview**, **Daily runs** shows how many generation runs started today and when the count resets ([Cap daily generation spend](../self-host/spend-cap.md#see-todays-count)).
 
-**Overview**, **Access**, **Generation**, **Connections** and **Data** list every key of the instance config, its value, and whether `mergebrief.config.yaml` sets it or the default applies. A credential shows the name of the environment variable that holds it, never its value. Every key is read-only here except the people on **Access**: to change any other key, edit the file on the host and restart the API and the worker. The address names the open sub-tab, so a reload or a shared link opens the same one.
+**Overview**, **Access**, **Generation**, **Connections** and **Data** list every key of the instance config, its value, and whether `mergebrief.config.yaml` sets it or the default applies. A credential shows the name of the environment variable that holds it, never its value. Every key is read-only here except the accounts and the people on **Access**: to change any other key, edit the file on the host and restart the API and the worker. When `mergebrief.config.yaml` still sets a line that moved to the database, a **Leftover settings** band above the sub-tabs counts those lines and **Show them** lists them; remove them from the file before the next minor release, which will not start while they are there. The address names the open sub-tab, so a reload or a shared link opens the same one.
+
+### Add or remove an account whose installations count
+
+Operators change this list on the **Instance** tab, under **Access**, in **Organizations and accounts**. It is the `allowed.accounts` list: anyone in an installation of MergeBrief's GitHub App on a listed organization or personal account may sign in ([Who can sign in](../self-host/security-model.md#who-can-sign-in)). A change applies at once, with no restart.
+
+1. Click **Add an account**. MergeBrief asks GitHub which accounts the App is installed on and lists the ones not already on the list.
+2. Click **Add** beside the account. Each account is added on its own; there is no select-all.
+3. To take an account off, click **Remove** on its row.
+
+**Check:** the page says anyone in an installation on the account may now sign in, and its row joins the list. Once an account is removed, the people it let in cannot sign in again or start a brief unless another entry still names them; a session they already have can read until it is next renewed.
+
+An account the App is not installed on is not offered, and one the App has since left is refused. A row shows the login GitHub answered when the account was added, as plain text, and an account copied from the config file shows only its id. The list holds 1000 accounts. Saves ask for a recent sign-in as the people's do, below.
 
 ### Add or remove a person who may sign in
 
