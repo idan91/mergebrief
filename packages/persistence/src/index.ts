@@ -158,6 +158,26 @@ export {
   type UserSettingsStore,
 } from "./stores/user-settings";
 export { createInboxArchiveStore } from "./stores/inbox-archive";
+// Instance settings: instance-wide, unscoped, serialized on one revision.
+export {
+  createInstanceSettingsReader,
+  createInstanceSettingsStore,
+} from "./stores/instance-settings";
+export {
+  SettingChangeKinds,
+  SettingSaveFailures,
+  type InstanceSettingsReader,
+  type InstanceSettingsReading,
+  type InstanceSettingsStore,
+  type SavedSetting,
+  type SettingChange,
+  type SettingChangeKind,
+  type SettingSave,
+  type SettingSaveFailure,
+  type SettingSaveResult,
+  type SettingValue,
+  type StoredSettingEntry,
+} from "./stores/instance-settings/types";
 // The webhook delivery seen-set and its instance-wide sweep: unscoped, read
 // before any tenant write.
 export {

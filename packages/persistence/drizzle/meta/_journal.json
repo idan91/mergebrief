@@ -43,6 +43,13 @@
       "when": 1795250509114,
       "tag": "0005_sticky_trigger_conditions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796869948918,
+      "tag": "0006_instance_settings",
+      "breakpoints": true
     }
   ]
 }

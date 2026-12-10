@@ -30,6 +30,10 @@ export function isDistinctFrom(column: AnyPgColumn, value: string): SQL {
 }
 
 /** A NULL passes, as it does in every CHECK, so a nullable column stays nullable. */
+export function isJson(column: AnyPgColumn): SQL {
+  return sql`${column} is json`;
+}
+
 export function isJsonObject(column: AnyPgColumn): SQL {
   return sql`${column} is json object`;
 }

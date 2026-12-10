@@ -1,0 +1,304 @@
+// Instance settings: one revision every save moves forward, a stale save
+// refused per setting, and a list stored one row per entry.
+import { describe, expect, it } from "vitest";
+import {
+  createInstanceSettingsReader,
+  createInstanceSettingsStore,
+} from "../src/stores/instance-settings";
+import {
+  SettingChangeKinds,
+  SettingSaveFailures,
+  type InstanceSettingsStore,
+  type SettingChange,
+} from "../src/stores/instance-settings/types";
+import { isReviewerId } from "../src/types";
+import {
+  brandWith,
+  expectCheckViolation,
+  registerSharedPglite,
+} from "./helpers";
+
+const shared = registerSharedPglite();
+
+const OPERATOR = brandWith(isReviewerId, 777001n);
+const DAILY_CAP = "daily-cap";
+const DRAFT_DEBOUNCE = "draft-debounce";
+const ALLOWED_USERS = "allowed-users";
+
+function setValue(key: string, value: number): SettingChange {
+  return { kind: SettingChangeKinds.SET_VALUE, key, value };
+}
+
+function addUser(githubId: number): SettingChange {
+  return {
+    kind: SettingChangeKinds.ADD_ENTRY,
+    listKey: ALLOWED_USERS,
+    entryKey: String(githubId),
+    value: { githubId },
+  };
+}
+
+/** Saves against the instance's current revision and returns what the save produced. */
+async function saveFresh(store: InstanceSettingsStore, change: SettingChange) {
+  const readRevision = await store.readRevision();
+  const saved = await store.save({ change, readRevision, savedBy: OPERATOR });
+  if (!saved.ok) {
+    throw new Error(`fixture save refused: ${saved.error}`);
+  }
+  return saved.value;
+}
+
+describe("instance settings store", () => {
+  it("reads revision 0 and no settings on an instance nobody has saved to", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+
+    const reading = await store.read();
+
+    expect(reading.revision).toBe(0n);
+    expect(reading.settings.size).toBe(0);
+    expect(reading.entries.size).toBe(0);
+  });
+
+  it("stores a value, reads it back and moves the revision by one", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+
+    const saved = await store.save({
+      change: setValue(DAILY_CAP, 40),
+      readRevision: 0n,
+      savedBy: OPERATOR,
+    });
+
+    expect(saved).toEqual({ ok: true, value: { revision: 1n } });
+    const reading = await store.read();
+    expect(reading.revision).toBe(1n);
+    expect(reading.settings.get(DAILY_CAP)).toBe(40);
+  });
+
+  it("stores a value the instance writes itself, with nobody saving", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+
+    const saved = await store.save({
+      change: setValue(DAILY_CAP, 40),
+      readRevision: 0n,
+    });
+
+    expect(saved.ok).toBe(true);
+    expect((await store.read()).settings.get(DAILY_CAP)).toBe(40);
+  });
+
+  it("refuses a save that read the setting before its last change", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    await saveFresh(store, setValue(DAILY_CAP, 40));
+
+    const stale = await store.save({
+      change: setValue(DAILY_CAP, 90),
+      readRevision: 0n,
+      savedBy: OPERATOR,
+    });
+
+    expect(stale).toEqual({ ok: false, error: SettingSaveFailures.STALE });
+    const reading = await store.read();
+    expect(reading.revision).toBe(1n);
+    expect(reading.settings.get(DAILY_CAP)).toBe(40);
+  });
+
+  it("takes a save that read before another setting changed", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    await saveFresh(store, setValue(DAILY_CAP, 40));
+
+    const saved = await store.save({
+      change: setValue(DRAFT_DEBOUNCE, 30),
+      readRevision: 0n,
+      savedBy: OPERATOR,
+    });
+
+    expect(saved).toEqual({ ok: true, value: { revision: 2n } });
+    const reading = await store.read();
+    expect(reading.settings.get(DAILY_CAP)).toBe(40);
+    expect(reading.settings.get(DRAFT_DEBOUNCE)).toBe(30);
+  });
+
+  it("takes a save that read the setting's last change", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    const first = await saveFresh(store, setValue(DAILY_CAP, 40));
+
+    const saved = await store.save({
+      change: setValue(DAILY_CAP, 90),
+      readRevision: first.revision,
+      savedBy: OPERATOR,
+    });
+
+    expect(saved).toEqual({ ok: true, value: { revision: 2n } });
+    expect((await store.read()).settings.get(DAILY_CAP)).toBe(90);
+  });
+
+  it("gives two saves sent together two revisions", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+
+    const saves = await Promise.all([
+      store.save({ change: setValue(DAILY_CAP, 40), readRevision: 0n }),
+      store.save({ change: setValue(DRAFT_DEBOUNCE, 30), readRevision: 0n }),
+    ]);
+
+    const revisions = saves.map((saved) => saved.ok && saved.value.revision);
+    expect(new Set(revisions)).toEqual(new Set([1n, 2n]));
+    expect((await store.read()).revision).toBe(2n);
+  });
+
+  it("refuses a key that is not a kebab-case token", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+
+    const save = store.save({
+      change: setValue("spend.maxGenerationsPerDay", 40),
+      readRevision: 0n,
+    });
+
+    await expectCheckViolation(save, "instance_setting_key_shape");
+    expect((await store.read()).revision).toBe(0n);
+  });
+});
+
+describe("instance settings store, lists", () => {
+  it("adds an entry as its own row and names it in the result", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+
+    const saved = await saveFresh(store, addUser(4100));
+
+    expect(saved.revision).toBe(1n);
+    const reading = await store.read();
+    expect(reading.entries.get(ALLOWED_USERS)).toEqual([
+      { id: saved.entryId, entryKey: "4100", value: { githubId: 4100 } },
+    ]);
+    expect(reading.settings.has(ALLOWED_USERS)).toBe(false);
+  });
+
+  it("refuses an entry the list already holds and leaves the revision", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    const first = await saveFresh(store, addUser(4100));
+
+    const again = await store.save({
+      change: addUser(4100),
+      readRevision: first.revision,
+      savedBy: OPERATOR,
+    });
+
+    expect(again).toEqual({
+      ok: false,
+      error: SettingSaveFailures.ENTRY_EXISTS,
+    });
+    const reading = await store.read();
+    expect(reading.revision).toBe(1n);
+    expect(reading.entries.get(ALLOWED_USERS)).toHaveLength(1);
+  });
+
+  it("refuses an add that read the list before its last change", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    await saveFresh(store, addUser(4100));
+
+    const stale = await store.save({
+      change: addUser(4200),
+      readRevision: 0n,
+      savedBy: OPERATOR,
+    });
+
+    expect(stale).toEqual({ ok: false, error: SettingSaveFailures.STALE });
+    expect((await store.read()).entries.get(ALLOWED_USERS)).toHaveLength(1);
+  });
+
+  it("removes an entry and keeps the emptied list in the reading", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    const added = await saveFresh(store, addUser(4100));
+    const entryId = added.entryId ?? 0n;
+
+    const removed = await store.save({
+      change: {
+        kind: SettingChangeKinds.REMOVE_ENTRY,
+        listKey: ALLOWED_USERS,
+        entryId,
+      },
+      readRevision: added.revision,
+      savedBy: OPERATOR,
+    });
+
+    expect(removed).toEqual({ ok: true, value: { revision: 2n, entryId } });
+    expect((await store.read()).entries.get(ALLOWED_USERS)).toEqual([]);
+  });
+
+  it("refuses to remove an entry the list does not hold", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    const added = await saveFresh(store, addUser(4100));
+
+    const removed = await store.save({
+      change: {
+        kind: SettingChangeKinds.REMOVE_ENTRY,
+        listKey: ALLOWED_USERS,
+        entryId: (added.entryId ?? 0n) + 1n,
+      },
+      readRevision: added.revision,
+      savedBy: OPERATOR,
+    });
+
+    expect(removed).toEqual({
+      ok: false,
+      error: SettingSaveFailures.ENTRY_NOT_FOUND,
+    });
+    expect((await store.read()).revision).toBe(1n);
+  });
+
+  it("refuses a remove that read the list before its last change", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    const first = await saveFresh(store, addUser(4100));
+    await saveFresh(store, addUser(4200));
+
+    const stale = await store.save({
+      change: {
+        kind: SettingChangeKinds.REMOVE_ENTRY,
+        listKey: ALLOWED_USERS,
+        entryId: first.entryId ?? 0n,
+      },
+      readRevision: first.revision,
+      savedBy: OPERATOR,
+    });
+
+    expect(stale).toEqual({ ok: false, error: SettingSaveFailures.STALE });
+    expect((await store.read()).entries.get(ALLOWED_USERS)).toHaveLength(2);
+  });
+});
+
+describe("instance settings reader", () => {
+  it("hands back its last reading while the revision stands", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    await saveFresh(store, setValue(DAILY_CAP, 40));
+    const reader = createInstanceSettingsReader(store);
+
+    const first = await reader.read();
+    const second = await reader.read();
+
+    expect(second).toBe(first);
+    expect(first.settings.get(DAILY_CAP)).toBe(40);
+  });
+
+  it("reads again once a save moved the revision", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    const reader = createInstanceSettingsReader(store);
+    const before = await reader.read();
+
+    await saveFresh(store, setValue(DAILY_CAP, 40));
+    const after = await reader.read();
+
+    expect(before.revision).toBe(0n);
+    expect(after.revision).toBe(1n);
+    expect(after.settings.get(DAILY_CAP)).toBe(40);
+  });
+
+  it("sees a save made through another store on the same database", async () => {
+    const reader = createInstanceSettingsReader(
+      createInstanceSettingsStore(shared.handle),
+    );
+    await reader.read();
+
+    await saveFresh(createInstanceSettingsStore(shared.handle), addUser(4100));
+
+    expect((await reader.read()).entries.get(ALLOWED_USERS)).toHaveLength(1);
+  });
+});

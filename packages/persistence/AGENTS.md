@@ -21,7 +21,7 @@ Before editing a source file, run `git grep -n <file name without extension> -- 
 
 - Every read filters and every write stamps through the resolved `RowScope`. Per-PR child writes verify the parent `pull_request` belongs to the scope inside the same transaction; owner-world child reads add a `pull_request` semi-join for owner isolation. Credential rows hold no installation and never sit behind a scope: they live in `auth/`, keyed by token hash, grant id or reviewer, and the credential sweeps (`sweepExpiredSessions`, `sweepDeadCredentials`) are instance-wide.
 - Every credential transaction locks sessions, then tokens, then grants, and several grants in id order: the browser mint (`mintTokenFromSession`) takes its session `FOR SHARE` first, so a logout either waits for it or refuses it. Within that order, every table's rows lock `FOR UPDATE` in id order wherever one transaction takes several: `deleteSessionsWhere`, `retireGrant`, `deleteUserCredentials` and the sweeps. A new multi-row credential write keeps both orders, or two of them deadlock.
-- **Unscoped reads:** `resolveUrlBoxOwner`, the credential reads in `auth/`, user settings by GitHub user id, the webhook delivery seen-set, `countStartedRuns` with `readSpendBreakdown`, the instance-wide sweeps and `deleteUserCredentials`. A new one is argued in its PR.
+- **Unscoped reads:** `resolveUrlBoxOwner`, the credential reads in `auth/`, user settings by GitHub user id, Instance settings (`stores/instance-settings`), the webhook delivery seen-set, `countStartedRuns` with `readSpendBreakdown`, the instance-wide sweeps and `deleteUserCredentials`. A new one is argued in its PR.
 
 ## Migrations
 

@@ -221,6 +221,14 @@ describe("JSON document columns", () => {
         definition: "CHECK ((spans IS JSON ARRAY))",
       },
       {
+        name: "instance_setting_entry_value_check",
+        definition: "CHECK ((value IS JSON))",
+      },
+      {
+        name: "instance_setting_value_check",
+        definition: "CHECK ((value IS JSON))",
+      },
+      {
         name: "revision_narrative_body_check",
         definition: "CHECK ((body IS JSON OBJECT))",
       },
