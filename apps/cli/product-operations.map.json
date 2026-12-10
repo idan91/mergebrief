@@ -95,6 +95,12 @@
       "owner": "maintainer"
     }
   },
+  "list-trigger-condition-pulls": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
   "list-video-assets": {
     "webOnly": {
       "reason": "Tells the browser which bare pasted-asset lines GitHub plays as a video, so the page renders a player; the CLI prints the markdown with the GitHub URL in it",
@@ -385,6 +391,12 @@
   },
   "submit-review": {
     "command": "mergebrief submit <number>"
+  },
+  "try-trigger-conditions": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
   },
   "turn-off-generate-every-push": {
     "webOnly": {

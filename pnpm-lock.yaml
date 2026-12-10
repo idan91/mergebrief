@@ -62,6 +62,9 @@ importers:
       brief-core:
         specifier: workspace:*
         version: link:../../packages/brief-core
+      condition-check:
+        specifier: workspace:*
+        version: link:../../packages/condition-check
       contract:
         specifier: workspace:*
         version: link:../../packages/contract

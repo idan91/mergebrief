@@ -28,6 +28,8 @@ export const ProductQueryIds = {
   READ_CONNECTIONS: "read-connections",
   LIST_PROVIDER_MODELS: "list-provider-models",
   READ_TRIGGER_CONDITIONS: "read-trigger-conditions",
+  LIST_TRIGGER_CONDITION_PULLS: "list-trigger-condition-pulls",
+  TRY_TRIGGER_CONDITIONS: "try-trigger-conditions",
   READ_BRIEF: "read-brief",
   READ_BRIEF_CONTEXT: "read-brief-context",
   READ_BRIEF_LAYOUT: "read-brief-layout",

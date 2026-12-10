@@ -118,6 +118,14 @@ const EXPECTED_POLICY = {
     "browserSessionOnly",
     "requiresOperator",
   ],
+  [ProductQueryIds.LIST_TRIGGER_CONDITION_PULLS]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
+  [ProductQueryIds.TRY_TRIGGER_CONDITIONS]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductQueryIds.LIST_VIDEO_ASSETS]: [],
   [ProductQueryIds.READ_BRIEF]: ["requiresStoredPullRequest"],
   [ProductQueryIds.READ_BRIEF_CONTEXT]: ["requiresStoredPullRequest"],
