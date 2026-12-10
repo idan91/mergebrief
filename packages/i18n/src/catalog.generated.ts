@@ -462,6 +462,66 @@ export type Catalog = typeof en & {
         notCandidate: "MergeBrief's GitHub App is no longer installed on {{login}}. Nothing was saved.";
       };
     };
+    connections: (typeof en)["instance"]["connections"] & {
+      detail: (typeof en)["instance"]["connections"]["detail"] & {
+        checking: "Checking the key with {{name}}.";
+        checkingNew: "Checking the new key with {{name}}. The key ending {{lastFour}} stays in use until it passes.";
+        refused: "{{name}} refused this key.";
+        newKeyRefused: "{{name}} refused the new key. The key ending {{lastFour}} is still in use.";
+        replaced: "Ends in {{lastFour}}, set {{date}}. The previous key is deleted after {{when}}.";
+        replacedNoFour: "Set {{date}}. The previous key is deleted after {{when}}.";
+        removed: "Removed. The key is deleted after {{when}}.";
+        deletionTime: "{{day}} at {{time}}";
+        readFrom: "Read from {{variable}} on the host";
+        keyLine: (typeof en)["instance"]["connections"]["detail"]["keyLine"] & {
+          withFour: (typeof en)["instance"]["connections"]["detail"]["keyLine"]["withFour"] & {
+            byYou: (typeof en)["instance"]["connections"]["detail"]["keyLine"]["withFour"]["byYou"] & {
+              checked: "Ends in {{lastFour}}, set {{date}} by you, checked {{checked}}";
+              unchecked: "Ends in {{lastFour}}, set {{date}} by you";
+            };
+            byOther: (typeof en)["instance"]["connections"]["detail"]["keyLine"]["withFour"]["byOther"] & {
+              checked: "Ends in {{lastFour}}, set {{date}}, checked {{checked}}";
+              unchecked: "Ends in {{lastFour}}, set {{date}}";
+            };
+          };
+          noFour: (typeof en)["instance"]["connections"]["detail"]["keyLine"]["noFour"] & {
+            byYou: (typeof en)["instance"]["connections"]["detail"]["keyLine"]["noFour"]["byYou"] & {
+              checked: "Set {{date}} by you, checked {{checked}}";
+              unchecked: "Set {{date}} by you";
+            };
+            byOther: (typeof en)["instance"]["connections"]["detail"]["keyLine"]["noFour"]["byOther"] & {
+              checked: "Set {{date}}, checked {{checked}}";
+              unchecked: "Set {{date}}";
+            };
+          };
+        };
+      };
+      refusedAgo: "{{name}} refused this key {{ago}}";
+      action: (typeof en)["instance"]["connections"]["action"] & {
+        connectNamed: "Connect {{name}}";
+        replaceNamed: "Replace the {{name}} key";
+      };
+      form: (typeof en)["instance"]["connections"]["form"] & {
+        adviceConnect: "Use a key made for this instance alone, with a spend limit set at {{name}}. It is checked before any run uses it.";
+        adviceReplace: "Use a key made for this instance alone, with a spend limit set at {{name}}. It is checked before it replaces the one in use.";
+        confirmRemove: "Remove the {{name}} key?";
+      };
+      summary: (typeof en)["instance"]["connections"]["summary"] & {
+        connect: "Connect {{name}}";
+        replace: "Replace the {{name}} key";
+        remove: "Remove the {{name}} key";
+      };
+      outcome: (typeof en)["instance"]["connections"]["outcome"] & {
+        saved: "Key saved. Checking it with {{name}}.";
+        removed: "The {{name}} key is removed.";
+        connected: "The {{name}} key is connected.";
+        refused: "{{name}} refused the key.";
+      };
+      problem: (typeof en)["instance"]["connections"]["problem"] & {
+        secretInvalid: "A key is {{min}} to {{max}} characters, with no spaces or line breaks.";
+        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Saving is locked for {{minutes}} minutes.";
+      };
+    };
   };
   spend: (typeof en)["spend"] & {
     startedOfCap_one: "This instance has started <0>{{started}} of its {{count}}</0> run today.";
