@@ -284,6 +284,112 @@ describe("instance settings store, lists", () => {
   });
 });
 
+describe("instance settings store, several changes as one save", () => {
+  it("applies every change at one revision", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    const added = await saveFresh(store, addUser(4100));
+
+    const saved = await store.saveChanges({
+      changes: [
+        setValue(DAILY_CAP, 30),
+        addUser(4200),
+        {
+          kind: SettingChangeKinds.REMOVE_ENTRY,
+          listKey: ALLOWED_USERS,
+          entryId: added.entryId ?? 0n,
+        },
+      ],
+      readRevision: added.revision,
+      savedBy: OPERATOR,
+    });
+
+    expect(saved).toEqual({ ok: true, value: { revision: 2n } });
+    const reading = await store.read();
+    expect(reading.revision).toBe(2n);
+    expect(reading.settings.get(DAILY_CAP)).toBe(30);
+    expect(
+      reading.entries.get(ALLOWED_USERS)?.map((entry) => entry.entryKey),
+    ).toEqual(["4200"]);
+  });
+
+  it("writes nothing when one change is refused", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    const added = await saveFresh(store, addUser(4100));
+
+    const saved = await store.saveChanges({
+      changes: [setValue(DAILY_CAP, 30), addUser(4100)],
+      readRevision: added.revision,
+      savedBy: OPERATOR,
+    });
+
+    expect(saved).toEqual({
+      ok: false,
+      error: SettingSaveFailures.ENTRY_EXISTS,
+    });
+    const reading = await store.read();
+    expect(reading.revision).toBe(1n);
+    expect(reading.settings.has(DAILY_CAP)).toBe(false);
+  });
+
+  it("refuses the whole save when a setting it touches moved since the read", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    await saveFresh(store, addUser(4100));
+
+    const stale = await store.saveChanges({
+      changes: [setValue(DAILY_CAP, 30), addUser(4200)],
+      readRevision: 0n,
+      savedBy: OPERATOR,
+    });
+
+    expect(stale).toEqual({ ok: false, error: SettingSaveFailures.STALE });
+    const reading = await store.read();
+    expect(reading.settings.has(DAILY_CAP)).toBe(false);
+    expect(reading.entries.get(ALLOWED_USERS)).toHaveLength(1);
+  });
+
+  it("checks every setting before writing, so its own change is no conflict", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    const first = await saveFresh(store, addUser(4100));
+
+    const saved = await store.saveChanges({
+      changes: [addUser(4200), addUser(4300)],
+      readRevision: first.revision,
+      savedBy: OPERATOR,
+    });
+
+    expect(saved).toEqual({ ok: true, value: { revision: 2n } });
+    expect((await store.read()).entries.get(ALLOWED_USERS)).toHaveLength(3);
+  });
+
+  it("answers the current revision and moves nothing for no change", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    const first = await saveFresh(store, setValue(DAILY_CAP, 30));
+
+    const saved = await store.saveChanges({
+      changes: [],
+      readRevision: first.revision,
+      savedBy: OPERATOR,
+    });
+
+    expect(saved).toEqual({ ok: true, value: { revision: 1n } });
+    expect(await store.readRevision()).toBe(1n);
+  });
+
+  it("refuses a value for a key that holds a list, writing nothing", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    const added = await saveFresh(store, addUser(4100));
+
+    await expect(
+      store.saveChanges({
+        changes: [setValue(DAILY_CAP, 30), setValue(ALLOWED_USERS, 1)],
+        readRevision: added.revision,
+        savedBy: OPERATOR,
+      }),
+    ).rejects.toThrow("holds a list");
+    expect((await store.read()).settings.has(DAILY_CAP)).toBe(false);
+  });
+});
+
 describe("instance settings store, first-boot copy", () => {
   it("copies a list onto an instance that never held its key", async () => {
     const store = createInstanceSettingsStore(shared.handle);

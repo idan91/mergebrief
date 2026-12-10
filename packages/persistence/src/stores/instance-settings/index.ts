@@ -3,6 +3,7 @@
 // `instance_revision` row, which every save locks first and moves forward
 // by one, so a reading's revision names exactly the saves it holds.
 import { and, eq } from "drizzle-orm";
+import type { Result } from "types/utils";
 import { type AppDatabase, type AppDrizzle, internal } from "../../db/handle";
 import { instanceRevision } from "../../schema/instance-revision";
 import { instanceSetting } from "../../schema/instance-setting";
@@ -21,7 +22,10 @@ import {
   type RemoveEntryChange,
   type SetValueChange,
   type SettingChange,
+  type SettingSaveFailure,
   type SettingSaveResult,
+  type SettingsSave,
+  type SettingsSaveResult,
   type StoredSettingEntry,
   type ValueSeed,
 } from "./types";
@@ -193,15 +197,14 @@ async function moveRevision(step: SaveStep): Promise<void> {
   await step.tx.update(instanceRevision).set({ revision: step.revision });
 }
 
-/** Writes the change at the step's revision; a refused entry change writes nothing. */
-async function applyChange(
+/** Writes the change at the step's revision, without moving it; a refused entry change writes nothing. */
+async function writeChange(
   step: SaveStep,
   change: SettingChange,
-): Promise<SettingSaveResult> {
+): Promise<Result<bigint | undefined, SettingSaveFailure>> {
   if (change.kind === SettingChangeKinds.SET_VALUE) {
     await setValue(step, change);
-    await moveRevision(step);
-    return { ok: true, value: { revision: step.revision } };
+    return { ok: true, value: undefined };
   }
 
   const isAdd = change.kind === SettingChangeKinds.ADD_ENTRY;
@@ -214,8 +217,79 @@ async function applyChange(
       : SettingSaveFailures.ENTRY_NOT_FOUND;
     return { ok: false, error };
   }
+  return { ok: true, value: entryId };
+}
+
+/** Writes the change at the step's revision and moves to it; a refused entry change writes nothing. */
+async function applyChange(
+  step: SaveStep,
+  change: SettingChange,
+): Promise<SettingSaveResult> {
+  const written = await writeChange(step, change);
+  if (!written.ok) {
+    return written;
+  }
   await moveRevision(step);
+  const entryId = written.value;
+  if (entryId === undefined) {
+    return { ok: true, value: { revision: step.revision } };
+  }
   return { ok: true, value: { revision: step.revision, entryId } };
+}
+
+/**
+ * Whether the save may write its change: throws when the key holds the
+ * other kind, refuses when the setting changed after `readRevision`.
+ */
+async function checkChange(
+  tx: AppDrizzle,
+  change: SettingChange,
+  readRevision: bigint,
+): Promise<boolean> {
+  const row = await findSettingRow(tx, resolveSettingKey(change));
+  if (row === undefined) {
+    return true;
+  }
+  assertKindHolds(change, row);
+  return row.changedAtRevision <= readRevision;
+}
+
+/** Thrown inside a several-change save's transaction to roll back what it wrote. */
+class RefusedChange extends Error {
+  constructor(readonly failure: SettingSaveFailure) {
+    super(`instance settings save refused: ${failure}`);
+  }
+}
+
+/**
+ * Every change of one save, checked before any is written so a change the
+ * save itself made is no conflict, then written at one revision. A refused
+ * entry change rolls back the whole save.
+ */
+async function applyChanges(
+  tx: AppDrizzle,
+  { changes, readRevision, savedBy }: SettingsSave,
+): Promise<SettingsSaveResult> {
+  const current = await lockRevision(tx);
+  for (const change of changes) {
+    // One check after another, inside the transaction's lock.
+    if (!(await checkChange(tx, change, readRevision))) {
+      return { ok: false, error: SettingSaveFailures.STALE };
+    }
+  }
+  if (changes.length === 0) {
+    return { ok: true, value: { revision: current } };
+  }
+  const step: SaveStep = { tx, revision: current + 1n, savedBy };
+  for (const change of changes) {
+    // In order: a later change reads the rows an earlier one wrote.
+    const written = await writeChange(step, change);
+    if (!written.ok) {
+      throw new RefusedChange(written.error);
+    }
+  }
+  await moveRevision(step);
+  return { ok: true, value: { revision: step.revision } };
 }
 
 /** Writes one list and its entries; answers whether its key was free. */
@@ -348,16 +422,23 @@ export function createInstanceSettingsStore(
     async save({ change, readRevision, savedBy }) {
       return db.transaction(async (tx) => {
         const current = await lockRevision(tx);
-        const row = await findSettingRow(tx, resolveSettingKey(change));
-        if (row !== undefined) {
-          assertKindHolds(change, row);
-          if (row.changedAtRevision > readRevision) {
-            return { ok: false, error: SettingSaveFailures.STALE };
-          }
+        if (!(await checkChange(tx, change, readRevision))) {
+          return { ok: false, error: SettingSaveFailures.STALE };
         }
         const step: SaveStep = { tx, revision: current + 1n, savedBy };
         return applyChange(step, change);
       });
+    },
+
+    async saveChanges(save) {
+      try {
+        return await db.transaction((tx) => applyChanges(tx, save));
+      } catch (error) {
+        if (error instanceof RefusedChange) {
+          return { ok: false, error: error.failure };
+        }
+        throw error;
+      }
     },
 
     async seedLists(seeds) {

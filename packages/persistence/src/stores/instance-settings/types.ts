@@ -63,6 +63,14 @@ export interface SettingSave {
   readonly savedBy?: ReviewerId;
 }
 
+/** Several changes saved as one: all of them at one revision, or none. */
+export interface SettingsSave {
+  readonly changes: readonly SettingChange[];
+  /** The revision of the reading the changes were made against. */
+  readonly readRevision: bigint;
+  readonly savedBy?: ReviewerId;
+}
+
 export const SettingSaveFailures = {
   /** The same setting, or the same list, changed after `readRevision`. */
   STALE: "stale",
@@ -79,6 +87,13 @@ export interface SavedSetting {
 }
 
 export type SettingSaveResult = Result<SavedSetting, SettingSaveFailure>;
+
+export interface SavedSettings {
+  /** The revision the save moved the instance to; the current one for a save of no change. */
+  readonly revision: bigint;
+}
+
+export type SettingsSaveResult = Result<SavedSettings, SettingSaveFailure>;
 
 interface SeedEntry {
   readonly entryKey: string;
@@ -132,6 +147,13 @@ export interface InstanceSettingsStore {
    * after `readRevision`; a change to another setting is not a conflict.
    */
   save(save: SettingSave): Promise<SettingSaveResult>;
+  /**
+   * Apply every change at one new revision, in one transaction, or none.
+   * Each setting a change touches is checked stale against `readRevision`
+   * before anything is written; a refused entry change rolls the rest back.
+   * No change moves nothing and answers the current revision.
+   */
+  saveChanges(save: SettingsSave): Promise<SettingsSaveResult>;
   /**
    * Write each list whose key has no row yet, all at one new revision, with
    * nobody as the saver. A key that has a row is left as it is, an emptied
