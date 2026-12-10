@@ -33,7 +33,7 @@ function parseInstance(raw: unknown): TriggerConditionsBlock {
 }
 
 describe("the stored form of the instance's trigger conditions", () => {
-  it("writes a parsed block back in the file's shape, which parses to the same block", () => {
+  it("writes a block in the file's shape, parsing back to the same block", () => {
     const parsed = parseInstance(EVERY_INSTANCE_KIND);
 
     const stored = formatTriggerConditions(parsed);
@@ -46,9 +46,9 @@ describe("the stored form of the instance's trigger conditions", () => {
   });
 
   it("writes ci: required and never in the words the file uses", () => {
-    expect(formatTriggerConditions(parseInstance({ ci: "required" }))).toEqual(
-      { ci: "required" },
-    );
+    expect(formatTriggerConditions(parseInstance({ ci: "required" }))).toEqual({
+      ci: "required",
+    });
     expect(formatTriggerConditions(parseInstance({ never: "on" }))).toEqual({
       never: "on",
     });
@@ -58,7 +58,7 @@ describe("the stored form of the instance's trigger conditions", () => {
     expect(formatTriggerConditions(parseInstance("off"))).toBe("off");
   });
 
-  it("seeds the file's block once in its stored form, and null when the file sets none", () => {
+  it("seeds the file's block in its stored form, null when it sets none", () => {
     const block = parseInstance({ readyForReview: "on" });
 
     expect(listTriggerConditionSeeds(block)).toEqual([
@@ -87,7 +87,7 @@ describe("the stored form of the instance's trigger conditions", () => {
     });
   });
 
-  it("reads a stored block the check refuses as no conditions and names its key", () => {
+  it("reads a refused stored block as no conditions, naming its key", () => {
     const settings = new Map<string, unknown>([[KEY, { paths: ["src/**"] }]]);
 
     expect(readStoredTriggerConditions(settings)).toEqual({

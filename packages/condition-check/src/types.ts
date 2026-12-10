@@ -1,6 +1,7 @@
 import type {
   CheckRun,
   CommitStatus,
+  GitHubCall,
   RequiredStatusCheck,
   SubmittedReview,
 } from "github";
@@ -99,4 +100,22 @@ export interface CheckReading {
 export interface ReviewBotAccount {
   readonly appId?: bigint;
   readonly userId: bigint;
+}
+
+/** The reads a check makes of one pull request's head, bound to its repository and number. */
+export interface ConditionReads {
+  /** Needs Checks: read; an installation without it answers forbidden. */
+  listCheckRuns(ref: string): GitHubCall<CheckRun[]>;
+  /** Needs Commit statuses: read; an installation without it answers forbidden. */
+  listCommitStatuses(ref: string): GitHubCall<CommitStatus[]>;
+  listSubmittedReviews(): GitHubCall<SubmittedReview[]>;
+  listRequiredStatusChecks(branch: string): GitHubCall<RequiredStatusCheck[]>;
+}
+
+/** What the head reads need to know of the pull request before any is made. */
+export interface HeadReportsRequest {
+  readonly headSha: string;
+  readonly baseRef?: string | undefined;
+  readonly pendingReviewRequests: number;
+  readonly stamps: ConditionStamps;
 }

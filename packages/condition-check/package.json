@@ -1,0 +1,31 @@
+{
+  "name": "condition-check",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The check a push meets before it triggers a Brief: the facts GitHub reports on a pull request, judged against the effective trigger conditions. The worker runs it on every gated push and the api runs it behind Try a pull request.",
+  "license": "FSL-1.1-ALv2",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "brief-core": "workspace:*",
+    "generators": "workspace:*",
+    "github": "workspace:*",
+    "logging": "workspace:*",
+    "persistence": "workspace:*",
+    "types": "workspace:*",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@vitest/coverage-v8": "^4.1.12",
+    "i18n": "workspace:*",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.12"
+  }
+}

@@ -15,7 +15,7 @@ import {
   buildEntryCommentGeneratingBody,
   buildEntryCommentHeldBody,
 } from "../../src/task/entry-comment";
-import { digestPathGlobs } from "../../src/task/generate/logic/condition-check/evaluate";
+import { digestPathGlobs } from "condition-check";
 import { FakeFailures, type FakeGitHub, type FakeReview } from "github/testing";
 import { createI18n } from "i18n";
 import type { TFunction } from "i18next";

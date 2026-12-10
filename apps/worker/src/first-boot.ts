@@ -4,20 +4,26 @@ import {
   listGeneratorSeeds,
   listUnreadableGeneratorKeys,
 } from "generators/generator-settings";
+import {
+  listTriggerConditionSeeds,
+  listUnreadableTriggerConditionKeys,
+} from "generators/trigger-conditions";
 import type { Logger } from "logging";
 import { seedSettingValues, type AppDatabase } from "persistence";
 import type { WorkerConfig } from "./config";
 
-/** The file's values the copy reads. */
-export type FirstBootFile = Pick<
+/** The file's values the copy reads; no `triggerConditions` is a file that sets none. */
+export interface FirstBootFile extends Pick<
   WorkerConfig,
   "fileSettingValues" | "generator"
->;
+> {
+  readonly triggerConditions?: WorkerConfig["triggerConditions"];
+}
 
 /**
- * Copies each moved value with no row yet: the daily cap, the draft wait and
- * the generator's keys, in one write. A key that has a row is left as it is,
- * so the file is read for a key exactly once.
+ * Copies each moved value with no row yet: the daily cap, the draft wait,
+ * the generator's keys and the trigger conditions, in one write. A key that
+ * has a row is left as it is, so the file is read for a key exactly once.
  */
 export async function seedInstanceSettings(
   handle: AppDatabase,
@@ -25,7 +31,13 @@ export async function seedInstanceSettings(
   log: Logger,
 ): Promise<void> {
   await seedSettingValues(handle, file.fileSettingValues, log, {
-    seeds: listGeneratorSeeds(file.generator),
-    listUnreadableKeys: listUnreadableGeneratorKeys,
+    seeds: [
+      ...listGeneratorSeeds(file.generator),
+      ...listTriggerConditionSeeds(file.triggerConditions),
+    ],
+    listUnreadableKeys: (settings) => [
+      ...listUnreadableGeneratorKeys(settings),
+      ...listUnreadableTriggerConditionKeys(settings),
+    ],
   });
 }

@@ -31,6 +31,7 @@ that are never deployed and never imported by app or package source.
 | `packages/persistence`  | Drizzle schema and migrations, the row-scoped stores, the queue enqueue, the PGlite test harness.                                     |
 | `packages/github`       | App and OAuth auth, the GitHub client bindings, webhook signature check and event parsing.                                           |
 | `packages/repo-config`  | The `.mergebrief/` repo-local config: schemas, validation, where a value came from.                                                  |
+| `packages/condition-check` | The check a push meets before it triggers a Brief, shared by the worker's pre-claim check and the api's Try a pull request. |
 | `apps/api`              | Routes, the policy gate, sessions and tokens, the webhook ingest.                                                                    |
 | `apps/worker`           | The generate task and its takeover, the Entry comment lifecycle, the sweeps.                                                         |
 | `apps/web`              | The Brief page, Home and Inbox, the SSR server with the API proxy.                                                                   |

@@ -42,6 +42,7 @@ import { loadConfig } from "./config";
 import { createConnectionSource } from "./connections";
 import { prepareConnections } from "./connections/boot";
 import { seedInstanceSettings } from "./first-boot";
+import { createSettingsTriggerConditions } from "./trigger-conditions";
 import {
   ConnectionKeyRefusedError,
   ConnectionUnavailableError,
@@ -317,7 +318,7 @@ async function main(): Promise<void> {
     trackerRoot,
     jiraTransport,
     siblingRepos: config.value.siblingRepos,
-    triggerConditions: config.value.triggerConditions,
+    triggerConditions: createSettingsTriggerConditions(settingsReader, logger),
     log: logger,
   };
 

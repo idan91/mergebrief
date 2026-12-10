@@ -14,7 +14,6 @@ import type { ArtifactIssue, StoredBrief } from "brief-core/artifact";
 import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { PrSpan, PrSpanResult } from "brief-core/pr-span";
 import type { Anchor, Generator } from "generators";
-import type { TriggerConditionsBlock } from "generators/trigger-conditions";
 import type { TFunction } from "i18next";
 import type { Logger } from "logging";
 import type {
@@ -43,6 +42,7 @@ import { GenerationStatuses } from "types/generations";
 import type { Effort, FullRegeneration } from "types/generator-config";
 import type { Result, ValueOf } from "types/utils";
 import type { RunSettings, RunSettingsSource } from "../../run-settings/types";
+import type { TriggerConditionsSource } from "../../trigger-conditions";
 import type { EntryCommentLink } from "../entry-comment/types";
 import type { AcquiredRepoConfig } from "../repo-config";
 import type { GitHubPort, PullRequestSource } from "../github-port";
@@ -85,8 +85,8 @@ export interface GenerateTaskDeps {
   readonly siblingRepos?: boolean;
   /** Pauses before each in-run retry of a transient `settings.yaml` read; absent means `SETTINGS_READ_RETRY_DELAYS_MS`. */
   readonly settingsReadRetryDelaysMs?: readonly number[];
-  /** The instance's trigger conditions; absent means none, so only a repo's own hold a push. */
-  readonly triggerConditions?: TriggerConditionsBlock | undefined;
+  /** The instance's trigger conditions, read from the Instance settings before each check; absent means none. */
+  readonly triggerConditions?: TriggerConditionsSource;
   readonly log?: Logger;
 }
 
