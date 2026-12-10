@@ -1,5 +1,5 @@
-// Sets the daily cap or the draft wait as an Operator's save would, so a test
-// states the value it runs under and every reader meets it in the database.
+// Sets an Instance setting as an Operator's save would, so a test states the
+// value it runs under and every reader meets it in the database.
 import { InstanceConfigKeys } from "types/instance-config";
 import type { DailyCap } from "types/instance-settings";
 import type { AppDatabase } from "../db/handle";
@@ -9,7 +9,8 @@ import {
   type SettingValue,
 } from "../stores/instance-settings/types";
 
-async function saveTestValue(
+/** Saves `value` under `key` over whatever the instance holds, parseable or not. */
+export async function setTestSettingValue(
   handle: AppDatabase,
   key: string,
   value: SettingValue,
@@ -30,7 +31,7 @@ export async function setTestDailyCap(
   handle: AppDatabase,
   cap: DailyCap,
 ): Promise<void> {
-  await saveTestValue(handle, InstanceConfigKeys.DAILY_CAP, cap);
+  await setTestSettingValue(handle, InstanceConfigKeys.DAILY_CAP, cap);
 }
 
 /** Saves the draft wait in seconds over whatever the instance holds; null is off. */
@@ -38,5 +39,5 @@ export async function setTestDraftDebounce(
   handle: AppDatabase,
   seconds: number | null,
 ): Promise<void> {
-  await saveTestValue(handle, InstanceConfigKeys.DRAFT_DEBOUNCE, seconds);
+  await setTestSettingValue(handle, InstanceConfigKeys.DRAFT_DEBOUNCE, seconds);
 }

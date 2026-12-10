@@ -169,6 +169,7 @@ export {
   readSettingValues,
   seedSettingValues,
   type FileSettingValues,
+  type OwnedSettingValues,
   type SettingValues,
   type SettingValuesReading,
 } from "./stores/instance-settings/setting-values";
