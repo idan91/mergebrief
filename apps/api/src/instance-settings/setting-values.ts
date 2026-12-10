@@ -8,9 +8,14 @@ import {
   type SettingValues,
 } from "persistence";
 
+/** Both values, with the revision of the reading they came from. */
+export interface SettingValuesReading extends SettingValues {
+  readonly revision: bigint;
+}
+
 export interface SettingValuesSource {
   /** Both values in effect now. */
-  read(): Promise<SettingValues>;
+  read(): Promise<SettingValuesReading>;
 }
 
 /**
@@ -22,7 +27,7 @@ export function createSettingsSettingValues(
   reader: InstanceSettingsReader,
   log: Logger,
 ): SettingValuesSource {
-  const parsed = new WeakMap<InstanceSettingsReading, SettingValues>();
+  const parsed = new WeakMap<InstanceSettingsReading, SettingValuesReading>();
 
   return {
     async read() {
@@ -38,8 +43,9 @@ export function createSettingsSettingValues(
           { key },
         );
       }
-      parsed.set(reading, values);
-      return values;
+      const answer = { ...values, revision: reading.revision };
+      parsed.set(reading, answer);
+      return answer;
     },
   };
 }

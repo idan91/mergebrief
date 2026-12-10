@@ -7,6 +7,7 @@ import {
   encodeSettingsPassphrase,
   type DailyCapSavedResponse,
   type DraftDebounceSavedResponse,
+  type InstanceConfigView,
 } from "contract";
 import { makeFakeGitHub } from "github/testing";
 import {
@@ -301,6 +302,31 @@ describe("the daily cap and the draft wait", () => {
         expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
       },
     );
+
+    it("saves on the revision the config read answers, then on the save's own", async () => {
+      const app = buildApp();
+      const cookie = await signInOperator();
+      await setTestDailyCap(harness.handle, 50);
+      const read = await app.request("/api/instance-config", {
+        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+      });
+      const view = (await read.json()) as InstanceConfigView;
+
+      const first = await save(app, DAILY_CAP_PATH, {
+        cookie,
+        body: { value: 40, readRevision: view.revision },
+      });
+      const saved = (await first.json()) as DailyCapSavedResponse;
+      const second = await save(app, DAILY_CAP_PATH, {
+        cookie,
+        body: { value: 30, readRevision: saved.revision },
+      });
+
+      expect(view.revision).not.toBe("0");
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(200);
+      expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBe(30);
+    });
 
     it("answers 409 when the cap changed after the Operator read it", async () => {
       const app = buildApp();

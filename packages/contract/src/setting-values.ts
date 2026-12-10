@@ -1,6 +1,11 @@
 // The two single-value Instance settings an Operator saves. A revision is a
 // decimal string, as on the `allowed` lists.
-import type { DailyCap } from "types/instance-settings";
+import {
+  DailyCaps,
+  SaveEffects,
+  type DailyCap,
+  type SaveEffect,
+} from "types/instance-settings";
 
 /** `set-daily-cap`: a positive whole number, or `unlimited`. */
 export interface SetDailyCapBody {
@@ -22,4 +27,27 @@ export interface DailyCapSavedResponse {
 export interface DraftDebounceSavedResponse {
   readonly revision: string;
   readonly value: number | null;
+}
+
+/**
+ * What a save of the daily cap does to the Instance's guard. Raising the cap
+ * or lifting it is loosening; lowering it, or putting a cap on an unlimited
+ * instance, is tightening. A cap saved unchanged is neither. The server
+ * judges it against the value in effect; the page judges it against the value
+ * it read, to know whether to ask for the host passphrase first.
+ */
+export function decideDailyCapEffect(
+  current: DailyCap,
+  next: DailyCap,
+): SaveEffect {
+  if (current === next) {
+    return SaveEffects.NEITHER;
+  }
+  if (next === DailyCaps.UNLIMITED) {
+    return SaveEffects.LOOSENING;
+  }
+  if (current === DailyCaps.UNLIMITED) {
+    return SaveEffects.TIGHTENING;
+  }
+  return next > current ? SaveEffects.LOOSENING : SaveEffects.TIGHTENING;
 }
