@@ -10,6 +10,11 @@ export const CONNECTION_CHECK_ERROR_MAX_LENGTH = 500;
  */
 export const RETIRED_CONNECTION_RETENTION_MS = 24 * 60 * 60 * 1000;
 
+/** The least time between two checks an Operator asks for of one type's key in use. */
+export const CONNECTION_RECHECK_MIN_INTERVAL_MS = 60 * 1000;
+
+export const MS_PER_SECOND = 1000;
+
 /**
  * The Instance settings list of the Connection types whose env variable the
  * first boot has read: an entry's key is the type. A type is read once, so a

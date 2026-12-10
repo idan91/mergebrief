@@ -20,6 +20,7 @@ export { instanceRevision } from "./instance-revision";
 export { instanceSetting } from "./instance-setting";
 export { instanceSettingEntry } from "./instance-setting-entry";
 export { instanceVersion } from "./instance-version";
+export { providerModel } from "./provider-model";
 export { pullRequest } from "./pull-request";
 export { revisionNarrative } from "./revision-narrative";
 export { reviewDraftComment } from "./review-draft-comment";

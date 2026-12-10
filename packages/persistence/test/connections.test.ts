@@ -12,13 +12,15 @@ import {
 import { createConnectionStore } from "../src/stores/connections";
 import {
   CONNECTION_CHECK_ERROR_MAX_LENGTH,
+  CONNECTION_RECHECK_MIN_INTERVAL_MS,
   RETIRED_CONNECTION_RETENTION_MS,
 } from "../src/stores/connections/consts";
 import { openConnectionSecret } from "../src/stores/connections/seal";
-import type {
-  ConnectionSummary,
-  PendingConnectionInput,
-  SealedConnection,
+import {
+  RecheckOutcomes,
+  type ConnectionSummary,
+  type PendingConnectionInput,
+  type SealedConnection,
 } from "../src/stores/connections/types";
 import { ConnectionWriteError } from "../src/stores/connections/utils";
 import { CONNECTION_CHECK_MAX_ATTEMPTS } from "../src/stores/queue";
@@ -915,6 +917,85 @@ describe("rejecting a checked Connection", () => {
     expect((await findRow(pending.id))?.lastCheckError).toHaveLength(
       CONNECTION_CHECK_ERROR_MAX_LENGTH,
     );
+  });
+});
+
+describe("asking for a key in use to be checked again", () => {
+  const NOW = new Date("2026-12-10T12:00:00.000Z");
+  const RECHECK_KEY = "check-connection:recheck:anthropic";
+
+  function agoMs(ms: number): Date {
+    return new Date(NOW.getTime() - ms);
+  }
+
+  it("queues the live row's check under the type's own key", async () => {
+    const live = await seed({ state: ConnectionStates.FAILING });
+
+    const request = await createConnectionStore(shared.handle).requestRecheck(
+      ConnectionTypes.ANTHROPIC,
+      NOW,
+    );
+
+    expect(request).toEqual({ outcome: RecheckOutcomes.QUEUED });
+    expect(await readCheckJobs()).toMatchObject([
+      {
+        task_identifier: "check-connection",
+        payload: { connection_id: live.id },
+        key: RECHECK_KEY,
+        max_attempts: CONNECTION_CHECK_MAX_ATTEMPTS,
+      },
+    ]);
+  });
+
+  it("keeps one waiting job however often it is asked", async () => {
+    await seed();
+    const store = createConnectionStore(shared.handle);
+
+    await store.requestRecheck(ConnectionTypes.ANTHROPIC, NOW);
+    await store.requestRecheck(ConnectionTypes.ANTHROPIC, NOW);
+
+    expect(await readCheckJobs()).toHaveLength(1);
+  });
+
+  it("queues nothing for a type with no key in use", async () => {
+    await seed({ state: ConnectionStates.RETIRED });
+    await savePending();
+    const queuedBySave = await readCheckJobs();
+
+    const request = await createConnectionStore(shared.handle).requestRecheck(
+      ConnectionTypes.ANTHROPIC,
+      NOW,
+    );
+
+    expect(request).toEqual({ outcome: RecheckOutcomes.NO_CONNECTION });
+    expect(await readCheckJobs()).toEqual(queuedBySave);
+  });
+
+  it("queues nothing for a key checked under a minute ago and says how long to wait", async () => {
+    const checkedAgoMs = 20_000;
+    await seed({ lastCheckAt: agoMs(checkedAgoMs) });
+
+    const request = await createConnectionStore(shared.handle).requestRecheck(
+      ConnectionTypes.ANTHROPIC,
+      NOW,
+    );
+
+    expect(request).toEqual({
+      outcome: RecheckOutcomes.TOO_SOON,
+      retryAfterSeconds: 40,
+    });
+    expect(await readCheckJobs()).toEqual([]);
+  });
+
+  it("takes a request once the minute is up", async () => {
+    await seed({ lastCheckAt: agoMs(CONNECTION_RECHECK_MIN_INTERVAL_MS) });
+
+    const request = await createConnectionStore(shared.handle).requestRecheck(
+      ConnectionTypes.ANTHROPIC,
+      NOW,
+    );
+
+    expect(request.outcome).toBe(RecheckOutcomes.QUEUED);
   });
 });
 
