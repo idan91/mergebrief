@@ -26,6 +26,7 @@ import { buildViewerQueryOptions } from "../features/account/queries";
 import { ViewerStates } from "../features/account/types";
 import { appI18n } from "../i18n/I18nProvider";
 import { SignInPage } from "@web/components/SignInPage";
+import { useUnsavedComposerBlocker } from "@web/hooks/useUnsavedComposerGuard";
 import { buildPageTitle } from "@web/utils/pageTitle";
 import styles from "./settings.module.scss";
 
@@ -93,6 +94,7 @@ function SettingsPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const returnTo = useRouterState({ select: (state) => state.location.href });
+  useUnsavedComposerBlocker("shell.unsavedSettingLeavePrompt");
 
   if (viewer.kind !== ViewerStates.SIGNED_IN) {
     // Only a viewer the API confirmed reaches the tabs; a read that did not
