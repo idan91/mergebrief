@@ -225,6 +225,11 @@ export const APP_CASES: readonly ContractCase<ContractAppReader>[] = [
     expected: InstallationPresences.PRESENT,
     notFound: InstallationPresences.GONE,
   }),
+  defineCase({
+    operation: "listAppInstallationAccounts",
+    call: (client: ContractAppReader) => client.listAppInstallationAccounts(),
+    expected: [{ id: 9001n, login: "acme" }],
+  }),
 ];
 
 export const REVIEWER_ACCOUNT_CASES: readonly ContractCase<ReviewerGitHub>[] = [
@@ -232,7 +237,11 @@ export const REVIEWER_ACCOUNT_CASES: readonly ContractCase<ReviewerGitHub>[] = [
     operation: "listUserInstallations",
     call: (client: ReviewerGitHub) => client.listUserInstallations(),
     expected: [
-      { installationId: requireInstallationId(99n), accountLogin: "acme" },
+      {
+        installationId: requireInstallationId(99n),
+        accountLogin: "acme",
+        accountId: 9001n,
+      },
     ],
   }),
   defineCase({
@@ -249,6 +258,17 @@ export const REVIEWER_ACCOUNT_CASES: readonly ContractCase<ReviewerGitHub>[] = [
         },
       ],
     ]),
+  }),
+  defineCase({
+    operation: "fetchPersonByLogin",
+    call: (client: ReviewerGitHub) => client.fetchPersonByLogin("cara"),
+    expected: {
+      id: 501n,
+      login: "cara",
+      name: "Cara Example",
+      avatarUrl: "https://avatars.example/cara.png",
+    },
+    notFound: undefined,
   }),
 ];
 

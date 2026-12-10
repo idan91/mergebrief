@@ -1,5 +1,6 @@
 import type { Octokit } from "octokit";
 import { createUserOctokit, fetchUserInstallations } from "../auth/oauth";
+import { fetchPersonByLogin } from "../operations/person";
 import type { RepositoryRef } from "../operations/pull-request/types";
 import { listInstallationRepositoriesForUser } from "../operations/repo";
 import { buildAccountReader } from "./account-reader";
@@ -75,6 +76,12 @@ export function bindReviewerGitHub(
         (octokit) =>
           listInstallationRepositoriesForUser(octokit, installationId),
         "list installation repositories",
+      );
+    },
+    fetchPersonByLogin(login) {
+      return own(
+        (octokit) => fetchPersonByLogin(octokit, login),
+        "fetch person by login",
       );
     },
   };

@@ -429,3 +429,52 @@ describe("makeFakeGitHub installation presence", () => {
     });
   });
 });
+
+describe("makeFakeGitHub allowed-list lookups", () => {
+  it("finds an arranged person by login in any casing", async () => {
+    const github = makeFakeGitHub();
+    const cara = {
+      id: 501n,
+      login: "Cara",
+      avatarUrl: "https://avatars.example/u/501",
+    };
+    github.addPerson(cara);
+    const reviewer = github.bindReviewerGitHub(
+      stubCredential("ghu_viewer", undefined),
+      { log: makeLogger() },
+    );
+
+    expect(await reviewer.fetchPersonByLogin("cARA")).toEqual({
+      ok: true,
+      value: cara,
+    });
+    expect(await reviewer.fetchPersonByLogin("nobody")).toEqual({
+      ok: true,
+      value: undefined,
+    });
+  });
+
+  it("lists the account of each installation that names an account id", async () => {
+    const github = makeFakeGitHub();
+    github.addInstallation(
+      {
+        installationId: requireInstallationId(99n),
+        accountLogin: "acme",
+        accountId: 9001n,
+      },
+      new Map(),
+    );
+    github.addInstallation(
+      { installationId: requireInstallationId(100n), accountLogin: "big-co" },
+      new Map(),
+    );
+
+    expect(await github.listAppInstallationAccounts()).toEqual({
+      ok: true,
+      value: [{ id: 9001n, login: "acme" }],
+    });
+    expect(github.listCalls("listAppInstallationAccounts")).toEqual([
+      expect.objectContaining({ credential: { kind: CredentialKinds.APP } }),
+    ]);
+  });
+});

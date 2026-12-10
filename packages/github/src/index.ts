@@ -170,6 +170,10 @@ export type {
   HookDeliveryPage,
 } from "./operations/hook-deliveries";
 export { readInstallationPresence } from "./operations/installation";
+// The accounts the App is installed on, on the App's own JWT.
+export { listAppInstallationAccounts } from "./operations/app-installations";
+export type { AppInstallationAccount } from "./operations/app-installations";
+export type { PersonProfile } from "./operations/person";
 export { InstallationPresences } from "./operations/installation/types";
 export type { InstallationPresence } from "./operations/installation/types";
 export { getRepoFile, RepoFileKinds } from "./operations/repo-file";

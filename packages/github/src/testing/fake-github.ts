@@ -2,6 +2,7 @@ import { buildAccountReader, buildReviewerAccount } from "./account-reader";
 import { buildInstallationRepoClient } from "./installation-repo";
 import { buildRepoReader } from "./repo-reader";
 import { buildReviewerRepoClient } from "./reviewer-repo";
+import type { AppInstallationAccount } from "../operations/app-installations";
 import { InstallationPresences } from "../operations/installation/types";
 import {
   createExchange,
@@ -11,7 +12,20 @@ import {
 } from "./runners";
 import { CredentialKinds, type FakeGitHub } from "./types";
 import { answerNotFound, answerOk } from "./utils";
-import { createFakeWorld } from "./world";
+import { createFakeWorld, type FakeWorld } from "./world";
+
+function listInstalledAccounts(world: FakeWorld): AppInstallationAccount[] {
+  const accounts: AppInstallationAccount[] = [];
+  for (const installation of world.listInstallations()) {
+    if (installation.accountId !== undefined) {
+      accounts.push({
+        id: installation.accountId,
+        login: installation.accountLogin,
+      });
+    }
+  }
+  return accounts;
+}
 
 /**
  * An empty in-memory GitHub: a test arranges what exists, binds the
@@ -83,6 +97,16 @@ export function makeFakeGitHub(): FakeGitHub {
             }
             return answerOk(InstallationPresences.PRESENT);
           },
+        },
+      );
+    },
+    async listAppInstallationAccounts() {
+      return send(
+        { kind: CredentialKinds.APP },
+        {
+          operation: "listAppInstallationAccounts",
+          input: undefined,
+          answer: () => answerOk(listInstalledAccounts(world)),
         },
       );
     },
