@@ -33,6 +33,7 @@ export interface SpendReading {
 
 /** The groups an Operator edits on the page instead of reading as rows. */
 export const InstanceEditors = {
+  ALLOWED_ACCOUNTS: "allowed-accounts",
   ALLOWED_PEOPLE: "allowed-people",
 } as const;
 export type InstanceEditor = ValueOf<typeof InstanceEditors>;

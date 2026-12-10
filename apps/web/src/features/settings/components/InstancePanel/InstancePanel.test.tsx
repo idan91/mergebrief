@@ -82,6 +82,20 @@ const ALLOWED = {
   accounts: [],
 };
 
+/** The config with no moved key's line left in the file. */
+const CONFIG_WITHOUT_LEFTOVERS = {
+  keys: CONFIG.keys.map(({ key, livesIn, value }) => ({ key, livesIn, value })),
+};
+
+/** The config with both `allowed` lines left in the file. */
+const CONFIG_WITH_TWO_LEFTOVERS = {
+  keys: CONFIG.keys.map((entry) =>
+    entry.key === "allowed-accounts"
+      ? { ...entry, leftover: "allowed.accounts" }
+      : entry,
+  ),
+};
+
 function respond(body: object, status = 200): Promise<Response> {
   return Promise.resolve(Response.json(body, { status }));
 }
@@ -196,8 +210,9 @@ describe("InstancePanel", () => {
     expect(people.textContent).toContain(
       "Remove allowed.users from the config file. That line is no longer read.",
     );
-    const accounts = await findRow("Organizations and accounts");
-    expect(accounts.textContent).toContain("Database");
+    const accounts = await screen.findByRole("region", {
+      name: "Organizations and accounts",
+    });
     expect(accounts.textContent).not.toContain("no longer read");
   });
 
@@ -317,5 +332,91 @@ describe("InstancePanel", () => {
       expect(screen.getAllByRole("tab")).toHaveLength(5);
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("the leftover settings band", () => {
+  it("stays away while no moved key's line is left in the file", async () => {
+    answer(() => respond(CONFIG_WITHOUT_LEFTOVERS));
+    mountPanel({ section: InstanceSectionIds.DATA });
+
+    await findRow("Audit history (days)");
+    expect(
+      screen.queryByRole("region", { name: "Leftover settings" }),
+    ).toBeNull();
+  });
+
+  it("counts one leftover line and says where to remove it", async () => {
+    answer(() => respond(CONFIG));
+    mountPanel({ section: InstanceSectionIds.DATA });
+
+    const band = await screen.findByRole("region", {
+      name: "Leftover settings",
+    });
+    expect(band.textContent).toContain(
+      "1 line in the config file is no longer read",
+    );
+    expect(band.textContent).toContain(
+      "MergeBrief copied them into its database, and this page is where they change now. Remove them from mergebrief.config.yaml before the next minor release, which will not start while they are there.",
+    );
+    expect(within(band).getByText("mergebrief.config.yaml").tagName).toBe(
+      "CODE",
+    );
+  });
+
+  it("counts several leftover lines in the plural", async () => {
+    answer(() => respond(CONFIG_WITH_TWO_LEFTOVERS));
+    mountPanel();
+
+    const band = await screen.findByRole("region", {
+      name: "Leftover settings",
+    });
+    expect(band.textContent).toContain(
+      "2 lines in the config file are no longer read",
+    );
+  });
+
+  it("shows the lines behind a disclosure and hides them again", async () => {
+    answer(() => respond(CONFIG_WITH_TWO_LEFTOVERS));
+    mountPanel();
+    const band = await screen.findByRole("region", {
+      name: "Leftover settings",
+    });
+    const show = within(band).getByRole("button", { name: "Show them" });
+    const lines = document.getElementById(
+      show.getAttribute("aria-controls") ?? "",
+    );
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    expect(lines?.hidden).toBe(true);
+
+    fireEvent.click(show);
+
+    expect(show.getAttribute("aria-expanded")).toBe("true");
+    expect(show.textContent).toBe("Hide them");
+    expect(lines?.hidden).toBe(false);
+    const shown = within(band)
+      .getAllByRole("listitem")
+      .map((line) => [line.textContent, line.firstElementChild?.tagName]);
+    expect(shown).toEqual([
+      ["allowed.users", "CODE"],
+      ["allowed.accounts", "CODE"],
+    ]);
+
+    fireEvent.click(within(band).getByRole("button", { name: "Hide them" }));
+
+    expect(lines?.hidden).toBe(true);
+  });
+
+  it("sits above the sub-tabs", async () => {
+    answer(() => respond(CONFIG));
+    mountPanel({ section: InstanceSectionIds.GENERATION });
+
+    const band = await screen.findByRole("region", {
+      name: "Leftover settings",
+    });
+    const tabs = screen.getByRole("tablist");
+    const bandFirst =
+      band.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(bandFirst).toBeTruthy();
   });
 });

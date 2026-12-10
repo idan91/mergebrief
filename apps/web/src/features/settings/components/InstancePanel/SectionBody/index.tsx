@@ -4,6 +4,7 @@ import { InstanceConfigKeys, type InstanceConfigKey } from "types";
 
 import { CONFIG_FILE } from "@web/utils/instance-config";
 import type { InstanceConfigEntry } from "../../../types";
+import { AllowedAccounts } from "../AllowedAccounts";
 import { AllowedPeople } from "../AllowedPeople";
 import { ConfigFailure } from "../ConfigFailure";
 import { ConfigGroup } from "../ConfigGroup";
@@ -39,16 +40,23 @@ export interface SectionGroupProps {
 
 /** A group as rows, or as its editor when the server sent the key the editor saves. */
 function SectionGroup({ group, entries, shown, saver }: SectionGroupProps) {
-  if (group.editor !== InstanceEditors.ALLOWED_PEOPLE) {
-    return <ConfigGroup entries={entries} group={group} />;
+  if (group.editor === InstanceEditors.ALLOWED_ACCOUNTS) {
+    const accounts = entries.get(InstanceConfigKeys.ALLOWED_ACCOUNTS);
+    return accounts === undefined ? null : (
+      <AllowedAccounts
+        leftover={accounts.leftover}
+        saver={saver}
+        shown={shown}
+      />
+    );
   }
-  const people = entries.get(InstanceConfigKeys.ALLOWED_USERS);
-  if (people === undefined) {
-    return null;
+  if (group.editor === InstanceEditors.ALLOWED_PEOPLE) {
+    const people = entries.get(InstanceConfigKeys.ALLOWED_USERS);
+    return people === undefined ? null : (
+      <AllowedPeople leftover={people.leftover} saver={saver} shown={shown} />
+    );
   }
-  return (
-    <AllowedPeople leftover={people.leftover} saver={saver} shown={shown} />
-  );
+  return <ConfigGroup entries={entries} group={group} />;
 }
 
 /** One sub-tab's groups, or their shapes, or the failed read's retry; a retry that brings the rows hands focus to them. */

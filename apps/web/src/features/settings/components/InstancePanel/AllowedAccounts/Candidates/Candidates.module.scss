@@ -1,0 +1,101 @@
+@use "functions";
+
+@layer components {
+  // Margins, not a gap: the none-left line is always mounted and takes no
+  // space while it is empty.
+  .panel {
+    display: flex;
+    flex-direction: column;
+    inline-size: 100%;
+    padding: var(--space-5);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-1);
+  }
+
+  .panel > * + *:not(:empty) {
+    margin-block-start: var(--space-3);
+  }
+
+  // Close keeps the top corner when a narrow screen wraps the heading.
+  .head {
+    display: flex;
+    gap: var(--space-3);
+    align-items: start;
+    justify-content: space-between;
+  }
+
+  .heading {
+    min-inline-size: 0;
+    margin: 0;
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    font-weight: 500;
+    line-height: var(--line-height-compact);
+  }
+
+  .close {
+    flex: none;
+  }
+
+  .close,
+  .retry {
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+
+  .list {
+    margin: 0;
+    padding: 0;
+    overflow: clip;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    list-style: none;
+  }
+
+  // The shape's box tracks AccountCandidate's row, so the rows land where their shapes sat.
+  .shape {
+    display: grid;
+    gap: var(--space-2);
+    align-content: center;
+    min-block-size: functions.to-rem(56px);
+    padding-inline: var(--space-5);
+
+    & + & {
+      border-block-start: 1px solid var(--color-line);
+    }
+  }
+
+  [data-layer="shine"] .shape {
+    border-block-start-color: transparent;
+  }
+
+  .failed {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    align-items: center;
+    justify-content: space-between;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .failedText,
+  .problem,
+  .none {
+    max-inline-size: 62ch;
+    margin: 0;
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .problem {
+    color: var(--color-negative);
+  }
+
+  .none {
+    color: var(--color-text-2);
+  }
+}

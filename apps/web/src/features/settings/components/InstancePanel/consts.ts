@@ -38,10 +38,13 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
       {
         id: "access",
         headingKey: "instance.groups.access",
-        keys: [
-          InstanceConfigKeys.OPERATORS,
-          InstanceConfigKeys.ALLOWED_ACCOUNTS,
-        ],
+        keys: [InstanceConfigKeys.OPERATORS],
+      },
+      {
+        id: "accounts",
+        headingKey: "instance.key.allowedAccounts",
+        keys: [InstanceConfigKeys.ALLOWED_ACCOUNTS],
+        editor: InstanceEditors.ALLOWED_ACCOUNTS,
       },
       {
         id: "people",
