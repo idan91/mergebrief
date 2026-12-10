@@ -1,9 +1,0 @@
-@layer components {
-  // The default mark sits on the field's line, not under its rule.
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
-    align-items: baseline;
-  }
-}

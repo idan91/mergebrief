@@ -1,4 +1,4 @@
-import type { InstanceConfigKey, ValueOf } from "types";
+import type { InstanceConfigKey } from "types";
 
 import type { InstanceConfigEntry } from "../../../types";
 import type { KnobRow, KnobSpec, NumberKnobSpec } from "../knob-save/types";
@@ -9,7 +9,6 @@ export const AdvancedRowKinds = {
   SWITCH: "switch",
   READ_ONLY: "read-only",
 } as const;
-export type AdvancedRowKind = ValueOf<typeof AdvancedRowKinds>;
 
 export type SwitchKnobSpec = KnobSpec<boolean | undefined, boolean>;
 export type NumberKnobRow = KnobRow<string, HTMLInputElement>;

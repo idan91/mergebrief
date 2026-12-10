@@ -7,7 +7,6 @@ import { NumberField } from "../../NumberField";
 import { SaveOutcome } from "../../SaveOutcome";
 import { SettingRow } from "../../SettingRow";
 import type { NumberKnobRow as NumberKnobRowState } from "../types";
-import styles from "./KnobNumberRow.module.scss";
 
 export interface KnobNumberRowProps {
   spec: NumberKnobSpec;
@@ -61,25 +60,25 @@ export function KnobNumberRow({
         label={label}
         leftover={leftover}
       >
-        <div className={styles["controls"]}>
-          <NumberField
-            hintId={hintId}
-            id={fieldId}
-            keypad={spec.keypad}
-            problem={problem}
-            ref={row.controlRef}
-            unit={t(spec.unitKey)}
-            value={row.draft}
-            onEdit={row.edit}
-          />
-          <KnobDefault
-            atDefault={row.atDefault}
-            busy={busy}
-            label={label}
-            marksDefault
-            onUseDefault={row.restoreDefault}
-          />
-        </div>
+        <NumberField
+          hintId={hintId}
+          id={fieldId}
+          keypad={spec.keypad}
+          problem={problem}
+          ref={row.controlRef}
+          trailing={
+            <KnobDefault
+              atDefault={row.atDefault}
+              busy={busy}
+              label={label}
+              marksDefault={!row.dirty}
+              onUseDefault={row.restoreDefault}
+            />
+          }
+          unit={t(spec.unitKey)}
+          value={row.draft}
+          onEdit={row.edit}
+        />
       </SettingRow>
     </form>
   );
