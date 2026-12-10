@@ -1,4 +1,4 @@
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { RepoConfigPaths } from "repo-config/consts";
 
 import { Icon } from "@web/components/Icon";
@@ -14,14 +14,9 @@ export function ConditionNotes() {
       <li className={styles["note"]}>
         <Icon name={IconNames.TREE_STRUCTURE} size={IconSizes.SM} />
         <span>
-          <Trans
-            components={[
-              <code key="file" className={styles["file"]}>
-                {RepoConfigPaths.SETTINGS}
-              </code>,
-            ]}
-            i18nKey="instance.triggerConditions.note.merge"
-          />
+          {t("instance.triggerConditions.note.merge", {
+            path: RepoConfigPaths.SETTINGS,
+          })}
         </span>
       </li>
       <li className={styles["note"]}>

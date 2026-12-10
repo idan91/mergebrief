@@ -2026,7 +2026,7 @@
         "remove": "Remove {{name}}"
       },
       "note": {
-        "merge": "These apply to every repository. A repository can replace any one of them, or switch it off, in its own <0/>. Conditions on file paths are set there only.",
+        "merge": "These apply to every repository. A repository can replace any one of them, or switch it off, in its own {{path}}. Conditions on file paths are set there only.",
         "releases": "Changing a condition releases nothing already held. A held pull request is looked at again on its next push, or when someone presses Generate."
       },
       "edit": "Edit",

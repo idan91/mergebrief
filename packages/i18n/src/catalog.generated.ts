@@ -470,6 +470,9 @@ export type Catalog = typeof en & {
         full: "A list holds at most {{max}} entries.";
         remove: "Remove {{name}}";
       };
+      note: (typeof en)["instance"]["triggerConditions"]["note"] & {
+        merge: "These apply to every repository. A repository can replace any one of them, or switch it off, in its own {{path}}. Conditions on file paths are set there only.";
+      };
       editLabel: "Edit {{name}}";
       short: (typeof en)["instance"]["triggerConditions"]["short"] & {
         conditions_one: "{{count}} condition";
