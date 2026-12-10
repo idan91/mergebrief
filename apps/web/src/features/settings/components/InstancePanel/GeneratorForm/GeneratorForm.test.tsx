@@ -63,9 +63,11 @@ function isSaveOff(): boolean {
   return getSave().getAttribute("aria-disabled") === "true";
 }
 
+/** Opens the provider list as a pointer would: the trigger takes focus, then the click. */
 async function openProviders(current: string): Promise<HTMLElement> {
   const trigger = await findProviderTrigger(current);
   await act(async () => {
+    trigger.focus();
     fireEvent.click(trigger);
   });
   return screen.findByRole("listbox");
@@ -141,7 +143,7 @@ describe("the generator form", () => {
 
     await findProviderTrigger("OpenAI");
     await findModelTrigger("gpt-5.2");
-    expect(getEffort("Default").checked).toBe(true);
+    expect(getEffort("Medium").checked).toBe(true);
     expect(screen.queryByText("Provider", { selector: "dt" })).toBeNull();
     expect(screen.queryByText("Model", { selector: "dt" })).toBeNull();
     const form = screen.getByRole("form", { name: "Generator" });
@@ -160,7 +162,7 @@ describe("the generator form", () => {
     fireEvent.click(getEffort("High"));
     expect(isSaveOff()).toBe(false);
 
-    fireEvent.click(getEffort("Default"));
+    fireEvent.click(getEffort("Medium"));
     expect(isSaveOff()).toBe(true);
   });
 
@@ -244,7 +246,7 @@ describe("the generator form", () => {
       name: "Not saved: the value changed while you were editing",
     });
     expect(notice.textContent).toContain(
-      "The saved value is now Anthropic, default model, default effort. The field still holds OpenAI, gpt-5.2, high effort.",
+      "The saved value is now Anthropic, default model, medium effort. The field still holds OpenAI, gpt-5.2, high effort.",
     );
   });
 });
@@ -264,7 +266,7 @@ describe("the host passphrase on a generator save", () => {
       name: "Enter the host passphrase to save",
     });
     expect(dialog.textContent).toContain(
-      "Generator from OpenAI, gpt-5.2, default effort to OpenAI, gpt-5-mini, default effort",
+      "Generator from OpenAI, gpt-5.2, medium effort to OpenAI, gpt-5-mini, medium effort",
     );
     const field = within(dialog).getByLabelText("Host passphrase");
     fireEvent.change(field, { target: { value: "correct horse" } });
@@ -278,7 +280,7 @@ describe("the host passphrase on a generator save", () => {
   it("saves an effort change alone with no passphrase", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     await findProviderTrigger("OpenAI");
-    fireEvent.click(getEffort("Medium"));
+    fireEvent.click(getEffort("Low"));
 
     fireEvent.click(getSave());
 

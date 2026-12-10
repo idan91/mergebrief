@@ -1,9 +1,9 @@
 import { ApiErrorCodes } from "contract";
-import { Efforts, Providers, type Provider } from "types";
+import { Efforts, Providers, type Effort, type Provider } from "types";
 
 import { IconNames } from "@web/components/Icon/types";
 import type { ValueSaveCopy } from "../value-save/types";
-import { EffortChoices, type EffortChoice, type ProviderBrand } from "./types";
+import type { ProviderBrand } from "./types";
 
 /** Codex publishes no mark of its own, so a terminal stands in, as on a brief's provenance. */
 export const PROVIDER_BRANDS: Readonly<Record<Provider, ProviderBrand>> = {
@@ -21,13 +21,14 @@ export const MODEL_REQUIRED_PROVIDERS: readonly Provider[] = [
   Providers.OPENROUTER,
 ];
 
-/** The effort control's options, the provider's own default first. */
-export const EFFORT_CHOICES: readonly EffortChoice[] = [
-  EffortChoices.DEFAULT,
+export const EFFORT_CHOICES: readonly Effort[] = [
   Efforts.LOW,
   Efforts.MEDIUM,
   Efforts.HIGH,
 ];
+
+/** The effort a run takes when none is saved, as the worker applies it. */
+export const WORKER_DEFAULT_EFFORT: Effort = Efforts.MEDIUM;
 
 export const GENERATOR_COPY: ValueSaveCopy = {
   invalid: { key: "pulls.briefError.generator-model-invalid" },

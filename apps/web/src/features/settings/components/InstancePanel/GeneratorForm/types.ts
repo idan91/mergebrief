@@ -1,21 +1,14 @@
 import type { TranslationKey } from "i18n";
-import { Efforts, type Effort, type Provider, type ValueOf } from "types";
+import type { Effort, Provider, ValueOf } from "types";
 
 import type { IconName } from "@web/components/Icon/types";
 
-/** What the form's three controls hold. An empty model and an absent effort each leave the provider's default. */
+/** What the form's three controls hold. An empty model leaves the provider's default; an absent effort runs as the worker's default. */
 export interface GeneratorDraft {
   readonly provider: Provider;
   readonly model: string;
   readonly effort: Effort | undefined;
 }
-
-/** The effort control's options: the provider's own default, or one of the efforts. */
-export const EffortChoices = {
-  DEFAULT: "default",
-  ...Efforts,
-} as const;
-export type EffortChoice = ValueOf<typeof EffortChoices>;
 
 /** A provider as the picker shows it: its brand's name and mark. */
 export interface ProviderBrand {

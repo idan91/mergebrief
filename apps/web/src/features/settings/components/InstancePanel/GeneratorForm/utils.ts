@@ -30,10 +30,9 @@ import {
   MODEL_REQUIRED_PROVIDERS,
   PROVIDER_BRANDS,
   RefreshPollBounds,
+  WORKER_DEFAULT_EFFORT,
 } from "./consts";
 import {
-  EffortChoices,
-  type EffortChoice,
   type GeneratorDraft,
   type ProviderOption,
 } from "./types";
@@ -119,6 +118,12 @@ export function writeGeneratorChoice(
   });
 }
 
+/** The effort a run with this choice takes: no saved effort runs as the worker's default. */
+export function readEffectiveEffort(effort: Effort | undefined): Effort {
+  return effort ?? WORKER_DEFAULT_EFFORT;
+}
+
+/** Whether two choices run the same: no effort and the worker's default are one. */
 export function isSameChoice(
   one: GeneratorChoice,
   other: GeneratorChoice,
@@ -126,7 +131,7 @@ export function isSameChoice(
   return (
     one.provider === other.provider &&
     one.model === other.model &&
-    one.effort === other.effort
+    readEffectiveEffort(one.effort) === readEffectiveEffort(other.effort)
   );
 }
 
@@ -218,26 +223,14 @@ export function listProviderOptions(
   );
 }
 
-export function toEffortChoice(effort: Effort | undefined): EffortChoice {
-  return effort ?? EffortChoices.DEFAULT;
-}
-
-export function fromEffortChoice(choice: EffortChoice): Effort | undefined {
-  return isEffort(choice) ? choice : undefined;
-}
-
-export function labelEffortChoice(t: TFunction, choice: EffortChoice): string {
-  return isEffort(choice)
-    ? t(`instance.generator.effortLevel.${choice}`)
-    : t("instance.generator.effortDefault");
+export function labelEffort(t: TFunction, effort: Effort): string {
+  return t(`instance.generator.effortLevel.${effort}`);
 }
 
 /** A choice in words, for a dialog that holds a change and a stale refusal's two values. */
 export function describeChoice(t: TFunction, choice: GeneratorChoice): string {
-  const effort =
-    choice.effort === undefined
-      ? t("instance.generator.defaultEffort")
-      : t(`instance.generator.effortWord.${choice.effort}`);
+  const effective = readEffectiveEffort(choice.effort);
+  const effort = t(`instance.generator.effortWord.${effective}`);
   return t("instance.generator.choice", {
     provider: PROVIDER_BRANDS[choice.provider].name,
     model: choice.model ?? t("instance.generator.defaultModel"),

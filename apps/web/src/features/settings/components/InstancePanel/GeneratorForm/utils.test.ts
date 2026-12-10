@@ -6,14 +6,12 @@ import { ApiError } from "@web/data/apiFetch";
 import { appI18n } from "../../../../../i18n/I18nProvider";
 import type { InstanceConfigEntry } from "../../../types";
 import { makeConnectionEntry } from "../../../test-utils/fixtures";
-import { EffortChoices } from "./types";
 import {
   canSaveProvider,
   decideRefreshPollMs,
   describeRefreshedAt,
   explainRefreshFailure,
   describeChoice,
-  fromEffortChoice,
   hasRefreshLanded,
   isModelRefused,
   listKeyedProviders,
@@ -21,7 +19,7 @@ import {
   parseGeneratorDraft,
   readCursorOffset,
   readGeneratorChoice,
-  toEffortChoice,
+  isSameChoice,
   toModelSearchPage,
   waitForRefresh,
   writeGeneratorChoice,
@@ -161,19 +159,20 @@ describe("the providers a save may name", () => {
   });
 });
 
-describe("the effort control", () => {
-  it("shows no effort as the provider's default, and saves the default as none", () => {
-    expect(toEffortChoice(undefined)).toBe(EffortChoices.DEFAULT);
-    expect(toEffortChoice("medium")).toBe("medium");
-    expect(fromEffortChoice(EffortChoices.DEFAULT)).toBeUndefined();
-    expect(fromEffortChoice("high")).toBe("high");
+describe("isSameChoice", () => {
+  it("counts no effort as the worker's medium, and nothing else as the same", () => {
+    const saved = { provider: Providers.OPENAI, model: "gpt-5.2" };
+
+    expect(isSameChoice(saved, { ...saved, effort: "medium" })).toBe(true);
+    expect(isSameChoice(saved, { ...saved, effort: "high" })).toBe(false);
+    expect(isSameChoice(saved, { provider: Providers.OPENAI })).toBe(false);
   });
 });
 
 describe("describeChoice", () => {
   it("names the provider and says a default where nothing is set", () => {
     expect(describeChoice(t, { provider: "anthropic" })).toBe(
-      "Anthropic, default model, default effort",
+      "Anthropic, default model, medium effort",
     );
     expect(
       describeChoice(t, { provider: "openai", model: "gpt-5.2", effort: "low" }),

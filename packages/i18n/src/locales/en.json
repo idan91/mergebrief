@@ -1918,7 +1918,6 @@
       "refreshLanded": "The model list is refreshed.",
       "refreshSlow": "{{name}} has not answered yet. The list updates the next time this page reads it.",
       "refreshFailed": "MergeBrief couldn't ask for a new list. Try again.",
-      "effortDefault": "Default",
       "effortLevel": {
         "low": "Low",
         "medium": "Medium",
@@ -1927,7 +1926,6 @@
       "summary": "Generator from {{from}} to {{to}}",
       "choice": "{{provider}}, {{model}}, {{effort}} effort",
       "defaultModel": "default model",
-      "defaultEffort": "default",
       "effortWord": {
         "low": "low",
         "medium": "medium",

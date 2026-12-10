@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { decideGeneratorEffect, type GeneratorChoice } from "contract";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import type { Provider } from "types";
+import type { Effort, Provider } from "types";
 
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import type { UnknownValue } from "@web/utils/open-enum/types";
@@ -12,18 +12,16 @@ import type { SettingSaver } from "../setting-save/types";
 import type { ValueReading } from "../value-save/types";
 import { useValueSave } from "../value-save/useValueSave";
 import { EFFORT_CHOICES, GENERATOR_COPY, PROVIDER_BRANDS } from "./consts";
-import type { EffortChoice } from "./types";
 import {
   buildGeneratorCodec,
   canSaveProvider,
   describeChoice,
-  fromEffortChoice,
   isModelRefused,
   isProvider,
-  labelEffortChoice,
+  labelEffort,
   listKeyedProviders,
   listProviderOptions,
-  toEffortChoice,
+  readEffectiveEffort,
 } from "./utils";
 
 export interface GeneratorFormOptions {
@@ -101,8 +99,8 @@ export function useGeneratorFormFacade({
     row.edit({ ...draft, model });
   }
 
-  function chooseEffort(choice: EffortChoice): void {
-    row.edit({ ...draft, effort: fromEffortChoice(choice) });
+  function chooseEffort(effort: Effort): void {
+    row.edit({ ...draft, effort });
   }
 
   function submit(): void {
@@ -128,16 +126,17 @@ export function useGeneratorFormFacade({
           mine: describeChoice(t, row.stale.mine),
         };
 
-  const effortOptions = EFFORT_CHOICES.map((choice) => ({
-    value: choice,
-    label: labelEffortChoice(t, choice),
+  const effortOptions = EFFORT_CHOICES.map((effort) => ({
+    value: effort,
+    label: labelEffort(t, effort),
   }));
 
   return {
     draft,
     brand,
     mobile,
-    effort: toEffortChoice(draft.effort),
+    /** No saved effort shows as the one it runs as. */
+    effort: readEffectiveEffort(draft.effort),
     effortOptions,
     providerOptions: listProviderOptions(providers, keyed),
     draftProblem,
