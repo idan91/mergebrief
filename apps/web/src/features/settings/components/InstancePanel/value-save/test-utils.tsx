@@ -39,6 +39,8 @@ export interface StubSettingsServer {
   configFails: boolean;
   /** Config keys the read lists after its own, such as a credential's variable. */
   extraKeys: object[];
+  /** The providers the read says this instance runs, in picker order. */
+  generatorProviders: string[];
   /** The Connection rows the read answers, as the wire says them. */
   connections: StubConnection[];
   connectionsFail: boolean;
@@ -106,7 +108,11 @@ function readConfig(server: StubSettingsServer): Response {
     },
     ...server.extraKeys,
   ];
-  return Response.json({ revision: String(server.revision), keys });
+  return Response.json({
+    revision: String(server.revision),
+    keys,
+    generatorProviders: server.generatorProviders,
+  });
 }
 
 function readSpend(server: StubSettingsServer): Response {
@@ -268,6 +274,7 @@ export function stubSettingsServer(): StubSettingsServer {
     passphraseOn: false,
     configFails: false,
     extraKeys: [],
+    generatorProviders: [],
     connections: [],
     connectionsFail: false,
     sent: [],

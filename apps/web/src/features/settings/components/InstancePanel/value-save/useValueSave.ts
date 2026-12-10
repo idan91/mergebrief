@@ -77,9 +77,10 @@ export function useValueSave<Draft, Value>(
   // A refused save settles after a read, and typing may have moved the draft meanwhile.
   const committedState = useCommittedRef(state);
 
-  const liveEdit = pickLiveEdit(state.edit, read, codec.parseDraft);
+  const isSame = codec.isSameValue ?? Object.is;
+  const liveEdit = pickLiveEdit(state.edit, read, codec.parseDraft, isSame);
   const dirty =
-    liveEdit !== undefined && isDirtyEdit(liveEdit, codec.parseDraft);
+    liveEdit !== undefined && isDirtyEdit(liveEdit, codec.parseDraft, isSame);
   const draft = liveEdit?.draft ?? codec.toDraft(read.value);
   const parsed = codec.parseDraft(draft);
   const outcome = state.outcome;
@@ -130,7 +131,12 @@ export function useValueSave<Draft, Value>(
       return;
     }
     options.onStoredChange?.();
-    const settled = markStale(committedState.current, fresh, codec.parseDraft);
+    const settled = markStale(
+      committedState.current,
+      fresh,
+      codec.parseDraft,
+      isSame,
+    );
     if (settled.outcome === undefined) {
       pendingFocus.current = { value: fresh.value };
     }

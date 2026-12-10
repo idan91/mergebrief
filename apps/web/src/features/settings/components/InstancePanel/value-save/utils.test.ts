@@ -48,6 +48,13 @@ describe("isDirtyEdit", () => {
     expect(isDirtyEdit(stubEdit("90"), parseWait)).toBe(false);
     expect(isDirtyEdit(stubEdit("90.0"), parseWait)).toBe(false);
   });
+
+  it("compares the values the way the setting says two are the same", () => {
+    const alwaysSame = (): boolean => true;
+
+    expect(isDirtyEdit(stubEdit("120"), parseWait, alwaysSame)).toBe(false);
+    expect(isDirtyEdit(stubEdit("soon"), parseWait, alwaysSame)).toBe(true);
+  });
 });
 
 describe("pickLiveEdit", () => {
@@ -195,6 +202,24 @@ describe("explainValueSaveFailure", () => {
       key: "instance.valueSave.problem.unconfirmed",
     });
   });
+
+  it("says a setting's own refusal in its words, ahead of the shared ones", () => {
+    const notConnected = { key: "pulls.briefError.provider-not-connected" };
+    const copy = {
+      ...DAILY_CAP_COPY,
+      refusals: { [ApiErrorCodes.PROVIDER_NOT_CONNECTED]: notConnected },
+    };
+
+    expect(
+      explainValueSaveFailure(
+        refuse(ApiErrorCodes.PROVIDER_NOT_CONNECTED, 409),
+        copy,
+      ),
+    ).toEqual(notConnected);
+    expect(
+      explainValueSaveFailure(refuse(ApiErrorCodes.SIGNED_OUT, 401), copy),
+    ).toEqual({ key: "instance.allowed.problem.signedOut" });
+  });
 });
 
 describe("isStaleRefusal", () => {
@@ -225,6 +250,7 @@ const READOUT: InstanceConfigReadout = {
       value: { type: "list", items: ["101"] },
     },
   ],
+  generatorProviders: [],
 };
 
 describe("readValueReading", () => {
@@ -240,7 +266,7 @@ describe("readValueReading", () => {
   });
 
   it("reads nothing for a key the read does not hold", () => {
-    const keyless = { revision: "12", keys: [] };
+    const keyless = { revision: "12", keys: [], generatorProviders: [] };
 
     expect(readValueReading(keyless, DAILY_CAP_CODEC)).toBeUndefined();
   });
@@ -277,6 +303,18 @@ describe("withSavedValue", () => {
       key: InstanceConfigKeys.DRAFT_DEBOUNCE,
       livesIn: "database",
     });
+  });
+});
+
+describe("buildKeyCodec", () => {
+  it("writes only its own key, leaving out a value the read sends none for", () => {
+    const written = DRAFT_WAIT_CODEC.writeValue(READOUT.keys, undefined);
+
+    expect(written).toEqual([
+      READOUT.keys[0],
+      { key: InstanceConfigKeys.DRAFT_DEBOUNCE, livesIn: "database" },
+      READOUT.keys[2],
+    ]);
   });
 });
 

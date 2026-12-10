@@ -1,6 +1,7 @@
 import type { ScalarConfigValue } from "contract";
 import type { InstanceConfigKey } from "types";
 
+import type { ApiErrorCode } from "@web/data/apiFetch";
 import type { InstanceConfigEntry } from "../../../types";
 import type { ListNotice } from "../allowed-lists/types";
 
@@ -58,6 +59,24 @@ export type ParsedDraft<Value> =
 
 /** How one setting moves between the config read, its row's controls and the wire. */
 export interface ValueCodec<Draft, Value> {
+  /** The value the read's keys hold; absent when they hold none, or one this bundle cannot read. */
+  readonly readValue: (
+    keys: readonly InstanceConfigEntry[],
+  ) => SavedValue<Value> | undefined;
+  /** The read's keys with `value` written in, as the read would answer it. */
+  readonly writeValue: (
+    keys: readonly InstanceConfigEntry[],
+    value: Value,
+  ) => readonly InstanceConfigEntry[];
+  /** Whether two values are the same setting; absent compares them with `Object.is`. */
+  readonly isSameValue?: ((one: Value, other: Value) => boolean) | undefined;
+  readonly toDraft: (value: Value) => Draft;
+  /** The value the draft would save, mirroring the server's own rule. */
+  readonly parseDraft: (draft: Draft) => ParsedDraft<Value>;
+}
+
+/** A setting one config key holds, as `buildKeyCodec` turns into a `ValueCodec`. */
+export interface KeyCodec<Draft, Value> {
   readonly configKey: InstanceConfigKey;
   /** The value a config entry holds; absent when this bundle cannot read it. */
   readonly readEntry: (
@@ -66,7 +85,6 @@ export interface ValueCodec<Draft, Value> {
   /** The value as the config read answers it; absent for a key the read sends no value for. */
   readonly toConfigValue: (value: Value) => ScalarConfigValue | undefined;
   readonly toDraft: (value: Value) => Draft;
-  /** The value the draft would save, mirroring the server's own rule. */
   readonly parseDraft: (draft: Draft) => ParsedDraft<Value>;
 }
 
@@ -76,4 +94,6 @@ export interface ValueSaveCopy {
   readonly invalid: ListNotice;
   /** Only a setting whose save can loosen the guard meets a lock. */
   readonly passphraseLocked?: ListNotice;
+  /** The setting's own refusals, each in words, by code. */
+  readonly refusals?: Readonly<Partial<Record<ApiErrorCode, ListNotice>>>;
 }
