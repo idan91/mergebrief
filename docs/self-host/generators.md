@@ -1,10 +1,10 @@
 # Choose a model provider
 
-MergeBrief writes each brief with one model, chosen in the `generator:` block of `mergebrief.config.yaml`. With no block it uses Anthropic's Claude Opus 5.5 and the key in `ANTHROPIC_API_KEY`.
+MergeBrief writes each brief with one model, chosen in the `generator:` block of `mergebrief.config.yaml`. With no block it uses Anthropic's Claude Opus 5.5 and the key the worker read from `ANTHROPIC_API_KEY` on its first start.
 
 | To | Set | Section |
 | --- | --- | --- |
-| Keep the default | `ANTHROPIC_API_KEY` in `.env`, no `generator:` block | [Use the default](#use-the-default) |
+| Keep the default | `ANTHROPIC_API_KEY` and `SETTINGS_KEY_V1` in `.env`, no `generator:` block | [Use the default](#use-the-default) |
 | Use another model | `model:` | [Switch the model](#switch-the-model) |
 | Use OpenAI or OpenRouter | `provider: openai` or `provider: openrouter`, and its key | [Switch the provider](#switch-the-provider) |
 | Go through a company gateway or your own server | `baseUrl:` | [Route through a gateway](#route-through-a-gateway-or-your-own-server) |
@@ -13,17 +13,21 @@ MergeBrief writes each brief with one model, chosen in the `generator:` block of
 | See which model wrote a brief | nothing: read the brief's details | [Check which model wrote a brief](#check-which-model-wrote-a-brief) |
 
 > [!IMPORTANT]
-> The block's provider, model and tuning keys are copied into the database on the instance's first start, and the file's lines for them are no longer read after it. A step on this page that sets `provider`, `model`, `effort` or `fullRegeneration` works on an instance that has not started yet. `apiKeyEnv`, `baseUrl`, `providerRouting`, `referer`, `title` and `command` are read from the file at every worker start ([The generator's keys](./configuration.md#the-generators-keys)).
+> The block's provider, model and tuning keys are copied into the database on the instance's first start, and the file's lines for them are no longer read after it. A step on this page that sets `provider`, `model`, `effort` or `fullRegeneration` works on an instance that has not started yet. `baseUrl`, `providerRouting`, `referer`, `title` and `command` are read from the file at every worker start ([The generator's keys](./configuration.md#the-generators-keys)). The provider's key is read from `.env` once, on the worker's first start with that provider, and lives in the database after it ([Where the provider key lives](./secrets.md#where-the-provider-key-lives)).
 
-Run every command in the folder that holds `docker-compose.yml`, `.env` and `mergebrief.config.yaml`. The worker reads the block's file-only keys as it starts, so a change to one of them alone takes `docker compose restart worker`. A key changed in `.env` takes `docker compose up -d` instead, since a restart keeps the old environment. [Apply a change](./configuration.md#apply-a-change) says what every other change needs. The key never goes in `mergebrief.config.yaml`: the file names the variable that holds it, and the value stays in `.env`.
+Run every command in the folder that holds `docker-compose.yml`, `.env` and `mergebrief.config.yaml`. The worker reads the block's file-only keys as it starts, so a change to one of them alone takes `docker compose restart worker`. A variable changed in `.env` takes `docker compose up -d` instead, since a restart keeps the old environment. [Apply a change](./configuration.md#apply-a-change) says what every other change needs. The key never goes in `mergebrief.config.yaml`: the file names the variable the worker reads it from, once.
 
 ## Use the default
 
-Leave the `generator:` block out, and put your Anthropic key in `.env`:
+Leave the `generator:` block out, and put your Anthropic key and a settings key in `.env`:
 
 ```dotenv
 ANTHROPIC_API_KEY=sk-ant-your-key-here
+# openssl rand -base64 32
+SETTINGS_KEY_V1=<base64-32-bytes>
 ```
+
+On its first start the worker seals the Anthropic key in the database under the settings key and does not read `ANTHROPIC_API_KEY` again; you can remove that line afterwards.
 
 ```sh
 docker compose up -d
@@ -52,7 +56,7 @@ Briefs already written keep their text, and the next push re-uses the groups it 
 
 ## Switch the provider
 
-Each provider reads its key from its own variable. Put the `generator:` block in `mergebrief.config.yaml` and the key in `.env`, then run `docker compose up -d`. A new key recreates the worker, which then reads the config file too; if the key was already in `.env`, also run `docker compose restart worker`. You can leave `ANTHROPIC_API_KEY` in `.env`; nothing reads it once another provider is set.
+Each provider's key is read from its own variable, once: on the worker's first start with that provider, which seals it in the database. Put the `generator:` block in `mergebrief.config.yaml` and the key in `.env`, then run `docker compose up -d`. A new variable recreates the worker, which then reads the config file too; if the key was already in `.env`, also run `docker compose restart worker`. You can leave `ANTHROPIC_API_KEY` in `.env`; nothing reads it once another provider is set.
 
 ### OpenAI
 
@@ -102,9 +106,9 @@ generator:
 
 `providerRouting` takes any of [OpenRouter's routing options](https://openrouter.ai/docs/features/provider-routing), such as `order` or `sort: throughput`. `referer` and `title` set OpenRouter's attribution headers.
 
-### Keep the key under another variable name
+### Read the key from another variable name
 
-`apiKeyEnv` names the variable instead of the default, for example when one `.env` holds keys for two instances:
+`apiKeyEnv` names the variable the worker reads at that first start instead of the default, for example when one `.env` holds keys for two instances:
 
 ```yaml
 generator:
@@ -116,7 +120,7 @@ generator:
 MERGEBRIEF_ANTHROPIC_KEY=sk-ant-your-key-here
 ```
 
-The value of `apiKeyEnv` is a variable name in capitals, never the key itself; a key pasted there refuses boot without echoing it.
+The value of `apiKeyEnv` is a variable name in capitals, never the key itself; with a key pasted there the worker reads no key, and logs a warning that never echoes it. Once the key is sealed the line is no longer read, and the Instance tab lists it as a leftover to remove.
 
 ## Route through a gateway or your own server
 
@@ -198,13 +202,13 @@ On Windows, run a host worker under WSL2, the tested path.
 
 - **Permissions.** The containers run as UID 1000, so that user must read the file. Under a restrictive `umask`, or when root created it, run `chmod 644 mergebrief.config.yaml`.
 - **Another location.** Replace the mount's source in `docker-compose.override.yml`; leave `docker-compose.yml` alone, since an upgrade replaces it ([compose.md](./compose.md#what-the-host-holds)).
-- **Refusals.** A problem the worker can find at boot refuses boot with one issue per field, never echoing a value: an unknown provider or key, an unset key variable, a model the provider check rejects. Keys starting with `x-` are ignored; any other unknown root key refuses boot.
+- **Refusals.** A problem the worker can find at boot refuses boot with one issue per field, never echoing a value: an unknown provider or key, a model the provider check rejects. A provider with no key does not refuse boot: the worker logs a warning and every generation fails, naming the provider's Connection. Keys starting with `x-` are ignored; any other unknown root key refuses boot.
 
 A source checkout reads the file from the workspace root instead ([CONTRIBUTING.md](../../CONTRIBUTING.md#environment-in-a-source-checkout)).
 
 ### The six providers
 
-| Provider | Runs | Key variable (default) | Effort knob | Notes |
+| Provider | Runs | Key variable read at the first start (default) | Effort knob | Notes |
 | --- | --- | --- | --- | --- |
 | `anthropic` | API | `ANTHROPIC_API_KEY` | yes | The default, on `claude-opus-5-5`. `baseUrl` is the gateway's host root, without `/v1`. |
 | `openai` | API | `OPENAI_API_KEY` | found at run time; a model without `reasoning_effort` records `effort: null` | `model` required. `baseUrl` is the `/v1` root of a gateway or compatible server. |

@@ -7,7 +7,7 @@ Run every command in the folder that holds `docker-compose.yml` and `.env` ([Wha
 ## What to back up
 
 - **The database.** Every pull request, brief, delta, reviewer session and draft, API token, stored GitHub token and audit row ([What a dump holds](#what-a-dump-holds)).
-- **The instance's files.** `.env`, `mergebrief.config.yaml`, and if you have them, `docker-compose.override.yml`, the `secrets/` folder and the App's private key file. Keep them in a password manager or an encrypted store. `.env` holds `SESSION_KEY_V1` and any later session key: a restored database needs the same keys to open the GitHub tokens it stores ([without them](./secrets.md#if-the-session-key-changed-or-was-lost)).
+- **The instance's files.** `.env`, `mergebrief.config.yaml`, and if you have them, `docker-compose.override.yml`, the `secrets/` folder and the App's private key file. Keep them in a password manager or an encrypted store. `.env` holds `SESSION_KEY_V1` and any later session key: a restored database needs the same keys to open the GitHub tokens it stores ([without them](./secrets.md#if-the-session-key-changed-or-was-lost)). It also holds `SETTINGS_KEY_V1`, which opens the model provider's key the database stores ([without it](./secrets.md#if-the-settings-key-changed-or-was-lost)).
 
 A copy of the `postgres_data` volume's files taken while Postgres runs is not a consistent backup, and neither is a VM disk snapshot alone. Use `pg_dump`.
 

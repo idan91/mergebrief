@@ -1,6 +1,6 @@
 # Rotate secrets
 
-Every secret lives in `.env`, or in a file a `.env` variable names, and `api` and `worker` read it once, at boot. A value in `.env` takes effect with `docker compose up -d` ([Apply a change](./configuration.md#apply-a-change)). A file, such as the one `GITHUB_APP_PRIVATE_KEY_PATH` or `DATABASE_URL_FILE` names, takes `docker compose restart api worker`, because compose cannot see a file's contents change. `web` holds none of these secrets and never needs a restart for them. Run every command in the folder that holds `docker-compose.yml` and `.env`.
+Every secret but one lives in `.env`, or in a file a `.env` variable names, and `api` and `worker` read it once, at boot. The exception is the model provider's key, which the worker seals in the database ([Where the provider key lives](#where-the-provider-key-lives)). A value in `.env` takes effect with `docker compose up -d` ([Apply a change](./configuration.md#apply-a-change)). A file, such as the one `GITHUB_APP_PRIVATE_KEY_PATH` or `DATABASE_URL_FILE` names, takes `docker compose restart api worker`, because compose cannot see a file's contents change. `web` holds none of these secrets and never needs a restart for them. Run every command in the folder that holds `docker-compose.yml` and `.env`.
 
 | Secret | Variable | Steps |
 | --- | --- | --- |
@@ -10,7 +10,8 @@ Every secret lives in `.env`, or in a file a `.env` variable names, and `api` an
 | Webhook secret | `GITHUB_WEBHOOK_SECRET` | [Rotate the webhook secret](#rotate-the-webhook-secret) |
 | Postgres password | `POSTGRES_PASSWORD`, or `DATABASE_URL` on an external database | [Change the Postgres password](#change-the-postgres-password) |
 | URL fallback token | `MERGEBRIEF_URL_FALLBACK_TOKEN` | [Replace the URL fallback token](#replace-the-url-fallback-token) |
-| Model provider key | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, or the one `generator.apiKeyEnv` names | [Rotate the model provider key](#rotate-the-model-provider-key) |
+| Model provider key | none after the worker's first start: the provider's Connection in the database | [Where the provider key lives](#where-the-provider-key-lives) |
+| Settings key | `SETTINGS_KEY_V1`, `SETTINGS_KEY_REF` | [Rotate the settings key](#rotate-the-settings-key) |
 | Tracker token | `NOTION_TOKEN`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | [Rotate a tracker token](#rotate-a-tracker-token) |
 | OTLP header credential | the collector's own file, or `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | [Rotate an OTLP header credential](#rotate-an-otlp-header-credential) |
 | A user's account or MergeBrief API token, not an instance secret | none | [If an account or token leaks](./security-model.md#if-an-account-or-token-leaks) |
@@ -151,14 +152,55 @@ On an external database, change the password at the provider, then update `DATAB
 3. **Check:** `docker compose logs api worker | grep 'URL fallback token'` shows `URL fallback token serves its owner only` from each. A `url-fallback-token.owner.fail` line instead means GitHub refused the token ([troubleshooting.md](./troubleshooting.md#github-refused-the-url-fallback-token)).
 4. Delete the old token on GitHub, under **Settings**, **Developer settings**, **Personal access tokens**.
 
-## Rotate the model provider key
+## Where the provider key lives
 
-Only the worker holds the key. It reads it from the variable `generator.apiKeyEnv` names in `mergebrief.config.yaml`, or, with none named, from `ANTHROPIC_API_KEY` for `anthropic`, `OPENAI_API_KEY` for `openai` and `OPENROUTER_API_KEY` for `openrouter`. A CLI provider signs in its own way ([Subscription CLI providers](./generators.md#subscription-cli-providers)).
+The model provider's key is a Connection: one row of the database's `connection` table, encrypted under the settings key. Only the worker opens it, and it reaches no log, error message or API answer. A CLI provider signs in its own way ([Subscription CLI providers](./generators.md#subscription-cli-providers)).
 
-1. Create a new key in the provider's console. Keep the old one live.
-2. Set the new key in `.env` under the same variable, then run `docker compose up -d`.
-3. **Check:** `docker compose ps -a worker` shows it running, not `Exited (0)`. Then push a commit to a pull request, or click **Regenerate brief** on a failed one, and confirm the brief generates. `openrouter`, and `openai` without a `baseUrl`, check the key at boot, so a refused key stops the worker with `invalid generator configuration`; `anthropic` first uses it for a brief, where a refused key logs `provider.error` with `kind: auth`.
-4. Revoke the old key in the provider's console.
+- **The first start reads the variable once.** On its first start with an API provider, the worker reads that provider's key from the variable `generator.apiKeyEnv` names in `mergebrief.config.yaml`, or, with none named, from `ANTHROPIC_API_KEY` for `anthropic`, `OPENAI_API_KEY` for `openai` and `OPENROUTER_API_KEY` for `openrouter`. It seals the key as the provider's Connection and logs `the provider key the environment held is now sealed in its Connection`. That start needs `SETTINGS_KEY_V1` and refuses boot without it.
+- **The variable is never read again**, set or not, and neither is the `generator.apiKeyEnv` line. A new value in `.env` changes nothing. Each worker start logs a `warn` naming the variable while it is still set, and the Instance tab of Settings shows the key as **Database** and names the variable and the line to remove. Remove both, then run `docker compose up -d`.
+- **No key at that first start** leaves the provider with no Connection. The worker boots and logs `worker composition: the anthropic Connection holds no key in use`, and every generation fails with "Generator configuration is invalid", naming the Connection. A key added to `.env` later is not read.
+- **A key the provider refuses** (401 or 403) ends that run with "The model provider rejected the configured credentials." and marks the Connection `failing`. The worker sends the same key on the next run. `openrouter`, and `openai` without a `baseUrl`, also check the key as the worker starts, and a refused key stops the worker with `invalid generator configuration`.
+- **The key is sealed for one host:** the provider's own, or the one `generator.baseUrl` named at the first start. Point `baseUrl` at another host and the stored key does not open and is never sent there: generations fail, naming the Connection, until `baseUrl` names the first host again.
+
+> [!NOTE]
+> Nothing in this version replaces a stored key: not the Instance tab, and not a new value in the variable. Put the key you mean to keep in `.env` before the worker's first start.
+
+**Check:** this lists each Connection with its state, its host and the key's last four characters, never the key:
+
+```sh
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select type, state, host, last_four from connection"'
+```
+
+`anthropic|active|api.anthropic.com|…` means the worker generates on that key.
+
+## Rotate the settings key
+
+`SETTINGS_KEY_V1` seals every Connection, as the session key seals GitHub tokens: AES-256-GCM, a fresh random IV for every secret, each ciphertext bound to its row's id, type, host and key name. Rotate it under a new name, never by changing the value in place.
+
+1. **Add a new key** to `.env` under a new name, keeping `SETTINGS_KEY_V1`, and point `SETTINGS_KEY_REF` at it:
+
+   ```dotenv
+   SETTINGS_KEY_V1=<the current key, unchanged>
+   SETTINGS_KEY_V2=<openssl rand -base64 32 output>
+   SETTINGS_KEY_REF=SETTINGS_KEY_V2
+   ```
+
+2. Run `docker compose up -d`. At boot the worker opens each Connection under the key it names and seals it again under `SETTINGS_KEY_V2`.
+3. **Check:** `docker compose logs worker | grep 're-sealed'` shows `Connections re-sealed under the current key ref` with a `count`, and this prints 0:
+
+   ```sh
+   docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from connection where sealed_secret is not null and key_ref <> '\''SETTINGS_KEY_V2'\''"'
+   ```
+
+4. **Remove `SETTINGS_KEY_V1`** from `.env` once the count is 0, then run `docker compose up -d`.
+
+A Connection whose older key is already gone cannot be sealed again: the worker logs `a Connection sealed under an older key ref does not open` with its type and id, leaves the row as it is, and generations on that provider fail, naming the Connection, until the older key is set again.
+
+### If the settings key changed or was lost
+
+The worker refuses boot with `worker composition: SETTINGS_KEY_V1: ...` while the variable is unset, not base64 or not 32 bytes and the database holds a Connection. With a different 32-byte value in it, the worker boots, logs `a Connection's secret does not open` for each row, and every generation on that provider fails with "Generator configuration is invalid", naming the Connection.
+
+**Fix:** put the old value back under its old name and run `docker compose up -d`.
 
 ## Rotate a tracker token
 
@@ -186,7 +228,7 @@ If `api` and `worker` send the credential themselves in `OTEL_EXPORTER_OTLP_HEAD
 
 ## How GitHub tokens are stored
 
-The only secret MergeBrief stores is each signed-in user's GitHub access and refresh token pair, on its `github_grant` row. Session cookies and API tokens are stored as SHA-256 hashes, so a database copy cannot replay them, and no other column is encrypted.
+MergeBrief stores two kinds of secret: each signed-in user's GitHub access and refresh token pair, on its `github_grant` row, and each Connection's secret, the model provider's key, on its `connection` row ([Where the provider key lives](#where-the-provider-key-lives)). Session cookies and API tokens are stored as SHA-256 hashes, so a database copy cannot replay them, and no other column is encrypted.
 
 The pair is encrypted with AES-256-GCM under the key in a `SESSION_KEY_*` variable, with a fresh random IV for every token. The row's `key_ref` column names that variable. Each ciphertext is also bound to its grant row's id, its column and its `key_ref`, so a ciphertext copied into another row or column, or relabelled with another `key_ref`, no longer decrypts.
 

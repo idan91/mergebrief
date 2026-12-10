@@ -215,7 +215,7 @@ cp .env.example .env
 cp mergebrief.config.example.yaml mergebrief.config.yaml
 ```
 
-Fill in `.env`: a dev GitHub App's credentials, `SESSION_KEY_V1`, a provider key, and a host
+Fill in `.env`: a dev GitHub App's credentials, `SESSION_KEY_V1`, `SETTINGS_KEY_V1`, a provider key, and a host
 `DATABASE_URL` for the compose Postgres. In `mergebrief.config.yaml`, put your GitHub user
 id under `operators` (`gh api user --jq .id`); nobody can sign in until it is listed. Then:
 
@@ -300,6 +300,8 @@ GITHUB_APP_SLUG=your-app-slug
 PUBLIC_BASE_URL=http://localhost:3000
 # openssl rand -base64 32
 SESSION_KEY_V1=<your-base64-32-byte-key>
+# openssl rand -base64 32; the worker seals the provider key under it on its first start
+SETTINGS_KEY_V1=<your-base64-32-byte-key>
 ```
 
 The API's composition root (`apps/api/src/main.ts`) reads these at BOOT, not on the first

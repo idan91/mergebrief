@@ -138,10 +138,15 @@ GITHUB_OAUTH_CLIENT_SECRET=<client secret>
 # Seals reviewer tokens at rest. Base64 of 32 bytes: openssl rand -base64 32
 SESSION_KEY_V1=<openssl rand -base64 32 output>
 
+# --- Settings key ------------------------------------------------------------
+# Seals the model provider's key at rest. Base64 of 32 bytes, a second value.
+SETTINGS_KEY_V1=<openssl rand -base64 32 output>
+
 # --- Public origin -----------------------------------------------------------
 PUBLIC_BASE_URL=https://brief.example.com
 
 # --- Model provider key ------------------------------------------------------
+# Read once, on the worker's first start, then sealed in the database.
 ANTHROPIC_API_KEY=<your key>
 
 # --- Bundled Postgres (docs/self-host/compose.md) ----------------------------
@@ -150,7 +155,7 @@ POSTGRES_PASSWORD=<openssl rand -hex 24 output>
 
 - **`PUBLIC_BASE_URL`**: the origin alone, the same one the App's URLs start with, with no trailing slash and no path. MergeBrief serves from the root of its host; a subpath is unsupported.
 - **`POSTGRES_PASSWORD`**: set it before the first `up` on every instance that runs the bundled Postgres; an [external database](#external-postgres-managed-database) ignores it. Postgres stores it only when it first creates its volume, so changing it later in `.env` alone breaks the connection ([Postgres credentials](#1-postgres-credentials)).
-- **Not every placeholder stops boot.** `GITHUB_APP_ID`, `GITHUB_WEBHOOK_SECRET` and `SESSION_KEY_V1` refuse boot while they hold one. A placeholder left in the private key, the OAuth client id or secret, or the model key lets the stack start, and fails at the first request that needs it.
+- **Not every placeholder stops boot.** `GITHUB_APP_ID`, `GITHUB_WEBHOOK_SECRET` and `SESSION_KEY_V1` refuse boot while they hold one. A placeholder left in the private key, the OAuth client id or secret, or the model key lets the stack start, and fails at the first request that needs it. The worker seals whatever the model key's variable holds on its first start and never reads it again, so fill that one in before the first `up` ([Where the provider key lives](./secrets.md#where-the-provider-key-lives)).
 - **Another provider** (`openai`, `openrouter`): set its key instead, and name the provider in `mergebrief.config.yaml` ([generators.md](./generators.md#the-config-file)).
 - **Leave out what does not apply.** Delete or comment a line rather than leaving it empty: some variables read empty differently from unset. Every variable is in [configuration.md](./configuration.md).
 
