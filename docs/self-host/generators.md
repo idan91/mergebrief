@@ -12,7 +12,10 @@ MergeBrief writes each brief with one model, chosen in the `generator:` block of
 | Run a vendor CLI under your subscription | `provider: claude-code`, `codex` or `cursor`, host only | [Subscription CLI providers](#subscription-cli-providers) |
 | See which model wrote a brief | nothing: read the brief's details | [Check which model wrote a brief](#check-which-model-wrote-a-brief) |
 
-Run every command in the folder that holds `docker-compose.yml`, `.env` and `mergebrief.config.yaml`. Only the worker reads the `generator:` block, so a change to it alone takes `docker compose restart worker`. A key changed in `.env` takes `docker compose up -d` instead, since a restart keeps the old environment. [Apply a change](./configuration.md#apply-a-change) says what every other change needs. The key never goes in `mergebrief.config.yaml`: the file names the variable that holds it, and the value stays in `.env`.
+> [!IMPORTANT]
+> The block's provider, model and tuning keys are copied into the database on the instance's first start, and the file's lines for them are no longer read after it. A step on this page that sets `provider`, `model`, `effort` or `fullRegeneration` works on an instance that has not started yet. `apiKeyEnv`, `baseUrl`, `providerRouting`, `referer`, `title` and `command` are read from the file at every worker start ([The generator's keys](./configuration.md#the-generators-keys)).
+
+Run every command in the folder that holds `docker-compose.yml`, `.env` and `mergebrief.config.yaml`. The worker reads the block's file-only keys as it starts, so a change to one of them alone takes `docker compose restart worker`. A key changed in `.env` takes `docker compose up -d` instead, since a restart keeps the old environment. [Apply a change](./configuration.md#apply-a-change) says what every other change needs. The key never goes in `mergebrief.config.yaml`: the file names the variable that holds it, and the value stays in `.env`.
 
 ## Use the default
 
