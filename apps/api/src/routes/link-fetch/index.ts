@@ -47,9 +47,17 @@ interface RouteContext {
   readonly saveDeps: SaveSettingDeps;
 }
 
+/** Whether the form names its mode: the file's schema fills in `public` for a block that leaves it out, and a save never widens by omission. */
+function namesMode(value: unknown): boolean {
+  return typeof value === "object" && value !== null && "mode" in value;
+}
+
 function createSaveHandler(route: RouteContext): Handler<AuthzEnv> {
   return async (c) => {
     const body = await readBody(c);
+    if (!namesMode(body.value)) {
+      throw new BadRequest(ApiErrorCodes.LINK_FETCH_INVALID);
+    }
     const parsed = validateLinkFetchBlock(body.value);
     if (!parsed.ok) {
       // The issues name fields and reasons, never a host sent.

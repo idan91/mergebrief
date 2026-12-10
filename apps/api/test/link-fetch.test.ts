@@ -370,6 +370,7 @@ describe("link fetching", () => {
       ["the allowlist with no host", { mode: "allowlist", hosts: [] }],
       ["hosts outside the allowlist", { mode: "public", hosts: ["a.example"] }],
       ["a mode it does not know", { mode: "everything" }],
+      ["a form with no mode", { maxTotalChars: 9000 }],
       ["a budget of zero", { mode: "off", maxTotalChars: 0 }],
       [
         "more hosts than the bound",
