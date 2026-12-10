@@ -3,7 +3,7 @@ import { z } from "zod/v4";
 import { createOpenAiClient } from "../../adapters/openai";
 import { classifyOpenAiError } from "../../adapters/openaiCore";
 import { GeneratorError, GeneratorErrorKinds } from "../../contract/errors";
-import { MODEL_LIST_MAX_PAGES } from "../consts";
+import { MODEL_LIST_MAX_PAGES, MODEL_LIST_TIMEOUT_MS } from "../consts";
 import type {
   ListProviderModelsOptions,
   ModelSource,
@@ -77,9 +77,9 @@ function toProviderModel(entry: unknown): ProviderModel | undefined {
  * `/key` answers 401 for a key it does not know. A gateway with no `/key`
  * (404) is left to the list.
  */
-async function proveKey(client: OpenAI): Promise<void> {
+async function proveKey(client: OpenAI, timeout: number): Promise<void> {
   try {
-    await client.get(KEY_PATH);
+    await client.get(KEY_PATH, { timeout });
   } catch (error) {
     if (!isNotFound(error)) {
       throw error;
@@ -87,13 +87,16 @@ async function proveKey(client: OpenAI): Promise<void> {
   }
 }
 
-async function listModels(client: OpenAI): Promise<ProviderModel[]> {
+async function listModels(
+  client: OpenAI,
+  timeout: number,
+): Promise<ProviderModel[]> {
   const models: ProviderModel[] = [];
   let query: PageQuery | undefined;
   for (let fetched = 0; fetched < MODEL_LIST_MAX_PAGES; fetched += 1) {
     const payload: unknown = await client.get(
       MODELS_PATH,
-      query === undefined ? undefined : { query: { ...query } },
+      query === undefined ? { timeout } : { query: { ...query }, timeout },
     );
     const page = pageSchema.safeParse(payload);
     if (!page.success) {
@@ -123,10 +126,11 @@ export function createOpenRouterModelSource(
     fetch: options.fetch,
     maxRetries: options.maxRetries,
   });
+  const timeout = options.timeoutMs ?? MODEL_LIST_TIMEOUT_MS;
   return {
     list: async (): Promise<ProviderModel[]> => {
-      await proveKey(client);
-      return listModels(client);
+      await proveKey(client, timeout);
+      return listModels(client, timeout);
     },
     classify: classifyOpenAiError,
   };

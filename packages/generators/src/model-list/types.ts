@@ -36,6 +36,8 @@ export interface ListProviderModelsOptions {
   readonly fetch?: typeof globalThis.fetch | undefined;
   /** Injected so tests skip the SDK's retry backoff; absent keeps its default. */
   readonly maxRetries?: number | undefined;
+  /** How long one call may take; absent is `MODEL_LIST_TIMEOUT_MS`. */
+  readonly timeoutMs?: number | undefined;
 }
 
 export interface ProviderModelList {

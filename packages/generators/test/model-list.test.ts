@@ -650,6 +650,29 @@ describe("a 200 that is no model list", () => {
   });
 });
 
+describe("a provider that never answers", () => {
+  // Resolves nothing: it rejects only when the SDK's own timer aborts the call.
+  const hang: typeof globalThis.fetch = (_input, init) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => {
+        reject(new Error("aborted by the caller's timer"));
+      });
+    });
+
+  it.each([
+    ConnectionTypes.ANTHROPIC,
+    ConnectionTypes.OPENAI,
+    ConnectionTypes.OPENROUTER,
+  ])("answers unreachable for %s once the time allowed is up", async (type) => {
+    const listed = await list(type, { fetch: hang }, { timeoutMs: 30 });
+
+    expect(listed).toMatchObject({
+      ok: false,
+      error: { kind: ModelListFailureKinds.UNREACHABLE },
+    });
+  });
+});
+
 describe("findDefaultModel", () => {
   it("names the model Anthropic's calls use when none is set", () => {
     expect(findDefaultModel(ConnectionTypes.ANTHROPIC)).toBe("claude-opus-5-5");

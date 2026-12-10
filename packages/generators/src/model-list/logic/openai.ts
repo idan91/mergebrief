@@ -1,5 +1,6 @@
 import { createOpenAiClient } from "../../adapters/openai";
 import { classifyOpenAiError } from "../../adapters/openaiCore";
+import { MODEL_LIST_TIMEOUT_MS } from "../consts";
 import type {
   ListProviderModelsOptions,
   ModelSource,
@@ -17,15 +18,17 @@ export function createOpenAiModelSource(
     fetch: options.fetch,
     maxRetries: options.maxRetries,
   });
+  const timeout = options.timeoutMs ?? MODEL_LIST_TIMEOUT_MS;
   return {
     list: async (): Promise<ProviderModel[]> => {
-      const first = await client.models.list();
+      const first = await client.models.list({ timeout });
       const listed = await collectPages(first);
       return listed
         .filter(isIdentifiedModel)
         .map((model) => ({ id: model.id }));
     },
-    retrieve: (model) => answersById(() => client.models.retrieve(model)),
+    retrieve: (model) =>
+      answersById(() => client.models.retrieve(model, { timeout })),
     classify: classifyOpenAiError,
   };
 }

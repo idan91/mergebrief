@@ -5,3 +5,10 @@ export const MODEL_LIST_MAX_PAGES = 20;
 export const ANTHROPIC_PAGE_LIMIT = 1000;
 
 export const NOT_FOUND_STATUS = 404;
+
+/**
+ * How long one call to a provider may take. The SDKs wait ten minutes by
+ * default, and the check runs beside generations, so a host that never
+ * answers would hold a slot that long.
+ */
+export const MODEL_LIST_TIMEOUT_MS = 15_000;

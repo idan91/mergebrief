@@ -2,7 +2,7 @@ import {
   classifySdkError,
   createAnthropicClient,
 } from "../../adapters/anthropic";
-import { ANTHROPIC_PAGE_LIMIT } from "../consts";
+import { ANTHROPIC_PAGE_LIMIT, MODEL_LIST_TIMEOUT_MS } from "../consts";
 import type {
   ListProviderModelsOptions,
   ModelSource,
@@ -20,16 +20,21 @@ export function createAnthropicModelSource(
     fetch: options.fetch,
     maxRetries: options.maxRetries,
   });
+  const timeout = options.timeoutMs ?? MODEL_LIST_TIMEOUT_MS;
   return {
     list: async (): Promise<ProviderModel[]> => {
-      const first = await client.models.list({ limit: ANTHROPIC_PAGE_LIMIT });
+      const first = await client.models.list(
+        { limit: ANTHROPIC_PAGE_LIMIT },
+        { timeout },
+      );
       const listed = await collectPages(first);
       return listed.filter(isIdentifiedModel).map((model) => ({
         id: model.id,
         displayName: model.display_name,
       }));
     },
-    retrieve: (model) => answersById(() => client.models.retrieve(model)),
+    retrieve: (model) =>
+      answersById(() => client.models.retrieve(model, {}, { timeout })),
     classify: classifySdkError,
   };
 }
