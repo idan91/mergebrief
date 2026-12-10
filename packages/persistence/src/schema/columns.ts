@@ -6,6 +6,7 @@ import {
   bigint,
   customType,
   integer,
+  text,
   timestamp,
   type PgIntegerBuilderInitial,
 } from "drizzle-orm/pg-core";
@@ -41,6 +42,18 @@ export function stampColumns() {
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+  };
+}
+
+/**
+ * The provider and model of the run that wrote the row, as its generator
+ * block named them. A null provider is a row written before the columns; a
+ * null model beside a provider is the adapter's default.
+ */
+export function runModelColumns() {
+  return {
+    provider: text("provider"),
+    model: text("model"),
   };
 }
 

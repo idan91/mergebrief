@@ -1,5 +1,6 @@
 import type { PartKey } from "brief-core";
 import type { ValueOf } from "types/utils";
+import type { RunModel } from "types/generations";
 import type { PullRequestRowId } from "../../types";
 import type { GenerationPartBody } from "./schemas";
 
@@ -25,12 +26,16 @@ export interface GenerationPartWriteInput extends GenerationSpan {
    * the grouping output or a detail call's attribution.
    */
   readonly body: unknown;
+  /** What the writing run generates on; a rewrite replaces it with the body. */
+  readonly runModel: RunModel;
 }
 
 export interface GenerationPartRow {
   readonly id: bigint;
   readonly partKey: PartKey;
   readonly body: GenerationPartBody;
+  /** Absent on a part the previous release wrote, which recorded none. */
+  readonly runModel?: RunModel;
   readonly createdAt: Date;
 }
 
@@ -39,6 +44,8 @@ export interface GenerationPartStore {
   write(input: GenerationPartWriteInput): Promise<GenerationPartRow>;
   /** The span's parts, oldest first, bodies parsed; a stored body off its shape throws `InvalidArtifactBodyError`. */
   listForSpan(span: GenerationSpan): Promise<GenerationPartRow[]>;
+  /** What wrote the span's grouping part, read without any body; `undefined` with no grouping part or none recorded on it. */
+  readRunModel(span: GenerationSpan): Promise<RunModel | undefined>;
   /** Every part of the span; answers how many went. */
   deleteForSpan(span: GenerationSpan): Promise<number>;
 }

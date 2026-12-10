@@ -33,6 +33,7 @@ import { PrStates } from "types/pull-requests";
 import {
   seedGrant,
   setTestDailyCap,
+  TEST_RUN_MODEL,
   TEST_SETTINGS_REVISION,
 } from "persistence/testing";
 import type { z } from "zod/v4";
@@ -1269,6 +1270,7 @@ function shapeStubRunSettings(initial: StubRunSettings): RunSettings {
     hugeSpanRatio: initial.hugeSpanRatio ?? DEFAULT_HUGE_SPAN_RATIO,
     detailConcurrency: initial.detailConcurrency ?? DEFAULT_DETAIL_CONCURRENCY,
     forceMultiCall: initial.forceMultiCall ?? false,
+    runModel: initial.runModel ?? TEST_RUN_MODEL,
   };
   if (initial.effort !== undefined) {
     settings.effort = initial.effort;
@@ -1351,6 +1353,7 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
     hugeSpanRatio,
     detailConcurrency,
     forceMultiCall,
+    runModel,
     ...rest
   } = overrides;
   return {
@@ -1368,6 +1371,7 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
         hugeSpanRatio,
         detailConcurrency,
         forceMultiCall,
+        runModel,
       }),
       contextProviders: createBuiltInContextProviders(DEFAULT_LINK_FETCH),
       settingsReadRetryDelaysMs: NO_SETTINGS_READ_PAUSES,

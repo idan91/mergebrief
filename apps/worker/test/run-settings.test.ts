@@ -408,6 +408,140 @@ describe("a run settings source's generator", () => {
   });
 });
 
+describe("a reading's run model", () => {
+  it("names the stored provider and model", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+
+    const reading = await openSource(boot, recordBuilds().build).read();
+
+    expect(reading.runModel).toEqual({
+      provider: "claude-code",
+      model: "claude-sonnet-5-5",
+    });
+  });
+
+  it("names the provider alone when no model is stored", async () => {
+    const boot = await bootFirst("");
+
+    const reading = await openSource(boot, recordBuilds().build).read();
+
+    expect(reading.runModel).toEqual({ provider: "anthropic" });
+  });
+});
+
+describe("a reading pinned to a run model", () => {
+  const PINNED = { provider: "claude-code", model: "claude-sonnet-5-5" };
+
+  /** The Operator's saves after the first boot: another model, effort and detail concurrency. */
+  async function saveLaterSettings(): Promise<void> {
+    await setTestSettingValue(shared.handle, GENERATOR_SETTING_KEY, {
+      provider: "claude-code",
+      model: "claude-opus-5-5",
+      effort: "low",
+    });
+    await setTestSettingValue(
+      shared.handle,
+      InstanceConfigKeys.DETAIL_CONCURRENCY,
+      5,
+    );
+  }
+
+  it("builds on the pinned model with every other value the newest", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+    await saveLaterSettings();
+    const builder = recordBuilds();
+
+    const reading = await openSource(boot, builder.build).read(PINNED);
+
+    expect(builder.configs).toEqual([
+      {
+        provider: "claude-code",
+        model: "claude-sonnet-5-5",
+        command: "/opt/bin/claude",
+        timeouts: { hardMs: 900_000, inactivityMs: 120_000, killGraceMs: 5000 },
+      },
+    ]);
+    expect(reading.runModel).toEqual(PINNED);
+    expect(reading.effort).toBe("low");
+    expect(reading.detailConcurrency).toBe(5);
+    expect(reading.revision).toBe(await readStoredRevision());
+  });
+
+  it("builds on the pinned provider when another one is stored", async () => {
+    const boot = await bootFirst(
+      "generator:\n  provider: anthropic\n  model: claude-opus-5-5\n",
+    );
+    const builder = recordBuilds();
+
+    const reading = await openSource(boot, builder.build).read(PINNED);
+
+    expect(builder.configs).toEqual([PINNED]);
+    expect(reading.runModel).toEqual(PINNED);
+  });
+
+  it("builds on the adapter's default when the pin names no model", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+    const builder = recordBuilds();
+    const source = openSource(boot, builder.build);
+
+    const reading = await source.read({ provider: "claude-code" });
+
+    expect(builder.configs[0]).not.toHaveProperty("model");
+    expect(reading.runModel).toEqual({ provider: "claude-code" });
+  });
+
+  it("leaves the next unpinned reading on the stored model", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+    await saveLaterSettings();
+    const source = openSource(boot, recordBuilds().build);
+    await source.read(PINNED);
+
+    const next = await source.read();
+
+    expect(next.runModel).toEqual({
+      provider: "claude-code",
+      model: "claude-opus-5-5",
+    });
+  });
+
+  it("keeps the stored block's build for the readings after it", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+    await saveLaterSettings();
+    const builder = recordBuilds();
+    const source = openSource(boot, builder.build);
+    const stored = await source.read();
+    await source.read(PINNED);
+
+    const next = await source.read();
+
+    expect(builder.configs).toHaveLength(2);
+    expect(readBuild(next.generator)).toBe(readBuild(stored.generator));
+  });
+
+  it("is not the process's current reading", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+    const source = openSource(boot, recordBuilds().build);
+
+    await source.read(PINNED);
+
+    expect(source.current()).toBeUndefined();
+  });
+
+  it("refuses a provider this release does not know, for good", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+    const builder = recordBuilds();
+    const source = openSource(boot, builder.build);
+
+    const refusal: unknown = await source
+      .read({ provider: "retired-provider", model: "any" })
+      .catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(RunSettingsError);
+    expect(refusal).toMatchObject({ transient: false });
+    expect(builder.configs).toEqual([]);
+  });
+});
+
 describe("a stored generator value the worker cannot use", () => {
   it("reads as not set, logged by key once per reading, never by value", async () => {
     const boot = await bootFirst(FULL_GENERATOR_BLOCK);

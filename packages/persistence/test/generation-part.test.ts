@@ -27,7 +27,7 @@ import {
   type ReviewerId,
 } from "../src/types";
 import { TEST_SETTINGS_REVISION } from "../src/testing";
-import { GenerationPhases } from "types/generations";
+import { GenerationPhases, type RunModel } from "types/generations";
 import { PrStates } from "types/pull-requests";
 import { brandWith, registerSharedPglite } from "./helpers";
 
@@ -46,6 +46,10 @@ const OWNER_CTX_B: OwnerContext = { ownerUserId: OWNER_B };
 const BASE = "a".repeat(40);
 const HEAD = "b".repeat(40);
 const OTHER_HEAD = "c".repeat(40);
+
+/** The provider and model of the run a test's parts are written by. */
+const RUN_MODEL: RunModel = { provider: "anthropic", model: "claude-opus-5-5" };
+const OTHER_RUN_MODEL: RunModel = { provider: "openai", model: "gpt-5.5" };
 
 /** The digest a worker stamps a grouping part with; any sha-256 hex fits the schema. */
 const GIT_ATTRIBUTES_DIGEST = "0".repeat(64);
@@ -118,6 +122,7 @@ describe("createGenerationPartStore.write", () => {
     const store = openStore(CTX_A);
 
     const written = await store.write({
+      runModel: RUN_MODEL,
       pullRequestId: pr.id,
       baseSha: BASE,
       headSha: HEAD,
@@ -145,11 +150,13 @@ describe("createGenerationPartStore.write", () => {
     const span = { pullRequestId: pr.id, baseSha: BASE, headSha: HEAD };
 
     const first = await store.write({
+      runModel: RUN_MODEL,
       ...span,
       partKey: "detail:2",
       body: makeDetailBody([makeChunk("c1")]),
     });
     const second = await store.write({
+      runModel: RUN_MODEL,
       ...span,
       partKey: "detail:2",
       body: makeDetailBody([makeChunk("c2")]),
@@ -165,16 +172,19 @@ describe("createGenerationPartStore.write", () => {
     const store = openStore(CTX_A);
     const span = { pullRequestId: pr.id, baseSha: BASE, headSha: HEAD };
     await store.write({
+      runModel: RUN_MODEL,
       ...span,
       partKey: "detail:2",
       body: makeDetailBody([]),
     });
     await store.write({
+      runModel: RUN_MODEL,
       ...span,
       partKey: "detail:1",
       body: makeDetailBody([]),
     });
     await store.write({
+      runModel: RUN_MODEL,
       ...span,
       headSha: OTHER_HEAD,
       partKey: "detail:1",
@@ -191,6 +201,7 @@ describe("createGenerationPartStore.write", () => {
     const store = openStore(CTX_A);
 
     const written = await store.write({
+      runModel: RUN_MODEL,
       pullRequestId: pr.id,
       baseSha: BASE,
       headSha: HEAD,
@@ -217,7 +228,12 @@ describe("createGenerationPartStore.write", () => {
       anchorPlanDigest: GIT_ATTRIBUTES_DIGEST,
     };
 
-    const written = await store.write({ ...span, partKey: "grouping", body });
+    const written = await store.write({
+      ...span,
+      partKey: "grouping",
+      body,
+      runModel: RUN_MODEL,
+    });
 
     expect(written.body).toEqual(body);
     const listed = await store.listForSpan(span);
@@ -239,6 +255,7 @@ describe("createGenerationPartStore.write", () => {
     };
 
     const written = await store.write({
+      runModel: RUN_MODEL,
       ...span,
       partKey: "grouping",
       body: { ...body, grouping: { ...GROUPING, summaryMedia } },
@@ -279,7 +296,7 @@ describe("createGenerationPartStore.write", () => {
     const span = { pullRequestId: pr.id, baseSha: BASE, headSha: HEAD };
 
     await expect(
-      store.write({ ...span, partKey: "detail:1", body }),
+      store.write({ ...span, partKey: "detail:1", body, runModel: RUN_MODEL }),
     ).rejects.toBeInstanceOf(InvalidArtifactBodyError);
     expect(await store.listForSpan(span)).toEqual([]);
   });
@@ -292,6 +309,7 @@ describe("createGenerationPartStore.write", () => {
 
       await expect(
         store.write({
+          runModel: RUN_MODEL,
           pullRequestId: pr.id,
           baseSha: BASE,
           headSha: HEAD,
@@ -309,6 +327,7 @@ describe("createGenerationPartStore.listForSpan", () => {
     const store = openStore(CTX_A);
     const span = { pullRequestId: pr.id, baseSha: BASE, headSha: HEAD };
     await store.write({
+      runModel: RUN_MODEL,
       ...span,
       partKey: "detail:1",
       body: makeDetailBody([]),
@@ -327,6 +346,7 @@ describe("createGenerationPartStore.listForSpan", () => {
     const store = openStore(CTX_A);
     const span = { pullRequestId: pr.id, baseSha: BASE, headSha: HEAD };
     await store.write({
+      runModel: RUN_MODEL,
       ...span,
       partKey: "detail:1",
       body: makeDetailBody([]),
@@ -341,6 +361,127 @@ describe("createGenerationPartStore.listForSpan", () => {
   });
 });
 
+describe("a part's run model", () => {
+  async function openSpan(): Promise<GenerationSpan> {
+    const pr = await openPullRequest(CTX_A);
+    return { pullRequestId: pr.id, baseSha: BASE, headSha: HEAD };
+  }
+
+  function makeGroupingBody() {
+    return {
+      kind: GenerationPartKinds.GROUPING,
+      grouping: GROUPING,
+      gitAttributesDigest: GIT_ATTRIBUTES_DIGEST,
+      anchorPlanDigest: GIT_ATTRIBUTES_DIGEST,
+    };
+  }
+
+  it("is stored with the part and listed back", async () => {
+    const span = await openSpan();
+    const store = openStore(CTX_A);
+
+    const written = await store.write({
+      ...span,
+      partKey: "detail:1",
+      body: makeDetailBody([]),
+      runModel: RUN_MODEL,
+    });
+
+    expect(written.runModel).toEqual(RUN_MODEL);
+    const listed = await store.listForSpan(span);
+    expect(listed.map((row) => row.runModel)).toEqual([RUN_MODEL]);
+  });
+
+  it("is read for a span from its grouping part", async () => {
+    const span = await openSpan();
+    const store = openStore(CTX_A);
+    await store.write({
+      ...span,
+      partKey: "grouping",
+      body: makeGroupingBody(),
+      runModel: RUN_MODEL,
+    });
+    await store.write({
+      ...span,
+      headSha: OTHER_HEAD,
+      partKey: "grouping",
+      body: makeGroupingBody(),
+      runModel: OTHER_RUN_MODEL,
+    });
+
+    expect(await store.readRunModel(span)).toEqual(RUN_MODEL);
+  });
+
+  it("names no model for a run on its adapter's default", async () => {
+    const span = await openSpan();
+    const store = openStore(CTX_A);
+
+    await store.write({
+      ...span,
+      partKey: "grouping",
+      body: makeGroupingBody(),
+      runModel: { provider: "codex" },
+    });
+
+    expect(await store.readRunModel(span)).toEqual({ provider: "codex" });
+  });
+
+  it("follows the run that rewrote the part", async () => {
+    const span = await openSpan();
+    const store = openStore(CTX_A);
+    const partKey: PartKey = "grouping";
+    const part = { ...span, partKey, body: makeGroupingBody() };
+    await store.write({ ...part, runModel: RUN_MODEL });
+
+    await store.write({ ...part, runModel: { provider: "codex" } });
+
+    expect(await store.readRunModel(span)).toEqual({ provider: "codex" });
+  });
+
+  it("is absent for a span that holds no grouping part", async () => {
+    const span = await openSpan();
+    const store = openStore(CTX_A);
+    await store.write({
+      ...span,
+      partKey: "detail:1",
+      body: makeDetailBody([]),
+      runModel: RUN_MODEL,
+    });
+
+    expect(await store.readRunModel(span)).toBeUndefined();
+  });
+
+  it("is absent from a part the previous release wrote", async () => {
+    const span = await openSpan();
+    const store = openStore(CTX_A);
+    await store.write({
+      ...span,
+      partKey: "grouping",
+      body: makeGroupingBody(),
+      runModel: RUN_MODEL,
+    });
+    await shared.harness.raw(
+      "update generation_part set provider = null, model = null",
+    );
+
+    expect(await store.readRunModel(span)).toBeUndefined();
+    const listed = await store.listForSpan(span);
+    expect(listed.map((row) => row.runModel)).toEqual([undefined]);
+  });
+
+  it("stays inside the scope that wrote it", async () => {
+    const span = await openSpan();
+    await openStore(CTX_A).write({
+      ...span,
+      partKey: "grouping",
+      body: makeGroupingBody(),
+      runModel: RUN_MODEL,
+    });
+
+    expect(await openStore(CTX_B).readRunModel(span)).toBeUndefined();
+  });
+});
+
 describe("createGenerationPartStore.deleteForSpan", () => {
   it("deletes the span's parts only and answers how many went", async () => {
     const pr = await openPullRequest(CTX_A);
@@ -348,16 +489,19 @@ describe("createGenerationPartStore.deleteForSpan", () => {
     const span = { pullRequestId: pr.id, baseSha: BASE, headSha: HEAD };
     const other = { ...span, headSha: OTHER_HEAD };
     await store.write({
+      runModel: RUN_MODEL,
       ...span,
       partKey: "detail:1",
       body: makeDetailBody([]),
     });
     await store.write({
+      runModel: RUN_MODEL,
       ...span,
       partKey: "detail:2",
       body: makeDetailBody([]),
     });
     await store.write({
+      runModel: RUN_MODEL,
       ...other,
       partKey: "detail:1",
       body: makeDetailBody([]),
@@ -397,6 +541,7 @@ describe("sweepStaleGenerationParts", () => {
     partKey: PartKey,
   ): Promise<void> {
     await openStore(CTX_A).write({
+      runModel: RUN_MODEL,
       ...span,
       partKey,
       body: makeDetailBody([]),
@@ -449,6 +594,7 @@ describe("sweepStaleGenerationParts", () => {
     await projection.upsertPending(target);
     const claimed = await projection.claimRun({
       settingsRevision: TEST_SETTINGS_REVISION,
+      runModel: RUN_MODEL,
       target,
       phase: GenerationPhases.GENERATING,
       leaseMs: 120_000,
@@ -471,6 +617,7 @@ describe("createGenerationPartStore scope containment", () => {
 
     await expect(
       openStore(CTX_B).write({
+        runModel: RUN_MODEL,
         ...span,
         partKey: "detail:1",
         body: makeDetailBody([]),
@@ -483,6 +630,7 @@ describe("createGenerationPartStore scope containment", () => {
     const pr = await openPullRequest(CTX_A);
     const span = { pullRequestId: pr.id, baseSha: BASE, headSha: HEAD };
     await openStore(CTX_A).write({
+      runModel: RUN_MODEL,
       ...span,
       partKey: "detail:1",
       body: makeDetailBody([]),
@@ -497,6 +645,7 @@ describe("createGenerationPartStore scope containment", () => {
     const pr = await openPullRequest(OWNER_CTX_A);
     const span = { pullRequestId: pr.id, baseSha: BASE, headSha: HEAD };
     await openStore(OWNER_CTX_A).write({
+      runModel: RUN_MODEL,
       ...span,
       partKey: "detail:1",
       body: makeDetailBody([]),
@@ -505,6 +654,7 @@ describe("createGenerationPartStore scope containment", () => {
     expect(await openStore(OWNER_CTX_B).listForSpan(span)).toEqual([]);
     await expect(
       openStore(OWNER_CTX_B).write({
+        runModel: RUN_MODEL,
         ...span,
         partKey: "detail:2",
         body: makeDetailBody([]),

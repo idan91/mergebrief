@@ -21,7 +21,7 @@ import {
 } from "generators";
 import { FakeFailures, type FakeGitHub } from "github/testing";
 import { createI18n } from "i18n";
-import { claimTestRun } from "persistence/testing";
+import { claimTestRun, TEST_RUN_MODEL } from "persistence/testing";
 import { GenerationFailureCodes, GenerationStatuses } from "types/generations";
 import { CommentAnchorKinds, DiffSides } from "types/comments";
 import { ChangeGroupCategories } from "types/reviews";
@@ -268,6 +268,7 @@ async function storeDetailPartWithDroppedAttribute(
   await parts.write({
     ...makeSpan(pr),
     partKey: "detail:1",
+    runModel: TEST_RUN_MODEL,
     body: {
       kind: GenerationPartKinds.DETAIL,
       chunks: [{ ...first, riskSurface: ["dropped-attribute"] }, ...rest],
@@ -285,6 +286,7 @@ async function storeResumableParts(
   await parts.write({
     ...makeSpan(pr),
     partKey: "grouping",
+    runModel: TEST_RUN_MODEL,
     body: {
       kind: GenerationPartKinds.GROUPING,
       grouping: MULTI_CALL_GROUPING,
@@ -295,6 +297,7 @@ async function storeResumableParts(
   await parts.write({
     ...makeSpan(pr),
     partKey: "detail:1",
+    runModel: TEST_RUN_MODEL,
     body: { kind: GenerationPartKinds.DETAIL, chunks: [] },
   });
 }
@@ -927,6 +930,7 @@ describe("a multi-call run", () => {
     await parts.write({
       ...makeSpan(pr),
       partKey: "grouping",
+      runModel: TEST_RUN_MODEL,
       body: {
         kind: GenerationPartKinds.GROUPING,
         grouping: MULTI_CALL_GROUPING,
@@ -937,6 +941,7 @@ describe("a multi-call run", () => {
     await parts.write({
       ...makeSpan(pr),
       partKey: "detail:1",
+      runModel: TEST_RUN_MODEL,
       body: { kind: GenerationPartKinds.DETAIL, chunks: [] },
     });
     const github = makeMultiCallGitHub(HEAD_1);
@@ -1089,6 +1094,7 @@ describe("a multi-call run", () => {
     await parts.write({
       ...makeSpan(pr),
       partKey: "grouping",
+      runModel: TEST_RUN_MODEL,
       body: {
         kind: GenerationPartKinds.GROUPING,
         grouping: MULTI_CALL_GROUPING,
@@ -1101,6 +1107,7 @@ describe("a multi-call run", () => {
     await parts.write({
       ...makeSpan(pr),
       partKey: "detail:1",
+      runModel: TEST_RUN_MODEL,
       body: { kind: GenerationPartKinds.DETAIL, chunks: [] },
     });
     const generator = stubThreeGroupGenerator();
@@ -1116,6 +1123,37 @@ describe("a multi-call run", () => {
       { units: 3, parts_done: 2, parts_total: 2 },
     ]);
     expect(await listPartKeys(pr)).toEqual([]);
+  });
+
+  it("starts over on parts another model wrote", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    await storeResumableParts(pr);
+    const generator = stubThreeGroupGenerator();
+
+    await makeTask({
+      generator,
+      github: makeMultiCallGitHub(HEAD_1),
+      forceMultiCall: true,
+      runModel: { provider: TEST_RUN_MODEL.provider, model: "another-model" },
+    })(payload);
+
+    expect(generator.calls.slice(0, 3)).toEqual(MULTI_CALL_LABELS);
+    expect(await listPartKeys(pr)).toEqual([]);
+  });
+
+  it("starts over on default-model parts when a model is named", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    await storeResumableParts(pr);
+    await harness.raw("update generation_part set model = null");
+    const generator = stubThreeGroupGenerator();
+
+    await makeTask({
+      generator,
+      github: makeMultiCallGitHub(HEAD_1),
+      forceMultiCall: true,
+    })(payload);
+
+    expect(generator.calls.slice(0, 3)).toEqual(MULTI_CALL_LABELS);
   });
 
   it("starts over on a grouping part stored under another anchor plan", async () => {
@@ -1486,6 +1524,7 @@ describe("a multi-call run", () => {
     await parts.write({
       ...makeSpan(pr),
       partKey: "detail:1",
+      runModel: TEST_RUN_MODEL,
       body: { kind: GenerationPartKinds.DETAIL, chunks: [] },
     });
     const generator = stubThreeGroupGenerator();
@@ -1515,6 +1554,7 @@ describe("a multi-call run", () => {
     await parts.write({
       ...makeSpan(pr),
       partKey: "grouping",
+      runModel: TEST_RUN_MODEL,
       body: {
         kind: GenerationPartKinds.GROUPING,
         grouping: MULTI_CALL_GROUPING,

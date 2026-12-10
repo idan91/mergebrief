@@ -28,6 +28,7 @@ import {
 import {
   readTestPostgresUrl,
   setTestDailyCap,
+  TEST_RUN_MODEL,
   TEST_SETTINGS_REVISION,
 } from "../src/testing";
 
@@ -70,6 +71,7 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
         targets.map((target) =>
           projection.claimRun({
             settingsRevision: TEST_SETTINGS_REVISION,
+            runModel: TEST_RUN_MODEL,
             target,
             ...WINDOW,
           }),
@@ -130,6 +132,7 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
         targets.map((target) =>
           projection.claimRun({
             settingsRevision: TEST_SETTINGS_REVISION,
+            runModel: TEST_RUN_MODEL,
             target,
             ...WINDOW,
           }),
@@ -172,6 +175,7 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
 
       const start = projection.claimRun({
         settingsRevision: TEST_SETTINGS_REVISION,
+        runModel: TEST_RUN_MODEL,
         target,
         ...WINDOW,
       });
@@ -219,6 +223,7 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
       await projection.upsertPending(waiting);
       await projection.claimRun({
         settingsRevision: TEST_SETTINGS_REVISION,
+        runModel: TEST_RUN_MODEL,
         target: spent,
         ...WINDOW,
       });
@@ -229,6 +234,7 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
 
       const start = projection.claimRun({
         settingsRevision: TEST_SETTINGS_REVISION,
+        runModel: TEST_RUN_MODEL,
         target: waiting,
         ...WINDOW,
       });
@@ -287,6 +293,7 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
 
       const start = projection.claimRun({
         settingsRevision: TEST_SETTINGS_REVISION,
+        runModel: TEST_RUN_MODEL,
         target,
         ...WINDOW,
       });
@@ -328,6 +335,7 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
         [1, 2].map(() =>
           projection.claimRun({
             settingsRevision: TEST_SETTINGS_REVISION,
+            runModel: TEST_RUN_MODEL,
             target,
             ...WINDOW,
           }),

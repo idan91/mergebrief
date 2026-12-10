@@ -22,6 +22,7 @@ import { TRIGGER_ON_DEMAND_DELAY_SECONDS } from "../src/stores/ingest";
 import {
   claimTestRun,
   succeedTestRun,
+  TEST_RUN_MODEL,
   TEST_SETTINGS_REVISION,
 } from "../src/testing";
 import {
@@ -117,6 +118,7 @@ async function claimOutcome(
 ): Promise<ClaimOutcome> {
   const claimed = await world.gen.claimRun({
     settingsRevision: TEST_SETTINGS_REVISION,
+    runModel: TEST_RUN_MODEL,
     target: world.target,
     ...LAPSED_LEASE,
     ...ANY_DAY,

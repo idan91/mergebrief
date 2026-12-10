@@ -10,7 +10,7 @@ import {
 import { findConnectionType } from "generators/generator-settings";
 import type { ConnectionId, InstanceSettingsReading } from "persistence";
 import type { ConnectionType } from "types/connections";
-import { GenerationFailureCodes } from "types/generations";
+import { GenerationFailureCodes, type RunModel } from "types/generations";
 import type { Result } from "types/utils";
 import type { ConnectionsReading, OpenedConnection } from "../connections";
 import { PermanentJobError } from "../task/failure";
@@ -107,11 +107,12 @@ export class ConnectionKeyRefusedError extends PermanentJobError {
   }
 }
 
-interface BuiltGenerator {
-  /** The block's canonical text and the row id of the Connection whose key it was built on. */
-  readonly key: string;
-  readonly generator: Promise<Generator>;
-}
+/**
+ * The builds worth keeping: the newest block's, and beside it the one a
+ * retry pinned to its stored parts' model runs on. A run in flight holds its
+ * own generator.
+ */
+const BUILT_GENERATORS_MAX = 2;
 
 function requireBuilt(built: Result<Generator, ConfigError>): Generator {
   if (!built.ok) {
@@ -128,9 +129,9 @@ interface ComposedReading {
 export function createRunSettingsSource(
   options: RunSettingsSourceOptions,
 ): RunSettingsSource {
-  // One entry: a run in flight holds its own generator, so only the newest
-  // block's build is worth keeping.
-  let built: BuiltGenerator | undefined;
+  // Keyed by the block's canonical text and the row id of the Connection
+  // whose key it was built on; the oldest entry goes first.
+  const built = new Map<string, Promise<Generator>>();
   let composedLast: ComposedReading | undefined;
   let last: RunSettings | undefined;
 
@@ -165,8 +166,9 @@ export function createRunSettingsSource(
     connection?: OpenedConnection,
   ): Promise<Generator> {
     const key = `${serializeGeneratorConfig(config)}\n${connection?.id ?? ""}`;
-    if (built?.key === key) {
-      return built.generator;
+    const kept = built.get(key);
+    if (kept !== undefined) {
+      return kept;
     }
 
     const apiKey =
@@ -177,15 +179,22 @@ export function createRunSettingsSource(
             rejectedAdvice: `save a new key for ${nameConnection(connection.type)}`,
           };
     const generator = options.buildGenerator(config, apiKey).then(requireBuilt);
-    const entry: BuiltGenerator = { key, generator };
-    built = entry;
+    keepBuild(key, generator);
+    return generator;
+  }
+
+  function keepBuild(key: string, generator: Promise<Generator>): void {
+    built.set(key, generator);
+    const [oldest] = built.keys();
+    if (built.size > BUILT_GENERATORS_MAX && oldest !== undefined) {
+      built.delete(oldest);
+    }
     // A failed build is not kept: the next reading builds again.
     generator.catch(() => {
-      if (built === entry) {
-        built = undefined;
+      if (built.get(key) === generator) {
+        built.delete(key);
       }
     });
-    return generator;
   }
 
   function requireLiveConnection(
@@ -250,14 +259,32 @@ export function createRunSettingsSource(
     );
   }
 
+  /** A pinned reading's values: composed apart, so they never stand in for the revision's own. */
+  function composePinned(
+    reading: InstanceSettingsReading,
+    pin: RunModel,
+  ): RunValues {
+    const { values } = composeRunValues(
+      options.fileGenerator,
+      reading.settings,
+      pin,
+    );
+    if (!values.ok) {
+      throw new RunSettingsError(values.error);
+    }
+    return values.value;
+  }
+
   return {
-    async read() {
+    async read(pin) {
       const reading = await options.reader.read();
-      const values = composeOnce(reading);
+      const values =
+        pin === undefined ? composeOnce(reading) : composePinned(reading, pin);
       const generator = await buildForReading(values.generator);
 
       const settings = shapeRunSettings(values, reading.revision, generator);
-      if (last === undefined || settings.revision >= last.revision) {
+      const isNewest = last === undefined || settings.revision >= last.revision;
+      if (pin === undefined && isNewest) {
         last = settings;
       }
       return settings;

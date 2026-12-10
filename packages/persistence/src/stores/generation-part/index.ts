@@ -15,11 +15,13 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
+import type { Mutable } from "types/utils";
 import { type AppDatabase, internal } from "../../db/handle";
 import { generation } from "../../schema/generation";
 import { generationPart } from "../../schema/generation-part";
 import { GenerationKinds } from "../../types";
 import { InvalidArtifactBodyError } from "../artifact-store";
+import { getRunModelColumns, shapeRunModel } from "../run-model";
 import { assertPullRequestInScope, resolveScope } from "../scope";
 import type { ScopeContext } from "../scope-context";
 import { traceStore } from "../trace-store";
@@ -36,6 +38,9 @@ import type {
 
 /** A span no part was written to for this long is past any retry or re-trigger worth resuming. */
 const GENERATION_PART_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The one part every other part of a span was planned by. */
+const GROUPING_PART_KEY: PartKey = "grouping";
 
 const NATURAL_KEY = [
   generationPart.installationId,
@@ -70,12 +75,19 @@ function parseStoredBody(body: string): GenerationPartBody {
 }
 
 function shapeRow(row: typeof generationPart.$inferSelect): GenerationPartRow {
-  return {
+  const shaped: Mutable<GenerationPartRow> = {
     id: row.id,
     partKey: parseStoredKey(row.partKey),
     body: parseStoredBody(row.body),
     createdAt: row.createdAt,
   };
+
+  const runModel = shapeRunModel(row);
+  if (runModel !== undefined) {
+    shaped.runModel = runModel;
+  }
+
+  return shaped;
 }
 
 export function createGenerationPartStore(
@@ -109,7 +121,10 @@ export function createGenerationPartStore(
       if (!parsed.success) {
         throw new InvalidArtifactBodyError(parsed.error.message);
       }
-      const columns = { body: JSON.stringify(parsed.data) };
+      const columns = {
+        body: JSON.stringify(parsed.data),
+        ...getRunModelColumns(input.runModel),
+      };
 
       return db.transaction(async (tx) => {
         await assertPullRequestInScope(tx, scope, input.pullRequestId);
@@ -140,6 +155,21 @@ export function createGenerationPartStore(
         .where(matchesSpan(span))
         .orderBy(asc(generationPart.id));
       return rows.map(shapeRow);
+    },
+
+    async readRunModel(span) {
+      const rows = await db
+        .select({
+          provider: generationPart.provider,
+          model: generationPart.model,
+        })
+        .from(generationPart)
+        .where(
+          and(matchesSpan(span), eq(generationPart.partKey, GROUPING_PART_KEY)),
+        )
+        .limit(1);
+      const row = rows[0];
+      return row === undefined ? undefined : shapeRunModel(row);
     },
 
     async deleteForSpan(span) {

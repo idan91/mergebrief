@@ -21,6 +21,7 @@ import {
   createPgliteHarness,
   succeedTestRun,
   type PgliteHarness,
+  TEST_RUN_MODEL,
   TEST_SETTINGS_REVISION,
 } from "../src/testing";
 import {
@@ -389,6 +390,7 @@ describe("createIngestRoutines.triggerGeneration", () => {
         CTX,
       ).claimRun({
         settingsRevision: TEST_SETTINGS_REVISION,
+        runModel: TEST_RUN_MODEL,
         target: briefTarget(pullRequestId),
         phase: GenerationPhases.GENERATING,
         leaseMs: 120_000,

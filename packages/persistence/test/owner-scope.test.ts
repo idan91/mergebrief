@@ -29,7 +29,11 @@ import {
   type ReviewerId,
 } from "../src/types";
 import { internal } from "../src/db/handle";
-import { succeedTestRun, TEST_SETTINGS_REVISION } from "../src/testing";
+import {
+  succeedTestRun,
+  TEST_RUN_MODEL,
+  TEST_SETTINGS_REVISION,
+} from "../src/testing";
 import { auditLog } from "../src/schema/audit-log";
 import { pullRequest } from "../src/schema/pull-request";
 import {
@@ -637,6 +641,7 @@ describe("owner-scoped generation projection", () => {
     };
     const claimed = await projA.claimRun({
       settingsRevision: TEST_SETTINGS_REVISION,
+      runModel: TEST_RUN_MODEL,
       target,
       leaseMs: 120_000,
       ...window,
