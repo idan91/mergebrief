@@ -7,6 +7,11 @@
     inline-size: functions.to-rem(20px);
     block-size: functions.to-rem(20px);
     color: var(--color-text-2);
+
+    &[data-size="inline"] {
+      inline-size: functions.to-rem(16px);
+      block-size: functions.to-rem(16px);
+    }
   }
 
   .mark {
