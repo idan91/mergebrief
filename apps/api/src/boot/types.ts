@@ -9,7 +9,6 @@ import type { LoadedInstanceConfig } from "generators/instance-config";
 import type { LoadedInstancePolicy } from "generators/instance-policy";
 import type { Result, ValueOf } from "types";
 import type { ApiConfig } from "../config";
-import type { AttachmentLimits } from "./attachment-limits";
 import type { UpdateCheckSource } from "./update-check-source";
 
 /** Process exit codes the two entries share. A service's config error exits
@@ -27,7 +26,6 @@ export interface BootConfig {
   readonly github: GitHubConfig;
   readonly persistence: PersistenceConfig;
   readonly operatorIds: LoadedInstancePolicy["operatorIds"];
-  readonly attachmentLimits: AttachmentLimits;
   /** `audit.privateWrites`: whether writes that stay inside the instance are recorded. */
   readonly auditPrivateWrites: boolean;
   /** `updateCheck`: the hourly fetch of the release manifest. */

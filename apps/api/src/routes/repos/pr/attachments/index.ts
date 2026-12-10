@@ -53,12 +53,9 @@ import { createRepositoryTargetLayer } from "../../logic/repository-target";
 import {
   ACCEPT_RANGES_BYTES,
   ATTACHMENT_RESPONSE_HEADERS,
-  BYTES_PER_MB,
   COMMITTED_FILE_CACHE_MAX_ENTRIES,
   COMMITTED_LOOKUP_BUDGET_MAX_ENTRIES,
   DEFAULT_COMMITTED_LOOKUP_LIMITS,
-  DEFAULT_MEDIA_MAX_MB,
-  DEFAULT_UPLOAD_QUOTA_LIMITS,
   MAX_OPEN_MEDIA_STREAMS,
   MAX_RUNNING_RESIZES,
   MAX_WAITING_RESIZES,
@@ -115,6 +112,8 @@ import {
   type CommittedFileStore,
   type CommittedLookupWindow,
   type MediaStreamBudget,
+  type ReadAttachmentLimits,
+  type SharedMediaStreams,
   type StreamPermit,
   type ReadAttachmentFailure,
   type RenderedSources,
@@ -454,10 +453,19 @@ function answerReadFailure(
   throwReadAttachmentFailure(failure);
 }
 
+/** The shared streams held to the file limit in effect for this request. */
+async function readRequestBudget(
+  readLimits: ReadAttachmentLimits,
+  streams: SharedMediaStreams,
+): Promise<MediaStreamBudget> {
+  const { mediaMaxBytes } = await readLimits();
+  return { ...streams, maxFileBytes: mediaMaxBytes };
+}
+
 function createReadAttachmentHandler(
   deps: AttachmentsRouteDeps,
   sources: RenderedSourcesStore,
-  budget: MediaStreamBudget,
+  streams: SharedMediaStreams,
 ): Handler<AuthzEnv> {
   return async (c) => {
     const prNumber = prNumberSchema.safeParse(c.req.param("prNumber"));
@@ -477,6 +485,8 @@ function createReadAttachmentHandler(
     const github = bindGrantedPullRequestGitHub(deps, repoAccess, log);
     const request = readMediaRequest(c);
     const bytes = buildBytesReadOptions(c, request.bytes, thumbnail);
+    // Before the upstream read, so no open body waits on the settings.
+    const budget = await readRequestBudget(deps.readAttachmentLimits, streams);
     const read = await readAttachment(
       { sources, fetch: globalThis.fetch },
       { ...repoAccess, github },
@@ -518,7 +528,8 @@ function isRasterFileName(source: CommittedFileSource): boolean {
 
 function createReadCommittedFileHandler(
   store: CommittedFileStore,
-  budget: MediaStreamBudget,
+  readLimits: ReadAttachmentLimits,
+  streams: SharedMediaStreams,
 ): Handler<AuthzEnv> {
   return async (c) => {
     const repoAccess = c.get("repoAccess");
@@ -536,6 +547,7 @@ function createReadCommittedFileHandler(
 
     const request = readMediaRequest(c);
     const bytes = buildBytesReadOptions(c, request.bytes, thumbnail);
+    const budget = await readRequestBudget(readLimits, streams);
     const read = await readCommittedFile(
       { store, fetch: globalThis.fetch },
       repoAccess,
@@ -554,17 +566,18 @@ function createReadCommittedFileHandler(
 /** Not human-only: the CLI attaches with its Bearer token, and the commit is the App's. */
 function createUploadAttachmentHandler(
   deps: AttachmentsRouteDeps,
-  quota: UploadQuota,
+  windows: UploadQuota["windows"],
 ): Handler<AuthzEnv> {
   return async (c) => {
     const { bytes, mediaType } = await readImageBody(c);
+    const { quota: limits } = await deps.readAttachmentLimits();
 
     // Reserved before the first GitHub call, on bytes the cap already
     // passed: a refusal costs no call, and a rejected file is never charged.
     const access = c.get("repoAccess");
     const reviewerId = String(access.session.reviewerId);
     const reserved = reserveUpload(
-      quota,
+      { limits, windows },
       reviewerId,
       bytes.byteLength,
       Date.now(),
@@ -627,11 +640,8 @@ export function createRenderedSourcesStore(): RenderedSourcesStore {
 }
 
 /** One per process: both reads count their open streams and running resizes against the same limits. */
-export function createMediaStreamBudget(
-  maxFileBytes = DEFAULT_MEDIA_MAX_MB * BYTES_PER_MB,
-): MediaStreamBudget {
+export function createSharedMediaStreams(): SharedMediaStreams {
   return {
-    maxFileBytes,
     permits: createStreamPermits(MAX_OPEN_MEDIA_STREAMS),
     resizeTurns: createResizeTurns(
       MAX_RUNNING_RESIZES,
@@ -643,14 +653,12 @@ export function createMediaStreamBudget(
 
 export function attachmentsRoute(
   deps: AttachmentsRouteDeps,
-  budget: MediaStreamBudget,
+  streams: SharedMediaStreams,
   sources: RenderedSourcesStore,
 ): ProductRouter<AuthzEnv> {
   const app = productRouter<AuthzEnv>();
-  const quota: UploadQuota = {
-    limits: deps.attachmentQuota ?? DEFAULT_UPLOAD_QUOTA_LIMITS,
-    windows: createTtlCache<UploadWindow>(UPLOAD_QUOTA_MAX_ENTRIES),
-  };
+  // The windows outlive a save: a changed limit judges the window already open.
+  const windows = createTtlCache<UploadWindow>(UPLOAD_QUOTA_MAX_ENTRIES);
   // Only the upload is audited; the read carries the stamp unread.
   app.use(createRepositoryTargetLayer());
   app.query(
@@ -663,7 +671,7 @@ export function attachmentsRoute(
       requiresStoredPullRequest: false,
     },
     "/:assetId",
-    createReadAttachmentHandler(deps, sources, budget),
+    createReadAttachmentHandler(deps, sources, streams),
   );
   // Installation-only: the branch is written with the installation token.
   app.action(
@@ -676,7 +684,7 @@ export function attachmentsRoute(
       requiresStoredPullRequest: false,
     },
     "/",
-    createUploadAttachmentHandler(deps, quota),
+    createUploadAttachmentHandler(deps, windows),
   );
   return app;
 }
@@ -705,8 +713,11 @@ export function videoAssetsRoute(
 
 /** GET .../committed-file?source=: an image or video committed to the pull request's own repository. */
 export function committedFileRoute(
-  deps: Pick<AttachmentsRouteDeps, "committedLookupBudget">,
-  budget: MediaStreamBudget,
+  deps: Pick<
+    AttachmentsRouteDeps,
+    "committedLookupBudget" | "readAttachmentLimits"
+  >,
+  streams: SharedMediaStreams,
 ): ProductRouter<AuthzEnv> {
   const app = productRouter<AuthzEnv>();
   const store: CommittedFileStore = {
@@ -735,7 +746,7 @@ export function committedFileRoute(
       requiresStoredPullRequest: false,
     },
     "/",
-    createReadCommittedFileHandler(store, budget),
+    createReadCommittedFileHandler(store, deps.readAttachmentLimits, streams),
   );
   return app;
 }

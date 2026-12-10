@@ -23,13 +23,22 @@ import type { TtlCache } from "../../../ttl-cache";
 /** The read binds the viewer's GitHub; the upload also binds the App's. */
 export interface AttachmentsRouteDeps
   extends AuthRouteDeps, InstallationBindingDeps {
-  /** Omitted = the default limits. */
-  readonly attachmentQuota?: UploadQuotaLimits;
+  /** The upload quota and the largest media file, read again on each request. */
+  readonly readAttachmentLimits: ReadAttachmentLimits;
   /** Omitted = `DEFAULT_COMMITTED_LOOKUP_LIMITS`. */
   readonly committedLookupBudget?: CommittedLookupBudgetLimits;
-  /** `attachments.mediaMaxMb` in bytes; omitted = the default. */
-  readonly mediaMaxBytes?: number | undefined;
 }
+
+/** The limits a request is held to, in the units the routes count. */
+export interface AttachmentLimitsInEffect {
+  /** What one reviewer may upload per window. */
+  readonly quota: UploadQuotaLimits;
+  /** `attachments.mediaMaxMb` in bytes: the largest file a media read streams. */
+  readonly mediaMaxBytes: number;
+}
+
+/** The limits in effect now; a save reaches the next request with no restart. */
+export type ReadAttachmentLimits = () => Promise<AttachmentLimitsInEffect>;
 
 /** What one reviewer may upload inside one window. */
 export interface UploadQuotaLimits {
@@ -439,9 +448,14 @@ export interface ResizeTurns {
 }
 
 /** The per-process media limits both reads share. */
-export interface MediaStreamBudget {
-  /** `attachments.mediaMaxMb` in bytes, judged on the upstream file's total. */
-  readonly maxFileBytes: number;
+/** One per process: both reads count their open streams and running resizes against the same limits. */
+export interface SharedMediaStreams {
   readonly permits: StreamPermits;
   readonly resizeTurns: ResizeTurns;
+}
+
+/** The shared streams with the request's own file limit. */
+export interface MediaStreamBudget extends SharedMediaStreams {
+  /** `attachments.mediaMaxMb` in bytes, judged on the upstream file's total. */
+  readonly maxFileBytes: number;
 }

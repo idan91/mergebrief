@@ -20,7 +20,8 @@ export interface VersionManifest {
 
 export interface UpdateCheckDeps {
   readonly serverVersion: string;
-  readonly enabled: boolean;
+  /** The Instance setting `update-check`, read before each fetch and on each snapshot. */
+  readonly readEnabled: () => Promise<boolean>;
   readonly url: string;
   readonly fetch: typeof fetch;
   readonly log: Logger;
@@ -29,11 +30,11 @@ export interface UpdateCheckDeps {
 }
 
 export interface UpdateCheck {
-  /** Arms the one boot-delayed fetch; a no-op when the check is off. */
+  /** Arms the one boot-delayed fetch; a no-op on a dev version. */
   start(): void;
   stop(): void;
-  /** One fetch and parse; failures land in the log, never throw. */
+  /** One fetch and parse while the switch is on; failures land in the log, never throw. */
   refresh(): Promise<void>;
-  /** The cached answer; kicks a background refresh when it is older than a day. */
+  /** The cached answer; after the first refresh it reads the switch again in the background, fetching when the answer is an hour old or the switch was just turned on. */
   snapshot(): VersionSnapshot;
 }

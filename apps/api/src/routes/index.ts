@@ -11,6 +11,7 @@ import {
 } from "persistence";
 import type { RequestLogVariables } from "../request-logging";
 import type { AllowedAccessSource } from "../instance-settings/allowed-access";
+import { toAttachmentLimitsInEffect } from "../instance-settings/attachment-limits";
 import {
   createSettingsSettingValues,
   type SettingValuesSource,
@@ -54,7 +55,7 @@ import { trackersRoute } from "./trackers";
 import { triggerConditionsRoute } from "./trigger-conditions";
 import type {
   CommittedLookupBudgetLimits,
-  UploadQuotaLimits,
+  ReadAttachmentLimits,
 } from "./repos/pr/attachments/types";
 import { versionDismissRoutes, versionRoute } from "./version";
 import {
@@ -114,12 +115,10 @@ export interface AppDeps {
   readonly operatorToken?: OwnedOperatorToken | undefined;
   /** The App's URL name (`GITHUB_APP_SLUG`); the Inbox builds its Install link from it. */
   readonly githubAppSlug?: string | undefined;
-  /** Per-reviewer attachment upload limits; omitted = the defaults. */
-  readonly attachmentQuota?: UploadQuotaLimits;
+  /** The attachment limits in effect, read before each upload and media read; omitted = read from the Instance settings through `settingValues`. */
+  readonly readAttachmentLimits?: ReadAttachmentLimits;
   /** Per-viewer GitHub calls the committed-file read may make; omitted = the defaults. */
   readonly committedLookupBudget?: CommittedLookupBudgetLimits;
-  /** `attachments.mediaMaxMb` in bytes: the largest file a media read streams; omitted = the default. */
-  readonly mediaMaxBytes?: number | undefined;
   /** The dev-only local Brief directory, absolute; absent answers its paths 404. */
   readonly localBriefsDir?: string | undefined;
 }
@@ -127,6 +126,7 @@ export interface AppDeps {
 /** The deps every route sees: the settings-backed values resolved once, so every route shares one reader's cache. */
 interface RouteDeps extends AppDeps {
   readonly settingValues: SettingValuesSource;
+  readonly readAttachmentLimits: ReadAttachmentLimits;
 }
 
 function resolveRouteDeps(deps: AppDeps): RouteDeps {
@@ -136,7 +136,13 @@ function resolveRouteDeps(deps: AppDeps): RouteDeps {
       createInstanceSettingsReader(createInstanceSettingsStore(deps.handle)),
       deps.logger,
     );
-  return { ...deps, settingValues };
+  const readAttachmentLimits =
+    deps.readAttachmentLimits ??
+    (async () =>
+      toAttachmentLimitsInEffect(
+        (await settingValues.read()).attachmentLimits,
+      ));
+  return { ...deps, settingValues, readAttachmentLimits };
 }
 
 /** Compose the `/api` router over injected deps. */

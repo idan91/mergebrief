@@ -33,7 +33,7 @@ import { prRoutes } from "./pr";
 import type { ReadsRouteDeps } from "./pr/reads/types";
 import type {
   CommittedLookupBudgetLimits,
-  UploadQuotaLimits,
+  ReadAttachmentLimits,
 } from "./pr/attachments/types";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
@@ -41,9 +41,8 @@ const NO_STORE = { "cache-control": "no-store" } as const;
 /** The slice of app deps the repos subtree needs. `AppDeps` satisfies it. */
 export interface ReposRouteDeps
   extends InstallationBindingDeps, ReadsRouteDeps {
-  readonly attachmentQuota?: UploadQuotaLimits;
+  readonly readAttachmentLimits: ReadAttachmentLimits;
   readonly committedLookupBudget?: CommittedLookupBudgetLimits;
-  readonly mediaMaxBytes?: number | undefined;
 }
 
 function createListReposHandler(

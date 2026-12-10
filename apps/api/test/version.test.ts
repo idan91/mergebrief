@@ -53,7 +53,7 @@ describe("GET /api/version", () => {
     manifestBody = MANIFEST;
     updateCheck = createUpdateCheck({
       serverVersion: "1.2.3",
-      enabled: true,
+      readEnabled: async () => true,
       url: "https://releases.example.test/version.json",
       fetch: async () => new Response(manifestBody, { status: 200 }),
       log: testLogger(),

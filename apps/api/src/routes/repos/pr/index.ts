@@ -16,7 +16,7 @@ import { archivePullRoutes } from "./archive";
 import {
   attachmentsRoute,
   committedFileRoute,
-  createMediaStreamBudget,
+  createSharedMediaStreams,
   createRenderedSourcesStore,
   videoAssetsRoute,
 } from "./attachments";
@@ -58,13 +58,13 @@ export function prRoutes(
     "/generate-every-push",
     generateEveryPushRoutes(deps, instanceAccess),
   );
-  const mediaBudget = createMediaStreamBudget(deps.mediaMaxBytes);
+  const mediaStreams = createSharedMediaStreams();
   const renderedSources = createRenderedSourcesStore();
   app.route(
     "/attachments",
-    attachmentsRoute(deps, mediaBudget, renderedSources),
+    attachmentsRoute(deps, mediaStreams, renderedSources),
   );
-  app.route("/committed-file", committedFileRoute(deps, mediaBudget));
+  app.route("/committed-file", committedFileRoute(deps, mediaStreams));
   app.route("/video-assets", videoAssetsRoute(deps, renderedSources));
   app.route("/comments", commentWriteRoutes(deps, evictConversation));
   app.route("/conversation", conversation.router);

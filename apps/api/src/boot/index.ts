@@ -9,7 +9,7 @@ import { loadConfig as loadGitHubConfig } from "github";
 import { createLogger, type Logger } from "logging";
 import { loadConfig as loadPersistenceConfig } from "persistence";
 import { loadConfig, loadServerVersion } from "../config";
-import { resolveAttachmentLimits } from "./attachment-limits";
+import { checkAttachmentsBlock } from "./attachment-limits";
 import {
   ExitCodes,
   type BootConfig,
@@ -108,13 +108,11 @@ export function loadBootConfig(
       configExitCode,
     );
   }
-  const attachmentLimits = resolveAttachmentLimits(
-    instancePolicy.value.attachments,
-  );
-  if (!attachmentLimits.ok) {
+  const attachments = checkAttachmentsBlock(instancePolicy.value.attachments);
+  if (!attachments.ok) {
     exitOnConfigError(
       logger,
-      `api composition: invalid instance policy: ${attachmentLimits.error.issues.join("; ")}`,
+      `api composition: invalid instance policy: ${attachments.error.issues.join("; ")}`,
       configExitCode,
     );
   }
@@ -134,7 +132,6 @@ export function loadBootConfig(
     github: githubConfig.value,
     persistence: persistenceConfig.value,
     operatorIds: instancePolicy.value.operatorIds,
-    attachmentLimits: attachmentLimits.value,
     auditPrivateWrites: instancePolicy.value.audit.privateWrites,
     updateCheck: updateCheck.value,
     instanceConfig: instanceConfig.value,

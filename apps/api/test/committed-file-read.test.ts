@@ -9,6 +9,8 @@ import {
   type KeyProvider,
   type ScopeContext,
 } from "persistence";
+import { setTestSettingValue } from "persistence/testing";
+import { InstanceConfigKeys } from "types/instance-config";
 import { PrStates } from "types/pull-requests";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mutable } from "types/utils";
@@ -215,14 +217,13 @@ describe("GET committed-file", () => {
     await seedPullRequest(harness.handle, INSTALLATION);
   });
 
-  function makeApp(operatorToken?: string, mediaMaxBytes?: number): ApiApp {
-    return makeAppWithBudget(undefined, operatorToken, mediaMaxBytes);
+  function makeApp(operatorToken?: string): ApiApp {
+    return makeAppWithBudget(undefined, operatorToken);
   }
 
   function makeAppWithBudget(
     committedLookupBudget: CommittedLookupBudgetLimits | undefined,
     operatorToken?: string,
-    mediaMaxBytes?: number,
   ): ApiApp {
     const deps: Mutable<AppDeps> = {
       logger: testLogger(),
@@ -234,7 +235,6 @@ describe("GET committed-file", () => {
         operatorToken === undefined
           ? undefined
           : buildOperatorToken(operatorToken),
-      mediaMaxBytes,
     };
     if (committedLookupBudget !== undefined) {
       deps.committedLookupBudget = committedLookupBudget;
@@ -726,17 +726,20 @@ describe("GET committed-file", () => {
       );
     });
 
-    it("answers 413 for a file over the media cap", async () => {
+    it("answers 413 for a file over the media cap the settings hold", async () => {
       stubGitHub(
         fake,
         { repoId: REPO_ID },
         answerGitHub(answerRange(makeVideoFile())),
       );
-
-      const response = await readVideoRange(
-        makeApp(undefined, MIB),
-        "bytes=0-1",
+      const app = makeApp();
+      await setTestSettingValue(
+        harness.handle,
+        InstanceConfigKeys.MEDIA_MAX_MEGABYTES,
+        1,
       );
+
+      const response = await readVideoRange(app, "bytes=0-1");
 
       expect(response.status).toBe(413);
       expect(await response.json()).toMatchObject({ code: "media-too-large" });
