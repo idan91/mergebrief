@@ -132,7 +132,7 @@ A reviewer's own GitHub access decides every read. [How MergeBrief works](../arc
 ### An operator
 
 - **Is** a GitHub user whose numeric id is in the instance config's `operators` list ([Who can sign in](#who-can-sign-in)).
-- **Reads** everything their reviewer access gives them, plus instance-wide state no repository scopes: today's started runs against the daily cap, on the Instance tab of Settings or with `mergebrief spend`, and every key of the instance config with where it is set, on the same tab. A credential shows the name of the environment variable that holds it, never its value.
+- **Reads** everything their reviewer access gives them, plus instance-wide state no repository scopes: today's started runs against the daily cap, on the Instance tab of Settings or with `mergebrief spend`, and every key of the instance config with where it is set, on the same tab. A credential shows the name of the environment variable that holds it, never its value. An address shows its origin and path only, so keep a secret out of an address's path.
 - **Writes** nothing beyond their reviewer access. The role grants no repository reach.
 
 Owning the URL fallback token does not make anyone an operator; only the `operators` list does. Every signed-in user sees the version notice.
