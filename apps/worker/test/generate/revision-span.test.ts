@@ -11,7 +11,8 @@ import { FakeFailures, type FakeGitHub } from "github/testing";
 import { GenerationStatuses } from "types/generations";
 import { describe, expect, it } from "vitest";
 import type { z } from "zod/v4";
-import type { Effort, GenerateRequest, Generator } from "generators";
+import type { GenerateRequest, Generator } from "generators";
+import type { Effort } from "types/generator-config";
 import { resolveSpanBaseline } from "../../src/task/generate/logic/revision-span";
 import {
   arrangeCompare,

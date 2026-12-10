@@ -8,11 +8,11 @@ import {
 } from "brief-core";
 import {
   enumPreservingJsonSchema,
-  type Effort,
   type GenerateRequest,
   type Generation,
   type Generator,
 } from "generators";
+import type { Effort } from "types/generator-config";
 
 const ANCHOR_BRIEF_FENCE = "<anchor_brief";
 const ANCHOR_BRIEF_CLOSE = "</anchor_brief>";

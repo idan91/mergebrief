@@ -1,4 +1,5 @@
 import { ConnectionTypes, type ConnectionType } from "types/connections";
+import type { Provider } from "types/generator-config";
 import type { Result } from "types/utils";
 import type { ConfigError } from "../contract/errors";
 import { ENV_VAR_NAME } from "./consts";
@@ -9,7 +10,6 @@ import {
   DEFAULT_NOTION_TOKEN_ENV,
   type ContextSourcesConfig,
 } from "./context-sources";
-import type { Provider } from "./generator-config";
 import { nameProviderKeyVariable } from "./generator-settings";
 import {
   DEFAULT_INSTANCE_POLICY,

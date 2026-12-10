@@ -13,7 +13,7 @@ import type {
 import type { ArtifactIssue, StoredBrief } from "brief-core/artifact";
 import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { PrSpan, PrSpanResult } from "brief-core/pr-span";
-import type { Anchor, Effort, FullRegeneration, Generator } from "generators";
+import type { Anchor, Generator } from "generators";
 import type { TriggerConditionsBlock } from "generators/trigger-conditions";
 import type { TFunction } from "i18next";
 import type { Logger } from "logging";
@@ -40,6 +40,7 @@ import type {
   PullRequestInfo,
 } from "github";
 import { GenerationStatuses } from "types/generations";
+import type { Effort, FullRegeneration } from "types/generator-config";
 import type { Result, ValueOf } from "types/utils";
 import type { RunSettings, RunSettingsSource } from "../../run-settings/types";
 import type { EntryCommentLink } from "../entry-comment/types";

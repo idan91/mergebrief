@@ -8,9 +8,10 @@ import {
 import { GenerationStatuses, type GenerationStatus } from "types/generations";
 import { DailyCaps } from "types/instance-settings";
 import type { z } from "zod/v4";
-import type { Effort, GenerateRequest, Generator } from "generators";
+import type { GenerateRequest, Generator } from "generators";
 import { RepoConfigPaths } from "repo-config";
 import { FakeFailures } from "github/testing";
+import type { Effort } from "types/generator-config";
 import {
   BASE,
   captureLogger,

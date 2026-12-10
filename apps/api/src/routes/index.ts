@@ -1,7 +1,6 @@
 // The `/api` router; composition only, no handlers. Every path inside a
 // route file is its LOCAL segment; `/api` itself exists in exactly one line
 // of app.ts.
-import type { Provider } from "generators/generator-config";
 import type { LoadedInstancePolicy } from "generators/instance-policy";
 import type { LoadedInstanceConfig } from "generators/instance-config";
 import type { Logger } from "logging";
@@ -31,6 +30,7 @@ import { inboxRoutes } from "./inbox";
 import { localBriefsRoutes } from "./local-briefs";
 import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { OwnedOperatorToken } from "github";
+import type { Provider } from "types/generator-config";
 import { INBOX_OPEN_PULLS_CACHE_MAX_ENTRIES } from "./inbox/consts";
 import { createTtlCache } from "./ttl-cache";
 import type {

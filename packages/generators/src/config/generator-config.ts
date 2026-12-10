@@ -1,22 +1,16 @@
 import { z } from "zod/v4";
-import type { Result, ValueOf } from "types";
+import {
+  Efforts,
+  FullRegenerations,
+  Providers,
+  type Provider,
+  type Result,
+} from "types";
 import { configError, type ConfigError } from "../contract/errors";
-import { Efforts } from "../contract/generation";
 
-// The `generator:` block of the Instance config: its schema, vocabulary and
-// the defaults the config itself names. Adapter-free, so a process that
+// The `generator:` block of the Instance config: its schema and the
+// defaults the config itself names. Adapter-free, so a process that
 // reads the file without generating (the api) never loads an SDK.
-
-/** Provider vocabulary. */
-export const Providers = {
-  ANTHROPIC: "anthropic",
-  CLAUDE_CODE: "claude-code",
-  CODEX: "codex",
-  CURSOR: "cursor",
-  OPENAI: "openai",
-  OPENROUTER: "openrouter",
-} as const;
-export type Provider = ValueOf<typeof Providers>;
 
 /** The providers that run a CLI on the worker's host; the shipped image installs none. */
 export const HARNESS_PROVIDERS: ReadonlySet<Provider> = new Set([
@@ -36,21 +30,6 @@ export const DEFAULT_ANTHROPIC_KEY_ENV = "ANTHROPIC_API_KEY";
  */
 export const effortSchema = z.enum(Efforts);
 const effortOption = effortSchema.optional();
-
-/**
- * Cross-revision regeneration policy: whether a new revision's brief anchors
- * to the previous one. `never` (the DEFAULT, applied at the worker's
- * consumption site like effort's) = always anchored; `on-model-swap` = fresh
- * restart only when the previous brief's stamped provider/model differs from
- * the current config; `always` = kill-switch, every generation fresh (also
- * the eval baseline-compat mode).
- */
-export const FullRegenerations = {
-  ALWAYS: "always",
-  ON_MODEL_SWAP: "on-model-swap",
-  NEVER: "never",
-} as const;
-export type FullRegeneration = ValueOf<typeof FullRegenerations>;
 
 export const fullRegenerationSchema = z.enum(FullRegenerations);
 const fullRegenerationOption = fullRegenerationSchema.optional();

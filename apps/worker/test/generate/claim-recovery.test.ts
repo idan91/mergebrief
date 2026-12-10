@@ -8,9 +8,14 @@ import {
 } from "persistence";
 import { FakeFailures, type FakeGitHub } from "github/testing";
 import { claimTestRun } from "persistence/testing";
-import { GenerationFailureCodes, GenerationStatuses, PrStates } from "types";
+import {
+  GenerationFailureCodes,
+  GenerationStatuses,
+  PrStates,
+  type Effort,
+} from "types";
 import type { z } from "zod/v4";
-import type { Effort, GenerateRequest, Generator } from "generators";
+import type { GenerateRequest, Generator } from "generators";
 import {
   BASE,
   captureLogger,

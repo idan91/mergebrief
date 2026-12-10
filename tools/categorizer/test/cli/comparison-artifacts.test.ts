@@ -4,14 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { z } from "zod/v4";
-import type {
-  Effort,
-  GenerateRequest,
-  Generation,
-  Generator,
-} from "generators";
+import type { GenerateRequest, Generation, Generator } from "generators";
 import type * as BriefCoreModule from "brief-core";
 import type * as PrSpanModule from "brief-core/pr-span";
+import type { Effort } from "types/generator-config";
 import type * as GithubModule from "../../src/github";
 import {
   NO_PRODUCT_CHANGE_ANSWER,

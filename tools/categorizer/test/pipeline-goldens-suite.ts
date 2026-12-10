@@ -6,7 +6,8 @@ import {
   type GenerateBriefOptions,
 } from "brief-core";
 import type { Brief } from "brief-core/types";
-import type { Effort, Generator } from "generators";
+import type { Generator } from "generators";
+import type { Effort } from "types/generator-config";
 import { loadCases, type EvalCase, type EvalFixture } from "../eval/loadCase";
 import {
   loadPairCases,

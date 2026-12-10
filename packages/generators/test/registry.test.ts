@@ -1,16 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { Efforts, FullRegenerations, Providers } from "types/generator-config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMPOSE_WORKER_RUNTIME } from "../src/config/consts";
 import { RUNTIME_MARKER_VAR } from "../src/config/instancePolicy";
 import {
   defaultGeneratorConfig,
-  FullRegenerations,
   GeneratorConfigSchema,
-  Providers,
   validateGeneratorConfig,
 } from "../src/config/generator-config";
 import { createGenerator, GENERATOR_REGISTRY } from "../src/config/registry";
-import { Efforts } from "../src/contract/generation";
 
 /**
  * The registry + construction boundary: static compiled-in registry, config

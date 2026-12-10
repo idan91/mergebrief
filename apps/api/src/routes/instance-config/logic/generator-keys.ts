@@ -3,13 +3,13 @@ import {
   DEFAULT_CLAUDE_COMMAND,
   DEFAULT_CODEX_COMMAND,
   DEFAULT_CURSOR_COMMAND,
-  Providers,
   type GeneratorConfig,
 } from "generators/generator-config";
 import type {
   GeneratorSettings,
   StoredTimeouts,
 } from "generators/generator-settings";
+import { Providers } from "types/generator-config";
 import {
   InstanceConfigKeys,
   type InstanceConfigKey,

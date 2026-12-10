@@ -27,6 +27,7 @@ import {
   ConnectionTypes,
   type ConnectionType,
 } from "types/connections";
+import { FullRegenerations } from "types/generator-config";
 import { InstanceConfigKeys } from "types/instance-config";
 import { Runtimes } from "types/runtime";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -564,7 +565,10 @@ describe("the generator settings", () => {
 
   describe("saving a knob", () => {
     it.each([
-      { key: InstanceConfigKeys.FULL_REGENERATION, value: "on-model-swap" },
+      {
+        key: InstanceConfigKeys.FULL_REGENERATION,
+        value: FullRegenerations.ON_MODEL_SWAP,
+      },
       { key: InstanceConfigKeys.DETAIL_CONCURRENCY, value: 3 },
       { key: InstanceConfigKeys.HUGE_SPAN_RATIO, value: 1 },
       { key: InstanceConfigKeys.REVISION_NARRATIVE, value: false },

@@ -1,4 +1,5 @@
-import type { Effort, Logger } from "generators";
+import type { Logger } from "generators";
+import type { Effort } from "types/generator-config";
 import type { Mutable } from "types/utils";
 import { planAnchoredGeneration, stitchBrief } from "../../anchoring";
 import type { AnchorPlan, AnchorPlanArgs } from "../../anchoring/types";

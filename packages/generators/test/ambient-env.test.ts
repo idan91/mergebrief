@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type * as AnthropicModule from "@anthropic-ai/sdk";
 import type * as OpenAiModule from "openai";
+import { Providers } from "types/generator-config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createOpenAiCore } from "../src/adapters/openai";
 import { createOpenRouterCore } from "../src/adapters/openrouter";
-import { Providers } from "../src/config/generator-config";
 import { createGenerator } from "../src/config/registry";
 import { stubAmbientOpenAiEnv, stubCapturingFetch } from "./helpers";
 

@@ -3,11 +3,7 @@ import {
   DEFAULT_HUGE_SPAN_RATIO,
   DEFAULT_REVISION_NARRATIVE_ENABLED,
 } from "brief-core";
-import {
-  FullRegenerations,
-  type Generator,
-  type GeneratorConfig,
-} from "generators";
+import type { Generator, GeneratorConfig } from "generators";
 import {
   composeGeneratorConfig,
   readGeneratorSettings,
@@ -31,6 +27,7 @@ import {
 } from "../task/generate/logic/output-secret";
 import type { ComposedRunValues, RunSettings, RunValues } from "./types";
 import type { RunModel } from "types/generations";
+import { FullRegenerations } from "types/generator-config";
 
 /** The built-in default of every value the settings leave unset. */
 function resolveRunValues(

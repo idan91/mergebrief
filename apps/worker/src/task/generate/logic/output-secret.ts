@@ -1,12 +1,12 @@
 import type {
   ContextSourcesConfig,
-  Effort,
   GenerateRequest,
   Generator,
   GeneratorConfig,
   GeneratorWarning,
   ScreenedAttempt,
 } from "generators";
+import type { Effort } from "types/generator-config";
 import type { z } from "zod/v4";
 
 /** Shorter values match ordinary prose, so the scan ignores them. */

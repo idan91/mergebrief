@@ -1,4 +1,4 @@
-import { type Provider, Providers } from "generators";
+import { Providers, type Provider } from "types/generator-config";
 
 /**
  * What a harness CLI that keeps built-in tools can still reach, said once at

@@ -1,5 +1,6 @@
-import type { Effort, GenerateRequest, Generator } from "generators";
+import type { GenerateRequest, Generator } from "generators";
 import { startTestTracing, type TestTracing } from "logging/testing";
+import type { Effort } from "types/generator-config";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import { traceProviderCalls } from "../src/task/generate/logic/model-span";

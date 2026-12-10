@@ -53,7 +53,6 @@ import {
   loadGeneratorConfigFile,
   MOVED_GENERATOR_VARIABLES,
   type ContextSourcesConfig,
-  type Effort,
   type Generator,
 } from "generators";
 import {
@@ -73,6 +72,7 @@ import {
   resolveEffectiveTrackers,
   type TrackerConfig,
 } from "generators/trackers";
+import type { Effort } from "types/generator-config";
 import { readLocalTracker } from "./settings";
 import { assignBriefIndex, lookupBriefShaByIndex } from "../artifacts/manifest";
 import {

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
+import { Providers, type Provider } from "types/generator-config";
 import { z } from "zod/v4";
-import { Providers, type Provider } from "generators";
 import type { Result } from "types/utils";
 import type { InvocationUsage } from "./report";
 

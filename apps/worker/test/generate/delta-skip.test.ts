@@ -10,11 +10,11 @@ import { GenerationStatuses } from "types/generations";
 import {
   GeneratorError,
   GeneratorErrorKinds,
-  type Effort,
   type GenerateRequest,
   type Generator,
 } from "generators";
 import { FakeFailures, type FakeGitHub } from "github/testing";
+import type { Effort } from "types/generator-config";
 import {
   arrangeRevisionSpan,
   BASE,

@@ -8,7 +8,6 @@ import {
   readGeneratorSettings,
   resolveConnectionHost,
 } from "generators/generator-settings";
-import type { Provider } from "generators";
 import {
   ENV_KEYS_READ_SETTING_KEY,
   SettingChangeKinds,
@@ -16,6 +15,7 @@ import {
   type InstanceSettingsReading,
 } from "persistence";
 import { ConnectionTypes, type ConnectionType } from "types/connections";
+import type { Provider } from "types/generator-config";
 import type { Result } from "types/utils";
 import type { ConnectionBootOptions, ConnectionBootRefusal } from "./types";
 

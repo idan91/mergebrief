@@ -12,12 +12,12 @@ import type { z } from "zod/v4";
 import {
   GeneratorError,
   GeneratorErrorKinds,
-  type Effort,
   type GenerateRequest,
   type Generator,
 } from "generators";
 import type { ContextProvider, ContextQuery } from "brief-core";
 import { CredentialKinds, FakeFailures, type FakeGitHub } from "github/testing";
+import type { Effort } from "types/generator-config";
 import {
   BASE,
   captureLogger,

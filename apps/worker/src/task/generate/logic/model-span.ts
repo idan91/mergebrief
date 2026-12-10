@@ -1,5 +1,6 @@
-import { Providers, type Generator, type TokenUsage } from "generators";
+import type { Generator, TokenUsage } from "generators";
 import { traceStep, type SpanAttributes, type SpanHandle } from "logging";
+import { Providers } from "types/generator-config";
 
 const GEN_AI_OPERATION = "chat";
 /** Reported for a provider with no effort knob. */

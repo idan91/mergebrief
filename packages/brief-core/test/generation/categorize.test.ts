@@ -14,13 +14,13 @@ import type { RepoContext } from "../../src/generation/repo-context";
 import {
   GeneratorWarningKinds,
   runWithSchemaFloor,
-  type Effort,
   type GenerateRequest,
   type Generator,
   type GeneratorWarning,
   type Logger,
   type RunWithSchemaFloorArgs,
 } from "generators";
+import type { Effort } from "types/generator-config";
 import {
   IntentCheckGenerationSchema,
   RiskSurfaceAttributes,

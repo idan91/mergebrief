@@ -1,12 +1,7 @@
 // A retry over stored parts finishes on the provider and model that wrote
 // them, so one brief never mixes two models. Driven through the real settings
 // source over the harness's store, reopened where a test restarts the worker.
-import type {
-  ConfigError,
-  Effort,
-  Generator,
-  GeneratorConfig,
-} from "generators";
+import type { ConfigError, Generator, GeneratorConfig } from "generators";
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
 import {
   createArtifactStore,
@@ -19,6 +14,7 @@ import {
 import { setTestSettingValue } from "persistence/testing";
 import { ConnectionTypes, type ConnectionType } from "types/connections";
 import { GenerationStatuses } from "types/generations";
+import type { Effort } from "types/generator-config";
 import { DailyCaps, type DailyCap } from "types/instance-settings";
 import type { Result } from "types/utils";
 import { describe, expect, it } from "vitest";

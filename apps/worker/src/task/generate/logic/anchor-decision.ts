@@ -1,6 +1,7 @@
 import type { PreviousBriefInput } from "brief-core";
-import { FullRegenerations, type Anchor } from "generators";
+import type { Anchor } from "generators";
 import { AnchorStates, FreshRestartReasons } from "types/generations";
+import { FullRegenerations } from "types/generator-config";
 import type { ParsedGeneratePayload } from "../../payload";
 import type { AnchorDecision, AnchorDecisionInputs } from "../types";
 import { recoverCompleteBrief, recoverStoredBody } from "../utils";

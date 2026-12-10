@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { APIUserAbortError } from "openai";
+import { Providers } from "types/generator-config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import {
@@ -17,7 +18,6 @@ import {
   createOpenAiCore,
   type OpenAiAssemblyOptions,
 } from "../src/adapters/openai";
-import { Providers } from "../src/config/generator-config";
 import { createGenerator } from "../src/config/registry";
 import {
   expectNoAmbientAccountHeaders,

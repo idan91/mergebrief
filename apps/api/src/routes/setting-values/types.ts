@@ -1,5 +1,4 @@
 import type { ProductActionId } from "contract";
-import type { Provider } from "generators/generator-config";
 import type { GeneratorSettings } from "generators/generator-settings";
 import type {
   ConnectionStore,
@@ -7,6 +6,7 @@ import type {
   ProviderModelStore,
   SettingValue,
 } from "persistence";
+import type { FullRegeneration, Provider } from "types/generator-config";
 import type { InstanceConfigKey } from "types/instance-config";
 import type { HttpStatuses } from "types/http";
 import type { SaveEffect } from "types/instance-settings";
@@ -57,7 +57,7 @@ export interface ValueSave {
 }
 
 /** A knob or CLI timer's value; `null` on the wire and in the row is not set. */
-export type KnobValue = string | number | boolean;
+export type KnobValue = FullRegeneration | number | boolean;
 
 /** One knob or CLI timer route: the key it saves and the rule its value keeps. */
 export interface KnobRoute {

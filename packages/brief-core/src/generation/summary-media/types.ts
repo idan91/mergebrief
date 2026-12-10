@@ -1,4 +1,5 @@
-import type { Effort, Generator, Logger } from "generators";
+import type { Generator, Logger } from "generators";
+import type { Effort } from "types/generator-config";
 import type { FetchedPr } from "../../github/types";
 import type { MediaItem, MediaKey } from "../../media";
 import type { SummaryMedia } from "../../types";

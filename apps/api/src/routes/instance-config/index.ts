@@ -2,7 +2,6 @@
 // and where it lives, for the Instance's Operators only. Mounted outside
 // `/api/auth`, so an API token reaches it as a session does.
 import { ProductQueryIds } from "contract";
-import type { Provider } from "generators/generator-config";
 import { listRunnableProviders } from "generators/generator-settings";
 import {
   loadInstanceConfig,
@@ -10,6 +9,7 @@ import {
 } from "generators/instance-config";
 import type { Handler } from "hono";
 import { createConnectionStore } from "persistence";
+import type { Provider } from "types/generator-config";
 import { HttpStatuses } from "types/http";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
