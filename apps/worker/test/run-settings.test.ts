@@ -693,12 +693,16 @@ describe("a reading's link fetching", () => {
     expect(reading.linkFetch.mode).toBe(LinkFetchModes.ALLOWLIST);
   });
 
-  it("holds the built-in policy with no row stored", async () => {
+  it("fetches nothing with no row stored, whatever the file says", async () => {
     const file = loadBootConfig(ALLOWLIST_FILE);
 
     const reading = await openSource(file, recordBuilds().build).read();
 
-    expect(reading.linkFetch).toEqual(DEFAULT_LINK_FETCH);
+    expect(reading.linkFetch).toEqual({
+      mode: LinkFetchModes.OFF,
+      hosts: [],
+      maxTotalChars: DEFAULT_LINK_FETCH.maxTotalChars,
+    });
   });
 
   it("follows a save to the next reading", async () => {

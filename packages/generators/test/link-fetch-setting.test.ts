@@ -34,8 +34,18 @@ function stubReading(
 }
 
 describe("readStoredLinkFetch", () => {
-  it("reads the built-in default where nothing is stored", () => {
+  it("reads off where no mode is stored, whatever else is", () => {
     expect(readStoredLinkFetch(stubReading({}))).toEqual({
+      policy: OFF,
+      unreadableKeys: [],
+    });
+    expect(
+      readStoredLinkFetch(stubReading({ [MAX_CHARS]: 12_000 }, ["a.example"])),
+    ).toEqual({ policy: OFF, unreadableKeys: [] });
+  });
+
+  it("reads the built-in budget where only the mode is stored", () => {
+    expect(readStoredLinkFetch(stubReading({ [MODE]: "public" }))).toEqual({
       policy: DEFAULT_LINK_FETCH,
       unreadableKeys: [],
     });

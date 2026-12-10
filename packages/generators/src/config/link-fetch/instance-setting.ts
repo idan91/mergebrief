@@ -88,14 +88,19 @@ function readUnreadable(key: InstanceConfigKey): StoredLinkFetch {
 }
 
 /**
- * The stored policy. No row reads its default (public, 40,000 characters);
- * hosts are read only under the allowlist, which needs one, so an allowlist
- * whose hosts were never copied reads as off too.
+ * The stored policy. No mode row reads as off: the first boot always copies
+ * one, so a missing one is never read as the file's default of public. No
+ * budget row reads its default (40,000 characters). Hosts are read only
+ * under the allowlist, which needs one, so an allowlist whose hosts were
+ * never copied reads as off too.
  */
 export function readStoredLinkFetch(
   reading: StoredLinkFetchSource,
 ): StoredLinkFetch {
   const mode = readStoredValue(reading.settings, MODE_KEY, linkFetchModeSchema);
+  if (mode === undefined) {
+    return { policy: FETCH_NOTHING, unreadableKeys: [] };
+  }
   if (mode === null) {
     return readUnreadable(MODE_KEY);
   }
