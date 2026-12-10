@@ -13,12 +13,12 @@ import { listRunnableProviders } from "generators/generator-settings";
 import { makeFakeGitHub } from "github/testing";
 import {
   createInstanceSettingsStore,
-  createProviderModelStore,
   type KeyProvider,
   type ProviderModelInput,
 } from "persistence";
 import {
   seedConnection,
+  seedProviderModels,
   setTestSettingValue,
   type SeedConnectionInput,
 } from "persistence/testing";
@@ -138,8 +138,8 @@ describe("the generator settings", () => {
   function storeModels(
     models: readonly ProviderModelInput[],
     provider: ConnectionType = ConnectionTypes.ANTHROPIC,
-  ): Promise<number> {
-    return createProviderModelStore(harness.handle).replace(provider, models);
+  ): Promise<void> {
+    return seedProviderModels(harness.handle, provider, models);
   }
 
   async function readRevision(): Promise<string> {

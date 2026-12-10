@@ -1,11 +1,24 @@
 // The stored models: one provider's list is replaced whole, and read back in
 // the order the worker stored it.
-import { ConnectionTypes, ModelLifecycles } from "types/connections";
+import {
+  ConnectionStates,
+  ConnectionTypes,
+  ModelLifecycles,
+  type ConnectionState,
+  type ConnectionType,
+} from "types/connections";
 import { describe, expect, it } from "vitest";
+import type { ConnectionSummary } from "../src/stores/connections/types";
 import { createProviderModelStore } from "../src/stores/provider-models";
 import { PROVIDER_MODEL_INSERT_CHUNK } from "../src/stores/provider-models/consts";
 import type { ProviderModelInput } from "../src/stores/provider-models/types";
-import { expectCheckViolation, registerSharedPglite } from "./helpers";
+import { seedConnection } from "../src/testing";
+import {
+  TEST_KEY_PROVIDER,
+  TEST_KEY_REF,
+  expectCheckViolation,
+  registerSharedPglite,
+} from "./helpers";
 
 const shared = registerSharedPglite();
 
@@ -24,11 +37,26 @@ function openStore() {
   return createProviderModelStore(shared.handle);
 }
 
+/** The row a check read the list for, in the state its verdict left it. */
+function seedChecked(
+  type: ConnectionType,
+  state: ConnectionState = ConnectionStates.ACTIVE,
+): Promise<ConnectionSummary> {
+  return seedConnection(shared.handle, {
+    type,
+    state,
+    secret: "sk-not-a-real-key-0123456789abcdef",
+    keyProvider: TEST_KEY_PROVIDER,
+    keyRef: TEST_KEY_REF,
+  });
+}
+
 describe("replacing a provider's stored models", () => {
   it("stores every fact of a model and reads the list back in rank order", async () => {
     const store = openStore();
+    const checked = await seedChecked(ConnectionTypes.ANTHROPIC);
 
-    const stored = await store.replace(ConnectionTypes.ANTHROPIC, [
+    const stored = await store.replace(checked, [
       makeModel("claude-second", 1),
       makeModel("claude-first", 0, {
         displayName: "Claude First",
@@ -60,12 +88,13 @@ describe("replacing a provider's stored models", () => {
 
   it("puts the new list in place of the old one", async () => {
     const store = openStore();
-    await store.replace(ConnectionTypes.OPENAI, [
+    const checked = await seedChecked(ConnectionTypes.OPENAI);
+    await store.replace(checked, [
       makeModel("gpt-old", 0),
       makeModel("gpt-kept", 1),
     ]);
 
-    await store.replace(ConnectionTypes.OPENAI, [makeModel("gpt-kept", 0)]);
+    await store.replace(checked, [makeModel("gpt-kept", 0)]);
 
     const listing = await store.list(ConnectionTypes.OPENAI);
     expect(listing.models.map((model) => model.id)).toEqual(["gpt-kept"]);
@@ -73,9 +102,11 @@ describe("replacing a provider's stored models", () => {
 
   it("leaves every other provider's list alone", async () => {
     const store = openStore();
-    await store.replace(ConnectionTypes.OPENAI, [makeModel("shared-id", 0)]);
+    await store.replace(await seedChecked(ConnectionTypes.OPENAI), [
+      makeModel("shared-id", 0),
+    ]);
 
-    await store.replace(ConnectionTypes.OPENROUTER, [
+    await store.replace(await seedChecked(ConnectionTypes.OPENROUTER), [
       makeModel("shared-id", 0),
     ]);
 
@@ -85,10 +116,11 @@ describe("replacing a provider's stored models", () => {
 
   it("keeps the stored list when the new one holds no model", async () => {
     const store = openStore();
-    await store.replace(ConnectionTypes.OPENAI, [makeModel("gpt-kept", 0)]);
+    const checked = await seedChecked(ConnectionTypes.OPENAI);
+    await store.replace(checked, [makeModel("gpt-kept", 0)]);
     const before = await store.list(ConnectionTypes.OPENAI);
 
-    const stored = await store.replace(ConnectionTypes.OPENAI, []);
+    const stored = await store.replace(checked, []);
 
     expect(stored).toBe(0);
     expect(await store.list(ConnectionTypes.OPENAI)).toEqual(before);
@@ -101,12 +133,74 @@ describe("replacing a provider's stored models", () => {
       makeModel(`author/model-${String(rank)}`, rank),
     );
 
-    const stored = await store.replace(ConnectionTypes.OPENROUTER, models);
+    const stored = await store.replace(
+      await seedChecked(ConnectionTypes.OPENROUTER),
+      models,
+    );
 
     const listing = await store.list(ConnectionTypes.OPENROUTER);
     expect(stored).toBe(count);
     expect(listing.models).toHaveLength(count);
     expect(listing.models.at(-1)?.rank).toBe(count - 1);
+  });
+});
+
+describe("a list from a check whose verdict did not land", () => {
+  async function seedStoredList(): Promise<void> {
+    const earlier = await seedChecked(
+      ConnectionTypes.ANTHROPIC,
+      ConnectionStates.RETIRED,
+    );
+    await shared.harness.raw(
+      `insert into provider_model (provider, model_id, provider_rank, is_lead, refreshed_at)
+         values ($1, 'claude-stored-earlier', 0, true, now())`,
+      [earlier.type],
+    );
+  }
+
+  it.each([ConnectionStates.PENDING, ConnectionStates.RETIRED])(
+    "stores nothing for a %s row and answers 0",
+    async (state) => {
+      await seedStoredList();
+      const store = openStore();
+      const before = await store.list(ConnectionTypes.ANTHROPIC);
+      const checked = await seedChecked(ConnectionTypes.ANTHROPIC, state);
+
+      const stored = await store.replace(checked, [makeModel("claude-new", 0)]);
+
+      expect(stored).toBe(0);
+      expect(await store.list(ConnectionTypes.ANTHROPIC)).toEqual(before);
+    },
+  );
+
+  it("stores nothing for a row that is gone", async () => {
+    await seedStoredList();
+    const store = openStore();
+    const before = await store.list(ConnectionTypes.ANTHROPIC);
+    const checked = await seedChecked(ConnectionTypes.ANTHROPIC);
+    await shared.harness.raw("delete from connection where id = $1", [
+      checked.id,
+    ]);
+
+    const stored = await store.replace(checked, [makeModel("claude-new", 0)]);
+
+    expect(stored).toBe(0);
+    expect(await store.list(ConnectionTypes.ANTHROPIC)).toEqual(before);
+  });
+
+  it.each([
+    ConnectionStates.ACTIVE,
+    ConnectionStates.FAILING,
+    ConnectionStates.REJECTED,
+  ])("stores the list for a %s row", async (state) => {
+    const store = openStore();
+    const checked = await seedChecked(ConnectionTypes.ANTHROPIC, state);
+
+    const stored = await store.replace(checked, [makeModel("claude-new", 0)]);
+
+    expect(stored).toBe(1);
+    const listing = await store.list(ConnectionTypes.ANTHROPIC);
+    expect(listing.models.map((model) => model.id)).toEqual(["claude-new"]);
   });
 });
 
@@ -121,7 +215,9 @@ describe("reading a provider with no stored list", () => {
 describe("the provider_model table's own rules", () => {
   it("refuses a model with no id", async () => {
     await expectCheckViolation(
-      openStore().replace(ConnectionTypes.OPENAI, [makeModel("", 0)]),
+      openStore().replace(await seedChecked(ConnectionTypes.OPENAI), [
+        makeModel("", 0),
+      ]),
       "provider_model_model_id_check",
     );
   });

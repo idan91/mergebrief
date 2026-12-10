@@ -16,7 +16,11 @@ import {
   type ProviderModelListing,
   type ProviderModelStore,
 } from "persistence";
-import { seedConnection, type SeedConnectionInput } from "persistence/testing";
+import {
+  seedConnection,
+  seedProviderModels,
+  type SeedConnectionInput,
+} from "persistence/testing";
 import {
   ConnectionStates,
   ConnectionTypes,
@@ -653,10 +657,35 @@ function readStoredModels(
 
 /** A list stored before the check under test, to see whether the check moves it. */
 async function seedStoredModel(): Promise<void> {
-  await createProviderModelStore(shared.handle).replace(
-    ConnectionTypes.ANTHROPIC,
-    [{ id: "claude-stored-earlier", rank: 0, isLead: true }],
-  );
+  await seedProviderModels(shared.handle, ConnectionTypes.ANTHROPIC, [
+    { id: "claude-stored-earlier", rank: 0, isLead: true },
+  ]);
+}
+
+/** A provider that lists `DESCRIBED`, with `change` made to the rows while the list call is out. */
+function listsWhile(change: () => Promise<unknown>): Provider {
+  const listed = describes();
+  let isChanged = false;
+  return {
+    ...listed,
+    fetch: async (input, init) => {
+      if (!isChanged) {
+        isChanged = true;
+        await change();
+      }
+      return listed.fetch(input, init);
+    },
+  };
+}
+
+/** The type's live row and a saved key behind it, its check queued. */
+async function seedLiveAndSaved(): Promise<{
+  readonly live: ConnectionSummary;
+  readonly saved: ConnectionSummary;
+}> {
+  const live = await seed({ state: ConnectionStates.ACTIVE, secret: LIVE_KEY });
+  const saved = await seed();
+  return { live, saved };
 }
 
 describe("the model list a check reads", () => {
@@ -798,5 +827,64 @@ describe("the model list a check reads", () => {
       DEFAULT_MODEL,
       "claude-opus-older",
     ]);
+  });
+
+  it("is left alone by a check of a key retired while the provider listed", async () => {
+    await seedStoredModel();
+    const before = await readStoredModels();
+    const { live, saved } = await seedLiveAndSaved();
+    const check = await openCheck(
+      listsWhile(() => createConnectionStore(shared.handle).activate(saved.id)),
+    );
+
+    await check.run(live.id);
+
+    expect((await findConnection(live.id)).state).toBe(
+      ConnectionStates.RETIRED,
+    );
+    expect(await readStoredModels()).toEqual(before);
+  });
+
+  it("is left alone by a check of a key removed while the provider listed", async () => {
+    await seedStoredModel();
+    const before = await readStoredModels();
+    const live = await seed({
+      state: ConnectionStates.ACTIVE,
+      secret: LIVE_KEY,
+    });
+    const check = await openCheck(
+      listsWhile(() =>
+        createConnectionStore(shared.handle).remove(ConnectionTypes.ANTHROPIC),
+      ),
+    );
+
+    await check.run(live.id);
+
+    expect((await findConnection(live.id)).state).toBe(
+      ConnectionStates.RETIRED,
+    );
+    expect(await readStoredModels()).toEqual(before);
+  });
+
+  it("is left alone when the key is retired between verdict and write", async () => {
+    await seedStoredModel();
+    const before = await readStoredModels();
+    const { live, saved } = await seedLiveAndSaved();
+    const models = createProviderModelStore(shared.handle);
+    const check = await openCheck(describes(), {
+      models: {
+        replace: async (...args) => {
+          await createConnectionStore(shared.handle).activate(saved.id);
+          return models.replace(...args);
+        },
+      },
+    });
+
+    await check.run(live.id);
+
+    expect((await findConnection(live.id)).state).toBe(
+      ConnectionStates.RETIRED,
+    );
+    expect(await readStoredModels()).toEqual(before);
   });
 });

@@ -37,7 +37,7 @@ import {
   type ResealInput,
   type SealedConnection,
 } from "./types";
-import { deriveLastFour, writeSealed } from "./utils";
+import { deriveLastFour, lockTypeSaves, writeSealed } from "./utils";
 
 /** Every column a summary reads. No sealed column and no key ref is among them. */
 const SUMMARY_COLUMNS = {
@@ -83,18 +83,6 @@ function mintConnectionId(): ConnectionId {
     throw new Error("randomUUID answered a value that is no UUID");
   }
   return id;
-}
-
-/**
- * Serializes the saves of one type. Two that race would both find no pending
- * row to delete, and the second insert would break the one-pending index.
- */
-async function lockTypeSaves(
-  tx: AppDrizzle,
-  type: ConnectionType,
-): Promise<void> {
-  const lockKey = `connection:${type}`;
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
 }
 
 /** The states a new save of a type clears: an unchecked secret and a refused one. */

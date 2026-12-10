@@ -1,7 +1,24 @@
+import { sql } from "drizzle-orm";
+import type { ConnectionType } from "types/connections";
 import type { Result } from "types/utils";
 import { KEY_REF_PATTERN } from "../../auth/crypto";
+import type { AppDrizzle } from "../../db/handle";
 import { CONNECTION_LAST_FOUR_LENGTH } from "../../schema/connection";
 import { DEFAULT_SETTINGS_KEY_REF } from "./consts";
+
+/**
+ * Serializes the writes of one type. Two saves that race would both find no
+ * pending row to delete, and the second insert would break the one-pending
+ * index; a model list stored for a row waits here for the verdict that moves
+ * it.
+ */
+export async function lockTypeSaves(
+  tx: AppDrizzle,
+  type: ConnectionType,
+): Promise<void> {
+  const lockKey = `connection:${type}`;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
+}
 
 /** The shortest secret that shows its last characters: a shorter one would be mostly shown. */
 const SHOWN_SECRET_MIN_LENGTH = 16;
