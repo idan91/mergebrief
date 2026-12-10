@@ -24,6 +24,7 @@ import {
   markProblem,
   markSaved,
   markStale,
+  pickLatestReading,
   pickLiveEdit,
   readValueReading,
   withSavedValue,
@@ -56,20 +57,22 @@ export interface ValueSaveOptions<Draft, Value> {
  * One single-value setting as its row edits it. The row follows the config
  * read until something is typed; the draft then keeps the reading it began
  * on, and a save names that reading's revision, so a refetch neither wipes
- * a draft nor hides another Operator's change from the stale check.
- *
- * A save refused as stale reads the config again and puts both values to
- * the Operator. Focus lands on the control holding the value after a save,
- * a cancel, Keep and Review; a refused save leaves it on Save.
+ * a draft nor hides another Operator's change from the stale check. A save
+ * refused as stale reads the config again and puts both values to the
+ * Operator. Focus lands on the control holding the value after a save, a
+ * cancel, Keep and Review; a refused save leaves it on Save.
  */
 export function useValueSave<Draft, Value>(
   options: ValueSaveOptions<Draft, Value>,
 ) {
-  const { read, codec, saver, copy, refreshConfig } = options;
+  const { codec, saver, copy, refreshConfig } = options;
   const queryClient = useQueryClient();
   const configQuery = buildInstanceConfigQueryOptions();
   const [state, setState] = useState<RowState<Draft, Value>>(CLEAN_ROW);
   const [sending, setSending] = useState(false);
+  // The answer to this row's last save, which stands until a read catches up with it.
+  const [ownSave, setOwnSave] = useState<ValueReading<Value>>();
+  const read = pickLatestReading(options.read, ownSave);
   const pendingFocus = useRef<SavedValue<Value> | undefined>(undefined);
   // A refused save settles after a read, and typing may have moved the draft meanwhile.
   const committedState = useCommittedRef(state);
@@ -101,9 +104,9 @@ export function useValueSave<Draft, Value>(
     setState(CLEAN_ROW);
   }
 
-  async function sendMarked(
-    send: () => Promise<ValueReading<Value>>,
-  ): Promise<ValueReading<Value>> {
+  async function sendMarked<Answer>(
+    send: () => Promise<Answer>,
+  ): Promise<Answer> {
     setSending(true);
     try {
       return await send();
@@ -121,9 +124,7 @@ export function useValueSave<Draft, Value>(
   }
 
   async function settleStaleRefusal(): Promise<void> {
-    setSending(true);
-    const fresh = await readFresh();
-    setSending(false);
+    const fresh = await sendMarked(readFresh);
     if (fresh === undefined) {
       setState((current) => markProblem(current, VALUE_CHANGED_UNREAD));
       return;
@@ -175,6 +176,7 @@ export function useValueSave<Draft, Value>(
         sendMarked(() => options.send(next, base.revision, passphrase)),
       onSaved: (answer) => {
         writeSaved(answer);
+        setOwnSave(answer);
         pendingFocus.current = { value: answer.value };
         setState(markSaved());
         options.onStoredChange?.();

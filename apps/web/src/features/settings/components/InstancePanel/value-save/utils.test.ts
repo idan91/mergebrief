@@ -17,6 +17,7 @@ import {
   markProblem,
   markSaved,
   markStale,
+  pickLatestReading,
   pickLiveEdit,
   readValueReading,
   withSavedValue,
@@ -246,13 +247,12 @@ describe("readValueReading", () => {
 });
 
 describe("withSavedValue", () => {
-  it("writes the saved value and the save's revision, keeping the rest", () => {
+  it("writes the saved value and keeps the read's revision and the rest", () => {
     const next = withSavedValue(READOUT, DAILY_CAP_CODEC, {
       value: "unlimited",
-      revision: "13",
     });
 
-    expect(next.revision).toBe("13");
+    expect(next.revision).toBe("12");
     expect(next.keys[0]).toEqual({
       key: InstanceConfigKeys.DAILY_CAP,
       livesIn: "database",
@@ -263,13 +263,9 @@ describe("withSavedValue", () => {
   });
 
   it("gives a wait its value, and takes it away for no wait", () => {
-    const waiting = withSavedValue(READOUT, DRAFT_WAIT_CODEC, {
-      value: 90,
-      revision: "13",
-    });
+    const waiting = withSavedValue(READOUT, DRAFT_WAIT_CODEC, { value: 90 });
     const off = withSavedValue(waiting, DRAFT_WAIT_CODEC, {
       value: undefined,
-      revision: "14",
     });
 
     expect(waiting.keys[1]).toEqual({
@@ -281,5 +277,33 @@ describe("withSavedValue", () => {
       key: InstanceConfigKeys.DRAFT_DEBOUNCE,
       livesIn: "database",
     });
+  });
+});
+
+describe("pickLatestReading", () => {
+  it("is the config read on a row that saved nothing", () => {
+    expect(pickLatestReading(READ, undefined)).toBe(READ);
+  });
+
+  it("is the row's own save while the read is older than it", () => {
+    const ownSave = { value: 40, revision: "13" };
+
+    expect(pickLatestReading(READ, ownSave)).toBe(ownSave);
+  });
+
+  it("is the read once it is at the save's revision or later", () => {
+    const ownSave = { value: 40, revision: "12" };
+    const later = { value: 70, revision: "100" };
+
+    expect(pickLatestReading(READ, ownSave)).toBe(READ);
+    expect(pickLatestReading(later, { value: 40, revision: "99" })).toBe(later);
+  });
+
+  it("counts a longer revision as the later one", () => {
+    const ownSave = { value: 40, revision: "100" };
+
+    expect(pickLatestReading({ value: 90, revision: "99" }, ownSave)).toBe(
+      ownSave,
+    );
   });
 });

@@ -10,6 +10,7 @@ import {
   RowOutcomeKinds,
   type ParsedDraft,
   type RowState,
+  type SavedValue,
   type ValueCodec,
   type ValueEdit,
   type ValueReading,
@@ -159,16 +160,42 @@ function withEntryValue<Draft, Value>(
   return configValue === undefined ? kept : { ...kept, value: configValue };
 }
 
-/** The config read as a saved value leaves it, at the revision the save answered. */
+/**
+ * The config read with one setting's saved value written in. The read's
+ * revision stays: it is the revision every other value in it was read at,
+ * and moving it would let another row's save hide a change to its own key.
+ */
 export function withSavedValue<Draft, Value>(
   readout: InstanceConfigReadout,
   codec: ValueCodec<Draft, Value>,
-  saved: ValueReading<Value>,
+  saved: SavedValue<Value>,
 ): InstanceConfigReadout {
   const keys = readout.keys.map((entry) =>
     entry.key === codec.configKey
       ? withEntryValue(entry, codec, saved.value)
       : entry,
   );
-  return { revision: saved.revision, keys };
+  return { revision: readout.revision, keys };
+}
+
+/** Whether `revision` is later than `other`. Both are whole numbers in decimal with no leading zero, as the server writes them. */
+function isLaterRevision(revision: string, other: string): boolean {
+  return revision.length === other.length
+    ? revision > other
+    : revision.length > other.length;
+}
+
+/**
+ * What a row holds as its setting's value now: the config read, or the
+ * answer to the row's own last save while the read is still older than it.
+ * A read at that save's revision or later may hold a newer value.
+ */
+export function pickLatestReading<Value>(
+  read: ValueReading<Value>,
+  ownSave: ValueReading<Value> | undefined,
+): ValueReading<Value> {
+  if (ownSave === undefined) {
+    return read;
+  }
+  return isLaterRevision(ownSave.revision, read.revision) ? ownSave : read;
 }

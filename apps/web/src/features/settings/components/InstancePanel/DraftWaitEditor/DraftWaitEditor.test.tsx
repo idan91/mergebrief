@@ -347,3 +347,28 @@ describe("the draft wait's row when the wait changed while it was edited", () =>
     expect(screen.getByRole("button", { name: "Keep no wait" })).toBeTruthy();
   });
 });
+
+describe("the draft wait's row after the daily cap is saved", () => {
+  it("still names the revision its own wait was read at", async () => {
+    const view = mountInstance(InstanceSectionIds.OVERVIEW);
+    const cap = await screen.findByLabelText<HTMLInputElement>("Daily cap");
+    // Another Operator sets a wait, and the page cannot read it after its own save.
+    saveElsewhere(60);
+    server.configFails = true;
+    fireEvent.change(cap, { target: { value: "40" } });
+    clickSave();
+    await screen.findByText("Saved");
+
+    view.showSection(InstanceSectionIds.GENERATION);
+    typeWait(await findWaitField(), "30");
+    clickSave();
+
+    await waitFor(() => {
+      expect(listSaves(server, DRAFT_WAIT_PATH)).toHaveLength(1);
+    });
+    expect(listSaves(server, DRAFT_WAIT_PATH)[0]?.body).toEqual({
+      value: 30,
+      readRevision: "12",
+    });
+  });
+});
