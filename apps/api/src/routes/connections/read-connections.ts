@@ -2,7 +2,8 @@ import type { ConnectionView, ConnectionsView } from "contract";
 import type { ConnectionStore, ConnectionSummary } from "persistence";
 import type { Mutable } from "types/utils";
 
-function toConnectionView(summary: ConnectionSummary): ConnectionView {
+/** One row as an Operator sees it: nothing of the secret past its last four characters. */
+export function toConnectionView(summary: ConnectionSummary): ConnectionView {
   const view: Mutable<ConnectionView> = {
     id: summary.id,
     type: summary.type,

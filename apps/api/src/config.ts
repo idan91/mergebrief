@@ -2,7 +2,12 @@
 // address it listens on and the values `createApp` needs that no other loader
 // owns. Every other config block comes from the package that owns it.
 import { SETTINGS_PASSPHRASE_MAX_LENGTH } from "contract";
-import { isHttpUrl, KEY_REF_PATTERN, parseServerVersion } from "persistence";
+import {
+  isHttpUrl,
+  KEY_REF_PATTERN,
+  parseServerVersion,
+  parseSettingsKeyRef,
+} from "persistence";
 import { Runtimes } from "types/runtime";
 import type { Mutable, Result, ValueOf } from "types/utils";
 import { z } from "zod/v4";
@@ -39,6 +44,8 @@ export interface ApiConfig {
   readonly localBriefsDir?: string;
   /** `SESSION_KEY_REF`: the env var NAME sign-in and refresh seal under. */
   readonly sessionKeyRef: string;
+  /** `SETTINGS_KEY_REF`: the env var NAME a saved Connection is sealed under. */
+  readonly settingsKeyRef: string;
   /** `SETTINGS_PASSPHRASE`: absent when unset, and then no save asks for one. */
   readonly settingsPassphrase?: SettingsPassphrase;
 }
@@ -135,6 +142,7 @@ export function loadConfig(
 ): Result<ApiConfig, ConfigError> {
   const parsed = ConfigSchema.safeParse(env);
   const serverVersion = loadServerVersion(env);
+  const settingsKeyRef = parseSettingsKeyRef(env["SETTINGS_KEY_REF"]);
 
   const issues: string[] = [];
   if (!parsed.success) {
@@ -147,7 +155,10 @@ export function loadConfig(
   if (!serverVersion.ok) {
     issues.push(...serverVersion.error.issues);
   }
-  const refused = !parsed.success || !serverVersion.ok;
+  if (!settingsKeyRef.ok) {
+    issues.push(`SETTINGS_KEY_REF: ${settingsKeyRef.error}`);
+  }
+  const refused = !parsed.success || !serverVersion.ok || !settingsKeyRef.ok;
   if (refused) {
     return { ok: false, error: buildConfigError(issues) };
   }
@@ -159,6 +170,7 @@ export function loadConfig(
     publicBaseUrl: value.PUBLIC_BASE_URL,
     serverVersion: serverVersion.value,
     sessionKeyRef: value.SESSION_KEY_REF,
+    settingsKeyRef: settingsKeyRef.value,
   };
 
   const settingsPassphrase = readSettingsPassphrase(value.SETTINGS_PASSPHRASE);

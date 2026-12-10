@@ -90,6 +90,8 @@ export const ProductActionIds = {
   REMOVE_ALLOWED_ACCOUNT: "remove-allowed-account",
   SET_DAILY_CAP: "set-daily-cap",
   SET_DRAFT_DEBOUNCE: "set-draft-debounce",
+  SAVE_CONNECTION: "save-connection",
+  REMOVE_CONNECTION: "remove-connection",
 } as const;
 export type ProductActionId = ValueOf<typeof ProductActionIds>;
 

@@ -436,6 +436,18 @@ export const ProductOperations = {
     method: HttpMethods.PUT,
     path: "/api/instance-settings/draft-debounce",
   },
+  [ProductActionIds.SAVE_CONNECTION]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/instance-settings/connections/:type",
+  },
+  [ProductActionIds.REMOVE_CONNECTION]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.DELETE,
+    path: "/api/instance-settings/connections/:type",
+  },
 } as const satisfies ProductOperationTable;
 
 type ProductOperationRows = typeof ProductOperations;

@@ -130,6 +130,42 @@ describe("loadConfig SESSION_KEY_REF", () => {
   });
 });
 
+describe("loadConfig SETTINGS_KEY_REF", () => {
+  const BASE = { PUBLIC_BASE_URL: "https://brief.example.test" };
+
+  function readKeyRef(env: Record<string, string>): string {
+    const result = loadConfig(env);
+    if (!result.ok) {
+      throw new Error("expected a valid config");
+    }
+    return result.value.settingsKeyRef;
+  }
+
+  it("reads unset and empty as SETTINGS_KEY_V1", () => {
+    expect(readKeyRef(BASE)).toBe("SETTINGS_KEY_V1");
+    expect(readKeyRef({ ...BASE, SETTINGS_KEY_REF: "" })).toBe(
+      "SETTINGS_KEY_V1",
+    );
+  });
+
+  it("takes another env var name", () => {
+    expect(readKeyRef({ ...BASE, SETTINGS_KEY_REF: "SETTINGS_KEY_V2" })).toBe(
+      "SETTINGS_KEY_V2",
+    );
+  });
+
+  it("refuses a value that is not an env var name, such as key material", () => {
+    const keyMaterial = "q3T0n8mLwq0z5d1X2YcFvQ9hG4kP7sRbJ6uE1aZoN0w=";
+    const result = loadConfig({ ...BASE, SETTINGS_KEY_REF: keyMaterial });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { issues: [expect.stringMatching(/^SETTINGS_KEY_REF: /)] },
+    });
+    expect(JSON.stringify(result)).not.toContain(keyMaterial);
+  });
+});
+
 describe("loadConfig refusals never echo the value", () => {
   const BASE = { PUBLIC_BASE_URL: "https://brief.example.test" };
   const MARKER = "leak-marker";
