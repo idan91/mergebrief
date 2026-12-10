@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   deriveMeterFillPercent,
   deriveSpendReading,
+  listLeftovers,
   resolveCountKey,
 } from "./utils";
 
@@ -102,5 +103,38 @@ describe("deriveMeterFillPercent", () => {
 
   it("reads a zero cap as full", () => {
     expect(deriveMeterFillPercent(0, 0)).toBe(100);
+  });
+});
+
+describe("listLeftovers", () => {
+  it("lists each config file line still set for a moved key, in key order", () => {
+    const readout = {
+      keys: [
+        { key: "operators", livesIn: "file" },
+        {
+          key: "allowed-users",
+          livesIn: "database",
+          leftover: "allowed.users",
+        },
+        { key: "unknown", livesIn: "database", leftover: "spend.cap" },
+        {
+          key: "allowed-accounts",
+          livesIn: "database",
+          leftover: "allowed.accounts",
+        },
+      ],
+    } as const;
+
+    expect(listLeftovers(readout)).toEqual([
+      "allowed.users",
+      "spend.cap",
+      "allowed.accounts",
+    ]);
+  });
+
+  it("lists nothing when no moved key's line is left", () => {
+    const readout = { keys: [{ key: "operators", livesIn: "file" }] } as const;
+
+    expect(listLeftovers(readout)).toEqual([]);
   });
 });
