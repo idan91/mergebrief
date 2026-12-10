@@ -1,7 +1,9 @@
+@use "mixins";
+
 @layer components {
   .main {
     flex: 1;
-    padding-block: var(--space-8);
-    padding-inline: var(--page-gutter);
+
+    @include mixins.state-screen;
   }
 }

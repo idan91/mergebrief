@@ -19,7 +19,6 @@ export function SignInEndPage({ outcome }: SignInEndPageProps) {
     <main className={styles["main"]} id={MAIN_CONTENT_ID} tabIndex={-1}>
       <EmptyBlock
         detail={t(copy.detail)}
-        ghostMark
         heading={<h1>{t(copy.heading)}</h1>}
       />
     </main>

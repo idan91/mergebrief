@@ -25,7 +25,7 @@ describe("SignInEndPage", () => {
     );
     expect(
       screen.getByText(
-        "This GitHub account isn't allowed on this instance. Ask whoever runs it for access.",
+        "This GitHub account isn't allowed on this instance. Close this window and ask whoever runs it for access.",
       ),
     ).toBeTruthy();
   });

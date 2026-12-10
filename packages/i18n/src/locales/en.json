@@ -1936,7 +1936,7 @@
       "failedHeading": "Sign-in didn't complete",
       "signInFailedDetail": "Something went wrong on the way back from GitHub. Close this window and try again.",
       "githubUnavailableDetail": "GitHub couldn't be reached. Close this window and try again in a moment.",
-      "accountNotAllowedDetail": "This GitHub account isn't allowed on this instance. Ask whoever runs it for access.",
+      "accountNotAllowedDetail": "This GitHub account isn't allowed on this instance. Close this window and ask whoever runs it for access.",
       "unfinishedHeading": "This window has finished",
       "unfinishedDetail": "Close it and check MergeBrief to see whether you're signed in."
     },
