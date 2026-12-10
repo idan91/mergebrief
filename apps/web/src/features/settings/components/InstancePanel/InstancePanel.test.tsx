@@ -53,6 +53,11 @@ const CONFIG = {
       value: { type: "list", items: [] },
     },
     {
+      key: "settings-passphrase",
+      livesIn: "environment",
+      value: { type: "scalar", scalar: true },
+    },
+    {
       key: "provider",
       livesIn: "file",
       value: { type: "scalar", scalar: "anthropic" },
@@ -214,6 +219,17 @@ describe("InstancePanel", () => {
       name: "Organizations and accounts",
     });
     expect(accounts.textContent).not.toContain("no longer read");
+  });
+
+  it("says the host passphrase is on, set by the environment", async () => {
+    answer(() => respond(CONFIG));
+    mountPanel({ section: InstanceSectionIds.ACCESS });
+
+    const passphrase = await findRow("Host passphrase");
+    expect(passphrase.textContent).toBe("Host passphraseOnEnvironment");
+    expect(within(passphrase).queryByRole("button")).toBeNull();
+    const operators = await findRow("Operators");
+    expect(operators.nextElementSibling).toBe(passphrase);
   });
 
   it("names the variable that holds a credential and never a value", async () => {

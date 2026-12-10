@@ -9,6 +9,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { SETTINGS_PASSPHRASE_HEADER, encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildViewerQueryOptions } from "@web/features/account/queries";
@@ -55,7 +56,17 @@ interface SentRequest {
   readonly method: string;
   readonly url: string;
   readonly body: unknown;
+  /** The passphrase header as sent; absent when the request carried none. */
+  readonly passphrase?: string | undefined;
 }
+
+const PASSPHRASE = "correct horse";
+
+const PASSPHRASE_ON = {
+  key: "settings-passphrase",
+  livesIn: "environment",
+  value: { type: "scalar", scalar: true },
+};
 
 interface StubServer {
   lists: { revision: string; users: object[]; accounts: object[] };
@@ -65,6 +76,8 @@ interface StubServer {
   add?: () => Response;
   removal?: () => Response | Promise<Response>;
   readonly sent: SentRequest[];
+  /** The Instance config read says the host passphrase is on. */
+  passphraseOn?: boolean;
 }
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -81,7 +94,10 @@ function isoMinutesAgo(minutes: number): string {
 function route(method: string, url: string): Response | Promise<Response> {
   const path = url.split("?")[0] ?? "";
   if (path === "/api/instance-config") {
-    return Response.json(CONFIG);
+    const keys = server.passphraseOn
+      ? [...CONFIG.keys, PASSPHRASE_ON]
+      : CONFIG.keys;
+    return Response.json({ keys });
   }
   if (path === LISTS_PATH) {
     return Response.json(server.lists);
@@ -106,6 +122,24 @@ function route(method: string, url: string): Response | Promise<Response> {
 
 function readBody(init: RequestInit | undefined): unknown {
   return typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+}
+
+function readPassphraseHeader(
+  init: RequestInit | undefined,
+): string | undefined {
+  return (
+    new Headers(init?.headers).get(SETTINGS_PASSPHRASE_HEADER) ?? undefined
+  );
+}
+
+async function enterPassphrase(passphrase: string): Promise<HTMLElement> {
+  const dialog = await screen.findByRole("dialog", {
+    name: "Enter the host passphrase to save",
+  });
+  const field = within(dialog).getByLabelText("Host passphrase");
+  fireEvent.change(field, { target: { value: passphrase } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  return dialog;
 }
 
 function sentTo(method: string, path?: string): SentRequest[] {
@@ -172,7 +206,12 @@ beforeEach(() => {
   fetchMock.mockImplementation((input, init) => {
     const url = input instanceof Request ? input.url : input.toString();
     const method = init?.method ?? "GET";
-    server.sent.push({ method, url, body: readBody(init) });
+    server.sent.push({
+      method,
+      url,
+      body: readBody(init),
+      passphrase: readPassphraseHeader(init),
+    });
     return Promise.resolve(route(method, url));
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -547,5 +586,52 @@ describe("the accounts whose installations count", () => {
       "The list holds 1000 accounts at most. Remove one to add another.",
     );
     expect(sentTo("GET", CANDIDATES_PATH)).toEqual([]);
+  });
+});
+
+describe("the accounts list on an instance with a host passphrase", () => {
+  beforeEach(() => {
+    server.passphraseOn = true;
+  });
+
+  it("sends the passphrase with an add and none with a removal", async () => {
+    mountAccess();
+    const region = await findAccounts();
+    await openCandidates(region);
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add widgets" }),
+    );
+    await enterPassphrase(PASSPHRASE);
+    await within(region).findByRole("button", { name: "Remove widgets" });
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Remove acme" }),
+    );
+    await waitFor(() => {
+      expect(sentTo("DELETE")).toHaveLength(1);
+    });
+
+    expect(
+      sentTo("POST", ACCOUNTS_PATH).map((sent) => sent.passphrase),
+    ).toEqual([encodeSettingsPassphrase(PASSPHRASE)]);
+    expect(sentTo("DELETE").map((sent) => sent.passphrase)).toEqual([
+      undefined,
+    ]);
+  });
+
+  it("says adds are locked when too many passphrases were wrong", async () => {
+    server.add = () => refuse("settings-passphrase-locked", 429);
+    mountAccess();
+    const region = await findAccounts();
+    await openCandidates(region);
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add widgets" }),
+    );
+    await enterPassphrase(PASSPHRASE);
+
+    expect((await within(region).findByRole("alert")).textContent).toBe(
+      "Too many wrong passphrases, so nothing was saved. Adding is locked for 15 minutes. Removing still works.",
+    );
   });
 });

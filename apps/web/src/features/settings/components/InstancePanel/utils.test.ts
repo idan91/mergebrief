@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { UnknownValues } from "@web/utils/open-enum/types";
+import type { InstanceConfigReadout } from "../../types";
 import {
   deriveMeterFillPercent,
   deriveSpendReading,
+  indexConfigEntries,
   listLeftovers,
+  isPassphraseOn,
   resolveCountKey,
 } from "./utils";
 
@@ -136,5 +140,40 @@ describe("listLeftovers", () => {
     const readout = { keys: [{ key: "operators", livesIn: "file" }] } as const;
 
     expect(listLeftovers(readout)).toEqual([]);
+  });
+});
+
+describe("isPassphraseOn", () => {
+  function readPassphrase(scalar: unknown): InstanceConfigReadout {
+    const value = { type: "scalar", scalar };
+    return {
+      keys: [{ key: "settings-passphrase", livesIn: "environment", value }],
+    } as InstanceConfigReadout;
+  }
+
+  it("is on only where the read says the passphrase is set", () => {
+    expect(isPassphraseOn(indexConfigEntries(readPassphrase(true)))).toBe(true);
+    expect(isPassphraseOn(indexConfigEntries(readPassphrase(false)))).toBe(
+      false,
+    );
+  });
+
+  it("counts a missing or unreadable key, or no read yet, as off", () => {
+    const withheld = {
+      keys: [
+        {
+          key: "settings-passphrase",
+          livesIn: UnknownValues.UNKNOWN,
+          value: { type: UnknownValues.UNKNOWN },
+        },
+      ],
+    } as InstanceConfigReadout;
+
+    expect(isPassphraseOn(undefined)).toBe(false);
+    expect(isPassphraseOn(indexConfigEntries({ keys: [] }))).toBe(false);
+    expect(isPassphraseOn(indexConfigEntries(withheld))).toBe(false);
+    expect(isPassphraseOn(indexConfigEntries(readPassphrase("on")))).toBe(
+      false,
+    );
   });
 });

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AllowedAccountCandidateView } from "contract";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { InstanceConfigKeys } from "types";
+import { InstanceConfigKeys, SaveEffects } from "types";
 
 import { buildAccountCandidatesQueryOptions } from "../../../queries";
 import { addAllowedAccount } from "../../../writes";
@@ -87,8 +87,10 @@ export function useAllowedAccountsFacade(shown: boolean, saver: SettingSaver) {
     setAddProblem(undefined);
     saver.submit({
       summary: t("instance.accounts.addSummary", { login }),
+      effect: SaveEffects.LOOSENING,
       opener,
-      send: () => list.sendMarked(change, () => addAllowedAccount(body)),
+      send: (passphrase) =>
+        list.sendMarked(change, () => addAllowedAccount(body, passphrase)),
       onSaved: (answer) => {
         const nextId = pickFocusAfterAdd(readOffered(), githubId);
         const nextButton =

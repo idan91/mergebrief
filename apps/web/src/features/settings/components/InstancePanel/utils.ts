@@ -1,5 +1,9 @@
 import type { SpendView } from "contract";
-import type { InstanceConfigKey } from "types";
+import {
+  ConfigValueTypes,
+  InstanceConfigKeys,
+  type InstanceConfigKey,
+} from "types";
 
 import { UnknownValues } from "@web/utils/open-enum/types";
 import type { InstanceConfigEntry, InstanceConfigReadout } from "../../types";
@@ -126,4 +130,12 @@ export function listLeftovers(
   return readout.keys.flatMap((entry) =>
     entry.leftover === undefined ? [] : [entry.leftover],
   );
+}
+
+/** Whether the read says the host passphrase is set; no read, no key or a value it cannot read counts as off. */
+export function isPassphraseOn(
+  entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry> | undefined,
+): boolean {
+  const value = entries?.get(InstanceConfigKeys.SETTINGS_PASSPHRASE)?.value;
+  return value?.type === ConfigValueTypes.SCALAR && value.scalar === true;
 }

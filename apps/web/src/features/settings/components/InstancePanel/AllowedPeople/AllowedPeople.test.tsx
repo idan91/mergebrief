@@ -9,6 +9,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { SETTINGS_PASSPHRASE_HEADER, encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildViewerQueryOptions } from "@web/features/account/queries";
@@ -58,7 +59,17 @@ interface SentRequest {
   readonly method: string;
   readonly url: string;
   readonly body: unknown;
+  /** The passphrase header as sent; absent when the request carried none. */
+  readonly passphrase?: string | undefined;
 }
+
+const PASSPHRASE = "correct horse";
+
+const PASSPHRASE_ON = {
+  key: "settings-passphrase",
+  livesIn: "environment",
+  value: { type: "scalar", scalar: true },
+};
 
 interface StubServer {
   lists: { revision: string; users: object[]; accounts: object[] };
@@ -70,6 +81,8 @@ interface StubServer {
   signedInMinutesAgo: number;
   viewerId: string;
   readonly sent: SentRequest[];
+  /** The Instance config read says the host passphrase is on. */
+  passphraseOn?: boolean;
 }
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -87,7 +100,10 @@ function isoMinutesAgo(minutes: number): string {
 function route(method: string, url: string): Response {
   const path = url.split("?")[0] ?? "";
   if (path === "/api/instance-config") {
-    return Response.json(CONFIG);
+    const keys = server.passphraseOn
+      ? [...CONFIG.keys, PASSPHRASE_ON]
+      : CONFIG.keys;
+    return Response.json({ keys });
   }
   if (path === "/api/auth/session") {
     return Response.json({
@@ -118,6 +134,24 @@ function route(method: string, url: string): Response {
 
 function readBody(init: RequestInit | undefined): unknown {
   return typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+}
+
+function readPassphraseHeader(
+  init: RequestInit | undefined,
+): string | undefined {
+  return (
+    new Headers(init?.headers).get(SETTINGS_PASSPHRASE_HEADER) ?? undefined
+  );
+}
+
+async function enterPassphrase(passphrase: string): Promise<HTMLElement> {
+  const dialog = await screen.findByRole("dialog", {
+    name: "Enter the host passphrase to save",
+  });
+  const field = within(dialog).getByLabelText("Host passphrase");
+  fireEvent.change(field, { target: { value: passphrase } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  return dialog;
 }
 
 function sentTo(method: string): SentRequest[] {
@@ -181,7 +215,12 @@ beforeEach(() => {
   fetchMock.mockImplementation((input, init) => {
     const url = input instanceof Request ? input.url : input.toString();
     const method = init?.method ?? "GET";
-    server.sent.push({ method, url, body: readBody(init) });
+    server.sent.push({
+      method,
+      url,
+      body: readBody(init),
+      passphrase: readPassphraseHeader(init),
+    });
     return Promise.resolve(route(method, url));
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -533,11 +572,129 @@ describe("the people who may sign in", () => {
     );
     broadcast("mergebrief.sign-in", { outcome: "signed-in" });
 
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("dialog", {
+      name: "Sign in again to save",
+    });
     expect((await within(dialog).findByRole("alert")).textContent).toContain(
       "You signed in as a different GitHub account. Nothing was saved.",
     );
     expect(sentTo("DELETE")).toEqual([]);
     expect(within(region).getByText("cara")).toBeTruthy();
+  });
+});
+
+describe("the people list on an instance with a host passphrase", () => {
+  beforeEach(() => {
+    server.passphraseOn = true;
+  });
+
+  it("asks for the passphrase and sends it with the add alone", async () => {
+    mountAccess();
+    const region = await findPeople();
+    await lookUp(region, "octocat");
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Enter the host passphrase to save",
+    });
+    expect(document.activeElement).toBe(
+      within(dialog).getByLabelText("Host passphrase"),
+    );
+    expect(sentTo("POST")).toEqual([]);
+    await enterPassphrase(PASSPHRASE);
+
+    expect(
+      await within(region).findByText("octocat may now sign in."),
+    ).toBeTruthy();
+    expect(sentTo("POST").map((sent) => sent.passphrase)).toEqual([
+      encodeSettingsPassphrase(PASSPHRASE),
+    ]);
+  });
+
+  it("asks again on a wrong passphrase, saying so", async () => {
+    server.add = () => refuse("settings-passphrase-wrong", 403);
+    mountAccess();
+    const region = await findPeople();
+    await lookUp(region, "octocat");
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    );
+    await enterPassphrase("not it");
+
+    await waitFor(() => {
+      const dialog = screen.getByRole("dialog", {
+        name: "Enter the host passphrase to save",
+      });
+      expect(dialog.textContent).toContain(
+        "That passphrase is wrong. Check it and try again.",
+      );
+    });
+    const field = screen.getByLabelText<HTMLInputElement>("Host passphrase");
+    expect(field.value).toBe("");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(field);
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
+  it("asks for it in the sign-in dialog on an old sign-in", async () => {
+    mountAccess(42);
+    const region = await findPeople();
+    await lookUp(region, "octocat");
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: "Sign in again to save",
+    });
+    const field = within(dialog).getByLabelText("Host passphrase");
+    expect(document.activeElement).toBe(field);
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Continue with GitHub" }),
+    );
+
+    expect(openMock).not.toHaveBeenCalled();
+    expect(dialog.textContent).toContain("Enter the host passphrase.");
+    expect(sentTo("POST")).toEqual([]);
+  });
+
+  it("removes a person with no passphrase", async () => {
+    mountAccess();
+    const region = await findPeople();
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Remove cara" }),
+    );
+
+    await waitFor(() => {
+      expect(within(region).queryByText("cara")).toBeNull();
+    });
+    expect(sentTo("DELETE").map((sent) => sent.passphrase)).toEqual([
+      undefined,
+    ]);
+    expect(
+      screen.queryByRole("dialog", {
+        name: "Enter the host passphrase to save",
+      }),
+    ).toBeNull();
+  });
+
+  it("says adds are locked when too many passphrases were wrong", async () => {
+    server.add = () => refuse("settings-passphrase-locked", 429);
+    mountAccess();
+    const region = await findPeople();
+    await lookUp(region, "octocat");
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    );
+    await enterPassphrase(PASSPHRASE);
+
+    expect((await within(region).findByRole("alert")).textContent).toBe(
+      "Too many wrong passphrases, so nothing was saved. Adding is locked for 15 minutes. Removing still works.",
+    );
   });
 });

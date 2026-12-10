@@ -15,6 +15,7 @@ const MINUTE_MS = 60_000;
 
 const CHANGE: HeldChange = {
   summary: "Let cara sign in",
+  needsPassphrase: false,
   run: () => Promise.resolve(),
   onFailed: () => {},
   opener: undefined,
@@ -28,13 +29,35 @@ const HELD = {
 
 const ASKING: SignInFlow = { ...HELD, kind: SaveFlowKinds.ASKING };
 
+const NEEDING = { ...HELD, change: { ...CHANGE, needsPassphrase: true } };
+const ASKING_WITH_FIELD: SignInFlow = {
+  ...NEEDING,
+  kind: SaveFlowKinds.ASKING,
+};
+
 function renderDialog(flow: SignInFlow | undefined) {
-  const onContinue = vi.fn<() => void>();
+  const onContinue = vi.fn<(passphrase: string | undefined) => void>();
   const onCancel = vi.fn<() => void>();
-  render(
+  const view = render(
     <SignInDialog flow={flow} onCancel={onCancel} onContinue={onContinue} />,
   );
-  return { onContinue, onCancel };
+  function showFlow(next: SignInFlow | undefined): void {
+    view.rerender(
+      <SignInDialog flow={next} onCancel={onCancel} onContinue={onContinue} />,
+    );
+  }
+  return { onContinue, onCancel, showFlow };
+}
+
+function readField(): HTMLInputElement {
+  return screen.getByLabelText<HTMLInputElement>("Host passphrase");
+}
+
+function readFieldProblem(): string | null | undefined {
+  const problemId = readField().getAttribute("aria-describedby")?.split(" ")[1];
+  return problemId === undefined
+    ? undefined
+    : document.getElementById(problemId)?.textContent;
 }
 
 describe("SignInDialog", () => {
@@ -85,7 +108,7 @@ describe("SignInDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 
-    expect(onContinue).toHaveBeenCalledTimes(1);
+    expect(onContinue).toHaveBeenCalledExactlyOnceWith(undefined);
     expect(onCancel).toHaveBeenCalledTimes(2);
   });
 
@@ -129,5 +152,70 @@ describe("SignInDialog", () => {
     expect(
       screen.getByRole("button", { name: "Continue with GitHub" }),
     ).toBeTruthy();
+  });
+
+  it("has no passphrase field for a change that does not need it", () => {
+    renderDialog(ASKING);
+
+    expect(screen.queryByLabelText("Host passphrase")).toBeNull();
+  });
+});
+
+describe("SignInDialog for a change that needs the passphrase", () => {
+  it("shows the field above the hint and lands focus on it", () => {
+    renderDialog(ASKING_WITH_FIELD);
+
+    const field = readField();
+    expect(field.type).toBe("password");
+    expect(field.autocomplete).toBe("off");
+    expect(field.maxLength).toBe(256);
+    expect(document.activeElement).toBe(field);
+    const hint = screen.getByText(/GitHub opens in a separate window/);
+    const follows = field.compareDocumentPosition(hint);
+    expect(follows & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("opens no window for an empty field and says why", () => {
+    const { onContinue } = renderDialog(ASKING_WITH_FIELD);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Continue with GitHub" }),
+    );
+
+    expect(onContinue).not.toHaveBeenCalled();
+    expect(readFieldProblem()).toBe("Enter the host passphrase.");
+    expect(readField().getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(readField());
+  });
+
+  it("continues with what was typed, and typing clears the problem", () => {
+    const { onContinue } = renderDialog(ASKING_WITH_FIELD);
+    const continueButton = screen.getByRole("button", {
+      name: "Continue with GitHub",
+    });
+    fireEvent.click(continueButton);
+
+    fireEvent.change(readField(), { target: { value: "correct horse" } });
+    expect(readFieldProblem()).toBe("");
+    expect(readField().getAttribute("aria-invalid")).toBeNull();
+    fireEvent.click(continueButton);
+
+    expect(onContinue).toHaveBeenCalledExactlyOnceWith("correct horse");
+  });
+
+  it("keeps the field in place, read-only, while the window is open", () => {
+    const { showFlow } = renderDialog(ASKING_WITH_FIELD);
+    fireEvent.change(readField(), { target: { value: "correct horse" } });
+
+    showFlow({ ...NEEDING, kind: SaveFlowKinds.WAITING, attempt: 1 });
+
+    expect(readField().readOnly).toBe(true);
+    expect(readField().value).toBe("correct horse");
+  });
+
+  it("keeps the field when the browser blocks the window", () => {
+    renderDialog({ ...NEEDING, kind: SaveFlowKinds.BLOCKED });
+
+    expect(readField().readOnly).toBe(false);
   });
 });

@@ -1,23 +1,29 @@
-import { SignInOutcomes } from "contract";
+import { ApiErrorCodes, SignInOutcomes } from "contract";
+import { SaveEffects } from "types";
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "@web/data/apiFetch";
 import {
+  PassphraseProblems,
   SaveFlowKinds,
   SignInSetbacks,
   SignInVerdicts,
   type HeldChange,
 } from "./types";
 import {
+  askForPassphrase,
   askForSignIn,
   formatSignInAge,
   holdChange,
+  isBlankPassphrase,
+  isHoldingChange,
   isSignInFlow,
   isSignInTooOld,
   isSignInTooOldRefusal,
   judgeReturnedSignIn,
   reportBlockedWindow,
   resolveOutcomeSetback,
+  resumeRefusedSave,
   startWaiting,
 } from "./utils";
 
@@ -26,6 +32,7 @@ const NOW = Date.parse("2026-12-10T04:00:00.000Z");
 
 const CHANGE: HeldChange = {
   summary: "Let cara sign in",
+  needsPassphrase: false,
   run: () => Promise.resolve(),
   onFailed: () => {},
   opener: undefined,
@@ -140,17 +147,42 @@ describe("formatSignInAge", () => {
 describe("the save flow's steps", () => {
   it("holds a change with its answer's type folded away", async () => {
     const saved: string[] = [];
-    const held = holdChange({
-      summary: "Remove cara",
-      send: () => Promise.resolve("9"),
-      onSaved: (revision) => saved.push(revision),
-      onFailed: () => {},
-    });
+    const held = holdChange(
+      {
+        summary: "Remove cara",
+        effect: SaveEffects.TIGHTENING,
+        send: () => Promise.resolve("9"),
+        onSaved: (revision) => saved.push(revision),
+        onFailed: () => {},
+      },
+      true,
+    );
 
-    await held.run();
+    await held.run(undefined);
 
     expect(held.summary).toBe("Remove cara");
     expect(saved).toEqual(["9"]);
+  });
+
+  it("holds a loosening change as needing the passphrase where it is on", async () => {
+    const sent: (string | undefined)[] = [];
+    const change = {
+      summary: "Let cara sign in",
+      effect: SaveEffects.LOOSENING,
+      send: (passphrase: string | undefined) => {
+        sent.push(passphrase);
+        return Promise.resolve("9");
+      },
+      onSaved: () => {},
+      onFailed: () => {},
+    };
+
+    const held = holdChange(change, true);
+    await held.run("correct horse");
+
+    expect(held.needsPassphrase).toBe(true);
+    expect(holdChange(change, false).needsPassphrase).toBe(false);
+    expect(sent).toEqual(["correct horse"]);
   });
 
   it("asks for a sign-in, with the reason when it is back from a failed try", () => {
@@ -175,7 +207,7 @@ describe("the save flow's steps", () => {
       setback: SignInSetbacks.CANCELLED,
     });
 
-    expect(startWaiting(asking, 2)).toEqual({
+    expect(startWaiting(asking, 2, "correct horse")).toEqual({
       kind: SaveFlowKinds.WAITING,
       change: CHANGE,
       madeBy: OPERATOR,
@@ -198,10 +230,106 @@ describe("the save flow's steps", () => {
     });
 
     expect(isSignInFlow(asking)).toBe(true);
-    expect(isSignInFlow(startWaiting(asking, 1))).toBe(true);
+    expect(isSignInFlow(startWaiting(asking, 1, undefined))).toBe(true);
     expect(isSignInFlow({ kind: SaveFlowKinds.IDLE })).toBe(false);
     expect(isSignInFlow({ kind: SaveFlowKinds.SAVING, change: CHANGE })).toBe(
       false,
     );
+  });
+
+  it("keeps a typed passphrase only for a change that needs it", () => {
+    const needing = { ...CHANGE, needsPassphrase: true };
+    const asking = askForSignIn({
+      change: needing,
+      madeBy: OPERATOR,
+      nowMs: 1,
+    });
+
+    expect(startWaiting(asking, 1, "correct horse")).toMatchObject({
+      passphrase: "correct horse",
+    });
+    expect(startWaiting(asking, 1, undefined)).not.toHaveProperty("passphrase");
+  });
+
+  it("asks for the passphrase alone, with the problem when it was wrong", () => {
+    const asked = askForPassphrase({ change: CHANGE, madeBy: OPERATOR });
+    const again = askForPassphrase({
+      change: CHANGE,
+      madeBy: OPERATOR,
+      problem: PassphraseProblems.WRONG,
+    });
+
+    expect(asked).toEqual({
+      kind: SaveFlowKinds.PASSPHRASE,
+      change: CHANGE,
+      madeBy: OPERATOR,
+    });
+    expect(again).toMatchObject({ problem: PassphraseProblems.WRONG });
+  });
+
+  it("knows every step that holds a change behind a dialog", () => {
+    const asking = askForSignIn({ change: CHANGE, madeBy: OPERATOR, nowMs: 1 });
+    const passphrase = askForPassphrase({ change: CHANGE, madeBy: OPERATOR });
+
+    expect(isHoldingChange(asking)).toBe(true);
+    expect(isHoldingChange(passphrase)).toBe(true);
+    expect(isSignInFlow(passphrase)).toBe(false);
+    expect(isHoldingChange({ kind: SaveFlowKinds.IDLE })).toBe(false);
+    expect(
+      isHoldingChange({ kind: SaveFlowKinds.SAVING, change: CHANGE }),
+    ).toBe(false);
+  });
+});
+
+describe("resumeRefusedSave", () => {
+  const refused = { change: CHANGE, madeBy: OPERATOR, nowMs: 5000 };
+
+  function refuse(code: ApiError["code"], status: number) {
+    return resumeRefusedSave({
+      ...refused,
+      error: new ApiError(code, status, "/x"),
+    });
+  }
+
+  it("asks for a sign-in when the server refuses its age", () => {
+    expect(refuse(ApiErrorCodes.SIGN_IN_TOO_OLD, 403)).toEqual(
+      askForSignIn(refused),
+    );
+  });
+
+  it("asks for the passphrase the server says the change needs", () => {
+    expect(refuse(ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED, 403)).toEqual({
+      kind: SaveFlowKinds.PASSPHRASE,
+      change: { ...CHANGE, needsPassphrase: true },
+      madeBy: OPERATOR,
+    });
+  });
+
+  it("asks again, saying so, for a wrong passphrase", () => {
+    expect(refuse(ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG, 403)).toEqual({
+      kind: SaveFlowKinds.PASSPHRASE,
+      change: { ...CHANGE, needsPassphrase: true },
+      madeBy: OPERATOR,
+      problem: PassphraseProblems.WRONG,
+    });
+  });
+
+  it("resumes nothing for the lock or any other failure", () => {
+    expect(refuse(ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED, 429)).toBe(
+      undefined,
+    );
+    expect(refuse(ApiErrorCodes.SETTING_LIST_FULL, 409)).toBeUndefined();
+    expect(
+      resumeRefusedSave({ ...refused, error: new TypeError("network") }),
+    ).toBeUndefined();
+  });
+});
+
+describe("isBlankPassphrase", () => {
+  it("takes nothing typed, or only spaces, as no passphrase", () => {
+    expect(isBlankPassphrase(undefined)).toBe(true);
+    expect(isBlankPassphrase("")).toBe(true);
+    expect(isBlankPassphrase(" \t")).toBe(true);
+    expect(isBlankPassphrase(" correct horse ")).toBe(false);
   });
 });

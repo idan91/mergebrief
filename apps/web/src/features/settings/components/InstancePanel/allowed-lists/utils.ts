@@ -13,6 +13,7 @@ import {
   LIST_CHANGED,
   LIST_COPY,
   NOT_OPERATOR,
+  PASSPHRASE_LOCKED,
   SAVE_UNCONFIRMED,
   SIGNED_OUT,
 } from "./consts";
@@ -118,7 +119,7 @@ function explainMissing(save: RefusedSave): ListNotice {
   };
 }
 
-/** Why a save was refused, or that nobody can tell whether it landed. A sign-in too old never reaches here. */
+/** Why a save was refused, or that nobody can tell whether it landed. A sign-in too old, or a passphrase missing or wrong, never reaches here. */
 export function explainSaveFailure(
   error: unknown,
   save: RefusedSave,
@@ -145,6 +146,9 @@ export function explainSaveFailure(
     }
     case ApiErrorCodes.GITHUB_UNAVAILABLE: {
       return GITHUB_UNAVAILABLE;
+    }
+    case ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED: {
+      return PASSPHRASE_LOCKED;
     }
     default: {
       return error.status === HttpStatuses.NOT_FOUND

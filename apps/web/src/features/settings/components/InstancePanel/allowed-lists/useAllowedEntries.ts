@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AllowedEntryAddedResponse } from "contract";
 import { useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
+import { SaveEffects } from "types";
 
 import { useAnnouncer } from "@web/hooks/useAnnouncer";
 import { buildAllowedListsQueryOptions } from "../../../queries";
@@ -115,6 +116,7 @@ export function useAllowedEntries({
     setRemovalProblem(undefined);
     saver.submit({
       summary: t(LIST_COPY[listKey].removeSummary, { name }),
+      effect: SaveEffects.TIGHTENING,
       opener,
       send: () => sendMarked(change, () => removeEntry(removal)),
       onSaved: (answer) => {

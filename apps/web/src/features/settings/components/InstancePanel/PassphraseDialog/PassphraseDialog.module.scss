@@ -1,0 +1,19 @@
+@use "functions";
+
+@layer components {
+  .form {
+    display: contents;
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .action {
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+}

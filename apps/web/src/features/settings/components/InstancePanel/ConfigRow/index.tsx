@@ -12,6 +12,7 @@ const LOCATION_LABELS: Readonly<Record<KeyLocation, TranslationKey>> = {
   [KeyLocations.FILE]: "instance.livesIn.file",
   [KeyLocations.DEFAULT]: "instance.livesIn.default",
   [KeyLocations.DATABASE]: "instance.livesIn.database",
+  [KeyLocations.ENVIRONMENT]: "instance.livesIn.environment",
 };
 
 export interface ConfigRowProps {

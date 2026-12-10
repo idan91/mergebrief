@@ -91,6 +91,15 @@ describe("explainSaveFailure", () => {
     );
   });
 
+  it("says how long adds stay locked after too many wrong passphrases", () => {
+    const locked = refuse(ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED, 429);
+
+    expect(explainSaveFailure(locked, named)).toEqual({
+      key: "instance.allowed.problem.passphraseLocked",
+      values: { minutes: 15 },
+    });
+  });
+
   it("names the entry a refused add already lists or cannot fit", () => {
     const exists = refuse(ApiErrorCodes.SETTING_ENTRY_EXISTS, 409);
     const full = refuse(ApiErrorCodes.SETTING_LIST_FULL, 409);

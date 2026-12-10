@@ -20,27 +20,30 @@ import {
   type WaitingFlow,
 } from "./types";
 import {
+  askForPassphrase,
   askForSignIn,
   holdChange,
+  isBlankPassphrase,
+  isHoldingChange,
   isSignInFlow,
   isSignInTooOld,
-  isSignInTooOldRefusal,
   judgeReturnedSignIn,
   reportBlockedWindow,
   resolveOutcomeSetback,
+  resumeRefusedSave,
   startWaiting,
 } from "./utils";
 
 /**
  * The Instance panel's one save: a change goes out at once on a sign-in
- * from the last 15 minutes, and behind the sign-in dialog otherwise. The
- * sign-in happens in its own window while this page keeps the change, and
- * the save goes out only when the session read shows the same person on a
- * fresh sign-in. The server stays the judge: its refusal for age opens the
- * same dialog. A change the dialog holds is lost to a reload or a route
- * change, so it arms the page's leave warning until it is sent or dropped.
+ * from the last 15 minutes, and behind a dialog otherwise. The sign-in
+ * happens in its own window, and the save goes out once the session read
+ * shows the same person freshly signed in. A loosening change on an
+ * instance with a host passphrase needs it too. The server stays the judge:
+ * its refusal for age, or for a missing or wrong passphrase, opens a dialog
+ * again. A held change arms the page's leave warning until sent or dropped.
  */
-export function useSettingSave() {
+export function useSettingSave(instanceHasPassphrase: boolean) {
   const viewer = useViewerSignIn();
   const [flow, setFlow] = useState<SaveFlow>(IDLE_FLOW);
   // The flow as its last step left it: a click or a settle can run before the next render.
@@ -48,7 +51,9 @@ export function useSettingSave() {
   const signInWindow = useRef<SignInWindow | undefined>(undefined);
   const attempts = useRef(0);
   const sessionReads = useRef<Promise<void>>(Promise.resolve());
-  useUnsavedComposerText(useId(), isSignInFlow(flow));
+  // The config read can lag a passphrase set since; once the server asks, later loosening changes ask up front.
+  const serverAskedForPassphrase = useRef(false);
+  useUnsavedComposerText(useId(), isHoldingChange(flow));
 
   function moveTo(next: SaveFlow): void {
     latestFlow.current = next;
@@ -60,19 +65,22 @@ export function useSettingSave() {
     signInWindow.current = undefined;
   }
 
-  async function runSave(change: HeldChange): Promise<void> {
+  async function runSave(
+    change: HeldChange,
+    passphrase: string | undefined,
+  ): Promise<void> {
     moveTo({ kind: SaveFlowKinds.SAVING, change });
     try {
-      await change.run();
+      await change.run(passphrase);
     } catch (error) {
-      if (isSignInTooOldRefusal(error)) {
-        moveTo(
-          askForSignIn({
-            change,
-            madeBy: viewer.readCached(),
-            nowMs: Date.now(),
-          }),
-        );
+      const madeBy = viewer.readCached();
+      const nowMs = Date.now();
+      const resumed = resumeRefusedSave({ error, change, madeBy, nowMs });
+      if (resumed !== undefined) {
+        if (resumed.change.needsPassphrase) {
+          serverAskedForPassphrase.current = true;
+        }
+        moveTo(resumed);
         return;
       }
       moveTo(IDLE_FLOW);
@@ -86,7 +94,9 @@ export function useSettingSave() {
     if (latestFlow.current.kind !== SaveFlowKinds.IDLE) {
       return;
     }
-    const held = holdChange(change);
+    const hasPassphrase =
+      instanceHasPassphrase || serverAskedForPassphrase.current;
+    const held = holdChange(change, hasPassphrase);
     const madeBy = viewer.readCached();
 
     const nowMs = Date.now();
@@ -94,16 +104,28 @@ export function useSettingSave() {
       moveTo(askForSignIn({ change: held, madeBy, nowMs }));
       return;
     }
-    void runSave(held);
+    if (held.needsPassphrase) {
+      moveTo(askForPassphrase({ change: held, madeBy }));
+      return;
+    }
+    void runSave(held, undefined);
   }
 
-  /** Must run inside the click, or the browser blocks the window. */
-  function continueWithGitHub(): void {
+  /**
+   * Must run inside the click, or the browser blocks the window. A change
+   * that needs the passphrase opens no window without one.
+   */
+  function continueWithGitHub(passphrase?: string): void {
     const current = latestFlow.current;
     const offersSignIn =
       current.kind === SaveFlowKinds.ASKING ||
       current.kind === SaveFlowKinds.BLOCKED;
     if (!offersSignIn) {
+      return;
+    }
+    const missingPassphrase =
+      current.change.needsPassphrase && isBlankPassphrase(passphrase);
+    if (missingPassphrase) {
       return;
     }
     const opened = openSignInWindow();
@@ -114,12 +136,24 @@ export function useSettingSave() {
 
     signInWindow.current = opened;
     attempts.current += 1;
-    moveTo(startWaiting(current, attempts.current));
+    moveTo(startWaiting(current, attempts.current, passphrase));
   }
 
-  /** Drops the sign-in; the change stays unsaved in its field. */
+  /** Sends the change the passphrase dialog holds, with what was typed. */
+  function submitPassphrase(passphrase: string): void {
+    const current = latestFlow.current;
+    if (current.kind !== SaveFlowKinds.PASSPHRASE) {
+      return;
+    }
+    if (isBlankPassphrase(passphrase)) {
+      return;
+    }
+    void runSave(current.change, passphrase);
+  }
+
+  /** Drops the change a dialog holds; it stays unsaved in its field. */
   function cancel(): void {
-    if (!isSignInFlow(latestFlow.current)) {
+    if (!isHoldingChange(latestFlow.current)) {
       return;
     }
     closeSignInWindow();
@@ -162,7 +196,7 @@ export function useSettingSave() {
     const verdict = judgeReturnedSignIn(waiting.madeBy, returned, Date.now());
     if (verdict === SignInVerdicts.CONFIRMED) {
       closeSignInWindow();
-      void runSave(waiting.change);
+      void runSave(waiting.change, waiting.passphrase);
       return;
     }
     if (verdict === SignInVerdicts.DIFFERENT_PERSON) {
@@ -261,7 +295,9 @@ export function useSettingSave() {
       submit,
     },
     signInFlow: isSignInFlow(flow) ? flow : undefined,
+    passphraseFlow: flow.kind === SaveFlowKinds.PASSPHRASE ? flow : undefined,
     continueWithGitHub,
+    submitPassphrase,
     cancel,
   };
 }

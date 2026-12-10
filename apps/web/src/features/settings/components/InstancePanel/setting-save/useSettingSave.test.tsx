@@ -3,19 +3,27 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { ApiErrorCodes, SignInOutcomes } from "contract";
 import type { ReactNode } from "react";
+import { SaveEffects, type SaveEffect } from "types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError } from "@web/data/apiFetch";
+import { ApiError, type ApiErrorCode } from "@web/data/apiFetch";
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
+import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import { broadcast, FakeBroadcastChannel } from "@web/test/broadcast-channel";
-import { SaveFlowKinds, SignInSetbacks, type SettingChange } from "./types";
+import {
+  PassphraseProblems,
+  SaveFlowKinds,
+  SignInSetbacks,
+  type SettingChange,
+} from "./types";
 import { useSettingSave } from "./useSettingSave";
 
 const NOW = Date.parse("2026-12-10T04:00:00.000Z");
 const MINUTE_MS = 60_000;
 const SIGN_IN_CHANNEL = "mergebrief.sign-in";
 const OPERATOR_ID = "4012345";
+const PASSPHRASE = "correct horse";
 
 const fetchMock = vi.fn<typeof fetch>();
 const openMock = vi.fn<typeof window.open>();
@@ -60,7 +68,7 @@ export interface WrapperProps {
   children: ReactNode;
 }
 
-function renderSave(signedInMinutesAgo: number) {
+function renderSave(signedInMinutesAgo: number, passphraseOn = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -78,26 +86,29 @@ function renderSave(signedInMinutesAgo: number) {
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
   }
-  return renderHook(() => useSettingSave(), { wrapper: Wrapper });
+  return renderHook(() => useSettingSave(passphraseOn), { wrapper: Wrapper });
 }
+
+type Send = (passphrase: string | undefined) => Promise<string>;
 
 interface ChangeProbe {
   readonly change: SettingChange<string>;
-  readonly send: ReturnType<typeof vi.fn<() => Promise<string>>>;
+  readonly send: ReturnType<typeof vi.fn<Send>>;
   readonly saved: string[];
   readonly failures: unknown[];
 }
 
-function makeChange(): ChangeProbe {
+function makeChange(effect: SaveEffect = SaveEffects.LOOSENING): ChangeProbe {
   const saved: string[] = [];
   const failures: unknown[] = [];
-  const send = vi.fn<() => Promise<string>>().mockResolvedValue("8");
+  const send = vi.fn<Send>().mockResolvedValue("8");
   return {
     send,
     saved,
     failures,
     change: {
       summary: "Let cara sign in",
+      effect,
       send,
       onSaved: (revision) => saved.push(revision),
       onFailed: (error) => failures.push(error),
@@ -117,14 +128,24 @@ async function settle(): Promise<void> {
 
 type SaveHook = ReturnType<typeof renderSave>;
 
+function refuseWith(probe: ChangeProbe, code: ApiErrorCode, status: number) {
+  const refusal = new ApiError(code, status, "/x");
+  probe.send.mockRejectedValueOnce(refusal);
+  return refusal;
+}
+
 /** A change held behind the dialog, with the sign-in window open. */
-async function startWaiting(view: SaveHook, probe: ChangeProbe) {
+async function startWaiting(
+  view: SaveHook,
+  probe: ChangeProbe,
+  passphrase?: string,
+) {
   const opened = stubSignInWindow();
   act(() => {
     view.result.current.saver.submit(probe.change);
   });
   act(() => {
-    view.result.current.continueWithGitHub();
+    view.result.current.continueWithGitHub(passphrase);
   });
   await settle();
   return opened;
@@ -440,6 +461,18 @@ describe("useSettingSave", () => {
     expect(view.result.current.saver.busy).toBe(false);
   });
 
+  it("sends a change with no passphrase when none is needed", async () => {
+    const view = renderSave(5);
+    const probe = makeChange();
+
+    act(() => {
+      view.result.current.saver.submit(probe.change);
+    });
+    await settle();
+
+    expect(probe.send).toHaveBeenCalledWith(undefined);
+  });
+
   it("closes the sign-in window when the page goes away", async () => {
     const view = renderSave(42);
     const opened = await startWaiting(view, makeChange());
@@ -447,5 +480,299 @@ describe("useSettingSave", () => {
     view.unmount();
 
     expect(opened.closed).toBe(true);
+  });
+});
+
+describe("useSettingSave with a host passphrase", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
+    vi.stubGlobal("open", openMock);
+  });
+
+  afterEach(() => {
+    FakeBroadcastChannel.open.clear();
+    fetchMock.mockReset();
+    openMock.mockReset();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("asks for the passphrase alone on a fresh sign-in", () => {
+    const view = renderSave(5, true);
+    const probe = makeChange();
+
+    act(() => {
+      view.result.current.saver.submit(probe.change);
+    });
+
+    expect(probe.send).not.toHaveBeenCalled();
+    expect(view.result.current.saver.busy).toBe(true);
+    expect(view.result.current.signInFlow).toBeUndefined();
+    expect(view.result.current.passphraseFlow).toMatchObject({
+      kind: SaveFlowKinds.PASSPHRASE,
+      madeBy: { id: OPERATOR_ID },
+      change: { summary: "Let cara sign in", needsPassphrase: true },
+    });
+    expect(view.result.current.passphraseFlow?.problem).toBeUndefined();
+  });
+
+  it("sends the typed passphrase with the save", async () => {
+    const view = renderSave(5, true);
+    const probe = makeChange();
+
+    act(() => {
+      view.result.current.saver.submit(probe.change);
+    });
+    act(() => {
+      view.result.current.submitPassphrase(PASSPHRASE);
+    });
+    expect(view.result.current.passphraseFlow).toBeUndefined();
+    expect(view.result.current.saver.saving).toBe(true);
+    await settle();
+
+    expect(probe.send).toHaveBeenCalledWith(PASSPHRASE);
+    expect(probe.saved).toEqual(["8"]);
+    expect(view.result.current.saver.busy).toBe(false);
+  });
+
+  it("sends nothing for an empty passphrase", () => {
+    const view = renderSave(5, true);
+    const probe = makeChange();
+
+    act(() => {
+      view.result.current.saver.submit(probe.change);
+    });
+    act(() => {
+      view.result.current.submitPassphrase("  ");
+    });
+
+    expect(probe.send).not.toHaveBeenCalled();
+    expect(view.result.current.passphraseFlow?.kind).toBe(
+      SaveFlowKinds.PASSPHRASE,
+    );
+  });
+
+  it("never asks a tightening change for the passphrase", async () => {
+    const view = renderSave(5, true);
+    const probe = makeChange(SaveEffects.TIGHTENING);
+
+    act(() => {
+      view.result.current.saver.submit(probe.change);
+    });
+    await settle();
+
+    expect(view.result.current.passphraseFlow).toBeUndefined();
+    expect(probe.send).toHaveBeenCalledWith(undefined);
+    expect(probe.saved).toEqual(["8"]);
+  });
+
+  it("puts the field in the sign-in dialog on an old sign-in", () => {
+    const view = renderSave(42, true);
+
+    act(() => {
+      view.result.current.saver.submit(makeChange().change);
+    });
+
+    expect(view.result.current.passphraseFlow).toBeUndefined();
+    expect(view.result.current.signInFlow).toMatchObject({
+      kind: SaveFlowKinds.ASKING,
+      change: { needsPassphrase: true },
+    });
+  });
+
+  it("leaves the field out of the sign-in dialog for a tightening change", () => {
+    const view = renderSave(42, true);
+
+    act(() => {
+      view.result.current.saver.submit(
+        makeChange(SaveEffects.TIGHTENING).change,
+      );
+    });
+
+    expect(view.result.current.signInFlow?.change.needsPassphrase).toBe(false);
+  });
+
+  it("sends the passphrase typed before the sign-in once it is confirmed", async () => {
+    const view = renderSave(42, true);
+    const probe = makeChange();
+    await startWaiting(view, probe, PASSPHRASE);
+    stubSession(OPERATOR_ID, 0);
+
+    act(() => {
+      postOutcome(SignInOutcomes.SIGNED_IN);
+    });
+    await settle();
+
+    expect(probe.send).toHaveBeenCalledWith(PASSPHRASE);
+    expect(probe.saved).toEqual(["8"]);
+  });
+
+  it("opens no window when the passphrase it needs is empty", () => {
+    const view = renderSave(42, true);
+    stubSignInWindow();
+
+    act(() => {
+      view.result.current.saver.submit(makeChange().change);
+    });
+    act(() => {
+      view.result.current.continueWithGitHub("");
+    });
+
+    expect(openMock).not.toHaveBeenCalled();
+    expect(view.result.current.signInFlow?.kind).toBe(SaveFlowKinds.ASKING);
+  });
+
+  it("drops the typed passphrase when the sign-in comes back", async () => {
+    const view = renderSave(42, true);
+    await startWaiting(view, makeChange(), PASSPHRASE);
+
+    act(() => {
+      postOutcome(SignInOutcomes.CANCELLED);
+    });
+    await settle();
+
+    expect(view.result.current.signInFlow).toEqual(
+      expect.not.objectContaining({ passphrase: expect.anything() }),
+    );
+  });
+
+  it("asks for the passphrase when the server says it is needed", async () => {
+    const view = renderSave(5);
+    const probe = makeChange();
+    refuseWith(probe, ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED, 403);
+
+    act(() => {
+      view.result.current.saver.submit(probe.change);
+    });
+    await settle();
+
+    expect(probe.failures).toEqual([]);
+    expect(view.result.current.passphraseFlow).toMatchObject({
+      kind: SaveFlowKinds.PASSPHRASE,
+      change: { needsPassphrase: true },
+    });
+    expect(view.result.current.passphraseFlow?.problem).toBeUndefined();
+  });
+
+  it("asks up front once the server said the passphrase is on", async () => {
+    const view = renderSave(5);
+    const first = makeChange();
+    refuseWith(first, ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED, 403);
+    act(() => {
+      view.result.current.saver.submit(first.change);
+    });
+    await settle();
+    act(() => {
+      view.result.current.submitPassphrase(PASSPHRASE);
+    });
+    await settle();
+
+    const second = makeChange();
+    act(() => {
+      view.result.current.saver.submit(second.change);
+    });
+
+    expect(second.send).not.toHaveBeenCalled();
+    expect(view.result.current.passphraseFlow?.kind).toBe(
+      SaveFlowKinds.PASSPHRASE,
+    );
+  });
+
+  it("asks again on a wrong passphrase with no new sign-in", async () => {
+    const view = renderSave(5, true);
+    const probe = makeChange();
+    refuseWith(probe, ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG, 403);
+
+    act(() => {
+      view.result.current.saver.submit(probe.change);
+    });
+    act(() => {
+      view.result.current.submitPassphrase("wrong");
+    });
+    await settle();
+
+    expect(openMock).not.toHaveBeenCalled();
+    expect(probe.failures).toEqual([]);
+    expect(view.result.current.signInFlow).toBeUndefined();
+    expect(view.result.current.passphraseFlow).toMatchObject({
+      kind: SaveFlowKinds.PASSPHRASE,
+      problem: PassphraseProblems.WRONG,
+    });
+  });
+
+  it("asks for a sign-in, field and all, when the server refuses its age", async () => {
+    const view = renderSave(5, true);
+    const probe = makeChange();
+    refuseWith(probe, ApiErrorCodes.SIGN_IN_TOO_OLD, 403);
+
+    act(() => {
+      view.result.current.saver.submit(probe.change);
+    });
+    act(() => {
+      view.result.current.submitPassphrase(PASSPHRASE);
+    });
+    await settle();
+
+    expect(view.result.current.signInFlow).toMatchObject({
+      kind: SaveFlowKinds.ASKING,
+      change: { needsPassphrase: true },
+    });
+  });
+
+  it("hands the locked answer to the change and goes idle", async () => {
+    const view = renderSave(5, true);
+    const probe = makeChange();
+    const locked = refuseWith(
+      probe,
+      ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED,
+      429,
+    );
+
+    act(() => {
+      view.result.current.saver.submit(probe.change);
+    });
+    act(() => {
+      view.result.current.submitPassphrase(PASSPHRASE);
+    });
+    await settle();
+
+    expect(probe.failures).toEqual([locked]);
+    expect(view.result.current.saver.busy).toBe(false);
+    expect(view.result.current.passphraseFlow).toBeUndefined();
+  });
+
+  it("drops the change on cancel and calls neither outcome", () => {
+    const view = renderSave(5, true);
+    const probe = makeChange();
+
+    act(() => {
+      view.result.current.saver.submit(probe.change);
+    });
+    act(() => {
+      view.result.current.cancel();
+    });
+
+    expect(probe.send).not.toHaveBeenCalled();
+    expect(probe.saved).toEqual([]);
+    expect(probe.failures).toEqual([]);
+    expect(view.result.current.saver.busy).toBe(false);
+    expect(view.result.current.passphraseFlow).toBeUndefined();
+  });
+
+  it("arms the leave warning while it asks for the passphrase", () => {
+    const view = renderSave(5, true);
+
+    act(() => {
+      view.result.current.saver.submit(makeChange().change);
+    });
+    expect(hasUnsavedComposerText()).toBe(true);
+
+    act(() => {
+      view.result.current.cancel();
+    });
+    expect(hasUnsavedComposerText()).toBe(false);
   });
 });

@@ -120,9 +120,23 @@ describe("instanceConfigSchema", () => {
     });
   });
 
+  it("reads a key the server's environment sets", () => {
+    const passphrase = {
+      key: "settings-passphrase",
+      livesIn: "environment",
+      value: { type: "scalar", scalar: true },
+    };
+
+    const parsed = parseWithSchema(instanceConfigSchema, {
+      keys: [passphrase],
+    });
+
+    expect(parsed).toEqual({ ok: true, value: { keys: [passphrase] } });
+  });
+
   it("keeps an unknown key rather than failing the list", () => {
     const parsed = parseWithSchema(instanceConfigSchema, {
-      keys: [{ key: "settings-passphrase", livesIn: "default" }],
+      keys: [{ key: "host-weather", livesIn: "default" }],
     });
 
     expect(parsed).toEqual({

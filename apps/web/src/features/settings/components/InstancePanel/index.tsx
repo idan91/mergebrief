@@ -5,6 +5,7 @@ import { InstanceSectionIds, type SettingsPanelProps } from "../../types";
 import { isInstanceSectionId } from "../../utils";
 import { ConfigRefused } from "./ConfigRefused";
 import { LeftoverNotice } from "./LeftoverNotice";
+import { PassphraseDialog } from "./PassphraseDialog";
 import { SectionBody } from "./SectionBody";
 import { SignInDialog } from "./SignInDialog";
 import { SpendSection } from "./SpendSection";
@@ -12,7 +13,7 @@ import { INSTANCE_SECTIONS } from "./consts";
 import { useInstancePanelFacade } from "./useInstancePanelFacade";
 import styles from "./InstancePanel.module.scss";
 
-/** Every Instance config key on five sub-tabs; the address names the open one. Access lets an Operator change who may sign in. A band above the sub-tabs names the config file lines no longer read. */
+/** Every Instance config key on five sub-tabs; the address names the open one. Access lets an Operator change who may sign in, behind the dialogs a save may need first. A band above the sub-tabs names the config file lines no longer read. */
 export function InstancePanel({
   active,
   section,
@@ -28,8 +29,10 @@ export function InstancePanel({
     retry,
     saver,
     signInFlow,
+    passphraseFlow,
     continueWithGitHub,
-    cancelSignIn,
+    submitPassphrase,
+    cancelSave,
   } = useInstancePanelFacade(active);
   const shown = section ?? InstanceSectionIds.OVERVIEW;
   const spendSectionId =
@@ -80,8 +83,13 @@ export function InstancePanel({
       </Tabs>
       <SignInDialog
         flow={signInFlow}
-        onCancel={cancelSignIn}
+        onCancel={cancelSave}
         onContinue={continueWithGitHub}
+      />
+      <PassphraseDialog
+        flow={passphraseFlow}
+        onCancel={cancelSave}
+        onSubmit={submitPassphrase}
       />
     </>
   );

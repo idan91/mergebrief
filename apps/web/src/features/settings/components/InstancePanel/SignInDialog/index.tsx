@@ -6,6 +6,10 @@ import { Button, ButtonElements, ButtonVariants } from "@web/components/Button";
 import { Modal } from "@web/components/Modal";
 import { buildSignInHref } from "@web/data/sign-in";
 import { renderedLocale } from "@web/i18n/locale";
+import { HeldChangeSummary } from "../HeldChangeSummary";
+import { PassphraseField } from "../PassphraseField";
+import { usePassphraseEntry } from "../PassphraseField/usePassphraseEntry";
+import { useOpenCount } from "../hooks/useOpenCount";
 import { MS_PER_MINUTE, SETBACK_COPY } from "../setting-save/consts";
 import { SaveFlowKinds, type SignInFlow } from "../setting-save/types";
 import { formatSignInAge } from "../setting-save/utils";
@@ -14,8 +18,11 @@ import styles from "./SignInDialog.module.scss";
 export interface SignInDialogProps {
   /** Absent while no save waits on a sign-in; the dialog is then closed. */
   flow: SignInFlow | undefined;
-  /** Opens the sign-in window. It runs inside the click, or the browser blocks the window. */
-  onContinue: () => void;
+  /**
+   * Opens the sign-in window, with the passphrase typed where the change
+   * needs one. It runs inside the click, or the browser blocks the window.
+   */
+  onContinue: (passphrase: string | undefined) => void;
   /** Drops the sign-in; the change stays unsaved in its field. */
   onCancel: () => void;
 }
@@ -31,7 +38,8 @@ export interface SignInStepsProps {
   flow: SignInFlow;
   headingId: string;
   cancelRef: RefObject<HTMLButtonElement | null>;
-  onContinue: () => void;
+  fieldRef: RefObject<HTMLInputElement | null>;
+  onContinue: (passphrase: string | undefined) => void;
   onCancel: () => void;
 }
 
@@ -40,10 +48,13 @@ function SignInSteps({
   flow,
   headingId,
   cancelRef,
+  fieldRef,
   onContinue,
   onCancel,
 }: SignInStepsProps) {
   const { i18n, t } = useTranslation();
+  const entry = usePassphraseEntry(fieldRef);
+  const needsPassphrase = flow.change.needsPassphrase;
   const locale = renderedLocale(i18n.resolvedLanguage);
   const signedInAtMs = flow.madeBy?.signedInAtMs;
   const detail =
@@ -63,6 +74,17 @@ function SignInSteps({
     : t("instance.signIn.continue");
   const sameTabHref = blocked ? buildSignInHref(readPageAddress()) : undefined;
 
+  function continueSignIn(): void {
+    if (!needsPassphrase) {
+      onContinue(undefined);
+      return;
+    }
+    const passphrase = entry.take();
+    if (passphrase !== undefined) {
+      onContinue(passphrase);
+    }
+  }
+
   return (
     <>
       <Modal.Header
@@ -72,12 +94,16 @@ function SignInSteps({
         title={t("instance.signIn.title")}
       />
       <div className={styles["body"]}>
-        <dl className={styles["change"]}>
-          <dt className={styles["changeLabel"]}>
-            {t("instance.signIn.change")}
-          </dt>
-          <dd className={styles["changeText"]}>{flow.change.summary}</dd>
-        </dl>
+        <HeldChangeSummary summary={flow.change.summary} />
+        {needsPassphrase ? (
+          <PassphraseField
+            problem={entry.problem}
+            readOnly={waiting}
+            ref={fieldRef}
+            value={entry.passphrase}
+            onEdit={entry.edit}
+          />
+        ) : undefined}
         <p className={styles["hint"]}>{t("instance.signIn.hint")}</p>
         <p className={styles["status"]} role="status">
           {waiting ? t("instance.signIn.waiting") : undefined}
@@ -107,7 +133,7 @@ function SignInSteps({
           disabled={waiting}
           loading={waiting}
           variant={ButtonVariants.PRIMARY}
-          onClick={onContinue}
+          onClick={continueSignIn}
         >
           {continueLabel}
         </Button>
@@ -117,9 +143,11 @@ function SignInSteps({
 }
 
 /**
- * Asks for a fresh GitHub sign-in before a save, with the change in words.
- * Focus lands on Cancel and returns to the control that asked. A setback
- * and a blocked window are read out as alerts, the wait as a status.
+ * Asks for a fresh GitHub sign-in before a save, with the change in words,
+ * and for the host passphrase where the change needs it. Focus lands on the
+ * passphrase field when there is one, on Cancel otherwise, and returns to
+ * the control that asked. A setback, a blocked window and an empty field
+ * are read out as alerts, the wait as a status.
  */
 export function SignInDialog({
   flow,
@@ -128,18 +156,25 @@ export function SignInDialog({
 }: SignInDialogProps) {
   const headingId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const open = flow !== undefined;
+  const openings = useOpenCount(open);
+  const needsPassphrase = flow?.change.needsPassphrase === true;
+  const initialFocus = needsPassphrase ? fieldRef : cancelRef;
 
   return (
     <Modal
       close={onCancel}
-      initialFocus={cancelRef}
+      initialFocus={initialFocus}
       labelledBy={headingId}
-      open={flow !== undefined}
+      open={open}
       opener={flow?.change.opener}
     >
       {flow === undefined ? undefined : (
         <SignInSteps
+          key={openings}
           cancelRef={cancelRef}
+          fieldRef={fieldRef}
           flow={flow}
           headingId={headingId}
           onCancel={onCancel}
