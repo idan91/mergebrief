@@ -43,6 +43,7 @@ export {
   createGenerator,
   GENERATOR_REGISTRY,
   type CreateGeneratorDeps,
+  type HandedApiKey,
   type PlainHttpWarning,
 } from "./config/registry";
 export {

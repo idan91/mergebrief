@@ -8,6 +8,10 @@ const PROVIDER_MESSAGE_MAX_CHARS = 800;
 /** Every SDK client's log level, whatever its env asks: at `debug` an SDK prints request bodies to the console. */
 export const SDK_LOG_LEVEL = "warn";
 
+/** What a refused key's message tells the operator when the key came from the env by name. */
+export const CHECK_KEY_VARIABLE_ADVICE =
+  "check the configured apiKeyEnv variable's value";
+
 export function redactProviderMessage(message: string): string {
   return redactSecrets(message).slice(0, PROVIDER_MESSAGE_MAX_CHARS);
 }

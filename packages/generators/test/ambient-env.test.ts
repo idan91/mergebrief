@@ -17,6 +17,7 @@ import { stubAmbientOpenAiEnv, stubCapturingFetch } from "./helpers";
  */
 
 interface ResolvedClientFields {
+  apiKey: string | null;
   logLevel: string | undefined;
   baseURL: string;
   adminAPIKey: string | null;
@@ -27,6 +28,7 @@ interface ResolvedClientFields {
 const constructedClients = vi.hoisted((): ResolvedClientFields[] => []);
 
 interface ResolvedAnthropicFields {
+  apiKey: string | null;
   logLevel: string | undefined;
   baseURL: string;
   authToken: string | null;
@@ -192,5 +194,127 @@ describe("SDK clients log at warn whatever the env asks", () => {
     );
 
     expect(constructedAnthropicClients[0]?.logLevel).toBe("warn");
+  });
+});
+
+describe("a generator handed its API key", () => {
+  const HANDED_KEY = "sk-handed-key-0000000000";
+  const ENV_KEY = "sk-env-key-11111111111111";
+  const apiKey = {
+    value: HANDED_KEY,
+    rejectedAdvice: "save a new key for the test Connection",
+  };
+
+  /** An env that records every variable read from it. */
+  function recordEnvReads(values: Record<string, string>) {
+    const reads: string[] = [];
+    const env = new Proxy(values, {
+      get: (target, name) => {
+        if (typeof name === "string") {
+          reads.push(name);
+        }
+        return Reflect.get(target, name);
+      },
+    });
+    return { env, reads };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("builds the anthropic client on it and reads no key variable", async () => {
+    const { env, reads } = recordEnvReads({
+      ANTHROPIC_API_KEY: ENV_KEY,
+      OTHER_KEY: ENV_KEY,
+    });
+
+    const result = await createGenerator(
+      { provider: Providers.ANTHROPIC, apiKeyEnv: "OTHER_KEY" },
+      { env, failureDir: "out", apiKey },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(constructedAnthropicClients[0]?.apiKey).toBe(HANDED_KEY);
+    expect(reads).toEqual([]);
+  });
+
+  it("builds the openai client on it and reads no key variable", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ id: "gpt-test-1" }));
+    const { env, reads } = recordEnvReads({ OPENAI_API_KEY: ENV_KEY });
+
+    const result = await createGenerator(
+      { provider: Providers.OPENAI, model: "gpt-test-1" },
+      { env, failureDir: makeTempDir("handed-openai-"), apiKey },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(constructedClients[0]?.apiKey).toBe(HANDED_KEY);
+    expect(reads).toEqual([]);
+  });
+
+  it("builds the openrouter client on it and reads no key variable", async () => {
+    vi.stubGlobal("fetch", stubRejectingFetch());
+    const { env, reads } = recordEnvReads({ OPENROUTER_API_KEY: ENV_KEY });
+
+    await createGenerator(
+      { provider: Providers.OPENROUTER, model: "test-lab/test-model-1" },
+      { env, failureDir: makeTempDir("handed-openrouter-"), apiKey },
+    );
+
+    expect(constructedClients[0]?.apiKey).toBe(HANDED_KEY);
+    expect(reads).toEqual([]);
+  });
+
+  it.each([
+    [Providers.OPENAI, "gpt-test-1"],
+    [Providers.OPENROUTER, "test-lab/test-model-1"],
+  ])("a %s refusal of it names no variable", async (provider, model) => {
+    vi.stubGlobal("fetch", stubRejectingFetch());
+
+    const result = await createGenerator(
+      { provider, model },
+      { env: {}, failureDir: makeTempDir("handed-refused-"), apiKey },
+    );
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      return;
+    }
+    const text = result.error.issues.join("; ");
+    expect(text).toContain("rejected");
+    expect(text).toContain("save a new key for the test Connection");
+    expect(text).not.toMatch(/apiKeyEnv|variable|API_KEY/);
+    expect(text).not.toContain(HANDED_KEY);
+  });
+
+  it("a refusal of an env key still names the apiKeyEnv variable", async () => {
+    vi.stubGlobal("fetch", stubRejectingFetch());
+
+    const result = await createGenerator(
+      { provider: Providers.OPENAI, model: "gpt-test-1" },
+      {
+        env: { OPENAI_API_KEY: ENV_KEY },
+        failureDir: makeTempDir("env-refused-"),
+      },
+    );
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      return;
+    }
+    expect(result.error.issues.join("; ")).toContain("apiKeyEnv");
+  });
+
+  it("refuses an empty handed key without reading the env", async () => {
+    const { env, reads } = recordEnvReads({ ANTHROPIC_API_KEY: ENV_KEY });
+
+    const result = await createGenerator(
+      { provider: Providers.ANTHROPIC },
+      { env, failureDir: "out", apiKey: { ...apiKey, value: "" } },
+    );
+
+    expect(result.ok).toBe(false);
+    expect(reads).toEqual([]);
   });
 });

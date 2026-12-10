@@ -18,6 +18,7 @@ import {
 } from "../validation/enforceSchema";
 import { enumPreservingJsonSchema } from "../validation/jsonSchema";
 import type { Effort, Generation } from "../contract/generation";
+import { DEFAULT_ANTHROPIC_BASE_URL } from "../config/consts";
 import {
   CLAUDE_OUTPUT_MAX_TOKENS,
   NO_REDIRECT_FETCH_OPTIONS,
@@ -96,7 +97,6 @@ const InvalidRequestBodySchema = z.object({
     message: z.string(),
   }),
 });
-const DEFAULT_ANTHROPIC_BASE_URL = "https://api.anthropic.com";
 
 /**
  * The shared prefix is its own block with a cache breakpoint, so the run's

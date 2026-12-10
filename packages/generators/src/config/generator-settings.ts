@@ -2,11 +2,25 @@
 // settings: their stored shapes, the first-boot copy of a file's block, and
 // the block a reading's generator is built from. Adapter-free, so the api
 // reads them without loading an SDK.
-import { InstanceConfigKeys, type Result } from "types";
+import {
+  ConnectionTypes,
+  InstanceConfigKeys,
+  type ConnectionType,
+  type Result,
+} from "types";
 import { z } from "zod/v4";
 import type { ConfigError } from "../contract/errors";
 import type { Effort } from "../contract/generation";
 import {
+  DEFAULT_ANTHROPIC_BASE_URL,
+  DEFAULT_OPENAI_BASE_URL,
+  ENV_VAR_NAME,
+  OPENROUTER_BASE_URL,
+} from "./consts";
+import {
+  DEFAULT_ANTHROPIC_KEY_ENV,
+  DEFAULT_OPENAI_KEY_ENV,
+  DEFAULT_OPENROUTER_KEY_ENV,
   defaultGeneratorConfig,
   detailConcurrencySchema,
   effortSchema,
@@ -29,10 +43,10 @@ export const GENERATOR_SETTING_KEY = "generator";
 
 /**
  * The block keys no Instance setting holds. The built block takes them from
- * the file, and only while the file names the stored provider.
+ * the file, and only while the file names the stored provider. `apiKeyEnv`
+ * is not one: an API provider's key is its Connection's.
  */
 export const FILE_ONLY_GENERATOR_KEYS: readonly string[] = [
-  "apiKeyEnv",
   "baseUrl",
   "command",
   "providerRouting",
@@ -270,4 +284,75 @@ export function composeGeneratorConfig(
   }
 
   return validateGeneratorConfig(block);
+}
+
+const CONNECTION_TYPES: readonly string[] = Object.values(ConnectionTypes);
+
+function isConnectionType(provider: string): provider is ConnectionType {
+  return CONNECTION_TYPES.includes(provider);
+}
+
+/** The Connection that holds a provider's key; none for a harness provider, which signs in through its CLI. */
+export function findConnectionType(
+  provider: Provider,
+): ConnectionType | undefined {
+  return isConnectionType(provider) ? provider : undefined;
+}
+
+const PROVIDER_BASE_URLS: Readonly<Record<ConnectionType, string>> = {
+  [ConnectionTypes.ANTHROPIC]: DEFAULT_ANTHROPIC_BASE_URL,
+  [ConnectionTypes.OPENAI]: DEFAULT_OPENAI_BASE_URL,
+  [ConnectionTypes.OPENROUTER]: OPENROUTER_BASE_URL,
+};
+
+/**
+ * The host a provider's key is sent to, which its Connection is sealed for:
+ * the file block's `baseUrl` while the file names that provider and sets
+ * one, else the provider's own. Host name and port, lower case.
+ */
+export function resolveConnectionHost(
+  type: ConnectionType,
+  file: GeneratorConfig,
+): string {
+  const fileBaseUrl =
+    file.provider === type && "baseUrl" in file ? file.baseUrl : undefined;
+  const baseUrl = fileBaseUrl ?? PROVIDER_BASE_URLS[type];
+  return new URL(baseUrl).host.toLowerCase();
+}
+
+const DEFAULT_KEY_VARIABLES: Readonly<Record<ConnectionType, string>> = {
+  [ConnectionTypes.ANTHROPIC]: DEFAULT_ANTHROPIC_KEY_ENV,
+  [ConnectionTypes.OPENAI]: DEFAULT_OPENAI_KEY_ENV,
+  [ConnectionTypes.OPENROUTER]: DEFAULT_OPENROUTER_KEY_ENV,
+};
+
+/**
+ * The variable a provider's key was read from before a Connection held it:
+ * the file's `apiKeyEnv` while the file names that provider and it is the
+ * one in effect, else the provider's default. `apiKeyEnv` is any non-empty
+ * text to the schema, so a pasted key would pass it: a name not shaped like
+ * a variable is withheld.
+ */
+export function nameProviderKeyVariable(
+  type: ConnectionType,
+  file: GeneratorConfig,
+  providerInEffect: Provider,
+): string | undefined {
+  const readsFile = type === providerInEffect && file.provider === type;
+  const fileName =
+    readsFile && "apiKeyEnv" in file ? file.apiKeyEnv : undefined;
+  const name = fileName ?? DEFAULT_KEY_VARIABLES[type];
+  return ENV_VAR_NAME.test(name) ? name : undefined;
+}
+
+/**
+ * Every variable `nameProviderKeyVariable` can name for this file: each
+ * provider's default and the file's `apiKeyEnv`, the ones shaped like a name.
+ */
+export function listProviderKeyVariables(file: GeneratorConfig): string[] {
+  const fileName = "apiKeyEnv" in file ? file.apiKeyEnv : undefined;
+  const names = [...Object.values(DEFAULT_KEY_VARIABLES), fileName];
+  return names.filter(
+    (name): name is string => name !== undefined && ENV_VAR_NAME.test(name),
+  );
 }
