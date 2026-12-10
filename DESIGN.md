@@ -178,6 +178,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 
 - Menus, popovers and callouts: Surface 3, a `--color-line-strong` border, `--radius-lg` and `--shadow-float`. Build them on `Popover`, `Menu`, `Dropdown` or `Callout`.
 - A list too long to hand over whole takes `Dropdown.Search` in the panel: a search field that stays put over rows its source answers a page at a time, in a panel 320px wide. The row the arrows are on takes the pointer's fill and the cursor ring.
+- A dropdown that picks a form value opens from `Dropdown.FieldTrigger`, drawn as a field: the chosen row's mark and label, a caret at the end, the field's own height and border.
 - A compact callout is the tooltip: `--radius-chip` and `--shadow-tooltip`. It opens after a 350ms pointer rest, or at once on keyboard focus. Within 600ms of one leaving, the next opens with no delay and no entrance.
 - Dialog (`Modal`): Surface 3, a `--color-line-strong` border, `--radius-lg`, `--shadow-float`, 24px padding, 460px wide (560px for the wide box), over the scrim.
 - Bottom sheet: `mixins.bottom-sheet-chrome`. Surface 1 under a `--color-line-strong` top edge, `--radius-lg` top corners, `--shadow-sheet`, half the viewport tall.
