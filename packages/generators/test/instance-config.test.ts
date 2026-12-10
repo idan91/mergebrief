@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  describeLeftoverLine,
   findContextSources,
   listMovedConfigKeys,
   loadInstanceConfig,
@@ -201,5 +202,33 @@ describe("listMovedConfigKeys", () => {
     const fileKeys = readFileKeys("operators: [583231]");
 
     expect(listMovedConfigKeys(fileKeys)).toEqual([]);
+  });
+
+  it("names the daily cap and the draft wait the file still sets", () => {
+    const fileKeys = readFileKeys(
+      [
+        "spend:",
+        "  maxGenerationsPerDay: 40",
+        "drafts:",
+        "  debounceSeconds: 120",
+      ].join("\n"),
+    );
+
+    expect(listMovedConfigKeys(fileKeys)).toEqual([
+      "spend.maxGenerationsPerDay",
+      "drafts.debounceSeconds",
+    ]);
+  });
+});
+
+describe("describeLeftoverLine", () => {
+  it("says the line is no longer read and to remove it", () => {
+    const line = describeLeftoverLine("spend.maxGenerationsPerDay");
+
+    expect(line).toContain(
+      "spend.maxGenerationsPerDay moved to Instance settings",
+    );
+    expect(line).toContain("no longer read");
+    expect(line).toContain("remove the line from mergebrief.config.yaml");
   });
 });

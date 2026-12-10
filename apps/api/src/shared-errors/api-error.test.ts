@@ -50,6 +50,8 @@ describe("ApiError classes", () => {
     new Conflict(ApiErrorCodes.SETTING_CHANGED_SINCE_READ),
     new Conflict(ApiErrorCodes.SETTING_ENTRY_EXISTS),
     new Conflict(ApiErrorCodes.SETTING_LIST_FULL),
+    new BadRequest(ApiErrorCodes.DAILY_CAP_INVALID),
+    new BadRequest(ApiErrorCodes.DRAFT_DEBOUNCE_INVALID),
     new Forbidden(ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED),
     new Forbidden(ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG),
     new TooManyRequests(ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED),
