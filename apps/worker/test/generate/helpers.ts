@@ -28,8 +28,8 @@ import {
 } from "persistence";
 import {
   ConnectionStates,
-  ConnectionTypes,
-  type ConnectionType,
+  ProviderConnectionTypes,
+  type ProviderConnectionType,
 } from "types/connections";
 import type { GenerationStatus } from "types/generations";
 import { PrStates } from "types/pull-requests";
@@ -63,9 +63,13 @@ import {
   DEFAULT_DETAIL_CONCURRENCY,
   DEFAULT_HUGE_SPAN_RATIO,
   DEFAULT_REVISION_NARRATIVE_ENABLED,
+  JiraTransports,
+  NotionTransports,
   SINGLE_CALL_MAX_HUNKS,
   createBuiltInContextProviders,
   parseChangedRanges,
+  type JiraTransport,
+  type NotionTransport,
 } from "brief-core";
 import type {
   InstallationRepoClient,
@@ -92,6 +96,7 @@ import { RunPools, type GenerateTask } from "../../src/task/generate/types";
 import type {
   RunSettings,
   RunSettingsSource,
+  TrackerAccess,
 } from "../../src/run-settings/types";
 import type { ConnectionSource } from "../../src/connections";
 import { createSettingsTriggerConditions } from "../../src/trigger-conditions";
@@ -1269,6 +1274,9 @@ export type StubRunSettings = {
   readonly [Field in keyof RunSettings]?: RunSettings[Field] | undefined;
 };
 
+/** A reading with no tracker Connection live: no Notion or Jira read builds. */
+const NO_TRACKER_ACCESS: TrackerAccess = { contextSources: [], credentials: {} };
+
 function shapeStubRunSettings(initial: StubRunSettings): RunSettings {
   const settings: Mutable<RunSettings> = {
     revision: initial.revision ?? TEST_SETTINGS_REVISION,
@@ -1282,6 +1290,7 @@ function shapeStubRunSettings(initial: StubRunSettings): RunSettings {
     forceMultiCall: initial.forceMultiCall ?? false,
     runModel: initial.runModel ?? TEST_RUN_MODEL,
     linkFetch: initial.linkFetch ?? DEFAULT_LINK_FETCH,
+    trackerAccess: initial.trackerAccess ?? NO_TRACKER_ACCESS,
   };
   if (initial.effort !== undefined) {
     settings.effort = initial.effort;
@@ -1289,18 +1298,29 @@ function shapeStubRunSettings(initial: StubRunSettings): RunSettings {
   return settings;
 }
 
-const STUB_CONNECTION_IDS: Readonly<Record<ConnectionType, string>> = {
-  [ConnectionTypes.ANTHROPIC]: "00000000-0000-4000-8000-00000000000a",
-  [ConnectionTypes.OPENAI]: "00000000-0000-4000-8000-00000000000b",
-  [ConnectionTypes.OPENROUTER]: "00000000-0000-4000-8000-00000000000c",
+const STUB_CONNECTION_IDS: Readonly<Record<ProviderConnectionType, string>> = {
+  [ProviderConnectionTypes.ANTHROPIC]: "00000000-0000-4000-8000-00000000000a",
+  [ProviderConnectionTypes.OPENAI]: "00000000-0000-4000-8000-00000000000b",
+  [ProviderConnectionTypes.OPENROUTER]: "00000000-0000-4000-8000-00000000000c",
 };
+
+/** The real tracker transports, for a check of a provider's key that never calls them. */
+export function makeTrackerTransports(): {
+  readonly notion: NotionTransport;
+  readonly jira: JiraTransport;
+} {
+  return {
+    notion: NotionTransports.HTTP.create(),
+    jira: JiraTransports.HTTP.create(),
+  };
+}
 
 /** What `stubConnectionSource` opens for every provider. */
 export const STUB_CONNECTION_SECRET = "sk-stub-connection-key-0123456789";
 
 /** A source whose every reading holds an opened live key for each provider, for a test that is not about Connections. */
 export function stubConnectionSource(): ConnectionSource {
-  const opened = Object.values(ConnectionTypes).map((type) => {
+  const opened = Object.values(ProviderConnectionTypes).map((type) => {
     const id = STUB_CONNECTION_IDS[type];
     if (!isConnectionId(id)) {
       throw new Error("a stub connection id is no UUID");
@@ -1309,6 +1329,7 @@ export function stubConnectionSource(): ConnectionSource {
       id,
       type,
       state: ConnectionStates.ACTIVE,
+      host: "https://stub.test",
       secret: STUB_CONNECTION_SECRET,
     };
   });
@@ -1376,6 +1397,7 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
     forceMultiCall,
     runModel,
     linkFetch,
+    trackerAccess,
     ...rest
   } = overrides;
   const settingsReader = createInstanceSettingsReader(
@@ -1404,6 +1426,7 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
         forceMultiCall,
         runModel,
         linkFetch,
+        trackerAccess,
       }),
       buildContextProviders: createBuiltInContextProviders,
       settingsReadRetryDelaysMs: NO_SETTINGS_READ_PAUSES,

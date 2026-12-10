@@ -19,12 +19,22 @@ import {
   createInstanceSettingsReader,
   createInstanceSettingsStore,
   createProviderModelStore,
+  formatJiraCredential,
   type ConnectionSummary,
   type KeyProvider,
 } from "persistence";
-import { seedConnection, type SeedConnectionInput } from "persistence/testing";
-import { ConnectionStates, ConnectionTypes } from "types/connections";
+import {
+  seedConnection,
+  setTestSettingValue,
+  type SeedConnectionInput,
+} from "persistence/testing";
+import {
+  ConnectionStates,
+  ConnectionTypes,
+  type ConnectionState,
+} from "types/connections";
 import { GenerationFailureCodes } from "types/generations";
+import { InstanceConfigKeys } from "types/instance-config";
 import type { Mutable } from "types/utils";
 import type { JobHelpers } from "graphile-worker";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -45,8 +55,9 @@ import {
   collectOutputSecrets,
   OutputSecretError,
 } from "../src/task/generate/logic/output-secret";
-import { captureLogger } from "./generate/helpers";
+import { captureLogger, makeTrackerTransports } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
+import { JIRA_EMAIL, JIRA_TOKEN } from "./helpers";
 
 const shared = registerSharedPglite();
 
@@ -73,6 +84,8 @@ function seed(
     [ConnectionTypes.ANTHROPIC]: "https://api.anthropic.com",
     [ConnectionTypes.OPENAI]: "https://api.openai.com",
     [ConnectionTypes.OPENROUTER]: "https://openrouter.ai",
+    [ConnectionTypes.NOTION]: "https://api.notion.com",
+    [ConnectionTypes.JIRA]: "https://acme.atlassian.net",
   };
   return seedConnection(shared.handle, {
     type,
@@ -804,6 +817,7 @@ describe("a saved key that passed its check", () => {
       settings: createInstanceSettingsReader(
         createInstanceSettingsStore(shared.handle),
       ),
+      trackers: makeTrackerTransports(),
       envSecrets: [],
       log: captureLogger().logger,
       fetch: async () =>
@@ -833,5 +847,113 @@ describe("a saved key that passed its check", () => {
       ConnectionStates.ACTIVE,
       ConnectionStates.RETIRED,
     ]);
+  });
+});
+
+const NOTION_TOKEN = "ntn_live_notion_token_0123456789";
+
+function seedNotion(state: ConnectionState = ConnectionStates.ACTIVE) {
+  return seed({
+    type: ConnectionTypes.NOTION,
+    host: "https://api.notion.com",
+    secret: NOTION_TOKEN,
+    state,
+  });
+}
+
+function seedJira(state: ConnectionState = ConnectionStates.ACTIVE) {
+  return seed({
+    type: ConnectionTypes.JIRA,
+    host: "https://acme.atlassian.net",
+    secret: formatJiraCredential({ email: JIRA_EMAIL, token: JIRA_TOKEN }),
+    state,
+  });
+}
+
+describe("a reading's tracker access", () => {
+  it("holds no tracker with no tracker Connection", async () => {
+    await seed();
+
+    const { source } = await openSource(stubBuilder().build);
+    const settings = await source.read();
+
+    expect(settings.trackerAccess).toEqual({
+      contextSources: [],
+      credentials: {},
+    });
+  });
+
+  it("holds the live Notion token and its entry", async () => {
+    await seed();
+    await seedNotion();
+
+    const { source } = await openSource(stubBuilder().build);
+    const settings = await source.read();
+
+    expect(settings.trackerAccess).toEqual({
+      contextSources: [{ type: "notion" }],
+      credentials: { notion: { token: NOTION_TOKEN } },
+    });
+  });
+
+  it("holds the live Jira account, its site and the stored link hosts", async () => {
+    await seed();
+    await seedJira(ConnectionStates.FAILING);
+    const { source } = await openSource(stubBuilder().build);
+    await setTestSettingValue(
+      shared.handle,
+      InstanceConfigKeys.JIRA_LINK_HOSTS,
+      ["jira.acme.com"],
+    );
+
+    const settings = await source.read();
+
+    expect(settings.trackerAccess).toEqual({
+      contextSources: [
+        {
+          type: "jira",
+          site: "acme.atlassian.net",
+          linkHosts: ["jira.acme.com"],
+        },
+      ],
+      credentials: { jira: { email: JIRA_EMAIL, token: JIRA_TOKEN } },
+    });
+  });
+
+  it.each([ConnectionStates.PENDING, ConnectionStates.RETIRED])(
+    "holds no tracker whose row is %s",
+    async (state) => {
+      await seed();
+      await seedNotion(state);
+      await seedJira(state);
+
+      const { source } = await openSource(stubBuilder().build);
+      const settings = await source.read();
+
+      expect(settings.trackerAccess.contextSources).toEqual([]);
+    },
+  );
+
+  it("reads stored link hosts that do not parse as none, naming the key once", async () => {
+    await seed();
+    await seedJira();
+    const { source, readLogLines } = await openSource(stubBuilder().build);
+    await setTestSettingValue(
+      shared.handle,
+      InstanceConfigKeys.JIRA_LINK_HOSTS,
+      ["https://not-a-host/"],
+    );
+
+    const settings = await source.read();
+    await source.read();
+
+    expect(settings.trackerAccess.contextSources).toEqual([
+      { type: "jira", site: "acme.atlassian.net", linkHosts: [] },
+    ]);
+    const errors = readLogLines().filter(
+      (line) => line["key"] === InstanceConfigKeys.JIRA_LINK_HOSTS,
+    );
+    expect(errors).toHaveLength(1);
+    expect(JSON.stringify(readLogLines())).not.toContain("not-a-host");
   });
 });

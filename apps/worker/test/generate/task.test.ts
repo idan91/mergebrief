@@ -24,7 +24,6 @@ import {
   type ContextProvider,
   type ContextQuery,
   type JiraTransport,
-  type SharedRootDeps,
 } from "brief-core";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import {
@@ -32,6 +31,7 @@ import {
   type AppClient,
   type PullRequestInfo,
 } from "github";
+import type { TrackerConfig } from "generators/trackers";
 import { FakeFailures, type FakeGitHub } from "github/testing";
 import type { Effort } from "types/generator-config";
 import { LinkFetchModes, type LinkFetchPolicy } from "types/link-fetch";
@@ -75,6 +75,7 @@ import {
   JIRA_TOKEN,
   JIRA_TRACKER,
 } from "../helpers";
+import type { TrackerAccess } from "../../src/run-settings/types";
 import { TransientJobError } from "../../src/task/failure";
 import { createGenerateTask } from "../../src/task/generate";
 import {
@@ -87,25 +88,25 @@ const NOTION_SETTINGS =
   "version: 1\ntracker:\n  kind: notion\n  keyPrefix: BRIEF\n  databaseId: " +
   "a".repeat(32) +
   "\n";
-const NOTION_ROOT = {
-  env: { NOTION_TOKEN: "ntn_test_token_never_shown" },
-  contextSources: [{ type: "notion" as const }],
+/** A claim reading whose Notion Connection is live. */
+const NOTION_ACCESS: TrackerAccess = {
+  contextSources: [{ type: "notion" }],
+  credentials: { notion: { token: "ntn_test_token_never_shown" } },
 };
 
 const JIRA_ISSUE_URL = `https://${JIRA_SITE}/browse/ACME-12`;
-/** A root whose instance lists a Jira project and a custom domain, with no credential set. */
-const JIRA_BOARD_ROOT: SharedRootDeps = {
-  env: {},
+/** A reading that names the Jira site and a custom domain, with no credential handed in. */
+const JIRA_BOARD_ACCESS: TrackerAccess = {
   contextSources: [
     { type: "jira", site: JIRA_SITE, linkHosts: ["jira.acme.com"] },
   ],
-  trackers: [JIRA_TRACKER],
+  credentials: {},
 };
 
-/** `JIRA_BOARD_ROOT` with the credential set, so a root that offers a Jira transport reads. */
-const JIRA_CREDENTIAL_ROOT: SharedRootDeps = {
-  ...JIRA_BOARD_ROOT,
-  env: { JIRA_EMAIL, JIRA_API_TOKEN: JIRA_TOKEN },
+/** `JIRA_BOARD_ACCESS` with the Jira Connection's account, so a root that offers a Jira transport reads. */
+const JIRA_CREDENTIAL_ACCESS: TrackerAccess = {
+  ...JIRA_BOARD_ACCESS,
+  credentials: { jira: { email: JIRA_EMAIL, token: JIRA_TOKEN } },
 };
 const JIRA_TENANT_INFO_CALL = `${JIRA_SITE}/_edge/tenant_info`;
 const JIRA_ISSUE_CALL = `api.atlassian.com/ex/jira/${JIRA_CLOUD_ID}/rest/api/3/issue/ACME-12`;
@@ -380,13 +381,11 @@ describe("generate task", () => {
       { owner: "acme", repo: "private-tracker", number: 42 },
       SIBLING_ISSUE,
     );
-    const trackerRoot: SharedRootDeps = {
-      env: {},
-      contextSources: [],
-      trackers: [{ kind: "github", issuesRepo: "acme/private-tracker" }],
-    };
+    const trackers: TrackerConfig[] = [
+      { kind: "github", issuesRepo: "acme/private-tracker" },
+    ];
 
-    await makeTask({ github, trackerRoot })(payload);
+    await makeTask({ github, trackers })(payload);
 
     const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
       pr.id,
@@ -441,13 +440,9 @@ describe("generate task", () => {
         SIBLING_ISSUE,
       );
       github.setRepositoryVisibility(PRIVATE_TRACKER, visibility);
-      const trackerRoot: SharedRootDeps = {
-        env: {},
-        contextSources: [],
-        trackers: [{ kind: "github", ...entry }],
-      };
+      const trackers: TrackerConfig[] = [{ kind: "github", ...entry }];
 
-      await makeTask({ github, trackerRoot, siblingRepos })(payload);
+      await makeTask({ github, trackers, siblingRepos })(payload);
 
       const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
         pr.id,
@@ -478,13 +473,11 @@ describe("generate task", () => {
       RepositoryVisibilities.PRIVATE,
     );
     github.setRepositoryVisibility(REPO, RepositoryVisibilities.PRIVATE);
-    const trackerRoot: SharedRootDeps = {
-      env: {},
-      contextSources: [],
-      trackers: [{ kind: "github", issuesRepo: "acme/private-tracker" }],
-    };
+    const trackers: TrackerConfig[] = [
+      { kind: "github", issuesRepo: "acme/private-tracker" },
+    ];
 
-    await makeTask({ github, trackerRoot })(payload);
+    await makeTask({ github, trackers })(payload);
 
     const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
       pr.id,
@@ -522,7 +515,7 @@ describe("generate task", () => {
     pointAtNotionPage(github);
     const notion = stubNotionFetch();
     try {
-      await makeTask({ github, trackerRoot: NOTION_ROOT })(payload);
+      await makeTask({ github, trackerAccess: NOTION_ACCESS })(payload);
     } finally {
       notion.restore();
     }
@@ -547,7 +540,8 @@ describe("generate task", () => {
 
     await makeTask({
       github,
-      trackerRoot: JIRA_BOARD_ROOT,
+      trackers: [JIRA_TRACKER],
+      trackerAccess: JIRA_BOARD_ACCESS,
       buildContextProviders: () => [recorded.provider],
     })(payload);
 
@@ -620,7 +614,8 @@ describe("generate task", () => {
 
     await makeTask({
       github,
-      trackerRoot: JIRA_CREDENTIAL_ROOT,
+      trackers: [JIRA_TRACKER],
+      trackerAccess: JIRA_CREDENTIAL_ACCESS,
       jiraTransport: jira.transport,
       buildContextProviders: () => [recorded.provider],
     })(payload);
@@ -644,7 +639,8 @@ describe("generate task", () => {
 
     await makeTask({
       github,
-      trackerRoot: JIRA_CREDENTIAL_ROOT,
+      trackers: [JIRA_TRACKER],
+      trackerAccess: JIRA_CREDENTIAL_ACCESS,
       jiraTransport: jira.transport,
     })(payload);
 
@@ -675,12 +671,10 @@ describe("generate task", () => {
     try {
       await makeTask({
         github,
-        trackerRoot: {
-          ...NOTION_ROOT,
-          trackers: [
-            { kind: "notion", keyPrefix: "ACME", databaseId: "a".repeat(32) },
-          ],
-        },
+        trackerAccess: NOTION_ACCESS,
+        trackers: [
+          { kind: "notion", keyPrefix: "ACME", databaseId: "a".repeat(32) },
+        ],
       })(payload);
     } finally {
       notion.restore();
@@ -705,7 +699,7 @@ describe("generate task", () => {
     pointAtNotionPage(github);
     const notion = stubNotionFetch();
     try {
-      await makeTask({ github, trackerRoot: NOTION_ROOT })(payload);
+      await makeTask({ github, trackerAccess: NOTION_ACCESS })(payload);
     } finally {
       notion.restore();
     }
@@ -1671,7 +1665,7 @@ describe("generate task", () => {
     const generator = stubGenerator();
     const github = makeGitHub(HEAD_1);
     pointAtNotionPage(github);
-    const task = makeTask({ generator, github, trackerRoot: NOTION_ROOT });
+    const task = makeTask({ generator, github, trackerAccess: NOTION_ACCESS });
     const firstNotion = stubNotionFetch();
     try {
       await task(first.payload);

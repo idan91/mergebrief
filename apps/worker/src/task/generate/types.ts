@@ -8,12 +8,12 @@ import type {
   PrMetadata,
   PreviousBriefInput,
   RevisionNarrativeConfig,
-  SharedRootDeps,
 } from "brief-core";
 import type { ArtifactIssue, StoredBrief } from "brief-core/artifact";
 import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { PrSpan, PrSpanResult } from "brief-core/pr-span";
 import type { Anchor, Generator } from "generators";
+import type { TrackerConfig } from "generators/trackers";
 import type { TFunction } from "i18next";
 import type { Logger } from "logging";
 import type {
@@ -42,7 +42,11 @@ import { GenerationStatuses } from "types/generations";
 import type { Effort, FullRegeneration } from "types/generator-config";
 import type { LinkFetchPolicy } from "types/link-fetch";
 import type { Result, ValueOf } from "types/utils";
-import type { RunSettings, RunSettingsSource } from "../../run-settings/types";
+import type {
+  RunSettings,
+  RunSettingsSource,
+  TrackerAccess,
+} from "../../run-settings/types";
 import type { TriggerConditionsSource } from "../../trigger-conditions";
 import type { EntryCommentLink } from "../entry-comment/types";
 import type { AcquiredRepoConfig } from "../repo-config";
@@ -80,8 +84,8 @@ export interface GenerateTaskDeps {
   readonly buildContextProviders: (
     policy: LinkFetchPolicy,
   ) => readonly ContextProvider[];
-  /** What main.ts offers every tracker's read; GitHub's transport is bound per job. */
-  readonly trackerRoot?: SharedRootDeps;
+  /** The instance's default boards; a repo whose settings name none reads these. Absent means none. */
+  readonly trackers?: readonly TrackerConfig[];
   /** Absent means no job reads Jira. */
   readonly jiraTransport?: JiraTransport;
   /** The instance's `siblingRepos`; absent means off: an installation job reads its own repo and `issuesRepo` only. */
@@ -754,6 +758,8 @@ export interface TicketContextInputs {
   readonly meta: PrMetadata;
   /** The link fetching of the run's claim reading; the readers are built from it. */
   readonly linkFetch: LinkFetchPolicy;
+  /** The trackers whose Connection was live at the run's claim, each with its credential. */
+  readonly trackerAccess: TrackerAccess;
   /** Already acquired for fresh runs and draft drains; the loader fetches it otherwise. */
   readonly repoConfig: AcquiredRepoConfig | undefined;
   readonly coreMessageLog: CoreMessageLog;

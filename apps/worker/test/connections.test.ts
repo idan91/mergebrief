@@ -76,17 +76,56 @@ describe("a Connections reading", () => {
           id: retired.id,
           type: ConnectionTypes.ANTHROPIC,
           state: ConnectionStates.RETIRED,
+          host: ANTHROPIC_HOST,
           secret: OLD_SECRET,
         },
         {
           id: live.id,
           type: ConnectionTypes.ANTHROPIC,
           state: ConnectionStates.ACTIVE,
+          host: ANTHROPIC_HOST,
           secret: LIVE_SECRET,
         },
       ],
       unopenable: [],
     });
+  });
+
+  it("opens a tracker's row under its own origin, whatever the file's provider", async () => {
+    await seed({
+      type: ConnectionTypes.NOTION,
+      host: "https://api.notion.com",
+    });
+    await seed({
+      type: ConnectionTypes.JIRA,
+      host: "https://acme.atlassian.net",
+    });
+
+    const reading = await openSource().source.read();
+
+    expect(reading.opened.map((row) => [row.type, row.host])).toEqual(
+      expect.arrayContaining([
+        [ConnectionTypes.NOTION, "https://api.notion.com"],
+        [ConnectionTypes.JIRA, "https://acme.atlassian.net"],
+      ]),
+    );
+  });
+
+  it.each([
+    [ConnectionTypes.NOTION, "https://notion.example.test"],
+    [ConnectionTypes.JIRA, "https://jira.example.com"],
+  ])("does not open a %s row sealed for %s", async (type, host) => {
+    const row = await seed({ type, host });
+
+    const reading = await openSource().source.read();
+
+    expect(reading.opened).toEqual([]);
+    expect(reading.unopenable).toEqual([
+      expect.objectContaining({
+        id: row.id,
+        reason: UnopenableReasons.HOST_CHANGED,
+      }),
+    ]);
   });
 
   it("holds nothing for an instance with no Connection", async () => {

@@ -1,4 +1,8 @@
-import type { RevisionNarrativeConfig } from "brief-core";
+import type {
+  RevisionNarrativeConfig,
+  SharedRootDeps,
+  TrackerCredentials,
+} from "brief-core";
 import type {
   ConfigError,
   Generator,
@@ -28,16 +32,29 @@ export interface RunValues {
   readonly forceMultiCall: boolean;
   /** The links the run's context providers may fetch: off when a stored value does not parse. */
   readonly linkFetch: LinkFetchPolicy;
+  /** The Jira site's link hosts: none when the stored value does not parse. */
+  readonly jiraLinkHosts: readonly string[];
+}
+
+/** What a run's ticket reads use: the trackers whose Connection is live, each with its credential. */
+export interface TrackerAccess {
+  readonly contextSources: SharedRootDeps["contextSources"];
+  readonly credentials: TrackerCredentials;
 }
 
 /** What one run generates on, from its claim to its end. */
-export interface RunSettings extends Omit<RunValues, "generator"> {
+export interface RunSettings extends Omit<
+  RunValues,
+  "generator" | "jiraLinkHosts"
+> {
   /** The Instance settings revision the reading was taken at. */
   readonly revision: bigint;
   /** Built from the reading's block, its output already guarded for secrets. */
   readonly generator: Generator;
   /** The provider and model the block names: what the run's attempt row and stored parts record. */
   readonly runModel: RunModel;
+  /** Read from the same Connections reading the generator was built on. */
+  readonly trackerAccess: TrackerAccess;
 }
 
 export interface RunSettingsSource {
@@ -84,6 +101,8 @@ export interface ComposedRunValues {
   readonly unreadableKeys: readonly string[];
   /** Stored link fetching keys that did not parse, so the reading fetches no link. */
   readonly unreadableLinkFetchKeys: readonly string[];
+  /** Stored tracker keys that did not parse and read as none. */
+  readonly unreadableTrackerKeys: readonly string[];
 }
 
 /** The generator a reading's calls run on now, and the Connection whose key it holds. */

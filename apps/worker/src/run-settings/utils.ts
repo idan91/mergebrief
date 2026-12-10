@@ -13,9 +13,12 @@ import {
   readStoredLinkFetch,
   type StoredLinkFetchSource,
 } from "generators/link-fetch";
+import { readStoredJiraLinkHosts } from "generators/tracker-connections";
+import { InstanceConfigKeys } from "types/instance-config";
 import type { LinkFetchPolicy } from "types/link-fetch";
 import {
   ConnectionStates,
+  isProviderConnectionType,
   type ConnectionState,
   type ConnectionType,
 } from "types/connections";
@@ -26,11 +29,17 @@ import {
   type OpenedConnection,
   type UnopenableConnection,
 } from "../connections";
+import { readSecretPart } from "../connections/secret";
 import {
   buildOutputSecrets,
   type OutputSecret,
 } from "../task/generate/logic/output-secret";
-import type { ComposedRunValues, RunSettings, RunValues } from "./types";
+import type {
+  ComposedRunValues,
+  RunSettings,
+  RunValues,
+  TrackerAccess,
+} from "./types";
 import type { RunModel } from "types/generations";
 import { FullRegenerations } from "types/generator-config";
 
@@ -39,10 +48,12 @@ function resolveRunValues(
   generator: GeneratorConfig,
   stored: GeneratorSettings,
   linkFetch: LinkFetchPolicy,
+  jiraLinkHosts: readonly string[],
 ): RunValues {
   const values: Mutable<RunValues> = {
     generator,
     linkFetch,
+    jiraLinkHosts,
     fullRegeneration: stored.fullRegeneration ?? FullRegenerations.NEVER,
     revisionNarrative: {
       enabled: stored.revisionNarrative ?? DEFAULT_REVISION_NARRATIVE_ENABLED,
@@ -71,16 +82,25 @@ export function composeRunValues(
 ): ComposedRunValues {
   const stored = readGeneratorSettings(reading.settings);
   const linkFetch = readStoredLinkFetch(reading);
+  const linkHosts = readStoredJiraLinkHosts(reading.settings);
   const unreadable = {
     unreadableKeys: stored.unreadableKeys,
     unreadableLinkFetchKeys: linkFetch.unreadableKeys,
+    unreadableTrackerKeys: linkHosts.unreadable
+      ? [InstanceConfigKeys.JIRA_LINK_HOSTS]
+      : [],
   };
   const block = composeGeneratorConfig(fileGenerator, stored.values, pin);
   if (!block.ok) {
     return { values: block, ...unreadable };
   }
 
-  const value = resolveRunValues(block.value, stored.values, linkFetch.policy);
+  const value = resolveRunValues(
+    block.value,
+    stored.values,
+    linkFetch.policy,
+    linkHosts.hosts,
+  );
   return { values: { ok: true, value }, ...unreadable };
 }
 
@@ -116,10 +136,12 @@ export function shapeRunSettings(
   values: RunValues,
   revision: bigint,
   generator: Generator,
+  trackerAccess: TrackerAccess,
 ): RunSettings {
   const settings: Mutable<RunSettings> = {
     revision,
     generator,
+    trackerAccess,
     runModel: readRunModel(values.generator),
     fullRegeneration: values.fullRegeneration,
     revisionNarrative: values.revisionNarrative,
@@ -139,6 +161,11 @@ export function shapeRunSettings(
 /** How a message, a mask and a guard hit name a Connection: by type, never by anything of its secret. */
 export function nameConnection(type: ConnectionType): string {
   return `the ${type} Connection`;
+}
+
+/** What a message calls a Connection's secret: a provider's key, a tracker's token. */
+export function nameSecret(type: ConnectionType): string {
+  return isProviderConnectionType(type) ? "key" : "token";
 }
 
 /** The states of the secret in use. */
@@ -182,7 +209,10 @@ export function collectGuardSecrets(
   connections: ConnectionsReading,
 ): OutputSecret[] {
   const connectionSecrets = connections.opened.flatMap((connection) =>
-    buildOutputSecrets(nameConnection(connection.type), connection.secret),
+    buildOutputSecrets(
+      nameConnection(connection.type),
+      readSecretPart(connection.type, connection.secret),
+    ),
   );
   return [...envSecrets, ...connectionSecrets];
 }

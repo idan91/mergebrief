@@ -24,14 +24,14 @@ import {
 import {
   ConnectionStates,
   ConnectionTypes,
-  type ConnectionType,
+  type ProviderConnectionType,
 } from "types/connections";
 import { describe, expect, it } from "vitest";
 import { seedInstanceSettings } from "../src/first-boot";
 import { createCheckConnectionTask } from "../src/task/check-connection";
 import { UNREACHABLE_ERROR } from "../src/task/check-connection/consts";
 import { collectOutputSecrets } from "../src/task/generate/logic/output-secret";
-import { captureLogger } from "./generate/helpers";
+import { captureLogger, makeTrackerTransports } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 
 const shared = registerSharedPglite();
@@ -48,6 +48,8 @@ const HOSTS = {
   [ConnectionTypes.ANTHROPIC]: "https://api.anthropic.com",
   [ConnectionTypes.OPENAI]: "https://api.openai.com",
   [ConnectionTypes.OPENROUTER]: "https://openrouter.ai",
+  [ConnectionTypes.NOTION]: "https://api.notion.com",
+  [ConnectionTypes.JIRA]: "https://acme.atlassian.net",
 };
 const FIRST_ATTEMPT = { attempts: 1, max_attempts: 5 };
 const LAST_ATTEMPT = { attempts: 5, max_attempts: 5 };
@@ -166,6 +168,7 @@ async function openCheck(
     settings: createInstanceSettingsReader(
       createInstanceSettingsStore(shared.handle),
     ),
+    trackers: makeTrackerTransports(),
     envSecrets: collectOutputSecrets(inputs.env ?? {}),
     log: log.logger,
     fetch: provider.fetch,
@@ -650,7 +653,7 @@ function describes(): Provider {
 }
 
 function readStoredModels(
-  type: ConnectionType = ConnectionTypes.ANTHROPIC,
+  type: ProviderConnectionType = ConnectionTypes.ANTHROPIC,
 ): Promise<ProviderModelListing> {
   return createProviderModelStore(shared.handle).list(type);
 }

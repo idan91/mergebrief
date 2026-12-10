@@ -2,13 +2,14 @@
 // sealed into its Connection once, rows under an older key ref are sealed
 // again, and the settings key is required only when a secret needs it.
 import { randomBytes } from "node:crypto";
-import type { GeneratorConfig } from "generators";
+import type { ContextSourcesConfig, GeneratorConfig } from "generators";
 import {
   createConnectionStore,
   createEnvKeyProvider,
   createInstanceSettingsStore,
   ENV_KEYS_READ_SETTING_KEY,
   openConnectionSecret,
+  parseJiraCredential,
   type InstanceSettingsStore,
 } from "persistence";
 import { seedConnection } from "persistence/testing";
@@ -18,6 +19,7 @@ import { prepareConnections } from "../src/connections/boot";
 import { seedInstanceSettings } from "../src/first-boot";
 import { captureLogger, type CapturedLogger } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
+import { JIRA_EMAIL, JIRA_TOKEN } from "./helpers";
 
 const shared = registerSharedPglite();
 
@@ -32,6 +34,7 @@ const ANTHROPIC_FILE: GeneratorConfig = { provider: "anthropic" };
 
 interface BootInputs {
   readonly file?: GeneratorConfig;
+  readonly contextSources?: ContextSourcesConfig;
   readonly env?: Record<string, string>;
   readonly keyRef?: string;
   readonly settings?: Pick<InstanceSettingsStore, "read" | "save">;
@@ -62,6 +65,7 @@ async function boot(inputs: BootInputs = {}): Promise<Boot> {
     keyProvider: createEnvKeyProvider(env),
     keyRef: inputs.keyRef ?? KEY_REF,
     fileGenerator: file,
+    contextSources: inputs.contextSources ?? [],
     log: log.logger,
   });
   return { result, log };
@@ -371,5 +375,123 @@ describe("a provider key variable left in the environment", () => {
 
     const variables = readLeftoverLines(log).map((line) => line["variable"]);
     expect(variables).toEqual(["ANTHROPIC_API_KEY"]);
+  });
+});
+
+const NOTION_TOKEN = "ntn_env_token_0123456789abcdef";
+const TRACKER_SOURCES: ContextSourcesConfig = [
+  { type: "notion" },
+  { type: "jira", site: "acme.atlassian.net" },
+];
+const TRACKER_ENV = {
+  ...SETTINGS_KEYS,
+  NOTION_TOKEN,
+  JIRA_EMAIL,
+  JIRA_API_TOKEN: JIRA_TOKEN,
+};
+
+function bootTrackers(env: Record<string, string> = TRACKER_ENV) {
+  return boot({
+    file: { provider: "claude-code" },
+    contextSources: TRACKER_SOURCES,
+    env,
+  });
+}
+
+describe("the first boot with tracker tokens in the environment", () => {
+  it("seals each token as its tracker's active Connection", async () => {
+    const { result } = await bootTrackers();
+
+    expect(result.ok).toBe(true);
+    const rows = await listConnections();
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: ConnectionTypes.NOTION,
+          host: "https://api.notion.com",
+          state: ConnectionStates.ACTIVE,
+          setBy: undefined,
+        }),
+        expect.objectContaining({
+          type: ConnectionTypes.JIRA,
+          host: "https://acme.atlassian.net",
+          state: ConnectionStates.ACTIVE,
+          lastFour: "6789",
+        }),
+      ]),
+    );
+    expect(await listReadTypes()).toEqual(
+      expect.arrayContaining([ConnectionTypes.NOTION, ConnectionTypes.JIRA]),
+    );
+  });
+
+  it("seals the Jira email with its token", async () => {
+    await bootTrackers();
+
+    const opened = await openStoredSecrets();
+    const jira = opened
+      .map((outcome) =>
+        typeof outcome === "object" && outcome !== null && "value" in outcome
+          ? parseJiraCredential(String(outcome.value))
+          : undefined,
+      )
+      .find((credential) => credential !== undefined);
+    expect(jira).toEqual({ email: JIRA_EMAIL, token: JIRA_TOKEN });
+  });
+
+  it("reads the variables the file's entries name", async () => {
+    const { result } = await boot({
+      file: { provider: "claude-code" },
+      contextSources: [{ type: "notion", tokenEnv: "TEAM_NOTION" }],
+      env: { ...SETTINGS_KEYS, TEAM_NOTION: NOTION_TOKEN },
+    });
+
+    expect(result.ok).toBe(true);
+    expect((await listConnections()).map((row) => row.type)).toEqual([
+      ConnectionTypes.NOTION,
+    ]);
+  });
+
+  it("seals no Jira account while one of its variables is empty", async () => {
+    await bootTrackers({ ...TRACKER_ENV, JIRA_EMAIL: "" });
+
+    const types = (await listConnections()).map((row) => row.type);
+    expect(types).toEqual([ConnectionTypes.NOTION]);
+  });
+
+  it("leaves a tracker Connection an Operator already saved", async () => {
+    const saved = await seedConnection(shared.handle, {
+      type: ConnectionTypes.NOTION,
+      state: ConnectionStates.ACTIVE,
+      secret: "ntn_operator_token_0123456789",
+      host: "https://api.notion.com",
+      keyProvider: createEnvKeyProvider(SETTINGS_KEYS),
+      keyRef: KEY_REF,
+    });
+
+    await bootTrackers();
+
+    const notion = (await listConnections()).filter(
+      (row) => row.type === ConnectionTypes.NOTION,
+    );
+    expect(notion.map((row) => row.id)).toEqual([saved.id]);
+  });
+
+  it("writes no token or email to a log line", async () => {
+    const { log } = await bootTrackers();
+
+    const text = JSON.stringify(log.readLines());
+    expect(text).not.toContain(NOTION_TOKEN);
+    expect(text).not.toContain(JIRA_TOKEN);
+  });
+
+  it("names each tracker variable still set on a later boot", async () => {
+    await bootTrackers();
+
+    const { log } = await bootTrackers();
+
+    const variables = readLeftoverLines(log).map((line) => line["variable"]);
+    expect(variables).toEqual(["NOTION_TOKEN", "JIRA_EMAIL", "JIRA_API_TOKEN"]);
+    expect(JSON.stringify(log.readLines())).not.toContain(JIRA_EMAIL);
   });
 });

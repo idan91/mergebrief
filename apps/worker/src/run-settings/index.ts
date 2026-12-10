@@ -17,6 +17,7 @@ import { PermanentJobError } from "../task/failure";
 import { guardGeneratorOutput } from "../task/generate/logic/output-secret";
 import { followConnection } from "./logic/follow-connection";
 import { markConnectionFailing } from "./logic/mark-failing";
+import { buildTrackerAccess } from "./logic/tracker-access";
 import type {
   ActiveGenerator,
   ComposedRunValues,
@@ -154,6 +155,12 @@ export function createRunSettingsSource(
           { key },
         );
       }
+      for (const key of composed.unreadableTrackerKeys) {
+        options.log.error(
+          "run settings: a stored tracker value does not parse, so it reads as none",
+          { key },
+        );
+      }
       composedLast = { revision: reading.revision, composed };
     }
 
@@ -246,8 +253,10 @@ export function createRunSettingsSource(
     };
   }
 
-  async function buildForReading(config: GeneratorConfig): Promise<Generator> {
-    const connections = await options.connections.read();
+  async function buildForReading(
+    config: GeneratorConfig,
+    connections: ConnectionsReading,
+  ): Promise<Generator> {
     const type = findConnectionType(config.provider);
     if (type === undefined) {
       const secrets = collectGuardSecrets(options.envSecrets, connections);
@@ -282,9 +291,19 @@ export function createRunSettingsSource(
       const reading = await options.reader.read();
       const values =
         pin === undefined ? composeOnce(reading) : composePinned(reading, pin);
-      const generator = await buildForReading(values.generator);
+      const connections = await options.connections.read();
+      const generator = await buildForReading(values.generator, connections);
+      const trackerAccess = buildTrackerAccess(
+        connections.opened,
+        values.jiraLinkHosts,
+      );
 
-      const settings = shapeRunSettings(values, reading.revision, generator);
+      const settings = shapeRunSettings(
+        values,
+        reading.revision,
+        generator,
+        trackerAccess,
+      );
       const isNewest = last === undefined || settings.revision >= last.revision;
       if (pin === undefined && isNewest) {
         last = settings;

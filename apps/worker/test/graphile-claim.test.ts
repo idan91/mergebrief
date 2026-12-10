@@ -49,6 +49,7 @@ import { parseGeneratePayload } from "../src/task/payload";
 import { buildTaskList } from "../src/task-list";
 import {
   captureLogger,
+  makeTrackerTransports,
   HEAD_1,
   interceptInstallationRepo,
   makeEntryLink,
@@ -558,6 +559,7 @@ describe.skipIf(databaseUrl === undefined)("a saved key, save to use", () => {
         settings: createInstanceSettingsReader(
           createInstanceSettingsStore(handle),
         ),
+        trackers: makeTrackerTransports(),
         envSecrets: [],
         log: log.logger,
         fetch: async (_input, init) => {

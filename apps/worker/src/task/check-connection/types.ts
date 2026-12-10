@@ -1,3 +1,4 @@
+import type { JiraTransport, NotionTransport } from "brief-core";
 import type { GeneratorConfig } from "generators";
 import type { Logger } from "logging";
 import type {
@@ -17,6 +18,11 @@ export interface CheckConnectionTaskDeps {
   readonly fileGenerator: GeneratorConfig;
   /** Read for the provider and the model in effect. */
   readonly settings: InstanceSettingsReader;
+  /** What a tracker's Connection is proved through. */
+  readonly trackers: {
+    readonly notion: NotionTransport;
+    readonly jira: JiraTransport;
+  };
   /** The secrets the env holds, masked out of a stored refusal with the row's own. */
   readonly envSecrets: readonly OutputSecret[];
   readonly log: Logger;
@@ -36,7 +42,11 @@ export const CheckOutcomeKinds = {
 
 /** What one check found. `error` is the provider's own words, not yet masked. */
 export type CheckOutcome =
-  | { readonly kind: typeof CheckOutcomeKinds.PASS }
+  | {
+      readonly kind: typeof CheckOutcomeKinds.PASS;
+      /** Logged beside the pass: the secret works, but an Operator should still act. */
+      readonly warning?: string;
+    }
   | { readonly kind: typeof CheckOutcomeKinds.REJECT; readonly error: string }
   | { readonly kind: typeof CheckOutcomeKinds.RETRY };
 

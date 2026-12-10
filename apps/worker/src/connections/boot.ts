@@ -1,7 +1,14 @@
 // What boot does to Connections once the schema is current, before the first
 // settings reading: require the settings key when a secret must be sealed or
-// opened, re-seal rows under an older key ref, and seal the provider key the
-// environment held before Connections, once per provider.
+// opened, re-seal rows under an older key ref, and seal the provider key and
+// the tracker tokens the environment held before Connections, once per type.
+import {
+  ContextSourceTypes,
+  DEFAULT_JIRA_EMAIL_ENV,
+  DEFAULT_JIRA_TOKEN_ENV,
+  DEFAULT_NOTION_TOKEN_ENV,
+  type ContextSourcesConfig,
+} from "generators";
 import {
   findConnectionType,
   nameProviderKeyVariable,
@@ -9,12 +16,21 @@ import {
   resolveConnectionHost,
 } from "generators/generator-settings";
 import {
+  buildJiraSiteOrigin,
+  NOTION_API_ORIGIN,
+} from "generators/tracker-connections";
+import {
   ENV_KEYS_READ_SETTING_KEY,
+  formatJiraCredential,
   SettingChangeKinds,
   SettingSaveFailures,
   type InstanceSettingsReading,
 } from "persistence";
-import { ConnectionTypes, type ConnectionType } from "types/connections";
+import {
+  ProviderConnectionTypes,
+  TrackerConnectionTypes,
+  type ConnectionType,
+} from "types/connections";
 import type { Provider } from "types/generator-config";
 import type { Result } from "types/utils";
 import type { ConnectionBootOptions, ConnectionBootRefusal } from "./types";
@@ -22,15 +38,18 @@ import type { ConnectionBootOptions, ConnectionBootRefusal } from "./types";
 /** A save that loses to another process's save of the list reads again; three workers booting at once settle in this many. */
 const MARK_ATTEMPTS = 3;
 
-const EVERY_CONNECTION_TYPE: readonly ConnectionType[] =
-  Object.values(ConnectionTypes);
+const EVERY_PROVIDER_TYPE = Object.values(ProviderConnectionTypes);
 
-/** The provider key the environment still holds for a type this boot reads. */
+/** A secret the environment may still hold for a type this boot reads. */
 interface EnvKey {
   readonly type: ConnectionType;
-  /** Absent when the file's `apiKeyEnv` is not shaped like a variable name. */
-  readonly variable: string | undefined;
-  /** Absent when the variable is unset or empty. */
+  /** The origin it is sealed for. */
+  readonly host: string;
+  /** Each variable it is read from, in the order a leftover line names them. */
+  readonly variables: readonly string[];
+  /** The provider's `apiKeyEnv` is not shaped like a variable name, so nothing was read. */
+  readonly isUnnamed: boolean;
+  /** Absent when any of its variables is unset or empty. */
   readonly secret: string | undefined;
 }
 
@@ -65,7 +84,63 @@ function findEnvKey(
     options.fileGenerator,
     provider,
   );
-  return { type, variable, secret: readEnvValue(options.env, variable) };
+  return {
+    type,
+    host: resolveConnectionHost(type, options.fileGenerator),
+    variables: variable === undefined ? [] : [variable],
+    isUnnamed: variable === undefined,
+    secret: readEnvValue(options.env, variable),
+  };
+}
+
+/** The Jira account the variables hold: none unless both are set. */
+function readJiraEnvSecret(
+  env: ConnectionBootOptions["env"],
+  emailVariable: string,
+  tokenVariable: string,
+): string | undefined {
+  const email = readEnvValue(env, emailVariable);
+  const token = readEnvValue(env, tokenVariable);
+  if (email === undefined || token === undefined) {
+    return undefined;
+  }
+  return formatJiraCredential({ email, token });
+}
+
+/** The secret each `contextSources` entry names, read or not. */
+function listTrackerEnvKeys(
+  env: ConnectionBootOptions["env"],
+  contextSources: ContextSourcesConfig,
+): EnvKey[] {
+  return contextSources.flatMap((entry): EnvKey[] => {
+    if (entry.type === ContextSourceTypes.NOTION) {
+      const variable = entry.tokenEnv ?? DEFAULT_NOTION_TOKEN_ENV;
+      return [
+        {
+          type: TrackerConnectionTypes.NOTION,
+          host: NOTION_API_ORIGIN,
+          variables: [variable],
+          isUnnamed: false,
+          secret: readEnvValue(env, variable),
+        },
+      ];
+    }
+    const host = buildJiraSiteOrigin(entry.site);
+    if (host === undefined) {
+      return [];
+    }
+    const emailVariable = entry.emailEnv ?? DEFAULT_JIRA_EMAIL_ENV;
+    const tokenVariable = entry.tokenEnv ?? DEFAULT_JIRA_TOKEN_ENV;
+    return [
+      {
+        type: TrackerConnectionTypes.JIRA,
+        host,
+        variables: [emailVariable, tokenVariable],
+        isUnnamed: false,
+        secret: readJiraEnvSecret(env, emailVariable, tokenVariable),
+      },
+    ];
+  });
 }
 
 function refuseWithoutSettingsKey(
@@ -140,7 +215,7 @@ async function sealEnvKey(
   options: ConnectionBootOptions,
   key: EnvKey,
 ): Promise<Result<undefined, ConnectionBootRefusal>> {
-  if (key.variable === undefined) {
+  if (key.isUnnamed) {
     options.log.warn(
       "generator.apiKeyEnv is not an environment variable name, so no provider key was read from the environment",
       { connectionType: key.type },
@@ -149,7 +224,7 @@ async function sealEnvKey(
   if (key.secret !== undefined) {
     const saved = await options.connections.saveFirstActive({
       type: key.type,
-      host: resolveConnectionHost(key.type, options.fileGenerator),
+      host: key.host,
       secret: key.secret,
       keyProvider: options.keyProvider,
       keyRef: options.keyRef,
@@ -159,11 +234,11 @@ async function sealEnvKey(
     }
     if (saved.value !== undefined) {
       options.log.info(
-        "the provider key the environment held is now sealed in its Connection",
+        "the secret the environment held is now sealed in its Connection",
         {
           connectionType: key.type,
           connectionId: saved.value.id,
-          variable: key.variable,
+          variables: key.variables,
         },
       );
     }
@@ -179,7 +254,7 @@ function warnAboutLeftoverVariables(
   provider: Provider,
   readTypes: ReadonlySet<string>,
 ): void {
-  for (const type of EVERY_CONNECTION_TYPE) {
+  for (const type of EVERY_PROVIDER_TYPE) {
     const variable = nameProviderKeyVariable(
       type,
       options.fileGenerator,
@@ -196,6 +271,24 @@ function warnAboutLeftoverVariables(
   }
 }
 
+/** Each tracker variable still set after its type's one reading: named by the variable, every boot. */
+function warnAboutLeftoverTrackerVariables(
+  options: ConnectionBootOptions,
+  trackerKeys: readonly EnvKey[],
+  readTypes: ReadonlySet<string>,
+): void {
+  for (const key of trackerKeys.filter((entry) => readTypes.has(entry.type))) {
+    for (const variable of key.variables) {
+      if (readEnvValue(options.env, variable) !== undefined) {
+        options.log.warn(
+          `${variable} is still set and no longer read: the ${key.type} Connection holds the tracker's credential, so a change to the variable changes nothing; remove it from the environment`,
+          { connectionType: key.type, variable },
+        );
+      }
+    }
+  }
+}
+
 /**
  * Runs after the first-boot copy of Instance settings. Refused only when a
  * secret must be sealed or opened and the settings key does not resolve: an
@@ -207,10 +300,15 @@ export async function prepareConnections(
   const reading = await options.settings.read();
   const { provider } = readGeneratorSettings(reading.settings).values;
   const readTypes = listReadTypes(reading);
-  const envKey = findEnvKey(options, provider, readTypes);
+  const trackerKeys = listTrackerEnvKeys(options.env, options.contextSources);
+  const envKeys = [
+    findEnvKey(options, provider, readTypes),
+    ...trackerKeys.filter((key) => !readTypes.has(key.type)),
+  ].filter((key) => key !== undefined);
 
   const sealed = await options.connections.listSealed();
-  const needsSettingsKey = sealed.length > 0 || envKey?.secret !== undefined;
+  const needsSettingsKey =
+    sealed.length > 0 || envKeys.some((key) => key.secret !== undefined);
   if (needsSettingsKey) {
     const key = await options.keyProvider.resolveKey(options.keyRef);
     if (!key.ok) {
@@ -222,7 +320,7 @@ export async function prepareConnections(
     }
   }
 
-  if (envKey !== undefined) {
+  for (const envKey of envKeys) {
     const sealedKey = await sealEnvKey(options, envKey);
     if (!sealedKey.ok) {
       return sealedKey;
@@ -231,5 +329,6 @@ export async function prepareConnections(
 
   const readNow = listReadTypes(await options.settings.read());
   warnAboutLeftoverVariables(options, provider, readNow);
+  warnAboutLeftoverTrackerVariables(options, trackerKeys, readNow);
   return { ok: true, value: undefined };
 }

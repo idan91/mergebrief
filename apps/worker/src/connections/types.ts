@@ -1,4 +1,4 @@
-import type { GeneratorConfig } from "generators";
+import type { ContextSourcesConfig, GeneratorConfig } from "generators";
 import type { Logger } from "logging";
 import type {
   ConnectionId,
@@ -14,6 +14,8 @@ export interface OpenedConnection {
   readonly id: ConnectionId;
   readonly type: ConnectionType;
   readonly state: ConnectionState;
+  /** The origin it opened under and is sent to. */
+  readonly host: string;
   readonly secret: string;
 }
 
@@ -66,6 +68,8 @@ export interface ConnectionBootOptions {
   /** Names the key every Connection is sealed under. */
   readonly keyRef: string;
   readonly fileGenerator: GeneratorConfig;
+  /** The config file's tracker entries: the variables each one's credential was read from. */
+  readonly contextSources: ContextSourcesConfig;
   readonly log: Pick<Logger, "info" | "warn">;
 }
 

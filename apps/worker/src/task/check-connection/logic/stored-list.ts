@@ -4,7 +4,7 @@ import {
   type StoredProviderModel,
 } from "generators";
 import type { ProviderModelInput } from "persistence";
-import type { ConnectionType } from "types/connections";
+import type { ProviderConnectionType } from "types/connections";
 
 function readDate(iso: string | undefined): Date | undefined {
   return iso === undefined ? undefined : new Date(iso);
@@ -25,7 +25,7 @@ function toInput(model: StoredProviderModel): ProviderModelInput {
 
 /** The rows a provider's answered list is stored as: its order and lead group decided, its times as dates. */
 export function buildStoredList(
-  type: ConnectionType,
+  type: ProviderConnectionType,
   models: readonly ProviderModel[],
 ): ProviderModelInput[] {
   return arrangeStoredModels(type, models).map(toInput);
