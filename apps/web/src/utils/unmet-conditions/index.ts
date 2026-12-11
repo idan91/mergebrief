@@ -12,6 +12,7 @@ import type {
 } from "./types";
 
 const NAME_SEPARATOR = ", ";
+const COMMA = ",";
 
 /**
  * The page's two groups: what clears by itself and what needs someone to act,
@@ -27,8 +28,16 @@ export function splitUnmetConditions(
   };
 }
 
-function joinNames(names: readonly string[]): string {
-  return names.join(NAME_SEPARATOR);
+/** Condition names as one list; a name holding a comma is quoted so it reads as one name. */
+export function joinConditionNames(
+  t: TFunction,
+  names: readonly string[],
+): string {
+  return names
+    .map((name) =>
+      name.includes(COMMA) ? t("triggerCondition.quotedName", { name }) : name,
+    )
+    .join(NAME_SEPARATOR);
 }
 
 function keepName(name: string): string {
@@ -40,6 +49,8 @@ export function describeUnmetReasons(
   t: TFunction,
   condition: HeldPlainCondition,
 ): string[] {
+  const joinNames = (names: readonly string[]): string =>
+    joinConditionNames(t, names);
   return describeUnmetCondition(condition, {
     t,
     formatName: keepName,

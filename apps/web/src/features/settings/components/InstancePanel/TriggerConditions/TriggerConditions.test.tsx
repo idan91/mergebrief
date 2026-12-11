@@ -137,6 +137,22 @@ describe("the trigger conditions form", () => {
     expect(getSave(form).getAttribute("aria-disabled")).not.toBe("true");
   });
 
+  it("keeps a comma inside a typed label and adds it on Enter", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+    fireEvent.click(findPlacement(form, "Labels", "Required"));
+    fireEvent.click(within(form).getByRole("button", { name: "Edit Labels" }));
+    const field = await screen.findByRole("textbox", { name: "Label names" });
+
+    fireEvent.change(field, { target: { value: "needs" } });
+    const comma = fireEvent.keyDown(field, { key: "," });
+    fireEvent.change(field, { target: { value: "needs, brief" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    expect(comma).toBe(true);
+    expect(readReadsAs(form)).toContain("It has the label “needs, brief”");
+  });
+
   it("keeps the rows under Every push and says they are not in force", async () => {
     server.triggers = SAVED_BLOCK;
     mountInstance(InstanceSectionIds.GENERATION);

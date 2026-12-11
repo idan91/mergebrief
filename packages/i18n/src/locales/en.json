@@ -67,6 +67,7 @@
   },
   "triggerCondition": {
     "condition": "{{reason}} ({{setBy}})",
+    "quotedName": "“{{name}}”",
     "anyGroup": "Needs one of these:",
     "unreadable": "Conditions this server could not read",
     "setBy": {

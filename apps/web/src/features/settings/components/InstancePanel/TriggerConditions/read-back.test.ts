@@ -53,6 +53,19 @@ describe("describeConditionLine", () => {
     ).toBe("It has one of the labels a, b");
   });
 
+  it("quotes a name that holds a comma so it reads as one", () => {
+    const named = editValues(EMPTY_DRAFT, {
+      names: { ...EMPTY_DRAFT.values.names, labels: ["needs, brief", "ok"] },
+    });
+
+    expect(
+      describeConditionLine(t, TriggerConditionKinds.LABELS, named.values),
+    ).toBe("It has one of the labels “needs, brief”, ok");
+    expect(
+      describeRowValue(t, TriggerConditionKinds.LABELS, named.values),
+    ).toBe("“needs, brief”, ok");
+  });
+
   it("says named checks, the bots in order and the size bounds", () => {
     const draft = editValues(EMPTY_DRAFT, {
       ci: { mode: CiModes.NAMED, checks: ["build"] },
