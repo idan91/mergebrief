@@ -436,7 +436,7 @@ Operators change what one reviewer may attach, and the largest image or video a 
 1. Change any of the four fields: **Files one reviewer may attach**, **Total size one reviewer may attach** (at least 10 MB), **Counted over** (minutes), and **Largest image or video shown**. Each is a whole number, 1 or more.
 2. Click **Save**, or press Enter in a field. The four limits save together; **Cancel** puts the saved ones back.
 
-**Check:** the form says **Saved**. The next upload or image read is held to the new limits, with no restart. A reviewer's open window keeps its count. This save never asks for the host passphrase.
+**Check:** the form says **Saved**. The next upload or image read is held to the new limits, with no restart. A reviewer's open window keeps its count and now ends at its start plus the new window length. This save never asks for the host passphrase.
 
 ### Change how long data is kept
 
