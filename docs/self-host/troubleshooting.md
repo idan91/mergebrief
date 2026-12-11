@@ -192,9 +192,9 @@ A line `api composition: the instance names nobody` does not stop the api, but e
 
 **You see:** on **Settings**, **Instance**, **Access**, adding a person or an account opens "Enter the host passphrase to save", and then either "That passphrase is wrong. Check it and try again." or, under the list, "Too many wrong passphrases, so nothing was saved. Adding is locked for 15 minutes. Removing still works."
 
-**Cause:** the host sets `SETTINGS_PASSPHRASE`, and the save carried a different value. The value counts exactly as `.env` holds it, capitals and spaces included. Five wrong tries within 15 minutes lock every save that needs the passphrase for 15 minutes, for every Operator, whoever made the tries ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)).
+**Cause:** the host sets `SETTINGS_PASSPHRASE`, and the save carried a different value. The value counts exactly as `.env` holds it, capitals and spaces included. Five wrong tries within 15 minutes lock every save that needs the passphrase for 15 minutes from the fifth, for every Operator, whoever made the tries ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)).
 
-**Fix:** read the value from the `.env` beside `docker-compose.yml` on the host and type it as written. When saves are locked, wait 15 minutes: restarting the api does not clear the lock, because the count lives in the database. If you did not make the wrong tries, find who did. `actor_id` is the GitHub user id of the session that tried:
+**Fix:** read the value from the `.env` beside `docker-compose.yml` on the host and type it as written. When saves are locked, wait for the lock to end. The notice always says 15 minutes, even when fewer are left; the refused save's `Retry-After` response header holds the seconds that remain. Restarting the api does not clear the lock, because the count lives in the database. If you did not make the wrong tries, find who did. `actor_id` is the GitHub user id of the session that tried:
 
 ```sh
 docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "
