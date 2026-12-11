@@ -61,7 +61,7 @@ function createListInboxHandler(
     const listDeps = {
       ...shared,
       handle: deps.handle,
-      operator: bindOperatorReader(deps, session.reviewerId),
+      operator: await bindOperatorReader(deps, session.reviewerId),
       githubAppSlug: deps.githubAppSlug,
       log,
     };

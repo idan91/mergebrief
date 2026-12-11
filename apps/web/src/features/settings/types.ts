@@ -153,10 +153,12 @@ export interface ConnectionsReadout {
 export const SecretKinds = {
   KEY: "key",
   TOKEN: "token",
+  /** The URL fallback token: a token, with advice of its own. */
+  GITHUB_TOKEN: "github-token",
 } as const;
 export type SecretKind = ValueOf<typeof SecretKinds>;
 
-/** A service an Operator connects on the Connections sub-tab: a model provider or a ticket tracker. */
+/** A service an Operator connects on the Connections sub-tab: a model provider, a ticket tracker or GitHub's URL fallback token. */
 export interface ConnectionService {
   readonly type: ConnectionType;
   /** The config key that says where the worker reads this service's secret from the host. */
@@ -167,6 +169,8 @@ export interface ConnectionService {
   readonly secretKind: SecretKind;
   /** What the service is for, said while it holds no secret. */
   readonly purposeKey: TranslationKey;
+  /** What the service is for, said beside its name at all times. */
+  readonly asideKey?: TranslationKey;
 }
 
 /** One condition of a tried draft as this bundle reads it, with the unmet items it reads. */

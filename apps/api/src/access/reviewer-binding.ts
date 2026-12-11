@@ -63,14 +63,17 @@ type KnownCommitsLoader = () => Promise<KnownCommits>;
 const NO_KNOWN_COMMITS: KnownCommits = new Set();
 
 /** The commits load once, and only when a denied read at commits asks. */
-function buildOperatorReads(
+async function buildOperatorReads(
   deps: AuthRouteDeps,
   access: OperatorRepoAccess,
   loadKnown: KnownCommitsLoader,
-): OperatorReads | undefined {
-  const token = resolveOperatorTokenFor(deps, access.session.reviewerId);
+): Promise<OperatorReads | undefined> {
   const repo = parseOwnerAndName(access.repoFullName);
-  if (token === undefined || repo === undefined) {
+  if (repo === undefined) {
+    return undefined;
+  }
+  const token = await resolveOperatorTokenFor(deps, access.session.reviewerId);
+  if (token === undefined) {
     return undefined;
   }
   let known: Promise<KnownCommits> | undefined;
@@ -86,16 +89,16 @@ function buildOperatorReads(
 }
 
 /** Both bindings share the one request credential, so a renewal stays single. */
-function bindWithOperatorReads(
+async function bindWithOperatorReads(
   deps: AuthRouteDeps,
   access: RepoAccess,
   log: Logger,
   loadKnown: KnownCommitsLoader,
-): ReviewerGitHub {
+): Promise<ReviewerGitHub> {
   if (access.footing !== AccessFootings.OPERATOR) {
     return access.github;
   }
-  const operatorReads = buildOperatorReads(deps, access, loadKnown);
+  const operatorReads = await buildOperatorReads(deps, access, loadKnown);
   if (operatorReads === undefined) {
     return access.github;
   }
@@ -115,7 +118,7 @@ export function bindPullRequestGitHub(
   access: RepoAccess,
   granted: OperatorRow,
   log: Logger,
-): ReviewerGitHub {
+): Promise<ReviewerGitHub> {
   return bindWithOperatorReads(deps, access, log, () =>
     loadKnownCommits(deps.handle, granted),
   );
@@ -130,6 +133,6 @@ export function bindGrantedPullRequestGitHub(
   deps: AuthRouteDeps,
   access: RepoAccess,
   log: Logger,
-): ReviewerGitHub {
+): Promise<ReviewerGitHub> {
   return bindWithOperatorReads(deps, access, log, async () => NO_KNOWN_COMMITS);
 }

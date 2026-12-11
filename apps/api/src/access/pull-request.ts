@@ -114,7 +114,7 @@ async function loadPullRequestAccess(
     throw new NotFound();
   }
   const log = c.get("logger");
-  const github = bindPullRequestGitHub(deps, access, resolved, log);
+  const github = await bindPullRequestGitHub(deps, access, resolved, log);
   c.set("pullRequestAccess", { ...access, prNumber, ...resolved, github });
   stampAuditScope(c, resolved.rowScope);
 }

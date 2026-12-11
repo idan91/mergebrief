@@ -55,6 +55,7 @@ const OLD_SECRET = "sk-ant-old-0123456789abcdefOLDK";
 const ANTHROPIC_ORIGIN = "https://api.anthropic.com";
 const RETIRED_AT = new Date("2026-12-03T11:00:00.000Z");
 const NOTION_TOKEN = "ntn_saved_0123456789abcdefNOTN";
+const GITHUB_TOKEN = "github_pat_saved_0123456789GHUB";
 const JIRA_TOKEN = "ATATT3x-saved-0123456789abcdefJIRA";
 const JIRA_EMAIL = "ops@acme.example";
 const JIRA_BODY = { secret: JIRA_TOKEN, email: JIRA_EMAIL, site: "acme" };
@@ -759,6 +760,64 @@ describe("saving and removing a Connection", () => {
       expect(await readCode(byToken)).toBe(ApiErrorCodes.HUMAN_ONLY);
       expect(await readCode(byOther)).toBe(ApiErrorCodes.OPERATOR_ONLY);
       expect(await readStates()).toEqual([ConnectionStates.ACTIVE]);
+    });
+  });
+
+  describe("the URL fallback token's Connection", () => {
+    it("seals the token for GitHub's API and queues its check", async () => {
+      const res = await save(buildApp(), {
+        cookie: await signInOperator(),
+        type: ConnectionTypes.GITHUB,
+        body: { secret: GITHUB_TOKEN },
+      });
+      const [row] = await readRows();
+
+      expect(res.status).toBe(202);
+      expect(row).toMatchObject({
+        type: ConnectionTypes.GITHUB,
+        host: "https://api.github.com",
+        state: ConnectionStates.PENDING,
+        last_four: "GHUB",
+      });
+      expect(await readCheckJobs()).toHaveLength(1);
+    });
+
+    it("refuses a token save with a site with invalid-request", async () => {
+      const res = await save(buildApp(), {
+        cookie: await signInOperator(),
+        type: ConnectionTypes.GITHUB,
+        body: { secret: GITHUB_TOKEN, site: "acme" },
+      });
+
+      expect(res.status).toBe(400);
+      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      await expectNothingStored();
+    });
+
+    it("asks for the host passphrase for a token save", async () => {
+      const res = await save(buildGuardedApp(), {
+        cookie: await signInOperator(),
+        type: ConnectionTypes.GITHUB,
+        body: { secret: GITHUB_TOKEN },
+      });
+
+      expect(res.status).toBe(403);
+      expect(await readCode(res)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
+      );
+      await expectNothingStored();
+    });
+
+    it("retires the token in use on remove", async () => {
+      await seed(ConnectionStates.ACTIVE, ConnectionTypes.GITHUB);
+
+      const res = await remove(buildApp(), {
+        cookie: await signInOperator(),
+        type: ConnectionTypes.GITHUB,
+      });
+
+      expect(res.status).toBe(200);
+      expect(await readStates()).toEqual([ConnectionStates.RETIRED]);
     });
   });
 

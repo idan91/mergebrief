@@ -30,7 +30,7 @@ import { generateRoute } from "./generate";
 import { inboxRoutes } from "./inbox";
 import { localBriefsRoutes } from "./local-briefs";
 import type { OpenPullRequest } from "brief-core/pr-stack";
-import type { OwnedOperatorToken } from "github";
+import type { OperatorTokenSource } from "github";
 import type { Provider } from "types/generator-config";
 import { INBOX_OPEN_PULLS_CACHE_MAX_ENTRIES } from "./inbox/consts";
 import { createTtlCache } from "./ttl-cache";
@@ -109,10 +109,10 @@ export interface AppDeps {
   /** Audit knobs from persistence config; omitted = private writes on. */
   readonly audit?: AuditEmitConfig;
   /**
-   * Operator PAT backstop (`MERGEBRIEF_URL_FALLBACK_TOKEN`), serving only its
-   * owner. Absent disables the fallback.
+   * The URL fallback token's Connection, opened per call for its owner only.
+   * Absent disables the fallback.
    */
-  readonly operatorToken?: OwnedOperatorToken | undefined;
+  readonly operatorToken?: OperatorTokenSource | undefined;
   /** The App's URL name (`GITHUB_APP_SLUG`); the Inbox builds its Install link from it. */
   readonly githubAppSlug?: string | undefined;
   /** The attachment limits in effect, read before each upload and media read; omitted = read from the Instance settings through `settingValues`. */

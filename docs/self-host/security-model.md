@@ -14,7 +14,7 @@ The defaults suit one person on a loopback-only machine. Before you point a doma
 6. **Register the App as private,** owned by your organization ([github-app.md](./github-app.md#who-can-install-and-sign-in)).
 7. **List only the people and accounts who may sign in** under `operators` and `allowed` ([compose.md](./compose.md#list-who-may-sign-in)). See [Who can sign in](#who-can-sign-in) for what each entry admits.
 8. **Decide what the worker may fetch.** By default it fetches any public link in a pull request description. Set `linkFetch.mode` to `allowlist` or `off`, in the config file before the first start or through the Instance settings after it, and restrict the worker's egress at the network if it can reach internal services on routable addresses ([configuration.md](./configuration.md#linkfetch)).
-9. **Make the URL fallback token on your own account,** if you set `MERGEBRIEF_URL_FALLBACK_TOKEN` at all. It serves only the account that owns it ([The URL fallback token](#the-url-fallback-token)).
+9. **Make the URL fallback token on your own account,** if you connect one at all. It serves only the account that owns it ([The URL fallback token](#the-url-fallback-token)).
 10. **Back up `.env` with the database.** It holds the session key that seals every stored GitHub token and the settings key that seals the model provider's key ([backup-restore.md](./backup-restore.md#what-to-back-up)).
 11. **Stop tunnels** when you are not testing. A tunnel puts the instance on the internet ([compose.md](./compose.md#4-a-tunnel-is-production-exposure)).
 12. **Optionally, put sign-in behind your identity provider** ([below](#put-it-behind-an-identity-aware-proxy)).
@@ -221,7 +221,7 @@ Pull request text is written by people you may not trust. The worker fences it a
 
 ### The URL fallback token
 
-`MERGEBRIEF_URL_FALLBACK_TOKEN` is a GitHub token for URL pull requests on repositories the App is not installed on. At boot the api and the worker ask GitHub whose token it is. From then on:
+The URL fallback token is a GitHub token for URL pull requests on repositories the App is not installed on. It is the `github` Connection, sealed under the settings key: an Operator connects, replaces or removes it on the Instance tab, a loosening change that asks for a fresh sign-in and the host passphrase where one is set. `MERGEBRIEF_URL_FALLBACK_TOKEN` is read once, by the worker's first start with it set, which seals it there. The worker's check asks GitHub whose token it is. From then on:
 
 - It serves one person, the GitHub account that owns it. Every other user gets the instance as if no token were set.
 - It is tried only after that person's own token is denied, and only for a URL pull request they add and its brief.
@@ -229,7 +229,10 @@ Pull request text is written by people you may not trust. The worker fences it a
 - Diff and file reads on it are limited to the commits MergeBrief recorded for that pull request. The file path is not limited: any file at one of those commits is readable.
 - It never lists the repository's open pull requests, and the worker never reads an issue outside the pull request's repository with it.
 
-If GitHub refuses the token at boot, the api and the worker log `url-fallback-token.owner.fail`, and it serves nobody until it is replaced and the process restarts ([troubleshooting.md](./troubleshooting.md)).
+- Until a check has named its owner, it serves nobody, and a job that would use it retries.
+- It is the one secret the api opens: per request, for the owner's request only, and kept in no cache, log, error, audit row or answer. The api opens no other Connection.
+
+If GitHub refuses the token at its check, a new token is deleted and the one in use stays; a token in use is marked failing with the refusal's kind, and the row says so ([troubleshooting.md](./troubleshooting.md#github-refused-the-url-fallback-token)).
 
 ## Outbound destinations
 
@@ -239,7 +242,8 @@ Logs go to stdout. Nothing reports back to the MergeBrief project: the update ch
 | --- | --- | --- | --- |
 | GitHub (`api.github.com`, `github.com`), on the App's installation token | api, worker | Pull request data, diffs, files, the `.mergebrief/` files, issues read as tickets and the visibility of the repository a ticket sits in, the Entry comment, image attachments, and the reads that confirm a webhook delivery | It cannot be off: GitHub is where every pull request comes from |
 | GitHub, on a reviewer's own token | api, worker | Their reads, comments and reviews, and the reads for a URL pull request | Same |
-| GitHub OAuth | api | The code exchange, token refresh and revoke; `GET /user` for the URL fallback token's owner | Same |
+| GitHub OAuth | api | The code exchange, token refresh and revoke | Same |
+| GitHub (`api.github.com`), on the URL fallback token | api, worker | `GET /user` for the token's owner at its check, and its owner's reads for a URL pull request | Remove the `github` Connection |
 | GitHub's image hosts (`private-user-images.githubusercontent.com`, and the storage host a public image redirects to, today `github-production-user-asset-6210df.s3.amazonaws.com`) | api | Requests for image attachments | Same |
 | Model provider (`api.anthropic.com`, `api.openai.com/v1`, `openrouter.ai`, or `generator.baseUrl`) | worker | The pull request's text, diff and context, listed [below](#what-the-model-provider-receives) | Generation needs a provider. To keep code inside your network, point `openai`'s `baseUrl` at a compatible server you run ([generators.md](./generators.md#the-six-providers)) |
 | Update check (`github.com`, this project's GitHub Releases, and `release-assets.githubusercontent.com`, where the download redirects) | api | One `GET` for `version.json`, at most once an hour, with no instance id, version or count | The **Version check** box off on the Instance tab's Overview ([Turn the version check off](../use/reviewing.md#turn-the-version-check-off)), or `updateCheck.url` to fetch it from your own mirror ([configuration.md](./configuration.md#updatecheck)) |

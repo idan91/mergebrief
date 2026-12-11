@@ -183,7 +183,7 @@ async function runWithFallback<Value>(
     return operator;
   }
   fallback.log.warn(
-    "URL fallback token rejected by GitHub, check MERGEBRIEF_URL_FALLBACK_TOKEN",
+    "GitHub refused the URL fallback token: an Operator replaces it on the github Connection",
     {
       owner: fallback.reads.repo.owner,
       repo: fallback.reads.repo.repo,

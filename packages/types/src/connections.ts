@@ -18,10 +18,12 @@ export const TrackerConnectionTypes = {
 } as const;
 export type TrackerConnectionType = ValueOf<typeof TrackerConnectionTypes>;
 
-/** What a Connection holds a secret for: a model provider or a ticket tracker. */
+/** What a Connection holds a secret for: a model provider, a ticket tracker, or GitHub's URL fallback token. */
 export const ConnectionTypes = {
   ...ProviderConnectionTypes,
   ...TrackerConnectionTypes,
+  /** The GitHub token a URL pull request's reads fall back to, serving the one account that owns it. */
+  GITHUB: "github",
 } as const;
 export type ConnectionType = ValueOf<typeof ConnectionTypes>;
 

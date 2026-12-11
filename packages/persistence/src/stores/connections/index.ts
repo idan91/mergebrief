@@ -6,6 +6,7 @@ import { and, asc, eq, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
 import {
   ConnectionLimits,
   ConnectionStates,
+  ConnectionTypes,
   type ConnectionState,
   type ConnectionType,
 } from "types/connections";
@@ -13,7 +14,11 @@ import type { Result } from "types/utils";
 import type { CryptoError } from "../../auth/crypto";
 import { type AppDatabase, type AppDrizzle, internal } from "../../db/handle";
 import { connection } from "../../schema/connection";
-import { isConnectionId, type ConnectionId } from "../../types";
+import {
+  isConnectionId,
+  type ConnectionId,
+  type ReviewerId,
+} from "../../types";
 import {
   addConnectionCheckJob,
   addConnectionRecheckJob,
@@ -186,6 +191,7 @@ async function recordLiveCheck(
   id: ConnectionId,
   state: ConnectionState,
   error: string | null,
+  ownerId?: ReviewerId,
 ): Promise<boolean> {
   const written = await db
     .update(connection)
@@ -193,6 +199,7 @@ async function recordLiveCheck(
       state,
       lastCheckAt: sql`now()`,
       lastCheckError: error,
+      ownerId: ownerId ?? sql`${connection.ownerId}`,
     })
     .where(and(eq(connection.id, id), inArray(connection.state, LIVE_STATES)))
     .returning({ id: connection.id });
@@ -207,6 +214,7 @@ async function activatePending(
   tx: AppDrizzle,
   id: ConnectionId,
   type: ConnectionType,
+  ownerId: ReviewerId | undefined,
 ): Promise<boolean> {
   // Retired first: the type holds one live row at a time.
   await retireLiveRow(tx, type, id);
@@ -216,6 +224,7 @@ async function activatePending(
       state: ConnectionStates.ACTIVE,
       lastCheckAt: sql`now()`,
       lastCheckError: null,
+      ownerId: ownerId ?? null,
     })
     .where(
       and(
@@ -372,6 +381,23 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
       return keepSealed(rows)[0];
     },
 
+    async findFallbackToken() {
+      const [row] = await db
+        .select({ ...SEALED_COLUMNS, ownerId: connection.ownerId })
+        .from(connection)
+        .where(
+          and(
+            eq(connection.type, ConnectionTypes.GITHUB),
+            eq(connection.state, ConnectionStates.ACTIVE),
+          ),
+        );
+      if (row === undefined || row.sealedSecret === null) {
+        return undefined;
+      }
+      const { sealedSecret, ownerId } = row;
+      return { ...row, sealedSecret, ownerId: ownerId ?? undefined };
+    },
+
     async savePending(input) {
       const id = mintConnectionId();
       const sealed = await sealConnectionSecret(
@@ -466,16 +492,16 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
       );
     },
 
-    activate(id) {
+    activate(id, ownerId) {
       return db.transaction(async (tx) => {
         const row = await lockRow(tx, id);
         if (row === undefined) {
           return false;
         }
         if (row.state === ConnectionStates.PENDING) {
-          return activatePending(tx, id, row.type);
+          return activatePending(tx, id, row.type, ownerId);
         }
-        return recordLiveCheck(tx, id, ConnectionStates.ACTIVE, null);
+        return recordLiveCheck(tx, id, ConnectionStates.ACTIVE, null, ownerId);
       });
     },
 

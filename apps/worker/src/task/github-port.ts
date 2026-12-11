@@ -2,13 +2,14 @@
 // one PR so the task logic never handles bindings or repo coordinates. An
 // App-installation job binds the installation; a url-box job binds the
 // VIEWER's grant-resolved token, decrypted lazily, per job, never stored,
-// with the operator token as the probe-decided backstop.
+// with the URL fallback token as the probe-decided backstop.
 import type { ConditionReads } from "condition-check";
 import {
   bindInstallationGitHub,
   bindOperatorGitHub,
   bindReviewerGitHub,
   GitHubApiErrorCodes,
+  OperatorTokenReads,
   RenewalFailureCodes,
   type AppClient,
   type GitHubApiError,
@@ -19,7 +20,7 @@ import {
   type InstallationRepoClient,
   type IssueInfo,
   type OperatorToken,
-  type OwnedOperatorToken,
+  type OperatorTokenSource,
   type PullRequestFile,
   type PullRequestInfo,
   type RepoFileResult,
@@ -162,8 +163,8 @@ export interface GitHubBinders {
 export interface UrlBoxAuthDeps {
   readonly handle: AppDatabase;
   readonly keyProvider: KeyProvider;
-  /** Operator token backstop, serving only its owner; optional. */
-  readonly operatorToken?: OwnedOperatorToken;
+  /** The URL fallback token, opened per job and only for its owner; optional. */
+  readonly operatorToken?: OperatorTokenSource;
 }
 
 /** The two halves of a stored `owner/repo` full name. */
@@ -261,22 +262,21 @@ function buildPermanentAccessFailure(message: string): PermanentJobError {
 }
 
 /**
- * The operator token, only for the job's owner when it owns the token. A
- * pending owner lookup cannot answer yet, so the job retries.
+ * The URL fallback token, opened for this job only when its owner owns it.
+ * A token no check has read the owner of cannot answer yet, so the job
+ * retries.
  */
-function resolveOperatorTokenFor(
-  operatorToken: OwnedOperatorToken,
+async function resolveOperatorTokenFor(
+  operatorToken: OperatorTokenSource,
   ownerUserId: ReviewerId,
-): OperatorToken | undefined {
-  if (operatorToken.isOwnedBy(ownerUserId)) {
-    return operatorToken.token;
-  }
-  if (operatorToken.isLookupPending()) {
+): Promise<OperatorToken | undefined> {
+  const read = await operatorToken.openFor(ownerUserId);
+  if (read.kind === OperatorTokenReads.OWNER_PENDING) {
     throw new TransientJobError("URL fallback token owner lookup pending", {
       failure: { code: GenerationFailureCodes.GITHUB_UNAVAILABLE },
     });
   }
-  return undefined;
+  return read.kind === OperatorTokenReads.OWNED ? read.token : undefined;
 }
 
 /** The worker holds no refresh token path: a rejected viewer token stays rejected. */
@@ -419,11 +419,6 @@ async function openUrlBoxSource(
   if (operatorToken === undefined) {
     return viewerSource;
   }
-  const mayServeOwner =
-    operatorToken.isOwnedBy(ownerUserId) || operatorToken.isLookupPending();
-  if (!mayServeOwner) {
-    return viewerSource;
-  }
 
   // One probe decides the whole job's credential: a denial runs every read
   // on the operator token; any other outcome keeps the viewer, with the
@@ -432,7 +427,7 @@ async function openUrlBoxSource(
   if (!isDeniedProbe(probe)) {
     return serveProbeOnce(viewerSource, probe);
   }
-  const ownedToken = resolveOperatorTokenFor(operatorToken, ownerUserId);
+  const ownedToken = await resolveOperatorTokenFor(operatorToken, ownerUserId);
   if (ownedToken === undefined) {
     return serveProbeOnce(viewerSource, probe);
   }

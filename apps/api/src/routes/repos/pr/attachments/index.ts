@@ -482,7 +482,7 @@ function createReadAttachmentHandler(
 
     const log = c.get("logger");
     const repoAccess = c.get("repoAccess");
-    const github = bindGrantedPullRequestGitHub(deps, repoAccess, log);
+    const github = await bindGrantedPullRequestGitHub(deps, repoAccess, log);
     const request = readMediaRequest(c);
     const bytes = buildBytesReadOptions(c, request.bytes, thumbnail);
     // Before the upstream read, so no open body waits on the settings.
@@ -610,7 +610,7 @@ function createListVideoAssetsHandler(
     }
 
     const repoAccess = c.get("repoAccess");
-    const github = bindGrantedPullRequestGitHub(
+    const github = await bindGrantedPullRequestGitHub(
       deps,
       repoAccess,
       c.get("logger"),

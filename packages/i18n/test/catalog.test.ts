@@ -202,7 +202,6 @@ describe("hard-fail catalog gates", () => {
       "conversation.summaryThreadsCounted_one": 2,
       "conversation.summaryThreadsCounted_other": 2,
       "home.signedOut.accountNotAllowedOwner": 3,
-      "instance.connections.detail.readFromCode": 1,
       "instance.connections.detail.readOnceCode": 1,
       "instance.connections.token.detail.readOnceCode": 1,
       "instance.leftover": 1,

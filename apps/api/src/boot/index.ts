@@ -5,7 +5,7 @@ import type { GeneratorConfig } from "generators/generator-config";
 import { listProviderKeyVariables } from "generators/generator-settings";
 import { loadInstanceConfig } from "generators/instance-config";
 import { loadInstancePolicy } from "generators/instance-policy";
-import { loadConfig as loadGitHubConfig } from "github";
+import { FALLBACK_TOKEN_KEY, loadConfig as loadGitHubConfig } from "github";
 import { createLogger, type Logger } from "logging";
 import { loadConfig as loadPersistenceConfig } from "persistence";
 import { loadConfig, loadServerVersion } from "../config";
@@ -18,12 +18,12 @@ import {
 } from "./types";
 import { resolveUpdateCheckSource } from "./update-check-source";
 
-/** The provider key variables `env` sets, by name: no value leaves this function. */
+/** The provider key variables and the URL fallback token's that `env` sets, by name: no value leaves this function. */
 function findSetKeyVariables(
   file: GeneratorConfig,
   env: NodeJS.ProcessEnv,
 ): ReadonlySet<string> {
-  const names = listProviderKeyVariables(file);
+  const names = [...listProviderKeyVariables(file), FALLBACK_TOKEN_KEY];
   return new Set(names.filter((name) => (env[name] ?? "") !== ""));
 }
 

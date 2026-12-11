@@ -4,6 +4,8 @@
 // puts it in use and retires the key it replaces; a refusal deletes it and
 // keeps the provider's words for the page, and the old key keeps working.
 // Every list a provider answers is also stored, for the api's model read.
+// The URL fallback token is proved by GitHub naming its owner, which its
+// pass records as the one account the token serves.
 import {
   findDefaultModel,
   listProviderModels,
@@ -17,15 +19,18 @@ import {
   resolveConnectionBaseUrl,
 } from "generators/generator-settings";
 import { readJiraSite } from "generators/tracker-connections";
+import { isOperatorToken, isTokenRefusal, type GitHubApiError } from "github";
 import type { Task } from "graphile-worker";
 import {
   openConnectionSecret,
   parseJiraCredential,
   type ConnectionId,
+  type ReviewerId,
   type SealedConnection,
 } from "persistence";
 import {
   ConnectionStates,
+  ConnectionTypes,
   TrackerConnectionTypes,
   type ConnectionState,
   type ConnectionType,
@@ -140,8 +145,9 @@ async function rejectRow(
 async function passRow(
   deps: CheckConnectionTaskDeps,
   row: SealedConnection,
+  ownerId?: ReviewerId,
 ): Promise<boolean> {
-  const activated = await deps.store.activate(row.id);
+  const activated = await deps.store.activate(row.id, ownerId);
   const outcome = activated ? "passed" : "stood-down";
   deps.log.info(
     activated
@@ -305,6 +311,38 @@ async function checkTrackerRow(
   await passRow(deps, row);
 }
 
+/** GitHub's refusal, by its kind alone: nothing GitHub wrote, nothing of the token. */
+function describeTokenRefusal(error: GitHubApiError): string {
+  return `GitHub refused the token (${error.code}): save a token GitHub accepts`;
+}
+
+/** The URL fallback token's row: a pass records the account GitHub names as the one it serves. */
+async function checkFallbackTokenRow(
+  deps: CheckConnectionTaskDeps,
+  row: SealedConnection,
+  secret: string,
+  job: JobAttempts,
+): Promise<void> {
+  if (!isOperatorToken(secret)) {
+    await rejectRow(
+      deps,
+      row,
+      "the github Connection holds no token: save the token again",
+    );
+    return;
+  }
+  const owner = await deps.github.readTokenOwner(secret);
+  if (owner.ok) {
+    await passRow(deps, row, owner.value);
+    return;
+  }
+  if (isTokenRefusal(owner.error)) {
+    await rejectRow(deps, row, describeTokenRefusal(owner.error));
+    return;
+  }
+  await giveUpOrRetry(deps, row, job);
+}
+
 async function checkRow(
   deps: CheckConnectionTaskDeps,
   row: SealedConnection,
@@ -322,6 +360,10 @@ async function checkRow(
   }
   if (isProviderRow(row)) {
     await checkProviderRow(deps, row, secret, job);
+    return;
+  }
+  if (row.type === ConnectionTypes.GITHUB) {
+    await checkFallbackTokenRow(deps, row, secret, job);
     return;
   }
   await checkTrackerRow(deps, row, secret, job);

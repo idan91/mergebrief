@@ -63,7 +63,7 @@ export interface ProviderKeyHomes {
   readonly jiraLinkHosts: readonly string[];
   /** The Connection types whose key variable the worker read for the last time. */
   readonly keyVariablesRead: ReadonlySet<string>;
-  /** The provider key variables this process's environment sets. */
+  /** The provider key variables and the URL fallback token's this process's environment sets. */
   readonly setVariables: ReadonlySet<string>;
 }
 
@@ -137,13 +137,36 @@ export function describeCredentialKeys(
       variables.openrouterKey,
     ),
     ...describeContextSourceKeys(context, config, variables, homes),
-    describeKey(
+    describeFallbackTokenKey(context, homes),
+  ];
+}
+
+/**
+ * The URL fallback token: the variable the worker's first boot reads until
+ * then, and the github Connection's from then on, withheld while a live row
+ * holds it and the still-set variable named as the leftover.
+ */
+function describeFallbackTokenKey(
+  context: KeyContext,
+  homes: ProviderKeyHomes,
+): InstanceConfigKeyView {
+  const key = InstanceConfigKeys.URL_FALLBACK_TOKEN;
+  if (!isMovedType(homes, ConnectionTypes.GITHUB)) {
+    return describeKey(
       context,
-      InstanceConfigKeys.URL_FALLBACK_TOKEN,
+      key,
       null,
       toVariable({ name: FALLBACK_TOKEN_KEY }),
-    ),
-  ];
+    );
+  }
+  const isLive = holdsState(homes, ConnectionTypes.GITHUB, LIVE_STATES);
+  const stored = describeStoredKey(
+    key,
+    isLive ? { type: ConfigValueTypes.WITHHELD } : undefined,
+  );
+  return homes.setVariables.has(FALLBACK_TOKEN_KEY)
+    ? { ...stored, leftoverVariable: FALLBACK_TOKEN_KEY }
+    : stored;
 }
 
 interface HeldKey {

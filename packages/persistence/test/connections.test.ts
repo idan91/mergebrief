@@ -463,7 +463,7 @@ describe("the connection table's own rules", () => {
   });
 
   it.each([
-    ["an unknown type", { state: "active", type: "github" }, "type_check"],
+    ["an unknown type", { state: "active", type: "gitlab" }, "type_check"],
     ["an unknown state", { state: "replaced" }, "state_check"],
     ["an empty host", { state: "active", host: "" }, "host_check"],
     ["an empty key ref", { state: "active", keyRef: "" }, "key_ref_check"],

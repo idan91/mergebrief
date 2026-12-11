@@ -1,7 +1,7 @@
 import type {
   bindOperatorGitHub,
   bindReviewerGitHub,
-  OwnedOperatorToken,
+  OperatorTokenSource,
 } from "github";
 import type { LoadedInstancePolicy } from "generators/instance-policy";
 import type { AppDatabase, AuthSessionRow, KeyProvider } from "persistence";
@@ -29,11 +29,11 @@ export interface AuthRouteDeps {
   readonly handle: AppDatabase;
   readonly auth: AuthDeps;
   /**
-   * Operator PAT backstop (`MERGEBRIEF_URL_FALLBACK_TOKEN`), serving only its
-   * owner. Read only through `resolveOperatorTokenFor`. Absent disables the
+   * The URL fallback token's Connection, opened per call for its owner only.
+   * Read only through `resolveOperatorTokenFor`. Absent disables the
    * fallback everywhere.
    */
-  readonly operatorToken?: OwnedOperatorToken | undefined;
+  readonly operatorToken?: OperatorTokenSource | undefined;
   /** The App's URL name (`GITHUB_APP_SLUG`); the Inbox builds its Install link from it. */
   readonly githubAppSlug?: string | undefined;
   /** GitHub user ids of the Instance's Operators; omitted = nobody. */

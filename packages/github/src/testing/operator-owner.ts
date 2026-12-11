@@ -1,6 +1,10 @@
 import type { ReviewerId } from "persistence";
 import { isOperatorToken } from "../client/operator";
-import type { OperatorToken, OwnedOperatorToken } from "../client/types";
+import {
+  OperatorTokenReads,
+  type OperatorToken,
+  type OperatorTokenSource,
+} from "../client/types";
 
 function requireOperatorToken(token: string): OperatorToken {
   if (!isOperatorToken(token)) {
@@ -9,23 +13,23 @@ function requireOperatorToken(token: string): OperatorToken {
   return token;
 }
 
-/** An operator token whose owner lookup already resolved to `ownerId`. */
+/** A URL fallback token whose check found `ownerId` as its owner. */
 export function stubOwnedOperatorToken(
   token: string,
   ownerId: ReviewerId,
-): OwnedOperatorToken {
+): OperatorTokenSource {
+  const owned = requireOperatorToken(token);
   return {
-    token: requireOperatorToken(token),
-    isOwnedBy: (reviewerId) => reviewerId === ownerId,
-    isLookupPending: () => false,
+    openFor: async (reviewerId) =>
+      reviewerId === ownerId
+        ? { kind: OperatorTokenReads.OWNED, token: owned }
+        : { kind: OperatorTokenReads.NOT_SERVED },
   };
 }
 
-/** An operator token whose owner lookup has not resolved yet. */
-export function stubPendingOperatorToken(token: string): OwnedOperatorToken {
+/** A URL fallback token in use that no check has found an owner for yet. */
+export function stubPendingOperatorToken(): OperatorTokenSource {
   return {
-    token: requireOperatorToken(token),
-    isOwnedBy: () => false,
-    isLookupPending: () => true,
+    openFor: async () => ({ kind: OperatorTokenReads.OWNER_PENDING }),
   };
 }

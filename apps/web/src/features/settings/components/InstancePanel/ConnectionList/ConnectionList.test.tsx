@@ -96,7 +96,7 @@ afterEach(() => {
 });
 
 describe("the Connections list", () => {
-  it("lists six connections, model providers first, read-only ones last", async () => {
+  it("lists six connections, model providers first, GitHub last", async () => {
     server.connections = [makeConnection()];
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
@@ -129,7 +129,14 @@ describe("the Connections list", () => {
     expect(jira.textContent).toContain("Not connected");
     expect(jira.textContent).toContain("Reads tickets from Jira.");
     const github = await findRow("GitHub");
-    expect(within(github).queryByRole("button")).toBeNull();
+    expect(within(github).getByRole("button").textContent).toBe("Connect");
+    expect(github.textContent).toContain(
+      "token for pull requests added by URL",
+    );
+    expect(github.textContent).toContain(
+      "No token saved. The next worker start reads MERGEBRIEF_URL_FALLBACK_TOKEN once.",
+    );
+    expect(github.textContent).not.toContain("On the host");
   });
 
   it("names the environment variable a Connection's key left set", async () => {
@@ -412,6 +419,84 @@ describe("the Connections list", () => {
 
     await screen.findByText("Anthropic refused the key.");
     expect((await findRow("Anthropic")).textContent).toContain("Key refused");
+  });
+});
+
+describe("the URL fallback token's Connection", () => {
+  const TOKEN = "github_pat_0123456789abcdefGHUB";
+
+  function makeGitHub(overrides: Partial<StubConnection> = {}): StubConnection {
+    return makeConnection({
+      id: "7",
+      type: "github",
+      host: "https://api.github.com",
+      lastFour: "GHUB",
+      ...overrides,
+    });
+  }
+
+  async function openTokenForm(actionName: string): Promise<HTMLInputElement> {
+    fireEvent.click(await screen.findByRole("button", { name: actionName }));
+    return screen.findByLabelText<HTMLInputElement>(/^(Token|New token)$/u);
+  }
+
+  it("keeps Save in view and off until a token is typed", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    await openTokenForm("Connect GitHub");
+
+    const save = screen.getByRole("button", { name: "Save and check" });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("form").textContent).toContain(
+      "It serves only the account that owns it",
+    );
+  });
+
+  it("saves the token and says the check started with GitHub", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    typeKey(await openTokenForm("Connect GitHub"), TOKEN);
+    clickSave();
+
+    await screen.findByText("Token saved. Checking it with GitHub.");
+    const sent = server.sent.find((request) => request.method === "PUT");
+    expect(sent?.path).toBe(`${CONNECTIONS_PATH}/github`);
+    expect(sent?.body).toEqual({ secret: TOKEN });
+  });
+
+  it("says a waiting token is being checked with GitHub", async () => {
+    server.connections = [makeGitHub({ state: "pending" })];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const github = await findRow("GitHub");
+    expect(github.textContent).toContain("Checking");
+    expect(github.textContent).toContain("Checking the token with GitHub.");
+  });
+
+  it("says a token GitHub refused at its last check is failing", async () => {
+    server.connections = [
+      makeGitHub({
+        state: "failing",
+        lastCheckError:
+          "GitHub refused the token (unauthorized): save a token GitHub accepts",
+      }),
+    ];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const github = await findRow("GitHub");
+    expect(github.textContent).toContain("Failing");
+    expect(
+      within(github).getByRole("button", { name: "Replace the GitHub token" }),
+    ).toBeTruthy();
+  });
+
+  it("says a new token GitHub refused is a refused token", async () => {
+    server.connections = [makeGitHub({ state: "rejected", lastFour: "" })];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const github = await findRow("GitHub");
+    expect(github.textContent).toContain("Token refused");
+    expect(github.textContent).toContain("GitHub refused this token.");
   });
 });
 

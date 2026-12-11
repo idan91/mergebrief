@@ -59,7 +59,11 @@ export interface ConnectionSourceOptions {
 export interface ConnectionBootOptions {
   readonly connections: Pick<
     ConnectionStore,
-    "listSealed" | "reseal" | "saveFirstActive"
+    | "findFallbackToken"
+    | "listSealed"
+    | "requestRecheck"
+    | "reseal"
+    | "saveFirstActive"
   >;
   readonly settings: Pick<InstanceSettingsStore, "read" | "save">;
   /** The process env: the provider key variables are read from it once. */

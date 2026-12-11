@@ -55,7 +55,11 @@ import {
   collectOutputSecrets,
   OutputSecretError,
 } from "../src/task/generate/logic/output-secret";
-import { captureLogger, makeTrackerTransports } from "./generate/helpers";
+import {
+  captureLogger,
+  makeTrackerTransports,
+  stubNoGitHubCheck,
+} from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 import { JIRA_EMAIL, JIRA_TOKEN } from "./helpers";
 
@@ -86,6 +90,7 @@ function seed(
     [ConnectionTypes.OPENROUTER]: "https://openrouter.ai",
     [ConnectionTypes.NOTION]: "https://api.notion.com",
     [ConnectionTypes.JIRA]: "https://acme.atlassian.net",
+    [ConnectionTypes.GITHUB]: "https://api.github.com",
   };
   return seedConnection(shared.handle, {
     type,
@@ -818,6 +823,7 @@ describe("a saved key that passed its check", () => {
         createInstanceSettingsStore(shared.handle),
       ),
       trackers: makeTrackerTransports(),
+      github: stubNoGitHubCheck(),
       envSecrets: [],
       log: captureLogger().logger,
       fetch: async () =>

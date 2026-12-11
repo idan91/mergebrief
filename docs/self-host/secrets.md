@@ -1,6 +1,6 @@
 # Rotate secrets
 
-Every secret but three lives in `.env`, or in a file a `.env` variable names, and `api` and `worker` read it once, at boot. The exceptions are the model provider's key and the Notion and Jira credentials, which the worker seals in the database ([Where the provider key lives](#where-the-provider-key-lives), [Where the tracker credentials live](#where-the-tracker-credentials-live)). A value in `.env` takes effect with `docker compose up -d` ([Apply a change](./configuration.md#apply-a-change)). A file, such as the one `GITHUB_APP_PRIVATE_KEY_PATH` or `DATABASE_URL_FILE` names, takes `docker compose restart api worker`, because compose cannot see a file's contents change. `web` holds none of these secrets and never needs a restart for them. Run every command in the folder that holds `docker-compose.yml` and `.env`.
+Every secret but four lives in `.env`, or in a file a `.env` variable names, and `api` and `worker` read it once, at boot. The exceptions are the model provider's key, the Notion and Jira credentials and the URL fallback token, which the worker seals in the database ([Where the provider key lives](#where-the-provider-key-lives), [Where the tracker credentials live](#where-the-tracker-credentials-live), [Replace the URL fallback token](#replace-the-url-fallback-token)). A value in `.env` takes effect with `docker compose up -d` ([Apply a change](./configuration.md#apply-a-change)). A file, such as the one `GITHUB_APP_PRIVATE_KEY_PATH` or `DATABASE_URL_FILE` names, takes `docker compose restart api worker`, because compose cannot see a file's contents change. `web` holds none of these secrets and never needs a restart for them. Run every command in the folder that holds `docker-compose.yml` and `.env`.
 
 | Secret | Variable | Steps |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Every secret but three lives in `.env`, or in a file a `.env` variable names, an
 | OAuth client secret | `GITHUB_OAUTH_CLIENT_SECRET` | [Rotate the OAuth client secret](#rotate-the-oauth-client-secret) |
 | Webhook secret | `GITHUB_WEBHOOK_SECRET` | [Rotate the webhook secret](#rotate-the-webhook-secret) |
 | Postgres password | `POSTGRES_PASSWORD`, or `DATABASE_URL` on an external database | [Change the Postgres password](#change-the-postgres-password) |
-| URL fallback token | `MERGEBRIEF_URL_FALLBACK_TOKEN` | [Replace the URL fallback token](#replace-the-url-fallback-token) |
+| URL fallback token | none after the worker's first start with `MERGEBRIEF_URL_FALLBACK_TOKEN` set: the `github` Connection in the database | [Replace the URL fallback token](#replace-the-url-fallback-token) |
 | Model provider key | none after the worker's first start: the provider's Connection in the database | [Where the provider key lives](#where-the-provider-key-lives) |
 | Settings key | `SETTINGS_KEY_V1`, `SETTINGS_KEY_REF` | [Rotate the settings key](#rotate-the-settings-key) |
 | Tracker credential | none after the worker's first start with the tracker: its Connection in the database | [Rotate a tracker credential](#rotate-a-tracker-credential) |
@@ -145,11 +145,16 @@ On an external database, change the password at the provider, then update `DATAB
 
 ## Replace the URL fallback token
 
-`api` and `worker` each ask GitHub at boot whose token `MERGEBRIEF_URL_FALLBACK_TOKEN` is, and serve only that account. A fine-grained token carries an expiry date: replace it before that date.
+The URL fallback token is the `github` Connection, sealed under the settings key like the provider's key. The worker's check asks GitHub whose token it is (`GET /user`), and the token serves only that account. The api opens it for that account's requests, and only the worker and the api open it. A fine-grained token carries an expiry date: replace it before that date.
+
+- **The first start reads the variable once.** The first worker start with `MERGEBRIEF_URL_FALLBACK_TOKEN` set seals it as the `github` Connection and queues its check. A new value in `.env` changes nothing after that; each worker start logs a `warn` naming the variable while it is still set, and the Instance tab names it. Remove it, then run `docker compose up -d`.
+- **The api needs the settings key.** Set `SETTINGS_KEY_V1` for the api as for the worker. Without it the api still starts, logs one `error` naming the key ref, and serves the token to nobody.
+
+To replace or remove it, with no restart:
 
 1. Make the new token on the same GitHub account as the old one. A token on another account serves only that account, and the previous owner's pasted private pull requests lose the fallback.
-2. Set `MERGEBRIEF_URL_FALLBACK_TOKEN` in `.env` and run `docker compose up -d`.
-3. **Check:** `docker compose logs api worker | grep 'URL fallback token'` shows `URL fallback token serves its owner only` from each. A `url-fallback-token.owner.fail` line instead means GitHub refused the token ([troubleshooting.md](./troubleshooting.md#github-refused-the-url-fallback-token)).
+2. Open Settings, then the **Instance** tab, then **Connections**, and choose **Replace** on the GitHub row. Sign in again if asked, paste the token, enter the host passphrase if the instance sets one, and choose **Save and check**. **Remove connection** drops it.
+3. **Check:** the row reads **Connected** once GitHub names the token's owner. Until then the old token stays in use. A refused token reads **Token refused**, and a token in use that GitHub refuses at a later check reads **Failing** ([troubleshooting.md](./troubleshooting.md#github-refused-the-url-fallback-token)).
 4. Delete the old token on GitHub, under **Settings**, **Developer settings**, **Personal access tokens**.
 
 ## Where the provider key lives
@@ -174,7 +179,7 @@ docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 
 An Operator saves, replaces or removes a model provider's key on the Instance tab of Settings, with no restart. The page never shows a saved key, only its last four characters.
 
-1. **Open the list.** Open Settings, then the **Instance** tab, then **Connections**. Anthropic, OpenRouter and OpenAI each have a row with a button, as do Notion and Jira ([Rotate a tracker credential](#rotate-a-tracker-credential)). GitHub is read from the host's environment and has none.
+1. **Open the list.** Open Settings, then the **Instance** tab, then **Connections**. Anthropic, OpenRouter and OpenAI each have a row with a button, as do Notion and Jira ([Rotate a tracker credential](#rotate-a-tracker-credential)) and GitHub ([Replace the URL fallback token](#replace-the-url-fallback-token)).
 2. **Save the new key.** Select **Connect** on a provider with no key, or **Replace** on one that has a key. Paste the key in the field and select **Save and check**.
 3. **Answer what the page asks.** With a host passphrase set ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)), the page asks for it before it saves. With a GitHub sign-in older than 15 minutes, it asks you to sign in again in a separate window, then saves. An API token is refused.
 4. **The worker checks the key** within seconds: it sends the key to the provider's models endpoint and, for the provider the instance generates on, checks that the key can use the model. The page says "Key saved. Checking it with Anthropic." and the row reads **Checking** until the check ends. A provider that does not answer is tried five times over about two minutes.

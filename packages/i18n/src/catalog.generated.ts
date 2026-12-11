@@ -582,7 +582,6 @@ export type Catalog = typeof en & {
         replacedNoFour: "Set {{date}}. The previous key is deleted after {{when}}.";
         removed: "Removed. The key is deleted after {{when}}.";
         deletionTime: "{{day}} at {{time}}";
-        readFrom: "Read from {{variable}} on the host";
         readOnce: "No key saved. The next worker start reads {{variable}} once if the generator uses {{name}}.";
         readOnceCode: "No key saved. The next worker start reads <0/> once if the generator uses {{name}}.";
         keyLine: (typeof en)["instance"]["connections"]["detail"]["keyLine"] & {

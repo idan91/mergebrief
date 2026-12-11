@@ -14,7 +14,7 @@ import {
 import { ApiError, isSignInRequired } from "@web/data/apiFetch";
 import { formatDate } from "@web/i18n/locale";
 import { UnknownValues } from "@web/utils/open-enum/types";
-import { MODEL_PROVIDERS } from "../../../consts";
+import { GITHUB_SERVICE, MODEL_PROVIDERS } from "../../../consts";
 import type {
   ConnectionEntry,
   ConnectionService,
@@ -25,7 +25,6 @@ import { formatSignInAge } from "../setting-save/utils";
 import {
   ACTION_LABELS,
   EMAIL_INVALID,
-  HOST_BADGES,
   KEY_LINES,
   KEY_UNAVAILABLE,
   MS_PER_DAY,
@@ -42,12 +41,9 @@ import {
   ConnectionFields,
   ConnectionStatuses,
   ConnectionWrites,
-  HostStatuses,
   type ConnectionProblem,
-  type ConnectionRowView,
   type ConnectionStatus,
   type ConnectionWrite,
-  type HostCredential,
   type ReadingContext,
   type SecretCopy,
   type ServiceReading,
@@ -391,11 +387,11 @@ export function readGeneratorProvider(
     : undefined;
 }
 
-/** The model provider key variables the host still sets, which a Connection replaced. */
+/** The model provider key variables and the URL fallback token's the host still sets, which a Connection replaced. */
 export function listLeftoverVariables(
   entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>,
 ): readonly string[] {
-  return MODEL_PROVIDERS.flatMap((provider) => {
+  return [...MODEL_PROVIDERS, GITHUB_SERVICE].flatMap((provider) => {
     const variable = entries.get(provider.configKey)?.leftoverVariable;
     return variable === undefined ? [] : [variable];
   });
@@ -414,15 +410,17 @@ function readSite(rows: readonly ConnectionEntry[]): string | undefined {
 /** The first line's aside: the generator's provider, or the Jira site a row names. */
 function sayAside(
   t: TFunction,
+  service: ConnectionService,
   usedByGenerator: boolean,
   site: string | undefined,
 ): string | undefined {
   if (usedByGenerator) {
     return t("instance.connections.generatorAside");
   }
-  return site === undefined
-    ? undefined
-    : `${site}.${JiraSiteRules.CLOUD_DOMAIN}`;
+  if (site !== undefined) {
+    return `${site}.${JiraSiteRules.CLOUD_DOMAIN}`;
+  }
+  return service.asideKey === undefined ? undefined : t(service.asideKey);
 }
 
 /** A service's row as the list draws it, from every row the read holds. */
@@ -464,7 +462,7 @@ export function buildServiceRow(
     site,
     name,
     mark: service.mark,
-    aside: sayAside(t, usedByGenerator, site),
+    aside: sayAside(t, service, usedByGenerator, site),
     badge: t(badgeKey),
     badgeColor: badge.color,
     detail: reading.detail,
@@ -477,36 +475,5 @@ export function buildServiceRow(
     removable: reading.removable,
     refusal: reading.refusal,
     usedByGenerator,
-  };
-}
-
-/** A credential only the host sets, as the list draws it. */
-export function buildHostRow(
-  t: TFunction,
-  credential: HostCredential,
-  entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>,
-): ConnectionRowView {
-  const variable = readHostVariable(entries, credential.configKey);
-  const badge =
-    HOST_BADGES[
-      variable === undefined ? HostStatuses.NOT_SET : HostStatuses.SET
-    ];
-  const detail =
-    variable === undefined
-      ? t(credential.purposeKey)
-      : t("instance.connections.detail.readFrom", { variable });
-
-  return {
-    id: credential.id,
-    name: credential.name,
-    mark: credential.mark,
-    aside:
-      credential.asideKey === undefined ? undefined : t(credential.asideKey),
-    badge: t(badge.labelKey),
-    badgeColor: badge.color,
-    detail,
-    hostVariable: variable,
-    variableLineKey: "instance.connections.detail.readFromCode",
-    refused: false,
   };
 }

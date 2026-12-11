@@ -61,7 +61,7 @@ Three habits apply to every fix below:
 
 | You see | Go to |
 | --- | --- |
-| `url-fallback-token.owner.fail` in the api or worker log | [GitHub refused the URL fallback token](#github-refused-the-url-fallback-token) |
+| `connection.check` for the `github` Connection in the worker log | [GitHub refused the URL fallback token](#github-refused-the-url-fallback-token) |
 | `connection.check` for a `notion` or `jira` Connection in the worker log | [A tracker refused its credential](#a-tracker-refused-its-credential) |
 | `audit.fail` in the api log | [An audit row is missing](#an-audit-row-is-missing) |
 | `artifact.check.fail` in the worker log | [A brief failed its write check](#a-brief-failed-its-write-check) |
@@ -381,19 +381,20 @@ A failure that needs the operator first, such as credentials or configuration, a
 
 ## GitHub refused the URL fallback token
 
-**You see:** at boot, the api and the worker each log `error` `GitHub refused MERGEBRIEF_URL_FALLBACK_TOKEN, so it serves nobody; fix the token and restart` with `evt: url-fallback-token.owner.fail`, `status` and `code`. The token's owner gets 404 `not-found` when they paste a private pull request the App is not installed on, the same answer as a pull request that does not exist.
+**You see:** the GitHub row on the Connections page reads **Token refused** or **Failing**, and the worker logs `connection.check` with `connectionType` `github` and `outcome` `rejected`. The token's owner gets 404 `not-found` when they paste a private pull request the App is not installed on, the same answer as a pull request that does not exist.
 
-**Cause:** GitHub answered the token's `GET /user` with 401, a 403 that is not a rate limit, or 404. The token is revoked, expired, or not a user token. The refusal holds for the life of the process; the api and the worker read the token only at boot.
+**Cause:** GitHub answered the token's `GET /user` with 401, a 403 that is not a rate limit, or 404. The token is revoked, expired, or not a user token. The row's stored reason names the kind, such as `GitHub refused the token (unauthorized)`, and never the token.
 
-**Fix:** make a new fine-grained token on your own GitHub account, with Contents and Pull requests read, and swap it in ([Replace the URL fallback token](./secrets.md#replace-the-url-fallback-token)).
+**Fix:** make a new fine-grained token on your own GitHub account, with Contents and Pull requests read, and save it on the row ([Replace the URL fallback token](./secrets.md#replace-the-url-fallback-token)).
 
 Related lines:
 
 | Line | Meaning | Fix |
 | --- | --- | --- |
-| `info` `URL fallback token serves its owner only`, with `ownerId` | The lookup worked. `ownerId` is the one GitHub user id the token serves. | If that is not your id ([find yours](./security-model.md#who-can-sign-in)), the token was made on another account, such as a bot. Make it on your own. |
-| `warn` `URL fallback token owner lookup failed; the token serves nobody until a retry succeeds`, with `retryInMs` | GitHub did not answer the lookup. It retries in the background, from 30 seconds up to every 15 minutes. | Nothing, unless it keeps repeating; then check the host's route to `api.github.com`. |
-| `warn` `URL fallback token rejected by GitHub, check MERGEBRIEF_URL_FALLBACK_TOKEN` | The token stopped working after boot. A paste, or a read for a URL pull request, fell back to the reviewer's own denial. | Replace the token as above. |
+| `connection.check`, `outcome` `unreachable` | GitHub did not answer the check after five tries. A token in use stays as it is; a new one is rejected. | Check the worker's route to `api.github.com`, then save again. |
+| `warn` `GitHub refused the URL fallback token: an Operator replaces it on the github Connection` | The token stopped working after its check. A paste, or a read for a URL pull request, fell back to the reviewer's own denial. | Replace the token as above. |
+| `warn` `the URL fallback token does not open under the settings key, so it serves nobody`, with `keyRef` | The api or the worker lacks the settings key the token was sealed under. | Set that key in the process's environment, as the other process has it. |
+| `MERGEBRIEF_URL_FALLBACK_TOKEN is still set and no longer read` | The worker sealed the variable on an earlier start. | Remove it from `.env`, then `docker compose up -d`. |
 | `MERGEBRIEF_URL_BOX_TOKEN is no longer read: rename it to MERGEBRIEF_URL_FALLBACK_TOKEN.` | The variable's old name. | Rename it in `.env`, then `docker compose up -d` ([upgrade.md](./upgrade.md#renamed-and-removed-variables)). |
 
 ## A tracker refused its credential

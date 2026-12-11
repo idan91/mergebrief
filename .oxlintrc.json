@@ -674,22 +674,39 @@
       }
     },
     {
-      // `resolveOperatorTokenFor` is the one reader of the operator PAT, so a
-      // pending or refused owner lookup answers like an instance with no PAT.
+      // `resolveOperatorTokenFor` is the one reader of the URL fallback
+      // token, so a token whose owner no check has read yet answers like an
+      // instance with none. The api reads no other Connection's sealed fields.
       "files": ["apps/api/src/**"],
       "rules": {
         "no-restricted-properties": [
           "error",
           {
             "property": "operatorToken",
-            "message": "Take the operator PAT from resolveOperatorTokenFor (access/operator-token.ts), never from deps."
+            "message": "Take the URL fallback token from resolveOperatorTokenFor (access/operator-token.ts), never from deps."
+          },
+          {
+            "property": "findFallbackToken",
+            "message": "The URL fallback token's row is read only in access/operator-token.ts."
+          },
+          {
+            "property": "listSealed",
+            "message": "The api opens no Connection's secret but the URL fallback token's, through access/operator-token.ts."
+          },
+          {
+            "property": "findSealed",
+            "message": "The api opens no Connection's secret but the URL fallback token's, through access/operator-token.ts."
+          },
+          {
+            "property": "reseal",
+            "message": "Only the worker's boot re-seals Connections."
           }
         ]
       }
     },
     {
-      // The reader itself, the composition root reading the PAT from config,
-      // and tests building deps.
+      // The reader itself, the composition root building its source, and
+      // tests building deps.
       "files": [
         "apps/api/src/access/operator-token.ts",
         "apps/api/src/main.ts",
@@ -924,8 +941,9 @@
       }
     },
     {
-      // The api and cli are request paths: no scheduled sweep, and the api
-      // stamps security headers at its root alone.
+      // The api and cli are request paths: no scheduled sweep, the api
+      // stamps security headers at its root alone, and opens no Connection's
+      // secret but the URL fallback token's, in access/operator-token.ts.
       "files": ["apps/api/src/**", "apps/cli/src/**"],
       "rules": {
         "no-restricted-imports": [
@@ -945,6 +963,11 @@
                   "sweepWebhookDeliveries"
                 ],
                 "message": "A scheduled sweep runs only on the worker's cron; nothing on a request path calls one."
+              },
+              {
+                "name": "persistence",
+                "importNames": ["openConnectionSecret", "openFallbackTokenFor"],
+                "message": "The api opens one Connection's secret, the URL fallback token's, and only in access/operator-token.ts."
               },
               {
                 "name": "contract",
@@ -976,6 +999,49 @@
                   "sweepWebhookDeliveries"
                 ],
                 "message": "A scheduled sweep runs only on the worker's cron; nothing on a request path calls one."
+              },
+              {
+                "name": "persistence",
+                "importNames": ["openConnectionSecret", "openFallbackTokenFor"],
+                "message": "The api opens one Connection's secret, the URL fallback token's, and only in access/operator-token.ts."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The one file that opens the URL fallback token: every other
+      // restriction above still holds here.
+      "files": ["apps/api/src/access/operator-token.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "zod", "message": "Import zod as \"zod/v4\"." },
+              { "name": "zod/v3", "message": "Import zod as \"zod/v4\"." },
+              {
+                "name": "persistence",
+                "importNames": [
+                  "sweepAuditLog",
+                  "sweepClosedPullRequests",
+                  "sweepDeadCredentials",
+                  "sweepExpiredSessions",
+                  "sweepStaleGenerationParts",
+                  "sweepWebhookDeliveries"
+                ],
+                "message": "A scheduled sweep runs only on the worker's cron; nothing on a request path calls one."
+              },
+              {
+                "name": "persistence",
+                "importNames": ["openConnectionSecret"],
+                "message": "The api opens one Connection's secret, the URL fallback token's, through openFallbackTokenFor."
+              },
+              {
+                "name": "contract",
+                "importNames": ["SECURITY_RESPONSE_HEADERS"],
+                "message": "Security headers are stamped once per server, in apps/api src/security-headers.ts and apps/web src/server/security-headers.ts."
               }
             ]
           }

@@ -33,7 +33,7 @@ setUpHarness();
 const OWNER = makeReviewerId(555n);
 const OPERATOR_TOKEN = "ghp_operator";
 const OWNED_OPERATOR = stubOwnedOperatorToken(OPERATOR_TOKEN, OWNER);
-const PENDING_OPERATOR = stubPendingOperatorToken(OPERATOR_TOKEN);
+const PENDING_OPERATOR = stubPendingOperatorToken();
 const { installationId } = parseTenantContext({ installationId: 42 });
 
 const AS_VIEWER: FakeCredential = {
@@ -343,8 +343,7 @@ describe("createGitHubPort openUrlBoxPullRequestSource", () => {
       makeUrlBoxRequest(grantId, makeReviewerId(556n)),
     );
 
-    // The same branch as no token at all: no probe, the task's read surfaces it.
-    expect(github.calls).toEqual([]);
+    // The denied probe is served once, as with no token at all.
     const result = await source.fetchPullRequest();
 
     expect(result.ok).toBe(false);

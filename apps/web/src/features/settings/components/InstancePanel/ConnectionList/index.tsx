@@ -26,10 +26,10 @@ export interface ConnectionListProps {
 }
 
 /**
- * Every secret the instance uses, one row each: the model providers and
- * trackers an Operator connects, replaces and removes here, then the
- * credentials only the host sets. A service's form opens under its row, one
- * at a time.
+ * Every secret the instance uses, one row each: the model providers, the
+ * trackers and GitHub's URL fallback token, which an Operator connects,
+ * replaces and removes here. A service's form opens under its row, one at a
+ * time.
  */
 export function ConnectionList({
   entries,
@@ -121,9 +121,6 @@ export function ConnectionList({
                 ) : undefined}
               </div>
             </ConnectionRow>
-          ))}
-          {list.hosts.map((view) => (
-            <ConnectionRow key={view.id} view={view} />
           ))}
         </ul>
       )}

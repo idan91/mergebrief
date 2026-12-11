@@ -22,7 +22,7 @@ import {
   createAppClient,
   createOAuthApp,
   loadConfig as loadGitHubConfig,
-  resolveOperatorTokenOwner,
+  readOperatorTokenOwner,
   listFailedHookDeliveries,
   listHookDeliveries,
   redeliverHookDelivery,
@@ -45,6 +45,7 @@ import type { Mutable, Result } from "types/utils";
 import { loadConfig } from "./config";
 import { createConnectionSource } from "./connections";
 import { prepareConnections } from "./connections/boot";
+import { createFallbackTokenSource } from "./connections/fallback-token";
 import { seedInstanceSettings } from "./first-boot";
 import { createSettingsTriggerConditions } from "./trigger-conditions";
 import {
@@ -262,18 +263,19 @@ async function main(): Promise<void> {
   // Grants name their key by env-var NAME (keyRef); resolution is lazy, per
   // url-box job or swept grant, so an instance with neither never needs it.
   const keyProvider = createEnvKeyProvider(env);
-  const urlBoxDeps: Mutable<UrlBoxAuthDeps> = { handle, keyProvider };
-  // Awaited before the runner starts; a job denied while the lookup is
-  // still pending retries.
-  const configuredOperatorToken = githubConfig.value.operatorToken;
-  if (configuredOperatorToken !== undefined) {
-    urlBoxDeps.operatorToken = await resolveOperatorTokenOwner(
-      configuredOperatorToken,
-      { log: logger },
-    );
-  }
   const settingsStore = createInstanceSettingsStore(handle);
   const connectionStore = createConnectionStore(handle);
+  // The URL fallback token's Connection, opened per url-box job for its
+  // owner; a job denied while no check has read the owner retries.
+  const urlBoxDeps: UrlBoxAuthDeps = {
+    handle,
+    keyProvider,
+    operatorToken: createFallbackTokenSource({
+      store: connectionStore,
+      keyProvider,
+      log: logger,
+    }),
+  };
   const settingsReader = createInstanceSettingsReader(settingsStore);
   const runSettings = createRunSettingsSource({
     reader: settingsReader,
@@ -355,6 +357,7 @@ async function main(): Promise<void> {
     fileGenerator: config.value.generator,
     settings: settingsReader,
     trackers: { notion: NotionTransports.HTTP.create(), jira: jiraTransport },
+    github: { readTokenOwner: (token) => readOperatorTokenOwner(token) },
     envSecrets,
     log: logger,
   });

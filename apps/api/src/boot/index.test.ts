@@ -150,6 +150,24 @@ describe("boot loadBootConfig on the whole Instance config", () => {
     ]);
   });
 
+  it("names the URL fallback token's variable when the environment sets it", () => {
+    const { logger } = testLogging();
+    const path = writeConfig("operators: [101]\n");
+
+    const boot = loadBootConfig(
+      {
+        ...SERVICE_ENV,
+        MERGEBRIEF_CONFIG: path,
+        MERGEBRIEF_URL_FALLBACK_TOKEN: "ghp_a_fallback_token",
+      },
+      logger,
+    );
+
+    expect([...boot.providerKeyVariables]).toEqual([
+      "MERGEBRIEF_URL_FALLBACK_TOKEN",
+    ]);
+  });
+
   it("exits on a generator block the worker would refuse", async () => {
     stubExit();
     const { logger, lines } = testLogging();
