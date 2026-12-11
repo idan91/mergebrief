@@ -54,6 +54,7 @@ Three habits apply to every fix below:
 | A delivery answers 200 but no brief appears | [No brief appears](#no-brief-appears) |
 | "Brief available on demand", or "No brief for this push yet" | [No brief appears](#no-brief-appears) |
 | "Brief generation failed", or an Entry comment reading "No brief for `<sha>`: generation failed." | [A brief failed](#a-brief-failed) |
+| `run settings: the stored provider, model and effort do not parse` in the worker log | [The stored generator setting cannot be read](#the-stored-generator-setting-cannot-be-read) |
 | The brief opens but the pull request has no Entry comment | [No Entry comment appears](#no-entry-comment-appears) |
 | An amber warnings block, "Some brief text is longer than the length guidance", an unread ticket, or "...was too large to compare" | [The brief shows warnings](#the-brief-shows-warnings) |
 
@@ -363,6 +364,14 @@ Every failure also logs `job.fail` in the worker, with the message `generate: pe
 | "No failure detail was recorded." | The run recorded no reason. | Read the worker's `job.fail` lines for that push. |
 
 A failure that needs the operator first, such as credentials or configuration, adds a line under the reason saying so, for example "An operator needs to update this instance's model provider credentials before a rerun can succeed."
+
+## The stored generator setting cannot be read
+
+**You see:** the worker starts and syncs as usual, but every brief fails. The worker logs `run settings: the stored provider, model and effort do not parse, so every run is refused until the provider is chosen again` at `error`, with `key: generator` and never the value, and each failed run's `job.fail` line carries `invalid generator configuration: generator: the stored provider, model and effort do not parse, so no run starts; choose the provider again in Instance settings`. The brief page shows the same text after "Generation failed:".
+
+**Cause:** the database row that holds the provider, model and effort does not parse, so the worker has no provider to run. It does not fall back to the default provider. Entry comments, Connection checks and the nightly sweeps need no provider, so they keep running.
+
+**Fix:** on **Settings**, **Instance**, **Generation**, choose the provider and model again and save. A save writes a new row over the one that does not parse, even when it names the default provider. The next run reads it; then **Regenerate brief** on the briefs that failed.
 
 ## No Entry comment appears
 
