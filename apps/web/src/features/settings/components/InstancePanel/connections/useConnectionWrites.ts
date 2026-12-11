@@ -127,9 +127,9 @@ export function useConnectionWrites({
       return;
     }
     const { type, name, copy } = target;
-    const removed = () => {
+    const removed = (line: TranslationKey) => {
       outcome.onDone();
-      announce(t(copy.outcomeRemoved, { name }));
+      announce(t(line, { name }));
     };
     saver.submit({
       summary: t(copy.summaryRemove, { name }),
@@ -139,12 +139,12 @@ export function useConnectionWrites({
         sendMarked(type, () => removeConnection(type, passphrase)),
       onSaved: (answer) => {
         queryClient.setQueryData(queryKey, answer);
-        removed();
+        removed(copy.outcomeRemoved);
       },
       onFailed: (error) => {
         rereadConnections();
         if (isNothingToRemove(error)) {
-          removed();
+          removed(copy.outcomeAlreadyRemoved);
           return;
         }
         outcome.onFailed(

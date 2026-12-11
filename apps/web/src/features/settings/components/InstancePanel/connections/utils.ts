@@ -363,6 +363,11 @@ export function explainConnectionFailure(
     case ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED: {
       return { notice: PASSPHRASE_LOCKED, field: undefined };
     }
+    case ApiErrorCodes.INVALID_REQUEST: {
+      const unread =
+        write === ConnectionWrites.SAVE ? copy.saveUnread : unconfirmed;
+      return { notice: unread, field: undefined };
+    }
     default: {
       return { notice: unconfirmed, field: undefined };
     }

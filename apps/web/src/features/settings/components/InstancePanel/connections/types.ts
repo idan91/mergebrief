@@ -77,10 +77,14 @@ export interface SecretCopy {
   readonly summaryRemove: TranslationKey;
   readonly outcomeSaved: TranslationKey;
   readonly outcomeRemoved: TranslationKey;
+  /** A removal that found the key already gone, which another Operator removed first. */
+  readonly outcomeAlreadyRemoved: TranslationKey;
   readonly outcomeConnected: TranslationKey;
   readonly outcomeRefused: TranslationKey;
   readonly secretInvalid: ListNotice;
   readonly saveUnconfirmed: ListNotice;
+  /** A save the server could not read, so nothing was saved: a body this page does not send. */
+  readonly saveUnread: ListNotice;
   readonly removeUnconfirmed: ListNotice;
 }
 

@@ -628,6 +628,7 @@ export type Catalog = typeof en & {
       outcome: (typeof en)["instance"]["connections"]["outcome"] & {
         saved: "Key saved. Checking it with {{name}}.";
         removed: "The {{name}} key is removed.";
+        alreadyRemoved: "The {{name}} key was already removed.";
         connected: "The {{name}} key is connected.";
         refused: "{{name}} refused the key.";
       };
@@ -658,6 +659,7 @@ export type Catalog = typeof en & {
         outcome: (typeof en)["instance"]["connections"]["token"]["outcome"] & {
           saved: "Token saved. Checking it with {{name}}.";
           removed: "The {{name}} token is removed.";
+          alreadyRemoved: "The {{name}} token was already removed.";
           connected: "The {{name}} token is connected.";
           refused: "{{name}} refused the token.";
         };

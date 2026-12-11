@@ -8,6 +8,7 @@ import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
 import {
   CONNECTIONS_PATH,
+  countReads,
   mountInstance,
   refuse,
   stubSettingsServer,
@@ -322,6 +323,20 @@ describe("the Connections list", () => {
     );
   });
 
+  it("says a save the server could not read was not saved", async () => {
+    server.connectionSave = () => refuse("invalid-request", 400);
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    typeKey(await openForm("Connect Anthropic"), KEY);
+    clickSave();
+
+    const problem = await screen.findByText(
+      "The server could not read this save, so the key was not saved. Reload the page and try again.",
+    );
+    expect(problem.getAttribute("role")).toBe("alert");
+    expect(screen.getByRole("form")).toBeTruthy();
+  });
+
   it("cannot say whether a save it never heard back from landed", async () => {
     server.connectionSave = () => Promise.reject(new TypeError("offline"));
     mountInstance(InstanceSectionIds.CONNECTIONS);
@@ -403,17 +418,22 @@ describe("the Connections list", () => {
     expect(listWrites("DELETE")).toEqual([]);
   });
 
-  it("counts a removal that found nothing to remove as done", async () => {
+  it("says a removal that found nothing was already removed", async () => {
     server.connections = [makeConnection()];
     server.connectionRemove = () => refuse("not-found", 404);
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
     await openForm("Replace the Anthropic key");
+    const readsBefore = countReads(server, CONNECTIONS_PATH);
     fireEvent.click(screen.getByRole("button", { name: "Remove connection" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
 
-    await screen.findByText("The Anthropic key is removed.");
+    await screen.findByText("The Anthropic key was already removed.");
+    await waitFor(() => {
+      expect(countReads(server, CONNECTIONS_PATH)).toBeGreaterThan(readsBefore);
+    });
     expect(screen.queryByRole("form")).toBeNull();
+    expect(listWrites("DELETE")).toHaveLength(1);
   });
 
   it("says once that a waiting key's check passed", async () => {

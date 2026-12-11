@@ -411,6 +411,17 @@ describe("explainConnectionFailure", () => {
     });
   });
 
+  it.each([KEY_COPY, TOKEN_COPY])(
+    "says a save the server could not read was not saved",
+    (copy) => {
+      const error = refuse(ApiErrorCodes.INVALID_REQUEST, 400);
+      expect(
+        explainConnectionFailure(error, ConnectionWrites.SAVE, copy),
+      ).toEqual({ notice: copy.saveUnread, field: undefined });
+      expect(copy.saveUnread.key).not.toBe(copy.saveUnconfirmed.key);
+    },
+  );
+
   it("cannot say whether a save it never heard back from landed", () => {
     const unheard = new TypeError("fetch");
     expect(

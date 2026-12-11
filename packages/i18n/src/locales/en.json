@@ -2378,6 +2378,7 @@
       "outcome": {
         "saved": "Key saved. Checking it with {{name}}.",
         "removed": "The {{name}} key is removed.",
+        "alreadyRemoved": "The {{name}} key was already removed.",
         "connected": "The {{name}} key is connected.",
         "refused": "{{name}} refused the key."
       },
@@ -2388,6 +2389,7 @@
         "signedOut": "Your session ended, so nothing was saved. Reload the page and sign in, then make the change again.",
         "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Saving is locked for {{minutes}} minutes.",
         "saveUnconfirmed": "The key may or may not have been saved. The row above shows what the instance holds.",
+        "saveUnread": "The server could not read this save, so the key was not saved. Reload the page and try again.",
         "removeUnconfirmed": "The key may or may not have been removed. The row above shows what the instance holds."
       },
       "token": {
@@ -2422,12 +2424,14 @@
         "outcome": {
           "saved": "Token saved. Checking it with {{name}}.",
           "removed": "The {{name}} token is removed.",
+          "alreadyRemoved": "The {{name}} token was already removed.",
           "connected": "The {{name}} token is connected.",
           "refused": "{{name}} refused the token."
         },
         "problem": {
           "secretInvalid": "A token is {{min}} to {{max}} characters, with no spaces or line breaks.",
           "saveUnconfirmed": "The token may or may not have been saved. The row above shows what the instance holds.",
+          "saveUnread": "The server could not read this save, so the token was not saved. Reload the page and try again.",
           "removeUnconfirmed": "The token may or may not have been removed. The row above shows what the instance holds."
         }
       },
