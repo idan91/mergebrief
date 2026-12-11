@@ -298,6 +298,30 @@ describe("the Connections list", () => {
     expect(screen.getByRole("form")).toBeTruthy();
   });
 
+  it("keeps another row's open form when an earlier save lands", async () => {
+    let answer: ((response: Response) => void) | undefined;
+    server.connectionSave = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    typeKey(await openForm("Connect Anthropic"), KEY);
+    clickSave();
+    await waitFor(() => {
+      expect(listWrites("PUT")).toHaveLength(1);
+    });
+
+    typeKey(await openForm("Connect OpenAI"), "sk-openai-typed");
+    answer?.(
+      Response.json(makeConnection({ state: "pending" }), { status: 202 }),
+    );
+
+    await screen.findByText("Key saved. Checking it with Anthropic.");
+    expect(screen.getByLabelText<HTMLInputElement>("Key").value).toBe(
+      "sk-openai-typed",
+    );
+  });
+
   it("cannot say whether a save it never heard back from landed", async () => {
     server.connectionSave = () => Promise.reject(new TypeError("offline"));
     mountInstance(InstanceSectionIds.CONNECTIONS);

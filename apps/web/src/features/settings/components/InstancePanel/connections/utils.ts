@@ -90,16 +90,19 @@ function readDeletionMs(row: ConnectionEntry): number | undefined {
   return Date.parse(row.retiredAt) + ConnectionLimits.RETIRED_RETENTION_MS;
 }
 
-/** A replaced or removed key still sealed: its deletion lies ahead. */
-function findRetained(
+/** When the latest replaced or removed key still sealed is deleted; absent when none is retained. */
+function findLatestDeletionMs(
   rows: readonly ConnectionEntry[],
   nowMs: number,
-): ConnectionEntry | undefined {
-  return rows.find((row) => {
+): number | undefined {
+  const deletions = rows.flatMap((row) => {
     const deletionMs = readDeletionMs(row);
     const retained = deletionMs !== undefined && deletionMs > nowMs;
-    return row.state === ConnectionStates.RETIRED && retained;
+    return row.state === ConnectionStates.RETIRED && retained
+      ? [deletionMs]
+      : [];
   });
+  return deletions.length === 0 ? undefined : Math.max(...deletions);
 }
 
 function startOfDayMs(ms: number): number {
@@ -217,9 +220,7 @@ function decideStatus(
   const pending = findState(rows, ConnectionStates.PENDING);
   const live = rows.find(isLive);
   const rejected = findState(rows, ConnectionStates.REJECTED);
-  const retained = findRetained(rows, context.nowMs);
-  const retainedDeletionMs =
-    retained === undefined ? undefined : readDeletionMs(retained);
+  const retainedDeletionMs = findLatestDeletionMs(rows, context.nowMs);
 
   if (pending !== undefined) {
     const detail =
