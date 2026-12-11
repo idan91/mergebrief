@@ -147,7 +147,11 @@ describe("listLeftovers", () => {
           livesIn: "database",
           leftover: "contextSources.jira",
         },
-        { key: "daily-cap", livesIn: "database", leftover: "spend.cap" },
+        {
+          key: "daily-cap",
+          livesIn: "database",
+          leftover: "spend.maxGenerationsPerDay",
+        },
         {
           key: "jira-email",
           livesIn: "database",
@@ -159,7 +163,7 @@ describe("listLeftovers", () => {
 
     expect(listLeftovers(readout)).toEqual([
       "contextSources.jira",
-      "spend.cap",
+      "spend.maxGenerationsPerDay",
     ]);
   });
 

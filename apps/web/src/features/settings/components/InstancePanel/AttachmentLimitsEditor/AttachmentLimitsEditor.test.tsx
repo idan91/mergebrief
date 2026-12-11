@@ -63,19 +63,21 @@ describe("the attachment limits form", () => {
     expect(getSave(form).getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("names a line two limits share once", async () => {
+  it("names each limit line the config file still sets", async () => {
     server.leftovers = {
       "attachment-files": "attachments.quotaFiles",
-      "attachment-megabytes": "attachments.quotaFiles",
+      "attachment-megabytes": "attachments.quotaMb",
     };
     mountInstance(InstanceSectionIds.DATA);
 
     const group = await screen.findByRole("region", { name: "Attachments" });
-    const lines = within(group).getAllByText("attachments.quotaFiles");
-    expect(lines).toHaveLength(1);
-    expect(lines[0]?.parentElement?.textContent).toBe(
-      "Remove attachments.quotaFiles from the config file. That line is no longer read.",
-    );
+    for (const line of ["attachments.quotaFiles", "attachments.quotaMb"]) {
+      const named = within(group).getAllByText(line);
+      expect(named).toHaveLength(1);
+      expect(named[0]?.parentElement?.textContent).toBe(
+        `Remove ${line} from the config file. That line is no longer read.`,
+      );
+    }
   });
 
   it("saves all four limits together, with no passphrase", async () => {
