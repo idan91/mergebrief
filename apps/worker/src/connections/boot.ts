@@ -41,6 +41,7 @@ import {
   ConnectionTypes,
   ProviderConnectionTypes,
   TrackerConnectionTypes,
+  type ConnectionState,
   type ConnectionType,
 } from "types/connections";
 import type { Provider } from "types/generator-config";
@@ -372,13 +373,20 @@ async function sealEnvKey(
 interface ConnectionHold {
   readonly readTypes: ReadonlySet<string>;
   readonly liveTypes: ReadonlySet<string>;
+  /** Types with no live row and a removed one an Operator can see. */
+  readonly removedTypes: ReadonlySet<string>;
 }
 
-function describeUnsealedVariable(
+/** A read variable still set while no Connection of its type is live: removed, or never sealed. */
+function describeUnheldVariable(
   type: ConnectionType,
   variable: string,
+  hold: ConnectionHold,
 ): string {
-  return `${variable} is still set and no longer read: the worker reads it once and no ${type} Connection holds a secret from it, so nothing was sealed; connect ${type} on the Connections page and remove ${variable} from the environment`;
+  const why = hold.removedTypes.has(type)
+    ? `the ${type} Connection was removed and the worker never reads the variable again`
+    : `the worker reads it once and no ${type} Connection holds a secret from it, so nothing was sealed`;
+  return `${variable} is still set and no longer read: ${why}; connect ${type} on the Connections page and remove ${variable} from the environment`;
 }
 
 /** Each provider key variable still set after its one reading: named by the variable, every boot. */
@@ -401,7 +409,7 @@ function warnAboutLeftoverVariables(
     }
     const message = hold.liveTypes.has(type)
       ? `${variable} is still set and no longer read: the ${type} Connection holds the provider's key, so a change to the variable changes nothing; remove it from the environment`
-      : describeUnsealedVariable(type, variable);
+      : describeUnheldVariable(type, variable, hold);
     options.log.warn(message, { connectionType: type, variable });
   }
 }
@@ -427,7 +435,7 @@ function warnAboutLeftoverTrackerVariables(
       }
       const message = hold.liveTypes.has(key.type)
         ? `${variable} is still set and no longer read: the ${key.type} credential is read only from its Connection, so a change to the variable changes nothing; remove it from the environment`
-        : describeUnsealedVariable(key.type, variable);
+        : describeUnheldVariable(key.type, variable, hold);
       options.log.warn(message, { connectionType: key.type, variable });
     }
   }
@@ -458,9 +466,24 @@ function warnAboutLeftoverLines(
   }
 }
 
-function listLiveTypes(sealed: readonly SealedConnection[]): Set<string> {
-  const live = sealed.filter((row) => LIVE_STATES.includes(row.state));
-  return new Set(live.map((row) => row.type));
+function listTypesIn(
+  sealed: readonly SealedConnection[],
+  states: readonly ConnectionState[],
+): Set<string> {
+  const rows = sealed.filter((row) => states.includes(row.state));
+  return new Set(rows.map((row) => row.type));
+}
+
+function readConnectionHold(
+  readTypes: ReadonlySet<string>,
+  sealed: readonly SealedConnection[],
+): ConnectionHold {
+  const liveTypes = listTypesIn(sealed, LIVE_STATES);
+  const retiredTypes = listTypesIn(sealed, [ConnectionStates.RETIRED]);
+  const removedTypes = new Set(
+    [...retiredTypes].filter((type) => !liveTypes.has(type)),
+  );
+  return { readTypes, liveTypes, removedTypes };
 }
 
 /**
@@ -515,10 +538,10 @@ export async function prepareConnections(
   await requestBootChecks(options, sealedNow);
   await requestFallbackTokenOwner(options);
 
-  const hold: ConnectionHold = {
-    readTypes: listReadTypes(await options.settings.read()),
-    liveTypes: listLiveTypes(sealedNow),
-  };
+  const hold = readConnectionHold(
+    listReadTypes(await options.settings.read()),
+    sealedNow,
+  );
   warnAboutLeftoverVariables(options, provider, hold);
   warnAboutLeftoverTrackerVariables(options, trackerKeys, hold);
   warnAboutLeftoverLines(options, generator, hold);

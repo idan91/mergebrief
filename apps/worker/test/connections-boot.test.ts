@@ -579,6 +579,19 @@ describe("a provider key variable left in the environment", () => {
     expect(message).not.toContain("Connection holds the provider's key");
   });
 
+  it("says the Connection was removed, not that nothing was sealed", async () => {
+    await boot();
+    await createConnectionStore(shared.handle).remove(
+      ConnectionTypes.ANTHROPIC,
+    );
+
+    const { log } = await boot();
+
+    const message = String(readLeftoverLines(log)[0]?.["msg"]);
+    expect(message).toContain("the anthropic Connection was removed");
+    expect(message).not.toContain("nothing was sealed");
+  });
+
   it("is not named for a provider whose key was never read", async () => {
     const env = {
       ...SETTINGS_KEYS,
