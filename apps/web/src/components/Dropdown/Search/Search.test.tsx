@@ -920,6 +920,56 @@ describe("Dropdown.Search: pages and groups", () => {
     expect(screen.queryByText(message)).toBeNull();
   });
 
+  it("shows the next page loading while its retry is out", async () => {
+    const { fetchPage, held } = stubHeldSource();
+    renderSearch({ fetchPage });
+    await openSearch();
+    await act(async () => {
+      held[0]?.answer(cutPage(makeFruits(25), { text: "", cursor: undefined }));
+    });
+    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
+    await showListEnd();
+    await waitFor(() => expect(held).toHaveLength(2));
+    await act(async () => {
+      held[1]?.fail();
+    });
+    const message = "Couldn't load more results.";
+    await screen.findByText(message, { selector: "p" });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+
+    expect(held).toHaveLength(3);
+    await waitFor(() => {
+      expect(screen.getByText("Loading more results")).toBeTruthy();
+    });
+    expect(screen.queryByText(message, { selector: "p" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("shows the first page loading while its retry is out", async () => {
+    const { fetchPage, held } = stubHeldSource();
+    renderSearch({ fetchPage });
+    await openSearch();
+    await act(async () => {
+      held[0]?.fail();
+    });
+    const message = "Couldn't load the results.";
+    await screen.findByText(message, { selector: "p" });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+
+    expect(held).toHaveLength(2);
+    await waitFor(() => {
+      expect(screen.getByText("Loading results")).toBeTruthy();
+    });
+    expect(screen.queryByText(message, { selector: "p" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("counts a complete list's rows for assistive technology", async () => {
     renderSearch({ fetchPage: stubSource(makeFruits(3)) });
     await openSearch();
