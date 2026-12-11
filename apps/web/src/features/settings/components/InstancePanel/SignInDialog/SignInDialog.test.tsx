@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  shouldPromptOnLeave,
+  useUnsavedComposerText,
+} from "@web/hooks/useUnsavedComposerGuard";
 
 import {
   SaveFlowKinds,
@@ -59,6 +64,11 @@ function readFieldProblem(): string | null | undefined {
     ? undefined
     : document.getElementById(problemId)?.textContent;
 }
+
+afterEach(() => {
+  // A page shown again from the back-forward cache asks before leaving again.
+  window.dispatchEvent(new Event("pageshow"));
+});
 
 describe("SignInDialog", () => {
   it("stays closed while no save waits on a sign-in", () => {
@@ -167,6 +177,31 @@ describe("SignInDialog", () => {
     expect(
       screen.getByRole("button", { name: "Continue with GitHub" }),
     ).toBeTruthy();
+  });
+
+  it("lets the same-tab sign-in leave the page without the leave prompt", () => {
+    renderHook(() => {
+      useUnsavedComposerText("held-change", true);
+    });
+    renderDialog({ ...HELD, kind: SaveFlowKinds.BLOCKED });
+    expect(shouldPromptOnLeave()).toBe(true);
+
+    fireEvent.click(screen.getByRole("link", { name: "Sign in in this tab" }));
+
+    expect(shouldPromptOnLeave()).toBe(false);
+  });
+
+  it("keeps the leave prompt for a same-tab link opened elsewhere", () => {
+    renderHook(() => {
+      useUnsavedComposerText("held-change", true);
+    });
+    renderDialog({ ...HELD, kind: SaveFlowKinds.BLOCKED });
+
+    fireEvent.click(screen.getByRole("link", { name: "Sign in in this tab" }), {
+      metaKey: true,
+    });
+
+    expect(shouldPromptOnLeave()).toBe(true);
   });
 
   it("has no passphrase field for a change that does not need it", () => {
