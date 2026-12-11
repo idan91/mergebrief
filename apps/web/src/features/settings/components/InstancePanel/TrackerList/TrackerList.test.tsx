@@ -252,6 +252,22 @@ describe("the trackers on Connections", () => {
     expect(screen.queryByRole("form", { name: "New Notion tracker" })).toBe(
       null,
     );
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Add tracker" }),
+    );
+  });
+
+  it("returns to a row's Edit when its form is cancelled", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const row = await findRow("Jira");
+    const edit = within(row).getByRole("button", { name: "Edit Jira" });
+    fireEvent.click(edit);
+    typeInto("Project keys", "WEB, PAY");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("textbox", { name: "Project keys" })).toBe(null);
+    expect(document.activeElement).toBe(edit);
   });
 
   it("adds a Notion tracker with the read's revision and lists it", async () => {

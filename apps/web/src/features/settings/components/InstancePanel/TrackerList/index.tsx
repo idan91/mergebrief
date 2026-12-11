@@ -88,8 +88,8 @@ export function TrackerList({ siblingRepos, saver, shown }: TrackerListProps) {
                   formId={formId}
                   removing={removing}
                   view={row}
-                  onEdit={() => {
-                    list.toggleEdit(entry.id);
+                  onEdit={(opener) => {
+                    list.toggleEdit(entry.id, opener);
                   }}
                   onRemove={(opener) => {
                     list.remove(entry, opener);
@@ -107,7 +107,7 @@ export function TrackerList({ siblingRepos, saver, shown }: TrackerListProps) {
                         problem={list.problem}
                         saved={entry.tracker}
                         sending={list.sending}
-                        onClose={list.close}
+                        onClose={list.cancel}
                         onSave={list.save}
                       />
                     ) : undefined}
@@ -174,7 +174,7 @@ export function TrackerList({ siblingRepos, saver, shown }: TrackerListProps) {
             saved={list.adding.kind}
             sending={list.sending}
             titleMark={list.adding.mark}
-            onClose={list.close}
+            onClose={list.cancel}
             onSave={list.save}
           />
         </div>

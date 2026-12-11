@@ -98,6 +98,7 @@ export function useTrackerListFacade({
   const [listProblem, setListProblem] = useState<ListNotice>();
   const [savedLine, setSavedLine] = useState("");
   const addRef = useRef<HTMLButtonElement>(null);
+  const openerRef = useRef<HTMLElement>(null);
 
   const view = read.data;
   const entries = view?.entries ?? [];
@@ -141,7 +142,14 @@ export function useTrackerListFacade({
     setProblem(undefined);
   }
 
-  function toggleEdit(entryId: string): void {
+  /** Closes the open form unsaved, and hands focus back to the control that opened it: the form's own Cancel leaves the page with it. */
+  function cancel(): void {
+    close();
+    openerRef.current?.focus();
+  }
+
+  function toggleEdit(entryId: string, opener: HTMLElement): void {
+    openerRef.current = opener;
     setProblem(undefined);
     setListProblem(undefined);
     setOpen(
@@ -153,6 +161,7 @@ export function useTrackerListFacade({
 
   /** Opens a new tracker's form for the kind the menu chose, over whichever form was open. */
   function startAdd(kind: TicketTracker): void {
+    openerRef.current = addRef.current;
     setProblem(undefined);
     setListProblem(undefined);
     setOpen({ mode: TrackerFormModes.ADD, kind });
@@ -330,7 +339,7 @@ export function useTrackerListFacade({
     addRef,
     toggleEdit,
     startAdd,
-    close,
+    cancel,
     save,
     remove,
   };
