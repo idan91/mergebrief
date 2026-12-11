@@ -38,10 +38,7 @@ import {
 /** The page mirrors every rule, so a refused value is a defect's fallback. */
 const KNOB_REFUSED: ListNotice = { key: "instance.knobs.refused" };
 
-const SHAPE_COPY: ValueSaveCopy = {
-  invalid: KNOB_REFUSED,
-  refusals: { [ApiErrorCodes.INVALID_REQUEST]: KNOB_REFUSED },
-};
+const SHAPE_COPY: ValueSaveCopy = { invalid: KNOB_REFUSED };
 
 const TIMER_COPY: ValueSaveCopy = {
   invalid: KNOB_REFUSED,

@@ -192,6 +192,17 @@ describe("explainValueSaveFailure", () => {
     ).toEqual({ key: "pulls.briefError.draft-debounce-invalid" });
   });
 
+  it("says each setting's own rule for a body the server could not read", () => {
+    const shape = refuse(ApiErrorCodes.INVALID_REQUEST, 400);
+
+    expect(explainValueSaveFailure(shape, DAILY_CAP_COPY)).toEqual({
+      key: "pulls.briefError.daily-cap-invalid",
+    });
+    expect(explainValueSaveFailure(shape, DRAFT_WAIT_COPY)).toEqual({
+      key: "pulls.briefError.draft-debounce-invalid",
+    });
+  });
+
   it("says raising the cap is locked, and has no lock copy for the wait", () => {
     const locked = refuse(ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED, 429);
 

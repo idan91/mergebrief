@@ -298,6 +298,22 @@ describe("the trackers on Connections", () => {
     expect(sent?.passphrase).toBeUndefined();
   });
 
+  it("says a tracker another save already added is on the list", async () => {
+    trackers.save = () => refuse("setting-entry-exists", 409);
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findTrackers();
+    fireEvent.click(screen.getByRole("button", { name: "Add tracker" }));
+    typeInto("Key prefix", "ACME");
+    typeInto("Database ID", NOTION_ID);
+
+    clickSave();
+
+    const line = await screen.findByText(
+      "That tracker is already on the list. Nothing was saved. The list now shows what is stored.",
+    );
+    expect(line.getAttribute("role")).toBe("alert");
+  });
+
   it("says why the server refused a tracker with no Connection", async () => {
     trackers.save = () => refuse("tracker-not-connected", 409);
     mountInstance(InstanceSectionIds.CONNECTIONS);

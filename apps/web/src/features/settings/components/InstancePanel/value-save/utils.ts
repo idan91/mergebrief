@@ -125,6 +125,7 @@ export function explainValueSaveFailure(
     case ApiErrorCodes.HUMAN_ONLY: {
       return VALUE_NOT_OPERATOR;
     }
+    case ApiErrorCodes.INVALID_REQUEST:
     case ApiErrorCodes.DAILY_CAP_INVALID:
     case ApiErrorCodes.DRAFT_DEBOUNCE_INVALID: {
       return copy.invalid;

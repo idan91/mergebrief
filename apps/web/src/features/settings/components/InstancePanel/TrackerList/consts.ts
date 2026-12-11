@@ -91,6 +91,9 @@ export const TRACKER_SAVE_COPY: ValueSaveCopy = {
     [ApiErrorCodes.TRACKER_CONFLICT]: {
       key: "pulls.briefError.tracker-conflict",
     },
+    [ApiErrorCodes.SETTING_ENTRY_EXISTS]: {
+      key: "instance.trackers.problem.exists",
+    },
     [ApiErrorCodes.NOT_FOUND]: { key: "instance.trackers.problem.gone" },
     [ApiErrorCodes.SETTING_CHANGED_SINCE_READ]: {
       key: "instance.trackers.problem.changed",
