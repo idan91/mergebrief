@@ -54,7 +54,6 @@
 
   .hint,
   .problem,
-  .sentence,
   .unreadable {
     margin: 0;
     font-size: var(--font-size-2);
@@ -69,10 +68,6 @@
 
   .problem {
     color: var(--color-negative);
-  }
-
-  .sentence {
-    color: var(--color-text-2);
   }
 
   .unreadable {

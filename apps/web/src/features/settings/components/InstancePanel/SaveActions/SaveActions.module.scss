@@ -15,6 +15,24 @@
     }
   }
 
+  // A card's note takes the room the buttons leave, and the line over them
+  // once it cannot. Empty and waiting to be read out, it takes none.
+  .note {
+    flex: 1 1 functions.to-rem(288px);
+    min-inline-size: 0;
+    margin: 0;
+    margin-inline-end: var(--space-5);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+
+    &:empty {
+      flex: none;
+      margin-inline-end: 0;
+    }
+  }
+
   .action {
     & + & {
       margin-inline-start: var(--space-3);

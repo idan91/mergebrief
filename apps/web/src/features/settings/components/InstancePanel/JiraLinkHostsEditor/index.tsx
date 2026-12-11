@@ -69,6 +69,7 @@ export function JiraLinkHostsEditor({
       <SaveOutcome
         busy={saver.busy}
         dirty={form.dirty}
+        footer
         problem={form.problem}
         savable={form.savable}
         saved={form.saved}

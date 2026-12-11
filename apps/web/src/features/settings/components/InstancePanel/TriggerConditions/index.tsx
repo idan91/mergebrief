@@ -212,7 +212,7 @@ export function TriggerConditions({
       <SaveOutcome
         busy={form.busy}
         dirty={form.dirty}
-        holdsSave
+        footer
         problem={form.problem}
         problemId={refusalId}
         savable={form.savable}

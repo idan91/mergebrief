@@ -83,7 +83,11 @@ describe("the Jira link hosts", () => {
 
     const editor = await findEditor();
     expect(within(editor).queryAllByRole("textbox")).toEqual([]);
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(
+      screen
+        .getByRole("button", { name: "Save" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 
   it("saves each host once with the read's revision and no passphrase", async () => {

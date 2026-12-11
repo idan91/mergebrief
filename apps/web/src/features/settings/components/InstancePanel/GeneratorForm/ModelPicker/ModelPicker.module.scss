@@ -47,19 +47,30 @@
     }
   }
 
+  // The line, then what the Operator can do about it under it: the column is
+  // too narrow for both on one line, so neither is left to wrap by chance.
   .notes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-3);
+    display: grid;
+    justify-items: start;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .useDefault {
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
+    min-block-size: functions.to-rem(24px);
+    white-space: nowrap;
+
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
   }
 
   .note {
     margin: 0;
     color: var(--color-text-3);
-    font-size: var(--font-size-1);
-    line-height: var(--line-height-body);
 
     &:empty {
       display: none;

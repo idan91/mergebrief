@@ -201,11 +201,15 @@ describe("the link fetching form", () => {
     ]);
   });
 
-  it("offers nothing to save until something is edited", async () => {
+  it("keeps Save off until something is edited", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findMode("Public");
 
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(
+      screen
+        .getByRole("button", { name: "Save" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 
   it("saves a move to off with no hosts and no passphrase", async () => {
@@ -334,7 +338,11 @@ describe("the link fetching form", () => {
 
     await chooseMode("Allowlist");
 
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(
+      screen
+        .getByRole("button", { name: "Save" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
     expect(getHost(1).value).toBe("a.example.com");
   });
 

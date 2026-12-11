@@ -26,9 +26,9 @@ export interface TrackerFormProps extends TrackerFormOptions {
 }
 
 /**
- * One tracker's form: the kind for a new one, the kind's fields, and Save,
- * which stays in view and off until the fields differ and keep the config
- * file's rules. Enter in a field saves.
+ * One tracker's form: the kind for a new one, the kind's fields, Cancel,
+ * which closes it, and Save, which stays in view and off until the fields
+ * differ and keep the config file's rules. Enter in a field saves.
  */
 export function TrackerForm({
   label,
@@ -78,6 +78,7 @@ export function TrackerForm({
       <SaveOutcome
         busy={busy}
         dirty={form.dirty}
+        holdsCancel
         holdsSave
         problem={problem}
         savable={form.savable}

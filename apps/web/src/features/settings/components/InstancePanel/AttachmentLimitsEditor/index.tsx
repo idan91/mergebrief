@@ -91,14 +91,12 @@ export function AttachmentLimitsEditor({
             );
           })}
         </div>
-        <p className={styles["note"]} id={noteId}>
-          {t("instance.attachments.note")}
-        </p>
         <LeftoverLines lines={leftovers} />
         <SaveOutcome
           busy={saver.busy}
           dirty={form.dirty}
-          holdsSave
+          footer
+          note={{ id: noteId, text: t("instance.attachments.note") }}
           problem={form.problem}
           savable={!form.invalid}
           saved={form.saved}

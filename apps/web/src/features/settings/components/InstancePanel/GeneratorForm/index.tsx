@@ -210,14 +210,12 @@ export function GeneratorForm({
           {form.draftProblem}
         </p>
       ) : null}
-      <p className={styles["sentence"]} id={sentenceId}>
-        {t("instance.generator.together")}
-      </p>
       <LeftoverLines lines={leftovers} />
       <SaveOutcome
         busy={saver.busy}
         dirty={form.dirty}
-        holdsSave
+        footer
+        note={{ id: sentenceId, text: t("instance.generator.together") }}
         problem={form.problem}
         problemId={refusalId}
         savable={!form.invalid}

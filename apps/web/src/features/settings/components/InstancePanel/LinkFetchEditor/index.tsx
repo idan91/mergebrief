@@ -135,24 +135,26 @@ export function LinkFetchEditor({
             onEdit={form.editBudget}
           />
         </div>
-        <div className={styles["footer"]}>
-          <SaveOutcome
-            busy={saver.busy}
-            dirty={form.dirty}
-            problem={form.problem}
-            savable={form.savable}
-            saved={form.saved}
-            saveRef={saveRef}
-            sending={form.sending}
-            stale={form.stale}
-            onCancel={form.cancel}
-            onKeep={form.keepTheirs}
-            onReview={form.reviewOwn}
-          />
-          <p className={styles["note"]} role="status">
-            {form.savedPublic ? t("instance.linkFetch.publicNote") : null}
-          </p>
-        </div>
+        <SaveOutcome
+          busy={saver.busy}
+          dirty={form.dirty}
+          footer
+          note={{
+            live: true,
+            text: form.savedPublic
+              ? t("instance.linkFetch.publicNote")
+              : undefined,
+          }}
+          problem={form.problem}
+          savable={form.savable}
+          saved={form.saved}
+          saveRef={saveRef}
+          sending={form.sending}
+          stale={form.stale}
+          onCancel={form.cancel}
+          onKeep={form.keepTheirs}
+          onReview={form.reviewOwn}
+        />
       </form>
     </section>
   );
