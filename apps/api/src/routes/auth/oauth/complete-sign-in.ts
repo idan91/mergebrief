@@ -33,6 +33,12 @@ export interface VerifiedCallback {
   readonly state: string;
 }
 
+/** A stored session's cookie value and the grants its older session left with no referent. */
+export interface CompletedSignIn {
+  readonly sessionToken: string;
+  readonly endedGrants: readonly OrphanedGrant[];
+}
+
 interface SignedInSession {
   readonly sessionToken: string;
   readonly reviewerId: ReviewerId;
@@ -77,14 +83,18 @@ async function checkFreshTokenAccess(
   }
 }
 
-/** Answers the session token the cookie carries; `olderSessionToken` is the cookie the browser already held. */
+/**
+ * Answers the session token the cookie carries; `olderSessionToken` is the
+ * cookie the browser already held. Revokes nothing at GitHub: the caller
+ * answers first, then hands `endedGrants` to `revokeEndedGrants`.
+ */
 export async function completeSignIn(
   deps: AuthRouteDeps,
   oauthApp: GitHubOAuthApp,
   callback: VerifiedCallback,
   olderSessionToken: string | undefined,
   log: Logger,
-): Promise<Result<string, SignInFailure>> {
+): Promise<Result<CompletedSignIn, SignInFailure>> {
   const tokens = await exchangeWebFlowCode(oauthApp, callback);
   if (!tokens.ok) {
     if (tokens.error.code === OAuthErrorCodes.CLIENT_MISCONFIGURED) {
@@ -144,8 +154,26 @@ export async function completeSignIn(
     return { ok: false, error: SignInFailures.SIGN_IN_FAILED };
   }
 
-  await revokeOrphanedGrantsAtGitHub(deps, stored.value, log);
-  return { ok: true, value: sessionToken };
+  return { ok: true, value: { sessionToken, endedGrants: stored.value } };
+}
+
+/**
+ * Revokes at GitHub the grants the browser's older session left, without the
+ * callback waiting on it: the old cookie is already dead, so every request
+ * the browser sends before the new cookie lands answers 401 `signed-out`.
+ */
+export function revokeEndedGrants(
+  deps: AuthRouteDeps,
+  endedGrants: readonly OrphanedGrant[],
+  log: Logger,
+): void {
+  revokeOrphanedGrantsAtGitHub(deps, endedGrants, log).catch(
+    (error: unknown) => {
+      log.error("sign-in: revoking the older session's grant failed", {
+        err: error,
+      });
+    },
+  );
 }
 
 /**

@@ -348,6 +348,9 @@ describe("reviewer auth routes", () => {
     const sessions = await harness.raw("select grant_id from auth_session");
     expect(sessions).toHaveLength(1);
     expect(String(sessions[0]?.["grant_id"])).not.toBe(String(older.grantId));
+    await vi.waitFor(() => {
+      expect(readTokenDeleteCalls(fetchFn)).toHaveLength(1);
+    });
     expect(readTokenDeleteCalls(fetchFn)).toEqual([
       {
         url: "https://api.github.com/applications/Iv1.test-client-id/token",
@@ -355,6 +358,41 @@ describe("reviewer auth routes", () => {
         body: { access_token: ACCESS_TOKEN },
       },
     ]);
+  });
+
+  it("answers with the new cookie while the older token's revoke is open", async () => {
+    stubGitHub({ token: makeTokenSuccess(ROTATED_ACCESS, ROTATED_REFRESH) });
+    const answerGitHub = globalThis.fetch;
+    const revoke = Promise.withResolvers<Response>();
+    const fetchFn = vi.fn(
+      (input: string | URL | Request, init?: RequestInit) => {
+        const isRevoke = getRequestUrl(input).includes("/applications/");
+        return isRevoke ? revoke.promise : answerGitHub(input, init);
+      },
+    );
+    vi.stubGlobal("fetch", fetchFn);
+    const older = await seedSignIn(harness.handle, kp);
+    const state = "state-held-revoke";
+
+    const answered = app.request(
+      `/api/auth/github/callback?code=c&state=${state}`,
+      {
+        headers: {
+          Cookie: `__Host-mergebrief_oauth_state=${state}; __Host-mergebrief_session=${older.cookie}`,
+        },
+      },
+    );
+    const res = await Promise.race([answered, waitUntilTimeout()]);
+
+    expect(res).toBeInstanceOf(Response);
+
+    expect(res?.headers.get("set-cookie")).toContain(
+      "__Host-mergebrief_session=",
+    );
+    await vi.waitFor(() => {
+      expect(readTokenDeleteCalls(fetchFn)).toHaveLength(1);
+    });
+    revoke.resolve(new Response(null, { status: 204 }));
   });
 
   it("a new sign-in keeps the browser's older session of someone else", async () => {
@@ -1376,6 +1414,15 @@ describe("reviewer auth routes", () => {
 
 const PAST = new Date("2000-01-01T00:00:00Z");
 const SHORT_TIMEOUT_MS = 20;
+/** How long a callback may take while a revoke it does not wait on stays open. */
+const HELD_REVOKE_WAIT_MS = 1_000;
+
+/** Settles with no response once the held-revoke wait is over. */
+function waitUntilTimeout(): Promise<undefined> {
+  return new Promise((resolve) => {
+    setTimeout(() => resolve(undefined), HELD_REVOKE_WAIT_MS);
+  });
+}
 
 function readRefreshErrorCode(
   result: Awaited<ReturnType<typeof refreshSessionToken>>,
