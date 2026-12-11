@@ -9,6 +9,7 @@ MergeBrief writes each brief with one model. Before the instance's first start, 
 | Use OpenAI or OpenRouter | its key on Connections, then **Provider** on the Generation sub-tab, or `provider:` and the key before the first start | [Switch the provider](#switch-the-provider) |
 | Go through a company gateway or your own server | `baseUrl:` | [Route through a gateway](#route-through-a-gateway-or-your-own-server) |
 | Change the reasoning effort | **Effort** on the Generation sub-tab, or `effort:` before the first start | [Set the reasoning effort](#set-the-reasoning-effort) |
+| Brief from scratch after a model change, or tune a large brief | **Full regeneration** and the advanced settings on the Generation sub-tab | [Tune how a brief runs](#tune-how-a-brief-runs) |
 | Run a vendor CLI under your subscription | `provider: claude-code`, `codex` or `cursor`, host only | [Subscription CLI providers](#subscription-cli-providers) |
 | See which model wrote a brief | nothing: read the brief's details | [Check which model wrote a brief](#check-which-model-wrote-a-brief) |
 
@@ -51,12 +52,12 @@ generator:
 ```
 
 ```sh
-docker compose restart worker
+docker compose up -d
 ```
 
 Claude Sonnet 5.5 costs less per token than the default ([Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing)), and a weaker model can write longer, less stable text ([Brief text runs long on a weaker model](#brief-text-runs-long-on-a-weaker-model)). The id is not the display name: "Claude Sonnet 5.5" is `claude-sonnet-5-5`. [Model names by provider](#model-names-by-provider) says where each provider lists its ids and what a wrong one does.
 
-Briefs already written keep their text, and the next push re-uses the groups it did not touch. To have the first push after a model change write a whole new brief, add `fullRegeneration: on-model-swap` to the block ([configuration.md](./configuration.md#generator)).
+Briefs already written keep their text, and the next push re-uses the groups it did not touch. To have the first push after a model change write a whole new brief, set **Full regeneration** to **On model swap** ([Tune how a brief runs](#tune-how-a-brief-runs)).
 
 ## Switch the provider
 
@@ -184,6 +185,21 @@ generator:
 
 What each provider does with it is in [the provider table](#the-six-providers). A model or provider without the knob records `effort: null`, shown on the brief's details.
 
+## Tune how a brief runs
+
+The Generator group on the Generation sub-tab also holds these, each saved on its own with no restart and no passphrase. The next run takes the new value; a run already going finishes on the one it started with.
+
+| On the page | Config file line it started from | What it does |
+| --- | --- | --- |
+| **Full regeneration** | `fullRegeneration` | **Never** anchors each revision to the previous brief, **On model swap** writes a whole new brief when the provider or model changed, **Always** writes every revision from scratch. |
+| **Detail calls at once** | `detailConcurrency` | The detail calls a brief in parts keeps in flight. Lower it for a provider rate limit ([The large pool](#the-large-pool)). |
+| **Full brief threshold** | `hugeSpanRatio` | The share of a pull request's changed lines at which a push is briefed whole instead of from the previous brief ([The 300-file span limit](#the-300-file-span-limit)). |
+| **Revision narrative** | `revisionNarrative` | Off skips the narrative of what changed since the previous brief. |
+| **Brief in parts** | `forceMultiCall` | On briefs every pull request in parts, as a large one is. A diagnostic switch that costs more calls per brief. |
+| **Time limit**, **Silence limit**, **Stop grace period** | `timeouts.*` | A CLI provider's limits. Shown outside the shipped image only, since the image runs no CLI provider. |
+
+All but **Full regeneration** sit under **Show N advanced settings**. A value left empty uses the default in [configuration.md](./configuration.md#generator). Before the first start, set the same keys in the `generator:` block instead.
+
 ## Subscription CLI providers
 
 `claude-code`, `codex` and `cursor` run a vendor CLI under your own subscription login instead of an API key. They run only as host processes from a source checkout, never in the image: under compose, a CLI provider refuses worker boot with `worker composition: invalid generator configuration`. The [contributor notes](../dev/harness-cli-providers.md) cover running one, the billing route, and how each CLI is held in.
@@ -269,7 +285,7 @@ An API provider holds one response stream per slot, so the limits that matter ar
 
 ### The large pool
 
-A diff over 400k input tokens or 120 hunks is briefed in parts: a grouping call, then detail calls, up to `generator.detailConcurrency` of them at once. That decision is made once the diff is read. Before reading it, the worker predicts the same decision from GitHub's counts, a changed file standing for a hunk and about 11,900 changed lines for 400k tokens: a pull request with more than 120 changed files or more changed lines than that moves to the large pool before anything is spent. Its one default slot runs large pull requests one after another while ordinary pushes keep their own slots. A run the prediction missed is still briefed in parts, in the slot it started in. A second large slot costs up to `detailConcurrency` more streams at the provider: on a provider rate limit, lower `detailConcurrency` before you add a large slot.
+A diff over 400k input tokens or 120 hunks is briefed in parts: a grouping call, then detail calls, up to **Detail calls at once** of them at once ([Tune how a brief runs](#tune-how-a-brief-runs)). That decision is made once the diff is read. Before reading it, the worker predicts the same decision from GitHub's counts, a changed file standing for a hunk and about 11,900 changed lines for 400k tokens: a pull request with more than 120 changed files or more changed lines than that moves to the large pool before anything is spent. Its one default slot runs large pull requests one after another while ordinary pushes keep their own slots. A run the prediction missed is still briefed in parts, in the slot it started in. A second large slot costs up to that many more streams at the provider: on a provider rate limit, lower **Detail calls at once** before you add a large slot.
 
 A large run counts one run against the daily cap when it starts and one more for each part ([What counts](./spend-cap.md#what-counts)).
 
@@ -296,7 +312,7 @@ When the span shows no change, the narrative and the delta make no model call an
 
 #### What carries over
 
-The next brief keeps each group the push left alone and looks again only at the groups it touched. Read marks on kept groups stay; a re-looked group starts unread. A draft comment on a new-side line moves with its code and is orphaned when those lines changed; a draft on the old side is orphaned when the base moved, which a rebase usually does. A reviewer re-places or deletes an orphaned draft before the review can post. `generator.fullRegeneration` turns carrying off ([configuration.md](./configuration.md#generator)).
+The next brief keeps each group the push left alone and looks again only at the groups it touched. Read marks on kept groups stay; a re-looked group starts unread. A draft comment on a new-side line moves with its code and is orphaned when those lines changed; a draft on the old side is orphaned when the base moved, which a rebase usually does. A reviewer re-places or deletes an orphaned draft before the review can post. **Full regeneration** turns carrying off ([Tune how a brief runs](#tune-how-a-brief-runs)).
 
 When changes cannot be matched across a push, Brief details says so and the groups holding them are looked at again. When GitHub cannot serve the old head after a force push, the worker logs `warn` `generate: revision span unavailable; skipping its artifacts`, writes no narrative, delta or highlights, and looks at every group again.
 
@@ -304,14 +320,14 @@ When changes cannot be matched across a push, Brief details says so and the grou
 
 A span holds at most 300 changed files, and no setting changes that. A push past it gets no narrative, no delta and no changed-line highlights, and the page says the change was too large to compare. Every group is looked at again, so the brief pays for its model calls in full; read marks do not carry and every line draft is orphaned. The next push compares against this push's brief as usual.
 
-The limit covers the span only: a pull request can change up to 3,000 files and still get a brief. A smaller span also skips the narrative and delta, keeping the highlights and the carried groups, when its changed lines reach `generator.hugeSpanRatio` of the pull request's (0.65 by default) or it exceeds one call's limits.
+The limit covers the span only: a pull request can change up to 3,000 files and still get a brief. A smaller span also skips the narrative and delta, keeping the highlights and the carried groups, when its changed lines reach the **Full brief threshold** share of the pull request's (0.65 by default) or it exceeds one call's limits.
 
 A fast-forward over an unmoved merge base reads three merge bases and two diffs from GitHub. Any other push also reads both heads' pull request diffs, plus two file reads per file only a line diff can settle. Frequent force pushes on a large pull request spend more of your GitHub rate limit than the same number of fast-forwards.
 
 ### When something degrades
 
-The worker repairs some answers instead of failing them: it drops an invalid category entry (salvage), retries once with feedback when the answer does not fit the brief's shape, and notes a served model that differs from the configured one or an effort the model ignored. Each of these logs a `warning:` line and shows on the brief as an amber warnings block under the header. The brief is still valid. OpenRouter learns at boot that a model has no reasoning support, so that gap logs once and shows as `effort: null` instead.
+The worker repairs some answers instead of failing them: it drops an invalid category entry (salvage), retries once with feedback when the answer does not fit the brief's shape, and notes a served model that differs from the configured one or an effort the model ignored. Each of these logs a `warning:` line and shows on the brief as an amber warnings block under the header. The brief is still valid. OpenRouter learns when the worker builds the generator that a model has no reasoning support, so that gap logs once and shows as `effort: null` instead.
 
 ### Brief text runs long on a weaker model
 
-The prompt caps the length of group titles and summaries, the revision narrative and risk notes, and asks each new brief to change as little of the previous one's text as it can. Strong models follow both; weaker ones overwrite. The pipeline never trims: over-long text shows as a muted line on the Changes view ("Some brief text is longer than the length guidance") and as `prose length` entries in the warnings block. If you see it persistently, use a stronger `model:`; no setting fixes it.
+The prompt caps the length of group titles and summaries, the revision narrative and risk notes, and asks each new brief to change as little of the previous one's text as it can. Strong models follow both; weaker ones overwrite. The pipeline never trims: over-long text shows as a muted line on the Changes view ("Some brief text is longer than the length guidance") and as `prose length` entries in the warnings block. If you see it persistently, pick a stronger **Model** ([Switch the model](#switch-the-model)); no other setting fixes it.
