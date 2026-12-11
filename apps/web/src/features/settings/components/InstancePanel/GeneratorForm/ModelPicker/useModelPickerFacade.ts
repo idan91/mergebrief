@@ -114,12 +114,12 @@ export function useModelPickerFacade({
     return page.refreshedAt;
   }
 
-  /** The list's time before the ask: the one read, else read now, so a time the page never saw is not taken for a refresh. */
-  async function readTimeBefore(): Promise<string | null> {
+  /** The list's time before the ask: the one read, else read now; absent when that read fails, so the wait takes its own first read as the start. */
+  async function readTimeBefore(): Promise<string | null | undefined> {
     if (state.data !== undefined) {
       return state.data.refreshedAt;
     }
-    return readTime();
+    return readTime().catch(() => undefined);
   }
 
   async function startRefresh(): Promise<void> {
@@ -128,9 +128,12 @@ export function useModelPickerFacade({
     waiting.current = controller;
     const { signal } = controller;
     setRefresh({ phase: RefreshPhases.ASKING });
-    let before: string | null;
+    const before = await readTimeBefore();
+    // A field gone while its time is read sends no ask for the provider it showed.
+    if (signal.aborted) {
+      return;
+    }
     try {
-      before = await readTimeBefore();
       await refreshProviderModels(type);
     } catch (error) {
       setRefresh({

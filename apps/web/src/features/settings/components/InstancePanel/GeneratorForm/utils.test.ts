@@ -247,6 +247,34 @@ describe("waitForRefresh", () => {
     expect(readTime).toHaveBeenCalledTimes(3);
   });
 
+  it("takes its first read as the start when the time before is unknown", async () => {
+    vi.useFakeTimers();
+    const readTime = vi
+      .fn<() => Promise<string | null>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce("2026-12-01T00:00:00Z")
+      .mockResolvedValueOnce("2026-12-01T00:00:00Z")
+      .mockResolvedValueOnce("2026-12-10T09:00:00Z");
+    const signal = new AbortController().signal;
+
+    const landed = waitForRefresh({ before: undefined, readTime, signal });
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    await expect(landed).resolves.toBe(true);
+    expect(readTime).toHaveBeenCalledTimes(4);
+  });
+
+  it("never lands on the first time it reads when none came before", async () => {
+    vi.useFakeTimers();
+    const readTime = vi.fn(async () => "2026-12-10T09:00:00Z");
+    const signal = new AbortController().signal;
+
+    const slow = waitForRefresh({ before: undefined, readTime, signal });
+    await vi.advanceTimersByTimeAsync(80_000);
+
+    await expect(slow).resolves.toBe(false);
+  });
+
   it("gives up after a minute unmoved, and at once when aborted", async () => {
     vi.useFakeTimers();
     const readTime = vi.fn(async () => null);
