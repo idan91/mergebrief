@@ -103,13 +103,9 @@ beforeEach(() => {
   vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
 });
 
-afterEach(async () => {
+afterEach(() => {
   FakeBroadcastChannel.open.clear();
   vi.unstubAllGlobals();
-  // A same-tab click's leave clearance ends with its task.
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
 });
 
 /** Saves a typed cap on an old sign-in with the window blocked, and answers the same-tab link. */
