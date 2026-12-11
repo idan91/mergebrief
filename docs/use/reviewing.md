@@ -440,7 +440,7 @@ Operators change what one reviewer may attach, and the largest image or video a 
 
 ### Change how long data is kept
 
-Operators set how long closed pull requests and audit history are kept on the **Instance** tab, on **Data**, under **Retention** ([Data, retention and scaling](../self-host/data-and-scaling.md#prune-closed-pull-requests)). **Closed pull requests** takes a window of 1 day or more, and **Audit history** 30 days or more; **Keep forever** erases nothing.
+Operators set how long closed pull requests and audit history are kept on the **Instance** tab, on **Data**, under **Retention** ([Data, retention and scaling](../self-host/data-and-scaling.md#prune-closed-pull-requests)). **Closed pull requests** takes a window of 1 to 36,500 days, and **Audit history** 30 to 36,500 days; **Keep forever** erases nothing.
 
 1. Pick a window from the row's menu.
 2. A longer window, or **Keep forever**, saves with **Save**.

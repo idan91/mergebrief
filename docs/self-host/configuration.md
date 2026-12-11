@@ -379,8 +379,8 @@ The API saves one entry at a time: `POST /api/instance-settings/trackers`, and `
 
 | Key | Default | Accepts |
 | --- | --- | --- |
-| `retention.pullRequestDays` | unset (keep forever) | Days a closed or merged pull request is kept before the worker's daily sweep erases it with its briefs: a whole number of at least 1 ([Retention](./data-and-scaling.md#prune-closed-pull-requests)). |
-| `retention.auditDays` | unset (keep forever) | Days the daily sweep keeps audit rows: a whole number of at least 30. |
+| `retention.pullRequestDays` | unset (keep forever) | Days a closed or merged pull request is kept before the worker's daily sweep erases it with its briefs: a whole number from 1 to 36,500 ([Retention](./data-and-scaling.md#prune-closed-pull-requests)). |
+| `retention.auditDays` | unset (keep forever) | Days the daily sweep keeps audit rows: a whole number from 30 to 36,500. |
 | `audit.privateWrites` | `true` | `false` stops `api` recording writes that stay inside the instance; writes that reach GitHub, every denial and every Instance settings save, refused ones included, are recorded either way. |
 
 Both retention windows are copied into the database on the first start of `api` or `worker`, whichever comes first, as the value in effect at that start: a file with no `retention` block copies keep forever. The file's lines are not read after that, so a change to them changes nothing. An Operator changes either window on the **Data** sub-tab of the Instance tab ([Change how long data is kept](../use/reviewing.md#change-how-long-data-is-kept)); the API takes the same change from a browser session: `PUT /api/instance-settings/pull-request-retention` and `PUT /api/instance-settings/audit-retention` ([API changelog](../api-changelog.md)). A shorter window, or a window where there was none, asks the Operator to type the window back, then for the host passphrase when one is set. The save deletes nothing: the next nightly sweep deletes what falls outside the new window ([Prune closed pull requests](./data-and-scaling.md#prune-closed-pull-requests)).

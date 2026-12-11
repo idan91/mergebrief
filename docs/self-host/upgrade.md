@@ -165,6 +165,10 @@ A variable an older release read and a newer one renamed or moved into `mergebri
 
 Every key's format is in [configuration.md](./configuration.md#instance-config-mergebriefconfigyaml).
 
+### A retention window over 36,500 days
+
+From the release that caps the retention windows, `retention.pullRequestDays` or `retention.auditDays` over 36,500 in `mergebrief.config.yaml` refuses boot, as `retention: auditDays: must be at most 36500 days`. The file is still checked at each start even though its `retention` block is no longer read after the first one. Lower the line or delete it, then `docker compose up -d`. A window already stored over 36,500 days reads as keep forever until an Operator saves one on the **Data** sub-tab ([Change how long data is kept](../use/reviewing.md#change-how-long-data-is-kept)).
+
 ### A new Postgres major
 
 The shipped compose file pins the Postgres major, 17 today. It moves only in a MergeBrief major release, flagged breaking. A new major cannot open an older major's data directory, so the data moves through a dump.
