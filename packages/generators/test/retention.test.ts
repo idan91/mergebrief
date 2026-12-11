@@ -1,3 +1,4 @@
+import { RetentionCeilingDays } from "types/instance-settings";
 import { describe, expect, it } from "vitest";
 import { validateAuditBlock } from "../src/config/audit";
 import { validateRetentionBlock } from "../src/config/retention";
@@ -42,6 +43,24 @@ describe("validateRetentionBlock", () => {
     ["soon", "retention: pullRequestDays: must be a number of days"],
   ])("refuses a pull request window of %s", (days, issue) => {
     expect(listIssues({ pullRequestDays: days })).toEqual([issue]);
+  });
+
+  it("takes each window at the ceiling", () => {
+    const result = validateRetentionBlock({
+      auditDays: RetentionCeilingDays.AUDIT,
+      pullRequestDays: RetentionCeilingDays.PULL_REQUEST,
+    });
+
+    expect(result.ok).toBe(true);
+  });
+
+  it.each([
+    ["auditDays", RetentionCeilingDays.AUDIT],
+    ["pullRequestDays", RetentionCeilingDays.PULL_REQUEST],
+  ])("refuses %s past the ceiling of %i", (key, ceilingDays) => {
+    expect(listIssues({ [key]: ceilingDays + 1 })).toEqual([
+      `retention: ${key}: must be at most ${ceilingDays} days`,
+    ]);
   });
 
   it("refuses an unknown key by name", () => {

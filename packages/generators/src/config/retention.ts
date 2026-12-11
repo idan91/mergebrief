@@ -1,5 +1,8 @@
 import { z } from "zod/v4";
-import { RetentionFloorDays } from "types/instance-settings";
+import {
+  RetentionCeilingDays,
+  RetentionFloorDays,
+} from "types/instance-settings";
 import type { Result } from "types/utils";
 import { configError, type ConfigError } from "../contract/errors";
 import { renderKey } from "./render-key";
@@ -20,16 +23,26 @@ export const DEFAULT_RETENTION_POLICY: RetentionPolicy = {
   pullRequestDays: null,
 };
 
-function buildDaysSchema(floorDays: number): z.ZodType<number> {
+function buildDaysSchema(
+  floorDays: number,
+  ceilingDays: number,
+): z.ZodType<number> {
   return z
     .number("must be a number of days")
     .int("must be a whole number of days")
-    .min(floorDays, `must be at least ${floorDays} days`);
+    .min(floorDays, `must be at least ${floorDays} days`)
+    .max(ceilingDays, `must be at most ${ceilingDays} days`);
 }
 
 const retentionBlockSchema = z.strictObject({
-  auditDays: buildDaysSchema(RetentionFloorDays.AUDIT).optional(),
-  pullRequestDays: buildDaysSchema(RetentionFloorDays.PULL_REQUEST).optional(),
+  auditDays: buildDaysSchema(
+    RetentionFloorDays.AUDIT,
+    RetentionCeilingDays.AUDIT,
+  ).optional(),
+  pullRequestDays: buildDaysSchema(
+    RetentionFloorDays.PULL_REQUEST,
+    RetentionCeilingDays.PULL_REQUEST,
+  ).optional(),
 });
 
 /** Parse a raw `retention` root value; a key never echoes a pasted credential. */

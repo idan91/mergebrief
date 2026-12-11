@@ -29,3 +29,9 @@ export const RetentionFloorDays = {
   AUDIT: 30,
   PULL_REQUEST: 1,
 } as const;
+
+/** The longest window each nightly purge keeps rows for, in days: 100 years, whose cutoff is still a valid date. */
+export const RetentionCeilingDays = {
+  AUDIT: 36_500,
+  PULL_REQUEST: 36_500,
+} as const;

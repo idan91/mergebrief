@@ -3,6 +3,7 @@
 // one setting whose save destroys data, so a stored value that does not
 // parse never shortens one: it reads as forever.
 import { InstanceConfigKeys } from "types/instance-config";
+import { RetentionCeilingDays } from "types/instance-settings";
 import { describe, expect, it } from "vitest";
 import {
   listRetentionSeeds,
@@ -52,6 +53,34 @@ describe("readStoredRetention", () => {
         auditDays: 60,
       });
       expect(reading.unreadableKeys).toEqual([PULL_KEY]);
+    },
+  );
+
+  it("reads each window at the ceiling", () => {
+    const reading = readFrom([
+      [PULL_KEY, RetentionCeilingDays.PULL_REQUEST],
+      [AUDIT_KEY, RetentionCeilingDays.AUDIT],
+    ]);
+
+    expect(reading.retention).toEqual({
+      pullRequestDays: RetentionCeilingDays.PULL_REQUEST,
+      auditDays: RetentionCeilingDays.AUDIT,
+    });
+  });
+
+  it.each([[1], [999_999_999]])(
+    "reads a window %j days past the ceiling as forever",
+    (overDays) => {
+      const reading = readFrom([
+        [PULL_KEY, RetentionCeilingDays.PULL_REQUEST + overDays],
+        [AUDIT_KEY, RetentionCeilingDays.AUDIT + overDays],
+      ]);
+
+      expect(reading.retention).toEqual({
+        pullRequestDays: null,
+        auditDays: null,
+      });
+      expect(reading.unreadableKeys).toEqual([PULL_KEY, AUDIT_KEY]);
     },
   );
 

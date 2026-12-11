@@ -54,6 +54,7 @@ import {
   PrStates,
   PullRequestSources,
   AccessLevels,
+  RetentionCeilingDays,
 } from "types";
 import { brandWith, registerSharedPglite } from "./helpers";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
@@ -769,6 +770,38 @@ describe("sweepClosedPullRequests, instance-wide retention", () => {
       sweepClosedPullRequests(handle, 1.5, SWEEP_NOW),
     ).rejects.toThrow(/whole number/);
 
+    expect(await readPrNumbers(raw)).toEqual([1]);
+  });
+
+  it("has a cutoff at the ceiling and keeps a row inside it", async () => {
+    const { raw, handle } = makePair();
+    await insertPr(raw, {
+      installationId: TENANT_A,
+      prNumber: 1,
+      closedAt: new Date("2020-01-01T00:00:00Z"),
+    });
+
+    expect(
+      await sweepClosedPullRequests(
+        handle,
+        RetentionCeilingDays.PULL_REQUEST,
+        SWEEP_NOW,
+      ),
+    ).toBe(0);
+    expect(await readPrNumbers(raw)).toEqual([1]);
+  });
+
+  it("refuses a window past the ceiling without deleting", async () => {
+    const { raw, handle } = makePair();
+    await insertPr(raw, {
+      installationId: TENANT_A,
+      prNumber: 1,
+      closedAt: new Date("2020-01-01T00:00:00Z"),
+    });
+
+    await expect(
+      sweepClosedPullRequests(handle, 999_999_999, SWEEP_NOW),
+    ).rejects.toThrow(/at most/);
     expect(await readPrNumbers(raw)).toEqual([1]);
   });
 

@@ -147,6 +147,7 @@ export {
   SaveEffects,
   DailyCaps,
   RetentionFloorDays,
+  RetentionCeilingDays,
   type DailyCap,
   type SaveEffect,
 } from "./instance-settings";

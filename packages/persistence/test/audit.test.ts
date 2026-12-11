@@ -18,6 +18,7 @@ import {
   isInstallationId,
   type InstallationId,
 } from "../src/types";
+import { RetentionCeilingDays } from "types/instance-settings";
 import { brandWith, registerSharedPglite } from "./helpers";
 import { AccessLevels } from "types/access-levels";
 
@@ -238,9 +239,22 @@ describe("sweepAuditLog instance-wide retention", () => {
     expect(await internal(handle).select().from(auditLog)).toHaveLength(1);
   });
 
+  it("has a cutoff at the ceiling", async () => {
+    const handle = shared.handle;
+    await seedAged(handle, TENANT, daysAgo(4000));
+
+    expect(await sweepAuditLog(handle, RetentionCeilingDays.AUDIT, NOW)).toBe(
+      0,
+    );
+    expect(await internal(handle).select().from(auditLog)).toHaveLength(1);
+  });
+
   it("refuses a window the config layer would never have accepted", async () => {
     const handle = shared.handle;
     await expect(sweepAuditLog(handle, 7, NOW)).rejects.toThrow(/30/);
     await expect(sweepAuditLog(handle, 30.5, NOW)).rejects.toThrow(/whole/);
+    await expect(sweepAuditLog(handle, 999_999_999, NOW)).rejects.toThrow(
+      /at most/,
+    );
   });
 });

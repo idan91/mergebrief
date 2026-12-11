@@ -19,6 +19,7 @@ import {
 } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
 import { InstanceConfigKeys } from "types/instance-config";
+import { RetentionCeilingDays } from "types/instance-settings";
 import { PrStates } from "types/pull-requests";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
@@ -237,6 +238,8 @@ describe("the attachment limits, retention and the update check", () => {
       [PULL_REQUEST_RETENTION_PATH, -3],
       [PULL_REQUEST_RETENTION_PATH, 1.5],
       [PULL_REQUEST_RETENTION_PATH, { days: 7 }],
+      [AUDIT_RETENTION_PATH, RetentionCeilingDays.AUDIT + 1],
+      [PULL_REQUEST_RETENTION_PATH, 999_999_999],
     ])("refuses %s %j with 400 retention-days-invalid", async (path, value) => {
       const app = buildApp();
       const cookie = await signInOperator();
