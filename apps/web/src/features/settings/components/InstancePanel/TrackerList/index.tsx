@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
 import { Skeleton } from "@web/components/Skeleton";
@@ -13,8 +13,6 @@ import { useTrackerListFacade } from "./useTrackerListFacade";
 import styles from "./TrackerList.module.scss";
 
 export interface TrackerListProps {
-  /** The trackers key as the config read holds it, for the file line it left behind. */
-  trackers: InstanceConfigEntry | undefined;
   /** The config file's siblingRepos row, which says whether the file turns it on. */
   siblingRepos: InstanceConfigEntry | undefined;
   /** The panel's one save, which asks for a sign-in or the host passphrase first where a write needs one. */
@@ -29,12 +27,7 @@ export interface TrackerListProps {
  * takes it out, and Add tracker opens a new one's form under the list. One
  * form is open at a time.
  */
-export function TrackerList({
-  trackers,
-  siblingRepos,
-  saver,
-  shown,
-}: TrackerListProps) {
+export function TrackerList({ siblingRepos, saver, shown }: TrackerListProps) {
   const { t } = useTranslation();
   const headingId = useId();
   const list = useTrackerListFacade({ siblingRepos, saver, shown });
@@ -46,18 +39,6 @@ export function TrackerList({
           {t("instance.groups.trackers")}
         </h2>
         <p className={styles["note"]}>{t("instance.trackers.lead")}</p>
-        {trackers?.leftover === undefined ? undefined : (
-          <p className={styles["note"]}>
-            <Trans
-              components={[
-                <code key="line" className={styles["line"]}>
-                  {trackers.leftover}
-                </code>,
-              ]}
-              i18nKey="instance.leftover"
-            />
-          </p>
-        )}
       </div>
       <div className={styles["listing"]}>
         {list.loading ? (

@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import type { InstanceConfigKey } from "types";
 
 import { Button, ButtonSizes } from "@web/components/Button";
@@ -124,18 +124,6 @@ export function ConnectionList({
           ))}
         </ul>
       )}
-      {list.leftoverVariables.map((variable) => (
-        <p key={variable} className={styles["note"]}>
-          <Trans
-            components={[
-              <code key="variable" className={styles["variable"]}>
-                {variable}
-              </code>,
-            ]}
-            i18nKey="instance.leftoverVariable"
-          />
-        </p>
-      ))}
       {children}
       <Toast
         message={list.toast.message}

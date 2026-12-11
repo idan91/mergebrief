@@ -12,12 +12,10 @@ export interface AllowedPeopleProps {
   shown: boolean;
   /** The panel's one save, which asks for a sign-in when this one is too old. */
   saver: SettingSaver;
-  /** The config file's dotted key still set for this list, which is no longer read. */
-  leftover?: string | undefined;
 }
 
 /** The people who may sign in besides the Operators: the list, a Remove on each row, and the lookup that adds one. */
-export function AllowedPeople({ shown, saver, leftover }: AllowedPeopleProps) {
+export function AllowedPeople({ shown, saver }: AllowedPeopleProps) {
   const { t } = useTranslation();
   const people = useAllowedPeopleFacade(shown, saver);
 
@@ -27,7 +25,6 @@ export function AllowedPeople({ shown, saver, leftover }: AllowedPeopleProps) {
       emptyText={t("instance.people.empty")}
       failed={people.failed}
       heading={t("instance.key.allowedUsers")}
-      leftover={leftover}
       loadingLabel={t("instance.people.loading")}
       removalProblem={people.removalProblem}
       retrying={people.retrying}

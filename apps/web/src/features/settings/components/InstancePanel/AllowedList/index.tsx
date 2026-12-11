@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
 import { Skeleton } from "@web/components/Skeleton";
@@ -12,8 +12,6 @@ export interface AllowedListProps {
   heading: string;
   /** What the list does, under the heading. */
   description?: string | undefined;
-  /** The config file's dotted key still set for this list, which is no longer read. */
-  leftover: string | undefined;
   /** Said while the list is read. */
   loadingLabel: string;
   emptyText: string;
@@ -37,7 +35,6 @@ export interface AllowedListProps {
 export function AllowedList({
   heading,
   description,
-  leftover,
   loadingLabel,
   emptyText,
   rows,
@@ -63,18 +60,6 @@ export function AllowedList({
       </h2>
       {description === undefined ? undefined : (
         <p className={styles["note"]}>{description}</p>
-      )}
-      {leftover === undefined ? undefined : (
-        <p className={styles["note"]}>
-          <Trans
-            components={[
-              <code key="line" className={styles["line"]}>
-                {leftover}
-              </code>,
-            ]}
-            i18nKey="instance.leftover"
-          />
-        </p>
       )}
       <div className={styles["listing"]}>
         {loading ? (

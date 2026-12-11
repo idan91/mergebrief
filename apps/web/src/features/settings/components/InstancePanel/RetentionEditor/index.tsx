@@ -17,8 +17,6 @@ export interface RetentionEditorProps {
   spec: RetentionSpec;
   /** The window as the config read holds it, with the read's revision. */
   saved: ValueReading<RetentionDays>;
-  /** The config file's dotted key still set for the window, which is no longer read. */
-  leftover: string | undefined;
   /** The panel's one save. */
   saver: SettingSaver;
   /** Reads the config again; false when the read failed. */
@@ -29,7 +27,6 @@ export interface RetentionEditorProps {
 export function RetentionEditor({
   spec,
   saved,
-  leftover,
   saver,
   refreshConfig,
 }: RetentionEditorProps) {
@@ -106,7 +103,6 @@ export function RetentionEditor({
         hintId={hintId}
         label={label}
         labelId={labelId}
-        leftover={leftover}
       >
         <div className={styles["menu"]}>
           <Dropdown value={row.draft} onValueChange={row.choose}>

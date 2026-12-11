@@ -1,5 +1,5 @@
 import type { TranslationKey } from "i18n";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { KeyLocations, type InstanceConfigKey, type KeyLocation } from "types";
 
 import { UnknownValues } from "@web/utils/open-enum/types";
@@ -34,30 +34,6 @@ export function ConfigRow({ configKey, entry }: ConfigRowProps) {
       <dt className={styles["label"]}>{t(KEY_LABELS[configKey])}</dt>
       <dd className={styles["value"]}>
         <ConfigValueText configKey={configKey} value={entry.value} />
-        {entry.leftover === undefined ? undefined : (
-          <p className={styles["leftover"]}>
-            <Trans
-              components={[
-                <code key="line" className={styles["line"]}>
-                  {entry.leftover}
-                </code>,
-              ]}
-              i18nKey="instance.leftover"
-            />
-          </p>
-        )}
-        {entry.leftoverVariable === undefined ? undefined : (
-          <p className={styles["leftover"]}>
-            <Trans
-              components={[
-                <code key="variable" className={styles["line"]}>
-                  {entry.leftoverVariable}
-                </code>,
-              ]}
-              i18nKey="instance.leftoverVariable"
-            />
-          </p>
-        )}
       </dd>
       <dd className={styles["where"]}>
         {locationLabel === undefined ? undefined : t(locationLabel)}

@@ -14,8 +14,6 @@ import styles from "./DailyCapEditor.module.scss";
 export interface DailyCapEditorProps {
   /** The cap as the config read holds it, with the read's revision. */
   saved: ValueReading<DailyCap>;
-  /** The config file's dotted key still set for the cap, which is no longer read. */
-  leftover: string | undefined;
   /** The panel's one save. */
   saver: SettingSaver;
   /** Reads the config again; false when the read failed. */
@@ -25,7 +23,6 @@ export interface DailyCapEditorProps {
 /** The daily cap as a row an Operator edits: a number of runs a day, or a ticked box for no cap. Enter in the field saves. */
 export function DailyCapEditor({
   saved,
-  leftover,
   saver,
   refreshConfig,
 }: DailyCapEditorProps) {
@@ -73,7 +70,6 @@ export function DailyCapEditor({
         hint={t("instance.dailyCap.hint")}
         hintId={hintId}
         label={t("instance.key.dailyCap")}
-        leftover={leftover}
       >
         <div className={styles["controls"]}>
           <NumberField

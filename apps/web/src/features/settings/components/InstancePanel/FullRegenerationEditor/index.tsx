@@ -15,14 +15,10 @@ import {
 } from "./useFullRegenerationEditorFacade";
 import styles from "./FullRegenerationEditor.module.scss";
 
-export interface FullRegenerationEditorProps extends FullRegenerationEditorOptions {
-  /** The config file's dotted key still set for this key, which is no longer read. */
-  leftover: string | undefined;
-}
+export interface FullRegenerationEditorProps extends FullRegenerationEditorOptions {}
 
 /** When a new revision is briefed from scratch, as a row an Operator edits: a word from a menu, saved on its own. */
 export function FullRegenerationEditor({
-  leftover,
   ...options
 }: FullRegenerationEditorProps) {
   const { t } = useTranslation();
@@ -68,7 +64,6 @@ export function FullRegenerationEditor({
         hintId={hintId}
         label={label}
         labelId={labelId}
-        leftover={leftover}
       >
         <div className={styles["controls"]}>
           <div className={styles["menu"]}>

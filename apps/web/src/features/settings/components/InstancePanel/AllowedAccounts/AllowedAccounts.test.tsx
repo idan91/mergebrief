@@ -243,13 +243,6 @@ describe("the accounts whose installations count", () => {
     );
   });
 
-  it("names the config file's line that is no longer read", async () => {
-    mountAccess();
-    const region = await findAccounts();
-
-    expect(within(region).getByText("allowed.accounts").tagName).toBe("CODE");
-  });
-
   it("leads Access, over the people and the keys set on the host", async () => {
     mountAccess();
     await findAccounts();

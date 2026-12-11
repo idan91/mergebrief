@@ -42,6 +42,8 @@ export function InstancePanel({
     cancelSave,
   } = useInstancePanelFacade(active);
   const shown = section ?? InstanceSectionIds.OVERVIEW;
+  const hasLeftovers =
+    leftovers.lines.length > 0 || leftovers.variables.length > 0;
   const spendSectionId =
     shown === InstanceSectionIds.OVERVIEW ? shown : undefined;
   const connectionsBadge =
@@ -59,7 +61,12 @@ export function InstancePanel({
 
   return (
     <>
-      {leftovers.length > 0 ? <LeftoverNotice lines={leftovers} /> : undefined}
+      {hasLeftovers ? (
+        <LeftoverNotice
+          lines={leftovers.lines}
+          variables={leftovers.variables}
+        />
+      ) : undefined}
       <Tabs value={shown} onValueChange={selectSection}>
         <Tabs.List
           className={styles["sections"]}

@@ -40,26 +40,13 @@
     overflow-wrap: break-word;
   }
 
-  .hint,
-  .leftover {
+  .hint {
     margin: 0;
+    color: var(--color-text-2);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
     overflow-wrap: break-word;
     text-wrap: pretty;
-  }
-
-  .hint {
-    color: var(--color-text-2);
-  }
-
-  .leftover {
-    color: var(--color-text-soft);
-  }
-
-  .line {
-    font-family: var(--font-mono);
-    font-size: var(--font-size-2);
   }
 
   // As tall as a field at least, so a box or a link centres where a field

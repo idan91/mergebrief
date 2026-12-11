@@ -2,7 +2,6 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { HostList } from "../HostList";
-import { LeftoverLines } from "../LeftoverLines";
 import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
 import type { ValueReading } from "../value-save/types";
@@ -14,8 +13,6 @@ import styles from "./JiraLinkHostsEditor.module.scss";
 export interface JiraLinkHostsEditorProps {
   /** The list as the config read holds it, with the read's revision. */
   saved: ValueReading<readonly string[]>;
-  /** The config file's dotted keys still set for what this form saves, which are no longer read. */
-  leftovers: readonly string[];
   /** The panel's one save. */
   saver: SettingSaver;
   /** Reads the config again; false when the read failed. */
@@ -30,7 +27,6 @@ export interface JiraLinkHostsEditorProps {
  */
 export function JiraLinkHostsEditor({
   saved,
-  leftovers,
   saver,
   refreshConfig,
 }: JiraLinkHostsEditorProps) {
@@ -65,7 +61,6 @@ export function JiraLinkHostsEditor({
         onRegister={form.registerHostField}
         onRemove={form.removeHost}
       />
-      <LeftoverLines lines={leftovers} />
       <SaveOutcome
         busy={saver.busy}
         dirty={form.dirty}

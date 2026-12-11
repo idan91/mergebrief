@@ -38,17 +38,36 @@
     }
   }
 
-  .lines {
+  .lists {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-7);
+
+    // An author display wins over the attribute's own display: none.
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .group {
+    display: grid;
+    gap: var(--space-2);
+    align-content: start;
+    min-inline-size: 0;
+  }
+
+  .groupLabel {
+    margin: 0;
+    color: var(--color-text-2);
+  }
+
+  .names {
     display: grid;
     gap: var(--space-2);
     margin: 0;
     padding: 0;
     color: var(--color-text-1);
     list-style: none;
-
-    // An author display wins over the attribute's own display: none.
-    &[hidden] {
-      display: none;
-    }
+    overflow-wrap: anywhere;
   }
 }

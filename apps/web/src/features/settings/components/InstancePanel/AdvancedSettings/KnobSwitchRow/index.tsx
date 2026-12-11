@@ -11,8 +11,6 @@ import styles from "./KnobSwitchRow.module.scss";
 export interface KnobSwitchRowProps {
   spec: SwitchKnobSpec;
   row: SwitchKnobRow;
-  /** The config file's dotted key still set for this key, which is no longer read. */
-  leftover: string | undefined;
   /** The panel's one save is busy. */
   busy: boolean;
 }
@@ -23,12 +21,7 @@ export interface KnobSwitchRowProps {
  * shows only when a stale refusal's Review leaves the Operator's value in
  * the box to save.
  */
-export function KnobSwitchRow({
-  spec,
-  row,
-  leftover,
-  busy,
-}: KnobSwitchRowProps) {
+export function KnobSwitchRow({ spec, row, busy }: KnobSwitchRowProps) {
   const { t } = useTranslation();
   const boxId = useId();
   const hintId = useId();
@@ -74,7 +67,6 @@ export function KnobSwitchRow({
         hint={t(spec.hintKey)}
         hintId={hintId}
         label={label}
-        leftover={leftover}
       >
         <div className={styles["controls"]}>
           <Checkbox

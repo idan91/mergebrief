@@ -42,7 +42,6 @@ import {
 import {
   buildServiceRow,
   explainConnectionFailure,
-  listLeftoverVariables,
   listSettledChecks,
   listTypeRows,
   readGeneratorProvider,
@@ -472,46 +471,6 @@ describe("readGeneratorProvider", () => {
     ]);
     expect(readGeneratorProvider(entries)).toBe("openrouter");
     expect(readGeneratorProvider(makeEntries([]))).toBeUndefined();
-  });
-});
-
-describe("listLeftoverVariables", () => {
-  it("lists the provider key variables still set on the host", () => {
-    const entries = makeEntries([
-      [
-        InstanceConfigKeys.ANTHROPIC_KEY,
-        { leftoverVariable: "ANTHROPIC_API_KEY" },
-      ],
-      [InstanceConfigKeys.OPENAI_KEY, {}],
-      [InstanceConfigKeys.NOTION_TOKEN, { leftoverVariable: "NOTION_TOKEN" }],
-    ]);
-    expect(listLeftoverVariables(entries)).toEqual(["ANTHROPIC_API_KEY"]);
-  });
-
-  it("lists the URL fallback token's variable still set on the host", () => {
-    const entries = makeEntries([
-      [
-        InstanceConfigKeys.URL_FALLBACK_TOKEN,
-        { leftoverVariable: "MERGEBRIEF_URL_FALLBACK_TOKEN" },
-      ],
-    ]);
-    expect(listLeftoverVariables(entries)).toEqual([
-      "MERGEBRIEF_URL_FALLBACK_TOKEN",
-    ]);
-  });
-
-  it("lists a variable two providers name once", () => {
-    const entries = makeEntries([
-      [
-        InstanceConfigKeys.ANTHROPIC_KEY,
-        { leftoverVariable: "ANTHROPIC_API_KEY" },
-      ],
-      [
-        InstanceConfigKeys.OPENAI_KEY,
-        { leftoverVariable: "ANTHROPIC_API_KEY" },
-      ],
-    ]);
-    expect(listLeftoverVariables(entries)).toEqual(["ANTHROPIC_API_KEY"]);
   });
 });
 

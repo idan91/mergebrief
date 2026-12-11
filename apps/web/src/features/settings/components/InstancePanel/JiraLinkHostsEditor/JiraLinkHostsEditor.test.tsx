@@ -62,21 +62,6 @@ describe("the Jira link hosts", () => {
     ).toBeNull();
   });
 
-  it("names the Jira entry the config file still sets", async () => {
-    server.leftovers = { "jira-link-hosts": "contextSources.jira" };
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-
-    await findEditor();
-    const band = screen.getByRole("region", { name: "Leftover settings" });
-    const line = screen
-      .getAllByText("contextSources.jira")
-      .find((element) => !band.contains(element));
-    expect(line?.tagName).toBe("CODE");
-    expect(line?.parentElement?.textContent).toBe(
-      "Remove contextSources.jira from the config file. That line is no longer read.",
-    );
-  });
-
   it("offers an empty list to add to when none is stored", async () => {
     server.linkHosts = [];
     mountInstance(InstanceSectionIds.CONNECTIONS);

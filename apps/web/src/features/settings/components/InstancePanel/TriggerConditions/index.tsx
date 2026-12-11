@@ -1,5 +1,5 @@
 import { useId, useRef } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
 import {
@@ -29,8 +29,6 @@ export interface TriggerConditionsProps {
   onViewChange?: ((view: TriggerView) => void) | undefined;
   /** The panel's one save, which asks for a sign-in when this one is too old. */
   saver: SettingSaver;
-  /** The config file's dotted key still set for the block, which is no longer read. */
-  leftover?: string | undefined;
 }
 
 /**
@@ -45,7 +43,6 @@ export function TriggerConditions({
   view,
   onViewChange,
   saver,
-  leftover,
 }: TriggerConditionsProps) {
   const { t } = useTranslation();
   const saveRef = useRef<HTMLButtonElement>(null);
@@ -81,18 +78,6 @@ export function TriggerConditions({
         form.submit();
       }}
     >
-      {leftover === undefined ? null : (
-        <p className={styles["leftover"]}>
-          <Trans
-            components={[
-              <code key="line" className={styles["code"]}>
-                {leftover}
-              </code>,
-            ]}
-            i18nKey="instance.leftover"
-          />
-        </p>
-      )}
       {form.unreadable ? (
         <p className={styles["unreadable"]} role="status">
           {t("instance.triggerConditions.unreadable")}

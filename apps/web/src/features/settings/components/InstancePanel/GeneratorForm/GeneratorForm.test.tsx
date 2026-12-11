@@ -202,17 +202,6 @@ describe("the generator form", () => {
     );
   });
 
-  it("names the generator line the config file still sets", async () => {
-    server.leftovers = { effort: "generator.effort" };
-    mountInstance(InstanceSectionIds.GENERATION);
-
-    await findProviderTrigger("OpenAI");
-    const form = screen.getByRole("form", { name: "Generator" });
-    expect(form.textContent).toContain(
-      "Remove generator.effort from the config file. That line is no longer read.",
-    );
-  });
-
   it("keeps Save off until the choice differs from the saved one", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     await findProviderTrigger("OpenAI");

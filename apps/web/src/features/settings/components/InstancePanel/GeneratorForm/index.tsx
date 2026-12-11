@@ -8,7 +8,6 @@ import {
   SegmentedDensities,
 } from "@web/components/SegmentedControl";
 import type { UnknownValue } from "@web/utils/open-enum/types";
-import { LeftoverLines } from "../LeftoverLines";
 import { ProviderMark } from "../ProviderMark";
 import { ProviderMarkSizes } from "../ProviderMark/types";
 import { SaveOutcome } from "../SaveOutcome";
@@ -26,8 +25,6 @@ import styles from "./GeneratorForm.module.scss";
 export interface GeneratorFormProps {
   /** The choice as the config read holds it, none where the stored row cannot be read, with the read's revision. */
   saved: ValueReading<StoredChoice>;
-  /** The config file's dotted keys still set for what this form saves, which are no longer read. */
-  leftovers: readonly string[];
   /** The providers this instance runs, in picker order. */
   providers: readonly (Provider | UnknownValue)[];
   /** The Generation sub-tab is the one shown; the form reads its data only then. */
@@ -41,7 +38,6 @@ export interface GeneratorFormProps {
 /** The provider, its model and its effort as one card an Operator saves at once. Save stays in view, off until the choice differs from the saved one. */
 export function GeneratorForm({
   saved,
-  leftovers,
   providers,
   shown,
   saver,
@@ -210,7 +206,6 @@ export function GeneratorForm({
           {form.draftProblem}
         </p>
       ) : null}
-      <LeftoverLines lines={leftovers} />
       <SaveOutcome
         busy={saver.busy}
         dirty={form.dirty}

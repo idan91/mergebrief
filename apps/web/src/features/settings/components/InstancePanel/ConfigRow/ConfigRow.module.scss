@@ -35,20 +35,6 @@
     overflow-wrap: anywhere;
   }
 
-  .leftover {
-    margin: var(--space-1) 0 0;
-    color: var(--color-text-soft);
-    font-size: var(--font-size-2);
-    line-height: var(--line-height-body);
-    overflow-wrap: break-word;
-    text-wrap: pretty;
-  }
-
-  .line {
-    font-family: var(--font-mono);
-    font-size: var(--font-size-2);
-  }
-
   .where {
     min-width: 0;
     margin: 0;

@@ -10,7 +10,6 @@ import {
   SegmentedControl,
   SegmentedDensities,
 } from "@web/components/SegmentedControl";
-import { LeftoverLines } from "../LeftoverLines";
 import { NumberField, NumberKeypads } from "../NumberField";
 import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
@@ -28,8 +27,6 @@ import styles from "./LinkFetchEditor.module.scss";
 export interface LinkFetchEditorProps {
   /** The form as the config read holds it, with the read's revision. */
   saved: ValueReading<LinkFetchPolicy>;
-  /** The config file's dotted keys still set for what this form saves, which are no longer read. */
-  leftovers: readonly string[];
   /** The panel's one save. */
   saver: SettingSaver;
   /** Reads the config again; false when the read failed. */
@@ -49,7 +46,6 @@ const MODE_ORDER: readonly LinkFetchMode[] = [
  */
 export function LinkFetchEditor({
   saved,
-  leftovers,
   saver,
   refreshConfig,
 }: LinkFetchEditorProps) {
@@ -82,7 +78,6 @@ export function LinkFetchEditor({
       <h2 className={styles["heading"]} id={headingId}>
         {t("instance.groups.links")}
       </h2>
-      <LeftoverLines lines={leftovers} />
       <form
         noValidate
         className={styles["card"]}

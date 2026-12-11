@@ -1746,13 +1746,16 @@
       "database": "Database",
       "environment": "Environment"
     },
-    "leftover": "Remove <0/> from the config file. That line is no longer read.",
-    "leftoverVariable": "Remove <0/> from the environment. That variable is no longer read.",
     "leftovers": {
       "label": "Leftover settings",
       "lead_one": "{{count}} line in the config file is no longer read",
       "lead_other": "{{count}} lines in the config file are no longer read",
       "body": "MergeBrief copied them into its database, and this page is where they change now. Remove them from <0/> before the next minor release, which will not start while they are there.",
+      "variablesLead_one": "{{count}} environment variable is no longer read",
+      "variablesLead_other": "{{count}} environment variables are no longer read",
+      "variablesBody": "A Connection holds each key or token now, and the Connections sub-tab is where it changes. Remove each variable from the host's environment.",
+      "mixedLead": "{{total}} leftover settings are no longer read",
+      "mixedBody": "MergeBrief keeps them in its database now, and this page is where they change. Remove the lines from <0/> before the next minor release, which will not start while they are there, and the variables from the host's environment.",
       "show": "Show them",
       "hide": "Hide them"
     },
