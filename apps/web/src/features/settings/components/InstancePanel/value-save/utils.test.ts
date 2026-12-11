@@ -21,6 +21,7 @@ import {
   pickLatestReading,
   pickLiveEdit,
   readValueReading,
+  settleSaved,
   withSavedValue,
 } from "./utils";
 
@@ -146,6 +147,20 @@ describe("the outcome of a save", () => {
     const fresh = { value: 45, revision: "13" };
 
     expect(markStale(CLEAN_ROW, fresh, parseWait)).toBe(CLEAN_ROW);
+  });
+  it("calls the row saved when the field still holds what was sent", () => {
+    const answer = { value: 120, revision: "13" };
+
+    expect(settleSaved(editing, "120", answer)).toEqual(markSaved());
+  });
+
+  it("keeps a draft typed while the save was out, on the answer's reading", () => {
+    const answer = { value: 110, revision: "13" };
+
+    expect(settleSaved(editing, "110", answer)).toEqual({
+      edit: { draft: "120", base: answer },
+      outcome: undefined,
+    });
   });
 });
 

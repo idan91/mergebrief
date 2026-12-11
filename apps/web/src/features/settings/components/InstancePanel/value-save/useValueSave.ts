@@ -30,11 +30,11 @@ import {
   isDirtyEdit,
   isStaleRefusal,
   markProblem,
-  markSaved,
   markStale,
   pickLatestReading,
   pickLiveEdit,
   readValueReading,
+  settleSaved,
   withSavedValue,
 } from "./utils";
 
@@ -113,6 +113,9 @@ export function useValueSave<Draft, Value>(
   }
 
   function cancel(): void {
+    if (sending) {
+      return;
+    }
     pendingFocus.current = { value: read.value };
     setState(CLEAN_ROW);
   }
@@ -219,8 +222,12 @@ export function useValueSave<Draft, Value>(
       onSaved: (answer) => {
         writeSaved(answer);
         setOwnSave(answer);
-        pendingFocus.current = { value: answer.value };
-        setState(markSaved());
+        const settled = settleSaved(committedState.current, sent.draft, answer);
+        // Focus moves only onto a row that is done; a row still being typed in keeps it.
+        if (settled.edit === undefined) {
+          pendingFocus.current = { value: answer.value };
+        }
+        setState(settled);
         options.onStoredChange?.();
       },
       onFailed: settleRefusal,

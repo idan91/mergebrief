@@ -27,7 +27,7 @@ import {
   explainValueSaveFailure,
   isStaleRefusal,
   markProblem,
-  markSaved,
+  settleSaved,
   pickLatestReading,
 } from "../value-save/utils";
 import { NEW_HOST_ID_PREFIX } from "../HostList/consts";
@@ -183,6 +183,9 @@ export function useLinkFetchEditorFacade({
   }
 
   function cancel(): void {
+    if (sending) {
+      return;
+    }
     pendingFocus.current = { kind: "mode" };
     setState(CLEAN_ROW);
   }
@@ -253,7 +256,7 @@ export function useLinkFetchEditorFacade({
     if (awaitsChoice) {
       return;
     }
-    const { base } = liveEdit;
+    const { base, draft: sentDraft } = liveEdit;
     const next = checked.value;
     setState(clearOutcome);
     saver.submit({
@@ -273,8 +276,12 @@ export function useLinkFetchEditorFacade({
       onSaved: (answer) => {
         writeSaved(answer);
         setOwnSave(answer);
-        pendingFocus.current = { kind: "mode" };
-        setState(markSaved());
+        const settled = settleSaved(committedState.current, sentDraft, answer);
+        // Focus moves only onto a form that is done; one still being typed in keeps it.
+        if (settled.edit === undefined) {
+          pendingFocus.current = { kind: "mode" };
+        }
+        setState(settled);
       },
       onFailed: settleRefusal,
     });
