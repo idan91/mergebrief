@@ -1,12 +1,10 @@
-import { useTranslation } from "react-i18next";
+import { useId } from "react";
 
-import {
-  SegmentedControl,
-  SegmentedDensities,
-} from "@web/components/SegmentedControl";
+import type { IconName } from "@web/components/Icon/types";
 import type { ListNotice } from "../../allowed-lists/types";
 import { ConnectionField } from "../../ConnectionList/ConnectionForm/ConnectionField";
 import { ConnectionFieldInputs } from "../../ConnectionList/ConnectionForm/ConnectionField/types";
+import { ProviderMark } from "../../ProviderMark";
 import { SaveOutcome } from "../../SaveOutcome";
 import {
   useTrackerFormFacade,
@@ -15,8 +13,10 @@ import {
 import styles from "./TrackerForm.module.scss";
 
 export interface TrackerFormProps extends TrackerFormOptions {
-  /** The form's accessible name: what it adds or changes. */
+  /** The form's name: what it adds or changes. A new tracker's form shows it as its title. */
   label: string;
+  /** The kind's mark, which leads the title of a new tracker's form. */
+  titleMark?: IconName | undefined;
   /** The panel's save is busy; the page sends one change at a time. */
   busy: boolean;
   /** This form's write is on the wire. */
@@ -26,23 +26,27 @@ export interface TrackerFormProps extends TrackerFormOptions {
 }
 
 /**
- * One tracker's form: the kind for a new one, the kind's fields, Cancel,
- * which closes it, and Save, which stays in view and off until the fields
- * differ and keep the config file's rules. Enter in a field saves.
+ * One tracker's form: a title naming the kind for a new one, the kind's
+ * fields, Cancel, which closes it, and Save, which stays in view and off
+ * until the fields differ and keep the config file's rules. Enter in a
+ * field saves.
  */
 export function TrackerForm({
   label,
+  titleMark,
   busy,
   sending,
   problem,
   ...options
 }: TrackerFormProps) {
-  const { t } = useTranslation();
+  const titleId = useId();
   const form = useTrackerFormFacade(options);
+  const titled = titleMark !== undefined;
 
   return (
     <form
-      aria-label={label}
+      aria-label={titled ? undefined : label}
+      aria-labelledby={titled ? titleId : undefined}
       className={styles["form"]}
       noValidate
       onSubmit={(event) => {
@@ -50,16 +54,11 @@ export function TrackerForm({
         form.submit();
       }}
     >
-      {form.choosesKind ? (
-        <SegmentedControl
-          density={SegmentedDensities.FIELD}
-          legend={t("instance.trackers.kindLegend")}
-          name="tracker-kind"
-          options={form.kindOptions}
-          showLegend
-          value={form.kind}
-          onChange={form.chooseKind}
-        />
+      {titled ? (
+        <p className={styles["title"]} id={titleId}>
+          <ProviderMark name={titleMark} />
+          {label}
+        </p>
       ) : undefined}
       {form.fields.map((field) => (
         <ConnectionField

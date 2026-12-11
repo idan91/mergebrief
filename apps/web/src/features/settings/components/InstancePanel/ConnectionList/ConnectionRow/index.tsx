@@ -10,7 +10,7 @@ export interface ConnectionRowProps {
   view: ConnectionRowView;
   /** The row's action; absent for a credential only the host sets, whose row keeps the space. */
   action?: ReactNode;
-  /** The form under the row while it is open. */
+  /** What sits under the row: its form while open, and a setting that belongs to the service. */
   children?: ReactNode;
 }
 

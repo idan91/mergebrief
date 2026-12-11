@@ -105,6 +105,10 @@
     align-items: center;
   }
 
+  .addCaret {
+    margin-inline-start: var(--space-2);
+  }
+
   // The shape's box tracks TrackerRow's, so the rows land where their shapes sat.
   .shape {
     display: grid;

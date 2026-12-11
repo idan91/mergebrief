@@ -2,7 +2,9 @@ import type { TranslationKey } from "i18n";
 import {
   SettingsPassphraseLimits,
   TicketTrackers,
+  TrackerConnectionTypes,
   type TicketTracker,
+  type TrackerConnectionType,
 } from "types";
 
 import { ApiErrorCodes } from "@web/data/apiFetch";
@@ -15,7 +17,7 @@ import {
   type TrackerKindCopy,
 } from "./types";
 
-/** The kinds in the order the form offers them. */
+/** The kinds in the order Add tracker's menu offers them. */
 export const TRACKER_KINDS: readonly TrackerKindCopy[] = [
   { kind: TicketTrackers.NOTION, name: "Notion", mark: IconNames.NOTION },
   { kind: TicketTrackers.JIRA, name: "Jira", mark: IconNames.JIRA },
@@ -31,6 +33,15 @@ export const SINGLE_KINDS: ReadonlySet<TicketTracker> = new Set([
   TicketTrackers.JIRA,
   TicketTrackers.GITHUB,
 ]);
+
+/** The Connection each kind reads through; GitHub Issues reads through the App's own installation. */
+export const KIND_CONNECTIONS: Readonly<
+  Record<TicketTracker, TrackerConnectionType | undefined>
+> = {
+  [TicketTrackers.NOTION]: TrackerConnectionTypes.NOTION,
+  [TicketTrackers.JIRA]: TrackerConnectionTypes.JIRA,
+  [TicketTrackers.GITHUB]: undefined,
+};
 
 /** The fields each kind's form shows, in order. */
 export const KIND_FIELDS: Readonly<

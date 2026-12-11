@@ -70,7 +70,8 @@ function explainRefusal(error: unknown): ListNotice {
  * the config read until something is typed, and its save names the
  * revision the draft began on. Focus lands on a host row that was added,
  * on the next row, or Add link host, after a removal, and on Add link host
- * after a save, a cancel, Keep and Review.
+ * after a save, Keep and Review. Dropping the draft moves no focus: the
+ * form closes with it.
  */
 export function useJiraLinkHostsEditorFacade({
   saved,
@@ -151,11 +152,7 @@ export function useJiraLinkHostsEditorFacade({
     }
   }
 
-  function cancel(): void {
-    if (sending) {
-      return;
-    }
-    pendingFocus.current = { kind: "add" };
+  function discard(): void {
     setState(CLEAN_ROW);
   }
 
@@ -292,7 +289,7 @@ export function useJiraLinkHostsEditorFacade({
     removeHost,
     registerHostField,
     submit,
-    cancel,
+    discard,
     keepTheirs,
     reviewOwn,
   };

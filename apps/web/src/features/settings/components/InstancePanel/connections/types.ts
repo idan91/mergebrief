@@ -38,6 +38,12 @@ export interface StatusBadge {
   readonly color: BadgeColor;
 }
 
+/** A badge as a row draws it: its words in the reader's language, and its colour. */
+export interface ServiceBadge {
+  readonly label: string;
+  readonly color: BadgeColor;
+}
+
 /** The fields a Connection's form takes; a refusal sits under the one it names. */
 export const ConnectionFields = {
   SECRET: "secret",

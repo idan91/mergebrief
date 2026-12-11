@@ -7,20 +7,33 @@ import type {
 } from "contract";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SaveEffects, TrackerEntryRules } from "types";
+import { SaveEffects, TrackerEntryRules, type TicketTracker } from "types";
 
 import { ApiError, ApiErrorCodes } from "@web/data/apiFetch";
 import type { InstanceConfigEntry } from "../../../types";
 import {
+  buildConnectionsQueryOptions,
   buildInstanceConfigQueryOptions,
   buildTrackersQueryOptions,
 } from "../../../queries";
+import { findConnectionService } from "../../../utils";
 import { addTracker, changeTracker, removeTracker } from "../../../writes";
 import type { ListNotice } from "../allowed-lists/types";
+import { readServiceBadge } from "../connections/utils";
 import type { SettingSaver } from "../setting-save/types";
 import { explainValueSaveFailure } from "../value-save/utils";
-import { TRACKER_GONE, TRACKER_SAVE_COPY } from "./consts";
-import { TrackerFormModes, type OpenTrackerForm } from "./types";
+import {
+  KIND_CONNECTIONS,
+  TRACKER_GONE,
+  TRACKER_KINDS,
+  TRACKER_SAVE_COPY,
+} from "./consts";
+import {
+  TrackerFormModes,
+  type OpenTrackerForm,
+  type TrackerConnectionBadge,
+  type TrackerKindChoice,
+} from "./types";
 import {
   describeTrackerLabel,
   isSiblingReposOnInFile,
@@ -57,6 +70,8 @@ function isGone(error: unknown): boolean {
 /**
  * The instance's trackers: read while the sub-tab shows, one form open at a
  * time, and each add, change and removal sent through the panel's one save.
+ * A row carries the badge of the Connection its kind reads through, from the
+ * read the Connections list above shares.
  * An add or a change widens what runs read, so it asks for the passphrase
  * where one is set; a removal never does. Each save names the revision the
  * list was read at when it was asked for.
@@ -68,11 +83,14 @@ export function useTrackerListFacade({
 }: TrackerListOptions) {
   const { t } = useTranslation();
   const formIdBase = useId();
-  const addFormId = `${formIdBase}-add`;
   const fullHintId = `${formIdBase}-full`;
   const queryClient = useQueryClient();
   const trackersQuery = buildTrackersQueryOptions();
   const read = useQuery({ ...trackersQuery, enabled: shown });
+  const connections = useQuery({
+    ...buildConnectionsQueryOptions(),
+    enabled: shown,
+  });
   const [open, setOpen] = useState<OpenTrackerForm>();
   const [sending, setSending] = useState(false);
   const [removingId, setRemovingId] = useState<string>();
@@ -90,6 +108,26 @@ export function useTrackerListFacade({
   const editedGone =
     editingId !== undefined && view !== undefined && editing === undefined;
   const full = entries.length >= TrackerEntryRules.MAX_TRACKERS;
+  const takenKinds = listTakenKinds(entries);
+  const addKinds: readonly TrackerKindChoice[] = TRACKER_KINDS.map((copy) => ({
+    ...copy,
+    unavailableReason: takenKinds.has(copy.kind)
+      ? t("instance.trackers.kindTaken", { tracker: copy.name })
+      : undefined,
+  }));
+
+  const addingCopy =
+    open?.mode === TrackerFormModes.ADD
+      ? TRACKER_KINDS.find((copy) => copy.kind === open.kind)
+      : undefined;
+  const adding =
+    addingCopy === undefined
+      ? undefined
+      : {
+          kind: addingCopy.kind,
+          mark: addingCopy.mark,
+          label: t("instance.trackers.form.add", { tracker: addingCopy.name }),
+        };
 
   function settle(): void {
     void queryClient.invalidateQueries({ queryKey: trackersQuery.queryKey });
@@ -103,13 +141,37 @@ export function useTrackerListFacade({
     setProblem(undefined);
   }
 
-  function toggle(next: OpenTrackerForm): void {
-    const same =
-      open?.mode === next.mode &&
-      (next.mode === TrackerFormModes.ADD || editingId === next.entryId);
+  function toggleEdit(entryId: string): void {
     setProblem(undefined);
     setListProblem(undefined);
-    setOpen(same ? undefined : next);
+    setOpen(
+      editingId === entryId
+        ? undefined
+        : { mode: TrackerFormModes.EDIT, entryId },
+    );
+  }
+
+  /** Opens a new tracker's form for the kind the menu chose, over whichever form was open. */
+  function startAdd(kind: TicketTracker): void {
+    setProblem(undefined);
+    setListProblem(undefined);
+    setOpen({ mode: TrackerFormModes.ADD, kind });
+  }
+
+  function readConnectionBadge(
+    kind: TicketTracker,
+  ): TrackerConnectionBadge | undefined {
+    const type = KIND_CONNECTIONS[kind];
+    const service =
+      type === undefined ? undefined : findConnectionService(type);
+    if (service === undefined || connections.data === undefined) {
+      return undefined;
+    }
+    const badge = readServiceBadge(t, service, connections.data.connections);
+    return {
+      ...badge,
+      title: t("instance.trackers.connectionTitle", { name: service.name }),
+    };
   }
 
   function refuse(error: unknown, setNotice: (notice: ListNotice) => void) {
@@ -225,7 +287,11 @@ export function useTrackerListFacade({
 
   return {
     rows: view?.entries.map((entry) => {
-      const row = toTrackerRowView(t, entry);
+      const row = toTrackerRowView(
+        t,
+        entry,
+        readConnectionBadge(entry.tracker.kind),
+      );
       return {
         entry,
         row,
@@ -250,11 +316,11 @@ export function useTrackerListFacade({
       count: TrackerEntryRules.MAX_TRACKERS,
     }),
     addDescribedBy: full ? fullHintId : undefined,
-    adding: open?.mode === TrackerFormModes.ADD,
-    addFormId,
+    /** The new tracker whose form is open: its kind, its mark and the form's title. */
+    adding,
+    addKinds,
     empty: view !== undefined && entries.length === 0,
     editing,
-    takenKinds: listTakenKinds(entries, editingId),
     busy: saver.busy,
     sending,
     problem,
@@ -262,7 +328,8 @@ export function useTrackerListFacade({
     listProblem: listProblem ?? (editedGone ? TRACKER_GONE : undefined),
     savedLine,
     addRef,
-    toggle,
+    toggleEdit,
+    startAdd,
     close,
     save,
     remove,

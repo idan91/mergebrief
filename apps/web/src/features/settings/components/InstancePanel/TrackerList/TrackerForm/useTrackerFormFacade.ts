@@ -1,11 +1,10 @@
 import type { TrackerForm } from "contract";
 import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { TicketTrackers, type TicketTracker } from "types";
+import type { TicketTracker } from "types";
 
-import type { SegmentedOption } from "@web/components/SegmentedControl";
 import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
-import { FIELD_COPY, KIND_FIELDS, TRACKER_KINDS } from "../consts";
+import { FIELD_COPY, KIND_FIELDS } from "../consts";
 import type { TrackerDraft, TrackerField } from "../types";
 import {
   checkTrackerDraft,
@@ -14,10 +13,8 @@ import {
 } from "../utils";
 
 export interface TrackerFormOptions {
-  /** The stored tracker an Edit opened; absent for a new one. */
-  readonly saved: TrackerForm | undefined;
-  /** The kinds another entry already holds once. */
-  readonly takenKinds: ReadonlySet<TicketTracker>;
+  /** The stored tracker an Edit opened, or the kind Add tracker's menu chose for a new one. */
+  readonly saved: TrackerForm | TicketTracker;
   /** `guardId` names the form's leave-warning registration, which holds the change. */
   readonly onSave: (
     tracker: TrackerForm,
@@ -39,28 +36,19 @@ export interface TrackerFieldView {
   readonly inputRef: Ref<HTMLInputElement>;
 }
 
-/** The first kind a new tracker may be; Notion is never taken, since the list holds any number of its boards. */
-function pickFirstKind(takenKinds: ReadonlySet<TicketTracker>): TicketTracker {
-  const free = TRACKER_KINDS.find(({ kind }) => !takenKinds.has(kind));
-  return free?.kind ?? TicketTrackers.NOTION;
-}
-
 /**
- * One tracker's fields: a new tracker picks its kind first, an edited one
- * keeps its own. Each field is checked by the config file's own rule as it
+ * One tracker's fields, by its kind: a new tracker's from the menu that
+ * opened the form, an edited one's own. Each field is checked by the config file's own rule as it
  * is typed, and a field is marked only once it differs from what the form
  * began with. Save stays off until the draft differs and keeps every rule.
  */
 export function useTrackerFormFacade({
   saved,
-  takenKinds,
   onSave,
   onClose,
 }: TrackerFormOptions) {
   const { t } = useTranslation();
-  const [base] = useState<TrackerDraft>(() =>
-    toTrackerDraft(saved ?? pickFirstKind(takenKinds)),
-  );
+  const [base] = useState<TrackerDraft>(() => toTrackerDraft(saved));
   const [draft, setDraft] = useState<TrackerDraft>(base);
   const firstFieldRef = useRef<HTMLInputElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
@@ -72,17 +60,6 @@ export function useTrackerFormFacade({
   useEffect(() => {
     firstFieldRef.current?.focus();
   }, []);
-
-  const kindOptions: readonly SegmentedOption<TicketTracker>[] =
-    TRACKER_KINDS.map(({ kind, name }) => {
-      if (!takenKinds.has(kind)) {
-        return { value: kind, label: name };
-      }
-      const unavailableReason = t("instance.trackers.kindTaken", {
-        tracker: name,
-      });
-      return { value: kind, label: name, unavailableReason };
-    });
 
   const fields: readonly TrackerFieldView[] = KIND_FIELDS[draft.kind].map(
     (field, index) => {
@@ -99,13 +76,6 @@ export function useTrackerFormFacade({
       };
     },
   );
-
-  function chooseKind(kind: TicketTracker): void {
-    if (takenKinds.has(kind)) {
-      return;
-    }
-    setDraft(toTrackerDraft(kind));
-  }
 
   function editField(field: TrackerField, text: string): void {
     setDraft((current) => ({ ...current, [field]: text }));
@@ -124,14 +94,10 @@ export function useTrackerFormFacade({
   }
 
   return {
-    kind: draft.kind,
-    kindOptions,
-    choosesKind: saved === undefined,
     fields,
     dirty,
     savable: checked.ok,
     saveRef,
-    chooseKind,
     editField,
     submit,
     cancel,

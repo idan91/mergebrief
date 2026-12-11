@@ -124,6 +124,12 @@ async function findRow(text: string): Promise<HTMLElement> {
   return row;
 }
 
+/** Opens the Add tracker menu and picks Notion, the one kind the fixture leaves free. */
+function startNotionAdd(): void {
+  fireEvent.click(screen.getByRole("button", { name: "Add tracker" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Notion" }));
+}
+
 function typeInto(name: string, text: string): void {
   fireEvent.change(screen.getByRole("textbox", { name }), {
     target: { value: text },
@@ -182,6 +188,30 @@ describe("the trackers on Connections", () => {
     expect((await findRow("Jira")).textContent).toContain("WEB, OPS");
   });
 
+  it("says on a board's row where its Connection stands", async () => {
+    trackers.entries = [
+      ...trackers.entries,
+      {
+        id: "33",
+        tracker: { kind: "notion", keyPrefix: "ACME", databaseId: NOTION_ID },
+      },
+    ];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const notion = await findRow("ACME");
+    await within(notion).findByTitle("Notion Connection");
+    const jira = await findRow("Jira");
+    const github = await findRow("GitHub Issues");
+
+    expect(within(notion).getByTitle("Notion Connection").textContent).toBe(
+      "Connected",
+    );
+    expect(within(jira).getByTitle("Jira Connection").textContent).toBe(
+      "Not connected",
+    );
+    expect(github.textContent).not.toContain("onnected");
+  });
+
   it("leaves siblingRepos to the keys set on the host, with no control", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const list = await findTrackers();
@@ -199,7 +229,7 @@ describe("the trackers on Connections", () => {
   it("holds Save in view and off until the new tracker is typed", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findTrackers();
-    fireEvent.click(screen.getByRole("button", { name: "Add tracker" }));
+    startNotionAdd();
 
     const save = screen.getByRole("button", { name: "Save" });
     expect(save.getAttribute("aria-disabled")).toBe("true");
@@ -212,19 +242,22 @@ describe("the trackers on Connections", () => {
   it("closes the add form from Cancel before anything is typed", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findTrackers();
-    const add = screen.getByRole("button", { name: "Add tracker" });
-    fireEvent.click(add);
-    expect(add.getAttribute("aria-expanded")).toBe("true");
+    startNotionAdd();
+    expect(
+      screen.getByRole("form", { name: "New Notion tracker" }),
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(add.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("form", { name: "New Notion tracker" })).toBe(
+      null,
+    );
   });
 
   it("adds a Notion tracker with the read's revision and lists it", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findTrackers();
-    fireEvent.click(screen.getByRole("button", { name: "Add tracker" }));
+    startNotionAdd();
     typeInto("Key prefix", "ACME");
     typeInto("Database ID", NOTION_ID);
 
@@ -244,7 +277,7 @@ describe("the trackers on Connections", () => {
     server.passphraseOn = true;
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findTrackers();
-    fireEvent.click(screen.getByRole("button", { name: "Add tracker" }));
+    startNotionAdd();
     typeInto("Key prefix", "ACME");
     typeInto("Database ID", NOTION_ID);
     clickSave();
@@ -264,7 +297,7 @@ describe("the trackers on Connections", () => {
   it("refuses a malformed key prefix on the page, sending nothing", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findTrackers();
-    fireEvent.click(screen.getByRole("button", { name: "Add tracker" }));
+    startNotionAdd();
     typeInto("Key prefix", "1-ACME");
     typeInto("Database ID", NOTION_ID);
 
@@ -274,16 +307,34 @@ describe("the trackers on Connections", () => {
     expect(listWrites("POST")).toEqual([]);
   });
 
+  it("titles the new tracker's form with the kind the menu chose", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findTrackers();
+
+    startNotionAdd();
+
+    const form = screen.getByRole("form", { name: "New Notion tracker" });
+    expect(within(form).getByText("New Notion tracker")).toBeTruthy();
+    expect(within(form).queryByRole("radio")).toBe(null);
+  });
+
   it("offers no second GitHub or Jira tracker", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findTrackers();
     fireEvent.click(screen.getByRole("button", { name: "Add tracker" }));
 
-    const kinds = screen.getByRole("group", { name: "Tracker" });
-    const github = within(kinds).getByRole("radio", { name: /GitHub Issues/ });
-    const jira = within(kinds).getByRole("radio", { name: /Jira/ });
+    const kinds = screen.getByRole("menu");
+    const github = within(kinds).getByRole("menuitem", {
+      name: /GitHub Issues/,
+    });
+    const jira = within(kinds).getByRole("menuitem", { name: /Jira/ });
+    const notion = within(kinds).getByRole("menuitem", { name: "Notion" });
     expect(github.getAttribute("aria-disabled")).toBe("true");
+    expect(github.textContent).toContain(
+      "This instance already has a GitHub Issues tracker.",
+    );
     expect(jira.getAttribute("aria-disabled")).toBe("true");
+    expect(notion.getAttribute("aria-disabled")).toBe(null);
   });
 
   it("changes a Jira tracker's projects under the entry's id", async () => {
@@ -324,7 +375,7 @@ describe("the trackers on Connections", () => {
     trackers.save = () => refuse("setting-entry-exists", 409);
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findTrackers();
-    fireEvent.click(screen.getByRole("button", { name: "Add tracker" }));
+    startNotionAdd();
     typeInto("Key prefix", "ACME");
     typeInto("Database ID", NOTION_ID);
 
@@ -340,7 +391,7 @@ describe("the trackers on Connections", () => {
     trackers.save = () => refuse("tracker-not-connected", 409);
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findTrackers();
-    fireEvent.click(screen.getByRole("button", { name: "Add tracker" }));
+    startNotionAdd();
     typeInto("Key prefix", "ACME");
     typeInto("Database ID", NOTION_ID);
 
@@ -366,7 +417,9 @@ describe("the trackers on Connections", () => {
 
     const region = await findTrackers();
     await waitFor(() => {
-      expect(region.textContent).not.toContain("Jira");
+      expect(within(region).queryByRole("button", { name: "Edit Jira" })).toBe(
+        null,
+      );
     });
     const line = within(region).getByText(
       "That tracker was changed or removed since this page read it. Nothing was saved. The list now shows what is stored.",
@@ -445,7 +498,7 @@ describe("the trackers on Connections", () => {
     );
     mountInstance(InstanceSectionIds.CONNECTIONS, 42);
     await findTrackers();
-    fireEvent.click(screen.getByRole("button", { name: "Add tracker" }));
+    startNotionAdd();
     typeInto("Key prefix", "ACME");
     typeInto("Database ID", NOTION_ID);
     clickSave();

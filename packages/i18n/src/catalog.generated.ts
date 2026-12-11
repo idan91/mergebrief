@@ -679,8 +679,10 @@ export type Catalog = typeof en & {
       editLabel: "Edit {{name}}";
       removeLabel: "Remove {{name}}";
       form: (typeof en)["instance"]["trackers"]["form"] & {
+        add: "New {{tracker}} tracker";
         edit: "Change {{tracker}}";
       };
+      connectionTitle: "{{name}} Connection";
       kindTaken: "This instance already has a {{tracker}} tracker.";
       problem: (typeof en)["instance"]["trackers"]["problem"] & {
         passphraseLocked: "Too many wrong passphrases, so nothing was saved. Adding or changing a tracker is locked for {{minutes}} minutes. Removing still works.";

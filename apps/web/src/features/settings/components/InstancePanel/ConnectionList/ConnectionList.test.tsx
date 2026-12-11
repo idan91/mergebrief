@@ -167,6 +167,9 @@ describe("the Connections list", () => {
     await screen.findByRole("heading", {
       name: "The connections could not be read",
     });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit Jira link hosts" }),
+    );
     expect(
       (
         await screen.findByRole<HTMLInputElement>("textbox", {

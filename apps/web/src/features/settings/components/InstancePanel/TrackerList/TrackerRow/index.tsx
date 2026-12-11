@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Badge } from "@web/components/Badge";
 import { Button, ButtonSizes } from "@web/components/Button";
 import { ProviderMark } from "../../ProviderMark";
 import type { TrackerRowView } from "../types";
@@ -23,7 +24,7 @@ export interface TrackerRowProps {
   children?: ReactNode;
 }
 
-/** One stored tracker: its mark, its name, what it reads on the second line, and Edit and Remove. Every row is one height. */
+/** One stored tracker: its mark, its name, what it reads on the second line, the badge of the Connection it reads through, and Edit and Remove. Every row is one height. */
 export function TrackerRow({
   view,
   editing,
@@ -49,6 +50,17 @@ export function TrackerRow({
             {view.detail}
           </p>
         </div>
+        {view.connection === undefined ? (
+          <span />
+        ) : (
+          <Badge
+            className={styles["badge"]}
+            color={view.connection.color}
+            title={view.connection.title}
+          >
+            {view.connection.label}
+          </Badge>
+        )}
         <div className={styles["actions"]}>
           <Button
             aria-controls={formId}

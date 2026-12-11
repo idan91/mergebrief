@@ -47,6 +47,7 @@ import {
   readGeneratorProvider,
   readHostVariable,
   readService,
+  readServiceBadge,
 } from "./utils";
 
 const t = appI18n.t;
@@ -318,6 +319,37 @@ describe("readService", () => {
       refusal: undefined,
       hostVariable: undefined,
     });
+  });
+});
+
+describe("readServiceBadge", () => {
+  const [notion] = TRACKER_SERVICES;
+  if (notion === undefined) {
+    throw new Error("no tracker service");
+  }
+
+  it("says a type's Connection is in use from its own rows only", () => {
+    const rows = [
+      makeRow({ state: ConnectionStates.FAILING }),
+      makeRow({ id: "2", type: ConnectionTypes.NOTION }),
+    ];
+
+    expect(readServiceBadge(t, notion, rows).label).toBe("Connected");
+  });
+
+  it("says a type with no row is not connected", () => {
+    expect(readServiceBadge(t, notion, [makeRow()]).label).toBe(
+      "Not connected",
+    );
+  });
+
+  it("names a tracker's refused secret as a token", () => {
+    const refused = makeRow({
+      type: ConnectionTypes.NOTION,
+      state: ConnectionStates.REJECTED,
+    });
+
+    expect(readServiceBadge(t, notion, [refused]).label).toBe("Token refused");
   });
 });
 

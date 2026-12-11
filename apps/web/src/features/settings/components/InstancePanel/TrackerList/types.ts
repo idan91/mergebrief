@@ -1,6 +1,7 @@
 import type { TrackerForm } from "contract";
 import type { TicketTracker, ValueOf } from "types";
 
+import type { BadgeColor } from "@web/components/Badge";
 import type { IconName } from "@web/components/Icon/types";
 
 /** A tracker kind as a row and the form name it: a proper noun and its mark. */
@@ -38,10 +39,24 @@ export const TrackerFormModes = {
   EDIT: "edit",
 } as const;
 
-/** The one form open under the list: a new tracker's, or the one an entry's Edit opened. */
+/** The one form open under the list: a new tracker's of the kind Add tracker's menu chose, or the one an entry's Edit opened. */
 export type OpenTrackerForm =
-  | { readonly mode: typeof TrackerFormModes.ADD }
+  | { readonly mode: typeof TrackerFormModes.ADD; readonly kind: TicketTracker }
   | { readonly mode: typeof TrackerFormModes.EDIT; readonly entryId: string };
+
+/** Where the Connection a tracker reads through stands, as that Connection's own row says it. */
+export interface TrackerConnectionBadge {
+  readonly label: string;
+  readonly color: BadgeColor;
+  /** Names the Connection the badge speaks of. */
+  readonly title: string;
+}
+
+/** One kind as Add tracker's menu offers it. */
+export interface TrackerKindChoice extends TrackerKindCopy {
+  /** Set for a kind the list already holds its one of. */
+  readonly unavailableReason: string | undefined;
+}
 
 /** One stored tracker as its row says it. */
 export interface TrackerRowView {
@@ -51,4 +66,6 @@ export interface TrackerRowView {
   /** The kind's name, and a Notion board's prefix after it. */
   readonly label: string;
   readonly detail: string;
+  /** Absent for a kind that reads through no Connection, and until the Connections are read. */
+  readonly connection: TrackerConnectionBadge | undefined;
 }

@@ -13,6 +13,7 @@ import { PROJECT_KEY_SEPARATOR, SINGLE_KINDS, TRACKER_KINDS } from "./consts";
 import {
   TrackerFields,
   type CheckedTrackerDraft,
+  type TrackerConnectionBadge,
   type TrackerDraft,
   type TrackerField,
   type TrackerKindCopy,
@@ -111,13 +112,11 @@ export function isDirtyTrackerDraft(
   );
 }
 
-/** The kinds another entry already holds once, so the form offers no second one. */
+/** The kinds the list already holds its one of, so the menu offers no second. */
 export function listTakenKinds(
   entries: readonly TrackerEntryView[],
-  editingId: string | undefined,
 ): ReadonlySet<TicketTracker> {
-  const others = entries.filter((entry) => entry.id !== editingId);
-  const kinds = others.map((entry) => entry.tracker.kind);
+  const kinds = entries.map((entry) => entry.tracker.kind);
   return new Set(kinds.filter((kind) => SINGLE_KINDS.has(kind)));
 }
 
@@ -147,6 +146,7 @@ function describeTrackerDetail(t: TFunction, tracker: TrackerForm): string {
 export function toTrackerRowView(
   t: TFunction,
   entry: TrackerEntryView,
+  connection: TrackerConnectionBadge | undefined,
 ): TrackerRowView {
   const { tracker } = entry;
   return {
@@ -155,6 +155,7 @@ export function toTrackerRowView(
     mark: findKindCopy(tracker.kind).mark,
     label: describeTrackerLabel(tracker),
     detail: describeTrackerDetail(t, tracker),
+    connection,
   };
 }
 
