@@ -212,6 +212,13 @@ async function type(input: HTMLElement, text: string): Promise<void> {
   });
 }
 
+/** Runs what is due now on a clock that moves only when the test moves it. */
+async function flushDueTimers(): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
+
 async function waitOutDebounce(): Promise<void> {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
@@ -399,23 +406,30 @@ describe("Dropdown.Search: typing", () => {
   });
 
   it("waits for a pause in typing before it asks its source", async () => {
+    // The wall clock must not move the debounce edge: only this test does.
+    vi.useFakeTimers();
     const fetchPage = stubSource(makeFruits(25));
     renderSearch({ fetchPage });
     const { input } = await openSearch();
-    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
+    await flushDueTimers();
+    expect(screen.getAllByRole("option")).toHaveLength(
+      DROPDOWN_SEARCH_PAGE_SIZE,
+    );
+    const askedBefore = fetchPage.mock.calls.length;
 
     await type(input, "Fruit 2");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 1);
     });
-    expect(fetchPage).toHaveBeenCalledTimes(1);
+    expect(fetchPage).toHaveBeenCalledTimes(askedBefore);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1);
     });
-    expect(fetchPage).toHaveBeenCalledTimes(2);
+    expect(fetchPage).toHaveBeenCalledTimes(askedBefore + 1);
     expect(fetchPage.mock.lastCall?.[0].text).toBe("Fruit 2");
-    await waitFor(() => expect(readOptionTexts()[0]).toBe("Fruit 2"));
+    await flushDueTimers();
+    expect(readOptionTexts()[0]).toBe("Fruit 2");
     expect(screen.getByRole("status").textContent).toBe(
       "7 results match “Fruit 2”",
     );
@@ -543,18 +557,22 @@ describe("Dropdown.Search: typing", () => {
   });
 
   it("chooses nothing on Enter while the typed text is unanswered", async () => {
+    // The wall clock must not end the debounce before Enter: only this test does.
+    vi.useFakeTimers();
     const { onValueChange } = renderSearch({
       fetchPage: stubSource(makeFruits(5)),
     });
     const { input } = await openSearch();
-    await findOptions(5);
+    await flushDueTimers();
+    expect(screen.getAllByRole("option")).toHaveLength(5);
 
     await type(input, "Fruit 4");
     await press(input, "Enter");
     expect(onValueChange).not.toHaveBeenCalled();
 
     await waitOutDebounce();
-    await waitFor(() => expect(readOptionTexts()).toEqual(["Fruit 4"]));
+    await flushDueTimers();
+    expect(readOptionTexts()).toEqual(["Fruit 4"]);
     await press(input, "Enter");
     expect(onValueChange).toHaveBeenCalledWith("fruit-4");
   });
