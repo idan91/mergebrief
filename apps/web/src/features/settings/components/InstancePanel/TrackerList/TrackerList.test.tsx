@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The trackers through the Instance panel that mounts them: the real config
 // read and save over a stubbed server, with the trackers routes stubbed here.
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { SETTINGS_PASSPHRASE_HEADER } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -28,7 +28,9 @@ interface StubTrackers {
   entries: StubEntry[];
   siblingRepos: boolean;
   /** What the next add or change answers; absent stores it. */
-  save?: (() => Response) | undefined;
+  save?: (() => Response | Promise<Response>) | undefined;
+  /** What a read answers; absent lists the entries. */
+  read?: (() => Response) | undefined;
   readonly sent: SentRequest[];
 }
 
@@ -42,9 +44,12 @@ function readBody(request: SentRequest): StubEntry["tracker"] {
   return typeof tracker === "object" && tracker !== null ? { ...tracker } : {};
 }
 
-function answerTrackers(request: SentRequest): Response {
+function answerTrackers(request: SentRequest): Response | Promise<Response> {
   trackers.sent.push(request);
   const entryId = request.path.slice(TRACKERS_PATH.length + 1);
+  if (request.method === "GET" && trackers.read !== undefined) {
+    return trackers.read();
+  }
   if (request.method === "GET") {
     return Response.json({
       revision: String(trackers.revision),
@@ -328,5 +333,91 @@ describe("the trackers on Connections", () => {
       "This tracker has no Connection in use. Save its token on Connections first.",
     );
     expect(screen.getByRole("textbox", { name: "Key prefix" })).toBeTruthy();
+  });
+
+  it("says at the list that a changed tracker was already removed", async () => {
+    trackers.save = () => {
+      trackers.entries = trackers.entries.filter((entry) => entry.id !== "32");
+      return refuse("not-found", 404);
+    };
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const row = await findRow("Jira");
+    fireEvent.click(within(row).getByRole("button", { name: "Edit Jira" }));
+    typeInto("Project keys", "WEB, PAY");
+
+    clickSave();
+
+    const region = await findTrackers();
+    await waitFor(() => {
+      expect(region.textContent).not.toContain("Jira");
+    });
+    const line = within(region).getByText(
+      "That tracker was changed or removed since this page read it. Nothing was saved. The list now shows what is stored.",
+    );
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(screen.queryByRole("textbox", { name: "Project keys" })).toBe(null);
+  });
+
+  it("closes the form when its tracker drops off the list", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const jira = await findRow("Jira");
+    fireEvent.click(within(jira).getByRole("button", { name: "Edit Jira" }));
+    trackers.entries = trackers.entries.filter((entry) => entry.id !== "32");
+    const github = await findRow("GitHub Issues");
+
+    fireEvent.click(
+      within(github).getByRole("button", { name: "Remove GitHub Issues" }),
+    );
+
+    const line = await screen.findByText(
+      "That tracker was changed or removed since this page read it. Nothing was saved. The list now shows what is stored.",
+    );
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(screen.queryByRole("textbox", { name: "Project keys" })).toBe(null);
+  });
+
+  it("keeps Edit and Add off while a save is out", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    trackers.save = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const jira = await findRow("Jira");
+    fireEvent.click(within(jira).getByRole("button", { name: "Edit Jira" }));
+    typeInto("Project keys", "WEB, PAY");
+    clickSave();
+    await waitFor(() => {
+      expect(listWrites("PUT")).toHaveLength(1);
+    });
+
+    const github = await findRow("GitHub Issues");
+    const edit = within(github).getByRole("button", {
+      name: "Edit GitHub Issues",
+    });
+    fireEvent.click(edit);
+
+    const add = screen.getByRole("button", { name: "Add tracker" });
+    fireEvent.click(add);
+
+    expect(edit.getAttribute("aria-disabled")).toBe("true");
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("textbox", { name: "Project keys" })).toBeTruthy();
+    answer(refuse("setting-changed-since-read", 409));
+    await waitFor(() => {
+      expect(edit.getAttribute("aria-disabled")).toBe(null);
+    });
+  });
+
+  it("keeps Add off while the trackers cannot be read", async () => {
+    trackers.read = () => refuse("internal-error", 500);
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    await screen.findByText("The trackers could not be read.");
+
+    const add = screen.getByRole("button", { name: "Add tracker" });
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(add);
+    expect(screen.queryByRole("textbox", { name: "Key prefix" })).toBe(null);
   });
 });

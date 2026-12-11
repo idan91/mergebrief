@@ -2486,7 +2486,7 @@
         "projectKeys": "List 1 to 50 project keys. Each starts with a letter, then letters or digits.",
         "issuesRepo": "Write it as owner/repo.",
         "changed": "The trackers changed since this page read them. Nothing was saved. The list now shows what is stored.",
-        "gone": "That tracker was already removed. The list now shows what is stored.",
+        "gone": "That tracker was changed or removed since this page read it. Nothing was saved. The list now shows what is stored.",
         "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Adding or changing a tracker is locked for {{minutes}} minutes. Removing still works.",
         "exists": "That tracker is already on the list. Nothing was saved. The list now shows what is stored."
       },

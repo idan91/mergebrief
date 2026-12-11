@@ -9,6 +9,7 @@ import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SaveEffects, TrackerEntryRules } from "types";
 
+import { ApiError, ApiErrorCodes } from "@web/data/apiFetch";
 import type { InstanceConfigEntry } from "../../../types";
 import {
   buildInstanceConfigQueryOptions,
@@ -18,7 +19,7 @@ import { addTracker, changeTracker, removeTracker } from "../../../writes";
 import type { ListNotice } from "../allowed-lists/types";
 import type { SettingSaver } from "../setting-save/types";
 import { explainValueSaveFailure } from "../value-save/utils";
-import { TRACKER_SAVE_COPY } from "./consts";
+import { TRACKER_GONE, TRACKER_SAVE_COPY } from "./consts";
 import { TrackerFormModes, type OpenTrackerForm } from "./types";
 import {
   describeTrackerLabel,
@@ -48,6 +49,11 @@ function writeSavedEntry(
   };
 }
 
+/** A change or removal the server answers 404 named an entry another save changed or removed. */
+function isGone(error: unknown): boolean {
+  return error instanceof ApiError && error.code === ApiErrorCodes.NOT_FOUND;
+}
+
 /**
  * The instance's trackers: read while the sub-tab shows, one form open at a
  * time, and each add, change and removal sent through the panel's one save.
@@ -71,7 +77,7 @@ export function useTrackerListFacade({
   const [sending, setSending] = useState(false);
   const [removingId, setRemovingId] = useState<string>();
   const [problem, setProblem] = useState<ListNotice>();
-  const [removalProblem, setRemovalProblem] = useState<ListNotice>();
+  const [listProblem, setListProblem] = useState<ListNotice>();
   const [savedLine, setSavedLine] = useState("");
   const addRef = useRef<HTMLButtonElement>(null);
 
@@ -80,6 +86,9 @@ export function useTrackerListFacade({
   const editingId =
     open?.mode === TrackerFormModes.EDIT ? open.entryId : undefined;
   const editing = entries.find((entry) => entry.id === editingId);
+  // The entry being edited left the list: another save changed or removed it.
+  const editedGone =
+    editingId !== undefined && view !== undefined && editing === undefined;
   const full = entries.length >= TrackerEntryRules.MAX_TRACKERS;
 
   function settle(): void {
@@ -99,7 +108,7 @@ export function useTrackerListFacade({
       open?.mode === next.mode &&
       (next.mode === TrackerFormModes.ADD || editingId === next.entryId);
     setProblem(undefined);
-    setRemovalProblem(undefined);
+    setListProblem(undefined);
     setOpen(same ? undefined : next);
   }
 
@@ -160,7 +169,14 @@ export function useTrackerListFacade({
         addRef.current?.focus();
       },
       onFailed: (error) => {
-        refuse(error, setProblem);
+        if (replacedId === undefined || !isGone(error)) {
+          refuse(error, setProblem);
+          return;
+        }
+        // The form's entry is gone; the notice outlives the form and the refetch.
+        close();
+        refuse(error, setListProblem);
+        addRef.current?.focus();
       },
     });
   }
@@ -171,7 +187,7 @@ export function useTrackerListFacade({
     }
     const removal = { entryId: entry.id, readRevision: view.revision };
     const label = describeTrackerLabel(entry.tracker);
-    setRemovalProblem(undefined);
+    setListProblem(undefined);
     saver.submit({
       summary: t("instance.trackers.summary.remove", { tracker: label }),
       effect: SaveEffects.TIGHTENING,
@@ -202,7 +218,7 @@ export function useTrackerListFacade({
         addRef.current?.focus();
       },
       onFailed: (error) => {
-        refuse(error, setRemovalProblem);
+        refuse(error, setListProblem);
       },
     });
   }
@@ -242,7 +258,8 @@ export function useTrackerListFacade({
     busy: saver.busy,
     sending,
     problem,
-    removalProblem,
+    /** A refusal that outlives its row or form: a removal's, or a change to a tracker that is gone. */
+    listProblem: listProblem ?? (editedGone ? TRACKER_GONE : undefined),
     savedLine,
     addRef,
     toggle,

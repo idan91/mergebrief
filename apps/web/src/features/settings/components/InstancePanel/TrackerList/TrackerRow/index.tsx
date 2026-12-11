@@ -12,7 +12,7 @@ export interface TrackerRowProps {
   editing: boolean;
   /** This row's removal is on the wire. */
   removing: boolean;
-  /** The panel's save is busy; the page sends one change at a time. */
+  /** The panel's save is busy; the page sends one change at a time, so Edit and Remove are off. */
   busy: boolean;
   /** The id of the form this row's Edit opens. */
   formId: string;
@@ -54,6 +54,7 @@ export function TrackerRow({
             aria-controls={formId}
             aria-expanded={editing}
             aria-label={t("instance.trackers.editLabel", { name: view.label })}
+            disabled={busy}
             size={ButtonSizes.SM}
             onClick={onEdit}
           >

@@ -143,9 +143,9 @@ export function TrackerList({
           {list.savedLine}
         </p>
       </div>
-      {list.removalProblem === undefined ? undefined : (
+      {list.listProblem === undefined ? undefined : (
         <p className={styles["problem"]} role="alert">
-          {t(list.removalProblem.key, list.removalProblem.values)}
+          {t(list.listProblem.key, list.listProblem.values)}
         </p>
       )}
       <div className={styles["add"]}>
@@ -153,7 +153,7 @@ export function TrackerList({
           aria-controls={list.addFormId}
           aria-describedby={list.addDescribedBy}
           aria-expanded={list.adding}
-          disabled={list.full || list.loading}
+          disabled={list.full || list.loading || list.failed || list.busy}
           ref={list.addRef}
           size={ButtonSizes.SM}
           onClick={() => {

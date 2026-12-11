@@ -7,6 +7,7 @@ import {
 
 import { ApiErrorCodes } from "@web/data/apiFetch";
 import { IconNames } from "@web/components/Icon/types";
+import type { ListNotice } from "../allowed-lists/types";
 import type { ValueSaveCopy } from "../value-save/types";
 import {
   TrackerFields,
@@ -75,6 +76,11 @@ export const FIELD_COPY: Readonly<Record<TrackerField, TrackerFieldCopy>> = {
 /** Jira project keys are typed as one line, split on commas and spaces. */
 export const PROJECT_KEY_SEPARATOR = /[\s,]+/;
 
+/** A tracker changed or removed since the page read the list. */
+export const TRACKER_GONE: ListNotice = {
+  key: "instance.trackers.problem.gone",
+};
+
 export const TRACKER_SAVE_COPY: ValueSaveCopy = {
   invalid: { key: "pulls.briefError.tracker-invalid" },
   passphraseLocked: {
@@ -94,7 +100,7 @@ export const TRACKER_SAVE_COPY: ValueSaveCopy = {
     [ApiErrorCodes.SETTING_ENTRY_EXISTS]: {
       key: "instance.trackers.problem.exists",
     },
-    [ApiErrorCodes.NOT_FOUND]: { key: "instance.trackers.problem.gone" },
+    [ApiErrorCodes.NOT_FOUND]: TRACKER_GONE,
     [ApiErrorCodes.SETTING_CHANGED_SINCE_READ]: {
       key: "instance.trackers.problem.changed",
     },
