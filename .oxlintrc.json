@@ -806,6 +806,7 @@
         "apps/web/src/utils/single-key-shortcuts.ts",
         "apps/web/src/utils/preference-cookie.ts",
         "apps/web/src/features/version/utils.ts",
+        "apps/web/src/features/settings/components/InstancePanel/TriggerConditions/view-storage.ts",
         "apps/web/src/features/brief/ui/components/BriefView/Sidebar/storage.ts",
         "apps/web/src/features/brief/ui/components/BriefView/diff-view/diff-view-storage.ts",
         "apps/web/src/features/brief/ui/components/BriefView/reading/story-card-track-storage.ts",

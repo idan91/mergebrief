@@ -7,6 +7,7 @@ import {
   SegmentedDensities,
 } from "@web/components/SegmentedControl";
 import { Skeleton } from "@web/components/Skeleton";
+import { TriggerViews, type TriggerView } from "../../../types";
 import { ReadBackLines } from "../ReadBackLines";
 import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
@@ -16,13 +17,16 @@ import { Flow } from "./Flow";
 import { TryPull } from "./TryPull";
 import { ConditionRow } from "./ConditionRow";
 import { INSTANCE_CONDITION_KINDS } from "./consts";
-import { TriggerViews } from "./types";
 import { useTriggerConditionsFacade } from "./useTriggerConditionsFacade";
 import styles from "./TriggerConditions.module.scss";
 
 export interface TriggerConditionsProps {
   /** Its sub-tab is the one shown; the block is read only then. */
   shown: boolean;
+  /** The view the address names; without one the browser's last choice stands. */
+  view?: TriggerView | undefined;
+  /** Puts a chosen view in the address. */
+  onViewChange?: ((view: TriggerView) => void) | undefined;
   /** The panel's one save, which asks for a sign-in when this one is too old. */
   saver: SettingSaver;
   /** The config file's dotted key still set for the block, which is no longer read. */
@@ -38,6 +42,8 @@ export interface TriggerConditionsProps {
  */
 export function TriggerConditions({
   shown,
+  view,
+  onViewChange,
   saver,
   leftover,
 }: TriggerConditionsProps) {
@@ -46,7 +52,14 @@ export function TriggerConditions({
   const modeRef = useRef<HTMLDivElement>(null);
   const readsAsId = useId();
   const refusalId = useId();
-  const form = useTriggerConditionsFacade({ shown, saver, saveRef, modeRef });
+  const form = useTriggerConditionsFacade({
+    shown,
+    view,
+    onViewChange,
+    saver,
+    saveRef,
+    modeRef,
+  });
   const { draft } = form;
   const ready = !form.loading && !form.failed;
 

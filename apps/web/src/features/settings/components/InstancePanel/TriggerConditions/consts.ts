@@ -1,5 +1,6 @@
 import { CiModes } from "generators/trigger-conditions";
 import type { TranslationKey } from "i18n";
+import { TriggerViews, type TriggerView } from "../../../types";
 import {
   BotVerdicts,
   ReviewBots,
@@ -16,10 +17,8 @@ import {
   type ConditionPlacement,
   type InstanceConditionKind,
   type NameListKind,
-  TriggerViews,
   type TriggerConditionsDraft,
   type TriggerMode,
-  type TriggerView,
 } from "./types";
 
 /** The rows, in the order the page lists them. */

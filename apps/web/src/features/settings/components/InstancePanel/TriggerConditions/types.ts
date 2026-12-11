@@ -18,13 +18,6 @@ export const TriggerModes = {
 } as const;
 export type TriggerMode = ValueOf<typeof TriggerModes>;
 
-/** How the page draws the draft: as rows, or as the path a push takes. */
-export const TriggerViews = {
-  LIST: "list",
-  FLOW: "flow",
-} as const;
-export type TriggerView = ValueOf<typeof TriggerViews>;
-
 /** Where one condition sits in the block: not set, required, or in the Any group. */
 export const ConditionPlacements = {
   OFF: "off",

@@ -12,7 +12,7 @@ import {
   buildConnectionsQueryOptions,
   buildInstanceConfigQueryOptions,
 } from "../../../queries";
-import type { InstanceSectionId } from "../../../types";
+import type { InstanceSectionId, SettingsPanelProps } from "../../../types";
 import { InstancePanel } from "..";
 
 const MINUTE_MS = 60_000;
@@ -719,10 +719,17 @@ export function countReads(server: StubSettingsServer, path: string): number {
   ).length;
 }
 
+/** What the address tells the panel beyond its sub-tab. */
+export type InstanceAddress = Pick<
+  SettingsPanelProps,
+  "triggerView" | "onTriggerViewChange"
+>;
+
 /** Mounts the Instance panel on `section` for an Operator who signed in `signedInMinutesAgo` minutes ago, one by default. */
 export function mountInstance(
   section: InstanceSectionId,
   signedInMinutesAgo = 1,
+  address: InstanceAddress = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -742,7 +749,7 @@ export function mountInstance(
   function buildPanel(shown: InstanceSectionId) {
     return (
       <QueryClientProvider client={queryClient}>
-        <InstancePanel active namedByRail section={shown} />
+        <InstancePanel active namedByRail section={shown} {...address} />
       </QueryClientProvider>
     );
   }

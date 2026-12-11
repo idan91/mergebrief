@@ -6,6 +6,7 @@ import { Tabs } from "@web/components/Tabs";
 import { TabsVariants } from "@web/components/Tabs/types";
 import type {
   InstanceSectionId,
+  TriggerView,
   SettingsTab,
   SettingsTabId,
 } from "../../types";
@@ -17,6 +18,9 @@ export interface SettingsTabsProps {
   /** The sub-tab the address names, handed to every panel. */
   section?: InstanceSectionId | undefined;
   onSectionChange?: ((section: InstanceSectionId) => void) | undefined;
+  /** The trigger conditions view the address names, for the Instance tab. */
+  triggerView?: TriggerView | undefined;
+  onTriggerViewChange?: ((view: TriggerView) => void) | undefined;
 }
 
 export function SettingsTabs({
@@ -25,6 +29,8 @@ export function SettingsTabs({
   onSelect,
   section,
   onSectionChange,
+  triggerView,
+  onTriggerViewChange,
 }: SettingsTabsProps) {
   const { t } = useTranslation();
   const ActivePanel = active.Panel;
@@ -35,7 +41,9 @@ export function SettingsTabs({
         active
         namedByRail={false}
         section={section}
+        triggerView={triggerView}
         onSectionChange={onSectionChange}
+        onTriggerViewChange={onTriggerViewChange}
       />
     );
   }
@@ -69,7 +77,9 @@ export function SettingsTabs({
               active={shown}
               namedByRail
               section={section}
+              triggerView={triggerView}
               onSectionChange={onSectionChange}
+              onTriggerViewChange={onTriggerViewChange}
             />
           </Tabs.Panel>
         );

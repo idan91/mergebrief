@@ -1,12 +1,20 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiErrorCodes } from "contract";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { SaveEffects } from "types";
 
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import { buildTriggerConditionsQueryOptions } from "../../../queries";
+import { TriggerViews, type TriggerView } from "../../../types";
 import { setTriggerConditions } from "../../../writes";
 import type { SettingSaver } from "../setting-save/types";
 import { CLEAN_ROW, VALUE_CHANGED_UNREAD } from "../value-save/consts";
@@ -46,15 +54,19 @@ import {
 } from "./stored-block";
 import {
   TriggerModes,
-  TriggerViews,
   type ConditionPlacement,
   type ConditionValues,
   type InstanceConditionKind,
   type SavedConditions,
   type TriggerConditionsDraft,
   type TriggerMode,
-  type TriggerView,
 } from "./types";
+import {
+  readServerTriggerView,
+  readStoredTriggerView,
+  subscribeStoredTriggerView,
+  writeStoredTriggerView,
+} from "./view-storage";
 import {
   chooseMode,
   describeConditionsBriefly,
@@ -78,6 +90,10 @@ type ConditionsEdit = ValueEdit<TriggerConditionsDraft, SavedConditions>;
 export interface TriggerConditionsOptions {
   /** Its sub-tab is the one shown; the block is read only then. */
   readonly shown: boolean;
+  /** The view the address names; it wins over the one this browser last chose. */
+  readonly view: TriggerView | undefined;
+  /** Puts a chosen view in the address. */
+  readonly onViewChange: ((view: TriggerView) => void) | undefined;
   readonly saver: SettingSaver;
   readonly saveRef: RefObject<HTMLButtonElement | null>;
   /** Holds the mode switch, whose chosen option takes focus after a save, Cancel, Keep and Review. */
@@ -102,6 +118,8 @@ function focusChosenMode(modeRef: RefObject<HTMLDivElement | null>): void {
  */
 export function useTriggerConditionsFacade({
   shown,
+  view: addressView,
+  onViewChange,
   saver,
   saveRef,
   modeRef,
@@ -112,7 +130,12 @@ export function useTriggerConditionsFacade({
   const query = useQuery({ ...queryOptions, enabled: shown });
   const [state, setState] = useState<ConditionsState>(CLEAN_ROW);
   const [sending, setSending] = useState(false);
-  const [view, setView] = useState<TriggerView>(TriggerViews.LIST);
+  const storedView = useSyncExternalStore(
+    subscribeStoredTriggerView,
+    readStoredTriggerView,
+    readServerTriggerView,
+  );
+  const view = addressView ?? storedView ?? TriggerViews.LIST;
   const pendingFocus = useRef(false);
   const committedState = useCommittedRef(state);
 
@@ -272,6 +295,11 @@ export function useTriggerConditionsFacade({
     value: mode,
     label: t(MODE_NAME_KEYS[mode]),
   }));
+  function chooseView(chosen: TriggerView): void {
+    writeStoredTriggerView(chosen);
+    onViewChange?.(chosen);
+  }
+
   const viewOptions = VIEW_ORDER.map((option) => ({
     value: option,
     label: t(VIEW_NAME_KEYS[option]),
@@ -304,10 +332,10 @@ export function useTriggerConditionsFacade({
     unreadable: read !== undefined && read.value === undefined,
     draft,
     modeOptions,
-    /** The list or the flow: two drawings of one draft, chosen per viewer and kept only while the page is open. */
+    /** The list or the flow: two drawings of one draft. The address names one; without it the browser's last choice stands. */
     view,
     viewOptions,
-    chooseView: setView,
+    chooseView,
     placementOptions,
     /** What Every push or Only on Generate does, while one of them is chosen. */
     modeNote,

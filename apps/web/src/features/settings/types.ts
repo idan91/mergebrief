@@ -38,6 +38,13 @@ export const InstanceSectionIds = {
 } as const;
 export type InstanceSectionId = ValueOf<typeof InstanceSectionIds>;
 
+/** How the Instance tab draws the trigger conditions: as rows, or as the path a push takes. `?view=` names one. */
+export const TriggerViews = {
+  LIST: "list",
+  FLOW: "flow",
+} as const;
+export type TriggerView = ValueOf<typeof TriggerViews>;
+
 /** What every settings panel is told; a hidden panel stays mounted. */
 export interface SettingsPanelProps {
   /** Its tab is the one shown; a panel that polls pauses while hidden. */
@@ -47,6 +54,9 @@ export interface SettingsPanelProps {
   /** The sub-tab the address names; a panel without sub-tabs ignores it. */
   readonly section?: InstanceSectionId | undefined;
   readonly onSectionChange?: ((section: InstanceSectionId) => void) | undefined;
+  /** The trigger conditions view the address names; a panel without the form ignores it. */
+  readonly triggerView?: TriggerView | undefined;
+  readonly onTriggerViewChange?: ((view: TriggerView) => void) | undefined;
 }
 
 /** One tab in the registry: what the rail shows and the panel it opens. */
@@ -59,10 +69,11 @@ export interface SettingsTab {
   readonly Panel: ComponentType<SettingsPanelProps>;
 }
 
-/** The settings route's search: the tab and sub-tab the address asks for, when each names a known one. */
+/** The settings route's search: the tab, the sub-tab and the trigger conditions view the address asks for, when each names a known one. */
 export interface SettingsSearch {
   readonly tab?: SettingsTabId;
   readonly section?: InstanceSectionId;
+  readonly view?: TriggerView;
 }
 
 /** A value type this bundle predates: the row shows that it is not shown. */

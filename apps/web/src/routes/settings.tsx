@@ -20,6 +20,7 @@ import {
   SettingsTabs,
   type InstanceSectionId,
   type SettingsTabId,
+  type TriggerView,
 } from "@web/features/settings";
 import { AccountMenu } from "@web/features/account";
 import { buildViewerQueryOptions } from "../features/account/queries";
@@ -91,7 +92,9 @@ function SettingsUnavailable({ reset }: ErrorComponentProps) {
 function SettingsPage() {
   const { t } = useTranslation();
   const viewer = useSuspenseQuery(buildViewerQueryOptions()).data;
-  const search = Route.useSearch();
+  // The router hands over the address's own value for a key the validator
+  // left out, so the search is read through the parser a second time.
+  const search = parseSettingsSearch({ ...Route.useSearch() });
   const navigate = Route.useNavigate();
   const returnTo = useRouterState({ select: (state) => state.location.href });
   useUnsavedComposerBlocker("shell.unsavedSettingLeavePrompt");
@@ -113,11 +116,23 @@ function SettingsPage() {
   const selectTab = (tab: SettingsTabId) => {
     void navigate({ search: { tab }, hash: true, replace: true });
   };
+  // The view belongs to one sub-tab, so a move to another leaves it behind.
   const selectSection = (section: InstanceSectionId) => {
     void navigate({
-      search: (previous) => ({ ...previous, section }),
+      search:
+        search.tab === undefined ? { section } : { tab: search.tab, section },
       hash: true,
       replace: true,
+    });
+  };
+
+  // The switch sits mid-page, so the address changes under a still page.
+  const selectTriggerView = (view: TriggerView) => {
+    void navigate({
+      search: (previous) => ({ ...previous, view }),
+      hash: true,
+      replace: true,
+      resetScroll: false,
     });
   };
 
@@ -127,8 +142,10 @@ function SettingsPage() {
         active={active}
         section={search.section}
         tabs={tabs}
+        triggerView={search.view}
         onSectionChange={selectSection}
         onSelect={selectTab}
+        onTriggerViewChange={selectTriggerView}
       />
     </SettingsShell>
   );
