@@ -123,7 +123,7 @@ function countRefreshAsks(provider: string): number {
 }
 
 /** Holds the provider's next list reads until the returned call answers them from the stub. */
-function holdListReads(provider: string): () => Promise<void> {
+function stubHeldListReads(provider: string): () => Promise<void> {
   const path = `${MODELS_PATH}/${provider}`;
   const settingsFetch = globalThis.fetch;
   const held: (() => void)[] = [];
@@ -583,7 +583,7 @@ describe("Refresh", () => {
     server.modelsFail = true;
     mountInstance(InstanceSectionIds.GENERATION);
     await screen.findByText("Type the model's id. OpenAI needs one.");
-    const release = holdListReads("openai");
+    const release = stubHeldListReads("openai");
 
     fireEvent.click(
       screen.getByRole("button", { name: "Refresh the OpenAI model list" }),

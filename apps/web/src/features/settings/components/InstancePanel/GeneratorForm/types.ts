@@ -52,3 +52,8 @@ export const RefreshPhases = {
   REFUSED: "refused",
 } as const;
 export type RefreshPhase = ValueOf<typeof RefreshPhases>;
+
+/** The model list's time as read: `refreshedAt` is null while the list was never refreshed. */
+export interface ModelListTime {
+  readonly refreshedAt: string | null;
+}

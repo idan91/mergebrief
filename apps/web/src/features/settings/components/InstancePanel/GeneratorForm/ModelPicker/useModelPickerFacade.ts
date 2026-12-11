@@ -18,6 +18,7 @@ import {
   ModelFieldKinds,
   RefreshPhases,
   type ModelFieldKind,
+  type ModelListTime,
   type RefreshPhase,
 } from "../types";
 import {
@@ -115,11 +116,15 @@ export function useModelPickerFacade({
   }
 
   /** The list's time before the ask: the one read, else read now; absent when that read fails, so the wait takes its own first read as the start. */
-  async function readTimeBefore(): Promise<string | null | undefined> {
+  async function readTimeBefore(): Promise<ModelListTime | undefined> {
     if (state.data !== undefined) {
-      return state.data.refreshedAt;
+      return { refreshedAt: state.data.refreshedAt };
     }
-    return readTime().catch(() => undefined);
+    try {
+      return { refreshedAt: await readTime() };
+    } catch {
+      return undefined;
+    }
   }
 
   async function startRefresh(): Promise<void> {

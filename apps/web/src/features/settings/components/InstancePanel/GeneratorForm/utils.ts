@@ -34,6 +34,7 @@ import {
 } from "./consts";
 import {
   type GeneratorDraft,
+  type ModelListTime,
   type ProviderOption,
   type StoredChoice,
 } from "./types";
@@ -311,7 +312,7 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 
 export interface RefreshWait {
   /** The list's time as read before the Refresh; absent when that read failed, so the wait's first read stands in for it. */
-  readonly before: string | null | undefined;
+  readonly before?: ModelListTime | undefined;
   /** Reads the list's time again. */
   readonly readTime: () => Promise<string | null>;
   readonly signal: AbortSignal;
@@ -333,15 +334,21 @@ export async function waitForRefresh({
       return false;
     }
     await pause(decideRefreshPollMs(elapsed), signal);
+    if (signal.aborted) {
+      return false;
+    }
     // A failed read is no time: the next read is waited for.
     const time = await readTime().catch(() => undefined);
-    if (signal.aborted || time === undefined) {
+    if (signal.aborted) {
+      return false;
+    }
+    if (time === undefined) {
       continue;
     }
     if (start === undefined) {
       // A time the page never saw before the ask is the start, never a refresh.
-      start = time;
-    } else if (hasRefreshLanded(start, time)) {
+      start = { refreshedAt: time };
+    } else if (hasRefreshLanded(start.refreshedAt, time)) {
       return true;
     }
   }
