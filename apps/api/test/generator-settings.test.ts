@@ -9,7 +9,11 @@ import {
   type GeneratorKnobSavedResponse,
   type GeneratorSavedResponse,
 } from "contract";
-import { listRunnableProviders } from "generators/generator-settings";
+import {
+  listRunnableProviders,
+  readGeneratorSettings,
+  refuseUnreadableGeneratorRow,
+} from "generators/generator-settings";
 import { makeFakeGitHub } from "github/testing";
 import {
   createInstanceSettingsStore,
@@ -580,6 +584,25 @@ describe("the generator settings", () => {
           new_value: "openai",
         }),
       ]);
+    });
+  });
+
+  it("repairs a row that does not parse with a save of the default provider", async () => {
+    await seedKey();
+    await setTestSettingValue(harness.handle, GENERATOR_KEY, {
+      provider: "anthropic",
+      apiKeyEnv: "NOT_A_STORED_FIELD",
+    });
+
+    const res = await saveGenerator(buildApp(), { provider: "anthropic" });
+
+    expect(res.status).toBe(200);
+    expect(await readStored(GENERATOR_KEY)).toEqual({ provider: "anthropic" });
+    const reading = await createInstanceSettingsStore(harness.handle).read();
+    const stored = readGeneratorSettings(reading.settings);
+    expect(refuseUnreadableGeneratorRow(stored)).toEqual({
+      ok: true,
+      value: undefined,
     });
   });
 

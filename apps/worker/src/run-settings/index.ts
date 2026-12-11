@@ -65,6 +65,16 @@ export class RunSettingsError extends Error {
   }
 }
 
+/** Whether a reading was refused for a stored generator row that does not parse: boot goes on, each claim fails. */
+export function isUnreadableGeneratorRowError(
+  error: unknown,
+): error is RunSettingsError {
+  return (
+    error instanceof RunSettingsError &&
+    error.reason === ConfigErrorReasons.GENERATOR_ROW_UNREADABLE
+  );
+}
+
 function isKeyRejected(error: unknown): error is RunSettingsError {
   return (
     error instanceof RunSettingsError &&

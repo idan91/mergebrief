@@ -29,6 +29,7 @@ import { loadConfig, type WorkerConfig } from "../src/config";
 import { seedInstanceSettings } from "../src/first-boot";
 import {
   createRunSettingsSource,
+  isUnreadableGeneratorRowError,
   RunSettingsError,
   type RunSettingsSource,
 } from "../src/run-settings";
@@ -560,6 +561,7 @@ describe("a reading pinned to a run model", () => {
     expect(refusal).toBeInstanceOf(RunSettingsError);
     expect(refusal).toMatchObject({ transient: false });
     expect(builder.configs).toEqual([]);
+    expect(isUnreadableGeneratorRowError(refusal)).toBe(false);
   });
 });
 
@@ -629,6 +631,7 @@ describe("a stored generator value the worker cannot use", () => {
       "issues.0",
       expect.stringMatching(/^generator: /),
     );
+    expect(isUnreadableGeneratorRowError(refused)).toBe(true);
     expect(builder.configs).toEqual([]);
     const errors = captured
       .readLines()

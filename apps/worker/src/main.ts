@@ -53,6 +53,7 @@ import {
   ConnectionKeyRefusedError,
   ConnectionUnavailableError,
   createRunSettingsSource,
+  isUnreadableGeneratorRowError,
   RunSettingsError,
   type RunSettingsSource,
 } from "./run-settings";
@@ -194,7 +195,9 @@ function refuseGenerator(refusal: GeneratorRefusal, cause?: unknown): never {
  * stored block's generator, so a block that cannot run refuses boot here. A
  * provider with no Connection to take its key from does not, and neither
  * does a Connection whose key the provider refuses: the worker starts, and
- * each job ends failed until an Operator saves a key.
+ * each job ends failed until an Operator saves a key. A stored generator row
+ * that does not parse does not either: the reading logged it, and each
+ * claim fails until an Operator chooses the provider again.
  */
 async function takeBootReading(source: RunSettingsSource): Promise<void> {
   try {
@@ -208,6 +211,9 @@ async function takeBootReading(source: RunSettingsSource): Promise<void> {
         `worker composition: ${error.message}; every generation fails until then`,
         { connectionType: error.connectionType },
       );
+      return;
+    }
+    if (isUnreadableGeneratorRowError(error)) {
       return;
     }
     if (!(error instanceof RunSettingsError)) {

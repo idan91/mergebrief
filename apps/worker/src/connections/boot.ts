@@ -538,10 +538,8 @@ export async function prepareConnections(
   await requestBootChecks(options, sealedNow);
   await requestFallbackTokenOwner(options);
 
-  const hold = readConnectionHold(
-    listReadTypes(await options.settings.read()),
-    sealedNow,
-  );
+  const settingsNow = await options.settings.read();
+  const hold = readConnectionHold(listReadTypes(settingsNow), sealedNow);
   warnAboutLeftoverVariables(options, provider, hold);
   warnAboutLeftoverTrackerVariables(options, trackerKeys, hold);
   warnAboutLeftoverLines(options, generator, hold);

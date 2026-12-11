@@ -375,6 +375,25 @@ describe("GET /api/instance-config", () => {
     });
   });
 
+  it("answers the zero-config provider and no model while no row is stored", async () => {
+    const app = await bootApp(HARNESS_FILE);
+    await harness.raw("delete from instance_setting where key = $1", [
+      GENERATOR_SETTING_KEY,
+    ]);
+
+    const view = await readView(app);
+
+    expect(findKey(view, InstanceConfigKeys.PROVIDER)).toEqual({
+      key: InstanceConfigKeys.PROVIDER,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: "anthropic" },
+    });
+    expect(findKey(view, InstanceConfigKeys.MODEL)).toEqual({
+      key: InstanceConfigKeys.MODEL,
+      livesIn: KeyLocations.DATABASE,
+    });
+  });
+
   it("keeps a key only the file holds as the file's", async () => {
     const view = await readView(await bootApp(HARNESS_FILE));
 

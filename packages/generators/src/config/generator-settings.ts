@@ -14,7 +14,11 @@ import {
   type RunModel,
 } from "types";
 import { z } from "zod/v4";
-import { configError, type ConfigError } from "../contract/errors";
+import {
+  ConfigErrorReasons,
+  configError,
+  type ConfigError,
+} from "../contract/errors";
 import {
   COMPOSE_WORKER_RUNTIME,
   DEFAULT_ANTHROPIC_BASE_URL,
@@ -207,7 +211,8 @@ export function isGeneratorRowUnreadable(
 /**
  * Refuses a reading whose generator row does not parse: no provider is
  * chosen, and the zero-config one never runs in its place. Deterministic, so
- * a boot stops and a claim fails until an Operator saves the choice again.
+ * each claim fails until an Operator saves the choice again; the reason lets
+ * a boot go on without a generator, as for any other unreadable setting.
  */
 export function refuseUnreadableGeneratorRow(
   reading: GeneratorSettingsReading,
@@ -215,9 +220,12 @@ export function refuseUnreadableGeneratorRow(
   if (!isGeneratorRowUnreadable(reading)) {
     return { ok: true, value: undefined };
   }
-  return configError([
-    `${GENERATOR_SETTING_KEY}: the stored provider, model and effort do not parse, so no run starts; choose the provider again in Instance settings`,
-  ]);
+  return configError(
+    [
+      `${GENERATOR_SETTING_KEY}: the stored provider, model and effort do not parse, so no run starts; choose the provider again in Instance settings`,
+    ],
+    { reason: ConfigErrorReasons.GENERATOR_ROW_UNREADABLE },
+  );
 }
 
 /**
