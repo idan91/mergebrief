@@ -91,6 +91,21 @@ describe("SignInDialog", () => {
     expect(dialog.textContent).not.toContain("You signed in");
   });
 
+  it("leaves the age out when the clock calls the sign-in fresh", () => {
+    renderDialog({
+      ...ASKING,
+      madeBy: { id: "4012345", signedInAtMs: NOW + 3 * MINUTE_MS },
+    });
+
+    const dialog = screen.getByRole("dialog", {
+      name: "Sign in again to save",
+    });
+    expect(dialog.textContent).toContain(
+      "Saving a setting needs a GitHub sign-in from the last 15 minutes.",
+    );
+    expect(dialog.textContent).not.toContain("You signed in");
+  });
+
   it("lands focus on Cancel", () => {
     renderDialog(ASKING);
 

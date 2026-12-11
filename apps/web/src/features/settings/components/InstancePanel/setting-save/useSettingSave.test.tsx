@@ -289,6 +289,21 @@ describe("useSettingSave", () => {
     expect(view.result.current.saver.busy).toBe(false);
   });
 
+  it("saves on a sign-in newer than the held one, whatever the clock says", async () => {
+    const view = renderSave(42);
+    const probe = makeChange();
+    await startWaiting(view, probe);
+    // A browser clock 20 minutes ahead of the server's dates the new sign-in 20 minutes back.
+    stubSession(OPERATOR_ID, 20);
+
+    act(() => {
+      postOutcome(SignInOutcomes.SIGNED_IN);
+    });
+    await settle();
+
+    expect(probe.saved).toEqual(["8"]);
+  });
+
   it("saves nothing when a different person comes back", async () => {
     const view = renderSave(42);
     const probe = makeChange();

@@ -75,6 +75,25 @@ describe("judgeReturnedSignIn", () => {
     );
   });
 
+  it("confirms a sign-in newer than the held one on a clock that disagrees", () => {
+    const newer = { id: "4012345", signedInAtMs: NOW - 30 * MINUTE_MS };
+
+    expect(judgeReturnedSignIn(OPERATOR, newer, NOW)).toBe(
+      SignInVerdicts.CONFIRMED,
+    );
+  });
+
+  it("judges on the clock alone when the held sign-in has no time", () => {
+    const held = { id: "4012345" };
+
+    expect(judgeReturnedSignIn(held, fresh, NOW)).toBe(
+      SignInVerdicts.CONFIRMED,
+    );
+    expect(judgeReturnedSignIn(held, OPERATOR, NOW)).toBe(
+      SignInVerdicts.STILL_OLD,
+    );
+  });
+
   it("refuses a sign-in that came back as someone else", () => {
     const other = { id: "777", signedInAtMs: NOW - MINUTE_MS };
 

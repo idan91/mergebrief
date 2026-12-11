@@ -12,7 +12,7 @@ import { usePassphraseEntry } from "../PassphraseField/usePassphraseEntry";
 import { useOpenCount } from "../hooks/useOpenCount";
 import { MS_PER_MINUTE, SETBACK_COPY } from "../setting-save/consts";
 import { SaveFlowKinds, type SignInFlow } from "../setting-save/types";
-import { formatSignInAge } from "../setting-save/utils";
+import { formatSignInAge, isSignInTooOld } from "../setting-save/utils";
 import styles from "./SignInDialog.module.scss";
 
 export interface SignInDialogProps {
@@ -57,8 +57,11 @@ function SignInSteps({
   const needsPassphrase = flow.change.needsPassphrase;
   const locale = renderedLocale(i18n.resolvedLanguage);
   const signedInAtMs = flow.madeBy?.signedInAtMs;
+  // An age the browser's clock calls fresh, or puts ahead, would read as nonsense beside the server's refusal.
+  const showsAge =
+    signedInAtMs !== undefined && isSignInTooOld(signedInAtMs, flow.askedAtMs);
   const detail =
-    signedInAtMs === undefined
+    signedInAtMs === undefined || !showsAge
       ? t("instance.signIn.detailNoAge", {
           minutes: SAVE_SIGN_IN_MAX_AGE_MINUTES,
         })
