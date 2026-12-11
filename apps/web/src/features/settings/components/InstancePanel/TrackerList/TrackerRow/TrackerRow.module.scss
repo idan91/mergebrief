@@ -14,9 +14,18 @@
     padding-block-end: var(--space-3);
     padding-inline: var(--space-5);
 
+    // A phone line wraps as words do: Edit and Remove stay beside the value
+    // while they fit, and the note takes the next line whole. The start
+    // padding stands in for the mark's column, which tracks ConnectionRow's,
+    // and its gap.
     @include mixins.for-phone {
-      row-gap: var(--space-2);
-      padding-inline: var(--space-4);
+      --mark-column: #{functions.to-rem(20px)};
+
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-3);
+      padding-inline: calc(var(--space-4) * 2 + var(--mark-column))
+        var(--space-4);
     }
   }
 
@@ -32,7 +41,7 @@
     line-height: var(--line-height-body);
 
     @include mixins.for-phone {
-      grid-column: 2 / -1;
+      display: contents;
     }
   }
 
@@ -58,6 +67,11 @@
 
   .note {
     color: var(--color-text-2);
+
+    @include mixins.for-phone {
+      flex-basis: 100%;
+      order: 2;
+    }
   }
 
   .actions {
@@ -66,8 +80,8 @@
     justify-content: flex-end;
 
     @include mixins.for-phone {
-      grid-column: 2 / -1;
-      justify-content: flex-start;
+      order: 1;
+      margin-inline-start: auto;
     }
   }
 }
