@@ -1,17 +1,22 @@
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ConnectionTypes, type InstanceConfigKey } from "types";
+import { TicketTrackers, type InstanceConfigKey } from "types";
 
 import { Button, ButtonSizes } from "@web/components/Button";
 import { FailureBlock } from "@web/components/FailureBlock";
 import { FailureBlockScales } from "@web/components/FailureBlock/types";
-import { Skeleton } from "@web/components/Skeleton";
 import { Toast } from "@web/components/Toast";
 import type { InstanceConfigEntry } from "../../../types";
-import { LOADING_ROWS } from "../connections/consts";
+import {
+  GITHUB_SHAPES,
+  PROVIDER_SHAPES,
+  TRACKER_SHAPES,
+} from "../connections/consts";
 import type { SettingSaver } from "../setting-save/types";
-import { ConnectionForm } from "./ConnectionForm";
-import { ConnectionRow } from "./ConnectionRow";
+import { TrackerList } from "../TrackerList";
+import { ConnectionGroup } from "./ConnectionGroup";
+import { ConnectionItem } from "./ConnectionItem";
+import { RowShapes } from "./RowShapes";
 import { useConnectionListFacade } from "./useConnectionListFacade";
 import styles from "./ConnectionList.module.scss";
 
@@ -21,17 +26,19 @@ export interface ConnectionListProps {
   saver: SettingSaver;
   /** The Connections sub-tab is the one shown; the list is read only then. */
   shown: boolean;
-  /** The Jira link hosts, which sit under the Jira Connection's row, or alone while the list could not be read. */
+  /** The Jira link hosts, which sit under the Jira row, after its projects. */
   jiraLinkHosts?: ReactNode;
   /** The read-only rows under the list. */
   children?: ReactNode;
 }
 
 /**
- * Every secret the instance uses, one row each: the model providers, the
- * trackers and GitHub's URL fallback token, which an Operator connects,
- * replaces and removes here. A service's form opens under its row, one at a
- * time. The Jira row also carries the site's link hosts.
+ * Every service the instance reads through, one row each, in three groups:
+ * the model providers, the ticket trackers and GitHub's token for pull
+ * requests added by URL. An Operator connects, replaces and removes a
+ * service's key or token from its row, whose form opens under it, one at a
+ * time. A ticket tracker's row also carries its boards, and Jira's the
+ * site's link hosts, so each service is named once.
  */
 export function ConnectionList({
   entries,
@@ -43,6 +50,47 @@ export function ConnectionList({
   const { t } = useTranslation();
   const headingId = useId();
   const list = useConnectionListFacade({ entries, saver, shown });
+  const { trackers } = list;
+  const itemActions = {
+    busy: list.busy,
+    onClose: list.close,
+    onRegisterAction: list.registerAction,
+    onRemove: list.remove,
+    onSave: list.save,
+    onToggle: list.toggle,
+  };
+  const trackerFooter = (
+    <>
+      {trackers.failed ? (
+        <div className={styles["trackersFailed"]} role="alert">
+          <p className={styles["note"]}>{t("instance.trackers.loadFailed")}</p>
+          <Button
+            loading={trackers.retrying}
+            size={ButtonSizes.SM}
+            onClick={trackers.retry}
+          >
+            {t("instance.retry")}
+          </Button>
+        </div>
+      ) : undefined}
+      <p aria-live="polite" className={styles["saved"]} role="status">
+        {trackers.savedLine}
+      </p>
+      {trackers.listProblem === undefined ? undefined : (
+        <p className={styles["problem"]} role="alert">
+          {t(trackers.listProblem.key, trackers.listProblem.values)}
+        </p>
+      )}
+      {trackers.full ? (
+        <p className={styles["note"]} id={trackers.fullHintId}>
+          {trackers.fullHint}
+        </p>
+      ) : undefined}
+      {trackers.siblingReposIdle ? (
+        <p className={styles["note"]}>{t("instance.trackers.siblingIdle")}</p>
+      ) : undefined}
+    </>
+  );
 
   return (
     <section aria-labelledby={headingId} className={styles["root"]}>
@@ -52,22 +100,6 @@ export function ConnectionList({
         </h2>
         <p className={styles["lead"]}>{t("instance.connections.lead")}</p>
       </div>
-      {list.loading ? (
-        <Skeleton
-          className={styles["list"]}
-          label={t("instance.connections.loading")}
-        >
-          {LOADING_ROWS.map((row) => (
-            <div key={row} className={styles["shape"]}>
-              <Skeleton.Rectangle className={styles["shapeMark"]} />
-              <div className={styles["shapeText"]}>
-                <Skeleton.Rectangle width="8rem" />
-                <Skeleton.Rectangle width="14rem" />
-              </div>
-            </div>
-          ))}
-        </Skeleton>
-      ) : undefined}
       {list.failed ? (
         <FailureBlock
           detail={t("instance.connections.loadFailedDetail")}
@@ -82,54 +114,55 @@ export function ConnectionList({
           onRetry={list.retry}
         />
       ) : undefined}
-      {list.failed && jiraLinkHosts !== undefined ? (
-        <div className={styles["list"]}>{jiraLinkHosts}</div>
-      ) : undefined}
-      {list.services === undefined ? undefined : (
-        <ul className={styles["list"]}>
-          {list.services.map(({ view, open, formId, sending }) => (
-            <ConnectionRow
-              key={view.id}
-              action={
-                <Button
-                  aria-controls={formId}
-                  aria-expanded={open}
-                  aria-label={view.actionName}
-                  ref={(button) => {
-                    list.registerAction(view.type, button);
-                  }}
-                  size={ButtonSizes.SM}
-                  onClick={() => {
-                    list.toggle(view.type);
-                  }}
-                >
-                  {view.actionLabel}
-                </Button>
-              }
-              view={view}
-            >
-              <div hidden={!open} id={formId}>
-                {open ? (
-                  <ConnectionForm
-                    busy={list.busy}
-                    sending={sending}
-                    view={view}
-                    onClose={() => {
-                      list.close(view.type);
-                    }}
-                    onRemove={(opener, outcome) => {
-                      list.remove(view, opener, outcome);
-                    }}
-                    onSave={(body, opener, outcome) => {
-                      list.save(view, body, opener, outcome);
-                    }}
-                  />
-                ) : undefined}
-              </div>
-              {view.type === ConnectionTypes.JIRA ? jiraLinkHosts : undefined}
-            </ConnectionRow>
-          ))}
-        </ul>
+      {list.failed ? undefined : (
+        <ConnectionGroup heading={t("instance.connections.group.providers")}>
+          {list.loading ? (
+            <RowShapes
+              label={t("instance.connections.loading")}
+              rows={PROVIDER_SHAPES}
+            />
+          ) : (
+            list.providers.map((item) => (
+              <ConnectionItem
+                key={item.view.id}
+                item={item}
+                row={item.view}
+                {...itemActions}
+              />
+            ))
+          )}
+        </ConnectionGroup>
+      )}
+      <ConnectionGroup
+        footer={trackerFooter}
+        heading={t("instance.connections.group.trackers")}
+      >
+        {list.trackersLoading ? (
+          <RowShapes
+            label={t("instance.trackers.loading")}
+            rows={TRACKER_SHAPES}
+          />
+        ) : (
+          list.trackerServices.map(({ kind, item, row }) => (
+            <ConnectionItem key={row.id} item={item} row={row} {...itemActions}>
+              <TrackerList kind={kind} trackers={trackers} />
+              {kind.kind === TicketTrackers.JIRA ? jiraLinkHosts : undefined}
+            </ConnectionItem>
+          ))
+        )}
+      </ConnectionGroup>
+      {list.failed ? undefined : (
+        <ConnectionGroup heading={t("instance.connections.group.github")}>
+          {list.github === undefined ? (
+            <RowShapes rows={GITHUB_SHAPES} />
+          ) : (
+            <ConnectionItem
+              item={list.github}
+              row={list.github.view}
+              {...itemActions}
+            />
+          )}
+        </ConnectionGroup>
       )}
       {children}
       <Toast

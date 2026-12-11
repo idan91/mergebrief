@@ -17,10 +17,11 @@ export interface ConnectionRowProps {
 /** One Connection: its mark, name and aside on the first line, what it holds on the second, its badge, and its action. Every row is one height. */
 export function ConnectionRow({ view, action, children }: ConnectionRowProps) {
   const detailTone = view.refused ? "refused" : undefined;
+  const actions = action === undefined ? "none" : undefined;
 
   return (
     <li className={styles["item"]}>
-      <div className={styles["row"]}>
+      <div className={styles["row"]} data-actions={actions}>
         <ProviderMark name={view.mark} />
         <div className={styles["text"]}>
           <p className={styles["title"]}>
@@ -49,9 +50,13 @@ export function ConnectionRow({ view, action, children }: ConnectionRowProps) {
             )}
           </p>
         </div>
-        <Badge className={styles["badge"]} color={view.badgeColor}>
-          {view.badge}
-        </Badge>
+        {view.badge === undefined ? (
+          <span />
+        ) : (
+          <Badge className={styles["badge"]} color={view.badgeColor}>
+            {view.badge}
+          </Badge>
+        )}
         <div className={styles["action"]}>{action}</div>
       </div>
       {children}

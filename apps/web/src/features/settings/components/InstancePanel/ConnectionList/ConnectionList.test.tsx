@@ -49,6 +49,13 @@ async function findRow(name: string): Promise<HTMLElement> {
   return row;
 }
 
+/** The names of a group's rows, in the order it draws them. */
+function listGroupRows(group: string): readonly (string | undefined)[] {
+  const region = screen.getByRole("region", { name: group });
+  const rows = [...region.querySelectorAll(":scope > ul > li")];
+  return rows.map((row) => row.querySelector("p > span")?.textContent);
+}
+
 function listWrites(method: string): readonly string[] {
   return server.sent
     .filter((request) => request.method === method)
@@ -97,22 +104,22 @@ afterEach(() => {
 });
 
 describe("the Connections list", () => {
-  it("lists six connections, model providers first, GitHub last", async () => {
+  it("lists each service once, in three groups", async () => {
     server.connections = [makeConnection()];
     mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findRow("GitHub Issues");
 
-    const list = await screen.findByRole("list");
-    const names = within(list)
-      .getAllByRole("listitem")
-      .map((row) => row.querySelector("p > span")?.textContent);
-    expect(names).toEqual([
+    expect(listGroupRows("Model providers")).toEqual([
       "Anthropic",
       "OpenRouter",
       "OpenAI",
+    ]);
+    expect(listGroupRows("Ticket trackers")).toEqual([
       "Notion",
       "Jira",
-      "GitHub",
+      "GitHub Issues",
     ]);
+    expect(listGroupRows("Pull requests added by URL")).toEqual(["GitHub"]);
     const anthropic = await findRow("Anthropic");
     expect(anthropic.textContent).toContain("used by the generator");
     expect(anthropic.textContent).toContain("Connected");
@@ -121,7 +128,10 @@ describe("the Connections list", () => {
       screen.getByRole("button", { name: "Connect OpenRouter" }).textContent,
     ).toBe("Connect");
     const notion = await findRow("Notion");
-    expect(within(notion).getByRole("button").textContent).toBe("Connect");
+    expect(
+      within(notion).getByRole("button", { name: "Connect Notion" })
+        .textContent,
+    ).toBe("Connect");
     expect(within(notion).getByText("NOTION_TOKEN").tagName).toBe("CODE");
     expect(notion.textContent).toContain(
       "No token saved. The next worker start reads NOTION_TOKEN once.",
@@ -129,18 +139,20 @@ describe("the Connections list", () => {
     const jira = await findRow("Jira");
     expect(jira.textContent).toContain("Not connected");
     expect(jira.textContent).toContain("Reads tickets from Jira.");
+    const issues = await findRow("GitHub Issues");
+    expect(issues.textContent).toContain("No token needed");
+    expect(within(issues).queryByRole("button", { name: /^Connect/u })).toBe(
+      null,
+    );
     const github = await findRow("GitHub");
     expect(within(github).getByRole("button").textContent).toBe("Connect");
-    expect(github.textContent).toContain(
-      "token for pull requests added by URL",
-    );
     expect(github.textContent).toContain(
       "No token saved. The next worker start reads MERGEBRIEF_URL_FALLBACK_TOKEN once.",
     );
     expect(github.textContent).not.toContain("On the host");
   });
 
-  it("shows six row shapes while the connections are read", async () => {
+  it("draws a row shape per service while the connections are read", async () => {
     const pending = new Promise<Response>(() => undefined);
     const fetchStub = vi.mocked(fetch);
     const answer = fetchStub.getMockImplementation();
@@ -152,10 +164,19 @@ describe("the Connections list", () => {
     });
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
-    const label = await screen.findByText("Loading connections");
-    const skeleton = label.closest("[aria-busy='true']");
-    const shapes = skeleton?.querySelector("[aria-hidden='true']");
-    expect(shapes?.children).toHaveLength(6);
+    await screen.findByText("Loading connections");
+    const shapes = [
+      "Model providers",
+      "Ticket trackers",
+      "Pull requests added by URL",
+    ].map(
+      (group) =>
+        screen
+          .getByRole("region", { name: group })
+          .querySelector("[aria-busy='true'] > [aria-hidden='true']")?.children
+          .length,
+    );
+    expect(shapes).toEqual([3, 3, 1]);
     expect(screen.getByRole("heading", { name: "Connections" })).toBeTruthy();
   });
 
@@ -167,6 +188,10 @@ describe("the Connections list", () => {
     await screen.findByRole("heading", {
       name: "The connections could not be read",
     });
+    expect(screen.queryByRole("region", { name: "Model providers" })).toBe(
+      null,
+    );
+    expect((await findRow("Jira")).textContent).not.toContain("onnected");
     fireEvent.click(
       await screen.findByRole("button", { name: "Edit Jira link hosts" }),
     );

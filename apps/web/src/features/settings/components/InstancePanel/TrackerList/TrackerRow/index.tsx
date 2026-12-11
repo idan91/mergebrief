@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Badge } from "@web/components/Badge";
 import { Button, ButtonSizes } from "@web/components/Button";
-import { ProviderMark } from "../../ProviderMark";
 import type { TrackerRowView } from "../types";
 import styles from "./TrackerRow.module.scss";
 
@@ -21,11 +19,13 @@ export interface TrackerRowProps {
   onEdit: (opener: HTMLElement) => void;
   /** The row's own Remove is the control focus returns to. */
   onRemove: (opener: HTMLElement) => void;
+  /** Hands the list this row's Edit, where focus lands once the row's change is saved. */
+  onRegisterEdit: (edit: HTMLButtonElement | null) => void;
   /** The form under the row while it is open. */
   children?: ReactNode;
 }
 
-/** One stored tracker: its mark, its name, what it reads on the second line, the badge of the Connection it reads through, and Edit and Remove. Every row is one height. */
+/** One stored tracker, on a line under its service's row: what it reads, then Edit and Remove. Every line is one height. */
 export function TrackerRow({
   view,
   editing,
@@ -34,40 +34,40 @@ export function TrackerRow({
   formId,
   onEdit,
   onRemove,
+  onRegisterEdit,
   children,
 }: TrackerRowProps) {
   const { t } = useTranslation();
   const removeLabel = removing
     ? t("instance.trackers.removing")
     : t("instance.trackers.remove");
+  const valueType = view.code ? "code" : undefined;
 
   return (
-    <li className={styles["item"]}>
+    <li>
       <div className={styles["row"]}>
-        <ProviderMark name={view.mark} />
-        <div className={styles["text"]}>
-          <p className={styles["name"]}>{view.label}</p>
-          <p className={styles["detail"]} title={view.detail}>
-            {view.detail}
-          </p>
-        </div>
-        {view.connection === undefined ? (
-          <span />
-        ) : (
-          <Badge
-            className={styles["badge"]}
-            color={view.connection.color}
-            title={view.connection.title}
+        <p className={styles["text"]}>
+          <span className={styles["caption"]}>{view.caption}</span>
+          <span
+            className={styles["value"]}
+            data-type={valueType}
+            title={view.value}
           >
-            {view.connection.label}
-          </Badge>
-        )}
+            {view.value}
+          </span>
+          {view.note === undefined ? undefined : (
+            <span className={styles["note"]} title={view.note}>
+              {view.note}
+            </span>
+          )}
+        </p>
         <div className={styles["actions"]}>
           <Button
             aria-controls={formId}
             aria-expanded={editing}
             aria-label={t("instance.trackers.editLabel", { name: view.label })}
             disabled={busy}
+            ref={onRegisterEdit}
             size={ButtonSizes.SM}
             onClick={(event) => {
               onEdit(event.currentTarget);

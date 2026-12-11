@@ -24,6 +24,15 @@
       align-content: center;
       block-size: functions.to-rem(100px);
       padding-inline: var(--space-4);
+
+      // A row with no action has no second line to hold on a phone.
+      &[data-actions="none"] {
+        block-size: functions.to-rem(60px);
+
+        .action {
+          display: none;
+        }
+      }
     }
   }
 

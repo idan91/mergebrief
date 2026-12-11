@@ -11,7 +11,7 @@ import { alignShine } from "./utils";
 
 export interface SkeletonProps extends ComponentPropsWithoutRef<"div"> {
   /** What a screen reader hears while the shapes wait. Left out where the caller says it elsewhere. */
-  label?: string;
+  label?: string | undefined;
 }
 
 /**

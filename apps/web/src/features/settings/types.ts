@@ -180,8 +180,6 @@ export interface ConnectionService {
   readonly secretKind: SecretKind;
   /** What the service is for, said while it holds no secret. */
   readonly purposeKey: TranslationKey;
-  /** What the service is for, said beside its name at all times. */
-  readonly asideKey?: TranslationKey;
 }
 
 /** One condition of a tried draft as this bundle reads it, with the unmet items it reads. */

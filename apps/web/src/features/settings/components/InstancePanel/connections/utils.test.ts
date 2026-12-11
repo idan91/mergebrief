@@ -23,6 +23,8 @@ import {
   type ConnectionsReadout,
   type InstanceConfigEntry,
 } from "../../../types";
+import { TRACKER_KINDS } from "../TrackerList/consts";
+import type { TrackerKindCopy } from "../TrackerList/types";
 import {
   EMAIL_INVALID,
   KEY_UNAVAILABLE,
@@ -41,6 +43,7 @@ import {
 } from "./types";
 import {
   buildServiceRow,
+  buildTrackerServiceRow,
   explainConnectionFailure,
   listSettledChecks,
   listTypeRows,
@@ -322,6 +325,37 @@ describe("readService", () => {
   });
 });
 
+describe("buildTrackerServiceRow", () => {
+  function findKind(kind: string): TrackerKindCopy {
+    const copy = TRACKER_KINDS.find((item) => item.kind === kind);
+    if (copy === undefined) {
+      throw new Error(`no tracker kind ${kind}`);
+    }
+    return copy;
+  }
+
+  it("says GitHub Issues needs no token", () => {
+    expect(
+      buildTrackerServiceRow(t, findKind("github"), undefined),
+    ).toMatchObject({
+      id: "github",
+      name: "GitHub Issues",
+      badge: "No token needed",
+      detail: "Reads issues through the GitHub App's own installation.",
+    });
+  });
+
+  it("says what a service is for, with no status, while its token is unread", () => {
+    const service = TRACKER_SERVICES.find((item) => item.type === "jira");
+
+    expect(buildTrackerServiceRow(t, findKind("jira"), service)).toMatchObject({
+      name: "Jira",
+      badge: undefined,
+      detail: "Reads tickets from Jira.",
+    });
+  });
+});
+
 describe("readServiceBadge", () => {
   const [notion] = TRACKER_SERVICES;
   if (notion === undefined) {
@@ -589,7 +623,7 @@ describe("buildServiceRow", () => {
 });
 
 describe("buildServiceRow for the URL fallback token", () => {
-  it("says what the token is for beside its name and offers to connect it", () => {
+  it("says what the token reads and offers to connect it", () => {
     const row = buildServiceRow(t, GITHUB_SERVICE, [], {
       nowMs: NOW_MS,
       locale: "en",
@@ -601,7 +635,7 @@ describe("buildServiceRow for the URL fallback token", () => {
     expect(row).toMatchObject({
       id: "github",
       name: "GitHub",
-      aside: "token for pull requests added by URL",
+      aside: undefined,
       badge: "Not connected",
       detail: "Reads pull requests added by URL.",
       actionName: "Connect GitHub",

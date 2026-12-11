@@ -95,7 +95,7 @@ Notion's token, and Jira's account email and API token with its site, are Connec
        projectKeys: [WEB, OPS]
    ```
 
-   Leave out the entries you do not use. The first start of `api` or `worker` copies the `trackers:` entries into the database and no service reads them again, so an entry added to the file after that start reads nothing: add it on Settings, **Instance**, **Connections**, under **Trackers** instead ([The instance's trackers](./configuration.md#the-instances-trackers)). `contextSources:` is one list with at most one entry per tracker: with both Notion and Jira, put both entries under the one key. Writing `contextSources:` twice is a duplicate YAML key, and the worker and the api refuse to boot.
+   Leave out the entries you do not use. The first start of `api` or `worker` copies the `trackers:` entries into the database and no service reads them again, so an entry added to the file after that start reads nothing: add it on Settings, **Instance**, **Connections**, under its tracker's row instead ([The instance's trackers](./configuration.md#the-instances-trackers)). `contextSources:` is one list with at most one entry per tracker: with both Notion and Jira, put both entries under the one key. Writing `contextSources:` twice is a duplicate YAML key, and the worker and the api refuse to boot.
 
 3. **Apply both files:**
 

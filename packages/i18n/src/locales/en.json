@@ -1731,7 +1731,6 @@
       "generator": "Generator",
       "triggers": "Trigger conditions",
       "connections": "Connections",
-      "trackers": "Trackers",
       "links": "Link fetching",
       "attachments": "Attachments",
       "retention": "Retention"
@@ -2297,6 +2296,11 @@
       "loadFailed": "The connections could not be read",
       "loadFailedDetail": "The server did not answer. Nothing has changed.",
       "generatorAside": "used by the generator",
+      "group": {
+        "providers": "Model providers",
+        "trackers": "Ticket trackers",
+        "github": "Pull requests added by URL"
+      },
       "notice": {
         "regionLabel": "Failing key notice",
         "one": {
@@ -2309,9 +2313,6 @@
           "detail": "Their providers refused them at the last check."
         },
         "open": "Open Connections"
-      },
-      "aside": {
-        "github": "token for pull requests added by URL"
       },
       "purpose": {
         "notion": "Reads tickets from a Notion database.",
@@ -2462,11 +2463,28 @@
       }
     },
     "trackers": {
-      "lead": "A tracker is a board a brief reads ticket context from. A Notion or Jira board reads through its Connection above, and GitHub Issues needs none.",
       "loading": "Reading the trackers…",
-      "loadFailed": "The trackers could not be read.",
-      "empty": "No tracker yet. Briefs read no ticket context until one is added.",
-      "add": "Add tracker",
+      "loadFailed": "The boards could not be read.",
+      "noToken": "No token needed",
+      "appAccess": "Reads issues through the GitHub App's own installation.",
+      "addKind": {
+        "notion": "Add board",
+        "jira": "Add projects",
+        "github": "Read issues"
+      },
+      "none": {
+        "notion": "No board added",
+        "jira": "No projects added",
+        "github": "Issues are not read"
+      },
+      "line": {
+        "board": "Board",
+        "database": "Database {{id}}",
+        "projects_one": "Project",
+        "projects_other": "Projects",
+        "issues": "Issues",
+        "ownRepository": "Each pull request's own repository"
+      },
       "full_one": "An instance holds {{count}} tracker at most. Remove one to add another.",
       "full_other": "An instance holds {{count}} trackers at most. Remove one to add another.",
       "edit": "Edit",
@@ -2478,8 +2496,6 @@
         "add": "New {{tracker}} tracker",
         "edit": "Change {{tracker}}"
       },
-      "connectionTitle": "{{name}} Connection",
-      "kindTaken": "This instance already has a {{tracker}} tracker.",
       "field": {
         "keyPrefix": "Key prefix",
         "databaseId": "Database ID",
@@ -2501,13 +2517,6 @@
         "gone": "That tracker was changed or removed since this page read it. Nothing was saved. The list now shows what is stored.",
         "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Adding or changing a tracker is locked for {{minutes}} minutes. Removing still works.",
         "exists": "That tracker is already on the list. Nothing was saved. The list now shows what is stored."
-      },
-      "detail": {
-        "notion": "Database {{id}}",
-        "jira_one": "Project {{keys}}",
-        "jira_other": "Projects {{keys}}",
-        "githubOwn": "Issues in each pull request's own repository",
-        "githubRepo": "Issues in {{repo}}"
       },
       "summary": {
         "add": "Add the {{tracker}} tracker",

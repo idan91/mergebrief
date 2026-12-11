@@ -1,6 +1,7 @@
 import type { TrackerEntryView, TrackerForm } from "contract";
 import { describe, expect, it } from "vitest";
 
+import { appI18n } from "@web/i18n/I18nProvider";
 import type { InstanceConfigEntry } from "../../../types";
 import type { TrackerDraft } from "./types";
 import {
@@ -10,6 +11,7 @@ import {
   isSiblingReposOnInFile,
   listTakenKinds,
   toTrackerDraft,
+  toTrackerRowView,
 } from "./utils";
 
 const NOTION_ID = "1a2b3c4d5e6f40718293a4b5c6d7e8f9";
@@ -126,6 +128,61 @@ describe("describeTrackerLabel", () => {
 
     expect(describeTrackerLabel(tracker)).toBe("Notion ACME");
     expect(describeTrackerLabel({ kind: "github" })).toBe("GitHub Issues");
+  });
+});
+
+describe("toTrackerRowView", () => {
+  const t = appI18n.t;
+
+  it("says a Notion board as its prefix, with its database after", () => {
+    const tracker: TrackerForm = {
+      kind: "notion",
+      keyPrefix: "ACME",
+      databaseId: NOTION_ID,
+    };
+
+    expect(toTrackerRowView(t, { id: "7", tracker })).toEqual({
+      id: "7",
+      label: "Notion ACME",
+      caption: "Board",
+      value: "ACME",
+      code: true,
+      note: `Database ${NOTION_ID}`,
+    });
+  });
+
+  it("counts the Jira projects in the caption", () => {
+    const one: TrackerEntryView = {
+      id: "8",
+      tracker: { kind: "jira", projectKeys: ["WEB"] },
+    };
+    const two: TrackerEntryView = {
+      id: "9",
+      tracker: { kind: "jira", projectKeys: ["WEB", "OPS"] },
+    };
+
+    expect(toTrackerRowView(t, one)).toMatchObject({
+      caption: "Project",
+      value: "WEB",
+    });
+    expect(toTrackerRowView(t, two)).toMatchObject({
+      caption: "Projects",
+      value: "WEB, OPS",
+    });
+  });
+
+  it("sets a named issues repository in code type, and the default in words", () => {
+    const own = toTrackerRowView(t, { id: "1", tracker: { kind: "github" } });
+    const named = toTrackerRowView(t, {
+      id: "2",
+      tracker: { kind: "github", issuesRepo: "acme/tickets" },
+    });
+
+    expect(own).toMatchObject({
+      value: "Each pull request's own repository",
+      code: false,
+    });
+    expect(named).toMatchObject({ value: "acme/tickets", code: true });
   });
 });
 

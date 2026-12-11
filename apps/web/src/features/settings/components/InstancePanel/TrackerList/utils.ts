@@ -13,7 +13,6 @@ import { PROJECT_KEY_SEPARATOR, SINGLE_KINDS, TRACKER_KINDS } from "./consts";
 import {
   TrackerFields,
   type CheckedTrackerDraft,
-  type TrackerConnectionBadge,
   type TrackerDraft,
   type TrackerField,
   type TrackerKindCopy,
@@ -112,7 +111,7 @@ export function isDirtyTrackerDraft(
   );
 }
 
-/** The kinds the list already holds its one of, so the menu offers no second. */
+/** The kinds the list already holds its one of, which take no second. */
 export function listTakenKinds(
   entries: readonly TrackerEntryView[],
 ): ReadonlySet<TicketTracker> {
@@ -128,35 +127,57 @@ export function describeTrackerLabel(tracker: TrackerForm): string {
     : name;
 }
 
-function describeTrackerDetail(t: TFunction, tracker: TrackerForm): string {
+/** What a stored tracker reads, as its line says it: a caption, the value, and what follows it. */
+function sayTrackerLine(
+  t: TFunction,
+  tracker: TrackerForm,
+): Omit<TrackerRowView, "id" | "label"> {
   if (tracker.kind === TicketTrackers.NOTION) {
-    return t("instance.trackers.detail.notion", { id: tracker.databaseId });
+    return {
+      caption: t("instance.trackers.line.board"),
+      value: tracker.keyPrefix,
+      code: true,
+      note: t("instance.trackers.line.database", { id: tracker.databaseId }),
+    };
   }
   if (tracker.kind === TicketTrackers.JIRA) {
-    return t("instance.trackers.detail.jira", {
-      count: tracker.projectKeys.length,
-      keys: tracker.projectKeys.join(PROJECT_KEYS_JOINER),
-    });
+    const count = tracker.projectKeys.length;
+    return {
+      caption: t("instance.trackers.line.projects", { count }),
+      value: tracker.projectKeys.join(PROJECT_KEYS_JOINER),
+      code: true,
+      note: undefined,
+    };
   }
-  return tracker.issuesRepo === undefined
-    ? t("instance.trackers.detail.githubOwn")
-    : t("instance.trackers.detail.githubRepo", { repo: tracker.issuesRepo });
+  const { issuesRepo } = tracker;
+  return {
+    caption: t("instance.trackers.line.issues"),
+    value: issuesRepo ?? t("instance.trackers.line.ownRepository"),
+    code: issuesRepo !== undefined,
+    note: undefined,
+  };
 }
 
 export function toTrackerRowView(
   t: TFunction,
   entry: TrackerEntryView,
-  connection: TrackerConnectionBadge | undefined,
 ): TrackerRowView {
   const { tracker } = entry;
   return {
     id: entry.id,
-    kind: tracker.kind,
-    mark: findKindCopy(tracker.kind).mark,
     label: describeTrackerLabel(tracker),
-    detail: describeTrackerDetail(t, tracker),
-    connection,
+    ...sayTrackerLine(t, tracker),
   };
+}
+
+/** The name the tracker state knows a kind's add control by, where focus lands after a removal. */
+export function nameAddControl(kind: TicketTracker): string {
+  return `add:${kind}`;
+}
+
+/** The name the tracker state knows an entry's Edit by, where focus lands after its save. */
+export function nameEditControl(entryId: string): string {
+  return `edit:${entryId}`;
 }
 
 /** Whether the config file turns siblingRepos on: the row's value, true only as the literal. */

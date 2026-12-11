@@ -110,24 +110,27 @@ function listWrites(method: string): readonly SentRequest[] {
   return trackers.sent.filter((request) => request.method === method);
 }
 
+/** The ticket trackers group, once both reads have landed and its service rows are drawn. */
 async function findTrackers(): Promise<HTMLElement> {
-  return screen.findByRole("region", { name: "Trackers" });
+  const region = await screen.findByRole("region", { name: "Ticket trackers" });
+  await within(region).findByText("GitHub Issues");
+  return region;
 }
 
-async function findRow(text: string): Promise<HTMLElement> {
+/** A tracker service's row, with the lines under it. */
+async function findRow(name: string): Promise<HTMLElement> {
   const region = await findTrackers();
-  const rows = within(region).getAllByRole("listitem");
-  const row = rows.find((item) => item.textContent.includes(text));
-  if (row === undefined) {
-    throw new Error(`no tracker row holds ${text}`);
+  const row = within(region).getByText(name, { selector: "li span" });
+  const item = row.closest("li");
+  if (item === null) {
+    throw new Error(`no tracker service is named ${name}`);
   }
-  return row;
+  return item;
 }
 
-/** Opens the Add tracker menu and picks Notion, the one kind the fixture leaves free. */
+/** Opens a new board's form from the Notion row, the one kind the fixture leaves free. */
 function startNotionAdd(): void {
-  fireEvent.click(screen.getByRole("button", { name: "Add tracker" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Notion" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add board" }));
 }
 
 function typeInto(name: string, text: string): void {
@@ -179,7 +182,7 @@ afterEach(() => {
 });
 
 describe("the trackers on Connections", () => {
-  it("lists each stored tracker with its mark, kind and ids", async () => {
+  it("lists each stored tracker under its service's row", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
     const github = await findRow("GitHub Issues");
@@ -188,7 +191,7 @@ describe("the trackers on Connections", () => {
     expect((await findRow("Jira")).textContent).toContain("WEB, OPS");
   });
 
-  it("says on a board's row where its Connection stands", async () => {
+  it("names each service once, with its token state and its boards", async () => {
     trackers.entries = [
       ...trackers.entries,
       {
@@ -198,17 +201,21 @@ describe("the trackers on Connections", () => {
     ];
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
-    const notion = await findRow("ACME");
-    await within(notion).findByTitle("Notion Connection");
+    const region = await findTrackers();
+    const notion = await findRow("Notion");
     const jira = await findRow("Jira");
     const github = await findRow("GitHub Issues");
 
-    expect(within(notion).getByTitle("Notion Connection").textContent).toBe(
-      "Connected",
+    expect(within(region).queryByRole("heading", { name: "Trackers" })).toBe(
+      null,
     );
-    expect(within(jira).getByTitle("Jira Connection").textContent).toBe(
-      "Not connected",
-    );
+    expect(notion.textContent).toContain("Connected");
+    expect(notion.textContent).toContain(`Database ${NOTION_ID}`);
+    expect(
+      within(notion).getByRole("button", { name: "Edit Notion ACME" }),
+    ).toBeTruthy();
+    expect(jira.textContent).toContain("Not connected");
+    expect(github.textContent).toContain("No token needed");
     expect(github.textContent).not.toContain("onnected");
   });
 
@@ -253,7 +260,7 @@ describe("the trackers on Connections", () => {
       null,
     );
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Add tracker" }),
+      screen.getByRole("button", { name: "Add board" }),
     );
   });
 
@@ -323,13 +330,15 @@ describe("the trackers on Connections", () => {
     expect(listWrites("POST")).toEqual([]);
   });
 
-  it("titles the new tracker's form with the kind the menu chose", async () => {
+  it("opens the new board's form under the Notion row, titled by kind", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
-    await findTrackers();
+    const notion = await findRow("Notion");
 
     startNotionAdd();
 
-    const form = screen.getByRole("form", { name: "New Notion tracker" });
+    const form = within(notion).getByRole("form", {
+      name: "New Notion tracker",
+    });
     expect(within(form).getByText("New Notion tracker")).toBeTruthy();
     expect(within(form).queryByRole("radio")).toBe(null);
   });
@@ -337,20 +346,28 @@ describe("the trackers on Connections", () => {
   it("offers no second GitHub or Jira tracker", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findTrackers();
-    fireEvent.click(screen.getByRole("button", { name: "Add tracker" }));
 
-    const kinds = screen.getByRole("menu");
-    const github = within(kinds).getByRole("menuitem", {
-      name: /GitHub Issues/,
-    });
-    const jira = within(kinds).getByRole("menuitem", { name: /Jira/ });
-    const notion = within(kinds).getByRole("menuitem", { name: "Notion" });
-    expect(github.getAttribute("aria-disabled")).toBe("true");
-    expect(github.textContent).toContain(
-      "This instance already has a GitHub Issues tracker.",
-    );
-    expect(jira.getAttribute("aria-disabled")).toBe("true");
-    expect(notion.getAttribute("aria-disabled")).toBe(null);
+    expect(screen.queryByRole("button", { name: "Add projects" })).toBe(null);
+    expect(screen.queryByRole("button", { name: "Read issues" })).toBe(null);
+    expect(screen.getByRole("button", { name: "Add board" })).toBeTruthy();
+  });
+
+  it("offers a service's first tracker from its own row", async () => {
+    trackers.entries = [];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const jira = await findRow("Jira");
+    const github = await findRow("GitHub Issues");
+
+    expect(jira.textContent).toContain("No projects added");
+    expect(github.textContent).toContain("Issues are not read");
+    fireEvent.click(within(jira).getByRole("button", { name: "Add projects" }));
+
+    expect(
+      within(jira).getByRole("form", { name: "New Jira tracker" }),
+    ).toBeTruthy();
+    expect(
+      within(github).getByRole("button", { name: "Read issues" }),
+    ).toBeTruthy();
   });
 
   it("changes a Jira tracker's projects under the entry's id", async () => {
@@ -368,7 +385,13 @@ describe("the trackers on Connections", () => {
       tracker: { kind: "jira", projectKeys: ["WEB", "OPS", "PAY"] },
       readRevision: "7",
     });
-    expect((await findRow("Jira")).textContent).toContain("PAY");
+    const saved = await findRow("Jira");
+    expect(saved.textContent).toContain("PAY");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        within(saved).getByRole("button", { name: "Edit Jira" }),
+      );
+    });
   });
 
   it("removes a tracker with the read's revision and no passphrase", async () => {
@@ -385,6 +408,11 @@ describe("the trackers on Connections", () => {
     expect(sent?.path).toBe(`${TRACKERS_PATH}/31`);
     expect(sent?.search).toBe("readRevision=7");
     expect(sent?.passphrase).toBeUndefined();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Read issues" }),
+      );
+    });
   });
 
   it("says a tracker another save already added is on the list", async () => {
@@ -483,7 +511,7 @@ describe("the trackers on Connections", () => {
     });
     fireEvent.click(edit);
 
-    const add = screen.getByRole("button", { name: "Add tracker" });
+    const add = screen.getByRole("button", { name: "Add board" });
     fireEvent.click(add);
 
     expect(edit.getAttribute("aria-disabled")).toBe("true");
@@ -495,16 +523,15 @@ describe("the trackers on Connections", () => {
     });
   });
 
-  it("keeps Add off while the trackers cannot be read", async () => {
+  it("offers no add while the boards cannot be read, and keeps the rows", async () => {
     trackers.read = () => refuse("internal-error", 500);
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
-    await screen.findByText("The trackers could not be read.");
+    await screen.findByText("The boards could not be read.");
 
-    const add = screen.getByRole("button", { name: "Add tracker" });
-    expect(add.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(add);
-    expect(screen.queryByRole("textbox", { name: "Key prefix" })).toBe(null);
+    expect(screen.queryByRole("button", { name: "Add board" })).toBe(null);
+    expect((await findRow("Notion")).textContent).toContain("Connected");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
   it("lifts the leave prompt for its own form on a same-tab sign-in", async () => {

@@ -17,14 +17,28 @@ import {
   type TrackerKindCopy,
 } from "./types";
 
-/** The kinds in the order Add tracker's menu offers them. */
+/** The kinds in the order the Connections list draws their rows. */
 export const TRACKER_KINDS: readonly TrackerKindCopy[] = [
-  { kind: TicketTrackers.NOTION, name: "Notion", mark: IconNames.NOTION },
-  { kind: TicketTrackers.JIRA, name: "Jira", mark: IconNames.JIRA },
+  {
+    kind: TicketTrackers.NOTION,
+    name: "Notion",
+    mark: IconNames.NOTION,
+    addKey: "instance.trackers.addKind.notion",
+    noneKey: "instance.trackers.none.notion",
+  },
+  {
+    kind: TicketTrackers.JIRA,
+    name: "Jira",
+    mark: IconNames.JIRA,
+    addKey: "instance.trackers.addKind.jira",
+    noneKey: "instance.trackers.none.jira",
+  },
   {
     kind: TicketTrackers.GITHUB,
     name: "GitHub Issues",
     mark: IconNames.GITHUB_MARK,
+    addKey: "instance.trackers.addKind.github",
+    noneKey: "instance.trackers.none.github",
   },
 ];
 
@@ -117,5 +131,3 @@ export const TRACKER_SAVE_COPY: ValueSaveCopy = {
     },
   },
 };
-
-export const LOADING_ROWS: readonly string[] = ["first", "second"];

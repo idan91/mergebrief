@@ -2,143 +2,63 @@
 @use "mixins";
 
 @layer components {
-  .root {
-    display: grid;
-    gap: var(--space-4);
-  }
-
-  .intro {
-    display: grid;
-    gap: var(--space-2);
-  }
-
-  .heading {
-    margin: 0;
-    color: var(--color-text-1);
-    font-size: var(--font-size-4);
-    font-weight: 600;
-    line-height: var(--line-height-compact);
-  }
-
-  .note {
-    margin: 0;
-    color: var(--color-text-2);
-    font-size: var(--font-size-2);
-    line-height: var(--line-height-body);
-    text-wrap: pretty;
-  }
-
-  // A column, not the root's grid: the saved line is always mounted and takes
-  // no gap while it is empty.
-  .listing {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .list,
-  .empty,
-  .failed,
-  .card {
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface-1);
-  }
-
-  .list {
+  .rows {
     margin: 0;
     padding: 0;
-    overflow: clip;
     list-style: none;
   }
 
-  .card {
-    overflow: clip;
-  }
-
-  .rowForm {
-    border-block-start: 1px solid var(--color-line);
-  }
-
-  .empty,
-  .failedText {
-    margin: 0;
-    color: var(--color-text-2);
-    font-size: var(--font-size-2);
-    line-height: var(--line-height-body);
-  }
-
-  .empty {
-    padding: var(--space-4) var(--space-5);
-  }
-
-  .failed {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--space-3) var(--space-5);
-  }
-
-  .saved {
-    margin: 0;
-    color: var(--color-text-2);
-    font-size: var(--font-size-2);
-    line-height: var(--line-height-body);
-
-    &:not(:empty) {
-      margin-block-start: var(--space-3);
-    }
-  }
-
-  .problem {
-    margin: 0;
-    color: var(--color-negative);
-    font-size: var(--font-size-2);
-    line-height: var(--line-height-body);
-  }
-
+  // The box tracks TrackerRow's: the words sit where a line's do, and the
+  // control where a line's Edit and Remove do.
   .add {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    align-items: center;
-  }
-
-  .addCaret {
-    margin-inline-start: var(--space-2);
-  }
-
-  // The shape's box tracks TrackerRow's, so the rows land where their shapes sat.
-  .shape {
     display: grid;
-    grid-template-columns: functions.to-rem(20px) minmax(0, 1fr);
+    grid-template-columns: functions.to-rem(20px) minmax(0, 1fr) auto;
     gap: var(--space-4);
     align-items: center;
-    block-size: functions.to-rem(60px);
+    min-block-size: functions.to-rem(44px);
+    padding-block-end: var(--space-3);
     padding-inline: var(--space-5);
 
-    & + & {
-      border-block-start: 1px solid var(--color-line);
-    }
-
     @include mixins.for-phone {
-      block-size: functions.to-rem(100px);
       padding-inline: var(--space-4);
     }
   }
 
-  [data-layer="shine"] .shape {
-    border-block-start-color: transparent;
+  .none {
+    grid-column: 2;
+    min-inline-size: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .shapeMark {
-    inline-size: functions.to-rem(20px);
-    block-size: functions.to-rem(20px);
+  // Alone on its line, the control starts under the service's name.
+  .addAction {
+    display: flex;
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+
+    .none + & {
+      grid-column: 3;
+      justify-content: flex-end;
+    }
   }
 
-  .shapeText {
-    display: grid;
-    gap: var(--space-2);
+  // A form is a band across the card, and the line after it keeps its
+  // distance from the band's lower edge.
+  .form {
+    margin-block-end: var(--space-3);
+    border-block: 1px solid var(--color-line);
+  }
+
+  // A form that ends its service's row runs into the row's own lower edge.
+  .rows:last-child > li:last-child > .form,
+  .add + .form:last-child {
+    margin-block-end: 0;
+    border-block-end: 0;
   }
 }
