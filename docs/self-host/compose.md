@@ -583,7 +583,7 @@ Tracing is off until `.env` names an OTLP endpoint ([observability.md](./observa
 | Put it in | What goes there |
 | --- | --- |
 | `.env` | Secrets and credentials, the database connection, `PUBLIC_BASE_URL`, and capacity: `WORKER_COUNT`, `WORKER_CONCURRENCY`, `WORKER_LARGE_CONCURRENCY`, `API_COUNT` |
-| `mergebrief.config.yaml` | The Operators (`operators`). On the first start only, also the provider and model (`generator`), who else may sign in (`allowed`) and the daily generation cap (`spend.maxGenerationsPerDay`), which then live in the database |
+| `mergebrief.config.yaml` | The Operators (`operators`) and a few keys read at each start. On the first start only, also the settings that then live in the database, such as the provider and model (`generator`), who else may sign in (`allowed`) and the daily generation cap (`spend.maxGenerationsPerDay`): an Operator changes those on the Instance tab of Settings ([Where each setting lives](./configuration.md#where-each-setting-lives)) |
 | A repository's `.mergebrief/` folder | That repository's own settings, set by its code owners ([Configure your repository](../repo-config/README.md)) |
 
 A value lives in one place only: the config file never holds a key, and `.env` never holds policy. `docker compose up --scale worker=N` overrides `WORKER_COUNT` for that run, and `DATABASE_URL_FILE` wins over `DATABASE_URL`.

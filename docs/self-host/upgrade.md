@@ -148,7 +148,7 @@ From the release that seals the provider key, the worker no longer reads the mod
 
 ### Renamed and removed variables
 
-A variable an older release read and a newer one renamed or moved into `mergebrief.config.yaml` refuses boot, or logs a warning, naming its replacement. Remove it from `.env`, set the replacement, then apply both files: `docker compose up -d`, then `docker compose restart api worker` ([Apply a change](./configuration.md#apply-a-change)).
+A variable an older release read and a newer one renamed or moved into `mergebrief.config.yaml` refuses boot, or logs a warning, naming its replacement. Remove it from `.env`, set the replacement, then apply both files: `docker compose up -d`, then `docker compose restart api worker` ([Apply a change](./configuration.md#apply-a-change)). A replacement that is now an Instance setting, such as `generator.hugeSpanRatio` or `retention.auditDays`, is read from the file on the instance's first start only; after it, set the value on the Instance tab ([Where each setting lives](./configuration.md#where-each-setting-lives)).
 
 | Variable | What happens | Replace it with |
 | --- | --- | --- |

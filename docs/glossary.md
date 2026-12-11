@@ -78,6 +78,6 @@ The words MergeBrief uses on screen, in its comments and in these docs. Each ent
 
 **Pasted pull request.** A pull request a reviewer added by pasting its URL on Home, for a repository the App is not installed on; also called a URL pull request. It is read with that reviewer's own GitHub token, gets no Entry comment, and the only writes to GitHub for it are the ones a signed-in person makes themselves (a comment, a review, resolving a thread, marking their own draft ready), each sent on that person's token.
 
-**Instance config.** `mergebrief.config.yaml`: the operator's settings, such as the model provider, the daily cap, who may sign in and instance-wide trigger conditions ([configuration.md](./self-host/configuration.md#instance-config-mergebriefconfigyaml)).
+**Instance config.** `mergebrief.config.yaml`: the Operators and the keys read at each start, and on the first start the operator's first settings, such as the model provider, the daily cap, who may sign in and instance-wide trigger conditions. Those then live in the database as Instance settings ([configuration.md](./self-host/configuration.md#where-each-setting-lives)).
 
 **Repo config.** The `.mergebrief/` folder a repository commits on its default branch: `settings.yaml`, `policy.yaml` and `instructions.md` ([Configure your repository](./repo-config/README.md)).
