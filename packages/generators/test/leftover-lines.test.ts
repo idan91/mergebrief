@@ -79,8 +79,34 @@ describe("describeOtherGeneratorLines", () => {
     expect(lines).toEqual([]);
   });
 
-  it("names another provider, the file-only lines it stops and both ways out", () => {
-    const fileKeys = new Set(["generator.provider", "generator.baseUrl"]);
+  it("asks to delete a block holding another provider's own keys", () => {
+    const fileKeys = new Set([
+      "generator.provider",
+      "generator.model",
+      "generator.providerRouting",
+      "generator.referer",
+    ]);
+    const file: GeneratorConfig = {
+      provider: "openrouter",
+      model: "vendor/model-x",
+      providerRouting: { order: ["vendor"] },
+      referer: "https://review.example.test",
+    };
+
+    const lines = describeOtherGeneratorLines(fileKeys, file, STORED_ANTHROPIC);
+
+    expect(lines).toEqual([
+      "generator.provider names openrouter while Instance settings run anthropic, which decide the provider, so generator.providerRouting, generator.referer are not read while it does; delete the whole generator block from mergebrief.config.yaml",
+    ]);
+    expect(lines[0]).not.toContain("vendor/model-x");
+  });
+
+  it("keeps a block whose baseUrl is another Connection's host", () => {
+    const fileKeys = new Set([
+      "generator.provider",
+      "generator.model",
+      "generator.baseUrl",
+    ]);
     const file: GeneratorConfig = {
       provider: "openai",
       model: "gpt-5",
@@ -90,11 +116,31 @@ describe("describeOtherGeneratorLines", () => {
     const lines = describeOtherGeneratorLines(fileKeys, file, STORED_ANTHROPIC);
 
     expect(lines).toEqual([
-      "generator.provider names openai while Instance settings run anthropic, so generator.baseUrl is not read while it does; set generator.provider and generator.model in mergebrief.config.yaml to the ones Instance settings run, or delete the whole generator block",
+      "generator.provider names openai while Instance settings run anthropic, which decide the provider, so its provider-only keys are not read while it does; generator.baseUrl is still read as the openai Connection's host, so keep the generator block while that Connection is used, and delete the whole block from mergebrief.config.yaml once it is not",
+    ]);
+    expect(lines[0]).not.toContain("gateway.example.test");
+    expect(lines[0]).not.toContain("gpt-5");
+  });
+
+  it("asks for the stored model, never the block, while a baseUrl is read", () => {
+    const fileKeys = new Set(["generator.model", "generator.baseUrl"]);
+    const file: GeneratorConfig = {
+      provider: "anthropic",
+      model: "claude-sonnet-5-5",
+      baseUrl: "https://proxy.example.test",
+    };
+
+    const lines = describeOtherGeneratorLines(fileKeys, file, {
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+    });
+
+    expect(lines).toEqual([
+      "generator.model names another model than Instance settings run, which decide the model; set generator.model in mergebrief.config.yaml to the model Instance settings run",
     ]);
   });
 
-  it("names another model without its text, and both ways out", () => {
+  it("asks to remove the model line while the stored model is the default", () => {
     const fileKeys = new Set(["generator.model"]);
     const file: GeneratorConfig = {
       provider: "anthropic",
@@ -104,11 +150,11 @@ describe("describeOtherGeneratorLines", () => {
     const lines = describeOtherGeneratorLines(fileKeys, file, STORED_ANTHROPIC);
 
     expect(lines).toEqual([
-      "generator.model names another model than Instance settings run, which decide the model; set generator.model in mergebrief.config.yaml to the one Instance settings run, or delete the whole generator block",
+      "generator.model names a model while Instance settings run the provider's default, which decide the model; remove the generator.model line from mergebrief.config.yaml",
     ]);
   });
 
-  it("names a provider and model once each, never asking for a removal", () => {
+  it("names only the provider while the file names another one", () => {
     const fileKeys = new Set(["generator.provider", "generator.model"]);
     const file: GeneratorConfig = { provider: "openai", model: "gpt-5" };
 
@@ -116,13 +162,8 @@ describe("describeOtherGeneratorLines", () => {
 
     expect(lines).toEqual([
       expect.stringContaining("generator.provider names openai"),
-      expect.stringContaining("generator.model names another model"),
     ]);
-    for (const line of lines) {
-      expect(line).not.toContain("remove the line");
-      expect(line).not.toContain("no longer read");
-      expect(line).not.toContain("gpt-5");
-    }
+    expect(lines[0]).not.toContain("gpt-5");
   });
 
   it("leaves a provider the file does not set to the zero-config default", () => {

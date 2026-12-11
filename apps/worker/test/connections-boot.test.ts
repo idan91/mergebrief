@@ -500,7 +500,7 @@ describe("a config line that names a Connection's variable", () => {
     ]);
   });
 
-  it("names another provider than the stored one, with its file-only lines", async () => {
+  it("names another provider and the Connection its baseUrl serves", async () => {
     await boot();
     const file: GeneratorConfig = {
       provider: "openai",
@@ -519,10 +519,11 @@ describe("a config line that names a Connection's variable", () => {
     expect(named).toEqual([
       expect.objectContaining({
         msg: expect.stringContaining(
-          "so generator.baseUrl is not read while it does",
+          "generator.baseUrl is still read as the openai Connection's host",
         ),
       }),
     ]);
+    expect(String(named[0]?.["msg"])).not.toContain("gateway.example.test");
   });
 
   it("names a tracker entry only once its type was read", async () => {
