@@ -274,7 +274,7 @@ These refusals exit 5. The error line is the text below followed by the HTTP sta
 | `draft-publish-in-doubt` | `this comment may have reached github, which could not be confirmed` | `submit` | An earlier attempt never confirmed whether a draft reached GitHub. Look on the pull request on GitHub: if the comment is there, delete the draft in MergeBrief's browser view; if not, use **Post now** on it there, which checks GitHub before it posts. Then submit again. |
 | `draft-limit-reached` | `this review already holds as many unposted comments as it can carry` | `draft create` | One review holds at most 64 unposted drafts. Submit, or delete some in the browser, before adding another. |
 | `account-not-allowed` | `this github account is not allowed on this instance` | `generate` | Your GitHub account is not on the instance's list. Ask the operator ([Who can sign in](../self-host/security-model.md#who-can-sign-in)). |
-| `operator-only` | `only an operator of this instance can read this` | `spend` | Only an operator listed in the instance config can run it. |
+| `operator-only` | `only an operator of this instance can do this` | `spend` | Only an operator listed in the instance config can run it. |
 | `generation-running` | `a brief is already generating for this push` | `generate <number>` | Wait. `mergebrief pr 7 --json` shows `generation.status` leave `running`. |
 | `generation-not-regenerable` | `this push's brief cannot be regenerated` | `generate <number>` | Nothing on this head can be rerun: the pull request is closed or merged, a brief is already stored, or the failure is one a rerun repeats. `mergebrief generation 7` shows which. A new push gets its own run. |
 
