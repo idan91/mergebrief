@@ -276,6 +276,9 @@ async function sealEnvKey(
           variables: key.variables,
         },
       );
+      // Checked like a secret an Operator saves: a revoked token or a
+      // mistyped site turns the row failing instead of reading active.
+      await options.connections.requestRecheck(key.type, new Date());
     }
   }
 

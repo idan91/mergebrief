@@ -117,6 +117,15 @@ describe("the first boot with a provider key in the environment", () => {
     expect(await listReadTypes()).toEqual([ConnectionTypes.ANTHROPIC]);
   });
 
+  it("queues a check of the key it seals", async () => {
+    await boot();
+
+    const [row] = await listConnections();
+    expect(await readCheckJobs()).toEqual([
+      { payload: { connection_id: row?.id } },
+    ]);
+  });
+
   it("reads the variable the file's apiKeyEnv names", async () => {
     const file: GeneratorConfig = {
       provider: "anthropic",
@@ -430,6 +439,17 @@ describe("the first boot with tracker tokens in the environment", () => {
     );
   });
 
+  it("queues a check of each token it seals", async () => {
+    await bootTrackers();
+
+    const ids = (await listConnections()).map((row) => row.id);
+    const queued = (await readCheckJobs()).map((job) => job["payload"]);
+    expect(queued).toHaveLength(2);
+    expect(queued).toEqual(
+      expect.arrayContaining(ids.map((id) => ({ connection_id: id }))),
+    );
+  });
+
   it("seals the Jira email with its token", async () => {
     await bootTrackers();
 
@@ -480,6 +500,9 @@ describe("the first boot with tracker tokens in the environment", () => {
       (row) => row.type === ConnectionTypes.NOTION,
     );
     expect(notion.map((row) => row.id)).toEqual([saved.id]);
+    expect(await readCheckJobs()).not.toContainEqual({
+      payload: { connection_id: saved.id },
+    });
   });
 
   it("writes no token or email to a log line", async () => {
