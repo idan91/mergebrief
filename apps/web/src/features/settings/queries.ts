@@ -141,7 +141,8 @@ function tryTriggerConditions(trial: TrialRequest): Promise<TriedPull> {
 /**
  * Each try reads the pull request from GitHub, so it runs only when the
  * Operator presses one, never on focus or by going stale; pressing it again
- * refetches. No trial yet reads nothing.
+ * refetches. An answer is dropped once another try replaces it, so coming
+ * back to an earlier pull request reads it afresh. No trial yet reads nothing.
  */
 export function buildTriggerConditionsTryQueryOptions(
   trial: TrialRequest | undefined,
@@ -157,6 +158,7 @@ export function buildTriggerConditionsTryQueryOptions(
     queryFn:
       trial === undefined ? skipToken : () => tryTriggerConditions(trial),
     staleTime: Infinity,
+    gcTime: 0,
     refetchOnWindowFocus: false,
     retry: false,
   });
