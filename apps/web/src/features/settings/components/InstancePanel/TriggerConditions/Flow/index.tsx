@@ -35,7 +35,7 @@ export interface FlowProps {
  * Required condition, the One of fork, the end. On a phone it runs down the
  * page. The joining lines are drawn in CSS, so assistive tech reads the steps
  * alone. Under Every push and Only on Generate the path skips the conditions,
- * which stay beside it, kept but not in force.
+ * which stay beside it until a save removes them.
  */
 export function Flow({
   rows,

@@ -27,7 +27,7 @@ import {
   type TriggerMode,
 } from "./types";
 
-/** The draft under another mode; its rows stay as they are, kept but not in force. */
+/** The draft under another mode; its rows stay on the page until a save removes them. */
 export function chooseMode(
   draft: TriggerConditionsDraft,
   mode: TriggerMode,

@@ -202,7 +202,7 @@ describe("the trigger conditions flow", () => {
 
     expect(readSteps(form)).toEqual(["A push", "A brief"]);
     const kept = within(form).getByRole("region", {
-      name: "Kept, not in force",
+      name: "On this page until you save",
     });
     expect(within(kept).getAllByRole("listitem")).toHaveLength(4);
     expect(

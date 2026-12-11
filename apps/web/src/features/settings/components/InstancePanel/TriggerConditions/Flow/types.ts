@@ -24,7 +24,7 @@ export interface FlowLayout {
   readonly required: readonly ConditionRowView[];
   /** The path's One of conditions, stacked in the fork; none while the mode puts no condition in force. */
   readonly oneOf: readonly ConditionRowView[];
-  /** The conditions set under Every push or Only on Generate: on the page, not in force. */
+  /** The conditions set under Every push or Only on Generate: on the page until a save removes them. */
   readonly kept: readonly ConditionRowView[];
   /** The conditions still Off, which an add control offers. */
   readonly unplaced: readonly ConditionRowView[];

@@ -1926,7 +1926,7 @@
         "onlyOnGenerate": "Only on Generate",
         "everyPushNote": "No condition is in force. Every push to a pull request is briefed, up to the daily cap.",
         "onlyOnGenerateNote": "Nothing is briefed by itself. A pull request is briefed only when someone presses Generate on it.",
-        "rowsKept": "Setting a row switches conditions back on."
+        "rowsKept": "The conditions you set stay on this page until you save, and saving removes them. Setting a row switches conditions back on."
       },
       "placement": {
         "off": "Off",
@@ -1999,9 +1999,9 @@
       "readBack": {
         "readsAs": "Reads as:",
         "everyPush": "Brief every push.",
-        "everyPushKept": "Brief every push. The conditions you set are kept but not in force.",
+        "everyPushKept": "Brief every push. Saving this removes the conditions you set.",
         "onlyOnGenerate": "Brief a push only when someone presses Generate.",
-        "onlyOnGenerateKept": "Brief a push only when someone presses Generate. The conditions you set are kept but not in force.",
+        "onlyOnGenerateKept": "Brief a push only when someone presses Generate. Saving this removes the conditions you set.",
         "none": "No condition is set yet.",
         "allOf": "Brief a push when all of these are true:",
         "anyOf": "Brief a push when at least one of these is true:",
@@ -2094,7 +2094,7 @@
         "held": "Held",
         "generate": "Someone presses Generate",
         "oneOf": "One of these is enough",
-        "kept": "Kept, not in force",
+        "kept": "On this page until you save",
         "remove": "Remove {{name}}",
         "addRequired": "Add a Required condition",
         "addOneOf": "Add a One of condition",

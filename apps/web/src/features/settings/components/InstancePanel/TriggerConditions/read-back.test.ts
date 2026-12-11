@@ -164,16 +164,20 @@ describe("buildReadBack", () => {
     ]);
   });
 
-  it("says the kept rows are not in force under the other modes", () => {
+  it("says saving another mode removes the conditions set", () => {
     const everyPush = chooseMode(SAVED, TriggerModes.EVERY_PUSH);
     const onGenerate = { ...EMPTY_DRAFT, mode: TriggerModes.ONLY_ON_GENERATE };
 
     expect(buildReadBack(t, everyPush)).toEqual({
-      lead: "Brief every push. The conditions you set are kept but not in force.",
+      lead: "Brief every push. Saving this removes the conditions you set.",
       lines: [],
     });
     expect(buildReadBack(t, onGenerate).lead).toBe(
       "Brief a push only when someone presses Generate.",
+    );
+    const keptOnGenerate = chooseMode(SAVED, TriggerModes.ONLY_ON_GENERATE);
+    expect(buildReadBack(t, keptOnGenerate).lead).toBe(
+      "Brief a push only when someone presses Generate. Saving this removes the conditions you set.",
     );
   });
 
@@ -252,7 +256,7 @@ describe("buildChangeReadBack", () => {
     const readBack = buildChangeReadBack(t, SAVED, draft);
 
     expect(readBack.lead).toBe(
-      "Brief every push. The conditions you set are kept but not in force.",
+      "Brief every push. Saving this removes the conditions you set.",
     );
     expect(readBack.lines.map((line) => line.mark)).toEqual([
       ChangeMarks.REMOVED,
