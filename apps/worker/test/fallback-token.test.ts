@@ -5,7 +5,7 @@ import { OperatorTokenReads } from "github";
 import { createConnectionStore, createEnvKeyProvider } from "persistence";
 import { seedConnection } from "persistence/testing";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createFallbackTokenSource } from "../src/connections/fallback-token";
 import { captureLogger, makeReviewerId } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
@@ -31,14 +31,27 @@ async function seedToken(ownerId = OWNER): Promise<void> {
   });
 }
 
+async function seedOwnerlessToken(): Promise<void> {
+  await seedConnection(shared.handle, {
+    type: ConnectionTypes.GITHUB,
+    state: ConnectionStates.ACTIVE,
+    secret: TOKEN,
+    host: "https://api.github.com",
+    keyProvider: KEYS,
+    keyRef: KEY_REF,
+  });
+}
+
 function openSource(keyProvider = KEYS) {
   const log = captureLogger();
+  const requestCheck = vi.fn();
   const source = createFallbackTokenSource({
     store: createConnectionStore(shared.handle),
     keyProvider,
     log: log.logger,
+    requestCheck,
   });
-  return { source, log };
+  return { source, log, requestCheck };
 }
 
 describe("the worker's URL fallback token", () => {
@@ -70,5 +83,26 @@ describe("the worker's URL fallback token", () => {
       expect.objectContaining({ keyRef: KEY_REF, connectionType: "github" }),
     ]);
     expect(JSON.stringify(log.readLines())).not.toContain(TOKEN);
+  });
+});
+
+describe("asking for the worker's token's check again", () => {
+  it("asks while no check has read the token's owner", async () => {
+    await seedOwnerlessToken();
+    const { source, requestCheck } = openSource();
+
+    expect(await source.openFor(OWNER)).toEqual({
+      kind: OperatorTokenReads.OWNER_PENDING,
+    });
+    expect(requestCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks when a job's read finds the token refused", async () => {
+    await seedToken();
+    const { source, requestCheck } = openSource();
+
+    source.reportRefused();
+
+    expect(requestCheck).toHaveBeenCalledTimes(1);
   });
 });

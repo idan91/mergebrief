@@ -229,7 +229,8 @@ The URL fallback token is a GitHub token for URL pull requests on repositories t
 - Diff and file reads on it are limited to the commits MergeBrief recorded for that pull request. The file path is not limited: any file at one of those commits is readable.
 - It never lists the repository's open pull requests, and the worker never reads an issue outside the pull request's repository with it.
 
-- Until a check has named its owner, it serves nobody, and a job that would use it retries.
+- Until a check has named its owner, it serves nobody, a job that would use it retries, and its row reads **Checking**. Each request or job that would use it asks for the check again, at most once a minute per process.
+- A token GitHub refuses on a live call asks for its check again, and a refusal there marks it failing: it then serves nobody until an Operator replaces it.
 - It is the one secret the api opens: per request, for the owner's request only, and kept in no cache, log, error, audit row or answer. The api opens no other Connection.
 
 If GitHub refuses the token at its check, a new token is deleted and the one in use stays; a token in use is marked failing with the refusal's kind, and the row says so ([troubleshooting.md](./troubleshooting.md#github-refused-the-url-fallback-token)).

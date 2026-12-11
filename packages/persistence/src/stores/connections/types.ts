@@ -38,6 +38,11 @@ export interface ConnectionSummary {
   /** The provider's own words for why the last check failed. */
   readonly lastCheckError: string | undefined;
   readonly retiredAt: Date | undefined;
+  /**
+   * Set on the `github` token in use while no check has read whose it is: it
+   * serves nobody until one does. The owner itself is never in a summary.
+   */
+  readonly awaitsOwner?: true | undefined;
 }
 
 export interface PendingConnectionInput {
@@ -191,3 +196,13 @@ export interface FallbackTokenDeps {
   readonly store: Pick<ConnectionStore, "findFallbackToken">;
   readonly keyProvider: KeyProvider;
 }
+
+export interface FallbackTokenRecheckDeps {
+  readonly store: Pick<ConnectionStore, "requestRecheck">;
+  /** Told of a request that failed; the request or job that asked carries on. */
+  readonly onFailure: (error: unknown) => void;
+  readonly now?: () => Date;
+}
+
+/** Asks for the URL fallback token's check again, never throwing and never waited on. */
+export type FallbackTokenRecheck = () => void;

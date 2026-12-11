@@ -559,6 +559,14 @@ describe("the first boot with the URL fallback token in the environment", () => 
     ]);
   });
 
+  it("marks nothing read and seals nothing while the variable is unset", async () => {
+    const { result } = await bootFallbackToken(SETTINGS_KEYS);
+
+    expect(result.ok).toBe(true);
+    expect(await listReadTypes()).toEqual([]);
+    expect(await listConnections()).toEqual([]);
+  });
+
   it("asks once more for the owner of a token no check has read", async () => {
     await bootFallbackToken();
     await shared.raw("delete from graphile_worker.jobs");

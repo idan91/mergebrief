@@ -149,12 +149,14 @@ The URL fallback token is the `github` Connection, sealed under the settings key
 
 - **The first start reads the variable once.** The first worker start with `MERGEBRIEF_URL_FALLBACK_TOKEN` set seals it as the `github` Connection and queues its check. A new value in `.env` changes nothing after that; each worker start logs a `warn` naming the variable while it is still set, and the Instance tab names it. Remove it, then run `docker compose up -d`.
 - **The api needs the settings key.** Set `SETTINGS_KEY_V1` for the api as for the worker. Without it the api still starts, logs one `error` naming the key ref, and serves the token to nobody.
+- **A token in use whose owner is not known yet reads Checking** and serves nobody, as after the first start when GitHub did not answer its check. The next request or URL job that would use it asks the worker to check it again, at most once a minute per process.
+- **A token GitHub stops accepting reads Failing.** A paste or a read for a URL pull request that GitHub refuses on the token asks for its check again, and that check marks the row **Failing**. From then on it serves nobody until an Operator replaces it.
 
 To replace or remove it, with no restart:
 
 1. Make the new token on the same GitHub account as the old one. A token on another account serves only that account, and the previous owner's pasted private pull requests lose the fallback.
 2. Open Settings, then the **Instance** tab, then **Connections**, and choose **Replace** on the GitHub row. Sign in again if asked, paste the token, enter the host passphrase if the instance sets one, and choose **Save and check**. **Remove connection** drops it.
-3. **Check:** the row reads **Connected** once GitHub names the token's owner. Until then the old token stays in use. A refused token reads **Token refused**, and a token in use that GitHub refuses at a later check reads **Failing** ([troubleshooting.md](./troubleshooting.md#github-refused-the-url-fallback-token)).
+3. **Check:** the row reads **Checking**, then **Connected** once GitHub names the token's owner. Until then the old token stays in use. A refused token reads **Token refused** ([troubleshooting.md](./troubleshooting.md#github-refused-the-url-fallback-token)).
 4. Delete the old token on GitHub, under **Settings**, **Developer settings**, **Personal access tokens**.
 
 ## Where the provider key lives

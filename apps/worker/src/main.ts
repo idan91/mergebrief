@@ -35,6 +35,7 @@ import {
   closeDb,
   createConnectionStore,
   createDb,
+  createFallbackTokenRecheck,
   createEnvKeyProvider,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
@@ -266,7 +267,8 @@ async function main(): Promise<void> {
   const settingsStore = createInstanceSettingsStore(handle);
   const connectionStore = createConnectionStore(handle);
   // The URL fallback token's Connection, opened per url-box job for its
-  // owner; a job denied while no check has read the owner retries.
+  // owner; a job denied while no check has read the owner retries. That job,
+  // and one whose read GitHub refuses the token on, asks for its check again.
   const urlBoxDeps: UrlBoxAuthDeps = {
     handle,
     keyProvider,
@@ -274,6 +276,15 @@ async function main(): Promise<void> {
       store: connectionStore,
       keyProvider,
       log: logger,
+      requestCheck: createFallbackTokenRecheck({
+        store: connectionStore,
+        onFailure: () => {
+          logger.warn(
+            "asking for the URL fallback token's check failed; a later job asks again",
+            { connectionType: "github" },
+          );
+        },
+      }),
     }),
   };
   const settingsReader = createInstanceSettingsReader(settingsStore);

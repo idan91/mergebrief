@@ -1,6 +1,7 @@
 import {
   isOperatorToken,
   OperatorTokenReads,
+  type bindOperatorGitHub,
   type GitHubReader,
   type OperatorToken,
   type OperatorTokenRead,
@@ -12,6 +13,7 @@ import {
   FallbackTokenOpenings,
   openFallbackTokenFor,
   type FallbackTokenDeps,
+  type FallbackTokenRecheck,
   type ReviewerId,
 } from "persistence";
 import { ConnectionTypes } from "types/connections";
@@ -23,14 +25,27 @@ import {
   type OperatorRungRequest,
 } from "./types";
 
-export interface OperatorTokenSourceDeps extends FallbackTokenDeps {
+export interface FallbackTokenKeyDeps extends FallbackTokenDeps {
   readonly log: Logger;
+}
+
+export interface OperatorTokenSourceDeps extends FallbackTokenKeyDeps {
+  /** Asks the worker to check the token again (`createFallbackTokenRecheck`). */
+  readonly requestCheck: FallbackTokenRecheck;
+}
+
+/** What binding the operator's reader needs: the token's source and the binder. */
+export interface OperatorReaderDeps {
+  readonly operatorToken?: OperatorTokenSource | undefined;
+  readonly auth: { readonly bindOperatorGitHub: typeof bindOperatorGitHub };
 }
 
 /**
  * The URL fallback token as the api reads it: its Connection, read and
  * opened on each call for the account that owns it, and kept nowhere. The
  * one secret the api opens, through the one opener persistence lets it call.
+ * A token no check has read the owner of, or one GitHub refused, asks for
+ * its check again.
  */
 export function createOperatorTokenSource(
   deps: OperatorTokenSourceDeps,
@@ -39,6 +54,7 @@ export function createOperatorTokenSource(
     async openFor(reviewerId): Promise<OperatorTokenRead> {
       const opening = await openFallbackTokenFor(deps, reviewerId);
       if (opening.kind === FallbackTokenOpenings.OWNER_PENDING) {
+        deps.requestCheck();
         return { kind: OperatorTokenReads.OWNER_PENDING };
       }
       if (opening.kind === FallbackTokenOpenings.UNOPENABLE) {
@@ -56,6 +72,9 @@ export function createOperatorTokenSource(
       }
       return { kind: OperatorTokenReads.OWNED, token: opening.token };
     },
+    reportRefused() {
+      deps.requestCheck();
+    },
   };
 }
 
@@ -65,7 +84,7 @@ export function createOperatorTokenSource(
  * key is set.
  */
 export async function checkFallbackTokenKey(
-  deps: OperatorTokenSourceDeps,
+  deps: FallbackTokenKeyDeps,
 ): Promise<void> {
   const row = await deps.store.findFallbackToken();
   if (row === undefined) {
@@ -86,11 +105,18 @@ export async function checkFallbackTokenKey(
  * all, as does everyone while no check has found its owner.
  */
 export async function resolveOperatorTokenFor(
-  deps: AuthRouteDeps,
+  deps: Pick<AuthRouteDeps, "operatorToken">,
   reviewerId: ReviewerId,
 ): Promise<OperatorToken | undefined> {
   const read = await deps.operatorToken?.openFor(reviewerId);
   return read?.kind === OperatorTokenReads.OWNED ? read.token : undefined;
+}
+
+/** GitHub refused the token on a live call: the worker is asked to check it again. */
+export function reportOperatorTokenRefused(
+  deps: Pick<AuthRouteDeps, "operatorToken">,
+): void {
+  deps.operatorToken?.reportRefused();
 }
 
 /**
@@ -98,14 +124,18 @@ export async function resolveOperatorTokenFor(
  * chooses itself what the operator may answer; `undefined` as for no PAT.
  */
 export async function bindOperatorReader(
-  deps: AuthRouteDeps,
+  deps: OperatorReaderDeps,
   reviewerId: ReviewerId,
 ): Promise<GitHubReader | undefined> {
   const token = await resolveOperatorTokenFor(deps, reviewerId);
   if (token === undefined) {
     return undefined;
   }
-  return deps.auth.bindOperatorGitHub(token);
+  return deps.auth.bindOperatorGitHub(token, {
+    onRefused: () => {
+      reportOperatorTokenRefused(deps);
+    },
+  });
 }
 
 /**
@@ -123,16 +153,16 @@ export async function resolveOperatorRepoAccess(
   if (!isGitHubDenial(denied.error) || !denied.requestedPr.ok) {
     return undefined;
   }
-  const operator = await bindOperatorReader(deps, reviewerId);
-  if (operator === undefined) {
-    return undefined;
-  }
   const { repoId } = denied;
   const prNumber = denied.requestedPr.value;
   const owned = await createTenantRepository(deps.handle, {
     ownerUserId: reviewerId,
   }).pullRequests.getByNumber(repoId, prNumber);
   if (owned === undefined) {
+    return undefined;
+  }
+  const operator = await bindOperatorReader(deps, reviewerId);
+  if (operator === undefined) {
     return undefined;
   }
   const repo = await operator.fetchRepositoryById(repoId);

@@ -20,6 +20,7 @@ import { stopTracing } from "logging/tracing";
 import {
   closeDb,
   createConnectionStore,
+  createFallbackTokenRecheck,
   createDb,
   createEnvKeyProvider,
   ensureAppSchema,
@@ -109,14 +110,28 @@ async function main(): Promise<void> {
 
   // One App client, so every installation binding shares its tokens.
   const githubApp = createAppClient(boot.github);
-  // The URL fallback token's Connection, read and opened per request.
+  // The URL fallback token's Connection, read and opened per request. A
+  // token whose owner no check has read, or that GitHub refuses on a live
+  // call, asks the worker to check it again.
+  const connectionStore = createConnectionStore(handle);
   const operatorTokenDeps = {
-    store: createConnectionStore(handle),
+    store: connectionStore,
     keyProvider,
     log: logger,
   };
   await checkFallbackTokenKey(operatorTokenDeps);
-  const operatorToken = createOperatorTokenSource(operatorTokenDeps);
+  const operatorToken = createOperatorTokenSource({
+    ...operatorTokenDeps,
+    requestCheck: createFallbackTokenRecheck({
+      store: connectionStore,
+      onFailure: (error) => {
+        logger.warn(
+          "asking for the URL fallback token's check failed; a later request asks again",
+          { connectionType: "github", err: error },
+        );
+      },
+    }),
+  });
   const app = createApp({
     handle,
     webhookSecret: boot.github.webhookSecret,

@@ -56,6 +56,7 @@ const SUMMARY_COLUMNS = {
   lastCheckAt: connection.lastCheckAt,
   lastCheckError: connection.lastCheckError,
   retiredAt: connection.retiredAt,
+  ownerId: connection.ownerId,
 };
 
 type SummaryRow = Awaited<ReturnType<typeof selectSummaries>>[number];
@@ -79,7 +80,17 @@ function toSummary(row: SummaryRow): ConnectionSummary {
     lastCheckAt: row.lastCheckAt ?? undefined,
     lastCheckError: row.lastCheckError ?? undefined,
     retiredAt: row.retiredAt ?? undefined,
+    awaitsOwner: isAwaitingOwner(row) ? true : undefined,
   };
+}
+
+/** The `github` token in use that no check has read the owner of yet. */
+function isAwaitingOwner(row: SummaryRow): boolean {
+  return (
+    row.type === ConnectionTypes.GITHUB &&
+    row.state === ConnectionStates.ACTIVE &&
+    row.ownerId === null
+  );
 }
 
 function mintConnectionId(): ConnectionId {

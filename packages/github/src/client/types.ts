@@ -143,7 +143,14 @@ export type OperatorTokenRead =
  * between calls.
  */
 export interface OperatorTokenSource {
+  /** Asks for the token's check again while no check has read its owner. */
   openFor(reviewerId: ReviewerId): Promise<OperatorTokenRead>;
+  /**
+   * GitHub refused the token on a live call: asks for its check again, so a
+   * token GitHub no longer accepts reads failing and serves nobody. Never
+   * throws and never waits on the request.
+   */
+  reportRefused(): void;
 }
 
 export interface OperatorOwnerOptions {
@@ -163,6 +170,8 @@ export interface OperatorReads {
    * when a denied read at caller-chosen commits would fall back.
    */
   loadKnownCommits(): Promise<ReadonlySet<string>>;
+  /** Told when GitHub refuses the operator token on one of these reads. */
+  readonly onRefused?: () => void;
 }
 
 export interface ReviewerBindingOptions {
@@ -174,6 +183,8 @@ export interface ReviewerBindingOptions {
 
 export interface OperatorBindingOptions {
   readonly octokitFactory?: UserOctokitFactory;
+  /** Told each time GitHub refuses the token with a 401. */
+  readonly onRefused?: () => void;
 }
 
 /** A call input with the bound repository's coordinates left out. */

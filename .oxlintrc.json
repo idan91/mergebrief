@@ -705,11 +705,10 @@
       }
     },
     {
-      // The reader itself, the composition root building its source, and
-      // tests building deps.
+      // The reader itself and tests building deps. The composition root only
+      // builds the source, so the bans hold there too.
       "files": [
         "apps/api/src/access/operator-token.ts",
-        "apps/api/src/main.ts",
         "apps/api/src/**/*.test.ts"
       ],
       "rules": {

@@ -287,6 +287,7 @@ describe("reading Connections", () => {
 
     for (const row of rows) {
       expect(Object.keys(row).toSorted()).toEqual([
+        "awaitsOwner",
         "host",
         "id",
         "lastCheckAt",

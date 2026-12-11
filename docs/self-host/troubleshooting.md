@@ -383,7 +383,7 @@ A failure that needs the operator first, such as credentials or configuration, a
 
 **You see:** the GitHub row on the Connections page reads **Token refused** or **Failing**, and the worker logs `connection.check` with `connectionType` `github` and `outcome` `rejected`. The token's owner gets 404 `not-found` when they paste a private pull request the App is not installed on, the same answer as a pull request that does not exist.
 
-**Cause:** GitHub answered the token's `GET /user` with 401, a 403 that is not a rate limit, or 404. The token is revoked, expired, or not a user token. The row's stored reason names the kind, such as `GitHub refused the token (unauthorized)`, and never the token.
+**Cause:** GitHub answered the token's `GET /user` with 401, a 403 that is not a rate limit, or 404, at a check: the one after a save or the first start, or one a refused paste or URL pull request read asked for. The token is revoked, expired, or not a user token. The row's stored reason names the kind, such as `GitHub refused the token (unauthorized)`, and never the token.
 
 **Fix:** make a new fine-grained token on your own GitHub account, with Contents and Pull requests read, and save it on the row ([Replace the URL fallback token](./secrets.md#replace-the-url-fallback-token)).
 
@@ -391,8 +391,9 @@ Related lines:
 
 | Line | Meaning | Fix |
 | --- | --- | --- |
-| `connection.check`, `outcome` `unreachable` | GitHub did not answer the check after five tries. A token in use stays as it is; a new one is rejected. | Check the worker's route to `api.github.com`, then save again. |
-| `warn` `GitHub refused the URL fallback token: an Operator replaces it on the github Connection` | The token stopped working after its check. A paste, or a read for a URL pull request, fell back to the reviewer's own denial. | Replace the token as above. |
+| `connection.check`, `outcome` `unreachable` | GitHub did not answer the check after five tries. A new token is rejected. A token in use stays as it is; while its owner is unknown it reads **Checking**, serves nobody, and the next request or URL job that would use it asks for the check again. | Check the worker's route to `api.github.com`. Save a new token again; a token in use needs nothing more. |
+| `warn` `GitHub refused the URL fallback token: an Operator replaces it on the github Connection` | The token stopped working after its check. A paste, or a read for a URL pull request, fell back to the reviewer's own denial, and the token's check is asked for again: a refusal there marks the row **Failing**. | Replace the token as above. |
+| `warn` `asking for the URL fallback token's check failed` | The api or the worker could not queue the token's check, such as on a database error. | Check the process's database connection; a later request or job asks again. |
 | `warn` `the URL fallback token does not open under the settings key, so it serves nobody`, with `keyRef` | The api or the worker lacks the settings key the token was sealed under. | Set that key in the process's environment, as the other process has it. |
 | `MERGEBRIEF_URL_FALLBACK_TOKEN is still set and no longer read` | The worker sealed the variable on an earlier start. | Remove it from `.env`, then `docker compose up -d`. |
 | `MERGEBRIEF_URL_BOX_TOKEN is no longer read: rename it to MERGEBRIEF_URL_FALLBACK_TOKEN.` | The variable's old name. | Rename it in `.env`, then `docker compose up -d` ([upgrade.md](./upgrade.md#renamed-and-removed-variables)). |

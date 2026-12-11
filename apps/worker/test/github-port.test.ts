@@ -12,7 +12,7 @@ import {
   type FakeGitHub,
 } from "github/testing";
 import { GenerationFailureCodes } from "types/generations";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PermanentJobError, TransientJobError } from "../src/task/failure";
 import { createGitHubPort } from "../src/task/github-port";
 import {
@@ -205,6 +205,31 @@ describe("createGitHubPort openUrlBoxPullRequestSource", () => {
       ...REPO,
     });
     expect(source.entryComments).toBeUndefined();
+  });
+
+  it("asks for the token's check when GitHub refuses it mid-job", async () => {
+    const github = makeGitHub(HEAD_1);
+    github.failOn(
+      "fetchPullRequest",
+      FakeFailures.NOT_FOUND,
+      CredentialKinds.REVIEWER,
+    );
+    github.failOn(
+      "fetchDiff",
+      FakeFailures.UNAUTHORIZED,
+      CredentialKinds.OPERATOR,
+    );
+    const reportRefused = vi.fn();
+    const grantId = await seedViewerGrant();
+    const source = await openTestPort(github, {
+      ...OWNED_OPERATOR,
+      reportRefused,
+    }).openUrlBoxPullRequestSource(makeUrlBoxRequest(grantId));
+
+    const diff = await source.fetchDiff();
+
+    expect(diff.ok).toBe(false);
+    expect(reportRefused).toHaveBeenCalledTimes(1);
   });
 
   it("switches to the operator after a FORBIDDEN probe", async () => {

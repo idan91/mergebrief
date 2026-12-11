@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { JiraTransports, NotionTransports } from "brief-core";
 import {
   GitHubApiErrorCodes,
+  OperatorTokenReads,
   type GitHubApiError,
   type GitHubApiErrorCode,
 } from "github";
@@ -21,8 +22,10 @@ import {
 } from "persistence";
 import { seedConnection, type SeedConnectionInput } from "persistence/testing";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
+import { QueueTasks } from "types/jobs";
 import type { Result } from "types/utils";
 import { describe, expect, it } from "vitest";
+import { createFallbackTokenSource } from "../src/connections/fallback-token";
 import { createCheckConnectionTask } from "../src/task/check-connection";
 import { captureLogger, makeReviewerId } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
@@ -199,5 +202,47 @@ describe("a saved URL fallback token", () => {
 
     expect(check.tokens).toEqual([]);
     expect((await findToken()).row?.state).toBe(ConnectionStates.REJECTED);
+  });
+});
+
+function readCheckJobs(): Promise<Record<string, unknown>[]> {
+  return shared.raw(
+    `select payload from graphile_worker.jobs
+      where task_identifier = '${QueueTasks.CHECK_CONNECTION}'`,
+  );
+}
+
+describe("a token in use whose check never reached GitHub", () => {
+  it("is checked again once its owner asks, then serves them", async () => {
+    const saved = await seedToken({ state: ConnectionStates.ACTIVE });
+    await openCheck(refuseWith(GitHubApiErrorCodes.REQUEST_FAILED)).run(
+      saved.id,
+      LAST_ATTEMPT,
+    );
+    const store = createConnectionStore(shared.handle);
+    const asked: Promise<unknown>[] = [];
+    const source = createFallbackTokenSource({
+      store,
+      keyProvider: KEYS,
+      log: captureLogger().logger,
+      requestCheck: () => {
+        asked.push(store.requestRecheck(ConnectionTypes.GITHUB, new Date()));
+      },
+    });
+
+    expect(await source.openFor(OWNER)).toEqual({
+      kind: OperatorTokenReads.OWNER_PENDING,
+    });
+    await Promise.all(asked);
+    expect(await readCheckJobs()).toEqual([
+      { payload: { connection_id: saved.id } },
+    ]);
+
+    await openCheck({ ok: true, value: OWNER }).run(saved.id);
+
+    expect(await source.openFor(OWNER)).toEqual({
+      kind: OperatorTokenReads.OWNED,
+      token: TOKEN,
+    });
   });
 });

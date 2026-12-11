@@ -12,7 +12,10 @@ import type {
 } from "../routes/auth/session/types";
 import { parseOwnerAndName } from "../routes/repos/utils";
 import { collectKnownCommits, type KnownCommits } from "./known-commits";
-import { resolveOperatorTokenFor } from "./operator-token";
+import {
+  reportOperatorTokenRefused,
+  resolveOperatorTokenFor,
+} from "./operator-token";
 import {
   createSessionCredential,
   type SessionCredential,
@@ -84,6 +87,9 @@ async function buildOperatorReads(
     loadKnownCommits() {
       known ??= loadKnown();
       return known;
+    },
+    onRefused: () => {
+      reportOperatorTokenRefused(deps);
     },
   };
 }

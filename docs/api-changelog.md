@@ -17,7 +17,7 @@ deprecation note here, removal only at a major.
 
 ## dev (2026-12-11)
 
-- **Changed** `PUT` and `DELETE /api/instance-settings/connections/:type` take `github`, the URL fallback token. A save takes `{ secret }`, sealed for `https://api.github.com`; an `email` or `site` answers `400 invalid-request`. It follows the same refusal order, sign-in age and host passphrase as every Connection save. The worker checks it by asking GitHub whose token it is, and the token serves only that account. `GET /api/instance-settings/connections` lists a `github` row like any other.
+- **Changed** `PUT` and `DELETE /api/instance-settings/connections/:type` take `github`, the URL fallback token. A save takes `{ secret }`, sealed for `https://api.github.com`; an `email` or `site` answers `400 invalid-request`. It follows the same refusal order, sign-in age and host passphrase as every Connection save. The worker checks it by asking GitHub whose token it is, and the token serves only that account. `GET /api/instance-settings/connections` lists a `github` row like any other, except that an `active` token whose owner no check has read yet answers `pending`: it serves nobody until one has. The owner is never on the wire.
 - **Changed** the URL fallback token now lives in the database, as the `github` Connection. The worker reads `MERGEBRIEF_URL_FALLBACK_TOKEN` once, on its first start with it set, and never again. `GET /api/instance-config` answers `url-fallback-token` with `livesIn: "database"` once that happened or a `github` Connection exists: `{ type: "withheld" }` while a live Connection holds it, and `leftoverVariable` while the api's environment still sets the variable.
 
 ## dev (2026-12-10)

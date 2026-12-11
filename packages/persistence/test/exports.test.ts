@@ -61,6 +61,7 @@ const ROOT_EXPORTS = [
   "createConnectionStore",
   "createDb",
   "createEnvKeyProvider",
+  "createFallbackTokenRecheck",
   "createGenerationPartStore",
   "createGenerationProjection",
   "createGrantAuth",

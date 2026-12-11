@@ -19,6 +19,7 @@ import {
   type InstallationGitHub,
   type InstallationRepoClient,
   type IssueInfo,
+  type OperatorBindingOptions,
   type OperatorToken,
   type OperatorTokenSource,
   type PullRequestFile,
@@ -156,7 +157,10 @@ export interface GitHubBinders {
     credential: ReviewerCredential,
     options: ReviewerBindingOptions,
   ): ReviewerGitHub;
-  bindOperatorGitHub(token: OperatorToken): GitHubReader;
+  bindOperatorGitHub(
+    token: OperatorToken,
+    options?: OperatorBindingOptions,
+  ): GitHubReader;
 }
 
 /** What the url-box credential path needs; absent = url-box jobs refuse. */
@@ -374,11 +378,17 @@ function isSameRepository(left: RepoParts, right: RepoParts): boolean {
  */
 function openOperatorSource(
   binders: GitHubBinders,
+  operatorToken: OperatorTokenSource,
   token: OperatorToken,
   repo: RepoParts,
   prNumber: number,
 ): PullRequestSource {
-  const github = binders.bindOperatorGitHub(token);
+  // A 401 here is the token's, not the viewer's: its check is asked for again.
+  const github = binders.bindOperatorGitHub(token, {
+    onRefused: () => {
+      operatorToken.reportRefused();
+    },
+  });
   const reads = bindPullRequestReads(github, github.forRepo(repo), prNumber);
   return {
     ...reads,
@@ -431,7 +441,7 @@ async function openUrlBoxSource(
   if (ownedToken === undefined) {
     return serveProbeOnce(viewerSource, probe);
   }
-  return openOperatorSource(binders, ownedToken, repo, prNumber);
+  return openOperatorSource(binders, operatorToken, ownedToken, repo, prNumber);
 }
 
 /** The App's installation binding and the package's reviewer and operator bindings. */

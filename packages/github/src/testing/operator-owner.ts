@@ -24,6 +24,7 @@ export function stubOwnedOperatorToken(
       reviewerId === ownerId
         ? { kind: OperatorTokenReads.OWNED, token: owned }
         : { kind: OperatorTokenReads.NOT_SERVED },
+    reportRefused: () => undefined,
   };
 }
 
@@ -31,5 +32,6 @@ export function stubOwnedOperatorToken(
 export function stubPendingOperatorToken(): OperatorTokenSource {
   return {
     openFor: async () => ({ kind: OperatorTokenReads.OWNER_PENDING }),
+    reportRefused: () => undefined,
   };
 }

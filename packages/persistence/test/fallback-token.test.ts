@@ -8,10 +8,12 @@ import {
   type ConnectionState,
   type ConnectionType,
 } from "types/connections";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createEnvKeyProvider } from "../src/auth/crypto";
 import { createConnectionStore } from "../src/stores/connections";
+import { CONNECTION_RECHECK_MIN_INTERVAL_MS } from "../src/stores/connections/consts";
 import {
+  createFallbackTokenRecheck,
   openFallbackTokenFor,
   openGitHubFallbackToken,
 } from "../src/stores/connections/fallback-token";
@@ -19,7 +21,9 @@ import { sealConnectionSecret } from "../src/stores/connections/seal";
 import {
   FallbackTokenOpenings,
   FallbackTokenRefusals,
+  RecheckOutcomes,
   type FallbackTokenRow,
+  type RecheckRequest,
   type SealedConnection,
 } from "../src/stores/connections/types";
 import { seedConnection } from "../src/testing";
@@ -243,5 +247,103 @@ describe("recording the token's owner at its check", () => {
     await store.activate(live.id);
 
     expect(await store.findFallbackToken()).toMatchObject({ ownerId: OWNER });
+  });
+});
+
+describe("listing the token's row", () => {
+  it("marks a token in use that no check has read the owner of", async () => {
+    await seedConnection(shared.handle, {
+      type: ConnectionTypes.GITHUB,
+      state: ConnectionStates.ACTIVE,
+      secret: TOKEN,
+      keyProvider: TEST_KEY_PROVIDER,
+      keyRef: TEST_KEY_REF,
+      host: GITHUB_HOST,
+    });
+
+    const [row] = await createConnectionStore(shared.handle).list();
+
+    expect(row?.awaitsOwner).toBe(true);
+  });
+
+  it("leaves a token whose owner is known unmarked", async () => {
+    await seedToken(ConnectionStates.ACTIVE);
+
+    const [row] = await createConnectionStore(shared.handle).list();
+
+    expect(row?.awaitsOwner).toBeUndefined();
+  });
+});
+
+interface RecheckStub {
+  readonly asked: { type: ConnectionType; at: number }[];
+  readonly store: {
+    requestRecheck(type: ConnectionType, now: Date): Promise<RecheckRequest>;
+  };
+}
+
+function stubRecheckStore(
+  answer: () => Promise<RecheckRequest> = () =>
+    Promise.resolve({ outcome: RecheckOutcomes.QUEUED }),
+): RecheckStub {
+  const asked: { type: ConnectionType; at: number }[] = [];
+  return {
+    asked,
+    store: {
+      requestRecheck(type, now) {
+        asked.push({ type, at: now.getTime() });
+        return answer();
+      },
+    },
+  };
+}
+
+describe("asking for the token's check again", () => {
+  it("asks once however often it is asked within the interval", () => {
+    const stub = stubRecheckStore();
+    let nowMs = 1_000;
+    const recheck = createFallbackTokenRecheck({
+      store: stub.store,
+      onFailure: vi.fn(),
+      now: () => new Date(nowMs),
+    });
+
+    recheck();
+    nowMs += CONNECTION_RECHECK_MIN_INTERVAL_MS - 1;
+    recheck();
+    recheck();
+
+    expect(stub.asked).toEqual([{ type: ConnectionTypes.GITHUB, at: 1_000 }]);
+  });
+
+  it("asks again once the interval has passed", () => {
+    const stub = stubRecheckStore();
+    let nowMs = 1_000;
+    const recheck = createFallbackTokenRecheck({
+      store: stub.store,
+      onFailure: vi.fn(),
+      now: () => new Date(nowMs),
+    });
+
+    recheck();
+    nowMs += CONNECTION_RECHECK_MIN_INTERVAL_MS;
+    recheck();
+
+    expect(stub.asked).toHaveLength(2);
+  });
+
+  it("tells onFailure of a request that fails, and never throws", async () => {
+    const stub = stubRecheckStore(() =>
+      Promise.reject(new Error("connection reset")),
+    );
+    const onFailure = vi.fn();
+    const recheck = createFallbackTokenRecheck({
+      store: stub.store,
+      onFailure,
+    });
+
+    expect(() => recheck()).not.toThrow();
+
+    await vi.waitFor(() => expect(onFailure).toHaveBeenCalledTimes(1));
   });
 });

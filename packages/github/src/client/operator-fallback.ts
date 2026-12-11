@@ -62,6 +62,22 @@ export function isDenial(error: GitHubCallFailure): boolean {
   );
 }
 
+/**
+ * GitHub refused the operator's own token. Its 401 would send the reviewer to
+ * sign in again, which cannot repair it, so it is named for an Operator and
+ * the token's check is asked for again.
+ */
+export function reportOperatorRefusal(fallback: OperatorFallback): void {
+  fallback.log.warn(
+    "GitHub refused the URL fallback token: an Operator replaces it on the github Connection",
+    {
+      owner: fallback.reads.repo.owner,
+      repo: fallback.reads.repo.repo,
+    },
+  );
+  fallback.reads.onRefused?.();
+}
+
 /** Reads on `own`; a denied read in reach retries on the operator token. */
 export function createRepoReadRunner(
   own: CallRunner,
@@ -82,15 +98,7 @@ export function createRepoReadRunner(
     if (!isUnauthorized(operator)) {
       return operator;
     }
-    // The operator's own key is what GitHub rejected; its 401 would send the
-    // reviewer to sign in again, which cannot repair it.
-    fallback.log.warn(
-      "GitHub refused the URL fallback token: an Operator replaces it on the github Connection",
-      {
-        owner: fallback.reads.repo.owner,
-        repo: fallback.reads.repo.repo,
-      },
-    );
+    reportOperatorRefusal(fallback);
     return ownResult;
   };
 }

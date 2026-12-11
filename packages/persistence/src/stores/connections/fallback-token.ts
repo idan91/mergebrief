@@ -5,12 +5,15 @@ import { ConnectionTypes } from "types/connections";
 import type { Result } from "types/utils";
 import type { CryptoError, KeyProvider } from "../../auth/crypto";
 import type { ReviewerId } from "../../types";
+import { CONNECTION_RECHECK_MIN_INTERVAL_MS } from "./consts";
 import { openConnectionSecret } from "./seal";
 import {
   FallbackTokenOpenings,
   FallbackTokenRefusals,
   type FallbackTokenDeps,
   type FallbackTokenOpening,
+  type FallbackTokenRecheck,
+  type FallbackTokenRecheckDeps,
   type FallbackTokenRefusal,
   type SealedConnection,
 } from "./types";
@@ -54,4 +57,33 @@ export async function openFallbackTokenFor(
     return { kind: FallbackTokenOpenings.UNOPENABLE, keyRef: row.keyRef };
   }
   return { kind: FallbackTokenOpenings.OWNED, token: opened.value };
+}
+
+/**
+ * Asks for the URL fallback token's check again from a request or a job,
+ * without waiting on it: at most once per `CONNECTION_RECHECK_MIN_INTERVAL_MS`
+ * in this process, so a polled route opens no transaction per request. The
+ * store takes nothing too soon after the last check, nor while one waits.
+ * Only the time of the last ask is kept, never anything of the token.
+ */
+export function createFallbackTokenRecheck(
+  deps: FallbackTokenRecheckDeps,
+): FallbackTokenRecheck {
+  const now = deps.now ?? (() => new Date());
+  let lastAskedMs: number | undefined;
+  return () => {
+    const asked = now();
+    const sinceLastMs =
+      lastAskedMs === undefined ? undefined : asked.getTime() - lastAskedMs;
+    if (
+      sinceLastMs !== undefined &&
+      sinceLastMs < CONNECTION_RECHECK_MIN_INTERVAL_MS
+    ) {
+      return;
+    }
+    lastAskedMs = asked.getTime();
+    deps.store
+      .requestRecheck(ConnectionTypes.GITHUB, asked)
+      .catch(deps.onFailure);
+  };
 }

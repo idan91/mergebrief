@@ -7,6 +7,7 @@ import type {
   OperatorBindingOptions,
   OperatorToken,
 } from "./types";
+import { isUnauthorized } from "./utils";
 
 export function isOperatorToken(value: string): value is OperatorToken {
   return value.length > 0;
@@ -18,7 +19,13 @@ export function bindOperatorGitHub(
   options: OperatorBindingOptions = {},
 ): GitHubReader {
   const createOctokit = options.octokitFactory ?? createUserOctokit;
-  const run: CallRunner = (call) => call(createOctokit(token));
+  const run: CallRunner = async (call) => {
+    const result = await call(createOctokit(token));
+    if (isUnauthorized(result)) {
+      options.onRefused?.();
+    }
+    return result;
+  };
 
   return {
     ...buildAccountReader(run),
