@@ -1,7 +1,8 @@
 import type { AttachmentLimitsForm } from "contract";
 import { useId, useRef } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
+import { LeftoverLines } from "../LeftoverLines";
 import { NumberField, NumberKeypads } from "../NumberField";
 import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
@@ -93,18 +94,7 @@ export function AttachmentLimitsEditor({
         <p className={styles["note"]} id={noteId}>
           {t("instance.attachments.note")}
         </p>
-        {leftovers.map((line) => (
-          <p key={line} className={styles["leftover"]}>
-            <Trans
-              components={[
-                <code key="line" className={styles["line"]}>
-                  {line}
-                </code>,
-              ]}
-              i18nKey="instance.leftover"
-            />
-          </p>
-        ))}
+        <LeftoverLines lines={leftovers} />
         <SaveOutcome
           busy={saver.busy}
           dirty={form.dirty}

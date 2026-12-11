@@ -138,6 +138,31 @@ describe("listLeftovers", () => {
     ]);
   });
 
+  it("lists a line two keys name once, at the first of them", () => {
+    const readout = {
+      revision: "7",
+      keys: [
+        {
+          key: "jira-token",
+          livesIn: "database",
+          leftover: "contextSources.jira",
+        },
+        { key: "daily-cap", livesIn: "database", leftover: "spend.cap" },
+        {
+          key: "jira-email",
+          livesIn: "database",
+          leftover: "contextSources.jira",
+        },
+      ],
+      generatorProviders: [],
+    } as const;
+
+    expect(listLeftovers(readout)).toEqual([
+      "contextSources.jira",
+      "spend.cap",
+    ]);
+  });
+
   it("lists nothing when no moved key's line is left", () => {
     const readout = {
       revision: "7",

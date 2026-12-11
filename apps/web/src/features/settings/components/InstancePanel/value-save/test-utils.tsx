@@ -52,6 +52,8 @@ export interface StubSettingsServer {
   configFails: boolean;
   /** Config keys the read lists after its own, such as a credential's variable. */
   extraKeys: object[];
+  /** The config file line each key the read lists names as left over, by key. */
+  leftovers: Record<string, string>;
   /** The providers the read says this instance runs, in picker order. */
   generatorProviders: string[];
   /** The choice the read's three generator keys hold; absent leaves them out of the read. */
@@ -221,9 +223,16 @@ function readConfig(server: StubSettingsServer): Response {
   ];
   return Response.json({
     revision: String(server.revision),
-    keys,
+    keys: keys.map((entry) => markLeftover(server, entry)),
     generatorProviders: server.generatorProviders,
   });
+}
+
+/** A key the stub names as left over carries its file line; any other stays as it was. */
+function markLeftover(server: StubSettingsServer, entry: object): object {
+  const key = "key" in entry ? entry.key : undefined;
+  const leftover = typeof key === "string" ? server.leftovers[key] : undefined;
+  return leftover === undefined ? entry : { ...entry, leftover };
 }
 
 function toStubScalarKey(key: string, scalar: number | null): object {
@@ -622,6 +631,7 @@ export function stubSettingsServer(): StubSettingsServer {
     passphraseOn: false,
     configFails: false,
     extraKeys: [],
+    leftovers: {},
     generatorProviders: [],
     generator: undefined,
     knobs: {},

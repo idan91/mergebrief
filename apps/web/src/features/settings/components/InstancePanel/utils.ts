@@ -123,13 +123,27 @@ export function indexConfigEntries(
   return entries;
 }
 
+/** The config file lines the entries name as left over, each once, in entry order; several keys can name one line. */
+export function listDistinctLeftovers(
+  entries: readonly (Pick<InstanceConfigEntry, "leftover"> | undefined)[],
+): readonly string[] {
+  const lines = entries.flatMap((entry) => entry?.leftover ?? []);
+  return [...new Set(lines)];
+}
+
 /** The config file's dotted keys still set for keys that moved to the database, a key this bundle predates included. */
 export function listLeftovers(
   readout: InstanceConfigReadout,
 ): readonly string[] {
-  return readout.keys.flatMap((entry) =>
-    entry.leftover === undefined ? [] : [entry.leftover],
-  );
+  return listDistinctLeftovers(readout.keys);
+}
+
+/** The config file lines a group's keys left behind, for an editor drawn in place of the group's rows. */
+export function listGroupLeftovers(
+  keys: readonly InstanceConfigKey[],
+  entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>,
+): readonly string[] {
+  return listDistinctLeftovers(keys.map((key) => entries.get(key)));
 }
 
 /** Whether the read says the host passphrase is set; no read, no key or a value it cannot read counts as off. */

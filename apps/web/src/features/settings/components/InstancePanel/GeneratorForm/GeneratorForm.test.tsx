@@ -167,6 +167,23 @@ describe("the generator form", () => {
     );
   });
 
+  it("names each generator line the config file still sets", async () => {
+    server.leftovers = {
+      provider: "generator.provider",
+      model: "generator.model",
+    };
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    await findProviderTrigger("OpenAI");
+    const form = screen.getByRole("form", { name: "Generator" });
+    expect(form.textContent).toContain(
+      "Remove generator.provider from the config file. That line is no longer read.",
+    );
+    expect(form.textContent).toContain(
+      "Remove generator.model from the config file. That line is no longer read.",
+    );
+  });
+
   it("keeps Save off until the choice differs from the saved one", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     await findProviderTrigger("OpenAI");
