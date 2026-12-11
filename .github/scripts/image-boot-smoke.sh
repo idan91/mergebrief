@@ -62,6 +62,7 @@ GITHUB_WEBHOOK_SECRET=$(openssl rand -hex 32)
 GITHUB_OAUTH_CLIENT_ID=Iv1.smoke
 GITHUB_OAUTH_CLIENT_SECRET=smoke-oauth-secret
 SESSION_KEY_V1=$(openssl rand -base64 32)
+SETTINGS_KEY_V1=$(openssl rand -base64 32)
 PUBLIC_BASE_URL=http://localhost:3000
 MERGEBRIEF_API_HOST=0.0.0.0
 MERGEBRIEF_CONFIG=/app/mergebrief.config.yaml
