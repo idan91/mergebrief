@@ -15,19 +15,22 @@
       functions.to-rem(96px);
     gap: var(--space-4);
     align-items: center;
-    block-size: functions.to-rem(60px);
-    padding-inline: var(--space-5);
+    min-block-size: functions.to-rem(60px);
+    padding: var(--space-3) var(--space-5);
 
     @include mixins.for-phone {
       grid-template-columns: functions.to-rem(20px) minmax(0, 1fr) auto;
       row-gap: var(--space-2);
       align-content: center;
-      block-size: functions.to-rem(100px);
-      padding-inline: var(--space-4);
+
+      // The mark and the badge stay on the name's line when the text wraps.
+      align-items: start;
+      min-block-size: functions.to-rem(100px);
+      padding: var(--space-4);
 
       // A row with no action has no second line to hold on a phone.
       &[data-actions="none"] {
-        block-size: functions.to-rem(60px);
+        min-block-size: functions.to-rem(60px);
 
         .action {
           display: none;
@@ -43,12 +46,12 @@
 
   .title {
     display: flex;
-    gap: var(--space-2);
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
     align-items: baseline;
     min-inline-size: 0;
     margin: 0;
     line-height: functions.to-rem(22px);
-    white-space: nowrap;
   }
 
   .name {
@@ -59,23 +62,20 @@
   }
 
   .aside {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-inline-size: 0;
-    overflow: hidden;
     color: var(--color-text-2);
     font-size: var(--font-size-2);
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 
   .detail {
     min-inline-size: 0;
     margin: 0;
-    overflow: hidden;
     color: var(--color-text-2);
     font-size: var(--font-size-2);
     line-height: functions.to-rem(18px);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 
     &[data-tone="refused"] {
       color: var(--color-negative);

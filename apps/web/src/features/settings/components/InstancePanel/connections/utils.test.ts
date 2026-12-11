@@ -593,6 +593,28 @@ describe("buildServiceRow", () => {
     expect(row.refused).toBe(true);
   });
 
+  it("puts a refused replacement's line in the refusal ink, still connected", () => {
+    if (anthropic === undefined) {
+      throw new Error("no provider");
+    }
+    const rejected = makeRow({
+      id: "2",
+      state: ConnectionStates.REJECTED,
+      lastFour: "",
+    });
+    const row = buildServiceRow(
+      t,
+      anthropic,
+      [rejected, makeRow()],
+      rowContext,
+    );
+    expect(row.badge).toBe("Connected");
+    expect(row.detail).toBe(
+      "Anthropic refused the new key. The key ending 9c1d is still in use.",
+    );
+    expect(row.refused).toBe(true);
+  });
+
   it("says a tracker's secret as a token and names a Jira row's site", () => {
     const [notion, jira] = TRACKER_SERVICES;
     if (notion === undefined || jira === undefined) {

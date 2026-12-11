@@ -505,6 +505,10 @@ export function buildServiceRow(
     hostVariable: readHostVariable(context.entries, service.configKey),
   });
   const badge = readServiceBadge(t, service, connections);
+  // The key in use keeps the row connected; its second line is the newer key's refusal.
+  const replacementRefused =
+    reading.status === ConnectionStatuses.CONNECTED &&
+    reading.refusal !== undefined;
   const actionNameKey =
     reading.action === ConnectionActions.REPLACE
       ? copy.replaceNamed
@@ -526,7 +530,7 @@ export function buildServiceRow(
     detail: reading.detail,
     hostVariable: reading.hostVariable,
     variableLineKey: copy.readOnceCode,
-    refused: REFUSED_STATUSES.has(reading.status),
+    refused: REFUSED_STATUSES.has(reading.status) || replacementRefused,
     action: reading.action,
     actionLabel: t(ACTION_LABELS[reading.action]),
     actionName: t(actionNameKey, { name }),

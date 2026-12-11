@@ -28,12 +28,9 @@
     grid-column: 2;
     min-inline-size: 0;
     margin: 0;
-    overflow: hidden;
     color: var(--color-text-2);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   // Alone on its line, the control starts under the service's name.

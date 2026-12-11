@@ -22,14 +22,14 @@
 
   .text {
     display: flex;
+    flex-wrap: wrap;
     grid-column: 2;
-    gap: var(--space-3);
+    gap: 0 var(--space-3);
     align-items: baseline;
     min-inline-size: 0;
     margin: 0;
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
-    white-space: nowrap;
 
     @include mixins.for-phone {
       grid-column: 2 / -1;
@@ -43,13 +43,12 @@
 
   .value,
   .note {
+    flex: 0 1 auto;
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 
   .value {
-    flex: 0 1 auto;
     color: var(--color-text-1);
 
     &[data-type="code"] {
@@ -57,10 +56,7 @@
     }
   }
 
-  // The note takes only the room the value leaves: any share of the squeeze
-  // on the value, a fraction of a pixel included, cuts it to an ellipsis.
   .note {
-    flex: 1 1 0;
     color: var(--color-text-2);
   }
 
