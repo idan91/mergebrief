@@ -1,16 +1,16 @@
 @layer components {
   .track {
     display: flex;
-    block-size: 4px;
-    margin-block-start: var(--space-5);
+    block-size: 8px;
+    margin-block-start: var(--space-4);
     overflow: hidden;
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-pill);
     background: var(--color-surface-3);
   }
 
   .fill {
-    min-inline-size: 4px;
-    border-radius: var(--radius-xs);
+    min-inline-size: 8px;
+    border-radius: var(--radius-pill);
     background: var(--color-accent);
 
     [data-level="near"] > &,

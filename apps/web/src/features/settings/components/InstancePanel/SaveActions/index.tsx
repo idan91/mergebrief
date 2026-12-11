@@ -48,6 +48,14 @@ export function SaveActions({
 
   return (
     <div className={styles["bar"]}>
+      <p aria-live="polite" className={styles["saved"]} role="status">
+        {saved ? (
+          <>
+            <Icon name={IconNames.CHECK} size={IconSizes.SM} />
+            {t("instance.valueSave.saved")}
+          </>
+        ) : undefined}
+      </p>
       {dirty ? (
         <Button
           className={styles["action"]}
@@ -72,14 +80,6 @@ export function SaveActions({
           {saveLabel}
         </Button>
       ) : undefined}
-      <p aria-live="polite" className={styles["saved"]} role="status">
-        {saved ? (
-          <>
-            <Icon name={IconNames.CHECK} size={IconSizes.SM} />
-            {t("instance.valueSave.saved")}
-          </>
-        ) : undefined}
-      </p>
     </div>
   );
 }

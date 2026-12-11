@@ -1,8 +1,14 @@
+@use "mixins";
+
 @layer components {
   .controls {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    align-items: flex-start;
+    align-items: flex-end;
+
+    @include mixins.for-phone {
+      align-items: flex-start;
+    }
   }
 }
