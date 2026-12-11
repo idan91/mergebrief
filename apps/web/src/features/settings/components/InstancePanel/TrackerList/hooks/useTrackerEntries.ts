@@ -28,6 +28,7 @@ import {
 import { TrackerFormModes, type OpenTrackerForm } from "../types";
 import {
   describeTrackerLabel,
+  isFocusLost,
   isSiblingReposOnInFile,
   listTakenKinds,
   nameAddControl,
@@ -131,8 +132,14 @@ export function useTrackerEntries({
       return;
     }
     controls.current.set(name, control);
-    if (awaitedControl.current === name) {
-      takeFocus(control);
+    if (awaitedControl.current !== name) {
+      return;
+    }
+    // The wait ends here either way: a control that arrives after the reader
+    // moved on must not pull focus out of what they are doing.
+    awaitedControl.current = undefined;
+    if (isFocusLost(control.ownerDocument.activeElement)) {
+      control.focus();
     }
   }
 

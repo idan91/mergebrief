@@ -2464,7 +2464,7 @@
     },
     "trackers": {
       "loading": "Reading the trackers…",
-      "loadFailed": "The boards could not be read.",
+      "loadFailed": "The trackers could not be read.",
       "noToken": "No token needed",
       "appAccess": "Reads issues through the GitHub App's own installation.",
       "addKind": {

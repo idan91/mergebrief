@@ -470,6 +470,47 @@ describe("the trackers on Connections", () => {
     );
     expect(line.getAttribute("role")).toBe("alert");
     expect(screen.queryByRole("textbox", { name: "Project keys" })).toBe(null);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        within(region).getByRole("button", { name: "Add projects" }),
+      );
+    });
+  });
+
+  it("leaves focus where the reader put it when a control arrives late", async () => {
+    trackers.save = () => {
+      trackers.entries = trackers.entries.filter((entry) => entry.id !== "32");
+      return refuse("not-found", 404);
+    };
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const row = await findRow("Jira");
+    fireEvent.click(within(row).getByRole("button", { name: "Edit Jira" }));
+    typeInto("Project keys", "WEB, PAY");
+    const elsewhere = screen.getByRole("button", { name: "Add board" });
+    elsewhere.focus();
+
+    clickSave();
+
+    await screen.findByRole("button", { name: "Add projects" });
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it("hands focus to the new row when the form it sat in closes", async () => {
+    trackers.entries = [];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const jira = await findRow("Jira");
+    fireEvent.click(within(jira).getByRole("button", { name: "Add projects" }));
+    typeInto("Project keys", "WEB");
+    within(jira).getByRole("button", { name: "Save" }).focus();
+
+    clickSave();
+
+    await screen.findByText("Jira tracker added.");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        within(jira).getByRole("button", { name: "Edit Jira" }),
+      );
+    });
   });
 
   it("closes the form when its tracker drops off the list", async () => {
@@ -523,11 +564,11 @@ describe("the trackers on Connections", () => {
     });
   });
 
-  it("offers no add while the boards cannot be read, and keeps the rows", async () => {
+  it("offers no add while the trackers cannot be read, and keeps the rows", async () => {
     trackers.read = () => refuse("internal-error", 500);
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
-    await screen.findByText("The boards could not be read.");
+    await screen.findByText("The trackers could not be read.");
 
     expect(screen.queryByRole("button", { name: "Add board" })).toBe(null);
     expect((await findRow("Notion")).textContent).toContain("Connected");

@@ -180,6 +180,15 @@ export function nameEditControl(entryId: string): string {
   return `edit:${entryId}`;
 }
 
+/** Whether focus has nowhere to be: on no element, on the page itself, or inside something hidden, such as the form a save just closed. */
+export function isFocusLost(active: Element | null): boolean {
+  return (
+    active === null ||
+    active === active.ownerDocument.body ||
+    active.closest("[hidden]") !== null
+  );
+}
+
 /** Whether the config file turns siblingRepos on: the row's value, true only as the literal. */
 export function isSiblingReposOnInFile(
   entry: InstanceConfigEntry | undefined,
