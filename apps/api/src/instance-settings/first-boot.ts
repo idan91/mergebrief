@@ -5,17 +5,14 @@ import {
   listGeneratorSeeds,
   listUnreadableGeneratorKeys,
 } from "generators/generator-settings";
-import {
-  describeLeftoverLine,
-  listMovedConfigKeys,
-  type LoadedInstanceConfig,
-} from "generators/instance-config";
+import type { LoadedInstanceConfig } from "generators/instance-config";
 import { listLinkFetchSeeds } from "generators/link-fetch";
 import { listTrackerSeeds } from "generators/stored-trackers";
 import { listJiraLinkHostSeeds } from "generators/tracker-connections";
 import { listTriggerConditionSeeds } from "generators/trigger-conditions";
 import type { Logger } from "logging";
 import {
+  createConnectionStore,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
   listRetentionSeeds,
@@ -29,6 +26,7 @@ import {
   type AllowedAccessSource,
 } from "./allowed-access";
 import { listAttachmentLimitSeeds } from "./attachment-limits";
+import { warnAboutLeftoverLines } from "./leftover-lines";
 import { toAllowedSeed } from "./logic/allowed-lists";
 import {
   createSettingsSettingValues,
@@ -47,7 +45,8 @@ export interface OpenedInstanceSettings {
  * Copies each moved key from the config file into the Instance settings on
  * the first boot that finds no setting for it, an empty list included, so
  * the file is read for that key once and never again. Every moved key the
- * file still sets is named in a warning.
+ * file still sets is named in a warning, a Connection's variable line once
+ * the worker read it.
  */
 export async function openInstanceSettings(
   handle: AppDatabase,
@@ -108,9 +107,11 @@ export async function openInstanceSettings(
       { keys: copiedLists },
     );
   }
-  for (const key of listMovedConfigKeys(file.fileKeys)) {
-    log.warn(`api composition: ${describeLeftoverLine(key)}`);
-  }
+  await warnAboutLeftoverLines(
+    { settings: store, connections: createConnectionStore(handle) },
+    file,
+    log,
+  );
 
   const reader = createInstanceSettingsReader(store);
   const allowedAccess = createSettingsAllowedAccess(reader);

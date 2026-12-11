@@ -9,6 +9,10 @@ import type {
   GeneratorSettings,
   StoredTimeouts,
 } from "generators/generator-settings";
+import {
+  isOtherModelLine,
+  isOtherProviderLine,
+} from "generators/leftover-lines";
 import { Providers } from "types/generator-config";
 import {
   InstanceConfigKeys,
@@ -67,13 +71,16 @@ function describeFileOnlyKey(
  * the instance can run a CLI provider. A key that moved to Instance settings
  * shows the database's value, and `file` gives the keys only the file holds.
  * A default owned by the generation engine is not known here, so a key left
- * unset carries no value.
+ * unset carries no value. The provider and model carry no value while their
+ * row does not parse, and name the file's line as left over only while it
+ * names another than the stored one.
  */
 export function describeGeneratorKeys(
   context: KeyContext,
   stored: GeneratorSettings,
   file: GeneratorConfig,
   runsCliProvider: boolean,
+  isUnreadable: boolean,
 ): readonly InstanceConfigKeyView[] {
   const describeMoved = (
     key: InstanceConfigKey,
@@ -88,8 +95,7 @@ export function describeGeneratorKeys(
     );
 
   return [
-    describeStoredKey(InstanceConfigKeys.PROVIDER, toScalar(stored.provider)),
-    describeStoredKey(InstanceConfigKeys.MODEL, toOptionalScalar(stored.model)),
+    ...describeChoiceKeys(context, stored, file, isUnreadable),
     describeMoved(InstanceConfigKeys.EFFORT, "effort", stored.effort),
     describeMoved(
       InstanceConfigKeys.FULL_REGENERATION,
@@ -118,6 +124,40 @@ export function describeGeneratorKeys(
       "forceMultiCall",
       stored.forceMultiCall,
     ),
+  ];
+}
+
+function describeChoiceKeys(
+  context: KeyContext,
+  stored: GeneratorSettings,
+  file: GeneratorConfig,
+  isUnreadable: boolean,
+): readonly InstanceConfigKeyView[] {
+  if (isUnreadable) {
+    return [
+      describeStoredKey(InstanceConfigKeys.PROVIDER),
+      describeStoredKey(InstanceConfigKeys.MODEL),
+    ];
+  }
+  const provider = toScalar(stored.provider);
+  const model = toOptionalScalar(stored.model);
+  return [
+    isOtherProviderLine(context.fileKeys, file, stored)
+      ? describeMovedKey(
+          context,
+          InstanceConfigKeys.PROVIDER,
+          "generator.provider",
+          provider,
+        )
+      : describeStoredKey(InstanceConfigKeys.PROVIDER, provider),
+    isOtherModelLine(context.fileKeys, file, stored)
+      ? describeMovedKey(
+          context,
+          InstanceConfigKeys.MODEL,
+          "generator.model",
+          model,
+        )
+      : describeStoredKey(InstanceConfigKeys.MODEL, model),
   ];
 }
 

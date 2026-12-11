@@ -17,7 +17,6 @@ import {
   type GeneratorConfig,
   type HandedApiKey,
 } from "generators";
-import { describeLeftoverLine } from "generators/instance-config";
 import {
   createAppClient,
   createOAuthApp,
@@ -250,9 +249,6 @@ async function main(): Promise<void> {
     },
     listCredentialVars(config.value.generator, config.value.contextSources),
   );
-  for (const key of config.value.leftoverKeys) {
-    logger.warn(`worker composition: ${describeLeftoverLine(key)}`);
-  }
 
   const jiraTransport = JiraTransports.HTTP.create();
 
@@ -401,6 +397,7 @@ async function main(): Promise<void> {
         keyRef: config.value.settingsKeyRef,
         fileGenerator: config.value.generator,
         contextSources: config.value.contextSources,
+        fileKeys: config.value.fileKeys,
         log: logger,
       });
       if (!connections.ok) {

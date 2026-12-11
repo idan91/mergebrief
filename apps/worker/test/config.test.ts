@@ -132,13 +132,15 @@ describe("loadConfig", () => {
       maxGenerationsPerDay: 40,
       debounceSeconds: 90,
     });
-    expect(result.value.leftoverKeys).toEqual([
-      "spend.maxGenerationsPerDay",
-      "drafts.debounceSeconds",
-    ]);
+    expect([...result.value.fileKeys]).toEqual(
+      expect.arrayContaining([
+        "spend.maxGenerationsPerDay",
+        "drafts.debounceSeconds",
+      ]),
+    );
   });
 
-  it("carries the defaults and no leftover line with no config file", () => {
+  it("carries the defaults and no file key with no config file", () => {
     const result = loadConfig(VALID_ENV);
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -148,7 +150,7 @@ describe("loadConfig", () => {
       maxGenerationsPerDay: 300,
       debounceSeconds: null,
     });
-    expect(result.value.leftoverKeys).toEqual([]);
+    expect(result.value.fileKeys).toEqual(new Set());
   });
 
   it("carries the instance's siblingRepos, off when the config is silent", () => {

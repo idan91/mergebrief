@@ -4,11 +4,7 @@ import {
   type GeneratorConfig,
   type TrackerConfig,
 } from "generators";
-import {
-  listMovedConfigKeys,
-  loadInstanceConfig,
-  type MovedConfigKey,
-} from "generators/instance-config";
+import { loadInstanceConfig } from "generators/instance-config";
 import type { LinkFetchPolicy } from "types/link-fetch";
 import {
   isHttpUrl,
@@ -58,8 +54,8 @@ export interface WorkerConfig {
    * the first-boot copy into Instance settings; every run reads the settings.
    */
   readonly fileSettingValues: FileSettingValues;
-  /** Moved keys the file still sets, each named in a boot warning. */
-  readonly leftoverKeys: readonly MovedConfigKey[];
+  /** Every dotted path the file sets: boot names the ones no longer read once the Connections are prepared. */
+  readonly fileKeys: ReadonlySet<string>;
   /** The credentialed context providers to construct; empty = built-ins only. */
   readonly contextSources: ContextSourcesConfig;
   /** The file's boards, read only for the first-boot copy into Instance settings (`seedInstanceSettings`). */
@@ -278,7 +274,7 @@ export function loadConfig(
         debounceSeconds:
           instanceConfig.value.policy.draftPolicy.debounceSeconds,
       },
-      leftoverKeys: listMovedConfigKeys(instanceConfig.value.fileKeys),
+      fileKeys: instanceConfig.value.fileKeys,
       contextSources: generatorConfig.value.contextSources,
       trackers: generatorConfig.value.trackers,
       siblingRepos: generatorConfig.value.siblingRepos,

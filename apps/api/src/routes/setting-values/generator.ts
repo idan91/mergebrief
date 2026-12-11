@@ -5,6 +5,7 @@
 import { decideGeneratorEffect, type GeneratorSavedResponse } from "contract";
 import {
   GENERATOR_SETTING_KEY,
+  isGeneratorRowUnreadable,
   readGeneratorSettings,
 } from "generators/generator-settings";
 import type { Handler } from "hono";
@@ -20,6 +21,9 @@ import { resolveGeneratorRefusalError } from "./logic/wire-failures";
 import { readBody, readCurrentReading, saveValue } from "./save-value";
 import { generatorChoiceSchema } from "./schemas";
 import type { RouteContext, ValueSave } from "./types";
+
+/** The audit row's old provider when the stored row does not parse. */
+const UNREADABLE_TOKEN = "unreadable";
 
 export function createSaveGeneratorHandler(
   route: RouteContext,
@@ -37,16 +41,20 @@ export function createSaveGeneratorHandler(
 
     const next = shapeGeneratorChoice(input.data);
     const current = await readCurrentReading(route.store);
-    const inEffect = shapeGeneratorChoice(
-      readGeneratorSettings(current.settings).values,
-    );
+    const stored = readGeneratorSettings(current.settings);
+    const inEffect = shapeGeneratorChoice(stored.values);
     // The model id is provider text, never a ledger token, so the audit row
     // keeps the provider alone.
     const save: ValueSave = {
       key: GENERATOR_SETTING_KEY,
       value: { ...next },
       effect: decideGeneratorEffect(inEffect, next),
-      valueChange: { oldValue: inEffect.provider, newValue: next.provider },
+      valueChange: {
+        oldValue: isGeneratorRowUnreadable(stored)
+          ? UNREADABLE_TOKEN
+          : inEffect.provider,
+        newValue: next.provider,
+      },
     };
 
     const saved = await saveValue(c, route, save, {

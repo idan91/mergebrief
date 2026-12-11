@@ -3,6 +3,7 @@
 // again, and the settings key is required only when a secret needs it.
 import { randomBytes } from "node:crypto";
 import type { ContextSourcesConfig, GeneratorConfig } from "generators";
+import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
 import {
   createConnectionStore,
   createEnvKeyProvider,
@@ -10,13 +11,16 @@ import {
   ENV_KEYS_READ_SETTING_KEY,
   openConnectionSecret,
   parseJiraCredential,
+  type ConnectionStore,
   type InstanceSettingsStore,
 } from "persistence";
-import { seedConnection } from "persistence/testing";
+import { seedConnection, setTestSettingValue } from "persistence/testing";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
 import { QueueTasks } from "types/jobs";
 import { describe, expect, it } from "vitest";
 import { prepareConnections } from "../src/connections/boot";
+import { UNOPENABLE_ERRORS } from "../src/connections/consts";
+import { UnopenableReasons } from "../src/connections/types";
 import { seedInstanceSettings } from "../src/first-boot";
 import {
   captureLogger,
@@ -43,6 +47,9 @@ interface BootInputs {
   readonly env?: Record<string, string>;
   readonly keyRef?: string;
   readonly settings?: Pick<InstanceSettingsStore, "read" | "save">;
+  /** The dotted paths the config file sets. */
+  readonly fileKeys?: readonly string[];
+  readonly connections?: ConnectionStore;
 }
 
 interface Boot {
@@ -64,13 +71,14 @@ async function boot(inputs: BootInputs = {}): Promise<Boot> {
     log.logger,
   );
   const result = await prepareConnections({
-    connections: createConnectionStore(shared.handle),
+    connections: inputs.connections ?? createConnectionStore(shared.handle),
     settings: inputs.settings ?? createInstanceSettingsStore(shared.handle),
     env,
     keyProvider: createEnvKeyProvider(env),
     keyRef: inputs.keyRef ?? KEY_REF,
     fileGenerator: file,
     contextSources: inputs.contextSources ?? [],
+    fileKeys: new Set(inputs.fileKeys),
     log: log.logger,
   });
   return { result, log };
@@ -115,6 +123,19 @@ describe("the first boot with a provider key in the environment", () => {
     ]);
     expect(await openStoredSecrets()).toEqual([{ ok: true, value: ENV_KEY }]);
     expect(await listReadTypes()).toEqual([ConnectionTypes.ANTHROPIC]);
+  });
+
+  it("reads no key while the stored generator row does not parse", async () => {
+    await setTestSettingValue(shared.handle, GENERATOR_SETTING_KEY, {
+      provider: "anthropic",
+      apiKeyEnv: "NOT_A_STORED_FIELD",
+    });
+
+    const { result } = await boot();
+
+    expect(result.ok).toBe(true);
+    expect(await listConnections()).toEqual([]);
+    expect(await listReadTypes()).toEqual([]);
   });
 
   it("queues a check of the key it seals", async () => {
@@ -386,7 +407,7 @@ describe("a failing Connection at boot", () => {
       host: "https://api.anthropic.com",
       keyProvider: createEnvKeyProvider(SETTINGS_KEYS),
       keyRef: KEY_REF,
-      lastCheckError: "the secret does not open",
+      lastCheckError: UNOPENABLE_ERRORS[UnopenableReasons.SEAL],
     });
 
     await boot({ env: SETTINGS_KEYS });
@@ -394,6 +415,128 @@ describe("a failing Connection at boot", () => {
     expect(await readCheckJobs()).toEqual([
       { payload: { connection_id: failing.id } },
     ]);
+  });
+
+  it("queues no check of a row its vendor refused", async () => {
+    await seedConnection(shared.handle, {
+      type: ConnectionTypes.ANTHROPIC,
+      state: ConnectionStates.FAILING,
+      secret: ENV_KEY,
+      host: "https://api.anthropic.com",
+      keyProvider: createEnvKeyProvider(SETTINGS_KEYS),
+      keyRef: KEY_REF,
+      lastCheckAt: new Date(Date.now() - 3_600_000),
+      lastCheckError: "invalid x-api-key",
+    });
+
+    await boot({ env: SETTINGS_KEYS });
+
+    expect(await readCheckJobs()).toEqual([]);
+  });
+
+  it("boots when asking for a check fails, and the next boot asks again", async () => {
+    const store = createConnectionStore(shared.handle);
+    const failingAsk: ConnectionStore = {
+      ...store,
+      requestRecheck: () => Promise.reject(new Error("queue unavailable")),
+    };
+
+    const first = await boot({ connections: failingAsk });
+    const firstJobs = await readCheckJobs();
+    await boot();
+
+    expect(first.result.ok).toBe(true);
+    expect(first.log.readLines()).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        connectionType: ConnectionTypes.ANTHROPIC,
+        err: expect.objectContaining({ message: "queue unavailable" }),
+      }),
+    );
+    expect(firstJobs).toEqual([]);
+    const [row] = await listConnections();
+    expect(await readCheckJobs()).toEqual([
+      { payload: { connection_id: row?.id } },
+    ]);
+  });
+});
+
+describe("a config line that names a Connection's variable", () => {
+  const KEY_FILE: GeneratorConfig = {
+    provider: "anthropic",
+    apiKeyEnv: "MY_PROVIDER_KEY",
+  };
+  const readLineWarnings = (log: CapturedLogger) =>
+    log
+      .readLines()
+      .filter((line) =>
+        String(line["msg"]).includes("generator.apiKeyEnv is no longer read"),
+      );
+
+  it("is not named while the boot that would read the variable is refused", async () => {
+    const { result, log } = await boot({
+      file: KEY_FILE,
+      env: { MY_PROVIDER_KEY: ENV_KEY },
+      fileKeys: ["generator.apiKeyEnv"],
+    });
+
+    expect(result.ok).toBe(false);
+    expect(readLineWarnings(log)).toEqual([]);
+  });
+
+  it("is named once the worker read the variable", async () => {
+    const env = { ...SETTINGS_KEYS, MY_PROVIDER_KEY: ENV_KEY };
+    await boot({ file: KEY_FILE, env: { MY_PROVIDER_KEY: ENV_KEY } });
+
+    const { result, log } = await boot({
+      file: KEY_FILE,
+      env,
+      fileKeys: ["generator.apiKeyEnv"],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(readLineWarnings(log)).toEqual([
+      expect.objectContaining({ level: "warn" }),
+    ]);
+  });
+
+  it("names another provider than the stored one, with its file-only lines", async () => {
+    await boot();
+    const file: GeneratorConfig = {
+      provider: "openai",
+      model: "gpt-5",
+      baseUrl: "https://gateway.example.test/v1",
+    };
+
+    const { log } = await boot({
+      file,
+      fileKeys: ["generator.provider", "generator.model", "generator.baseUrl"],
+    });
+
+    const named = log
+      .readLines()
+      .filter((line) => String(line["msg"]).includes("generator.provider"));
+    expect(named).toEqual([
+      expect.objectContaining({
+        msg: expect.stringContaining("neither are generator.baseUrl"),
+      }),
+    ]);
+  });
+
+  it("names a tracker entry only once its type was read", async () => {
+    const { log } = await boot({
+      file: { provider: "claude-code" },
+      contextSources: [{ type: "notion" }],
+      env: { ...SETTINGS_KEYS, NOTION_TOKEN: "ntn_entry_token_0123456789abcd" },
+      fileKeys: ["contextSources.notion"],
+    });
+
+    const named = log
+      .readLines()
+      .filter((line) =>
+        String(line["msg"]).includes("contextSources.notion is no longer read"),
+      );
+    expect(named).toHaveLength(1);
   });
 });
 
@@ -420,6 +563,20 @@ describe("a provider key variable left in the environment", () => {
     const { log } = await boot({ env: SETTINGS_KEYS });
 
     expect(readLeftoverLines(log)).toEqual([]);
+  });
+
+  it("says nothing was sealed for a variable set after its one read", async () => {
+    await boot({ env: SETTINGS_KEYS });
+
+    const { log } = await boot();
+
+    const lines = readLeftoverLines(log);
+    expect(lines).toEqual([
+      expect.objectContaining({ variable: "ANTHROPIC_API_KEY" }),
+    ]);
+    const message = String(lines[0]?.["msg"]);
+    expect(message).toContain("nothing was sealed");
+    expect(message).not.toContain("Connection holds the provider's key");
   });
 
   it("is not named for a provider whose key was never read", async () => {
@@ -536,6 +693,7 @@ describe("the first boot with tracker tokens in the environment", () => {
       host: "https://api.notion.com",
       keyProvider: createEnvKeyProvider(SETTINGS_KEYS),
       keyRef: KEY_REF,
+      lastCheckAt: new Date(),
     });
 
     await bootTrackers();
@@ -567,7 +725,7 @@ describe("the first boot with tracker tokens in the environment", () => {
     expect(JSON.stringify(log.readLines())).not.toContain(JIRA_EMAIL);
   });
 
-  it("names the Jira variable that was missing and claims no Connection", async () => {
+  it("says nothing was sealed for a Jira account read half set", async () => {
     const halfSet = { ...TRACKER_ENV, JIRA_EMAIL: "" };
     await bootTrackers(halfSet);
 
@@ -577,15 +735,28 @@ describe("the first boot with tracker tokens in the environment", () => {
       (line) => line["connectionType"] === ConnectionTypes.JIRA,
     );
     expect(jira).toEqual([
-      expect.objectContaining({
-        variable: "JIRA_API_TOKEN",
-        missingVariables: ["JIRA_EMAIL"],
-      }),
+      expect.objectContaining({ variable: "JIRA_API_TOKEN" }),
     ]);
     const message = String(jira[0]?.["msg"]);
-    expect(message).toContain("JIRA_EMAIL was not set");
-    expect(message).not.toContain("Connection holds");
+    expect(message).toContain("Connections page");
+    expect(message).not.toContain("read only from its Connection");
     expect(JSON.stringify(log.readLines())).not.toContain(JIRA_TOKEN);
+  });
+
+  it("says the Connection holds a Jira account sealed before a drop", async () => {
+    await bootTrackers();
+
+    const { log } = await bootTrackers({ ...TRACKER_ENV, JIRA_EMAIL: "" });
+
+    const jira = readLeftoverLines(log).filter(
+      (line) => line["connectionType"] === ConnectionTypes.JIRA,
+    );
+    expect(jira).toEqual([
+      expect.objectContaining({ variable: "JIRA_API_TOKEN" }),
+    ]);
+    const message = String(jira[0]?.["msg"]);
+    expect(message).toContain("read only from its Connection");
+    expect(message).not.toContain("Connections page");
   });
 });
 
@@ -652,6 +823,7 @@ describe("the first boot with the URL fallback token in the environment", () => 
       ownerId: makeReviewerId(101n),
       keyProvider: createEnvKeyProvider(SETTINGS_KEYS),
       keyRef: KEY_REF,
+      lastCheckAt: new Date(),
     });
 
     await bootFallbackToken();

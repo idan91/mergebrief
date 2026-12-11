@@ -14,7 +14,7 @@ import {
   type RunModel,
 } from "types";
 import { z } from "zod/v4";
-import type { ConfigError } from "../contract/errors";
+import { configError, type ConfigError } from "../contract/errors";
 import {
   COMPOSE_WORKER_RUNTIME,
   DEFAULT_ANTHROPIC_BASE_URL,
@@ -132,10 +132,11 @@ function readKnob<Value>(
 }
 
 /**
- * Reads every generator value from a settings reading. A generator row that
- * is missing or does not parse reads as the zero-config provider, and any
- * other row that does not parse reads as not set. A row that does not parse
- * is named by its key; a missing one is not.
+ * Reads every generator value from a settings reading. A missing generator
+ * row reads as the zero-config provider; one that does not parse reads the
+ * same but is named by its key, and a run refuses it
+ * (`refuseUnreadableGeneratorRow`). Any other row that does not parse reads
+ * as not set.
  */
 export function readGeneratorSettings(
   settings: ReadonlyMap<string, unknown>,
@@ -196,11 +197,39 @@ export function readGeneratorSettings(
   return { values, unreadableKeys: reader.unreadableKeys };
 }
 
-/** The stored generator keys that do not parse, as the first-boot copy names them. */
+/** Whether the stored provider, model and effort row is there but does not parse. */
+export function isGeneratorRowUnreadable(
+  reading: GeneratorSettingsReading,
+): boolean {
+  return reading.unreadableKeys.includes(GENERATOR_SETTING_KEY);
+}
+
+/**
+ * Refuses a reading whose generator row does not parse: no provider is
+ * chosen, and the zero-config one never runs in its place. Deterministic, so
+ * a boot stops and a claim fails until an Operator saves the choice again.
+ */
+export function refuseUnreadableGeneratorRow(
+  reading: GeneratorSettingsReading,
+): Result<undefined, ConfigError> {
+  if (!isGeneratorRowUnreadable(reading)) {
+    return { ok: true, value: undefined };
+  }
+  return configError([
+    `${GENERATOR_SETTING_KEY}: the stored provider, model and effort do not parse, so no run starts; choose the provider again in Instance settings`,
+  ]);
+}
+
+/**
+ * The stored generator keys that do not parse and read as their built-in
+ * default, as the first-boot copy names them. The generator row is not one:
+ * a run refuses it, and its reader names it.
+ */
 export function listUnreadableGeneratorKeys(
   settings: ReadonlyMap<string, unknown>,
 ): readonly string[] {
-  return readGeneratorSettings(settings).unreadableKeys;
+  const { unreadableKeys } = readGeneratorSettings(settings);
+  return unreadableKeys.filter((key) => key !== GENERATOR_SETTING_KEY);
 }
 
 function shapeGeneratorRow(file: GeneratorConfig): Record<string, string> {

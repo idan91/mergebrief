@@ -383,6 +383,7 @@ async function bootWithJiraInEnv(): Promise<string> {
     keyRef: KEY_REF,
     fileGenerator: { provider: "claude-code" },
     contextSources: [{ type: "jira", site: JIRA_SITE }],
+    fileKeys: new Set(),
     log: captureLogger().logger,
   });
   expect(booted.ok).toBe(true);

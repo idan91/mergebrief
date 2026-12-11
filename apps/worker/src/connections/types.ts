@@ -81,6 +81,8 @@ export interface ConnectionBootOptions {
   readonly fileGenerator: GeneratorConfig;
   /** The config file's tracker entries: the variables each one's credential was read from. */
   readonly contextSources: ContextSourcesConfig;
+  /** Every dotted path the config file sets: the lines boot names as no longer read. */
+  readonly fileKeys: ReadonlySet<string>;
   readonly log: Pick<Logger, "info" | "warn">;
 }
 

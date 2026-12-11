@@ -610,7 +610,7 @@ describe("a stored generator value the worker cannot use", () => {
     ]);
   });
 
-  it("reads a generator row that does not parse as the zero-config provider", async () => {
+  it("refuses a generator row that does not parse, naming the setting", async () => {
     const boot = await bootFirst(FULL_GENERATOR_BLOCK);
     await setTestSettingValue(shared.handle, GENERATOR_SETTING_KEY, {
       provider: "claude-code",
@@ -619,13 +619,50 @@ describe("a stored generator value the worker cannot use", () => {
     const captured = captureLogger();
     const builder = recordBuilds();
 
-    await openSource(boot, builder.build, captured.logger).read();
+    const refused = await openSource(boot, builder.build, captured.logger)
+      .read()
+      .catch((error: unknown) => error);
 
-    expect(builder.configs).toEqual([{ provider: "anthropic" }]);
+    expect(refused).toBeInstanceOf(RunSettingsError);
+    expect(refused).toMatchObject({ transient: false });
+    expect(refused).toHaveProperty(
+      "issues.0",
+      expect.stringMatching(/^generator: /),
+    );
+    expect(builder.configs).toEqual([]);
     const errors = captured
       .readLines()
       .filter((line) => line["level"] === "error");
     expect(errors.map((line) => line["key"])).toEqual([GENERATOR_SETTING_KEY]);
+  });
+
+  it("refuses a pinned claim on a generator row that does not parse", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+    await setTestSettingValue(shared.handle, GENERATOR_SETTING_KEY, {
+      provider: "claude-code",
+      apiKeyEnv: "NOT_A_STORED_FIELD",
+    });
+    const builder = recordBuilds();
+
+    const refused = await openSource(boot, builder.build)
+      .read({ provider: "claude-code", model: "claude-opus-5-5" })
+      .catch((error: unknown) => error);
+
+    expect(refused).toBeInstanceOf(RunSettingsError);
+    expect(refused).toMatchObject({ transient: false });
+    expect(builder.configs).toEqual([]);
+  });
+
+  it("reads the zero-config provider while no generator row is stored", async () => {
+    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
+    await shared.raw(
+      `delete from instance_setting where key = '${GENERATOR_SETTING_KEY}'`,
+    );
+    const builder = recordBuilds();
+
+    await openSource(boot, builder.build).read();
+
+    expect(builder.configs).toEqual([{ provider: "anthropic" }]);
   });
 
   it("refuses a stored provider that needs a model with none stored", async () => {

@@ -67,6 +67,8 @@ function makeSealedRow(
     state: ConnectionStates.ACTIVE,
     keyRef: KEY_REF,
     sealedSecret,
+    lastCheckAt: undefined,
+    lastCheckError: undefined,
     ...overrides,
   };
 }

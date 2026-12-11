@@ -11,6 +11,7 @@
     "./generator-config": "./src/config/generator-config.ts",
     "./generator-settings": "./src/config/generator-settings.ts",
     "./instance-config": "./src/config/instance-config.ts",
+    "./leftover-lines": "./src/config/leftover-lines.ts",
     "./instance-policy": "./src/config/instancePolicy.ts",
     "./link-fetch": "./src/config/link-fetch/index.ts",
     "./stored-trackers": "./src/config/stored-trackers.ts",

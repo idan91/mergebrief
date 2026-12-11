@@ -16,6 +16,10 @@ export interface SealedConnection extends ConnectionSealBinding {
   readonly state: ConnectionState;
   readonly keyRef: string;
   readonly sealedSecret: string;
+  /** `undefined` for a row no check has run on yet. */
+  readonly lastCheckAt: Date | undefined;
+  /** Why the row last turned `failing` or `rejected`; `undefined` once a check passes. */
+  readonly lastCheckError: string | undefined;
 }
 
 /** The URL fallback token's row in use, with the GitHub account its last passing check found; `undefined` before one ran. */

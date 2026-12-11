@@ -17,6 +17,7 @@ import {
   listUnreadableGeneratorKeys,
   nameProviderKeyVariable,
   readGeneratorSettings,
+  refuseUnreadableGeneratorRow,
   resolveConnectionBaseUrl,
   resolveConnectionHost,
   type GeneratorSettings,
@@ -109,6 +110,36 @@ describe("readGeneratorSettings", () => {
       expect(reading.unreadableKeys).toEqual([GENERATOR_SETTING_KEY]);
     },
   );
+
+  it("refuses a generator row that does not parse, naming the setting", () => {
+    const reading = readRows({ [GENERATOR_SETTING_KEY]: null });
+
+    const refusal = refuseUnreadableGeneratorRow(reading);
+
+    expect(refusal).toMatchObject({
+      ok: false,
+      error: { issues: [expect.stringMatching(/^generator: /)] },
+    });
+    expect(refusal).not.toHaveProperty("error.transient");
+  });
+
+  it("refuses no reading whose generator row is missing", () => {
+    expect(refuseUnreadableGeneratorRow(readRows({}))).toEqual({
+      ok: true,
+      value: undefined,
+    });
+  });
+
+  it("names a generator row that does not parse to no first-boot copy", () => {
+    const settings = new Map<string, unknown>([
+      [GENERATOR_SETTING_KEY, { provider: "x" }],
+      [InstanceConfigKeys.DETAIL_CONCURRENCY, "many"],
+    ]);
+
+    expect(listUnreadableGeneratorKeys(settings)).toEqual([
+      InstanceConfigKeys.DETAIL_CONCURRENCY,
+    ]);
+  });
 
   it("reads every knob a row sets", () => {
     const reading = readRows({

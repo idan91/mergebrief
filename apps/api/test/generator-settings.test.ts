@@ -500,7 +500,9 @@ describe("the generator settings", () => {
     });
 
     it("judges against the zero-config provider when no row is stored", async () => {
-      await setTestSettingValue(harness.handle, GENERATOR_KEY, null);
+      await harness.raw("delete from instance_setting where key = $1", [
+        GENERATOR_KEY,
+      ]);
 
       const res = await saveGenerator(buildGuardedApp(), {
         provider: "anthropic",
@@ -559,6 +561,24 @@ describe("the generator settings", () => {
           new_value: "openai",
           reason: null,
         },
+      ]);
+    });
+
+    it("records unreadable as the old provider of a row that does not parse", async () => {
+      await seedKey({ type: ConnectionTypes.OPENAI });
+      await setTestSettingValue(harness.handle, GENERATOR_KEY, {
+        provider: "anthropic",
+        apiKeyEnv: "NOT_A_STORED_FIELD",
+      });
+
+      await saveGenerator(buildApp(), { provider: "openai", model: "gpt-5.2" });
+
+      expect(await readAuditRows()).toEqual([
+        expect.objectContaining({
+          outcome: "ok",
+          old_value: "unreadable",
+          new_value: "openai",
+        }),
       ]);
     });
   });

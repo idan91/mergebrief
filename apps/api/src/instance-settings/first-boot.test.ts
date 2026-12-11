@@ -14,7 +14,11 @@ import {
   validateLinkFetchBlock,
 } from "generators/link-fetch";
 import { parseInstanceTriggerConditions } from "generators/trigger-conditions";
-import { createInstanceSettingsStore } from "persistence";
+import {
+  createInstanceSettingsStore,
+  ENV_KEYS_READ_SETTING_KEY,
+  SettingChangeKinds,
+} from "persistence";
 import { InstanceConfigKeys } from "types/instance-config";
 import { describe, expect, it } from "vitest";
 import { testLogging } from "../../test/logging";
@@ -419,7 +423,7 @@ describe("openInstanceSettings, what it logs", () => {
     ]);
   });
 
-  it("warns for a moved generator line, never for the provider or model", async () => {
+  it("warns for a moved line, and for a provider or model that differs", async () => {
     const { logger, lines } = testLogging();
     const file = makeFile({
       operators: [583231n],
@@ -444,6 +448,57 @@ describe("openInstanceSettings, what it logs", () => {
     expect(warnings[1]).toContain(
       "generator.timeouts.hardMs moved to Instance settings",
     );
+    const later = testLogging();
+    const otherProvider: LoadedInstanceConfig = {
+      ...file,
+      config: {
+        ...file.config,
+        generator: { provider: "openai", model: "gpt-5" },
+      },
+    };
+
+    await openInstanceSettings(harness.handle, otherProvider, later.logger);
+
+    const laterWarnings = readMessages(later.lines, "warn");
+    expect(laterWarnings).toHaveLength(4);
+    expect(laterWarnings[2]).toContain("generator.provider names openai");
+    expect(laterWarnings[3]).toContain("generator.model names another model");
+  });
+
+  it("names the apiKeyEnv line only once the worker read its type", async () => {
+    const zero = makeFile({
+      operators: [583231n],
+      fileKeys: ["generator.provider", "generator.apiKeyEnv"],
+    });
+    const file: LoadedInstanceConfig = {
+      ...zero,
+      config: {
+        ...zero.config,
+        generator: { provider: "anthropic", apiKeyEnv: "MY_PROVIDER_KEY" },
+      },
+    };
+    const before = testLogging();
+    await openInstanceSettings(harness.handle, file, before.logger);
+    const store = createInstanceSettingsStore(harness.handle);
+    await store.save({
+      change: {
+        kind: SettingChangeKinds.ADD_ENTRY,
+        listKey: ENV_KEYS_READ_SETTING_KEY,
+        entryKey: "anthropic",
+        value: null,
+      },
+      readRevision: (await store.read()).revision,
+    });
+    const after = testLogging();
+
+    await openInstanceSettings(harness.handle, file, after.logger);
+
+    expect(readMessages(before.lines, "warn")).toEqual([]);
+    expect(readMessages(after.lines, "warn")).toEqual([
+      expect.stringContaining(
+        "generator.apiKeyEnv is no longer read: the worker reads the anthropic variables once and no anthropic Connection holds a secret",
+      ),
+    ]);
   });
 
   it("warns about nothing when the file sets no moved key", async () => {

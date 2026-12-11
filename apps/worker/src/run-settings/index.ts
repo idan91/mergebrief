@@ -7,7 +7,10 @@ import {
   type Generator,
   type GeneratorConfig,
 } from "generators";
-import { findConnectionType } from "generators/generator-settings";
+import {
+  findConnectionType,
+  GENERATOR_SETTING_KEY,
+} from "generators/generator-settings";
 import type { ConnectionId, InstanceSettingsReading } from "persistence";
 import type { ConnectionType } from "types/connections";
 import { InstanceConfigKeys } from "types/instance-config";
@@ -146,7 +149,9 @@ export function createRunSettingsSource(
       const composed = composeRunValues(options.fileGenerator, reading);
       for (const key of composed.unreadableKeys) {
         options.log.error(
-          "run settings: a stored generator value does not parse, so it reads as not set",
+          key === GENERATOR_SETTING_KEY
+            ? "run settings: the stored provider, model and effort do not parse, so every run is refused until the provider is chosen again"
+            : "run settings: a stored generator value does not parse, so it reads as not set",
           { key },
         );
       }
