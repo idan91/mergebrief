@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { SETTINGS_PASSPHRASE_HEADER } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
 import {
@@ -419,5 +420,29 @@ describe("the trackers on Connections", () => {
     expect(add.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(add);
     expect(screen.queryByRole("textbox", { name: "Key prefix" })).toBe(null);
+  });
+
+  it("lifts the leave prompt for its own form on a same-tab sign-in", async () => {
+    vi.stubGlobal(
+      "open",
+      vi.fn<typeof window.open>(() => null),
+    );
+    mountInstance(InstanceSectionIds.CONNECTIONS, 42);
+    await findTrackers();
+    fireEvent.click(screen.getByRole("button", { name: "Add tracker" }));
+    typeInto("Key prefix", "ACME");
+    typeInto("Database ID", NOTION_ID);
+    clickSave();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Continue with GitHub" }),
+    );
+    const link = await screen.findByRole("link", {
+      name: "Sign in in this tab",
+    });
+    expect(shouldPromptOnLeave()).toBe(true);
+
+    fireEvent.click(link);
+
+    expect(shouldPromptOnLeave()).toBe(false);
   });
 });

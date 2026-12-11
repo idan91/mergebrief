@@ -10,7 +10,7 @@ export interface KnobDefaultProps {
   atDefault: boolean;
   /** Draws the default mark; off where the control already says it. */
   marksDefault: boolean;
-  /** A save is under way, on this row or another. */
+  /** A save is under way, on this row or another, or this row's refused save is being read back. */
   busy: boolean;
   onUseDefault: () => void;
 }

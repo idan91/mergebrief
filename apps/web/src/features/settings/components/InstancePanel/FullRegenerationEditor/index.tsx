@@ -95,7 +95,7 @@ export function FullRegenerationEditor({
           </div>
           <KnobDefault
             atDefault={row.atDefault}
-            busy={options.saver.busy}
+            busy={options.saver.busy || row.sending}
             label={label}
             marksDefault={false}
             onUseDefault={row.restoreDefault}
