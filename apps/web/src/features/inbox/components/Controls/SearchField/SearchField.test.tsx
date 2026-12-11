@@ -69,6 +69,22 @@ describe("SearchField", () => {
     expect(onSearch.mock.calls).toEqual([["anchor"]]);
   });
 
+  it("makes the field's whole box the label that focuses it", () => {
+    render(
+      <SearchField
+        override={NONE}
+        resultCount={0}
+        value=""
+        onDropPendingSearch={onDropPendingSearch}
+        onSearch={vi.fn()}
+      />,
+    );
+
+    const box = getField().closest("label");
+    expect(box?.control).toBe(getField());
+    expect(box?.querySelector("svg")).toBeTruthy();
+  });
+
   it("writes the text trimmed and keeps what was typed in the field", () => {
     const onSearch = vi.fn();
     render(

@@ -292,6 +292,15 @@ describe("Dropdown.Search: the panel", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("makes the field's whole box the label that focuses it", async () => {
+    renderSearch({ fetchPage: stubSource(makeFruits(3)) });
+    const { input } = await openSearch();
+
+    const box = input.closest("label");
+    expect(box?.control).toBe(input);
+    expect(box?.querySelector("svg")).toBeTruthy();
+  });
+
   it("holds the field and the list in a dialog named for the list", async () => {
     renderSearch({ fetchPage: stubSource(makeFruits(3)) });
     await openSearch();

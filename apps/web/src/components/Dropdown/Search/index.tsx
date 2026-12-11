@@ -64,9 +64,10 @@ export function DropdownSearch<Row>({
 
   return (
     <div className={styles["search"]} data-dropdown-search="">
-      <div className={styles["field"]}>
+      <label className={styles["field"]} htmlFor={facade.inputId}>
         <SearchInput
           clearLabel={t("shell.dropdownSearch.clear")}
+          id={facade.inputId}
           inputRef={facade.inputRef}
           label={label}
           list={list}
@@ -77,7 +78,7 @@ export function DropdownSearch<Row>({
           onClear={facade.clearText}
           onKeyDown={facade.pressKey}
         />
-      </div>
+      </label>
       <div
         className={styles["viewport"]}
         ref={facade.viewportRef}

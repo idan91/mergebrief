@@ -1,5 +1,5 @@
 import { InboxQueryBounds } from "contract";
-import type { RefObject } from "react";
+import { useId, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SearchInput } from "@web/components/SearchInput";
@@ -39,6 +39,7 @@ export function SearchField({
   const { t } = useTranslation();
   const actions = { onSearch, onDropPendingSearch };
   const facade = useSearchFieldFacade(value, override, actions, fieldRef);
+  const fieldId = useId();
   const searching = value !== "";
   const state: FilterState = searching
     ? FilterStates.CHANGED
@@ -48,21 +49,24 @@ export function SearchField({
     : null;
 
   return (
-    <search className={styles["field"]} data-state={state}>
-      <SearchInput
-        clearLabel={t("home.search.clear")}
-        focusKey={SEARCH_FOCUS_KEY}
-        inputRef={facade.inputRef}
-        label={t("home.search.ariaLabel")}
-        maxLength={InboxQueryBounds.MAX_SEARCH_TEXT_LENGTH}
-        placeholder={t("home.search.placeholder")}
-        value={facade.text}
-        onChange={facade.change}
-        onClear={facade.clear}
-        onCompositionEnd={facade.endComposing}
-        onCompositionStart={facade.startComposing}
-        onKeyDown={facade.pressKey}
-      />
+    <search>
+      <label className={styles["field"]} data-state={state} htmlFor={fieldId}>
+        <SearchInput
+          clearLabel={t("home.search.clear")}
+          focusKey={SEARCH_FOCUS_KEY}
+          id={fieldId}
+          inputRef={facade.inputRef}
+          label={t("home.search.ariaLabel")}
+          maxLength={InboxQueryBounds.MAX_SEARCH_TEXT_LENGTH}
+          placeholder={t("home.search.placeholder")}
+          value={facade.text}
+          onChange={facade.change}
+          onClear={facade.clear}
+          onCompositionEnd={facade.endComposing}
+          onCompositionStart={facade.startComposing}
+          onKeyDown={facade.pressKey}
+        />
+      </label>
       <span aria-live="polite" className="sr-only" role="status">
         {announcement}
       </span>
