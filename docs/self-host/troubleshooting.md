@@ -407,8 +407,11 @@ Related lines:
 | `rejected`, at `warn` | `a Connection's key did not pass its check`. A new credential is deleted and the one it replaced stays in use; a credential in use is marked `failing`. The row's stored reason says which: Notion refused the token, Jira refused the email and API token, or no Jira site answers at the saved site. | Save a working credential ([Rotate a tracker credential](./secrets.md#rotate-a-tracker-credential)). For Jira, check the site label and that the token belongs to that email. |
 | `passed`, at `warn` | `the Jira API token can do more than read issues: ...` The token is in use. | Create a token whose only scope is `read:jira-work` ([trackers.md](./trackers.md#2-create-an-api-token-with-one-scope)) and save it the same way. |
 | `unreachable`, at `warn` | `a Connection's provider could not be reached` after five tries. A credential in use stays as it is; a new one is rejected. | Check the worker's route to `api.notion.com`, or to the site and `api.atlassian.com`, then save again. |
+| `unopened`, at `warn` | `a Connection's secret does not open here, so it was not checked`, with `reason` and `marked`. The worker could not open the credential in use, so it asked Notion or Atlassian nothing; `marked: true` means the row is now `failing` with that reason. | Set the settings key the credential was sealed under again, or save the credential again ([If the settings key changed or was lost](./secrets.md#if-the-settings-key-changed-or-was-lost)). |
 
 No warning does not prove a Jira token is scoped right: the check answers only what Atlassian reports.
+
+The worker logs `warn` `asking for the notion Connection's check failed; a later job asks again` (or `jira`), with `connectionType`, when Notion or Atlassian refused the credential during a run, or a `failing` row opened again, and the worker could not queue its check, such as on a database error. Check the worker's database connection; the next job that meets the same case asks again.
 
 ## An audit row is missing
 

@@ -232,7 +232,7 @@ Notion's token and Jira's account email and API token are Connections too, seale
 
 4. **Remove `SETTINGS_KEY_V1`** from `.env` once the count is 0, then run `docker compose up -d`.
 
-A Connection whose older key is already gone cannot be sealed again: the worker logs `a Connection sealed under an older key ref does not open` with its type and id, leaves the row as it is, and generations on that provider fail, naming the Connection, until the older key is set again.
+A Connection whose older key is already gone cannot be sealed again: the worker logs `a Connection sealed under an older key ref does not open` with its type and id, marks the row in use `failing` with a fixed reason saying the secret does not open under the settings key, and generations on that provider fail, naming the Connection. Set the older key again: the next boot, or the next job's reading, opens the row and asks for its check, and a passing check puts it back in use. Saving the secret again on the Instance tab works too.
 
 ### If the settings key changed or was lost
 
