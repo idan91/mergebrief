@@ -181,6 +181,7 @@ function createChangeHandler(
       readRevision,
       effect: SaveEffects.LOOSENING,
       setting: LIST_KEY,
+      replacedEntry: { entryId, entryKey: toTrackerEntryKey(judged.tracker) },
     });
     const [addedId] = saved.addedEntryIds;
     if (addedId === undefined) {

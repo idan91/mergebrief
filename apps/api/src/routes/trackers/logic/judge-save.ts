@@ -21,7 +21,7 @@ import {
 } from "../types";
 
 /** The Connection a tracker reads through; GitHub's is the App's own. */
-function findConnectionType(
+function findTrackerConnectionType(
   tracker: TrackerConfig,
 ): TrackerConnectionType | undefined {
   if (tracker.kind === TicketTrackers.NOTION) {
@@ -49,7 +49,7 @@ export function judgeTrackerSave(
   if (input.replacing !== undefined && replaced === undefined) {
     return { ok: false, error: TrackerSaveFailures.NOT_FOUND };
   }
-  const type = findConnectionType(tracker);
+  const type = findTrackerConnectionType(tracker);
   if (type !== undefined && !input.activeTypes.has(type)) {
     return { ok: false, error: TrackerSaveFailures.NOT_CONNECTED };
   }

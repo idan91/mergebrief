@@ -50,6 +50,14 @@ export interface OperatorSettingsSave {
   readonly setting: string;
   /** The form's one recorded value before and after, as the audit row records them. */
   readonly valueChange?: AuditValueChange;
+  /** The list entry the form replaces, which the audit row names in place of the setting. */
+  readonly replacedEntry?: ReplacedEntry;
+}
+
+/** A list entry a form save replaces: its id and what it stands for. */
+export interface ReplacedEntry {
+  readonly entryId: bigint;
+  readonly entryKey: string;
 }
 
 export interface SaveSettingDeps {
