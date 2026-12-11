@@ -78,22 +78,18 @@ export function createConnectionSource(
    * pass puts it back in use. A row its vendor refused is left to its own
    * check.
    */
-  async function requestChecksOfReopenedRows(
-    opened: readonly OpenedConnection[],
-  ): Promise<void> {
+  function requestChecksOfReopenedRows(
+    reopened: readonly SealedConnection[],
+  ): void {
     const { requestCheck } = options;
-    const failing = opened.filter(
-      (row) => row.state === ConnectionStates.FAILING,
-    );
-    if (requestCheck === undefined || failing.length === 0) {
+    if (requestCheck === undefined) {
       return;
     }
-    const summaries = await options.store.list();
-    for (const row of failing) {
-      const summary = summaries.find((entry) => entry.id === row.id);
-      if (
-        summary?.lastCheckError === UNOPENABLE_ERRORS[UnopenableReasons.SEAL]
-      ) {
+    for (const row of reopened) {
+      const isSealFailure =
+        row.state === ConnectionStates.FAILING &&
+        row.lastCheckError === UNOPENABLE_ERRORS[UnopenableReasons.SEAL];
+      if (isSealFailure) {
         requestCheck(row.type);
       }
     }
@@ -103,17 +99,19 @@ export function createConnectionSource(
     async read(): Promise<ConnectionsReading> {
       const rows = await options.store.listSealed();
       const opened: OpenedConnection[] = [];
+      const openedRows: SealedConnection[] = [];
       const unopenable: UnopenableConnection[] = [];
       for (const row of rows) {
         const outcome = await openRow(row);
         if ("secret" in outcome) {
           opened.push(outcome);
+          openedRows.push(row);
         } else {
           unopenable.push(outcome);
           await reportOnce(outcome);
         }
       }
-      await requestChecksOfReopenedRows(opened);
+      requestChecksOfReopenedRows(openedRows);
       return { opened, unopenable };
     },
     markFailing: (id, error) => options.store.markFailing(id, error),

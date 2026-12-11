@@ -1,10 +1,11 @@
 import { findDefaultModel, type GeneratorConfig } from "generators";
 import { findConnectionType } from "generators/generator-settings";
-import type { SealedConnection } from "persistence";
+import type { ConnectionSummary, SealedConnection } from "persistence";
 import {
   ConnectionStates,
   type ProviderConnectionType,
 } from "types/connections";
+import { UNOPENABLE_ERRORS } from "../../../connections/consts";
 import { composeRunValues } from "../../../run-settings/utils";
 import type { CheckConnectionTaskDeps, ProviderCheckContext } from "../types";
 
@@ -39,6 +40,24 @@ function isGatewayProvider(
   );
 }
 
+const UNOPENABLE_TEXTS: readonly string[] = Object.values(UNOPENABLE_ERRORS);
+
+/**
+ * Whether a row is a key runs could be sent with. A failing row marked with
+ * a fixed unopenable reason is not: no process sends a key saved for another
+ * host, nor one the settings key in effect does not open. A row its vendor
+ * refused still is, so a new key never displaces it on a model it lacks.
+ */
+function isKeyInUse(row: ConnectionSummary): boolean {
+  if (row.state === ConnectionStates.ACTIVE) {
+    return true;
+  }
+  return (
+    row.state === ConnectionStates.FAILING &&
+    !UNOPENABLE_TEXTS.includes(row.lastCheckError ?? "")
+  );
+}
+
 /** Whether a saved row's type holds no key in use; a live row is the key in use. */
 async function isOnlyKeyOfType(
   deps: CheckConnectionTaskDeps,
@@ -48,12 +67,7 @@ async function isOnlyKeyOfType(
     return false;
   }
   const rows = await deps.store.list();
-  return !rows.some(
-    (other) =>
-      other.type === row.type &&
-      (other.state === ConnectionStates.ACTIVE ||
-        other.state === ConnectionStates.FAILING),
-  );
+  return !rows.some((other) => other.type === row.type && isKeyInUse(other));
 }
 
 /** What a provider key's verdict depends on beyond the provider's answer. */

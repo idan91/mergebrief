@@ -52,7 +52,7 @@ export interface ConnectionSource {
 export interface ConnectionSourceOptions {
   readonly store: Pick<
     ConnectionStore,
-    "list" | "listSealed" | "markFailing" | "markUnopenable"
+    "listSealed" | "markFailing" | "markUnopenable"
   >;
   /** Asks for a type's check again; absent means no reading asks. */
   readonly requestCheck?: ConnectionRecheck;

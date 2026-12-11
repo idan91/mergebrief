@@ -41,12 +41,12 @@ import {
   createProviderModelStore,
   resolveMigrateCommand,
 } from "persistence";
-import { ConnectionTypes } from "types/connections";
 import type { Mutable, Result } from "types/utils";
 import { loadConfig } from "./config";
 import { createConnectionSource } from "./connections";
 import { prepareConnections } from "./connections/boot";
 import { createFallbackTokenSource } from "./connections/fallback-token";
+import { createRecheckFailureLog } from "./connections/recheck-failure";
 import { seedInstanceSettings } from "./first-boot";
 import { createSettingsTriggerConditions } from "./trigger-conditions";
 import {
@@ -269,15 +269,7 @@ async function main(): Promise<void> {
   // claim reading opens again once its settings key is back.
   const requestConnectionCheck = createConnectionRecheck({
     store: connectionStore,
-    onFailure: (_error, type) => {
-      const what =
-        type === ConnectionTypes.GITHUB
-          ? "the URL fallback token's check"
-          : `the ${type} Connection's check`;
-      logger.warn(`asking for ${what} failed; a later job asks again`, {
-        connectionType: type,
-      });
-    },
+    onFailure: createRecheckFailureLog(logger),
   });
   // The URL fallback token's Connection, opened per url-box job for its
   // owner; a job denied while no check has read the owner retries. That job,
