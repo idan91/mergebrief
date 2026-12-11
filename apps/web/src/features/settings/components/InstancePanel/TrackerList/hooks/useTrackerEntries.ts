@@ -91,7 +91,7 @@ export function useTrackerEntries({
   const [savedLine, setSavedLine] = useState("");
   const openerRef = useRef<HTMLElement>(null);
   const controls = useRef(new Map<string, HTMLButtonElement>());
-  // The control a settled write hands focus to, until it is on the page and enabled.
+  // The control a settled write hands focus to, until it is on the page.
   const awaitedControl = useRef<string>(undefined);
 
   const view = read.data;
@@ -112,10 +112,10 @@ export function useTrackerEntries({
     control.focus();
   }
 
-  /** Hands focus to a named control now, or once it is on the page and enabled. */
+  /** Hands focus to a named control now, or once it is on the page. */
   function focusControl(name: string): void {
     const control = controls.current.get(name);
-    if (control === undefined || control.disabled) {
+    if (control === undefined) {
       awaitedControl.current = name;
       return;
     }
@@ -131,7 +131,7 @@ export function useTrackerEntries({
       return;
     }
     controls.current.set(name, control);
-    if (awaitedControl.current === name && !control.disabled) {
+    if (awaitedControl.current === name) {
       takeFocus(control);
     }
   }
