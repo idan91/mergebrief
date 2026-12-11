@@ -159,6 +159,7 @@ A variable an older release read and a newer one renamed or moved into `mergebri
 | `AUDIT_PRIVATE_WRITES` | Set at all, even empty, the api refuses boot: an empty value used to read as `false`. | `audit.privateWrites` |
 | `MERGEBRIEF_UPDATE_CHECK`, `MERGEBRIEF_UPDATE_CHECK_URL` | Set and not empty, the api refuses boot. | `updateCheck.enabled`, `updateCheck.url` |
 | `MERGEBRIEF_ATTACHMENT_QUOTA_FILES`, `MERGEBRIEF_ATTACHMENT_QUOTA_MB`, `MERGEBRIEF_ATTACHMENT_QUOTA_WINDOW_MINUTES`, `MERGEBRIEF_MEDIA_MAX_MB` | Set and not empty, the api refuses boot. | The `attachments` block |
+| `MERGEBRIEF_URL_FALLBACK_TOKEN` | Read once, on the worker's first start on a release that seals it, then ignored. While it is still set, the worker logs a `warn` naming it at each start. | The `github` Connection, which that first start writes; an Operator replaces it on the Instance tab ([Replace the URL fallback token](./secrets.md#replace-the-url-fallback-token)). Add `SETTINGS_KEY_V1` to `.env` before you upgrade. |
 | `MERGEBRIEF_URL_BOX_TOKEN` | Set and not empty, `api` and `worker` log one warning and ignore it. | `MERGEBRIEF_URL_FALLBACK_TOKEN` |
 | `MERGEBRIEF_URL_BOX_TOKEN_REVIEWERS` | Set and not empty, `api` and `worker` log one warning and ignore it. | Nothing: removed |
 

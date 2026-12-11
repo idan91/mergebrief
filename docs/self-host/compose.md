@@ -139,7 +139,8 @@ GITHUB_OAUTH_CLIENT_SECRET=<client secret>
 SESSION_KEY_V1=<openssl rand -base64 32 output>
 
 # --- Settings key ------------------------------------------------------------
-# Seals the model provider's key at rest. Base64 of 32 bytes, a second value.
+# Seals every Connection at rest (provider keys, tracker credentials, the URL
+# fallback token); api and worker both read it. Base64 of 32 bytes, a second value.
 SETTINGS_KEY_V1=<openssl rand -base64 32 output>
 
 # --- Public origin -----------------------------------------------------------
@@ -425,7 +426,7 @@ While a tunnel is up, the instance is on the internet with whatever secrets it h
 
 ### 5. Make the URL fallback token on your own account
 
-`MERGEBRIEF_URL_FALLBACK_TOKEN` is optional, and most instances leave it unset. It is a GitHub token MergeBrief tries when a reviewer pastes a private pull request from a repository the App is not installed on ([configuration.md](./configuration.md#github-app-and-sign-in)). If you set it, the worker's first start seals it as the `github` Connection, and from then on an Operator replaces or removes it on the Instance tab of Settings ([Replace the URL fallback token](./secrets.md#replace-the-url-fallback-token)). It serves only the GitHub account that owns it, so make it on your own account, never a bot's. A token GitHub refuses reads **Token refused** or **Failing** on that row. Once a brief is open on the token, diff and file reads are limited to the commits MergeBrief recorded for that pull request, but any file at one of those commits is readable.
+The URL fallback token is optional, and most instances have none. It is a GitHub token MergeBrief tries when a reviewer pastes a private pull request from a repository the App is not installed on ([configuration.md](./configuration.md#github-app-and-sign-in)). It is the `github` Connection: an Operator connects, replaces or removes it on the Instance tab of Settings, and `MERGEBRIEF_URL_FALLBACK_TOKEN`, if you set it, is sealed there by the worker's first start and not read again ([Replace the URL fallback token](./secrets.md#replace-the-url-fallback-token)). It serves only the GitHub account that owns it, so make it on your own account, never a bot's. A token GitHub refuses reads **Token refused** or **Failing** on that row. Once a brief is open on the token, diff and file reads are limited to the commits MergeBrief recorded for that pull request, but any file at one of those commits is readable.
 
 ## External Postgres (managed database)
 

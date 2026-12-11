@@ -21,7 +21,7 @@ Removing an instance touches three places: GitHub, the host, and each repository
 
 3. **Uninstall the App from each account and organization** that installed it: in that account's or organization's settings, open the App under its installed GitHub Apps, choose **Configure**, then **Uninstall**. A running instance receives the uninstall and deletes that installation's pull requests and briefs at once. The App's Entry comments stay on GitHub; delete them there if you want them gone.
 4. **Delete the App registration:** on the App's settings page, **Advanced**, then **Delete GitHub App**.
-5. **Revoke the URL fallback token**, if you set `MERGEBRIEF_URL_FALLBACK_TOKEN`: delete it on GitHub under **Settings**, **Developer settings**, **Personal access tokens**, on the account that owns it.
+5. **Revoke the URL fallback token**, if the instance has one (the GitHub row on the Instance tab's Connections, or `MERGEBRIEF_URL_FALLBACK_TOKEN`): delete it on GitHub under **Settings**, **Developer settings**, **Personal access tokens**, on the account that owns it.
 6. **Remove the containers, then the data.** First turn off the units you set up, so a reboot does not start an empty stack: `sudo systemctl disable --now mergebrief` for [start on boot](./compose.md#start-on-boot), and `sudo systemctl disable --now mergebrief-backup.timer` for [scheduled backups](./backup-restore.md#schedule-backups). Then, from the folder that holds `docker-compose.yml`:
 
    > [!WARNING]

@@ -236,7 +236,7 @@ A Connection whose older key is already gone cannot be sealed again: the worker 
 
 ### If the settings key changed or was lost
 
-The worker refuses boot with `worker composition: SETTINGS_KEY_V1: ...` while the variable is unset, not base64 or not 32 bytes and the database holds a Connection. With a different 32-byte value in it, the worker boots, logs `a Connection's secret does not open` for each row, and every generation on that provider fails with "Generator configuration is invalid", naming the Connection.
+The worker refuses boot with `worker composition: SETTINGS_KEY_V1: ...` while the variable is unset, not base64 or not 32 bytes and the database holds a Connection or `.env` holds a secret to seal. With a different 32-byte value in it, the worker boots, logs `a Connection's secret does not open` for each row, and every generation on that provider fails with "Generator configuration is invalid", naming the Connection.
 
 **Fix:** put the old value back under its old name and run `docker compose up -d`.
 
@@ -277,7 +277,7 @@ If `api` and `worker` send the credential themselves in `OTEL_EXPORTER_OTLP_HEAD
 
 ## How GitHub tokens are stored
 
-MergeBrief stores two kinds of secret: each signed-in user's GitHub access and refresh token pair, on its `github_grant` row, and each Connection's secret, a model provider's key, the Notion token or the Jira email and token, on its `connection` row ([Where the provider key lives](#where-the-provider-key-lives), [Rotate the settings key](#rotate-the-settings-key)). Session cookies and API tokens are stored as SHA-256 hashes, so a database copy cannot replay them, and no other column is encrypted.
+MergeBrief stores two kinds of secret: each signed-in user's GitHub access and refresh token pair, on its `github_grant` row, and each Connection's secret, a model provider's key, the Notion token, the Jira email and token, or the URL fallback token, on its `connection` row ([Where the provider key lives](#where-the-provider-key-lives), [Rotate the settings key](#rotate-the-settings-key)). Session cookies and API tokens are stored as SHA-256 hashes, so a database copy cannot replay them, and no other column is encrypted.
 
 The pair is encrypted with AES-256-GCM under the key in a `SESSION_KEY_*` variable, with a fresh random IV for every token. The row's `key_ref` column names that variable. Each ciphertext is also bound to its grant row's id, its column and its `key_ref`, so a ciphertext copied into another row or column, or relabelled with another `key_ref`, no longer decrypts.
 
