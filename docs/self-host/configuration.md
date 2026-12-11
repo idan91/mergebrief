@@ -1,20 +1,58 @@
-# Configuration reference: .env and mergebrief.config.yaml
+# Configuration reference: settings, .env and mergebrief.config.yaml
 
-Every setting MergeBrief reads, in one place. There are four surfaces:
+Every setting MergeBrief reads, in one place. There are five surfaces:
 
+- **[Instance settings](#where-each-setting-lives)**, held in the database and changed by an Operator on the **Instance** tab of Settings. The model, its keys, who may sign in, the daily cap and most instance policy live here. A save applies with no restart.
 - **[Environment variables](#environment-variables)**, read by the `api`, `web`, `worker` and `migrate` processes at boot. Secrets, capacity and addresses live here.
-- **[The instance config file](#instance-config-mergebriefconfigyaml)**, `mergebrief.config.yaml`, read from the workspace root or from the path `MERGEBRIEF_CONFIG` gives. Provider, model, spend and instance policy live here.
+- **[The instance config file](#instance-config-mergebriefconfigyaml)**, `mergebrief.config.yaml`, read from the workspace root or from the path `MERGEBRIEF_CONFIG` gives. It holds the Operators, a few keys no page edits, and the first values of the Instance settings: the first start copies each one into the database, and the file's line is not read again.
 - **[Repo-local files](#repo-local-files-mergebrief)** under `.mergebrief/` in each repository, read from the default branch per generation.
 - **[The CLI's own environment and `config.json`](#cli)** on the machine that runs `mergebrief`.
 
-This page says what each setting accepts. The how-to pages ([compose.md](./compose.md), [generators.md](./generators.md), [upgrade.md](./upgrade.md), [secrets.md](./secrets.md), [data-and-scaling.md](./data-and-scaling.md), [observability.md](./observability.md)) say when to change one.
+This page says what each setting accepts and where it is changed. The how-to pages ([compose.md](./compose.md), [generators.md](./generators.md), [upgrade.md](./upgrade.md), [secrets.md](./secrets.md), [data-and-scaling.md](./data-and-scaling.md), [observability.md](./observability.md)) say when to change one.
+
+## Where each setting lives
+
+Find the setting, then change it where the row says. **Instance** means Settings, the **Instance** tab, then the sub-tab and group named. A setting on the Instance tab applies with no restart, from the moment the row says. The last column names the saves that ask for the host passphrase on an instance that sets one ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)); every save on the tab also needs a GitHub sign-in from the last 15 minutes.
+
+| Setting | Config file line it started from | Change it on | Applies from | Asks for the passphrase |
+| --- | --- | --- | --- | --- |
+| Daily cap | `spend.maxGenerationsPerDay` | Instance, **Overview**, **Daily runs** | The next run | Raising it or lifting it |
+| Version check | `updateCheck.enabled` | Instance, **Overview**, **Updates** | The next version read | Never |
+| Release file address | `updateCheck.url` | The config file, then `docker compose restart api` | The restart | Not a save |
+| Operators | `operators` | The config file, then `docker compose restart api` | The restart | Not a save |
+| People who may sign in | `allowed.users` | Instance, **Access** | The next sign-in or brief | Adding a person |
+| Organizations and accounts | `allowed.accounts` | Instance, **Access** | The next sign-in or brief | Adding an account |
+| Host passphrase | none: `SETTINGS_PASSPHRASE` in `.env` | `.env`, then `docker compose up -d` | The recreate | Not a save |
+| Provider, model and effort | `generator.provider`, `model`, `effort` | Instance, **Generation**, **Generator** | The next run | A changed provider or model |
+| Full regeneration | `generator.fullRegeneration` | Instance, **Generation**, **Generator** | The next run | Never |
+| Detail calls at once, full brief threshold, revision narrative, brief in parts | `generator.detailConcurrency`, `hugeSpanRatio`, `revisionNarrative`, `forceMultiCall` | Instance, **Generation**, **Generator**, under the advanced settings | The next run | Never |
+| A CLI provider's three time limits | `generator.timeouts.*` | Instance, **Generation**, **Generator**, under the advanced settings, outside the shipped image only | The next run | Never |
+| Provider address, provider routing, referer, app title, command | `generator.baseUrl`, `providerRouting`, `referer`, `title`, `command` | The config file, then `docker compose restart worker` | The restart | Not a save |
+| Trigger conditions | `triggerConditions` | Instance, **Generation**, **Trigger conditions** | The next push | Never |
+| Draft wait | `drafts.debounceSeconds` | Instance, **Generation**, **Trigger conditions** | The next run | Never |
+| A model provider's key: Anthropic, OpenAI, OpenRouter | `generator.apiKeyEnv` named the variable | Instance, **Connections**, **Connections** | The next claimed run, once the worker's check passes | Every connect, replace or remove |
+| Notion token; Jira site, account email and token | `contextSources[]`'s variables and `site` | Instance, **Connections**, **Connections** | The next run, once the worker's check passes | Every connect, replace or remove |
+| Jira link hosts | `contextSources[].linkHosts` | Instance, **Connections**, on the Jira row's form | The next run | Never |
+| URL fallback token | none: `MERGEBRIEF_URL_FALLBACK_TOKEN` in `.env` | `.env`, then `docker compose up -d` | The recreate | Not a save |
+| Trackers | `trackers` | Instance, **Connections**, **Trackers** | The next run | Adding or changing a tracker |
+| Issues in sibling repositories | `trackers[].siblingRepos` | The config file, then `docker compose restart worker` | The restart | Not a save |
+| Link fetching: mode, allowed hosts, text per brief | `linkFetch.mode`, `hosts`, `maxTotalChars` | Instance, **Connections**, **Link fetching** | The next run | A wider mode or a new host |
+| Attachment limits | `attachments.*` | Instance, **Data**, **Attachments** | The next upload or media read | Never |
+| Closed pull requests and audit history kept | `retention.pullRequestDays`, `retention.auditDays` | Instance, **Data**, **Retention** | The next nightly purge | A shorter window, or a window where there was none |
+| Record writes inside the instance | `audit.privateWrites` | The config file, then `docker compose restart api` | The restart | Not a save |
+| Secrets, addresses, capacity, logging and tracing | none | `.env` ([Environment variables](#environment-variables)) | `docker compose up -d` | Not a save |
+
+A line in the second column is read from the file once, on the first start of `api` or `worker`, and copied into the database. After that a change to the line changes nothing; while the line is still in the file, the services log one `warn` per line at each start and the Instance tab names it as leftover. A line the third column names as the config file is read at every start of the service it names. `generator.apiKeyEnv` and `contextSources[]`'s variable names are read once, to find the secret the worker seals as a Connection ([Where the provider key lives](./secrets.md#where-the-provider-key-lives)). The API takes every Instance tab save too, from a browser session only ([API changelog](../api-changelog.md)).
+
+**Check:** `GET /api/instance-config`, or the Instance tab, answers each key with where it lives now: `database`, `file`, `environment` or `default`.
 
 ## Apply a change
 
-Run these in the folder that holds `docker-compose.yml`. What applies a change depends on the file you changed:
+Run these in the folder that holds `docker-compose.yml`. What applies a change depends on what you changed:
 
 | You changed | Run | Why |
 | --- | --- | --- |
+| A setting on the Instance tab | Nothing | The services read it before each use ([Where each setting lives](#where-each-setting-lives)). |
 | `.env` | `docker compose up -d` | It recreates each service whose environment changed. `docker compose restart` keeps the environment the container was created with, so the old value stays. |
 | `mergebrief.config.yaml` | `docker compose restart` and the services that read the block, from the table below | Compose mounts the file, so a restarted process reads it again. A bad value refuses that service's boot. |
 | A repository's `.mergebrief/` files | Nothing | They are read from the default branch per generation, so a change applies from the next generation after it merges ([Configure your repository](../repo-config/README.md)). |
@@ -22,14 +60,8 @@ Run these in the folder that holds `docker-compose.yml`. What applies a change d
 | Block in `mergebrief.config.yaml` | Restart |
 | --- | --- |
 | `generator`'s `baseUrl`, `providerRouting`, `referer`, `title` and `command`, `contextSources`, `trackers[].siblingRepos` | `docker compose restart worker` |
-| Every other `generator` key | Nothing. The first start copied each into the database, and no service reads the line again ([The generator's keys](#the-generators-keys)). |
 | `operators`, `audit`, `updateCheck.url` | `docker compose restart api` |
-| `allowed` | Nothing. `api` copied it into the database on its first start and does not read the block again ([`allowed`](#drafts-spend-operators-allowed)). |
-| `spend.maxGenerationsPerDay`, `drafts.debounceSeconds` | Nothing. The first start copied each into the database, and no service reads the line again ([The daily cap and the draft wait](#the-daily-cap-and-the-draft-wait)). |
-| `triggerConditions` | Nothing. The first start copied the block into the database, and no service reads it again ([`triggerConditions`](#triggerconditions)). |
-| `linkFetch` | Nothing. The first start copied each key into the database, and no service reads the block again ([`linkFetch`](#linkfetch)). |
-| `trackers`, except `siblingRepos` | Nothing. The first start copied each entry into the database, and no service reads the list again ([`contextSources`, `trackers`](#contextsources-trackers)). |
-| `attachments`, `retention`, `updateCheck.enabled` | Nothing. The first start copied each key into the database, and no service reads the line again ([`retention`, `audit`](#retention-audit), [`attachments`](#attachments), [`updateCheck`](#updatecheck)). |
+| Every other key | Nothing. The first start copied it into the database, and no service reads the line again ([Where each setting lives](#where-each-setting-lives)). |
 
 `docker compose restart api worker` is always safe. After changing both files, run `docker compose up -d` first, then the restart the config change needs: `up -d` leaves a service alone when its environment did not change.
 
@@ -86,7 +118,7 @@ Columns: **Read by** names every process that parses the variable, so a bad valu
 | `GITHUB_OAUTH_CLIENT_SECRET` | api, worker | none | yes | The App's OAuth client secret. |
 | `GITHUB_APP_SLUG` | api, worker | unset | no | The App's URL name, the last segment of `https://github.com/apps/<slug>`: lowercase letters, digits and hyphens. Set, Home links a viewer with no reachable installation to the install page; unset, that line carries no link. Empty reads as unset. |
 | `MERGEBRIEF_URL_FALLBACK_TOKEN` | api, worker | unset | no | A GitHub token (fine-grained, Contents and Pull requests read) tried after a reviewer's own token is denied on a pasted pull request. A sign-in token is scoped to the App's installations, so it cannot read a private repository the App is not installed on; a public repository needs no such token. It serves only the GitHub account that owns it ([compose.md](./compose.md#hardening-before-real-exposure)). Read once, by the worker's first start with it set, which seals it as the `github` Connection; after that an Operator replaces it on the Instance tab and the variable is never read again ([Replace the URL fallback token](./secrets.md#replace-the-url-fallback-token)). Empty reads as unset. |
-| `SETTINGS_PASSPHRASE` | api | unset | no | A host passphrase. Set, the Settings page asks an Operator for it before it saves a change that loosens the instance. Today that is adding a person or an account who may sign in, raising the daily cap or setting it `unlimited`, saving or removing the model provider's key, and changing the generator's provider or model; removing a person or an account, or a lower cap, never asks. The value counts exactly as set, inner and outer spaces included. Five wrong tries within 15 minutes lock those saves for 15 minutes, for the whole instance. Generate one with `openssl rand -base64 24` ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)). Empty or only spaces reads as unset. Longer than 256 characters, the API refuses to start. |
+| `SETTINGS_PASSPHRASE` | api | unset | no | A host passphrase. Set, the Settings page asks an Operator for it before it saves a change that loosens the instance; the last column of [Where each setting lives](#where-each-setting-lives) names each one. A save that tightens, such as removing a person or lowering the cap, never asks. The value counts exactly as set, inner and outer spaces included. Five wrong tries within 15 minutes lock those saves for 15 minutes, for the whole instance. Generate one with `openssl rand -base64 24` ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)). Empty or only spaces reads as unset. Longer than 256 characters, the API refuses to start. |
 | `SESSION_KEY_REF` | api | `SESSION_KEY_V1` | no | The NAME of the variable new GitHub tokens are sealed under: an uppercase letter, then uppercase letters, digits or underscores. Anything else refuses boot. Empty takes the default. |
 | `SESSION_KEY_V1` (or the name `SESSION_KEY_REF` gives) | api, worker | none | api: yes | Base64 of exactly 32 bytes (`openssl rand -base64 32`). `api` resolves the variable `SESSION_KEY_REF` names at boot and refuses when it is missing, not base64, or the wrong length. Each stored grant names its own key variable, and both services open it by that name when they need it (the worker for pasted pull requests and the hourly sweep's GitHub revokes), so a rotated-out key stays set until no grant names it ([Tokens at rest](./secrets.md#how-github-tokens-are-stored)). |
 | `SESSION_KEY_V2`, and any later `SESSION_KEY_V<n>` | api, worker | none | api: when `SESSION_KEY_REF` names it | A rotated session key, in the same format as `SESSION_KEY_V1`. Nothing reads it until `SESSION_KEY_REF` names it; from then on new tokens are sealed under it, and it stays set while any stored grant names it. The numbering is a convention, not a rule: any name `SESSION_KEY_REF` accepts works the same way. Rotate under a new name, never by changing a value in place ([Tokens at rest](./secrets.md#how-github-tokens-are-stored)). |
