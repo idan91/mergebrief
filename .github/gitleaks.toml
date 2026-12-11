@@ -32,4 +32,6 @@ regexes = [
   '''^abcdef123456$''',
   # apps/api/test/connections.test.ts: sealed OpenAI key whose last four the read shows
   '''sk-test-0123456789abcdefghijQRST''',
+  # apps/worker/test/run-settings-connection.test.ts: JWT-shaped sentinel the output guard must catch
+  '''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiJzZW50aW5lbCJ9\.c2lnbmF0dXJl''',
 ]
