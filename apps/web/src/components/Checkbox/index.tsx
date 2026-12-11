@@ -84,7 +84,11 @@ export function Checkbox({
         ref={setInput}
         type="checkbox"
         data-testid={testId}
-        onChange={(event) => onChange(event.target.checked)}
+        onChange={(event) => {
+          // A click clears the property; one its owner drops must still read mixed.
+          event.target.indeterminate = indeterminate;
+          onChange(event.target.checked);
+        }}
       />
       <span aria-hidden className={styles["box"]} />
       {labelled ? <span className={styles["label"]}>{children}</span> : null}

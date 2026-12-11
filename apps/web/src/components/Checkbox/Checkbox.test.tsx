@@ -72,6 +72,22 @@ describe("Checkbox", () => {
     expect(input.getAttribute("aria-checked")).toBe("mixed");
   });
 
+  it("stays mixed when its owner drops the click", () => {
+    render(
+      <Checkbox indeterminate checked={false} onChange={vi.fn()}>
+        Some
+      </Checkbox>,
+    );
+    const input = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Some",
+    });
+
+    fireEvent.click(input);
+
+    expect(input.checked).toBe(false);
+    expect(input.indeterminate).toBe(true);
+  });
+
   it("disables the underlying control, not just its look", () => {
     render(
       <Checkbox checked={false} disabled onChange={vi.fn()}>
