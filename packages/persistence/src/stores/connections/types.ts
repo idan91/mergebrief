@@ -197,12 +197,12 @@ export interface FallbackTokenDeps {
   readonly keyProvider: KeyProvider;
 }
 
-export interface FallbackTokenRecheckDeps {
+export interface ConnectionRecheckDeps {
   readonly store: Pick<ConnectionStore, "requestRecheck">;
   /** Told of a request that failed; the request or job that asked carries on. */
-  readonly onFailure: (error: unknown) => void;
+  readonly onFailure: (error: unknown, type: ConnectionType) => void;
   readonly now?: () => Date;
 }
 
-/** Asks for the URL fallback token's check again, never throwing and never waited on. */
-export type FallbackTokenRecheck = () => void;
+/** Asks for the type's live Connection's check again, never throwing and never waited on. */
+export type ConnectionRecheck = (type: ConnectionType) => void;

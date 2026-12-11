@@ -33,15 +33,16 @@ import { createGraphileLogFactory, createLogger } from "logging";
 import { stopTracing } from "logging/tracing";
 import {
   closeDb,
+  createConnectionRecheck,
   createConnectionStore,
   createDb,
-  createFallbackTokenRecheck,
   createEnvKeyProvider,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
   createProviderModelStore,
   resolveMigrateCommand,
 } from "persistence";
+import { ConnectionTypes } from "types/connections";
 import type { Mutable, Result } from "types/utils";
 import { loadConfig } from "./config";
 import { createConnectionSource } from "./connections";
@@ -266,6 +267,21 @@ async function main(): Promise<void> {
   const keyProvider = createEnvKeyProvider(env);
   const settingsStore = createInstanceSettingsStore(handle);
   const connectionStore = createConnectionStore(handle);
+  // One re-check, throttled per Connection type, for every read whose
+  // vendor refuses a Connection's secret: GitHub's for the URL fallback
+  // token, Notion's and Jira's for the trackers.
+  const requestConnectionCheck = createConnectionRecheck({
+    store: connectionStore,
+    onFailure: (_error, type) => {
+      const what =
+        type === ConnectionTypes.GITHUB
+          ? "the URL fallback token's check"
+          : "a tracker Connection's check";
+      logger.warn(`asking for ${what} failed; a later job asks again`, {
+        connectionType: type,
+      });
+    },
+  });
   // The URL fallback token's Connection, opened per url-box job for its
   // owner; a job denied while no check has read the owner retries. That job,
   // and one whose read GitHub refuses the token on, asks for its check again.
@@ -276,15 +292,7 @@ async function main(): Promise<void> {
       store: connectionStore,
       keyProvider,
       log: logger,
-      requestCheck: createFallbackTokenRecheck({
-        store: connectionStore,
-        onFailure: () => {
-          logger.warn(
-            "asking for the URL fallback token's check failed; a later job asks again",
-            { connectionType: "github" },
-          );
-        },
-      }),
+      requestCheck: requestConnectionCheck,
     }),
   };
   const settingsReader = createInstanceSettingsReader(settingsStore);
@@ -310,6 +318,7 @@ async function main(): Promise<void> {
     translate: createI18n().t,
     buildContextProviders: createBuiltInContextProviders,
     jiraTransport,
+    requestConnectionCheck,
     siblingRepos: config.value.siblingRepos,
     triggerConditions: createSettingsTriggerConditions(settingsReader, logger),
     log: logger,

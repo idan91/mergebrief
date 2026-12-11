@@ -36,7 +36,12 @@ import {
 } from "types/connections";
 import type { Provider } from "types/generator-config";
 import type { Result } from "types/utils";
-import type { ConnectionBootOptions, ConnectionBootRefusal } from "./types";
+import { UNOPENABLE_ERRORS } from "./consts";
+import {
+  UnopenableReasons,
+  type ConnectionBootOptions,
+  type ConnectionBootRefusal,
+} from "./types";
 
 /** A save that loses to another process's save of the list reads again; three workers booting at once settle in this many. */
 const MARK_ATTEMPTS = 3;
@@ -213,6 +218,11 @@ async function resealUnderCurrentRef(
     options.log.warn(
       "a Connection sealed under an older key ref does not open, so it stays as it is: set the older key again, or save the Connection's secret again",
       { connectionType: row.type, connectionId: row.id },
+    );
+    // Only a live row moves: a retired or pending one keeps its state.
+    await options.connections.markFailing(
+      row.id,
+      UNOPENABLE_ERRORS[UnopenableReasons.SEAL],
     );
   }
   return { ok: true, value: undefined };

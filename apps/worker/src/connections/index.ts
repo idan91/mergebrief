@@ -2,6 +2,8 @@
 // provider's key reaches its adapter and every secret reaches the output
 // secret guard. Only the worker opens a Connection.
 import { openConnectionSecret, type SealedConnection } from "persistence";
+import { ConnectionStates } from "types/connections";
+import { UNOPENABLE_ERRORS } from "./consts";
 import { resolveOpenHost } from "./host";
 import {
   UnopenableReasons,
@@ -34,12 +36,16 @@ export function createConnectionSource(
   // A row that does not open is the same row at every claim: named once.
   const reported = new Set<string>();
 
-  function reportOnce(row: UnopenableConnection): void {
+  async function reportOnce(row: UnopenableConnection): Promise<void> {
     const key = `${row.id}:${row.reason}`;
     if (reported.has(key)) {
       return;
     }
     reported.add(key);
+    // A key in use that cannot be sent is no key in use: the tab says so.
+    if (row.state === ConnectionStates.ACTIVE) {
+      await options.store.markFailing(row.id, UNOPENABLE_ERRORS[row.reason]);
+    }
     options.log.warn(
       "a Connection's secret does not open, so the output secret guard does not scan for it",
       {
@@ -89,7 +95,7 @@ export function createConnectionSource(
           opened.push(outcome);
         } else {
           unopenable.push(outcome);
-          reportOnce(outcome);
+          await reportOnce(outcome);
         }
       }
       return { opened, unopenable };

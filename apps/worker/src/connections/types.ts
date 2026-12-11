@@ -61,6 +61,7 @@ export interface ConnectionBootOptions {
     ConnectionStore,
     | "findFallbackToken"
     | "listSealed"
+    | "markFailing"
     | "requestRecheck"
     | "reseal"
     | "saveFirstActive"

@@ -7,6 +7,7 @@ import {
   resolveTrackerReads,
   type ContextFetch,
   type JiraTransport,
+  type NotionTransport,
   type SharedRootDeps,
   type TrackerCredentials,
   type TrackerRootDeps,
@@ -19,11 +20,14 @@ import {
   type TrackerConfig,
 } from "generators/trackers";
 import type { Logger } from "logging";
+import type { ConnectionRecheck } from "persistence";
+import { ConnectionTypes } from "types/connections";
 import { TicketTrackers } from "types/trackers";
 import { createInstallationIssueApi } from "../../issue-api";
 import type { ParsedGeneratePayload } from "../../payload";
 import { acquireRepoConfig } from "../../repo-config";
 import type { TicketContextInputs, TicketContextLoader } from "../types";
+import { reportJiraRefusals, reportNotionRefusals } from "./tracker-refusals";
 
 interface TransportBinding {
   readonly source: TicketContextInputs["source"];
@@ -33,6 +37,7 @@ interface TransportBinding {
   readonly urlBox: boolean;
   readonly siblingRepos: boolean;
   readonly jira: JiraTransport | undefined;
+  readonly requestCheck: ConnectionRecheck | undefined;
 }
 
 /**
@@ -58,8 +63,11 @@ function bindTrackerTransports(
     };
   }
 
-  const notion = NotionTransports.HTTP.create();
-  const { jira } = binding;
+  const { notion, jira } = watchTrackerRefusals(
+    NotionTransports.HTTP.create(),
+    binding.jira,
+    binding.requestCheck,
+  );
   if (binding.siblingRepos) {
     const github = GitHubTransports.INSTALLATION.create(issues, {
       pullRequestRepo,
@@ -76,6 +84,29 @@ function bindTrackerTransports(
     pullRequestRepo,
   });
   return { github, notion, jira };
+}
+
+/**
+ * The tracker transports a job reads through: with `requestCheck`, a read the
+ * vendor refuses the token for asks for that Connection's check again, so a
+ * token revoked after its check stops reading `active`.
+ */
+function watchTrackerRefusals(
+  notion: NotionTransport,
+  jira: JiraTransport | undefined,
+  requestCheck: ConnectionRecheck | undefined,
+): { notion: NotionTransport; jira: JiraTransport | undefined } {
+  if (requestCheck === undefined) {
+    return { notion, jira };
+  }
+  return {
+    notion: reportNotionRefusals(notion, () =>
+      requestCheck(ConnectionTypes.NOTION),
+    ),
+    jira:
+      jira &&
+      reportJiraRefusals(jira, () => requestCheck(ConnectionTypes.JIRA)),
+  };
 }
 
 /** Why a board is left out of a run's reads; a log names the reason, never the board. */
@@ -159,6 +190,7 @@ export function createTicketContextLoader(
         instanceTrackers,
       ),
       jira: deps.jiraTransport,
+      requestCheck: deps.requestConnectionCheck,
     });
     const usable = dropBoardsWithoutConnection(trackers, root.credentials, log);
     const reads = resolveTrackerReads(usable, {

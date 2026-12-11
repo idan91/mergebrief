@@ -330,9 +330,9 @@ describe("re-sealing at boot", () => {
     );
   });
 
-  it("names a row whose old key is gone by type and id, and leaves it", async () => {
+  it("marks a row whose old key is gone failing, naming it by type and id", async () => {
     await boot();
-    const before = await createConnectionStore(shared.handle).listSealed();
+    const [before] = await createConnectionStore(shared.handle).listSealed();
     const onlyNewKey = { [NEW_KEY_REF]: SETTINGS_KEYS[NEW_KEY_REF] };
 
     const { result, log } = await boot({
@@ -341,13 +341,20 @@ describe("re-sealing at boot", () => {
     });
 
     expect(result.ok).toBe(true);
-    expect(await createConnectionStore(shared.handle).listSealed()).toEqual(
-      before,
-    );
+    const [after] = await createConnectionStore(shared.handle).listSealed();
+    expect(after).toMatchObject({
+      id: before?.id,
+      keyRef: before?.keyRef,
+      sealedSecret: before?.sealedSecret,
+      state: ConnectionStates.FAILING,
+    });
+    const [row] = await listConnections();
+    expect(row?.lastCheckError).toContain("settings key");
+    expect(row?.lastCheckError).not.toContain("SETTINGS_KEY");
     expect(log.readLines()).toContainEqual(
       expect.objectContaining({
         connectionType: ConnectionTypes.ANTHROPIC,
-        connectionId: before[0]?.id,
+        connectionId: before?.id,
       }),
     );
   });

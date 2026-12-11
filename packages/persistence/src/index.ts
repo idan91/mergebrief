@@ -225,10 +225,8 @@ export {
 } from "./stores/connections/types";
 export { openConnectionSecret } from "./stores/connections/seal";
 // The one opener the api may call: it opens only the URL fallback token's row.
-export {
-  createFallbackTokenRecheck,
-  openFallbackTokenFor,
-} from "./stores/connections/fallback-token";
+export { openFallbackTokenFor } from "./stores/connections/fallback-token";
+export { createConnectionRecheck } from "./stores/connections/recheck";
 export {
   formatJiraCredential,
   parseJiraCredential,
@@ -239,6 +237,8 @@ export {
   parseSettingsKeyRef,
 } from "./stores/connections/utils";
 export type {
+  ConnectionRecheck,
+  ConnectionRecheckDeps,
   ConnectionRef,
   ConnectionRemoval,
   ConnectionSealBinding,
@@ -246,8 +246,6 @@ export type {
   ConnectionSummary,
   FallbackTokenDeps,
   FallbackTokenOpening,
-  FallbackTokenRecheck,
-  FallbackTokenRecheckDeps,
   FallbackTokenRow,
   FirstActiveConnectionInput,
   PendingConnectionInput,

@@ -221,6 +221,43 @@ describe("a Connections reading", () => {
     expect(JSON.stringify(lines)).not.toContain("v1.");
   });
 
+  it("marks a key in use saved for another host failing, naming no host", async () => {
+    const live = await seed();
+    const moved: GeneratorConfig = {
+      provider: "anthropic",
+      baseUrl: "https://gateway.internal.example",
+    };
+
+    await openSource(moved).source.read();
+
+    const [row] = await createConnectionStore(shared.handle).list();
+    expect(row?.id).toBe(live.id);
+    expect(row?.state).toBe(ConnectionStates.FAILING);
+    expect(row?.lastCheckError).toContain("another host");
+    expect(row?.lastCheckError).not.toContain("gateway.internal.example");
+    expect(row?.lastCheckError).not.toContain("api.anthropic.com");
+  });
+
+  it("marks a key in use failing when its settings key is gone, naming none", async () => {
+    await seed();
+
+    await openSource(FILE, NO_KEYS).source.read();
+
+    const [row] = await createConnectionStore(shared.handle).list();
+    expect(row?.state).toBe(ConnectionStates.FAILING);
+    expect(row?.lastCheckError).toContain("settings key");
+    expect(row?.lastCheckError).not.toContain(KEY_REF);
+  });
+
+  it("leaves a retired row that does not open as it is", async () => {
+    await seed({ state: ConnectionStates.RETIRED });
+
+    await openSource(FILE, NO_KEYS).source.read();
+
+    const [row] = await createConnectionStore(shared.handle).list();
+    expect(row?.state).toBe(ConnectionStates.RETIRED);
+  });
+
   it("marks a live row failing through the store", async () => {
     const live = await seed();
 
