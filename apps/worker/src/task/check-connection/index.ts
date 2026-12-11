@@ -20,7 +20,6 @@ import { readJiraSite } from "generators/tracker-connections";
 import { isOperatorToken, isTokenRefusal, type GitHubApiError } from "github";
 import type { Task } from "graphile-worker";
 import {
-  openConnectionSecret,
   parseJiraCredential,
   type ConnectionId,
   type ReviewerId,
@@ -35,8 +34,10 @@ import {
   type ProviderConnectionType,
 } from "types/connections";
 import type { Result } from "types/utils";
-import { resolveOpenHost } from "../../connections/host";
+import { UNOPENABLE_ERRORS } from "../../connections/consts";
+import { openSealedRow } from "../../connections/open";
 import { readSecretPart } from "../../connections/secret";
+import type { UnopenableReason } from "../../connections/types";
 import { nameConnection, nameSecret } from "../../run-settings/utils";
 import {
   buildOutputSecrets,
@@ -76,19 +77,39 @@ class ProviderUnreachableError extends Error {
 }
 
 /**
- * The secret, opened under the host in effect now and never the row's own
- * column: a key saved for another host is not sent to this one.
+ * A row this process cannot open is not checked. A saved one is rejected,
+ * as before. A live one is marked failing with the fixed reason a claim
+ * reading gives, which another process that opens it asks to check again:
+ * a process missing the settings key does not hold the row down.
  */
-async function openRow(
+async function refuseUnopened(
   deps: CheckConnectionTaskDeps,
   row: SealedConnection,
-): Promise<string | undefined> {
-  const host = resolveOpenHost(row, deps.fileGenerator);
-  if (host === undefined || row.host !== host) {
-    return undefined;
+  reason: UnopenableReason,
+): Promise<void> {
+  if (row.state === ConnectionStates.PENDING) {
+    const noun = nameSecret(row.type);
+    await rejectRow(
+      deps,
+      row,
+      `${nameConnection(row.type)} does not open on this instance, so its ${noun} was not checked: save the ${noun} again`,
+    );
+    return;
   }
-  const secret = await openConnectionSecret(deps.keyProvider, { ...row, host });
-  return secret.ok ? secret.value : undefined;
+  const marked = await deps.store.markUnopenable(
+    row.id,
+    UNOPENABLE_ERRORS[reason],
+  );
+  deps.log.warn(
+    "a Connection's secret does not open here, so it was not checked",
+    {
+      evt: "connection.check",
+      outcome: "unopened",
+      ...nameRow(row),
+      reason,
+      marked,
+    },
+  );
 }
 
 function describeRejectedState(state: ConnectionState | undefined): string {
@@ -334,16 +355,12 @@ async function checkRow(
   row: SealedConnection,
   job: JobAttempts,
 ): Promise<void> {
-  const secret = await openRow(deps, row);
-  if (secret === undefined) {
-    const noun = nameSecret(row.type);
-    await rejectRow(
-      deps,
-      row,
-      `${nameConnection(row.type)} does not open on this instance, so its ${noun} was not checked: save the ${noun} again`,
-    );
+  const opened = await openSealedRow(row, deps.keyProvider, deps.fileGenerator);
+  if (!opened.ok) {
+    await refuseUnopened(deps, row, opened.error);
     return;
   }
+  const { secret } = opened.value;
   if (isProviderRow(row)) {
     await checkProviderRow(deps, row, secret, job);
     return;

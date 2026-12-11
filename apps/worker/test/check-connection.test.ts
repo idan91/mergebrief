@@ -27,6 +27,8 @@ import {
   type ProviderConnectionType,
 } from "types/connections";
 import { describe, expect, it } from "vitest";
+import { UnopenableReasons } from "../src/connections";
+import { UNOPENABLE_ERRORS } from "../src/connections/consts";
 import { seedInstanceSettings } from "../src/first-boot";
 import { createCheckConnectionTask } from "../src/task/check-connection";
 import { UNREACHABLE_ERROR } from "../src/task/check-connection/consts";
@@ -724,6 +726,23 @@ describe("a saved key that does not open here", () => {
     expect((await findConnection(saved.id)).state).toBe(
       ConnectionStates.REJECTED,
     );
+  });
+
+  it("marks a key in use failing with the settings key's fixed reason", async () => {
+    const live = await seed({ state: ConnectionStates.ACTIVE });
+    const provider = passes();
+    const check = await openCheck(provider, {
+      keyProvider: createEnvKeyProvider({
+        [KEY_REF]: randomBytes(32).toString("base64"),
+      }),
+    });
+
+    await check.run(live.id);
+
+    const row = await findConnection(live.id);
+    expect(provider.requests).toEqual([]);
+    expect(row.state).toBe(ConnectionStates.FAILING);
+    expect(row.lastCheckError).toBe(UNOPENABLE_ERRORS[UnopenableReasons.SEAL]);
   });
 });
 

@@ -360,6 +360,43 @@ describe("re-sealing at boot", () => {
   });
 });
 
+describe("a failing Connection at boot", () => {
+  it("queues no check of a row saved for another host than the file's", async () => {
+    await seedConnection(shared.handle, {
+      type: ConnectionTypes.ANTHROPIC,
+      state: ConnectionStates.FAILING,
+      secret: ENV_KEY,
+      host: "https://gateway.example.test",
+      keyProvider: createEnvKeyProvider(SETTINGS_KEYS),
+      keyRef: KEY_REF,
+      lastCheckError: "the secret was saved for another host",
+    });
+
+    const { result } = await boot({ env: SETTINGS_KEYS });
+
+    expect(result.ok).toBe(true);
+    expect(await readCheckJobs()).toEqual([]);
+  });
+
+  it("queues the check of a row that opens under the host in effect", async () => {
+    const failing = await seedConnection(shared.handle, {
+      type: ConnectionTypes.ANTHROPIC,
+      state: ConnectionStates.FAILING,
+      secret: ENV_KEY,
+      host: "https://api.anthropic.com",
+      keyProvider: createEnvKeyProvider(SETTINGS_KEYS),
+      keyRef: KEY_REF,
+      lastCheckError: "the secret does not open",
+    });
+
+    await boot({ env: SETTINGS_KEYS });
+
+    expect(await readCheckJobs()).toEqual([
+      { payload: { connection_id: failing.id } },
+    ]);
+  });
+});
+
 describe("a provider key variable left in the environment", () => {
   it("is named on the boot that sealed it and on every later boot", async () => {
     const first = await boot();

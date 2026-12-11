@@ -29,6 +29,7 @@ import {
   type InstanceSettingsReading,
 } from "persistence";
 import {
+  ConnectionStates,
   ConnectionTypes,
   ProviderConnectionTypes,
   TrackerConnectionTypes,
@@ -37,6 +38,7 @@ import {
 import type { Provider } from "types/generator-config";
 import type { Result } from "types/utils";
 import { UNOPENABLE_ERRORS } from "./consts";
+import { openSealedRow } from "./open";
 import {
   UnopenableReasons,
   type ConnectionBootOptions,
@@ -220,12 +222,38 @@ async function resealUnderCurrentRef(
       { connectionType: row.type, connectionId: row.id },
     );
     // Only a live row moves: a retired or pending one keeps its state.
-    await options.connections.markFailing(
+    await options.connections.markUnopenable(
       row.id,
       UNOPENABLE_ERRORS[UnopenableReasons.SEAL],
     );
   }
   return { ok: true, value: undefined };
+}
+
+/**
+ * A failing row that opens now asks for its check, so setting back the
+ * settings key a row was sealed under is enough: a passing check puts it
+ * back in use. A row saved for another host does not open and asks
+ * nothing; the store refuses a check too soon after the last or while one
+ * waits.
+ */
+async function requestChecksOfFailingRows(
+  options: ConnectionBootOptions,
+): Promise<void> {
+  const rows = await options.connections.listSealed();
+  for (const row of rows) {
+    if (row.state !== ConnectionStates.FAILING) {
+      continue;
+    }
+    const opened = await openSealedRow(
+      row,
+      options.keyProvider,
+      options.fileGenerator,
+    );
+    if (opened.ok) {
+      await options.connections.requestRecheck(row.type, new Date());
+    }
+  }
 }
 
 /** Records that a type's variable was read. Written after the seal, so a boot that stops between the two reads the variable again and finds the row it sealed. */
@@ -380,6 +408,7 @@ export async function prepareConnections(
     if (!resealed.ok) {
       return resealed;
     }
+    await requestChecksOfFailingRows(options);
   }
 
   for (const envKey of envKeys) {

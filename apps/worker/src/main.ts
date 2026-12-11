@@ -267,16 +267,17 @@ async function main(): Promise<void> {
   const keyProvider = createEnvKeyProvider(env);
   const settingsStore = createInstanceSettingsStore(handle);
   const connectionStore = createConnectionStore(handle);
-  // One re-check, throttled per Connection type, for every read whose
-  // vendor refuses a Connection's secret: GitHub's for the URL fallback
-  // token, Notion's and Jira's for the trackers.
+  // One re-check, throttled per Connection type: for every read whose
+  // vendor refuses a Connection's secret (GitHub's for the URL fallback
+  // token, Notion's and Jira's for the trackers), and for a failing row a
+  // claim reading opens again once its settings key is back.
   const requestConnectionCheck = createConnectionRecheck({
     store: connectionStore,
     onFailure: (_error, type) => {
       const what =
         type === ConnectionTypes.GITHUB
           ? "the URL fallback token's check"
-          : "a tracker Connection's check";
+          : `the ${type} Connection's check`;
       logger.warn(`asking for ${what} failed; a later job asks again`, {
         connectionType: type,
       });
@@ -304,6 +305,7 @@ async function main(): Promise<void> {
       store: connectionStore,
       keyProvider,
       fileGenerator: config.value.generator,
+      requestCheck: requestConnectionCheck,
       log: logger,
     }),
     envSecrets,

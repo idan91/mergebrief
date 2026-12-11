@@ -2,6 +2,7 @@ import type { ContextSourcesConfig, GeneratorConfig } from "generators";
 import type { Logger } from "logging";
 import type {
   ConnectionId,
+  ConnectionRecheck,
   ConnectionStore,
   InstanceSettingsStore,
   KeyProvider,
@@ -49,7 +50,12 @@ export interface ConnectionSource {
 }
 
 export interface ConnectionSourceOptions {
-  readonly store: Pick<ConnectionStore, "listSealed" | "markFailing">;
+  readonly store: Pick<
+    ConnectionStore,
+    "list" | "listSealed" | "markFailing" | "markUnopenable"
+  >;
+  /** Asks for a type's check again; absent means no reading asks. */
+  readonly requestCheck?: ConnectionRecheck;
   readonly keyProvider: KeyProvider;
   /** The config file's generator block, which decides each provider's host. */
   readonly fileGenerator: GeneratorConfig;
@@ -61,7 +67,7 @@ export interface ConnectionBootOptions {
     ConnectionStore,
     | "findFallbackToken"
     | "listSealed"
-    | "markFailing"
+    | "markUnopenable"
     | "requestRecheck"
     | "reseal"
     | "saveFirstActive"

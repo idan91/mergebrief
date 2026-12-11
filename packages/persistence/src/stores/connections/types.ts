@@ -152,6 +152,12 @@ export interface ConnectionStore {
    */
   markFailing(id: ConnectionId, error: string): Promise<boolean>;
   /**
+   * Mark a live row `failing` because this process cannot open its secret,
+   * with a fixed reason. No check ran, so `last_check_at` stays as it was.
+   * False when the row is no longer live.
+   */
+  markUnopenable(id: ConnectionId, error: string): Promise<boolean>;
+  /**
    * Seal again, under the current key ref, every row sealed under another.
    * A row keeps its id. Fails only when the current key does not seal.
    */

@@ -637,6 +637,50 @@ describe("marking a Connection failing", () => {
   });
 });
 
+describe("marking a Connection this process cannot open failing", () => {
+  it("moves a live row to failing and keeps the time of its last check", async () => {
+    const checkedAt = new Date("2026-12-01T00:00:00.000Z");
+    const live = await seed({ lastCheckAt: checkedAt });
+
+    const marked = await createConnectionStore(shared.handle).markUnopenable(
+      live.id,
+      "the secret does not open",
+    );
+
+    expect(marked).toBe(true);
+    const rows = await createConnectionStore(shared.handle).list();
+    expect(rows[0]).toMatchObject({
+      state: ConnectionStates.FAILING,
+      lastCheckError: "the secret does not open",
+      lastCheckAt: checkedAt,
+    });
+  });
+
+  it("leaves a row it never checked with no check time", async () => {
+    const live = await seed();
+
+    await createConnectionStore(shared.handle).markUnopenable(live.id, "x");
+
+    const rows = await createConnectionStore(shared.handle).list();
+    expect(rows[0]?.lastCheckAt).toBeUndefined();
+  });
+
+  it.each([ConnectionStates.PENDING, ConnectionStates.RETIRED])(
+    "leaves a %s row as it is",
+    async (state) => {
+      const row = await seed({ state });
+
+      const marked = await createConnectionStore(shared.handle).markUnopenable(
+        row.id,
+        "x",
+      );
+
+      expect(marked).toBe(false);
+      expect(await listStates()).toEqual([`anthropic:${state}`]);
+    },
+  );
+});
+
 describe("re-sealing under the current key ref", () => {
   const OLD_REF = "SETTINGS_KEY_V1";
   const NEW_REF = "SETTINGS_KEY_V2";

@@ -15,7 +15,7 @@ import type { OutputSecret } from "../generate/logic/output-secret";
 export interface CheckConnectionTaskDeps {
   readonly store: Pick<
     ConnectionStore,
-    "findSealed" | "activate" | "reject" | "list"
+    "findSealed" | "activate" | "reject" | "list" | "markUnopenable"
   >;
   /** Where a list the provider answered is stored for the api to read. */
   readonly models: Pick<ProviderModelStore, "replace">;

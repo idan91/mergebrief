@@ -498,6 +498,22 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
       );
     },
 
+    async markUnopenable(id, error) {
+      // No check ran, so `last_check_at` stays: a check asked for once the
+      // row opens again is not refused as too soon.
+      const written = await db
+        .update(connection)
+        .set({
+          state: ConnectionStates.FAILING,
+          lastCheckError: capCheckError(error),
+        })
+        .where(
+          and(eq(connection.id, id), inArray(connection.state, LIVE_STATES)),
+        )
+        .returning({ id: connection.id });
+      return written.length > 0;
+    },
+
     activate(id, ownerId) {
       return db.transaction(async (tx) => {
         const row = await lockRow(tx, id);
