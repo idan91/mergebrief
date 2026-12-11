@@ -25,7 +25,7 @@ export interface TrackerRowProps {
   children?: ReactNode;
 }
 
-/** One stored tracker, on a line under its service's row: what it reads, then Edit and Remove. Every line is one height. */
+/** One stored tracker, on a line under its service's row: what it reads, then Edit and Remove. A line grows when its text wraps. */
 export function TrackerRow({
   view,
   editing,
@@ -48,17 +48,11 @@ export function TrackerRow({
       <div className={styles["row"]}>
         <p className={styles["text"]}>
           <span className={styles["caption"]}>{view.caption}</span>
-          <span
-            className={styles["value"]}
-            data-type={valueType}
-            title={view.value}
-          >
+          <span className={styles["value"]} data-type={valueType}>
             {view.value}
           </span>
           {view.note === undefined ? undefined : (
-            <span className={styles["note"]} title={view.note}>
-              {view.note}
-            </span>
+            <span className={styles["note"]}>{view.note}</span>
           )}
         </p>
         <div className={styles["actions"]}>

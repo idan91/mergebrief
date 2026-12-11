@@ -14,7 +14,7 @@ export interface ConnectionRowProps {
   children?: ReactNode;
 }
 
-/** One Connection: its mark, name and aside on the first line, what it holds on the second, its badge, and its action. Every row is one height. */
+/** One Connection: its mark, name and aside on the first line, what it holds on the second, its badge, and its action. A row grows when its text wraps. */
 export function ConnectionRow({ view, action, children }: ConnectionRowProps) {
   const detailTone = view.refused ? "refused" : undefined;
   const actions = action === undefined ? "none" : undefined;
@@ -30,11 +30,7 @@ export function ConnectionRow({ view, action, children }: ConnectionRowProps) {
               <span className={styles["aside"]}>{view.aside}</span>
             )}
           </p>
-          <p
-            className={styles["detail"]}
-            data-tone={detailTone}
-            title={view.detail}
-          >
+          <p className={styles["detail"]} data-tone={detailTone}>
             {view.hostVariable === undefined ? (
               view.detail
             ) : (
