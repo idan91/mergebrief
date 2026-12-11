@@ -17,6 +17,7 @@ import { InstancePanel } from "..";
 
 const MINUTE_MS = 60_000;
 const OPERATOR_ID = "4012345";
+export const CONFIG_PATH = "/api/instance-config";
 export const DAILY_CAP_PATH = "/api/instance-settings/daily-cap";
 export const DRAFT_WAIT_PATH = "/api/instance-settings/draft-debounce";
 export const CONNECTIONS_PATH = "/api/instance-settings/connections";
@@ -561,7 +562,7 @@ function route(
   request: SentRequest,
 ): Response | Promise<Response> {
   const saving = request.method === "PUT";
-  if (request.path === "/api/instance-config") {
+  if (request.path === CONFIG_PATH) {
     return readConfig(server);
   }
   if (request.path === "/api/auth/session") {

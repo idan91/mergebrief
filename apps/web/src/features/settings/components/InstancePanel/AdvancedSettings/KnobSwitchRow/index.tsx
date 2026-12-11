@@ -36,6 +36,7 @@ export function KnobSwitchRow({
   const label = t(spec.labelKey);
   const describedBy =
     row.problem === undefined ? hintId : `${hintId} ${problemId}`;
+  const onDismiss = row.dismissable ? row.dismiss : undefined;
 
   function change(checked: boolean): void {
     if (!busy) {
@@ -64,6 +65,7 @@ export function KnobSwitchRow({
             sending={false}
             stale={row.stale}
             onCancel={row.cancel}
+            onDismiss={onDismiss}
             onKeep={row.keepTheirs}
             onReview={row.reviewOwn}
           />

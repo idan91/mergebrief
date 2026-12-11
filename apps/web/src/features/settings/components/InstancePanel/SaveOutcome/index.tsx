@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import type { ListNotice } from "../allowed-lists/types";
 import { SaveActions } from "../SaveActions";
 import { StaleNotice } from "../StaleNotice";
@@ -28,6 +29,8 @@ export interface SaveOutcomeProps {
   problemId?: string | undefined;
   saveRef: Ref<HTMLButtonElement>;
   onCancel: () => void;
+  /** Present when the line holds nothing the Operator could lose, so a Dismiss clears it. */
+  onDismiss?: (() => void) | undefined;
   onKeep: () => void;
   onReview: () => void;
 }
@@ -45,6 +48,7 @@ export function SaveOutcome({
   problemId,
   saveRef,
   onCancel,
+  onDismiss,
   onKeep,
   onReview,
 }: SaveOutcomeProps) {
@@ -77,6 +81,17 @@ export function SaveOutcome({
         <p className={styles["problem"]} id={problemId} role="alert">
           {t(problem.key, problem.values)}
         </p>
+      )}
+      {problem === undefined || onDismiss === undefined ? undefined : (
+        <Button
+          aria-describedby={problemId}
+          className={styles["dismiss"]}
+          size={ButtonSizes.SM}
+          variant={ButtonVariants.GHOST}
+          onClick={onDismiss}
+        >
+          {t("instance.valueSave.dismiss")}
+        </Button>
       )}
     </div>
   );

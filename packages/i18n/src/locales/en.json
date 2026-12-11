@@ -1890,8 +1890,11 @@
       },
       "problem": {
         "notOperator": "Only an operator of this instance can change this setting. Nothing was saved.",
-        "unconfirmed": "MergeBrief could not confirm this was saved. Your value is still in the field, so you can save it again."
-      }
+        "unconfirmed": "MergeBrief could not confirm this was saved. Your value is still in the field, so you can save it again.",
+        "unconfirmedReverted": "MergeBrief could not confirm this was saved. The box now shows the value stored, so change it again if that is not what you want.",
+        "unconfirmedUnread": "MergeBrief could not confirm this was saved, and could not read the settings again. Reload the page to see the value stored."
+      },
+      "dismiss": "Dismiss"
     },
     "dailyCap": {
       "hint": "The most runs this instance starts on one UTC day, across every repository.",

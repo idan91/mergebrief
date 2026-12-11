@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
 import {
+  CONFIG_PATH,
   buildKnobPath,
+  countReads,
   listSaves,
   mountInstance,
   refuse,
@@ -27,6 +29,8 @@ const CLI_TIMERS = {
   "inactivity-timeout": null,
   "kill-grace": 5000,
 };
+const UNCONFIRMED_REVERTED =
+  "MergeBrief could not confirm this was saved. The box now shows the value stored, so change it again if that is not what you want.";
 let server: StubSettingsServer;
 
 async function openAdvanced(count: number): Promise<HTMLElement> {
@@ -216,7 +220,7 @@ describe("an advanced switch row", () => {
     expect(findSwitch("Brief in parts").indeterminate).toBe(false);
   });
 
-  it("puts the switch back and says why when the save is refused", async () => {
+  it("puts a refused switch back, says why and lets Advanced close", async () => {
     server.knobSave = () => refuse("invalid-request", 400);
     mountInstance(InstanceSectionIds.GENERATION);
     const link = await openAdvanced(4);
@@ -228,6 +232,44 @@ describe("an advanced switch row", () => {
     );
     expect(refusal.getAttribute("role")).toBe("alert");
     expect(findSwitch("Brief in parts").checked).toBe(false);
-    expect(link.getAttribute("aria-disabled")).toBe("true");
+    expect(link.getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("says an unconfirmed switch went back, and lets the Operator dismiss it", async () => {
+    server.knobSave = () => Promise.reject(new TypeError("Failed to fetch"));
+    mountInstance(InstanceSectionIds.GENERATION);
+    const link = await openAdvanced(4);
+    const readsBefore = countReads(server, CONFIG_PATH);
+
+    fireEvent.click(findSwitch("Brief in parts"));
+
+    const line = await screen.findByText(UNCONFIRMED_REVERTED);
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(screen.queryByText(/still in the field/)).toBe(null);
+    expect(countReads(server, CONFIG_PATH)).toBeGreaterThan(readsBefore);
+    expect(findSwitch("Brief in parts").checked).toBe(false);
+    expect(link.getAttribute("aria-disabled")).not.toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    expect(screen.queryByText(UNCONFIRMED_REVERTED)).toBe(null);
+    expect(document.activeElement).toBe(findSwitch("Brief in parts"));
+  });
+
+  it("shows the stored value when an unconfirmed save landed after all", async () => {
+    server.knobSave = (key) => {
+      server.knobs[key] = true;
+      server.revision += 1;
+      return Promise.reject(new TypeError("Failed to fetch"));
+    };
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(4);
+
+    fireEvent.click(findSwitch("Brief in parts"));
+
+    await screen.findByText(UNCONFIRMED_REVERTED);
+    await waitFor(() => {
+      expect(findSwitch("Brief in parts").checked).toBe(true);
+    });
   });
 });

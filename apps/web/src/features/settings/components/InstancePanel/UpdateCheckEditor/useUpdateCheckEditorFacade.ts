@@ -74,10 +74,12 @@ export function useUpdateCheckEditorFacade({
     saved: row.saved,
     sending: row.sending,
     problem: row.problem,
+    dismissable: row.dismissable,
     stale,
     change,
     submit,
     cancel: row.cancel,
+    dismiss: row.dismiss,
     keepTheirs: row.keepTheirs,
     reviewOwn: row.reviewOwn,
   };
