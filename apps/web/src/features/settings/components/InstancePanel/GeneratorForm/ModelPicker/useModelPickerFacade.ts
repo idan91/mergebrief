@@ -114,14 +114,23 @@ export function useModelPickerFacade({
     return page.refreshedAt;
   }
 
+  /** The list's time before the ask: the one read, else read now, so a time the page never saw is not taken for a refresh. */
+  async function readTimeBefore(): Promise<string | null> {
+    if (state.data !== undefined) {
+      return state.data.refreshedAt;
+    }
+    return readTime();
+  }
+
   async function startRefresh(): Promise<void> {
-    const before = state.data?.refreshedAt ?? null;
     // Held from before the ask: a field gone while the ask is out starts no wait.
     const controller = new AbortController();
     waiting.current = controller;
     const { signal } = controller;
     setRefresh({ phase: RefreshPhases.ASKING });
+    let before: string | null;
     try {
+      before = await readTimeBefore();
       await refreshProviderModels(type);
     } catch (error) {
       setRefresh({

@@ -470,6 +470,23 @@ describe("Refresh", () => {
     expect(countModelReads("openai")).toBeGreaterThan(before);
   });
 
+  it("waits for a newer list time when none was read first", async () => {
+    server.modelsFail = true;
+    mountInstance(InstanceSectionIds.GENERATION);
+    await screen.findByText("Type the model's id. OpenAI needs one.");
+    server.modelsFail = false;
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Refresh the OpenAI model list" }),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, FIRST_POLL_MS));
+    });
+
+    expect(screen.queryByText("The model list is refreshed.")).toBe(null);
+    expect(screen.getByText("Asking OpenAI for its models")).toBeTruthy();
+  });
+
   it("starts no wait when the provider changes while the refresh is out", async () => {
     let take: (answer: Response) => void = () => undefined;
     server.modelRefresh = () =>
