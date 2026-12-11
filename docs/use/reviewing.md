@@ -425,7 +425,7 @@ This save never asks for the host passphrase. It needs a recent sign-in, and it 
 
 ### Turn the version check off
 
-Operators turn the hourly check for a newer release off or on on the **Instance** tab, on **Overview**, with the **Version check** box under **Updates**. The box saves when you click it, with no restart and no host passphrase. Off, the instance stops asking and the version notice goes; on again, it asks the next time the version is read. The **Release file address** row under it is read-only: it is set in `mergebrief.config.yaml` ([Turn off or mirror the update check](../self-host/upgrade.md#turn-off-or-mirror-the-update-check)).
+Operators turn the hourly check for a newer release off or on on the **Instance** tab, on **Overview**, with the **Version check** box under **Updates**. The box saves when you click it, with no restart and no host passphrase. Off, the instance stops asking and the version notice goes; on again, it asks the next time the version is read. The **Release file address** row above it is read-only: it is set in `mergebrief.config.yaml` ([Turn off or mirror the update check](../self-host/upgrade.md#turn-off-or-mirror-the-update-check)).
 
 **Check:** the row says **Saved**.
 
@@ -448,7 +448,7 @@ Operators set how long closed pull requests and audit history are kept on the **
 
 On an instance whose host sets a passphrase, a shorter window then asks for it, and every save needs a recent sign-in. Nothing is erased when you save: the next nightly purge erases what falls outside the new window, and it cannot be undone after that.
 
-**Check:** the row says **Saved** and shows the new window. The **Record writes inside the instance** row under it is read-only: it is set in `mergebrief.config.yaml`.
+**Check:** the row says **Saved** and shows the new window. The **Record writes inside the instance** row above the two windows is read-only: it is set in `mergebrief.config.yaml`.
 
 ### Add or remove an account whose installations count
 
