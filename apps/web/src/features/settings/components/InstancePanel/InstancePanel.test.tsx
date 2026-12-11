@@ -213,9 +213,9 @@ describe("InstancePanel", () => {
       .map((tab) => [tab.textContent, tab.getAttribute("aria-selected")]);
     expect(tabs).toEqual([
       ["Overview", "true"],
-      ["Access", "false"],
-      ["Generation", "false"],
       ["Connections", "false"],
+      ["Generation", "false"],
+      ["Access", "false"],
       ["Data", "false"],
     ]);
   });

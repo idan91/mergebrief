@@ -28,26 +28,32 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
     hostKeys: [InstanceConfigKeys.UPDATE_CHECK_URL],
   },
   {
-    id: InstanceSectionIds.ACCESS,
-    labelKey: "instance.sections.access",
+    id: InstanceSectionIds.CONNECTIONS,
+    labelKey: "instance.sections.connections",
     groups: [
       {
-        id: "accounts",
-        headingKey: "instance.key.allowedAccounts",
-        keys: [InstanceConfigKeys.ALLOWED_ACCOUNTS],
-        editor: InstanceEditors.ALLOWED_ACCOUNTS,
+        id: "connections",
+        keys: [InstanceConfigKeys.JIRA_LINK_HOSTS],
+        editor: InstanceEditors.CONNECTIONS,
       },
       {
-        id: "people",
-        headingKey: "instance.key.allowedUsers",
-        keys: [InstanceConfigKeys.ALLOWED_USERS],
-        editor: InstanceEditors.ALLOWED_PEOPLE,
+        id: "trackers",
+        headingKey: "instance.groups.trackers",
+        keys: [InstanceConfigKeys.TRACKERS],
+        editor: InstanceEditors.TRACKERS,
+      },
+      {
+        id: "links",
+        headingKey: "instance.groups.links",
+        keys: [
+          InstanceConfigKeys.LINK_FETCH_MODE,
+          InstanceConfigKeys.LINK_FETCH_HOSTS,
+          InstanceConfigKeys.LINK_FETCH_MAX_CHARS,
+        ],
+        editor: InstanceEditors.LINK_FETCH,
       },
     ],
-    hostKeys: [
-      InstanceConfigKeys.OPERATORS,
-      InstanceConfigKeys.SETTINGS_PASSPHRASE,
-    ],
+    hostKeys: [InstanceConfigKeys.SIBLING_REPOS],
   },
   {
     id: InstanceSectionIds.GENERATION,
@@ -90,32 +96,26 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
     ],
   },
   {
-    id: InstanceSectionIds.CONNECTIONS,
-    labelKey: "instance.sections.connections",
+    id: InstanceSectionIds.ACCESS,
+    labelKey: "instance.sections.access",
     groups: [
       {
-        id: "connections",
-        keys: [InstanceConfigKeys.JIRA_LINK_HOSTS],
-        editor: InstanceEditors.CONNECTIONS,
+        id: "accounts",
+        headingKey: "instance.key.allowedAccounts",
+        keys: [InstanceConfigKeys.ALLOWED_ACCOUNTS],
+        editor: InstanceEditors.ALLOWED_ACCOUNTS,
       },
       {
-        id: "trackers",
-        headingKey: "instance.groups.trackers",
-        keys: [InstanceConfigKeys.TRACKERS],
-        editor: InstanceEditors.TRACKERS,
-      },
-      {
-        id: "links",
-        headingKey: "instance.groups.links",
-        keys: [
-          InstanceConfigKeys.LINK_FETCH_MODE,
-          InstanceConfigKeys.LINK_FETCH_HOSTS,
-          InstanceConfigKeys.LINK_FETCH_MAX_CHARS,
-        ],
-        editor: InstanceEditors.LINK_FETCH,
+        id: "people",
+        headingKey: "instance.key.allowedUsers",
+        keys: [InstanceConfigKeys.ALLOWED_USERS],
+        editor: InstanceEditors.ALLOWED_PEOPLE,
       },
     ],
-    hostKeys: [InstanceConfigKeys.SIBLING_REPOS],
+    hostKeys: [
+      InstanceConfigKeys.OPERATORS,
+      InstanceConfigKeys.SETTINGS_PASSPHRASE,
+    ],
   },
   {
     id: InstanceSectionIds.DATA,
