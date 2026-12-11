@@ -1,3 +1,11 @@
+import { ConnectionStates, type ConnectionState } from "types/connections";
+
+/** The states of the secret in use. */
+export const LIVE_STATES: readonly ConnectionState[] = [
+  ConnectionStates.ACTIVE,
+  ConnectionStates.FAILING,
+];
+
 /** The key ref Connections are sealed under when `SETTINGS_KEY_REF` names no other. */
 export const DEFAULT_SETTINGS_KEY_REF = "SETTINGS_KEY_V1";
 

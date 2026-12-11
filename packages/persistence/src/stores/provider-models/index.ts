@@ -2,13 +2,14 @@
 // provider lists, kept so the api serves an Operator's pick without a key
 // and without a call to the provider.
 import { and, asc, eq, inArray } from "drizzle-orm";
+import { ConnectionStates } from "types/connections";
 import { type AppDatabase, type AppDrizzle, internal } from "../../db/handle";
 import { connection } from "../../schema/connection";
 import { providerModel } from "../../schema/provider-model";
+import { LIVE_STATES } from "../connections/consts";
 import type { ConnectionRef } from "../connections/types";
 import { lockTypeSaves } from "../connections/utils";
 import { traceStore } from "../trace-store";
-import { LANDED_VERDICT_STATES } from "./consts";
 import type {
   ProviderModelListing,
   ProviderModelStore,
@@ -31,22 +32,42 @@ function toStoredModel(row: ModelRow): StoredModel {
   };
 }
 
-/** Whether the checked row is still one its check's verdict moved, read under the type's lock. */
-async function hasLandedVerdict(
+/**
+ * Whether the checked row's verdict lets its list be stored, read under the
+ * type's lock. A live row's own check stores whatever its verdict. A
+ * rejected key's list is stored only while the type holds no live key: the
+ * key in use keeps the list it can call. A `pending` row was never decided,
+ * and a `retired` or deleted one was replaced or removed while its check ran.
+ */
+async function isListStorable(
   tx: AppDrizzle,
   checked: ConnectionRef,
 ): Promise<boolean> {
   const [row] = await tx
+    .select({ state: connection.state })
+    .from(connection)
+    .where(
+      and(eq(connection.id, checked.id), eq(connection.type, checked.type)),
+    );
+  if (row === undefined) {
+    return false;
+  }
+  if (LIVE_STATES.includes(row.state)) {
+    return true;
+  }
+  if (row.state !== ConnectionStates.REJECTED) {
+    return false;
+  }
+  const [live] = await tx
     .select({ id: connection.id })
     .from(connection)
     .where(
       and(
-        eq(connection.id, checked.id),
         eq(connection.type, checked.type),
-        inArray(connection.state, LANDED_VERDICT_STATES),
+        inArray(connection.state, LIVE_STATES),
       ),
     );
-  return row !== undefined;
+  return live === undefined;
 }
 
 export function createProviderModelStore(
@@ -64,7 +85,7 @@ export function createProviderModelStore(
         // a remove that would retire the row waits for this write or has
         // already made the row one whose list is not stored.
         await lockTypeSaves(tx, checked.type);
-        if (!(await hasLandedVerdict(tx, checked))) {
+        if (!(await isListStorable(tx, checked))) {
           return 0;
         }
         await writeProviderList(tx, checked.type, models);

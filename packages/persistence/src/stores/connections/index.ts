@@ -28,6 +28,7 @@ import {
 import { traceStore } from "../trace-store";
 import {
   CONNECTION_CHECK_ERROR_MAX_LENGTH,
+  LIVE_STATES,
   CONNECTION_RECHECK_MIN_INTERVAL_MS,
   MS_PER_SECOND,
 } from "./consts";
@@ -122,12 +123,6 @@ async function deleteUnusedRows(
     .returning({ id: connection.id });
   return deleted.length;
 }
-
-/** The states of the secret in use. */
-const LIVE_STATES: readonly ConnectionState[] = [
-  ConnectionStates.ACTIVE,
-  ConnectionStates.FAILING,
-];
 
 function isLiveRowOfType(type: ConnectionType) {
   return and(eq(connection.type, type), inArray(connection.state, LIVE_STATES));

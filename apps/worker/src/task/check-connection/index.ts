@@ -7,14 +7,12 @@
 // The URL fallback token is proved by GitHub naming its owner, which its
 // pass records as the one account the token serves.
 import {
-  findDefaultModel,
   listProviderModels,
   redactSecrets,
   type ModelListFailure,
   type ProviderModelList,
 } from "generators";
 import {
-  findConnectionType,
   isProviderConnectionType,
   resolveConnectionBaseUrl,
 } from "generators/generator-settings";
@@ -39,17 +37,14 @@ import {
 import type { Result } from "types/utils";
 import { resolveOpenHost } from "../../connections/host";
 import { readSecretPart } from "../../connections/secret";
-import {
-  composeRunValues,
-  nameConnection,
-  nameSecret,
-} from "../../run-settings/utils";
+import { nameConnection, nameSecret } from "../../run-settings/utils";
 import {
   buildOutputSecrets,
   maskSecrets,
 } from "../generate/logic/output-secret";
 import { parseCheckConnectionPayload } from "../payload";
 import { CHECKABLE_STATES, UNREACHABLE_ERROR } from "./consts";
+import { readProviderCheckContext } from "./logic/check-context";
 import { decideCheckOutcome } from "./logic/check-outcome";
 import { buildStoredList } from "./logic/stored-list";
 import { checkJiraAccount, checkNotionToken } from "./logic/tracker-check";
@@ -96,27 +91,6 @@ async function openRow(
   return secret.ok ? secret.value : undefined;
 }
 
-/**
- * The model the key must be able to use: the one the instance generates on,
- * while this row's provider is the one in effect. Another provider's key is
- * proved by its list alone.
- */
-async function readCheckedModel(
-  deps: CheckConnectionTaskDeps,
-  type: ProviderConnectionType,
-): Promise<string | undefined> {
-  const reading = await deps.settings.read();
-  const { values } = composeRunValues(deps.fileGenerator, reading);
-  if (!values.ok) {
-    return undefined;
-  }
-  const { generator } = values.value;
-  if (findConnectionType(generator.provider) !== type) {
-    return undefined;
-  }
-  return generator.model ?? findDefaultModel(type);
-}
-
 function describeRejectedState(state: ConnectionState | undefined): string {
   if (state === ConnectionStates.REJECTED) {
     return "its key is deleted";
@@ -139,6 +113,23 @@ async function rejectRow(
     { evt: "connection.check", outcome: "rejected", ...nameRow(row), state },
   );
   return state !== undefined;
+}
+
+/** A pass an Operator should still act on: the secret works, with a caveat. */
+function warnOnPass(
+  deps: CheckConnectionTaskDeps,
+  row: SealedConnection,
+  outcome: CheckOutcome,
+): void {
+  const isWarned =
+    outcome.kind === CheckOutcomeKinds.PASS && outcome.warning !== undefined;
+  if (isWarned) {
+    deps.log.warn(outcome.warning, {
+      evt: "connection.check",
+      outcome: "passed",
+      ...nameRow(row),
+    });
+  }
 }
 
 /** Answers whether the verdict landed: false when the row was replaced or removed meanwhile. */
@@ -232,16 +223,19 @@ async function checkProviderRow(
   secret: string,
   job: JobAttempts,
 ): Promise<void> {
-  const model = await readCheckedModel(deps, row.type);
-  const listed = await listModels(deps, row, secret, model);
+  const context = await readProviderCheckContext(deps, row);
+  const listed = await listModels(deps, row, secret, context.model);
   if (listed === undefined) {
     await giveUpOrRetry(deps, row, job);
     return;
   }
-  const outcome = decideCheckOutcome(listed, model);
+  const outcome = decideCheckOutcome(listed, context);
   if (outcome.kind === CheckOutcomeKinds.RETRY) {
     await giveUpOrRetry(deps, row, job);
     return;
+  }
+  if (outcome.kind === CheckOutcomeKinds.PASS) {
+    warnOnPass(deps, row, outcome);
   }
   const isLanded =
     outcome.kind === CheckOutcomeKinds.PASS
@@ -252,12 +246,10 @@ async function checkProviderRow(
           maskRefusal(deps, row, secret, outcome.error),
         );
   if (listed.ok && isLanded) {
-    // The list is the provider's whatever the key's verdict on one model: a
-    // list that did not answer stores nothing and the stored rows stay. It
-    // is stored after the verdict, so a write that fails never holds a key
-    // pending: the retry finds the row settled. A check that stood down
-    // stores nothing, and the store stores nothing for a row replaced or
-    // removed between the verdict and the write.
+    // Stored after the verdict, so a write that fails never holds a key
+    // pending: the retry finds the row settled. The store decides by the
+    // verdict, under the type's lock: nothing for a row replaced or removed
+    // meanwhile, nor for a rejected key while another is in use.
     await deps.models.replace(
       row,
       buildStoredList(row.type, listed.value.models),
@@ -301,13 +293,7 @@ async function checkTrackerRow(
     await rejectRow(deps, row, maskRefusal(deps, row, secret, outcome.error));
     return;
   }
-  if (outcome.warning !== undefined) {
-    deps.log.warn(outcome.warning, {
-      evt: "connection.check",
-      outcome: "passed",
-      ...nameRow(row),
-    });
-  }
+  warnOnPass(deps, row, outcome);
   await passRow(deps, row);
 }
 

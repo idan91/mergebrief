@@ -20,6 +20,7 @@ import {
   type ProviderModel,
   type ProviderModelList,
 } from "./types";
+import { isMissingModelList } from "./utils";
 
 const SOURCE_BY_TYPE: Readonly<
   Record<
@@ -77,6 +78,12 @@ const EMPTY_LIST_FAILURE: ModelListFailure = {
     "the provider answered no model list, so the key was not proved: check the provider's base URL",
 };
 
+/** The host serves no model list. Nothing of its answer is kept: a 404 page says nothing about the key. */
+const NO_MODEL_LIST_FAILURE: ModelListFailure = {
+  kind: ModelListFailureKinds.NO_MODEL_LIST,
+  message: "the host answers no model list",
+};
+
 async function findModel(
   source: ModelSource,
   listed: readonly ProviderModel[],
@@ -97,14 +104,22 @@ export async function listProviderModels(
   options: ListProviderModelsOptions,
 ): Promise<Result<ProviderModelList, ModelListFailure>> {
   const source = SOURCE_BY_TYPE[options.type](options);
+  let models: ProviderModel[];
   try {
-    const models = await source.list();
-    if (models.length === 0) {
-      return { ok: false, error: EMPTY_LIST_FAILURE };
+    models = await source.list();
+  } catch (error) {
+    if (isMissingModelList(error)) {
+      return { ok: false, error: NO_MODEL_LIST_FAILURE };
     }
-    if (options.model === undefined) {
-      return { ok: true, value: { models } };
-    }
+    return { ok: false, error: toModelListFailure(source.classify(error)) };
+  }
+  if (models.length === 0) {
+    return { ok: false, error: EMPTY_LIST_FAILURE };
+  }
+  if (options.model === undefined) {
+    return { ok: true, value: { models } };
+  }
+  try {
     const modelFound = await findModel(source, models, options.model);
     return { ok: true, value: { models, modelFound } };
   } catch (error) {
