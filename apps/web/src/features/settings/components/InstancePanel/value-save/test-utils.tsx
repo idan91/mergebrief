@@ -51,6 +51,8 @@ export interface StubSettingsServer {
   /** The Instance config read says the host passphrase is on. */
   passphraseOn: boolean;
   configFails: boolean;
+  /** What a config read waits on before it answers; absent answers at once. */
+  configHold?: Promise<void> | undefined;
   /** Config keys the read lists after its own, such as a credential's variable. */
   extraKeys: object[];
   /** The config file line each key the read lists names as left over, by key. */
@@ -563,7 +565,10 @@ function route(
 ): Response | Promise<Response> {
   const saving = request.method === "PUT";
   if (request.path === CONFIG_PATH) {
-    return readConfig(server);
+    const hold = server.configHold;
+    return hold === undefined
+      ? readConfig(server)
+      : hold.then(() => readConfig(server));
   }
   if (request.path === "/api/auth/session") {
     return readSession();
@@ -672,6 +677,18 @@ export function stubSettingsServer(): StubSettingsServer {
   });
   vi.stubGlobal("fetch", fetchMock);
   return server;
+}
+
+/** Holds every config read until the test lets them answer; returns the release. */
+export function holdConfigReads(server: StubSettingsServer): () => void {
+  let answer: (() => void) | undefined;
+  server.configHold = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  return () => {
+    server.configHold = undefined;
+    answer?.();
+  };
 }
 
 /** The saves sent to `path`, in order. */

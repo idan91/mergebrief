@@ -243,8 +243,16 @@ export function useValueSave<Draft, Value>(
     submit(liveEdit, opener);
   }
 
-  /** Puts `next` in the row and saves it at once: a control that saves on change, or a way back to a value. */
+  /**
+   * Puts `next` in the row and saves it at once: a control that saves on
+   * change, or a way back to a value. While a save or the read after a
+   * refusal is out, the click is dropped: it could not be sent, and the read
+   * would settle over it.
+   */
   function commit(next: Draft, opener: HTMLElement | undefined): void {
+    if (sending || saver.busy) {
+      return;
+    }
     const changed = editDraft(liveEdit, next, read);
     setState(changed);
     if (changed.edit !== undefined) {
