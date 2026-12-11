@@ -129,7 +129,8 @@ export function useTriggerConditionsFacade({
   const faults = findConditionFaults(draft);
   const trial = useTrial({ shown, draft });
   const outcome = state.outcome;
-  useUnsavedComposerText(useId(), dirty);
+  const guardId = useId();
+  useUnsavedComposerText(guardId, dirty);
 
   // The mode switch may only take focus once this render has drawn it.
   useEffect(() => {
@@ -226,6 +227,7 @@ export function useTriggerConditionsFacade({
     const value = writeStoredBlock(sent.draft);
     setState(clearOutcome);
     saver.submit({
+      guardId,
       summary: t("instance.groups.triggers"),
       readBack: buildChangeReadBack(t, base.value, sent.draft),
       effect: SaveEffects.NEITHER,

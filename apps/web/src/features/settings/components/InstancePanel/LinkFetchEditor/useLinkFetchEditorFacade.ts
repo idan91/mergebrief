@@ -108,7 +108,8 @@ export function useLinkFetchEditorFacade({
   const draft = liveEdit?.draft ?? toLinkFetchDraft(read.value);
   const checked = checkLinkFetchDraft(draft);
   const outcome = state.outcome;
-  useUnsavedComposerText(useId(), dirty);
+  const guardId = useId();
+  useUnsavedComposerText(guardId, dirty);
 
   // A control may only take focus once this render has drawn it.
   useEffect(() => {
@@ -260,6 +261,7 @@ export function useLinkFetchEditorFacade({
     const next = checked.value;
     setState(clearOutcome);
     saver.submit({
+      guardId,
       summary: t("instance.linkFetch.summary", {
         from: describeLinkFetch(t, base.value),
         to: describeLinkFetch(t, next),

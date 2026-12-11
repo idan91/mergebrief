@@ -120,8 +120,10 @@ export function isBlankPassphrase(passphrase: string | undefined): boolean {
 export function holdChange<Answer>(
   change: SettingChange<Answer>,
   instanceHasPassphrase: boolean,
+  flowGuardId: string,
 ): HeldChange {
   const loosening = change.effect === SaveEffects.LOOSENING;
+  const { guardId } = change;
   return {
     summary: change.summary,
     readBack: change.readBack,
@@ -129,6 +131,7 @@ export function holdChange<Answer>(
     run: (passphrase) => change.send(passphrase).then(change.onSaved),
     onFailed: change.onFailed,
     opener: change.opener,
+    guardIds: guardId === undefined ? [flowGuardId] : [flowGuardId, guardId],
   };
 }
 

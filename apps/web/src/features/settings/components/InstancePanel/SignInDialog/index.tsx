@@ -31,7 +31,10 @@ export interface SignInDialogProps {
 const SAVE_SIGN_IN_MAX_AGE_MINUTES = SAVE_SIGN_IN_MAX_AGE_MS / MS_PER_MINUTE;
 
 /** The same-tab link leaves this tab on a plain click; a click that opens it elsewhere keeps the page and its guard. */
-function leaveForSignIn(event: MouseEvent<HTMLAnchorElement>): void {
+function leaveForSignIn(
+  event: MouseEvent<HTMLAnchorElement>,
+  guardIds: readonly string[],
+): void {
   const elsewhere =
     event.button !== 0 ||
     event.metaKey ||
@@ -39,7 +42,7 @@ function leaveForSignIn(event: MouseEvent<HTMLAnchorElement>): void {
     event.shiftKey ||
     event.altKey;
   if (!elsewhere) {
-    allowPageLeave();
+    allowPageLeave(guardIds);
   }
 }
 
@@ -144,7 +147,9 @@ function SignInSteps({
             as={ButtonElements.ANCHOR}
             className={styles["action"]}
             href={sameTabHref}
-            onClick={leaveForSignIn}
+            onClick={(event) => {
+              leaveForSignIn(event, flow.change.guardIds);
+            }}
           >
             {t("instance.signIn.sameTab")}
           </Button>

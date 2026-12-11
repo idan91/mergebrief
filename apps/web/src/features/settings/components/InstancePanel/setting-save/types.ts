@@ -40,6 +40,8 @@ export interface SettingChange<Answer> {
   readonly onFailed: (error: unknown) => void;
   /** The control that asked, where focus returns when the dialog closes. */
   readonly opener?: HTMLElement | undefined;
+  /** The leave-warning registration of the field that holds the change, where it has one. */
+  readonly guardId?: string | undefined;
 }
 
 /** A change as the flow holds it, its answer's type folded away. */
@@ -51,6 +53,8 @@ export interface HeldChange {
   readonly run: (passphrase: string | undefined) => Promise<void>;
   readonly onFailed: (error: unknown) => void;
   readonly opener: HTMLElement | undefined;
+  /** The leave-warning registrations holding the change: the flow's own and its field's. A sign-in in this tab lifts only these. */
+  readonly guardIds: readonly string[];
 }
 
 /** Why the dialog is back at its first step with the change still unsaved. */

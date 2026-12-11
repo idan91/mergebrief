@@ -1,12 +1,22 @@
 // @vitest-environment jsdom
 // The daily cap's row through the Instance panel that mounts it: the real
 // save and its dialogs, over a stubbed server.
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
-import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
+import {
+  hasUnsavedComposerText,
+  shouldPromptOnLeave,
+  useUnsavedComposerText,
+} from "@web/hooks/useUnsavedComposerGuard";
 import { InstanceSectionIds } from "../../../types";
 import {
   DAILY_CAP_PATH,
@@ -93,9 +103,50 @@ beforeEach(() => {
   vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
 });
 
-afterEach(() => {
+afterEach(async () => {
   FakeBroadcastChannel.open.clear();
   vi.unstubAllGlobals();
+  // A same-tab click's leave clearance ends with its task.
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+});
+
+/** Saves a typed cap on an old sign-in with the window blocked, and answers the same-tab link. */
+async function findSameTabSignIn(): Promise<HTMLElement> {
+  vi.stubGlobal(
+    "open",
+    vi.fn<typeof window.open>(() => null),
+  );
+  mountInstance(InstanceSectionIds.OVERVIEW, 42);
+  typeCap(await findCapField(), "60");
+  clickSave();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Continue with GitHub" }),
+  );
+  return screen.findByRole("link", { name: "Sign in in this tab" });
+}
+
+describe("the daily cap's same-tab sign-in", () => {
+  it("leaves without a prompt that would repeat the dialog", async () => {
+    const link = await findSameTabSignIn();
+    expect(shouldPromptOnLeave()).toBe(true);
+
+    fireEvent.click(link);
+
+    expect(shouldPromptOnLeave()).toBe(false);
+  });
+
+  it("still asks before leaving with another row's text unsaved", async () => {
+    renderHook(() => {
+      useUnsavedComposerText("other-row", true);
+    });
+    const link = await findSameTabSignIn();
+
+    fireEvent.click(link);
+
+    expect(shouldPromptOnLeave()).toBe(true);
+  });
 });
 
 describe("the daily cap's row", () => {

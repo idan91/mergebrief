@@ -707,8 +707,11 @@ export function countReads(server: StubSettingsServer, path: string): number {
   ).length;
 }
 
-/** Mounts the Instance panel on `section` for an Operator who signed in a minute ago. */
-export function mountInstance(section: InstanceSectionId) {
+/** Mounts the Instance panel on `section` for an Operator who signed in `signedInMinutesAgo` minutes ago, one by default. */
+export function mountInstance(
+  section: InstanceSectionId,
+  signedInMinutesAgo = 1,
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -718,7 +721,9 @@ export function mountInstance(section: InstanceSectionId) {
     login: "op",
     avatarUrl: "https://a/1",
     operator: true,
-    signedInAt: new Date(Date.now() - MINUTE_MS).toISOString(),
+    signedInAt: new Date(
+      Date.now() - signedInMinutesAgo * MINUTE_MS,
+    ).toISOString(),
   };
   queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
 

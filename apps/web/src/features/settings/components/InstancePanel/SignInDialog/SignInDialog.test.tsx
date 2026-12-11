@@ -24,6 +24,7 @@ const CHANGE: HeldChange = {
   run: () => Promise.resolve(),
   onFailed: () => {},
   opener: undefined,
+  guardIds: ["held-change"],
 };
 
 const HELD = {
@@ -65,9 +66,14 @@ function readFieldProblem(): string | null | undefined {
     : document.getElementById(problemId)?.textContent;
 }
 
-afterEach(() => {
+afterEach(async () => {
+  vi.useRealTimers();
   // A page shown again from the back-forward cache asks before leaving again.
   window.dispatchEvent(new Event("pageshow"));
+  // A same-tab click's leave clearance ends with its task.
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 });
 
 describe("SignInDialog", () => {
@@ -189,6 +195,32 @@ describe("SignInDialog", () => {
     fireEvent.click(screen.getByRole("link", { name: "Sign in in this tab" }));
 
     expect(shouldPromptOnLeave()).toBe(false);
+  });
+
+  it("keeps the leave prompt for other unsaved text on the page", () => {
+    renderHook(() => {
+      useUnsavedComposerText("held-change", true);
+      useUnsavedComposerText("other-row", true);
+    });
+    renderDialog({ ...HELD, kind: SaveFlowKinds.BLOCKED });
+
+    fireEvent.click(screen.getByRole("link", { name: "Sign in in this tab" }));
+
+    expect(shouldPromptOnLeave()).toBe(true);
+  });
+
+  it("asks again on the next leave once the click's task is done", () => {
+    vi.useFakeTimers();
+    renderHook(() => {
+      useUnsavedComposerText("held-change", true);
+    });
+    renderDialog({ ...HELD, kind: SaveFlowKinds.BLOCKED });
+
+    fireEvent.click(screen.getByRole("link", { name: "Sign in in this tab" }));
+    expect(shouldPromptOnLeave()).toBe(false);
+    vi.runOnlyPendingTimers();
+
+    expect(shouldPromptOnLeave()).toBe(true);
   });
 
   it("keeps the leave prompt for a same-tab link opened elsewhere", () => {

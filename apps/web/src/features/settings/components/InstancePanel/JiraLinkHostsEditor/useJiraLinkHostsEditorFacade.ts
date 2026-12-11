@@ -98,7 +98,8 @@ export function useJiraLinkHostsEditorFacade({
   const draft = liveEdit?.draft ?? toLinkHostsDraft(read.value);
   const checked = checkLinkHostsDraft(draft);
   const outcome = state.outcome;
-  useUnsavedComposerText(useId(), dirty);
+  const guardId = useId();
+  useUnsavedComposerText(guardId, dirty);
 
   // A control may only take focus once this render has drawn it.
   useEffect(() => {
@@ -228,6 +229,7 @@ export function useJiraLinkHostsEditorFacade({
     const hosts = checked.value;
     setState(clearOutcome);
     saver.submit({
+      guardId,
       summary: t("instance.jiraLinkHosts.summary", {
         from: describeLinkHosts(t, base.value),
         to: describeLinkHosts(t, hosts),

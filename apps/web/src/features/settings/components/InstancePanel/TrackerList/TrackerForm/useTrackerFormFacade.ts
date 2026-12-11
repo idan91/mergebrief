@@ -18,9 +18,11 @@ export interface TrackerFormOptions {
   readonly saved: TrackerForm | undefined;
   /** The kinds another entry already holds once. */
   readonly takenKinds: ReadonlySet<TicketTracker>;
+  /** `guardId` names the form's leave-warning registration, which holds the change. */
   readonly onSave: (
     tracker: TrackerForm,
     opener: HTMLElement | undefined,
+    guardId: string,
   ) => void;
   readonly onClose: () => void;
 }
@@ -64,7 +66,8 @@ export function useTrackerFormFacade({
   const saveRef = useRef<HTMLButtonElement>(null);
   const dirty = isDirtyTrackerDraft(draft, base);
   const checked = checkTrackerDraft(draft);
-  useUnsavedComposerText(useId(), dirty);
+  const guardId = useId();
+  useUnsavedComposerText(guardId, dirty);
 
   useEffect(() => {
     firstFieldRef.current?.focus();
@@ -112,7 +115,7 @@ export function useTrackerFormFacade({
     if (!dirty || !checked.ok) {
       return;
     }
-    onSave(checked.value, saveRef.current ?? undefined);
+    onSave(checked.value, saveRef.current ?? undefined, guardId);
   }
 
   function cancel(): void {

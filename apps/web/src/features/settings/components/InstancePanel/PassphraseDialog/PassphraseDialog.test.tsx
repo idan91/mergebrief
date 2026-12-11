@@ -16,6 +16,7 @@ const CHANGE: HeldChange = {
   run: () => Promise.resolve(),
   onFailed: () => {},
   opener: undefined,
+  guardIds: ["flow"],
 };
 
 const ASKED: PassphraseFlow = {

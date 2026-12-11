@@ -36,6 +36,7 @@ const CHANGE: HeldChange = {
   run: () => Promise.resolve(),
   onFailed: () => {},
   opener: undefined,
+  guardIds: ["flow"],
 };
 const OPERATOR = { id: "4012345", signedInAtMs: NOW - 40 * MINUTE_MS };
 
@@ -175,12 +176,28 @@ describe("the save flow's steps", () => {
         onFailed: () => {},
       },
       true,
+      "flow",
     );
 
     await held.run(undefined);
 
     expect(held.summary).toBe("Remove cara");
     expect(saved).toEqual(["9"]);
+  });
+
+  it("names the flow's leave guard and its field's as the change's", () => {
+    const change = {
+      summary: "Daily cap",
+      effect: SaveEffects.NEITHER,
+      send: () => Promise.resolve("9"),
+      onSaved: () => {},
+      onFailed: () => {},
+    };
+
+    expect(
+      holdChange({ ...change, guardId: "row" }, false, "flow").guardIds,
+    ).toEqual(["flow", "row"]);
+    expect(holdChange(change, false, "flow").guardIds).toEqual(["flow"]);
   });
 
   it("holds a change's read-back lines for the dialog", () => {
@@ -198,6 +215,7 @@ describe("the save flow's steps", () => {
         onFailed: () => {},
       },
       true,
+      "flow",
     );
 
     expect(held.readBack).toEqual(readBack);
@@ -217,11 +235,11 @@ describe("the save flow's steps", () => {
       onFailed: () => {},
     };
 
-    const held = holdChange(change, true);
+    const held = holdChange(change, true, "flow");
     await held.run("correct horse");
 
     expect(held.needsPassphrase).toBe(true);
-    expect(holdChange(change, false).needsPassphrase).toBe(false);
+    expect(holdChange(change, false, "flow").needsPassphrase).toBe(false);
     expect(sent).toEqual(["correct horse"]);
   });
 

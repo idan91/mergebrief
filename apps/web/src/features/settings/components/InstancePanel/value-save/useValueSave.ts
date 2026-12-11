@@ -96,7 +96,8 @@ export function useValueSave<Draft, Value>(
   const draft = liveEdit?.draft ?? codec.toDraft(read.value);
   const parsed = codec.parseDraft(draft);
   const outcome = state.outcome;
-  useUnsavedComposerText(useId(), dirty);
+  const guardId = useId();
+  useUnsavedComposerText(guardId, dirty);
 
   // The control may only take focus once this render has drawn it enabled.
   useEffect(() => {
@@ -213,6 +214,7 @@ export function useValueSave<Draft, Value>(
     const { base } = sent;
     setState(clearOutcome);
     saver.submit({
+      guardId,
       summary: options.summarise(base.value, next.value),
       readBack: options.readBack?.(base.value, next.value),
       effect: options.decideEffect(base.value, next.value),
