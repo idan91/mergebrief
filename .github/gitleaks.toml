@@ -30,4 +30,6 @@ regexes = [
   '''ATATT3xFfGF0abcDEF123_ghiJKL456=9A8B7C6D''',
   # packages/brief-core/test/generation/redaction.test.ts: a pair redaction leaves alone
   '''^abcdef123456$''',
+  # apps/api/test/connections.test.ts: sealed OpenAI key whose last four the read shows
+  '''sk-test-0123456789abcdefghijQRST''',
 ]
