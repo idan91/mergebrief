@@ -44,4 +44,6 @@ regexes = [
   '''ntn_saved_0123456789abcdefNOTN''',
   # apps/api/test/connection-writes.test.ts: Jira token saved as a Connection
   '''ATATT3x-saved-0123456789abcdefJIRA''',
+  # apps/web ConnectionForm/utils.test.ts and ConnectionList.test.tsx: Notion token typed into the form
+  '''ntn_0123456789abcdefghij''',
 ]
