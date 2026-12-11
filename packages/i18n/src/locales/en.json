@@ -2144,6 +2144,9 @@
         "high": "High"
       },
       "summary": "Generator from {{from}} to {{to}}",
+      "summaryOverUnreadable": "Generator set to {{to}}, over a saved setting that could not be read",
+      "unreadable": "The saved generator setting could not be read. Choose the provider and model again, then save.",
+      "unreadableChoice": "a setting that could not be read",
       "problem": {
         "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Changing the provider or model is locked for {{minutes}} minutes. Changing the effort alone still works."
       },

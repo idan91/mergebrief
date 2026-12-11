@@ -507,6 +507,7 @@ export type Catalog = typeof en & {
       refreshWaiting: "Asking {{name}} for its models";
       refreshSlow: "{{name}} has not answered yet. The list updates the next time this page reads it.";
       summary: "Generator from {{from}} to {{to}}";
+      summaryOverUnreadable: "Generator set to {{to}}, over a saved setting that could not be read";
       problem: (typeof en)["instance"]["generator"]["problem"] & {
         passphraseLocked: "Too many wrong passphrases, so nothing was saved. Changing the provider or model is locked for {{minutes}} minutes. Changing the effort alone still works.";
       };

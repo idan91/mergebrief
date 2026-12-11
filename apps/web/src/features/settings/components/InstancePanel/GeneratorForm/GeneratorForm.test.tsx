@@ -279,6 +279,45 @@ describe("the generator form", () => {
   });
 });
 
+const UNREADABLE_LINE =
+  "The saved generator setting could not be read. Choose the provider and model again, then save.";
+
+describe("a stored generator setting that cannot be read", () => {
+  beforeEach(() => {
+    server.generatorUnreadable = true;
+  });
+
+  it("offers the form with nothing chosen and says why", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    const form = await screen.findByRole("form", { name: "Generator" });
+    expect(form.textContent).toContain(UNREADABLE_LINE);
+    expect(await findProviderTrigger("Pick a provider")).toBeTruthy();
+    expect(isSaveOff()).toBe(true);
+  });
+
+  it("saves the choice made over it, then drops the line", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    await chooseProvider("Pick a provider", "OpenAI");
+    expect(isSaveOff()).toBe(true);
+    await chooseModel("Pick a model", "gpt-5-mini");
+
+    fireEvent.click(getSave());
+
+    await screen.findByText("Saved");
+    expect(listSaves(server, GENERATOR_PATH).map((sent) => sent.body)).toEqual([
+      {
+        value: { provider: "openai", model: "gpt-5-mini" },
+        readRevision: "12",
+      },
+    ]);
+    const form = screen.getByRole("form", { name: "Generator" });
+    await waitFor(() => {
+      expect(form.textContent).not.toContain(UNREADABLE_LINE);
+    });
+  });
+});
+
 describe("the host passphrase on a generator save", () => {
   beforeEach(() => {
     server.passphraseOn = true;
