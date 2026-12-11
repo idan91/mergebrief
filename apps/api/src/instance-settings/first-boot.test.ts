@@ -423,7 +423,7 @@ describe("openInstanceSettings, what it logs", () => {
     ]);
   });
 
-  it("warns for a moved line, and for a provider or model that differs", async () => {
+  it("warns for a moved generator line, never for the provider or model", async () => {
     const { logger, lines } = testLogging();
     const file = makeFile({
       operators: [583231n],
@@ -460,9 +460,8 @@ describe("openInstanceSettings, what it logs", () => {
     await openInstanceSettings(harness.handle, otherProvider, later.logger);
 
     const laterWarnings = readMessages(later.lines, "warn");
-    expect(laterWarnings).toHaveLength(4);
-    expect(laterWarnings[2]).toContain("generator.provider names openai");
-    expect(laterWarnings[3]).toContain("generator.model names another model");
+    expect(laterWarnings).toHaveLength(2);
+    expect(laterWarnings.join("\n")).not.toMatch(/generator\.(provider|model)/);
   });
 
   it("names the apiKeyEnv line only once the worker read its type", async () => {

@@ -403,8 +403,10 @@ describe("GET /api/instance-config", () => {
     expect(findKey(view, InstanceConfigKeys.MODEL)).toMatchObject({
       livesIn: KeyLocations.DATABASE,
       value: { scalar: "claude-sonnet-5-5" },
-      leftover: "generator.model",
     });
+    expect(findKey(view, InstanceConfigKeys.MODEL)).not.toHaveProperty(
+      "leftover",
+    );
     expect(findKey(view, InstanceConfigKeys.PROVIDER)).not.toHaveProperty(
       "leftover",
     );
@@ -441,8 +443,10 @@ describe("GET /api/instance-config", () => {
 
     expect(findKey(view, InstanceConfigKeys.PROVIDER)).toMatchObject({
       value: { scalar: "openai" },
-      leftover: "generator.provider",
     });
+    expect(findKey(view, InstanceConfigKeys.PROVIDER)).not.toHaveProperty(
+      "leftover",
+    );
     expect(findKey(view, InstanceConfigKeys.BASE_URL)).toEqual({
       key: InstanceConfigKeys.BASE_URL,
       livesIn: KeyLocations.DEFAULT,

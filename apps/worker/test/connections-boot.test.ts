@@ -518,7 +518,9 @@ describe("a config line that names a Connection's variable", () => {
       .filter((line) => String(line["msg"]).includes("generator.provider"));
     expect(named).toEqual([
       expect.objectContaining({
-        msg: expect.stringContaining("neither are generator.baseUrl"),
+        msg: expect.stringContaining(
+          "so generator.baseUrl is not read while it does",
+        ),
       }),
     ]);
   });

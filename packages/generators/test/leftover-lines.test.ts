@@ -79,7 +79,7 @@ describe("describeOtherGeneratorLines", () => {
     expect(lines).toEqual([]);
   });
 
-  it("names another provider and the file-only lines it stops", () => {
+  it("names another provider, the file-only lines it stops and both ways out", () => {
     const fileKeys = new Set(["generator.provider", "generator.baseUrl"]);
     const file: GeneratorConfig = {
       provider: "openai",
@@ -90,12 +90,11 @@ describe("describeOtherGeneratorLines", () => {
     const lines = describeOtherGeneratorLines(fileKeys, file, STORED_ANTHROPIC);
 
     expect(lines).toEqual([
-      expect.stringContaining("generator.provider names openai"),
+      "generator.provider names openai while Instance settings run anthropic, so generator.baseUrl is not read while it does; set generator.provider and generator.model in mergebrief.config.yaml to the ones Instance settings run, or delete the whole generator block",
     ]);
-    expect(lines[0]).toContain("neither are generator.baseUrl");
   });
 
-  it("names another model without its text", () => {
+  it("names another model without its text, and both ways out", () => {
     const fileKeys = new Set(["generator.model"]);
     const file: GeneratorConfig = {
       provider: "anthropic",
@@ -104,8 +103,26 @@ describe("describeOtherGeneratorLines", () => {
 
     const lines = describeOtherGeneratorLines(fileKeys, file, STORED_ANTHROPIC);
 
-    expect(lines).toEqual([expect.stringContaining("generator.model")]);
-    expect(lines[0]).not.toContain("claude-sonnet-5-5");
+    expect(lines).toEqual([
+      "generator.model names another model than Instance settings run, which decide the model; set generator.model in mergebrief.config.yaml to the one Instance settings run, or delete the whole generator block",
+    ]);
+  });
+
+  it("names a provider and model once each, never asking for a removal", () => {
+    const fileKeys = new Set(["generator.provider", "generator.model"]);
+    const file: GeneratorConfig = { provider: "openai", model: "gpt-5" };
+
+    const lines = describeOtherGeneratorLines(fileKeys, file, STORED_ANTHROPIC);
+
+    expect(lines).toEqual([
+      expect.stringContaining("generator.provider names openai"),
+      expect.stringContaining("generator.model names another model"),
+    ]);
+    for (const line of lines) {
+      expect(line).not.toContain("remove the line");
+      expect(line).not.toContain("no longer read");
+      expect(line).not.toContain("gpt-5");
+    }
   });
 
   it("leaves a provider the file does not set to the zero-config default", () => {

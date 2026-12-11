@@ -87,7 +87,7 @@ export function describeLeftoverLines(
 }
 
 /** Whether the file sets the generator's provider and names another than the stored one. */
-export function isOtherProviderLine(
+function isOtherProviderLine(
   fileKeys: ReadonlySet<string>,
   file: GeneratorConfig,
   stored: StoredGeneratorChoice,
@@ -96,7 +96,7 @@ export function isOtherProviderLine(
 }
 
 /** Whether the file sets the generator's model and names another than the stored one. */
-export function isOtherModelLine(
+function isOtherModelLine(
   fileKeys: ReadonlySet<string>,
   file: GeneratorConfig,
   stored: StoredGeneratorChoice,
@@ -104,10 +104,25 @@ export function isOtherModelLine(
   return fileKeys.has(MODEL_LINE) && file.model !== stored.model;
 }
 
+/** The file-only lines a provider other than the stored one stops, named in the warning. */
+function describeUnreadFileOnlyLines(fileKeys: ReadonlySet<string>): string {
+  const fileOnly = FILE_ONLY_GENERATOR_KEYS.map(
+    (key) => `generator.${key}`,
+  ).filter((path) => fileKeys.has(path));
+  if (fileOnly.length === 0) {
+    return "its provider-only keys are";
+  }
+  return fileOnly.length === 1
+    ? `${fileOnly.join("")} is`
+    : `${fileOnly.join(", ")} are`;
+}
+
 /**
- * The boot warning for a file whose generator names another provider or
- * model than the stored one: once per line, never the model's text. The
- * file-only keys are read only while the file names the stored provider.
+ * The worker's boot warning for a file whose generator names another
+ * provider or model than the stored one: once per line, never the model's
+ * text. Both lines stay read, since the block's schema needs them and the
+ * provider decides whether the file-only keys are read, so the warning never
+ * asks for one line's removal: the block without it refuses every start.
  */
 export function describeOtherGeneratorLines(
   fileKeys: ReadonlySet<string>,
@@ -116,20 +131,14 @@ export function describeOtherGeneratorLines(
 ): string[] {
   const lines: string[] = [];
   if (isOtherProviderLine(fileKeys, file, stored)) {
-    const fileOnly = FILE_ONLY_GENERATOR_KEYS.map(
-      (key) => `generator.${key}`,
-    ).filter((path) => fileKeys.has(path));
-    const unread =
-      fileOnly.length > 0
-        ? `, and neither are ${fileOnly.join(", ")}, which are read only while the file names the provider in effect`
-        : "";
+    const unread = describeUnreadFileOnlyLines(fileKeys);
     lines.push(
-      `${PROVIDER_LINE} names ${file.provider} while Instance settings run ${stored.provider}, so the line is no longer read${unread}; choose the provider in Instance settings and remove the line from mergebrief.config.yaml`,
+      `${PROVIDER_LINE} names ${file.provider} while Instance settings run ${stored.provider}, so ${unread} not read while it does; set ${PROVIDER_LINE} and ${MODEL_LINE} in mergebrief.config.yaml to the ones Instance settings run, or delete the whole generator block`,
     );
   }
   if (isOtherModelLine(fileKeys, file, stored)) {
     lines.push(
-      `${MODEL_LINE} names another model than Instance settings run, so the line is no longer read; choose the model in Instance settings and remove the line from mergebrief.config.yaml`,
+      `${MODEL_LINE} names another model than Instance settings run, which decide the model; set ${MODEL_LINE} in mergebrief.config.yaml to the one Instance settings run, or delete the whole generator block`,
     );
   }
   return lines;
