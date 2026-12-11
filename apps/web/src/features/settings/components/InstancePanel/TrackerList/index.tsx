@@ -1,11 +1,9 @@
 import { useId } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { InstanceConfigKeys } from "types";
 
 import { Button, ButtonSizes } from "@web/components/Button";
 import { Skeleton } from "@web/components/Skeleton";
 import type { InstanceConfigEntry } from "../../../types";
-import { ConfigRow } from "../ConfigRow";
 import type { SettingSaver } from "../setting-save/types";
 import { LOADING_ROWS } from "./consts";
 import { TrackerForm } from "./TrackerForm";
@@ -17,7 +15,7 @@ import styles from "./TrackerList.module.scss";
 export interface TrackerListProps {
   /** The trackers key as the config read holds it, for the file line it left behind. */
   trackers: InstanceConfigEntry | undefined;
-  /** The config file's siblingRepos row, shown read-only under the list. */
+  /** The config file's siblingRepos row, which says whether the file turns it on. */
   siblingRepos: InstanceConfigEntry | undefined;
   /** The panel's one save, which asks for a sign-in or the host passphrase first where a write needs one. */
   saver: SettingSaver;
@@ -29,7 +27,7 @@ export interface TrackerListProps {
  * The boards a brief reads ticket context from, one row each with its
  * provider's mark: Edit opens the tracker's form under its row, Remove
  * takes it out, and Add tracker opens a new one's form under the list. One
- * form is open at a time. siblingRepos stays a config file row under it.
+ * form is open at a time.
  */
 export function TrackerList({
   trackers,
@@ -182,14 +180,6 @@ export function TrackerList({
           />
         ) : undefined}
       </div>
-      {siblingRepos === undefined ? undefined : (
-        <dl className={styles["file"]}>
-          <ConfigRow
-            configKey={InstanceConfigKeys.SIBLING_REPOS}
-            entry={siblingRepos}
-          />
-        </dl>
-      )}
       {list.siblingReposIdle ? (
         <p className={styles["note"]}>{t("instance.trackers.siblingIdle")}</p>
       ) : undefined}

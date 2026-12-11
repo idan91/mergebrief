@@ -7,6 +7,7 @@ import {
   deriveSpendReading,
   indexConfigEntries,
   listLeftovers,
+  listPresentKeys,
   isPassphraseOn,
   resolveCountKey,
 } from "./utils";
@@ -175,6 +176,30 @@ describe("listLeftovers", () => {
     } as const;
 
     expect(listLeftovers(readout)).toEqual([]);
+  });
+});
+
+describe("listPresentKeys", () => {
+  it("lists the keys the read sent, in the order asked", () => {
+    const entries = indexConfigEntries({
+      revision: "7",
+      keys: [
+        { key: "operators", livesIn: "file" },
+        { key: "update-check-url", livesIn: "default" },
+      ],
+      generatorProviders: [],
+    });
+
+    const present = listPresentKeys(
+      ["update-check-url", "settings-passphrase", "operators"],
+      entries,
+    );
+
+    expect(present.map((row) => row.configKey)).toEqual([
+      "update-check-url",
+      "operators",
+    ]);
+    expect(present[1]?.entry.livesIn).toBe("file");
   });
 });
 

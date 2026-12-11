@@ -250,7 +250,7 @@ describe("the accounts whose installations count", () => {
     expect(within(region).getByText("allowed.accounts").tagName).toBe("CODE");
   });
 
-  it("sits between the Operators and the people on Access", async () => {
+  it("leads Access, over the people and the keys set on the host", async () => {
     mountAccess();
     await findAccounts();
 
@@ -258,9 +258,9 @@ describe("the accounts whose installations count", () => {
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent);
     expect(headings).toEqual([
-      "Access",
       "Organizations and accounts",
       "People who may sign in",
+      "Set on the host",
     ]);
   });
 

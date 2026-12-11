@@ -1,0 +1,43 @@
+import { useId } from "react";
+import { Trans, useTranslation } from "react-i18next";
+
+import { CONFIG_FILE } from "@web/utils/instance-config";
+import { ConfigRow } from "../ConfigRow";
+import type { PresentKey } from "../types";
+import styles from "./HostSettings.module.scss";
+
+export interface HostSettingsProps {
+  /** The sub-tab's keys that change only on the host, the ones the server sent. */
+  rows: readonly PresentKey[];
+}
+
+/** The keys a sub-tab shows and never edits, in one list that says where each one is set and how to change it. */
+export function HostSettings({ rows }: HostSettingsProps) {
+  const { t } = useTranslation();
+  const headingId = useId();
+
+  return (
+    <section aria-labelledby={headingId} className={styles["root"]}>
+      <div className={styles["intro"]}>
+        <h2 className={styles["heading"]} id={headingId}>
+          {t("instance.host.heading")}
+        </h2>
+        <p className={styles["note"]}>
+          <Trans
+            components={[
+              <code key="file" className={styles["file"]}>
+                {CONFIG_FILE}
+              </code>,
+            ]}
+            i18nKey="instance.host.note"
+          />
+        </p>
+      </div>
+      <dl className={styles["rows"]}>
+        {rows.map(({ configKey, entry }) => (
+          <ConfigRow key={configKey} configKey={configKey} entry={entry} />
+        ))}
+      </dl>
+    </section>
+  );
+}

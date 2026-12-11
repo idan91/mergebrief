@@ -1,12 +1,10 @@
 import { useCallback, useState } from "react";
-import { Trans } from "react-i18next";
 import {
   InstanceConfigKeys,
   type InstanceConfigKey,
   type Provider,
 } from "types";
 
-import { CONFIG_FILE } from "@web/utils/instance-config";
 import type { UnknownValue } from "@web/utils/open-enum/types";
 import type { InstanceConfigEntry } from "../../../types";
 import { AllowedAccounts } from "../AllowedAccounts";
@@ -19,6 +17,7 @@ import { ConfigSkeleton } from "../ConfigSkeleton";
 import { ConnectionList } from "../ConnectionList";
 import { GeneratorForm } from "../GeneratorForm";
 import { readGeneratorChoice } from "../GeneratorForm/utils";
+import { HostSettings } from "../HostSettings";
 import { JiraLinkHostsEditor } from "../JiraLinkHostsEditor";
 import { readJiraLinkHosts } from "../JiraLinkHostsEditor/utils";
 import { LinkFetchEditor } from "../LinkFetchEditor";
@@ -32,7 +31,7 @@ import {
   type InstanceGroup,
   type InstanceSection,
 } from "../types";
-import { listGroupLeftovers } from "../utils";
+import { listGroupLeftovers, listPresentKeys } from "../utils";
 import styles from "./SectionBody.module.scss";
 
 export interface SectionBodyProps {
@@ -282,7 +281,7 @@ function SectionGroup({
   return rows;
 }
 
-/** One sub-tab's groups, or their shapes, or the failed read's retry; a retry that brings the rows hands focus to them. */
+/** One sub-tab's groups over the keys set on the host, or their shapes, or the failed read's retry; a retry that brings the rows hands focus to them. */
 export function SectionBody({
   section,
   entries,
@@ -319,6 +318,7 @@ export function SectionBody({
   if (entries === undefined || revision === undefined) {
     return <ConfigSkeleton section={section} />;
   }
+  const hostRows = listPresentKeys(section.hostKeys, entries);
 
   return (
     <div ref={bodyRef} className={styles["body"]} tabIndex={-1}>
@@ -334,16 +334,7 @@ export function SectionBody({
           shown={shown}
         />
       ))}
-      <p className={styles["note"]}>
-        <Trans
-          components={[
-            <code key="file" className={styles["file"]}>
-              {CONFIG_FILE}
-            </code>,
-          ]}
-          i18nKey="instance.readOnly"
-        />
-      </p>
+      {hostRows.length > 0 ? <HostSettings rows={hostRows} /> : undefined}
     </div>
   );
 }

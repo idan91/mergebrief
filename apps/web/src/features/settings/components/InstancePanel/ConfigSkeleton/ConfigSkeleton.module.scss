@@ -9,52 +9,67 @@
 
   .group {
     display: grid;
+    gap: var(--space-4);
   }
 
-  // The heading and row boxes track ConfigGroup's and ConfigRow's, so the
-  // rows land where their shapes sat.
+  // The heading, list and row boxes track ConfigGroup's, SettingRow's and
+  // ConfigRow's, so the rows land where their shapes sat.
   .heading {
     display: flex;
     align-items: center;
     block-size: calc(var(--font-size-4) * var(--line-height-compact));
-    margin-block-end: var(--space-2);
+  }
+
+  .list {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+
+    > * + * {
+      border-block-start: 1px solid var(--color-line);
+    }
+
+    &:empty {
+      display: none;
+    }
   }
 
   .row {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr) 6rem;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr) 6rem;
     gap: var(--space-4);
     align-items: center;
     min-block-size: calc(
-      var(--font-size-3) * var(--line-height-body) + 2 * var(--space-3) + 1px
+      var(--font-size-3) * var(--line-height-body) + 2 * var(--space-4)
     );
-    border-block-end: 1px solid var(--color-line);
+    padding-inline: var(--space-5);
 
     @include mixins.for-phone {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-2);
-      padding-block: var(--space-3);
+      padding: var(--space-4);
     }
   }
 
   // An edited key's label and hint beside its field, on SettingRow's grid.
   .edited {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr) 6rem;
-    gap: var(--space-4);
-    align-items: center;
-    padding-block: var(--space-3);
-    border-block-end: 1px solid var(--color-line);
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--space-6);
+    place-items: center end;
+    padding: var(--space-4) var(--space-5);
 
     @include mixins.for-phone {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-3);
+      justify-items: start;
+      padding-inline: var(--space-4);
     }
   }
 
   .text {
     display: grid;
     gap: var(--space-3);
+    justify-self: stretch;
   }
 
   .field {
@@ -63,8 +78,9 @@
     border-radius: var(--radius-md);
   }
 
+  [data-layer="shine"] .list,
   [data-layer="shine"] .row,
   [data-layer="shine"] .edited {
-    border-block-end-color: transparent;
+    border-color: transparent;
   }
 }

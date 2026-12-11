@@ -19,9 +19,11 @@ import {
 import type { RetentionSpec } from "../RetentionEditor/types";
 import { readSavedRetention } from "../RetentionEditor/utils";
 import type { SettingSaver } from "../setting-save/types";
+import { SettingRows } from "../SettingRows";
 import type { InstanceGroup, PresentKey } from "../types";
 import { UpdateCheckEditor } from "../UpdateCheckEditor";
 import { readSavedUpdateCheck } from "../UpdateCheckEditor/utils";
+import { listPresentKeys } from "../utils";
 import styles from "./ConfigGroup.module.scss";
 
 export interface ConfigGroupProps {
@@ -44,16 +46,6 @@ const RETENTION_SPECS: ReadonlyMap<InstanceConfigKey, RetentionSpec> = new Map(
     spec,
   ]),
 );
-
-function listPresentKeys(
-  keys: readonly InstanceConfigKey[],
-  entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>,
-): readonly PresentKey[] {
-  return keys.flatMap((configKey) => {
-    const entry = entries.get(configKey);
-    return entry === undefined ? [] : [{ configKey, entry }];
-  });
-}
 
 export interface ConfigRowsProps {
   rows: readonly PresentKey[];
@@ -153,7 +145,7 @@ function EditedRow({ row, revision, saver, refreshConfig }: EditedRowProps) {
   return <ConfigRows rows={[row]} />;
 }
 
-/** A group's rows: the read-only ones, the ones an Operator edits, and the advanced ones behind a disclosure; only the keys the server sent. */
+/** A group under its heading: its editor, the keys this bundle could not hand to that editor as read-only rows, then one list of the keys an Operator edits with the advanced ones behind a disclosure. Only the keys the server sent. */
 export function ConfigGroup({
   group,
   entries,
@@ -167,11 +159,8 @@ export function ConfigGroup({
   const rows = listPresentKeys(group.keys, entries);
   const edited = listPresentKeys(group.editedKeys ?? [], entries);
   const advanced = listPresentKeys(group.advancedKeys ?? [], entries);
-  const empty =
-    lead === undefined &&
-    rows.length === 0 &&
-    edited.length === 0 &&
-    advanced.length === 0;
+  const settingCount = edited.length + advanced.length;
+  const empty = lead === undefined && rows.length === 0 && settingCount === 0;
 
   if (empty) {
     return null;
@@ -189,22 +178,26 @@ export function ConfigGroup({
       )}
       {lead}
       {rows.length > 0 ? <ConfigRows rows={rows} /> : undefined}
-      {edited.map((row) => (
-        <EditedRow
-          key={row.configKey}
-          refreshConfig={refreshConfig}
-          revision={revision}
-          row={row}
-          saver={saver}
-        />
-      ))}
-      {advanced.length > 0 ? (
-        <AdvancedSettings
-          refreshConfig={refreshConfig}
-          revision={revision}
-          rows={advanced}
-          saver={saver}
-        />
+      {settingCount > 0 ? (
+        <SettingRows>
+          {edited.map((row) => (
+            <EditedRow
+              key={row.configKey}
+              refreshConfig={refreshConfig}
+              revision={revision}
+              row={row}
+              saver={saver}
+            />
+          ))}
+          {advanced.length > 0 ? (
+            <AdvancedSettings
+              refreshConfig={refreshConfig}
+              revision={revision}
+              rows={advanced}
+              saver={saver}
+            />
+          ) : undefined}
+        </SettingRows>
       ) : undefined}
     </section>
   );
