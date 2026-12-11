@@ -272,7 +272,7 @@ A process reads `mergebrief.config.yaml` from its workspace root, or the file `M
 | `triggerConditions` | api and worker, on the first start only | none | Conditions every push must meet before it generates; a repository's own block merges over them per kind. Copied into the database once. |
 | `linkFetch` | api and worker, on the first start only | `mode: public` | Which links in a PR description the worker may fetch. Copied into the database once. |
 | `retention` | api and worker, on the first start only | keep forever | How long the daily sweeps keep audit rows and closed pull requests. Copied into the database once. |
-| `audit` | api; worker validates | `privateWrites: true` | Whether writes that stay inside the instance are recorded. |
+| `audit` | api; worker validates | `privateWrites: true` | Whether writes that stay inside the instance are recorded. Instance settings saves are recorded either way. |
 | `attachments` | api, on its first start only; worker validates | 10 files or 30 MB per 10 minutes, 100 MB of media | What one reviewer may upload, and the largest media file the API streams. `api` copies it into the database once. |
 | `updateCheck` | api, `enabled` on its first start only; worker validates | `enabled: true`, the project's own release file | Whether `api` fetches the release manifest, and from where. `api` copies `enabled` into the database once. |
 | `x-*` | nobody | | Any root key starting with `x-` is ignored. |
@@ -381,7 +381,7 @@ The API saves one entry at a time: `POST /api/instance-settings/trackers`, and `
 | --- | --- | --- |
 | `retention.pullRequestDays` | unset (keep forever) | Days a closed or merged pull request is kept before the worker's daily sweep erases it with its briefs: a whole number of at least 1 ([Retention](./data-and-scaling.md#prune-closed-pull-requests)). |
 | `retention.auditDays` | unset (keep forever) | Days the daily sweep keeps audit rows: a whole number of at least 30. |
-| `audit.privateWrites` | `true` | `false` stops `api` recording writes that stay inside the instance; writes that reach GitHub and every denial are recorded either way. |
+| `audit.privateWrites` | `true` | `false` stops `api` recording writes that stay inside the instance; writes that reach GitHub, every denial and every Instance settings save, refused ones included, are recorded either way. |
 
 Both retention windows are copied into the database on the first start of `api` or `worker`, whichever comes first, as the value in effect at that start: a file with no `retention` block copies keep forever. The file's lines are not read after that, so a change to them changes nothing. An Operator changes either window on the **Data** sub-tab of the Instance tab ([Change how long data is kept](../use/reviewing.md#change-how-long-data-is-kept)); the API takes the same change from a browser session: `PUT /api/instance-settings/pull-request-retention` and `PUT /api/instance-settings/audit-retention` ([API changelog](../api-changelog.md)). A shorter window, or a window where there was none, asks the Operator to type the window back, then for the host passphrase when one is set. The save deletes nothing: the next nightly sweep deletes what falls outside the new window ([Prune closed pull requests](./data-and-scaling.md#prune-closed-pull-requests)).
 

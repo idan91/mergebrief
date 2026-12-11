@@ -58,7 +58,7 @@ Before you write your own query:
 - **A refusal that never resolved a credential is not in this table.** An unknown cookie, a revoked API token or an expired session has no actor to record. Those refusals are `api.access` lines with a 401.
 - **Two rows name a repository rather than a pull request:** `upload-attachment` and `purge-attachments`, the App's only pushes ([attachments.md](./attachments.md)), carry `target_type = repository` and the repository's id.
 
-`audit.privateWrites: false` in `mergebrief.config.yaml` stops `api` recording writes that stay inside the instance; writes that reach GitHub and every denial are recorded either way. Restart `api` after changing it.
+`audit.privateWrites: false` in `mergebrief.config.yaml` stops `api` recording writes that stay inside the instance; writes that reach GitHub, every denial and every Instance settings save, refused ones included, are recorded either way. Restart `api` after changing it.
 
 ### Erase one person's audit rows
 
