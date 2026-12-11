@@ -704,6 +704,35 @@ export type Catalog = typeof en & {
         passphraseLocked: "Too many wrong passphrases, so nothing was saved. Widening link fetching is locked for {{minutes}} minutes. Narrowing it still works.";
       };
     };
+    attachments: (typeof en)["instance"]["attachments"] & {
+      invalid: "Enter a whole number, {{minimum}} or more.";
+      describe: "{{files}} files and {{megabytes}} MB per {{minutes}} minutes, media up to {{media}} MB";
+      summary: "Attachment limits from {{from}} to {{to}}";
+    };
+    retention: (typeof en)["instance"]["retention"] & {
+      pullRequests: (typeof en)["instance"]["retention"]["pullRequests"] & {
+        erases_one: "The next nightly purge erases every pull request closed more than {{count}} day ago, with its briefs.";
+        erases_other: "The next nightly purge erases every pull request closed more than {{count}} days ago, with its briefs.";
+      };
+      audit: (typeof en)["instance"]["retention"]["audit"] & {
+        erases_one: "The next nightly purge erases every audit row older than {{count}} day.";
+        erases_other: "The next nightly purge erases every audit row older than {{count}} days.";
+      };
+      days_one: "{{count}} day";
+      days_other: "{{count}} days";
+      summary: "{{setting}} from {{from}} to {{to}}";
+      confirm: (typeof en)["instance"]["retention"]["confirm"] & {
+        heading: "Shortening to {{window}} erases data for good";
+        prompt: "Type <0>{{phrase}}</0> to confirm";
+        action: "Shorten to {{window}}";
+      };
+      problem: (typeof en)["instance"]["retention"]["problem"] & {
+        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Shortening a window is locked for {{minutes}} minutes. Lengthening it still works.";
+      };
+    };
+    updateCheck: (typeof en)["instance"]["updateCheck"] & {
+      summary: "Version check from {{from}} to {{to}}";
+    };
   };
   spend: (typeof en)["spend"] & {
     startedOfCap_one: "This instance has started <0>{{started}} of its {{count}}</0> run today.";

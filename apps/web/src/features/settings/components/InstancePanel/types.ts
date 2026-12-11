@@ -35,6 +35,8 @@ export interface SpendReading {
 export const InstanceEditors = {
   ALLOWED_ACCOUNTS: "allowed-accounts",
   ALLOWED_PEOPLE: "allowed-people",
+  /** The four attachment limits as one form. */
+  ATTACHMENTS: "attachments",
   CONNECTIONS: "connections",
   /** The provider, model and effort as one form over the group's other rows. */
   GENERATOR: "generator",

@@ -11,6 +11,8 @@ import type { UnknownValue } from "@web/utils/open-enum/types";
 import type { InstanceConfigEntry } from "../../../types";
 import { AllowedAccounts } from "../AllowedAccounts";
 import { AllowedPeople } from "../AllowedPeople";
+import { AttachmentLimitsEditor } from "../AttachmentLimitsEditor";
+import { readAttachmentLimits } from "../AttachmentLimitsEditor/utils";
 import { ConfigFailure } from "../ConfigFailure";
 import { ConfigGroup } from "../ConfigGroup";
 import { ConfigSkeleton } from "../ConfigSkeleton";
@@ -232,6 +234,23 @@ function SectionGroup({
       <LinkFetchEditor
         refreshConfig={refreshConfig}
         saved={{ value: linkFetch.value, revision }}
+        saver={saver}
+      />
+    );
+  }
+  const attachments =
+    group.editor === InstanceEditors.ATTACHMENTS
+      ? readAttachmentLimits([...entries.values()])
+      : undefined;
+  if (attachments !== undefined) {
+    const leftovers = group.keys.flatMap(
+      (key) => entries.get(key)?.leftover ?? [],
+    );
+    return (
+      <AttachmentLimitsEditor
+        leftovers={leftovers}
+        refreshConfig={refreshConfig}
+        saved={{ value: attachments.value, revision }}
         saver={saver}
       />
     );

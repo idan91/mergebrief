@@ -1,0 +1,79 @@
+@use "mixins";
+
+@layer components {
+  // The heading and card match the link fetching form's, so the two forms on
+  // the Instance tab read as one kind.
+  .group {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .heading {
+    margin: 0;
+    color: var(--color-text-1);
+    font-size: var(--font-size-4);
+    font-weight: 600;
+    line-height: var(--line-height-compact);
+  }
+
+  .card {
+    display: grid;
+    gap: var(--space-4);
+    margin-block: var(--space-2) var(--space-3);
+    padding: var(--space-5);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-card);
+
+    @include mixins.for-phone {
+      padding: var(--space-4);
+    }
+  }
+
+  // Two limits to a line, one on a phone.
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-5);
+
+    @include mixins.for-phone {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .field {
+    display: grid;
+    gap: var(--space-2);
+    align-content: start;
+    min-inline-size: 0;
+  }
+
+  .label {
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    line-height: var(--line-height-body);
+  }
+
+  .note,
+  .leftover {
+    margin: 0;
+    max-inline-size: 62ch;
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  .note {
+    color: var(--color-text-2);
+  }
+
+  .leftover {
+    color: var(--color-text-soft);
+    overflow-wrap: break-word;
+  }
+
+  .line {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+  }
+}

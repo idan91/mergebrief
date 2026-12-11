@@ -50,7 +50,7 @@ const CONFIG = {
     },
     {
       key: "update-check",
-      livesIn: "default",
+      livesIn: "database",
       value: { type: "scalar", scalar: true },
     },
     {
@@ -86,7 +86,7 @@ const CONFIG = {
       value: { type: "variable", variable: "ANTHROPIC_API_KEY" },
     },
     { key: "openai-key", livesIn: "file", value: { type: "withheld" } },
-    { key: "audit-retention", livesIn: "default" },
+    { key: "audit-retention", livesIn: "database" },
     {
       key: "trackers",
       livesIn: "file",
@@ -216,9 +216,10 @@ describe("InstancePanel", () => {
     ).toBeTruthy();
     const cap = await screen.findByLabelText<HTMLInputElement>("Daily cap");
     expect(cap.value).toBe("50");
-    const check = await findRow("Version check");
-    expect(check.textContent).toContain("On");
-    expect(check.textContent).toContain("Default");
+    const check = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: "Version check",
+    });
+    expect(check.checked).toBe(true);
   });
 
   it("opens the sub-tab the address names and reports a new choice", async () => {
@@ -337,7 +338,7 @@ describe("InstancePanel", () => {
     answer(() => respond(CONFIG));
     mountPanel({ section: InstanceSectionIds.DATA });
 
-    await findRow("Audit history (days)");
+    await screen.findByText("Audit history");
     const requested = fetchMock.mock.calls.map(([input]) =>
       input instanceof Request ? input.url : input.toString(),
     );
@@ -370,8 +371,9 @@ describe("InstancePanel", () => {
     retry.focus();
     fireEvent.click(retry);
 
-    const row = await findRow("Audit history (days)");
-    expect(row.textContent).toContain("Kept forever");
+    const row = await screen.findByRole("button", {
+      name: "Audit history Keep forever",
+    });
     await waitFor(() => {
       expect(document.activeElement).not.toBe(document.body);
     });
@@ -468,7 +470,7 @@ describe("the failing Connections badge", () => {
     await waitFor(() => {
       expect(countConnectionReads()).toBe(1);
     });
-    await findRow("Version check");
+    await screen.findByRole("checkbox", { name: "Version check" });
     expect(screen.getByRole("tab", { name: "Connections" })).toBeTruthy();
   });
 
@@ -498,7 +500,7 @@ describe("the leftover settings band", () => {
     answer(() => respond(CONFIG_WITHOUT_LEFTOVERS));
     mountPanel({ section: InstanceSectionIds.DATA });
 
-    await findRow("Audit history (days)");
+    await screen.findByText("Audit history");
     expect(
       screen.queryByRole("region", { name: "Leftover settings" }),
     ).toBeNull();

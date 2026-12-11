@@ -166,6 +166,29 @@ export const linkFetchSavedSchema = z
   })
   .readonly();
 
+export const attachmentLimitsSavedSchema = z
+  .object({
+    revision: z.string(),
+    value: z
+      .object({
+        quotaFiles: z.number(),
+        quotaMb: z.number(),
+        quotaWindowMinutes: z.number(),
+        mediaMaxMb: z.number(),
+      })
+      .readonly(),
+  })
+  .readonly();
+
+/** A retention window in days, or `null` for keep forever. */
+export const retentionSavedSchema = z
+  .object({ revision: z.string(), value: z.number().nullable() })
+  .readonly();
+
+export const updateCheckSavedSchema = z
+  .object({ revision: z.string(), value: z.boolean() })
+  .readonly();
+
 export const jiraLinkHostsSavedSchema = z
   .object({ revision: z.string(), hosts: z.array(z.string()).readonly() })
   .readonly();
