@@ -60,7 +60,7 @@ export function ModelPicker({
   const labelId = useId();
   const controlId = useId();
   const noteId = useId();
-  const picker = useModelPickerFacade({ type, name, required, shown });
+  const picker = useModelPickerFacade({ type, name, value, required, shown });
   const label = t("instance.key.model");
   const describedBy = [noteId, problemId].filter(Boolean).join(" ");
   const placeholder = required
@@ -140,7 +140,7 @@ export function ModelPicker({
       <p
         aria-live="polite"
         className={styles["note"]}
-        data-tone={picker.refused ? "problem" : undefined}
+        data-tone={picker.problem ? "problem" : undefined}
         id={noteId}
         role="status"
       >

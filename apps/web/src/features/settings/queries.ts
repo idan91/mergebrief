@@ -313,6 +313,40 @@ export function buildModelListStateQueryOptions(type: ConnectionType) {
   });
 }
 
+function buildModelListedKeyRoot(type: ConnectionType) {
+  return ["instance-settings", "model-listed", type] as const;
+}
+
+/**
+ * Whether `model` is on a provider's stored list. The search answers an
+ * exact id first, so its first page tells. A Refresh that lands invalidates
+ * the provider's root key, so the answer follows the new list.
+ */
+export function buildModelListedQueryOptions(
+  type: ConnectionType,
+  model: string,
+) {
+  return queryOptions({
+    queryKey: [...buildModelListedKeyRoot(type), model],
+    queryFn: async ({ signal }) => {
+      const limit = ProviderModelsBounds.LIMIT_DEFAULT;
+      const page = await listProviderModels(type, {
+        text: model,
+        offset: 0,
+        limit,
+        signal,
+      });
+      return page.items.some((row) => row.id === model);
+    },
+    staleTime: 0,
+  });
+}
+
+/** Every listed answer of one provider, for a Refresh that lands. */
+export function buildModelListedFilter(type: ConnectionType) {
+  return { queryKey: buildModelListedKeyRoot(type) };
+}
+
 function readTrackers(): Promise<TrackersView> {
   return request(
     ProductQueryIds.READ_TRACKERS,

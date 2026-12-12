@@ -7,6 +7,8 @@ import type { ConnectionType } from "types";
 import type { FetchDropdownSearchPage } from "@web/components/Dropdown/types";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import {
+  buildModelListedFilter,
+  buildModelListedQueryOptions,
   buildModelListStateQueryOptions,
   buildModelSearchKey,
   listProviderModels,
@@ -34,6 +36,8 @@ export interface ModelPickerOptions {
   readonly type: ConnectionType;
   /** The provider's brand name. */
   readonly name: string;
+  /** The model the form holds. */
+  readonly value: string;
   /** The provider needs a model; a typed field says so. */
   readonly required: boolean;
   /** The Generation sub-tab is the one shown; the list is read only then. */
@@ -57,6 +61,7 @@ const IDLE: RefreshState = { phase: RefreshPhases.IDLE };
 export function useModelPickerFacade({
   type,
   name,
+  value,
   required,
   shown,
 }: ModelPickerOptions) {
@@ -83,6 +88,16 @@ export function useModelPickerFacade({
   } else if (state.isError) {
     kind = ModelFieldKinds.TYPED;
   }
+  const model = value.trim();
+  const searchable =
+    model !== "" && model.length <= ProviderModelsBounds.TEXT_MAX_LENGTH;
+  const listed = useQuery({
+    ...buildModelListedQueryOptions(type, model),
+    enabled: shown && searchable && kind === ModelFieldKinds.LIST,
+  });
+  // The server refuses a save whose model is off a stored list, so the field
+  // says so before the round trip. No answer yet reads as listed.
+  const unlisted = kind === ModelFieldKinds.LIST && listed.data === false;
   const leads = state.data?.items[0]?.isLead === true;
   const getGroup = leads
     ? (row: ProviderModelEntry): string =>
@@ -157,6 +172,7 @@ export function useModelPickerFacade({
     }
     if (landed) {
       await queryClient.resetQueries({ queryKey: sourceKey });
+      void queryClient.invalidateQueries(buildModelListedFilter(type));
     }
     setRefresh({ phase: landed ? RefreshPhases.LANDED : RefreshPhases.SLOW });
   }
@@ -172,18 +188,22 @@ export function useModelPickerFacade({
     void startRefresh();
   }
 
+  const unlistedNote = t("pulls.briefError.model-not-listed");
+  const saysUnlisted =
+    unlisted &&
+    (refresh.phase === RefreshPhases.IDLE ||
+      refresh.phase === RefreshPhases.LANDED);
+  const restingNote =
+    kind === ModelFieldKinds.TYPED
+      ? describeTypedHint(t, state.data !== undefined, required, name)
+      : describeRefreshedAt(t, state.data?.refreshedAt ?? null, i18n.language);
   const notes: Record<RefreshPhase, string> = {
-    [RefreshPhases.IDLE]:
-      kind === ModelFieldKinds.TYPED
-        ? describeTypedHint(t, state.data !== undefined, required, name)
-        : describeRefreshedAt(
-            t,
-            state.data?.refreshedAt ?? null,
-            i18n.language,
-          ),
+    [RefreshPhases.IDLE]: unlisted ? unlistedNote : restingNote,
     [RefreshPhases.ASKING]: t("instance.generator.refreshWaiting", { name }),
     [RefreshPhases.WAITING]: t("instance.generator.refreshWaiting", { name }),
-    [RefreshPhases.LANDED]: t("instance.generator.refreshLanded"),
+    [RefreshPhases.LANDED]: unlisted
+      ? `${t("instance.generator.refreshLanded")} ${unlistedNote}`
+      : t("instance.generator.refreshLanded"),
     [RefreshPhases.SLOW]: t("instance.generator.refreshSlow", { name }),
     [RefreshPhases.REFUSED]:
       refresh.notice === undefined
@@ -201,7 +221,8 @@ export function useModelPickerFacade({
     noteShown:
       kind !== ModelFieldKinds.LOADING || refresh.phase !== RefreshPhases.IDLE,
     note: notes[refresh.phase],
-    refused: refresh.phase === RefreshPhases.REFUSED,
+    /** The note says something the Operator must act on: a refused Refresh, or a model off the list. */
+    problem: refresh.phase === RefreshPhases.REFUSED || saysUnlisted,
     refreshing: busy,
     requestRefresh,
   };
