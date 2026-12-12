@@ -70,11 +70,9 @@ function isGone(error: unknown): boolean {
  * so it asks for the passphrase where one is set; a removal never does.
  * Each save names the revision the list was read at when it was asked for.
  *
- * Focus: Cancel hands it back to the control that opened the form. A saved
- * change lands on its row's Edit, a new Notion board on Add board, and a
- * removal on the kind's add control, each once that control is on the page.
- * A form whose tracker leaves the list with focus in it hands focus to the
- * notice that says so.
+ * Focus: Cancel hands it back to the form's opener. A saved change lands on
+ * its row's Edit, a new Notion board on Add board, a removal on the kind's
+ * add control, each once on the page; an edited tracker gone, on its notice.
  */
 export function useTrackerEntries({
   siblingRepos,
