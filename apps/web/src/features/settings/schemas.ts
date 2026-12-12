@@ -1,5 +1,10 @@
 import { z } from "zod/v4";
-import { ConfigValueTypes, InstanceConfigKeys, KeyLocations } from "types";
+import {
+  ConfigValueTypes,
+  DailyCaps,
+  InstanceConfigKeys,
+  KeyLocations,
+} from "types";
 
 import { buildOpenEnumSchema } from "@web/utils/open-enum";
 import { UnknownValues } from "@web/utils/open-enum/types";
@@ -60,6 +65,7 @@ const configValueSchema = z.preprocess(
 /** A key, a location or a value type this bundle predates reads `unknown`; none fails the list. */
 export const instanceConfigSchema = z
   .object({
+    revision: z.string(),
     keys: z
       .array(
         z
@@ -122,4 +128,15 @@ export const allowedEntryAddedSchema = z
 
 export const allowedEntryRemovedSchema = z
   .object({ revision: z.string() })
+  .readonly();
+
+export const dailyCapSavedSchema = z
+  .object({
+    revision: z.string(),
+    value: z.union([z.number(), z.literal(DailyCaps.UNLIMITED)]),
+  })
+  .readonly();
+
+export const draftDebounceSavedSchema = z
+  .object({ revision: z.string(), value: z.number().nullable() })
   .readonly();

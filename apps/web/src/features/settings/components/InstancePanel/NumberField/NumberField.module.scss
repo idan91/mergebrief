@@ -1,0 +1,63 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+
+    // The alert stays in the tree while empty, so it takes no gap.
+    > .problem:empty {
+      margin-block-start: calc(-1 * var(--space-2));
+    }
+  }
+
+  .entry {
+    display: flex;
+    gap: var(--space-3);
+    align-items: baseline;
+  }
+
+  .input {
+    flex: none;
+    inline-size: functions.to-rem(128px);
+    block-size: functions.to-rem(38px);
+    padding-inline: var(--space-4);
+    border: 1px solid var(--color-control-edge);
+    border-radius: var(--radius-md);
+    background: var(--color-ground);
+    color: var(--color-text-1);
+    font-size: var(--font-size-2);
+    font-variant-numeric: tabular-nums;
+
+    @include mixins.touch-field-text;
+    @include mixins.focus-visible;
+
+    &[aria-invalid="true"] {
+      border-color: var(--color-negative);
+    }
+
+    &:disabled {
+      @include mixins.dimmed(null);
+    }
+
+    @media (pointer: coarse) {
+      block-size: functions.to-rem(44px);
+    }
+  }
+
+  .unit {
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    white-space: nowrap;
+  }
+
+  .problem {
+    margin: 0;
+    color: var(--color-negative);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+}

@@ -397,7 +397,31 @@ A token acts as you in every organization you reach. Click **Revoke** to stop on
 
 Operators of the instance also see an **Instance** tab. On **Overview**, **Daily runs** shows how many generation runs started today and when the count resets ([Cap daily generation spend](../self-host/spend-cap.md#see-todays-count)).
 
-**Overview**, **Access**, **Generation**, **Connections** and **Data** list every key of the instance config, its value, and whether `mergebrief.config.yaml` sets it or the default applies. A credential shows the name of the environment variable that holds it, never its value. Every key is read-only here except the accounts and the people on **Access**: to change any other key, edit the file on the host and restart the API and the worker. When `mergebrief.config.yaml` still sets a line that moved to the database, a **Leftover settings** band above the sub-tabs counts those lines and **Show them** lists them; remove them from the file before the next minor release, which will not start while they are there. The address names the open sub-tab, so a reload or a shared link opens the same one.
+**Overview**, **Access**, **Generation**, **Connections** and **Data** list every key of the instance config, its value, and whether `mergebrief.config.yaml` sets it or the default applies. A credential shows the name of the environment variable that holds it, never its value. Four settings are changed here: the daily cap on **Overview**, the draft wait on **Generation**, and the accounts and the people on **Access**. Every other key is read-only: to change one, edit the file on the host and restart the API and the worker. When `mergebrief.config.yaml` still sets a line that moved to the database, a **Leftover settings** band above the sub-tabs counts those lines and **Show them** lists them; remove them from the file before the next minor release, which will not start while they are there. The address names the open sub-tab, so a reload or a shared link opens the same one.
+
+### Change the daily cap
+
+Operators change the most runs the instance starts in one UTC day on the **Instance** tab, on **Overview**, in the **Daily cap** row ([Cap daily generation spend](../self-host/spend-cap.md)). A change applies to the next run, with no restart.
+
+1. Type a whole number, 1 or more. To run with no cap, tick **No daily cap** instead.
+2. Click **Save**, or press Enter in the field. **Cancel** puts the saved value back.
+
+**Check:** the row says **Saved**, and **Daily runs** above it counts against the new cap.
+
+Raising the cap or lifting it is a loosening change: on an instance whose host sets a passphrase, the page asks for it, as it does when a person is added, below. Lowering the cap never asks. Every save needs a recent sign-in, as the people's do.
+
+If another Operator saved a different cap while you were typing, nothing is saved. The row shows both values: **Keep** takes the saved one, and **Review my** leaves yours in the field to save again. A value you have not saved stays in the field while you move between sub-tabs, and the browser warns before you leave the page with one.
+
+### Change the draft wait
+
+Operators change how long a draft pull request waits after a push before it is briefed again on the **Instance** tab, on **Generation**, in the **Draft wait** row under **Trigger conditions**. A change applies to the next push, with no restart.
+
+1. Type a number of seconds above 0, such as `90` or `0.5`. Empty the field for no extra wait.
+2. Click **Save**, or press Enter in the field.
+
+**Check:** the row says **Saved**.
+
+This save never asks for the host passphrase. It needs a recent sign-in, and it handles a value another Operator changed the same way the daily cap does.
 
 ### Add or remove an account whose installations count
 

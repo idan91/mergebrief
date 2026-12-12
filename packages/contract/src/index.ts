@@ -109,11 +109,12 @@ export {
   type AllowedListsView,
   type AllowedPersonView,
 } from "./allowed-lists";
-export type {
-  DailyCapSavedResponse,
-  DraftDebounceSavedResponse,
-  SetDailyCapBody,
-  SetDraftDebounceBody,
+export {
+  decideDailyCapEffect,
+  type DailyCapSavedResponse,
+  type DraftDebounceSavedResponse,
+  type SetDailyCapBody,
+  type SetDraftDebounceBody,
 } from "./setting-values";
 export {
   MentionBounds,

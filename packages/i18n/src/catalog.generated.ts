@@ -417,6 +417,24 @@ export type Catalog = typeof en & {
         passphraseLocked: "Too many wrong passphrases, so nothing was saved. Adding is locked for {{minutes}} minutes. Removing still works.";
       };
     };
+    valueSave: (typeof en)["instance"]["valueSave"] & {
+      stale: (typeof en)["instance"]["valueSave"]["stale"] & {
+        copy: "The saved value is now {{theirs}}. The field still holds {{mine}}.";
+        keep: "Keep {{value}}";
+        review: "Review my {{value}}";
+      };
+    };
+    dailyCap: (typeof en)["instance"]["dailyCap"] & {
+      summary: "Daily cap from {{from}} to {{to}}";
+      problem: (typeof en)["instance"]["dailyCap"]["problem"] & {
+        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Raising the cap is locked for {{minutes}} minutes. Lowering it still works.";
+      };
+    };
+    draftWait: (typeof en)["instance"]["draftWait"] & {
+      summary: "Draft wait from {{from}} to {{to}}";
+      seconds_one: "{{count}} second";
+      seconds_other: "{{count}} seconds";
+    };
     people: (typeof en)["instance"]["people"] & {
       entryId: "GitHub user id {{id}}";
       removeSummary: "Remove {{name}} from the people who may sign in";

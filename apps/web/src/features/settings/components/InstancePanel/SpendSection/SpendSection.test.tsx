@@ -139,16 +139,6 @@ describe("SpendSection", () => {
     );
   });
 
-  it("offers the config that changes the cap", async () => {
-    answerSpend({ startedRuns: 37, cap: 50, ...DAY });
-    renderPanel();
-
-    await screen.findByRole("heading", { name: "Change the cap" });
-
-    expect(screen.getByText(/maxGenerationsPerDay: 50/)).toBeTruthy();
-    expect(screen.getByText("mergebrief.config.yaml")).toBeTruthy();
-  });
-
   it("warns that pushes are skipped once the cap is used", async () => {
     answerSpend({ startedRuns: 50, cap: 50, ...DAY });
     renderPanel();
@@ -182,7 +172,7 @@ describe("SpendSection", () => {
     expect(screen.queryByText(/New pushes are skipped/)).toBeNull();
   });
 
-  it("counts an uncapped Instance's runs and offers to add a cap", async () => {
+  it("counts an uncapped Instance's runs and draws no meter", async () => {
     answerSpend({ startedRuns: 1, ...DAY });
     renderPanel();
 
@@ -192,7 +182,6 @@ describe("SpendSection", () => {
       "This instance has started 1 run today and has no daily cap.",
     );
     expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Add a cap" })).toBeTruthy();
   });
 
   it("holds the panel's shape while the read is in flight", () => {

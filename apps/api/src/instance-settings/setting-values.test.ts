@@ -40,6 +40,7 @@ describe("createSettingsSettingValues", () => {
     expect(await source.read()).toEqual({
       dailyCap: DailyCaps.DEFAULT,
       draftDebounceSeconds: null,
+      revision: await store.readRevision(),
     });
   });
 
@@ -57,7 +58,23 @@ describe("createSettingsSettingValues", () => {
     expect(await source.read()).toEqual({
       dailyCap: 12,
       draftDebounceSeconds: 45,
+      revision: await store.readRevision(),
     });
+  });
+
+  it("answers the revision its values were read at", async () => {
+    const store = createInstanceSettingsStore(harness.handle);
+    const source = createSettingsSettingValues(
+      createInstanceSettingsReader(store),
+      testLogging().logger,
+    );
+    const before = await source.read();
+
+    await saveValue(store, InstanceConfigKeys.DAILY_CAP, 12);
+    const after = await source.read();
+
+    expect(after.revision).toBeGreaterThan(before.revision);
+    expect(after.revision).toBe(await store.readRevision());
   });
 
   it("logs an unreadable value's key once per reading, never the value", async () => {

@@ -8,7 +8,7 @@ export interface ConfigSkeletonProps {
   section: InstanceSection;
 }
 
-/** The sub-tab's groups as shapes while the config is read: a heading where the group has one, a row for each key. */
+/** The sub-tab's groups as shapes while the config is read: a heading where the group has one, a row for each key, and a label, a hint and a field for each key an Operator edits. */
 export function ConfigSkeleton({ section }: ConfigSkeletonProps) {
   const { t } = useTranslation();
 
@@ -27,6 +27,15 @@ export function ConfigSkeleton({ section }: ConfigSkeletonProps) {
                 <Skeleton.Rectangle width="60%" />
                 <Skeleton.Rectangle width="50%" />
                 <Skeleton.Rectangle width="70%" />
+              </div>
+            ))}
+            {group.editedKeys?.map((configKey) => (
+              <div key={configKey} className={styles["edited"]}>
+                <div className={styles["text"]}>
+                  <Skeleton.Rectangle width="40%" />
+                  <Skeleton.Rectangle width="90%" />
+                </div>
+                <Skeleton.Rectangle className={styles["field"]} />
               </div>
             ))}
           </div>

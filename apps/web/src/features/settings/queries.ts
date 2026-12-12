@@ -46,7 +46,7 @@ function readInstanceConfig(): Promise<InstanceConfigReadout> {
   );
 }
 
-/** The Instance config changes only with a restart, so it is read when the tab shows and on focus. */
+/** Another Operator can save a setting at any time, so the Instance config is read when the tab shows and on focus. */
 export function buildInstanceConfigQueryOptions() {
   return queryOptions({
     queryKey: ["instance-config"],

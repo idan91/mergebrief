@@ -1,0 +1,89 @@
+@use "mixins";
+
+@layer components {
+  // The columns, padding and line track ConfigRow's, so an edited key sits on
+  // the grid of the read-only rows around it.
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr) 6rem;
+
+    // The second row takes what a tall hint adds, so the save stays under the
+    // control and not under the hint's last line.
+    grid-template-rows: auto 1fr;
+    column-gap: var(--space-4);
+    align-items: baseline;
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--color-line);
+
+    @include mixins.for-phone {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+    }
+  }
+
+  .text {
+    display: grid;
+    grid-row: 1 / span 2;
+    gap: var(--space-1);
+    min-width: 0;
+
+    @include mixins.for-phone {
+      grid-row: auto;
+    }
+  }
+
+  .label {
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    line-height: var(--line-height-body);
+    overflow-wrap: break-word;
+  }
+
+  .hint,
+  .leftover {
+    margin: 0;
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    overflow-wrap: break-word;
+    text-wrap: pretty;
+  }
+
+  .hint {
+    color: var(--color-text-2);
+  }
+
+  .leftover {
+    color: var(--color-text-soft);
+  }
+
+  .line {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+  }
+
+  .control {
+    grid-row: 1;
+    grid-column: 2 / -1;
+    min-width: 0;
+
+    @include mixins.for-phone {
+      grid-row: auto;
+      grid-column: 1;
+      margin-block-start: var(--space-3);
+    }
+  }
+
+  // Under the control, not the label: a save belongs to the field it saves.
+  // The slot carries no gap of its own, since what fills it is often empty.
+  .below {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    align-self: start;
+    min-width: 0;
+
+    @include mixins.for-phone {
+      grid-row: auto;
+      grid-column: 1;
+    }
+  }
+}

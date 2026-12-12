@@ -74,7 +74,7 @@ describe("openInstanceSettings, the first-boot copy", () => {
       },
     });
 
-    expect(await opened.settingValues.read()).toEqual({
+    expect(await opened.settingValues.read()).toMatchObject({
       dailyCap: 40,
       draftDebounceSeconds: 90,
     });

@@ -113,6 +113,7 @@ describe("deriveMeterFillPercent", () => {
 describe("listLeftovers", () => {
   it("lists each config file line still set for a moved key, in key order", () => {
     const readout = {
+      revision: "7",
       keys: [
         { key: "operators", livesIn: "file" },
         {
@@ -137,7 +138,10 @@ describe("listLeftovers", () => {
   });
 
   it("lists nothing when no moved key's line is left", () => {
-    const readout = { keys: [{ key: "operators", livesIn: "file" }] } as const;
+    const readout = {
+      revision: "7",
+      keys: [{ key: "operators", livesIn: "file" }],
+    } as const;
 
     expect(listLeftovers(readout)).toEqual([]);
   });
@@ -147,6 +151,7 @@ describe("isPassphraseOn", () => {
   function readPassphrase(scalar: unknown): InstanceConfigReadout {
     const value = { type: "scalar", scalar };
     return {
+      revision: "7",
       keys: [{ key: "settings-passphrase", livesIn: "environment", value }],
     } as InstanceConfigReadout;
   }
@@ -160,6 +165,7 @@ describe("isPassphraseOn", () => {
 
   it("counts a missing or unreadable key, or no read yet, as off", () => {
     const withheld = {
+      revision: "7",
       keys: [
         {
           key: "settings-passphrase",
@@ -170,7 +176,9 @@ describe("isPassphraseOn", () => {
     } as InstanceConfigReadout;
 
     expect(isPassphraseOn(undefined)).toBe(false);
-    expect(isPassphraseOn(indexConfigEntries({ keys: [] }))).toBe(false);
+    expect(
+      isPassphraseOn(indexConfigEntries({ revision: "7", keys: [] })),
+    ).toBe(false);
     expect(isPassphraseOn(indexConfigEntries(withheld))).toBe(false);
     expect(isPassphraseOn(indexConfigEntries(readPassphrase("on")))).toBe(
       false,

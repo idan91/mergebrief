@@ -11,8 +11,9 @@ import { indexConfigEntries, isPassphraseOn, listLeftovers } from "./utils";
  * until a read answers: a refetch with no data clears the error but keeps
  * `errorUpdatedAt`. An operator-only refusal settles, as the count's does.
  * The panel also holds the one save every editor on it sends through, told
- * by the read whether the host passphrase is on, and the config file lines
- * a moved key left, which its band names.
+ * by the read whether the host passphrase is on, the read's revision that a
+ * single-value save names, and the config file lines a moved key left,
+ * which its band names.
  */
 export function useInstancePanelFacade(active: boolean) {
   const config = useQuery({
@@ -36,8 +37,17 @@ export function useInstancePanelFacade(active: boolean) {
     void config.refetch();
   }
 
+  /** Reads the config again for an editor whose save was refused as stale; false when the read failed. */
+  async function refreshConfig(): Promise<boolean> {
+    const answer = await config.refetch();
+    return answer.isSuccess;
+  }
+
   return {
     entries,
+    /** The Instance settings revision the read is at; absent until it is read. */
+    revision: config.data?.revision,
+    refreshConfig,
     leftovers,
     failed,
     refused,

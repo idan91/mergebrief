@@ -103,7 +103,7 @@ function route(method: string, url: string): Response {
     const keys = server.passphraseOn
       ? [...CONFIG.keys, PASSPHRASE_ON]
       : CONFIG.keys;
-    return Response.json({ keys });
+    return Response.json({ revision: "12", keys });
   }
   if (path === "/api/auth/session") {
     return Response.json({

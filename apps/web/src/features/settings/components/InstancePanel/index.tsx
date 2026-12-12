@@ -13,7 +13,7 @@ import { INSTANCE_SECTIONS } from "./consts";
 import { useInstancePanelFacade } from "./useInstancePanelFacade";
 import styles from "./InstancePanel.module.scss";
 
-/** Every Instance config key on five sub-tabs; the address names the open one. Access lets an Operator change who may sign in, behind the dialogs a save may need first. A band above the sub-tabs names the config file lines no longer read. */
+/** Every Instance config key on five sub-tabs; the address names the open one. An Operator changes the daily cap on Overview, who may sign in on Access and the draft wait on Generation, behind the dialogs a save may need first. A band above the sub-tabs names the config file lines no longer read. */
 export function InstancePanel({
   active,
   section,
@@ -22,6 +22,8 @@ export function InstancePanel({
   const { t } = useTranslation();
   const {
     entries,
+    revision,
+    refreshConfig,
     leftovers,
     failed,
     refused,
@@ -71,7 +73,9 @@ export function InstancePanel({
               <SectionBody
                 entries={entries}
                 failed={failed}
+                refreshConfig={refreshConfig}
                 retrying={retrying}
+                revision={revision}
                 saver={saver}
                 section={entry}
                 shown={active && entry.id === shown}

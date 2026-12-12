@@ -1,0 +1,78 @@
+import { useId, type Ref } from "react";
+import type { ValueOf } from "types";
+
+import styles from "./NumberField.module.scss";
+
+/** The keypad a touch keyboard opens with. */
+export const NumberKeypads = {
+  WHOLE: "numeric",
+  DECIMAL: "decimal",
+} as const;
+export type NumberKeypad = ValueOf<typeof NumberKeypads>;
+
+export interface NumberFieldProps {
+  id: string;
+  ref: Ref<HTMLInputElement>;
+  /** The text as typed; the field never rewrites it. */
+  value: string;
+  /** What the number counts, after the field. */
+  unit: string;
+  keypad: NumberKeypad;
+  /** The id of the hint that says what the number sets. */
+  hintId: string;
+  /** Why the text cannot be saved; read out through the field's alert. */
+  problem: string | undefined;
+  disabled?: boolean;
+  onEdit: (text: string) => void;
+}
+
+/**
+ * A short field for one number, with its unit after it. It is a text field
+ * with a number keypad: a number input reports text it cannot parse as
+ * empty, and an empty field is a value some settings save. The alert under
+ * it stays in the tree while empty, so a problem that arrives is read out,
+ * and the field names its unit, its hint and the problem as its description.
+ */
+export function NumberField({
+  id,
+  ref,
+  value,
+  unit,
+  keypad,
+  hintId,
+  problem,
+  disabled = false,
+  onEdit,
+}: NumberFieldProps) {
+  const unitId = useId();
+  const problemId = useId();
+  const invalid = problem === undefined ? undefined : true;
+
+  return (
+    <div className={styles["field"]}>
+      <div className={styles["entry"]}>
+        <input
+          aria-describedby={`${unitId} ${hintId} ${problemId}`}
+          aria-invalid={invalid}
+          autoComplete="off"
+          className={styles["input"]}
+          disabled={disabled}
+          id={id}
+          inputMode={keypad}
+          ref={ref}
+          type="text"
+          value={value}
+          onChange={(event) => {
+            onEdit(event.target.value);
+          }}
+        />
+        <span className={styles["unit"]} id={unitId}>
+          {unit}
+        </span>
+      </div>
+      <p className={styles["problem"]} id={problemId} role="alert">
+        {problem}
+      </p>
+    </div>
+  );
+}

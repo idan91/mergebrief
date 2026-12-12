@@ -64,7 +64,7 @@ The words MergeBrief uses on screen, in its comments and in these docs. Each ent
 
 **Awaiting trigger.** A pull request from an author who is not trusted. The page and the Entry comment say **Brief available on demand**, and nothing runs until someone with push access starts the first brief from MergeBrief. That click is the trigger approval: from then on every push generates as usual ([github-app.md](./self-host/github-app.md#who-triggers-a-brief)).
 
-**Daily cap.** The most generation runs the instance starts in one UTC day, across every repository: 300 unless the instance config says otherwise ([spend-cap.md](./self-host/spend-cap.md)).
+**Daily cap.** The most generation runs the instance starts in one UTC day, across every repository: 300 until an Operator changes it on the Instance tab of Settings ([spend-cap.md](./self-host/spend-cap.md)).
 
 **Slot.** One generation a worker process runs at a time. The worker has a normal pool of slots and a large pool for pull requests that take several model calls ([generators.md](./self-host/generators.md#worker-slots)).
 

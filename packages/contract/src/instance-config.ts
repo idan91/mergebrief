@@ -45,5 +45,7 @@ export interface InstanceConfigKeyView {
 
 /** What `read-instance-config` answers: every key that applies to this Instance, in no particular order. */
 export interface InstanceConfigView {
+  /** The Instance settings revision this read is at. A single-value save sends it back as `readRevision`. */
+  readonly revision: string;
   readonly keys: readonly InstanceConfigKeyView[];
 }

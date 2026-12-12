@@ -30,7 +30,8 @@ export interface ReadInstanceConfigDeps {
  * Every Instance config key with its value in effect and where it lives,
  * group by group: the file, the built-in default, or the database for a key
  * that moved to Instance settings. No credential's value is read: a
- * credential names its variable.
+ * credential names its variable. The revision is the one the daily cap and
+ * the draft wait were read at.
  */
 export async function readInstanceConfig(
   deps: ReadInstanceConfigDeps,
@@ -40,6 +41,7 @@ export async function readInstanceConfig(
   const allowed = await deps.allowedAccess.read();
   const values = await deps.settingValues.read();
   return {
+    revision: String(values.revision),
     keys: [
       ...describeOverviewKeys(context, policy, values.dailyCap),
       ...describeAccessKeys(

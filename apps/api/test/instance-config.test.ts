@@ -291,6 +291,16 @@ describe("GET /api/instance-config", () => {
     });
   });
 
+  it("answers the revision its daily cap and draft wait were read at", async () => {
+    const before = await readView(buildApp());
+    await setTestDailyCap(harness.handle, 25);
+
+    const after = await readView(buildApp());
+
+    expect(before.revision).toBe("0");
+    expect(BigInt(after.revision)).toBeGreaterThan(0n);
+  });
+
   it("answers unlimited and an unset draft wait from the database", async () => {
     await setTestDailyCap(harness.handle, DailyCaps.UNLIMITED);
     await setTestDraftDebounce(harness.handle, null);
