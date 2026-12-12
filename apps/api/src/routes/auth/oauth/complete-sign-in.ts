@@ -1,6 +1,7 @@
 // A verified callback becomes a session: exchange the code, resolve the
 // reviewer, hand both tokens to a new grant row that seals them, and create
-// the session that links it. No token or secret is ever logged.
+// the session that links it, ending the browser's older session of the same
+// reviewer. No token or secret is ever logged.
 import { randomBytes } from "node:crypto";
 import {
   deleteUserToken,
@@ -12,6 +13,7 @@ import {
 import {
   createSessionAuth,
   type CryptoError,
+  type OrphanedGrant,
   type ReviewerId,
 } from "persistence";
 import { SignInFailures, type SignInFailure } from "contract";
@@ -19,6 +21,7 @@ import type { Logger } from "logging";
 import type { Result } from "types";
 import { checkTokenAccess } from "../../../access/instance-access";
 import { TokenAccessFailures } from "../../../access/types";
+import { revokeOrphanedGrantsAtGitHub } from "../session/logic/revoke-at-github";
 import type { AuthRouteDeps } from "../session/types";
 import { sha256Hex } from "../session/utils";
 
@@ -37,6 +40,7 @@ interface SignedInSession {
   readonly accessToken: string;
   readonly refreshToken: string;
   readonly refreshExpiresAt: Date;
+  readonly olderSessionToken: string | undefined;
 }
 
 /** A token no grant will hold has no reason to stay live at GitHub. */
@@ -53,11 +57,12 @@ async function revokeUnusedToken(
   }
 }
 
-/** Answers the session token the cookie carries. */
+/** Answers the session token the cookie carries; `olderSessionToken` is the cookie the browser already held. */
 export async function completeSignIn(
   deps: AuthRouteDeps,
   oauthApp: GitHubOAuthApp,
   callback: VerifiedCallback,
+  olderSessionToken: string | undefined,
   log: Logger,
 ): Promise<Result<string, SignInFailure>> {
   const tokens = await exchangeWebFlowCode(oauthApp, callback);
@@ -106,26 +111,35 @@ export async function completeSignIn(
     accessToken: tokens.value.accessToken,
     refreshToken: tokens.value.refreshToken,
     refreshExpiresAt: tokens.value.refreshTokenExpiresAt,
+    olderSessionToken,
   });
   if (!stored.ok) {
     log.error("sign-in failed: the GitHub tokens could not be sealed");
     return { ok: false, error: SignInFailures.SIGN_IN_FAILED };
   }
+
+  await revokeOrphanedGrantsAtGitHub(deps, stored.value, log);
   return { ok: true, value: sessionToken };
 }
 
 /**
  * The credential pair lands sealed on a fresh grant row and the session links
- * it, in one transaction; a key the provider cannot resolve stores nothing.
- * Session lifetime is the refresh token's; access-token freshness is lazy
- * refresh on a 401.
+ * it, in one transaction that also ends the older session; a key the provider
+ * cannot resolve changes nothing. Session lifetime is the refresh token's;
+ * access-token freshness is lazy refresh on a 401. Answers the grants the
+ * older session left with no referent.
  */
 async function storeSession(
   deps: AuthRouteDeps,
   signedIn: SignedInSession,
-): Promise<Result<undefined, CryptoError>> {
+): Promise<Result<readonly OrphanedGrant[], CryptoError>> {
+  const { olderSessionToken } = signedIn;
   const created = await createSessionAuth(deps.handle).createSessionWithGrant({
     sessionTokenHash: sha256Hex(signedIn.sessionToken),
+    endsSessionTokenHash:
+      olderSessionToken === undefined
+        ? undefined
+        : sha256Hex(olderSessionToken),
     reviewerLogin: signedIn.reviewerLogin,
     grant: {
       userId: signedIn.reviewerId,
@@ -139,5 +153,5 @@ async function storeSession(
   if (!created.ok) {
     return created;
   }
-  return { ok: true, value: undefined };
+  return { ok: true, value: created.value.endedGrants };
 }

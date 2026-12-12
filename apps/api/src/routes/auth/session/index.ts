@@ -23,6 +23,7 @@ export function sessionRoute(deps: AuthRouteDeps): Hono<AuthzEnv> {
     const body: AuthSessionResponse = {
       viewer: shapeViewer(session.reviewerId, session.reviewerLogin),
       operator: operatorIds?.has(session.reviewerId) ?? false,
+      signedInAt: session.createdAt.toISOString(),
     };
     return c.json(body, HttpStatuses.OK, NO_STORE);
   });

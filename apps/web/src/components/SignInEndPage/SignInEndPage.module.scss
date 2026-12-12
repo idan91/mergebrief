@@ -1,0 +1,9 @@
+@use "mixins";
+
+@layer components {
+  .main {
+    flex: 1;
+
+    @include mixins.state-screen;
+  }
+}

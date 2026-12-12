@@ -39,6 +39,8 @@ export interface SessionWithGrantCreateInput {
   readonly sessionTokenHash: string;
   readonly reviewerLogin?: string;
   readonly grant: GrantCreateInput;
+  /** The browser's older session, ended only when it belongs to the same reviewer. */
+  readonly endsSessionTokenHash?: string | undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -57,17 +59,23 @@ export interface SessionWithGrant {
   readonly grant: GithubGrantRow;
 }
 
+/** A stored sign-in, and the grants the older session it ended left with no referent. */
+export interface CreatedSessionWithGrant extends SessionWithGrant {
+  readonly endedGrants: readonly OrphanedGrant[];
+}
+
 export interface SessionAuth {
   /** Insert a session linking a grant that already exists. */
   createSession(input: SessionCreateInput): Promise<AuthSessionRow>;
   /**
    * Insert a sign-in's grant and its session in ONE transaction, so neither
-   * row exists without the other. A key the provider cannot resolve is a
-   * `CryptoError` and inserts nothing.
+   * row exists without the other, and end the same reviewer's older session
+   * in it. A key the provider cannot resolve is a `CryptoError` and changes
+   * nothing.
    */
   createSessionWithGrant(
     input: SessionWithGrantCreateInput,
-  ): Promise<Result<SessionWithGrant, CryptoError>>;
+  ): Promise<Result<CreatedSessionWithGrant, CryptoError>>;
   /** By the globally-unique hash, JOINed to the grant; absence is `undefined`. */
   findSession(sessionTokenHash: string): Promise<SessionWithGrant | undefined>;
   /** Delete by hash; the grant dies with its last referent. */
@@ -107,7 +115,15 @@ export function createSessionAuth(handle: AppDatabase): SessionAuth {
           grantId: grant.id,
           expiresAt: grant.refreshExpiresAt,
         });
-        return { ok: true, value: { session, grant } };
+        const ended = await endOlderSession(
+          tx,
+          input.endsSessionTokenHash,
+          grant.userId,
+        );
+        return {
+          ok: true,
+          value: { session, grant, endedGrants: ended.orphanedGrants },
+        };
       });
     },
 
@@ -145,6 +161,26 @@ export function createSessionAuth(handle: AppDatabase): SessionAuth {
       return rows.length;
     },
   });
+}
+
+/** Runs after the new grant is sealed, so a key failure ends nothing. */
+async function endOlderSession(
+  tx: AppDrizzle,
+  sessionTokenHash: string | undefined,
+  reviewerId: ReviewerId,
+): Promise<SessionDeleteResult> {
+  if (sessionTokenHash === undefined) {
+    return { deleted: 0, orphanedGrants: [] };
+  }
+  const isTheBrowsersSession = eq(
+    authSession.sessionTokenHash,
+    sessionTokenHash,
+  );
+  const isTheSameReviewer = eq(authSession.reviewerId, reviewerId);
+  return deleteSessionsWhere(
+    tx,
+    sql`${isTheBrowsersSession} and ${isTheSameReviewer}`,
+  );
 }
 
 async function insertSession(

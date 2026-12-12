@@ -8,3 +8,11 @@ export const SignInFailures = {
   NOT_ALLOWED: ApiErrorCodes.ACCOUNT_NOT_ALLOWED,
 } as const;
 export type SignInFailure = ValueOf<typeof SignInFailures>;
+
+/** How a sign-in started for the separate window ended. */
+export const SignInOutcomes = {
+  SIGNED_IN: "signed-in",
+  CANCELLED: "cancelled",
+  ...SignInFailures,
+} as const;
+export type SignInOutcome = ValueOf<typeof SignInOutcomes>;

@@ -420,6 +420,7 @@ export type {
 export { createSessionAuth, sweepExpiredSessions } from "./auth/session";
 export type {
   AuthSessionRow,
+  CreatedSessionWithGrant,
   SessionAuth,
   SessionCreateInput,
   SessionDeleteResult,

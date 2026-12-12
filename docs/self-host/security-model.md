@@ -162,8 +162,9 @@ Apart from the per-reviewer [attachment upload quota](./attachments.md#limit-upl
 
 ### Sessions and tokens
 
-- **Sign-in.** The OAuth start sets two `__Host-` cookies that live ten minutes: `__Host-mergebrief_oauth_state` holds a random state nonce, and `__Host-mergebrief_oauth_return` holds the page to return to after sign-in. The callback refuses a state that does not match the cookie.
+- **Sign-in.** The OAuth start sets `__Host-` cookies that live ten minutes: `__Host-mergebrief_oauth_state` holds a random state nonce, `__Host-mergebrief_oauth_return` holds the page to return to after sign-in, and `__Host-mergebrief_oauth_window` marks a sign-in started in a separate window, which ends on a small page of its own instead of the app. The callback refuses a state that does not match the cookie.
 - **Session cookie.** `__Host-mergebrief_session` is `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/`. It carries a random value, and the database keeps only its SHA-256 hash. A session expires when its GitHub refresh token does, and each token refresh moves that date forward.
+- **A new sign-in ends the older session.** Signing in from a browser that already holds a session for the same GitHub account ends that older session. Its GitHub token is revoked unless an API token still uses it.
 - **Sign out everywhere** deletes every browser session you hold. It does not touch your API tokens: each keeps working until you revoke it or it expires.
 - **Same-origin writes.** A cookie request that changes state must prove it came from this instance: it carries `Sec-Fetch-Site: same-origin`, or an `Origin` equal to `PUBLIC_BASE_URL`'s origin. Anything else answers 403.
 - **API tokens.** An API token starts with `mergebrief_`, is stored as a SHA-256 hash, and carries the scope chosen when it was created. The `/api/auth/*` routes ignore it, so a stolen token cannot create another token or sign its owner out ([cli.md](../use/cli.md#create-a-token)).

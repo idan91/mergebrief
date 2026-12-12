@@ -180,10 +180,16 @@ export type {
   UpdateDraftCommentBody,
 } from "./session";
 export {
+  SEPARATE_SIGN_IN_WINDOW,
+  SIGN_IN_END_PATH,
   SIGN_IN_FAILURE_PARAM,
+  SIGN_IN_OUTCOME_PARAM,
   SIGN_IN_RETURN_PARAM,
+  SIGN_IN_WINDOW_PARAM,
   SignInFailures,
+  SignInOutcomes,
   type SignInFailure,
+  type SignInOutcome,
 } from "./sign-in";
 export {
   PrStackMemberStates,

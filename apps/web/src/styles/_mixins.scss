@@ -514,3 +514,26 @@ $ink-settle-start: 0.35;
 
   margin-inline: calc(-1 * var(#{$bleed}));
 }
+
+// A screen whose whole content is one state: the room around its heading
+// and its one line.
+@mixin state-screen {
+  padding-block: var(--space-8) var(--space-9);
+  padding-inline: var(--page-gutter);
+
+  h1 {
+    margin-block-end: var(--space-2);
+    text-wrap: balance;
+  }
+
+  p {
+    max-inline-size: functions.to-rem(632px);
+    font-size: var(--font-size-4);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  @include for-breakpoint("small-mobile", "<") {
+    padding-block-start: var(--space-6);
+  }
+}
