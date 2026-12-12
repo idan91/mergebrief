@@ -138,7 +138,7 @@ function stubProvider(answer: Provider["answer"]): Provider {
 
 interface CheckInputs {
   readonly file?: GeneratorConfig;
-  readonly models?: Pick<ProviderModelStore, "replace">;
+  readonly models?: Pick<ProviderModelStore, "replace" | "clear">;
   readonly keyProvider?: KeyProvider;
   readonly env?: Record<string, string>;
 }
@@ -534,6 +534,24 @@ describe("a saved key for a gateway the config file names", () => {
       );
     },
   );
+
+  it("clears the provider's stored list when a gateway serves none", async () => {
+    await seedProviderModels(shared.handle, ConnectionTypes.OPENAI, [
+      { id: "gpt-stored-earlier", rank: 0, isLead: true },
+    ]);
+    const { saved } = await seedGatewayKeys();
+    const check = await openCheck(
+      stubProvider(() => refuse(404, "no such route")),
+      { file: GATEWAY_FILE },
+    );
+
+    await check.run(saved.id);
+
+    expect(await readStoredModels(ConnectionTypes.OPENAI)).toEqual({
+      refreshedAt: undefined,
+      models: [],
+    });
+  });
 
   it("passes with a warning when the gateway leaves out the model it serves", async () => {
     const { saved } = await seedGatewayKeys();
@@ -996,7 +1014,10 @@ describe("the model list a check reads", () => {
   it("settles the key before a failed store of the list is tried again", async () => {
     const saved = await seed();
     const check = await openCheck(describes(), {
-      models: { replace: () => Promise.reject(new Error("the store is down")) },
+      models: {
+        replace: () => Promise.reject(new Error("the store is down")),
+        clear: () => Promise.resolve(),
+      },
     });
 
     await expect(check.run(saved.id)).rejects.toThrow("the store is down");
@@ -1128,6 +1149,7 @@ describe("the model list a check reads", () => {
           await createConnectionStore(shared.handle).activate(saved.id);
           return models.replace(...args);
         },
+        clear: (checked) => models.clear(checked),
       },
     });
 

@@ -93,6 +93,15 @@ export function createProviderModelStore(
       });
     },
 
+    async clear(checked) {
+      await db.transaction(async (tx) => {
+        await lockTypeSaves(tx, checked.type);
+        if (await isListStorable(tx, checked)) {
+          await writeProviderList(tx, checked.type, []);
+        }
+      });
+    },
+
     async list(provider): Promise<ProviderModelListing> {
       const rows = await db
         .select()

@@ -267,7 +267,10 @@ async function checkProviderRow(
           row,
           maskRefusal(deps, row, secret, outcome.error),
         );
-  if (listed.ok && isLanded) {
+  if (!isLanded) {
+    return;
+  }
+  if (listed.ok) {
     // Stored after the verdict, so a write that fails never holds a key
     // pending: the retry finds the row settled. The store decides by the
     // verdict, under the type's lock: nothing for a row replaced or removed
@@ -276,6 +279,12 @@ async function checkProviderRow(
       row,
       buildStoredList(row.type, listed.value.models),
     );
+    return;
+  }
+  if (outcome.kind === CheckOutcomeKinds.PASS) {
+    // Only a gateway passes with no list. Its model ids are its own, so a
+    // list stored before it would refuse every one of them at the save.
+    await deps.models.clear(row);
   }
 }
 
@@ -341,7 +350,15 @@ async function checkFallbackTokenRow(
   }
   const owner = await deps.github.readTokenOwner(secret);
   if (owner.ok) {
-    await passRow(deps, row, owner.value);
+    const isLanded = await passRow(deps, row, owner.value);
+    if (isLanded) {
+      // The one place the account is named: the Connections page shows no
+      // owner, and a token made on another account serves only that account.
+      deps.log.info("URL fallback token serves its owner only", {
+        ownerId: String(owner.value),
+        ...nameRow(row),
+      });
+    }
     return;
   }
   if (isTokenRefusal(owner.error)) {

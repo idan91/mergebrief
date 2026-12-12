@@ -42,6 +42,10 @@ export interface ProviderModelStore {
     checked: ProviderConnectionRef,
     models: readonly ProviderModelInput[],
   ): Promise<number>;
-  /** The provider's stored list, whole. */
+  /**
+   * Delete the provider's stored list after a check passed on a host serving
+   * none, whose own model ids that list would refuse. Guarded as `replace`.
+   */
+  clear(checked: ProviderConnectionRef): Promise<void>;
   list(provider: ProviderConnectionType): Promise<ProviderModelListing>;
 }

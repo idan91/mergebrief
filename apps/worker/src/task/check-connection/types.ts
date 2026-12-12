@@ -18,7 +18,7 @@ export interface CheckConnectionTaskDeps {
     "findSealed" | "activate" | "reject" | "list" | "markUnopenable"
   >;
   /** Where a list the provider answered is stored for the api to read. */
-  readonly models: Pick<ProviderModelStore, "replace">;
+  readonly models: Pick<ProviderModelStore, "replace" | "clear">;
   readonly keyProvider: KeyProvider;
   /** The config file's generator block, which decides each provider's host. */
   readonly fileGenerator: GeneratorConfig;
