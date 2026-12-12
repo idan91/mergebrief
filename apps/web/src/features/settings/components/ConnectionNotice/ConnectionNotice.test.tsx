@@ -10,9 +10,9 @@ import { renderInRouter } from "@web/test/router";
 import { buildConnectionsQueryOptions } from "../../queries";
 import { makeConnectionEntry } from "../../test-utils/fixtures";
 import type { ConnectionEntry } from "../../types";
+import { CONNECTIONS_PATH } from "../InstancePanel/value-save/test-utils";
 import { ConnectionNotice } from ".";
 
-const CONNECTIONS_PATH = "/api/instance-settings/connections";
 const fetchMock = vi.fn<typeof fetch>();
 
 function makeViewer(operator: boolean): ViewerState {

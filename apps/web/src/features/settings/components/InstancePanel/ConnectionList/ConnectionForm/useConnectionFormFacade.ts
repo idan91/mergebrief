@@ -68,6 +68,7 @@ export function useConnectionFormFacade({
   const removeRef = useRef<HTMLButtonElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
   const returnToRemove = useRef(false);
+  const problemFrame = useRef<number | undefined>(undefined);
   const fieldRefs = {
     [ConnectionFields.SECRET]: secretRef,
     [ConnectionFields.EMAIL]: emailRef,
@@ -78,6 +79,15 @@ export function useConnectionFormFacade({
     const first = siteRef.current ?? secretRef.current;
     first?.focus();
   }, []);
+
+  function dropPendingRefusal(): void {
+    if (problemFrame.current !== undefined) {
+      window.cancelAnimationFrame(problemFrame.current);
+      problemFrame.current = undefined;
+    }
+  }
+
+  useEffect(() => dropPendingRefusal, []);
 
   useEffect(() => {
     if (confirming) {
@@ -97,6 +107,16 @@ export function useConnectionFormFacade({
     }
   }
 
+  /** A refusal in the same words is a DOM change only if the alerts empty first, so they clear on one frame and fill on the next. */
+  function refuseFields(problems: FieldProblems): void {
+    setFieldProblems({});
+    problemFrame.current = window.requestAnimationFrame(() => {
+      problemFrame.current = undefined;
+      setFieldProblems(problems);
+    });
+    focusFirstRefused(problems);
+  }
+
   function showProblem(problem: ConnectionProblem): void {
     if (problem.field === undefined) {
       setFormProblem(problem.notice);
@@ -114,16 +134,17 @@ export function useConnectionFormFacade({
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
+    dropPendingRefusal();
     setFormProblem(undefined);
     const checked = checkConnectionForm(
       { secret, email, site },
       { isJira, copy: view.copy },
     );
-    setFieldProblems(checked.problems);
     if (checked.body === undefined) {
-      focusFirstRefused(checked.problems);
+      refuseFields(checked.problems);
       return;
     }
+    setFieldProblems(checked.problems);
     onSave(checked.body, saveRef.current ?? undefined, {
       onDone: () => {
         clearTyped();

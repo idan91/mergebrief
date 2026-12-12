@@ -23,6 +23,8 @@ export function TrackerList({ kind, trackers }: TrackerListProps) {
   const { t } = useTranslation();
   const addOff = trackers.full || trackers.busy;
   const addDescribedBy = trackers.full ? trackers.fullHintId : undefined;
+  // An open add form stays until it is closed or saved, though a re-read shows the kind taken.
+  const addFormHeld = kind.addable || kind.adding;
 
   return (
     <>
@@ -97,7 +99,7 @@ export function TrackerList({ kind, trackers }: TrackerListProps) {
           </div>
         </div>
       ) : undefined}
-      {kind.addable ? (
+      {addFormHeld ? (
         <div
           className={styles["form"]}
           hidden={!kind.adding}

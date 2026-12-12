@@ -19,11 +19,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appI18n } from "../../../../i18n/I18nProvider";
 import { makeConnectionEntry } from "../../test-utils/fixtures";
 import { InstanceSectionIds, type InstanceSectionId } from "../../types";
+import { CONNECTIONS_PATH, MODELS_PATH } from "./value-save/test-utils";
 import { InstancePanel } from ".";
 
 const fetchMock = vi.fn<typeof fetch>();
-const CONNECTIONS_PATH = "/api/instance-settings/connections";
-const MODELS_PATH = "/api/instance-settings/models";
 const NO_MODELS = {
   provider: "anthropic",
   refreshedAt: null,

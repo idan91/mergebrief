@@ -236,6 +236,31 @@ describe("the Connections list", () => {
     expect(listWrites("PUT")).toEqual([]);
   });
 
+  it("says a malformed key's refusal again when it repeats", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const field = await openForm("Connect Anthropic");
+    typeKey(field, "sk ant short");
+    fireEvent.submit(field);
+    const alert = await screen.findByText(
+      "A key is 16 to 512 characters, with no spaces or line breaks.",
+    );
+    const said: string[] = [];
+    new MutationObserver(() => {
+      said.push(alert.textContent ?? "");
+    }).observe(alert, { childList: true, characterData: true, subtree: true });
+
+    typeKey(field, "sk ant other");
+    fireEvent.submit(field);
+
+    await waitFor(() => {
+      expect(said).toEqual([
+        "",
+        "A key is 16 to 512 characters, with no spaces or line breaks.",
+      ]);
+    });
+    expect(document.activeElement).toBe(field);
+  });
+
   it("saves a key, closes the form and says the check started", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
@@ -329,6 +354,35 @@ describe("the Connections list", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Key").value).toBe(
       "sk-openai-typed",
     );
+  });
+
+  it("keeps the form open while its save is out, so a refusal lands in it", async () => {
+    let answer: ((response: Response) => void) | undefined;
+    server.connectionSave = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    typeKey(await openForm("Connect Anthropic"), KEY);
+    clickSave();
+    await waitFor(() => {
+      expect(listWrites("PUT")).toHaveLength(1);
+    });
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const action = screen.getByRole("button", { name: "Connect Anthropic" });
+
+    fireEvent.click(cancel);
+    fireEvent.click(action);
+
+    expect(cancel.getAttribute("aria-disabled")).toBe("true");
+    expect(action.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("form")).toBeTruthy();
+    answer?.(refuse("settings-key-unavailable", 500));
+    const problem = await screen.findByText(
+      "This instance cannot store keys until its settings key is set on the host.",
+    );
+    expect(problem.getAttribute("role")).toBe("alert");
+    expect(cancel.getAttribute("aria-disabled")).toBe(null);
   });
 
   it("says a save the server could not read was not saved", async () => {

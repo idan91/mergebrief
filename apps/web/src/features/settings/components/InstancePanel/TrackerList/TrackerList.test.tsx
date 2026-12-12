@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 // The trackers through the Instance panel that mounts them: the real config
 // read and save over a stubbed server, with the trackers routes stubbed here.
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { SETTINGS_PASSPHRASE_HEADER } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,6 +37,8 @@ interface StubTrackers {
   siblingRepos: boolean;
   /** What the next add or change answers; absent stores it. */
   save?: (() => Response | Promise<Response>) | undefined;
+  /** What a removal answers; absent removes the entry. */
+  remove?: (() => Response) | undefined;
   /** What a read answers; absent lists the entries. */
   read?: (() => Response) | undefined;
   readonly sent: SentRequest[];
@@ -57,6 +66,9 @@ function answerTrackers(request: SentRequest): Response | Promise<Response> {
       entries: trackers.entries,
       siblingRepos: trackers.siblingRepos,
     });
+  }
+  if (request.method === "DELETE" && trackers.remove !== undefined) {
+    return trackers.remove();
   }
   if (request.method === "DELETE") {
     trackers.entries = trackers.entries.filter((entry) => entry.id !== entryId);
@@ -177,6 +189,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  focusManager.setFocused(undefined);
   FakeBroadcastChannel.open.clear();
   vi.unstubAllGlobals();
 });
@@ -394,6 +407,29 @@ describe("the trackers on Connections", () => {
     });
   });
 
+  it("says the same outcome again when a save repeats it", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const row = await findRow("Jira");
+    fireEvent.click(within(row).getByRole("button", { name: "Edit Jira" }));
+    typeInto("Project keys", "WEB, OPS, PAY");
+    clickSave();
+    const line = await screen.findByText("Jira tracker saved.");
+    const said: string[] = [];
+    new MutationObserver(() => {
+      said.push(line.textContent ?? "");
+    }).observe(line, { childList: true, characterData: true, subtree: true });
+    const edit = await within(row).findByRole("button", { name: "Edit Jira" });
+
+    fireEvent.click(edit);
+    typeInto("Project keys", "WEB");
+    clickSave();
+
+    await waitFor(() => {
+      expect(said).toEqual(["", "Jira tracker saved."]);
+    });
+    expect(line.getAttribute("role")).toBe("status");
+  });
+
   it("removes a tracker with the read's revision and no passphrase", async () => {
     server.passphraseOn = true;
     mountInstance(InstanceSectionIds.CONNECTIONS);
@@ -413,6 +449,25 @@ describe("the trackers on Connections", () => {
         screen.getByRole("button", { name: "Read issues" }),
       );
     });
+  });
+
+  it("says at the list why a removal was refused, and keeps the tracker", async () => {
+    trackers.remove = () => refuse("setting-changed-since-read", 409);
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const github = await findRow("GitHub Issues");
+    const remove = within(github).getByRole("button", {
+      name: "Remove GitHub Issues",
+    });
+
+    fireEvent.click(remove);
+
+    const line = await screen.findByText(
+      "The trackers changed since this page read them. Nothing was saved. The list now shows what is stored.",
+    );
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(listWrites("DELETE")).toHaveLength(1);
+    expect(github.textContent).toContain("acme/tickets");
+    expect(screen.queryByText("GitHub Issues tracker removed.")).toBe(null);
   });
 
   it("says a tracker another save already added is on the list", async () => {
@@ -531,6 +586,71 @@ describe("the trackers on Connections", () => {
     expect(screen.queryByRole("textbox", { name: "Project keys" })).toBe(null);
   });
 
+  it("keeps an open add form when a re-read shows its kind taken", async () => {
+    trackers.entries = trackers.entries.filter((entry) => entry.id === "31");
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const jira = await findRow("Jira");
+    fireEvent.click(within(jira).getByRole("button", { name: "Add projects" }));
+    typeInto("Project keys", "WEB");
+    trackers.entries = [
+      ...trackers.entries,
+      { id: "32", tracker: { kind: "jira", projectKeys: ["OPS"] } },
+    ];
+    const github = await findRow("GitHub Issues");
+
+    fireEvent.click(
+      within(github).getByRole("button", { name: "Remove GitHub Issues" }),
+    );
+
+    await within(jira).findByRole("button", { name: "Edit Jira" });
+    expect(
+      within(jira).getByRole("form", { name: "New Jira tracker" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("textbox", { name: "Project keys" }),
+    ).toHaveProperty("value", "WEB");
+  });
+
+  it("hands focus to the row's Edit when a held add form is cancelled", async () => {
+    trackers.entries = trackers.entries.filter((entry) => entry.id === "31");
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const jira = await findRow("Jira");
+    fireEvent.click(within(jira).getByRole("button", { name: "Add projects" }));
+    trackers.entries = [
+      ...trackers.entries,
+      { id: "32", tracker: { kind: "jira", projectKeys: ["OPS"] } },
+    ];
+    const github = await findRow("GitHub Issues");
+    fireEvent.click(
+      within(github).getByRole("button", { name: "Remove GitHub Issues" }),
+    );
+    const edit = await within(jira).findByRole("button", { name: "Edit Jira" });
+    const form = within(jira).getByRole("form", { name: "New Jira tracker" });
+
+    fireEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+
+    expect(document.activeElement).toBe(edit);
+  });
+
+  it("hands focus to the notice when the tracker being edited is gone", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const jira = await findRow("Jira");
+    fireEvent.click(within(jira).getByRole("button", { name: "Edit Jira" }));
+    screen.getByRole("textbox", { name: "Project keys" }).focus();
+    trackers.entries = trackers.entries.filter((entry) => entry.id !== "32");
+
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    const line = await screen.findByText(
+      "That tracker was changed or removed since this page read it. Nothing was saved. The list now shows what is stored.",
+    );
+    expect(screen.queryByRole("textbox", { name: "Project keys" })).toBe(null);
+    expect(document.activeElement).toBe(line);
+  });
+
   it("keeps Edit and Add off while a save is out", async () => {
     let answer: (response: Response) => void = () => undefined;
     trackers.save = () =>
@@ -562,6 +682,25 @@ describe("the trackers on Connections", () => {
     await waitFor(() => {
       expect(edit.getAttribute("aria-disabled")).toBe(null);
     });
+  });
+
+  it("keeps an open form and its draft when the Connections read recovers", async () => {
+    server.connectionsFail = true;
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await screen.findByText("The connections could not be read");
+    await findTrackers();
+    startNotionAdd();
+    typeInto("Key prefix", "ACME");
+    const prefix = screen.getByRole("textbox", { name: "Key prefix" });
+    prefix.focus();
+    server.connectionsFail = false;
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect((await findRow("Notion")).textContent).toContain("Connected");
+    expect(screen.getByRole("textbox", { name: "Key prefix" })).toBe(prefix);
+    expect(prefix).toHaveProperty("value", "ACME");
+    expect(document.activeElement).toBe(prefix);
   });
 
   it("offers no add while the trackers cannot be read, and keeps the rows", async () => {

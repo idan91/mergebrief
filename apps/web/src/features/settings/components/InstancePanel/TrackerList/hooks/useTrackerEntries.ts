@@ -5,11 +5,12 @@ import type {
   TrackerSavedResponse,
   TrackersView,
 } from "contract";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SaveEffects, TrackerEntryRules, type TicketTracker } from "types";
 
 import { ApiError, ApiErrorCodes } from "@web/data/apiFetch";
+import { useAnnouncer } from "@web/hooks/useAnnouncer";
 import type { InstanceConfigEntry } from "../../../../types";
 import {
   buildInstanceConfigQueryOptions,
@@ -69,9 +70,9 @@ function isGone(error: unknown): boolean {
  * so it asks for the passphrase where one is set; a removal never does.
  * Each save names the revision the list was read at when it was asked for.
  *
- * Focus: Cancel hands it back to the control that opened the form. A saved
- * change lands on its row's Edit, a new Notion board on Add board, and a
- * removal on the kind's add control, each once that control is on the page.
+ * Focus: Cancel hands it back to the form's opener. A saved change lands on
+ * its row's Edit, a new Notion board on Add board, a removal on the kind's
+ * add control, each once on the page; an edited tracker gone, on its notice.
  */
 export function useTrackerEntries({
   siblingRepos,
@@ -89,11 +90,12 @@ export function useTrackerEntries({
   const [removingId, setRemovingId] = useState<string>();
   const [problem, setProblem] = useState<ListNotice>();
   const [listProblem, setListProblem] = useState<ListNotice>();
-  const [savedLine, setSavedLine] = useState("");
+  const { text: savedLine, announce: announceSaved } = useAnnouncer();
   const openerRef = useRef<HTMLElement>(null);
   const controls = useRef(new Map<string, HTMLButtonElement>());
   // The control a settled write hands focus to, until it is on the page.
   const awaitedControl = useRef<string>(undefined);
+  const listProblemLine = useRef<HTMLParagraphElement>(null);
 
   const view = read.data;
   const entries = view?.entries ?? [];
@@ -107,6 +109,16 @@ export function useTrackerEntries({
   const takenKinds = listTakenKinds(entries);
   const addingKind =
     open?.mode === TrackerFormModes.ADD ? open.kind : undefined;
+
+  useEffect(() => {
+    const line = listProblemLine.current;
+    if (!editedGone || line === null) {
+      return;
+    }
+    if (isFocusLost(line.ownerDocument.activeElement)) {
+      line.focus();
+    }
+  }, [editedGone]);
 
   function takeFocus(control: HTMLButtonElement): void {
     awaitedControl.current = undefined;
@@ -155,10 +167,24 @@ export function useTrackerEntries({
     setProblem(undefined);
   }
 
-  /** Closes the open form unsaved, and hands focus back to the control that opened it: the form's own Cancel leaves the page with it. */
+  /**
+   * Closes the open form unsaved, and hands focus back to the control that
+   * opened it: the form's own Cancel leaves the page with it. An add form
+   * held after a re-read showed its kind taken has lost its Add control, so
+   * focus goes to the Edit of the tracker that took the kind.
+   */
   function cancel(): void {
+    const heldKind = addingKind;
     close();
-    openerRef.current?.focus();
+    const opener = openerRef.current;
+    if (opener?.isConnected === true) {
+      opener.focus();
+      return;
+    }
+    const taker = entries.find((entry) => entry.tracker.kind === heldKind);
+    if (taker !== undefined) {
+      focusControl(nameEditControl(taker.id));
+    }
   }
 
   function toggleEdit(entryId: string, opener: HTMLElement): void {
@@ -230,7 +256,7 @@ export function useTrackerEntries({
             : writeSavedEntry(current, answer, replacedId),
         );
         settle();
-        setSavedLine(
+        announceSaved(
           t(
             replacedId === undefined
               ? "instance.trackers.added"
@@ -288,7 +314,7 @@ export function useTrackerEntries({
               },
         );
         settle();
-        setSavedLine(t("instance.trackers.removed", { tracker: label }));
+        announceSaved(t("instance.trackers.removed", { tracker: label }));
         if (editingId === entry.id) {
           close();
         }
@@ -345,6 +371,7 @@ export function useTrackerEntries({
     problem,
     /** A refusal that outlives its row or form: a removal's, or a change to a tracker that is gone. */
     listProblem: listProblem ?? (editedGone ? TRACKER_GONE : undefined),
+    listProblemLine,
     savedLine,
     registerControl,
     toggleEdit,
