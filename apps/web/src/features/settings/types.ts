@@ -116,3 +116,13 @@ export interface ConnectionEntry {
 export interface ConnectionsReadout {
   readonly connections: readonly ConnectionEntry[];
 }
+
+/** A model provider an Operator connects on the Connections sub-tab. */
+export interface ModelProvider {
+  readonly type: ConnectionType;
+  /** The config key that says where the generator reads this provider's key from the host. */
+  readonly configKey: InstanceConfigKey;
+  /** The brand's name, the same in every language. */
+  readonly name: string;
+  readonly mark: IconName;
+}

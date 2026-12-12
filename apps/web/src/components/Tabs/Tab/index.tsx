@@ -1,5 +1,7 @@
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
+import { ScreenReaderOnly } from "../../ScreenReaderOnly";
 import { useTabsContext } from "../context";
 import { derivePanelId, deriveTabId, resolveNextIndex } from "../utils";
 import styles from "./Tab.module.scss";
@@ -7,6 +9,8 @@ import styles from "./Tab.module.scss";
 export interface TabsTabProps {
   value: string;
   children: ReactNode;
+  /** A mark after the label, such as a count; the tab's name reads it after a comma. */
+  badge?: ReactNode;
 }
 
 /**
@@ -31,7 +35,8 @@ function moveAmongSiblings(event: KeyboardEvent<HTMLButtonElement>): void {
   next.click();
 }
 
-export function TabsTab({ value, children }: TabsTabProps) {
+export function TabsTab({ value, children, badge }: TabsTabProps) {
+  const { t } = useTranslation();
   const { value: selectedValue, baseId, select, variant } = useTabsContext();
   const selected = value === selectedValue;
   // Safari never focuses a clicked button, so focus alone would leave a tab
@@ -55,6 +60,11 @@ export function TabsTab({ value, children }: TabsTabProps) {
       onKeyDown={moveAmongSiblings}
     >
       {children}
+      {badge === undefined ? undefined : (
+        <span className={styles["badge"]}>
+          <ScreenReaderOnly>{t("a11y.nameSeparator")}</ScreenReaderOnly> {badge}
+        </span>
+      )}
     </button>
   );
 }

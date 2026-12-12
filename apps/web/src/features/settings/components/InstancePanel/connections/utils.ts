@@ -12,10 +12,12 @@ import {
 import { ApiError, isSignInRequired } from "@web/data/apiFetch";
 import { formatDate } from "@web/i18n/locale";
 import { UnknownValues } from "@web/utils/open-enum/types";
+import { MODEL_PROVIDERS } from "../../../consts";
 import type {
   ConnectionEntry,
   ConnectionsReadout,
   InstanceConfigEntry,
+  ModelProvider,
 } from "../../../types";
 import { formatSignInAge } from "../setting-save/utils";
 import {
@@ -23,7 +25,6 @@ import {
   HOST_BADGES,
   KEY_LINES,
   KEY_UNAVAILABLE,
-  MODEL_PROVIDERS,
   MS_PER_DAY,
   NOT_OPERATOR,
   PASSPHRASE_LOCKED,
@@ -44,7 +45,6 @@ import {
   type ConnectionStatus,
   type ConnectionWrite,
   type HostCredential,
-  type ModelProvider,
   type ProviderReading,
   type ProviderRefusal,
   type ProviderRowContext,
@@ -464,10 +464,4 @@ export function buildHostRow(
     variableLineKey: "instance.connections.detail.readFromCode",
     refused: false,
   };
-}
-
-/** A Connection type's brand name; a type with no name here reads as itself. */
-export function nameProvider(type: ConnectionType): string {
-  const provider = MODEL_PROVIDERS.find((item) => item.type === type);
-  return provider?.name ?? type;
 }

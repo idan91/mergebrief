@@ -12,8 +12,11 @@ vi.mock("../data/apiFetch", async (importOriginal) => {
 });
 
 import { apiFetch } from "../data/apiFetch";
+import { buildViewerQueryOptions } from "../features/account/queries";
+import { ViewerStates, type ViewerState } from "../features/account/types";
 import { buildPrMetaQueryOptions } from "../features/pulls/queries";
 import type { PrSummary } from "../features/pulls/types";
+import { buildConnectionsQueryOptions } from "../features/settings/queries";
 import { buildVersionQueryOptions } from "../features/version/queries";
 import { VersionStates } from "../features/version/types";
 import { Route } from "./repos.$repoId.pulls.$prNumber";
@@ -59,9 +62,16 @@ interface LoaderRun {
   linked?: { base: string; head: string };
   /** The router's hover preload, not a navigation. */
   preload: boolean;
+  /** Whether the cached viewer is an Operator; no by default. */
+  operator?: boolean;
 }
 
-async function runLoader({ meta, linked, preload }: LoaderRun): Promise<void> {
+async function runLoader({
+  meta,
+  linked,
+  preload,
+  operator = false,
+}: LoaderRun): Promise<QueryClient> {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -72,6 +82,13 @@ async function runLoader({ meta, linked, preload }: LoaderRun): Promise<void> {
   queryClient.setQueryData(buildVersionQueryOptions().queryKey, {
     kind: VersionStates.UNKNOWN,
   });
+  const viewer: ViewerState = {
+    kind: ViewerStates.SIGNED_IN,
+    login: "octocat",
+    avatarUrl: "https://avatars.example/octocat.png",
+    operator,
+  };
+  queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
   const loader = Route.options.loader;
   if (typeof loader !== "function") {
     throw new Error("the pull request route declares no loader");
@@ -84,6 +101,7 @@ async function runLoader({ meta, linked, preload }: LoaderRun): Promise<void> {
     location: { href: `/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}` },
     preload,
   } as never);
+  return queryClient;
 }
 
 /** Every diff answers; any other read finds nothing, as a brief not yet stored does. */
@@ -95,6 +113,37 @@ function answerDiffsOnly(): void {
     const refusal = JSON.stringify({ error: "refused", code: "not_found" });
     return new Response(refusal, { status: 404 });
   });
+}
+
+const CONNECTIONS_PATH = "/api/instance-settings/connections";
+const FAILING_KEY = {
+  connections: [
+    {
+      id: "anthropic-failing",
+      type: "anthropic",
+      host: "api.anthropic.com",
+      state: "failing",
+      lastFour: "4f2a",
+      setAt: "2026-12-10T09:00:00.000Z",
+    },
+  ],
+};
+
+/** The Connections read answers; any other read finds nothing. */
+function answerConnectionsOnly(): void {
+  vi.mocked(apiFetch).mockImplementation(async (path) => {
+    if (path === CONNECTIONS_PATH) {
+      return Response.json(FAILING_KEY);
+    }
+    const refusal = JSON.stringify({ error: "refused", code: "not_found" });
+    return new Response(refusal, { status: 404 });
+  });
+}
+
+function listConnectionReads(): unknown[] {
+  return vi
+    .mocked(apiFetch)
+    .mock.calls.filter(([path]) => path === CONNECTIONS_PATH);
 }
 
 function listDiffReads(): unknown[] {
@@ -140,5 +189,31 @@ describe("pull request route loader on a waiting page", () => {
     await runLoader({ meta: SPANLESS_PR, preload: false });
 
     expect(vi.mocked(apiFetch)).not.toHaveBeenCalled();
+  });
+});
+
+describe("pull request route loader and the failing-key band", () => {
+  it("reads an Operator's Connections before the page renders", async () => {
+    answerConnectionsOnly();
+
+    const queryClient = await runLoader({
+      meta: GENERATING_PR,
+      preload: false,
+      operator: true,
+    });
+
+    const cached = queryClient.getQueryData(
+      buildConnectionsQueryOptions().queryKey,
+    );
+    expect(cached).toEqual(FAILING_KEY);
+    expect(listConnectionReads()).toHaveLength(1);
+  });
+
+  it("reads no Connections for a viewer who is no Operator", async () => {
+    answerConnectionsOnly();
+
+    await runLoader({ meta: GENERATING_PR, preload: false });
+
+    expect(listConnectionReads()).toHaveLength(0);
   });
 });

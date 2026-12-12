@@ -1,0 +1,40 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .notice {
+    @include mixins.page-band;
+
+    border-block-start-color: color-mix(
+      in srgb,
+      var(--color-negative) 60%,
+      var(--color-line)
+    );
+  }
+
+  .inner {
+    @include mixins.page-band-row;
+  }
+
+  .mark {
+    flex: none;
+    color: var(--color-negative);
+  }
+
+  .text {
+    @include mixins.page-band-text;
+  }
+
+  .lead {
+    color: var(--color-negative);
+    font-weight: 500;
+  }
+
+  .link {
+    @include mixins.page-band-link;
+
+    flex: none;
+    min-block-size: functions.to-rem(24px);
+    margin-inline-start: auto;
+  }
+}

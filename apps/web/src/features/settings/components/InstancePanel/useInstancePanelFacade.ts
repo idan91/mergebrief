@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { useFailingProviders } from "../../hooks/useFailingProviders";
 import { buildInstanceConfigQueryOptions } from "../../queries";
 import { isOperatorOnlyFailure } from "../../utils";
 import { useSettingSave } from "./setting-save/useSettingSave";
@@ -12,8 +13,8 @@ import { indexConfigEntries, isPassphraseOn, listLeftovers } from "./utils";
  * `errorUpdatedAt`. An operator-only refusal settles, as the count's does.
  * The panel also holds the one save every editor on it sends through, told
  * by the read whether the host passphrase is on, the read's revision that a
- * single-value save names, and the config file lines a moved key left,
- * which its band names.
+ * single-value save names, the config file lines a moved key left, and
+ * the failing keys the Connections sub-tab counts from every sub-tab.
  */
 export function useInstancePanelFacade(active: boolean) {
   const config = useQuery({
@@ -32,6 +33,7 @@ export function useInstancePanelFacade(active: boolean) {
   const failed =
     config.data === undefined && config.errorUpdatedAt > 0 && !refused;
   const save = useSettingSave(isPassphraseOn(entries));
+  const failingProviders = useFailingProviders(active);
 
   function retry(): void {
     void config.refetch();
@@ -49,6 +51,8 @@ export function useInstancePanelFacade(active: boolean) {
     revision: config.data?.revision,
     refreshConfig,
     leftovers,
+    /** How many model providers' keys in use are failing; 0 until the Connections read answers. */
+    failingCount: failingProviders.length,
     failed,
     refused,
     retrying: config.isFetching,

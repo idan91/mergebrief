@@ -52,8 +52,12 @@ import {
   buildPrPageTitle,
   type PrPageTitleInput,
 } from "@web/utils/pageTitle";
+import { prefetchConnectionNotice } from "../features/settings/queries";
 import { buildVersionQueryOptions } from "../features/version/queries";
-import { isViewerSignedOutSince } from "../features/account/queries";
+import {
+  ensureViewerOperator,
+  isViewerSignedOutSince,
+} from "../features/account/queries";
 
 function parsePrNumber(raw: string): number {
   const value = Number(raw);
@@ -207,6 +211,13 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
       ...buildVersionQueryOptions(),
       retry: false,
     });
+    // An Operator's failing-key band sits above it, prefetched for the same
+    // reason; no other viewer starts the read.
+    const connectionNoticePrefetch = ensureViewerOperator(
+      context.queryClient,
+    ).then((operator) =>
+      prefetchConnectionNotice(context.queryClient, operator),
+    );
     try {
       if (explicit !== undefined) {
         const briefRead = context.queryClient.ensureQueryData(
@@ -302,7 +313,7 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
     } catch (error) {
       return await mapLoaderError(error, location.href);
     } finally {
-      await versionPrefetch;
+      await Promise.all([versionPrefetch, connectionNoticePrefetch]);
     }
   },
   head: ({ loaderData, match }) => {

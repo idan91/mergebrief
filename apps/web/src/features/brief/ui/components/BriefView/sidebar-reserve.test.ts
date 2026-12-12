@@ -25,6 +25,9 @@ const columnRules = readRules("./BriefView.module.scss");
 const versionRules = readRules(
   "../../../../version/components/VersionNotice/VersionNotice.module.scss",
 );
+const connectionRules = readRules(
+  "../../../../settings/components/ConnectionNotice/ConnectionNotice.module.scss",
+);
 const lineLinkRules = readRules("./LineLinkNotice/LineLinkNotice.module.scss");
 const toastRules = readRules(
   "../../../../../components/Toast/Toast.module.scss",
@@ -194,11 +197,13 @@ describe("sidebar covered width", () => {
 
   it("keeps every page notice and the toast clear of the covered width", () => {
     const notice = readDeclarations(versionRules, ".notice");
+    const failingKey = readDeclarations(connectionRules, ".notice");
     const timeoutBand = readDeclarations(columnRules, ".diffTimeoutBand");
     const lineLink = readDeclarations(lineLinkRules, ".notice");
     const toast = readDeclarations(toastRules, ".toast");
 
     expect(notice.get("margin-inline-end")).toBe(COVERED_WIDTH);
+    expect(failingKey.get("margin-inline-end")).toBe(COVERED_WIDTH);
     expect(timeoutBand.get("margin-inline-end")).toBe(COVERED_WIDTH);
     expect(lineLink.get("margin-inline")?.endsWith(COVERED_WIDTH)).toBe(true);
     expect(lineLink.get("max-inline-size")).toContain(COVERED_WIDTH);

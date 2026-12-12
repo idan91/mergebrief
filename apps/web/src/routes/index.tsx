@@ -11,9 +11,14 @@ import {
   type ShortcutSection,
 } from "@web/components/ShortcutsModal";
 import { AccountMenu } from "@web/features/account";
-import { buildViewerQueryOptions } from "../features/account/queries";
+import {
+  buildViewerQueryOptions,
+  ensureViewerOperator,
+} from "../features/account/queries";
 import { LocalBriefsSection } from "@web/features/brief";
+import { ConnectionNotice } from "@web/features/settings";
 import { NoticeSurfaces, VersionNotice } from "@web/features/version";
+import { prefetchConnectionNotice } from "../features/settings/queries";
 import { buildVersionQueryOptions } from "../features/version/queries";
 import { buildLocalBriefsQueryOptions } from "../features/brief/queries";
 import { briefErrorDetail } from "@web/features/brief/model";
@@ -93,6 +98,11 @@ export const Route = createFileRoute("/")({
         ...buildVersionQueryOptions(),
         retry: false,
       }),
+      // An Operator's failing-key band sits above it, prefetched for the
+      // same reason; no other viewer starts the read.
+      ensureViewerOperator(context.queryClient).then((operator) =>
+        prefetchConnectionNotice(context.queryClient, operator),
+      ),
     ];
     // The DEV file surface, prefetched only behind a session (the readers
     // refuse without one) and never allowed to fail the page. The `if` is a
@@ -240,6 +250,7 @@ function HomeShell({ children, shortcuts }: HomeShellProps) {
   return (
     <div className={styles["page"]}>
       <Header end={<AccountMenu onOpenShortcuts={shortcuts?.open} />} />
+      <ConnectionNotice surface={NoticeSurfaces.HOME} />
       <VersionNotice surface={NoticeSurfaces.HOME} />
       <main className={styles["home"]} id="main-content" tabIndex={-1}>
         {children}

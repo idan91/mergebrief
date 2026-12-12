@@ -4,6 +4,7 @@ import { Tabs } from "@web/components/Tabs";
 import { InstanceSectionIds, type SettingsPanelProps } from "../../types";
 import { isInstanceSectionId } from "../../utils";
 import { ConfigRefused } from "./ConfigRefused";
+import { FailingBadge } from "./FailingBadge";
 import { LeftoverNotice } from "./LeftoverNotice";
 import { PassphraseDialog } from "./PassphraseDialog";
 import { SectionBody } from "./SectionBody";
@@ -25,6 +26,7 @@ export function InstancePanel({
     revision,
     refreshConfig,
     leftovers,
+    failingCount,
     failed,
     refused,
     retrying,
@@ -39,6 +41,8 @@ export function InstancePanel({
   const shown = section ?? InstanceSectionIds.OVERVIEW;
   const spendSectionId =
     shown === InstanceSectionIds.OVERVIEW ? shown : undefined;
+  const connectionsBadge =
+    failingCount > 0 ? <FailingBadge count={failingCount} /> : undefined;
 
   if (refused) {
     return <ConfigRefused />;
@@ -59,7 +63,15 @@ export function InstancePanel({
           label={t("instance.sections.label")}
         >
           {INSTANCE_SECTIONS.map((entry) => (
-            <Tabs.Tab key={entry.id} value={entry.id}>
+            <Tabs.Tab
+              key={entry.id}
+              badge={
+                entry.id === InstanceSectionIds.CONNECTIONS
+                  ? connectionsBadge
+                  : undefined
+              }
+              value={entry.id}
+            >
               {t(entry.labelKey)}
             </Tabs.Tab>
           ))}

@@ -1,4 +1,8 @@
 export {
+  ConnectionNotice,
+  type ConnectionNoticeProps,
+} from "./components/ConnectionNotice";
+export {
   SettingsTabs,
   type SettingsTabsProps,
 } from "./components/SettingsTabs";

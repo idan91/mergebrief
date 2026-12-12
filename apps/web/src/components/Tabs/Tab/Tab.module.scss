@@ -87,4 +87,15 @@
       }
     }
   }
+
+  .badge {
+    display: inline-flex;
+    vertical-align: middle;
+    margin-block: calc(-1 * var(--space-2));
+    margin-inline-start: var(--space-3);
+
+    @include mixins.for-phone {
+      margin-inline-start: var(--space-2);
+    }
+  }
 }

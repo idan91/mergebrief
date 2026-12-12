@@ -100,6 +100,27 @@ describe("Tabs rail variant", () => {
 });
 
 describe("Tabs", () => {
+  it("joins a tab's badge to its name after a comma", () => {
+    render(
+      <Tabs value="a" onValueChange={() => {}}>
+        <Tabs.List label="Sections">
+          <Tabs.Tab badge={<span>2 new</span>} value="a">
+            First
+          </Tabs.Tab>
+          <Tabs.Tab value="b">Second</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="a">Panel A</Tabs.Panel>
+        <Tabs.Panel value="b">Panel B</Tabs.Panel>
+      </Tabs>,
+    );
+
+    const first = screen.getByRole("tab", { name: "First, 2 new" });
+    expect(first.lastElementChild?.textContent).toBe(", 2 new");
+    expect(screen.getByRole("tab", { name: "Second" }).children).toHaveLength(
+      0,
+    );
+  });
+
   it("wires the tablist, roving tabindex, and each tab to its panel", () => {
     renderTabs("a", () => {});
     const first = screen.getByRole("tab", { name: "First" });

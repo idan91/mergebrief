@@ -45,16 +45,6 @@ export interface StatusBadge {
   readonly color: BadgeColor;
 }
 
-/** A model provider an Operator connects on the page. */
-export interface ModelProvider {
-  readonly type: ConnectionType;
-  /** The config key that says where the generator reads this provider's key from the host. */
-  readonly configKey: InstanceConfigKey;
-  /** The brand's name, the same in every language. */
-  readonly name: string;
-  readonly mark: IconName;
-}
-
 /** A credential only the host sets, shown read-only. */
 export interface HostCredential {
   readonly id: string;

@@ -42,6 +42,7 @@ import { ReanchorBanner } from "./ReanchorBanner";
 import { RiskFlagModals } from "./RiskFlagModals";
 import { ShortcutsModal } from "@web/components/ShortcutsModal";
 import { NoticeSurfaces, VersionNotice } from "@web/features/version";
+import { ConnectionNotice } from "@web/features/settings";
 import { BRIEF_SHORTCUT_SECTIONS } from "./consts";
 import { Sidebar } from "./Sidebar";
 import { StoryView } from "./StoryView";
@@ -344,6 +345,7 @@ function BriefViewContent(props: BriefViewProps) {
                       }
                       ownDraft={ownDraftHeader}
                     />
+                    <ConnectionNotice surface={NoticeSurfaces.BRIEF} />
                     <VersionNotice surface={NoticeSurfaces.BRIEF} />
                     {lineLinkMissed ? (
                       <LineLinkNotice onDismiss={dismissLineLinkMiss} />

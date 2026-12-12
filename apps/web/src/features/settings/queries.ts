@@ -1,7 +1,7 @@
 // The Instance tab's reads. The count moves with every run the Instance
 // starts and resets at 00:00 UTC, so it refetches on focus and once a minute
 // while the page is visible; the panel reads its relative time off the fetch.
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import {
   AllowedListQueryKeys,
   ProductQueryIds,
@@ -21,6 +21,7 @@ import {
   spendViewSchema,
 } from "./schemas";
 import type { ConnectionsReadout, InstanceConfigReadout } from "./types";
+import { CONNECTION_NOTICE_STALE_MS } from "./consts";
 import { decideConnectionsPollMs } from "./utils";
 
 const SPEND_POLL_MS = 60_000;
@@ -128,5 +129,25 @@ export function buildConnectionsQueryOptions() {
     refetchOnWindowFocus: true,
     refetchInterval: (query) => decideConnectionsPollMs(query.state.data),
     refetchIntervalInBackground: false,
+  });
+}
+
+/**
+ * Starts the failing-key band's Connections read in a loader, for an
+ * Operator only, so the band renders with the page instead of shifting it.
+ * The read never polls here, stays fresh as long as the band holds it, and
+ * a failed one leaves the band out without failing the load.
+ */
+export function prefetchConnectionNotice(
+  queryClient: QueryClient,
+  operator: boolean,
+): Promise<void> {
+  if (!operator) {
+    return Promise.resolve();
+  }
+  return queryClient.prefetchQuery({
+    ...buildConnectionsQueryOptions(),
+    staleTime: CONNECTION_NOTICE_STALE_MS,
+    retry: false,
   });
 }

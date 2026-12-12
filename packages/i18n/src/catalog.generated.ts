@@ -401,6 +401,10 @@ export type Catalog = typeof en & {
     revokedAnnouncement: "{{name}} revoked";
   };
   instance: (typeof en)["instance"] & {
+    sections: (typeof en)["instance"]["sections"] & {
+      failing_one: "{{count}} failing";
+      failing_other: "{{count}} failing";
+    };
     leftovers: (typeof en)["instance"]["leftovers"] & {
       lead_one: "{{count}} line in the config file is no longer read";
       lead_other: "{{count}} lines in the config file are no longer read";
@@ -463,6 +467,16 @@ export type Catalog = typeof en & {
       };
     };
     connections: (typeof en)["instance"]["connections"] & {
+      notice: (typeof en)["instance"]["connections"]["notice"] & {
+        one: (typeof en)["instance"]["connections"]["notice"]["one"] & {
+          lead: "The {{name}} key is failing.";
+          detail: "{{name}} refused it at the last check.";
+        };
+        several: (typeof en)["instance"]["connections"]["notice"]["several"] & {
+          lead_one: "{{count}} provider key is failing.";
+          lead_other: "{{count}} provider keys are failing.";
+        };
+      };
       detail: (typeof en)["instance"]["connections"]["detail"] & {
         checking: "Checking the key with {{name}}.";
         checkingNew: "Checking the new key with {{name}}. The key ending {{lastFour}} stays in use until it passes.";

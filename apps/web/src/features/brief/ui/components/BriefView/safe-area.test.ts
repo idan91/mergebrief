@@ -53,6 +53,9 @@ const lineLinkRules = readRules("./LineLinkNotice/LineLinkNotice.module.scss");
 const versionRules = readRules(
   "../../../../version/components/VersionNotice/VersionNotice.module.scss",
 );
+const connectionRules = readRules(
+  "../../../../settings/components/ConnectionNotice/ConnectionNotice.module.scss",
+);
 
 interface PropertyScope {
   rules: CompiledRule[];
@@ -67,14 +70,19 @@ const PROPERTY_SCOPES: PropertyScope[] = [
   { rules: footerRules, selector: FOOTER_SELECTOR },
 ];
 
-const VERSION_PAGE_SCOPES: PropertyScope[] = [
-  { rules: versionRules, selector: ".notice" },
-  ...PROPERTY_SCOPES,
-];
-const VERSION_BRIEF_SCOPES: PropertyScope[] = [
-  { rules: versionRules, selector: ".notice[data-surface=brief]" },
-  ...VERSION_PAGE_SCOPES,
-];
+/** The bands under the Header on both surfaces: the version notice and the failing-key band. */
+const PAGE_BANDS = [versionRules, connectionRules];
+
+interface BandScopes {
+  page: PropertyScope[];
+  brief: PropertyScope[];
+}
+
+function scopeBand(rules: CompiledRule[]): BandScopes {
+  const page = [{ rules, selector: ".notice" }, ...PROPERTY_SCOPES];
+  const brief = [{ rules, selector: ".notice[data-surface=brief]" }, ...page];
+  return { page, brief };
+}
 
 function readRules(path: string): CompiledRule[] {
   const file = fileURLToPath(new URL(path, import.meta.url));
@@ -279,6 +287,17 @@ function expectClearOfNotch(edges: number[], cell: Cell): void {
   expect(end).toBeGreaterThanOrEqual(cell.right);
 }
 
+function expectBandClearOfNotch(
+  rules: CompiledRule[],
+  scopes: PropertyScope[],
+  cells: Cell[],
+): void {
+  for (const cell of cells) {
+    const edges = readInlinePadding(rules, ".notice", cell, scopes);
+    expectClearOfNotch(edges, cell);
+  }
+}
+
 function makeCells(width: number): Cell[] {
   return NOTCHES.map((notch) => ({ width, ...notch }));
 }
@@ -383,25 +402,22 @@ describe.each(SIDEWAYS_WIDTHS)("a phone held sideways at %ipx", (width) => {
     }
   });
 
-  it("pads the version notice clear of the notch on both surfaces", () => {
-    const surfaces = [VERSION_BRIEF_SCOPES, VERSION_PAGE_SCOPES];
-    for (const scopes of surfaces) {
-      for (const cell of makeCells(width)) {
-        const edges = readInlinePadding(versionRules, ".notice", cell, scopes);
-        expectClearOfNotch(edges, cell);
+  it("pads both page bands clear of the notch on both surfaces", () => {
+    for (const rules of PAGE_BANDS) {
+      const { page, brief } = scopeBand(rules);
+      for (const scopes of [brief, page]) {
+        expectBandClearOfNotch(rules, scopes, makeCells(width));
       }
+      const briefGutter = readPropertyPx("--notice-gutter", flat, brief);
+      expect(readInlinePadding(rules, ".notice", flat, brief)).toEqual([
+        briefGutter,
+        briefGutter,
+      ]);
+      expect(readInlinePadding(rules, ".notice", flat, page)).toEqual([
+        pageGutter,
+        pageGutter,
+      ]);
     }
-    const briefGutter = readPropertyPx(
-      "--notice-gutter",
-      flat,
-      VERSION_BRIEF_SCOPES,
-    );
-    expect(
-      readInlinePadding(versionRules, ".notice", flat, VERSION_BRIEF_SCOPES),
-    ).toEqual([briefGutter, briefGutter]);
-    expect(
-      readInlinePadding(versionRules, ".notice", flat, VERSION_PAGE_SCOPES),
-    ).toEqual([pageGutter, pageGutter]);
   });
 
   it("sizes the height model's card box to the CSS card box", () => {

@@ -3,6 +3,13 @@
 @layer components {
   .sections {
     @include mixins.scrolling-tab-list;
+
+    @include mixins.for-phone {
+      &[role="tablist"] {
+        gap: 0;
+        padding-inline: var(--space-1);
+      }
+    }
   }
 
   .section {
