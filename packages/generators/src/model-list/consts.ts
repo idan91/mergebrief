@@ -6,6 +6,8 @@ export const ANTHROPIC_PAGE_LIMIT = 1000;
 
 export const NOT_FOUND_STATUS = 404;
 
+export const METHOD_NOT_ALLOWED_STATUS = 405;
+
 /** How many models lead OpenRouter's stored list: the first of its top-weekly order. */
 export const OPENROUTER_LEAD_COUNT = 10;
 

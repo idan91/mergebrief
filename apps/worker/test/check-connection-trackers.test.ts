@@ -25,8 +25,10 @@ import {
 } from "persistence";
 import { seedConnection, type SeedConnectionInput } from "persistence/testing";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
+import { QueueTasks } from "types/jobs";
 import type { Result } from "types/utils";
 import { describe, expect, it } from "vitest";
+import { prepareConnections } from "../src/connections/boot";
 import { createCheckConnectionTask } from "../src/task/check-connection";
 import { captureLogger, stubNoGitHubCheck } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
@@ -35,9 +37,8 @@ import { JIRA_EMAIL, JIRA_SITE, JIRA_TOKEN } from "./helpers";
 const shared = registerSharedPglite();
 
 const KEY_REF = "SETTINGS_KEY_V1";
-const KEYS = createEnvKeyProvider({
-  [KEY_REF]: randomBytes(32).toString("base64"),
-});
+const SETTINGS_KEY = randomBytes(32).toString("base64");
+const KEYS = createEnvKeyProvider({ [KEY_REF]: SETTINGS_KEY });
 const NOTION_TOKEN = "ntn_saved_token_aaaabbbbccccdddd";
 const JIRA_SECRET = formatJiraCredential({
   email: JIRA_EMAIL,
@@ -364,5 +365,67 @@ describe("a saved Jira account", () => {
       "select count(*)::int as n from provider_model",
     );
     expect(rows[0]?.["n"]).toBe(0);
+  });
+});
+
+/** A first boot whose environment holds a Jira account: answers the id of the row it sealed and queued a check for. */
+async function bootWithJiraInEnv(): Promise<string> {
+  const env = {
+    [KEY_REF]: SETTINGS_KEY,
+    JIRA_EMAIL,
+    JIRA_API_TOKEN: JIRA_TOKEN,
+  };
+  const booted = await prepareConnections({
+    connections: createConnectionStore(shared.handle),
+    settings: createInstanceSettingsStore(shared.handle),
+    env,
+    keyProvider: createEnvKeyProvider(env),
+    keyRef: KEY_REF,
+    fileGenerator: { provider: "claude-code" },
+    contextSources: [{ type: "jira", site: JIRA_SITE }],
+    log: captureLogger().logger,
+  });
+  expect(booted.ok).toBe(true);
+  const jobs = await shared.raw(
+    `select payload from graphile_worker.jobs
+      where task_identifier = '${QueueTasks.CHECK_CONNECTION}'`,
+  );
+  const payload = jobs[0]?.["payload"] as
+    | { connection_id?: string }
+    | undefined;
+  if (payload?.connection_id === undefined) {
+    throw new Error("the first boot queued no check");
+  }
+  return payload.connection_id;
+}
+
+describe("a Jira account sealed from the environment at first boot", () => {
+  it("is marked failing when Jira refuses it", async () => {
+    const id = await bootWithJiraInEnv();
+    const jira = stubJira(FOUND_SITE, JiraScopeChecks.REFUSED);
+
+    await openCheck({ jira: jira.transport }).run(id);
+
+    const row = await findConnection(id);
+    expect(row.state).toBe(ConnectionStates.FAILING);
+    expect(row.lastCheckError).not.toContain(JIRA_TOKEN);
+  });
+
+  it("stays in use and is warned about when its token can do more than read", async () => {
+    const id = await bootWithJiraInEnv();
+    const jira = stubJira(FOUND_SITE, JiraScopeChecks.BROADER);
+    const check = openCheck({ jira: jira.transport });
+
+    await check.run(id);
+
+    expect((await findConnection(id)).state).toBe(ConnectionStates.ACTIVE);
+    expect(check.readLogLines()).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        evt: "connection.check",
+        connectionType: "jira",
+        connectionId: id,
+      }),
+    );
   });
 });

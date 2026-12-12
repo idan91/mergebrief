@@ -27,6 +27,8 @@ import {
   type ProviderConnectionType,
 } from "types/connections";
 import { describe, expect, it } from "vitest";
+import { UnopenableReasons } from "../src/connections";
+import { UNOPENABLE_ERRORS } from "../src/connections/consts";
 import { seedInstanceSettings } from "../src/first-boot";
 import { createCheckConnectionTask } from "../src/task/check-connection";
 import { UNREACHABLE_ERROR } from "../src/task/check-connection/consts";
@@ -286,7 +288,7 @@ describe("a saved key the provider accepts", () => {
   });
 
   it("is checked against the model the instance stores", async () => {
-    const saved = await seed();
+    const { saved } = await seedLiveAndSaved();
     const provider = stubProvider((path) =>
       path === "/v1/models/claude-stored"
         ? refuse(404, "model: claude-stored")
@@ -372,8 +374,8 @@ describe("a saved key the provider refuses", () => {
     }
   });
 
-  it("is rejected when it cannot use the model in effect", async () => {
-    const saved = await seed();
+  it("is rejected for a model it cannot use while another key is in use", async () => {
+    const { live, saved } = await seedLiveAndSaved();
     const check = await openCheck(
       stubProvider((path) =>
         path.startsWith("/v1/models/")
@@ -389,6 +391,7 @@ describe("a saved key the provider refuses", () => {
     expect(row.lastCheckError).toBe(
       `the provider accepted the key, but the key cannot use the model "${DEFAULT_MODEL}"`,
     );
+    expect((await findConnection(live.id)).state).toBe(ConnectionStates.ACTIVE);
   });
 
   it("logs the rejection by type and id", async () => {
@@ -409,6 +412,144 @@ describe("a saved key the provider refuses", () => {
         state: "rejected",
       }),
     );
+  });
+});
+
+describe("a saved key for a provider with no key in use", () => {
+  it("passes when it cannot use the model in effect, and its list is stored", async () => {
+    const saved = await seed();
+    const check = await openCheck(lacksModel("claude-gone"), {
+      file: { provider: "anthropic", model: "claude-gone" },
+    });
+
+    await check.run(saved.id);
+
+    expect((await findConnection(saved.id)).state).toBe(
+      ConnectionStates.ACTIVE,
+    );
+    const stored = await readStoredModels();
+    expect(stored.models.map((model) => model.id)).toEqual([
+      DEFAULT_MODEL,
+      "claude-opus-older",
+    ]);
+    expect(check.readLogLines()).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        evt: "connection.check",
+        outcome: "passed",
+        connectionId: saved.id,
+      }),
+    );
+  });
+});
+
+const GATEWAY_FILE: GeneratorConfig = {
+  provider: "openai",
+  model: "served-model",
+  baseUrl: "http://gateway.internal:8080/v1",
+};
+const GATEWAY_HOST = "http://gateway.internal:8080";
+
+/** A gateway's live key and a saved key behind it. */
+async function seedGatewayKeys(): Promise<{
+  readonly live: ConnectionSummary;
+  readonly saved: ConnectionSummary;
+}> {
+  const gateway = { type: ConnectionTypes.OPENAI, host: GATEWAY_HOST };
+  const live = await seed({
+    ...gateway,
+    state: ConnectionStates.ACTIVE,
+    secret: LIVE_KEY,
+  });
+  const saved = await seed(gateway);
+  return { live, saved };
+}
+
+describe("a saved key for a gateway the config file names", () => {
+  it.each([404, 405])(
+    "passes with a warning when the gateway answers its model list with %i",
+    async (status) => {
+      const { live, saved } = await seedGatewayKeys();
+      const check = await openCheck(
+        stubProvider(() => refuse(status, "no such route")),
+        { file: GATEWAY_FILE },
+      );
+
+      await check.run(saved.id);
+
+      expect((await findConnection(saved.id)).state).toBe(
+        ConnectionStates.ACTIVE,
+      );
+      expect((await findConnection(live.id)).state).toBe(
+        ConnectionStates.RETIRED,
+      );
+      expect(check.readLogLines()).toContainEqual(
+        expect.objectContaining({
+          level: "warn",
+          outcome: "passed",
+          connectionType: "openai",
+          connectionId: saved.id,
+        }),
+      );
+    },
+  );
+
+  it("passes with a warning when the gateway leaves out the model it serves", async () => {
+    const { saved } = await seedGatewayKeys();
+    const check = await openCheck(
+      stubProvider((path) =>
+        path === "/v1/models"
+          ? openAiList(["listed-model"])
+          : refuse(404, "unknown model"),
+      ),
+      { file: GATEWAY_FILE },
+    );
+
+    await check.run(saved.id);
+
+    expect((await findConnection(saved.id)).state).toBe(
+      ConnectionStates.ACTIVE,
+    );
+    expect(check.readLogLines()).toContainEqual(
+      expect.objectContaining({ level: "warn", outcome: "passed" }),
+    );
+  });
+
+  it.each([401, 403])(
+    "is still rejected when the gateway refuses the key with %i",
+    async (status) => {
+      const { saved } = await seedGatewayKeys();
+      const check = await openCheck(
+        stubProvider(() => refuse(status, "denied")),
+        { file: GATEWAY_FILE },
+      );
+
+      await check.run(saved.id);
+
+      expect((await findConnection(saved.id)).state).toBe(
+        ConnectionStates.REJECTED,
+      );
+    },
+  );
+
+  it("is rejected when the provider's own host answers no model list", async () => {
+    const live = await seed({
+      type: ConnectionTypes.OPENAI,
+      state: ConnectionStates.ACTIVE,
+      secret: LIVE_KEY,
+    });
+    const saved = await seed({ type: ConnectionTypes.OPENAI });
+    const check = await openCheck(
+      stubProvider(() => refuse(404, "no such route")),
+      { file: { provider: "openai", model: "gpt-served" } },
+    );
+
+    await check.run(saved.id);
+
+    expect((await findConnection(saved.id)).state).toBe(
+      ConnectionStates.REJECTED,
+    );
+    expect((await findConnection(live.id)).state).toBe(ConnectionStates.ACTIVE);
   });
 });
 
@@ -586,6 +727,23 @@ describe("a saved key that does not open here", () => {
       ConnectionStates.REJECTED,
     );
   });
+
+  it("marks a key in use failing with the settings key's fixed reason", async () => {
+    const live = await seed({ state: ConnectionStates.ACTIVE });
+    const provider = passes();
+    const check = await openCheck(provider, {
+      keyProvider: createEnvKeyProvider({
+        [KEY_REF]: randomBytes(32).toString("base64"),
+      }),
+    });
+
+    await check.run(live.id);
+
+    const row = await findConnection(live.id);
+    expect(provider.requests).toEqual([]);
+    expect(row.state).toBe(ConnectionStates.FAILING);
+    expect(row.lastCheckError).toBe(UNOPENABLE_ERRORS[UnopenableReasons.SEAL]);
+  });
 });
 
 describe("a check of the key in use", () => {
@@ -687,6 +845,15 @@ function listsWhile(change: () => Promise<unknown>): Provider {
   };
 }
 
+/** A provider that lists `DESCRIBED` and answers `model` by id with a 404. */
+function lacksModel(model: string): Provider {
+  return stubProvider((path) =>
+    path.startsWith("/v1/models?")
+      ? describedPage(DESCRIBED)
+      : refuse(404, `model: ${model}`),
+  );
+}
+
 /** The type's live row and a saved key behind it, its check queued. */
 async function seedLiveAndSaved(): Promise<{
   readonly live: ConnectionSummary;
@@ -728,14 +895,31 @@ describe("the model list a check reads", () => {
     ]);
   });
 
-  it("is stored when the key cannot use the model in effect", async () => {
-    const saved = await seed();
-    const provider = stubProvider((path) =>
-      path.startsWith("/v1/models?")
-        ? describedPage(DESCRIBED)
-        : refuse(404, "model: claude-gone"),
+  it("is stored when the key in use cannot use the model in effect", async () => {
+    const live = await seed({
+      state: ConnectionStates.ACTIVE,
+      secret: LIVE_KEY,
+    });
+    const check = await openCheck(lacksModel("claude-gone"), {
+      file: { provider: "anthropic", model: "claude-gone" },
+    });
+
+    await check.run(live.id);
+
+    expect((await findConnection(live.id)).state).toBe(
+      ConnectionStates.FAILING,
     );
-    const check = await openCheck(provider, {
+    const stored = await readStoredModels();
+    expect(stored.models.map((model) => model.id)).toEqual([
+      DEFAULT_MODEL,
+      "claude-opus-older",
+    ]);
+  });
+
+  it("leaves the key in use's list alone when a saved key is rejected", async () => {
+    await seedStoredModel();
+    const { live, saved } = await seedLiveAndSaved();
+    const check = await openCheck(lacksModel("claude-gone"), {
       file: { provider: "anthropic", model: "claude-gone" },
     });
 
@@ -744,10 +928,10 @@ describe("the model list a check reads", () => {
     expect((await findConnection(saved.id)).state).toBe(
       ConnectionStates.REJECTED,
     );
+    expect((await findConnection(live.id)).state).toBe(ConnectionStates.ACTIVE);
     const stored = await readStoredModels();
     expect(stored.models.map((model) => model.id)).toEqual([
-      DEFAULT_MODEL,
-      "claude-opus-older",
+      "claude-stored-earlier",
     ]);
   });
 

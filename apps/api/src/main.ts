@@ -20,7 +20,7 @@ import { stopTracing } from "logging/tracing";
 import {
   closeDb,
   createConnectionStore,
-  createFallbackTokenRecheck,
+  createConnectionRecheck,
   createDb,
   createEnvKeyProvider,
   ensureAppSchema,
@@ -122,12 +122,12 @@ async function main(): Promise<void> {
   await checkFallbackTokenKey(operatorTokenDeps);
   const operatorToken = createOperatorTokenSource({
     ...operatorTokenDeps,
-    requestCheck: createFallbackTokenRecheck({
+    requestCheck: createConnectionRecheck({
       store: connectionStore,
-      onFailure: (error) => {
+      onFailure: (error, type) => {
         logger.warn(
           "asking for the URL fallback token's check failed; a later request asks again",
-          { connectionType: "github", err: error },
+          { connectionType: type, err: error },
         );
       },
     }),

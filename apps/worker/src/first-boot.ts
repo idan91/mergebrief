@@ -6,6 +6,7 @@ import {
 } from "generators/generator-settings";
 import { DEFAULT_LINK_FETCH, listLinkFetchSeeds } from "generators/link-fetch";
 import { listTrackerSeeds } from "generators/stored-trackers";
+import { listJiraLinkHostSeeds } from "generators/tracker-connections";
 import { listTriggerConditionSeeds } from "generators/trigger-conditions";
 import type { Logger } from "logging";
 import {
@@ -26,8 +27,8 @@ const KEEP_FOREVER: StoredRetention = {
 /**
  * The file's values the copy reads; no `triggerConditions` is a file that
  * sets none, no `linkFetch` is one that keeps the built-in policy, no
- * `trackers` is one that names no board, and no `retention` is one that
- * keeps rows forever.
+ * `trackers` is one that names no board, no `retention` is one that
+ * keeps rows forever, and no `contextSources` is one with no Jira link host.
  */
 export interface FirstBootFile extends Pick<
   WorkerConfig,
@@ -37,14 +38,15 @@ export interface FirstBootFile extends Pick<
   readonly linkFetch?: WorkerConfig["linkFetch"];
   readonly trackers?: WorkerConfig["trackers"];
   readonly retention?: WorkerConfig["retention"];
+  readonly contextSources?: WorkerConfig["contextSources"];
 }
 
 /**
  * Copies each moved value with no row yet: the daily cap, the draft wait,
  * the generator's keys, the trigger conditions, link fetching's mode and
- * budget and the two retention windows in one write, then link fetching's
- * hosts and the trackers. A key that has a row is left as it is, so the
- * file is read for a key exactly once.
+ * budget, the Jira link hosts and the two retention windows in one write,
+ * then link fetching's hosts and the trackers. A key that has a row is left
+ * as it is, so the file is read for a key exactly once.
  */
 export async function seedInstanceSettings(
   handle: AppDatabase,
@@ -57,6 +59,7 @@ export async function seedInstanceSettings(
       ...listGeneratorSeeds(file.generator),
       ...listTriggerConditionSeeds(file.triggerConditions),
       ...linkFetch.values,
+      ...listJiraLinkHostSeeds(file.contextSources ?? []),
       ...listRetentionSeeds(file.retention ?? KEEP_FOREVER),
     ],
     // An unreadable trigger conditions or link fetching row reads narrower

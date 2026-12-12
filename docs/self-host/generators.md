@@ -140,7 +140,7 @@ generator:
   baseUrl: https://llm-gateway.example.com
 ```
 
-For an OpenAI-compatible gateway or server, give its `/v1` root; the SDK appends `/chat/completions`. The boot check of the model becomes a warning, since your server decides which ids exist:
+For an OpenAI-compatible gateway or server, give its `/v1` root; the SDK appends `/chat/completions`. A saved key's check then passes with a logged warning when the server answers no model list or does not list the model, since your server decides which ids exist; a key it refuses with 401 or 403 is still rejected:
 
 ```yaml
 generator:

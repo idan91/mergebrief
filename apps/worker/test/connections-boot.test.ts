@@ -117,6 +117,15 @@ describe("the first boot with a provider key in the environment", () => {
     expect(await listReadTypes()).toEqual([ConnectionTypes.ANTHROPIC]);
   });
 
+  it("queues a check of the key it seals", async () => {
+    await boot();
+
+    const [row] = await listConnections();
+    expect(await readCheckJobs()).toEqual([
+      { payload: { connection_id: row?.id } },
+    ]);
+  });
+
   it("reads the variable the file's apiKeyEnv names", async () => {
     const file: GeneratorConfig = {
       provider: "anthropic",
@@ -321,9 +330,9 @@ describe("re-sealing at boot", () => {
     );
   });
 
-  it("names a row whose old key is gone by type and id, and leaves it", async () => {
+  it("marks a row whose old key is gone failing, naming it by type and id", async () => {
     await boot();
-    const before = await createConnectionStore(shared.handle).listSealed();
+    const [before] = await createConnectionStore(shared.handle).listSealed();
     const onlyNewKey = { [NEW_KEY_REF]: SETTINGS_KEYS[NEW_KEY_REF] };
 
     const { result, log } = await boot({
@@ -332,15 +341,59 @@ describe("re-sealing at boot", () => {
     });
 
     expect(result.ok).toBe(true);
-    expect(await createConnectionStore(shared.handle).listSealed()).toEqual(
-      before,
-    );
+    const [after] = await createConnectionStore(shared.handle).listSealed();
+    expect(after).toMatchObject({
+      id: before?.id,
+      keyRef: before?.keyRef,
+      sealedSecret: before?.sealedSecret,
+      state: ConnectionStates.FAILING,
+    });
+    const [row] = await listConnections();
+    expect(row?.lastCheckError).toContain("settings key");
+    expect(row?.lastCheckError).not.toContain("SETTINGS_KEY");
     expect(log.readLines()).toContainEqual(
       expect.objectContaining({
         connectionType: ConnectionTypes.ANTHROPIC,
-        connectionId: before[0]?.id,
+        connectionId: before?.id,
       }),
     );
+  });
+});
+
+describe("a failing Connection at boot", () => {
+  it("queues no check of a row saved for another host than the file's", async () => {
+    await seedConnection(shared.handle, {
+      type: ConnectionTypes.ANTHROPIC,
+      state: ConnectionStates.FAILING,
+      secret: ENV_KEY,
+      host: "https://gateway.example.test",
+      keyProvider: createEnvKeyProvider(SETTINGS_KEYS),
+      keyRef: KEY_REF,
+      lastCheckError: "the secret was saved for another host",
+    });
+
+    const { result } = await boot({ env: SETTINGS_KEYS });
+
+    expect(result.ok).toBe(true);
+    expect(await readCheckJobs()).toEqual([]);
+  });
+
+  it("queues the check of a row that opens under the host in effect", async () => {
+    const failing = await seedConnection(shared.handle, {
+      type: ConnectionTypes.ANTHROPIC,
+      state: ConnectionStates.FAILING,
+      secret: ENV_KEY,
+      host: "https://api.anthropic.com",
+      keyProvider: createEnvKeyProvider(SETTINGS_KEYS),
+      keyRef: KEY_REF,
+      lastCheckError: "the secret does not open",
+    });
+
+    await boot({ env: SETTINGS_KEYS });
+
+    expect(await readCheckJobs()).toEqual([
+      { payload: { connection_id: failing.id } },
+    ]);
   });
 });
 
@@ -430,6 +483,17 @@ describe("the first boot with tracker tokens in the environment", () => {
     );
   });
 
+  it("queues a check of each token it seals", async () => {
+    await bootTrackers();
+
+    const ids = (await listConnections()).map((row) => row.id);
+    const queued = (await readCheckJobs()).map((job) => job["payload"]);
+    expect(queued).toHaveLength(2);
+    expect(queued).toEqual(
+      expect.arrayContaining(ids.map((id) => ({ connection_id: id }))),
+    );
+  });
+
   it("seals the Jira email with its token", async () => {
     await bootTrackers();
 
@@ -480,6 +544,9 @@ describe("the first boot with tracker tokens in the environment", () => {
       (row) => row.type === ConnectionTypes.NOTION,
     );
     expect(notion.map((row) => row.id)).toEqual([saved.id]);
+    expect(await readCheckJobs()).not.toContainEqual({
+      payload: { connection_id: saved.id },
+    });
   });
 
   it("writes no token or email to a log line", async () => {

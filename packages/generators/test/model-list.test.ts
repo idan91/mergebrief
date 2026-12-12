@@ -375,20 +375,36 @@ describe("listing OpenAI's models", () => {
     });
   });
 
-  it("answers refused for a host with no model list", async () => {
-    const capturing = stubCapturingFetch(() => refuse(404, "no /models here"));
+  it.each([404, 405])(
+    "answers no-model-list for a host that answers its list with %i",
+    async (status) => {
+      const capturing = stubCapturingFetch(() =>
+        refuse(status, "no /models here"),
+      );
 
-    const listed = await list(ConnectionTypes.OPENAI, capturing, {
-      baseUrl: "http://gateway.internal:8080/v1",
-    });
+      const listed = await list(ConnectionTypes.OPENAI, capturing, {
+        baseUrl: "http://gateway.internal:8080/v1",
+      });
+
+      expect(listed).toMatchObject({
+        ok: false,
+        error: { kind: ModelListFailureKinds.NO_MODEL_LIST },
+      });
+      expect(capturing.requests[0]?.url).toBe(
+        "http://gateway.internal:8080/v1/models",
+      );
+    },
+  );
+
+  it("answers refused for a list request the host turns down", async () => {
+    const capturing = stubCapturingFetch(() => refuse(400, "bad request"));
+
+    const listed = await list(ConnectionTypes.OPENAI, capturing);
 
     expect(listed).toMatchObject({
       ok: false,
       error: { kind: ModelListFailureKinds.REFUSED },
     });
-    expect(capturing.requests[0]?.url).toBe(
-      "http://gateway.internal:8080/v1/models",
-    );
   });
 
   it("answers unreachable for a 503", async () => {
@@ -471,6 +487,17 @@ describe("listing OpenRouter's models", () => {
     expect(listed).toMatchObject({
       ok: true,
       value: { models: [{ id: "a/one" }] },
+    });
+  });
+
+  it("answers no-model-list for a gateway with no key or models endpoint", async () => {
+    const capturing = stubCapturingFetch(() => refuse(404, "not found"));
+
+    const listed = await list(ConnectionTypes.OPENROUTER, capturing);
+
+    expect(listed).toMatchObject({
+      ok: false,
+      error: { kind: ModelListFailureKinds.NO_MODEL_LIST },
     });
   });
 

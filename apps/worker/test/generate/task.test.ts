@@ -5,6 +5,7 @@ import {
   createGenerationProjection,
   parseScopeContext,
 } from "persistence";
+import { ConnectionTypes } from "types/connections";
 import { GenerationFailureCodes, GenerationStatuses } from "types/generations";
 import { PrStates } from "types/pull-requests";
 import type { z } from "zod/v4";
@@ -111,8 +112,11 @@ const JIRA_CREDENTIAL_ACCESS: TrackerAccess = {
 const JIRA_TENANT_INFO_CALL = `${JIRA_SITE}/_edge/tenant_info`;
 const JIRA_ISSUE_CALL = `api.atlassian.com/ex/jira/${JIRA_CLOUD_ID}/rest/api/3/issue/ACME-12`;
 
-/** The real Jira transport over a recorded site: its cloud id and one issue. */
-function stubJiraSite(): { calls: string[]; transport: JiraTransport } {
+/** The real Jira transport over a recorded site: its cloud id and one issue, answered with `issueStatus`. */
+function stubJiraSite(issueStatus = 200): {
+  calls: string[];
+  transport: JiraTransport;
+} {
   const calls: string[] = [];
   const routes: Record<string, unknown> = {
     [JIRA_TENANT_INFO_CALL]: { cloudId: JIRA_CLOUD_ID },
@@ -134,7 +138,8 @@ function stubJiraSite(): { calls: string[]; transport: JiraTransport } {
       if (body === undefined) {
         return new Response("{}", { status: 404 });
       }
-      return new Response(JSON.stringify(body), { status: 200 });
+      const status = call === JIRA_ISSUE_CALL ? issueStatus : 200;
+      return new Response(JSON.stringify(body), { status });
     },
   });
   return { calls, transport };
@@ -157,7 +162,11 @@ function recordContextQueries(): {
 }
 
 /** A recorded Notion behind global fetch: one private page with one paragraph. */
-function stubNotionFetch(): { calls: string[]; restore: () => void } {
+/** Notion's API over global fetch; `refusal`, when set, is the status every call answers. */
+function stubNotionFetch(refusal?: number): {
+  calls: string[];
+  restore: () => void;
+} {
   const calls: string[] = [];
   const routes: Record<string, unknown> = {
     [`/v1/pages/${NOTION_PAGE_ID}`]: {
@@ -186,6 +195,9 @@ function stubNotionFetch(): { calls: string[]; restore: () => void } {
   vi.stubGlobal("fetch", async (url: string) => {
     const path = new URL(url).pathname;
     calls.push(path);
+    if (refusal !== undefined) {
+      return new Response("{}", { status: refusal });
+    }
     const body = routes[path];
     if (body === undefined) {
       return new Response("{}", { status: 404 });
@@ -725,6 +737,65 @@ describe("generate task", () => {
         },
       },
     });
+  });
+
+  it.each([401, 403])(
+    "asks for the Jira Connection's check again when Jira answers %i",
+    async (status) => {
+      const { payload } = await trigger(HEAD_1);
+      const github = makeGitHub(HEAD_1);
+      github.updatePullRequest(PR_REF, { body: `Fixes ${JIRA_ISSUE_URL}` });
+      const requestConnectionCheck = vi.fn();
+
+      await makeTask({
+        github,
+        trackers: [JIRA_TRACKER],
+        trackerAccess: JIRA_CREDENTIAL_ACCESS,
+        jiraTransport: stubJiraSite(status).transport,
+        requestConnectionCheck,
+      })(payload);
+
+      expect(requestConnectionCheck).toHaveBeenCalledWith(ConnectionTypes.JIRA);
+    },
+  );
+
+  it("asks for no check when Jira answers the ticket is not there", async () => {
+    const { payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_1);
+    github.updatePullRequest(PR_REF, { body: `Fixes ${JIRA_ISSUE_URL}` });
+    const requestConnectionCheck = vi.fn();
+
+    await makeTask({
+      github,
+      trackers: [JIRA_TRACKER],
+      trackerAccess: JIRA_CREDENTIAL_ACCESS,
+      jiraTransport: stubJiraSite(404).transport,
+      requestConnectionCheck,
+    })(payload);
+
+    expect(requestConnectionCheck).not.toHaveBeenCalled();
+  });
+
+  it("asks for the Notion Connection's check when Notion refuses its token", async () => {
+    const { payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_1);
+    github.updatePullRequest(PR_REF, { body: "Fixes ACME-1" });
+    const requestConnectionCheck = vi.fn();
+    const notion = stubNotionFetch(401);
+    try {
+      await makeTask({
+        github,
+        trackerAccess: NOTION_ACCESS,
+        trackers: [
+          { kind: "notion", keyPrefix: "ACME", databaseId: "a".repeat(32) },
+        ],
+        requestConnectionCheck,
+      })(payload);
+    } finally {
+      notion.restore();
+    }
+
+    expect(requestConnectionCheck).toHaveBeenCalledWith(ConnectionTypes.NOTION);
   });
 
   it("reads a key on the instance's default board when the repo names none", async () => {

@@ -22,6 +22,7 @@ import type {
   AuditEntry,
   BriefRowId,
   BriefSpanRow,
+  ConnectionRecheck,
   DatabaseTimestamp,
   GenerationFailure,
   GenerationPartStore,
@@ -86,6 +87,8 @@ export interface GenerateTaskDeps {
   ) => readonly ContextProvider[];
   /** Absent means no job reads Jira. */
   readonly jiraTransport?: JiraTransport;
+  /** Asks for a tracker Connection's check again when its vendor refuses the token on a read; absent means no read asks. */
+  readonly requestConnectionCheck?: ConnectionRecheck;
   /** The config file's `siblingRepos`, in effect while the stored trackers hold a GitHub entry; absent means off: an installation job reads its own repo and `issuesRepo` only. */
   readonly siblingRepos?: boolean;
   /** Pauses before each in-run retry of a transient `settings.yaml` read; absent means `SETTINGS_READ_RETRY_DELAYS_MS`. */

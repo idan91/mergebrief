@@ -13,7 +13,10 @@ import type { Result } from "types/utils";
 import type { OutputSecret } from "../generate/logic/output-secret";
 
 export interface CheckConnectionTaskDeps {
-  readonly store: Pick<ConnectionStore, "findSealed" | "activate" | "reject">;
+  readonly store: Pick<
+    ConnectionStore,
+    "findSealed" | "activate" | "reject" | "list" | "markUnopenable"
+  >;
   /** Where a list the provider answered is stored for the api to read. */
   readonly models: Pick<ProviderModelStore, "replace">;
   readonly keyProvider: KeyProvider;
@@ -61,6 +64,16 @@ export type CheckOutcome =
     }
   | { readonly kind: typeof CheckOutcomeKinds.REJECT; readonly error: string }
   | { readonly kind: typeof CheckOutcomeKinds.RETRY };
+
+/** What a provider key's verdict depends on beyond the provider's answer. */
+export interface ProviderCheckContext {
+  /** The model the key must be able to use; absent when the key is proved by its list alone. */
+  readonly model: string | undefined;
+  /** The config file sends this provider's calls to a host of its own. */
+  readonly isGateway: boolean;
+  /** A saved key whose type holds no key in use. */
+  readonly isOnlyKey: boolean;
+}
 
 /** The attempt counts graphile hands a task. */
 export interface JobAttempts {

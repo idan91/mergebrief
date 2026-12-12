@@ -191,6 +191,27 @@ describe("a list from a check whose verdict did not land", () => {
     expect(await store.list(ConnectionTypes.ANTHROPIC)).toEqual(before);
   });
 
+  it.each([ConnectionStates.ACTIVE, ConnectionStates.FAILING])(
+    "stores nothing for a rejected row while the type holds a %s key",
+    async (liveState) => {
+      await seedStoredList();
+      const store = openStore();
+      const before = await store.list(ConnectionTypes.ANTHROPIC);
+      await seedChecked(ConnectionTypes.ANTHROPIC, liveState);
+      const rejected = await seedChecked(
+        ConnectionTypes.ANTHROPIC,
+        ConnectionStates.REJECTED,
+      );
+
+      const stored = await store.replace(rejected, [
+        makeModel("claude-new", 0),
+      ]);
+
+      expect(stored).toBe(0);
+      expect(await store.list(ConnectionTypes.ANTHROPIC)).toEqual(before);
+    },
+  );
+
   it.each([
     ConnectionStates.ACTIVE,
     ConnectionStates.FAILING,

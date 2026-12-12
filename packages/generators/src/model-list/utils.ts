@@ -1,5 +1,6 @@
 import {
   LATEST_KNOWN_TIME_MS,
+  METHOD_NOT_ALLOWED_STATUS,
   MODEL_LIST_MAX_PAGES,
   MS_PER_SECOND,
   NOT_FOUND_STATUS,
@@ -42,6 +43,15 @@ export function isIdentifiedModel(value: unknown): value is { id: string } {
 export function isNotFound(error: unknown): boolean {
   const isObject = typeof error === "object" && error !== null;
   return isObject && Reflect.get(error, "status") === NOT_FOUND_STATUS;
+}
+
+/** Whether a host answered its model list with 404 or 405: it has no such list to serve. */
+export function isMissingModelList(error: unknown): boolean {
+  if (isNotFound(error)) {
+    return true;
+  }
+  const isObject = typeof error === "object" && error !== null;
+  return isObject && Reflect.get(error, "status") === METHOD_NOT_ALLOWED_STATUS;
 }
 
 /** Run a lookup by id: true when it answers a model, false on a 404, any other failure thrown. */

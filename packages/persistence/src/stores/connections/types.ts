@@ -152,6 +152,12 @@ export interface ConnectionStore {
    */
   markFailing(id: ConnectionId, error: string): Promise<boolean>;
   /**
+   * Mark a live row `failing` because this process cannot open its secret,
+   * with a fixed reason. No check ran, so `last_check_at` stays as it was.
+   * False when the row is no longer live.
+   */
+  markUnopenable(id: ConnectionId, error: string): Promise<boolean>;
+  /**
    * Seal again, under the current key ref, every row sealed under another.
    * A row keeps its id. Fails only when the current key does not seal.
    */
@@ -197,12 +203,12 @@ export interface FallbackTokenDeps {
   readonly keyProvider: KeyProvider;
 }
 
-export interface FallbackTokenRecheckDeps {
+export interface ConnectionRecheckDeps {
   readonly store: Pick<ConnectionStore, "requestRecheck">;
   /** Told of a request that failed; the request or job that asked carries on. */
-  readonly onFailure: (error: unknown) => void;
+  readonly onFailure: (error: unknown, type: ConnectionType) => void;
   readonly now?: () => Date;
 }
 
-/** Asks for the URL fallback token's check again, never throwing and never waited on. */
-export type FallbackTokenRecheck = () => void;
+/** Asks for the type's live Connection's check again, never throwing and never waited on. */
+export type ConnectionRecheck = (type: ConnectionType) => void;

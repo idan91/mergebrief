@@ -13,7 +13,7 @@ import {
   FallbackTokenOpenings,
   openFallbackTokenFor,
   type FallbackTokenDeps,
-  type FallbackTokenRecheck,
+  type ConnectionRecheck,
   type ReviewerId,
 } from "persistence";
 import { ConnectionTypes } from "types/connections";
@@ -30,8 +30,8 @@ export interface FallbackTokenKeyDeps extends FallbackTokenDeps {
 }
 
 export interface OperatorTokenSourceDeps extends FallbackTokenKeyDeps {
-  /** Asks the worker to check the token again (`createFallbackTokenRecheck`). */
-  readonly requestCheck: FallbackTokenRecheck;
+  /** Asks the worker to check a Connection again (`createConnectionRecheck`); only the `github` one here. */
+  readonly requestCheck: ConnectionRecheck;
 }
 
 /** What binding the operator's reader needs: the token's source and the binder. */
@@ -54,7 +54,7 @@ export function createOperatorTokenSource(
     async openFor(reviewerId): Promise<OperatorTokenRead> {
       const opening = await openFallbackTokenFor(deps, reviewerId);
       if (opening.kind === FallbackTokenOpenings.OWNER_PENDING) {
-        deps.requestCheck();
+        deps.requestCheck(ConnectionTypes.GITHUB);
         return { kind: OperatorTokenReads.OWNER_PENDING };
       }
       if (opening.kind === FallbackTokenOpenings.UNOPENABLE) {
@@ -73,7 +73,7 @@ export function createOperatorTokenSource(
       return { kind: OperatorTokenReads.OWNED, token: opening.token };
     },
     reportRefused() {
-      deps.requestCheck();
+      deps.requestCheck(ConnectionTypes.GITHUB);
     },
   };
 }

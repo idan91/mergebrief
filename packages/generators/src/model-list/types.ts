@@ -9,6 +9,8 @@ export const ModelListFailureKinds = {
   UNREACHABLE: "unreachable",
   /** The provider refused the request, answered a redirect, or answered a list nothing here reads. No retry clears it. */
   REFUSED: "refused",
+  /** The host answered its list with 404 or 405: it serves no model list, as a gateway may not. The key is not proved either way. */
+  NO_MODEL_LIST: "no-model-list",
 } as const;
 export type ModelListFailureKind = ValueOf<typeof ModelListFailureKinds>;
 

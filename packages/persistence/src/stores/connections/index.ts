@@ -28,6 +28,7 @@ import {
 import { traceStore } from "../trace-store";
 import {
   CONNECTION_CHECK_ERROR_MAX_LENGTH,
+  LIVE_STATES,
   CONNECTION_RECHECK_MIN_INTERVAL_MS,
   MS_PER_SECOND,
 } from "./consts";
@@ -122,12 +123,6 @@ async function deleteUnusedRows(
     .returning({ id: connection.id });
   return deleted.length;
 }
-
-/** The states of the secret in use. */
-const LIVE_STATES: readonly ConnectionState[] = [
-  ConnectionStates.ACTIVE,
-  ConnectionStates.FAILING,
-];
 
 function isLiveRowOfType(type: ConnectionType) {
   return and(eq(connection.type, type), inArray(connection.state, LIVE_STATES));
@@ -501,6 +496,22 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
         ConnectionStates.FAILING,
         capCheckError(error),
       );
+    },
+
+    async markUnopenable(id, error) {
+      // No check ran, so `last_check_at` stays: a check asked for once the
+      // row opens again is not refused as too soon.
+      const written = await db
+        .update(connection)
+        .set({
+          state: ConnectionStates.FAILING,
+          lastCheckError: capCheckError(error),
+        })
+        .where(
+          and(eq(connection.id, id), inArray(connection.state, LIVE_STATES)),
+        )
+        .returning({ id: connection.id });
+      return written.length > 0;
     },
 
     activate(id, ownerId) {

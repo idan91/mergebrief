@@ -10,9 +10,11 @@ import {
 } from "persistence";
 import { seedConnection, type SeedConnectionInput } from "persistence/testing";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createConnectionSource, UnopenableReasons } from "../src/connections";
 import type { ConnectionSource } from "../src/connections";
+import { UNOPENABLE_ERRORS } from "../src/connections/consts";
+import type { ConnectionSourceOptions } from "../src/connections/types";
 import { captureLogger, type CapturedLogger } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 
@@ -48,6 +50,7 @@ interface OpenedSource {
 function openSource(
   fileGenerator: GeneratorConfig = FILE,
   keyProvider: KeyProvider = KEYS,
+  overrides: Partial<ConnectionSourceOptions> = {},
 ): OpenedSource {
   const log = captureLogger();
   const source = createConnectionSource({
@@ -55,6 +58,7 @@ function openSource(
     keyProvider,
     fileGenerator,
     log: log.logger,
+    ...overrides,
   });
   return { source, log };
 }
@@ -219,6 +223,93 @@ describe("a Connections reading", () => {
     });
     expect(JSON.stringify(lines)).not.toContain(LIVE_SECRET);
     expect(JSON.stringify(lines)).not.toContain("v1.");
+  });
+
+  it("marks a key in use saved for another host failing, naming no host", async () => {
+    const live = await seed();
+    const moved: GeneratorConfig = {
+      provider: "anthropic",
+      baseUrl: "https://gateway.internal.example",
+    };
+
+    await openSource(moved).source.read();
+
+    const [row] = await createConnectionStore(shared.handle).list();
+    expect(row?.id).toBe(live.id);
+    expect(row?.state).toBe(ConnectionStates.FAILING);
+    expect(row?.lastCheckError).toContain("another host");
+    expect(row?.lastCheckError).not.toContain("gateway.internal.example");
+    expect(row?.lastCheckError).not.toContain("api.anthropic.com");
+  });
+
+  it("marks a key in use failing when its settings key is gone, naming none", async () => {
+    await seed();
+
+    await openSource(FILE, NO_KEYS).source.read();
+
+    const [row] = await createConnectionStore(shared.handle).list();
+    expect(row?.state).toBe(ConnectionStates.FAILING);
+    expect(row?.lastCheckError).toContain("settings key");
+    expect(row?.lastCheckError).not.toContain(KEY_REF);
+  });
+
+  it("marks a key in use again when its first mark did not land", async () => {
+    await seed();
+    const store = createConnectionStore(shared.handle);
+    const markUnopenable = vi
+      .fn(store.markUnopenable)
+      .mockRejectedValueOnce(new Error("the database went away"));
+    const { source } = openSource(FILE, NO_KEYS, {
+      store: { ...store, markUnopenable },
+    });
+
+    await expect(source.read()).rejects.toThrow("the database went away");
+    await source.read();
+
+    const [row] = await store.list();
+    expect(row?.state).toBe(ConnectionStates.FAILING);
+  });
+
+  it("asks for the check of a failing row its settings key opens again", async () => {
+    await seed({
+      type: ConnectionTypes.NOTION,
+      host: "https://api.notion.com",
+      state: ConnectionStates.FAILING,
+      lastCheckError: UNOPENABLE_ERRORS[UnopenableReasons.SEAL],
+    });
+    const requestCheck = vi.fn();
+
+    await openSource(FILE, KEYS, { requestCheck }).source.read();
+
+    expect(requestCheck).toHaveBeenCalledWith(ConnectionTypes.NOTION);
+  });
+
+  it("asks no check of a failing row its vendor refused", async () => {
+    await seed({
+      state: ConnectionStates.FAILING,
+      lastCheckError: "401 invalid x-api-key",
+    });
+    const requestCheck = vi.fn();
+
+    await openSource(FILE, KEYS, { requestCheck }).source.read();
+
+    expect(requestCheck).not.toHaveBeenCalled();
+  });
+
+  it.each(Object.values(UNOPENABLE_ERRORS))(
+    "keeps a fixed refusal naming no key ref or host: %s",
+    (error) => {
+      expect(error).not.toMatch(/SETTINGS_KEY|https?:\/\//);
+    },
+  );
+
+  it("leaves a retired row that does not open as it is", async () => {
+    await seed({ state: ConnectionStates.RETIRED });
+
+    await openSource(FILE, NO_KEYS).source.read();
+
+    const [row] = await createConnectionStore(shared.handle).list();
+    expect(row?.state).toBe(ConnectionStates.RETIRED);
   });
 
   it("marks a live row failing through the store", async () => {

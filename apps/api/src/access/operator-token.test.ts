@@ -159,7 +159,7 @@ describe("asking for the token's check again", () => {
 
     await source.openFor(OWNER);
 
-    expect(requestCheck).toHaveBeenCalledTimes(1);
+    expect(requestCheck).toHaveBeenCalledWith(ConnectionTypes.GITHUB);
   });
 
   it("asks nothing of a token whose owner is known", async () => {
