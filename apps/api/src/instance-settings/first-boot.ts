@@ -10,6 +10,7 @@ import {
   listMovedConfigKeys,
   type LoadedInstanceConfig,
 } from "generators/instance-config";
+import { listLinkFetchSeeds } from "generators/link-fetch";
 import { listTriggerConditionSeeds } from "generators/trigger-conditions";
 import type { Logger } from "logging";
 import {
@@ -66,6 +67,7 @@ export async function openInstanceSettings(
       { keys: copied },
     );
   }
+  const linkFetch = listLinkFetchSeeds(file.config.linkFetch);
   await seedSettingValues(
     handle,
     {
@@ -77,12 +79,22 @@ export async function openInstanceSettings(
       seeds: [
         ...listGeneratorSeeds(file.config.generator),
         ...listTriggerConditionSeeds(file.config.triggerConditions),
+        ...linkFetch.values,
       ],
-      // An unreadable trigger conditions row holds pushes rather than taking
-      // a default, so its reader logs it, not this line.
+      // An unreadable trigger conditions or link fetching row reads narrower
+      // rather than taking a default, so its reader logs it, not this line.
       listUnreadableKeys: listUnreadableGeneratorKeys,
     },
   );
+  // After the mode: an allowlist whose hosts a stopped boot never copied
+  // reads as off, never wider.
+  const copiedHosts = await store.seedLists([linkFetch.hosts]);
+  if (copiedHosts.length > 0) {
+    log.info(
+      "instance settings: copied from the config file on this first boot",
+      { keys: copiedHosts },
+    );
+  }
   for (const key of listMovedConfigKeys(file.fileKeys)) {
     log.warn(`api composition: ${describeLeftoverLine(key)}`);
   }

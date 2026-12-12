@@ -141,13 +141,16 @@ export function createRunSettingsSource(
    */
   function composeOnce(reading: InstanceSettingsReading): RunValues {
     if (composedLast?.revision !== reading.revision) {
-      const composed = composeRunValues(
-        options.fileGenerator,
-        reading.settings,
-      );
+      const composed = composeRunValues(options.fileGenerator, reading);
       for (const key of composed.unreadableKeys) {
         options.log.error(
           "run settings: a stored generator value does not parse, so it reads as not set",
+          { key },
+        );
+      }
+      for (const key of composed.unreadableLinkFetchKeys) {
+        options.log.error(
+          "run settings: a stored link fetching value does not parse, so no link is fetched",
           { key },
         );
       }
@@ -267,11 +270,7 @@ export function createRunSettingsSource(
     reading: InstanceSettingsReading,
     pin: RunModel,
   ): RunValues {
-    const { values } = composeRunValues(
-      options.fileGenerator,
-      reading.settings,
-      pin,
-    );
+    const { values } = composeRunValues(options.fileGenerator, reading, pin);
     if (!values.ok) {
       throw new RunSettingsError(values.error);
     }

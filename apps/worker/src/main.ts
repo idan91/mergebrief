@@ -88,7 +88,6 @@ import {
 } from "./task/sweep-webhook-deliveries";
 import { loadEnvFiles } from "./env-file";
 import { scheduleFailureDumpSweep } from "./failure-dump-sweep";
-import { buildLinkFetchWarning } from "./link-fetch-warning";
 import { startWorker, type WorkerRunner } from "./runner";
 import { buildLargePoolTaskList, buildTaskList } from "./task-list";
 import { shapePlainHttpLogLine } from "./plain-http-warning";
@@ -249,10 +248,6 @@ async function main(): Promise<void> {
     },
     listCredentialVars(config.value.generator, config.value.contextSources),
   );
-  const linkFetch = buildLinkFetchWarning(config.value.linkFetch.mode);
-  if (linkFetch !== undefined) {
-    logger.warn(linkFetch.message, linkFetch.fields);
-  }
   for (const key of config.value.leftoverKeys) {
     logger.warn(`worker composition: ${describeLeftoverLine(key)}`);
   }
@@ -314,7 +309,7 @@ async function main(): Promise<void> {
     github: createGitHubPort(createAppGitHubBinders(appClient), urlBoxDeps),
     publicBaseUrl: config.value.publicBaseUrl,
     translate: createI18n().t,
-    contextProviders: createBuiltInContextProviders(config.value.linkFetch),
+    buildContextProviders: createBuiltInContextProviders,
     trackerRoot,
     jiraTransport,
     siblingRepos: config.value.siblingRepos,
@@ -448,7 +443,7 @@ async function main(): Promise<void> {
   const prRetention = describeRetention(config.value.prRetentionDays);
   const slots = `${config.value.concurrency} + ${config.value.largeConcurrency} large`;
   logger.info(
-    `worker: listening for generate jobs; slots ${slots}; audit retention ${auditRetention}; pull request retention ${prRetention}; link fetch ${config.value.linkFetch.mode}`,
+    `worker: listening for generate jobs; slots ${slots}; audit retention ${auditRetention}; pull request retention ${prRetention}`,
   );
 
   scheduleFailureDumpSweep({

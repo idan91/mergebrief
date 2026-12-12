@@ -196,7 +196,7 @@ operators: # example; no default
 
 # --- Link fetch (the links a PR description cites) ---------------------------
 # public | off | allowlist. `hosts` goes with allowlist only, and allowlist
-# needs it.
+# needs it. Copied into the database on the first start and not read after.
 # docs/self-host/configuration.md#linkfetch
 # linkFetch:
 #   mode: allowlist # example; default public

@@ -9,7 +9,6 @@ import { GenerationFailureCodes, GenerationStatuses } from "types/generations";
 import { PrStates } from "types/pull-requests";
 import type { z } from "zod/v4";
 import {
-  DEFAULT_LINK_FETCH,
   GeneratorError,
   GeneratorErrorKinds,
   type GenerateRequest,
@@ -35,6 +34,7 @@ import {
 } from "github";
 import { FakeFailures, type FakeGitHub } from "github/testing";
 import type { Effort } from "types/generator-config";
+import { LinkFetchModes, type LinkFetchPolicy } from "types/link-fetch";
 import {
   BASE,
   captureLogger,
@@ -548,7 +548,7 @@ describe("generate task", () => {
     await makeTask({
       github,
       trackerRoot: JIRA_BOARD_ROOT,
-      contextProviders: [recorded.provider],
+      buildContextProviders: () => [recorded.provider],
     })(payload);
 
     const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
@@ -570,6 +570,27 @@ describe("generate task", () => {
         },
       },
     });
+  });
+
+  it("builds its link readers from the link fetching of the claim reading", async () => {
+    const { payload } = await trigger(HEAD_1);
+    const allowlist = {
+      mode: LinkFetchModes.ALLOWLIST,
+      hosts: ["docs.acme.com"],
+      maxTotalChars: 1_000,
+    };
+    const built: LinkFetchPolicy[] = [];
+
+    await makeTask({
+      github: makeGitHub(HEAD_1),
+      linkFetch: allowlist,
+      buildContextProviders: (policy) => {
+        built.push(policy);
+        return [];
+      },
+    })(payload);
+
+    expect(built).toEqual([allowlist]);
   });
 
   it("leaves a Jira link as text on a url-box job", async () => {
@@ -601,7 +622,7 @@ describe("generate task", () => {
       github,
       trackerRoot: JIRA_CREDENTIAL_ROOT,
       jiraTransport: jira.transport,
-      contextProviders: [recorded.provider],
+      buildContextProviders: () => [recorded.provider],
     })(payload);
 
     const brief = await createArtifactStore(
@@ -1783,7 +1804,7 @@ describe("generate task", () => {
       publicBaseUrl: PUBLIC_URL,
       translate: createI18n().t,
       runSettings: stubRunSettingsSource({ generator }),
-      contextProviders: createBuiltInContextProviders(DEFAULT_LINK_FETCH),
+      buildContextProviders: createBuiltInContextProviders,
       github: createGitHubPort(createAppGitHubBinders(refusingApp)),
     });
 

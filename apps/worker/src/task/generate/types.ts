@@ -40,6 +40,7 @@ import type {
 } from "github";
 import { GenerationStatuses } from "types/generations";
 import type { Effort, FullRegeneration } from "types/generator-config";
+import type { LinkFetchPolicy } from "types/link-fetch";
 import type { Result, ValueOf } from "types/utils";
 import type { RunSettings, RunSettingsSource } from "../../run-settings/types";
 import type { TriggerConditionsSource } from "../../trigger-conditions";
@@ -75,8 +76,10 @@ export interface GenerateTaskDeps {
   readonly translate: TFunction;
   /** Head-poll cadence during streaming; default ~20s. */
   readonly headPollIntervalMs?: number;
-  /** The context providers main.ts built from the instance's `linkFetch` policy. */
-  readonly contextProviders: readonly ContextProvider[];
+  /** Builds a run's context providers from the link fetching its claim reading holds. */
+  readonly buildContextProviders: (
+    policy: LinkFetchPolicy,
+  ) => readonly ContextProvider[];
   /** What main.ts offers every tracker's read; GitHub's transport is bound per job. */
   readonly trackerRoot?: SharedRootDeps;
   /** Absent means no job reads Jira. */
@@ -749,6 +752,8 @@ export interface TicketContextInputs {
   readonly prInfo: PullRequestInfo;
   readonly locator: PrLocator;
   readonly meta: PrMetadata;
+  /** The link fetching of the run's claim reading; the readers are built from it. */
+  readonly linkFetch: LinkFetchPolicy;
   /** Already acquired for fresh runs and draft drains; the loader fetches it otherwise. */
   readonly repoConfig: AcquiredRepoConfig | undefined;
   readonly coreMessageLog: CoreMessageLog;

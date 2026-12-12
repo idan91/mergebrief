@@ -32,7 +32,7 @@ import {
   type TenantContext,
 } from "persistence";
 import { createBuiltInContextProviders } from "brief-core";
-import { DEFAULT_LINK_FETCH, type GeneratorConfig } from "generators";
+import type { GeneratorConfig } from "generators";
 import { createI18n } from "i18n";
 import type { FakeGitHub } from "github/testing";
 import { startTestTracing } from "logging/testing";
@@ -423,7 +423,7 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
     const syncEntry = createSyncEntryTask({
       handle,
       runSettings: stubRunSettingsSource({ generator }),
-      contextProviders: createBuiltInContextProviders(DEFAULT_LINK_FETCH),
+      buildContextProviders: createBuiltInContextProviders,
       github: createGitHubPort(github),
       publicBaseUrl: PUBLIC_URL,
       translate: createI18n().t,

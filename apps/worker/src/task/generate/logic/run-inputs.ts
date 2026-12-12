@@ -14,7 +14,7 @@ import {
   type RunContext,
   type RunInputs,
 } from "../types";
-import { getPrLocator } from "../utils";
+import { getPrLocator, requireRunSettings } from "../utils";
 import { resolveEntryCommentAllowed } from "./entry-comment-gate";
 import { throwOnGitHubFailure } from "./errors";
 import { buildPrMetadata, recordResolvedStack } from "./pr-metadata";
@@ -59,6 +59,7 @@ export async function prepareRunInputs(
     prInfo,
     locator,
     meta,
+    linkFetch: requireRunSettings(context.run).linkFetch,
     repoConfig,
     coreMessageLog,
     log,

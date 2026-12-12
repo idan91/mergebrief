@@ -13,6 +13,7 @@ import type { ConnectionSource, ConnectionsReading } from "../connections";
 import type { OutputSecret } from "../task/generate/logic/output-secret";
 import type { RunModel } from "types/generations";
 import type { Effort, FullRegeneration } from "types/generator-config";
+import type { LinkFetchPolicy } from "types/link-fetch";
 
 /** The generator values of one reading, before the generator is built. */
 export interface RunValues {
@@ -25,6 +26,8 @@ export interface RunValues {
   readonly hugeSpanRatio: number;
   readonly detailConcurrency: number;
   readonly forceMultiCall: boolean;
+  /** The links the run's context providers may fetch: off when a stored value does not parse. */
+  readonly linkFetch: LinkFetchPolicy;
 }
 
 /** What one run generates on, from its claim to its end. */
@@ -79,6 +82,8 @@ export interface ComposedRunValues {
   readonly values: Result<RunValues, ConfigError>;
   /** Stored generator keys that did not parse and read as not set. */
   readonly unreadableKeys: readonly string[];
+  /** Stored link fetching keys that did not parse, so the reading fetches no link. */
+  readonly unreadableLinkFetchKeys: readonly string[];
 }
 
 /** The generator a reading's calls run on now, and the Connection whose key it holds. */

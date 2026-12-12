@@ -194,7 +194,7 @@ GitHub Issues are read with the credential the job already holds:
 
 Beside the primary ticket, the worker fetches up to five other `http` or `https` links from the visible pull request description as context. Each page's text is capped, and so is all of it together; both limits, and what an HTML page loses first, are in [`linkFetch`](./configuration.md#linkfetch).
 
-The worker skips a link with credentials in it, a port other than 80 or 443, a `localhost` or `.local` host, and any private, link-local, reserved, multicast, documentation or cloud-metadata address. A host name resolves through DNS directly, never `/etc/hosts`, and is checked again at connect time against every address it resolves to. Redirects are not followed, link fetches never use a proxy, and only a text body (`text/*`, JSON or XML) without a content encoding is read. The instance's `linkFetch` block turns link fetches off or limits them to listed hosts ([configuration.md](./configuration.md#linkfetch)).
+The worker skips a link with credentials in it, a port other than 80 or 443, a `localhost` or `.local` host, and any private, link-local, reserved, multicast, documentation or cloud-metadata address. A host name resolves through DNS directly, never `/etc/hosts`, and is checked again at connect time against every address it resolves to. Redirects are not followed, link fetches never use a proxy, and only a text body (`text/*`, JSON or XML) without a content encoding is read. The instance's link fetching setting, copied from the `linkFetch` block on the first start, turns link fetches off or limits them to listed hosts ([configuration.md](./configuration.md#linkfetch)).
 
 ### Local runs
 

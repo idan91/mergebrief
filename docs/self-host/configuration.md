@@ -21,12 +21,13 @@ Run these in the folder that holds `docker-compose.yml`. What applies a change d
 
 | Block in `mergebrief.config.yaml` | Restart |
 | --- | --- |
-| `generator`'s `baseUrl`, `providerRouting`, `referer`, `title` and `command`, `contextSources`, `trackers`, `linkFetch`, `retention` | `docker compose restart worker` |
+| `generator`'s `baseUrl`, `providerRouting`, `referer`, `title` and `command`, `contextSources`, `trackers`, `retention` | `docker compose restart worker` |
 | Every other `generator` key | Nothing. The first start copied each into the database, and no service reads the line again ([The generator's keys](#the-generators-keys)). |
 | `operators`, `attachments`, `audit`, `updateCheck` | `docker compose restart api` |
 | `allowed` | Nothing. `api` copied it into the database on its first start and does not read the block again ([`allowed`](#drafts-spend-operators-allowed)). |
 | `spend.maxGenerationsPerDay`, `drafts.debounceSeconds` | Nothing. The first start copied each into the database, and no service reads the line again ([The daily cap and the draft wait](#the-daily-cap-and-the-draft-wait)). |
 | `triggerConditions` | Nothing. The first start copied the block into the database, and no service reads it again ([`triggerConditions`](#triggerconditions)). |
+| `linkFetch` | Nothing. The first start copied each key into the database, and no service reads the block again ([`linkFetch`](#linkfetch)). |
 
 `docker compose restart api worker` is always safe. After changing both files, run `docker compose up -d` first, then the restart the config change needs: `up -d` leaves a service alone when its environment did not change.
 
@@ -235,7 +236,7 @@ A process reads `mergebrief.config.yaml` from its workspace root, or the file `M
 | `contextSources` | worker | built-in sources only | Ticket trackers that need a deployment credential. |
 | `trackers` | worker | none: GitHub issues only | The boards and Jira projects every repository reads tickets from. |
 | `triggerConditions` | api and worker, on the first start only | none | Conditions every push must meet before it generates; a repository's own block merges over them per kind. Copied into the database once. |
-| `linkFetch` | worker | `mode: public` | Which links in a PR description the worker may fetch. |
+| `linkFetch` | api and worker, on the first start only | `mode: public` | Which links in a PR description the worker may fetch. Copied into the database once. |
 | `retention` | worker | keep forever | How long the daily sweeps keep audit rows and closed pull requests. |
 | `audit` | api; worker validates | `privateWrites: true` | Whether writes that stay inside the instance are recorded. |
 | `attachments` | api; worker validates | 10 files or 30 MB per 10 minutes, 100 MB of media | What one reviewer may upload, and the largest media file the API streams. |
@@ -379,13 +380,15 @@ With `privateWrites: true`, the same query shows an `archive-pull` row from that
 
 The worker fetches up to five links from a PR description as context ([trackers.md](./trackers.md#links-in-the-description)). This block narrows which ones. It does not touch the primary ticket, which the tracker reads.
 
+The block is copied into the database on the first start of `api` or `worker`, whichever comes first: the mode and `maxTotalChars` as values, each host as its own entry, the defaults included when the file sets no block. The file's block is not read after that, so a change to it changes nothing. While a key is still in the file, both services log one `warn` per key at each start and the Instance tab names it as leftover; the block is still validated, so a bad block refuses boot.
+
 | Key | Default | Accepts |
 | --- | --- | --- |
 | `linkFetch.mode` | `public` | `public`: any link that passes the address and port checks. `off`: no link is fetched. `allowlist`: only links whose host is listed in `hosts`. |
 | `linkFetch.hosts` | | `allowlist` only, and required there: exact lowercase host names such as `docs.example.com`, with no scheme, port, path or wildcard. Write an international name in its `xn--` form. Each subdomain needs its own entry. A listed host still passes every address and port check. |
 | `linkFetch.maxTotalChars` | `40000` | A whole number above zero: the most linked-page text one prompt carries. Links fill it in the order the description lists them. The link that crosses it is cut, and later links are left out. Each page is also cut at 20,000 characters on its own, an HTML page after its comments, `head`, scripts, styles, templates and `noscript` blocks are dropped. The primary ticket has its own limit and does not count. |
 
-To fetch links from your own documentation hosts only:
+To fetch links from your own documentation hosts only, set the block before the first start:
 
 ```yaml
 # mergebrief.config.yaml
@@ -396,17 +399,9 @@ linkFetch:
     - wiki.example.com
 ```
 
-```sh
-docker compose restart worker
-```
+After the first start, an Operator saves the mode, the hosts and `maxTotalChars` together from a browser session: `PUT /api/instance-settings/link-fetch` ([API changelog](../api-changelog.md)). The worker reads them at each run's claim, so a save applies to the next run with no restart. A move to `public`, a move from `off` to `allowlist`, or a host the list did not hold needs the host passphrase when one is set; a narrower mode, a removed host or a new `maxTotalChars` alone never does. A stored value that does not parse, as after a downgrade, reads as `off` until a good form is saved over it, and both services log its key, never its value.
 
-**Check:** the worker's start line ends with the mode:
-
-```sh
-docker compose logs worker | grep 'listening for generate jobs' | tail -n 1
-```
-
-It ends `link fetch allowlist`. While the mode is `public`, the worker also logs a warning at boot that it fetches any public link.
+**Check:** `GET /api/instance-config` answers `link-fetch-mode`, `link-fetch-hosts` and `link-fetch-max-chars` with `livesIn: "database"` and the values in effect.
 
 The address checks refuse private, loopback, link-local and reserved ranges, but they cannot tell an internal service on a routable address from the public internet: a service on a public IPv4 address or a cloud IPv6 range answers like any website, and the text it returns reaches the prompt and can be quoted in the brief. If the worker can reach such services, restrict its egress at the network: a network policy, security group or firewall rule that lets the worker reach only GitHub, the model provider, your ticket trackers and the hosts you want linked. Link fetches ignore `HTTP_PROXY` and `NODE_USE_ENV_PROXY`, so a forward proxy works here only as a gateway the network routes the worker through. `linkFetch` with `off` or `allowlist` is the in-app control; the network policy is the one that holds.
 

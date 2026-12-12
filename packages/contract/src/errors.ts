@@ -53,6 +53,7 @@ export const ApiErrorCodes = {
   DAILY_CAP_INVALID: "daily-cap-invalid",
   DRAFT_DEBOUNCE_INVALID: "draft-debounce-invalid",
   TRIGGER_CONDITIONS_INVALID: "trigger-conditions-invalid",
+  LINK_FETCH_INVALID: "link-fetch-invalid",
   SETTINGS_PASSPHRASE_REQUIRED: "settings-passphrase-required",
   SETTINGS_PASSPHRASE_WRONG: "settings-passphrase-wrong",
   SETTINGS_PASSPHRASE_LOCKED: "settings-passphrase-locked",
@@ -155,6 +156,7 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.DAILY_CAP_INVALID]: HttpStatuses.BAD_REQUEST,
   [ApiErrorCodes.DRAFT_DEBOUNCE_INVALID]: HttpStatuses.BAD_REQUEST,
   [ApiErrorCodes.TRIGGER_CONDITIONS_INVALID]: HttpStatuses.BAD_REQUEST,
+  [ApiErrorCodes.LINK_FETCH_INVALID]: HttpStatuses.BAD_REQUEST,
   [ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED]: HttpStatuses.FORBIDDEN,
   [ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG]: HttpStatuses.FORBIDDEN,
   [ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED]: HttpStatuses.TOO_MANY_REQUESTS,
@@ -250,6 +252,7 @@ export const ApiErrorEnglishByCode = {
   [ApiErrorCodes.DAILY_CAP_INVALID]: "daily cap invalid",
   [ApiErrorCodes.DRAFT_DEBOUNCE_INVALID]: "draft wait invalid",
   [ApiErrorCodes.TRIGGER_CONDITIONS_INVALID]: "trigger conditions invalid",
+  [ApiErrorCodes.LINK_FETCH_INVALID]: "link fetching invalid",
   [ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED]:
     "this change needs the host passphrase",
   [ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG]: "the host passphrase is wrong",

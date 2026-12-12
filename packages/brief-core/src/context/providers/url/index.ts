@@ -1,5 +1,5 @@
 import type { LookupFunction } from "node:net";
-import { LinkFetchModes, type LinkFetchPolicy } from "generators";
+import { LinkFetchModes, type LinkFetchPolicy } from "types/link-fetch";
 import type { Result } from "types/utils";
 import { trimTrailingPunctuation } from "../../embedded-urls";
 import { canonicalizeTicketUrl } from "../../references";
@@ -25,7 +25,11 @@ import {
   isPublicUrl,
   resolveAllAddresses,
 } from "./guard";
-import type { LinkedTextFit, UrlContextProviderOptions } from "./types";
+import type {
+  AddressResolver,
+  LinkedTextFit,
+  UrlContextProviderOptions,
+} from "./types";
 
 /** Strip credentials from a URL for safe logging/display; redact if unparseable. */
 function displayUrl(raw: string): string {
@@ -154,21 +158,33 @@ async function fetchUrlSnippets(
   return { ok: true, value: fitted.kept };
 }
 
+function createLinkLookup(resolve: AddressResolver): LookupFunction {
+  return createValidatingLookup(
+    boundAddressResolver(resolve, LINK_LOOKUP_BOUNDS),
+  );
+}
+
+/**
+ * The lookup every provider of this process shares: a run builds its own
+ * provider from its reading's policy, so a lookup built per provider would
+ * cap one run's lookups, never the process's.
+ */
+const PROCESS_LINK_LOOKUP = createLinkLookup(resolveAllAddresses);
+
 /**
  * The built-in provider: plain HTTP behind the URLs in the PR description,
  * narrowed by the instance's link fetch policy. The allowlist only narrows:
- * a listed host still passes every address and port check.
+ * a listed host still passes every address and port check. An injected
+ * resolver gets a lookup of its own, bounded the same way.
  */
 export function createUrlContextProvider(
   options: UrlContextProviderOptions,
 ): ContextProvider {
   const linkFetchDeps: LinkFetchDeps = {
-    lookup: createValidatingLookup(
-      boundAddressResolver(
-        options.resolveAddresses ?? resolveAllAddresses,
-        LINK_LOOKUP_BOUNDS,
-      ),
-    ),
+    lookup:
+      options.resolveAddresses === undefined
+        ? PROCESS_LINK_LOOKUP
+        : createLinkLookup(options.resolveAddresses),
     allowedPorts: options.allowedPorts ?? LINK_PORTS,
     policy: options.linkFetch,
     allowedHosts: new Set(options.linkFetch.hosts),

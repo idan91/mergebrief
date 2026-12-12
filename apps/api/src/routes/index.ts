@@ -47,6 +47,7 @@ import { providerModelsRoute } from "./provider-models";
 import { spendRoute } from "./spend";
 import { createInstallationResolver } from "./installation-resolver";
 import { reposRoutes } from "./repos";
+import { linkFetchRoute } from "./link-fetch";
 import { settingValuesRoute } from "./setting-values";
 import { triggerConditionsRoute } from "./trigger-conditions";
 import type {
@@ -172,6 +173,7 @@ export function apiRoutes(appDeps: AppDeps): ProductRouter<ApiRoutesEnv> {
     "/instance-settings/trigger-conditions",
     triggerConditionsRoute(deps),
   );
+  app.route("/instance-settings/link-fetch", linkFetchRoute(deps));
   app.route("/instance-settings", settingValuesRoute(deps));
   app.route("/repos", reposRoutes(deps, resolver, instanceAccess));
   // Session-gated only: the pasted URL's repo is outside the installation

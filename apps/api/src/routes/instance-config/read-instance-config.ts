@@ -81,7 +81,7 @@ export async function readInstanceConfig(
         setVariables: deps.providerKeyVariables,
       }),
       ...describeTrackerKeys(context, config),
-      ...describeLinkFetchKeys(context, config),
+      ...describeLinkFetchKeys(context, values.linkFetch),
       ...describeDataKeys(context, policy, config.retention),
     ],
   };

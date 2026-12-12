@@ -7,7 +7,7 @@ import {
 } from "./context-sources";
 import { validateDraftsBlock } from "./instancePolicy";
 import { DEFAULT_LINK_FETCH, validateLinkFetchBlock } from "./link-fetch";
-import type { LinkFetchPolicy } from "./link-fetch/types";
+import type { LinkFetchPolicy } from "types/link-fetch";
 import { validateAllowedBlock } from "./allowed";
 import { validateAttachmentsBlock } from "./attachments";
 import { validateAuditBlock } from "./audit";

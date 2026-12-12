@@ -538,6 +538,12 @@ export const ProductOperations = {
     method: HttpMethods.PUT,
     path: "/api/instance-settings/trigger-conditions",
   },
+  [ProductActionIds.SET_LINK_FETCH]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/instance-settings/link-fetch",
+  },
 } as const satisfies ProductOperationTable;
 
 type ProductOperationRows = typeof ProductOperations;

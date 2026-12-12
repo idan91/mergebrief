@@ -12,6 +12,7 @@
     "./generator-settings": "./src/config/generator-settings.ts",
     "./instance-config": "./src/config/instance-config.ts",
     "./instance-policy": "./src/config/instancePolicy.ts",
+    "./link-fetch": "./src/config/link-fetch/index.ts",
     "./trackers": "./src/config/trackers.ts",
     "./trigger-conditions": "./src/config/trigger-conditions/index.ts"
   },

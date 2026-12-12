@@ -169,3 +169,9 @@ export {
   type UnmetConditionKind,
   type UnmetPlainCondition,
 } from "./trigger-conditions";
+export {
+  LinkFetchHostRules,
+  LinkFetchModes,
+  type LinkFetchMode,
+  type LinkFetchPolicy,
+} from "./link-fetch";

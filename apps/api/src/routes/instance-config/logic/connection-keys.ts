@@ -15,6 +15,7 @@ import {
   type ConnectionType,
 } from "types/connections";
 import type { Provider } from "types/generator-config";
+import type { LinkFetchPolicy } from "types/link-fetch";
 import {
   ConfigValueTypes,
   InstanceConfigKeys,
@@ -217,26 +218,28 @@ export function describeTrackerKeys(
   ];
 }
 
-/** Link fetching: which links the fetcher may read, and how much text a prompt carries. */
+/**
+ * Link fetching: which links the fetcher may read, and how much text a
+ * prompt carries, as the Instance settings hold it and the worker reads it.
+ */
 export function describeLinkFetchKeys(
   context: KeyContext,
-  config: LoadedConfig,
+  policy: LinkFetchPolicy,
 ): readonly InstanceConfigKeyView[] {
-  const policy = config.linkFetch;
   return [
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.LINK_FETCH_MODE,
       "linkFetch.mode",
       toScalar(policy.mode),
     ),
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.LINK_FETCH_HOSTS,
       "linkFetch.hosts",
       policy.hosts.length === 0 ? undefined : toList(policy.hosts),
     ),
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.LINK_FETCH_MAX_CHARS,
       "linkFetch.maxTotalChars",

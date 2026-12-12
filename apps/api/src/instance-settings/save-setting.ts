@@ -12,11 +12,13 @@ import type { SettingsPassphrase } from "./settings-passphrase";
 import {
   SaveRuleFailures,
   type OperatorSettingSave,
+  type OperatorSettingsSave,
   type PassphraseRule,
   type PassphraseTryResult,
   type SaveRuleFailure,
   type SaveSettingDeps,
   type SaveSettingResult,
+  type SaveSettingsResult,
   type SettingSaver,
 } from "./types";
 
@@ -109,6 +111,30 @@ export async function saveInstanceSetting(
 
   return deps.store.save({
     change: save.change,
+    readRevision: save.readRevision,
+    savedBy: saver.reviewerId,
+  });
+}
+
+/** Several changes saved as one, after the same rules a single change follows. */
+export async function saveInstanceSettings(
+  deps: SaveSettingDeps,
+  saver: SettingSaver,
+  save: OperatorSettingsSave,
+  passphraseRule: PassphraseRule,
+): Promise<SaveSettingsResult> {
+  const refusal = await findSaveRefusal(
+    deps,
+    saver,
+    save.effect,
+    passphraseRule,
+  );
+  if (refusal !== undefined) {
+    return { ok: false, error: refusal };
+  }
+
+  return deps.store.saveChanges({
+    changes: save.changes,
     readRevision: save.readRevision,
     savedBy: saver.reviewerId,
   });

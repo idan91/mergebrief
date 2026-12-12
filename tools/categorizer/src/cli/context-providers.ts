@@ -1,9 +1,6 @@
+import type { LinkFetchPolicy } from "types/link-fetch";
 import type { Result } from "types/utils";
-import type {
-  ConfigError,
-  ContextSourcesConfig,
-  LinkFetchPolicy,
-} from "generators";
+import type { ConfigError, ContextSourcesConfig } from "generators";
 import {
   createBuiltInContextProviders,
   GitHubTransports,

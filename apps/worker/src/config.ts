@@ -2,7 +2,6 @@ import {
   loadGeneratorConfig,
   type ContextSourcesConfig,
   type GeneratorConfig,
-  type LinkFetchPolicy,
   type TrackerConfig,
 } from "generators";
 import {
@@ -10,6 +9,7 @@ import {
   loadInstanceConfig,
   type MovedConfigKey,
 } from "generators/instance-config";
+import type { LinkFetchPolicy } from "types/link-fetch";
 import {
   isHttpUrl,
   loadConfig as loadPersistenceConfig,
@@ -67,7 +67,7 @@ export interface WorkerConfig {
   readonly siblingRepos: boolean;
   /** The file's trigger conditions, read only for the first-boot copy into Instance settings (`seedInstanceSettings`). Absent: none. */
   readonly triggerConditions: TriggerConditionsBlock | undefined;
-  /** What the generic link fetcher may read; public when the block is absent. */
+  /** The file's link fetching, read only for the first-boot copy into Instance settings (`seedInstanceSettings`); public when the block is absent. */
   readonly linkFetch: LinkFetchPolicy;
   /** `SERVER_VERSION`, recorded in `instance_version` at boot; `dev` when unset. */
   readonly serverVersion: string;

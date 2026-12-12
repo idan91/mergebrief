@@ -22,6 +22,7 @@
     "./instance-config": "./src/instance-config.ts",
     "./instance-settings": "./src/instance-settings.ts",
     "./jobs": "./src/jobs.ts",
+    "./link-fetch": "./src/link-fetch.ts",
     "./pull-requests": "./src/pull-requests.ts",
     "./reviews": "./src/reviews.ts",
     "./runtime": "./src/runtime.ts",
