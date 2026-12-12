@@ -69,27 +69,11 @@
     line-height: var(--line-height-body);
   }
 
-  .hint,
-  .note {
+  .hint {
     margin: 0;
     color: var(--color-text-2);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
     text-wrap: pretty;
-  }
-
-  // The save outcome and the status line stay in the tree while empty, so
-  // their arrival is read out; both empty, they take back the card's gap.
-  .footer {
-    display: grid;
-    min-inline-size: 0;
-
-    &:has(> [data-state="empty"]):has(> .note:empty) {
-      margin-block-start: calc(-1 * var(--space-5));
-    }
-  }
-
-  .note:not(:empty) {
-    margin-block-start: var(--space-3);
   }
 }

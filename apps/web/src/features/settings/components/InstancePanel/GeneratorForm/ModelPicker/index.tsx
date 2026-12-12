@@ -6,6 +6,7 @@ import type { ConnectionType } from "types";
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { Dropdown } from "@web/components/Dropdown";
 import type { DropdownSearchRowProps } from "@web/components/Dropdown/types";
+import { LinkButton } from "@web/components/LinkButton";
 import { Skeleton } from "@web/components/Skeleton";
 import type { ProviderModelEntry } from "../../../../types";
 import { FieldColumn } from "../FieldColumn";
@@ -146,15 +147,14 @@ export function ModelPicker({
         {picker.noteShown ? picker.note : null}
       </p>
       {clearable ? (
-        <Button
-          size={ButtonSizes.SM}
-          variant={ButtonVariants.GHOST}
+        <LinkButton
+          className={styles["useDefault"]}
           onClick={() => {
             onChange("");
           }}
         >
           {t("instance.generator.modelUseDefault")}
-        </Button>
+        </LinkButton>
       ) : null}
     </div>
   );

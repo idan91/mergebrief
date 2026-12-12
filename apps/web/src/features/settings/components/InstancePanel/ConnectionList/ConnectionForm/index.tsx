@@ -138,7 +138,7 @@ export function ConnectionForm({
             <Button
               size={ButtonSizes.SM}
               type="button"
-              variant={ButtonVariants.GHOST}
+              variant={ButtonVariants.SECONDARY}
               onClick={form.cancel}
             >
               {t("instance.connections.form.cancel")}

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import type { ListNotice } from "../allowed-lists/types";
-import { SaveActions } from "../SaveActions";
+import { SaveActions, type SaveNote } from "../SaveActions";
 import { StaleNotice } from "../StaleNotice";
 import styles from "./SaveOutcome.module.scss";
 
@@ -17,6 +17,12 @@ export interface SaveOutcomeProps {
   dirty: boolean;
   /** Save stays in view while clean, off until there is a draft. */
   holdsSave?: boolean | undefined;
+  /** Cancel stays in view while clean, for a form that Cancel closes. */
+  holdsCancel?: boolean | undefined;
+  /** The outcome closes a card form: a line over it, and Save stays in view. */
+  footer?: boolean | undefined;
+  /** A line at the start of the bar. */
+  note?: SaveNote | undefined;
   savable: boolean;
   sending: boolean;
   busy: boolean;
@@ -39,6 +45,9 @@ export interface SaveOutcomeProps {
 export function SaveOutcome({
   dirty,
   holdsSave = false,
+  holdsCancel = false,
+  footer = false,
+  note,
   savable,
   sending,
   busy,
@@ -53,15 +62,22 @@ export function SaveOutcome({
   onReview,
 }: SaveOutcomeProps) {
   const { t } = useTranslation();
-  const shows = dirty || saved || holdsSave;
+  const held = holdsSave || footer;
+  const shows = dirty || saved || held || holdsCancel;
 
   return (
-    <div className={styles["outcome"]} data-state={shows ? "shown" : "empty"}>
+    <div
+      className={styles["outcome"]}
+      data-layout={footer ? "footer" : undefined}
+      data-state={shows ? "shown" : "empty"}
+    >
       {stale === undefined ? (
         <SaveActions
           busy={busy}
           dirty={dirty}
-          holdsSave={holdsSave}
+          holdsCancel={holdsCancel}
+          holdsSave={held}
+          note={note}
           savable={savable}
           saved={saved}
           saveRef={saveRef}

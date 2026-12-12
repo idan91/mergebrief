@@ -209,6 +209,18 @@ describe("the trackers on Connections", () => {
     expect(save.getAttribute("aria-disabled")).toBeNull();
   });
 
+  it("closes the add form from Cancel before anything is typed", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findTrackers();
+    const add = screen.getByRole("button", { name: "Add tracker" });
+    fireEvent.click(add);
+    expect(add.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(add.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("adds a Notion tracker with the read's revision and lists it", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findTrackers();

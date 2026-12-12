@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
@@ -6,11 +6,23 @@ import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import styles from "./SaveActions.module.scss";
 
+/** A line at the start of the bar, such as what a card's fields share. */
+export interface SaveNote {
+  readonly text: ReactNode;
+  /** For a control that names the line in its description. */
+  readonly id?: string | undefined;
+  /** The line arrives later and is read out, so it stays mounted while empty. */
+  readonly live?: boolean | undefined;
+}
+
 export interface SaveActionsProps {
   /** The row holds a draft: Cancel and Save show. */
   dirty: boolean;
   /** Save stays in view while clean, off until there is a draft. */
   holdsSave?: boolean | undefined;
+  /** Cancel stays in view while clean, for a form that Cancel closes. */
+  holdsCancel?: boolean | undefined;
+  note?: SaveNote | undefined;
   /** The draft can be saved; a draft that breaks its rule cannot. */
   savable: boolean;
   /** This row's save is on the wire. */
@@ -33,6 +45,8 @@ export interface SaveActionsProps {
 export function SaveActions({
   dirty,
   holdsSave = false,
+  holdsCancel = false,
+  note,
   savable,
   sending,
   busy,
@@ -48,6 +62,15 @@ export function SaveActions({
 
   return (
     <div className={styles["bar"]}>
+      {note === undefined ? undefined : (
+        <p
+          className={styles["note"]}
+          id={note.id}
+          role={note.live === true ? "status" : undefined}
+        >
+          {note.text}
+        </p>
+      )}
       <p aria-live="polite" className={styles["saved"]} role="status">
         {saved ? (
           <>
@@ -56,12 +79,12 @@ export function SaveActions({
           </>
         ) : undefined}
       </p>
-      {dirty ? (
+      {dirty || holdsCancel ? (
         <Button
           className={styles["action"]}
           disabled={sending}
           size={ButtonSizes.SM}
-          variant={ButtonVariants.GHOST}
+          variant={ButtonVariants.SECONDARY}
           onClick={onCancel}
         >
           {t("instance.valueSave.cancel")}
