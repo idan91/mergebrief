@@ -18,6 +18,9 @@ import {
 
 // Refuse misconfigured boots: version probes prove the CLI runs and auth preflight proves credentials.
 
+/** A probe that ended with no verdict (a timeout, a signal, a spawn the system refused) says nothing of the config, so a retry may pass. */
+const NO_VERDICT = { transient: true } as const;
+
 export interface HarnessProbeArgs {
   command: string;
   versionArgv: readonly string[];
@@ -97,22 +100,28 @@ async function runHarnessProbes(
       // Only a missing binary earns the PATH remediation; a system-level
       // spawn failure (EMFILE et al) reports itself (message is code-only,
       // never stderr content).
-      return configError([
-        error.kind === GeneratorErrorKinds.CLI_MISSING
-          ? `${args.command}: not found on PATH`
-          : error.message,
-      ]);
+      if (error.kind === GeneratorErrorKinds.CLI_MISSING) {
+        return configError([`${args.command}: not found on PATH`]);
+      }
+      return configError([error.message], NO_VERDICT);
     }
     throw error;
   }
   if (version.timedOut) {
-    return configError([
-      `${args.command}: version probe timed out before completing`,
-    ]);
+    return configError(
+      [`${args.command}: version probe timed out before completing`],
+      NO_VERDICT,
+    );
+  }
+  if (version.exitCode === null) {
+    return configError(
+      [`${args.command}: version probe failed (exit signal)`],
+      NO_VERDICT,
+    );
   }
   if (version.exitCode !== 0) {
     return configError([
-      `${args.command}: version probe failed (exit ${version.exitCode ?? "signal"})`,
+      `${args.command}: version probe failed (exit ${version.exitCode})`,
     ]);
   }
   // Interpreter strings may embed untrusted CLI stdout: redact at this boundary
@@ -132,29 +141,35 @@ async function runHarnessProbes(
     auth = await runHarnessProcess({ ...base, argv: args.authArgv });
   } catch (error) {
     if (error instanceof GeneratorError) {
-      return configError([
-        `${args.command}: auth preflight could not run — ${
-          error.kind === GeneratorErrorKinds.CLI_MISSING
-            ? "binary disappeared mid-probe"
-            : error.message
-        }`,
-      ]);
+      if (error.kind === GeneratorErrorKinds.CLI_MISSING) {
+        return configError([
+          `${args.command}: auth preflight could not run — binary disappeared mid-probe`,
+        ]);
+      }
+      return configError(
+        [`${args.command}: auth preflight could not run — ${error.message}`],
+        NO_VERDICT,
+      );
     }
     throw error;
   }
   if (auth.timedOut) {
     // A hung preflight is NOT an auth verdict, telling an authenticated
     // operator to log in again would be a false diagnosis.
-    return configError([
-      `${args.command}: auth preflight timed out before completing`,
-    ]);
+    return configError(
+      [`${args.command}: auth preflight timed out before completing`],
+      NO_VERDICT,
+    );
   }
   if (auth.exitCode === null) {
     // Killed by an external signal, no auth verdict was produced; the
     // login hint would be a false diagnosis (same honesty rule as timeouts).
-    return configError([
-      `${args.command}: auth preflight terminated by signal ${auth.exitSignal ?? "unknown"} before completing`,
-    ]);
+    return configError(
+      [
+        `${args.command}: auth preflight terminated by signal ${auth.exitSignal ?? "unknown"} before completing`,
+      ],
+      NO_VERDICT,
+    );
   }
   if (auth.exitCode !== 0) {
     return configError([

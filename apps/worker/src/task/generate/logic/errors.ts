@@ -15,6 +15,7 @@ import { GenerationFailureCodes } from "types/generations";
 import type { Result } from "types/utils";
 import { PermanentJobError, TransientJobError } from "../../failure";
 import {
+  HTTP_STATUS_NOT_FOUND,
   HTTP_STATUS_REQUEST_TIMEOUT,
   HTTP_STATUS_SERVER_ERROR_FLOOR,
   HTTP_STATUS_TOO_MANY_REQUESTS,
@@ -91,6 +92,31 @@ export function isOutputCut(error: unknown): boolean {
     unwrapped instanceof GeneratorError &&
     unwrapped.kind === GeneratorErrorKinds.OUTPUT_CUT;
   return cut;
+}
+
+/**
+ * The provider answered a call 404: it no longer serves the block's model.
+ * `runGenerator` keeps the adapter's throw as `cause`, and the adapter keeps
+ * the status on its own sanitized cause. A CLI provider reports no status, so
+ * its missing model is not read here.
+ */
+export function isModelGone(error: unknown): boolean {
+  const unwrapped =
+    error instanceof PermanentJobError && error.cause !== undefined
+      ? error.cause
+      : error;
+  const refused =
+    unwrapped instanceof GeneratorError &&
+    unwrapped.kind === GeneratorErrorKinds.CONFIG;
+  if (!refused) {
+    return false;
+  }
+  const { cause } = unwrapped;
+  const status =
+    typeof cause === "object" && cause !== null
+      ? Reflect.get(cause, "status")
+      : undefined;
+  return status === HTTP_STATUS_NOT_FOUND;
 }
 
 /**

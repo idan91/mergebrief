@@ -837,6 +837,7 @@ describe("probeHarnessCli", () => {
       return;
     }
     expect(result.error.issues.join("; ")).toContain("not found");
+    expect(result.error.transient).toBeUndefined();
   });
 
   it("fails with the auth hint when the auth preflight exits nonzero", async () => {
@@ -852,6 +853,7 @@ describe("probeHarnessCli", () => {
     expect(result.error.issues.join("; ")).toContain(
       "log the CLI in interactively first",
     );
+    expect(result.error.transient).toBeUndefined();
   });
 
   it("marks signalled auth preflights incomplete rather than unauthenticated", async () => {
@@ -868,6 +870,7 @@ describe("probeHarnessCli", () => {
     const text = result.error.issues.join("; ");
     expect(text).toContain("terminated by signal");
     expect(text).not.toContain("not authenticated");
+    expect(result.error.transient).toBe(true);
   });
 
   it("reports a hung auth preflight as a timeout, not as not-authenticated", async () => {
@@ -884,6 +887,7 @@ describe("probeHarnessCli", () => {
     const text = result.error.issues.join("; ");
     expect(text).toContain("timed out");
     expect(text).not.toContain("not authenticated");
+    expect(result.error.transient).toBe(true);
   });
 
   it("surfaces interpreter warnings through log and still passes", async () => {

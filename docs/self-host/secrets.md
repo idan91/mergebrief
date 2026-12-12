@@ -157,7 +157,7 @@ To replace or remove it, with no restart:
 
 1. Make the new token on the same GitHub account as the old one. A token on another account serves only that account, and the previous owner's pasted private pull requests lose the fallback.
 2. Open Settings, then the **Instance** tab, then **Connections**, and choose **Replace** on the GitHub row. Sign in again if asked, paste the token, enter the host passphrase if the instance sets one, and choose **Save and check**. **Remove connection** drops it.
-3. **Check:** the row reads **Checking**, then **Connected** once GitHub names the token's owner. Until then the old token stays in use. A refused token reads **Token refused** ([troubleshooting.md](./troubleshooting.md#github-refused-the-url-fallback-token)).
+3. **Check:** the row reads **Checking**, then **Connected** once GitHub names the token's owner. Until then the old token stays in use. The worker's `URL fallback token serves its owner only` line carries `ownerId`, the GitHub user id the token serves ([troubleshooting.md](./troubleshooting.md#github-refused-the-url-fallback-token)). A refused token reads **Token refused** ([troubleshooting.md](./troubleshooting.md#github-refused-the-url-fallback-token)).
 4. Delete the old token on GitHub, under **Settings**, **Developer settings**, **Personal access tokens**.
 
 ## Where the provider key lives

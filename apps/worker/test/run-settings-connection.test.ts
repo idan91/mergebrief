@@ -472,6 +472,27 @@ describe("the output secret guard of a reading", () => {
     expect(caught).toMatchObject({ hit: { envVar: "GITHUB_TOKEN" } });
   });
 
+  it("catches a Jira account's token on its own, and lets its email through", async () => {
+    await seed();
+    await seedJira();
+    const builder = stubBuilder();
+    const { source } = await openSource(builder.build);
+    const reading = await source.read();
+
+    builder.answer = () => ({ summary: `the ticket came with ${JIRA_TOKEN}` });
+    const caught = await generate(reading.generator).catch(
+      (error: unknown) => error,
+    );
+    builder.answer = () => ({ summary: `ask ${JIRA_EMAIL}` });
+    const passed = await generate(reading.generator);
+
+    expect(caught).toBeInstanceOf(OutputSecretError);
+    expect(caught).toMatchObject({
+      hit: { fieldPath: "summary", envVar: "the jira Connection" },
+    });
+    expect(passed).toEqual({ summary: `ask ${JIRA_EMAIL}` });
+  });
+
   it("lets an output with no secret through", async () => {
     expect(await readGuarded("nothing secret here")).toEqual({
       summary: "nothing secret here",

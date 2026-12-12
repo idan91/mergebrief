@@ -4,9 +4,10 @@ import {
   type RunSettings,
 } from "../../../run-settings";
 import { isSameRunModel } from "../../../run-settings/utils";
+import { PermanentJobError } from "../../failure";
 import type { RunContext } from "../types";
 import { getBriefSpan } from "./generation-parts";
-import type { RunModel } from "types/generations";
+import { GenerationFailureCodes, type RunModel } from "types/generations";
 
 /**
  * Whether no retry builds the pinned block: its Connection is gone, or the
@@ -19,6 +20,30 @@ function isUnbuildableForGood(error: unknown): boolean {
     return true;
   }
   return error instanceof RunSettingsError && !error.transient;
+}
+
+/**
+ * The newest reading. A block refused for good ends the job as a config
+ * failure carrying the refusal's text: no retry builds it, and only a save
+ * from Settings clears it.
+ */
+export async function readNewestSettings(
+  context: RunContext,
+): Promise<RunSettings> {
+  try {
+    return await context.deps.runSettings.read();
+  } catch (error) {
+    if (!(error instanceof RunSettingsError) || error.transient) {
+      throw error;
+    }
+    throw new PermanentJobError(error.message, {
+      cause: error,
+      failure: {
+        code: GenerationFailureCodes.GENERATION_CONFIG,
+        params: { detail: error.issues.join("; ") },
+      },
+    });
+  }
 }
 
 /**
@@ -50,20 +75,20 @@ async function readPinnedSettings(
 export async function readClaimSettings(
   context: RunContext,
 ): Promise<RunSettings> {
-  const { deps, parts, existingBrief, log } = context;
+  const { parts, existingBrief, log } = context;
   if (existingBrief !== undefined) {
-    return deps.runSettings.read();
+    return readNewestSettings(context);
   }
   const writer = await parts.readRunModel(getBriefSpan(context));
   if (writer === undefined) {
-    return deps.runSettings.read();
+    return readNewestSettings(context);
   }
   const pinned = await readPinnedSettings(context, writer);
   if (pinned !== undefined) {
     return pinned;
   }
 
-  const newest = await deps.runSettings.read();
+  const newest = await readNewestSettings(context);
   if (isSameRunModel(newest.runModel, writer)) {
     return newest;
   }

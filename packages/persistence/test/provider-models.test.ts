@@ -148,6 +148,40 @@ describe("replacing a provider's stored models", () => {
   });
 });
 
+describe("clearing a provider's stored models", () => {
+  it("deletes the provider's list and leaves every other provider's", async () => {
+    const store = openStore();
+    const checked = await seedChecked(ConnectionTypes.OPENAI);
+    await store.replace(checked, [makeModel("gpt-earlier", 0)]);
+    const other = await seedChecked(ConnectionTypes.ANTHROPIC);
+    await store.replace(other, [makeModel("claude-kept", 0)]);
+
+    await store.clear(checked);
+
+    expect(await store.list(ConnectionTypes.OPENAI)).toEqual({
+      refreshedAt: undefined,
+      models: [],
+    });
+    const kept = await store.list(ConnectionTypes.ANTHROPIC);
+    expect(kept.models.map((model) => model.id)).toEqual(["claude-kept"]);
+  });
+
+  it("deletes nothing for a row retired while its check ran", async () => {
+    const store = openStore();
+    const live = await seedChecked(ConnectionTypes.OPENAI);
+    await store.replace(live, [makeModel("gpt-kept", 0)]);
+    const retired = await seedChecked(
+      ConnectionTypes.OPENAI,
+      ConnectionStates.RETIRED,
+    );
+
+    await store.clear(retired);
+
+    const kept = await store.list(ConnectionTypes.OPENAI);
+    expect(kept.models.map((model) => model.id)).toEqual(["gpt-kept"]);
+  });
+});
+
 describe("a list from a check whose verdict did not land", () => {
   async function seedStoredList(): Promise<void> {
     const earlier = await seedChecked(

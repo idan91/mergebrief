@@ -15,6 +15,13 @@ export const CONNECTION_CHECK_ERROR_MAX_LENGTH = 500;
 /** The least time between two checks an Operator asks for of one type's key in use. */
 export const CONNECTION_RECHECK_MIN_INTERVAL_MS = 60 * 1000;
 
+/**
+ * A check's calls each stop within seconds, so a lock held this long is a
+ * worker that died holding it. graphile frees such a lock only after four
+ * hours.
+ */
+export const CONNECTION_CHECK_STALE_LOCK_MS = 10 * 60 * 1000;
+
 export const MS_PER_SECOND = 1000;
 
 /**

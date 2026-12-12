@@ -828,11 +828,13 @@ export interface MultiCallRunInputs {
     previous: PreviousBriefInput | undefined,
   ) => Promise<void>;
   /**
-   * A permanent failure after every detail part landed is deterministic over
-   * the stored parts: they go, so a re-trigger regenerates instead of failing
-   * the same way. Any other failure keeps them.
+   * Deletes the stored parts no retry can finish on, so a re-trigger
+   * regenerates instead of failing the same way: a permanent failure after
+   * every detail part landed is deterministic over them, and a model the
+   * provider no longer serves cannot write the rest. Any other failure keeps
+   * them.
    */
-  readonly discardPartsOnMergeFailure: (error: unknown) => Promise<void>;
+  readonly discardPartsNoRetryFinishes: (error: unknown) => Promise<void>;
   /** The default branch's `.gitattributes`, read once per run; absent reads every file in full. */
   readonly gitAttributes: string | undefined;
   readonly detailConcurrency: number | undefined;

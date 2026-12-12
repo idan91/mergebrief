@@ -15,13 +15,9 @@ import { readStoredLinkFetch } from "generators/link-fetch";
 import { readStoredTrackers } from "generators/stored-trackers";
 import { readStoredJiraLinkHosts } from "generators/tracker-connections";
 import type { TrackerConfig } from "generators/trackers";
-import type { InstanceSettingsReading } from "persistence";
+import { LIVE_STATES, type InstanceSettingsReading } from "persistence";
 import { InstanceConfigKeys } from "types/instance-config";
-import {
-  ConnectionStates,
-  type ConnectionState,
-  type ConnectionType,
-} from "types/connections";
+import type { ConnectionType } from "types/connections";
 import type { Mutable } from "types/utils";
 import {
   UnopenableReasons,
@@ -177,12 +173,6 @@ export function nameConnection(type: ConnectionType): string {
 export function nameSecret(type: ConnectionType): string {
   return isProviderConnectionType(type) ? "key" : "token";
 }
-
-/** The states of the secret in use. */
-const LIVE_STATES: readonly ConnectionState[] = [
-  ConnectionStates.ACTIVE,
-  ConnectionStates.FAILING,
-];
 
 /** The row whose key a provider's calls are sent with, if it opened. */
 export function findLiveConnection<

@@ -70,10 +70,12 @@ interface OpenedCheck {
     attempts?: typeof FIRST_ATTEMPT,
   ) => Promise<unknown>;
   readonly tokens: string[];
+  readonly readLogLines: () => Array<Record<string, unknown>>;
 }
 
 function openCheck(answer: OwnerAnswer): OpenedCheck {
   const tokens: string[] = [];
+  const log = captureLogger();
   const task = createCheckConnectionTask({
     store: createConnectionStore(shared.handle),
     models: createProviderModelStore(shared.handle),
@@ -93,13 +95,14 @@ function openCheck(answer: OwnerAnswer): OpenedCheck {
       },
     },
     envSecrets: [],
-    log: captureLogger().logger,
+    log: log.logger,
     maxRetries: 0,
   });
   return {
     run: async (id, attempts = FIRST_ATTEMPT) =>
       task({ connection_id: id }, { job: attempts } as JobHelpers),
     tokens,
+    readLogLines: () => log.readLines(),
   };
 }
 
@@ -127,6 +130,23 @@ describe("a saved URL fallback token", () => {
     const { row, ownerId } = await findToken();
     expect(row?.state).toBe(ConnectionStates.ACTIVE);
     expect(ownerId).toBe(OWNER);
+  });
+
+  it("logs the id of the account the token serves", async () => {
+    const saved = await seedToken();
+    const check = openCheck({ ok: true, value: OWNER });
+
+    await check.run(saved.id);
+
+    expect(check.readLogLines()).toContainEqual(
+      expect.objectContaining({
+        level: "info",
+        msg: "URL fallback token serves its owner only",
+        ownerId: String(OWNER),
+        connectionType: ConnectionTypes.GITHUB,
+        connectionId: saved.id,
+      }),
+    );
   });
 
   it("records the owner of a token in use that no check had read", async () => {

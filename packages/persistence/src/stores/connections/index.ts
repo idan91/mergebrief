@@ -24,11 +24,13 @@ import {
   addConnectionRecheckJob,
   getConnectionRecheckJobKey,
   readQueueJob,
+  type QueueJobState,
 } from "../queue";
 import { traceStore } from "../trace-store";
 import {
   CONNECTION_CHECK_ERROR_MAX_LENGTH,
   LIVE_STATES,
+  CONNECTION_CHECK_STALE_LOCK_MS,
   CONNECTION_RECHECK_MIN_INTERVAL_MS,
   MS_PER_SECOND,
 } from "./consts";
@@ -279,6 +281,21 @@ function computeRecheckWaitMs(lastCheckAt: Date | null, now: Date): number {
   }
   const sinceCheckMs = now.getTime() - lastCheckAt.getTime();
   return Math.max(0, CONNECTION_RECHECK_MIN_INTERVAL_MS - sinceCheckMs);
+}
+
+/**
+ * Whether the type's re-check job waits, runs or sits in a retry's backoff.
+ * A lock older than any check runs is not a run: its worker died, and the
+ * request queues a new check beside it.
+ */
+function isCheckUnderWay(queued: QueueJobState | undefined): boolean {
+  if (queued === undefined) {
+    return false;
+  }
+  if (queued.locked) {
+    return queued.lockAgeMs < CONNECTION_CHECK_STALE_LOCK_MS;
+  }
+  return queued.hasAttemptsLeft;
 }
 
 /** The states that refuse a secret the instance found itself: one in use, and one an Operator replaced or removed. */
@@ -591,9 +608,7 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
         // failed before. So a check that waits, runs or sits in a retry's
         // backoff refuses the request itself.
         const queued = await readQueueJob(tx, getConnectionRecheckJobKey(type));
-        const isUnderWay =
-          queued !== undefined && (queued.locked || queued.hasAttemptsLeft);
-        if (isUnderWay) {
+        if (isCheckUnderWay(queued)) {
           return {
             outcome: RecheckOutcomes.TOO_SOON,
             retryAfterSeconds:

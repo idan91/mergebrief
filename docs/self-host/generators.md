@@ -82,7 +82,7 @@ OPENAI_API_KEY=sk-your-key-here
 docker compose up -d
 ```
 
-At boot the worker asks OpenAI for the model. A wrong id refuses boot, and `docker compose logs worker` ends with a `worker composition: invalid generator configuration` line naming it.
+At boot the worker asks OpenAI for the model. A wrong id does not stop the worker: it logs a `worker composition: invalid generator configuration` line naming it at `error`, and every brief fails until you choose a model OpenAI serves ([The stored provider or model cannot run](./troubleshooting.md#the-stored-provider-or-model-cannot-run)).
 
 ### OpenRouter
 
@@ -101,7 +101,7 @@ OPENROUTER_API_KEY=sk-or-your-key-here
 docker compose up -d
 ```
 
-At boot the worker checks that the slug exists and supports structured outputs; either failure refuses boot. OpenRouter forwards each request to an upstream that serves the model. The worker asks only for upstreams that keep no request data (`data_collection: deny`), so a model with no such upstream fails its request with OpenRouter's own error. To choose differently, name the policy yourself:
+At boot the worker checks that the slug exists and supports structured outputs; either failure is logged at `error` and fails every brief until you choose another model ([The stored provider or model cannot run](./troubleshooting.md#the-stored-provider-or-model-cannot-run)). OpenRouter forwards each request to an upstream that serves the model. The worker asks only for upstreams that keep no request data (`data_collection: deny`), so a model with no such upstream fails its request with OpenRouter's own error. To choose differently, name the policy yourself:
 
 ```yaml
 generator:
@@ -171,7 +171,7 @@ What to know about a gateway:
 
 2. **The next brief names it.** Push a commit to an open pull request in an installed repository and open its brief in MergeBrief. Click the **i** button (Brief details) in the brief's header: under **Generation**, **Provider** and **Model** name what wrote it, and **Effort** the reasoning effort.
 
-A brief written before the change still names the model that wrote it. So does a large brief that was partway through when you changed the model: its retry finishes on the provider and model that wrote the parts already saved, so one brief never mixes two models. Only when that provider and model can no longer run, such as a provider whose Connection you removed, does the retry drop the saved parts and start again on the new one. Until then the retry still sends the rest of that pull request to the old provider. A CLI provider has no Connection to remove: its saved parts are used until the brief is written, a new commit is pushed or a week passes.
+A brief written before the change still names the model that wrote it. So does a large brief that was partway through when you changed the model: its retry finishes on the provider and model that wrote the parts already saved, so one brief never mixes two models. Only when that provider and model can no longer run, such as a provider whose Connection you removed, does the retry drop the saved parts and start again on the new one. Until then the retry still sends the rest of that pull request to the old provider. A model an API provider has retired is dropped too: when the provider answers 404 for it, that run fails and deletes the saved parts, and **Regenerate brief** starts again on the model you saved. A CLI provider has no Connection to remove and reports no such answer: its saved parts are used until the brief is written, a new commit is pushed or a week passes.
 
 ## Set the reasoning effort
 
@@ -202,7 +202,7 @@ All but **Full regeneration** sit under **Show N advanced settings**. A value le
 
 ## Subscription CLI providers
 
-`claude-code`, `codex` and `cursor` run a vendor CLI under your own subscription login instead of an API key. They run only as host processes from a source checkout, never in the image: under compose, a CLI provider refuses worker boot with `worker composition: invalid generator configuration`. The [contributor notes](../dev/harness-cli-providers.md) cover running one, the billing route, and how each CLI is held in.
+`claude-code`, `codex` and `cursor` run a vendor CLI under your own subscription login instead of an API key. They run only as host processes from a source checkout, never in the image: under compose, a CLI provider cannot run: the worker starts, logs a `worker composition: invalid generator configuration` line at `error`, and every brief fails until an Operator chooses an API provider ([The stored provider or model cannot run](./troubleshooting.md#the-stored-provider-or-model-cannot-run)). The [contributor notes](../dev/harness-cli-providers.md) cover running one, the billing route, and how each CLI is held in.
 
 ### What stays open
 
@@ -224,7 +224,7 @@ On Windows, run a host worker under WSL2, the tested path.
 
 - **Permissions.** The containers run as UID 1000, so that user must read the file. Under a restrictive `umask`, or when root created it, run `chmod 644 mergebrief.config.yaml`.
 - **Another location.** Replace the mount's source in `docker-compose.override.yml`; leave `docker-compose.yml` alone, since an upgrade replaces it ([compose.md](./compose.md#what-the-host-holds)).
-- **Refusals.** A problem the worker can find at boot refuses boot with one issue per field, never echoing a value: an unknown provider or key, a model the provider check rejects. A provider with no key does not refuse boot, and neither does a key the provider's boot check refuses: the worker logs a warning and every generation fails, naming the provider's Connection or the refused credentials, until an Operator saves a key ([Replace or remove the provider key](./secrets.md#replace-or-remove-the-provider-key)). Keys starting with `x-` are ignored; any other unknown root key refuses boot.
+- **Refusals.** A problem in the file refuses boot with one issue per field, never echoing a value: an unknown provider or key. A stored provider or model that cannot run, such as a model the provider check rejects, does not refuse boot: the worker logs it at `error` and every generation fails, naming the problem, until an Operator saves one that runs ([The stored provider or model cannot run](./troubleshooting.md#the-stored-provider-or-model-cannot-run)). A provider with no key does not refuse boot either, and neither does a key the provider's boot check refuses: the worker logs a warning and every generation fails, naming the provider's Connection or the refused credentials, until an Operator saves a key ([Replace or remove the provider key](./secrets.md#replace-or-remove-the-provider-key)). Keys starting with `x-` are ignored; any other unknown root key refuses boot.
 
 A source checkout reads the file from the workspace root instead ([CONTRIBUTING.md](../../CONTRIBUTING.md#environment-in-a-source-checkout)).
 
@@ -251,11 +251,11 @@ The "Claude API ID" row of the [models overview](https://platform.claude.com/doc
 
 #### `openai`
 
-The [OpenAI models page](https://developers.openai.com/api/docs/models); with `baseUrl` set, whatever your server's `/models` serves. A wrong id refuses boot; with `baseUrl` set, it is a warning.
+The [OpenAI models page](https://developers.openai.com/api/docs/models); with `baseUrl` set, whatever your server's `/models` serves. A wrong id fails every brief until it is changed ([The stored provider or model cannot run](./troubleshooting.md#the-stored-provider-or-model-cannot-run)); with `baseUrl` set, it is a warning.
 
 #### `openrouter`
 
-The full slug from [openrouter.ai/models](https://openrouter.ai/models), vendor prefix included. OpenRouter writes a version with a dot where the vendor may use a hyphen: `anthropic/claude-sonnet-5.5` here, `claude-sonnet-5-5` on the `anthropic` provider. A wrong slug, or one without structured outputs, refuses boot.
+The full slug from [openrouter.ai/models](https://openrouter.ai/models), vendor prefix included. OpenRouter writes a version with a dot where the vendor may use a hyphen: `anthropic/claude-sonnet-5.5` here, `claude-sonnet-5-5` on the `anthropic` provider. A wrong slug, or one without structured outputs, fails every brief until it is changed ([The stored provider or model cannot run](./troubleshooting.md#the-stored-provider-or-model-cannot-run)).
 
 #### `claude-code`
 

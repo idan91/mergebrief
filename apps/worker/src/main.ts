@@ -49,14 +49,8 @@ import { createFallbackTokenSource } from "./connections/fallback-token";
 import { createRecheckFailureLog } from "./connections/recheck-failure";
 import { seedInstanceSettings } from "./first-boot";
 import { createSettingsTriggerConditions } from "./trigger-conditions";
-import {
-  ConnectionKeyRefusedError,
-  ConnectionUnavailableError,
-  createRunSettingsSource,
-  isUnreadableGeneratorRowError,
-  RunSettingsError,
-  type RunSettingsSource,
-} from "./run-settings";
+import { takeBootReading } from "./boot-reading";
+import { createRunSettingsSource } from "./run-settings";
 import {
   createAppGitHubBinders,
   createGitHubPort,
@@ -171,56 +165,6 @@ async function buildGenerator(
     logger.warn(toolAccess.message, toolAccess.fields);
   }
   return built;
-}
-
-interface GeneratorRefusal {
-  readonly issues: readonly string[];
-  readonly transient: boolean;
-}
-
-/**
- * A transient refusal (a preflight hitting network/5xx) keeps the throw →
- * exit(1) → restart self-heal; only a deterministic config error stays down.
- */
-function refuseGenerator(refusal: GeneratorRefusal, cause?: unknown): never {
-  const message = `worker composition: invalid generator configuration — ${refusal.issues.join("; ")}`;
-  if (refusal.transient) {
-    throw new Error(message, { cause });
-  }
-  exitOnConfigError(message);
-}
-
-/**
- * The first settings reading, taken before any job is claimed: it builds the
- * stored block's generator, so a block that cannot run refuses boot here. A
- * provider with no Connection to take its key from does not, and neither
- * does a Connection whose key the provider refuses: the worker starts, and
- * each job ends failed until an Operator saves a key. A stored generator row
- * that does not parse does not either: the reading logged it, and each
- * claim fails until an Operator chooses the provider again.
- */
-async function takeBootReading(source: RunSettingsSource): Promise<void> {
-  try {
-    await source.read();
-  } catch (error) {
-    const startsWithoutKey =
-      error instanceof ConnectionUnavailableError ||
-      error instanceof ConnectionKeyRefusedError;
-    if (startsWithoutKey) {
-      logger.warn(
-        `worker composition: ${error.message}; every generation fails until then`,
-        { connectionType: error.connectionType },
-      );
-      return;
-    }
-    if (isUnreadableGeneratorRowError(error)) {
-      return;
-    }
-    if (!(error instanceof RunSettingsError)) {
-      throw error;
-    }
-    refuseGenerator(error, error);
-  }
 }
 
 async function main(): Promise<void> {
@@ -403,7 +347,7 @@ async function main(): Promise<void> {
           `worker composition: ${connections.error.issues.join("; ")}`,
         );
       }
-      await takeBootReading(runSettings);
+      await takeBootReading(runSettings, logger);
     },
     concurrency: config.value.concurrency,
     largePool: {
