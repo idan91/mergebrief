@@ -611,6 +611,27 @@ describe("the trackers on Connections", () => {
     ).toHaveProperty("value", "WEB");
   });
 
+  it("hands focus to the row's Edit when a held add form is cancelled", async () => {
+    trackers.entries = trackers.entries.filter((entry) => entry.id === "31");
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const jira = await findRow("Jira");
+    fireEvent.click(within(jira).getByRole("button", { name: "Add projects" }));
+    trackers.entries = [
+      ...trackers.entries,
+      { id: "32", tracker: { kind: "jira", projectKeys: ["OPS"] } },
+    ];
+    const github = await findRow("GitHub Issues");
+    fireEvent.click(
+      within(github).getByRole("button", { name: "Remove GitHub Issues" }),
+    );
+    const edit = await within(jira).findByRole("button", { name: "Edit Jira" });
+    const form = within(jira).getByRole("form", { name: "New Jira tracker" });
+
+    fireEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+
+    expect(document.activeElement).toBe(edit);
+  });
+
   it("hands focus to the notice when the tracker being edited is gone", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const jira = await findRow("Jira");

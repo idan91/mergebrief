@@ -167,10 +167,24 @@ export function useTrackerEntries({
     setProblem(undefined);
   }
 
-  /** Closes the open form unsaved, and hands focus back to the control that opened it: the form's own Cancel leaves the page with it. */
+  /**
+   * Closes the open form unsaved, and hands focus back to the control that
+   * opened it: the form's own Cancel leaves the page with it. An add form
+   * held after a re-read showed its kind taken has lost its Add control, so
+   * focus goes to the Edit of the tracker that took the kind.
+   */
   function cancel(): void {
+    const heldKind = addingKind;
     close();
-    openerRef.current?.focus();
+    const opener = openerRef.current;
+    if (opener?.isConnected === true) {
+      opener.focus();
+      return;
+    }
+    const taker = entries.find((entry) => entry.tracker.kind === heldKind);
+    if (taker !== undefined) {
+      focusControl(nameEditControl(taker.id));
+    }
   }
 
   function toggleEdit(entryId: string, opener: HTMLElement): void {
