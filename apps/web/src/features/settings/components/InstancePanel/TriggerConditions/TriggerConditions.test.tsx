@@ -234,6 +234,46 @@ describe("the trigger conditions form", () => {
     });
   });
 
+  it("keeps a row set while the save was out, to save next", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    server.triggersSave = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+    fireEvent.click(findPlacement(form, "Out of draft", "Required"));
+    fireEvent.click(getSave(form));
+    await waitFor(() => {
+      expect(listSaves(server, TRIGGER_CONDITIONS_PATH)).toHaveLength(1);
+    });
+
+    fireEvent.click(findPlacement(form, "CI", "Required"));
+    server.triggers = { readyForReview: "on" };
+    server.revision = 13;
+    answer(
+      Response.json({
+        revision: "13",
+        value: { readyForReview: "on" },
+        unreadable: false,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(getSave(form).getAttribute("aria-busy")).not.toBe("true");
+    });
+    expect(findPlacement(form, "CI", "Required").checked).toBe(true);
+    server.triggersSave = undefined;
+    fireEvent.click(getSave(form));
+    await waitFor(() => {
+      expect(listSaves(server, TRIGGER_CONDITIONS_PATH)).toHaveLength(2);
+    });
+    expect(listSaves(server, TRIGGER_CONDITIONS_PATH)[1]?.body).toEqual({
+      value: { readyForReview: "on", ci: "required" },
+      readRevision: "13",
+    });
+  });
+
   it("keeps the rows under Every push until the save removes them", async () => {
     server.triggers = SAVED_BLOCK;
     mountInstance(InstanceSectionIds.GENERATION);

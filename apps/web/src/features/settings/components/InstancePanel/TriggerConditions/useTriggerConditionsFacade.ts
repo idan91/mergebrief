@@ -31,9 +31,9 @@ import {
   isDirtyEdit,
   isStaleRefusal,
   markProblem,
-  markSaved,
   markStale,
   pickLiveEdit,
+  settleSaved,
 } from "../value-save/utils";
 import {
   EMPTY_DRAFT,
@@ -262,8 +262,16 @@ export function useTriggerConditionsFacade({
       onSaved: (answer) => {
         queryClient.setQueryData(queryOptions.queryKey, answer);
         void queryClient.invalidateQueries({ queryKey: queryOptions.queryKey });
-        pendingFocus.current = true;
-        setState(markSaved());
+        const settled = settleSaved(
+          committedState.current,
+          sent.draft,
+          readSavedConditions(answer),
+        );
+        // Focus moves only onto a form that is done; one still being edited keeps it.
+        if (settled.edit === undefined) {
+          pendingFocus.current = true;
+        }
+        setState(settled);
       },
       onFailed: settleRefusal,
     });
