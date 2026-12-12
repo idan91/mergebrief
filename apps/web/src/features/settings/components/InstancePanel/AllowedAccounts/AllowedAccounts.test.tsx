@@ -97,7 +97,7 @@ function route(method: string, url: string): Response | Promise<Response> {
     const keys = server.passphraseOn
       ? [...CONFIG.keys, PASSPHRASE_ON]
       : CONFIG.keys;
-    return Response.json({ revision: "12", keys });
+    return Response.json({ revision: "12", keys, generatorProviders: [] });
   }
   if (path === LISTS_PATH) {
     return Response.json(server.lists);

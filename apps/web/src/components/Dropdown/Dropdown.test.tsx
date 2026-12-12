@@ -243,6 +243,54 @@ describe("Dropdown", () => {
     expect(document.activeElement).toBe(banana);
   });
 
+  describe("with a field trigger", () => {
+    function renderField(value: string | undefined) {
+      render(
+        <>
+          <span id="fruit-label">Fruit</span>
+          <Dropdown value={value} onValueChange={vi.fn()}>
+            <Dropdown.FieldTrigger
+              glyph={<span data-testid="mark" />}
+              labelId="fruit-label"
+              placeholder="Pick a fruit"
+            >
+              {value === undefined ? undefined : "Banana"}
+            </Dropdown.FieldTrigger>
+            <Dropdown.Content label="Fruit">
+              <Dropdown.Item
+                glyph={<span data-testid="row-mark" />}
+                value="banana"
+              >
+                Banana
+              </Dropdown.Item>
+            </Dropdown.Content>
+          </Dropdown>
+        </>,
+      );
+    }
+
+    it("names itself by its label and the value it holds, its mark beside", async () => {
+      renderField("banana");
+
+      const trigger = screen.getByRole("button", { name: "Fruit Banana" });
+      expect(trigger.getAttribute("aria-haspopup")).toBe("listbox");
+      expect(screen.getByTestId("mark").closest("button")).toBe(trigger);
+      await act(async () => {
+        fireEvent.click(trigger);
+      });
+      const option = screen.getByRole("option", { name: "Banana" });
+      expect(option.contains(screen.getByTestId("row-mark"))).toBe(true);
+    });
+
+    it("shows its placeholder while it holds nothing", () => {
+      renderField(undefined);
+
+      expect(
+        screen.getByRole("button", { name: "Fruit Pick a fruit" }),
+      ).toBeTruthy();
+    });
+  });
+
   describe("as a sheet", () => {
     it("opens a modal BottomSheet around the list, on its ticked row", async () => {
       renderSheet();

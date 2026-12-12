@@ -2,9 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useFailingProviders } from "../../hooks/useFailingProviders";
 import { buildInstanceConfigQueryOptions } from "../../queries";
+import type { InstanceConfigReadout } from "../../types";
 import { isOperatorOnlyFailure } from "../../utils";
 import { useSettingSave } from "./setting-save/useSettingSave";
 import { indexConfigEntries, isPassphraseOn, listLeftovers } from "./utils";
+
+const NO_PROVIDERS: InstanceConfigReadout["generatorProviders"] = [];
 
 /**
  * The Instance config read behind every sub-tab. A hidden panel stays
@@ -49,6 +52,8 @@ export function useInstancePanelFacade(active: boolean) {
     entries,
     /** The Instance settings revision the read is at; absent until it is read. */
     revision: config.data?.revision,
+    /** The providers this instance runs, in picker order; none until it is read. */
+    generatorProviders: config.data?.generatorProviders ?? NO_PROVIDERS,
     refreshConfig,
     leftovers,
     /** How many model providers' keys in use are failing; 0 until the Connections read answers. */

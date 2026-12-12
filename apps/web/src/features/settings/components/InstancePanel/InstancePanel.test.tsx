@@ -23,6 +23,15 @@ import { InstancePanel } from ".";
 
 const fetchMock = vi.fn<typeof fetch>();
 const CONNECTIONS_PATH = "/api/instance-settings/connections";
+const MODELS_PATH = "/api/instance-settings/models";
+const NO_MODELS = {
+  provider: "anthropic",
+  refreshedAt: null,
+  hasList: false,
+  total: 0,
+  items: [],
+  nextOffset: null,
+};
 
 const SPEND = {
   startedRuns: 3,
@@ -87,6 +96,7 @@ const CONFIG = {
       },
     },
   ],
+  generatorProviders: ["anthropic", "openai", "openrouter"],
 };
 
 const ALLOWED = {
@@ -97,13 +107,13 @@ const ALLOWED = {
 
 /** The config with no moved key's line left in the file. */
 const CONFIG_WITHOUT_LEFTOVERS = {
-  revision: CONFIG.revision,
+  ...CONFIG,
   keys: CONFIG.keys.map(({ key, livesIn, value }) => ({ key, livesIn, value })),
 };
 
 /** The config with both `allowed` lines left in the file. */
 const CONFIG_WITH_TWO_LEFTOVERS = {
-  revision: CONFIG.revision,
+  ...CONFIG,
   keys: CONFIG.keys.map((entry) =>
     entry.key === "allowed-accounts"
       ? { ...entry, leftover: "allowed.accounts" }
@@ -126,6 +136,9 @@ function answer(
     }
     if (url.includes(CONNECTIONS_PATH)) {
       return connections();
+    }
+    if (url.includes(MODELS_PATH)) {
+      return respond(NO_MODELS);
     }
     return url.includes("/api/instance-settings/allowed")
       ? respond(ALLOWED)
@@ -267,7 +280,7 @@ describe("InstancePanel", () => {
   it("names the variable a Connection's key left in the environment", async () => {
     answer(() =>
       respond({
-        revision: CONFIG.revision,
+        ...CONFIG,
         keys: [
           {
             key: "anthropic-key",
@@ -293,7 +306,8 @@ describe("InstancePanel", () => {
     answer(() => respond(CONFIG));
     mountPanel({ section: InstanceSectionIds.GENERATION });
 
-    expect((await findRow("Model")).textContent).toContain("Built-in default");
+    const model = await screen.findByRole("textbox", { name: "Model" });
+    expect(model.getAttribute("placeholder")).toBe("Provider's default");
     expect(screen.queryByText("Command", { selector: "dt" })).toBeNull();
   });
 

@@ -20,10 +20,14 @@ const OPERATOR_ID = "4012345";
 export const DAILY_CAP_PATH = "/api/instance-settings/daily-cap";
 export const DRAFT_WAIT_PATH = "/api/instance-settings/draft-debounce";
 export const CONNECTIONS_PATH = "/api/instance-settings/connections";
+export const GENERATOR_PATH = "/api/instance-settings/generator";
+export const MODELS_PATH = "/api/instance-settings/models";
 
 export interface SentRequest {
   readonly method: string;
   readonly path: string;
+  /** The query string, without its `?`. */
+  readonly search: string;
   readonly body: unknown;
   /** The passphrase header as sent; absent when the request carried none. */
   readonly passphrase: string | undefined;
@@ -39,6 +43,16 @@ export interface StubSettingsServer {
   configFails: boolean;
   /** Config keys the read lists after its own, such as a credential's variable. */
   extraKeys: object[];
+  /** The providers the read says this instance runs, in picker order. */
+  generatorProviders: string[];
+  /** The choice the read's three generator keys hold; absent leaves them out of the read. */
+  generator: StubGeneratorChoice | undefined;
+  generatorSave?: (() => Response | Promise<Response>) | undefined;
+  /** Each API provider's stored model list, by provider. */
+  models: Record<string, StubModelList>;
+  modelsFail: boolean;
+  /** What the next model list refresh answers; absent accepts it. */
+  modelRefresh?: (() => Response | Promise<Response>) | undefined;
   /** The Connection rows the read answers, as the wire says them. */
   connections: StubConnection[];
   connectionsFail: boolean;
@@ -49,6 +63,23 @@ export interface StubSettingsServer {
   capSave?: (() => Response | Promise<Response>) | undefined;
   waitSave?: (() => Response | Promise<Response>) | undefined;
   readonly sent: SentRequest[];
+}
+
+export interface StubGeneratorChoice {
+  provider: string;
+  model?: string;
+  effort?: string;
+}
+
+export interface StubModel {
+  id: string;
+  displayName?: string;
+  isLead: boolean;
+}
+
+export interface StubModelList {
+  refreshedAt: string | null;
+  items: StubModel[];
 }
 
 /** One Connection row as the wire says it. */
@@ -67,6 +98,23 @@ export interface StubConnection {
 
 export function refuse(code: string, status: number): Response {
   return Response.json({ error: code, code }, { status });
+}
+
+function toScalarEntry(key: string, scalar: string | undefined): object {
+  return scalar === undefined
+    ? { key, livesIn: "default" }
+    : { key, livesIn: "database", value: { type: "scalar", scalar } };
+}
+
+function listGeneratorKeys(choice: StubGeneratorChoice | undefined): object[] {
+  if (choice === undefined) {
+    return [];
+  }
+  return [
+    toScalarEntry("provider", choice.provider),
+    toScalarEntry("model", choice.model),
+    toScalarEntry("effort", choice.effort),
+  ];
 }
 
 function readConfig(server: StubSettingsServer): Response {
@@ -104,9 +152,14 @@ function readConfig(server: StubSettingsServer): Response {
       livesIn: "environment",
       value: { type: "scalar", scalar: server.passphraseOn },
     },
+    ...listGeneratorKeys(server.generator),
     ...server.extraKeys,
   ];
-  return Response.json({ revision: String(server.revision), keys });
+  return Response.json({
+    revision: String(server.revision),
+    keys,
+    generatorProviders: server.generatorProviders,
+  });
 }
 
 function readSpend(server: StubSettingsServer): Response {
@@ -161,6 +214,58 @@ function saveWait(
   }
   server.revision += 1;
   return Response.json({ revision: String(server.revision), value });
+}
+
+function isStubChoice(value: unknown): value is StubGeneratorChoice {
+  const held = typeof value === "object" && value !== null;
+  return held && "provider" in value && typeof value.provider === "string";
+}
+
+function saveGenerator(
+  server: StubSettingsServer,
+  body: unknown,
+): Response | Promise<Response> {
+  if (server.generatorSave !== undefined) {
+    return server.generatorSave();
+  }
+  const value = readValue(body);
+  if (isStubChoice(value)) {
+    server.generator = value;
+  }
+  server.revision += 1;
+  return Response.json({ revision: String(server.revision), value });
+}
+
+/** One page of a provider's stored models, as the server cuts it. */
+function readModels(
+  server: StubSettingsServer,
+  request: SentRequest,
+): Response {
+  if (server.modelsFail) {
+    return refuse("internal-error", 500);
+  }
+  const provider = request.path.slice(MODELS_PATH.length + 1);
+  const list = server.models[provider] ?? { refreshedAt: null, items: [] };
+  const query = new URLSearchParams(request.search);
+  const text = query.get("q") ?? "";
+  const offset = Number(query.get("offset") ?? "0");
+  const limit = Number(query.get("limit") ?? "10");
+  const matches = list.items.filter((model) => model.id.includes(text));
+  const end = offset + limit;
+  return Response.json({
+    provider,
+    refreshedAt: list.refreshedAt,
+    hasList: list.items.length > 0,
+    total: matches.length,
+    items: matches.slice(offset, end),
+    nextOffset: end < matches.length ? end : null,
+  });
+}
+
+function refreshModels(
+  server: StubSettingsServer,
+): Response | Promise<Response> {
+  return server.modelRefresh?.() ?? new Response(null, { status: 202 });
 }
 
 function readConnections(server: StubSettingsServer): Response {
@@ -244,6 +349,14 @@ function route(
   if (request.path === DRAFT_WAIT_PATH && saving) {
     return saveWait(server, request.body);
   }
+  if (request.path === GENERATOR_PATH && saving) {
+    return saveGenerator(server, request.body);
+  }
+  if (request.path.startsWith(`${MODELS_PATH}/`)) {
+    return request.method === "POST"
+      ? refreshModels(server)
+      : readModels(server, request);
+  }
   if (request.path === CONNECTIONS_PATH) {
     return readConnections(server);
   }
@@ -268,6 +381,10 @@ export function stubSettingsServer(): StubSettingsServer {
     passphraseOn: false,
     configFails: false,
     extraKeys: [],
+    generatorProviders: [],
+    generator: undefined,
+    models: {},
+    modelsFail: false,
     connections: [],
     connectionsFail: false,
     sent: [],
@@ -277,6 +394,7 @@ export function stubSettingsServer(): StubSettingsServer {
     const request: SentRequest = {
       method: init?.method ?? "GET",
       path: url.split("?")[0] ?? "",
+      search: url.split("?")[1] ?? "",
       body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
       passphrase:
         new Headers(init?.headers).get(SETTINGS_PASSPHRASE_HEADER) ?? undefined,

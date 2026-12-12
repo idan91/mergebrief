@@ -5,6 +5,7 @@ import {
 } from "types";
 
 import type { ValueCodec, ValueSaveCopy } from "../value-save/types";
+import { buildKeyCodec } from "../value-save/utils";
 import {
   parseCapDraft,
   readSavedCap,
@@ -13,13 +14,13 @@ import {
   type CapDraft,
 } from "./utils";
 
-export const DAILY_CAP_CODEC: ValueCodec<CapDraft, DailyCap> = {
+export const DAILY_CAP_CODEC: ValueCodec<CapDraft, DailyCap> = buildKeyCodec({
   configKey: InstanceConfigKeys.DAILY_CAP,
   readEntry: readSavedCap,
   toConfigValue: toCapConfigValue,
   toDraft: toCapDraft,
   parseDraft: parseCapDraft,
-};
+});
 
 export const DAILY_CAP_COPY: ValueSaveCopy = {
   invalid: { key: "pulls.briefError.daily-cap-invalid" },

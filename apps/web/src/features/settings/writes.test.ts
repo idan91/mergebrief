@@ -11,6 +11,7 @@ import {
   buildAllowedListsQueryOptions,
   buildConnectionsQueryOptions,
   findAllowedPerson,
+  listProviderModels,
 } from "./queries";
 import {
   addAllowedAccount,
@@ -19,8 +20,10 @@ import {
   removeAllowedPerson,
   removeConnection,
   saveConnection,
+  refreshProviderModels,
   setDailyCap,
   setDraftDebounce,
+  setGenerator,
 } from "./writes";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -293,6 +296,88 @@ describe("the single-value saves", () => {
     const save = setDailyCap({ value: 40, readRevision: "12" });
 
     await expect(save).rejects.toMatchObject({ code: "malformed" });
+  });
+});
+
+describe("the generator form's wire", () => {
+  it("saves the choice at the read's revision, passphrase in its header", async () => {
+    const value = { provider: "openai", model: "gpt-5.2" } as const;
+    fetchMock.mockResolvedValue(Response.json({ revision: "13", value }));
+    const body = { value, readRevision: "12" };
+
+    const answer = await setGenerator(body, "correct horse");
+
+    expect(answer).toEqual({ revision: "13" });
+    expect(readCall().url).toBe("/api/instance-settings/generator");
+    expect(readCall().init.method).toBe("PUT");
+    expect(readCall().init.body).toBe(JSON.stringify(body));
+    expect(readHeaders(readCall().init)).toMatchObject({
+      [SETTINGS_PASSPHRASE_HEADER]: encodeSettingsPassphrase("correct horse"),
+    });
+  });
+
+  it("reads a page of a provider's models by text, offset and limit", async () => {
+    const page = {
+      refreshedAt: null,
+      hasList: false,
+      items: [],
+      nextOffset: null,
+    };
+    fetchMock.mockResolvedValue(Response.json({ ...page, provider: "openai" }));
+
+    const answer = await listProviderModels("openai", {
+      text: "gpt 5",
+      offset: 10,
+      limit: 10,
+    });
+
+    expect(answer).toEqual(page);
+    const url = new URL(readCall().url, "http://localhost");
+    expect(url.pathname).toBe("/api/instance-settings/models/openai");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      q: "gpt 5",
+      offset: "10",
+      limit: "10",
+    });
+  });
+
+  it("leaves blank text off the models address", async () => {
+    const page = {
+      refreshedAt: null,
+      hasList: false,
+      items: [],
+      nextOffset: null,
+    };
+    fetchMock.mockResolvedValue(Response.json(page));
+
+    await listProviderModels("anthropic", { text: "", offset: 0, limit: 10 });
+
+    const url = new URL(readCall().url, "http://localhost");
+    expect(url.searchParams.has("q")).toBe(false);
+  });
+
+  it("asks for a refresh of the provider's list and takes the empty 202", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 202 }));
+
+    await refreshProviderModels("openrouter");
+
+    expect(readCall().url).toBe(
+      "/api/instance-settings/models/openrouter/refresh",
+    );
+    expect(readCall().init.method).toBe("POST");
+  });
+
+  it("throws the refresh refusal with its code", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json(
+        { error: "too soon", code: "model-refresh-too-soon" },
+        { status: 429 },
+      ),
+    );
+
+    await expect(refreshProviderModels("anthropic")).rejects.toMatchObject({
+      code: "model-refresh-too-soon",
+    });
   });
 });
 

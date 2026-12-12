@@ -11,6 +11,7 @@ import {
   type DropdownContextValue,
   type DropdownSearchPresence,
 } from "./context";
+import { DropdownFieldTrigger } from "./FieldTrigger";
 import { DropdownGroup } from "./Group";
 import { DropdownItem } from "./Item";
 import { DropdownLabel } from "./Label";
@@ -110,6 +111,7 @@ function DropdownRoot(props: DropdownProps) {
 
 export const Dropdown = Object.assign(DropdownRoot, {
   Trigger: PopoverTrigger,
+  FieldTrigger: DropdownFieldTrigger,
   Content: DropdownContent,
   Item: DropdownItem,
   Group: DropdownGroup,

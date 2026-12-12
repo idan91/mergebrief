@@ -136,7 +136,7 @@ Fill in `.env` on the server with an editor, following [Fill in `.env`](compose.
 - **Generate the secrets in a trusted terminal,** and keep the output out of shared terminal recordings, issues, logs and command arguments. Keep the session key in your secret backup too: after a database restore, the reviewer credentials stored in the database can only be read with the same key.
 - **The private key is on your own computer.** Open the `.pem` file there and paste its contents, BEGIN and END lines included, inside the single quotes, or copy the file over as below.
 - **With a managed database,** leave `POSTGRES_PASSWORD` out: the overlay removes the bundled Postgres.
-- **Another model provider** needs its block in the config file ([generators.md](generators.md)), not only a different key.
+- **Another model provider** before the first start needs its block in the config file, not only a different key; after it, save the key on Connections and pick the provider on the Generation sub-tab ([generators.md](generators.md)).
 
 ### Use a key file instead of the inline key
 

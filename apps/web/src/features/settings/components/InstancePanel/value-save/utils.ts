@@ -1,5 +1,6 @@
 import { ApiError, ApiErrorCodes, isSignInRequired } from "@web/data/apiFetch";
 import type {
+  ConfigValue,
   InstanceConfigEntry,
   InstanceConfigReadout,
 } from "../../../types";
@@ -8,6 +9,7 @@ import type { ListNotice } from "../allowed-lists/types";
 import { CLEAN_ROW, VALUE_NOT_OPERATOR, VALUE_UNCONFIRMED } from "./consts";
 import {
   RowOutcomeKinds,
+  type KeyCodec,
   type ParsedDraft,
   type RowState,
   type SavedValue,
@@ -18,14 +20,16 @@ import {
 } from "./types";
 
 type DraftParser<Draft, Value> = (draft: Draft) => ParsedDraft<Value>;
+type ValueComparer<Value> = (one: Value, other: Value) => boolean;
 
 /** Whether the draft would change the value its edit started from; a draft that cannot be saved counts. */
 export function isDirtyEdit<Draft, Value>(
   edit: ValueEdit<Draft, Value>,
   parseDraft: DraftParser<Draft, Value>,
+  isSame: ValueComparer<Value> = Object.is,
 ): boolean {
   const parsed = parseDraft(edit.draft);
-  return !parsed.ok || !Object.is(parsed.value, edit.base.value);
+  return !parsed.ok || !isSame(parsed.value, edit.base.value);
 }
 
 /**
@@ -37,12 +41,13 @@ export function pickLiveEdit<Draft, Value>(
   edit: ValueEdit<Draft, Value> | undefined,
   read: ValueReading<Value>,
   parseDraft: DraftParser<Draft, Value>,
+  isSame: ValueComparer<Value> = Object.is,
 ): ValueEdit<Draft, Value> | undefined {
   if (edit === undefined) {
     return undefined;
   }
-  const unmoved = Object.is(read.value, edit.base.value);
-  return unmoved || isDirtyEdit(edit, parseDraft) ? edit : undefined;
+  const unmoved = isSame(read.value, edit.base.value);
+  return unmoved || isDirtyEdit(edit, parseDraft, isSame) ? edit : undefined;
 }
 
 /** A typed draft: it keeps the reading the edit began on, and the last save's outcome goes. */
@@ -78,12 +83,13 @@ export function markStale<Draft, Value>(
   state: RowState<Draft, Value>,
   fresh: ValueReading<Value>,
   parseDraft: DraftParser<Draft, Value>,
+  isSame: ValueComparer<Value> = Object.is,
 ): RowState<Draft, Value> {
   if (state.edit === undefined) {
     return state;
   }
   const rebased = { draft: state.edit.draft, base: fresh };
-  if (!isDirtyEdit(rebased, parseDraft)) {
+  if (!isDirtyEdit(rebased, parseDraft, isSame)) {
     return CLEAN_ROW;
   }
   return {
@@ -109,6 +115,10 @@ export function explainValueSaveFailure(
   }
   if (isSignInRequired(error.code)) {
     return SIGNED_OUT;
+  }
+  const refusal = copy.refusals?.[error.code];
+  if (refusal !== undefined) {
+    return refusal;
   }
   switch (error.code) {
     case ApiErrorCodes.OPERATOR_ONLY:
@@ -138,26 +148,44 @@ export function isStaleRefusal(error: unknown): boolean {
   );
 }
 
-/** The setting's value in a config read, with the read's revision; absent when the read does not hold the key or this bundle cannot read its value. */
+/** The setting's value in a config read, with the read's revision; absent when the read does not hold it or this bundle cannot read it. */
 export function readValueReading<Draft, Value>(
   readout: InstanceConfigReadout,
   codec: ValueCodec<Draft, Value>,
 ): ValueReading<Value> | undefined {
-  const entry = readout.keys.find((item) => item.key === codec.configKey);
-  const saved = entry === undefined ? undefined : codec.readEntry(entry);
+  const saved = codec.readValue(readout.keys);
   return saved === undefined
     ? undefined
     : { value: saved.value, revision: readout.revision };
 }
 
-function withEntryValue<Draft, Value>(
+/** A config entry holding `value`: the value replaced, or left out where the read sends none. */
+export function withEntryValue(
   entry: InstanceConfigEntry,
-  codec: ValueCodec<Draft, Value>,
-  value: Value,
+  value: ConfigValue | undefined,
 ): InstanceConfigEntry {
   const { value: _replaced, ...kept } = entry;
-  const configValue = codec.toConfigValue(value);
-  return configValue === undefined ? kept : { ...kept, value: configValue };
+  return value === undefined ? kept : { ...kept, value };
+}
+
+/** A codec for a setting one config key holds. */
+export function buildKeyCodec<Draft, Value>(
+  codec: KeyCodec<Draft, Value>,
+): ValueCodec<Draft, Value> {
+  return {
+    readValue: (keys) => {
+      const entry = keys.find((item) => item.key === codec.configKey);
+      return entry === undefined ? undefined : codec.readEntry(entry);
+    },
+    writeValue: (keys, value) =>
+      keys.map((entry) =>
+        entry.key === codec.configKey
+          ? withEntryValue(entry, codec.toConfigValue(value))
+          : entry,
+      ),
+    toDraft: codec.toDraft,
+    parseDraft: codec.parseDraft,
+  };
 }
 
 /**
@@ -170,12 +198,7 @@ export function withSavedValue<Draft, Value>(
   codec: ValueCodec<Draft, Value>,
   saved: SavedValue<Value>,
 ): InstanceConfigReadout {
-  const keys = readout.keys.map((entry) =>
-    entry.key === codec.configKey
-      ? withEntryValue(entry, codec, saved.value)
-      : entry,
-  );
-  return { revision: readout.revision, keys };
+  return { ...readout, keys: codec.writeValue(readout.keys, saved.value) };
 }
 
 /** Whether `revision` is later than `other`. Both are whole numbers in decimal with no leading zero, as the server writes them. */

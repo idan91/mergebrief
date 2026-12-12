@@ -3,7 +3,7 @@ import { Trans } from "react-i18next";
 
 import { Badge } from "@web/components/Badge";
 import type { ConnectionRowView } from "../../connections/types";
-import { ProviderMark } from "../ProviderMark";
+import { ProviderMark } from "../../ProviderMark";
 import styles from "./ConnectionRow.module.scss";
 
 export interface ConnectionRowProps {

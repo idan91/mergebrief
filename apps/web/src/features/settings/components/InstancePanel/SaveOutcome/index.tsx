@@ -14,6 +14,8 @@ export interface StaleValues {
 
 export interface SaveOutcomeProps {
   dirty: boolean;
+  /** Save stays in view while clean, off until there is a draft. */
+  holdsSave?: boolean | undefined;
   savable: boolean;
   sending: boolean;
   busy: boolean;
@@ -22,6 +24,8 @@ export interface SaveOutcomeProps {
   stale: StaleValues | undefined;
   /** Why the last save was refused, for any other reason. */
   problem: ListNotice | undefined;
+  /** The refusal line's id, for a form that names it in its description. */
+  problemId?: string | undefined;
   saveRef: Ref<HTMLButtonElement>;
   onCancel: () => void;
   onKeep: () => void;
@@ -31,19 +35,21 @@ export interface SaveOutcomeProps {
 /** Everything a row shows under its control: its save, or the two values a stale refusal left, and the line that says why a save failed. */
 export function SaveOutcome({
   dirty,
+  holdsSave = false,
   savable,
   sending,
   busy,
   saved,
   stale,
   problem,
+  problemId,
   saveRef,
   onCancel,
   onKeep,
   onReview,
 }: SaveOutcomeProps) {
   const { t } = useTranslation();
-  const shows = dirty || saved;
+  const shows = dirty || saved || holdsSave;
 
   return (
     <div className={styles["outcome"]} data-state={shows ? "shown" : "empty"}>
@@ -51,6 +57,7 @@ export function SaveOutcome({
         <SaveActions
           busy={busy}
           dirty={dirty}
+          holdsSave={holdsSave}
           savable={savable}
           saved={saved}
           saveRef={saveRef}
@@ -67,7 +74,7 @@ export function SaveOutcome({
         />
       )}
       {problem === undefined ? undefined : (
-        <p className={styles["problem"]} role="alert">
+        <p className={styles["problem"]} id={problemId} role="alert">
           {t(problem.key, problem.values)}
         </p>
       )}

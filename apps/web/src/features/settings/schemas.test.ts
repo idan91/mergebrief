@@ -10,7 +10,9 @@ import type {
   ConnectionsView,
   DailyCapSavedResponse,
   DraftDebounceSavedResponse,
+  GeneratorSavedResponse,
   InstanceConfigView,
+  ProviderModelsView,
   SpendView,
 } from "contract";
 import { describe, expect, it } from "vitest";
@@ -30,13 +32,17 @@ import {
   connectionsSchema,
   dailyCapSavedSchema,
   draftDebounceSavedSchema,
+  generatorSavedSchema,
   instanceConfigSchema,
+  providerModelsSchema,
   spendViewSchema,
 } from "./schemas";
 import type {
   ConnectionEntry,
   ConnectionsReadout,
+  GeneratorSavedReceipt,
   InstanceConfigReadout,
+  ProviderModelsPage,
 } from "./types";
 
 const WIRE_SPEND = {
@@ -78,6 +84,7 @@ describe("spendViewSchema", () => {
 
 const WIRE_INSTANCE_CONFIG = {
   revision: "12",
+  generatorProviders: ["anthropic", "openai", "openrouter"],
   keys: [
     {
       key: "daily-cap",
@@ -122,6 +129,7 @@ describe("instanceConfigSchema", () => {
   it("reads an unknown location and value type, keeping the key", () => {
     const parsed = parseWithSchema(instanceConfigSchema, {
       revision: "12",
+      generatorProviders: [],
       keys: [
         {
           key: "daily-cap",
@@ -135,6 +143,7 @@ describe("instanceConfigSchema", () => {
       ok: true,
       value: {
         revision: "12",
+        generatorProviders: [],
         keys: [
           { key: "daily-cap", livesIn: "unknown", value: { type: "unknown" } },
         ],
@@ -149,7 +158,7 @@ describe("instanceConfigSchema", () => {
       value: { type: "scalar", scalar: true },
     };
 
-    const read = { revision: "12", keys: [passphrase] };
+    const read = { revision: "12", generatorProviders: [], keys: [passphrase] };
 
     const parsed = parseWithSchema(instanceConfigSchema, read);
 
@@ -159,6 +168,7 @@ describe("instanceConfigSchema", () => {
   it("keeps an unknown key rather than failing the list", () => {
     const parsed = parseWithSchema(instanceConfigSchema, {
       revision: "12",
+      generatorProviders: [],
       keys: [{ key: "host-weather", livesIn: "default" }],
     });
 
@@ -166,9 +176,30 @@ describe("instanceConfigSchema", () => {
       ok: true,
       value: {
         revision: "12",
+        generatorProviders: [],
         keys: [{ key: "unknown", livesIn: "default" }],
       },
     });
+  });
+
+  it("reads a generator provider this bundle predates as unknown", () => {
+    const parsed = parseWithSchema(instanceConfigSchema, {
+      ...WIRE_INSTANCE_CONFIG,
+      generatorProviders: ["anthropic", "gemini", "claude-code"],
+    });
+
+    expect(parsed.ok && parsed.value.generatorProviders).toEqual([
+      "anthropic",
+      "unknown",
+      "claude-code",
+    ]);
+  });
+
+  it("rejects a body without the providers it runs", () => {
+    const { generatorProviders: _providers, ...providerless } =
+      WIRE_INSTANCE_CONFIG;
+
+    expect(parseWithSchema(instanceConfigSchema, providerless).ok).toBe(false);
   });
 
   it("rejects a body without its keys or without its revision", () => {
@@ -408,7 +439,99 @@ describe("connectionsSchema", () => {
   });
 });
 
+const WIRE_MODELS = {
+  provider: "anthropic",
+  refreshedAt: "2026-12-10T09:00:00.000Z",
+  hasList: true,
+  total: 2,
+  items: [
+    {
+      id: "claude-opus-5-5",
+      displayName: "Claude Opus 5.5",
+      releasedAt: "2026-11-01T00:00:00.000Z",
+      lifecycle: "active",
+      isLead: true,
+    },
+    { id: "claude-legacy", isLead: false },
+  ],
+  nextOffset: null,
+};
+
+describe("providerModelsSchema", () => {
+  it("reads a page of stored models, keeping only what the field shows", () => {
+    const parsed = parseWithSchema(providerModelsSchema, WIRE_MODELS);
+
+    expect(parsed).toEqual({
+      ok: true,
+      value: {
+        refreshedAt: "2026-12-10T09:00:00.000Z",
+        hasList: true,
+        items: [
+          {
+            id: "claude-opus-5-5",
+            displayName: "Claude Opus 5.5",
+            isLead: true,
+          },
+          { id: "claude-legacy", isLead: false },
+        ],
+        nextOffset: null,
+      },
+    });
+  });
+
+  it("reads a provider never checked, with no list", () => {
+    const never = {
+      ...WIRE_MODELS,
+      refreshedAt: null,
+      hasList: false,
+      total: 0,
+      items: [],
+      nextOffset: null,
+    };
+
+    const parsed = parseWithSchema(providerModelsSchema, never);
+
+    expect(parsed.ok && parsed.value.refreshedAt).toBeNull();
+  });
+
+  it("rejects a page whose rows carry no id", () => {
+    const idless = { ...WIRE_MODELS, items: [{ isLead: true }] };
+
+    expect(parseWithSchema(providerModelsSchema, idless).ok).toBe(false);
+  });
+});
+
+describe("generatorSavedSchema", () => {
+  it("reads the revision a saved choice answers", () => {
+    const saved = {
+      revision: "13",
+      value: { provider: "openai", model: "gpt-5.2", effort: "high" },
+    };
+
+    expect(parseWithSchema(generatorSavedSchema, saved)).toEqual({
+      ok: true,
+      value: { revision: "13" },
+    });
+  });
+});
+
 const PINS = {
+  generatorSavedMatchesReceipt: true satisfies Equals<
+    z.output<typeof generatorSavedSchema>,
+    GeneratorSavedReceipt
+  >,
+  generatorSavedReadsOnlyWireFields: true satisfies ReadsWireFields<
+    z.output<typeof generatorSavedSchema>,
+    GeneratorSavedResponse
+  >,
+  providerModelsMatchPage: true satisfies Equals<
+    z.output<typeof providerModelsSchema>,
+    ProviderModelsPage
+  >,
+  providerModelsReadOnlyWireFields: true satisfies ReadsWireFields<
+    z.output<typeof providerModelsSchema>,
+    ProviderModelsView
+  >,
   connectionMatchesEntry: true satisfies Equals<
     z.output<typeof connectionSchema>,
     ConnectionEntry
