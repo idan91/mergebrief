@@ -204,13 +204,13 @@ export const ApiErrorEnglishByCode = {
   [ApiErrorCodes.GITHUB_PERMISSION]: "github-permission",
   [ApiErrorCodes.SCOPE_EXCEEDED]:
     "this credential's scope does not allow this operation",
-  [ApiErrorCodes.HUMAN_ONLY]: "only a signed-in reviewer can clear this",
+  [ApiErrorCodes.HUMAN_ONLY]: "only a signed-in reviewer can do this",
   [ApiErrorCodes.NO_REPO_WRITE_ACCESS]:
     "your GitHub account cannot write to this repository",
   [ApiErrorCodes.REPO_ADMIN_ONLY]:
     "only a repository admin can delete a pull request's briefs",
   [ApiErrorCodes.OPERATOR_ONLY]:
-    "only an operator of this instance can read this",
+    "only an operator of this instance can do this",
   [ApiErrorCodes.SIGN_IN_TOO_OLD]:
     "saving a setting needs a sign-in from the last 15 minutes",
   [ApiErrorCodes.ATTACHMENTS_DISABLED]:

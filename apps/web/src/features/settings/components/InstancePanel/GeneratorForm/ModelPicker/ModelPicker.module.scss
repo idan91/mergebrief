@@ -6,6 +6,7 @@
     gap: var(--space-3);
     align-items: baseline;
     min-inline-size: 0;
+    overflow: hidden;
   }
 
   .name,
@@ -17,7 +18,7 @@
 
   .name {
     flex: none;
-    max-inline-size: 60%;
+    max-inline-size: 100%;
   }
 
   .id {
