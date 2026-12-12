@@ -1,8 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AnthropicError } from "@anthropic-ai/sdk";
-import type Anthropic from "@anthropic-ai/sdk";
+import { AnthropicError, type default as Anthropic } from "@anthropic-ai/sdk";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import { AnthropicGenerator } from "../src/adapters/anthropic";

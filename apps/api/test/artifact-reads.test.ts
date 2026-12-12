@@ -9,13 +9,13 @@ import {
   createTenantRepository,
   type AppDatabase,
   type BriefRowId,
+  type BriefWriteInput,
   type KeyProvider,
   type PullRequestRow,
   type ScopeContext,
 } from "persistence";
 import { PrStates } from "types/pull-requests";
 import type { Mutable } from "types/utils";
-import type { BriefWriteInput } from "persistence";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import {

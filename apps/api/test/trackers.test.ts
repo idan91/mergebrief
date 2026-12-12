@@ -24,14 +24,14 @@ import {
   type KeyProvider,
 } from "persistence";
 import { seedConnection } from "persistence/testing";
-import { AccessLevels } from "types";
 import {
+  AccessLevels,
   ConnectionStates,
   TrackerConnectionTypes,
   type ConnectionState,
   type TrackerConnectionType,
-} from "types/connections";
-import { InstanceConfigKeys } from "types/instance-config";
+  InstanceConfigKeys,
+} from "types";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
 import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";

@@ -15,8 +15,7 @@ import {
   type KeyProvider,
 } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
-import { AccessLevels } from "types";
-import { InstanceConfigKeys } from "types/instance-config";
+import { AccessLevels, InstanceConfigKeys } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
 import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";

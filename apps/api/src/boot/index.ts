@@ -87,11 +87,12 @@ export function loadBootConfig(
       configExitCode,
     );
   }
-  // The drafts, spend, operators, attachments, audit and updateCheck blocks
-  // run this process; `allowed` is validated here and copied into the Instance
-  // settings on first boot. The whole file is then read once more for the
-  // Operator's Instance tab: it loads no adapter and reads no provider key,
-  // and refuses the same file the worker refuses.
+  // The `operators` and `audit` blocks and `updateCheck.url` run this
+  // process; `allowed`, spend, drafts, the attachment limits and
+  // `updateCheck.enabled` are validated here and copied into the Instance
+  // settings on first boot. The whole file is then read once more for the Operator's Instance
+  // tab: it loads no adapter and reads no provider key, and refuses the same
+  // file the worker refuses.
   const instancePolicy = loadInstancePolicy(env);
   if (!instancePolicy.ok) {
     exitOnConfigError(

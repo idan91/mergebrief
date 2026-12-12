@@ -11,8 +11,7 @@ import {
   parseScopeContext,
   parseTenantContext,
 } from "../src/index";
-import { GenerationStatuses, PrStates } from "types";
-import type { UnmetCondition } from "types/trigger-conditions";
+import { GenerationStatuses, PrStates, type UnmetCondition } from "types";
 import {
   GATE_CTX,
   GATE_HEAD_SHA,

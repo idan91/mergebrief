@@ -1,9 +1,8 @@
 // How the two `allowed` lists sit in the Instance settings: one entry per
 // GitHub id, keyed by the id in decimal. The entry's own value says nothing
 // more.
+import { ALLOWED_ID_PATTERN } from "contract";
 import type { ListSeed, StoredSettingEntry } from "persistence";
-
-const GITHUB_ID = /^[1-9]\d{0,18}$/;
 
 export function toAllowedEntryKey(githubId: bigint): string {
   return String(githubId);
@@ -32,7 +31,7 @@ export function parseAllowedIds(
 ): ReadonlySet<bigint> {
   const ids = new Set<bigint>();
   for (const entry of entries ?? []) {
-    if (GITHUB_ID.test(entry.entryKey)) {
+    if (ALLOWED_ID_PATTERN.test(entry.entryKey)) {
       ids.add(BigInt(entry.entryKey));
     }
   }

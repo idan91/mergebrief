@@ -29,6 +29,7 @@ import {
   type ProductRouter,
 } from "../../product-operations/product-router";
 import { BadRequest, NotFound } from "../../shared-errors/api-error";
+import { wireIdSchema, wireRevisionSchema } from "../wire-bounds";
 import { LIST_KEY_BY_KIND } from "./consts";
 import { findAllowedEntry } from "./find-entry";
 import { findAllowedPerson } from "./find-allowed-person";
@@ -40,8 +41,6 @@ import {
   addAccountBodySchema,
   addPersonBodySchema,
   loginSchema,
-  wireIdSchema,
-  wireRevisionSchema,
 } from "./schemas";
 import {
   AllowedListKinds,

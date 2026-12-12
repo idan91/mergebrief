@@ -9,6 +9,9 @@ import { idColumn, jsonDocument, stampColumns } from "./columns";
 import { instanceSetting } from "./instance-setting";
 
 export const INSTANCE_SETTING_ENTRY_KEY_MAX_CHARS = 255;
+const ENTRY_KEY_MAX_CHARS_SQL = sql.raw(
+  String(INSTANCE_SETTING_ENTRY_KEY_MAX_CHARS),
+);
 
 export const instanceSettingEntry = pgTable(
   "instance_setting_entry",
@@ -30,7 +33,7 @@ export const instanceSettingEntry = pgTable(
     ),
     check(
       "instance_setting_entry_key_shape",
-      sql`char_length(${table.entryKey}) between 1 and ${sql.raw(String(INSTANCE_SETTING_ENTRY_KEY_MAX_CHARS))}`,
+      sql`char_length(${table.entryKey}) between 1 and ${ENTRY_KEY_MAX_CHARS_SQL}`,
     ),
     check("instance_setting_entry_value_check", isJson(table.value)),
   ],

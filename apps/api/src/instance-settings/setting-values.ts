@@ -36,7 +36,7 @@ import { readStoredAttachmentLimits } from "./attachment-limits";
 import { readStoredUpdateCheck } from "./update-check-switch";
 
 /** Every value, with the revision of the reading they came from. */
-export interface SettingValuesReading extends SettingValues {
+export interface InstanceSettingValues extends SettingValues {
   readonly revision: bigint;
   /** The generator's stored values; one left unset is absent. */
   readonly generator: GeneratorSettings;
@@ -62,7 +62,7 @@ export interface SettingValuesReading extends SettingValues {
 
 export interface SettingValuesSource {
   /** Every value in effect now. */
-  read(): Promise<SettingValuesReading>;
+  read(): Promise<InstanceSettingValues>;
 }
 
 /**
@@ -74,7 +74,7 @@ export function createSettingsSettingValues(
   reader: InstanceSettingsReader,
   log: Logger,
 ): SettingValuesSource {
-  const parsed = new WeakMap<InstanceSettingsReading, SettingValuesReading>();
+  const parsed = new WeakMap<InstanceSettingsReading, InstanceSettingValues>();
 
   return {
     async read() {
@@ -147,7 +147,7 @@ export function createSettingsSettingValues(
           { key: InstanceConfigKeys.UPDATE_CHECK },
         );
       }
-      const answer: Mutable<SettingValuesReading> = {
+      const answer: Mutable<InstanceSettingValues> = {
         ...values,
         revision: reading.revision,
         generator: generator.values,

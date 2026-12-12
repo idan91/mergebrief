@@ -2,8 +2,7 @@
 // holds: an action writes exactly ONE row keyed on its descriptor id, a
 // denial writes one saying why, a read writes none at all, and the
 // private-writes knob switches the one class it is allowed to switch.
-import { AuditClientSchema } from "persistence";
-import type { KeyProvider } from "persistence";
+import { AuditClientSchema, type KeyProvider } from "persistence";
 import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProductActionIds } from "contract";

@@ -6,8 +6,7 @@ import {
   type PullRequestRowId,
   type TriggerOnDemandInput,
 } from "persistence";
-import { GenerationStatuses } from "types";
-import type { Mutable, Result } from "types/utils";
+import { GenerationStatuses, type Mutable, type Result } from "types";
 import type { PullRequestAccess } from "../../../../access/types";
 import { AuthChannels } from "../../../auth/session/types";
 import { fetchFreshRepository } from "../../logic/fresh-repository";

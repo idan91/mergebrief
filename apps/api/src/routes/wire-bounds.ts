@@ -2,7 +2,7 @@
 // any of these, Postgres or GitHub fails mid-operation instead of the route
 // refusing up front. The Inbox page size lives here too, a server fact the
 // client never sends.
-import { InboxQueryBounds } from "contract";
+import { ALLOWED_ID_PATTERN, InboxQueryBounds } from "contract";
 import { isInstallationId, isRepoId, type RepoId } from "persistence";
 import type { Result } from "types/utils";
 import { z } from "zod/v4";
@@ -23,6 +23,19 @@ export const rowIdSchema = z
   .regex(/^[0-9]{1,19}$/, { message: "id must be a row id", abort: true })
   .transform((value) => BigInt(value))
   .refine((value) => value <= MAX_ROW_ID, { message: "id out of range" });
+
+/** A decimal id or revision off the wire, as the store's `bigint`. */
+export const wireIdSchema = z
+  .string()
+  .regex(ALLOWED_ID_PATTERN)
+  .transform((digits) => BigInt(digits))
+  .refine((value) => value <= MAX_ROW_ID);
+
+/** A revision off the wire. A fresh instance reads at revision 0. */
+export const wireRevisionSchema = z.union([
+  z.literal("0").transform(() => 0n),
+  wireIdSchema,
+]);
 
 export const commitShaSchema = z
   .string()

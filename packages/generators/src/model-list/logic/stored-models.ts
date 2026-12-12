@@ -29,7 +29,8 @@ function isStorableText(text: string): boolean {
 }
 
 function keepStorableText(text: string | undefined): string | undefined {
-  return text !== undefined && isStorableText(text) ? text : undefined;
+  const isStorable = text !== undefined && isStorableText(text);
+  return isStorable ? text : undefined;
 }
 
 /**
@@ -86,7 +87,8 @@ function arrangeAnthropic(
   return toStoredModels(models.filter(isStorableClaude), (model) => {
     const { line } = model;
     const isActive = model.lifecycle === ModelLifecycles.ACTIVE;
-    if (line === undefined || !isActive || ledLines.has(line)) {
+    const leadsItsLine = line !== undefined && isActive && !ledLines.has(line);
+    if (!leadsItsLine) {
       return false;
     }
     ledLines.add(line);

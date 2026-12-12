@@ -5,8 +5,8 @@ import {
   AnthropicError,
   APIConnectionError,
   RetryableError,
+  type default as Anthropic,
 } from "@anthropic-ai/sdk";
-import type Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import { GeneratorError, GeneratorErrorKinds } from "../src/contract/errors";

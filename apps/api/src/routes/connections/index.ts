@@ -11,8 +11,10 @@ import {
   type ConnectionsView,
   type SaveConnectionBody,
 } from "contract";
-import type { GeneratorConfig } from "generators/generator-config";
-import { defaultGeneratorConfig } from "generators/generator-config";
+import {
+  defaultGeneratorConfig,
+  type GeneratorConfig,
+} from "generators/generator-config";
 import type { Context, Handler } from "hono";
 import {
   DEFAULT_SETTINGS_KEY_REF,
@@ -42,12 +44,7 @@ import {
   InternalError,
   NotFound,
 } from "../../shared-errors/api-error";
-import {
-  CONNECTIONS_SETTING_KEY,
-  CONNECTION_TARGET,
-  ConnectionChanges,
-  type ConnectionChange,
-} from "./consts";
+import { CONNECTIONS_SETTING_KEY, CONNECTION_TARGET } from "./consts";
 import { readConnections, toConnectionView } from "./read-connections";
 import { removeConnection } from "./remove-connection";
 import {
@@ -57,7 +54,11 @@ import {
 } from "./logic/save-target";
 import { saveConnection, type SaveConnectionDeps } from "./save-connection";
 import { connectionTypeSchema, saveConnectionBodySchema } from "./schemas";
-import type { ConnectionsRouteDeps } from "./types";
+import {
+  ConnectionChanges,
+  type ConnectionChange,
+  type ConnectionsRouteDeps,
+} from "./types";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 const TYPE_PATH = "/:type";

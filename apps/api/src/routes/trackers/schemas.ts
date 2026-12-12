@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { wireRevisionSchema } from "../allowed-lists/schemas";
+import { wireRevisionSchema } from "../wire-bounds";
 
 /** The entry is any value here: one of the right body shape that breaks the file's schema answers its own code. */
 export const saveTrackerBodySchema = z.strictObject({
