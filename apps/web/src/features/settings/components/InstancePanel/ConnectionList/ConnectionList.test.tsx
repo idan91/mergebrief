@@ -140,26 +140,6 @@ describe("the Connections list", () => {
     expect(github.textContent).not.toContain("On the host");
   });
 
-  it("names the environment variable a Connection's key left set", async () => {
-    server.extraKeys = [
-      {
-        key: "anthropic-key",
-        livesIn: "database",
-        value: { type: "withheld" },
-        leftoverVariable: "ACME_ANTHROPIC_KEY",
-      },
-    ];
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-
-    await waitFor(() => {
-      const variable = screen.getByText("ACME_ANTHROPIC_KEY");
-      expect(variable.tagName).toBe("CODE");
-      expect(variable.parentElement?.textContent).toBe(
-        "Remove ACME_ANTHROPIC_KEY from the environment. That variable is no longer read.",
-      );
-    });
-  });
-
   it("shows six row shapes while the connections are read", async () => {
     const pending = new Promise<Response>(() => undefined);
     const fetchStub = vi.mocked(fetch);

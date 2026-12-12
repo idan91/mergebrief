@@ -135,27 +135,21 @@ export function listPresentKeys(
   });
 }
 
-/** The config file lines the entries name as left over, each once, in entry order; several keys can name one line. */
-export function listDistinctLeftovers(
-  entries: readonly (Pick<InstanceConfigEntry, "leftover"> | undefined)[],
-): readonly string[] {
-  const lines = entries.flatMap((entry) => entry?.leftover ?? []);
-  return [...new Set(lines)];
+/** What the host still sets for keys that moved: config file lines and environment variables, neither read any more. */
+export interface Leftovers {
+  /** The config file's dotted keys, each once, in the read's order. */
+  readonly lines: readonly string[];
+  /** The environment variables' names, each once, in the read's order. */
+  readonly variables: readonly string[];
 }
 
-/** The config file's dotted keys still set for keys that moved to the database, a key this bundle predates included. */
-export function listLeftovers(
-  readout: InstanceConfigReadout,
-): readonly string[] {
-  return listDistinctLeftovers(readout.keys);
-}
-
-/** The config file lines a group's keys left behind, for an editor drawn in place of the group's rows. */
-export function listGroupLeftovers(
-  keys: readonly InstanceConfigKey[],
-  entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>,
-): readonly string[] {
-  return listDistinctLeftovers(keys.map((key) => entries.get(key)));
+/** Everything the read names as left over, a key this bundle predates included; several keys can name one line. */
+export function listLeftovers(readout: InstanceConfigReadout): Leftovers {
+  const lines = readout.keys.flatMap((entry) => entry.leftover ?? []);
+  const variables = readout.keys.flatMap(
+    (entry) => entry.leftoverVariable ?? [],
+  );
+  return { lines: [...new Set(lines)], variables: [...new Set(variables)] };
 }
 
 /** Whether the read says the host passphrase is set; no read, no key or a value it cannot read counts as off. */

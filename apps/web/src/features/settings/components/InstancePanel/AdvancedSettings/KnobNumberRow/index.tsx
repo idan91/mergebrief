@@ -11,19 +11,12 @@ import type { NumberKnobRow as NumberKnobRowState } from "../types";
 export interface KnobNumberRowProps {
   spec: NumberKnobSpec;
   row: NumberKnobRowState;
-  /** The config file's dotted key still set for this key, which is no longer read. */
-  leftover: string | undefined;
   /** The panel's one save is busy. */
   busy: boolean;
 }
 
 /** A knob typed as a number, in the unit its row names. The rule shows as the text breaks it; Enter in the field saves. */
-export function KnobNumberRow({
-  spec,
-  row,
-  leftover,
-  busy,
-}: KnobNumberRowProps) {
+export function KnobNumberRow({ spec, row, busy }: KnobNumberRowProps) {
   const { t } = useTranslation();
   const fieldId = useId();
   const hintId = useId();
@@ -58,7 +51,6 @@ export function KnobNumberRow({
         hint={t(spec.hintKey)}
         hintId={hintId}
         label={label}
-        leftover={leftover}
       >
         <NumberField
           hintId={hintId}

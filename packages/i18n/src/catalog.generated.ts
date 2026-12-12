@@ -409,6 +409,9 @@ export type Catalog = typeof en & {
     leftovers: (typeof en)["instance"]["leftovers"] & {
       lead_one: "{{count}} line in the config file is no longer read";
       lead_other: "{{count}} lines in the config file are no longer read";
+      variablesLead_one: "{{count}} environment variable is no longer read";
+      variablesLead_other: "{{count}} environment variables are no longer read";
+      mixedLead: "{{total}} leftover settings are no longer read";
     };
     signIn: (typeof en)["instance"]["signIn"] & {
       detail: "Saving a setting needs a GitHub sign-in from the last {{minutes}} minutes. You signed in {{age}}.";

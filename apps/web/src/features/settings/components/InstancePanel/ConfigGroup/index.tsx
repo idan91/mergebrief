@@ -78,7 +78,6 @@ function EditedRow({ row, revision, saver, refreshConfig }: EditedRowProps) {
   if (cap !== undefined) {
     return (
       <DailyCapEditor
-        leftover={entry.leftover}
         refreshConfig={refreshConfig}
         saved={{ value: cap.value, revision }}
         saver={saver}
@@ -92,7 +91,6 @@ function EditedRow({ row, revision, saver, refreshConfig }: EditedRowProps) {
   if (wait !== undefined) {
     return (
       <DraftWaitEditor
-        leftover={entry.leftover}
         refreshConfig={refreshConfig}
         saved={{ value: wait.value, revision }}
         saver={saver}
@@ -106,7 +104,6 @@ function EditedRow({ row, revision, saver, refreshConfig }: EditedRowProps) {
   if (regeneration !== undefined) {
     return (
       <FullRegenerationEditor
-        leftover={entry.leftover}
         refreshConfig={refreshConfig}
         revision={revision}
         saved={regeneration}
@@ -120,7 +117,6 @@ function EditedRow({ row, revision, saver, refreshConfig }: EditedRowProps) {
   if (retentionSpec !== undefined && retention !== undefined) {
     return (
       <RetentionEditor
-        leftover={entry.leftover}
         refreshConfig={refreshConfig}
         saved={{ value: retention.value, revision }}
         saver={saver}
@@ -135,7 +131,6 @@ function EditedRow({ row, revision, saver, refreshConfig }: EditedRowProps) {
   if (updateCheck !== undefined) {
     return (
       <UpdateCheckEditor
-        leftover={entry.leftover}
         refreshConfig={refreshConfig}
         saved={{ value: updateCheck.value, revision }}
         saver={saver}

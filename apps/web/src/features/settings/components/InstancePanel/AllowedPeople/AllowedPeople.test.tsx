@@ -250,16 +250,6 @@ describe("the people who may sign in", () => {
     ]);
   });
 
-  it("names the config file's line that is no longer read", async () => {
-    mountAccess();
-    const region = await findPeople();
-
-    expect(within(region).getByText("allowed.users").tagName).toBe("CODE");
-    expect(region.textContent).toContain(
-      "Remove allowed.users from the config file. That line is no longer read.",
-    );
-  });
-
   it("says so when nobody is listed", async () => {
     server.lists.users = [];
     mountAccess();

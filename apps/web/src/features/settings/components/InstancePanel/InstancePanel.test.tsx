@@ -121,6 +121,19 @@ const CONFIG_WITH_TWO_LEFTOVERS = {
   ),
 };
 
+/** A read whose only key is a provider key the host's environment still sets. */
+const CONFIG_WITH_A_LEFTOVER_VARIABLE = {
+  ...CONFIG,
+  keys: [
+    {
+      key: "anthropic-key",
+      livesIn: "database",
+      value: { type: "withheld" },
+      leftoverVariable: "ACME_ANTHROPIC_KEY",
+    },
+  ],
+};
+
 function respond(body: object, status = 200): Promise<Response> {
   return Promise.resolve(Response.json(body, { status }));
 }
@@ -234,21 +247,17 @@ describe("InstancePanel", () => {
     expect(onSectionChange).toHaveBeenCalledWith(InstanceSectionIds.DATA);
   });
 
-  it("says a moved key lives in the database and names the line it left", async () => {
+  it("names a moved key's leftover line in the band only", async () => {
     answer(() => respond(CONFIG));
     mountPanel({ section: InstanceSectionIds.ACCESS });
 
     const people = await screen.findByRole("region", {
       name: "People who may sign in",
     });
-    expect(within(people).getByText("allowed.users").tagName).toBe("CODE");
-    expect(people.textContent).toContain(
-      "Remove allowed.users from the config file. That line is no longer read.",
-    );
-    const accounts = await screen.findByRole("region", {
-      name: "Organizations and accounts",
-    });
-    expect(accounts.textContent).not.toContain("no longer read");
+    const band = screen.getByRole("region", { name: "Leftover settings" });
+    expect(within(band).getByText("allowed.users").tagName).toBe("CODE");
+    expect(people.textContent).not.toContain("allowed.users");
+    expect(people.textContent).not.toContain("no longer read");
   });
 
   it("lists the keys set on the host last, and says how one changes", async () => {
@@ -293,31 +302,6 @@ describe("InstancePanel", () => {
       expect(anthropic?.textContent).toContain("Not connected");
     });
     expect(screen.queryByText("Not shown")).toBeNull();
-  });
-
-  it("names the variable a Connection's key left in the environment", async () => {
-    answer(() =>
-      respond({
-        ...CONFIG,
-        keys: [
-          {
-            key: "anthropic-key",
-            livesIn: "database",
-            value: { type: "withheld" },
-            leftoverVariable: "ACME_ANTHROPIC_KEY",
-          },
-        ],
-      }),
-    );
-    mountPanel({ section: InstanceSectionIds.CONNECTIONS });
-
-    await waitFor(() => {
-      const variable = screen.getByText("ACME_ANTHROPIC_KEY");
-      expect(variable.tagName).toBe("CODE");
-      expect(variable.parentElement?.textContent).toBe(
-        "Remove ACME_ANTHROPIC_KEY from the environment. That variable is no longer read.",
-      );
-    });
   });
 
   it("says what a key with no value means", async () => {
@@ -582,6 +566,53 @@ describe("the leftover settings band", () => {
     fireEvent.click(within(band).getByRole("button", { name: "Hide them" }));
 
     expect(lines?.hidden).toBe(true);
+  });
+
+  it("counts a variable a Connection's key left in the environment", async () => {
+    answer(() => respond(CONFIG_WITH_A_LEFTOVER_VARIABLE));
+    mountPanel({ section: InstanceSectionIds.CONNECTIONS });
+
+    const band = await screen.findByRole("region", {
+      name: "Leftover settings",
+    });
+    expect(band.textContent).toContain(
+      "1 environment variable is no longer read",
+    );
+    expect(band.textContent).toContain(
+      "A Connection holds each key or token now, and the Connections sub-tab is where it changes. Remove each variable from the host's environment.",
+    );
+    expect(band.textContent).not.toContain("will not start");
+    fireEvent.click(within(band).getByRole("button", { name: "Show them" }));
+    const named = within(band).getByRole("list", { name: "Environment" });
+    expect(within(named).getByText("ACME_ANTHROPIC_KEY").tagName).toBe("CODE");
+    expect(
+      within(band).queryByRole("list", { name: "Config file" }),
+    ).toBeNull();
+  });
+
+  it("counts lines and variables together, each in its own list", async () => {
+    answer(() =>
+      respond({
+        ...CONFIG_WITH_A_LEFTOVER_VARIABLE,
+        keys: [...CONFIG.keys, ...CONFIG_WITH_A_LEFTOVER_VARIABLE.keys],
+      }),
+    );
+    mountPanel({ section: InstanceSectionIds.CONNECTIONS });
+
+    const band = await screen.findByRole("region", {
+      name: "Leftover settings",
+    });
+    expect(band.textContent).toContain(
+      "2 leftover settings are no longer read",
+    );
+    expect(band.textContent).toContain(
+      "Remove the lines from mergebrief.config.yaml before the next minor release, which will not start while they are there, and the variables from the host's environment.",
+    );
+    fireEvent.click(within(band).getByRole("button", { name: "Show them" }));
+    const lines = within(band).getByRole("list", { name: "Config file" });
+    const variables = within(band).getByRole("list", { name: "Environment" });
+    expect(lines.textContent).toBe("allowed.users");
+    expect(variables.textContent).toBe("ACME_ANTHROPIC_KEY");
   });
 
   it("sits above the sub-tabs", async () => {

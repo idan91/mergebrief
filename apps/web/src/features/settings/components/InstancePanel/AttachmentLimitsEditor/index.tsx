@@ -2,7 +2,6 @@ import type { AttachmentLimitsForm } from "contract";
 import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { LeftoverLines } from "../LeftoverLines";
 import { NumberField, NumberKeypads } from "../NumberField";
 import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
@@ -15,8 +14,6 @@ import styles from "./AttachmentLimitsEditor.module.scss";
 export interface AttachmentLimitsEditorProps {
   /** The four limits as the config read holds them, with the read's revision. */
   saved: ValueReading<AttachmentLimitsForm>;
-  /** The config file's dotted keys still set for the limits, which are no longer read. */
-  leftovers: readonly string[];
   /** The panel's one save. */
   saver: SettingSaver;
   /** Reads the config again; false when the read failed. */
@@ -31,7 +28,6 @@ export interface AttachmentLimitsEditorProps {
  */
 export function AttachmentLimitsEditor({
   saved,
-  leftovers,
   saver,
   refreshConfig,
 }: AttachmentLimitsEditorProps) {
@@ -91,7 +87,6 @@ export function AttachmentLimitsEditor({
             );
           })}
         </div>
-        <LeftoverLines lines={leftovers} />
         <SaveOutcome
           busy={saver.busy}
           dirty={form.dirty}

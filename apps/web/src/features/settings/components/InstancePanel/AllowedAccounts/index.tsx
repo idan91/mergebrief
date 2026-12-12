@@ -13,16 +13,10 @@ export interface AllowedAccountsProps {
   shown: boolean;
   /** The panel's one save, which asks for a sign-in when this one is too old. */
   saver: SettingSaver;
-  /** The config file's dotted key still set for this list, which is no longer read. */
-  leftover?: string | undefined;
 }
 
 /** The organizations and personal accounts whose App installations let people sign in: the list, a Remove on each row, and the installed accounts to add from. */
-export function AllowedAccounts({
-  shown,
-  saver,
-  leftover,
-}: AllowedAccountsProps) {
+export function AllowedAccounts({ shown, saver }: AllowedAccountsProps) {
   const { t } = useTranslation();
   const candidatesId = useId();
   const blockId = useId();
@@ -36,7 +30,6 @@ export function AllowedAccounts({
       emptyText={t("instance.accounts.empty")}
       failed={accounts.failed}
       heading={t("instance.key.allowedAccounts")}
-      leftover={leftover}
       loadingLabel={t("instance.accounts.loading")}
       removalProblem={accounts.removalProblem}
       retrying={accounts.retrying}

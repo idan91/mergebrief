@@ -28,11 +28,6 @@
     text-wrap: pretty;
   }
 
-  .line {
-    font-family: var(--font-mono);
-    font-size: var(--font-size-2);
-  }
-
   // A column, not the root's grid: the saved line is always mounted and takes
   // no gap while it is empty.
   .listing {

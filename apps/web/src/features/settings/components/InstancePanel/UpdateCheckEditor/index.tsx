@@ -13,16 +13,10 @@ import styles from "./UpdateCheckEditor.module.scss";
 export interface UpdateCheckEditorProps extends Omit<
   UpdateCheckEditorOptions,
   "boxRef" | "saveRef"
-> {
-  /** The config file's dotted key still set for the switch, which is no longer read. */
-  leftover: string | undefined;
-}
+> {}
 
 /** Whether the instance asks for new releases, as a box an Operator ticks; it saves on change. Save shows only when a stale refusal's Review leaves the Operator's value to save. */
-export function UpdateCheckEditor({
-  leftover,
-  ...options
-}: UpdateCheckEditorProps) {
+export function UpdateCheckEditor({ ...options }: UpdateCheckEditorProps) {
   const { t } = useTranslation();
   const boxId = useId();
   const hintId = useId();
@@ -64,7 +58,6 @@ export function UpdateCheckEditor({
         hint={t("instance.updateCheck.hint")}
         hintId={hintId}
         label={t("instance.key.updateCheck")}
-        leftover={leftover}
       >
         <div className={styles["controls"]}>
           <Checkbox

@@ -132,7 +132,7 @@ describe("listLeftovers", () => {
       generatorProviders: [],
     } as const;
 
-    expect(listLeftovers(readout)).toEqual([
+    expect(listLeftovers(readout).lines).toEqual([
       "allowed.users",
       "spend.cap",
       "allowed.accounts",
@@ -162,20 +162,50 @@ describe("listLeftovers", () => {
       generatorProviders: [],
     } as const;
 
-    expect(listLeftovers(readout)).toEqual([
+    expect(listLeftovers(readout).lines).toEqual([
       "contextSources.jira",
       "spend.maxGenerationsPerDay",
     ]);
   });
 
-  it("lists nothing when no moved key's line is left", () => {
+  it("lists each environment variable still set once, apart from the lines", () => {
+    const readout = {
+      revision: "7",
+      keys: [
+        {
+          key: "anthropic-key",
+          livesIn: "database",
+          leftoverVariable: "ANTHROPIC_API_KEY",
+        },
+        {
+          key: "openai-key",
+          livesIn: "database",
+          leftoverVariable: "ANTHROPIC_API_KEY",
+        },
+        {
+          key: "url-fallback-token",
+          livesIn: "database",
+          leftover: "contextSources.github",
+          leftoverVariable: "MERGEBRIEF_URL_FALLBACK_TOKEN",
+        },
+      ],
+      generatorProviders: [],
+    } as const;
+
+    expect(listLeftovers(readout)).toEqual({
+      lines: ["contextSources.github"],
+      variables: ["ANTHROPIC_API_KEY", "MERGEBRIEF_URL_FALLBACK_TOKEN"],
+    });
+  });
+
+  it("lists nothing when no moved key's line or variable is left", () => {
     const readout = {
       revision: "7",
       keys: [{ key: "operators", livesIn: "file" }],
       generatorProviders: [],
     } as const;
 
-    expect(listLeftovers(readout)).toEqual([]);
+    expect(listLeftovers(readout)).toEqual({ lines: [], variables: [] });
   });
 });
 

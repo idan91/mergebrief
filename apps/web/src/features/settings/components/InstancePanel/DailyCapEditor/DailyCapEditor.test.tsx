@@ -162,15 +162,13 @@ describe("the daily cap's row", () => {
     expect(getUnlimitedBox().checked).toBe(false);
   });
 
-  it("stands in for the read-only row and names the config line left behind", async () => {
+  it("stands in for the read-only row and leaves its leftover to the band", async () => {
     mountInstance(InstanceSectionIds.OVERVIEW);
     const field = await findCapField();
 
     const row = field.closest("form");
     expect(screen.queryByText("Daily cap", { selector: "dt" })).toBeNull();
-    expect(row?.textContent).toContain(
-      "Remove spend.maxGenerationsPerDay from the config file. That line is no longer read.",
-    );
+    expect(row?.textContent).not.toContain("spend.maxGenerationsPerDay");
     expect(screen.queryByText("Database")).toBeNull();
   });
 

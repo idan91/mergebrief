@@ -31,7 +31,7 @@ import {
   type InstanceGroup,
   type InstanceSection,
 } from "../types";
-import { listGroupLeftovers, listPresentKeys } from "../utils";
+import { listPresentKeys } from "../utils";
 import styles from "./SectionBody.module.scss";
 
 export interface SectionBodyProps {
@@ -72,16 +72,12 @@ export interface SectionGroupProps extends EditorGroupProps {
   onTriggerViewChange: ((view: TriggerView) => void) | undefined;
 }
 
-/** The keys the generator form saves, in row order. */
-const GENERATOR_FORM_KEY_LIST: readonly InstanceConfigKey[] = [
+/** The keys the generator form saves. */
+const GENERATOR_FORM_KEYS: ReadonlySet<InstanceConfigKey> = new Set([
   InstanceConfigKeys.PROVIDER,
   InstanceConfigKeys.MODEL,
   InstanceConfigKeys.EFFORT,
-];
-
-const GENERATOR_FORM_KEYS: ReadonlySet<InstanceConfigKey> = new Set(
-  GENERATOR_FORM_KEY_LIST,
-);
+]);
 
 /** The generator group: its form over the rows it does not save, or every row where this bundle cannot read the choice. */
 function GeneratorGroup({
@@ -106,14 +102,12 @@ function GeneratorGroup({
     );
   }
   const rest = group.keys.filter((key) => !GENERATOR_FORM_KEYS.has(key));
-  const formLeftovers = listGroupLeftovers(GENERATOR_FORM_KEY_LIST, entries);
   return (
     <ConfigGroup
       entries={entries}
       group={{ ...group, keys: rest }}
       lead={
         <GeneratorForm
-          leftovers={formLeftovers}
           providers={generatorProviders}
           refreshConfig={refreshConfig}
           saved={{ value: choice.value, revision }}
@@ -160,7 +154,6 @@ function TriggerGroup({
       group={{ ...group, keys: rest }}
       lead={
         <TriggerConditions
-          leftover={block.leftover}
           saver={saver}
           shown={shown}
           view={triggerView}
@@ -217,17 +210,13 @@ function SectionGroup({
   if (group.editor === InstanceEditors.ALLOWED_ACCOUNTS) {
     const accounts = entries.get(InstanceConfigKeys.ALLOWED_ACCOUNTS);
     return accounts === undefined ? null : (
-      <AllowedAccounts
-        leftover={accounts.leftover}
-        saver={saver}
-        shown={shown}
-      />
+      <AllowedAccounts saver={saver} shown={shown} />
     );
   }
   if (group.editor === InstanceEditors.ALLOWED_PEOPLE) {
     const people = entries.get(InstanceConfigKeys.ALLOWED_USERS);
     return people === undefined ? null : (
-      <AllowedPeople leftover={people.leftover} saver={saver} shown={shown} />
+      <AllowedPeople saver={saver} shown={shown} />
     );
   }
   if (group.editor === InstanceEditors.TRACKERS) {
@@ -236,11 +225,9 @@ function SectionGroup({
         saver={saver}
         shown={shown}
         siblingRepos={entries.get(InstanceConfigKeys.SIBLING_REPOS)}
-        trackers={entries.get(InstanceConfigKeys.TRACKERS)}
       />
     );
   }
-  const leftovers = listGroupLeftovers(group.keys, entries);
   const rows = (
     <ConfigGroup
       entries={entries}
@@ -257,7 +244,6 @@ function SectionGroup({
   if (linkFetch !== undefined) {
     return (
       <LinkFetchEditor
-        leftovers={leftovers}
         refreshConfig={refreshConfig}
         saved={{ value: linkFetch.value, revision }}
         saver={saver}
@@ -271,7 +257,6 @@ function SectionGroup({
   if (attachments !== undefined) {
     return (
       <AttachmentLimitsEditor
-        leftovers={leftovers}
         refreshConfig={refreshConfig}
         saved={{ value: attachments.value, revision }}
         saver={saver}
@@ -286,7 +271,6 @@ function SectionGroup({
           rows
         ) : (
           <JiraLinkHostsEditor
-            leftovers={leftovers}
             refreshConfig={refreshConfig}
             saved={{ value: linkHosts.value, revision }}
             saver={saver}

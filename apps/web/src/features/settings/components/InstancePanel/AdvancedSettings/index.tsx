@@ -21,24 +21,10 @@ interface AdvancedRowViewProps {
 
 function AdvancedRowView({ row, busy }: AdvancedRowViewProps) {
   if (row.kind === AdvancedRowKinds.NUMBER) {
-    return (
-      <KnobNumberRow
-        busy={busy}
-        leftover={row.entry.leftover}
-        row={row.row}
-        spec={row.spec}
-      />
-    );
+    return <KnobNumberRow busy={busy} row={row.row} spec={row.spec} />;
   }
   if (row.kind === AdvancedRowKinds.SWITCH) {
-    return (
-      <KnobSwitchRow
-        busy={busy}
-        leftover={row.entry.leftover}
-        row={row.row}
-        spec={row.spec}
-      />
-    );
+    return <KnobSwitchRow busy={busy} row={row.row} spec={row.spec} />;
   }
   return (
     <dl className={styles["readOnly"]}>

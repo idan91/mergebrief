@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Trans } from "react-i18next";
 
 import styles from "./SettingRow.module.scss";
 
@@ -13,8 +12,6 @@ export interface SettingRowProps {
   labelId?: string | undefined;
   /** The hint's id, for the control to name as its description. */
   hintId: string;
-  /** The config file's dotted key still set for this key, which is no longer read. */
-  leftover?: string | undefined;
   /** The control. */
   children: ReactNode;
   /** What the row says and offers under the control: its save, or what the last save did. */
@@ -28,7 +25,6 @@ export function SettingRow({
   controlId,
   labelId,
   hintId,
-  leftover,
   children,
   below,
 }: SettingRowProps) {
@@ -41,18 +37,6 @@ export function SettingRow({
         <p className={styles["hint"]} id={hintId}>
           {hint}
         </p>
-        {leftover === undefined ? undefined : (
-          <p className={styles["leftover"]}>
-            <Trans
-              components={[
-                <code key="line" className={styles["line"]}>
-                  {leftover}
-                </code>,
-              ]}
-              i18nKey="instance.leftover"
-            />
-          </p>
-        )}
       </div>
       <div className={styles["control"]}>{children}</div>
       {below === undefined ? undefined : (

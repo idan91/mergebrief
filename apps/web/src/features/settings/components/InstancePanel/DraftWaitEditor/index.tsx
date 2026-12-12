@@ -12,8 +12,6 @@ import type { DraftWait } from "./utils";
 export interface DraftWaitEditorProps {
   /** The wait as the config read holds it, with the read's revision. */
   saved: ValueReading<DraftWait>;
-  /** The config file's dotted key still set for the wait, which is no longer read. */
-  leftover: string | undefined;
   /** The panel's one save. */
   saver: SettingSaver;
   /** Reads the config again; false when the read failed. */
@@ -23,7 +21,6 @@ export interface DraftWaitEditorProps {
 /** The draft wait as a row an Operator edits: a number of seconds, or an empty field for no wait. Enter in the field saves. */
 export function DraftWaitEditor({
   saved,
-  leftover,
   saver,
   refreshConfig,
 }: DraftWaitEditorProps) {
@@ -69,7 +66,6 @@ export function DraftWaitEditor({
         hint={t("instance.draftWait.hint")}
         hintId={hintId}
         label={t("instance.draftWait.label")}
-        leftover={leftover}
       >
         <NumberField
           hintId={hintId}

@@ -20,7 +20,6 @@ import {
 } from "../connections/useConnectionWrites";
 import {
   buildServiceRow,
-  listLeftoverVariables,
   listSettledChecks,
   readGeneratorProvider,
 } from "../connections/utils";
@@ -178,7 +177,6 @@ export function useConnectionListFacade({
 
   return {
     services,
-    leftoverVariables: listLeftoverVariables(entries),
     failed,
     /** Shapes stand in for the rows while the shown list is read; a hidden one draws none. */
     loading: shown && services === undefined && !failed,
