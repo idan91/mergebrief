@@ -19,17 +19,6 @@ Find the setting, then change it where the row says. **Instance** means Settings
 | Daily cap | `spend.maxGenerationsPerDay` | Instance, **Overview**, **Daily runs** | The next run | Raising it or lifting it |
 | Version check | `updateCheck.enabled` | Instance, **Overview**, **Updates** | The next version read | Never |
 | Release file address | `updateCheck.url` | The config file, then `docker compose restart api` | The restart | Not a save |
-| Operators | `operators` | The config file, then `docker compose restart api` | The restart | Not a save |
-| People who may sign in | `allowed.users` | Instance, **Access** | The next sign-in or brief | Adding a person |
-| Organizations and accounts | `allowed.accounts` | Instance, **Access** | The next sign-in or brief | Adding an account |
-| Host passphrase | none: `SETTINGS_PASSPHRASE` in `.env` | `.env`, then `docker compose up -d` | The recreate | Not a save |
-| Provider, model and effort | `generator.provider`, `model`, `effort` | Instance, **Generation**, **Generator** | The next run | A changed provider or model |
-| Full regeneration | `generator.fullRegeneration` | Instance, **Generation**, **Generator** | The next run | Never |
-| Detail calls at once, full brief threshold, revision narrative, brief in parts | `generator.detailConcurrency`, `hugeSpanRatio`, `revisionNarrative`, `forceMultiCall` | Instance, **Generation**, **Generator**, under the advanced settings | The next run | Never |
-| A CLI provider's three time limits | `generator.timeouts.*` | Instance, **Generation**, **Generator**, under the advanced settings, outside the shipped image only | The next run | Never |
-| Provider address, provider routing, referer, app title, command | `generator.baseUrl`, `providerRouting`, `referer`, `title`, `command` | The config file, then `docker compose restart worker` | The restart | Not a save |
-| Trigger conditions | `triggerConditions` | Instance, **Generation**, **Trigger conditions** | The next push | Never |
-| Draft wait | `drafts.debounceSeconds` | Instance, **Generation**, **Trigger conditions** | The next run | Never |
 | A model provider's key: Anthropic, OpenAI, OpenRouter | `generator.apiKeyEnv` named the variable | Instance, **Connections**, **Connections** | The next claimed run, once the worker's check passes | Every connect, replace or remove |
 | Notion token; Jira site, account email and token | `contextSources[]`'s variables and `site` | Instance, **Connections**, **Connections** | The next run, once the worker's check passes | Every connect, replace or remove |
 | Jira link hosts | `contextSources[].linkHosts` | Instance, **Connections**, **Edit** under the Jira row | The next run | Never |
@@ -37,6 +26,17 @@ Find the setting, then change it where the row says. **Instance** means Settings
 | Trackers | `trackers` | Instance, **Connections**, under each tracker's row in **Ticket trackers** | The next run | Adding or changing a tracker |
 | Issues in sibling repositories | `trackers[].siblingRepos` | The config file, then `docker compose restart worker` | The restart | Not a save |
 | Link fetching: mode, allowed hosts, text per brief | `linkFetch.mode`, `hosts`, `maxTotalChars` | Instance, **Connections**, **Link fetching** | The next run | A wider mode or a new host |
+| Provider, model and effort | `generator.provider`, `model`, `effort` | Instance, **Generation**, **Generator** | The next run | A changed provider or model |
+| Full regeneration | `generator.fullRegeneration` | Instance, **Generation**, **Generator** | The next run | Never |
+| Detail calls at once, full brief threshold, revision narrative, brief in parts | `generator.detailConcurrency`, `hugeSpanRatio`, `revisionNarrative`, `forceMultiCall` | Instance, **Generation**, **Generator**, under the advanced settings | The next run | Never |
+| A CLI provider's three time limits | `generator.timeouts.*` | Instance, **Generation**, **Generator**, under the advanced settings, outside the shipped image only | The next run | Never |
+| Provider address, provider routing, referer, app title, command | `generator.baseUrl`, `providerRouting`, `referer`, `title`, `command` | The config file, then `docker compose restart worker` | The restart | Not a save |
+| Trigger conditions | `triggerConditions` | Instance, **Generation**, **Trigger conditions** | The next push | Never |
+| Draft wait | `drafts.debounceSeconds` | Instance, **Generation**, **Trigger conditions** | The next run | Never |
+| Operators | `operators` | The config file, then `docker compose restart api` | The restart | Not a save |
+| People who may sign in | `allowed.users` | Instance, **Access** | The next sign-in or brief | Adding a person |
+| Organizations and accounts | `allowed.accounts` | Instance, **Access** | The next sign-in or brief | Adding an account |
+| Host passphrase | none: `SETTINGS_PASSPHRASE` in `.env` | `.env`, then `docker compose up -d` | The recreate | Not a save |
 | Attachment limits | `attachments.*` | Instance, **Data**, **Attachments** | The next upload or media read | Never |
 | Closed pull requests and audit history kept | `retention.pullRequestDays`, `retention.auditDays` | Instance, **Data**, **Retention** | The next nightly purge | A shorter window, or a window where there was none |
 | Record writes inside the instance | `audit.privateWrites` | The config file, then `docker compose restart api` | The restart | Not a save |
