@@ -33,6 +33,7 @@ export function StatsCard({
   const { t } = useTranslation();
   const showSplit = hasConcernSplit(shares);
   const cardClassName = clsx(styles["card"], className);
+  const splitClassName = clsx(styles["section"], styles["split"]);
 
   return (
     <div className={cardClassName} data-testid="stats-card" ref={ref}>
@@ -47,7 +48,7 @@ export function StatsCard({
         <CoverageLine brief={brief} />
       </section>
       {showSplit ? (
-        <section className={styles["section"]}>
+        <section className={splitClassName}>
           <h2 className={styles["label"]}>{t("brief.masthead.split")}</h2>
           <SplitRows shares={shares} />
         </section>
