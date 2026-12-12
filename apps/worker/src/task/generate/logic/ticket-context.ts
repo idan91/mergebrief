@@ -8,14 +8,18 @@ import {
   type ContextFetch,
   type JiraTransport,
   type SharedRootDeps,
+  type TrackerCredentials,
   type TrackerRootDeps,
 } from "brief-core";
+import { resolveSiblingRepos } from "generators/stored-trackers";
 import {
   findIssuesRepo,
   resolveEffectiveTrackers,
   type RepoName,
   type TrackerConfig,
 } from "generators/trackers";
+import type { Logger } from "logging";
+import { TicketTrackers } from "types/trackers";
 import { createInstallationIssueApi } from "../../issue-api";
 import type { ParsedGeneratePayload } from "../../payload";
 import { acquireRepoConfig } from "../../repo-config";
@@ -74,6 +78,37 @@ function bindTrackerTransports(
   return { github, notion, jira };
 }
 
+/** Why a board is left out of a run's reads; a log names the reason, never the board. */
+const NO_CONNECTION_IN_USE = "no Connection in use";
+
+/**
+ * The boards a run can read: a Notion or Jira board whose Connection the
+ * claim did not open is left out alone and logged by its tracker type, so
+ * the other boards and GitHub's issues still read.
+ */
+function dropBoardsWithoutConnection(
+  trackers: readonly TrackerConfig[],
+  credentials: TrackerCredentials | undefined,
+  log: Pick<Logger, "warn">,
+): TrackerConfig[] {
+  const usable: TrackerConfig[] = [];
+  for (const tracker of trackers) {
+    const missing =
+      (tracker.kind === TicketTrackers.NOTION &&
+        credentials?.notion === undefined) ||
+      (tracker.kind === TicketTrackers.JIRA && credentials?.jira === undefined);
+    if (missing) {
+      log.warn("generate: tracker skipped", {
+        tracker: tracker.kind,
+        reason: NO_CONNECTION_IN_USE,
+      });
+      continue;
+    }
+    usable.push(tracker);
+  }
+  return usable;
+}
+
 /**
  * The ticket context, fetched on first use and shared by every core: a rerun
  * that spends nothing fetches nothing. Fails open per provider and reports an
@@ -91,6 +126,7 @@ export function createTicketContextLoader(
     meta,
     linkFetch,
     trackerAccess,
+    trackers: instanceTrackers,
     repoConfig,
     coreMessageLog,
     log,
@@ -99,7 +135,7 @@ export function createTicketContextLoader(
   // Credentials come from the claim's Connections only: no tracker reads one from env.
   const root: SharedRootDeps = {
     env: {},
-    trackers: deps.trackers ?? [],
+    trackers: instanceTrackers,
     ...trackerAccess,
   };
   let contextLoad: Promise<ContextFetch> | undefined;
@@ -118,10 +154,14 @@ export function createTicketContextLoader(
       locator,
       trackers,
       urlBox: payload.grantId !== undefined,
-      siblingRepos: deps.siblingRepos === true,
+      siblingRepos: resolveSiblingRepos(
+        deps.siblingRepos === true,
+        instanceTrackers,
+      ),
       jira: deps.jiraTransport,
     });
-    const reads = resolveTrackerReads(trackers, {
+    const usable = dropBoardsWithoutConnection(trackers, root.credentials, log);
+    const reads = resolveTrackerReads(usable, {
       ...root,
       transports,
     });

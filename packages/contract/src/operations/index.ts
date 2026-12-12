@@ -100,6 +100,12 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/instance-settings/connections",
   },
+  [ProductQueryIds.READ_TRACKERS]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/instance-settings/trackers",
+  },
   [ProductQueryIds.LIST_PROVIDER_MODELS]: {
     kind: OperationKinds.QUERY,
     classification: AccessLevels.READ,
@@ -549,6 +555,24 @@ export const ProductOperations = {
     classification: AccessLevels.PRIVATE_WRITE,
     method: HttpMethods.PUT,
     path: "/api/instance-settings/connections/jira/link-hosts",
+  },
+  [ProductActionIds.ADD_TRACKER]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.POST,
+    path: "/api/instance-settings/trackers",
+  },
+  [ProductActionIds.CHANGE_TRACKER]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/instance-settings/trackers/:entryId",
+  },
+  [ProductActionIds.REMOVE_TRACKER]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.DELETE,
+    path: "/api/instance-settings/trackers/:entryId",
   },
 } as const satisfies ProductOperationTable;
 

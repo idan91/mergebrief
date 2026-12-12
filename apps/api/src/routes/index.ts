@@ -50,6 +50,7 @@ import { reposRoutes } from "./repos";
 import { jiraLinkHostsRoute } from "./jira-link-hosts";
 import { linkFetchRoute } from "./link-fetch";
 import { settingValuesRoute } from "./setting-values";
+import { trackersRoute } from "./trackers";
 import { triggerConditionsRoute } from "./trigger-conditions";
 import type {
   CommittedLookupBudgetLimits,
@@ -179,6 +180,7 @@ export function apiRoutes(appDeps: AppDeps): ProductRouter<ApiRoutesEnv> {
     triggerConditionsRoute(deps),
   );
   app.route("/instance-settings/link-fetch", linkFetchRoute(deps));
+  app.route("/instance-settings/trackers", trackersRoute(deps));
   app.route("/instance-settings", settingValuesRoute(deps));
   app.route("/repos", reposRoutes(deps, resolver, instanceAccess));
   // Session-gated only: the pasted URL's repo is outside the installation

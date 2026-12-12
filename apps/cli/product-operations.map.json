@@ -11,12 +11,24 @@
       "owner": "maintainer"
     }
   },
+  "add-tracker": {
+    "webOnly": {
+      "reason": "The Operator's Connections tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
   "address-risk": {
     "command": "mergebrief risk address <number>"
   },
   "archive-pull": {
     "webOnly": {
       "reason": "Archiving is a Home affordance over the Inbox list; the CLI has no list to archive from",
+      "owner": "maintainer"
+    }
+  },
+  "change-tracker": {
+    "webOnly": {
+      "reason": "The Operator's Connections tab; the CLI has no settings surface and a settings save needs a browser session",
       "owner": "maintainer"
     }
   },
@@ -236,6 +248,12 @@
       "owner": "maintainer"
     }
   },
+  "read-trackers": {
+    "webOnly": {
+      "reason": "The Operator's Connections tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
   "read-trigger-conditions": {
     "webOnly": {
       "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
@@ -272,6 +290,12 @@
   "remove-connection": {
     "webOnly": {
       "reason": "The Operator's Instance tab; the CLI has no settings surface and a Connection is saved on a browser session",
+      "owner": "maintainer"
+    }
+  },
+  "remove-tracker": {
+    "webOnly": {
+      "reason": "The Operator's Connections tab; the CLI has no settings surface and a settings save needs a browser session",
       "owner": "maintainer"
     }
   },

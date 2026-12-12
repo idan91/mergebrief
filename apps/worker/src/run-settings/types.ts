@@ -9,6 +9,7 @@ import type {
   GeneratorConfig,
   HandedApiKey,
 } from "generators";
+import type { TrackerConfig } from "generators/trackers";
 import type { Logger } from "logging";
 import type { ConnectionId, InstanceSettingsReader } from "persistence";
 import type { ConnectionType } from "types/connections";
@@ -34,6 +35,8 @@ export interface RunValues {
   readonly linkFetch: LinkFetchPolicy;
   /** The Jira site's link hosts: none when the stored value does not parse. */
   readonly jiraLinkHosts: readonly string[];
+  /** The instance's boards, a repo whose settings name none reads these: each stored entry that parses. */
+  readonly trackers: readonly TrackerConfig[];
 }
 
 /** What a run's ticket reads use: the trackers whose Connection is live, each with its credential. */
@@ -103,6 +106,8 @@ export interface ComposedRunValues {
   readonly unreadableLinkFetchKeys: readonly string[];
   /** Stored tracker keys that did not parse and read as none. */
   readonly unreadableTrackerKeys: readonly string[];
+  /** Stored tracker entries skipped: they do not parse or break a rule across entries. */
+  readonly unreadableTrackerEntryIds: readonly bigint[];
 }
 
 /** The generator a reading's calls run on now, and the Connection whose key it holds. */

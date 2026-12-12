@@ -241,7 +241,7 @@ An Operator replaces the Notion token, or the Jira site, email and token, on the
 3. **Check:** the page says "The Notion token is connected." and the row reads **Connected** with the new token's last four characters. `docker compose logs worker | grep connection.check` shows `outcome: passed` for the Connection. When the check fails, the page says "Notion refused the token." and the old credential stays in use. Then push to a pull request whose title names a ticket and confirm its brief reads it ([Check that a ticket is read](./trackers.md#check-that-a-ticket-is-read)).
 4. Revoke the old token in Notion or Atlassian.
 
-**Remove the token** from the row's form: select **Remove connection**, then **Remove**. That tracker's boards are read without it from the next run, and each logs `generate: tracker read unavailable` ([trackers.md](./trackers.md#add-the-credentials-and-boards-to-the-instance)).
+**Remove the token** from the row's form: select **Remove connection**, then **Remove**. That tracker's boards are skipped from the next run, the other trackers still read, and each run logs `generate: tracker skipped` ([trackers.md](./trackers.md#add-the-credentials-and-boards-to-the-instance)).
 
 The API takes the same calls from a browser session only: `PUT /api/instance-settings/connections/notion` with `{ "secret": "<the token>" }`, or `PUT /api/instance-settings/connections/jira` with `{ "secret": "<the token>", "email": "<the account email>", "site": "<the site label>" }`, and `DELETE` on the same path ([API changelog](../api-changelog.md)).
 

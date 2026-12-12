@@ -278,13 +278,24 @@ function warnAboutLeftoverTrackerVariables(
   readTypes: ReadonlySet<string>,
 ): void {
   for (const key of trackerKeys.filter((entry) => readTypes.has(entry.type))) {
+    const missingVariables = key.variables.filter(
+      (variable) => readEnvValue(options.env, variable) === undefined,
+    );
     for (const variable of key.variables) {
-      if (readEnvValue(options.env, variable) !== undefined) {
+      if (readEnvValue(options.env, variable) === undefined) {
+        continue;
+      }
+      if (missingVariables.length === 0) {
         options.log.warn(
-          `${variable} is still set and no longer read: the ${key.type} Connection holds the tracker's credential, so a change to the variable changes nothing; remove it from the environment`,
+          `${variable} is still set and no longer read: the ${key.type} credential is read only from its Connection, so a change to the variable changes nothing; remove it from the environment`,
           { connectionType: key.type, variable },
         );
+        continue;
       }
+      options.log.warn(
+        `${variable} is still set and no longer read: ${missingVariables.join(" and ")} was not set when the worker read the ${key.type} credential, so nothing was sealed; connect ${key.type} on the Connections page and remove ${variable} from the environment`,
+        { connectionType: key.type, variable, missingVariables },
+      );
     }
   }
 }

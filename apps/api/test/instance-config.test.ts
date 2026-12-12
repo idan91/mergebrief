@@ -291,6 +291,7 @@ describe("GET /api/instance-config", () => {
       InstanceConfigKeys.TRIGGER_CONDITIONS,
       InstanceConfigKeys.DRAFT_DEBOUNCE,
       InstanceConfigKeys.JIRA_LINK_HOSTS,
+      InstanceConfigKeys.TRACKERS,
       InstanceConfigKeys.LINK_FETCH_MODE,
       InstanceConfigKeys.LINK_FETCH_HOSTS,
       InstanceConfigKeys.LINK_FETCH_MAX_CHARS,
@@ -1022,6 +1023,35 @@ describe("GET /api/instance-config", () => {
     });
     expect(saved).toMatchObject({
       value: { type: ConfigValueTypes.LIST, items: ["tix.acme.io"] },
+    });
+  });
+
+  it("answers trackers from the database, siblingRepos from the file", async () => {
+    const app = await bootApp(
+      [
+        "trackers:",
+        "  - kind: jira",
+        "    projectKeys: [OPS]",
+        "  - kind: github",
+        "    siblingRepos: true",
+      ].join("\n"),
+    );
+
+    const view = await readView(app);
+
+    expect(findKey(view, InstanceConfigKeys.TRACKERS)).toEqual({
+      key: InstanceConfigKeys.TRACKERS,
+      livesIn: KeyLocations.DATABASE,
+      value: {
+        type: ConfigValueTypes.LIST,
+        items: ["jira: { projectKeys: [OPS] }", "github"],
+      },
+      leftover: "trackers.jira",
+    });
+    expect(findKey(view, InstanceConfigKeys.SIBLING_REPOS)).toEqual({
+      key: InstanceConfigKeys.SIBLING_REPOS,
+      livesIn: KeyLocations.FILE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: true },
     });
   });
 

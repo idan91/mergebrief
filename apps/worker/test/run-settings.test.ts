@@ -14,12 +14,15 @@ import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
 import { DEFAULT_LINK_FETCH } from "generators/link-fetch";
 import type { Logger } from "logging";
 import {
+  SettingChangeKinds,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
+  type SettingValue,
 } from "persistence";
 import { setTestDailyCap, setTestSettingValue } from "persistence/testing";
 import { InstanceConfigKeys } from "types/instance-config";
 import { LinkFetchModes } from "types/link-fetch";
+import { TicketTrackers } from "types/trackers";
 import type { Result } from "types/utils";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig, type WorkerConfig } from "../src/config";
@@ -761,6 +764,108 @@ describe("a reading's link fetching", () => {
     });
 
     expect(pinned.linkFetch.mode).toBe(LinkFetchModes.OFF);
+  });
+});
+
+describe("a reading's trackers", () => {
+  const DATABASE_ID = "b".repeat(32);
+  const TRACKERS_FILE = [
+    "trackers:",
+    "  - kind: notion",
+    "    keyPrefix: ACME",
+    `    databaseId: ${DATABASE_ID}`,
+    "  - kind: github",
+    "    issuesRepo: acme/tracker",
+    "    siblingRepos: true",
+  ].join("\n");
+  const NOTION = {
+    kind: TicketTrackers.NOTION,
+    keyPrefix: "ACME",
+    databaseId: DATABASE_ID,
+  };
+  const GITHUB = { kind: TicketTrackers.GITHUB, issuesRepo: "acme/tracker" };
+
+  async function addStoredEntry(entryKey: string, value: SettingValue) {
+    const store = createInstanceSettingsStore(shared.handle);
+    const saved = await store.save({
+      change: {
+        kind: SettingChangeKinds.ADD_ENTRY,
+        listKey: InstanceConfigKeys.TRACKERS,
+        entryKey,
+        value,
+      },
+      readRevision: await store.readRevision(),
+    });
+    if (!saved.ok || saved.value.entryId === undefined) {
+      throw new Error("the test entry was not stored");
+    }
+    return saved.value.entryId;
+  }
+
+  it("holds what the first boot copied, siblingRepos left in the file", async () => {
+    const boot = await bootFirst(TRACKERS_FILE);
+
+    const reading = await openSource(boot, recordBuilds().build).read();
+
+    expect(reading.trackers).toEqual([NOTION, GITHUB]);
+  });
+
+  it("keeps the first boot's copy when the file is edited afterwards", async () => {
+    await bootFirst(TRACKERS_FILE);
+    const edited = await bootFirst(
+      "trackers:\n  - kind: jira\n    projectKeys: [OPS]\n",
+    );
+
+    const reading = await openSource(edited, recordBuilds().build).read();
+
+    expect(reading.trackers).toEqual([NOTION, GITHUB]);
+  });
+
+  it("reads none with no row stored, whatever the file says", async () => {
+    const file = loadBootConfig(TRACKERS_FILE);
+
+    const reading = await openSource(file, recordBuilds().build).read();
+
+    expect(reading.trackers).toEqual([]);
+  });
+
+  it("follows a save to the next reading", async () => {
+    const boot = await bootFirst("");
+    const source = openSource(boot, recordBuilds().build);
+    await source.read();
+
+    await addStoredEntry("jira", { kind: "jira", projectKeys: ["OPS"] });
+
+    expect((await source.read()).trackers).toEqual([
+      { kind: TicketTrackers.JIRA, projectKeys: ["OPS"] },
+    ]);
+  });
+
+  it("skips an entry that does not parse and logs its key and id, no value", async () => {
+    const boot = await bootFirst(TRACKERS_FILE);
+    const brokenId = await addStoredEntry("notion:LEAK", {
+      kind: "notion",
+      keyPrefix: "LEAK",
+      databaseId: "a-secret-looking-board",
+    });
+    const captured = captureLogger();
+    const source = openSource(boot, recordBuilds().build, captured.logger);
+
+    const reading = await source.read();
+    await source.read();
+
+    expect(reading.trackers).toEqual([NOTION, GITHUB]);
+    const errors = captured
+      .readLines()
+      .filter((line) => line["level"] === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({
+      key: InstanceConfigKeys.TRACKERS,
+      entryId: String(brokenId),
+    });
+    expect(JSON.stringify(captured.readLines())).not.toContain(
+      "a-secret-looking-board",
+    );
   });
 });
 

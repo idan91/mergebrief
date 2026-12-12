@@ -10,6 +10,7 @@ import {
 import { findConnectionType } from "generators/generator-settings";
 import type { ConnectionId, InstanceSettingsReading } from "persistence";
 import type { ConnectionType } from "types/connections";
+import { InstanceConfigKeys } from "types/instance-config";
 import { GenerationFailureCodes, type RunModel } from "types/generations";
 import type { Result } from "types/utils";
 import type { ConnectionsReading, OpenedConnection } from "../connections";
@@ -159,6 +160,12 @@ export function createRunSettingsSource(
         options.log.error(
           "run settings: a stored tracker value does not parse, so it reads as none",
           { key },
+        );
+      }
+      for (const entryId of composed.unreadableTrackerEntryIds) {
+        options.log.error(
+          "run settings: a stored tracker entry does not parse or clashes with another, so no run reads it",
+          { key: InstanceConfigKeys.TRACKERS, entryId: String(entryId) },
         );
       }
       composedLast = { revision: reading.revision, composed };

@@ -303,13 +303,15 @@ describe("instance settings store, several changes as one save", () => {
       savedBy: OPERATOR,
     });
 
-    expect(saved).toEqual({ ok: true, value: { revision: 2n } });
     const reading = await store.read();
+    const kept = reading.entries.get(ALLOWED_USERS) ?? [];
+    expect(saved).toEqual({
+      ok: true,
+      value: { revision: 2n, addedEntryIds: kept.map((entry) => entry.id) },
+    });
     expect(reading.revision).toBe(2n);
     expect(reading.settings.get(DAILY_CAP)).toBe(30);
-    expect(
-      reading.entries.get(ALLOWED_USERS)?.map((entry) => entry.entryKey),
-    ).toEqual(["4200"]);
+    expect(kept.map((entry) => entry.entryKey)).toEqual(["4200"]);
   });
 
   it("writes nothing when one change is refused", async () => {
@@ -357,8 +359,15 @@ describe("instance settings store, several changes as one save", () => {
       savedBy: OPERATOR,
     });
 
-    expect(saved).toEqual({ ok: true, value: { revision: 2n } });
-    expect((await store.read()).entries.get(ALLOWED_USERS)).toHaveLength(3);
+    const listed = (await store.read()).entries.get(ALLOWED_USERS) ?? [];
+    expect(listed).toHaveLength(3);
+    expect(saved).toEqual({
+      ok: true,
+      value: {
+        revision: 2n,
+        addedEntryIds: listed.slice(1).map((entry) => entry.id),
+      },
+    });
   });
 
   it("answers the current revision and moves nothing for no change", async () => {
@@ -371,7 +380,10 @@ describe("instance settings store, several changes as one save", () => {
       savedBy: OPERATOR,
     });
 
-    expect(saved).toEqual({ ok: true, value: { revision: 1n } });
+    expect(saved).toEqual({
+      ok: true,
+      value: { revision: 1n, addedEntryIds: [] },
+    });
     expect(await store.readRevision()).toBe(1n);
   });
 

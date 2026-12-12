@@ -300,7 +300,6 @@ async function main(): Promise<void> {
     publicBaseUrl: config.value.publicBaseUrl,
     translate: createI18n().t,
     buildContextProviders: createBuiltInContextProviders,
-    trackers: config.value.trackers,
     jiraTransport,
     siblingRepos: config.value.siblingRepos,
     triggerConditions: createSettingsTriggerConditions(settingsReader, logger),

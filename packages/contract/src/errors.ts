@@ -61,6 +61,9 @@ export const ApiErrorCodes = {
   CONNECTION_SITE_INVALID: "connection-site-invalid",
   CONNECTION_EMAIL_INVALID: "connection-email-invalid",
   JIRA_LINK_HOSTS_INVALID: "jira-link-hosts-invalid",
+  TRACKER_INVALID: "tracker-invalid",
+  TRACKER_NOT_CONNECTED: "tracker-not-connected",
+  TRACKER_CONFLICT: "tracker-conflict",
   SETTINGS_KEY_UNAVAILABLE: "settings-key-unavailable",
   PROVIDER_NOT_CONNECTED: "provider-not-connected",
   MODEL_REFRESH_TOO_SOON: "model-refresh-too-soon",
@@ -167,6 +170,9 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.CONNECTION_SITE_INVALID]: HttpStatuses.BAD_REQUEST,
   [ApiErrorCodes.CONNECTION_EMAIL_INVALID]: HttpStatuses.BAD_REQUEST,
   [ApiErrorCodes.JIRA_LINK_HOSTS_INVALID]: HttpStatuses.BAD_REQUEST,
+  [ApiErrorCodes.TRACKER_INVALID]: HttpStatuses.BAD_REQUEST,
+  [ApiErrorCodes.TRACKER_NOT_CONNECTED]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.TRACKER_CONFLICT]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE]: HttpStatuses.INTERNAL_SERVER_ERROR,
   [ApiErrorCodes.PROVIDER_NOT_CONNECTED]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.MODEL_REFRESH_TOO_SOON]: HttpStatuses.TOO_MANY_REQUESTS,
@@ -271,6 +277,11 @@ export const ApiErrorEnglishByCode = {
   [ApiErrorCodes.CONNECTION_EMAIL_INVALID]:
     "the Jira account's email is not an email address",
   [ApiErrorCodes.JIRA_LINK_HOSTS_INVALID]: "Jira link hosts invalid",
+  [ApiErrorCodes.TRACKER_INVALID]: "tracker entry invalid",
+  [ApiErrorCodes.TRACKER_NOT_CONNECTED]:
+    "this tracker has no Connection in use",
+  [ApiErrorCodes.TRACKER_CONFLICT]:
+    "this tracker clashes with another tracker on the list",
   [ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE]:
     "this server has no settings key, so it cannot store a key",
   [ApiErrorCodes.PROVIDER_NOT_CONNECTED]: "this provider has no key in use",

@@ -279,6 +279,42 @@ describe("listMovedConfigKeys", () => {
     );
   });
 
+  it("names each tracker entry the page now holds, and never siblingRepos", () => {
+    const fileKeys = readFileKeys(
+      [
+        "trackers:",
+        "  - kind: notion",
+        "    keyPrefix: ACME",
+        `    databaseId: ${"a".repeat(32)}`,
+        "  - kind: jira",
+        "    projectKeys: [OPS]",
+        "  - kind: github",
+        "    issuesRepo: acme/tracker",
+        "    siblingRepos: true",
+      ].join("\n"),
+    );
+
+    expect(listMovedConfigKeys(fileKeys)).toEqual([
+      "trackers.notion",
+      "trackers.jira",
+      "trackers.github.issuesRepo",
+    ]);
+  });
+
+  it("names a bare GitHub entry whole, one with siblingRepos by issuesRepo", () => {
+    const kept = readFileKeys(
+      ["trackers:", "  - kind: github", "    siblingRepos: false"].join("\n"),
+    );
+    const bare = readFileKeys(
+      ["trackers:", "  - kind: github", "    issuesRepo: acme/tracker"].join(
+        "\n",
+      ),
+    );
+
+    expect(listMovedConfigKeys(kept)).toEqual([]);
+    expect(listMovedConfigKeys(bare)).toEqual(["trackers.github"]);
+  });
+
   it("names nothing for a file that sets no moved key", () => {
     const fileKeys = readFileKeys("operators: [583231]");
 
