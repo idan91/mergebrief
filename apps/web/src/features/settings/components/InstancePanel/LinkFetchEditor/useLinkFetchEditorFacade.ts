@@ -30,7 +30,8 @@ import {
   markSaved,
   pickLatestReading,
 } from "../value-save/utils";
-import { LINK_FETCH_COPY, NEW_HOST_ID_PREFIX } from "./consts";
+import { NEW_HOST_ID_PREFIX } from "../HostList/consts";
+import { LINK_FETCH_COPY } from "./consts";
 import type { LinkFetchDraft } from "./types";
 import {
   checkLinkFetchDraft,

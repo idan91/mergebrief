@@ -1,11 +1,16 @@
 import { ApiError, ApiErrorCodes } from "../../data/apiFetch";
 import { ConnectionStates, type ConnectionType, type Mutable } from "types";
 
-import { CONNECTIONS_POLL_MS, MODEL_PROVIDERS } from "./consts";
+import {
+  CONNECTION_SERVICES,
+  CONNECTIONS_POLL_MS,
+  MODEL_PROVIDERS,
+} from "./consts";
 
 import {
   InstanceSectionIds,
   SettingsTabIds,
+  type ConnectionService,
   type ConnectionsReadout,
   type InstanceSectionId,
   type SettingsSearch,
@@ -85,10 +90,16 @@ export function decideConnectionsPollMs(
   return waiting === true ? CONNECTIONS_POLL_MS : false;
 }
 
+/** The service a Connection type belongs to; none for a type this bundle does not list. */
+export function findConnectionService(
+  type: ConnectionType,
+): ConnectionService | undefined {
+  return CONNECTION_SERVICES.find((item) => item.type === type);
+}
+
 /** A Connection type's brand name; a type with no name here reads as itself. */
 export function nameProvider(type: ConnectionType): string {
-  const provider = MODEL_PROVIDERS.find((item) => item.type === type);
-  return provider?.name ?? type;
+  return findConnectionService(type)?.name ?? type;
 }
 
 function holdsFailingKey(

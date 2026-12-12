@@ -1,10 +1,6 @@
 import type { LinkFetchMode, LinkFetchPolicy } from "types";
 
-/** One host row as typed. The id keeps the row, and focus, through edits. */
-export interface HostDraft {
-  readonly id: string;
-  readonly text: string;
-}
+import type { HostDraft } from "../HostList/types";
 
 /** What the form's controls hold. The host rows stay typed while another mode is chosen. */
 export interface LinkFetchDraft {

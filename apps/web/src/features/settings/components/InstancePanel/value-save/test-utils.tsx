@@ -25,6 +25,7 @@ export const MODELS_PATH = "/api/instance-settings/models";
 export const TRIGGER_CONDITIONS_PATH =
   "/api/instance-settings/trigger-conditions";
 const SETTINGS_PATH = "/api/instance-settings";
+export const JIRA_LINK_HOSTS_PATH = `${CONNECTIONS_PATH}/jira/link-hosts`;
 
 export interface SentRequest {
   readonly method: string;
@@ -66,6 +67,10 @@ export interface StubSettingsServer {
   /** What the next Connection save or removal answers; absent is the stub's own. */
   connectionSave?: (() => Response | Promise<Response>) | undefined;
   connectionRemove?: (() => Response | Promise<Response>) | undefined;
+  /** The Jira link hosts the config read lists; absent leaves the key out of the read. */
+  linkHosts?: string[] | undefined;
+  /** What the next Jira link hosts save answers; absent is the success. */
+  linkHostsSave?: (() => Response | Promise<Response>) | undefined;
   /** What the next save of each value answers; absent is the success. */
   capSave?: (() => Response | Promise<Response>) | undefined;
   waitSave?: (() => Response | Promise<Response>) | undefined;
@@ -117,6 +122,8 @@ export interface StubConnection {
   lastCheckAt?: string;
   lastCheckError?: string;
   retiredAt?: string;
+  /** A Jira row's site label. */
+  site?: string;
 }
 
 export function refuse(code: string, status: number): Response {
@@ -189,12 +196,43 @@ function readConfig(server: StubSettingsServer): Response {
     ...listGeneratorKeys(server.generator),
     ...listKnobKeys(server),
     ...server.extraKeys,
+    ...listLinkHostsKey(server),
   ];
   return Response.json({
     revision: String(server.revision),
     keys,
     generatorProviders: server.generatorProviders,
   });
+}
+
+function listLinkHostsKey(server: StubSettingsServer): readonly object[] {
+  if (server.linkHosts === undefined) {
+    return [];
+  }
+  const entry = { key: "jira-link-hosts", livesIn: "database" };
+  return server.linkHosts.length === 0
+    ? [entry]
+    : [{ ...entry, value: { type: "list", items: server.linkHosts } }];
+}
+
+/** Saves the hosts the body lists at the next revision, as the server does. */
+function saveLinkHosts(
+  server: StubSettingsServer,
+  body: unknown,
+): Response | Promise<Response> {
+  if (server.linkHostsSave !== undefined) {
+    return server.linkHostsSave();
+  }
+  const listed =
+    typeof body === "object" && body !== null && "hosts" in body
+      ? body.hosts
+      : undefined;
+  const hosts = Array.isArray(listed)
+    ? listed.filter((host): host is string => typeof host === "string")
+    : [];
+  server.linkHosts = hosts;
+  server.revision += 1;
+  return Response.json({ revision: String(server.revision), hosts });
 }
 
 function readSpend(server: StubSettingsServer): Response {
@@ -468,6 +506,9 @@ function route(
   }
   if (request.path === CONNECTIONS_PATH) {
     return readConnections(server);
+  }
+  if (request.path === JIRA_LINK_HOSTS_PATH && saving) {
+    return saveLinkHosts(server, request.body);
   }
   const type = request.path.startsWith(`${CONNECTIONS_PATH}/`)
     ? request.path.slice(CONNECTIONS_PATH.length + 1)

@@ -1,0 +1,81 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+
+    // The alert stays in the tree while empty, so it takes no gap.
+    > .problem:empty {
+      margin-block-start: calc(-1 * var(--space-2));
+    }
+  }
+
+  .label {
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .line {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    max-inline-size: functions.to-rem(480px);
+  }
+
+  .input {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    inline-size: 100%;
+    block-size: functions.to-rem(38px);
+    padding-inline: var(--space-4);
+    border: 1px solid var(--color-control-edge);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-1);
+    color: var(--color-text-1);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+
+    @include mixins.touch-field-text;
+    @include mixins.focus-visible;
+
+    &::placeholder {
+      color: var(--color-text-3);
+      font-family: var(--font-sans);
+    }
+
+    &[aria-invalid="true"] {
+      border-color: var(--color-negative);
+    }
+
+    @media (pointer: coarse) {
+      block-size: functions.to-rem(44px);
+    }
+  }
+
+  .suffix {
+    flex: none;
+    color: var(--color-text-2);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+  }
+
+  .hint {
+    max-inline-size: 62ch;
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  .problem {
+    margin: 0;
+    color: var(--color-negative);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+}

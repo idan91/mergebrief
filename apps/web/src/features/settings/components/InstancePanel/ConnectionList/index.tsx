@@ -26,9 +26,10 @@ export interface ConnectionListProps {
 }
 
 /**
- * Every secret the instance uses, one row each: the model providers an
- * Operator connects, replaces and removes here, then the credentials only
- * the host sets. A provider's form opens under its row, one at a time.
+ * Every secret the instance uses, one row each: the model providers and
+ * trackers an Operator connects, replaces and removes here, then the
+ * credentials only the host sets. A service's form opens under its row, one
+ * at a time.
  */
 export function ConnectionList({
   entries,
@@ -78,9 +79,9 @@ export function ConnectionList({
           onRetry={list.retry}
         />
       ) : undefined}
-      {list.providers === undefined ? undefined : (
+      {list.services === undefined ? undefined : (
         <ul className={styles["list"]}>
-          {list.providers.map(({ view, open, formId, sending }) => (
+          {list.services.map(({ view, open, formId, sending }) => (
             <ConnectionRow
               key={view.id}
               action={
@@ -113,8 +114,8 @@ export function ConnectionList({
                     onRemove={(opener, outcome) => {
                       list.remove(view, opener, outcome);
                     }}
-                    onSave={(secret, opener, outcome) => {
-                      list.save(view, secret, opener, outcome);
+                    onSave={(body, opener, outcome) => {
+                      list.save(view, body, opener, outcome);
                     }}
                   />
                 ) : undefined}

@@ -1,7 +1,7 @@
 import { ConnectionTypes, InstanceConfigKeys } from "types";
 
 import { IconNames } from "@web/components/Icon/types";
-import type { ModelProvider } from "./types";
+import { SecretKinds, type ConnectionService } from "./types";
 
 /** How often the Connections read asks again while a saved key waits for its check. */
 export const CONNECTIONS_POLL_MS = 3000;
@@ -10,23 +10,55 @@ export const CONNECTIONS_POLL_MS = 3000;
 export const CONNECTION_NOTICE_STALE_MS = 60_000;
 
 /** The model providers, in the Connections list's order. */
-export const MODEL_PROVIDERS: readonly ModelProvider[] = [
+export const MODEL_PROVIDERS: readonly ConnectionService[] = [
   {
     type: ConnectionTypes.ANTHROPIC,
     configKey: InstanceConfigKeys.ANTHROPIC_KEY,
     name: "Anthropic",
     mark: IconNames.ANTHROPIC,
+    secretKind: SecretKinds.KEY,
+    purposeKey: "instance.connections.detail.purpose",
   },
   {
     type: ConnectionTypes.OPENROUTER,
     configKey: InstanceConfigKeys.OPENROUTER_KEY,
     name: "OpenRouter",
     mark: IconNames.OPENROUTER,
+    secretKind: SecretKinds.KEY,
+    purposeKey: "instance.connections.detail.purpose",
   },
   {
     type: ConnectionTypes.OPENAI,
     configKey: InstanceConfigKeys.OPENAI_KEY,
     name: "OpenAI",
     mark: IconNames.OPENAI,
+    secretKind: SecretKinds.KEY,
+    purposeKey: "instance.connections.detail.purpose",
   },
+];
+
+/** The ticket trackers whose token an Operator connects, after the model providers. */
+export const TRACKER_SERVICES: readonly ConnectionService[] = [
+  {
+    type: ConnectionTypes.NOTION,
+    configKey: InstanceConfigKeys.NOTION_TOKEN,
+    name: "Notion",
+    mark: IconNames.NOTION,
+    secretKind: SecretKinds.TOKEN,
+    purposeKey: "instance.connections.purpose.notion",
+  },
+  {
+    type: ConnectionTypes.JIRA,
+    configKey: InstanceConfigKeys.JIRA_TOKEN,
+    name: "Jira",
+    mark: IconNames.JIRA,
+    secretKind: SecretKinds.TOKEN,
+    purposeKey: "instance.connections.purpose.jira",
+  },
+];
+
+/** Every service with a Connection, in the list's order. */
+export const CONNECTION_SERVICES: readonly ConnectionService[] = [
+  ...MODEL_PROVIDERS,
+  ...TRACKER_SERVICES,
 ];

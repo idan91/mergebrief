@@ -174,7 +174,7 @@ docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 
 An Operator saves, replaces or removes a model provider's key on the Instance tab of Settings, with no restart. The page never shows a saved key, only its last four characters.
 
-1. **Open the list.** Open Settings, then the **Instance** tab, then **Connections**. Anthropic, OpenRouter and OpenAI each have a row with a button. GitHub is read from the host's environment and has none; Notion and Jira are saved through the API ([Rotate a tracker credential](#rotate-a-tracker-credential)).
+1. **Open the list.** Open Settings, then the **Instance** tab, then **Connections**. Anthropic, OpenRouter and OpenAI each have a row with a button, as do Notion and Jira ([Rotate a tracker credential](#rotate-a-tracker-credential)). GitHub is read from the host's environment and has none.
 2. **Save the new key.** Select **Connect** on a provider with no key, or **Replace** on one that has a key. Paste the key in the field and select **Save and check**.
 3. **Answer what the page asks.** With a host passphrase set ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)), the page asks for it before it saves. With a GitHub sign-in older than 15 minutes, it asks you to sign in again in a separate window, then saves. An API token is refused.
 4. **The worker checks the key** within seconds: it sends the key to the provider's models endpoint and, for the provider the instance generates on, checks that the key can use the model. The page says "Key saved. Checking it with Anthropic." and the row reads **Checking** until the check ends. A provider that does not answer is tried five times over about two minutes.
@@ -234,12 +234,23 @@ The worker refuses boot with `worker composition: SETTINGS_KEY_V1: ...` while th
 
 ## Rotate a tracker credential
 
-Replace the Notion token, or the Jira email and token, through the tracker's Connection with no restart: `PUT /api/instance-settings/connections/notion` with `{ "secret": "<the token>" }`, or `PUT /api/instance-settings/connections/jira` with `{ "secret": "<the token>", "email": "<the account email>", "site": "<the site label>" }`, from an Operator's browser session. `DELETE` on the same path removes it ([API changelog](../api-changelog.md)). A token changed in `.env` changes nothing after the first start ([Where the tracker credentials live](#where-the-tracker-credentials-live)).
+An Operator replaces the Notion token, or the Jira site, email and token, on the Instance tab of Settings, with no restart. The page never shows a saved token or email, only the token's last four characters and the Jira site. A token changed in `.env` changes nothing after the first start ([Where the tracker credentials live](#where-the-tracker-credentials-live)).
 
 1. Create the new token: in the Notion integration's settings, or on Atlassian's API token page with only the `read:jira-work` scope ([trackers.md](./trackers.md#2-create-an-api-token-with-one-scope)). If the service replaces the old token at once, ticket reads fail until step 2 lands.
-2. Save it on the Connection.
-3. **Check:** `docker compose logs worker | grep connection.check` shows `outcome: passed` for the Connection. A rejected one keeps the old credential in use. Then push to a pull request whose title names a ticket and confirm its brief reads it ([Check that a ticket is read](./trackers.md#check-that-a-ticket-is-read)).
+2. **Save it on the row.** Open Settings, then the **Instance** tab, then **Connections**, and select **Replace** on the Notion or Jira row, or **Connect** on one with no token. For Jira, enter the site as the one name before `.atlassian.net`, such as `acme`, and the email of the Atlassian account that made the token. The page never shows a saved email, so **Replace** asks for it again. Paste the token and select **Save and check**. The page asks for the host passphrase or a fresh sign-in as a provider key save does.
+3. **Check:** the page says "The Notion token is connected." and the row reads **Connected** with the new token's last four characters. `docker compose logs worker | grep connection.check` shows `outcome: passed` for the Connection. When the check fails, the page says "Notion refused the token." and the old credential stays in use. Then push to a pull request whose title names a ticket and confirm its brief reads it ([Check that a ticket is read](./trackers.md#check-that-a-ticket-is-read)).
 4. Revoke the old token in Notion or Atlassian.
+
+**Remove the token** from the row's form: select **Remove connection**, then **Remove**. That tracker's boards are read without it from the next run, and each logs `generate: tracker read unavailable` ([trackers.md](./trackers.md#add-the-credentials-and-boards-to-the-instance)).
+
+The API takes the same calls from a browser session only: `PUT /api/instance-settings/connections/notion` with `{ "secret": "<the token>" }`, or `PUT /api/instance-settings/connections/jira` with `{ "secret": "<the token>", "email": "<the account email>", "site": "<the site label>" }`, and `DELETE` on the same path ([API changelog](../api-changelog.md)).
+
+The page refuses a token as it refuses a provider key ([Replace or remove the provider key](#replace-or-remove-the-provider-key)), saying "token" for "key". A Jira save adds two refusals:
+
+| The page says | Cause | Fix |
+| --- | --- | --- |
+| "Enter the Jira site as the one name before .atlassian.net, such as acme." | The site holds a dot, a scheme or a path, such as `acme.atlassian.net`. | Enter only `acme`. |
+| "Enter the email of the Atlassian account that owns the token." | The email has no `@`, or holds a space. | Enter the account's email address. |
 
 ## Rotate an OTLP header credential
 

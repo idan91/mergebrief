@@ -204,6 +204,7 @@ describe("hard-fail catalog gates", () => {
       "home.signedOut.accountNotAllowedOwner": 3,
       "instance.connections.detail.readFromCode": 1,
       "instance.connections.detail.readOnceCode": 1,
+      "instance.connections.token.detail.readOnceCode": 1,
       "instance.leftover": 1,
       "instance.leftoverVariable": 1,
       "instance.leftovers.body": 1,

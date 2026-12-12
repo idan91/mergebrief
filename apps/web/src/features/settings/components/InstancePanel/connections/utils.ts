@@ -1,10 +1,12 @@
-import { ApiErrorCodes } from "contract";
+import { ApiErrorCodes, readJiraSiteLabel } from "contract";
 import type { TFunction } from "i18next";
 import {
   ConfigValueTypes,
   ConnectionLimits,
   ConnectionStates,
+  ConnectionTypes,
   InstanceConfigKeys,
+  JiraSiteRules,
   type ConnectionType,
   type InstanceConfigKey,
 } from "types";
@@ -15,13 +17,14 @@ import { UnknownValues } from "@web/utils/open-enum/types";
 import { MODEL_PROVIDERS } from "../../../consts";
 import type {
   ConnectionEntry,
+  ConnectionService,
   ConnectionsReadout,
   InstanceConfigEntry,
-  ModelProvider,
 } from "../../../types";
 import { formatSignInAge } from "../setting-save/utils";
 import {
-  ACTION_COPY,
+  ACTION_LABELS,
+  EMAIL_INVALID,
   HOST_BADGES,
   KEY_LINES,
   KEY_UNAVAILABLE,
@@ -29,14 +32,14 @@ import {
   NOT_OPERATOR,
   PASSPHRASE_LOCKED,
   REFUSED_STATUSES,
-  REMOVE_UNCONFIRMED,
-  SAVE_UNCONFIRMED,
-  SECRET_INVALID,
+  SECRET_COPY,
   SIGNED_OUT,
+  SITE_INVALID,
   STATUS_BADGES,
 } from "./consts";
 import {
   ConnectionActions,
+  ConnectionFields,
   ConnectionStatuses,
   ConnectionWrites,
   HostStatuses,
@@ -45,11 +48,12 @@ import {
   type ConnectionStatus,
   type ConnectionWrite,
   type HostCredential,
-  type ProviderReading,
-  type ProviderRefusal,
-  type ProviderRowContext,
-  type ProviderRowView,
   type ReadingContext,
+  type SecretCopy,
+  type ServiceReading,
+  type ServiceRefusal,
+  type ServiceRowContext,
+  type ServiceRowView,
   type SettledCheck,
 } from "./types";
 
@@ -162,9 +166,9 @@ function sayReplaced(
 ): string {
   const date = formatDate(live.setAt, context.locale, SET_DATE);
   if (live.lastFour === "") {
-    return t("instance.connections.detail.replacedNoFour", { date, when });
+    return t(context.copy.replacedNoFour, { date, when });
   }
-  return t("instance.connections.detail.replaced", {
+  return t(context.copy.replaced, {
     lastFour: live.lastFour,
     date,
     when,
@@ -175,12 +179,10 @@ function sayRefusal(
   t: TFunction,
   row: ConnectionEntry,
   context: ReadingContext,
-): ProviderRefusal {
+): ServiceRefusal {
   const words = row.lastCheckError;
   if (row.lastCheckAt === undefined) {
-    const lead = t("instance.connections.detail.refused", {
-      name: context.name,
-    });
+    const lead = t(context.copy.refused, { name: context.name });
     return { lead, words };
   }
   const ago = formatSignInAge(
@@ -188,7 +190,7 @@ function sayRefusal(
     context.nowMs,
     context.locale,
   );
-  const lead = t("instance.connections.refusedAgo", {
+  const lead = t(context.copy.refusedAgo, {
     name: context.name,
     ago,
   });
@@ -201,10 +203,7 @@ function sayRefusedDetail(
   row: ConnectionEntry,
   context: ReadingContext,
 ): string {
-  return (
-    row.lastCheckError ??
-    t("instance.connections.detail.refused", { name: context.name })
-  );
+  return row.lastCheckError ?? t(context.copy.refused, { name: context.name });
 }
 
 interface StatusLine {
@@ -218,7 +217,7 @@ function decideStatus(
   rows: readonly ConnectionEntry[],
   context: ReadingContext,
 ): StatusLine {
-  const { name } = context;
+  const { name, copy } = context;
   const pending = findState(rows, ConnectionStates.PENDING);
   const live = rows.find(isLive);
   const rejected = findState(rows, ConnectionStates.REJECTED);
@@ -229,8 +228,8 @@ function decideStatus(
   if (pending !== undefined) {
     const detail =
       live === undefined
-        ? t("instance.connections.detail.checking", { name })
-        : t("instance.connections.detail.checkingNew", {
+        ? t(copy.checking, { name })
+        : t(copy.checkingNew, {
             name,
             lastFour: live.lastFour,
           });
@@ -241,7 +240,7 @@ function decideStatus(
     return { status: ConnectionStatuses.FAILING, detail };
   }
   if (rejected !== undefined && live !== undefined) {
-    const detail = t("instance.connections.detail.newKeyRefused", {
+    const detail = t(copy.newRefused, {
       name,
       lastFour: live.lastFour,
     });
@@ -266,26 +265,26 @@ function decideStatus(
   }
   if (retainedDeletionMs !== undefined) {
     const when = formatDeletion(t, retainedDeletionMs, context);
-    const detail = t("instance.connections.detail.removed", { when });
+    const detail = t(copy.removed, { when });
     return { status: ConnectionStatuses.NOT_CONNECTED, detail };
   }
   if (context.hostVariable !== undefined) {
-    const detail = t("instance.connections.detail.readOnce", {
+    const detail = t(copy.readOnce, {
       variable: context.hostVariable,
       name: context.name,
     });
     return { status: ConnectionStatuses.NOT_CONNECTED, detail };
   }
-  const detail = t("instance.connections.detail.purpose");
+  const detail = t(context.purposeKey);
   return { status: ConnectionStatuses.NOT_CONNECTED, detail };
 }
 
-/** One model provider's row from the rows its type holds. */
-export function readProvider(
+/** One service's row from the rows its type holds. */
+export function readService(
   t: TFunction,
   rows: readonly ConnectionEntry[],
   context: ReadingContext,
-): ProviderReading {
+): ServiceReading {
   const live = rows.find(isLive);
   const rejected = findState(rows, ConnectionStates.REJECTED);
   const holdsKey = rows.some((row) => row.state !== ConnectionStates.RETIRED);
@@ -335,31 +334,40 @@ export function listSettledChecks(
 export function explainConnectionFailure(
   error: unknown,
   write: ConnectionWrite,
+  copy: SecretCopy,
 ): ConnectionProblem {
   const unconfirmed =
-    write === ConnectionWrites.REMOVE ? REMOVE_UNCONFIRMED : SAVE_UNCONFIRMED;
+    write === ConnectionWrites.REMOVE
+      ? copy.removeUnconfirmed
+      : copy.saveUnconfirmed;
   if (!(error instanceof ApiError)) {
-    return { notice: unconfirmed, onField: false };
+    return { notice: unconfirmed, field: undefined };
   }
   if (isSignInRequired(error.code)) {
-    return { notice: SIGNED_OUT, onField: false };
+    return { notice: SIGNED_OUT, field: undefined };
   }
   switch (error.code) {
     case ApiErrorCodes.CONNECTION_SECRET_INVALID: {
-      return { notice: SECRET_INVALID, onField: true };
+      return { notice: copy.secretInvalid, field: ConnectionFields.SECRET };
+    }
+    case ApiErrorCodes.CONNECTION_SITE_INVALID: {
+      return { notice: SITE_INVALID, field: ConnectionFields.SITE };
+    }
+    case ApiErrorCodes.CONNECTION_EMAIL_INVALID: {
+      return { notice: EMAIL_INVALID, field: ConnectionFields.EMAIL };
     }
     case ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE: {
-      return { notice: KEY_UNAVAILABLE, onField: false };
+      return { notice: KEY_UNAVAILABLE, field: undefined };
     }
     case ApiErrorCodes.OPERATOR_ONLY:
     case ApiErrorCodes.HUMAN_ONLY: {
-      return { notice: NOT_OPERATOR, onField: false };
+      return { notice: NOT_OPERATOR, field: undefined };
     }
     case ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED: {
-      return { notice: PASSPHRASE_LOCKED, onField: false };
+      return { notice: PASSPHRASE_LOCKED, field: undefined };
     }
     default: {
-      return { notice: unconfirmed, onField: false };
+      return { notice: unconfirmed, field: undefined };
     }
   }
 }
@@ -393,43 +401,79 @@ export function listLeftoverVariables(
   });
 }
 
-/** A model provider's row as the list draws it, from every row the read holds. */
-export function buildProviderRow(
+/** The Jira site a type's rows name: the key in use first, then one waiting or refused. */
+function readSite(rows: readonly ConnectionEntry[]): string | undefined {
+  const named = rows.find(isLive) ?? findState(rows, ConnectionStates.PENDING);
+  const row = named ?? findState(rows, ConnectionStates.REJECTED);
+  if (row === undefined) {
+    return undefined;
+  }
+  return row.site ?? readJiraSiteLabel(row.host);
+}
+
+/** The first line's aside: the generator's provider, or the Jira site a row names. */
+function sayAside(
   t: TFunction,
-  provider: ModelProvider,
+  usedByGenerator: boolean,
+  site: string | undefined,
+): string | undefined {
+  if (usedByGenerator) {
+    return t("instance.connections.generatorAside");
+  }
+  return site === undefined
+    ? undefined
+    : `${site}.${JiraSiteRules.CLOUD_DOMAIN}`;
+}
+
+/** A service's row as the list draws it, from every row the read holds. */
+export function buildServiceRow(
+  t: TFunction,
+  service: ConnectionService,
   connections: readonly ConnectionEntry[],
-  context: ProviderRowContext,
-): ProviderRowView {
-  const { name } = provider;
-  const rows = listTypeRows(connections, provider.type);
-  const reading = readProvider(t, rows, {
+  context: ServiceRowContext,
+): ServiceRowView {
+  const { name } = service;
+  const copy = SECRET_COPY[service.secretKind];
+  const rows = listTypeRows(connections, service.type);
+  const reading = readService(t, rows, {
     name,
+    copy,
+    purposeKey: service.purposeKey,
     nowMs: context.nowMs,
     locale: context.locale,
     viewerId: context.viewerId,
-    hostVariable: readHostVariable(context.entries, provider.configKey),
+    hostVariable: readHostVariable(context.entries, service.configKey),
   });
   const badge = STATUS_BADGES[reading.status];
-  const actionCopy = ACTION_COPY[reading.action];
-  const usedByGenerator = context.generatorProvider === provider.type;
+  const badgeKey =
+    reading.status === ConnectionStatuses.KEY_REFUSED
+      ? copy.statusRefused
+      : badge.labelKey;
+  const actionNameKey =
+    reading.action === ConnectionActions.REPLACE
+      ? copy.replaceNamed
+      : "instance.connections.action.connectNamed";
+  const usedByGenerator = context.generatorProvider === service.type;
+  const site =
+    service.type === ConnectionTypes.JIRA ? readSite(rows) : undefined;
 
   return {
-    id: provider.type,
-    type: provider.type,
+    id: service.type,
+    type: service.type,
+    copy,
+    site,
     name,
-    mark: provider.mark,
-    aside: usedByGenerator
-      ? t("instance.connections.generatorAside")
-      : undefined,
-    badge: t(badge.labelKey),
+    mark: service.mark,
+    aside: sayAside(t, usedByGenerator, site),
+    badge: t(badgeKey),
     badgeColor: badge.color,
     detail: reading.detail,
     hostVariable: reading.hostVariable,
-    variableLineKey: "instance.connections.detail.readOnceCode",
+    variableLineKey: copy.readOnceCode,
     refused: REFUSED_STATUSES.has(reading.status),
     action: reading.action,
-    actionLabel: t(actionCopy.labelKey),
-    actionName: t(actionCopy.nameKey, { name }),
+    actionLabel: t(ACTION_LABELS[reading.action]),
+    actionName: t(actionNameKey, { name }),
     removable: reading.removable,
     refusal: reading.refusal,
     usedByGenerator,

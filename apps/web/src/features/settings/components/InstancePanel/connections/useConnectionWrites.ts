@@ -1,4 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
+import type { SaveConnectionBody } from "contract";
+import type { TranslationKey } from "i18n";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HttpStatuses, SaveEffects, type ConnectionType } from "types";
@@ -12,6 +14,7 @@ import {
   ConnectionWrites,
   type ConnectionAction,
   type ConnectionProblem,
+  type SecretCopy,
 } from "./types";
 import { explainConnectionFailure } from "./utils";
 
@@ -19,6 +22,8 @@ import { explainConnectionFailure } from "./utils";
 export interface ConnectionWriteTarget {
   readonly type: ConnectionType;
   readonly name: string;
+  /** How the row says its secret, a key or a token. */
+  readonly copy: SecretCopy;
   readonly opener: HTMLElement | undefined;
 }
 
@@ -34,10 +39,14 @@ export interface ConnectionWritesOptions {
   readonly announce: (message: string) => void;
 }
 
-const SUMMARY_KEYS = {
-  [ConnectionActions.CONNECT]: "instance.connections.summary.connect",
-  [ConnectionActions.REPLACE]: "instance.connections.summary.replace",
-} as const;
+function pickSummaryKey(
+  action: ConnectionAction,
+  copy: SecretCopy,
+): TranslationKey {
+  return action === ConnectionActions.REPLACE
+    ? copy.summaryReplace
+    : "instance.connections.summary.connect";
+}
 
 /** A removal the server answers 404 found nothing to remove: what the page asked for holds. */
 function isNothingToRemove(error: unknown): boolean {
@@ -47,8 +56,8 @@ function isNothingToRemove(error: unknown): boolean {
 /**
  * The two Connection writes as the rows send them, through the panel's one
  * save: every one loosens, so the host passphrase is asked for where the
- * host set one. The key lives in the closure of the one save that sends it
- * and nowhere else. A save reads the list again, so the row shows its check;
+ * host set one. The secret, and a Jira save's email, live in the closure of
+ * the one save that sends them and nowhere else. A save reads the list again, so the row shows its check;
  * a removal writes the list the server answered.
  */
 export function useConnectionWrites({
@@ -83,28 +92,28 @@ export function useConnectionWrites({
   function save(
     target: ConnectionWriteTarget,
     action: ConnectionAction,
-    secret: string,
+    body: SaveConnectionBody,
     outcome: ConnectionWriteOutcome,
   ): void {
     if (sending.current) {
       return;
     }
-    const { type, name } = target;
+    const { type, name, copy } = target;
     saver.submit({
-      summary: t(SUMMARY_KEYS[action], { name }),
+      summary: t(pickSummaryKey(action, copy), { name }),
       effect: SaveEffects.LOOSENING,
       opener: target.opener,
       send: (passphrase) =>
-        sendMarked(type, () => saveConnection(type, { secret }, passphrase)),
+        sendMarked(type, () => saveConnection(type, body, passphrase)),
       onSaved: () => {
         rereadConnections();
         outcome.onDone();
-        announce(t("instance.connections.outcome.saved", { name }));
+        announce(t(copy.outcomeSaved, { name }));
       },
       onFailed: (error) => {
         rereadConnections();
         outcome.onFailed(
-          explainConnectionFailure(error, ConnectionWrites.SAVE),
+          explainConnectionFailure(error, ConnectionWrites.SAVE, copy),
         );
       },
     });
@@ -117,13 +126,13 @@ export function useConnectionWrites({
     if (sending.current) {
       return;
     }
-    const { type, name } = target;
+    const { type, name, copy } = target;
     const removed = () => {
       outcome.onDone();
-      announce(t("instance.connections.outcome.removed", { name }));
+      announce(t(copy.outcomeRemoved, { name }));
     };
     saver.submit({
-      summary: t("instance.connections.summary.remove", { name }),
+      summary: t(copy.summaryRemove, { name }),
       effect: SaveEffects.LOOSENING,
       opener: target.opener,
       send: (passphrase) =>
@@ -139,7 +148,7 @@ export function useConnectionWrites({
           return;
         }
         outcome.onFailed(
-          explainConnectionFailure(error, ConnectionWrites.REMOVE),
+          explainConnectionFailure(error, ConnectionWrites.REMOVE, copy),
         );
       },
     });

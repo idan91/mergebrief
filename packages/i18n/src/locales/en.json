@@ -2180,6 +2180,20 @@
         "held": "Advanced stays open while a setting in it is unsaved or refused."
       }
     },
+    "jiraLinkHosts": {
+      "hint": "The site's custom domains, such as jira.example.com. A ticket link on one counts as the site's, as a link on its atlassian.net address always does.",
+      "hostLabel": "Link host {{number}}",
+      "removeHost": "Remove link host {{number}}",
+      "addHost": "Add link host",
+      "summary": "Jira link hosts from {{from}} to {{to}}",
+      "describe_one": "{{count}} host",
+      "describe_other": "{{count}} hosts",
+      "problem": {
+        "badHost": "Each link host must be a host name, like jira.example.com, with no scheme, port or path.",
+        "atlassianHost": "List the site's custom domains only. An atlassian.net host is the site itself.",
+        "tooManyHosts": "A Jira site takes at most {{max}} link hosts."
+      }
+    },
     "people": {
       "loading": "Loading the people who may sign in",
       "empty": "Nobody is listed.",
@@ -2230,7 +2244,7 @@
       }
     },
     "connections": {
-      "lead": "A key is write-only. After you save it, this page shows its last four characters and nothing more.",
+      "lead": "A key or token is write-only. After you save it, this page shows its last four characters and nothing more.",
       "loading": "Loading connections",
       "loadFailed": "The connections could not be read",
       "loadFailedDetail": "The server did not answer. Nothing has changed.",
@@ -2344,6 +2358,53 @@
         "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Saving is locked for {{minutes}} minutes.",
         "saveUnconfirmed": "The key may or may not have been saved. The row above shows what the instance holds.",
         "removeUnconfirmed": "The key may or may not have been removed. The row above shows what the instance holds."
+      },
+      "token": {
+        "status": {
+          "refused": "Token refused"
+        },
+        "detail": {
+          "checking": "Checking the token with {{name}}.",
+          "checkingNew": "Checking the new token with {{name}}. The token ending {{lastFour}} stays in use until it passes.",
+          "refused": "{{name}} refused this token.",
+          "newRefused": "{{name}} refused the new token. The token ending {{lastFour}} is still in use.",
+          "replaced": "Ends in {{lastFour}}, set {{date}}. The previous token is deleted after {{when}}.",
+          "replacedNoFour": "Set {{date}}. The previous token is deleted after {{when}}.",
+          "removed": "Removed. The token is deleted after {{when}}.",
+          "readOnce": "No token saved. The next worker start reads {{variable}} once.",
+          "readOnceCode": "No token saved. The next worker start reads <0/> once."
+        },
+        "refusedAgo": "{{name}} refused this token {{ago}}",
+        "replaceNamed": "Replace the {{name}} token",
+        "form": {
+          "label": "Token",
+          "newLabel": "New token",
+          "placeholder": "Paste the token",
+          "adviceConnect": "Use a token made for this instance alone that can only read tickets. It is checked before any run uses it.",
+          "adviceReplace": "Use a token made for this instance alone that can only read tickets. It is checked before it replaces the one in use.",
+          "confirmRemove": "Remove the {{name}} token?"
+        },
+        "summary": {
+          "replace": "Replace the {{name}} token",
+          "remove": "Remove the {{name}} token"
+        },
+        "outcome": {
+          "saved": "Token saved. Checking it with {{name}}.",
+          "removed": "The {{name}} token is removed.",
+          "connected": "The {{name}} token is connected.",
+          "refused": "{{name}} refused the token."
+        },
+        "problem": {
+          "secretInvalid": "A token is {{min}} to {{max}} characters, with no spaces or line breaks.",
+          "saveUnconfirmed": "The token may or may not have been saved. The row above shows what the instance holds.",
+          "removeUnconfirmed": "The token may or may not have been removed. The row above shows what the instance holds."
+        }
+      },
+      "jira": {
+        "siteLabel": "Site",
+        "siteHint": "The name before .atlassian.net in the site's address, such as acme.",
+        "emailLabel": "Account email",
+        "emailHint": "The email of the Atlassian account that made the token. It is sealed with the token, so this page never shows it."
       }
     },
     "linkFetch": {

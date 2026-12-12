@@ -14,8 +14,12 @@ import { NumberField, NumberKeypads } from "../NumberField";
 import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
 import type { ValueReading } from "../value-save/types";
-import { MODE_HINT_KEYS, MODE_LABEL_KEYS } from "./consts";
-import { HostList } from "./HostList";
+import { HostList } from "../HostList";
+import {
+  ALLOWLIST_HOSTS_COPY,
+  MODE_HINT_KEYS,
+  MODE_LABEL_KEYS,
+} from "./consts";
 import { useLinkFetchEditorFacade } from "./useLinkFetchEditorFacade";
 import { describeHostProblem } from "./utils";
 import styles from "./LinkFetchEditor.module.scss";
@@ -98,6 +102,7 @@ export function LinkFetchEditor({
         {draft.mode === LinkFetchModes.ALLOWLIST ? (
           <HostList
             addRef={addRef}
+            copy={ALLOWLIST_HOSTS_COPY}
             badHostIds={problems?.badHostIds ?? new Set()}
             problem={describeHostProblem(t, problems)}
             rows={draft.hosts}

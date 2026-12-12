@@ -82,11 +82,6 @@ beforeEach(() => {
     },
     { key: "jira-token", livesIn: "default" },
     {
-      key: "jira-site",
-      livesIn: "file",
-      value: { type: "scalar", scalar: "acme.atlassian.net" },
-    },
-    {
       key: "url-fallback-token",
       livesIn: "environment",
       value: { type: "variable", variable: "MERGEBRIEF_URL_FALLBACK_TOKEN" },
@@ -125,10 +120,16 @@ describe("the Connections list", () => {
       screen.getByRole("button", { name: "Connect OpenRouter" }).textContent,
     ).toBe("Connect");
     const notion = await findRow("Notion");
-    expect(within(notion).queryByRole("button")).toBeNull();
+    expect(within(notion).getByRole("button").textContent).toBe("Connect");
     expect(within(notion).getByText("NOTION_TOKEN").tagName).toBe("CODE");
-    expect((await findRow("Jira")).textContent).toContain("Not set");
-    expect(screen.getByText("acme.atlassian.net")).toBeTruthy();
+    expect(notion.textContent).toContain(
+      "No token saved. The next worker start reads NOTION_TOKEN once.",
+    );
+    const jira = await findRow("Jira");
+    expect(jira.textContent).toContain("Not connected");
+    expect(jira.textContent).toContain("Reads tickets from Jira.");
+    const github = await findRow("GitHub");
+    expect(within(github).queryByRole("button")).toBeNull();
   });
 
   it("names the environment variable a Connection's key left set", async () => {
@@ -172,12 +173,19 @@ describe("the Connections list", () => {
 
   it("offers a retry in place of a list it could not read", async () => {
     server.connectionsFail = true;
+    server.linkHosts = ["jira.acme.example"];
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
     await screen.findByRole("heading", {
       name: "The connections could not be read",
     });
-    expect(screen.getByText("acme.atlassian.net")).toBeTruthy();
+    expect(
+      (
+        await screen.findByRole<HTMLInputElement>("textbox", {
+          name: "Link host 1",
+        })
+      ).value,
+    ).toBe("jira.acme.example");
     server.connectionsFail = false;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await findRow("Anthropic");
@@ -404,5 +412,146 @@ describe("the Connections list", () => {
 
     await screen.findByText("Anthropic refused the key.");
     expect((await findRow("Anthropic")).textContent).toContain("Key refused");
+  });
+});
+
+describe("a Notion or Jira Connection", () => {
+  const TOKEN = "ntn_0123456789abcdefghij";
+
+  async function openTokenForm(actionName: string): Promise<HTMLInputElement> {
+    fireEvent.click(await screen.findByRole("button", { name: actionName }));
+    return screen.findByLabelText<HTMLInputElement>(/^(Token|New token)$/u);
+  }
+
+  function makeJira(overrides: Partial<StubConnection> = {}): StubConnection {
+    return makeConnection({
+      id: "9",
+      type: "jira",
+      host: "https://acme.atlassian.net",
+      site: "acme",
+      ...overrides,
+    });
+  }
+
+  function fillJira(email: string, site: string): void {
+    fireEvent.change(screen.getByLabelText("Account email"), {
+      target: { value: email },
+    });
+    fireEvent.change(screen.getByLabelText("Site"), {
+      target: { value: site },
+    });
+  }
+
+  it("saves a Notion token and says the check started in its own words", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const field = await openTokenForm("Connect Notion");
+    expect(field.type).toBe("password");
+    typeKey(field, TOKEN);
+    clickSave();
+
+    await screen.findByText("Token saved. Checking it with Notion.");
+    const sent = server.sent.find((request) => request.method === "PUT");
+    expect(sent?.path).toBe(`${CONNECTIONS_PATH}/notion`);
+    expect(sent?.body).toEqual({ secret: TOKEN });
+    expect(
+      screen.getByRole("button", { name: "Replace the Notion token" }),
+    ).toBeTruthy();
+  });
+
+  it("sends the Jira account email and site label with the token", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const field = await openTokenForm("Connect Jira");
+    expect(screen.getByRole("form").textContent).toContain(".atlassian.net");
+    fillJira(" ops@acme.example ", " Acme ");
+    typeKey(field, TOKEN);
+    clickSave();
+
+    await screen.findByText("Token saved. Checking it with Jira.");
+    const sent = server.sent.find((request) => request.method === "PUT");
+    expect(sent?.path).toBe(`${CONNECTIONS_PATH}/jira`);
+    expect(sent?.body).toEqual({
+      secret: TOKEN,
+      email: "ops@acme.example",
+      site: "acme",
+    });
+  });
+
+  it("refuses a Jira site that is more than one name, sending nothing", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    typeKey(await openTokenForm("Connect Jira"), TOKEN);
+    fillJira("ops@acme.example", "acme.atlassian.net");
+    clickSave();
+
+    const site = screen.getByLabelText("Site");
+    const alert = await screen.findByText(
+      "Enter the Jira site as the one name before .atlassian.net, such as acme.",
+    );
+    expect(site.getAttribute("aria-invalid")).toBe("true");
+    expect(site.getAttribute("aria-describedby")).toContain(alert.id);
+    expect(document.activeElement).toBe(site);
+    expect(listWrites("PUT")).toEqual([]);
+  });
+
+  it("refuses an account email with no @ under its field", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    typeKey(await openTokenForm("Connect Jira"), TOKEN);
+    fillJira("ops.acme.example", "acme");
+    clickSave();
+
+    await screen.findByText(
+      "Enter the email of the Atlassian account that owns the token.",
+    );
+    const email = screen.getByLabelText("Account email");
+    expect(email.getAttribute("aria-invalid")).toBe("true");
+    expect(listWrites("PUT")).toEqual([]);
+  });
+
+  it("puts the server's refusal of the site under the site field", async () => {
+    server.connectionSave = () => refuse("connection-site-invalid", 400);
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    typeKey(await openTokenForm("Connect Jira"), TOKEN);
+    fillJira("ops@acme.example", "acme");
+    clickSave();
+
+    await screen.findByText(
+      "Enter the Jira site as the one name before .atlassian.net, such as acme.",
+    );
+    expect(screen.getByLabelText("Site").getAttribute("aria-invalid")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("form")).toBeTruthy();
+  });
+
+  it("names a Jira row's site and fills it in on Replace, never the email", async () => {
+    server.connections = [makeJira()];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    expect((await findRow("Jira")).textContent).toContain("acme.atlassian.net");
+    await openTokenForm("Replace the Jira token");
+    expect(screen.getByLabelText<HTMLInputElement>("Site").value).toBe("acme");
+    expect(screen.getByLabelText<HTMLInputElement>("Account email").value).toBe(
+      "",
+    );
+  });
+
+  it("says a refused Notion token is a token", async () => {
+    server.connections = [
+      makeConnection({
+        type: "notion",
+        host: "https://api.notion.com",
+        state: "rejected",
+        lastFour: "",
+      }),
+    ];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const notion = await findRow("Notion");
+    expect(notion.textContent).toContain("Token refused");
+    expect(notion.textContent).toContain("Notion refused this token.");
   });
 });

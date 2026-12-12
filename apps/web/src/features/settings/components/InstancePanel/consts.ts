@@ -98,11 +98,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
     groups: [
       {
         id: "connections",
-        keys: [
-          InstanceConfigKeys.JIRA_EMAIL,
-          InstanceConfigKeys.JIRA_SITE,
-          InstanceConfigKeys.JIRA_LINK_HOSTS,
-        ],
+        keys: [InstanceConfigKeys.JIRA_LINK_HOSTS],
         editor: InstanceEditors.CONNECTIONS,
       },
       {

@@ -5,12 +5,8 @@ import {
   type LinkFetchMode,
 } from "types";
 
+import type { HostListCopy } from "../HostList/types";
 import type { ValueSaveCopy } from "../value-save/types";
-
-/** Starts the id of a row the read listed; the host text follows. */
-export const SAVED_HOST_ID_PREFIX = "saved:";
-/** Starts the id of a row added on the page; a count follows. */
-export const NEW_HOST_ID_PREFIX = "new:";
 
 export const LINK_FETCH_COPY: ValueSaveCopy = {
   invalid: { key: "pulls.briefError.link-fetch-invalid" },
@@ -18,6 +14,14 @@ export const LINK_FETCH_COPY: ValueSaveCopy = {
     key: "instance.linkFetch.problem.passphraseLocked",
     values: { minutes: SettingsPassphraseLimits.LOCK_MINUTES },
   },
+};
+
+export const ALLOWLIST_HOSTS_COPY: HostListCopy = {
+  legend: "instance.key.linkFetchHosts",
+  hint: "instance.linkFetch.hostsHint",
+  hostLabel: "instance.linkFetch.hostLabel",
+  removeHost: "instance.linkFetch.removeHost",
+  addHost: "instance.linkFetch.addHost",
 };
 
 /** Each mode's option label, in the order the control lists them: none, some, any. */
