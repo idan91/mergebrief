@@ -1,3 +1,5 @@
+@use "mixins";
+
 @layer components {
   .reason {
     display: flex;
@@ -20,5 +22,27 @@
   .more {
     flex: none;
     color: var(--color-text-3);
+  }
+
+  @include mixins.for-breakpoint("small-mobile", "<") {
+    .reason {
+      gap: var(--space-3);
+
+      &::before {
+        display: none;
+      }
+    }
+
+    .text {
+      display: -webkit-box;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    .more {
+      margin-inline-start: auto;
+    }
   }
 }

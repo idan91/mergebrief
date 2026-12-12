@@ -18,27 +18,25 @@
     --row-cursor-ring: #{functions.inset-ring(var(--color-cursor-ring))};
     --row-opening-edge: #{functions.edge-bar(var(--color-text-2))};
 
+    // The last row's corners sit inside the list's 1px border.
+    --row-radius: #{functions.inner-radius(var(--radius-lg), 1px)};
+
     position: relative;
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr) auto;
     column-gap: var(--space-4);
     align-items: center;
     min-block-size: functions.to-rem(56px);
-    padding-block: var(--space-3);
+    padding-block: var(--space-4);
     padding-inline: var(--space-5) var(--space-3);
 
     & + & {
       border-block-start: 1px solid var(--color-line);
     }
 
-    &:first-child {
-      border-start-start-radius: var(--radius-lg);
-      border-start-end-radius: var(--radius-lg);
-    }
-
     &:last-child {
-      border-end-start-radius: var(--radius-lg);
-      border-end-end-radius: var(--radius-lg);
+      border-end-start-radius: var(--row-radius);
+      border-end-end-radius: var(--row-radius);
     }
 
     @include mixins.hover {
@@ -137,6 +135,7 @@
     grid-row: 1;
     grid-column: 1 / 3;
     grid-template-columns: 20px minmax(0, 1fr);
+    row-gap: var(--space-2);
     column-gap: inherit;
     align-items: center;
     min-inline-size: 0;
@@ -218,7 +217,7 @@
 
   .sub {
     display: flex;
-    gap: var(--space-4);
+    gap: var(--space-3);
     align-items: baseline;
     block-size: functions.to-rem(18px);
     min-inline-size: 0;
@@ -229,9 +228,14 @@
     line-height: functions.to-rem(18px);
     white-space: nowrap;
 
-    > * {
+    > *,
+    :where(.meta) > * {
       flex: none;
     }
+  }
+
+  .meta {
+    display: contents;
   }
 
   // AuthorChip's flex baseline is its avatar's bottom edge, 4px under its text.
@@ -244,6 +248,7 @@
     flex: 0 1 auto;
     min-inline-size: 0;
     overflow: hidden;
+    color: var(--color-text-soft);
     text-overflow: ellipsis;
   }
 
@@ -260,25 +265,60 @@
 
   @include mixins.for-breakpoint("small-mobile", "<") {
     .row {
-      column-gap: var(--space-3);
-      padding-inline: var(--space-4) var(--space-2);
+      gap: var(--space-2) var(--space-3);
+      padding-block: var(--space-4) var(--space-3);
+      padding-inline: var(--space-4);
     }
 
-    .end {
-      gap: var(--space-3);
+    .main {
+      grid-column: 1 / -1;
     }
 
-    .sub {
-      gap: var(--space-3);
+    .lead,
+    .state {
+      align-self: start;
+    }
+
+    .title {
+      block-size: auto;
+      max-block-size: functions.to-rem(40px);
     }
 
     .titleText {
+      display: -webkit-box;
       flex: 0 1 auto;
       min-inline-size: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    .end {
+      grid-row: 2;
+      grid-column: 2 / -1;
+      gap: var(--space-4);
+      justify-content: space-between;
+    }
+
+    .sub:has(.reason) {
+      flex-wrap: wrap;
+      row-gap: var(--space-2);
+      block-size: auto;
+    }
+
+    .meta {
+      display: flex;
+      flex: 1 1 100%;
+      gap: inherit;
+      align-items: baseline;
+      min-inline-size: 0;
+      overflow-x: clip;
     }
 
     .sub > .reason {
-      display: none;
+      flex-basis: 100%;
+      color: var(--color-text-soft);
     }
   }
 }
