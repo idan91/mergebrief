@@ -3,10 +3,10 @@
 // the block a reading's generator is built from. Adapter-free, so the api
 // reads them without loading an SDK.
 import {
-  ConnectionTypes,
+  ProviderConnectionTypes,
   InstanceConfigKeys,
   Providers,
-  type ConnectionType,
+  type ProviderConnectionType,
   type Effort,
   type FullRegeneration,
   type Provider,
@@ -311,23 +311,28 @@ export function listRunnableProviders(
   return [...apiProviders, ...HARNESS_PROVIDERS];
 }
 
-const CONNECTION_TYPES: readonly string[] = Object.values(ConnectionTypes);
+const PROVIDER_CONNECTION_TYPES: readonly string[] = Object.values(
+  ProviderConnectionTypes,
+);
 
-function isConnectionType(provider: string): provider is ConnectionType {
-  return CONNECTION_TYPES.includes(provider);
+/** Whether a Connection type holds a model provider's key, not a tracker's credential. */
+export function isProviderConnectionType(
+  type: string,
+): type is ProviderConnectionType {
+  return PROVIDER_CONNECTION_TYPES.includes(type);
 }
 
 /** The Connection that holds a provider's key; none for a harness provider, which signs in through its CLI. */
 export function findConnectionType(
   provider: Provider,
-): ConnectionType | undefined {
-  return isConnectionType(provider) ? provider : undefined;
+): ProviderConnectionType | undefined {
+  return isProviderConnectionType(provider) ? provider : undefined;
 }
 
-const PROVIDER_BASE_URLS: Readonly<Record<ConnectionType, string>> = {
-  [ConnectionTypes.ANTHROPIC]: DEFAULT_ANTHROPIC_BASE_URL,
-  [ConnectionTypes.OPENAI]: DEFAULT_OPENAI_BASE_URL,
-  [ConnectionTypes.OPENROUTER]: OPENROUTER_BASE_URL,
+const PROVIDER_BASE_URLS: Readonly<Record<ProviderConnectionType, string>> = {
+  [ProviderConnectionTypes.ANTHROPIC]: DEFAULT_ANTHROPIC_BASE_URL,
+  [ProviderConnectionTypes.OPENAI]: DEFAULT_OPENAI_BASE_URL,
+  [ProviderConnectionTypes.OPENROUTER]: OPENROUTER_BASE_URL,
 };
 
 /**
@@ -336,7 +341,7 @@ const PROVIDER_BASE_URLS: Readonly<Record<ConnectionType, string>> = {
  * else the provider's own.
  */
 export function resolveConnectionBaseUrl(
-  type: ConnectionType,
+  type: ProviderConnectionType,
   file: GeneratorConfig,
 ): string {
   const fileBaseUrl =
@@ -351,17 +356,18 @@ export function resolveConnectionBaseUrl(
  * it.
  */
 export function resolveConnectionHost(
-  type: ConnectionType,
+  type: ProviderConnectionType,
   file: GeneratorConfig,
 ): string {
   return new URL(resolveConnectionBaseUrl(type, file)).origin;
 }
 
-const DEFAULT_KEY_VARIABLES: Readonly<Record<ConnectionType, string>> = {
-  [ConnectionTypes.ANTHROPIC]: DEFAULT_ANTHROPIC_KEY_ENV,
-  [ConnectionTypes.OPENAI]: DEFAULT_OPENAI_KEY_ENV,
-  [ConnectionTypes.OPENROUTER]: DEFAULT_OPENROUTER_KEY_ENV,
-};
+const DEFAULT_KEY_VARIABLES: Readonly<Record<ProviderConnectionType, string>> =
+  {
+    [ProviderConnectionTypes.ANTHROPIC]: DEFAULT_ANTHROPIC_KEY_ENV,
+    [ProviderConnectionTypes.OPENAI]: DEFAULT_OPENAI_KEY_ENV,
+    [ProviderConnectionTypes.OPENROUTER]: DEFAULT_OPENROUTER_KEY_ENV,
+  };
 
 /**
  * The variable a provider's key was read from before a Connection held it:
@@ -371,7 +377,7 @@ const DEFAULT_KEY_VARIABLES: Readonly<Record<ConnectionType, string>> = {
  * a variable is withheld.
  */
 export function nameProviderKeyVariable(
-  type: ConnectionType,
+  type: ProviderConnectionType,
   file: GeneratorConfig,
   providerInEffect: Provider,
 ): string | undefined {

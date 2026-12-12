@@ -11,6 +11,7 @@ import {
   type LoadedInstanceConfig,
 } from "generators/instance-config";
 import { listLinkFetchSeeds } from "generators/link-fetch";
+import { listJiraLinkHostSeeds } from "generators/tracker-connections";
 import { listTriggerConditionSeeds } from "generators/trigger-conditions";
 import type { Logger } from "logging";
 import {
@@ -80,6 +81,7 @@ export async function openInstanceSettings(
         ...listGeneratorSeeds(file.config.generator),
         ...listTriggerConditionSeeds(file.config.triggerConditions),
         ...linkFetch.values,
+        ...listJiraLinkHostSeeds(file.config.contextSources),
       ],
       // An unreadable trigger conditions or link fetching row reads narrower
       // rather than taking a default, so its reader logs it, not this line.

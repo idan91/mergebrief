@@ -135,8 +135,8 @@ operators: # example; no default
 
 # --- Trackers (the boards every repo reads tickets from) ---------------------
 # No block reads GitHub issues only. A repo's own `.mergebrief/settings.yaml`
-# replaces this list for that repo. A notion or jira entry needs its
-# `contextSources` entry below. docs/self-host/trackers.md
+# replaces this list for that repo. A notion or jira entry reads only while
+# its tracker's Connection is in use. docs/self-host/trackers.md
 # trackers:
 #   - kind: notion # required
 #     keyPrefix: ACME # required
@@ -149,9 +149,9 @@ operators: # example; no default
 
 # --- Context sources (tracker credentials) -----------------------------------
 # One entry per tracker type that needs a credential. Each key names the
-# variable holding it, and an entry whose variable is unset refuses boot.
-# `linkHosts` adds hosts whose issue links count as the site's. Unset, only
-# the site's own links do.
+# variable the worker's first start seals as the tracker's Connection; no
+# later start reads it. `linkHosts`, copied once into the database, adds hosts
+# whose issue links count as the site's. Unset, only the site's own links do.
 # docs/self-host/trackers.md
 # contextSources:
 #   - type: notion # required

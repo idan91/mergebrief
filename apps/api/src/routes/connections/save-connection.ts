@@ -1,5 +1,3 @@
-import type { GeneratorConfig } from "generators/generator-config";
-import { resolveConnectionHost } from "generators/generator-settings";
 import type {
   ConnectionStore,
   CryptoError,
@@ -9,6 +7,7 @@ import type {
 } from "persistence";
 import type { ConnectionType } from "types/connections";
 import type { Result } from "types/utils";
+import type { SaveTarget } from "./logic/save-target";
 
 export interface SaveConnectionDeps {
   readonly store: Pick<ConnectionStore, "savePending">;
@@ -16,21 +15,19 @@ export interface SaveConnectionDeps {
   readonly keyProvider: KeyProvider;
   /** Names the key the secret is sealed under. */
   readonly keyRef: string;
-  /** The file's generator block, which names where a provider's key is sent. */
-  readonly fileGenerator: GeneratorConfig;
 }
 
 export interface SaveConnectionInput {
   readonly type: ConnectionType;
-  /** Trimmed and checked by the caller. */
-  readonly secret: string;
+  /** Checked by the caller, its host decided with it. */
+  readonly target: SaveTarget;
   readonly setBy: ReviewerId;
 }
 
 /**
- * Seal the secret as the type's `pending` row, for the host its key is sent
- * to, and queue its check. The worker opens it, checks it with the provider
- * and only then puts it in use; a key failure stores and queues nothing.
+ * Seal the secret as the type's `pending` row, for the host it is sent to,
+ * and queue its check. The worker opens it, checks it with the service and
+ * only then puts it in use; a key failure stores and queues nothing.
  */
 export function saveConnection(
   deps: SaveConnectionDeps,
@@ -38,8 +35,8 @@ export function saveConnection(
 ): Promise<Result<PendingSave, CryptoError>> {
   return deps.store.savePending({
     type: input.type,
-    host: resolveConnectionHost(input.type, deps.fileGenerator),
-    secret: input.secret,
+    host: input.target.host,
+    secret: input.target.secret,
     setBy: input.setBy,
     keyProvider: deps.keyProvider,
     keyRef: deps.keyRef,

@@ -20,20 +20,19 @@ export { toPrimaryTicket } from "./primary";
 export { createBuiltInContextProviders } from "./registry";
 export { GitHubTransports, type InstallationIssueApi } from "./trackers/github";
 export { buildContextQuery } from "./query";
-export { NotionTransports } from "./trackers/notion";
+export { NotionTransports, type NotionTransport } from "./trackers/notion";
 export {
   JiraCloudIdFailureReasons,
   JiraScopeChecks,
   JiraTransports,
-  resolveJiraAccount,
   type JiraScopeCheck,
   type JiraTransport,
 } from "./trackers/jira";
 export {
-  checkConfiguredTrackerReads,
   listReadableTrackers,
   resolveTrackerReads,
   type SharedRootDeps,
+  type TrackerCredentials,
   type TrackerReads,
   type TrackerRootDeps,
 } from "./trackers";

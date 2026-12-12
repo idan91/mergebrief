@@ -1,4 +1,4 @@
-import type { ConnectionType } from "types/connections";
+import type { ProviderConnectionType } from "types/connections";
 import { type AppDatabase, internal } from "../db/handle";
 import type { ProviderModelInput } from "../stores/provider-models/types";
 import { writeProviderList } from "../stores/provider-models/write";
@@ -9,7 +9,7 @@ import { writeProviderList } from "../stores/provider-models/write";
  */
 export async function seedProviderModels(
   handle: AppDatabase,
-  provider: ConnectionType,
+  provider: ProviderConnectionType,
   models: readonly ProviderModelInput[],
 ): Promise<void> {
   await internal(handle).transaction(async (tx) => {

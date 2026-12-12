@@ -1,4 +1,4 @@
-import type { ConnectionType, ModelLifecycle } from "types/connections";
+import type { ProviderConnectionType, ModelLifecycle } from "types/connections";
 import type { ValueOf } from "types/utils";
 
 /** Why a provider's model list could not be read. */
@@ -48,7 +48,7 @@ export interface StoredProviderModel extends ProviderModelFacts {
 }
 
 export interface ListProviderModelsOptions {
-  readonly type: ConnectionType;
+  readonly type: ProviderConnectionType;
   readonly apiKey: string;
   /** The host root the key is sent to, as the adapter takes it. */
   readonly baseUrl: string;

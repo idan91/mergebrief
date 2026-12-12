@@ -7,6 +7,7 @@ import {
   resolveTrackerReads,
   type ContextFetch,
   type JiraTransport,
+  type SharedRootDeps,
   type TrackerRootDeps,
 } from "brief-core";
 import {
@@ -89,12 +90,18 @@ export function createTicketContextLoader(
     locator,
     meta,
     linkFetch,
+    trackerAccess,
     repoConfig,
     coreMessageLog,
     log,
   } = inputs;
 
-  const trackerRoot = deps.trackerRoot ?? { env: {}, contextSources: [] };
+  // Credentials come from the claim's Connections only: no tracker reads one from env.
+  const root: SharedRootDeps = {
+    env: {},
+    trackers: deps.trackers ?? [],
+    ...trackerAccess,
+  };
   let contextLoad: Promise<ContextFetch> | undefined;
   const loadContext = (): Promise<ContextFetch> => {
     contextLoad ??= fetchTicketContext();
@@ -104,7 +111,7 @@ export function createTicketContextLoader(
     const config = repoConfig ?? (await acquireRepoConfig(source, log));
     const trackers = resolveEffectiveTrackers(
       config?.settings,
-      trackerRoot.trackers ?? [],
+      root.trackers ?? [],
     );
     const transports = bindTrackerTransports({
       source,
@@ -115,7 +122,7 @@ export function createTicketContextLoader(
       jira: deps.jiraTransport,
     });
     const reads = resolveTrackerReads(trackers, {
-      ...trackerRoot,
+      ...root,
       transports,
     });
     if (!reads.ok) {
@@ -133,7 +140,7 @@ export function createTicketContextLoader(
         repo: locator,
         trackers,
         readable,
-        contextSources: trackerRoot.contextSources,
+        contextSources: root.contextSources,
       }),
       deps.buildContextProviders(linkFetch),
       coreMessageLog,

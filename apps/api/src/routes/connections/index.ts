@@ -8,10 +8,10 @@ import {
   ApiErrorCodes,
   ProductActionIds,
   ProductQueryIds,
-  parseConnectionSecret,
   type ConnectionsView,
   type SaveConnectionBody,
 } from "contract";
+import type { GeneratorConfig } from "generators/generator-config";
 import { defaultGeneratorConfig } from "generators/generator-config";
 import type { Context, Handler } from "hono";
 import {
@@ -50,6 +50,11 @@ import {
 } from "./consts";
 import { readConnections, toConnectionView } from "./read-connections";
 import { removeConnection } from "./remove-connection";
+import {
+  readSaveTarget,
+  SaveTargetRefusals,
+  type SaveTarget,
+} from "./logic/save-target";
 import { saveConnection, type SaveConnectionDeps } from "./save-connection";
 import { connectionTypeSchema, saveConnectionBodySchema } from "./schemas";
 import type { ConnectionsRouteDeps } from "./types";
@@ -69,6 +74,8 @@ interface RouteContext {
   readonly store: ConnectionStore;
   readonly saveDeps: SaveSettingDeps;
   readonly sealDeps: SaveConnectionDeps;
+  /** The file's generator block, which names where a provider's key is sent. */
+  readonly fileGenerator: GeneratorConfig;
 }
 
 function createReadConnectionsHandler(
@@ -96,19 +103,26 @@ function readConnectionType(c: Context<AuthzEnv>): ConnectionType {
   return parsed.data;
 }
 
-/** The secret as it is stored. Neither refusal repeats anything the body held. */
-async function readSecret(c: Context<AuthzEnv>): Promise<string> {
+/** What the save seals and where. No refusal repeats anything the body held. */
+async function readTarget(
+  c: Context<AuthzEnv>,
+  type: ConnectionType,
+  fileGenerator: GeneratorConfig,
+): Promise<SaveTarget> {
   const raw: unknown = await c.req.json().catch(() => undefined);
   const parsed = saveConnectionBodySchema.safeParse(raw);
   if (!parsed.success) {
     throw new BadRequest();
   }
   const body: SaveConnectionBody = parsed.data;
-  const secret = parseConnectionSecret(body.secret);
-  if (secret === undefined) {
-    throw new BadRequest(ApiErrorCodes.CONNECTION_SECRET_INVALID);
+  const target = readSaveTarget(type, body, fileGenerator);
+  if (target.ok) {
+    return target.value;
   }
-  return secret;
+  if (target.error === SaveTargetRefusals.INVALID_REQUEST) {
+    throw new BadRequest();
+  }
+  throw new BadRequest(target.error);
 }
 
 function refuseDisallowedWrite(
@@ -126,12 +140,12 @@ function refuseDisallowedWrite(
 function createSaveConnectionHandler(route: RouteContext): Handler<AuthzEnv> {
   return async (c) => {
     const type = readConnectionType(c);
-    const secret = await readSecret(c);
+    const target = await readTarget(c, type, route.fileGenerator);
     await refuseDisallowedWrite(c, route);
 
     const saved = await saveConnection(route.sealDeps, {
       type,
-      secret,
+      target,
       setBy: c.get("session").reviewerId,
     });
     if (!saved.ok) {
@@ -186,9 +200,9 @@ export function connectionsRoute(
       store,
       keyProvider: deps.auth.keyProvider,
       keyRef: deps.settingsKeyRef ?? DEFAULT_SETTINGS_KEY_REF,
-      fileGenerator:
-        deps.instanceConfig?.config.generator ?? defaultGeneratorConfig,
     },
+    fileGenerator:
+      deps.instanceConfig?.config.generator ?? defaultGeneratorConfig,
   };
 
   for (const path of ["/", TYPE_PATH]) {

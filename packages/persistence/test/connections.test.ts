@@ -25,6 +25,10 @@ import {
   type PendingConnectionInput,
   type SealedConnection,
 } from "../src/stores/connections/types";
+import {
+  formatJiraCredential,
+  parseJiraCredential,
+} from "../src/stores/connections/jira-credential";
 import { ConnectionWriteError } from "../src/stores/connections/utils";
 import { CONNECTION_CHECK_MAX_ATTEMPTS } from "../src/stores/queue";
 import {
@@ -337,6 +341,87 @@ describe("reading Connections", () => {
       ok: false,
       error: { code: CryptoErrorCodes.AUTHENTICATION_FAILED },
     });
+  });
+});
+
+describe("a tracker's Connection", () => {
+  const JIRA_TOKEN = "ATATT3xFfGF0-not-a-real-jira-token-wxyz";
+  const JIRA_SITE_HOST = "https://acme.atlassian.net";
+
+  it("saves a Notion and a Jira Connection beside a provider's", async () => {
+    await savePending();
+    await savePending({
+      type: ConnectionTypes.NOTION,
+      host: "https://api.notion.com",
+      secret: "ntn_not-a-real-notion-token-0123456789",
+    });
+    await savePending({
+      type: ConnectionTypes.JIRA,
+      host: JIRA_SITE_HOST,
+      secret: formatJiraCredential({
+        email: "ops@acme.test",
+        token: JIRA_TOKEN,
+      }),
+    });
+
+    expect(await listStates()).toEqual([
+      "anthropic:pending",
+      "jira:pending",
+      "notion:pending",
+    ]);
+  });
+
+  it("shows the last four of a Jira token, never of its email", async () => {
+    const saved = await savePending({
+      type: ConnectionTypes.JIRA,
+      host: JIRA_SITE_HOST,
+      secret: formatJiraCredential({
+        email: "ops@acme.test",
+        token: JIRA_TOKEN,
+      }),
+    });
+
+    expect(saved.lastFour).toBe("wxyz");
+  });
+
+  it("opens a Jira row back to its email and token for its own site only", async () => {
+    await savePending({
+      type: ConnectionTypes.JIRA,
+      host: JIRA_SITE_HOST,
+      secret: formatJiraCredential({
+        email: "ops@acme.test",
+        token: JIRA_TOKEN,
+      }),
+    });
+    const [sealed] = await createConnectionStore(shared.handle).listSealed();
+    if (sealed === undefined) {
+      throw new Error("expected a sealed row");
+    }
+
+    const opened = await openSealed(sealed);
+    const otherSite = await openSealed({
+      ...sealed,
+      host: "https://evil.atlassian.net",
+    });
+
+    expect(opened.ok && parseJiraCredential(opened.value)).toEqual({
+      email: "ops@acme.test",
+      token: JIRA_TOKEN,
+    });
+    expect(otherSite).toMatchObject({
+      ok: false,
+      error: { code: CryptoErrorCodes.AUTHENTICATION_FAILED },
+    });
+  });
+
+  it.each([
+    "",
+    "not json",
+    "[]",
+    '{"email":"a@b.test"}',
+    '{"email":1,"token":"t"}',
+  ])("reads no Jira credential out of %j", (plaintext) => {
+    expect(parseJiraCredential(plaintext)).toBeUndefined();
   });
 });
 

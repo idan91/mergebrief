@@ -62,7 +62,7 @@ Three habits apply to every fix below:
 | You see | Go to |
 | --- | --- |
 | `url-fallback-token.owner.fail` in the api or worker log | [GitHub refused the URL fallback token](#github-refused-the-url-fallback-token) |
-| `jira.token.check` in the worker log at boot | [Jira refused the token at boot](#jira-refused-the-token-at-boot) |
+| `connection.check` for a `notion` or `jira` Connection in the worker log | [A tracker refused its credential](#a-tracker-refused-its-credential) |
 | `audit.fail` in the api log | [An audit row is missing](#an-audit-row-is-missing) |
 | `artifact.check.fail` in the worker log | [A brief failed its write check](#a-brief-failed-its-write-check) |
 | No version notice, and `update.check.fail` in the api log | [The update check fails](#the-update-check-fails) |
@@ -111,7 +111,6 @@ Read the last line of `docker compose logs worker`:
 | `worker composition: invalid configuration` | A `.env` variable or the instance config is wrong; the line names each problem. In `.env`: a worker variable missing or malformed, such as `DATABASE_URL`, `WORKER_CONCURRENCY` or `PUBLIC_BASE_URL`; a variable whose setting moved into the config file (`HUGE_SPAN_RATIO: moved to generator.hugeSpanRatio in mergebrief.config.yaml`); or `GENERATOR_API_KEY_ENV: removed, unset it`. In `mergebrief.config.yaml`: a bad block the worker reads, such as `generator`, `retention`, `spend`, `triggerConditions`, `contextSources`, `trackers` or `linkFetch`, or `config file: not readable (EACCES)`, where UID 1000 cannot read the mounted file. | A variable: fix it, or delete it from `.env` and set the config key the line names, then `docker compose up -d`. A config key: fix the file and restart the services that read it ([Apply a change](./configuration.md#apply-a-change)). `EACCES`: `chmod 644 mergebrief.config.yaml`, then `docker compose restart api worker`. |
 | `worker composition: invalid GitHub configuration` | A GitHub App variable is missing or malformed. | Fix it in `.env`, then `docker compose up -d`. |
 | `worker composition: invalid generator configuration` | The provider could not be built: a CLI provider is not in the shipped image ([generators.md](./generators.md#subscription-cli-providers)), or the provider's boot check refused the model. A boot check that could not reach the provider exits 1 instead ([A service keeps restarting](#a-service-keeps-restarting)). A missing or refused provider key does not stop the worker: it starts, and generations fail until an Operator saves a key ([Where the provider key lives](./secrets.md#where-the-provider-key-lives)). | Fix the `generator:` block, then `docker compose restart worker`. A line the first start copied into the database is no longer read ([The generator's keys](./configuration.md#the-generators-keys)). |
-| `worker composition: invalid tracker configuration` or `worker composition: trackers` | A tracker in the instance config cannot be read, such as a `notion` entry whose token is unset ([trackers.md](./trackers.md#connect-notion)), a `jira` entry whose `JIRA_EMAIL` or `JIRA_API_TOKEN` is unset, or a `jira` entry whose `site` is not a Jira site (the line says `no Jira site answers at`) ([trackers.md](./trackers.md#connect-jira)). | Set the token or email in `.env` and run `docker compose up -d`, or fix `site` or remove the entry and run `docker compose restart worker`. |
 | `worker composition: invalid tracing configuration` | An `OTEL_*` value is invalid while an endpoint is set ([observability.md](./observability.md#tracing)). | Fix the value, or unset the endpoint, then `docker compose up -d`. |
 | `worker composition: invalid logging configuration` | `LOG_LEVEL` is not `error`, `warn`, `info` or `debug`. | Fix or remove the variable, then `docker compose up -d`. |
 | `worker: stopped` | A plain stop, such as a host reboot. | `docker compose up -d`. To bring it back on its own after a reboot, see [Start on boot](./compose.md#start-on-boot). |
@@ -397,16 +396,17 @@ Related lines:
 | `warn` `URL fallback token rejected by GitHub, check MERGEBRIEF_URL_FALLBACK_TOKEN` | The token stopped working after boot. A paste, or a read for a URL pull request, fell back to the reviewer's own denial. | Replace the token as above. |
 | `MERGEBRIEF_URL_BOX_TOKEN is no longer read: rename it to MERGEBRIEF_URL_FALLBACK_TOKEN.` | The variable's old name. | Rename it in `.env`, then `docker compose up -d` ([upgrade.md](./upgrade.md#renamed-and-removed-variables)). |
 
-## Jira refused the token at boot
+## A tracker refused its credential
 
-**You see:** once at boot, the worker logs `jira.token.check` with `site` and an `outcome`. Boot goes on either way.
+**You see:** after a Notion or Jira credential is saved, the worker logs `connection.check` with `connectionType` `notion` or `jira`, `connectionId` and an `outcome`.
 
 | `outcome` | Line | Fix |
 | --- | --- | --- |
-| `refused`, at `error` | `jira: Jira refused the account email and API token; ...` Every Jira ticket reads as unread with `no-credential` until both are right and the worker restarts. | Set a working `JIRA_EMAIL` and `JIRA_API_TOKEN` pair ([Rotate a tracker token](./secrets.md#rotate-a-tracker-token)). |
-| `broader`, at `warn` | `jira: the API token can do more than read issues; ...` | Create a token whose only scope is `read:jira-work` ([trackers.md](./trackers.md#2-create-an-api-token-with-one-scope)) and swap it in the same way. |
+| `rejected`, at `warn` | `a Connection's key did not pass its check`. A new credential is deleted and the one it replaced stays in use; a credential in use is marked `failing`. The row's stored reason says which: Notion refused the token, Jira refused the email and API token, or no Jira site answers at the saved site. | Save a working credential ([Rotate a tracker credential](./secrets.md#rotate-a-tracker-credential)). For Jira, check the site label and that the token belongs to that email. |
+| `passed`, at `warn` | `the Jira API token can do more than read issues: ...` The token is in use. | Create a token whose only scope is `read:jira-work` ([trackers.md](./trackers.md#2-create-an-api-token-with-one-scope)) and save it the same way. |
+| `unreachable`, at `warn` | `a Connection's provider could not be reached` after five tries. A credential in use stays as it is; a new one is rejected. | Check the worker's route to `api.notion.com`, or to the site and `api.atlassian.com`, then save again. |
 
-No line does not prove the token is scoped right: the check answers only what Atlassian reports.
+No warning does not prove a Jira token is scoped right: the check answers only what Atlassian reports.
 
 ## An audit row is missing
 

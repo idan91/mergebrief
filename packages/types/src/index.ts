@@ -127,10 +127,17 @@ export {
   ConnectionLimits,
   ConnectionStates,
   ConnectionTypes,
+  DnsLabelRules,
+  JiraLinkHostLimits,
+  JiraSiteRules,
   ModelLifecycles,
+  ProviderConnectionTypes,
+  TrackerConnectionTypes,
   type ConnectionState,
   type ConnectionType,
   type ModelLifecycle,
+  type ProviderConnectionType,
+  type TrackerConnectionType,
 } from "./connections";
 export {
   SaveEffects,

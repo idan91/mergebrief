@@ -58,6 +58,9 @@ export const ApiErrorCodes = {
   SETTINGS_PASSPHRASE_WRONG: "settings-passphrase-wrong",
   SETTINGS_PASSPHRASE_LOCKED: "settings-passphrase-locked",
   CONNECTION_SECRET_INVALID: "connection-secret-invalid",
+  CONNECTION_SITE_INVALID: "connection-site-invalid",
+  CONNECTION_EMAIL_INVALID: "connection-email-invalid",
+  JIRA_LINK_HOSTS_INVALID: "jira-link-hosts-invalid",
   SETTINGS_KEY_UNAVAILABLE: "settings-key-unavailable",
   PROVIDER_NOT_CONNECTED: "provider-not-connected",
   MODEL_REFRESH_TOO_SOON: "model-refresh-too-soon",
@@ -161,6 +164,9 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG]: HttpStatuses.FORBIDDEN,
   [ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED]: HttpStatuses.TOO_MANY_REQUESTS,
   [ApiErrorCodes.CONNECTION_SECRET_INVALID]: HttpStatuses.BAD_REQUEST,
+  [ApiErrorCodes.CONNECTION_SITE_INVALID]: HttpStatuses.BAD_REQUEST,
+  [ApiErrorCodes.CONNECTION_EMAIL_INVALID]: HttpStatuses.BAD_REQUEST,
+  [ApiErrorCodes.JIRA_LINK_HOSTS_INVALID]: HttpStatuses.BAD_REQUEST,
   [ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE]: HttpStatuses.INTERNAL_SERVER_ERROR,
   [ApiErrorCodes.PROVIDER_NOT_CONNECTED]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.MODEL_REFRESH_TOO_SOON]: HttpStatuses.TOO_MANY_REQUESTS,
@@ -260,6 +266,11 @@ export const ApiErrorEnglishByCode = {
     "too many wrong host passphrases, saves that need it are locked for 15 minutes",
   [ApiErrorCodes.CONNECTION_SECRET_INVALID]:
     "a key is 16 to 512 characters with no spaces",
+  [ApiErrorCodes.CONNECTION_SITE_INVALID]:
+    "a Jira site is the one name before .atlassian.net",
+  [ApiErrorCodes.CONNECTION_EMAIL_INVALID]:
+    "the Jira account's email is not an email address",
+  [ApiErrorCodes.JIRA_LINK_HOSTS_INVALID]: "Jira link hosts invalid",
   [ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE]:
     "this server has no settings key, so it cannot store a key",
   [ApiErrorCodes.PROVIDER_NOT_CONNECTED]: "this provider has no key in use",

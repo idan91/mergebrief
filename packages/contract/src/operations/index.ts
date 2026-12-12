@@ -544,6 +544,12 @@ export const ProductOperations = {
     method: HttpMethods.PUT,
     path: "/api/instance-settings/link-fetch",
   },
+  [ProductActionIds.SET_JIRA_LINK_HOSTS]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/instance-settings/connections/jira/link-hosts",
+  },
 } as const satisfies ProductOperationTable;
 
 type ProductOperationRows = typeof ProductOperations;

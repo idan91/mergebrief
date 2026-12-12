@@ -40,4 +40,8 @@ regexes = [
   '''whsec-env-secret-0123456789abcdef''',
   # packages/generators/test/model-list.test.ts: key sent to the stubbed model list
   '''sk-test-0123456789abcdefKEYS''',
+  # apps/api/test/connection-writes.test.ts: Notion token saved as a Connection
+  '''ntn_saved_0123456789abcdefNOTN''',
+  # apps/api/test/connection-writes.test.ts: Jira token saved as a Connection
+  '''ATATT3x-saved-0123456789abcdefJIRA''',
 ]

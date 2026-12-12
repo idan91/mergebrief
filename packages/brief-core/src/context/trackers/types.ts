@@ -68,10 +68,34 @@ export interface ReferenceHit {
   readonly reference: Omit<TicketReference, "foundIn" | "closing">;
 }
 
-/** What every root offers every tracker: tokens by NAME from `env`, the instance config's `contextSources:` entries and its default `trackers:`. */
+/** A Notion token a root hands in, such as the one a Notion Connection holds. */
+export interface NotionCredential {
+  readonly token: string;
+}
+
+/** A Jira account a root hands in, such as the one a Jira Connection holds. */
+export interface JiraCredential {
+  readonly email: string;
+  readonly token: string;
+}
+
+/** The credentials a root hands in; one it leaves out is no credential at all. */
+export interface TrackerCredentials {
+  readonly notion?: NotionCredential | undefined;
+  readonly jira?: JiraCredential | undefined;
+}
+
+/**
+ * What every root offers every tracker: the instance config's
+ * `contextSources:` entries, its default `trackers:`, and each credential,
+ * handed in through `credentials` or, where a root hands none, read from
+ * `env` by the NAME its entry gives.
+ */
 export interface SharedRootDeps {
   readonly env: Record<string, string | undefined>;
   readonly contextSources: ContextSourcesConfig;
+  /** When present, no tracker reads a credential from `env`. */
+  readonly credentials?: TrackerCredentials | undefined;
   /** The instance's boards; a repo whose settings name none reads these. */
   readonly trackers?: readonly TrackerConfig[];
 }

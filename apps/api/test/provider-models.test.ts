@@ -19,7 +19,7 @@ import {
   ConnectionTypes,
   ModelLifecycles,
   QueueTasks,
-  type ConnectionType,
+  type ProviderConnectionType,
 } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
@@ -104,7 +104,7 @@ describe("a provider's stored models", () => {
 
   function store(
     models: readonly ProviderModelInput[],
-    provider: ConnectionType = ConnectionTypes.ANTHROPIC,
+    provider: ProviderConnectionType = ConnectionTypes.ANTHROPIC,
   ): Promise<void> {
     return seedProviderModels(harness.handle, provider, models);
   }

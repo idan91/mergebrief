@@ -13,22 +13,32 @@ import {
 } from "generators";
 import {
   findConnectionType,
+  isProviderConnectionType,
   resolveConnectionBaseUrl,
-  resolveConnectionHost,
 } from "generators/generator-settings";
+import { readJiraSite } from "generators/tracker-connections";
 import type { Task } from "graphile-worker";
 import {
   openConnectionSecret,
+  parseJiraCredential,
   type ConnectionId,
   type SealedConnection,
 } from "persistence";
 import {
   ConnectionStates,
+  TrackerConnectionTypes,
   type ConnectionState,
   type ConnectionType,
+  type ProviderConnectionType,
 } from "types/connections";
 import type { Result } from "types/utils";
-import { composeRunValues, nameConnection } from "../../run-settings/utils";
+import { resolveOpenHost } from "../../connections/host";
+import { readSecretPart } from "../../connections/secret";
+import {
+  composeRunValues,
+  nameConnection,
+  nameSecret,
+} from "../../run-settings/utils";
 import {
   buildOutputSecrets,
   maskSecrets,
@@ -37,8 +47,10 @@ import { parseCheckConnectionPayload } from "../payload";
 import { CHECKABLE_STATES, UNREACHABLE_ERROR } from "./consts";
 import { decideCheckOutcome } from "./logic/check-outcome";
 import { buildStoredList } from "./logic/stored-list";
+import { checkJiraAccount, checkNotionToken } from "./logic/tracker-check";
 import {
   CheckOutcomeKinds,
+  type CheckOutcome,
   type CheckConnectionTaskDeps,
   type JobAttempts,
 } from "./types";
@@ -71,8 +83,8 @@ async function openRow(
   deps: CheckConnectionTaskDeps,
   row: SealedConnection,
 ): Promise<string | undefined> {
-  const host = resolveConnectionHost(row.type, deps.fileGenerator);
-  if (row.host !== host) {
+  const host = resolveOpenHost(row, deps.fileGenerator);
+  if (host === undefined || row.host !== host) {
     return undefined;
   }
   const secret = await openConnectionSecret(deps.keyProvider, { ...row, host });
@@ -86,7 +98,7 @@ async function openRow(
  */
 async function readCheckedModel(
   deps: CheckConnectionTaskDeps,
-  type: ConnectionType,
+  type: ProviderConnectionType,
 ): Promise<string | undefined> {
   const reading = await deps.settings.read();
   const { values } = composeRunValues(deps.fileGenerator, reading);
@@ -168,7 +180,7 @@ async function giveUpOrRetry(
 /** A thrown list is no answer of the provider's: it is tried again like an outage. */
 async function listModels(
   deps: CheckConnectionTaskDeps,
-  row: SealedConnection,
+  row: ProviderRow,
   secret: string,
   model: string | undefined,
 ): Promise<Result<ProviderModelList, ModelListFailure> | undefined> {
@@ -186,22 +198,34 @@ async function listModels(
   }
 }
 
-async function checkRow(
+/** A provider's row: proved by its model list, which is stored once the verdict lands. */
+type ProviderRow = SealedConnection & { readonly type: ProviderConnectionType };
+
+function isProviderRow(row: SealedConnection): row is ProviderRow {
+  return isProviderConnectionType(row.type);
+}
+
+/** Masks the row's own secret and the env's out of a refusal before it is stored. */
+function maskRefusal(
   deps: CheckConnectionTaskDeps,
   row: SealedConnection,
+  secret: string,
+  error: string,
+): string {
+  const name = nameConnection(row.type);
+  const secrets = [
+    ...deps.envSecrets,
+    ...buildOutputSecrets(name, readSecretPart(row.type, secret)),
+  ];
+  return maskSecrets(redactSecrets(error), secrets);
+}
+
+async function checkProviderRow(
+  deps: CheckConnectionTaskDeps,
+  row: ProviderRow,
+  secret: string,
   job: JobAttempts,
 ): Promise<void> {
-  const name = nameConnection(row.type);
-  const secret = await openRow(deps, row);
-  if (secret === undefined) {
-    await rejectRow(
-      deps,
-      row,
-      `${name} does not open on this instance, so its key was not checked: save the key again`,
-    );
-    return;
-  }
-
   const model = await readCheckedModel(deps, row.type);
   const listed = await listModels(deps, row, secret, model);
   if (listed === undefined) {
@@ -213,14 +237,14 @@ async function checkRow(
     await giveUpOrRetry(deps, row, job);
     return;
   }
-  let isLanded: boolean;
-  if (outcome.kind === CheckOutcomeKinds.PASS) {
-    isLanded = await passRow(deps, row);
-  } else {
-    const secrets = [...deps.envSecrets, ...buildOutputSecrets(name, secret)];
-    const error = maskSecrets(redactSecrets(outcome.error), secrets);
-    isLanded = await rejectRow(deps, row, error);
-  }
+  const isLanded =
+    outcome.kind === CheckOutcomeKinds.PASS
+      ? await passRow(deps, row)
+      : await rejectRow(
+          deps,
+          row,
+          maskRefusal(deps, row, secret, outcome.error),
+        );
   if (listed.ok && isLanded) {
     // The list is the provider's whatever the key's verdict on one model: a
     // list that did not answer stores nothing and the stored rows stay. It
@@ -233,6 +257,74 @@ async function checkRow(
       buildStoredList(row.type, listed.value.models),
     );
   }
+}
+
+/** A tracker's verdict, from its API's cheapest authenticated read. */
+function decideTrackerOutcome(
+  deps: CheckConnectionTaskDeps,
+  row: SealedConnection,
+  secret: string,
+): Promise<CheckOutcome> {
+  if (row.type === TrackerConnectionTypes.NOTION) {
+    return checkNotionToken(deps.trackers.notion, secret);
+  }
+  const site = readJiraSite(row.host);
+  const credential = parseJiraCredential(secret);
+  if (site === undefined || credential === undefined) {
+    return Promise.resolve({
+      kind: CheckOutcomeKinds.REJECT,
+      error: `${nameConnection(row.type)} holds no account this instance reads: save the account again`,
+    });
+  }
+  return checkJiraAccount(deps.trackers.jira, site, credential);
+}
+
+/** A tracker's row: its verdict is all a check writes. */
+async function checkTrackerRow(
+  deps: CheckConnectionTaskDeps,
+  row: SealedConnection,
+  secret: string,
+  job: JobAttempts,
+): Promise<void> {
+  const outcome = await decideTrackerOutcome(deps, row, secret);
+  if (outcome.kind === CheckOutcomeKinds.RETRY) {
+    await giveUpOrRetry(deps, row, job);
+    return;
+  }
+  if (outcome.kind === CheckOutcomeKinds.REJECT) {
+    await rejectRow(deps, row, maskRefusal(deps, row, secret, outcome.error));
+    return;
+  }
+  if (outcome.warning !== undefined) {
+    deps.log.warn(outcome.warning, {
+      evt: "connection.check",
+      outcome: "passed",
+      ...nameRow(row),
+    });
+  }
+  await passRow(deps, row);
+}
+
+async function checkRow(
+  deps: CheckConnectionTaskDeps,
+  row: SealedConnection,
+  job: JobAttempts,
+): Promise<void> {
+  const secret = await openRow(deps, row);
+  if (secret === undefined) {
+    const noun = nameSecret(row.type);
+    await rejectRow(
+      deps,
+      row,
+      `${nameConnection(row.type)} does not open on this instance, so its ${noun} was not checked: save the ${noun} again`,
+    );
+    return;
+  }
+  if (isProviderRow(row)) {
+    await checkProviderRow(deps, row, secret, job);
+    return;
+  }
+  await checkTrackerRow(deps, row, secret, job);
 }
 
 export function createCheckConnectionTask(deps: CheckConnectionTaskDeps): Task {

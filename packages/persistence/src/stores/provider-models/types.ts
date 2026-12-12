@@ -1,4 +1,4 @@
-import type { ConnectionType, ModelLifecycle } from "types/connections";
+import type { ModelLifecycle, ProviderConnectionType } from "types/connections";
 import type { ConnectionRef } from "../connections/types";
 
 /** One stored model, as its provider described it at the last refresh. */
@@ -14,6 +14,11 @@ export interface StoredModel {
   readonly rank: number;
   /** Whether it sits in the group the list opens on. */
   readonly isLead: boolean;
+}
+
+/** A provider's Connection row, whose check read the list it stores. */
+export interface ProviderConnectionRef extends ConnectionRef {
+  readonly type: ProviderConnectionType;
 }
 
 /** A model to store. The writer decides the order and the lead group. */
@@ -34,9 +39,9 @@ export interface ProviderModelStore {
    * not land (`pending`, `retired` or deleted), read under the type's lock.
    */
   replace(
-    checked: ConnectionRef,
+    checked: ProviderConnectionRef,
     models: readonly ProviderModelInput[],
   ): Promise<number>;
   /** The provider's stored list, whole. */
-  list(provider: ConnectionType): Promise<ProviderModelListing>;
+  list(provider: ProviderConnectionType): Promise<ProviderModelListing>;
 }

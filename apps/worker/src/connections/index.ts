@@ -1,8 +1,8 @@
 // The Connections a run reads at its claim: every sealed row opened, so the
 // provider's key reaches its adapter and every secret reaches the output
 // secret guard. Only the worker opens a Connection.
-import { resolveConnectionHost } from "generators/generator-settings";
 import { openConnectionSecret, type SealedConnection } from "persistence";
+import { resolveOpenHost } from "./host";
 import {
   UnopenableReasons,
   type ConnectionSource,
@@ -52,14 +52,14 @@ export function createConnectionSource(
   }
 
   /**
-   * Opened under the host in effect now, never the row's column: a key saved
+   * Opened under the host in effect now (`resolveOpenHost`): a secret saved
    * for another host must not be sent to this one.
    */
   async function openRow(
     row: SealedConnection,
   ): Promise<OpenedConnection | UnopenableConnection> {
-    const host = resolveConnectionHost(row.type, options.fileGenerator);
-    if (row.host !== host) {
+    const host = resolveOpenHost(row, options.fileGenerator);
+    if (host === undefined || row.host !== host) {
       return refuseRow(row, UnopenableReasons.HOST_CHANGED);
     }
     const secret = await openConnectionSecret(options.keyProvider, {
@@ -73,6 +73,7 @@ export function createConnectionSource(
       id: row.id,
       type: row.type,
       state: row.state,
+      host,
       secret: secret.value,
     };
   }

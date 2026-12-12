@@ -1,15 +1,44 @@
 import type { ValueOf } from "./utils";
 
 /**
- * What a Connection holds a secret for. A model provider's type is its
- * provider id, as the `generator` setting writes it.
+ * The Connections a model provider's key lives in. A type is the provider
+ * id, as the `generator` setting writes it.
  */
-export const ConnectionTypes = {
+export const ProviderConnectionTypes = {
   ANTHROPIC: "anthropic",
   OPENAI: "openai",
   OPENROUTER: "openrouter",
 } as const;
+export type ProviderConnectionType = ValueOf<typeof ProviderConnectionTypes>;
+
+/** The Connections a ticket tracker's credential lives in. */
+export const TrackerConnectionTypes = {
+  NOTION: "notion",
+  JIRA: "jira",
+} as const;
+export type TrackerConnectionType = ValueOf<typeof TrackerConnectionTypes>;
+
+/** What a Connection holds a secret for: a model provider or a ticket tracker. */
+export const ConnectionTypes = {
+  ...ProviderConnectionTypes,
+  ...TrackerConnectionTypes,
+} as const;
 export type ConnectionType = ValueOf<typeof ConnectionTypes>;
+
+/** One DNS label: letters, digits and inner hyphens, at most 63 characters. `PATTERN` is a pattern's source, matched without regard to case. */
+export const DnsLabelRules = {
+  PATTERN: "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?",
+} as const;
+
+/** A Jira Cloud site is one DNS label before `CLOUD_DOMAIN`, such as `acme.atlassian.net`. */
+export const JiraSiteRules = {
+  CLOUD_DOMAIN: "atlassian.net",
+} as const;
+
+/** The hosts besides its site whose issue links count as a Jira site's: a custom domain or two covers one, and the cap bounds the link scan. */
+export const JiraLinkHostLimits = {
+  MAX_HOSTS: 4,
+} as const;
 
 /** Where one saved secret stands. A type holds one pending, one live and one rejected row at most. */
 export const ConnectionStates = {

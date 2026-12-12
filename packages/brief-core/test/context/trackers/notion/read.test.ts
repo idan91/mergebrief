@@ -316,6 +316,28 @@ describe("createNotionRead", () => {
     expect(read.error.issues.join("; ")).toContain("contextSources");
   });
 
+  it("reads a handed token and no variable", () => {
+    const read = createNotionRead(
+      {
+        env: {},
+        contextSources: [{ type: "notion" }],
+        credentials: { notion: { token: TOKEN } },
+      },
+      NotionTransports.HTTP.create(),
+    );
+    expect(read.ok).toBe(true);
+  });
+
+  it("refuses a root that hands no Notion token, whatever its env holds", () => {
+    const read = createNotionRead(
+      { ...SHARED, credentials: {} },
+      NotionTransports.HTTP.create(),
+    );
+    expect(read.ok || read.error.issues).toEqual([
+      "notion: no Notion Connection is in use on this instance",
+    ]);
+  });
+
   it("reads the named token var and refuses an unset one without echoing it", () => {
     const named = createNotionRead(
       {

@@ -2,7 +2,11 @@
 // This is the ONE place env is read and real dependencies are wired, the
 // library modules stay env-INJECTED. A misconfigured worker must fail LOUDLY
 // at boot, never limp into draining jobs it cannot complete.
-import { createBuiltInContextProviders, JiraTransports } from "brief-core";
+import {
+  createBuiltInContextProviders,
+  JiraTransports,
+  NotionTransports,
+} from "brief-core";
 import {
   applyDefaultConfigPath,
   createGenerator,
@@ -92,7 +96,6 @@ import { startWorker, type WorkerRunner } from "./runner";
 import { buildLargePoolTaskList, buildTaskList } from "./task-list";
 import { shapePlainHttpLogLine } from "./plain-http-warning";
 import { buildToolAccessWarning } from "./tool-access";
-import { checkTrackerBoot } from "./tracker-boot";
 import {
   collectOutputSecrets,
   listCredentialVars,
@@ -252,20 +255,7 @@ async function main(): Promise<void> {
     logger.warn(`worker composition: ${describeLeftoverLine(key)}`);
   }
 
-  // The tracker config's boot checks, awaited before the runner starts.
-  const trackerRoot = {
-    env,
-    contextSources: config.value.contextSources,
-    trackers: config.value.trackers,
-  };
   const jiraTransport = JiraTransports.HTTP.create();
-  const trackerBoot = await checkTrackerBoot(trackerRoot, {
-    jiraTransport,
-    log: logger,
-  });
-  if (!trackerBoot.ok) {
-    exitOnConfigError(trackerBoot.error);
-  }
 
   // Pool error observer: a DB restart surfaces as warn lines, not an
   // unhandled-'error' process crash.
@@ -310,7 +300,7 @@ async function main(): Promise<void> {
     publicBaseUrl: config.value.publicBaseUrl,
     translate: createI18n().t,
     buildContextProviders: createBuiltInContextProviders,
-    trackerRoot,
+    trackers: config.value.trackers,
     jiraTransport,
     siblingRepos: config.value.siblingRepos,
     triggerConditions: createSettingsTriggerConditions(settingsReader, logger),
@@ -369,6 +359,7 @@ async function main(): Promise<void> {
     keyProvider,
     fileGenerator: config.value.generator,
     settings: settingsReader,
+    trackers: { notion: NotionTransports.HTTP.create(), jira: jiraTransport },
     envSecrets,
     log: logger,
   });
@@ -389,6 +380,7 @@ async function main(): Promise<void> {
         keyProvider,
         keyRef: config.value.settingsKeyRef,
         fileGenerator: config.value.generator,
+        contextSources: config.value.contextSources,
         log: logger,
       });
       if (!connections.ok) {

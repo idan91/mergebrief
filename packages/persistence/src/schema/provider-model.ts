@@ -12,9 +12,9 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 import {
-  ConnectionTypes,
+  ProviderConnectionTypes,
   ModelLifecycles,
-  type ConnectionType,
+  type ProviderConnectionType,
   type ModelLifecycle,
 } from "types/connections";
 import { differsFrom, isNullOrOneOf, isOneOf } from "./checks";
@@ -22,7 +22,7 @@ import { differsFrom, isNullOrOneOf, isOneOf } from "./checks";
 export const providerModel = pgTable(
   "provider_model",
   {
-    provider: text("provider").$type<ConnectionType>().notNull(),
+    provider: text("provider").$type<ProviderConnectionType>().notNull(),
     modelId: text("model_id").notNull(),
     displayName: text("display_name"),
     releasedAt: timestamp("released_at", { withTimezone: true }),
@@ -43,7 +43,7 @@ export const providerModel = pgTable(
     }),
     check(
       "provider_model_provider_check",
-      isOneOf(table.provider, Object.values(ConnectionTypes)),
+      isOneOf(table.provider, Object.values(ProviderConnectionTypes)),
     ),
     check("provider_model_model_id_check", differsFrom(table.modelId, "")),
     check(

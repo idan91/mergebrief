@@ -53,13 +53,15 @@ export async function prepareRunInputs(
     decision,
     reads.repoConfig,
   );
+  const { linkFetch, trackerAccess } = requireRunSettings(context.run);
   const loadContext = createTicketContextLoader(payload, {
     deps,
     source,
     prInfo,
     locator,
     meta,
-    linkFetch: requireRunSettings(context.run).linkFetch,
+    linkFetch,
+    trackerAccess,
     repoConfig,
     coreMessageLog,
     log,

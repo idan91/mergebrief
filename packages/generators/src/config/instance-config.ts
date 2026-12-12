@@ -1,4 +1,7 @@
-import { ConnectionTypes, type ConnectionType } from "types/connections";
+import {
+  ProviderConnectionTypes,
+  type ProviderConnectionType,
+} from "types/connections";
 import type { Provider } from "types/generator-config";
 import type { Result } from "types/utils";
 import type { ConfigError } from "../contract/errors";
@@ -37,7 +40,8 @@ export interface LoadedInstanceConfig {
 
 /**
  * Config-file keys whose setting moved into the database, as Instance
- * settings or, for `generator.apiKeyEnv`, as the provider's Connection. The
+ * settings or as a Connection: `generator.apiKeyEnv` and each context
+ * source entry, named whole because its `site` is required by the entry. The
  * file's line is copied on the first boot that finds no setting and never
  * read again, so a line left in the file is named.
  */
@@ -60,6 +64,8 @@ const MOVED_CONFIG_KEYS = [
   "linkFetch.mode",
   "linkFetch.hosts",
   "linkFetch.maxTotalChars",
+  "contextSources.notion",
+  "contextSources.jira",
 ] as const;
 export type MovedConfigKey = (typeof MOVED_CONFIG_KEYS)[number];
 
@@ -70,12 +76,19 @@ export function listMovedConfigKeys(
   return MOVED_CONFIG_KEYS.filter((key) => fileKeys.has(key));
 }
 
-const API_KEY_ENV_KEY: MovedConfigKey = "generator.apiKeyEnv";
+/** The moved keys a Connection replaced, and what it holds in their place. */
+const CONNECTION_HELD: Partial<Record<MovedConfigKey, string>> = {
+  "generator.apiKeyEnv": "the provider's Connection holds its key",
+  "contextSources.notion": "the Notion Connection holds its token",
+  "contextSources.jira":
+    "the Jira Connection holds its token, email and site, and Instance settings its link hosts",
+};
 
 /** The boot warning for a moved key the file still sets, the same in every process's log. */
 export function describeLeftoverLine(key: MovedConfigKey): string {
-  if (key === API_KEY_ENV_KEY) {
-    return `${key} is no longer read: the provider's Connection holds its key, so a change to the line changes nothing; remove the line from mergebrief.config.yaml`;
+  const held = CONNECTION_HELD[key];
+  if (held !== undefined) {
+    return `${key} is no longer read: ${held}, so a change to it changes nothing; remove it from mergebrief.config.yaml`;
   }
   return `${key} moved to Instance settings and the config file's line is no longer read, so a change to it changes nothing; remove the line from mergebrief.config.yaml`;
 }
@@ -172,14 +185,14 @@ export function resolveCredentialVariables(
   provider: Provider,
 ): CredentialVariables {
   const sources = findContextSources(config);
-  const nameProviderKey = (type: ConnectionType): CredentialVariable =>
+  const nameProviderKey = (type: ProviderConnectionType): CredentialVariable =>
     toCredentialVariable(
       nameProviderKeyVariable(type, config.generator, provider),
     );
   const variables: CredentialVariables = {
-    anthropicKey: nameProviderKey(ConnectionTypes.ANTHROPIC),
-    openaiKey: nameProviderKey(ConnectionTypes.OPENAI),
-    openrouterKey: nameProviderKey(ConnectionTypes.OPENROUTER),
+    anthropicKey: nameProviderKey(ProviderConnectionTypes.ANTHROPIC),
+    openaiKey: nameProviderKey(ProviderConnectionTypes.OPENAI),
+    openrouterKey: nameProviderKey(ProviderConnectionTypes.OPENROUTER),
   };
   const notion =
     sources.notion === undefined

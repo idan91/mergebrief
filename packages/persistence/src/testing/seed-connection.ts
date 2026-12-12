@@ -61,7 +61,7 @@ export async function seedConnection(
     type: input.type,
     host,
     state: input.state,
-    lastFour: deriveLastFour(input.secret),
+    lastFour: deriveLastFour(input.type, input.secret),
     setBy: input.setBy,
     setAt: input.setAt ?? new Date(),
     lastCheckAt: input.lastCheckAt,

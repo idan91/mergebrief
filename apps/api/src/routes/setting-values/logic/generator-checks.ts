@@ -11,7 +11,7 @@ import type { ConnectionSummary } from "persistence";
 import {
   ConnectionStates,
   type ConnectionState,
-  type ConnectionType,
+  type ProviderConnectionType,
 } from "types/connections";
 import type { Effort, Provider } from "types/generator-config";
 import type { Mutable } from "types/utils";
@@ -52,7 +52,7 @@ export function shapeGeneratorChoice(
 
 function holdsLiveKey(
   connections: readonly ConnectionSummary[],
-  type: ConnectionType,
+  type: ProviderConnectionType,
 ): boolean {
   return connections.some(
     (connection) =>
@@ -62,7 +62,7 @@ function holdsLiveKey(
 
 async function findConnectionRefusal(
   route: Pick<RouteContext, "connections" | "models">,
-  type: ConnectionType,
+  type: ProviderConnectionType,
   model: string | undefined,
 ): Promise<GeneratorRefusal | undefined> {
   const connections = await route.connections.list();

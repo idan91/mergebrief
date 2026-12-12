@@ -55,6 +55,11 @@ const pageSchema = z.looseObject({
     .optional(),
 });
 
+const botUserSchema = z.looseObject({
+  object: z.literal("user"),
+  type: z.literal("bot"),
+});
+
 const pageListSchema = z.looseObject({ results: z.array(z.unknown()) });
 
 const blockListSchema = z.looseObject({
@@ -227,6 +232,18 @@ export function createNotionHttpTransport(
 
   return {
     timeoutMs,
+
+    async readBotUser(session) {
+      const answer = await request(session, {
+        method: "GET",
+        path: "/v1/users/me",
+      });
+      if (!answer.ok) {
+        return answer;
+      }
+      const user = decode(botUserSchema, answer.value, "bot user");
+      return user.ok ? { ok: true, value: undefined } : user;
+    },
 
     async getDatabase(session, databaseId) {
       const answer = await request(session, {

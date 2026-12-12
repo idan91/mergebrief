@@ -6,13 +6,16 @@ import {
   type CredentialVariables,
   type LoadedInstanceConfig,
 } from "generators/instance-config";
+import { readJiraSite } from "generators/tracker-connections";
 import { FALLBACK_TOKEN_KEY } from "github";
 import type { ConnectionSummary } from "persistence";
 import {
   ConnectionStates,
   ConnectionTypes,
+  TrackerConnectionTypes,
   type ConnectionState,
   type ConnectionType,
+  type TrackerConnectionType,
 } from "types/connections";
 import type { Provider } from "types/generator-config";
 import type { LinkFetchPolicy } from "types/link-fetch";
@@ -50,13 +53,22 @@ const HELD_STATES: readonly ConnectionState[] = [
   ConnectionStates.RETIRED,
 ];
 
-/** What the provider keys' rows read besides the file: the database's Connections and the api's own environment, by name only. */
+/** What the credential keys' rows read besides the file: the database's Connections and the api's own environment, by name only. */
 export interface ProviderKeyHomes {
   readonly connections: readonly ConnectionSummary[];
+  /** The Jira site's link hosts as the Instance settings hold them. */
+  readonly jiraLinkHosts: readonly string[];
   /** The Connection types whose key variable the worker read for the last time. */
   readonly keyVariablesRead: ReadonlySet<string>;
   /** The provider key variables this process's environment sets. */
   readonly setVariables: ReadonlySet<string>;
+}
+
+/** Whether a type's variable will never be read again: the worker read it, or a Connection holds or held its secret. */
+function isMovedType(homes: ProviderKeyHomes, type: ConnectionType): boolean {
+  return (
+    homes.keyVariablesRead.has(type) || holdsState(homes, type, HELD_STATES)
+  );
 }
 
 function holdsState(
@@ -91,10 +103,7 @@ export function describeCredentialKeys(
     credential: CredentialVariable,
   ): InstanceConfigKeyView => {
     const readsFile = fileNamesProvider && owner === provider;
-    const isMoved =
-      homes.keyVariablesRead.has(owner) ||
-      holdsState(homes, owner, HELD_STATES);
-    if (!isMoved) {
+    if (!isMovedType(homes, owner)) {
       const path = readsFile ? API_KEY_ENV_PATH : null;
       return describeKey(context, key, path, toVariable(credential));
     }
@@ -124,7 +133,7 @@ export function describeCredentialKeys(
       ConnectionTypes.OPENROUTER,
       variables.openrouterKey,
     ),
-    ...describeContextSourceKeys(context, config, variables),
+    ...describeContextSourceKeys(context, config, variables, homes),
     describeKey(
       context,
       InstanceConfigKeys.URL_FALLBACK_TOKEN,
@@ -153,43 +162,100 @@ function describeHeldKey(
     : describeStoredKey(key, value);
 }
 
-/** Notion and Jira: no value at all while the file lists no entry of that type. */
+/** The site a live Jira Connection is sealed for. */
+function findLiveJiraSite(homes: ProviderKeyHomes): string | undefined {
+  const live = homes.connections.find(
+    (row) =>
+      row.type === TrackerConnectionTypes.JIRA &&
+      LIVE_STATES.includes(row.state),
+  );
+  return live === undefined ? undefined : readJiraSite(live.host);
+}
+
+/**
+ * Notion and Jira. Until the worker read a type's variables, each key names
+ * its variable as the file's entry does, with no value while the file lists
+ * no entry of that type. From then on the Connection holds them: the token
+ * and the email withheld while a live row holds them, the site the row's
+ * own, and the file's whole entry the leftover. The link hosts are always
+ * the database's, copied from the file on the first boot.
+ */
 function describeContextSourceKeys(
   context: KeyContext,
   config: LoadedConfig,
   variables: CredentialVariables,
+  homes: ProviderKeyHomes,
 ): readonly InstanceConfigKeyView[] {
   const jira = findContextSources(config).jira;
+  const heldKey = (
+    key: InstanceConfigKey,
+    type: TrackerConnectionType,
+    path: string,
+  ): InstanceConfigKeyView => {
+    const isLive = holdsState(homes, type, LIVE_STATES);
+    const value = isLive ? { type: ConfigValueTypes.WITHHELD } : undefined;
+    return describeMovedKey(context, key, path, value);
+  };
+  const notionToken = isMovedType(homes, TrackerConnectionTypes.NOTION)
+    ? heldKey(
+        InstanceConfigKeys.NOTION_TOKEN,
+        TrackerConnectionTypes.NOTION,
+        NOTION_PATH,
+      )
+    : describeKey(
+        context,
+        InstanceConfigKeys.NOTION_TOKEN,
+        `${NOTION_PATH}.tokenEnv`,
+        toOptional(variables.notionToken, toVariable),
+      );
+  const jiraKeys = isMovedType(homes, TrackerConnectionTypes.JIRA)
+    ? [
+        heldKey(
+          InstanceConfigKeys.JIRA_TOKEN,
+          TrackerConnectionTypes.JIRA,
+          JIRA_PATH,
+        ),
+        heldKey(
+          InstanceConfigKeys.JIRA_EMAIL,
+          TrackerConnectionTypes.JIRA,
+          JIRA_PATH,
+        ),
+        describeMovedKey(
+          context,
+          InstanceConfigKeys.JIRA_SITE,
+          JIRA_PATH,
+          toOptional(findLiveJiraSite(homes), toScalar),
+        ),
+      ]
+    : [
+        describeKey(
+          context,
+          InstanceConfigKeys.JIRA_TOKEN,
+          `${JIRA_PATH}.tokenEnv`,
+          toOptional(variables.jiraToken, toVariable),
+        ),
+        describeKey(
+          context,
+          InstanceConfigKeys.JIRA_EMAIL,
+          `${JIRA_PATH}.emailEnv`,
+          toOptional(variables.jiraEmail, toVariable),
+        ),
+        describeKey(
+          context,
+          InstanceConfigKeys.JIRA_SITE,
+          `${JIRA_PATH}.site`,
+          toOptional(jira?.site, toScalar),
+        ),
+      ];
+  const { jiraLinkHosts } = homes;
   return [
-    describeKey(
-      context,
-      InstanceConfigKeys.NOTION_TOKEN,
-      `${NOTION_PATH}.tokenEnv`,
-      toOptional(variables.notionToken, toVariable),
-    ),
-    describeKey(
-      context,
-      InstanceConfigKeys.JIRA_TOKEN,
-      `${JIRA_PATH}.tokenEnv`,
-      toOptional(variables.jiraToken, toVariable),
-    ),
-    describeKey(
-      context,
-      InstanceConfigKeys.JIRA_EMAIL,
-      `${JIRA_PATH}.emailEnv`,
-      toOptional(variables.jiraEmail, toVariable),
-    ),
-    describeKey(
-      context,
-      InstanceConfigKeys.JIRA_SITE,
-      `${JIRA_PATH}.site`,
-      toOptional(jira?.site, toScalar),
-    ),
-    describeKey(
+    notionToken,
+    ...jiraKeys,
+    describeMovedKey(
       context,
       InstanceConfigKeys.JIRA_LINK_HOSTS,
-      `${JIRA_PATH}.linkHosts`,
-      toOptional(jira?.linkHosts, toList),
+      JIRA_PATH,
+      jiraLinkHosts.length === 0 ? undefined : toList(jiraLinkHosts),
     ),
   ];
 }

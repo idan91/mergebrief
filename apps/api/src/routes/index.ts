@@ -47,6 +47,7 @@ import { providerModelsRoute } from "./provider-models";
 import { spendRoute } from "./spend";
 import { createInstallationResolver } from "./installation-resolver";
 import { reposRoutes } from "./repos";
+import { jiraLinkHostsRoute } from "./jira-link-hosts";
 import { linkFetchRoute } from "./link-fetch";
 import { settingValuesRoute } from "./setting-values";
 import { triggerConditionsRoute } from "./trigger-conditions";
@@ -167,6 +168,10 @@ export function apiRoutes(appDeps: AppDeps): ProductRouter<ApiRoutesEnv> {
   app.route("/spend", spendRoute(deps));
   app.route("/instance-config", instanceConfigRoute(deps));
   app.route("/instance-settings/allowed", allowedListsRoute(deps));
+  app.route(
+    "/instance-settings/connections/jira/link-hosts",
+    jiraLinkHostsRoute(deps),
+  );
   app.route("/instance-settings/connections", connectionsRoute(deps));
   app.route("/instance-settings/models", providerModelsRoute(deps));
   app.route(
