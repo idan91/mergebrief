@@ -106,6 +106,11 @@ export const TRACKER_GONE: ListNotice = {
   key: "instance.trackers.problem.gone",
 };
 
+/** The saved tracker would break a rule across the list: a second GitHub or Jira tracker, a ninth tracker, or a prefix twice. */
+export const TRACKER_CONFLICT: ListNotice = {
+  key: "pulls.briefError.tracker-conflict",
+};
+
 export const TRACKER_SAVE_COPY: ValueSaveCopy = {
   invalid: { key: "pulls.briefError.tracker-invalid" },
   passphraseLocked: {
@@ -119,9 +124,7 @@ export const TRACKER_SAVE_COPY: ValueSaveCopy = {
     [ApiErrorCodes.TRACKER_NOT_CONNECTED]: {
       key: "pulls.briefError.tracker-not-connected",
     },
-    [ApiErrorCodes.TRACKER_CONFLICT]: {
-      key: "pulls.briefError.tracker-conflict",
-    },
+    [ApiErrorCodes.TRACKER_CONFLICT]: TRACKER_CONFLICT,
     [ApiErrorCodes.SETTING_ENTRY_EXISTS]: {
       key: "instance.trackers.problem.exists",
     },

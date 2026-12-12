@@ -332,7 +332,7 @@ describe("the Connections list", () => {
     expect(screen.getByRole("form")).toBeTruthy();
   });
 
-  it("keeps another row's open form when an earlier save lands", async () => {
+  it("holds every row's action while a Connection save is out", async () => {
     let answer: ((response: Response) => void) | undefined;
     server.connectionSave = () =>
       new Promise<Response>((resolve) => {
@@ -344,16 +344,18 @@ describe("the Connections list", () => {
     await waitFor(() => {
       expect(listWrites("PUT")).toHaveLength(1);
     });
+    const other = screen.getByRole("button", { name: "Connect OpenAI" });
 
-    typeKey(await openForm("Connect OpenAI"), "sk-openai-typed");
-    answer?.(
-      Response.json(makeConnection({ state: "pending" }), { status: 202 }),
-    );
+    fireEvent.click(other);
 
-    await screen.findByText("Key saved. Checking it with Anthropic.");
-    expect(screen.getByLabelText<HTMLInputElement>("Key").value).toBe(
-      "sk-openai-typed",
+    expect(other.getAttribute("aria-disabled")).toBe("true");
+    expect(other.getAttribute("aria-expanded")).toBe("false");
+    answer?.(refuse("settings-key-unavailable", 500));
+    const problem = await screen.findByText(
+      "This instance cannot store keys until its settings key is set on the host.",
     );
+    expect(problem.getAttribute("role")).toBe("alert");
+    expect(other.getAttribute("aria-disabled")).toBe(null);
   });
 
   it("keeps the form open while its save is out, so a refusal lands in it", async () => {

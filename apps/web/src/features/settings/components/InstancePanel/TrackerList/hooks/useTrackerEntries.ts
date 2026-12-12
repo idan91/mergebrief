@@ -19,15 +19,18 @@ import {
 import { addTracker, changeTracker, removeTracker } from "../../../../writes";
 import type { ListNotice } from "../../allowed-lists/types";
 import type { SettingSaver } from "../../setting-save/types";
+import { hasReadFailedSince } from "../../utils";
 import { explainValueSaveFailure } from "../../value-save/utils";
 import {
   SINGLE_KINDS,
+  TRACKER_CONFLICT,
   TRACKER_GONE,
   TRACKER_KINDS,
   TRACKER_SAVE_COPY,
 } from "../consts";
 import { TrackerFormModes, type OpenTrackerForm } from "../types";
 import {
+  clashesWithList,
   describeTrackerLabel,
   isFocusLost,
   isSiblingReposOnInFile,
@@ -85,6 +88,7 @@ export function useTrackerEntries({
   const queryClient = useQueryClient();
   const trackersQuery = buildTrackersQueryOptions();
   const read = useQuery({ ...trackersQuery, enabled: shown });
+  const [mountedAtMs] = useState(() => Date.now());
   const [open, setOpen] = useState<OpenTrackerForm>();
   const [sending, setSending] = useState(false);
   const [removingId, setRemovingId] = useState<string>();
@@ -105,6 +109,7 @@ export function useTrackerEntries({
   // The entry being edited left the list: another save changed or removed it.
   const editedGone =
     editingId !== undefined && view !== undefined && editing === undefined;
+  const failed = hasReadFailedSince(read, mountedAtMs);
   const full = entries.length >= TrackerEntryRules.MAX_TRACKERS;
   const takenKinds = listTakenKinds(entries);
   const addingKind =
@@ -225,6 +230,10 @@ export function useTrackerEntries({
     }
     const readRevision = view.revision;
     const replacedId = editing?.id;
+    if (clashesWithList(tracker, entries, replacedId)) {
+      setProblem(TRACKER_CONFLICT);
+      return;
+    }
     const { kind } = tracker;
     const label = describeTrackerLabel(tracker);
     const body = { tracker, readRevision };
@@ -352,8 +361,8 @@ export function useTrackerEntries({
 
   return {
     kinds,
-    loading: shown && view === undefined && !read.isError,
-    failed: read.isError && view === undefined,
+    loading: shown && view === undefined && !failed,
+    failed,
     retrying: read.isFetching,
     retry: () => {
       void read.refetch();

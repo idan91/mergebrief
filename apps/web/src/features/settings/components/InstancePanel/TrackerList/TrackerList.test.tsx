@@ -40,7 +40,7 @@ interface StubTrackers {
   /** What a removal answers; absent removes the entry. */
   remove?: (() => Response) | undefined;
   /** What a read answers; absent lists the entries. */
-  read?: (() => Response) | undefined;
+  read?: (() => Response | Promise<Response>) | undefined;
   readonly sent: SentRequest[];
 }
 
@@ -340,6 +340,22 @@ describe("the trackers on Connections", () => {
     const prefix = screen.getByRole("textbox", { name: "Key prefix" });
     expect(prefix.getAttribute("aria-invalid")).toBe("true");
     clickSave();
+    expect(listWrites("POST")).toEqual([]);
+  });
+
+  it("refuses a prefix a Jira project uses on the page, sending nothing", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findTrackers();
+    startNotionAdd();
+    typeInto("Key prefix", "web");
+    typeInto("Database ID", NOTION_ID);
+
+    clickSave();
+
+    const line = await screen.findByText(
+      "The tracker was not saved: a list holds one GitHub and one Jira tracker, at most 8 trackers, and each key prefix once.",
+    );
+    expect(line.getAttribute("role")).toBe("alert");
     expect(listWrites("POST")).toEqual([]);
   });
 
@@ -743,6 +759,36 @@ describe("the trackers on Connections", () => {
     expect(screen.queryByRole("button", { name: "Add board" })).toBe(null);
     expect((await findRow("Notion")).textContent).toContain("Connected");
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("keeps the tracker rows while a retried trackers read is out", async () => {
+    trackers.read = () => refuse("internal-error", 500);
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await screen.findByText("The trackers could not be read.");
+    let answer: (response: Response) => void = () => undefined;
+    trackers.read = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      expect(
+        screen
+          .getByRole("button", { name: "Try again" })
+          .getAttribute("aria-busy"),
+      ).toBe("true");
+    });
+
+    expect((await findRow("Notion")).textContent).toContain("Connected");
+    answer(refuse("internal-error", 500));
+    await waitFor(() => {
+      expect(
+        screen
+          .getByRole("button", { name: "Try again" })
+          .getAttribute("aria-busy"),
+      ).toBe(null);
+    });
   });
 
   it("lifts the leave prompt for its own form on a same-tab sign-in", async () => {

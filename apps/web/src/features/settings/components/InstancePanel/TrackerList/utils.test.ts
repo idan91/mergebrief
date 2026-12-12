@@ -6,6 +6,7 @@ import type { InstanceConfigEntry } from "../../../types";
 import type { TrackerDraft } from "./types";
 import {
   checkTrackerDraft,
+  clashesWithList,
   describeTrackerLabel,
   isDirtyTrackerDraft,
   isSiblingReposOnInFile,
@@ -202,5 +203,48 @@ describe("isSiblingReposOnInFile", () => {
       }),
     ).toBe(false);
     expect(isSiblingReposOnInFile(undefined)).toBe(false);
+  });
+});
+
+describe("clashesWithList", () => {
+  const board: TrackerForm = {
+    kind: "notion",
+    keyPrefix: "ACME",
+    databaseId: NOTION_ID,
+  };
+  const stored: readonly TrackerEntryView[] = [
+    { id: "1", tracker: board },
+    makeEntry("2", "jira"),
+  ];
+
+  it.each([
+    { name: "a board's prefix, whatever its case", keyPrefix: "acme" },
+    { name: "a Jira project key", keyPrefix: "web" },
+  ])("refuses a new board whose prefix is $name", ({ keyPrefix }) => {
+    const added: TrackerForm = { ...board, keyPrefix };
+
+    expect(clashesWithList(added, stored, undefined)).toBe(true);
+  });
+
+  it("refuses a project key listed twice in one tracker", () => {
+    const changed: TrackerForm = { kind: "jira", projectKeys: ["OPS", "ops"] };
+
+    expect(clashesWithList(changed, stored, "2")).toBe(true);
+  });
+
+  it("refuses a second Jira tracker", () => {
+    const second: TrackerForm = { kind: "jira", projectKeys: ["OPS"] };
+
+    expect(clashesWithList(second, stored, undefined)).toBe(true);
+  });
+
+  it("takes a change that keeps the tracker's own prefix", () => {
+    expect(clashesWithList(board, stored, "1")).toBe(false);
+  });
+
+  it("takes a board with a prefix no tracker holds", () => {
+    const added: TrackerForm = { ...board, keyPrefix: "PAY" };
+
+    expect(clashesWithList(added, stored, undefined)).toBe(false);
   });
 });

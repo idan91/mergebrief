@@ -39,6 +39,7 @@ import {
 import type { SettingSaver } from "../setting-save/types";
 import { KIND_CONNECTIONS } from "../TrackerList/consts";
 import { useTrackerEntries } from "../TrackerList/hooks/useTrackerEntries";
+import { hasReadFailedSince } from "../utils";
 
 /** A service's row with what its form needs from the list. */
 export interface ServiceItem {
@@ -48,6 +49,8 @@ export interface ServiceItem {
   readonly formId: string;
   /** This row's write is on the wire. */
   readonly sending: boolean;
+  /** A Connection write is on the wire: no row's action moves the open form until it answers. */
+  readonly writeOut: boolean;
 }
 
 export interface ConnectionListOptions {
@@ -79,6 +82,7 @@ export function useConnectionListFacade({
     ...buildConnectionsQueryOptions(),
     enabled: shown,
   });
+  const [mountedAtMs] = useState(() => Date.now());
   const formIdPrefix = useId();
   const toast = useToast();
   const { show: showToast } = toast;
@@ -131,11 +135,11 @@ export function useConnectionListFacade({
       open: openType === service.type,
       formId: `${formIdPrefix}-${service.type}`,
       sending: writes.sendingType === service.type,
+      writeOut: writes.sendingType !== undefined,
     };
   }
 
-  // A retry of a read that holds no data goes back to pending, so the error count says a read failed.
-  const failed = readout === undefined && connections.errorUpdateCount > 0;
+  const failed = hasReadFailedSince(connections, mountedAtMs);
   const loading = shown && readout === undefined && !failed;
   const providers = MODEL_PROVIDERS.flatMap(
     (service) => readItem(service) ?? [],
