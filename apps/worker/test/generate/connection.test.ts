@@ -8,6 +8,7 @@ import {
   type GeneratorConfig,
   type HandedApiKey,
 } from "generators";
+import { DEFAULT_LINK_FETCH } from "generators/link-fetch";
 import {
   createConnectionStore,
   createEnvKeyProvider,
@@ -77,6 +78,7 @@ async function openStoredSource(
     {
       fileSettingValues: { maxGenerationsPerDay: null, debounceSeconds: null },
       generator: file,
+      linkFetch: DEFAULT_LINK_FETCH,
     },
     log.logger,
   );

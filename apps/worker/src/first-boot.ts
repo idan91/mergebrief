@@ -4,7 +4,7 @@ import {
   listGeneratorSeeds,
   listUnreadableGeneratorKeys,
 } from "generators/generator-settings";
-import { DEFAULT_LINK_FETCH, listLinkFetchSeeds } from "generators/link-fetch";
+import { listLinkFetchSeeds } from "generators/link-fetch";
 import { listTrackerSeeds } from "generators/stored-trackers";
 import { listJiraLinkHostSeeds } from "generators/tracker-connections";
 import { listTriggerConditionSeeds } from "generators/trigger-conditions";
@@ -26,16 +26,16 @@ const KEEP_FOREVER: StoredRetention = {
 
 /**
  * The file's values the copy reads; no `triggerConditions` is a file that
- * sets none, no `linkFetch` is one that keeps the built-in policy, no
- * `trackers` is one that names no board, no `retention` is one that
- * keeps rows forever, and no `contextSources` is one with no Jira link host.
+ * sets none, no `trackers` is one that names no board, no `retention` is one
+ * that keeps rows forever, and no `contextSources` is one with no Jira link
+ * host. `linkFetch` is the loaded config's own, which holds the built-in
+ * policy where the file sets none.
  */
 export interface FirstBootFile extends Pick<
   WorkerConfig,
-  "fileSettingValues" | "generator"
+  "fileSettingValues" | "generator" | "linkFetch"
 > {
   readonly triggerConditions?: WorkerConfig["triggerConditions"];
-  readonly linkFetch?: WorkerConfig["linkFetch"];
   readonly trackers?: WorkerConfig["trackers"];
   readonly retention?: WorkerConfig["retention"];
   readonly contextSources?: WorkerConfig["contextSources"];
@@ -53,7 +53,7 @@ export async function seedInstanceSettings(
   file: FirstBootFile,
   log: Logger,
 ): Promise<void> {
-  const linkFetch = listLinkFetchSeeds(file.linkFetch ?? DEFAULT_LINK_FETCH);
+  const linkFetch = listLinkFetchSeeds(file.linkFetch);
   await seedSettingValues(handle, file.fileSettingValues, log, {
     seeds: [
       ...listGeneratorSeeds(file.generator),

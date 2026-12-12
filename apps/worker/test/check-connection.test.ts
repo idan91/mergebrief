@@ -4,6 +4,7 @@
 // becomes the key in use.
 import { randomBytes } from "node:crypto";
 import type { GeneratorConfig } from "generators";
+import { DEFAULT_LINK_FETCH } from "generators/link-fetch";
 import type { JobHelpers } from "graphile-worker";
 import {
   createConnectionStore,
@@ -164,6 +165,7 @@ async function openCheck(
     {
       fileSettingValues: { maxGenerationsPerDay: null, debounceSeconds: null },
       generator: file,
+      linkFetch: DEFAULT_LINK_FETCH,
     },
     log.logger,
   );

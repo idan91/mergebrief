@@ -33,6 +33,7 @@ import {
 } from "persistence";
 import { createBuiltInContextProviders } from "brief-core";
 import type { GeneratorConfig } from "generators";
+import { DEFAULT_LINK_FETCH } from "generators/link-fetch";
 import { createI18n } from "i18n";
 import type { FakeGitHub } from "github/testing";
 import { startTestTracing } from "logging/testing";
@@ -541,6 +542,7 @@ describe.skipIf(databaseUrl === undefined)("a saved key, save to use", () => {
             debounceSeconds: null,
           },
           generator: ANTHROPIC_FILE,
+          linkFetch: DEFAULT_LINK_FETCH,
         },
         log.logger,
       );
