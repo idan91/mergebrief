@@ -45,7 +45,7 @@
     justify-content: space-between;
     gap: var(--space-3) clamp(var(--space-3-5), 1.5vw, var(--space-5));
     min-block-size: var(--header-comparison-min);
-    padding-block: var(--space-2);
+    padding-block: var(--space-2-5);
     /* stylelint-disable-next-line declaration-property-value-allowed-list -- the identity row's side inset, which this row shares */
     padding-inline: clamp(var(--space-5), 3vw, functions.to-rem(28px));
     border-block-start: 1px solid var(--color-line);
@@ -221,9 +221,10 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--color-text-3);
+    color: var(--color-text-2);
     cursor: default;
     font-size: var(--font-size-1);
+    font-variant-numeric: tabular-nums;
     line-height: var(--line-height-compact);
     text-align: end;
     white-space: nowrap;
