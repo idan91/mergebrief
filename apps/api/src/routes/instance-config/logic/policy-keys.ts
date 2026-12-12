@@ -1,5 +1,5 @@
 import type { AttachmentLimitsForm, InstanceConfigKeyView } from "contract";
-import type { LoadedInstanceConfig } from "generators/instance-config";
+import type { LoadedInstancePolicy } from "generators/instance-policy";
 import type { StoredRetention } from "persistence";
 import { InstanceConfigKeys } from "types/instance-config";
 import type { DailyCap } from "types/instance-settings";
@@ -15,8 +15,6 @@ import {
   toScalar,
   type KeyContext,
 } from "./values";
-
-type LoadedInstancePolicy = LoadedInstanceConfig["policy"];
 
 /** Overview: the daily cap and the update check's switch, from the Instance settings, and the release check's address from the file. */
 export function describeOverviewKeys(

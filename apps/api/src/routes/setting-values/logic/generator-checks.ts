@@ -7,12 +7,8 @@ import {
   validateGeneratorConfig,
 } from "generators/generator-config";
 import { findConnectionType } from "generators/generator-settings";
-import type { ConnectionSummary } from "persistence";
-import {
-  ConnectionStates,
-  type ConnectionState,
-  type ProviderConnectionType,
-} from "types/connections";
+import { LIVE_STATES, type ConnectionSummary } from "persistence";
+import type { ProviderConnectionType } from "types/connections";
 import type { Effort, Provider } from "types/generator-config";
 import type { Mutable } from "types/utils";
 import {
@@ -20,12 +16,6 @@ import {
   type GeneratorRefusal,
   type RouteContext,
 } from "../types";
-
-/** The rows that hold the key in use: a failing key is still the one the worker sends. */
-const LIVE_STATES: ReadonlySet<ConnectionState> = new Set([
-  ConnectionStates.ACTIVE,
-  ConnectionStates.FAILING,
-]);
 
 /** The choice as the form sent it, provider and effort already in vocabulary. */
 export interface GeneratorChoiceInput {
@@ -56,7 +46,7 @@ function holdsLiveKey(
 ): boolean {
   return connections.some(
     (connection) =>
-      connection.type === type && LIVE_STATES.has(connection.state),
+      connection.type === type && LIVE_STATES.includes(connection.state),
   );
 }
 

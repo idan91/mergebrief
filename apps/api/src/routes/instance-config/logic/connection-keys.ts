@@ -1,16 +1,16 @@
 import type { InstanceConfigKeyView } from "contract";
+import type { LoadedGeneratorConfig } from "generators";
 import {
   findContextSources,
   listMovedConfigKeys,
   resolveCredentialVariables,
   type CredentialVariable,
   type CredentialVariables,
-  type LoadedInstanceConfig,
 } from "generators/instance-config";
 import { readJiraSite } from "generators/tracker-connections";
 import type { TrackerConfig } from "generators/trackers";
 import { FALLBACK_TOKEN_KEY } from "github";
-import type { ConnectionSummary } from "persistence";
+import { LIVE_STATES, type ConnectionSummary } from "persistence";
 import {
   ConnectionStates,
   ConnectionTypes,
@@ -38,18 +38,11 @@ import {
   type KeyContext,
 } from "./values";
 
-type LoadedConfig = LoadedInstanceConfig["config"];
-
 const API_KEY_ENV_PATH = "generator.apiKeyEnv";
 const NOTION_PATH = "contextSources.notion";
 const JIRA_PATH = "contextSources.jira";
 const TRACKERS_PATH = "trackers";
 
-/** The states of a row whose key the provider is sent. */
-const LIVE_STATES: readonly ConnectionState[] = [
-  ConnectionStates.ACTIVE,
-  ConnectionStates.FAILING,
-];
 /** A type with one of these never has its variable read again: the worker seals no key over it. */
 const HELD_STATES: readonly ConnectionState[] = [
   ...LIVE_STATES,
@@ -94,7 +87,7 @@ function holdsState(
  */
 export function describeCredentialKeys(
   context: KeyContext,
-  config: LoadedConfig,
+  config: LoadedGeneratorConfig,
   provider: Provider,
   homes: ProviderKeyHomes,
 ): readonly InstanceConfigKeyView[] {
@@ -208,7 +201,7 @@ function findLiveJiraSite(homes: ProviderKeyHomes): string | undefined {
  */
 function describeContextSourceKeys(
   context: KeyContext,
-  config: LoadedConfig,
+  config: LoadedGeneratorConfig,
   variables: CredentialVariables,
   homes: ProviderKeyHomes,
 ): readonly InstanceConfigKeyView[] {
@@ -300,7 +293,7 @@ function findTrackerLeftover(context: KeyContext): string | undefined {
  */
 export function describeTrackerKeys(
   context: KeyContext,
-  config: LoadedConfig,
+  config: LoadedGeneratorConfig,
   trackers: readonly TrackerConfig[],
 ): readonly InstanceConfigKeyView[] {
   const lines = trackers.map(({ kind, ...fields }) =>
