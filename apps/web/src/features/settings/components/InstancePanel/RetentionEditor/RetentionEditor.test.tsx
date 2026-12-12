@@ -233,6 +233,30 @@ describe("the retention rows", () => {
   });
 });
 
+describe("a retention save refused as stale", () => {
+  it("names both windows after the typed confirmation", async () => {
+    server.dataSave = () => {
+      server.auditRetention = 90;
+      server.revision += 1;
+      return refuse("setting-changed-since-read", 409);
+    };
+    mountInstance(InstanceSectionIds.DATA);
+    await choose(AUDIT, "365 days", "30 days");
+    const confirm = await findConfirm("30 days");
+
+    typeConfirmation(confirm, "30 days");
+    fireEvent.click(within(confirm).getByRole("button", { name: /Shorten/ }));
+
+    const notice = await screen.findByRole("group", {
+      name: "Not saved: the value changed while you were editing",
+    });
+    expect(notice.textContent).toContain(
+      "The saved value is now 90 days. The field still holds 30 days.",
+    );
+    expect(listSaves(server, AUDIT_RETENTION_PATH)).toHaveLength(1);
+  });
+});
+
 describe("the retention rows on an instance with a host passphrase", () => {
   beforeEach(() => {
     server.passphraseOn = true;
