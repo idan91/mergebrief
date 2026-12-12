@@ -1,10 +1,11 @@
 import { SAVE_SIGN_IN_MAX_AGE_MS } from "contract";
-import { useId, useRef, type RefObject } from "react";
+import { useId, useRef, type MouseEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonElements, ButtonVariants } from "@web/components/Button";
 import { Modal } from "@web/components/Modal";
 import { buildSignInHref } from "@web/data/sign-in";
+import { allowPageLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { renderedLocale } from "@web/i18n/locale";
 import { HeldChangeSummary } from "../HeldChangeSummary";
 import { PassphraseField } from "../PassphraseField";
@@ -12,7 +13,7 @@ import { usePassphraseEntry } from "../PassphraseField/usePassphraseEntry";
 import { useOpenCount } from "../hooks/useOpenCount";
 import { MS_PER_MINUTE, SETBACK_COPY } from "../setting-save/consts";
 import { SaveFlowKinds, type SignInFlow } from "../setting-save/types";
-import { formatSignInAge } from "../setting-save/utils";
+import { formatSignInAge, isSignInTooOld } from "../setting-save/utils";
 import styles from "./SignInDialog.module.scss";
 
 export interface SignInDialogProps {
@@ -28,6 +29,22 @@ export interface SignInDialogProps {
 }
 
 const SAVE_SIGN_IN_MAX_AGE_MINUTES = SAVE_SIGN_IN_MAX_AGE_MS / MS_PER_MINUTE;
+
+/** The same-tab link leaves this tab on a plain click; a click that opens it elsewhere keeps the page and its guard. */
+function leaveForSignIn(
+  event: MouseEvent<HTMLAnchorElement>,
+  guardIds: readonly string[],
+): void {
+  const elsewhere =
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey;
+  if (!elsewhere) {
+    allowPageLeave(guardIds);
+  }
+}
 
 /** Where a same-tab sign-in lands back: the page as its address names it. */
 function readPageAddress(): string {
@@ -57,8 +74,11 @@ function SignInSteps({
   const needsPassphrase = flow.change.needsPassphrase;
   const locale = renderedLocale(i18n.resolvedLanguage);
   const signedInAtMs = flow.madeBy?.signedInAtMs;
+  // An age the browser's clock calls fresh, or puts ahead, would read as nonsense beside the server's refusal.
+  const showsAge =
+    signedInAtMs !== undefined && isSignInTooOld(signedInAtMs, flow.askedAtMs);
   const detail =
-    signedInAtMs === undefined
+    signedInAtMs === undefined || !showsAge
       ? t("instance.signIn.detailNoAge", {
           minutes: SAVE_SIGN_IN_MAX_AGE_MINUTES,
         })
@@ -127,6 +147,9 @@ function SignInSteps({
             as={ButtonElements.ANCHOR}
             className={styles["action"]}
             href={sameTabHref}
+            onClick={(event) => {
+              leaveForSignIn(event, flow.change.guardIds);
+            }}
           >
             {t("instance.signIn.sameTab")}
           </Button>

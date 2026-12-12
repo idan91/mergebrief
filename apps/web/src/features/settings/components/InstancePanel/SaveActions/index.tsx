@@ -26,7 +26,8 @@ export interface SaveActionsProps {
 
 /**
  * A row's save: Cancel and Save while it holds a draft, and a Saved line
- * after one lands. Save submits the row's form. The line is a status region
+ * after one lands. A save on the wire cannot be called back, so Cancel is
+ * off until it answers. Save submits the row's form. The line is a status region
  * that stays mounted while empty, so its arrival is read out.
  */
 export function SaveActions({
@@ -50,6 +51,7 @@ export function SaveActions({
       {dirty ? (
         <Button
           className={styles["action"]}
+          disabled={sending}
           size={ButtonSizes.SM}
           variant={ButtonVariants.GHOST}
           onClick={onCancel}

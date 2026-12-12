@@ -17,6 +17,7 @@ import { InstancePanel } from "..";
 
 const MINUTE_MS = 60_000;
 const OPERATOR_ID = "4012345";
+export const CONFIG_PATH = "/api/instance-config";
 export const DAILY_CAP_PATH = "/api/instance-settings/daily-cap";
 export const DRAFT_WAIT_PATH = "/api/instance-settings/draft-debounce";
 export const CONNECTIONS_PATH = "/api/instance-settings/connections";
@@ -50,8 +51,12 @@ export interface StubSettingsServer {
   /** The Instance config read says the host passphrase is on. */
   passphraseOn: boolean;
   configFails: boolean;
+  /** What a config read waits on before it answers; absent answers at once. */
+  configHold?: Promise<void> | undefined;
   /** Config keys the read lists after its own, such as a credential's variable. */
   extraKeys: object[];
+  /** The config file line each key the read lists names as left over, by key. */
+  leftovers: Record<string, string>;
   /** The providers the read says this instance runs, in picker order. */
   generatorProviders: string[];
   /** The choice the read's three generator keys hold; absent leaves them out of the read. */
@@ -221,9 +226,16 @@ function readConfig(server: StubSettingsServer): Response {
   ];
   return Response.json({
     revision: String(server.revision),
-    keys,
+    keys: keys.map((entry) => markLeftover(server, entry)),
     generatorProviders: server.generatorProviders,
   });
+}
+
+/** A key the stub names as left over carries its file line; any other stays as it was. */
+function markLeftover(server: StubSettingsServer, entry: object): object {
+  const key = "key" in entry ? entry.key : undefined;
+  const leftover = typeof key === "string" ? server.leftovers[key] : undefined;
+  return leftover === undefined ? entry : { ...entry, leftover };
 }
 
 function toStubScalarKey(key: string, scalar: number | null): object {
@@ -552,8 +564,11 @@ function route(
   request: SentRequest,
 ): Response | Promise<Response> {
   const saving = request.method === "PUT";
-  if (request.path === "/api/instance-config") {
-    return readConfig(server);
+  if (request.path === CONFIG_PATH) {
+    const hold = server.configHold;
+    return hold === undefined
+      ? readConfig(server)
+      : hold.then(() => readConfig(server));
   }
   if (request.path === "/api/auth/session") {
     return readSession();
@@ -622,6 +637,7 @@ export function stubSettingsServer(): StubSettingsServer {
     passphraseOn: false,
     configFails: false,
     extraKeys: [],
+    leftovers: {},
     generatorProviders: [],
     generator: undefined,
     knobs: {},
@@ -663,6 +679,18 @@ export function stubSettingsServer(): StubSettingsServer {
   return server;
 }
 
+/** Holds every config read until the test lets them answer; returns the release. */
+export function holdConfigReads(server: StubSettingsServer): () => void {
+  let answer: (() => void) | undefined;
+  server.configHold = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  return () => {
+    server.configHold = undefined;
+    answer?.();
+  };
+}
+
 /** The saves sent to `path`, in order. */
 export function listSaves(
   server: StubSettingsServer,
@@ -679,8 +707,11 @@ export function countReads(server: StubSettingsServer, path: string): number {
   ).length;
 }
 
-/** Mounts the Instance panel on `section` for an Operator who signed in a minute ago. */
-export function mountInstance(section: InstanceSectionId) {
+/** Mounts the Instance panel on `section` for an Operator who signed in `signedInMinutesAgo` minutes ago, one by default. */
+export function mountInstance(
+  section: InstanceSectionId,
+  signedInMinutesAgo = 1,
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -690,7 +721,9 @@ export function mountInstance(section: InstanceSectionId) {
     login: "op",
     avatarUrl: "https://a/1",
     operator: true,
-    signedInAt: new Date(Date.now() - MINUTE_MS).toISOString(),
+    signedInAt: new Date(
+      Date.now() - signedInMinutesAgo * MINUTE_MS,
+    ).toISOString(),
   };
   queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
 

@@ -387,14 +387,15 @@ export function readGeneratorProvider(
     : undefined;
 }
 
-/** The model provider key variables and the URL fallback token's the host still sets, which a Connection replaced. */
+/** The model provider key variables and the URL fallback token's the host still sets, which a Connection replaced, each once. */
 export function listLeftoverVariables(
   entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>,
 ): readonly string[] {
-  return [...MODEL_PROVIDERS, GITHUB_SERVICE].flatMap((provider) => {
+  const variables = [...MODEL_PROVIDERS, GITHUB_SERVICE].flatMap((provider) => {
     const variable = entries.get(provider.configKey)?.leftoverVariable;
     return variable === undefined ? [] : [variable];
   });
+  return [...new Set(variables)];
 }
 
 /** The Jira site a type's rows name: the key in use first, then one waiting or refused. */

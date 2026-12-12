@@ -27,7 +27,7 @@ import {
   explainValueSaveFailure,
   isStaleRefusal,
   markProblem,
-  markSaved,
+  settleSaved,
   pickLatestReading,
 } from "../value-save/utils";
 import { NEW_HOST_ID_PREFIX } from "../HostList/consts";
@@ -108,7 +108,8 @@ export function useLinkFetchEditorFacade({
   const draft = liveEdit?.draft ?? toLinkFetchDraft(read.value);
   const checked = checkLinkFetchDraft(draft);
   const outcome = state.outcome;
-  useUnsavedComposerText(useId(), dirty);
+  const guardId = useId();
+  useUnsavedComposerText(guardId, dirty);
 
   // A control may only take focus once this render has drawn it.
   useEffect(() => {
@@ -183,6 +184,9 @@ export function useLinkFetchEditorFacade({
   }
 
   function cancel(): void {
+    if (sending) {
+      return;
+    }
     pendingFocus.current = { kind: "mode" };
     setState(CLEAN_ROW);
   }
@@ -253,10 +257,11 @@ export function useLinkFetchEditorFacade({
     if (awaitsChoice) {
       return;
     }
-    const { base } = liveEdit;
+    const { base, draft: sentDraft } = liveEdit;
     const next = checked.value;
     setState(clearOutcome);
     saver.submit({
+      guardId,
       summary: t("instance.linkFetch.summary", {
         from: describeLinkFetch(t, base.value),
         to: describeLinkFetch(t, next),
@@ -273,8 +278,12 @@ export function useLinkFetchEditorFacade({
       onSaved: (answer) => {
         writeSaved(answer);
         setOwnSave(answer);
-        pendingFocus.current = { kind: "mode" };
-        setState(markSaved());
+        const settled = settleSaved(committedState.current, sentDraft, answer);
+        // Focus moves only onto a form that is done; one still being typed in keeps it.
+        if (settled.edit === undefined) {
+          pendingFocus.current = { kind: "mode" };
+        }
+        setState(settled);
       },
       onFailed: settleRefusal,
     });

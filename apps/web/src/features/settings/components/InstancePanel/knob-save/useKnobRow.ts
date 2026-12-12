@@ -76,7 +76,9 @@ export function useKnobRow<
     row.stale === undefined
       ? undefined
       : { theirs: describe(row.stale.theirs), mine: describe(row.stale.mine) };
-  const asksOperator = row.problem !== undefined || stale !== undefined;
+  // A line under a control that went back holds nothing to lose, so it does not hold the disclosure.
+  const asksOperator =
+    (row.problem !== undefined && !row.dismissable) || stale !== undefined;
 
   return {
     draft: row.draft,
@@ -86,6 +88,7 @@ export function useKnobRow<
     saved: row.saved,
     sending: row.sending,
     problem: row.problem,
+    dismissable: row.dismissable,
     stale,
     held: row.dirty || row.sending || asksOperator,
     controlRef,
@@ -101,6 +104,7 @@ export function useKnobRow<
       row.commit(spec.codec.toDraft(undefined), opener());
     },
     cancel: row.cancel,
+    dismiss: row.dismiss,
     keepTheirs: row.keepTheirs,
     reviewOwn: row.reviewOwn,
   };

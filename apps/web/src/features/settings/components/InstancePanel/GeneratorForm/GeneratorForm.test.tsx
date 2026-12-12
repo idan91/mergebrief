@@ -167,6 +167,17 @@ describe("the generator form", () => {
     );
   });
 
+  it("names the generator line the config file still sets", async () => {
+    server.leftovers = { effort: "generator.effort" };
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    await findProviderTrigger("OpenAI");
+    const form = screen.getByRole("form", { name: "Generator" });
+    expect(form.textContent).toContain(
+      "Remove generator.effort from the config file. That line is no longer read.",
+    );
+  });
+
   it("keeps Save off until the choice differs from the saved one", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     await findProviderTrigger("OpenAI");
@@ -292,6 +303,26 @@ describe("the host passphrase on a generator save", () => {
     expect(
       listSaves(server, GENERATOR_PATH).map((sent) => sent.passphrase),
     ).toEqual([encodeSettingsPassphrase("correct horse")]);
+  });
+
+  it("says a model change is locked when too many passphrases were wrong", async () => {
+    server.generatorSave = () => refuse("settings-passphrase-locked", 429);
+    mountInstance(InstanceSectionIds.GENERATION);
+    await chooseModel("gpt-5.2", "gpt-5-mini");
+    fireEvent.click(getSave());
+    const dialog = await screen.findByRole("dialog", {
+      name: "Enter the host passphrase to save",
+    });
+    fireEvent.change(within(dialog).getByLabelText("Host passphrase"), {
+      target: { value: "guess" },
+    });
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    const alert = await screen.findByText(
+      "Too many wrong passphrases, so nothing was saved. Changing the provider or model is locked for 15 minutes. Changing the effort alone still works.",
+    );
+    expect(alert.getAttribute("role")).toBe("alert");
   });
 
   it("saves an effort change alone with no passphrase", async () => {

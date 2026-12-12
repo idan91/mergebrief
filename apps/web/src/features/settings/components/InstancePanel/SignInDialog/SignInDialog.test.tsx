@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  shouldPromptOnLeave,
+  useUnsavedComposerText,
+} from "@web/hooks/useUnsavedComposerGuard";
 
 import {
   SaveFlowKinds,
@@ -19,6 +24,7 @@ const CHANGE: HeldChange = {
   run: () => Promise.resolve(),
   onFailed: () => {},
   opener: undefined,
+  guardIds: ["held-change"],
 };
 
 const HELD = {
@@ -60,6 +66,16 @@ function readFieldProblem(): string | null | undefined {
     : document.getElementById(problemId)?.textContent;
 }
 
+afterEach(async () => {
+  vi.useRealTimers();
+  // A page shown again from the back-forward cache asks before leaving again.
+  window.dispatchEvent(new Event("pageshow"));
+  // A same-tab click's leave clearance ends with its task.
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+});
+
 describe("SignInDialog", () => {
   it("stays closed while no save waits on a sign-in", () => {
     renderDialog(undefined);
@@ -88,6 +104,21 @@ describe("SignInDialog", () => {
 
     const dialog = screen.getByRole("dialog");
     expect(dialog.textContent).toContain("from the last 15 minutes.");
+    expect(dialog.textContent).not.toContain("You signed in");
+  });
+
+  it("leaves the age out when the clock calls the sign-in fresh", () => {
+    renderDialog({
+      ...ASKING,
+      madeBy: { id: "4012345", signedInAtMs: NOW + 3 * MINUTE_MS },
+    });
+
+    const dialog = screen.getByRole("dialog", {
+      name: "Sign in again to save",
+    });
+    expect(dialog.textContent).toContain(
+      "Saving a setting needs a GitHub sign-in from the last 15 minutes.",
+    );
     expect(dialog.textContent).not.toContain("You signed in");
   });
 
@@ -152,6 +183,57 @@ describe("SignInDialog", () => {
     expect(
       screen.getByRole("button", { name: "Continue with GitHub" }),
     ).toBeTruthy();
+  });
+
+  it("lets the same-tab sign-in leave the page without the leave prompt", () => {
+    renderHook(() => {
+      useUnsavedComposerText("held-change", true);
+    });
+    renderDialog({ ...HELD, kind: SaveFlowKinds.BLOCKED });
+    expect(shouldPromptOnLeave()).toBe(true);
+
+    fireEvent.click(screen.getByRole("link", { name: "Sign in in this tab" }));
+
+    expect(shouldPromptOnLeave()).toBe(false);
+  });
+
+  it("keeps the leave prompt for other unsaved text on the page", () => {
+    renderHook(() => {
+      useUnsavedComposerText("held-change", true);
+      useUnsavedComposerText("other-row", true);
+    });
+    renderDialog({ ...HELD, kind: SaveFlowKinds.BLOCKED });
+
+    fireEvent.click(screen.getByRole("link", { name: "Sign in in this tab" }));
+
+    expect(shouldPromptOnLeave()).toBe(true);
+  });
+
+  it("asks again on the next leave once the click's task is done", () => {
+    vi.useFakeTimers();
+    renderHook(() => {
+      useUnsavedComposerText("held-change", true);
+    });
+    renderDialog({ ...HELD, kind: SaveFlowKinds.BLOCKED });
+
+    fireEvent.click(screen.getByRole("link", { name: "Sign in in this tab" }));
+    expect(shouldPromptOnLeave()).toBe(false);
+    vi.runOnlyPendingTimers();
+
+    expect(shouldPromptOnLeave()).toBe(true);
+  });
+
+  it("keeps the leave prompt for a same-tab link opened elsewhere", () => {
+    renderHook(() => {
+      useUnsavedComposerText("held-change", true);
+    });
+    renderDialog({ ...HELD, kind: SaveFlowKinds.BLOCKED });
+
+    fireEvent.click(screen.getByRole("link", { name: "Sign in in this tab" }), {
+      metaKey: true,
+    });
+
+    expect(shouldPromptOnLeave()).toBe(true);
   });
 
   it("has no passphrase field for a change that does not need it", () => {

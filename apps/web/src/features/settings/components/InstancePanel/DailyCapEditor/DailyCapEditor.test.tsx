@@ -1,12 +1,22 @@
 // @vitest-environment jsdom
 // The daily cap's row through the Instance panel that mounts it: the real
 // save and its dialogs, over a stubbed server.
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
-import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
+import {
+  hasUnsavedComposerText,
+  shouldPromptOnLeave,
+  useUnsavedComposerText,
+} from "@web/hooks/useUnsavedComposerGuard";
 import { InstanceSectionIds } from "../../../types";
 import {
   DAILY_CAP_PATH,
@@ -67,14 +77,76 @@ function refuseNextSaveAsStale(): void {
   };
 }
 
+/** Holds the next save until the test answers it; returns the answer. */
+function holdNextSave(): (response: Response) => void {
+  let answer: (response: Response) => void = () => undefined;
+  server.capSave = () =>
+    new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+  return (response) => {
+    answer(response);
+  };
+}
+
+/** Types `text`, saves, and waits until the save is on the wire. */
+async function sendCap(field: HTMLInputElement, text: string): Promise<void> {
+  typeCap(field, text);
+  clickSave();
+  await waitFor(() => {
+    expect(listSaves(server, DAILY_CAP_PATH)).toHaveLength(1);
+  });
+}
+
 beforeEach(() => {
   server = stubSettingsServer();
   vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
 });
 
-afterEach(() => {
+afterEach(async () => {
   FakeBroadcastChannel.open.clear();
   vi.unstubAllGlobals();
+  // A same-tab click's leave clearance ends with its task.
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+});
+
+/** Saves a typed cap on an old sign-in with the window blocked, and answers the same-tab link. */
+async function findSameTabSignIn(): Promise<HTMLElement> {
+  vi.stubGlobal(
+    "open",
+    vi.fn<typeof window.open>(() => null),
+  );
+  mountInstance(InstanceSectionIds.OVERVIEW, 42);
+  typeCap(await findCapField(), "60");
+  clickSave();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Continue with GitHub" }),
+  );
+  return screen.findByRole("link", { name: "Sign in in this tab" });
+}
+
+describe("the daily cap's same-tab sign-in", () => {
+  it("leaves without a prompt that would repeat the dialog", async () => {
+    const link = await findSameTabSignIn();
+    expect(shouldPromptOnLeave()).toBe(true);
+
+    fireEvent.click(link);
+
+    expect(shouldPromptOnLeave()).toBe(false);
+  });
+
+  it("still asks before leaving with another row's text unsaved", async () => {
+    renderHook(() => {
+      useUnsavedComposerText("other-row", true);
+    });
+    const link = await findSameTabSignIn();
+
+    fireEvent.click(link);
+
+    expect(shouldPromptOnLeave()).toBe(true);
+  });
 });
 
 describe("the daily cap's row", () => {
@@ -583,5 +655,66 @@ describe("the daily cap's row on an instance with a host passphrase", () => {
       ),
     ).toBeTruthy();
     expect(field.value).toBe("60");
+  });
+});
+
+describe("the daily cap's row while its save is out", () => {
+  it("keeps Cancel off until the save lands, then says Saved", async () => {
+    const answer = holdNextSave();
+    mountInstance(InstanceSectionIds.OVERVIEW);
+    const field = await findCapField();
+    await sendCap(field, "40");
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+
+    fireEvent.click(cancel);
+
+    expect(cancel.getAttribute("aria-disabled")).toBe("true");
+    expect(field.value).toBe("40");
+    answer(Response.json({ revision: "13", value: 40 }));
+    await screen.findByText("Saved");
+    expect(field.value).toBe("40");
+  });
+
+  it("keeps Cancel off until the save fails, then lets it work", async () => {
+    const answer = holdNextSave();
+    mountInstance(InstanceSectionIds.OVERVIEW);
+    const field = await findCapField();
+    await sendCap(field, "40");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    answer(refuse("internal-error", 500));
+
+    await screen.findByText(
+      "MergeBrief could not confirm this was saved. Your value is still in the field, so you can save it again.",
+    );
+    expect(field.value).toBe("40");
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(cancel.getAttribute("aria-disabled")).not.toBe("true");
+    fireEvent.click(cancel);
+    expect(field.value).toBe("50");
+  });
+
+  it("keeps a cap typed while the save was out, to save next", async () => {
+    const answer = holdNextSave();
+    mountInstance(InstanceSectionIds.OVERVIEW);
+    const field = await findCapField();
+    await sendCap(field, "40");
+
+    typeCap(field, "45");
+    answer(Response.json({ revision: "13", value: 40 }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Save" }).getAttribute("aria-busy"),
+      ).not.toBe("true");
+    });
+    expect(field.value).toBe("45");
+    server.capSave = undefined;
+    clickSave();
+    await screen.findByText("Saved");
+    expect(listSaves(server, DAILY_CAP_PATH).map((sent) => sent.body)).toEqual([
+      { value: 40, readRevision: "12" },
+      { value: 45, readRevision: "13" },
+    ]);
   });
 });

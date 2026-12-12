@@ -24,7 +24,7 @@ import {
   explainValueSaveFailure,
   isStaleRefusal,
   markProblem,
-  markSaved,
+  settleSaved,
   pickLatestReading,
 } from "../value-save/utils";
 import { LINK_HOSTS_SAVE_COPY } from "./consts";
@@ -98,7 +98,8 @@ export function useJiraLinkHostsEditorFacade({
   const draft = liveEdit?.draft ?? toLinkHostsDraft(read.value);
   const checked = checkLinkHostsDraft(draft);
   const outcome = state.outcome;
-  useUnsavedComposerText(useId(), dirty);
+  const guardId = useId();
+  useUnsavedComposerText(guardId, dirty);
 
   // A control may only take focus once this render has drawn it.
   useEffect(() => {
@@ -151,6 +152,9 @@ export function useJiraLinkHostsEditorFacade({
   }
 
   function cancel(): void {
+    if (sending) {
+      return;
+    }
     pendingFocus.current = { kind: "add" };
     setState(CLEAN_ROW);
   }
@@ -221,10 +225,11 @@ export function useJiraLinkHostsEditorFacade({
     if (awaitsChoice) {
       return;
     }
-    const { base } = liveEdit;
+    const { base, draft: sentDraft } = liveEdit;
     const hosts = checked.value;
     setState(clearOutcome);
     saver.submit({
+      guardId,
       summary: t("instance.jiraLinkHosts.summary", {
         from: describeLinkHosts(t, base.value),
         to: describeLinkHosts(t, hosts),
@@ -239,8 +244,12 @@ export function useJiraLinkHostsEditorFacade({
         const reading = { value: answer.hosts, revision: answer.revision };
         writeSaved(reading);
         setOwnSave(reading);
-        pendingFocus.current = { kind: "add" };
-        setState(markSaved());
+        const settled = settleSaved(committedState.current, sentDraft, reading);
+        // Focus moves only onto a form that is done; one still being typed in keeps it.
+        if (settled.edit === undefined) {
+          pendingFocus.current = { kind: "add" };
+        }
+        setState(settled);
       },
       onFailed: settleRefusal,
     });

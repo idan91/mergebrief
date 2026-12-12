@@ -451,6 +451,20 @@ describe("listLeftoverVariables", () => {
       "MERGEBRIEF_URL_FALLBACK_TOKEN",
     ]);
   });
+
+  it("lists a variable two providers name once", () => {
+    const entries = makeEntries([
+      [
+        InstanceConfigKeys.ANTHROPIC_KEY,
+        { leftoverVariable: "ANTHROPIC_API_KEY" },
+      ],
+      [
+        InstanceConfigKeys.OPENAI_KEY,
+        { leftoverVariable: "ANTHROPIC_API_KEY" },
+      ],
+    ]);
+    expect(listLeftoverVariables(entries)).toEqual(["ANTHROPIC_API_KEY"]);
+  });
 });
 
 describe("buildServiceRow", () => {

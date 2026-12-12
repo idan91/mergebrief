@@ -6,8 +6,30 @@ import { useBlocker } from "@tanstack/react-router";
 // Written only in effects, so the module singleton is safe under SSR.
 const unsavedComposers = new Set<string>();
 
+// Written only from a click and its next task, so the module singleton is safe under SSR.
+let leaveAllowedFor: ReadonlySet<string> = new Set();
+
 export function hasUnsavedComposerText(): boolean {
   return unsavedComposers.size > 0;
+}
+
+/**
+ * The page sends this tab away on purpose, as a sign-in in this tab does,
+ * after saying the change it holds is lost: the browser's leave prompt would
+ * only repeat it for `ids`, the registrations holding that change. Other
+ * unsaved text still asks. The clearance ends with the click's task, after
+ * its `beforeunload`, so a navigation stopped before it left asks next time.
+ */
+export function allowPageLeave(ids: readonly string[]): void {
+  leaveAllowedFor = new Set(ids);
+  setTimeout(() => {
+    leaveAllowedFor = new Set();
+  }, 0);
+}
+
+/** Whether a hard navigation now would destroy unsaved text, so the browser asks first. */
+export function shouldPromptOnLeave(): boolean {
+  return [...unsavedComposers].some((id) => !leaveAllowedFor.has(id));
 }
 
 /**
@@ -48,6 +70,6 @@ export function useUnsavedComposerBlocker(
       }
       return !window.confirm(t(promptKey));
     },
-    enableBeforeUnload: () => unsavedComposers.size > 0,
+    enableBeforeUnload: shouldPromptOnLeave,
   });
 }

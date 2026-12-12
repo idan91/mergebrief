@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
 import {
+  CONFIG_PATH,
   buildKnobPath,
+  countReads,
+  holdConfigReads,
   listSaves,
   mountInstance,
   refuse,
@@ -27,6 +30,8 @@ const CLI_TIMERS = {
   "inactivity-timeout": null,
   "kill-grace": 5000,
 };
+const UNCONFIRMED_REVERTED =
+  "MergeBrief could not confirm this was saved. The box now shows the value stored, so change it again if that is not what you want.";
 let server: StubSettingsServer;
 
 async function openAdvanced(count: number): Promise<HTMLElement> {
@@ -193,6 +198,37 @@ describe("an advanced number row", () => {
     const [save] = listSaves(server, buildKnobPath("huge-span-ratio"));
     expect(save?.body).toEqual({ value: null, readRevision: "12" });
   });
+
+  it("drops Use the default while a stale refusal is read back", async () => {
+    server.knobSave = () => {
+      server.knobSave = undefined;
+      server.knobs["huge-span-ratio"] = 0.7;
+      server.revision += 1;
+      return refuse("setting-changed-since-read", 409);
+    };
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(4);
+    fireEvent.change(findField("Full brief threshold"), {
+      target: { value: "0.9" },
+    });
+    const readsBefore = countReads(server, CONFIG_PATH);
+    const release = holdConfigReads(server);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(countReads(server, CONFIG_PATH)).toBeGreaterThan(readsBefore);
+    });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Use the default for Full brief threshold",
+      }),
+    );
+    release();
+
+    await screen.findByRole("button", { name: "Keep 0.7" });
+    expect(findField("Full brief threshold").value).toBe("0.9");
+    expect(listSaves(server, buildKnobPath("huge-span-ratio"))).toHaveLength(1);
+  });
 });
 
 describe("an advanced switch row", () => {
@@ -216,7 +252,7 @@ describe("an advanced switch row", () => {
     expect(findSwitch("Brief in parts").indeterminate).toBe(false);
   });
 
-  it("puts the switch back and says why when the save is refused", async () => {
+  it("puts a refused switch back, says why and lets Advanced close", async () => {
     server.knobSave = () => refuse("invalid-request", 400);
     mountInstance(InstanceSectionIds.GENERATION);
     const link = await openAdvanced(4);
@@ -228,6 +264,67 @@ describe("an advanced switch row", () => {
     );
     expect(refusal.getAttribute("role")).toBe("alert");
     expect(findSwitch("Brief in parts").checked).toBe(false);
-    expect(link.getAttribute("aria-disabled")).toBe("true");
+    expect(link.getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("says an unconfirmed switch went back, and lets the Operator dismiss it", async () => {
+    server.knobSave = () => Promise.reject(new TypeError("Failed to fetch"));
+    mountInstance(InstanceSectionIds.GENERATION);
+    const link = await openAdvanced(4);
+    const readsBefore = countReads(server, CONFIG_PATH);
+
+    fireEvent.click(findSwitch("Brief in parts"));
+
+    const line = await screen.findByText(UNCONFIRMED_REVERTED);
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(screen.queryByText(/still in the field/)).toBe(null);
+    expect(countReads(server, CONFIG_PATH)).toBeGreaterThan(readsBefore);
+    expect(findSwitch("Brief in parts").checked).toBe(false);
+    expect(link.getAttribute("aria-disabled")).not.toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    expect(screen.queryByText(UNCONFIRMED_REVERTED)).toBe(null);
+    expect(document.activeElement).toBe(findSwitch("Brief in parts"));
+  });
+
+  it("drops a switch click while an unconfirmed save is read back", async () => {
+    server.knobSave = () => Promise.reject(new TypeError("Failed to fetch"));
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(4);
+    const readsBefore = countReads(server, CONFIG_PATH);
+    const release = holdConfigReads(server);
+
+    fireEvent.click(findSwitch("Brief in parts"));
+    await waitFor(() => {
+      expect(countReads(server, CONFIG_PATH)).toBeGreaterThan(readsBefore);
+    });
+    fireEvent.click(findSwitch("Brief in parts"));
+
+    expect(findSwitch("Brief in parts").checked).toBe(false);
+    release();
+    await screen.findByText(UNCONFIRMED_REVERTED);
+    expect(findSwitch("Brief in parts").checked).toBe(false);
+    expect(screen.queryByRole("button", { name: "Save" })).toBe(null);
+    expect(listSaves(server, buildKnobPath("force-multi-call"))).toHaveLength(
+      1,
+    );
+  });
+
+  it("shows the stored value when an unconfirmed save landed after all", async () => {
+    server.knobSave = (key) => {
+      server.knobs[key] = true;
+      server.revision += 1;
+      return Promise.reject(new TypeError("Failed to fetch"));
+    };
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(4);
+
+    fireEvent.click(findSwitch("Brief in parts"));
+
+    await screen.findByText(UNCONFIRMED_REVERTED);
+    await waitFor(() => {
+      expect(findSwitch("Brief in parts").checked).toBe(true);
+    });
   });
 });

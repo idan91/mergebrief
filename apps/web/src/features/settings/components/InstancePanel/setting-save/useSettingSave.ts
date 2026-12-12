@@ -53,7 +53,8 @@ export function useSettingSave(instanceHasPassphrase: boolean) {
   const sessionReads = useRef<Promise<void>>(Promise.resolve());
   // The config read can lag a passphrase set since; once the server asks, later loosening changes ask up front.
   const serverAskedForPassphrase = useRef(false);
-  useUnsavedComposerText(useId(), isHoldingChange(flow));
+  const guardId = useId();
+  useUnsavedComposerText(guardId, isHoldingChange(flow));
 
   function moveTo(next: SaveFlow): void {
     latestFlow.current = next;
@@ -96,7 +97,7 @@ export function useSettingSave(instanceHasPassphrase: boolean) {
     }
     const hasPassphrase =
       instanceHasPassphrase || serverAskedForPassphrase.current;
-    const held = holdChange(change, hasPassphrase);
+    const held = holdChange(change, hasPassphrase, guardId);
     const madeBy = viewer.readCached();
 
     const nowMs = Date.now();

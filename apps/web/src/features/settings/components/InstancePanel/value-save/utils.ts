@@ -63,6 +63,23 @@ export function markSaved<Draft, Value>(): RowState<Draft, Value> {
   return { edit: undefined, outcome: { kind: RowOutcomeKinds.SAVED } };
 }
 
+/**
+ * A save that landed. The row is clean and says Saved, unless the Operator
+ * typed on while it was out: that draft stays, as an edit of the value just
+ * stored, so the next save names the revision the answer gave.
+ */
+export function settleSaved<Draft, Value>(
+  state: RowState<Draft, Value>,
+  sent: Draft,
+  answer: ValueReading<Value>,
+): RowState<Draft, Value> {
+  const typed = state.edit;
+  if (typed === undefined || Object.is(typed.draft, sent)) {
+    return markSaved();
+  }
+  return { edit: { draft: typed.draft, base: answer }, outcome: undefined };
+}
+
 /** The draft stays in the field under a line that says why it was not saved. */
 export function markProblem<Draft, Value>(
   state: RowState<Draft, Value>,
@@ -125,6 +142,7 @@ export function explainValueSaveFailure(
     case ApiErrorCodes.HUMAN_ONLY: {
       return VALUE_NOT_OPERATOR;
     }
+    case ApiErrorCodes.INVALID_REQUEST:
     case ApiErrorCodes.DAILY_CAP_INVALID:
     case ApiErrorCodes.DRAFT_DEBOUNCE_INVALID: {
       return copy.invalid;

@@ -166,6 +166,26 @@ describe("the link fetching form", () => {
     expect(screen.queryByText("Mode", { selector: "dt" })).toBeNull();
   });
 
+  it("names each link fetching line the config file still sets", async () => {
+    server.leftovers = {
+      "link-fetch-mode": "linkFetch.mode",
+      "link-fetch-hosts": "linkFetch.hosts",
+      "link-fetch-max-chars": "linkFetch.maxTotalChars",
+    };
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const group = await screen.findByRole("region", { name: "Link fetching" });
+    for (const line of [
+      "linkFetch.mode",
+      "linkFetch.hosts",
+      "linkFetch.maxTotalChars",
+    ]) {
+      expect(group.textContent).toContain(
+        `Remove ${line} from the config file. That line is no longer read.`,
+      );
+    }
+  });
+
   it("lists an allowlist's hosts, one field each", async () => {
     storeForm({
       mode: "allowlist",

@@ -48,8 +48,10 @@ export interface KnobRow<Draft, Control extends HTMLElement> {
   readonly saved: boolean;
   readonly sending: boolean;
   readonly problem: ListNotice | undefined;
+  /** The problem line sits under a control that went back to the stored value, so Dismiss clears it. */
+  readonly dismissable: boolean;
   readonly stale: StaleValues | undefined;
-  /** An edit, a save on the wire, or a refusal: the row needs the Operator. */
+  /** An edit, a save on the wire, or a refusal that still holds a value: the row needs the Operator. */
   readonly held: boolean;
   readonly controlRef: RefObject<Control | null>;
   readonly saveRef: RefObject<HTMLButtonElement | null>;
@@ -61,6 +63,7 @@ export interface KnobRow<Draft, Control extends HTMLElement> {
   /** Saves the key as not set. */
   readonly restoreDefault: () => void;
   readonly cancel: () => void;
+  readonly dismiss: () => void;
   readonly keepTheirs: () => void;
   readonly reviewOwn: () => void;
 }

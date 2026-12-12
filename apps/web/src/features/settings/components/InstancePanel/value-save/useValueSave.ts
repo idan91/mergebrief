@@ -6,7 +6,14 @@ import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import { buildInstanceConfigQueryOptions } from "../../../queries";
 import type { ReadBack, SettingSaver } from "../setting-save/types";
-import { CLEAN_ROW, VALUE_CHANGED_UNREAD } from "./consts";
+import type { ListNotice } from "../allowed-lists/types";
+import {
+  CLEAN_ROW,
+  VALUE_CHANGED_UNREAD,
+  VALUE_UNCONFIRMED,
+  VALUE_UNCONFIRMED_REVERTED,
+  VALUE_UNCONFIRMED_UNREAD,
+} from "./consts";
 import {
   RowOutcomeKinds,
   type RowState,
@@ -23,11 +30,11 @@ import {
   isDirtyEdit,
   isStaleRefusal,
   markProblem,
-  markSaved,
   markStale,
   pickLatestReading,
   pickLiveEdit,
   readValueReading,
+  settleSaved,
   withSavedValue,
 } from "./utils";
 
@@ -65,7 +72,7 @@ export interface ValueSaveOptions<Draft, Value> {
  * a draft nor hides another Operator's change from the stale check. A save
  * refused as stale reads the config again and puts both values to the
  * Operator. Focus lands on the control holding the value after a save, a
- * cancel, Keep and Review; a refused save leaves it on Save.
+ * cancel, a dismiss, Keep and Review; a refused save leaves it on Save.
  */
 export function useValueSave<Draft, Value>(
   options: ValueSaveOptions<Draft, Value>,
@@ -89,7 +96,8 @@ export function useValueSave<Draft, Value>(
   const draft = liveEdit?.draft ?? codec.toDraft(read.value);
   const parsed = codec.parseDraft(draft);
   const outcome = state.outcome;
-  useUnsavedComposerText(useId(), dirty);
+  const guardId = useId();
+  useUnsavedComposerText(guardId, dirty);
 
   // The control may only take focus once this render has drawn it enabled.
   useEffect(() => {
@@ -106,6 +114,9 @@ export function useValueSave<Draft, Value>(
   }
 
   function cancel(): void {
+    if (sending) {
+      return;
+    }
     pendingFocus.current = { value: read.value };
     setState(CLEAN_ROW);
   }
@@ -154,8 +165,32 @@ export function useValueSave<Draft, Value>(
       return;
     }
     const notice = explainValueSaveFailure(error, copy);
-    const reverts = options.revertsRefusedDraft === true;
-    setState((current) => markProblem(reverts ? CLEAN_ROW : current, notice));
+    if (options.revertsRefusedDraft === true) {
+      void settleRevert(notice);
+      return;
+    }
+    setState((current) => markProblem(current, notice));
+  }
+
+  /**
+   * A control that saves on change goes back to the stored value at once.
+   * When nobody can tell whether the save landed, the config is read again
+   * first, so the control shows what is stored and the line says so.
+   */
+  async function settleRevert(notice: ListNotice): Promise<void> {
+    if (notice.key !== VALUE_UNCONFIRMED.key) {
+      setState(markProblem(CLEAN_ROW, notice));
+      return;
+    }
+    setState(CLEAN_ROW);
+    const answered = await sendMarked(refreshConfig);
+    const reread = answered
+      ? VALUE_UNCONFIRMED_REVERTED
+      : VALUE_UNCONFIRMED_UNREAD;
+    // A change made while the read was out is the Operator's next move, and stands.
+    setState((current) =>
+      current.edit === undefined ? markProblem(current, reread) : current,
+    );
   }
 
   function writeSaved(answer: ValueReading<Value>): void {
@@ -179,6 +214,7 @@ export function useValueSave<Draft, Value>(
     const { base } = sent;
     setState(clearOutcome);
     saver.submit({
+      guardId,
       summary: options.summarise(base.value, next.value),
       readBack: options.readBack?.(base.value, next.value),
       effect: options.decideEffect(base.value, next.value),
@@ -188,8 +224,12 @@ export function useValueSave<Draft, Value>(
       onSaved: (answer) => {
         writeSaved(answer);
         setOwnSave(answer);
-        pendingFocus.current = { value: answer.value };
-        setState(markSaved());
+        const settled = settleSaved(committedState.current, sent.draft, answer);
+        // Focus moves only onto a row that is done; a row still being typed in keeps it.
+        if (settled.edit === undefined) {
+          pendingFocus.current = { value: answer.value };
+        }
+        setState(settled);
         options.onStoredChange?.();
       },
       onFailed: settleRefusal,
@@ -205,13 +245,27 @@ export function useValueSave<Draft, Value>(
     submit(liveEdit, opener);
   }
 
-  /** Puts `next` in the row and saves it at once: a control that saves on change, or a way back to a value. */
+  /**
+   * Puts `next` in the row and saves it at once: a control that saves on
+   * change, or a way back to a value. While a save or the read after a
+   * refusal is out, the click is dropped: it could not be sent, and the read
+   * would settle over it.
+   */
   function commit(next: Draft, opener: HTMLElement | undefined): void {
+    if (sending || saver.busy) {
+      return;
+    }
     const changed = editDraft(liveEdit, next, read);
     setState(changed);
     if (changed.edit !== undefined) {
       submit(changed.edit, opener);
     }
+  }
+
+  /** Clears the line a reverted save left; the control it sat under takes focus. */
+  function dismiss(): void {
+    pendingFocus.current = { value: read.value };
+    setState(clearOutcome);
   }
 
   function keepTheirs(): void {
@@ -248,12 +302,18 @@ export function useValueSave<Draft, Value>(
     stale: staleOutcome,
     problem:
       outcome?.kind === RowOutcomeKinds.PROBLEM ? outcome.notice : undefined,
-    /** This row's save is on the wire, or the read a stale refusal asks for. */
+    /** The line under a control that went back to the stored value: it holds nothing the Operator could lose, so it may be dismissed. */
+    dismissable:
+      options.revertsRefusedDraft === true &&
+      outcome?.kind === RowOutcomeKinds.PROBLEM &&
+      liveEdit === undefined,
+    /** This row's save is on the wire, or the read a refusal asks for. */
     sending,
     edit,
     cancel,
     save,
     commit,
+    dismiss,
     keepTheirs,
     reviewOwn,
   };

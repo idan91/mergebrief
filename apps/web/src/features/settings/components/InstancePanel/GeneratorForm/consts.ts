@@ -1,5 +1,11 @@
 import { ApiErrorCodes } from "contract";
-import { Efforts, Providers, type Effort, type Provider } from "types";
+import {
+  Efforts,
+  Providers,
+  SettingsPassphraseLimits,
+  type Effort,
+  type Provider,
+} from "types";
 
 import { IconNames } from "@web/components/Icon/types";
 import type { ValueSaveCopy } from "../value-save/types";
@@ -32,6 +38,10 @@ export const WORKER_DEFAULT_EFFORT: Effort = Efforts.MEDIUM;
 
 export const GENERATOR_COPY: ValueSaveCopy = {
   invalid: { key: "pulls.briefError.generator-model-invalid" },
+  passphraseLocked: {
+    key: "instance.generator.problem.passphraseLocked",
+    values: { minutes: SettingsPassphraseLimits.LOCK_MINUTES },
+  },
   refusals: {
     [ApiErrorCodes.GENERATOR_MODEL_INVALID]: {
       key: "pulls.briefError.generator-model-invalid",

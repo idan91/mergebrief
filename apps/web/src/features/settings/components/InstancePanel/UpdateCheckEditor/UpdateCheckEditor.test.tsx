@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
 import {
+  CONFIG_PATH,
   UPDATE_CHECK_PATH,
+  countReads,
+  holdConfigReads,
   listSaves,
   mountInstance,
   refuse,
@@ -15,6 +18,8 @@ import {
   type StubSettingsServer,
 } from "../value-save/test-utils";
 
+const UNCONFIRMED_LINE =
+  "MergeBrief could not confirm this was saved. The box now shows the value stored, so change it again if that is not what you want.";
 let server: StubSettingsServer;
 
 function findBox(): Promise<HTMLInputElement> {
@@ -79,5 +84,45 @@ describe("the update check switch", () => {
     await waitFor(() => {
       expect(box.checked).toBe(true);
     });
+  });
+
+  it("drops a box click while an unconfirmed save is read back", async () => {
+    server.dataSave = () => Promise.reject(new TypeError("Failed to fetch"));
+    mountInstance(InstanceSectionIds.OVERVIEW);
+    const box = await findBox();
+    const readsBefore = countReads(server, CONFIG_PATH);
+    const release = holdConfigReads(server);
+
+    fireEvent.click(box);
+    await waitFor(() => {
+      expect(countReads(server, CONFIG_PATH)).toBeGreaterThan(readsBefore);
+    });
+    fireEvent.click(box);
+
+    expect(box.checked).toBe(true);
+    release();
+    await screen.findByText(UNCONFIRMED_LINE);
+    expect(box.checked).toBe(true);
+    expect(screen.queryByRole("button", { name: "Save" })).toBe(null);
+    expect(listSaves(server, UPDATE_CHECK_PATH)).toHaveLength(1);
+  });
+
+  it("reads the config again when a box save is unconfirmed", async () => {
+    server.dataSave = () => Promise.reject(new TypeError("Failed to fetch"));
+    mountInstance(InstanceSectionIds.OVERVIEW);
+    const box = await findBox();
+    const readsBefore = countReads(server, CONFIG_PATH);
+
+    fireEvent.click(box);
+
+    const line = UNCONFIRMED_LINE;
+    await screen.findByText(line);
+    expect(countReads(server, CONFIG_PATH)).toBeGreaterThan(readsBefore);
+    expect(box.checked).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    expect(screen.queryByText(line)).toBe(null);
+    expect(document.activeElement).toBe(box);
   });
 });

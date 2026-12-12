@@ -1890,8 +1890,11 @@
       },
       "problem": {
         "notOperator": "Only an operator of this instance can change this setting. Nothing was saved.",
-        "unconfirmed": "MergeBrief could not confirm this was saved. Your value is still in the field, so you can save it again."
-      }
+        "unconfirmed": "MergeBrief could not confirm this was saved. Your value is still in the field, so you can save it again.",
+        "unconfirmedReverted": "MergeBrief could not confirm this was saved. The box now shows the value stored, so change it again if that is not what you want.",
+        "unconfirmedUnread": "MergeBrief could not confirm this was saved, and could not read the settings again. Reload the page to see the value stored."
+      },
+      "dismiss": "Dismiss"
     },
     "dailyCap": {
       "hint": "The most runs this instance starts on one UTC day, across every repository.",
@@ -2140,6 +2143,9 @@
         "high": "High"
       },
       "summary": "Generator from {{from}} to {{to}}",
+      "problem": {
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Changing the provider or model is locked for {{minutes}} minutes. Changing the effort alone still works."
+      },
       "choice": "{{provider}}, {{model}}, {{effort}} effort",
       "defaultModel": "default model",
       "effortWord": {
@@ -2476,7 +2482,8 @@
         "issuesRepo": "Write it as owner/repo.",
         "changed": "The trackers changed since this page read them. Nothing was saved. The list now shows what is stored.",
         "gone": "That tracker was already removed. The list now shows what is stored.",
-        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Adding or changing a tracker is locked for {{minutes}} minutes. Removing still works."
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Adding or changing a tracker is locked for {{minutes}} minutes. Removing still works.",
+        "exists": "That tracker is already on the list. Nothing was saved. The list now shows what is stored."
       },
       "detail": {
         "notion": "Database {{id}}",

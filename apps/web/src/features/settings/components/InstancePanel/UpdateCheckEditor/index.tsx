@@ -32,6 +32,7 @@ export function UpdateCheckEditor({
   const row = useUpdateCheckEditorFacade({ ...options, boxRef, saveRef });
   const describedBy =
     row.problem === undefined ? hintId : `${hintId} ${problemId}`;
+  const onDismiss = row.dismissable ? row.dismiss : undefined;
 
   return (
     <form
@@ -54,6 +55,7 @@ export function UpdateCheckEditor({
             sending={false}
             stale={row.stale}
             onCancel={row.cancel}
+            onDismiss={onDismiss}
             onKeep={row.keepTheirs}
             onReview={row.reviewOwn}
           />

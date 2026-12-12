@@ -54,26 +54,12 @@
     line-height: var(--line-height-body);
   }
 
-  .note,
-  .leftover {
+  .note {
     margin: 0;
     max-inline-size: 62ch;
+    color: var(--color-text-2);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
     text-wrap: pretty;
-  }
-
-  .note {
-    color: var(--color-text-2);
-  }
-
-  .leftover {
-    color: var(--color-text-soft);
-    overflow-wrap: break-word;
-  }
-
-  .line {
-    font-family: var(--font-mono);
-    font-size: var(--font-size-2);
   }
 }

@@ -1,4 +1,3 @@
-import { ApiErrorCodes } from "contract";
 import { InstanceConfigKeys } from "types";
 
 import type { ValueCodec, ValueSaveCopy } from "../value-save/types";
@@ -17,11 +16,6 @@ export const UPDATE_CHECK_CODEC: ValueCodec<boolean, boolean> = buildKeyCodec({
   parseDraft: parseUpdateCheckDraft,
 });
 
-const UPDATE_CHECK_INVALID = {
-  key: "instance.updateCheck.problem.invalid",
-} as const;
-
 export const UPDATE_CHECK_COPY: ValueSaveCopy = {
-  invalid: UPDATE_CHECK_INVALID,
-  refusals: { [ApiErrorCodes.INVALID_REQUEST]: UPDATE_CHECK_INVALID },
+  invalid: { key: "instance.updateCheck.problem.invalid" },
 };

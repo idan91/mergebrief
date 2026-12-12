@@ -32,6 +32,7 @@ import {
   type InstanceGroup,
   type InstanceSection,
 } from "../types";
+import { listGroupLeftovers } from "../utils";
 import styles from "./SectionBody.module.scss";
 
 export interface SectionBodyProps {
@@ -63,11 +64,16 @@ export interface SectionGroupProps {
   refreshConfig: () => Promise<boolean>;
 }
 
-const GENERATOR_FORM_KEYS: ReadonlySet<InstanceConfigKey> = new Set([
+/** The keys the generator form saves, in row order. */
+const GENERATOR_FORM_KEY_LIST: readonly InstanceConfigKey[] = [
   InstanceConfigKeys.PROVIDER,
   InstanceConfigKeys.MODEL,
   InstanceConfigKeys.EFFORT,
-]);
+];
+
+const GENERATOR_FORM_KEYS: ReadonlySet<InstanceConfigKey> = new Set(
+  GENERATOR_FORM_KEY_LIST,
+);
 
 /** The generator group: its form over the rows it does not save, or every row where this bundle cannot read the choice. */
 function GeneratorGroup({
@@ -92,12 +98,14 @@ function GeneratorGroup({
     );
   }
   const rest = group.keys.filter((key) => !GENERATOR_FORM_KEYS.has(key));
+  const formLeftovers = listGroupLeftovers(GENERATOR_FORM_KEY_LIST, entries);
   return (
     <ConfigGroup
       entries={entries}
       group={{ ...group, keys: rest }}
       lead={
         <GeneratorForm
+          leftovers={formLeftovers}
           providers={generatorProviders}
           refreshConfig={refreshConfig}
           saved={{ value: choice.value, revision }}
@@ -216,6 +224,7 @@ function SectionGroup({
       />
     );
   }
+  const leftovers = listGroupLeftovers(group.keys, entries);
   const rows = (
     <ConfigGroup
       entries={entries}
@@ -232,6 +241,7 @@ function SectionGroup({
   if (linkFetch !== undefined) {
     return (
       <LinkFetchEditor
+        leftovers={leftovers}
         refreshConfig={refreshConfig}
         saved={{ value: linkFetch.value, revision }}
         saver={saver}
@@ -243,9 +253,6 @@ function SectionGroup({
       ? readAttachmentLimits([...entries.values()])
       : undefined;
   if (attachments !== undefined) {
-    const leftovers = group.keys.flatMap(
-      (key) => entries.get(key)?.leftover ?? [],
-    );
     return (
       <AttachmentLimitsEditor
         leftovers={leftovers}
@@ -263,6 +270,7 @@ function SectionGroup({
           rows
         ) : (
           <JiraLinkHostsEditor
+            leftovers={leftovers}
             refreshConfig={refreshConfig}
             saved={{ value: linkHosts.value, revision }}
             saver={saver}

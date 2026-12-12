@@ -108,7 +108,11 @@ export function useTrackerListFacade({
     settle();
   }
 
-  function save(tracker: TrackerForm, opener: HTMLElement | undefined): void {
+  function save(
+    tracker: TrackerForm,
+    opener: HTMLElement | undefined,
+    guardId: string,
+  ): void {
     if (view === undefined || saver.busy) {
       return;
     }
@@ -118,6 +122,7 @@ export function useTrackerListFacade({
     const body = { tracker, readRevision };
     setProblem(undefined);
     saver.submit({
+      guardId,
       summary: t(
         replacedId === undefined
           ? "instance.trackers.summary.add"
