@@ -72,7 +72,7 @@ export interface InboxRowProps {
 }
 
 /**
- * Two lines, 56px: the title with its chips, then the source, repository,
+ * Two lines: the title with its chips, then the source, repository,
  * number, age and a held head's first reason; on a phone the title and the
  * reason take up to two lines each and the states and actions a line below.
  * The selection checkbox replaces the review mark on hover, focus and while
