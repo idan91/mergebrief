@@ -227,6 +227,43 @@ describe("readService", () => {
     );
   });
 
+  it("says when the latest replaced key is deleted", () => {
+    const rows = [
+      makeRow({
+        id: "1",
+        state: ConnectionStates.RETIRED,
+        retiredAt: hoursAgo(20),
+      }),
+      makeRow({
+        id: "2",
+        state: ConnectionStates.RETIRED,
+        retiredAt: hoursAgo(3),
+      }),
+      makeRow({ id: "3" }),
+    ];
+    expect(readService(t, rows, CONTEXT).detail).toBe(
+      "Ends in 9c1d, set Dec 1, 2026. The previous key is deleted after tomorrow at 09:00.",
+    );
+  });
+
+  it("says when the latest removed key is deleted", () => {
+    const rows = [
+      makeRow({
+        id: "1",
+        state: ConnectionStates.RETIRED,
+        retiredAt: hoursAgo(20),
+      }),
+      makeRow({
+        id: "2",
+        state: ConnectionStates.RETIRED,
+        retiredAt: hoursAgo(3),
+      }),
+    ];
+    expect(readService(t, rows, CONTEXT).detail).toBe(
+      "Removed. The key is deleted after tomorrow at 09:00.",
+    );
+  });
+
   it("says the key in use, who set it and when it was checked", () => {
     const active = makeRow({ setBy: VIEWER_ID, lastCheckAt: hoursAgo(2) });
     expect(readService(t, [active], CONTEXT).detail).toBe(
@@ -373,6 +410,17 @@ describe("explainConnectionFailure", () => {
       field: undefined,
     });
   });
+
+  it.each([KEY_COPY, TOKEN_COPY])(
+    "says a save the server could not read was not saved",
+    (copy) => {
+      const error = refuse(ApiErrorCodes.INVALID_REQUEST, 400);
+      expect(
+        explainConnectionFailure(error, ConnectionWrites.SAVE, copy),
+      ).toEqual({ notice: copy.saveUnread, field: undefined });
+      expect(copy.saveUnread.key).not.toBe(copy.saveUnconfirmed.key);
+    },
+  );
 
   it("cannot say whether a save it never heard back from landed", () => {
     const unheard = new TypeError("fetch");

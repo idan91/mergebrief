@@ -42,7 +42,8 @@ export function useSearchPages<Row>(
       answered: query.data !== undefined,
       optionCount,
       hasNextPage,
-      nextPageFailed: query.isFetchNextPageError,
+      // A retry on its way is loading again, not failed again.
+      nextPageFailed: query.isFetchNextPageError && !query.isFetchingNextPage,
     },
     query.isError,
   );

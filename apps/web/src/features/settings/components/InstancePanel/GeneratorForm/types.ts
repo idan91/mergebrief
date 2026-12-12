@@ -1,11 +1,15 @@
+import type { GeneratorChoice } from "contract";
 import type { TranslationKey } from "i18n";
 import type { Effort, Provider, ValueOf } from "types";
 
 import type { IconName } from "@web/components/Icon/types";
 
-/** What the form's three controls hold. An empty model leaves the provider's default; an absent effort runs as the worker's default. */
+/** The choice the stored generator row holds; absent while the row cannot be read, so the form offers the choice again. */
+export type StoredChoice = GeneratorChoice | undefined;
+
+/** What the form's three controls hold. No provider until one is picked over an unreadable row; an empty model leaves the provider's default; an absent effort runs as the worker's default. */
 export interface GeneratorDraft {
-  readonly provider: Provider;
+  readonly provider: Provider | undefined;
   readonly model: string;
   readonly effort: Effort | undefined;
 }
@@ -48,3 +52,8 @@ export const RefreshPhases = {
   REFUSED: "refused",
 } as const;
 export type RefreshPhase = ValueOf<typeof RefreshPhases>;
+
+/** The model list's time as read: `refreshedAt` is null while the list was never refreshed. */
+export interface ModelListTime {
+  readonly refreshedAt: string | null;
+}

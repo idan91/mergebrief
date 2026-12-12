@@ -67,6 +67,7 @@
   },
   "triggerCondition": {
     "condition": "{{reason}} ({{setBy}})",
+    "quotedName": "“{{name}}”",
     "anyGroup": "Needs one of these:",
     "unreadable": "Conditions this server could not read",
     "setBy": {
@@ -1925,7 +1926,7 @@
         "onlyOnGenerate": "Only on Generate",
         "everyPushNote": "No condition is in force. Every push to a pull request is briefed, up to the daily cap.",
         "onlyOnGenerateNote": "Nothing is briefed by itself. A pull request is briefed only when someone presses Generate on it.",
-        "rowsKept": "Setting a row switches conditions back on."
+        "rowsKept": "The conditions you set stay on this page until you save, and saving removes them. Setting a row switches conditions back on."
       },
       "placement": {
         "off": "Off",
@@ -1998,9 +1999,9 @@
       "readBack": {
         "readsAs": "Reads as:",
         "everyPush": "Brief every push.",
-        "everyPushKept": "Brief every push. The conditions you set are kept but not in force.",
+        "everyPushKept": "Brief every push. Saving this removes the conditions you set.",
         "onlyOnGenerate": "Brief a push only when someone presses Generate.",
-        "onlyOnGenerateKept": "Brief a push only when someone presses Generate. The conditions you set are kept but not in force.",
+        "onlyOnGenerateKept": "Brief a push only when someone presses Generate. Saving this removes the conditions you set.",
         "none": "No condition is set yet.",
         "allOf": "Brief a push when all of these are true:",
         "anyOf": "Brief a push when at least one of these is true:",
@@ -2093,7 +2094,7 @@
         "held": "Held",
         "generate": "Someone presses Generate",
         "oneOf": "One of these is enough",
-        "kept": "Kept, not in force",
+        "kept": "On this page until you save",
         "remove": "Remove {{name}}",
         "addRequired": "Add a Required condition",
         "addOneOf": "Add a One of condition",
@@ -2143,6 +2144,9 @@
         "high": "High"
       },
       "summary": "Generator from {{from}} to {{to}}",
+      "summaryOverUnreadable": "Generator set to {{to}}, over a saved setting that could not be read",
+      "unreadable": "The saved generator setting could not be read. Choose the provider and model again, then save.",
+      "unreadableChoice": "a setting that could not be read",
       "problem": {
         "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Changing the provider or model is locked for {{minutes}} minutes. Changing the effort alone still works."
       },
@@ -2378,6 +2382,7 @@
       "outcome": {
         "saved": "Key saved. Checking it with {{name}}.",
         "removed": "The {{name}} key is removed.",
+        "alreadyRemoved": "The {{name}} key was already removed.",
         "connected": "The {{name}} key is connected.",
         "refused": "{{name}} refused the key."
       },
@@ -2388,6 +2393,7 @@
         "signedOut": "Your session ended, so nothing was saved. Reload the page and sign in, then make the change again.",
         "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Saving is locked for {{minutes}} minutes.",
         "saveUnconfirmed": "The key may or may not have been saved. The row above shows what the instance holds.",
+        "saveUnread": "The server could not read this save, so the key was not saved. Reload the page and try again.",
         "removeUnconfirmed": "The key may or may not have been removed. The row above shows what the instance holds."
       },
       "token": {
@@ -2422,12 +2428,14 @@
         "outcome": {
           "saved": "Token saved. Checking it with {{name}}.",
           "removed": "The {{name}} token is removed.",
+          "alreadyRemoved": "The {{name}} token was already removed.",
           "connected": "The {{name}} token is connected.",
           "refused": "{{name}} refused the token."
         },
         "problem": {
           "secretInvalid": "A token is {{min}} to {{max}} characters, with no spaces or line breaks.",
           "saveUnconfirmed": "The token may or may not have been saved. The row above shows what the instance holds.",
+          "saveUnread": "The server could not read this save, so the token was not saved. Reload the page and try again.",
           "removeUnconfirmed": "The token may or may not have been removed. The row above shows what the instance holds."
         }
       },
@@ -2481,7 +2489,7 @@
         "projectKeys": "List 1 to 50 project keys. Each starts with a letter, then letters or digits.",
         "issuesRepo": "Write it as owner/repo.",
         "changed": "The trackers changed since this page read them. Nothing was saved. The list now shows what is stored.",
-        "gone": "That tracker was already removed. The list now shows what is stored.",
+        "gone": "That tracker was changed or removed since this page read it. Nothing was saved. The list now shows what is stored.",
         "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Adding or changing a tracker is locked for {{minutes}} minutes. Removing still works.",
         "exists": "That tracker is already on the list. Nothing was saved. The list now shows what is stored."
       },

@@ -3,14 +3,10 @@ import { useState, type KeyboardEvent } from "react";
 import type { ListNotice } from "../../../allowed-lists/types";
 import { addName, removeName } from "./utils";
 
-function isAddKey(key: string): boolean {
-  return key === "Enter" || key === ",";
-}
-
 /**
- * A list of typed names: Enter or a comma adds what is typed, Backspace in
- * an empty field takes the last name off, and a name the list cannot take
- * stays in the field under the reason.
+ * A list of typed names: Enter adds what is typed, so a comma stays part of
+ * a name, as in a pasted one; Backspace in an empty field takes the last name
+ * off, and a name the list cannot take stays in the field under the reason.
  */
 export function useNameListFieldFacade(
   names: readonly string[],
@@ -41,7 +37,7 @@ export function useNameListFieldFacade(
   }
 
   function press(event: KeyboardEvent<HTMLInputElement>): void {
-    if (isAddKey(event.key)) {
+    if (event.key === "Enter") {
       event.preventDefault();
       add();
       return;

@@ -32,7 +32,12 @@ import {
   RefreshPollBounds,
   WORKER_DEFAULT_EFFORT,
 } from "./consts";
-import { type GeneratorDraft, type ProviderOption } from "./types";
+import {
+  type GeneratorDraft,
+  type ModelListTime,
+  type ProviderOption,
+  type StoredChoice,
+} from "./types";
 
 /** A Cursor model id names its effort variant; the CLI refuses a bracketed override. */
 const CURSOR_REFUSED_TEXT = "[";
@@ -73,11 +78,19 @@ function readScalar(
   return typeof value.scalar === "string" ? value.scalar : undefined;
 }
 
-/** The choice the read's three generator keys hold; absent where one holds a value this bundle cannot read. */
+/**
+ * The choice the read's three generator keys hold, with no choice where the
+ * stored row cannot be read (the provider comes with no value); absent where
+ * a key holds a value this bundle cannot read.
+ */
 export function readGeneratorChoice(
   keys: readonly InstanceConfigEntry[],
-): SavedValue<GeneratorChoice> | undefined {
-  const provider = readScalar(findEntry(keys, InstanceConfigKeys.PROVIDER));
+): SavedValue<StoredChoice> | undefined {
+  const providerEntry = findEntry(keys, InstanceConfigKeys.PROVIDER);
+  if (providerEntry !== undefined && providerEntry.value === undefined) {
+    return { value: undefined };
+  }
+  const provider = readScalar(providerEntry);
   const model = readScalar(findEntry(keys, InstanceConfigKeys.MODEL));
   const effort = readScalar(findEntry(keys, InstanceConfigKeys.EFFORT));
   const readable =
@@ -99,8 +112,11 @@ function toScalar(scalar: string | undefined): ConfigValue | undefined {
 /** The read's keys with the choice written into its three generator keys. */
 export function writeGeneratorChoice(
   keys: readonly InstanceConfigEntry[],
-  choice: GeneratorChoice,
+  choice: StoredChoice,
 ): readonly InstanceConfigEntry[] {
+  if (choice === undefined) {
+    return keys;
+  }
   return keys.map((entry) => {
     switch (entry.key) {
       case InstanceConfigKeys.PROVIDER:
@@ -121,10 +137,10 @@ export function readEffectiveEffort(effort: Effort | undefined): Effort {
 }
 
 /** Whether two choices run the same: no effort and the worker's default are one. */
-export function isSameChoice(
-  one: GeneratorChoice,
-  other: GeneratorChoice,
-): boolean {
+export function isSameChoice(one: StoredChoice, other: StoredChoice): boolean {
+  if (one === undefined || other === undefined) {
+    return one === other;
+  }
   return (
     one.provider === other.provider &&
     one.model === other.model &&
@@ -142,7 +158,10 @@ function shapeChoice(
   return effort === undefined ? withModel : { ...withModel, effort };
 }
 
-export function toGeneratorDraft(choice: GeneratorChoice): GeneratorDraft {
+export function toGeneratorDraft(choice: StoredChoice): GeneratorDraft {
+  if (choice === undefined) {
+    return { provider: undefined, model: "", effort: undefined };
+  }
   return {
     provider: choice.provider,
     model: choice.model ?? "",
@@ -162,22 +181,27 @@ export function isModelRefused(provider: Provider, model: string): boolean {
   return provider === Providers.CURSOR && model.includes(CURSOR_REFUSED_TEXT);
 }
 
-/** The choice the draft would save; none for a provider that cannot be saved now or a model its rule refuses. */
+/** The choice the draft would save; none before a provider is picked, for a provider that cannot be saved now, or a model its rule refuses. */
 export function parseGeneratorDraft(
   draft: GeneratorDraft,
   canSave: (provider: Provider) => boolean,
 ): ParsedDraft<GeneratorChoice> {
+  const { provider } = draft;
   const model = draft.model.trim();
-  if (!canSave(draft.provider) || isModelRefused(draft.provider, model)) {
+  if (
+    provider === undefined ||
+    !canSave(provider) ||
+    isModelRefused(provider, model)
+  ) {
     return { ok: false };
   }
-  return { ok: true, value: shapeChoice(draft.provider, model, draft.effort) };
+  return { ok: true, value: shapeChoice(provider, model, draft.effort) };
 }
 
 /** The codec for the form, given which providers can be saved now. */
 export function buildGeneratorCodec(
   canSave: (provider: Provider) => boolean,
-): ValueCodec<GeneratorDraft, GeneratorChoice> {
+): ValueCodec<GeneratorDraft, StoredChoice> {
   return {
     readValue: readGeneratorChoice,
     writeValue: writeGeneratorChoice,
@@ -227,7 +251,10 @@ export function labelEffort(t: TFunction, effort: Effort): string {
 }
 
 /** A choice in words, for a dialog that holds a change and a stale refusal's two values. */
-export function describeChoice(t: TFunction, choice: GeneratorChoice): string {
+export function describeChoice(t: TFunction, choice: StoredChoice): string {
+  if (choice === undefined) {
+    return t("instance.generator.unreadableChoice");
+  }
   const effective = readEffectiveEffort(choice.effort);
   const effort = t(`instance.generator.effortWord.${effective}`);
   return t("instance.generator.choice", {
@@ -284,8 +311,8 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 export interface RefreshWait {
-  /** The list's time as read before the Refresh. */
-  readonly before: string | null;
+  /** The list's time as read before the Refresh; absent when that read failed, so the wait's first read stands in for it. */
+  readonly before?: ModelListTime | undefined;
   /** Reads the list's time again. */
   readonly readTime: () => Promise<string | null>;
   readonly signal: AbortSignal;
@@ -300,6 +327,7 @@ export async function waitForRefresh({
   now = Date.now,
 }: RefreshWait): Promise<boolean> {
   const startedAt = now();
+  let start = before;
   while (!signal.aborted) {
     const elapsed = now() - startedAt;
     if (elapsed > RefreshPollBounds.GIVE_UP_MS) {
@@ -309,8 +337,18 @@ export async function waitForRefresh({
     if (signal.aborted) {
       return false;
     }
-    const time = await readTime().catch(() => before);
-    if (!signal.aborted && hasRefreshLanded(before, time)) {
+    // A failed read is no time: the next read is waited for.
+    const time = await readTime().catch(() => undefined);
+    if (signal.aborted) {
+      return false;
+    }
+    if (time === undefined) {
+      continue;
+    }
+    if (start === undefined) {
+      // A time the page never saw before the ask is the start, never a refresh.
+      start = { refreshedAt: time };
+    } else if (hasRefreshLanded(start.refreshedAt, time)) {
       return true;
     }
   }

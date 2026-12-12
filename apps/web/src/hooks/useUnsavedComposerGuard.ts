@@ -6,7 +6,7 @@ import { useBlocker } from "@tanstack/react-router";
 // Written only in effects, so the module singleton is safe under SSR.
 const unsavedComposers = new Set<string>();
 
-// Written only from a click and its next task, so the module singleton is safe under SSR.
+// Written only from a click, a beforeunload and a flow's end, so the module singleton is safe under SSR.
 let leaveAllowedFor: ReadonlySet<string> = new Set();
 
 export function hasUnsavedComposerText(): boolean {
@@ -17,19 +17,28 @@ export function hasUnsavedComposerText(): boolean {
  * The page sends this tab away on purpose, as a sign-in in this tab does,
  * after saying the change it holds is lost: the browser's leave prompt would
  * only repeat it for `ids`, the registrations holding that change. Other
- * unsaved text still asks. The clearance ends with the click's task, after
- * its `beforeunload`, so a navigation stopped before it left asks next time.
+ * unsaved text still asks. The lift holds until the next `beforeunload`
+ * reads it, however late the browser fires it, or until `endPageLeave`, so a
+ * navigation stopped before it left asks next time.
  */
 export function allowPageLeave(ids: readonly string[]): void {
   leaveAllowedFor = new Set(ids);
-  setTimeout(() => {
-    leaveAllowedFor = new Set();
-  }, 0);
 }
 
-/** Whether a hard navigation now would destroy unsaved text, so the browser asks first. */
+/** The flow that lifted the leave prompt ended without leaving: unsaved text asks again. */
+export function endPageLeave(): void {
+  leaveAllowedFor = new Set();
+}
+
+/**
+ * Whether a hard navigation now would destroy unsaved text, so the browser
+ * asks first. `beforeunload` reads it once per leave (a page mounts one
+ * blocker), and the read uses up a lift.
+ */
 export function shouldPromptOnLeave(): boolean {
-  return [...unsavedComposers].some((id) => !leaveAllowedFor.has(id));
+  const allowed = leaveAllowedFor;
+  leaveAllowedFor = new Set();
+  return [...unsavedComposers].some((id) => !allowed.has(id));
 }
 
 /**

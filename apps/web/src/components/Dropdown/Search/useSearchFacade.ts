@@ -198,6 +198,8 @@ export function useSearchFacade<Row>(source: SearchSource<Row>) {
   return {
     inputRef,
     listId: `${baseId}-list`,
+    /** The input's id, which the field's box labels so a press anywhere in it lands in the input. */
+    inputId: `${baseId}-input`,
     activeRowId,
     getRowId: (index: number) => `${baseId}-row-${index}`,
     text: typed.text,

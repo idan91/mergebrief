@@ -6,6 +6,7 @@ import type { ConnectionType, InstanceConfigKey } from "types";
 
 import { useToast } from "@web/components/Toast/useToast";
 import { useViewerId } from "@web/features/account";
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { renderedLocale } from "@web/i18n/locale";
 import { CONNECTION_SERVICES } from "../../../consts";
 import { buildConnectionsQueryOptions } from "../../../queries";
@@ -66,6 +67,8 @@ export function useConnectionListFacade({
   const { show: showToast } = toast;
   const writes = useConnectionWrites({ saver, announce: showToast });
   const [openType, setOpenType] = useState<ConnectionType>();
+  // A save settles after the Operator may have opened another row's form.
+  const committedOpenType = useCommittedRef(openType);
   const actionButtons = useRef(new Map<ConnectionType, HTMLButtonElement>());
   const previousRead = useRef<ConnectionsReadout>(undefined);
   const readout = connections.data;
@@ -120,7 +123,11 @@ export function useConnectionListFacade({
     setOpenType((current) => (current === type ? undefined : type));
   }
 
+  /** Closes `type`'s form and hands focus to its row; a form another row opened since stays open. */
   function close(type: ConnectionType): void {
+    if (committedOpenType.current !== type) {
+      return;
+    }
     setOpenType(undefined);
     actionButtons.current.get(type)?.focus();
   }

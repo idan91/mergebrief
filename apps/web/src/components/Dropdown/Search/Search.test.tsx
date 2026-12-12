@@ -212,6 +212,13 @@ async function type(input: HTMLElement, text: string): Promise<void> {
   });
 }
 
+/** Runs what is due now on a clock that moves only when the test moves it. */
+async function flushDueTimers(): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
+
 async function waitOutDebounce(): Promise<void> {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
@@ -290,6 +297,15 @@ describe("Dropdown.Search: the panel", () => {
     const list = screen.getByRole("listbox", { name: "Search fruit" });
     expect(input.getAttribute("aria-controls")).toBe(list.id);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("makes the field's whole box the label that focuses it", async () => {
+    renderSearch({ fetchPage: stubSource(makeFruits(3)) });
+    const { input } = await openSearch();
+
+    const box = input.closest("label");
+    expect(box?.control).toBe(input);
+    expect(box?.querySelector("svg")).toBeTruthy();
   });
 
   it("holds the field and the list in a dialog named for the list", async () => {
@@ -390,23 +406,30 @@ describe("Dropdown.Search: typing", () => {
   });
 
   it("waits for a pause in typing before it asks its source", async () => {
+    // The wall clock must not move the debounce edge: only this test does.
+    vi.useFakeTimers();
     const fetchPage = stubSource(makeFruits(25));
     renderSearch({ fetchPage });
     const { input } = await openSearch();
-    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
+    await flushDueTimers();
+    expect(screen.getAllByRole("option")).toHaveLength(
+      DROPDOWN_SEARCH_PAGE_SIZE,
+    );
+    const askedBefore = fetchPage.mock.calls.length;
 
     await type(input, "Fruit 2");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 1);
     });
-    expect(fetchPage).toHaveBeenCalledTimes(1);
+    expect(fetchPage).toHaveBeenCalledTimes(askedBefore);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1);
     });
-    expect(fetchPage).toHaveBeenCalledTimes(2);
+    expect(fetchPage).toHaveBeenCalledTimes(askedBefore + 1);
     expect(fetchPage.mock.lastCall?.[0].text).toBe("Fruit 2");
-    await waitFor(() => expect(readOptionTexts()[0]).toBe("Fruit 2"));
+    await flushDueTimers();
+    expect(readOptionTexts()[0]).toBe("Fruit 2");
     expect(screen.getByRole("status").textContent).toBe(
       "7 results match “Fruit 2”",
     );
@@ -534,18 +557,22 @@ describe("Dropdown.Search: typing", () => {
   });
 
   it("chooses nothing on Enter while the typed text is unanswered", async () => {
+    // The wall clock must not end the debounce before Enter: only this test does.
+    vi.useFakeTimers();
     const { onValueChange } = renderSearch({
       fetchPage: stubSource(makeFruits(5)),
     });
     const { input } = await openSearch();
-    await findOptions(5);
+    await flushDueTimers();
+    expect(screen.getAllByRole("option")).toHaveLength(5);
 
     await type(input, "Fruit 4");
     await press(input, "Enter");
     expect(onValueChange).not.toHaveBeenCalled();
 
     await waitOutDebounce();
-    await waitFor(() => expect(readOptionTexts()).toEqual(["Fruit 4"]));
+    await flushDueTimers();
+    expect(readOptionTexts()).toEqual(["Fruit 4"]);
     await press(input, "Enter");
     expect(onValueChange).toHaveBeenCalledWith("fruit-4");
   });
@@ -918,6 +945,56 @@ describe("Dropdown.Search: pages and groups", () => {
       expect(screen.getByRole("status").textContent).toBe("20 results loaded"),
     );
     expect(screen.queryByText(message)).toBeNull();
+  });
+
+  it("shows the next page loading while its retry is out", async () => {
+    const { fetchPage, held } = stubHeldSource();
+    renderSearch({ fetchPage });
+    await openSearch();
+    await act(async () => {
+      held[0]?.answer(cutPage(makeFruits(25), { text: "", cursor: undefined }));
+    });
+    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
+    await showListEnd();
+    await waitFor(() => expect(held).toHaveLength(2));
+    await act(async () => {
+      held[1]?.fail();
+    });
+    const message = "Couldn't load more results.";
+    await screen.findByText(message, { selector: "p" });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+
+    expect(held).toHaveLength(3);
+    await waitFor(() => {
+      expect(screen.getByText("Loading more results")).toBeTruthy();
+    });
+    expect(screen.queryByText(message, { selector: "p" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("shows the first page loading while its retry is out", async () => {
+    const { fetchPage, held } = stubHeldSource();
+    renderSearch({ fetchPage });
+    await openSearch();
+    await act(async () => {
+      held[0]?.fail();
+    });
+    const message = "Couldn't load the results.";
+    await screen.findByText(message, { selector: "p" });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+
+    expect(held).toHaveLength(2);
+    await waitFor(() => {
+      expect(screen.getByText("Loading results")).toBeTruthy();
+    });
+    expect(screen.queryByText(message, { selector: "p" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("counts a complete list's rows for assistive technology", async () => {

@@ -62,6 +62,8 @@ export interface StubSettingsServer {
   /** The choice the read's three generator keys hold; absent leaves them out of the read. */
   generator: StubGeneratorChoice | undefined;
   generatorSave?: (() => Response | Promise<Response>) | undefined;
+  /** The stored generator row cannot be read: the provider and model come with no value. */
+  generatorUnreadable: boolean;
   /** The knob and CLI timer keys the read lists, `null` for not set; a key left out is not listed. */
   knobs: Record<string, string | number | boolean | null>;
   /** What the next save of a knob answers; absent stores its value. */
@@ -161,7 +163,15 @@ function toScalarEntry(key: string, scalar: string | undefined): object {
     : { key, livesIn: "database", value: { type: "scalar", scalar } };
 }
 
-function listGeneratorKeys(choice: StubGeneratorChoice | undefined): object[] {
+function listGeneratorKeys(server: StubSettingsServer): object[] {
+  const choice = server.generator;
+  if (server.generatorUnreadable) {
+    return [
+      { key: "provider", livesIn: "database" },
+      { key: "model", livesIn: "database" },
+      { key: "effort", livesIn: "database" },
+    ];
+  }
   if (choice === undefined) {
     return [];
   }
@@ -219,7 +229,7 @@ function readConfig(server: StubSettingsServer): Response {
       livesIn: "environment",
       value: { type: "scalar", scalar: server.passphraseOn },
     },
-    ...listGeneratorKeys(server.generator),
+    ...listGeneratorKeys(server),
     ...listKnobKeys(server),
     ...server.extraKeys,
     ...listLinkHostsKey(server),
@@ -400,6 +410,7 @@ function saveGenerator(
   const value = readValue(body);
   if (isStubChoice(value)) {
     server.generator = value;
+    server.generatorUnreadable = false;
   }
   server.revision += 1;
   return Response.json({ revision: String(server.revision), value });
@@ -638,6 +649,7 @@ export function stubSettingsServer(): StubSettingsServer {
     configFails: false,
     extraKeys: [],
     leftovers: {},
+    generatorUnreadable: false,
     generatorProviders: [],
     generator: undefined,
     knobs: {},

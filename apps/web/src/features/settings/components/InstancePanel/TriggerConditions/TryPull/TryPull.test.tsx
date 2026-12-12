@@ -152,6 +152,30 @@ describe("try a pull request", () => {
     expect(listTries()).toHaveLength(2);
   });
 
+  it("tries a pull request again when pressed after another one", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    const area = await findTry();
+    const verdict = "A push to it now would be briefed.";
+    const first = await within(area).findByRole("button", { name: "#12" });
+    fireEvent.click(first);
+    await within(area).findByText(verdict);
+    fireEvent.click(within(area).getByRole("button", { name: "#9" }));
+    await waitFor(() => {
+      expect(listTries()).toHaveLength(2);
+    });
+    await within(area).findByText(verdict);
+
+    fireEvent.click(first);
+
+    await waitFor(() => {
+      expect(listTries()).toHaveLength(3);
+    });
+    const numbers = listTries().map((sent) =>
+      sent.get(TriggerConditionsTryQueryKeys.PR_NUMBER),
+    );
+    expect(numbers).toEqual(["12", "9", "12"]);
+  });
+
   it("sends one try when pressed again while it is trying again", async () => {
     server.triggerTry = () => Response.json(HELD);
     mountInstance(InstanceSectionIds.GENERATION);

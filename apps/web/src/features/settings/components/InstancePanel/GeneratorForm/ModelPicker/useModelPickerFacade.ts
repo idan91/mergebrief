@@ -18,6 +18,7 @@ import {
   ModelFieldKinds,
   RefreshPhases,
   type ModelFieldKind,
+  type ModelListTime,
   type RefreshPhase,
 } from "../types";
 import {
@@ -114,13 +115,29 @@ export function useModelPickerFacade({
     return page.refreshedAt;
   }
 
+  /** The list's time before the ask: the one read, else read now; absent when that read fails, so the wait takes its own first read as the start. */
+  async function readTimeBefore(): Promise<ModelListTime | undefined> {
+    if (state.data !== undefined) {
+      return { refreshedAt: state.data.refreshedAt };
+    }
+    try {
+      return { refreshedAt: await readTime() };
+    } catch {
+      return undefined;
+    }
+  }
+
   async function startRefresh(): Promise<void> {
-    const before = state.data?.refreshedAt ?? null;
     // Held from before the ask: a field gone while the ask is out starts no wait.
     const controller = new AbortController();
     waiting.current = controller;
     const { signal } = controller;
     setRefresh({ phase: RefreshPhases.ASKING });
+    const before = await readTimeBefore();
+    // A field gone while its time is read sends no ask for the provider it showed.
+    if (signal.aborted) {
+      return;
+    }
     try {
       await refreshProviderModels(type);
     } catch (error) {

@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { ReviewBotNames } from "i18n";
 import { TriggerConditionKinds, type SizeMeasure } from "types";
 
+import { joinConditionNames } from "@web/utils/unmet-conditions";
 import {
   ChangeMarks,
   type ChangeMark,
@@ -85,7 +86,7 @@ function describeCiLine(t: TFunction, values: ConditionValues): string {
   }
   return t("instance.triggerConditions.line.ciNamed", {
     count: ci.checks.length,
-    names: ci.checks.join(NAME_SEPARATOR),
+    names: joinConditionNames(t, ci.checks),
   });
 }
 
@@ -126,14 +127,21 @@ export function describeConditionLine(
       }
       return t(keys.named, {
         count: names.length,
-        names: names.join(NAME_SEPARATOR),
+        names: joinConditionNames(t, names),
       });
     }
   }
 }
 
-function describeNamedValue(names: readonly string[]): string | undefined {
-  return names.length === 0 ? undefined : names.join(NAME_SEPARATOR);
+function describeNamedValue(phrases: readonly string[]): string | undefined {
+  return phrases.length === 0 ? undefined : phrases.join(NAME_SEPARATOR);
+}
+
+function describeNames(
+  t: TFunction,
+  names: readonly string[],
+): string | undefined {
+  return names.length === 0 ? undefined : joinConditionNames(t, names);
 }
 
 /** The value a row shows in place of its about line, or undefined while it has none. */
@@ -150,13 +158,13 @@ export function describeRowValue(
       if (values.ci.mode === CiModes.REQUIRED) {
         return t("instance.triggerConditions.value.ciRequired");
       }
-      return describeNamedValue(values.ci.checks);
+      return describeNames(t, values.ci.checks);
     case TriggerConditionKinds.BOTS:
       return describeNamedValue(describeBots(t, values));
     case TriggerConditionKinds.SIZE:
       return describeNamedValue(describeBounds(t, values));
     default:
-      return describeNamedValue(values.names[kind]);
+      return describeNames(t, values.names[kind]);
   }
 }
 

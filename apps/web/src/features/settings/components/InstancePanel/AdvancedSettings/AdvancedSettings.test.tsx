@@ -218,11 +218,11 @@ describe("an advanced number row", () => {
     await waitFor(() => {
       expect(countReads(server, CONFIG_PATH)).toBeGreaterThan(readsBefore);
     });
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Use the default for Full brief threshold",
-      }),
-    );
+    const useDefault = screen.getByRole("button", {
+      name: "Use the default for Full brief threshold",
+    });
+    expect(useDefault.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(useDefault);
     release();
 
     await screen.findByRole("button", { name: "Keep 0.7" });
@@ -309,6 +309,27 @@ describe("an advanced switch row", () => {
     expect(listSaves(server, buildKnobPath("force-multi-call"))).toHaveLength(
       1,
     );
+  });
+
+  it("shows Use the default off while a save is read back", async () => {
+    server.knobSave = () => Promise.reject(new TypeError("Failed to fetch"));
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(4);
+    const readsBefore = countReads(server, CONFIG_PATH);
+    const release = holdConfigReads(server);
+
+    fireEvent.click(findSwitch("Brief in parts"));
+    await waitFor(() => {
+      expect(countReads(server, CONFIG_PATH)).toBeGreaterThan(readsBefore);
+    });
+
+    const useDefault = screen.getByRole("button", {
+      name: "Use the default for Brief in parts",
+    });
+    expect(useDefault.getAttribute("aria-disabled")).toBe("true");
+    release();
+    await screen.findByText(UNCONFIRMED_REVERTED);
+    expect(useDefault.getAttribute("aria-disabled")).not.toBe("true");
   });
 
   it("shows the stored value when an unconfirmed save landed after all", async () => {

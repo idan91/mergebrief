@@ -87,7 +87,7 @@ export function KnobSwitchRow({
           />
           <KnobDefault
             atDefault={row.atDefault}
-            busy={busy}
+            busy={busy || row.sending}
             label={label}
             marksDefault
             onUseDefault={row.restoreDefault}

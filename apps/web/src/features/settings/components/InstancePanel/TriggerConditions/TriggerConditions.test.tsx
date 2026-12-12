@@ -137,7 +137,23 @@ describe("the trigger conditions form", () => {
     expect(getSave(form).getAttribute("aria-disabled")).not.toBe("true");
   });
 
-  it("keeps the rows under Every push and says they are not in force", async () => {
+  it("keeps a comma inside a typed label and adds it on Enter", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+    fireEvent.click(findPlacement(form, "Labels", "Required"));
+    fireEvent.click(within(form).getByRole("button", { name: "Edit Labels" }));
+    const field = await screen.findByRole("textbox", { name: "Label names" });
+
+    fireEvent.change(field, { target: { value: "needs" } });
+    const comma = fireEvent.keyDown(field, { key: "," });
+    fireEvent.change(field, { target: { value: "needs, brief" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    expect(comma).toBe(true);
+    expect(readReadsAs(form)).toContain("It has the label “needs, brief”");
+  });
+
+  it("keeps the rows under Every push until the save removes them", async () => {
     server.triggers = SAVED_BLOCK;
     mountInstance(InstanceSectionIds.GENERATION);
     const form = await findForm();
@@ -146,7 +162,12 @@ describe("the trigger conditions form", () => {
 
     expect(findPlacement(form, "Out of draft", "Required").checked).toBe(true);
     expect(readReadsAs(form)).toBe(
-      "Reads as:Brief every push. The conditions you set are kept but not in force.",
+      "Reads as:Brief every push. Saving this removes the conditions you set.",
+    );
+    expect(
+      within(form).getByText(/stay on this page until you save/).textContent,
+    ).toContain(
+      "The conditions you set stay on this page until you save, and saving removes them.",
     );
   });
 

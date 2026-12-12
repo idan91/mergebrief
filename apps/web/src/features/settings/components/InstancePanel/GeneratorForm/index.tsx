@@ -1,4 +1,3 @@
-import type { GeneratorChoice } from "contract";
 import { useId, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Provider } from "types";
@@ -20,12 +19,13 @@ import { ModelInput } from "./ModelInput";
 import { ModelPicker } from "./ModelPicker";
 import { PROVIDER_BRANDS } from "./consts";
 import { useGeneratorFormFacade } from "./useGeneratorFormFacade";
+import type { StoredChoice } from "./types";
 import { findConnectionType, isModelRequired } from "./utils";
 import styles from "./GeneratorForm.module.scss";
 
 export interface GeneratorFormProps {
-  /** The choice as the config read holds it, with the read's revision. */
-  saved: ValueReading<GeneratorChoice>;
+  /** The choice as the config read holds it, none where the stored row cannot be read, with the read's revision. */
+  saved: ValueReading<StoredChoice>;
   /** The config file's dotted keys still set for what this form saves, which are no longer read. */
   leftovers: readonly string[];
   /** The providers this instance runs, in picker order. */
@@ -56,6 +56,7 @@ export function GeneratorForm({
   const problemId = useId();
   const sentenceId = useId();
   const refusalId = useId();
+  const unreadableId = useId();
   const providerRef = useRef<HTMLButtonElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   const form = useGeneratorFormFacade({
@@ -68,13 +69,18 @@ export function GeneratorForm({
     saveRef,
   });
   const { draft, brand } = form;
-  const type = findConnectionType(draft.provider);
-  const required = isModelRequired(draft.provider);
+  const chosen = draft.provider;
+  const type = chosen === undefined ? undefined : findConnectionType(chosen);
+  const required = chosen !== undefined && isModelRequired(chosen);
   const problemShown = form.draftProblem !== undefined;
   const describedByProblem = problemShown ? problemId : undefined;
   const providerLabel = t("instance.key.provider");
-  const formDescribedBy =
-    form.problem === undefined ? sentenceId : `${sentenceId} ${refusalId}`;
+  const formNotes = [
+    form.unreadable ? unreadableId : undefined,
+    sentenceId,
+    form.problem === undefined ? undefined : refusalId,
+  ];
+  const formDescribedBy = formNotes.filter((id) => id !== undefined).join(" ");
   const modelDescribedBy = problemShown
     ? `${modelHintId} ${problemId}`
     : modelHintId;
@@ -128,7 +134,7 @@ export function GeneratorForm({
       />
     </FieldColumn>
   );
-  if (type !== undefined) {
+  if (type !== undefined && brand !== undefined) {
     model = (
       <ModelPicker
         key={type}
@@ -155,6 +161,11 @@ export function GeneratorForm({
         form.submit();
       }}
     >
+      {form.unreadable ? (
+        <p className={styles["unreadable"]} id={unreadableId}>
+          {t("instance.generator.unreadable")}
+        </p>
+      ) : null}
       <div className={styles["fields"]}>
         <FieldColumn
           controlId={providerId}
@@ -165,17 +176,19 @@ export function GeneratorForm({
             <Dropdown.FieldTrigger
               describedBy={describedByProblem}
               glyph={
-                <ProviderMark
-                  name={brand.mark}
-                  size={ProviderMarkSizes.INLINE}
-                />
+                brand === undefined ? undefined : (
+                  <ProviderMark
+                    name={brand.mark}
+                    size={ProviderMarkSizes.INLINE}
+                  />
+                )
               }
               id={providerId}
               labelId={providerLabelId}
               placeholder={t("instance.generator.providerPlaceholder")}
               ref={providerRef}
             >
-              {brand.name}
+              {brand?.name}
             </Dropdown.FieldTrigger>
             {providerContent}
           </Dropdown>

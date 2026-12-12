@@ -1,11 +1,20 @@
 import { SAVE_SIGN_IN_MAX_AGE_MS } from "contract";
-import { useId, useRef, type MouseEvent, type RefObject } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  type MouseEvent,
+  type RefObject,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonElements, ButtonVariants } from "@web/components/Button";
 import { Modal } from "@web/components/Modal";
 import { buildSignInHref } from "@web/data/sign-in";
-import { allowPageLeave } from "@web/hooks/useUnsavedComposerGuard";
+import {
+  allowPageLeave,
+  endPageLeave,
+} from "@web/hooks/useUnsavedComposerGuard";
 import { renderedLocale } from "@web/i18n/locale";
 import { HeldChangeSummary } from "../HeldChangeSummary";
 import { PassphraseField } from "../PassphraseField";
@@ -187,6 +196,14 @@ export function SignInDialog({
   const openings = useOpenCount(open);
   const needsPassphrase = flow?.change.needsPassphrase === true;
   const initialFocus = needsPassphrase ? fieldRef : cancelRef;
+
+  // A same-tab sign-in lifts the leave prompt; a flow that ends here, closed, sent or dropped, puts it back.
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    return endPageLeave;
+  }, [open]);
 
   return (
     <Modal

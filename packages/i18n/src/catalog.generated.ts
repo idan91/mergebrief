@@ -29,6 +29,7 @@ export type Catalog = typeof en & {
   };
   triggerCondition: (typeof en)["triggerCondition"] & {
     condition: "{{reason}} ({{setBy}})";
+    quotedName: "“{{name}}”";
     moreChecks_one: "{{names}} and {{count}} more check";
     moreChecks_other: "{{names}} and {{count}} more checks";
     reason: (typeof en)["triggerCondition"]["reason"] & {
@@ -506,6 +507,7 @@ export type Catalog = typeof en & {
       refreshWaiting: "Asking {{name}} for its models";
       refreshSlow: "{{name}} has not answered yet. The list updates the next time this page reads it.";
       summary: "Generator from {{from}} to {{to}}";
+      summaryOverUnreadable: "Generator set to {{to}}, over a saved setting that could not be read";
       problem: (typeof en)["instance"]["generator"]["problem"] & {
         passphraseLocked: "Too many wrong passphrases, so nothing was saved. Changing the provider or model is locked for {{minutes}} minutes. Changing the effort alone still works.";
       };
@@ -628,6 +630,7 @@ export type Catalog = typeof en & {
       outcome: (typeof en)["instance"]["connections"]["outcome"] & {
         saved: "Key saved. Checking it with {{name}}.";
         removed: "The {{name}} key is removed.";
+        alreadyRemoved: "The {{name}} key was already removed.";
         connected: "The {{name}} key is connected.";
         refused: "{{name}} refused the key.";
       };
@@ -658,6 +661,7 @@ export type Catalog = typeof en & {
         outcome: (typeof en)["instance"]["connections"]["token"]["outcome"] & {
           saved: "Token saved. Checking it with {{name}}.";
           removed: "The {{name}} token is removed.";
+          alreadyRemoved: "The {{name}} token was already removed.";
           connected: "The {{name}} token is connected.";
           refused: "{{name}} refused the token.";
         };

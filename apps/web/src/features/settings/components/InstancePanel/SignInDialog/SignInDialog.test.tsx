@@ -66,14 +66,8 @@ function readFieldProblem(): string | null | undefined {
     : document.getElementById(problemId)?.textContent;
 }
 
-afterEach(async () => {
+afterEach(() => {
   vi.useRealTimers();
-  // A page shown again from the back-forward cache asks before leaving again.
-  window.dispatchEvent(new Event("pageshow"));
-  // A same-tab click's leave clearance ends with its task.
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
 });
 
 describe("SignInDialog", () => {
@@ -209,7 +203,7 @@ describe("SignInDialog", () => {
     expect(shouldPromptOnLeave()).toBe(true);
   });
 
-  it("asks again on the next leave once the click's task is done", () => {
+  it("keeps the lift past the click's task until the leave reads it", () => {
     vi.useFakeTimers();
     renderHook(() => {
       useUnsavedComposerText("held-change", true);
@@ -217,8 +211,31 @@ describe("SignInDialog", () => {
     renderDialog({ ...HELD, kind: SaveFlowKinds.BLOCKED });
 
     fireEvent.click(screen.getByRole("link", { name: "Sign in in this tab" }));
-    expect(shouldPromptOnLeave()).toBe(false);
     vi.runOnlyPendingTimers();
+
+    expect(shouldPromptOnLeave()).toBe(false);
+  });
+
+  it("asks again on the leave after the one the click lifted", () => {
+    renderHook(() => {
+      useUnsavedComposerText("held-change", true);
+    });
+    renderDialog({ ...HELD, kind: SaveFlowKinds.BLOCKED });
+
+    fireEvent.click(screen.getByRole("link", { name: "Sign in in this tab" }));
+    expect(shouldPromptOnLeave()).toBe(false);
+
+    expect(shouldPromptOnLeave()).toBe(true);
+  });
+
+  it("asks again once the held flow ends before the page leaves", () => {
+    renderHook(() => {
+      useUnsavedComposerText("held-change", true);
+    });
+    const dialog = renderDialog({ ...HELD, kind: SaveFlowKinds.BLOCKED });
+    fireEvent.click(screen.getByRole("link", { name: "Sign in in this tab" }));
+
+    dialog.showFlow(undefined);
 
     expect(shouldPromptOnLeave()).toBe(true);
   });

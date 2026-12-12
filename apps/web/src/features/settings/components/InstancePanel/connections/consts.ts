@@ -139,6 +139,7 @@ const TOKEN_COPY: SecretCopy = {
   summaryRemove: "instance.connections.token.summary.remove",
   outcomeSaved: "instance.connections.token.outcome.saved",
   outcomeRemoved: "instance.connections.token.outcome.removed",
+  outcomeAlreadyRemoved: "instance.connections.token.outcome.alreadyRemoved",
   outcomeConnected: "instance.connections.token.outcome.connected",
   outcomeRefused: "instance.connections.token.outcome.refused",
   secretInvalid: {
@@ -148,6 +149,7 @@ const TOKEN_COPY: SecretCopy = {
   saveUnconfirmed: {
     key: "instance.connections.token.problem.saveUnconfirmed",
   },
+  saveUnread: { key: "instance.connections.token.problem.saveUnread" },
   removeUnconfirmed: {
     key: "instance.connections.token.problem.removeUnconfirmed",
   },
@@ -178,6 +180,7 @@ export const SECRET_COPY: Readonly<Record<SecretKind, SecretCopy>> = {
     summaryRemove: "instance.connections.summary.remove",
     outcomeSaved: "instance.connections.outcome.saved",
     outcomeRemoved: "instance.connections.outcome.removed",
+    outcomeAlreadyRemoved: "instance.connections.outcome.alreadyRemoved",
     outcomeConnected: "instance.connections.outcome.connected",
     outcomeRefused: "instance.connections.outcome.refused",
     secretInvalid: {
@@ -185,6 +188,7 @@ export const SECRET_COPY: Readonly<Record<SecretKind, SecretCopy>> = {
       values: SECRET_BOUNDS,
     },
     saveUnconfirmed: { key: "instance.connections.problem.saveUnconfirmed" },
+    saveUnread: { key: "instance.connections.problem.saveUnread" },
     removeUnconfirmed: {
       key: "instance.connections.problem.removeUnconfirmed",
     },

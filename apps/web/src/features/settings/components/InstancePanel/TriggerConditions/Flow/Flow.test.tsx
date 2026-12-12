@@ -202,12 +202,28 @@ describe("the trigger conditions flow", () => {
 
     expect(readSteps(form)).toEqual(["A push", "A brief"]);
     const kept = within(form).getByRole("region", {
-      name: "Kept, not in force",
+      name: "On this page until you save",
     });
     expect(within(kept).getAllByRole("listitem")).toHaveLength(4);
     expect(
       within(form).queryByRole("button", { name: "Add a Required condition" }),
     ).toBe(null);
+  });
+
+  it("closes a kept node's editor when it moves, then focuses it", async () => {
+    const form = await openFlow();
+    fireEvent.click(within(form).getByRole("radio", { name: "Every push" }));
+
+    fireEvent.click(getNode(form, "CI"));
+    const placement = await screen.findByRole("group", {
+      name: "Where CI sits",
+    });
+    fireEvent.click(within(placement).getByRole("radio", { name: "One of" }));
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(getNode(form, "CI"));
+    });
+    expect(screen.queryByRole("group", { name: "Where CI sits" })).toBe(null);
   });
 
   it("joins the start to the end when no condition is set", async () => {

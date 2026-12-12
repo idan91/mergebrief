@@ -102,4 +102,12 @@ describe("describeUnmetReasons", () => {
       "Needs one of the labels brief, ready",
     ]);
   });
+
+  it("quotes a configured name that holds a comma", () => {
+    const labels = { ...LABELS, labels: ["needs, brief", "ready"] };
+
+    expect(describeUnmetReasons(t, labels)).toEqual([
+      "Needs one of the labels “needs, brief”, ready",
+    ]);
+  });
 });

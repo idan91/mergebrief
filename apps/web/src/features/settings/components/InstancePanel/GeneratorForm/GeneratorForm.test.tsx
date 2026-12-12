@@ -115,6 +115,41 @@ function countListReads(provider: string): number {
   ).length;
 }
 
+function countRefreshAsks(provider: string): number {
+  const path = `${MODELS_PATH}/${provider}`;
+  return server.sent.filter(
+    (request) => request.method === "POST" && request.path.startsWith(path),
+  ).length;
+}
+
+/** Holds the provider's next list reads until the returned call answers them from the stub. */
+function stubHeldListReads(provider: string): () => Promise<void> {
+  const path = `${MODELS_PATH}/${provider}`;
+  const settingsFetch = globalThis.fetch;
+  const held: (() => void)[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>((input, init) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      const reading = (init?.method ?? "GET") === "GET";
+      if (!reading || !url.split("?")[0]?.endsWith(path)) {
+        return settingsFetch(input, init);
+      }
+      return new Promise<Response>((resolve) => {
+        held.push(() => {
+          resolve(settingsFetch(input, init));
+        });
+      });
+    }),
+  );
+  return async () => {
+    for (const answer of held.splice(0)) {
+      answer();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+}
+
 beforeEach(() => {
   server = stubSettingsServer();
   server.generatorProviders = ["anthropic", "openai", "openrouter"];
@@ -276,6 +311,45 @@ describe("the generator form", () => {
     expect(notice.textContent).toContain(
       "The saved value is now Anthropic, default model, medium effort. The field still holds OpenAI, gpt-5.2, high effort.",
     );
+  });
+});
+
+const UNREADABLE_LINE =
+  "The saved generator setting could not be read. Choose the provider and model again, then save.";
+
+describe("a stored generator setting that cannot be read", () => {
+  beforeEach(() => {
+    server.generatorUnreadable = true;
+  });
+
+  it("offers the form with nothing chosen and says why", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    const form = await screen.findByRole("form", { name: "Generator" });
+    expect(form.textContent).toContain(UNREADABLE_LINE);
+    expect(await findProviderTrigger("Pick a provider")).toBeTruthy();
+    expect(isSaveOff()).toBe(true);
+  });
+
+  it("saves the choice made over it, then drops the line", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    await chooseProvider("Pick a provider", "OpenAI");
+    expect(isSaveOff()).toBe(true);
+    await chooseModel("Pick a model", "gpt-5-mini");
+
+    fireEvent.click(getSave());
+
+    await screen.findByText("Saved");
+    expect(listSaves(server, GENERATOR_PATH).map((sent) => sent.body)).toEqual([
+      {
+        value: { provider: "openai", model: "gpt-5-mini" },
+        readRevision: "12",
+      },
+    ]);
+    const form = screen.getByRole("form", { name: "Generator" });
+    await waitFor(() => {
+      expect(form.textContent).not.toContain(UNREADABLE_LINE);
+    });
   });
 });
 
@@ -468,6 +542,60 @@ describe("Refresh", () => {
     await openModels("gpt-5.2");
     await screen.findByRole("option", { name: /gpt-6/ });
     expect(countModelReads("openai")).toBeGreaterThan(before);
+  });
+
+  it("waits for a newer list time when none was read first", async () => {
+    server.modelsFail = true;
+    mountInstance(InstanceSectionIds.GENERATION);
+    await screen.findByText("Type the model's id. OpenAI needs one.");
+    server.modelsFail = false;
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Refresh the OpenAI model list" }),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, FIRST_POLL_MS));
+    });
+
+    expect(screen.queryByText("The model list is refreshed.")).toBe(null);
+    expect(screen.getByText("Asking OpenAI for its models")).toBeTruthy();
+  });
+
+  it("asks for a new list while the list's time cannot be read", async () => {
+    server.modelsFail = true;
+    mountInstance(InstanceSectionIds.GENERATION);
+    await screen.findByText("Type the model's id. OpenAI needs one.");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Refresh the OpenAI model list" }),
+    );
+    await waitFor(() => {
+      expect(countRefreshAsks("openai")).toBe(1);
+    });
+
+    expect(screen.getByText("Asking OpenAI for its models")).toBeTruthy();
+    expect(
+      screen.queryByText("MergeBrief couldn't ask for a new list. Try again."),
+    ).toBe(null);
+  });
+
+  it("sends no ask when the provider changes while its time is read", async () => {
+    server.modelsFail = true;
+    mountInstance(InstanceSectionIds.GENERATION);
+    await screen.findByText("Type the model's id. OpenAI needs one.");
+    const release = stubHeldListReads("openai");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Refresh the OpenAI model list" }),
+    );
+    await chooseProvider("OpenAI", "Anthropic");
+    await findProviderTrigger("Anthropic");
+    server.modelsFail = false;
+    await act(async () => {
+      await release();
+    });
+
+    expect(countRefreshAsks("openai")).toBe(0);
   });
 
   it("starts no wait when the provider changes while the refresh is out", async () => {
