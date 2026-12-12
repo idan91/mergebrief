@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
@@ -34,9 +34,7 @@ export function JiraLinkHostsEditor({
   refreshConfig,
 }: JiraLinkHostsEditorProps) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
   const formId = useId();
-  const editRef = useRef<HTMLButtonElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   const form = useJiraLinkHostsEditorFacade({
@@ -46,15 +44,6 @@ export function JiraLinkHostsEditor({
     addRef,
     saveRef,
   });
-
-  function close(): void {
-    if (form.sending) {
-      return;
-    }
-    form.discard();
-    setOpen(false);
-    editRef.current?.focus();
-  }
 
   const hosts =
     saved.value.length === 0
@@ -73,17 +62,11 @@ export function JiraLinkHostsEditor({
         <div className={styles["action"]}>
           <Button
             aria-controls={formId}
-            aria-expanded={open}
+            aria-expanded={form.open}
             aria-label={t("instance.jiraLinkHosts.editLabel")}
-            ref={editRef}
+            ref={form.editRef}
             size={ButtonSizes.SM}
-            onClick={() => {
-              if (open) {
-                close();
-                return;
-              }
-              setOpen(true);
-            }}
+            onClick={form.toggle}
           >
             {t("instance.jiraLinkHosts.edit")}
           </Button>
@@ -92,7 +75,7 @@ export function JiraLinkHostsEditor({
       <form
         noValidate
         className={styles["form"]}
-        hidden={!open}
+        hidden={!form.open}
         id={formId}
         onSubmit={(event) => {
           event.preventDefault();
@@ -121,7 +104,7 @@ export function JiraLinkHostsEditor({
           saveRef={saveRef}
           sending={form.sending}
           stale={form.stale}
-          onCancel={close}
+          onCancel={form.close}
           onKeep={form.keepTheirs}
           onReview={form.reviewOwn}
         />

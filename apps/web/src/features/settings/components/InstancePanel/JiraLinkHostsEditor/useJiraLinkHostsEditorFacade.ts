@@ -70,8 +70,8 @@ function explainRefusal(error: unknown): ListNotice {
  * the config read until something is typed, and its save names the
  * revision the draft began on. Focus lands on a host row that was added,
  * on the next row, or Add link host, after a removal, and on Add link host
- * after a save, Keep and Review. Dropping the draft moves no focus: the
- * form closes with it.
+ * after a save, Keep and Review. Closing the form, from Cancel or Edit,
+ * drops the draft and hands focus to Edit.
  */
 export function useJiraLinkHostsEditorFacade({
   saved,
@@ -85,6 +85,8 @@ export function useJiraLinkHostsEditorFacade({
   const configQuery = buildInstanceConfigQueryOptions();
   const [state, setState] = useState<LinkHostsRow>(CLEAN_ROW);
   const [sending, setSending] = useState(false);
+  const [open, setOpen] = useState(false);
+  const editRef = useRef<HTMLButtonElement>(null);
   // The answer to this form's last save, which stands until a read catches up with it.
   const [ownSave, setOwnSave] = useState<ValueReading<readonly string[]>>();
   const read = pickLatestReading(saved, ownSave);
@@ -252,6 +254,24 @@ export function useJiraLinkHostsEditorFacade({
     });
   }
 
+  /** A save on the wire keeps the form open. */
+  function close(): void {
+    if (sending) {
+      return;
+    }
+    discard();
+    setOpen(false);
+    editRef.current?.focus();
+  }
+
+  function toggle(): void {
+    if (open) {
+      close();
+      return;
+    }
+    setOpen(true);
+  }
+
   function keepTheirs(): void {
     if (outcome?.kind !== RowOutcomeKinds.STALE) {
       return;
@@ -274,6 +294,8 @@ export function useJiraLinkHostsEditorFacade({
       : undefined;
 
   return {
+    open,
+    editRef,
     draft,
     dirty,
     /** Each rule the draft breaks; shown only once it differs from what is saved. */
@@ -289,7 +311,8 @@ export function useJiraLinkHostsEditorFacade({
     removeHost,
     registerHostField,
     submit,
-    discard,
+    close,
+    toggle,
     keepTheirs,
     reviewOwn,
   };
