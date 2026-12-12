@@ -1,11 +1,11 @@
 import type { InstanceConfigKeyView } from "contract";
-import type { LoadedGeneratorConfig } from "generators";
 import {
   findContextSources,
   listMovedConfigKeys,
   resolveCredentialVariables,
   type CredentialVariable,
   type CredentialVariables,
+  type LoadedInstanceConfig,
 } from "generators/instance-config";
 import { readJiraSite } from "generators/tracker-connections";
 import type { TrackerConfig } from "generators/trackers";
@@ -37,6 +37,8 @@ import {
   toVariable,
   type KeyContext,
 } from "./values";
+
+type LoadedConfig = LoadedInstanceConfig["config"];
 
 const API_KEY_ENV_PATH = "generator.apiKeyEnv";
 const NOTION_PATH = "contextSources.notion";
@@ -87,7 +89,7 @@ function holdsState(
  */
 export function describeCredentialKeys(
   context: KeyContext,
-  config: LoadedGeneratorConfig,
+  config: LoadedConfig,
   provider: Provider,
   homes: ProviderKeyHomes,
 ): readonly InstanceConfigKeyView[] {
@@ -201,7 +203,7 @@ function findLiveJiraSite(homes: ProviderKeyHomes): string | undefined {
  */
 function describeContextSourceKeys(
   context: KeyContext,
-  config: LoadedGeneratorConfig,
+  config: LoadedConfig,
   variables: CredentialVariables,
   homes: ProviderKeyHomes,
 ): readonly InstanceConfigKeyView[] {
@@ -293,7 +295,7 @@ function findTrackerLeftover(context: KeyContext): string | undefined {
  */
 export function describeTrackerKeys(
   context: KeyContext,
-  config: LoadedGeneratorConfig,
+  config: LoadedConfig,
   trackers: readonly TrackerConfig[],
 ): readonly InstanceConfigKeyView[] {
   const lines = trackers.map(({ kind, ...fields }) =>
