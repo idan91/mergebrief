@@ -127,7 +127,7 @@ For `api`, read the last line of `docker compose logs api`:
 | `api composition: invalid tracing configuration` | An `OTEL_*` value is invalid while an endpoint is set. | Fix the value, or unset the endpoint, then `docker compose up -d`. |
 | `api composition: invalid logging configuration` | `LOG_LEVEL` is not `error`, `warn`, `info` or `debug`. | Fix or remove the variable, then `docker compose up -d`. |
 
-A line `api composition: the instance config names nobody` does not stop the api, but every sign-in is refused until `operators` or `allowed` names someone ([Who can sign in](./security-model.md#who-can-sign-in)).
+A line `api composition: the instance names nobody` does not stop the api, but every sign-in is refused until `operators` names someone or the database's `allowed` lists do ([Who can sign in](./security-model.md#who-can-sign-in)).
 
 ## A service keeps restarting
 
@@ -183,9 +183,9 @@ A line `api composition: the instance config names nobody` does not stop the api
 
 **You see:** "This GitHub account isn't allowed on this instance".
 
-**Cause:** the account is not an Operator, is not in `allowed.users`, and is in no installation on a listed account ([Who can sign in](./security-model.md#who-can-sign-in)). An instance with no config file refuses everyone, you included, and the api logs `the instance config names nobody` when it starts.
+**Cause:** the account is not an Operator, is not in `allowed.users`, and is in no installation on a listed account ([Who can sign in](./security-model.md#who-can-sign-in)). An instance with no config file refuses everyone, you included, and the api logs `the instance names nobody` when it starts.
 
-**Fix:** find the id in the api log's refusal line, or look it up ([Who can sign in](./security-model.md#who-can-sign-in)), and add it under `operators` or `allowed.users`, or list its organization under `allowed.accounts`, then run `docker compose restart api worker`. Never take an id from someone else's link or message without checking whose it is. Under compose the file is the `mergebrief.config.yaml` beside `docker-compose.yml`; on the host it is the one at the repo root, unless `MERGEBRIEF_CONFIG` names another.
+**Fix:** find the id in the api log's refusal line, or look it up ([Who can sign in](./security-model.md#who-can-sign-in)), and add it under `operators`, then run `docker compose restart api worker`. An id under `allowed.users` or an organization under `allowed.accounts` counts only when it was in the file at the api's first start ([`allowed`](./configuration.md#drafts-spend-operators-allowed)). Never take an id from someone else's link or message without checking whose it is. Under compose the file is the `mergebrief.config.yaml` beside `docker-compose.yml`; on the host it is the one at the repo root, unless `MERGEBRIEF_CONFIG` names another.
 
 ## Sign-in does not stick
 

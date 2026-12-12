@@ -32,6 +32,8 @@ operators: # example; no default
 # `accounts` lets in the people of an org or personal account the App is
 # installed on. `users` adds single people. Ids, never logins: find an org's
 # with `gh api orgs/<org> --jq .id`. No block lets in Operators alone.
+# The api copies this block into its database on its first start and never
+# reads it again, so write it before that start.
 # docs/self-host/security-model.md#who-can-sign-in
 # allowed:
 #   users: # example; no default

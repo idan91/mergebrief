@@ -51,7 +51,7 @@ If your company has an identity provider such as Okta, you can decide who reache
 
 ## Who can sign in
 
-An instance starts closed. Nobody can sign in or start a brief until `mergebrief.config.yaml` names them, and a paste, a Regenerate and an API token all answer to the same list. On a solo instance, your own id under `operators` is all you need.
+An instance starts closed. Nobody can sign in or start a brief until the instance names them, and a paste, a Regenerate and an API token all answer to the same list. On a solo instance, your own id under `operators` is all you need.
 
 ```yaml
 # mergebrief.config.yaml
@@ -64,7 +64,7 @@ allowed:
     - 12345678  # organizations or personal accounts whose installations count
 ```
 
-Find a person's id with `gh api users/<login> --jq .id`, or in their avatar URL (`avatars.githubusercontent.com/u/<id>`), and an organization's with `gh api orgs/<org> --jq .id`. List ids, never logins: GitHub frees a login when its owner renames, and whoever registers it next would inherit the access. Then restart the api, which reads the lists ([Apply a change](./configuration.md#apply-a-change)):
+Find a person's id with `gh api users/<login> --jq .id`, or in their avatar URL (`avatars.githubusercontent.com/u/<id>`), and an organization's with `gh api orgs/<org> --jq .id`. List ids, never logins: GitHub frees a login when its owner renames, and whoever registers it next would inherit the access. Write `allowed` before the api's first start: it copies the two lists into its database on that start and never reads the file's block again ([`allowed`](./configuration.md#drafts-spend-operators-allowed)). It reads `operators` from the file at every start, so after an edit to `operators`, restart it ([Apply a change](./configuration.md#apply-a-change)):
 
 ```sh
 docker compose restart api
@@ -81,7 +81,7 @@ docker compose restart api
 How many ids each list holds is in [configuration.md](./configuration.md#drafts-spend-operators-allowed).
 
 - **What counts as "in an installation"** is GitHub's answer: the installations a person has explicit access to, through ownership, as a collaborator or through organization membership. Reading a public repository does not count, and neither does a suspended installation. An installation made at enterprise level never matches, so list each organization.
-- **Empty and bare blocks.** Omitting `operators`, or writing `operators: []`, means nobody is an operator. A bare `operators:` with nothing under it, a bare `allowed:`, or an `allowed:` that names neither list refuses boot. An instance whose config names nobody logs `the instance config names nobody` at boot and refuses every sign-in.
+- **Empty and bare blocks.** Omitting `operators`, or writing `operators: []`, means nobody is an operator. A bare `operators:` with nothing under it, a bare `allowed:`, or an `allowed:` that names neither list refuses boot. An instance with no Operator in the file and no entry in the database's `allowed` lists logs `the instance names nobody` at boot and refuses every sign-in.
 
 Webhook deliveries answer to the same list. A pull request, review, check run or status delivery starts or wakes a run only for a repository on a listed account or an operator's personal account. Anything else is answered 200 and logged with the account's id, at `warn`, or at `debug` for a check run or status, which a push brings by the dozen. A stranger who installs a public App spends nothing. Install and uninstall events still apply.
 

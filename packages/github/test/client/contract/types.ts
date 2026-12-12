@@ -8,6 +8,7 @@ import type {
   ReviewerCredential,
   ReviewerGitHub,
 } from "../../../src/client/types";
+import type { AppInstallationAccount } from "../../../src/operations/app-installations";
 import type { InstallationPresence } from "../../../src/operations/installation/types";
 import type { GitHubOperation } from "../../../src/testing/types";
 
@@ -38,6 +39,7 @@ export interface ContractAppReader {
   readInstallationPresence(
     installationId: InstallationId,
   ): GitHubCall<InstallationPresence>;
+  listAppInstallationAccounts(): GitHubCall<AppInstallationAccount[]>;
 }
 
 /**

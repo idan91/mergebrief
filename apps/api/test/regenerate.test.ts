@@ -41,6 +41,7 @@ import {
 import { seedApiToken, seedSignIn } from "./sign-in";
 import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
+import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
 
 const REPO_ID = 424242;
 const BRANDED_REPO_ID = brandRepoId(BigInt(REPO_ID));
@@ -343,7 +344,10 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
       auth: buildFakeAuthDeps(kp, fake),
       ...UNUSED_INSTALLATION_DEPS,
       ...LISTED_REVIEWER_DEPS,
-      allowedAccess: { users: new Set(), accounts: new Set([9919n]) },
+      allowedAccess: createFixedAllowedAccess({
+        users: new Set(),
+        accounts: new Set([9919n]),
+      }),
     });
     const { cookie } = await seedSignIn(harness.handle, kp);
 
@@ -371,7 +375,10 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
       auth: buildFakeAuthDeps(kp, fake),
       ...UNUSED_INSTALLATION_DEPS,
       ...LISTED_REVIEWER_DEPS,
-      allowedAccess: { users: new Set(), accounts: new Set([9919n]) },
+      allowedAccess: createFixedAllowedAccess({
+        users: new Set(),
+        accounts: new Set([9919n]),
+      }),
     });
     const { cookie } = await seedSignIn(harness.handle, kp);
 

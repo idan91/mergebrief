@@ -10,6 +10,7 @@ import type { Handler } from "hono";
 import { HttpStatuses } from "types/http";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
+import { createFixedAllowedAccess } from "../../instance-settings/allowed-access";
 import {
   productRouter,
   type ProductRouter,
@@ -21,6 +22,10 @@ import {
 } from "./read-instance-config";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
+const NOBODY_ALLOWED = createFixedAllowedAccess({
+  users: new Set(),
+  accounts: new Set(),
+});
 
 export interface InstanceConfigRouteDeps extends AuthRouteDeps {
   /** The whole file as boot read it; omitted = the zero-config defaults. */
@@ -38,8 +43,8 @@ function readZeroConfig(): LoadedInstanceConfig {
 function createReadInstanceConfigHandler(
   deps: ReadInstanceConfigDeps,
 ): Handler<AuthzEnv> {
-  return (c) => {
-    const view = readInstanceConfig(deps);
+  return async (c) => {
+    const view = await readInstanceConfig(deps);
 
     return c.json(view, HttpStatuses.OK, NO_STORE);
   };
@@ -51,6 +56,7 @@ export function instanceConfigRoute(
   const app = productRouter<AuthzEnv>();
   const readDeps: ReadInstanceConfigDeps = {
     instanceConfig: deps.instanceConfig ?? readZeroConfig(),
+    allowedAccess: deps.allowedAccess ?? NOBODY_ALLOWED,
   };
   app.use("/", sessionLayer(deps), accessStampLayer());
   app.query(

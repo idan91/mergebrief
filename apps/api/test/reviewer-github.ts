@@ -34,6 +34,7 @@ import {
   getRequestUrl,
 } from "./fixtures";
 import { ACCESS_TOKEN } from "./sign-in";
+import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
 
 export const ROTATED_ACCESS_TOKEN = "ghu_ROTATED_ACCESS_PLAINTEXT";
 
@@ -230,33 +231,37 @@ function failUnexpected(port: string): never {
   throw new Error(`the ${port} port must not be called in this suite`);
 }
 
-/** The App-credential slice of `AppDeps`: the installation binder and presence read. */
+/** The App-credential slice of `AppDeps`: the installation binder and the reads on the App's own JWT. */
 export type InstallationDeps = Pick<
   AppDeps,
-  "bindInstallationGitHub" | "readInstallationPresence"
+  | "bindInstallationGitHub"
+  | "readInstallationPresence"
+  | "listAppInstallationAccounts"
 >;
 
 /** For a suite whose routes make no App-credential call. */
 export const UNUSED_INSTALLATION_DEPS: InstallationDeps = {
   bindInstallationGitHub: () => failUnexpected("installation binding"),
   readInstallationPresence: () => failUnexpected("installation presence"),
+  listAppInstallationAccounts: () => failUnexpected("app installations"),
 };
 
 /** The instance closes to everyone it omits, so a suite lists its reviewer. */
 export const LISTED_REVIEWER_DEPS = {
-  allowedAccess: {
+  allowedAccess: createFixedAllowedAccess({
     users: new Set([BigInt(REVIEWER_ID)]),
     accounts: new Set<bigint>(),
-  },
+  }),
 };
 
-/** The installation binding and presence read served by `fake`. */
+/** The installation binding and the App's own reads served by `fake`. */
 export function buildFakeInstallationDeps(fake: FakeGitHub): InstallationDeps {
   return {
     bindInstallationGitHub: (installationId) =>
       fake.bindInstallationGitHub(installationId),
     readInstallationPresence: (installationId) =>
       fake.readInstallationPresence(installationId),
+    listAppInstallationAccounts: () => fake.listAppInstallationAccounts(),
   };
 }
 

@@ -22,8 +22,9 @@ Run these in the folder that holds `docker-compose.yml`. What applies a change d
 | Block in `mergebrief.config.yaml` | Restart |
 | --- | --- |
 | `generator`, `contextSources`, `trackers`, `triggerConditions`, `linkFetch`, `retention` | `docker compose restart worker` |
-| `drafts`, `operators`, `allowed`, `attachments`, `audit`, `updateCheck` | `docker compose restart api` |
+| `drafts`, `operators`, `attachments`, `audit`, `updateCheck` | `docker compose restart api` |
 | `spend` | `docker compose restart api worker` |
+| `allowed` | Nothing. `api` copied it into the database on its first start and does not read the block again ([`allowed`](#drafts-spend-operators-allowed)). |
 
 `docker compose restart api worker` is always safe. After changing both files, run `docker compose up -d` first, then the restart the config change needs: `up -d` leaves a service alone when its environment did not change.
 
@@ -225,7 +226,7 @@ A process reads `mergebrief.config.yaml` from its workspace root, or the file `M
 | `drafts` | api; worker validates | no extra debounce | Draft pull request debounce. |
 | `spend` | worker; api reads it too | `maxGenerationsPerDay: 300` | The daily generation cap. |
 | `operators` | api; worker validates | nobody, so nobody can sign in | The GitHub user ids of the instance's Operators. |
-| `allowed` | api; worker validates | Operators alone | Who else may sign in and start a brief. |
+| `allowed` | api, on its first start only; worker validates | Operators alone | Who else may sign in and start a brief. `api` copies it into the database once. |
 | `contextSources` | worker | built-in sources only | Ticket trackers that need a deployment credential. |
 | `trackers` | worker | none: GitHub issues only | The boards and Jira projects every repository reads tickets from. |
 | `triggerConditions` | worker | none | Conditions every push must meet before it generates; a repository's own block merges over them per kind. |
@@ -273,6 +274,10 @@ The harness providers are refused in the shipped image ([generators.md](./genera
 | `operators` | empty list | A list of up to 100 GitHub user ids, positive whole numbers, never logins. A bare `operators:` with no list refuses boot ([Who can sign in](./security-model.md#who-can-sign-in)). |
 | `allowed.users` | empty list | Up to 1000 GitHub user ids who may sign in and start a brief ([Who can sign in](./security-model.md#who-can-sign-in)). |
 | `allowed.accounts` | empty list | Up to 1000 org or personal account ids whose installations count. The block must name `users` or `accounts`; a bare `allowed:` refuses boot. |
+
+`api` reads `allowed` from the file once. The first time it starts on a database that holds no `allowed` lists, it copies `allowed.users` and `allowed.accounts` into the database, empty lists included, and logs `instance settings: copied from the config file on this first boot`. From then on it reads the lists from the database before each sign-in and each new brief, and never reads the file's block again. An id added to the file after that first start lets nobody in.
+
+While the block is still in the file, `api` logs one `warn` per list at each start, such as `api composition: allowed.users moved to Instance settings and the config file's line is no longer read, so an id added to it or taken off it changes nothing; remove the line from mergebrief.config.yaml`, and the Instance tab says so on the list's row. The block is still validated, so a bad `allowed` block refuses boot.
 
 ### `triggerConditions`
 

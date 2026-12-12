@@ -67,6 +67,7 @@ export const instanceConfigSchema = z
             key: buildOpenEnumSchema(InstanceConfigKeys),
             livesIn: buildOpenEnumSchema(KeyLocations),
             value: configValueSchema.exactOptional(),
+            leftover: z.string().exactOptional(),
           })
           .readonly(),
       )

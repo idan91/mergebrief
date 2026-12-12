@@ -16,12 +16,14 @@ import type {
 import type { GitHubApiError } from "../errors";
 import type { CollaboratorPermission } from "../operations/collaborator-permission/types";
 import type { RepoCollaborators } from "../operations/collaborators";
+import type { AppInstallationAccount } from "../operations/app-installations";
 import type { InstallationPresence } from "../operations/installation/types";
 import type {
   MentionableTeam,
   MentionableUser,
 } from "../operations/mentions/types";
 import type { PrConversation } from "../operations/conversation";
+import type { PersonProfile } from "../operations/person";
 import type { IssueInfo, IssueRef } from "../operations/issue";
 import type {
   CompareDiffRef,
@@ -54,7 +56,8 @@ export type GitHubOperation =
       | keyof InstallationGitHub,
       "forRepo"
     >
-  | "readInstallationPresence";
+  | "readInstallationPresence"
+  | "listAppInstallationAccounts";
 
 export const CredentialKinds = {
   REVIEWER: "reviewer",
@@ -209,6 +212,8 @@ export interface FakeGitHubArrange {
     installation: UserInstallation,
     repositories: ReadonlyMap<RepoId, InstallationRepository>,
   ): void;
+  /** A person a login lookup finds, whatever the casing asked for. */
+  addPerson(person: PersonProfile): void;
   addCollaborators(repo: RepositoryRef, listing: RepoCollaborators): void;
   /** A login with none arranged reads `none`, as on a private repository. */
   addCollaboratorPermission(
@@ -281,6 +286,10 @@ export interface FakeGitHub extends FakeGitHubArrange {
   readInstallationPresence(
     installationId: InstallationId,
   ): Promise<Result<InstallationPresence, GitHubApiError>>;
+  /** The account of every arranged installation that names an `accountId`. */
+  listAppInstallationAccounts(): Promise<
+    Result<AppInstallationAccount[], GitHubApiError>
+  >;
   readonly calls: readonly FakeGitHubCall[];
   listCalls(operation: GitHubOperation): FakeGitHubCall[];
   /** The repository's live comments by id, in posting order. */

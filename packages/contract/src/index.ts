@@ -95,6 +95,21 @@ export type {
   WithheldConfigValue,
 } from "./instance-config";
 export {
+  ALLOWED_ID_PATTERN,
+  ALLOWED_LOGIN_PATTERN,
+  AllowedListBounds,
+  AllowedListQueryKeys,
+  type AddAllowedAccountBody,
+  type AddAllowedPersonBody,
+  type AllowedAccountCandidateView,
+  type AllowedAccountCandidatesView,
+  type AllowedEntryAddedResponse,
+  type AllowedEntryRemovedResponse,
+  type AllowedEntryView,
+  type AllowedListsView,
+  type AllowedPersonView,
+} from "./allowed-lists";
+export {
   MentionBounds,
   MentionPatterns,
   MentionQueryKeys,

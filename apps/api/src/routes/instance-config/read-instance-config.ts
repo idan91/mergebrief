@@ -1,5 +1,6 @@
 import type { InstanceConfigView } from "contract";
 import type { LoadedInstanceConfig } from "generators/instance-config";
+import type { AllowedAccessSource } from "../../instance-settings/allowed-access";
 import {
   describeCredentialKeys,
   describeLinkFetchKeys,
@@ -16,22 +17,26 @@ import type { KeyContext } from "./logic/values";
 
 export interface ReadInstanceConfigDeps {
   readonly instanceConfig: LoadedInstanceConfig;
+  /** The two `allowed` lists as the Instance settings hold them. */
+  readonly allowedAccess: AllowedAccessSource;
 }
 
 /**
  * Every Instance config key with its value in effect and where it lives,
- * group by group. No credential's value is read: a credential names its
- * variable.
+ * group by group: the file, the built-in default, or the database for a key
+ * that moved to Instance settings. No credential's value is read: a
+ * credential names its variable.
  */
-export function readInstanceConfig(
+export async function readInstanceConfig(
   deps: ReadInstanceConfigDeps,
-): InstanceConfigView {
+): Promise<InstanceConfigView> {
   const { policy, config, fileKeys } = deps.instanceConfig;
   const context: KeyContext = { fileKeys };
+  const allowed = await deps.allowedAccess.read();
   return {
     keys: [
       ...describeOverviewKeys(context, policy),
-      ...describeAccessKeys(context, policy),
+      ...describeAccessKeys(context, policy, allowed),
       ...describeGeneratorKeys(context, config.generator),
       ...describeTriggerKeys(
         context,

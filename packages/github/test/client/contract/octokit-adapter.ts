@@ -1,4 +1,5 @@
 import { bindInstallationGitHub } from "../../../src/client/installation";
+import { listAppInstallationAccounts } from "../../../src/operations/app-installations";
 import { readInstallationPresence } from "../../../src/operations/installation";
 import { bindOperatorGitHub } from "../../../src/client/operator";
 import { bindReviewerGitHub } from "../../../src/client/reviewer";
@@ -153,7 +154,7 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
   }),
   listUserInstallations: answerOk({
     total_count: 1,
-    installations: [{ id: 99, account: { login: "acme" } }],
+    installations: [{ id: 99, account: { id: 9001, login: "acme" } }],
   }),
   listInstallationRepositories: answerOk({
     total_count: 1,
@@ -166,6 +167,16 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
     repositories: [{ id: 4242 }],
   }),
   readInstallationPresence: answerOk({ id: 99, account: { login: "acme" } }),
+  listAppInstallationAccounts: answerOk([
+    { id: 99, account: { id: 9001, login: "acme" } },
+  ]),
+  fetchPersonByLogin: answerOk({
+    id: 501,
+    login: "cara",
+    type: "User",
+    name: "Cara Example",
+    avatar_url: "https://avatars.example/cara.png",
+  }),
   listOpenPullRequests: answerOk([OPEN_PULL]),
   findPendingPullRequestReview: answerOk(REVIEW_LIST),
   countPendingReviewComments: answerGraphql({
@@ -381,6 +392,7 @@ export function createOctokitAdapter(
     app: {
       readInstallationPresence: (installationId) =>
         readInstallationPresence(app, installationId),
+      listAppInstallationAccounts: () => listAppInstallationAccounts(app),
     },
     bindReviewer,
     countRequests() {

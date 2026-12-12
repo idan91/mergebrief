@@ -1,4 +1,16 @@
 {
+  "add-allowed-account": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
+  "add-allowed-person": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
   "address-risk": {
     "command": "mergebrief risk address <number>"
   },
@@ -41,8 +53,20 @@
       "owner": "maintainer"
     }
   },
+  "find-allowed-person": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
   "generate-brief": {
     "command": "mergebrief generate <number|url>"
+  },
+  "list-allowed-account-candidates": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
   },
   "list-collaborators": {
     "command": "mergebrief collaborators"
@@ -82,13 +106,19 @@
   },
   "mint-token": {
     "webOnly": {
-      "reason": "Creating a credential is a browser act \u2014 /api/auth/* ignores Bearer headers so a stolen token cannot create another",
+      "reason": "Creating a credential is a browser act — /api/auth/* ignores Bearer headers so a stolen token cannot create another",
       "owner": "maintainer"
     }
   },
   "purge-attachments": {
     "webOnly": {
       "reason": "Deleting a repository's attachment branch is a Home affordance behind a typed confirm, and the route is cookie-only; a token cannot sign the reviewer's confirmation",
+      "owner": "maintainer"
+    }
+  },
+  "read-allowed-lists": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
       "owner": "maintainer"
     }
   },
@@ -196,6 +226,18 @@
   },
   "regenerate-brief": {
     "command": "mergebrief generate <number|url>"
+  },
+  "remove-allowed-account": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
+  "remove-allowed-person": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
   },
   "reopen-risk": {
     "command": "mergebrief risk reopen <number>"

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   findContextSources,
+  listMovedConfigKeys,
   loadInstanceConfig,
   resolveCredentialVariables,
   type LoadedInstanceConfig,
@@ -176,5 +177,29 @@ describe("findContextSources", () => {
 
     expect(sources.notion).toBeUndefined();
     expect(sources.jira?.site).toBe("acme.atlassian.net");
+  });
+});
+
+describe("listMovedConfigKeys", () => {
+  function readFileKeys(contents: string): ReadonlySet<string> {
+    const result = loadInstanceConfig(writeConfigFile(contents));
+    if (!result.ok) {
+      throw new Error("the fixture config failed to load");
+    }
+    return result.value.fileKeys;
+  }
+
+  it("names each moved list the file still sets", () => {
+    const fileKeys = readFileKeys(
+      ["operators: [583231]", "allowed:", "  accounts: [9919]"].join("\n"),
+    );
+
+    expect(listMovedConfigKeys(fileKeys)).toEqual(["allowed.accounts"]);
+  });
+
+  it("names nothing for a file that sets no moved key", () => {
+    const fileKeys = readFileKeys("operators: [583231]");
+
+    expect(listMovedConfigKeys(fileKeys)).toEqual([]);
   });
 });

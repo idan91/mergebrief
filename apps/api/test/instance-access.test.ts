@@ -2,7 +2,13 @@
 // `github/testing` fake, under each shape of the instance's `allowed` block.
 import type { UserInstallation } from "github";
 import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
-import type { KeyProvider } from "persistence";
+import {
+  createInstanceSettingsReader,
+  createInstanceSettingsStore,
+  SettingChangeKinds,
+  type KeyProvider,
+} from "persistence";
+import { InstanceConfigKeys } from "types/instance-config";
 import type { Mutable } from "types/utils";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
@@ -22,6 +28,10 @@ import {
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import {
+  createFixedAllowedAccess,
+  createSettingsAllowedAccess,
+} from "../src/instance-settings/allowed-access";
 
 const PR_URL = "https://github.com/o/r/pull/7";
 const PR_REF = { owner: "o", repo: "r", prNumber: 7 };
@@ -147,10 +157,10 @@ describe("who may start a paid run from a paste", () => {
 
   describe("with an allowed block", () => {
     it("lets a listed user paste, with no installation read", async () => {
-      const allowedAccess = {
+      const allowedAccess = createFixedAllowedAccess({
         users: new Set([VIEWER_ID]),
         accounts: new Set<bigint>(),
-      };
+      });
 
       const res = await paste(buildApp({ allowedAccess }));
 
@@ -160,10 +170,10 @@ describe("who may start a paid run from a paste", () => {
 
     it("lets a viewer in a listed account's installation paste", async () => {
       arrangeInstallation(fake, LISTED_ACCOUNT);
-      const allowedAccess = {
+      const allowedAccess = createFixedAllowedAccess({
         users: new Set<bigint>(),
         accounts: new Set([LISTED_ACCOUNT]),
-      };
+      });
 
       const res = await paste(buildApp({ allowedAccess }));
 
@@ -172,10 +182,10 @@ describe("who may start a paid run from a paste", () => {
 
     it("refuses a viewer whose installation is another account's", async () => {
       arrangeInstallation(fake, OTHER_ACCOUNT);
-      const allowedAccess = {
+      const allowedAccess = createFixedAllowedAccess({
         users: new Set<bigint>(),
         accounts: new Set([LISTED_ACCOUNT]),
-      };
+      });
 
       const res = await paste(buildApp({ allowedAccess }));
 
@@ -185,10 +195,10 @@ describe("who may start a paid run from a paste", () => {
 
     it("refuses a viewer whose installation names no account id", async () => {
       arrangeInstallation(fake);
-      const allowedAccess = {
+      const allowedAccess = createFixedAllowedAccess({
         users: new Set<bigint>(),
         accounts: new Set([LISTED_ACCOUNT]),
-      };
+      });
 
       const res = await paste(buildApp({ allowedAccess }));
 
@@ -197,10 +207,10 @@ describe("who may start a paid run from a paste", () => {
 
     it("refuses a viewer whose listed account's installation is suspended", async () => {
       arrangeInstallation(fake, LISTED_ACCOUNT, true);
-      const allowedAccess = {
+      const allowedAccess = createFixedAllowedAccess({
         users: new Set<bigint>(),
         accounts: new Set([LISTED_ACCOUNT]),
-      };
+      });
 
       const res = await paste(buildApp({ allowedAccess }));
 
@@ -209,10 +219,10 @@ describe("who may start a paid run from a paste", () => {
 
     it("leaves two empty lists to Operators alone", async () => {
       arrangeInstallation(fake, LISTED_ACCOUNT);
-      const allowedAccess = {
+      const allowedAccess = createFixedAllowedAccess({
         users: new Set<bigint>(),
         accounts: new Set<bigint>(),
-      };
+      });
 
       const refused = await paste(buildApp({ allowedAccess }));
       const operator = await paste(
@@ -224,12 +234,50 @@ describe("who may start a paid run from a paste", () => {
     });
   });
 
+  describe("with the lists in the Instance settings", () => {
+    it("refuses a removed person on their next paste, with no restart", async () => {
+      const store = createInstanceSettingsStore(harness.handle);
+      const added = await store.save({
+        change: {
+          kind: SettingChangeKinds.ADD_ENTRY,
+          listKey: InstanceConfigKeys.ALLOWED_USERS,
+          entryKey: String(VIEWER_ID),
+          value: null,
+        },
+        readRevision: await store.readRevision(),
+      });
+      if (!added.ok || added.value.entryId === undefined) {
+        throw new Error("fixture entry was not added");
+      }
+      const app = buildApp({
+        allowedAccess: createSettingsAllowedAccess(
+          createInstanceSettingsReader(store),
+        ),
+      });
+      const listed = await paste(app);
+
+      await store.save({
+        change: {
+          kind: SettingChangeKinds.REMOVE_ENTRY,
+          listKey: InstanceConfigKeys.ALLOWED_USERS,
+          entryId: added.value.entryId,
+        },
+        readRevision: added.value.revision,
+      });
+      const removed = await paste(app);
+
+      expect(listed.status).toBe(202);
+      expect(removed.status).toBe(403);
+      expect(await readCode(removed)).toBe("account-not-allowed");
+    });
+  });
+
   describe("when GitHub cannot answer the installation read", () => {
     const listingAccounts = {
-      allowedAccess: {
+      allowedAccess: createFixedAllowedAccess({
         users: new Set<bigint>(),
         accounts: new Set([LISTED_ACCOUNT]),
-      },
+      }),
     };
 
     it("fails closed with a 502", async () => {

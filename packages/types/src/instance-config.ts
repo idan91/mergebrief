@@ -50,10 +50,11 @@ export const InstanceConfigKeys = {
 } as const;
 export type InstanceConfigKey = ValueOf<typeof InstanceConfigKeys>;
 
-/** Where a key's value in effect lives: the config file, or the built-in default when the file leaves it out. */
+/** Where a key's value in effect lives: the config file, the built-in default when the file leaves it out, or the database for a key that moved to Instance settings. */
 export const KeyLocations = {
   FILE: "file",
   DEFAULT: "default",
+  DATABASE: "database",
 } as const;
 export type KeyLocation = ValueOf<typeof KeyLocations>;
 

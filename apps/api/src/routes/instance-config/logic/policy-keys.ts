@@ -7,9 +7,11 @@ import {
   DEFAULT_UPLOAD_QUOTA_MB,
   DEFAULT_UPLOAD_QUOTA_WINDOW_MINUTES,
 } from "../../repos/pr/attachments/consts";
+import type { AllowedAccess } from "../../../instance-settings/allowed-access";
 import { DEFAULT_UPDATE_CHECK_URL } from "../../../update-check/consts";
 import {
   describeKey,
+  describeMovedKey,
   toAddress,
   toIdList,
   toOptional,
@@ -51,12 +53,12 @@ export function describeOverviewKeys(
   ];
 }
 
-/** Access: the Operators, and who besides them may sign in. */
+/** Access: the Operators from the file, and who besides them may sign in, from the Instance settings. */
 export function describeAccessKeys(
   context: KeyContext,
   policy: LoadedInstancePolicy,
+  allowed: AllowedAccess,
 ): readonly InstanceConfigKeyView[] {
-  const allowed = policy.allowedAccess;
   return [
     describeKey(
       context,
@@ -64,17 +66,17 @@ export function describeAccessKeys(
       "operators",
       toIdList(policy.operatorIds),
     ),
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.ALLOWED_USERS,
       "allowed.users",
-      toIdList(allowed?.users ?? new Set()),
+      toIdList(allowed.users),
     ),
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.ALLOWED_ACCOUNTS,
       "allowed.accounts",
-      toIdList(allowed?.accounts ?? new Set()),
+      toIdList(allowed.accounts),
     ),
   ];
 }

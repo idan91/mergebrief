@@ -49,6 +49,7 @@ describe("ApiError classes", () => {
     new Conflict(ApiErrorCodes.GENERATION_NOT_REGENERABLE),
     new Conflict(ApiErrorCodes.SETTING_CHANGED_SINCE_READ),
     new Conflict(ApiErrorCodes.SETTING_ENTRY_EXISTS),
+    new Conflict(ApiErrorCodes.SETTING_LIST_FULL),
     new PayloadTooLarge(ApiErrorCodes.REQUEST_TOO_LARGE),
     new PayloadTooLarge(ApiErrorCodes.DIFF_TOO_LARGE),
     new GatewayTimeout(ApiErrorCodes.DIFF_FETCH_TIMEOUT),

@@ -114,7 +114,9 @@ export function buildAccountReader(
 
 type ReviewerAccount = Pick<
   ReviewerGitHub,
-  "listUserInstallations" | "listInstallationRepositories"
+  | "listUserInstallations"
+  | "listInstallationRepositories"
+  | "fetchPersonByLogin"
 >;
 
 export function buildReviewerAccount(
@@ -138,6 +140,14 @@ export function buildReviewerAccount(
             world.findInstallation(installationId)?.repositories,
             "list installation repositories",
           ),
+      });
+    },
+    fetchPersonByLogin(login) {
+      return run({
+        operation: "fetchPersonByLogin",
+        input: { login },
+        onNotFound: () => undefined,
+        answer: () => answerOk(world.findPerson(login)),
       });
     },
   };

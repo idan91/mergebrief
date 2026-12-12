@@ -30,6 +30,7 @@ import type {
 } from "../operations/inline-comment";
 import type { IssueInfo, IssueRef } from "../operations/issue";
 import type { LiveReadPage } from "../operations/live-read";
+import type { PersonProfile } from "../operations/person";
 import type { MarkReadyResult } from "../operations/mark-ready";
 import type {
   MentionTarget,
@@ -350,6 +351,8 @@ export interface ReviewerGitHub extends GitHubReader {
   listInstallationRepositories(
     installationId: InstallationId,
   ): GitHubCall<ReadonlyMap<RepoId, InstallationRepository>>;
+  /** `undefined` when the login names nobody, or an organization or a bot. */
+  fetchPersonByLogin(login: string): GitHubCall<PersonProfile | undefined>;
 }
 
 export interface InstallationGitHub extends GitHubReader {

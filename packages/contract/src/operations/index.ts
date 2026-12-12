@@ -76,6 +76,24 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/instance-config",
   },
+  [ProductQueryIds.READ_ALLOWED_LISTS]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/instance-settings/allowed",
+  },
+  [ProductQueryIds.FIND_ALLOWED_PERSON]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/instance-settings/allowed/users/lookup",
+  },
+  [ProductQueryIds.LIST_ALLOWED_ACCOUNT_CANDIDATES]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/instance-settings/allowed/accounts/candidates",
+  },
   [ProductQueryIds.READ_BRIEF]: {
     kind: OperationKinds.QUERY,
     classification: AccessLevels.READ,
@@ -375,6 +393,30 @@ export const ProductOperations = {
     classification: AccessLevels.PRIVATE_WRITE,
     method: HttpMethods.POST,
     path: "/api/version/dismiss",
+  },
+  [ProductActionIds.ADD_ALLOWED_PERSON]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.POST,
+    path: "/api/instance-settings/allowed/users",
+  },
+  [ProductActionIds.REMOVE_ALLOWED_PERSON]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.DELETE,
+    path: "/api/instance-settings/allowed/users/:entryId",
+  },
+  [ProductActionIds.ADD_ALLOWED_ACCOUNT]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.POST,
+    path: "/api/instance-settings/allowed/accounts",
+  },
+  [ProductActionIds.REMOVE_ALLOWED_ACCOUNT]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.DELETE,
+    path: "/api/instance-settings/allowed/accounts/:entryId",
   },
 } as const satisfies ProductOperationTable;
 

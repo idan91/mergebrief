@@ -169,6 +169,7 @@ export {
   type InstanceSettingsReader,
   type InstanceSettingsReading,
   type InstanceSettingsStore,
+  type ListSeed,
   type SavedSetting,
   type SettingChange,
   type SettingChangeKind,

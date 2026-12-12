@@ -6,7 +6,6 @@ import { loadInstancePolicy } from "generators/instance-policy";
 import { loadConfig as loadGitHubConfig } from "github";
 import { createLogger, type Logger } from "logging";
 import { loadConfig as loadPersistenceConfig } from "persistence";
-import { namesAnyone } from "../access/instance-access";
 import { loadConfig, loadServerVersion } from "../config";
 import { resolveAttachmentLimits } from "./attachment-limits";
 import {
@@ -77,8 +76,9 @@ export function loadBootConfig(
       configExitCode,
     );
   }
-  // The drafts, spend, operators, allowed, attachments, audit and updateCheck
-  // blocks run this process. The whole file is then read once more for the
+  // The drafts, spend, operators, attachments, audit and updateCheck blocks
+  // run this process; `allowed` is validated here and copied into the Instance
+  // settings on first boot. The whole file is then read once more for the
   // Operator's Instance tab: it loads no adapter and reads no provider key,
   // and refuses the same file the worker refuses.
   const instancePolicy = loadInstancePolicy(env);
@@ -117,11 +117,6 @@ export function loadBootConfig(
       configExitCode,
     );
   }
-  if (!namesAnyone(instancePolicy.value)) {
-    logger.error(
-      "api composition: the instance config names nobody; put your GitHub user id under operators in mergebrief.config.yaml, or in the file MERGEBRIEF_CONFIG names. Every sign-in and new brief is refused until then",
-    );
-  }
 
   return {
     api: config.value,
@@ -130,7 +125,6 @@ export function loadBootConfig(
     draftPolicy: instancePolicy.value.draftPolicy,
     spendPolicy: instancePolicy.value.spendPolicy,
     operatorIds: instancePolicy.value.operatorIds,
-    allowedAccess: instancePolicy.value.allowedAccess,
     attachmentLimits: attachmentLimits.value,
     auditPrivateWrites: instancePolicy.value.audit.privateWrites,
     updateCheck: updateCheck.value,

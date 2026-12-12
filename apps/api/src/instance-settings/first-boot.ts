@@ -1,0 +1,72 @@
+// What the api does with the Instance settings before it serves: the one
+// copy of each moved key out of the config file, the line that names a key
+// the file still sets, and the reader every later use goes through.
+import {
+  listMovedConfigKeys,
+  type LoadedInstanceConfig,
+} from "generators/instance-config";
+import type { Logger } from "logging";
+import {
+  createInstanceSettingsReader,
+  createInstanceSettingsStore,
+  type AppDatabase,
+} from "persistence";
+import { InstanceConfigKeys } from "types/instance-config";
+import { namesAnyone } from "../access/instance-access";
+import {
+  createSettingsAllowedAccess,
+  type AllowedAccessSource,
+} from "./allowed-access";
+import { toAllowedSeed } from "./logic/allowed-lists";
+
+export interface OpenedInstanceSettings {
+  /** Who besides Operators may use the instance, read from the settings before each use. */
+  readonly allowedAccess: AllowedAccessSource;
+}
+
+/**
+ * Copies each moved key from the config file into the Instance settings on
+ * the first boot that finds no setting for it, an empty list included, so
+ * the file is read for that key once and never again. Every moved key the
+ * file still sets is named in a warning.
+ */
+export async function openInstanceSettings(
+  handle: AppDatabase,
+  file: LoadedInstanceConfig,
+  log: Logger,
+): Promise<OpenedInstanceSettings> {
+  const store = createInstanceSettingsStore(handle);
+  const allowed = file.policy.allowedAccess;
+  const copied = await store.seedLists([
+    toAllowedSeed(
+      InstanceConfigKeys.ALLOWED_USERS,
+      allowed?.users ?? new Set(),
+    ),
+    toAllowedSeed(
+      InstanceConfigKeys.ALLOWED_ACCOUNTS,
+      allowed?.accounts ?? new Set(),
+    ),
+  ]);
+  if (copied.length > 0) {
+    log.info(
+      "instance settings: copied from the config file on this first boot",
+      { keys: copied },
+    );
+  }
+  for (const key of listMovedConfigKeys(file.fileKeys)) {
+    log.warn(
+      `api composition: ${key} moved to Instance settings and the config file's line is no longer read, so an id added to it or taken off it changes nothing; remove the line from mergebrief.config.yaml`,
+    );
+  }
+
+  const allowedAccess = createSettingsAllowedAccess(
+    createInstanceSettingsReader(store),
+  );
+  const { operatorIds } = file.policy;
+  if (!(await namesAnyone({ operatorIds, allowedAccess }))) {
+    log.error(
+      "api composition: the instance names nobody; put your GitHub user id under operators in mergebrief.config.yaml, or in the file MERGEBRIEF_CONFIG names. Every sign-in and new brief is refused until then",
+    );
+  }
+  return { allowedAccess };
+}

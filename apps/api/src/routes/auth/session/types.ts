@@ -6,6 +6,7 @@ import type {
 import type { LoadedInstancePolicy } from "generators/instance-policy";
 import type { AppDatabase, AuthSessionRow, KeyProvider } from "persistence";
 import type { DraftPolicy, ValueOf, AccessLevel } from "types";
+import type { AllowedAccessSource } from "../../../instance-settings/allowed-access";
 
 /** The auth bundle injected into `createApp`; nothing here reads `process.env`. */
 export interface AuthDeps {
@@ -38,8 +39,8 @@ export interface AuthRouteDeps {
   readonly githubAppSlug?: string | undefined;
   /** GitHub user ids of the Instance's Operators; omitted = nobody. */
   readonly operatorIds?: LoadedInstancePolicy["operatorIds"];
-  /** Who besides Operators may use the instance; omitted = nobody. */
-  readonly allowedAccess?: LoadedInstancePolicy["allowedAccess"];
+  /** Who besides Operators may use the instance, read before each use; omitted = nobody. */
+  readonly allowedAccess?: AllowedAccessSource;
 }
 
 // A cookie session and a Bearer token resolve into the SAME principal shape,

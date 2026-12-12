@@ -53,6 +53,7 @@ import {
   type SharedPglite,
 } from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
+import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
 
 // Dummy auth deps: the webhook tests never exercise the OAuth/session routes,
 // but `createApp` now requires the bundle. A throwaway 32-byte key keeps the
@@ -64,10 +65,10 @@ const REPO_ID = 186853002;
 const OTHER_REPO_ID = 186853003;
 const REPO_OWNER_ID = 77001;
 const LISTED_OWNER_DEPS = {
-  allowedAccess: {
+  allowedAccess: createFixedAllowedAccess({
     users: new Set<bigint>(),
     accounts: new Set([BigInt(REPO_OWNER_ID)]),
-  },
+  }),
 };
 const HEAD_SHA = "ec26c3e57ca3a959ca5aad62de7213c562f8c821";
 const BASE_SHA = "f95f852bd8fca8fcc58a9a2d6c842781e32a215e";
@@ -346,7 +347,10 @@ describe("webhook deliveries by repository owner", () => {
 
   it("starts nothing for an owner the instance does not list", async () => {
     const closed = buildApp({
-      allowedAccess: { users: new Set(), accounts: new Set([9919n]) },
+      allowedAccess: createFixedAllowedAccess({
+        users: new Set(),
+        accounts: new Set([9919n]),
+      }),
     });
 
     const res = await deliver(
@@ -362,10 +366,10 @@ describe("webhook deliveries by repository owner", () => {
   it("does not count a listed user as a listed account", async () => {
     const res = await deliver(
       buildApp({
-        allowedAccess: {
+        allowedAccess: createFixedAllowedAccess({
           users: new Set([BigInt(REPO_OWNER_ID)]),
           accounts: new Set(),
-        },
+        }),
       }),
       "pull_request",
       pullRequestPayload({ action: "opened" }),
@@ -599,7 +603,10 @@ describe("webhook deliveries by repository owner", () => {
 
     await deliver(
       buildApp({
-        allowedAccess: { users: new Set(), accounts: new Set([9919n]) },
+        allowedAccess: createFixedAllowedAccess({
+          users: new Set(),
+          accounts: new Set([9919n]),
+        }),
       }),
       "pull_request_review",
       pullRequestReviewPayload(),
@@ -3066,7 +3073,10 @@ describe("check runs and statuses wake a held head", () => {
   it("drops a report from a repository owner the instance does not list", async () => {
     await openHead(buildApp(), true);
     const unlisted = buildApp({
-      allowedAccess: { users: new Set(), accounts: new Set([9919n]) },
+      allowedAccess: createFixedAllowedAccess({
+        users: new Set(),
+        accounts: new Set([9919n]),
+      }),
     });
 
     const res = await deliver(unlisted, "status", makeStatusPayload());
@@ -3084,7 +3094,10 @@ describe("check runs and statuses wake a held head", () => {
       webhookSecret: SECRET,
       auth: DUMMY_AUTH,
       ...UNUSED_INSTALLATION_DEPS,
-      allowedAccess: { users: new Set(), accounts: new Set([9919n]) },
+      allowedAccess: createFixedAllowedAccess({
+        users: new Set(),
+        accounts: new Set([9919n]),
+      }),
     });
 
     await deliver(unlisted, "status", makeStatusPayload());

@@ -39,6 +39,8 @@ export const AuditMetadataKeys = {
   REASON: "reason",
   /** The key of the Instance setting a save acted on. */
   SETTING: "setting",
+  /** What a list entry a save added or removed names, such as a GitHub id. */
+  ENTRY_KEY: "entry_key",
 } as const;
 export type AuditMetadataKey = ValueOf<typeof AuditMetadataKeys>;
 

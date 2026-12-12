@@ -8,7 +8,7 @@ import {
   SettingChangeKinds,
   type SettingChange,
 } from "persistence";
-import { AccessLevels } from "types";
+import { AccessLevels, type Mutable } from "types";
 import { describe, expect, it } from "vitest";
 import { brandReviewerId, OPEN_POLICY, REVIEWER_ID } from "../../test/fixtures";
 import { testLogger } from "../../test/logging";
@@ -24,6 +24,7 @@ import type { RequestLogEnv } from "../request-logging";
 import { AuthChannels, type AuthChannel } from "../routes/auth/session/types";
 import { createErrorHandler } from "../shared-errors/on-error";
 import { saveSettingForRequest } from "./index";
+import type { OperatorSettingSave } from "./types";
 
 const harness = registerSharedPglite();
 
@@ -37,6 +38,7 @@ const ALLOWED_USERS = "allowed-users";
 interface Arrangement {
   readonly change: SettingChange;
   readonly readRevision?: bigint;
+  readonly removedEntryKey?: string;
   readonly signedInMinutesAgo?: number;
   readonly channel?: AuthChannel;
   readonly operatorIds?: ReadonlySet<bigint>;
@@ -91,13 +93,17 @@ async function requestSave(arrangement: Arrangement): Promise<Response> {
     { id: ProductActionIds.MARK_CHUNK_READ, ...OPEN_POLICY },
     "/session/chunks/:chunkId/read",
     async (c) => {
+      const save: Mutable<OperatorSettingSave> = {
+        change: arrangement.change,
+        readRevision: arrangement.readRevision ?? 0n,
+      };
+      if (arrangement.removedEntryKey !== undefined) {
+        save.removedEntryKey = arrangement.removedEntryKey;
+      }
       const saved = await saveSettingForRequest(
         c,
         { store: makeStore(), now: () => NOW },
-        {
-          change: arrangement.change,
-          readRevision: arrangement.readRevision ?? 0n,
-        },
+        save,
       );
       return c.json({ revision: String(saved.revision) });
     },
@@ -114,6 +120,13 @@ async function readAuditRows(): Promise<Record<string, unknown>[]> {
             metadata->>'setting' as setting, metadata->>'reason' as reason
        from audit_log order by id`,
   );
+}
+
+async function readAuditEntryKeys(): Promise<unknown[]> {
+  const rows = await harness.raw(
+    "select metadata->>'entry_key' as entry_key from audit_log order by id",
+  );
+  return rows.map((row) => row["entry_key"]);
 }
 
 describe("saveSettingForRequest", () => {
@@ -149,6 +162,34 @@ describe("saveSettingForRequest", () => {
         reason: null,
       },
     ]);
+  });
+
+  it("names what an added entry stands for, and a removed one stood for", async () => {
+    await requestSave({ change: ADD_USER });
+    const entries = (await makeStore().read()).entries.get(ALLOWED_USERS);
+    const entryId = entries?.[0]?.id ?? 0n;
+
+    const res = await requestSave({
+      change: {
+        kind: SettingChangeKinds.REMOVE_ENTRY,
+        listKey: ALLOWED_USERS,
+        entryId,
+      },
+      readRevision: 1n,
+      removedEntryKey: "4100",
+    });
+
+    expect(res.status).toBe(200);
+    expect(await readAuditEntryKeys()).toEqual(["4100", "4100"]);
+  });
+
+  it("records a save whose entry key the ledger could not hold", async () => {
+    const res = await requestSave({
+      change: { ...ADD_USER, entryKey: "acme.example" },
+    });
+
+    expect(res.status).toBe(200);
+    expect(await readAuditEntryKeys()).toEqual([null]);
   });
 
   it("refuses a sign-in older than 15 minutes and stores nothing", async () => {

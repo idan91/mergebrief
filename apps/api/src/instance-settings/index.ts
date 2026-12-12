@@ -3,18 +3,15 @@
 // thrown as its wire answer, and the audit row stamped. Every route that
 // saves an Instance setting saves through here.
 import type { Context } from "hono";
-import {
-  SettingChangeKinds,
-  type SavedSetting,
-  type SettingChange,
-} from "persistence";
+import { SettingChangeKinds, type SavedSetting } from "persistence";
 import type { AuthzEnv } from "../access/types";
 import {
+  stampAuditEntryKey,
   stampAuditSetting,
   stampAuditTarget,
 } from "../product-operations/audit";
 import { resolveSaveFailureError } from "./logic/wire-failures";
-import { saveInstanceSetting } from "./save-setting";
+import { findSaveRuleFailure, saveInstanceSetting } from "./save-setting";
 import type {
   OperatorSettingSave,
   SaveSettingDeps,
@@ -36,18 +33,41 @@ function readSaver(c: Context<AuthzEnv>): SettingSaver {
 }
 
 /** Names the setting, and the entry where the request already names one, before the save runs. */
-function stampChange(c: Context<AuthzEnv>, change: SettingChange): void {
+function stampChange(c: Context<AuthzEnv>, save: OperatorSettingSave): void {
+  const { change } = save;
   if (change.kind === SettingChangeKinds.SET_VALUE) {
     stampAuditSetting(c, change.key);
     stampAuditTarget(c, SETTING_TARGET);
     return;
   }
   stampAuditSetting(c, change.listKey);
-  const entryId =
-    change.kind === SettingChangeKinds.REMOVE_ENTRY
-      ? change.entryId
-      : undefined;
-  stampAuditTarget(c, ENTRY_TARGET, entryId);
+  if (change.kind === SettingChangeKinds.ADD_ENTRY) {
+    stampAuditTarget(c, ENTRY_TARGET);
+    stampAuditEntryKey(c, change.entryKey);
+    return;
+  }
+  stampAuditTarget(c, ENTRY_TARGET, change.entryId);
+  if (save.removedEntryKey !== undefined) {
+    stampAuditEntryKey(c, save.removedEntryKey);
+  }
+}
+
+/**
+ * Throw the refusal the save rules give this request, for a route that
+ * would otherwise spend a GitHub call on a save that cannot land. The
+ * setting is stamped first, as the save stamps it. The save runs the rules
+ * again: this is the early answer, never the check.
+ */
+export function refuseDisallowedSave(
+  c: Context<AuthzEnv>,
+  deps: Pick<SaveSettingDeps, "now">,
+  settingKey: string,
+): void {
+  stampAuditSetting(c, settingKey);
+  const failure = findSaveRuleFailure(readSaver(c), deps.now());
+  if (failure !== undefined) {
+    throw resolveSaveFailureError(failure);
+  }
 }
 
 /**
@@ -59,7 +79,7 @@ export async function saveSettingForRequest(
   deps: SaveSettingDeps,
   save: OperatorSettingSave,
 ): Promise<SavedSetting> {
-  stampChange(c, save.change);
+  stampChange(c, save);
 
   const saved = await saveInstanceSetting(deps, readSaver(c), save);
   if (!saved.ok) {

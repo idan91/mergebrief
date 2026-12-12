@@ -54,6 +54,7 @@ import {
   registerSharedPglite,
   type SharedPglite,
 } from "./shared-pglite";
+import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
 
 // ---------------------------------------------------------------------------
 // Fixtures + deps.
@@ -416,10 +417,10 @@ describe("reviewer auth routes", () => {
         .map((call) => String(call[0]));
     }
 
-    const listingAccounts = {
+    const listingAccounts = createFixedAllowedAccess({
       users: new Set<bigint>(),
       accounts: new Set([BigInt(LISTED_ACCOUNT)]),
-    };
+    });
 
     it("refuses an unlisted account and revokes its token", async () => {
       const fetchFn = stubGitHub({
@@ -436,6 +437,23 @@ describe("reviewer auth routes", () => {
       expect(res.headers.get("set-cookie") ?? "").not.toContain(
         "__Host-mergebrief_session=",
       );
+      expect(await countRows(harness, "auth_session")).toBe(0);
+      expect(await countRows(harness, "github_grant")).toBe(0);
+      expect(listTokenDeletes(fetchFn)).toHaveLength(1);
+    });
+
+    it("stores nothing and revokes the token when the lists cannot be read", async () => {
+      const fetchFn = stubGitHub({
+        token: makeTokenSuccess(ACCESS_TOKEN, REFRESH_TOKEN),
+        installations: [{ id: INSTALLATION_ID, accountId: LISTED_ACCOUNT }],
+      });
+      const unreadable = {
+        read: () => Promise.reject(new Error("the settings read failed")),
+      };
+
+      const res = await signIn(buildListingApp({ allowedAccess: unreadable }));
+
+      expect(res.headers.get("location")).toBe("/?error=sign-in-failed");
       expect(await countRows(harness, "auth_session")).toBe(0);
       expect(await countRows(harness, "github_grant")).toBe(0);
       expect(listTokenDeletes(fetchFn)).toHaveLength(1);
@@ -476,10 +494,10 @@ describe("reviewer auth routes", () => {
 
       const res = await signIn(
         buildListingApp({
-          allowedAccess: {
+          allowedAccess: createFixedAllowedAccess({
             users: new Set([BigInt(REVIEWER_ID)]),
             accounts: new Set(),
-          },
+          }),
         }),
       );
 
@@ -535,10 +553,10 @@ describe("reviewer auth routes", () => {
   describe("a token rotation re-asks who may use the instance", () => {
     const LISTED_ACCOUNT = 9919;
     const listing = {
-      allowedAccess: {
+      allowedAccess: createFixedAllowedAccess({
         users: new Set<bigint>(),
         accounts: new Set([BigInt(LISTED_ACCOUNT)]),
-      },
+      }),
     };
 
     async function rotate(

@@ -35,6 +35,7 @@ import {
 } from "./reviewer-github";
 import { ACCESS_TOKEN, REFRESH_TOKEN, seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
 
 const REPO_A = 42001;
 const REPO_B = 42002;
@@ -534,7 +535,10 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
       webhookSecret: SECRET,
       auth: buildAuthDeps(kp),
       ...UNUSED_INSTALLATION_DEPS,
-      allowedAccess: { users: new Set(), accounts: new Set([9919n]) },
+      allowedAccess: createFixedAllowedAccess({
+        users: new Set(),
+        accounts: new Set([9919n]),
+      }),
     });
     vi.stubGlobal(
       "fetch",

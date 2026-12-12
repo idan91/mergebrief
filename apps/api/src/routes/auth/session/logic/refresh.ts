@@ -196,9 +196,9 @@ async function refuseUnlistedRotation(
   accessToken: string,
   log: Logger,
 ): Promise<RefreshError | undefined> {
-  if (!namesAnyone(deps)) {
+  if (!(await namesAnyone(deps))) {
     log.error(
-      "the instance config names nobody; check MERGEBRIEF_CONFIG. Sign-in and new briefs stay refused, and no session or token was ended",
+      "the instance names nobody; check MERGEBRIEF_CONFIG. Sign-in and new briefs stay refused, and no session or token was ended",
     );
     return undefined;
   }

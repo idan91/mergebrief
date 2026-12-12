@@ -262,7 +262,11 @@ function arrangeAccount(github: FakeGitHub): void {
     RepositoryVisibilities.PRIVATE,
   );
   github.addInstallation(
-    { installationId: requireInstallationId(99n), accountLogin: "acme" },
+    {
+      installationId: requireInstallationId(99n),
+      accountLogin: "acme",
+      accountId: 9001n,
+    },
     new Map([
       [
         REPO_ID,
@@ -271,6 +275,12 @@ function arrangeAccount(github: FakeGitHub): void {
     ]),
   );
   github.setInstallationRepoIds(requireInstallationId(99n), [REPO_ID]);
+  github.addPerson({
+    id: 501n,
+    login: "cara",
+    name: "Cara Example",
+    avatarUrl: "https://avatars.example/cara.png",
+  });
 }
 
 const FAILURES: Readonly<
@@ -336,6 +346,7 @@ export function createFakeAdapter(
     app: {
       readInstallationPresence: (installationId) =>
         github.readInstallationPresence(installationId),
+      listAppInstallationAccounts: () => github.listAppInstallationAccounts(),
     },
     bindReviewer,
     countRequests() {

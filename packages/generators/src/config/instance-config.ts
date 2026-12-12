@@ -39,6 +39,21 @@ export interface LoadedInstanceConfig {
   readonly fileKeys: ReadonlySet<string>;
 }
 
+/**
+ * Config-file keys whose setting moved into the database, as Instance
+ * settings. The file's line is copied on the first boot that finds no
+ * setting and never read again, so a line left in the file is named.
+ */
+const MOVED_CONFIG_KEYS = ["allowed.users", "allowed.accounts"] as const;
+export type MovedConfigKey = (typeof MOVED_CONFIG_KEYS)[number];
+
+/** The moved keys the file still sets, as the dotted paths `fileKeys` holds. */
+export function listMovedConfigKeys(
+  fileKeys: ReadonlySet<string>,
+): readonly MovedConfigKey[] {
+  return MOVED_CONFIG_KEYS.filter((key) => fileKeys.has(key));
+}
+
 /** The variable that holds one credential; no name when the file's text is not shaped like one. */
 export interface CredentialVariable {
   readonly name?: string;

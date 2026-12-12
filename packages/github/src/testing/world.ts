@@ -8,6 +8,7 @@ import type {
   MentionableUser,
 } from "../operations/mentions/types";
 import type { IssueInfo, IssueRef } from "../operations/issue";
+import type { PersonProfile } from "../operations/person";
 import type {
   PullRequestFile,
   PullRequestInfo,
@@ -95,6 +96,7 @@ export interface FakeWorld extends WorldArrange {
   isInstallationRemoved(id: InstallationId): boolean;
   /** `undefined` when no teams were arranged for the org. */
   findTeams(org: string): readonly MentionableTeam[] | undefined;
+  findPerson(login: string): PersonProfile | undefined;
   /** The arranged account by login, any case, in its own casing. */
   findAccountLogin(login: string): string | undefined;
   findFactsHiding(
@@ -180,6 +182,8 @@ interface WorldState {
   readonly factsHidings: Map<string, FakeFactsHiding>;
   readonly teams: Map<string, readonly MentionableTeam[]>;
   readonly accounts: Map<string, string>;
+  /** Keyed by lowercased login. */
+  readonly people: Map<string, PersonProfile>;
   readonly nextIds: Record<IdKind, bigint>;
 }
 
@@ -270,6 +274,9 @@ function buildArrange(state: WorldState): WorldArrange {
       state.installations.delete(installationId);
       state.removedInstallations.add(installationId);
     },
+    addPerson(person) {
+      state.people.set(person.login.toLowerCase(), person);
+    },
     addCollaborators(repo, listing) {
       ensureRepo(state, repo).collaborators = listing;
     },
@@ -348,6 +355,9 @@ function buildLookups(state: WorldState): WorldLookups {
     findTeams(org) {
       return state.teams.get(org.toLowerCase());
     },
+    findPerson(login) {
+      return state.people.get(login.toLowerCase());
+    },
     findAccountLogin(login) {
       return state.accounts.get(login.toLowerCase());
     },
@@ -377,6 +387,7 @@ export function createFakeWorld(): FakeWorld {
     factsHidings: new Map(),
     teams: new Map(),
     accounts: new Map(),
+    people: new Map(),
     nextIds: { ...FIRST_IDS },
   };
   return { ...buildArrange(state), ...buildLookups(state) };
