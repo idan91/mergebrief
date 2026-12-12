@@ -37,6 +37,8 @@ interface StubTrackers {
   siblingRepos: boolean;
   /** What the next add or change answers; absent stores it. */
   save?: (() => Response | Promise<Response>) | undefined;
+  /** What a removal answers; absent removes the entry. */
+  remove?: (() => Response) | undefined;
   /** What a read answers; absent lists the entries. */
   read?: (() => Response) | undefined;
   readonly sent: SentRequest[];
@@ -64,6 +66,9 @@ function answerTrackers(request: SentRequest): Response | Promise<Response> {
       entries: trackers.entries,
       siblingRepos: trackers.siblingRepos,
     });
+  }
+  if (request.method === "DELETE" && trackers.remove !== undefined) {
+    return trackers.remove();
   }
   if (request.method === "DELETE") {
     trackers.entries = trackers.entries.filter((entry) => entry.id !== entryId);
@@ -444,6 +449,25 @@ describe("the trackers on Connections", () => {
         screen.getByRole("button", { name: "Read issues" }),
       );
     });
+  });
+
+  it("says at the list why a removal was refused, and keeps the tracker", async () => {
+    trackers.remove = () => refuse("setting-changed-since-read", 409);
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const github = await findRow("GitHub Issues");
+    const remove = within(github).getByRole("button", {
+      name: "Remove GitHub Issues",
+    });
+
+    fireEvent.click(remove);
+
+    const line = await screen.findByText(
+      "The trackers changed since this page read them. Nothing was saved. The list now shows what is stored.",
+    );
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(listWrites("DELETE")).toHaveLength(1);
+    expect(github.textContent).toContain("acme/tickets");
+    expect(screen.queryByText("GitHub Issues tracker removed.")).toBe(null);
   });
 
   it("says a tracker another save already added is on the list", async () => {
