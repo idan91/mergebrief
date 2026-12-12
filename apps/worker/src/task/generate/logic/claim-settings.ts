@@ -40,7 +40,7 @@ export async function readNewestSettings(
       cause: error,
       failure: {
         code: GenerationFailureCodes.GENERATION_CONFIG,
-        params: { detail: error.message },
+        params: { detail: error.issues.join("; ") },
       },
     });
   }

@@ -367,7 +367,7 @@ A failure that needs the operator first, such as credentials or configuration, a
 
 ## The stored generator setting cannot be read
 
-**You see:** the worker starts and syncs as usual, but every brief fails. The worker logs `run settings: the stored provider, model and effort do not parse, so every run is refused until the provider is chosen again` at `error`, with `key: generator` and never the value, and each failed run's `job.fail` line carries `invalid generator configuration: generator: the stored provider, model and effort do not parse, so no run starts; choose the provider again in Instance settings`. The brief page shows the same text after "Generation failed:".
+**You see:** the worker starts and syncs as usual, but every brief fails. The worker logs `run settings: the stored provider, model and effort do not parse, so every run is refused until the provider is chosen again` at `error`, with `key: generator` and never the value, and each failed run's `job.fail` line carries `invalid generator configuration: generator: the stored provider, model and effort do not parse, so no run starts; choose the provider again in Instance settings`. The brief page shows "Generator configuration is invalid:" and then that text from `generator:` on.
 
 **Cause:** the database row that holds the provider, model and effort does not parse, so the worker has no provider to run. It does not fall back to the default provider. Entry comments, Connection checks and the nightly sweeps need no provider, so they keep running.
 

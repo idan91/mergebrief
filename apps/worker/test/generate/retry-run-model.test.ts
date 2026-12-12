@@ -470,8 +470,7 @@ describe("a run with no stored parts", () => {
       status: GenerationStatuses.FAILED,
       errorCode: "generation-config",
       errorParams: {
-        detail:
-          "invalid generator configuration: the claude CLI is not installed",
+        detail: "the claude CLI is not installed",
       },
     });
   });
