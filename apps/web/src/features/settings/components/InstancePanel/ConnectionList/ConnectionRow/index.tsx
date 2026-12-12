@@ -27,7 +27,9 @@ export function ConnectionRow({ view, action, children }: ConnectionRowProps) {
           <p className={styles["title"]}>
             <span className={styles["name"]}>{view.name}</span>
             {view.aside === undefined ? undefined : (
-              <span className={styles["aside"]}>{view.aside}</span>
+              <span className={styles["aside"]}>
+                <span className={styles["chip"]}>{view.aside}</span>
+              </span>
             )}
           </p>
           <p className={styles["detail"]} data-tone={detailTone}>

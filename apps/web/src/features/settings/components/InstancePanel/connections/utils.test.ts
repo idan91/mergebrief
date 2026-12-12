@@ -119,7 +119,7 @@ describe("readService", () => {
     const context = { ...CONTEXT, hostVariable: "ANTHROPIC_API_KEY" };
     const reading = readService(t, [], context);
     expect(reading.detail).toBe(
-      "No key saved. The next worker start reads ANTHROPIC_API_KEY once if the generator uses Anthropic.",
+      "If Anthropic is selected, the worker reads ANTHROPIC_API_KEY once at next startup.",
     );
     expect(reading.hostVariable).toBe("ANTHROPIC_API_KEY");
   });
@@ -334,14 +334,14 @@ describe("buildTrackerServiceRow", () => {
     return copy;
   }
 
-  it("says GitHub Issues needs no token", () => {
+  it("says GitHub Issues reads through the App, with no status of its own", () => {
     expect(
       buildTrackerServiceRow(t, findKind("github"), undefined),
     ).toMatchObject({
       id: "github",
       name: "GitHub Issues",
-      badge: "No token needed",
-      detail: "Reads issues through the GitHub App's own installation.",
+      badge: undefined,
+      detail: "Uses the GitHub App installation. No separate token required.",
     });
   });
 

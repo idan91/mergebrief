@@ -591,8 +591,8 @@ export type Catalog = typeof en & {
         replacedNoFour: "Set {{date}}. The previous key is deleted after {{when}}.";
         removed: "Removed. The key is deleted after {{when}}.";
         deletionTime: "{{day}} at {{time}}";
-        readOnce: "No key saved. The next worker start reads {{variable}} once if the generator uses {{name}}.";
-        readOnceCode: "No key saved. The next worker start reads <0/> once if the generator uses {{name}}.";
+        readOnce: "If {{name}} is selected, the worker reads {{variable}} once at next startup.";
+        readOnceCode: "If {{name}} is selected, the worker reads <0/> once at next startup.";
         keyLine: (typeof en)["instance"]["connections"]["detail"]["keyLine"] & {
           withFour: (typeof en)["instance"]["connections"]["detail"]["keyLine"]["withFour"] & {
             byYou: (typeof en)["instance"]["connections"]["detail"]["keyLine"]["withFour"]["byYou"] & {
@@ -651,7 +651,7 @@ export type Catalog = typeof en & {
           replaced: "Ends in {{lastFour}}, set {{date}}. The previous token is deleted after {{when}}.";
           replacedNoFour: "Set {{date}}. The previous token is deleted after {{when}}.";
           removed: "Removed. The token is deleted after {{when}}.";
-          readOnce: "No token saved. The next worker start reads {{variable}} once.";
+          readOnce: "On next startup the worker reads {{variable}} once.";
         };
         refusedAgo: "{{name}} refused this token {{ago}}";
         replaceNamed: "Replace the {{name}} token";
@@ -675,9 +675,6 @@ export type Catalog = typeof en & {
       };
     };
     trackers: (typeof en)["instance"]["trackers"] & {
-      line: (typeof en)["instance"]["trackers"]["line"] & {
-        database: "Database {{id}}";
-      };
       full_one: "An instance holds {{count}} tracker at most. Remove one to add another.";
       full_other: "An instance holds {{count}} trackers at most. Remove one to add another.";
       editLabel: "Edit {{name}}";
@@ -697,6 +694,27 @@ export type Catalog = typeof en & {
       added: "{{tracker}} tracker added.";
       changed: "{{tracker}} tracker saved.";
       removed: "{{tracker}} tracker removed.";
+      copyId: "Copy the {{board}} board's database ID";
+      listMore_one: "{{list}} and {{count}} more";
+      listMore_other: "{{list}} and {{count}} more";
+      service: (typeof en)["instance"]["trackers"]["service"] & {
+        manageLabel: "Manage {{name}}";
+        notion: (typeof en)["instance"]["trackers"]["service"]["notion"] & {
+          one: "Reads tickets from the {{board}} board.";
+          many_one: "Reads tickets from {{count}} board: {{boards}}.";
+          many_other: "Reads tickets from {{count}} boards: {{boards}}.";
+          inactive_one: "{{count}} saved board stays inactive until Notion is connected.";
+          inactive_other: "{{count}} saved boards stay inactive until Notion is connected.";
+        };
+        jira: (typeof en)["instance"]["trackers"]["service"]["jira"] & {
+          project: "Reads tickets from the {{project}} project.";
+          many_one: "Reads tickets from {{count}} project: {{projects}}.";
+          many_other: "Reads tickets from {{count}} projects: {{projects}}.";
+        };
+        github: (typeof en)["instance"]["trackers"]["service"]["github"] & {
+          repo: "Reads issues from {{repo}}.";
+        };
+      };
     };
     linkFetch: (typeof en)["instance"]["linkFetch"] & {
       hostLabel: "Host {{number}}";
@@ -742,6 +760,20 @@ export type Catalog = typeof en & {
     };
     updateCheck: (typeof en)["instance"]["updateCheck"] & {
       summary: "Version check from {{from}} to {{to}}";
+    };
+    removal: (typeof en)["instance"]["removal"] & {
+      notion: (typeof en)["instance"]["removal"]["notion"] & {
+        title: "Remove the {{board}} board?";
+      };
+      jira: (typeof en)["instance"]["removal"]["jira"] & {
+        body: "MergeBrief will stop reading tickets from {{projects}}. The projects stay in Jira and your connection stays active.";
+      };
+      person: (typeof en)["instance"]["removal"]["person"] & {
+        title: "Remove {{name}} from the access list?";
+      };
+      account: (typeof en)["instance"]["removal"]["account"] & {
+        title: "Remove {{name}} from the access list?";
+      };
     };
   };
   spend: (typeof en)["spend"] & {

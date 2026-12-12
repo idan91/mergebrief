@@ -16,6 +16,8 @@ export interface ConnectionFormProps extends ConnectionFormOptions {
   busy: boolean;
   /** This form's write is on the wire. */
   sending: boolean;
+  /** The form sits in a tracker service's region, boxed as its tracker forms are; elsewhere it is a band across the card. */
+  boxed: boolean;
 }
 
 /**
@@ -29,6 +31,7 @@ export function ConnectionForm({
   view,
   busy,
   sending,
+  boxed,
   onSave,
   onRemove,
   onClose,
@@ -37,11 +40,13 @@ export function ConnectionForm({
   const adviceId = useId();
   const form = useConnectionFormFacade({ view, onSave, onRemove, onClose });
   const saveBlocked = form.emptySecret || busy;
+  const variant = boxed ? "boxed" : undefined;
 
   return (
     <form
       aria-label={view.actionName}
       className={styles["form"]}
+      data-variant={variant}
       noValidate
       onSubmit={form.submit}
     >

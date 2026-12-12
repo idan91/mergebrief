@@ -11,8 +11,8 @@ export interface TrackerKindCopy {
   readonly mark: IconName;
   /** The control that opens a new tracker's form. */
   readonly addKey: TranslationKey;
-  /** What the add line says while the instance holds no tracker of the kind. */
-  readonly noneKey: TranslationKey;
+  /** The new tracker's form's name, which takes the kind's name. */
+  readonly addFormKey: TranslationKey;
 }
 
 /** The form's text fields, each as typed; a kind reads only its own. */
@@ -56,8 +56,8 @@ export interface TrackerRowView {
   /** What the value is: a board, the projects, the issues. */
   readonly caption: string;
   readonly value: string;
-  /** The value is an identifier, set in code type; a sentence is not. */
-  readonly code: boolean;
-  /** What follows the value: a Notion board's database. */
-  readonly note: string | undefined;
+  /** A Notion board's database: the full id, which its copy control writes. */
+  readonly databaseId: string | undefined;
+  /** The database id as the row shows it: its start and end. */
+  readonly shortId: string | undefined;
 }

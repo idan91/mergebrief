@@ -35,6 +35,9 @@ export const LIST_COPY: Readonly<Record<AllowedListKey, ListCopy>> = {
     removed: "instance.people.removed",
     listFull: "instance.people.problem.listFull",
     missingOnAdd: "instance.people.problem.moved",
+    removalTitle: "instance.removal.person.title",
+    removalBody: "instance.removal.person.body",
+    removalConfirm: "instance.removal.person.confirm",
   },
   [InstanceConfigKeys.ALLOWED_ACCOUNTS]: {
     entryId: "instance.accounts.entryId",
@@ -42,6 +45,9 @@ export const LIST_COPY: Readonly<Record<AllowedListKey, ListCopy>> = {
     removed: "instance.accounts.removed",
     listFull: "instance.accounts.problem.listFull",
     missingOnAdd: "instance.accounts.problem.notCandidate",
+    removalTitle: "instance.removal.account.title",
+    removalBody: "instance.removal.account.body",
+    removalConfirm: "instance.removal.account.confirm",
   },
 };
 

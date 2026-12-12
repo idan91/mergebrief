@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { AllowedList } from "../AllowedList";
+import { AddPlacements } from "../AllowedList/types";
 import type { SettingSaver } from "../setting-save/types";
 import { AddPerson } from "./AddPerson";
 import { FoundPerson } from "./FoundPerson";
@@ -21,6 +22,7 @@ export function AllowedPeople({ shown, saver }: AllowedPeopleProps) {
 
   return (
     <AllowedList
+      addPlacement={AddPlacements.JOINED}
       busy={people.busy}
       emptyText={t("instance.people.empty")}
       failed={people.failed}
@@ -31,7 +33,10 @@ export function AllowedPeople({ shown, saver }: AllowedPeopleProps) {
       rows={people.rows}
       savedLine={people.savedLine}
       onRegister={people.registerRemove}
-      onRemove={people.remove}
+      removalAsk={people.removalAsk}
+      onConfirmRemoval={people.confirmRemoval}
+      onKeepRemoval={people.keepRemoval}
+      onRemove={people.askRemove}
       onRetry={people.retry}
     >
       {people.rows === undefined ? undefined : (

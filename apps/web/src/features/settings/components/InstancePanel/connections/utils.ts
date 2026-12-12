@@ -328,15 +328,18 @@ export function buildTrackerServiceRow(
   kind: Pick<TrackerKindCopy, "kind" | "name" | "mark">,
   service: ConnectionService | undefined,
 ): ConnectionRowView {
-  const tokenless = service === undefined;
   return {
     id: kind.kind,
     name: kind.name,
     mark: kind.mark,
     aside: undefined,
-    badge: tokenless ? t("instance.trackers.noToken") : undefined,
+    badge: undefined,
     badgeColor: BadgeColors.NEUTRAL,
-    detail: t(tokenless ? "instance.trackers.appAccess" : service.purposeKey),
+    detail: t(
+      service === undefined
+        ? "instance.trackers.service.github.appAccess"
+        : service.purposeKey,
+    ),
     hostVariable: undefined,
     variableLineKey: SECRET_COPY[SecretKinds.TOKEN].readOnceCode,
     refused: false,

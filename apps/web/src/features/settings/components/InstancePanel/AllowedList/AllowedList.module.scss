@@ -1,20 +1,57 @@
 @use "functions";
+@use "mixins";
 
 @layer components {
   .root {
     display: grid;
     gap: var(--space-4);
+
+    // The add control shares the heading's line on a wide screen; on a
+    // phone it follows the list, where its words have the width.
+    &[data-add="beside-heading"] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+
+      > * {
+        grid-column: 1 / -1;
+      }
+
+      > .heading {
+        grid-column: 1;
+      }
+
+      @include mixins.for-phone {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    // The add card is the list's lower half: no gap, no edge between them.
+    &[data-add="joined"] {
+      gap: 0;
+
+      > .heading {
+        margin-block-end: var(--space-4);
+      }
+
+      :is(.list, .empty, .failed) {
+        border-block-end: 0;
+        border-end-start-radius: 0;
+        border-end-end-radius: 0;
+      }
+    }
   }
 
   .heading {
     margin: 0;
     color: var(--color-text-1);
-    font-size: var(--font-size-4);
+    font-size: var(--font-size-5);
     font-weight: 600;
-    line-height: var(--line-height-compact);
+    letter-spacing: -0.015em;
+    line-height: var(--line-height-heading);
   }
 
   .note {
+    max-inline-size: 72ch;
     margin: 0;
     color: var(--color-text-soft);
     font-size: var(--font-size-2);

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@web/components/Button";
 import { AllowedList } from "../AllowedList";
+import { AddPlacements } from "../AllowedList/types";
 import type { SettingSaver } from "../setting-save/types";
 import { Candidates } from "./Candidates";
 import { useAllowedAccountsFacade } from "./useAllowedAccountsFacade";
@@ -26,6 +27,7 @@ export function AllowedAccounts({ shown, saver }: AllowedAccountsProps) {
 
   return (
     <AllowedList
+      addPlacement={AddPlacements.BESIDE_HEADING}
       busy={accounts.busy}
       description={t("instance.accounts.description")}
       emptyText={t("instance.accounts.empty")}
@@ -37,7 +39,10 @@ export function AllowedAccounts({ shown, saver }: AllowedAccountsProps) {
       rows={accounts.rows}
       savedLine={accounts.savedLine}
       onRegister={accounts.registerRemove}
-      onRemove={accounts.remove}
+      removalAsk={accounts.removalAsk}
+      onConfirmRemoval={accounts.confirmRemoval}
+      onKeepRemoval={accounts.keepRemoval}
+      onRemove={accounts.askRemove}
       onRetry={accounts.retry}
     >
       {accounts.rows === undefined ? undefined : (

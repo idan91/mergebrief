@@ -1857,7 +1857,6 @@
       "loadFailed": "The list could not be read.",
       "fromFile": "Copied from the config file",
       "remove": "Remove",
-      "removing": "Removing…",
       "removeLabel": "Remove {{name}}",
       "problem": {
         "alreadyListed": "{{login}} is already on the list.",
@@ -2297,7 +2296,7 @@
       }
     },
     "connections": {
-      "lead": "A Connection is the key or token MergeBrief holds for one service. Once saved, it shows as its last four characters only.",
+      "lead": "Manage service keys and tokens. Only the last four characters are shown after saving.",
       "loading": "Loading connections",
       "loadFailed": "The connections could not be read",
       "loadFailedDetail": "The server did not answer. Nothing has changed.",
@@ -2344,8 +2343,8 @@
         "removed": "Removed. The key is deleted after {{when}}.",
         "unknown": "This page does not know this state. Reload to update.",
         "deletionTime": "{{day}} at {{time}}",
-        "readOnce": "No key saved. The next worker start reads {{variable}} once if the generator uses {{name}}.",
-        "readOnceCode": "No key saved. The next worker start reads <0/> once if the generator uses {{name}}.",
+        "readOnce": "If {{name}} is selected, the worker reads {{variable}} once at next startup.",
+        "readOnceCode": "If {{name}} is selected, the worker reads <0/> once at next startup.",
         "keyLine": {
           "withFour": {
             "byYou": {
@@ -2424,8 +2423,8 @@
           "replaced": "Ends in {{lastFour}}, set {{date}}. The previous token is deleted after {{when}}.",
           "replacedNoFour": "Set {{date}}. The previous token is deleted after {{when}}.",
           "removed": "Removed. The token is deleted after {{when}}.",
-          "readOnce": "No token saved. The next worker start reads {{variable}} once.",
-          "readOnceCode": "No token saved. The next worker start reads <0/> once."
+          "readOnce": "On next startup the worker reads {{variable}} once.",
+          "readOnceCode": "On next startup the worker reads <0/> once."
         },
         "refusedAgo": "{{name}} refused this token {{ago}}",
         "replaceNamed": "Replace the {{name}} token",
@@ -2471,36 +2470,28 @@
     "trackers": {
       "loading": "Reading the trackers…",
       "loadFailed": "The trackers could not be read.",
-      "noToken": "No token needed",
-      "appAccess": "Reads issues through the GitHub App's own installation.",
       "addKind": {
         "notion": "Add board",
         "jira": "Add projects",
-        "github": "Read issues"
-      },
-      "none": {
-        "notion": "No board added",
-        "jira": "No projects added",
-        "github": "Issues are not read"
+        "github": "Set up"
       },
       "line": {
         "board": "Board",
-        "database": "Database {{id}}",
         "projects_one": "Project",
         "projects_other": "Projects",
         "issues": "Issues",
-        "ownRepository": "Each pull request's own repository"
+        "ownRepository": "Each pull request's own repository",
+        "databaseId": "Database ID"
       },
       "full_one": "An instance holds {{count}} tracker at most. Remove one to add another.",
       "full_other": "An instance holds {{count}} trackers at most. Remove one to add another.",
       "edit": "Edit",
       "editLabel": "Edit {{name}}",
-      "remove": "Remove",
-      "removing": "Removing…",
       "removeLabel": "Remove {{name}}",
       "form": {
         "add": "New {{tracker}} tracker",
-        "edit": "Change {{tracker}}"
+        "edit": "Change {{tracker}}",
+        "setUp": "Set up GitHub Issues"
       },
       "field": {
         "keyPrefix": "Key prefix",
@@ -2532,7 +2523,40 @@
       "added": "{{tracker}} tracker added.",
       "changed": "{{tracker}} tracker saved.",
       "removed": "{{tracker}} tracker removed.",
-      "siblingIdle": "The config file turns on issues in sibling repositories, but no GitHub Issues tracker is stored, so none are read."
+      "siblingIdle": "The config file turns on issues in sibling repositories, but no GitHub Issues tracker is stored, so none are read.",
+      "copyId": "Copy the {{board}} board's database ID",
+      "listMore_one": "{{list}} and {{count}} more",
+      "listMore_other": "{{list}} and {{count}} more",
+      "service": {
+        "manage": "Manage",
+        "manageLabel": "Manage {{name}}",
+        "token": "Token",
+        "notion": {
+          "connect": "Connect to choose which Notion boards to read.",
+          "none": "No boards added.",
+          "one": "Reads tickets from the {{board}} board.",
+          "many_one": "Reads tickets from {{count}} board: {{boards}}.",
+          "many_other": "Reads tickets from {{count}} boards: {{boards}}.",
+          "inactive_one": "{{count}} saved board stays inactive until Notion is connected.",
+          "inactive_other": "{{count}} saved boards stay inactive until Notion is connected."
+        },
+        "jira": {
+          "connect": "Connect to choose which Jira projects to read.",
+          "none": "No projects added.",
+          "project": "Reads tickets from the {{project}} project.",
+          "many_one": "Reads tickets from {{count}} project: {{projects}}.",
+          "many_other": "Reads tickets from {{count}} projects: {{projects}}.",
+          "inactive": "Saved projects stay inactive until Jira is connected."
+        },
+        "github": {
+          "off": "Off",
+          "on": "On",
+          "setUpLabel": "Set up GitHub Issues",
+          "appAccess": "Uses the GitHub App installation. No separate token required.",
+          "repo": "Reads issues from {{repo}}.",
+          "ownRepository": "Reads issues from each pull request's own repository."
+        }
+      }
     },
     "linkFetch": {
       "mode": {
@@ -2631,6 +2655,34 @@
       "summary": "Version check from {{from}} to {{to}}",
       "problem": {
         "invalid": "The version check was not saved. Reload the page and try again."
+      }
+    },
+    "removal": {
+      "cancel": "Cancel",
+      "notion": {
+        "title": "Remove the {{board}} board?",
+        "body": "MergeBrief will stop reading its tickets. The board stays in Notion and your connection stays active.",
+        "confirm": "Remove board"
+      },
+      "jira": {
+        "title": "Remove the Jira projects?",
+        "body": "MergeBrief will stop reading tickets from {{projects}}. The projects stay in Jira and your connection stays active.",
+        "confirm": "Remove projects"
+      },
+      "github": {
+        "title": "Stop reading GitHub Issues?",
+        "body": "MergeBrief will stop reading issues for briefs. Nothing changes on GitHub.",
+        "confirm": "Stop reading"
+      },
+      "person": {
+        "title": "Remove {{name}} from the access list?",
+        "body": "This removes their own sign-in permission. Access through a listed organization or account stays in place.",
+        "confirm": "Remove person"
+      },
+      "account": {
+        "title": "Remove {{name}} from the access list?",
+        "body": "People in its installations can no longer sign in through it. People listed on their own keep their access.",
+        "confirm": "Remove account"
       }
     }
   },

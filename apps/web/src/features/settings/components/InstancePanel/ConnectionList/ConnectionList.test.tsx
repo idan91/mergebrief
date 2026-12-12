@@ -134,20 +134,25 @@ describe("the Connections list", () => {
     ).toBe("Connect");
     expect(within(notion).getByText("NOTION_TOKEN").tagName).toBe("CODE");
     expect(notion.textContent).toContain(
-      "No token saved. The next worker start reads NOTION_TOKEN once.",
+      "On next startup the worker reads NOTION_TOKEN once.",
     );
     const jira = await findRow("Jira");
     expect(jira.textContent).toContain("Not connected");
-    expect(jira.textContent).toContain("Reads tickets from Jira.");
+    expect(jira.textContent).toContain(
+      "Connect to choose which Jira projects to read.",
+    );
     const issues = await findRow("GitHub Issues");
-    expect(issues.textContent).toContain("No token needed");
+    expect(issues.textContent).toContain("Off");
+    expect(issues.textContent).toContain(
+      "Uses the GitHub App installation. No separate token required.",
+    );
     expect(within(issues).queryByRole("button", { name: /^Connect/u })).toBe(
       null,
     );
     const github = await findRow("GitHub");
     expect(within(github).getByRole("button").textContent).toBe("Connect");
     expect(github.textContent).toContain(
-      "No token saved. The next worker start reads MERGEBRIEF_URL_FALLBACK_TOKEN once.",
+      "On next startup the worker reads MERGEBRIEF_URL_FALLBACK_TOKEN once.",
     );
     expect(github.textContent).not.toContain("On the host");
   });
@@ -543,7 +548,17 @@ describe("the URL fallback token's Connection", () => {
     });
   }
 
+  /** Opens a service's token form; a managed tracker service's Replace sits in the region its Manage opens. */
   async function openTokenForm(actionName: string): Promise<HTMLInputElement> {
+    await findRow("GitHub Issues");
+    const service = /^Replace the (Notion|Jira) token$/u.exec(actionName)?.[1];
+    const manage =
+      service === undefined
+        ? null
+        : screen.queryByRole("button", { name: `Manage ${service}` });
+    if (manage !== null && manage.getAttribute("aria-expanded") !== "true") {
+      fireEvent.click(manage);
+    }
     fireEvent.click(await screen.findByRole("button", { name: actionName }));
     return screen.findByLabelText<HTMLInputElement>(/^(Token|New token)$/u);
   }
@@ -611,7 +626,17 @@ describe("the URL fallback token's Connection", () => {
 describe("a Notion or Jira Connection", () => {
   const TOKEN = "ntn_0123456789abcdefghij";
 
+  /** Opens a service's token form; a managed tracker service's Replace sits in the region its Manage opens. */
   async function openTokenForm(actionName: string): Promise<HTMLInputElement> {
+    await findRow("GitHub Issues");
+    const service = /^Replace the (Notion|Jira) token$/u.exec(actionName)?.[1];
+    const manage =
+      service === undefined
+        ? null
+        : screen.queryByRole("button", { name: `Manage ${service}` });
+    if (manage !== null && manage.getAttribute("aria-expanded") !== "true") {
+      fireEvent.click(manage);
+    }
     fireEvent.click(await screen.findByRole("button", { name: actionName }));
     return screen.findByLabelText<HTMLInputElement>(/^(Token|New token)$/u);
   }

@@ -13,8 +13,9 @@
     display: grid;
     gap: var(--space-3);
     min-inline-size: 0;
-    color: var(--color-text-2);
+    color: var(--color-text-soft);
     font-size: var(--font-size-2);
+    font-weight: 500;
 
     input {
       inline-size: 100%;
@@ -25,6 +26,7 @@
       background: var(--color-ground);
       color: var(--color-text-1);
       font-size: var(--font-size-2);
+      font-weight: 400;
 
       @include mixins.touch-field-text;
       @include mixins.focus-visible;

@@ -296,7 +296,7 @@ describe("InstancePanel", () => {
       const anthropic = variable.closest("li");
       expect(variable.tagName).toBe("CODE");
       expect(anthropic?.textContent).toContain(
-        "The next worker start reads ANTHROPIC_API_KEY once",
+        "If Anthropic is selected, the worker reads ANTHROPIC_API_KEY once at next startup.",
       );
       expect(anthropic?.textContent).toContain("Not connected");
     });

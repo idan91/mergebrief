@@ -1,6 +1,3 @@
-@use "functions";
-@use "mixins";
-
 @layer components {
   .rows {
     margin: 0;
@@ -8,66 +5,27 @@
     list-style: none;
   }
 
-  // The box tracks TrackerRow's: the words sit where a line's do, and the
-  // control where a line's Edit and Remove do.
+  // The add control follows the last saved tracker, or the token line when
+  // there is none.
   .add {
-    display: grid;
-    grid-template-columns: functions.to-rem(20px) minmax(0, 1fr) auto;
-    gap: var(--space-4);
-    align-items: center;
-    min-block-size: functions.to-rem(44px);
-    padding-block-end: var(--space-3);
-    padding-inline: var(--space-5);
-
-    // On a phone the control drops under the words when both do not fit, as
-    // TrackerRow's do. The start padding stands in for the mark's column.
-    @include mixins.for-phone {
-      --mark-column: #{functions.to-rem(20px)};
-
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2) var(--space-3);
-      padding-inline: calc(var(--space-4) * 2 + var(--mark-column))
-        var(--space-4);
-    }
-  }
-
-  .none {
-    grid-column: 2;
-    min-inline-size: 0;
-    margin: 0;
-    color: var(--color-text-2);
-    font-size: var(--font-size-2);
-    line-height: var(--line-height-body);
-  }
-
-  // Alone on its line, the control starts under the service's name.
-  .addAction {
     display: flex;
-    grid-column: 2 / -1;
-    justify-content: flex-start;
-
-    .none + & {
-      grid-column: 3;
-      justify-content: flex-end;
-
-      @include mixins.for-phone {
-        margin-inline-start: auto;
-      }
-    }
   }
 
-  // A form is a band across the card, and the line after it keeps its
-  // distance from the band's lower edge.
+  .addButton {
+    gap: var(--space-2-5);
+  }
+
+  // A form is a box under the control that opened it: a saved tracker's
+  // under its line, a new one's under the add control.
   .form {
-    margin-block-end: var(--space-3);
-    border-block: 1px solid var(--color-line);
+    margin: 0;
   }
 
-  // A form that ends its service's row runs into the row's own lower edge.
-  .rows:last-child > li:last-child > .form,
-  .add + .form:last-child {
-    margin-block-end: 0;
-    border-block-end: 0;
+  .rows .form {
+    margin-block-end: var(--space-4);
+  }
+
+  .add + .form {
+    margin-block-start: var(--space-4);
   }
 }

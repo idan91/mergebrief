@@ -1,0 +1,26 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  // A square outlined control in the quieter ink: an action, not the danger
+  // colour, which the confirmation's own button carries.
+  .remove.remove {
+    inline-size: functions.to-rem(30px);
+    block-size: functions.to-rem(30px);
+    padding: 0;
+    color: var(--color-text-2);
+
+    @include mixins.hover {
+      &:not([aria-disabled="true"]):hover {
+        border-color: var(--color-control-edge);
+        background: var(--color-surface-3);
+        color: var(--color-text-1);
+      }
+    }
+
+    @media (pointer: coarse) {
+      inline-size: functions.to-rem(40px);
+      block-size: functions.to-rem(40px);
+    }
+  }
+}

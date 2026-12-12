@@ -17,7 +17,12 @@ import {
 
 let server: StubSettingsServer;
 
+/** The link hosts' Edit, in the region a connected Jira's Manage opens. */
 async function findEdit(): Promise<HTMLElement> {
+  const manage = await screen.findByRole("button", { name: "Manage Jira" });
+  if (manage.getAttribute("aria-expanded") !== "true") {
+    fireEvent.click(manage);
+  }
   return screen.findByRole("button", { name: "Edit Jira link hosts" });
 }
 
@@ -48,6 +53,17 @@ function clickSave(): void {
 beforeEach(() => {
   server = stubSettingsServer();
   server.linkHosts = ["jira.acme.example"];
+  server.connections = [
+    {
+      id: "72",
+      type: "jira",
+      host: "https://acme.atlassian.net",
+      site: "acme",
+      state: "active",
+      lastFour: "wxyz",
+      setAt: "2026-12-01T10:00:00.000Z",
+    },
+  ];
   vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
 });
 

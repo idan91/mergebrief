@@ -6,6 +6,7 @@ import { SaveEffects } from "types";
 
 import { useAnnouncer } from "@web/hooks/useAnnouncer";
 import { buildAllowedListsQueryOptions } from "../../../queries";
+import type { RemovalAsk } from "../RemovalDialog/types";
 import type { SettingSaver } from "../setting-save/types";
 import { ENTRY_REMOVERS, LIST_COPY } from "./consts";
 import {
@@ -35,13 +36,12 @@ export interface AllowedEntriesOptions {
 }
 
 /**
- * One `allowed` list as a block edits it: the shared lists read, the removal
- * and its focus rule, the cache writes and the saved line. The lists are the
- * server's, so a saved change lands in the cached reading at the revision
- * the save answered, and a refused one reads them again.
- *
+ * One `allowed` list as a block edits it. A saved change lands in the cached
+ * reading at the revision the save answered; a refused one reads again. A
+ * removal is confirmed by name first, and only the confirm sends it.
  * Focus after a removal: the next row's Remove, else the one before, else
- * `addStart`. A saved change is said in a line under the list.
+ * `addStart`; a kept one returns to its own Remove. A saved change is said
+ * in a line under the list.
  */
 export function useAllowedEntries({
   listKey,
@@ -55,6 +55,10 @@ export function useAllowedEntries({
   const lists = useQuery({ ...listsQuery, enabled: shown });
   const [removalProblem, setRemovalProblem] = useState<ListNotice>();
   const [sent, setSent] = useState<SentChange>();
+  const [asked, setAsked] = useState<{
+    readonly entryId: string;
+    readonly ask: RemovalAsk;
+  }>();
   const removeButtons = useRef(new Map<string, HTMLButtonElement>());
   const { text: savedLine, announce: showSaved } = useAnnouncer();
 
@@ -144,6 +148,39 @@ export function useAllowedEntries({
     });
   }
 
+  /** Opens the confirmation for an entry's removal; nothing is sent yet. */
+  function askRemove(entryId: string, opener: HTMLElement): void {
+    const entry = entries?.find((item) => item.id === entryId);
+    if (entry === undefined || saver.busy) {
+      return;
+    }
+    const name = nameEntry(t, listKey, entry);
+    const copy = LIST_COPY[listKey];
+    setAsked({
+      entryId,
+      ask: {
+        title: t(copy.removalTitle, { name }),
+        body: t(copy.removalBody),
+        confirmLabel: t(copy.removalConfirm),
+        opener,
+      },
+    });
+  }
+
+  /** Closes the confirmation unsent; the dialog hands focus back to the row's Remove. */
+  function keepRemoval(): void {
+    setAsked(undefined);
+  }
+
+  /** Closes the confirmation and sends its removal, once. */
+  function confirmRemoval(): void {
+    if (asked === undefined) {
+      return;
+    }
+    setAsked(undefined);
+    remove(asked.entryId, asked.ask.opener);
+  }
+
   function registerRemove(
     entryId: string,
     button: HTMLButtonElement | null,
@@ -180,7 +217,11 @@ export function useAllowedEntries({
     sendMarked,
     writeAdded,
     showSaved,
-    remove,
+    askRemove,
+    keepRemoval,
+    confirmRemoval,
+    /** The removal waiting on its confirmation. */
+    removalAsk: asked?.ask,
     registerRemove,
     removalProblem,
     /** The GitHub id whose add is on the wire. */

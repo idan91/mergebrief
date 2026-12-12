@@ -1,12 +1,15 @@
 @use "mixins";
 
 @layer components {
+  // A box in its service's region, on the step above the card.
   .form {
     display: grid;
     gap: var(--space-4);
     padding-block: var(--space-4) var(--space-5);
     padding-inline: var(--space-5);
-    background: var(--color-ground);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-2);
 
     @include mixins.for-phone {
       padding-inline: var(--space-4);

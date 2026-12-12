@@ -1,19 +1,37 @@
 @use "functions";
+@use "mixins";
 
 @layer components {
+  // On a wide screen the add's parts join the list's own grid, so Add an
+  // account sits on the heading's line; on a phone they stack under the list.
   .add {
-    display: grid;
-    gap: var(--space-4);
-    justify-items: start;
+    display: contents;
+
+    @include mixins.for-phone {
+      display: grid;
+      gap: var(--space-4);
+      justify-items: start;
+    }
   }
 
   .open {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+
     @media (pointer: coarse) {
       min-block-size: functions.to-rem(44px);
+    }
+
+    @include mixins.for-phone {
+      grid-row: auto;
+      grid-column: auto;
+      justify-self: start;
     }
   }
 
   .block {
+    grid-column: 1 / -1;
     margin: 0;
     color: var(--color-text-2);
     font-size: var(--font-size-2);
@@ -21,6 +39,7 @@
   }
 
   .candidates {
+    grid-column: 1 / -1;
     inline-size: 100%;
   }
 }
