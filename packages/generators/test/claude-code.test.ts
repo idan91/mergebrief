@@ -8,6 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Providers } from "types/generator-config";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import {
@@ -20,7 +21,6 @@ import {
   GeneratorWarningKinds,
   type GeneratorWarning,
 } from "../src/contract/types";
-import { Providers } from "../src/config/generator-config";
 import { createGenerator } from "../src/config/registry";
 import { expectEmptyRemovedCwds, stubShimCommand } from "./helpers";
 

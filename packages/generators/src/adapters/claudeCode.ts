@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Effort } from "types/generator-config";
 import { z } from "zod/v4";
 import type { Result } from "types/utils";
 import {
@@ -41,7 +42,7 @@ import {
   removeHarnessWorkDir,
 } from "../harness/work-dir";
 import { enumPreservingJsonSchema } from "../validation/jsonSchema";
-import type { Effort, Generation } from "../contract/generation";
+import type { Generation } from "../contract/generation";
 import { joinUserText, readClaudeOutputCeiling } from "./utils";
 
 // Do not use --bare: this adapter relies on OAuth/keychain subscription auth.

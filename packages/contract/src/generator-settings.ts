@@ -1,15 +1,18 @@
 // The generator settings an Operator saves: the provider with its model and
-// effort as one form, and each tuning knob and CLI timer on its own. The
-// provider, effort and `fullRegeneration` words are the generator block's own
-// vocabulary, which the `generators` package owns. A revision is a decimal
-// string, as on the other settings.
+// effort as one form, and each tuning knob and CLI timer on its own. A
+// revision is a decimal string, as on the other settings.
+import type {
+  Effort,
+  FullRegeneration,
+  Provider,
+} from "types/generator-config";
 import { SaveEffects, type SaveEffect } from "types/instance-settings";
 
 /** The generator form as one stored row: absent `model` or `effort` is the provider's default. */
 export interface GeneratorChoice {
-  readonly provider: string;
+  readonly provider: Provider;
   readonly model?: string;
-  readonly effort?: string;
+  readonly effort?: Effort;
 }
 
 /** `set-generator`: the provider, its model and its effort, saved together. */
@@ -29,13 +32,15 @@ export interface GeneratorSavedResponse {
  * `revisionNarrative` and `forceMultiCall` (on or off). `null` is not set,
  * so the generation's own default applies.
  */
-export interface SetGeneratorKnobBody<Value extends string | number | boolean> {
+export interface SetGeneratorKnobBody<
+  Value extends FullRegeneration | number | boolean,
+> {
   readonly value: Value | null;
   readonly readRevision: string;
 }
 
 export interface GeneratorKnobSavedResponse<
-  Value extends string | number | boolean,
+  Value extends FullRegeneration | number | boolean,
 > {
   readonly revision: string;
   readonly value: Value | null;

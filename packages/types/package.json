@@ -16,6 +16,7 @@
     "./dispositions": "./src/dispositions.ts",
     "./drafts": "./src/drafts.ts",
     "./generations": "./src/generations.ts",
+    "./generator-config": "./src/generator-config.ts",
     "./http": "./src/http.ts",
     "./inbox": "./src/inbox.ts",
     "./instance-config": "./src/instance-config.ts",

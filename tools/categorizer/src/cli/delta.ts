@@ -40,7 +40,6 @@ import {
   defaultGeneratorConfig,
   loadGeneratorConfigFile,
   type ContextSourcesConfig,
-  type Effort,
   type Generator,
 } from "generators";
 import { extractConfigFlag, extractContextFlag } from "./config";
@@ -55,6 +54,7 @@ import {
   resolveEffectiveTrackers,
   type TrackerConfig,
 } from "generators/trackers";
+import type { Effort } from "types/generator-config";
 import { readLocalTracker } from "./settings";
 import { lookupBriefIndex } from "../artifacts/manifest";
 import {

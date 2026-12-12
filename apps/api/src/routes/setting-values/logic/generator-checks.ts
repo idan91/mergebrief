@@ -5,7 +5,6 @@ import type { GeneratorChoice } from "contract";
 import {
   HARNESS_PROVIDERS,
   validateGeneratorConfig,
-  type Provider,
 } from "generators/generator-config";
 import { findConnectionType } from "generators/generator-settings";
 import type { ConnectionSummary } from "persistence";
@@ -14,6 +13,7 @@ import {
   type ConnectionState,
   type ConnectionType,
 } from "types/connections";
+import type { Effort, Provider } from "types/generator-config";
 import type { Mutable } from "types/utils";
 import {
   GeneratorRefusals,
@@ -31,7 +31,7 @@ const LIVE_STATES: ReadonlySet<ConnectionState> = new Set([
 export interface GeneratorChoiceInput {
   readonly provider: Provider;
   readonly model?: string | undefined;
-  readonly effort?: string | undefined;
+  readonly effort?: Effort | undefined;
 }
 
 /** The choice as it is stored and answered: an absent field is left out. */

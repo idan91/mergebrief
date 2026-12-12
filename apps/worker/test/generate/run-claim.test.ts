@@ -6,7 +6,8 @@ import {
 } from "persistence";
 import { GenerationPhases, GenerationStatuses } from "types/generations";
 import type { z } from "zod/v4";
-import type { Effort, GenerateRequest, Generator } from "generators";
+import type { GenerateRequest, Generator } from "generators";
+import type { Effort } from "types/generator-config";
 import {
   BASE,
   captureLogger,

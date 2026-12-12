@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   GeneratorError,
   GeneratorErrorKinds,
-  type Effort,
   type Generator,
 } from "generators";
 import { FakeFailures } from "github/testing";
@@ -12,6 +11,7 @@ import {
   InvalidArtifactBodyError,
 } from "persistence";
 import { GenerationStatuses } from "types/generations";
+import type { Effort } from "types/generator-config";
 import {
   captureLogger,
   ctx,

@@ -1,5 +1,6 @@
+import type { Effort } from "types/generator-config";
 import type { z } from "zod/v4";
-import type { Effort, Generation } from "./generation";
+import type { Generation } from "./generation";
 import type { GeneratorWarningSink } from "./types";
 
 export type Logger = (message: string) => void;

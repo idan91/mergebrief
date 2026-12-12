@@ -1,7 +1,8 @@
 import type { InstanceConfigView } from "contract";
-import { HARNESS_PROVIDERS, type Provider } from "generators/generator-config";
+import { HARNESS_PROVIDERS } from "generators/generator-config";
 import type { LoadedInstanceConfig } from "generators/instance-config";
 import type { ConnectionStore } from "persistence";
+import type { Provider } from "types/generator-config";
 import type { AllowedAccessSource } from "../../instance-settings/allowed-access";
 import type { SettingValuesSource } from "../../instance-settings/setting-values";
 import {

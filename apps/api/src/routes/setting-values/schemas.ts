@@ -1,4 +1,5 @@
-import { effortSchema, Providers } from "generators/generator-config";
+import { effortSchema } from "generators/generator-config";
+import { Providers } from "types/generator-config";
 import { z } from "zod/v4";
 import { wireRevisionSchema } from "../allowed-lists/schemas";
 

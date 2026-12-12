@@ -1,4 +1,4 @@
-import { Providers } from "generators";
+import { Providers } from "types/generator-config";
 import { describe, expect, it } from "vitest";
 import { buildToolAccessWarning } from "../src/tool-access";
 

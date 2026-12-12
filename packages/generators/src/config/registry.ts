@@ -1,5 +1,5 @@
 import type { z } from "zod/v4";
-import type { Result } from "types";
+import { Providers, type Result } from "types";
 import {
   ClaudeCodeGenerator,
   CLAUDE_CLI_ENV,
@@ -48,7 +48,6 @@ import {
   HARNESS_PROVIDERS,
   openaiOptions,
   openrouterOptions,
-  Providers,
   validateGeneratorConfig,
   type GeneratorConfig,
 } from "./generator-config";

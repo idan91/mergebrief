@@ -6,7 +6,6 @@ import {
   type CredentialVariables,
   type LoadedInstanceConfig,
 } from "generators/instance-config";
-import type { Provider } from "generators/generator-config";
 import { FALLBACK_TOKEN_KEY } from "github";
 import type { ConnectionSummary } from "persistence";
 import {
@@ -15,6 +14,7 @@ import {
   type ConnectionState,
   type ConnectionType,
 } from "types/connections";
+import type { Provider } from "types/generator-config";
 import {
   ConfigValueTypes,
   InstanceConfigKeys,

@@ -1,3 +1,4 @@
+import type { Effort } from "types/generator-config";
 import { z } from "zod/v4";
 import type { Result } from "types/utils";
 import {
@@ -39,7 +40,7 @@ import {
   removeHarnessWorkDir,
   type HarnessCwdFile,
 } from "../harness/work-dir";
-import type { Effort, Generation } from "../contract/generation";
+import type { Generation } from "../contract/generation";
 import { joinUserText } from "./utils";
 
 // Bare print mode writes files; plan mode in a cwd holding only the deny-all

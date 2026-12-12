@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import { APIUserAbortError } from "openai";
+import { Providers } from "types/generator-config";
 import {
   ConfigErrorReasons,
   GeneratorError,
@@ -14,7 +15,6 @@ import {
   type GeneratorWarning,
 } from "../src/contract/types";
 import { createOpenRouterCore } from "../src/adapters/openrouter";
-import { Providers } from "../src/config/generator-config";
 import { createGenerator } from "../src/config/registry";
 import {
   describeGeneratorContract,

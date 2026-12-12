@@ -5,13 +5,16 @@
 import {
   ConnectionTypes,
   InstanceConfigKeys,
+  Providers,
   type ConnectionType,
+  type Effort,
+  type FullRegeneration,
+  type Provider,
   type Result,
   type RunModel,
 } from "types";
 import { z } from "zod/v4";
 import type { ConfigError } from "../contract/errors";
-import type { Effort } from "../contract/generation";
 import {
   COMPOSE_WORKER_RUNTIME,
   DEFAULT_ANTHROPIC_BASE_URL,
@@ -33,12 +36,9 @@ import {
   harnessTimeoutSchema,
   hugeSpanRatioSchema,
   modelIdSchema,
-  Providers,
   revisionNarrativeSchema,
   validateGeneratorConfig,
-  type FullRegeneration,
   type GeneratorConfig,
-  type Provider,
 } from "./generator-config";
 
 /** The one row that holds the provider with its model and effort. */

@@ -1,8 +1,6 @@
 // The daily cap, the draft wait and the generator's values read from the
 // Instance settings before each use, so a save reaches the next read with no
 // restart.
-import { Efforts } from "generators/generation";
-import { Providers } from "generators/generator-config";
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
 import {
   createInstanceSettingsReader,
@@ -11,6 +9,7 @@ import {
   type InstanceSettingsStore,
   type SettingValue,
 } from "persistence";
+import { Efforts, Providers } from "types/generator-config";
 import { InstanceConfigKeys } from "types/instance-config";
 import { DailyCaps } from "types/instance-settings";
 import { describe, expect, it } from "vitest";

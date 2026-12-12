@@ -4,6 +4,7 @@ import Anthropic, {
   RetryableError,
   type ClientOptions,
 } from "@anthropic-ai/sdk";
+import type { Effort } from "types/generator-config";
 import { z } from "zod/v4";
 import {
   GeneratorError,
@@ -17,7 +18,7 @@ import {
   type RunWithSchemaFloorArgs,
 } from "../validation/enforceSchema";
 import { enumPreservingJsonSchema } from "../validation/jsonSchema";
-import type { Effort, Generation } from "../contract/generation";
+import type { Generation } from "../contract/generation";
 import { DEFAULT_ANTHROPIC_BASE_URL } from "../config/consts";
 import {
   CLAUDE_OUTPUT_MAX_TOKENS,

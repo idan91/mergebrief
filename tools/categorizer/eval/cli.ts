@@ -4,12 +4,8 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod/v4";
 import {
   createGenerator,
-  Efforts,
   loadGeneratorConfigFile,
-  Providers,
-  type Effort,
   type Generator,
-  type Provider,
   type TokenUsage,
 } from "generators";
 import type { Result } from "types/utils";
@@ -20,6 +16,12 @@ import {
   parseChangedRanges,
 } from "brief-core";
 import { OutlineForms, type OutlineForm } from "brief-core/types";
+import {
+  Efforts,
+  Providers,
+  type Effort,
+  type Provider,
+} from "types/generator-config";
 import { extractConfigFlag } from "../src/cli/config";
 import {
   BaselineModes,

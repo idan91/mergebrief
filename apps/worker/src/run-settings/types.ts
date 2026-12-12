@@ -1,8 +1,6 @@
 import type { RevisionNarrativeConfig } from "brief-core";
 import type {
   ConfigError,
-  Effort,
-  FullRegeneration,
   Generator,
   GeneratorConfig,
   HandedApiKey,
@@ -14,6 +12,7 @@ import type { Result } from "types/utils";
 import type { ConnectionSource, ConnectionsReading } from "../connections";
 import type { OutputSecret } from "../task/generate/logic/output-secret";
 import type { RunModel } from "types/generations";
+import type { Effort, FullRegeneration } from "types/generator-config";
 
 /** The generator values of one reading, before the generator is built. */
 export interface RunValues {

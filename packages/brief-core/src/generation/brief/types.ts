@@ -1,4 +1,5 @@
-import type { Effort, Generator, Logger } from "generators";
+import type { Generator, Logger } from "generators";
+import type { Effort } from "types/generator-config";
 import type { AnchorPlan } from "../../anchoring/types";
 import type { PrSpan } from "../../diff/pr-span/types";
 import type { FetchedPr } from "../../github/types";

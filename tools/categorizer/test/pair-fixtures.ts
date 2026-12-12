@@ -4,12 +4,8 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import type { z } from "zod/v4";
 import { readInputFingerprint } from "brief-core";
-import type {
-  Effort,
-  GenerateRequest,
-  Generation,
-  Generator,
-} from "generators";
+import type { GenerateRequest, Generation, Generator } from "generators";
+import type { Effort } from "types/generator-config";
 import { loadPairCases } from "../eval/pairs";
 import {
   NO_PRODUCT_CHANGE_ANSWER,

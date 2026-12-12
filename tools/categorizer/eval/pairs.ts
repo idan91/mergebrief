@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod/v4";
-import { AnchorStates, type Result } from "types";
+import { AnchorStates, type Effort, type Result } from "types";
 import {
   generateBrief,
   planAnchoredGeneration,
@@ -25,7 +25,7 @@ import {
   type Brief,
   type ReviewComment,
 } from "brief-core/types";
-import type { Effort, Generator } from "generators";
+import type { Generator } from "generators";
 import { textLengthNotes } from "./length";
 import {
   BaselineModes,

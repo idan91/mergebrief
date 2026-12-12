@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { Effort } from "types/generator-config";
 import type { Result } from "types/utils";
 import type { z } from "zod/v4";
 import {
@@ -35,7 +36,7 @@ import {
   stripInjectedNulls,
   withAllRequired,
 } from "../validation/openaiStrict";
-import type { Effort, Generation } from "../contract/generation";
+import type { Generation } from "../contract/generation";
 import { joinUserText } from "./utils";
 
 /* oxlint-disable house/comment-run -- five adapter invariants, one of them the

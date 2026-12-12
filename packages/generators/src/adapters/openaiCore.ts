@@ -1,4 +1,5 @@
 import { APIConnectionError, APIUserAbortError, OpenAIError } from "openai";
+import type { Effort } from "types/generator-config";
 import type { z } from "zod/v4";
 import { GeneratorError, GeneratorErrorKinds } from "../contract/errors";
 import {
@@ -21,7 +22,7 @@ import {
   stripInjectedNulls,
   withAllRequired,
 } from "../validation/openaiStrict";
-import type { Effort, Generation } from "../contract/generation";
+import type { Generation } from "../contract/generation";
 import {
   isRefusedRedirect,
   joinUserText,

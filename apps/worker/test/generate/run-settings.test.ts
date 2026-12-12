@@ -1,11 +1,6 @@
 // One settings reading per run: taken at the claim, kept to the run's end,
 // its revision recorded on the run's attempt row and on the brief it writes.
-import type {
-  Effort,
-  GenerateRequest,
-  Generator,
-  GeneratorConfig,
-} from "generators";
+import type { GenerateRequest, Generator, GeneratorConfig } from "generators";
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
 import {
   createArtifactStore,
@@ -15,6 +10,7 @@ import {
   type PullRequestRowId,
 } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
+import type { Effort } from "types/generator-config";
 import { describe, expect, it } from "vitest";
 import type { z } from "zod/v4";
 import {

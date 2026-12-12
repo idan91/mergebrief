@@ -39,10 +39,8 @@ import {
 import type { z } from "zod/v4";
 import {
   DEFAULT_LINK_FETCH,
-  FullRegenerations,
   GeneratorError,
   GeneratorErrorKinds,
-  type Effort,
   type GenerateRequest,
   type Generator,
 } from "generators";
@@ -71,6 +69,7 @@ import type {
   ReviewerRepoClient,
 } from "github";
 import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
+import { FullRegenerations, type Effort } from "types/generator-config";
 import {
   createGenerateTask,
   createRecoverGenerationTask,

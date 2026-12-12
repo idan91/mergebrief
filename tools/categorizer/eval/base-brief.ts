@@ -2,8 +2,8 @@ import { existsSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import type { Brief } from "brief-core/types";
-import type { Effort, Generator } from "generators";
-import type { Result } from "types";
+import type { Generator } from "generators";
+import type { Effort, Result } from "types";
 import { readCaseJson } from "./loadCase";
 import { generateBaseBrief, PAIR_FILE, type PairCase } from "./pairs";
 

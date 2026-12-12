@@ -4,7 +4,6 @@ import type { z } from "zod/v4";
 import {
   GeneratorError,
   GeneratorErrorKinds,
-  type Effort,
   type GenerateRequest,
   type Generator,
 } from "generators";
@@ -20,6 +19,7 @@ import {
   GenerationFailureCodes,
   GenerationStatuses,
   PrStates,
+  type Effort,
   type GenerationFailureCode,
 } from "types";
 import {

@@ -1,18 +1,5 @@
 import { z } from "zod/v4";
-import { AnchorStates, FreshRestartReasons, type ValueOf } from "types";
-
-/**
- * Effort; the normalized, cross-provider reasoning-effort knob. Each adapter
- * maps it to its provider's own setting (Anthropic `output_config.effort`,
- * OpenAI `reasoning_effort`, …); a provider without the concept ignores it.
- */
-export const Efforts = {
-  LOW: "low",
-  MEDIUM: "medium",
-  HIGH: "high",
-} as const;
-
-export type Effort = ValueOf<typeof Efforts>;
+import { AnchorStates, Efforts, FreshRestartReasons } from "types";
 
 /**
  * Generation origin; which provider/model/effort produced this artifact.

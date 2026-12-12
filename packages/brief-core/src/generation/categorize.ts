@@ -23,7 +23,8 @@ import {
   stripForgedRepoFences,
   type RepoContext,
 } from "./repo-context";
-import type { Effort, Generator, Logger } from "generators";
+import type { Generator, Logger } from "generators";
+import type { Effort } from "types/generator-config";
 import type { Mutable } from "types/utils";
 import {
   buildSystemPrompt,

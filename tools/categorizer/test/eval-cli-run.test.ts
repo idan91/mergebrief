@@ -9,8 +9,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Providers, type Generator } from "generators";
+import type { Generator } from "generators";
 import { OutlineForms } from "brief-core/types";
+import { Providers } from "types/generator-config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   parseEvalArgs,

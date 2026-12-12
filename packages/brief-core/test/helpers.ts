@@ -1,10 +1,6 @@
 import type { z } from "zod/v4";
-import type {
-  Effort,
-  GenerateRequest,
-  Generation,
-  Generator,
-} from "generators";
+import type { GenerateRequest, Generation, Generator } from "generators";
+import type { Effort } from "types/generator-config";
 import {
   BeforeSources,
   DeltaSkipReasons,

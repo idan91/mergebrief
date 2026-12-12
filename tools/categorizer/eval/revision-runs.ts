@@ -26,7 +26,8 @@ import {
   type RevisionNarrative,
   type RevisionNarrativeUnchanged,
 } from "brief-core/types";
-import type { Effort, GenerateRequest, Generator } from "generators";
+import type { GenerateRequest, Generator } from "generators";
+import type { Effort } from "types/generator-config";
 import type { EvalFixture } from "./loadCase";
 
 type DeltaBriefGeneration = z.infer<typeof DeltaBriefGenerationSchema>;
