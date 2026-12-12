@@ -93,17 +93,21 @@ export function paramTokens(template: string): Set<string> {
   return tokens;
 }
 
-/** En's param set for a base key: union across its plural variants. */
-function baseParamTokens(flat: FlatCatalog, base: string): Set<string> {
-  const union = new Set<string>();
+/**
+ * En's param set per base key: the union across each key's plural variants.
+ * Built once per check, so a locale's keys cost one pass over en, not one each.
+ */
+function groupParamTokensByBase(flat: FlatCatalog): Map<string, Set<string>> {
+  const byBase = new Map<string, Set<string>>();
   for (const [key, template] of Object.entries(flat)) {
-    if (pluralBase(key) === base) {
-      for (const token of paramTokens(template)) {
-        union.add(token);
-      }
+    const base = pluralBase(key);
+    const union = byBase.get(base) ?? new Set<string>();
+    for (const token of paramTokens(template)) {
+      union.add(token);
     }
+    byBase.set(base, union);
   }
-  return union;
+  return byBase;
 }
 
 /**
@@ -117,6 +121,7 @@ export function checkLocale(locale: object, en: object): CatalogIssue[] {
   const flatLocale = flattenCatalog(locale);
   const flatEn = flattenCatalog(en);
   const enBases = new Set(Object.keys(flatEn).map(pluralBase));
+  const enParamTokens = groupParamTokensByBase(flatEn);
   const enPluralBases = new Set(
     Object.keys(flatEn)
       .filter((key) => pluralBase(key) !== key)
@@ -139,7 +144,7 @@ export function checkLocale(locale: object, en: object): CatalogIssue[] {
       issues.push({ key, problem: "value is empty" });
       continue;
     }
-    const expected = baseParamTokens(flatEn, base);
+    const expected = enParamTokens.get(base) ?? new Set<string>();
     const actual = paramTokens(template);
     const drifted =
       [...actual].some((token) => !expected.has(token)) ||

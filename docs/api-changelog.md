@@ -17,6 +17,7 @@ deprecation note here, removal only at a major.
 
 ## dev (2026-12-10)
 
+- **Added** `GET /api/instance-settings/connections`, for Operators on a browser session (anyone else gets `403 operator-only`, an API token `403 human-only`). It answers `{ connections }`, one entry per saved secret: `{ id, type, host, state, lastFour, setAt, setBy?, lastCheckAt?, lastCheckError?, retiredAt? }`. `type` is `anthropic`, `openai` or `openrouter`; `state` is `pending`, `active`, `failing`, `retired` or `rejected`; `lastFour` is empty for a secret shorter than 16 characters; `setBy` is a GitHub user id as a decimal string; dates are ISO 8601. No route answers a secret, and no route saves one yet, so the list is empty.
 - **Added** `PUT /api/instance-settings/daily-cap` and `PUT /api/instance-settings/draft-debounce`, for Operators on a browser session (anyone else gets `403 operator-only`, an API token `403 human-only`), with the same sign-in age and `409 setting-changed-since-read` rules as the `allowed` lists. Each takes `{ value, readRevision }` and answers `200 { revision, value }`.
   - The daily cap's `value` is a positive whole number or `"unlimited"`; anything else answers `400 daily-cap-invalid`. Raising it or setting `"unlimited"` needs the host passphrase when one is set; lowering it, or saving the value already in effect, does not.
   - The draft wait's `value` is a positive number of seconds, or `null` for no wait; anything else answers `400 draft-debounce-invalid`. It never needs the passphrase.

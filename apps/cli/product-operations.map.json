@@ -149,6 +149,12 @@
       "owner": "maintainer"
     }
   },
+  "read-connections": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a Connection is saved on a browser session",
+      "owner": "maintainer"
+    }
+  },
   "read-conversation": {
     "command": "mergebrief conversation <number>"
   },

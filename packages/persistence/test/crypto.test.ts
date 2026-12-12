@@ -333,3 +333,25 @@ describe("crypto: a ciphertext opens only where it was sealed", () => {
     expect(opened.value).toBe(TOKEN);
   });
 });
+
+describe("crypto: a token sealed before the cipher moved to aead.ts", () => {
+  // Sealed by the module as it stood before the move, under a key of 32
+  // bytes of 0x07 and ACCESS_BINDING. A stored grant must keep opening.
+  const PINNED_KEY = Buffer.alloc(32, 7).toString("base64");
+  const PINNED_TOKEN = "gho_pinned_vector_token_0123456789";
+  const PINNED_SEALED =
+    "v2.dsvCdXk7lg8FdahG.fg+90etsVfT1NKZN/xoFqKvC66Yjg3Li1Ml9cbJJtOBfhg==.u4b0GFD8GGMw8gbFIpUjPg==";
+
+  it("still opens to the same token", async () => {
+    const provider = providerWith({ [KEY_REF]: PINNED_KEY });
+
+    const opened = await decryptToken(
+      provider,
+      KEY_REF,
+      PINNED_SEALED,
+      ACCESS_BINDING,
+    );
+
+    expect(opened).toEqual({ ok: true, value: PINNED_TOKEN });
+  });
+});

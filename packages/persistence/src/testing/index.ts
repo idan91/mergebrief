@@ -47,6 +47,7 @@ export {
   type FreshPostgresDatabase,
 } from "./fresh-database";
 export { seedGrant, type SeedGrantInput } from "./seed-grant";
+export { seedConnection, type SeedConnectionInput } from "./seed-connection";
 export {
   setTestDailyCap,
   setTestDraftDebounce,

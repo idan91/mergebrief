@@ -1,32 +1,26 @@
 // GitHub token encryption for the `github_grant` credential pair: AES-256-GCM
-// with a provider-resolved key, NOT a per-row envelope DEK. Every row stores
-// the `key_ref` that sealed it, so a new key is a config change only. The AAD
-// binds each ciphertext to its grant row, its column and its key ref: a copy
-// into another row or column, or a read under another ref, fails the tag.
-// Every expected failure is a `Result`, never a throw, and NO error message
-// ever contains plaintext or key material.
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+// (`aead.ts`) with a provider-resolved key, NOT a per-row envelope DEK. Every
+// row stores the `key_ref` that sealed it, so a new key is a config change
+// only. The AAD binds each ciphertext to its grant row, its column and its key
+// ref: a copy into another row or column, or a read under another ref, fails
+// the tag. Every expected failure is a `Result`, never a throw, and NO error
+// message ever contains plaintext or key material.
 import type { MaybePromise, Result, ValueOf } from "types/utils";
+import {
+  AEAD_KEY_BYTES,
+  SealedTextFailureCodes,
+  decodeBase64Strict,
+  openSealedParts,
+  parseSealedText,
+  sealText,
+} from "./aead";
 import type { GrantSealBinding } from "./types";
 
-// ---------------------------------------------------------------------------
-// Constants, AES-256-GCM parameters. All lengths are in bytes.
-// ---------------------------------------------------------------------------
-
-const ALGORITHM = "aes-256-gcm";
-/** AES-256 key size. Enforced on the resolved key. */
-const KEY_BYTES = 32;
-/** GCM standard nonce size, 96-bit IV, one random IV per encryption. */
-const IV_BYTES = 12;
-/** GCM authentication tag size. */
-const TAG_BYTES = 16;
 /** The only format version this module emits or opens. */
 const VERSION = "v2";
 /** The table every sealed token lives in, as the AAD names it. */
 const SEALED_TABLE = "github_grant";
 const AAD_SEPARATOR = "|";
-/** Field delimiter. Safe: base64 never contains ".". */
-const SEPARATOR = ".";
 
 // ---------------------------------------------------------------------------
 // Key provider interface + its env implementation.
@@ -89,12 +83,12 @@ export function createEnvKeyProvider(env: EnvSource): KeyProvider {
           },
         };
       }
-      if (decoded.length !== KEY_BYTES) {
+      if (decoded.length !== AEAD_KEY_BYTES) {
         return {
           ok: false,
           error: {
             code: KeyErrorCodes.WRONG_LENGTH,
-            message: `key env var "${keyRef}" must decode to ${KEY_BYTES} bytes, got ${decoded.length}`,
+            message: `key env var "${keyRef}" must decode to ${AEAD_KEY_BYTES} bytes, got ${decoded.length}`,
           },
         };
       }
@@ -110,12 +104,9 @@ export function createEnvKeyProvider(env: EnvSource): KeyProvider {
 export const CryptoErrorCodes = {
   /** The key provider could not resolve `keyRef` (see `cause`). */
   KEY_UNAVAILABLE: "key-unavailable",
-  /** The ciphertext string is structurally invalid (segments/base64/lengths). */
-  MALFORMED_CIPHERTEXT: "malformed-ciphertext",
-  /** The version prefix is not one this module understands. */
-  UNKNOWN_VERSION: "unknown-version",
-  /** GCM tag verification failed, tampering or wrong key. No plaintext. */
-  AUTHENTICATION_FAILED: "authentication-failed",
+  /** A seal was asked to hold nothing. Only the Connection seal refuses it. */
+  EMPTY_PLAINTEXT: "empty-plaintext",
+  ...SealedTextFailureCodes,
 } as const;
 export type CryptoErrorCode = ValueOf<typeof CryptoErrorCodes>;
 
@@ -136,6 +127,22 @@ function cryptoFail(
     ok: false,
     error: cause === undefined ? { code, message } : { code, message, cause },
   };
+}
+
+/** The key `keyRef` names, or `key-unavailable` carrying why. */
+export async function resolveSealKey(
+  provider: KeyProvider,
+  keyRef: string,
+): Promise<Result<Buffer, CryptoError>> {
+  const resolved = await provider.resolveKey(keyRef);
+  if (!resolved.ok) {
+    return cryptoFail(
+      CryptoErrorCodes.KEY_UNAVAILABLE,
+      `could not resolve key "${keyRef}"`,
+      resolved.error,
+    );
+  }
+  return resolved;
 }
 
 // Ciphertext format: v2.<iv_b64>.<ct_b64>.<tag_b64>, with a 12-byte random IV
@@ -165,30 +172,17 @@ export async function encryptToken(
   plaintext: string,
   binding: GrantSealBinding,
 ): Promise<Result<string, CryptoError>> {
-  const resolved = await provider.resolveKey(keyRef);
-  if (!resolved.ok) {
-    return cryptoFail(
-      CryptoErrorCodes.KEY_UNAVAILABLE,
-      `could not resolve key "${keyRef}"`,
-      resolved.error,
-    );
+  const key = await resolveSealKey(provider, keyRef);
+  if (!key.ok) {
+    return key;
   }
-  const key = resolved.value;
-  const iv = randomBytes(IV_BYTES);
-  const cipher = createCipheriv(ALGORITHM, key, iv);
-  cipher.setAAD(buildAad(keyRef, binding));
-  const ciphertext = Buffer.concat([
-    cipher.update(plaintext, "utf8"),
-    cipher.final(),
-  ]);
-  const tag = cipher.getAuthTag();
-  const encoded = [
-    VERSION,
-    iv.toString("base64"),
-    ciphertext.toString("base64"),
-    tag.toString("base64"),
-  ].join(SEPARATOR);
-  return { ok: true, value: encoded };
+  const sealed = sealText({
+    version: VERSION,
+    key: key.value,
+    aad: buildAad(keyRef, binding),
+    plaintext,
+  });
+  return { ok: true, value: sealed };
 }
 
 /**
@@ -203,83 +197,13 @@ export async function decryptToken(
   ciphertext: string,
   binding: GrantSealBinding,
 ): Promise<Result<string, CryptoError>> {
-  const segments = ciphertext.split(SEPARATOR);
-  if (segments.length !== 4) {
-    return cryptoFail(
-      CryptoErrorCodes.MALFORMED_CIPHERTEXT,
-      "ciphertext has an unexpected structure",
-    );
+  const parts = parseSealedText(VERSION, ciphertext);
+  if (!parts.ok) {
+    return parts;
   }
-  const [version, ivPart, ctPart, tagPart] = segments;
-  if (version !== VERSION) {
-    return cryptoFail(
-      CryptoErrorCodes.UNKNOWN_VERSION,
-      "ciphertext version is not supported",
-    );
+  const key = await resolveSealKey(provider, keyRef);
+  if (!key.ok) {
+    return key;
   }
-
-  const iv = decodeBase64Strict(ivPart ?? "");
-  const ct = decodeBase64Strict(ctPart ?? "");
-  const tag = decodeBase64Strict(tagPart ?? "");
-  if (
-    iv === undefined ||
-    ct === undefined ||
-    tag === undefined ||
-    iv.length !== IV_BYTES ||
-    tag.length !== TAG_BYTES ||
-    ct.length === 0
-  ) {
-    return cryptoFail(
-      CryptoErrorCodes.MALFORMED_CIPHERTEXT,
-      "ciphertext segments are invalid",
-    );
-  }
-
-  const resolved = await provider.resolveKey(keyRef);
-  if (!resolved.ok) {
-    return cryptoFail(
-      CryptoErrorCodes.KEY_UNAVAILABLE,
-      `could not resolve key "${keyRef}"`,
-      resolved.error,
-    );
-  }
-
-  try {
-    const decipher = createDecipheriv(ALGORITHM, resolved.value, iv);
-    decipher.setAAD(buildAad(keyRef, binding));
-    decipher.setAuthTag(tag);
-    const plaintext = Buffer.concat([decipher.update(ct), decipher.final()]);
-    return { ok: true, value: plaintext.toString("utf8") };
-  } catch {
-    // `final()` throws on tag mismatch (tampering, wrong key or wrong binding).
-    // Swallow the underlying error, it carries nothing useful and we must not
-    // leak key/plaintext state, and return a uniform authentication failure.
-    return cryptoFail(
-      CryptoErrorCodes.AUTHENTICATION_FAILED,
-      "ciphertext authentication failed",
-    );
-  }
-}
-
-// Strict canonical base64 decode. `Buffer.from(s, "base64")` silently drops
-// invalid characters, so validate the shape and round-trip to reject
-// non-canonical input; the malformed-input guard depends on this.
-
-const BASE64_SHAPE = /^[A-Za-z0-9+/]+={0,2}$/;
-
-function decodeBase64Strict(value: string): Buffer | undefined {
-  if (
-    value.length === 0 ||
-    value.length % 4 !== 0 ||
-    !BASE64_SHAPE.test(value)
-  ) {
-    return undefined;
-  }
-  const decoded = Buffer.from(value, "base64");
-  // Reject non-canonical encodings (e.g. missing/extra padding, alias forms):
-  // a canonical value re-encodes to itself.
-  if (decoded.toString("base64") !== value) {
-    return undefined;
-  }
-  return decoded;
+  return openSealedParts(key.value, buildAad(keyRef, binding), parts.value);
 }
