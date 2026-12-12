@@ -38,10 +38,15 @@ export type NameListKind =
   | typeof TriggerConditionKinds.TITLE_KEYWORDS
   | typeof TriggerConditionKinds.BASE_BRANCHES;
 
+/** One size field: the measure and the end of its bounds it sets. */
+export type SizeFieldKey = `${SizeMeasure}.${keyof SizeBounds}`;
+
 /** Every value a row can hold, kept while its row is off so switching it back on restores it. */
 export interface ConditionValues {
   readonly ci: CiSetting;
   readonly size: Readonly<Record<SizeMeasure, SizeBounds>>;
+  /** Size fields' text as typed; text that is not a whole number leaves its bound as it was and faults the row. */
+  readonly sizeText: Readonly<Partial<Record<SizeFieldKey, string>>>;
   readonly bots: Readonly<Partial<Record<ReviewBot, BotVerdict>>>;
   readonly names: Readonly<Record<NameListKind, readonly string[]>>;
 }

@@ -2,7 +2,12 @@ import type { SizeBounds } from "generators/trigger-conditions";
 import type { SizeMeasure } from "types";
 
 import type { ConditionValues } from "../../types";
-import { BoundEnds, type BoundEnd, type TypedBound } from "./types";
+import {
+  BoundEnds,
+  type BoundEnd,
+  type SizeValues,
+  type TypedBound,
+} from "./types";
 
 const WHOLE_NUMBER = /^\d+$/;
 
@@ -16,6 +21,13 @@ export function readBound(text: string): TypedBound {
     return { ok: false };
   }
   return { ok: true, bound: Number(typed) };
+}
+
+/** Whether any size field holds text the save would refuse. */
+export function holdsRefusedBound(
+  sizeText: ConditionValues["sizeText"],
+): boolean {
+  return Object.values(sizeText).some((text) => !readBound(text).ok);
 }
 
 /** A bound as its field shows it. */
@@ -48,4 +60,31 @@ export function withBound(
   bound: number | undefined,
 ): ConditionValues["size"] {
   return { ...size, [measure]: setEnd(size[measure], end, bound) };
+}
+
+/** A field's text: as typed, else the bound it sets. */
+export function readSizeText(
+  values: SizeValues,
+  measure: SizeMeasure,
+  end: BoundEnd,
+): string {
+  const typed = values.sizeText[`${measure}.${end}`];
+  return typed ?? writeBound(values.size[measure][end]);
+}
+
+/** The Size row after one field is typed in; text that is not a whole number leaves its bound as it was. */
+export function typeSizeText(
+  values: SizeValues,
+  measure: SizeMeasure,
+  end: BoundEnd,
+  text: string,
+): SizeValues {
+  const read = readBound(text);
+  const size = read.ok
+    ? withBound(values.size, measure, end, read.bound)
+    : values.size;
+  return {
+    size,
+    sizeText: { ...values.sizeText, [`${measure}.${end}`]: text },
+  };
 }

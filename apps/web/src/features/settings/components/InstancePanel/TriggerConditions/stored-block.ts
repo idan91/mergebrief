@@ -24,6 +24,7 @@ import {
   INSTANCE_CONDITION_KINDS,
   MEASURE_ORDER,
 } from "./consts";
+import { holdsRefusedBound } from "./ConditionEditor/SizeEditor/utils";
 import {
   ConditionPlacements,
   TriggerModes,
@@ -230,18 +231,30 @@ const NO_FAULTS: ConditionFaults = {
   kinds: new Set(),
 };
 
+/** Whether a size the save would send still holds a field whose text is not a whole number. */
+export function holdsRefusedSize(draft: TriggerConditionsDraft): boolean {
+  const sizeSent =
+    draft.mode === TriggerModes.CONDITIONS &&
+    draft.placements[TriggerConditionKinds.SIZE] !== ConditionPlacements.OFF;
+  return sizeSent && holdsRefusedBound(draft.values.sizeText);
+}
+
 /** Where the save's own check would refuse the draft, so the page marks it before the server does. */
 export function findConditionFaults(
   draft: TriggerConditionsDraft,
 ): ConditionFaults {
   const parsed = parseInstanceTriggerConditions(writeStoredBlock(draft));
-  if (parsed.ok) {
+  const refusedSize = holdsRefusedSize(draft);
+  if (parsed.ok && !refusedSize) {
     return NO_FAULTS;
   }
   const kinds = new Set<InstanceConditionKind>();
+  if (refusedSize) {
+    kinds.add(TriggerConditionKinds.SIZE);
+  }
   let empty = false;
   let anyGroup = false;
-  for (const issue of parsed.error) {
+  for (const issue of parsed.ok ? [] : parsed.error) {
     const kind = findIssueKind(issue);
     if (kind !== undefined) {
       kinds.add(kind);

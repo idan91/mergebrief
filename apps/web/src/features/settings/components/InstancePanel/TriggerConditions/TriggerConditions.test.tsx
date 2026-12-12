@@ -198,6 +198,42 @@ describe("the trigger conditions form", () => {
     expect(readReadsAs(form)).toContain("It has the label “needs, brief”");
   });
 
+  it("refuses to save a size bound while its text is not a whole number", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+    fireEvent.click(findPlacement(form, "Size", "Required"));
+    fireEvent.click(within(form).getByRole("button", { name: "Edit Size" }));
+    const measure = await screen.findByRole("group", {
+      name: "Changed lines",
+    });
+    const field = within(measure).getByRole("textbox", { name: "At most" });
+
+    for (const typed of ["1", "1,", "1,0", "1,00", "1,000"]) {
+      fireEvent.change(field, { target: { value: typed } });
+    }
+    fireEvent.click(getSave(form));
+
+    const sizeRow = within(form)
+      .getByRole("group", { name: "Size" })
+      .closest("li");
+    expect(sizeRow?.textContent).toContain(
+      "Enter a whole number of lines, or leave the field empty.",
+    );
+    expect(getSave(form).getAttribute("aria-disabled")).toBe("true");
+    expect(listSaves(server, TRIGGER_CONDITIONS_PATH)).toHaveLength(0);
+
+    fireEvent.change(field, { target: { value: "1000" } });
+    fireEvent.click(getSave(form));
+
+    await waitFor(() => {
+      expect(listSaves(server, TRIGGER_CONDITIONS_PATH)).toHaveLength(1);
+    });
+    expect(listSaves(server, TRIGGER_CONDITIONS_PATH)[0]?.body).toEqual({
+      value: { size: { changedLines: { max: 1000 } } },
+      readRevision: "12",
+    });
+  });
+
   it("keeps the rows under Every push until the save removes them", async () => {
     server.triggers = SAVED_BLOCK;
     mountInstance(InstanceSectionIds.GENERATION);
