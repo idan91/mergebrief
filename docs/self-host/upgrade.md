@@ -133,12 +133,13 @@ docker compose up -d --wait
 
 From the release that seals the provider key, the worker no longer reads the model provider's key from the environment at each start. On its first start on that release it reads the key once, seals it in the database under a new key, `SETTINGS_KEY_V1`, and ignores the variable from then on ([Where the provider key lives](./secrets.md#where-the-provider-key-lives)).
 
-1. **Before you upgrade, add the settings key** to `.env`, and keep the provider key's line where it is:
+1. **Before you upgrade, add the settings key** to `.env`, and keep the provider key's line where it is. Run this once, from the folder that holds `.env`:
 
-   ```dotenv
-   # openssl rand -base64 32
-   SETTINGS_KEY_V1=<base64-32-bytes>
+   ```sh
+   printf '\nSETTINGS_KEY_V1=%s\n' "$(openssl rand -base64 32)" >> .env
    ```
+
+   It makes a new key and appends its line. Check: `grep -c '^SETTINGS_KEY_V1=' .env` prints `1`.
 
    Without it the worker refuses boot with `worker composition: SETTINGS_KEY_V1: ...` and seals nothing; add it and run `docker compose up -d`.
 2. **Upgrade** as usual.
