@@ -1,0 +1,13 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  // As wide as the longest window, so the trigger keeps its width as the window changes.
+  .menu {
+    inline-size: functions.to-rem(208px);
+
+    @include mixins.for-phone {
+      inline-size: 100%;
+    }
+  }
+}

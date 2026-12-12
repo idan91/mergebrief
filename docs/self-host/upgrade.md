@@ -233,7 +233,7 @@ docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 
 The api fetches one file, `version.json`, from this project's GitHub Releases at most once an hour. It drives the version notice, the `update.available` log line and the `latest` fields of `GET /api/version`.
 
-The switch is an Instance setting. On a new instance, `updateCheck.enabled` in `mergebrief.config.yaml` sets it, and the api copies it on its first start and does not read the line again. After that, an Operator turns the check off or on from a browser session with `PUT /api/instance-settings/update-check`, no restart needed ([API changelog](../api-changelog.md)). Off, the api fetches nothing and drops the answer it held; on again, it fetches when the version is next read.
+The switch is an Instance setting. On a new instance, `updateCheck.enabled` in `mergebrief.config.yaml` sets it, and the api copies it on its first start and does not read the line again. After that, an Operator turns the check off or on with the **Version check** box on the Instance tab's **Overview** ([Turn the version check off](../use/reviewing.md#turn-the-version-check-off)), or from a browser session with `PUT /api/instance-settings/update-check`, no restart needed ([API changelog](../api-changelog.md)). Off, the api fetches nothing and drops the answer it held; on again, it fetches when the version is next read.
 
 To fetch the file from a mirror on a network that blocks github.com, set the URL in `mergebrief.config.yaml`:
 

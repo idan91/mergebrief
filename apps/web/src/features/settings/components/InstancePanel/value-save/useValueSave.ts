@@ -5,7 +5,7 @@ import type { SaveEffect } from "types";
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import { buildInstanceConfigQueryOptions } from "../../../queries";
-import type { SettingSaver } from "../setting-save/types";
+import type { ReadBack, SettingSaver } from "../setting-save/types";
 import { CLEAN_ROW, VALUE_CHANGED_UNREAD } from "./consts";
 import {
   RowOutcomeKinds,
@@ -41,6 +41,8 @@ export interface ValueSaveOptions<Draft, Value> {
   readonly refreshConfig: () => Promise<boolean>;
   /** The change in words, for a dialog that holds it. */
   readonly summarise: (from: Value, to: Value) => string;
+  /** Lines under the summary, for a change whose consequence a sentence would bury. */
+  readonly readBack?: (from: Value, to: Value) => ReadBack;
   readonly decideEffect: (from: Value, to: Value) => SaveEffect;
   /** Sends the save and answers the value and revision now stored. */
   readonly send: (
@@ -178,6 +180,7 @@ export function useValueSave<Draft, Value>(
     setState(clearOutcome);
     saver.submit({
       summary: options.summarise(base.value, next.value),
+      readBack: options.readBack?.(base.value, next.value),
       effect: options.decideEffect(base.value, next.value),
       opener,
       send: (passphrase) =>

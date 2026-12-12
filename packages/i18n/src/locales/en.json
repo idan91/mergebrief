@@ -2526,6 +2526,67 @@
         "budget": "Enter a whole number of characters, 1 or more.",
         "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Widening link fetching is locked for {{minutes}} minutes. Narrowing it still works."
       }
+    },
+    "attachments": {
+      "files": {
+        "label": "Files one reviewer may attach",
+        "unit": "files"
+      },
+      "megabytes": {
+        "label": "Total size one reviewer may attach",
+        "unit": "MB"
+      },
+      "window": {
+        "label": "Counted over",
+        "unit": "minutes"
+      },
+      "media": {
+        "label": "Largest image or video shown",
+        "unit": "MB"
+      },
+      "note": "The four limits save together. A save holds the next upload or media read to them; a reviewer's open window keeps its count.",
+      "invalid": "Enter a whole number, {{minimum}} or more.",
+      "describe": "{{files}} files and {{megabytes}} MB per {{minutes}} minutes, media up to {{media}} MB",
+      "summary": "Attachment limits from {{from}} to {{to}}"
+    },
+    "retention": {
+      "pullRequests": {
+        "label": "Closed pull requests",
+        "hint": "How long a closed or merged pull request is kept with its briefs.",
+        "erases_one": "The next nightly purge erases every pull request closed more than {{count}} day ago, with its briefs.",
+        "erases_other": "The next nightly purge erases every pull request closed more than {{count}} days ago, with its briefs."
+      },
+      "audit": {
+        "label": "Audit history",
+        "hint": "How long the audit log keeps a row. At least 30 days.",
+        "erases_one": "The next nightly purge erases every audit row older than {{count}} day.",
+        "erases_other": "The next nightly purge erases every audit row older than {{count}} days."
+      },
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "forever": "Keep forever",
+      "erasesNothing": "The nightly purge erases nothing.",
+      "summary": "{{setting}} from {{from}} to {{to}}",
+      "readBack": {
+        "lead": "When rows are erased",
+        "save": "Nothing is erased when you save."
+      },
+      "confirm": {
+        "heading": "Shortening to {{window}} erases data for good",
+        "whenErased": "Nothing is erased when you save. It happens at the next nightly purge, and it cannot be undone after that.",
+        "prompt": "Type <0>{{phrase}}</0> to confirm",
+        "action": "Shorten to {{window}}"
+      },
+      "problem": {
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Shortening a window is locked for {{minutes}} minutes. Lengthening it still works."
+      }
+    },
+    "updateCheck": {
+      "hint": "Asks this project's releases once an hour whether a newer version is out.",
+      "summary": "Version check from {{from}} to {{to}}",
+      "problem": {
+        "invalid": "The version check was not saved. Reload the page and try again."
+      }
     }
   },
   "spend": {

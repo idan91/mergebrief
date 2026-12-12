@@ -209,6 +209,7 @@ describe("hard-fail catalog gates", () => {
       "instance.leftoverVariable": 1,
       "instance.leftovers.body": 1,
       "instance.readOnly": 1,
+      "instance.retention.confirm.prompt": 1,
       "instance.value.variable": 1,
       "shell.attach.hint": 1,
       "shell.versionNotice.available": 1,

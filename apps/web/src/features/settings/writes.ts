@@ -2,8 +2,8 @@
 // sends one at a time. A settings save names the revision of the reading it
 // saved from; a Connection write names none, and the newest wins. A save
 // that loosens the guard (an add, a raised or lifted daily cap, a changed
-// generator provider or model, a wider link fetching, every Connection
-// write) carries the host passphrase where one is set: in its header, never
+// generator provider or model, a wider link fetching, a shorter retention
+// window, every Connection write) carries the host passphrase where one is set: in its header, never
 // the address or the body.
 import {
   AllowedListQueryKeys,
@@ -15,23 +15,29 @@ import {
   type AddAllowedPersonBody,
   type AllowedEntryAddedResponse,
   type AllowedEntryRemovedResponse,
+  type AttachmentLimitsSavedResponse,
   type DailyCapSavedResponse,
   type SaveConnectionBody,
   type DraftDebounceSavedResponse,
   type JiraLinkHostsSavedResponse,
   type LinkFetchSavedResponse,
   type ProductActionId,
+  type RetentionSavedResponse,
+  type SetAttachmentLimitsBody,
   type SetDailyCapBody,
   type SetDraftDebounceBody,
   type SetGeneratorBody,
   type SetGeneratorKnobBody,
   type SetJiraLinkHostsBody,
   type SetLinkFetchBody,
+  type SetRetentionBody,
   type SetTriggerConditionsBody,
+  type SetUpdateCheckBody,
   type SaveTrackerBody,
   type TrackerRemovedResponse,
   type TrackerSavedResponse,
   type TriggerConditionsView,
+  type UpdateCheckSavedResponse,
 } from "contract";
 
 import { request } from "../../data/request";
@@ -42,6 +48,7 @@ import type { FullRegeneration } from "types/generator-config";
 import {
   allowedEntryAddedSchema,
   allowedEntryRemovedSchema,
+  attachmentLimitsSavedSchema,
   connectionSchema,
   connectionsSchema,
   dailyCapSavedSchema,
@@ -49,9 +56,11 @@ import {
   generatorSavedSchema,
   jiraLinkHostsSavedSchema,
   linkFetchSavedSchema,
+  retentionSavedSchema,
   trackerRemovedSchema,
   trackerSavedSchema,
   triggerConditionsViewSchema,
+  updateCheckSavedSchema,
 } from "./schemas";
 import type {
   AllowedEntryRemoval,
@@ -248,6 +257,45 @@ export function setLinkFetch(
     ProductActionIds.SET_LINK_FETCH,
     withPassphrase({ params: {}, body }, passphrase),
     linkFetchSavedSchema,
+  );
+}
+
+/** The four attachment limits, saved together; they never loosen the guard, so no passphrase rides them. */
+export function setAttachmentLimits(
+  body: SetAttachmentLimitsBody,
+): Promise<AttachmentLimitsSavedResponse> {
+  return request(
+    ProductActionIds.SET_ATTACHMENT_LIMITS,
+    { params: {}, body },
+    attachmentLimitsSavedSchema,
+  );
+}
+
+export type RetentionActionId =
+  | typeof ProductActionIds.SET_PULL_REQUEST_RETENTION
+  | typeof ProductActionIds.SET_AUDIT_RETENTION;
+
+/** A retention window in days, or `null` for keep forever; a shorter window carries the passphrase. The save deletes nothing: the next nightly purge does. */
+export function setRetention(
+  id: RetentionActionId,
+  body: SetRetentionBody,
+  passphrase?: string,
+): Promise<RetentionSavedResponse> {
+  return request(
+    id,
+    withPassphrase({ params: {}, body }, passphrase),
+    retentionSavedSchema,
+  );
+}
+
+/** The update check switch; it never loosens the guard, so no passphrase rides it. */
+export function setUpdateCheck(
+  body: SetUpdateCheckBody,
+): Promise<UpdateCheckSavedResponse> {
+  return request(
+    ProductActionIds.SET_UPDATE_CHECK,
+    { params: {}, body },
+    updateCheckSavedSchema,
   );
 }
 

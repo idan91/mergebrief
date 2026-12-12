@@ -1,0 +1,92 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  // A negative edge on a faint negative tint: the one step on the tab that
+  // leads to rows erased for good.
+  .confirm {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-start: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--color-negative);
+    border-radius: var(--radius-lg);
+    background: var(--color-negative-tint-faint);
+
+    @include mixins.for-phone {
+      padding: var(--space-4);
+    }
+  }
+
+  .heading {
+    margin: 0;
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    font-weight: 600;
+    line-height: var(--line-height-compact);
+  }
+
+  .body {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .line,
+  .problem {
+    max-inline-size: 62ch;
+    margin: 0;
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  .line {
+    color: var(--color-text-2);
+  }
+
+  .problem {
+    color: var(--color-negative);
+  }
+
+  .prompt {
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .phrase {
+    color: var(--color-text-1);
+    font-weight: 600;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+  }
+
+  .field {
+    flex: 1 1 functions.to-rem(208px);
+    max-inline-size: functions.to-rem(288px);
+    block-size: functions.to-rem(38px);
+    padding-inline: var(--space-4);
+    border: 1px solid var(--color-control-edge);
+    border-radius: var(--radius-md);
+    background: var(--color-ground);
+    color: var(--color-text-1);
+    font-size: var(--font-size-2);
+
+    @include mixins.touch-field-text;
+    @include mixins.focus-visible;
+
+    @media (pointer: coarse) {
+      block-size: functions.to-rem(44px);
+    }
+
+    @include mixins.for-phone {
+      flex-basis: 100%;
+      max-inline-size: none;
+    }
+  }
+}

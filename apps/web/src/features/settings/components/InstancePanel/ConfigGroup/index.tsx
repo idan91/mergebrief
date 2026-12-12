@@ -11,8 +11,17 @@ import { DraftWaitEditor } from "../DraftWaitEditor";
 import { readSavedWait } from "../DraftWaitEditor/utils";
 import { FullRegenerationEditor } from "../FullRegenerationEditor";
 import { readSavedRegeneration } from "../knob-save/utils";
+import { RetentionEditor } from "../RetentionEditor";
+import {
+  AUDIT_RETENTION_SPEC,
+  PULL_REQUEST_RETENTION_SPEC,
+} from "../RetentionEditor/consts";
+import type { RetentionSpec } from "../RetentionEditor/types";
+import { readSavedRetention } from "../RetentionEditor/utils";
 import type { SettingSaver } from "../setting-save/types";
 import type { InstanceGroup, PresentKey } from "../types";
+import { UpdateCheckEditor } from "../UpdateCheckEditor";
+import { readSavedUpdateCheck } from "../UpdateCheckEditor/utils";
 import styles from "./ConfigGroup.module.scss";
 
 export interface ConfigGroupProps {
@@ -27,6 +36,14 @@ export interface ConfigGroupProps {
   /** An editor drawn under the heading, ahead of the rows. */
   lead?: ReactNode;
 }
+
+/** The retention window each key holds, by the row that edits it. */
+const RETENTION_SPECS: ReadonlyMap<InstanceConfigKey, RetentionSpec> = new Map(
+  [PULL_REQUEST_RETENTION_SPEC, AUDIT_RETENTION_SPEC].map((spec) => [
+    spec.configKey,
+    spec,
+  ]),
+);
 
 function listPresentKeys(
   keys: readonly InstanceConfigKey[],
@@ -101,6 +118,34 @@ function EditedRow({ row, revision, saver, refreshConfig }: EditedRowProps) {
         refreshConfig={refreshConfig}
         revision={revision}
         saved={regeneration}
+        saver={saver}
+      />
+    );
+  }
+  const retentionSpec = RETENTION_SPECS.get(configKey);
+  const retention =
+    retentionSpec === undefined ? undefined : readSavedRetention(entry);
+  if (retentionSpec !== undefined && retention !== undefined) {
+    return (
+      <RetentionEditor
+        leftover={entry.leftover}
+        refreshConfig={refreshConfig}
+        saved={{ value: retention.value, revision }}
+        saver={saver}
+        spec={retentionSpec}
+      />
+    );
+  }
+  const updateCheck =
+    configKey === InstanceConfigKeys.UPDATE_CHECK
+      ? readSavedUpdateCheck(entry)
+      : undefined;
+  if (updateCheck !== undefined) {
+    return (
+      <UpdateCheckEditor
+        leftover={entry.leftover}
+        refreshConfig={refreshConfig}
+        saved={{ value: updateCheck.value, revision }}
         saver={saver}
       />
     );

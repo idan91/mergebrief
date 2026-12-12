@@ -40,13 +40,13 @@ attachments:
   quotaWindowMinutes: 10   # the window starts at the reviewer's first upload
 ```
 
-After that first start, an Operator saves all four limits together from a browser session with `PUT /api/instance-settings/attachments`, with no passphrase and no restart: the next upload is held to the new limits ([API changelog](../api-changelog.md)). Each limit is a positive whole number and `quotaMb` at least 10; anything else answers `400 attachment-limits-invalid`, and in the file refuses `api` boot, naming the key on the last line of `docker compose logs api`.
+After that first start, an Operator saves all four limits together on the Instance tab of Settings, on **Data**, under **Attachments** ([Change the attachment limits](../use/reviewing.md#change-the-attachment-limits)), or from a browser session with `PUT /api/instance-settings/attachments`, with no passphrase and no restart: the next upload is held to the new limits ([API changelog](../api-changelog.md)). Each limit is a positive whole number and `quotaMb` at least 10; anything else answers `400 attachment-limits-invalid`, and in the file refuses `api` boot, naming the key on the last line of `docker compose logs api`.
 
 The limit exists because reading a repository is enough to attach, and the push is the App's. Past either limit the composer says "You have attached as many images as this server allows for now", the API answers `429 attachment-limit-reached` with a `Retry-After` header, and `mergebrief draft attach` exits 7. Every attempt that reaches GitHub counts, a failed push included, and a reviewer's browser session and API tokens share one count. The count lives in the api process: a save keeps it, a restart clears it, and each api replica counts on its own ([data-and-scaling.md](./data-and-scaling.md#run-more-than-one-api)).
 
 ## Limit the size of images and videos shown
 
-A brief shows images and videos from the pull request's description and its repository. `mediaMaxMb` sets the largest one the API streams ([default](./configuration.md#attachments)). It is the fourth attachment limit: the first start copies it from the same `attachments` block, and the same `PUT /api/instance-settings/attachments` changes it, applied from the next media read.
+A brief shows images and videos from the pull request's description and its repository. `mediaMaxMb` sets the largest one the API streams ([default](./configuration.md#attachments)). It is the fourth attachment limit: the first start copies it from the same `attachments` block, and the same form or `PUT /api/instance-settings/attachments` changes it, applied from the next media read.
 
 It is judged on the file's full size: a larger file answers `413 media-too-large`, and the page shows that it could not load, with an **Open on GitHub** link.
 

@@ -27,6 +27,10 @@ export const TRIGGER_CONDITIONS_PATH =
 const SETTINGS_PATH = "/api/instance-settings";
 export const JIRA_LINK_HOSTS_PATH = `${CONNECTIONS_PATH}/jira/link-hosts`;
 const TRACKERS_PATH = "/api/instance-settings/trackers";
+export const ATTACHMENTS_PATH = `${SETTINGS_PATH}/attachments`;
+export const PULL_REQUEST_RETENTION_PATH = `${SETTINGS_PATH}/pull-request-retention`;
+export const AUDIT_RETENTION_PATH = `${SETTINGS_PATH}/audit-retention`;
+export const UPDATE_CHECK_PATH = `${SETTINGS_PATH}/update-check`;
 
 export interface SentRequest {
   readonly method: string;
@@ -91,7 +95,22 @@ export interface StubSettingsServer {
   triggerTry?:
     | ((request: SentRequest) => Response | Promise<Response>)
     | undefined;
+  /** The four attachment limits, as the wire names them. */
+  attachments: StubAttachmentLimits;
+  /** Each retention window in days, `null` for keep forever. */
+  pullRequestRetention: number | null;
+  auditRetention: number | null;
+  updateCheck: boolean;
+  /** What the next save of an attachment, retention or update check value answers, by path; absent stores it. */
+  dataSave?: ((path: string) => Response | Promise<Response>) | undefined;
   readonly sent: SentRequest[];
+}
+
+export interface StubAttachmentLimits {
+  quotaFiles: number;
+  quotaMb: number;
+  quotaWindowMinutes: number;
+  mediaMaxMb: number;
 }
 
 export interface StubGeneratorChoice {
@@ -182,9 +201,10 @@ function readConfig(server: StubSettingsServer): Response {
     },
     {
       key: "update-check",
-      livesIn: "default",
-      value: { type: "scalar", scalar: true },
+      livesIn: "database",
+      value: { type: "scalar", scalar: server.updateCheck },
     },
+    ...listDataKeys(server),
     ...(server.triggersListed
       ? [{ key: "trigger-conditions", livesIn: "database" }]
       : []),
@@ -205,6 +225,69 @@ function readConfig(server: StubSettingsServer): Response {
     generatorProviders: server.generatorProviders,
   });
 }
+
+function toStubScalarKey(key: string, scalar: number | null): object {
+  return scalar === null
+    ? { key, livesIn: "database" }
+    : { key, livesIn: "database", value: { type: "scalar", scalar } };
+}
+
+/** The attachment limits and the retention windows, as the Data sub-tab reads them. */
+function listDataKeys(server: StubSettingsServer): readonly object[] {
+  const { attachments } = server;
+  return [
+    toStubScalarKey("attachment-files", attachments.quotaFiles),
+    toStubScalarKey("attachment-megabytes", attachments.quotaMb),
+    toStubScalarKey("attachment-window", attachments.quotaWindowMinutes),
+    toStubScalarKey("media-max-megabytes", attachments.mediaMaxMb),
+    toStubScalarKey("pull-request-retention", server.pullRequestRetention),
+    toStubScalarKey("audit-retention", server.auditRetention),
+    {
+      key: "audit-private-writes",
+      livesIn: "file",
+      value: { type: "scalar", scalar: true },
+    },
+  ];
+}
+
+function isStubAttachmentLimits(value: unknown): value is StubAttachmentLimits {
+  const held = typeof value === "object" && value !== null;
+  return held && "quotaFiles" in value && typeof value.quotaFiles === "number";
+}
+
+/** Stores a Data sub-tab value at the next revision, as the server does. */
+function saveDataValue(
+  server: StubSettingsServer,
+  path: string,
+  body: unknown,
+): Response | Promise<Response> {
+  if (server.dataSave !== undefined) {
+    return server.dataSave(path);
+  }
+  const value = readValue(body);
+  if (path === ATTACHMENTS_PATH && isStubAttachmentLimits(value)) {
+    server.attachments = value;
+  }
+  const days = typeof value === "number" || value === null ? value : undefined;
+  if (path === PULL_REQUEST_RETENTION_PATH && days !== undefined) {
+    server.pullRequestRetention = days;
+  }
+  if (path === AUDIT_RETENTION_PATH && days !== undefined) {
+    server.auditRetention = days;
+  }
+  if (path === UPDATE_CHECK_PATH && typeof value === "boolean") {
+    server.updateCheck = value;
+  }
+  server.revision += 1;
+  return Response.json({ revision: String(server.revision), value });
+}
+
+const DATA_PATHS: ReadonlySet<string> = new Set([
+  ATTACHMENTS_PATH,
+  PULL_REQUEST_RETENTION_PATH,
+  AUDIT_RETENTION_PATH,
+  UPDATE_CHECK_PATH,
+]);
 
 function listLinkHostsKey(server: StubSettingsServer): readonly object[] {
   if (server.linkHosts === undefined) {
@@ -493,6 +576,9 @@ function route(
   if (request.path === `${TRIGGER_CONDITIONS_PATH}/try`) {
     return tryTriggers(server, request);
   }
+  if (DATA_PATHS.has(request.path) && saving) {
+    return saveDataValue(server, request.path, request.body);
+  }
   if (request.path === GENERATOR_PATH && saving) {
     return saveGenerator(server, request.body);
   }
@@ -527,7 +613,7 @@ function route(
   return refuse("not-found", 404);
 }
 
-/** Stubs `fetch` with a server holding a cap of 50, no draft wait, no Connection, no trigger conditions block, no pull request to try and revision 12. Call from `beforeEach`; the caller unstubs. */
+/** Stubs `fetch` with a server holding a cap of 50, no draft wait, the default attachment limits, pull requests kept forever, a year of audit history, the update check on, no Connection, no trigger conditions block, no pull request to try and revision 12. Call from `beforeEach`; the caller unstubs. */
 export function stubSettingsServer(): StubSettingsServer {
   const server: StubSettingsServer = {
     cap: 50,
@@ -549,6 +635,15 @@ export function stubSettingsServer(): StubSettingsServer {
     triggersFail: false,
     triggerPulls: [],
     triggerPullsFail: false,
+    attachments: {
+      quotaFiles: 10,
+      quotaMb: 30,
+      quotaWindowMinutes: 10,
+      mediaMaxMb: 100,
+    },
+    pullRequestRetention: null,
+    auditRetention: 365,
+    updateCheck: true,
     sent: [],
   };
   const fetchMock = vi.fn<typeof fetch>((input, init) => {

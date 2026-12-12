@@ -21,10 +21,8 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
       {
         id: "updates",
         headingKey: "instance.groups.updates",
-        keys: [
-          InstanceConfigKeys.UPDATE_CHECK,
-          InstanceConfigKeys.UPDATE_CHECK_URL,
-        ],
+        keys: [InstanceConfigKeys.UPDATE_CHECK_URL],
+        editedKeys: [InstanceConfigKeys.UPDATE_CHECK],
       },
     ],
   },
@@ -126,6 +124,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
       {
         id: "attachments",
         headingKey: "instance.groups.attachments",
+        editor: InstanceEditors.ATTACHMENTS,
         keys: [
           InstanceConfigKeys.ATTACHMENT_FILES,
           InstanceConfigKeys.ATTACHMENT_MEGABYTES,
@@ -136,10 +135,10 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
       {
         id: "retention",
         headingKey: "instance.groups.retention",
-        keys: [
+        keys: [InstanceConfigKeys.AUDIT_PRIVATE_WRITES],
+        editedKeys: [
           InstanceConfigKeys.PULL_REQUEST_RETENTION,
           InstanceConfigKeys.AUDIT_RETENTION,
-          InstanceConfigKeys.AUDIT_PRIVATE_WRITES,
         ],
       },
     ],
