@@ -102,7 +102,7 @@ export function ReadingToolbar({
           cycle={riskAttrCycle}
           jumpToGroup={jumpToGroup}
           rail={rail}
-          triggerVariant={ToolbarButtonVariants.GHOST}
+          triggerVariant={ToolbarButtonVariants.OUTLINED}
         />
       ) : null}
       {filter !== undefined ? (
@@ -110,7 +110,7 @@ export function ReadingToolbar({
           filter={filter.filter}
           hiddenInlineThreads={filter.hiddenInlineThreads}
           reviewers={filter.reviewers}
-          triggerVariant={ToolbarButtonVariants.GHOST}
+          triggerVariant={ToolbarButtonVariants.OUTLINED}
           verdicts={filter.verdicts}
           onChange={filter.onChange}
         />
@@ -118,7 +118,7 @@ export function ReadingToolbar({
       <div className={styles["navCluster"]}>
         <ToolbarButton
           aria-pressed={COLLAPSE_PRESSED[supportingCollapse]}
-          variant={ToolbarButtonVariants.GHOST}
+          variant={ToolbarButtonVariants.OUTLINED}
           onClick={toggleCollapseSupporting}
         >
           {/* CSS swaps which label renders; the accessible name follows
@@ -135,7 +135,7 @@ export function ReadingToolbar({
             <span aria-hidden="true" className={styles["divider"]} />
             <ToolbarButton
               className={styles["readThrough"]}
-              variant={ToolbarButtonVariants.GHOST}
+              variant={ToolbarButtonVariants.OUTLINED}
               onClick={startReadThrough}
             >
               <span className={styles["labelShort"]}>

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
-import { IconButton } from "@web/components/IconButton";
+import { IconButton, IconButtonVariants } from "@web/components/IconButton";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import type { ViewParam } from "../../../../model/comparison/compare-state";
 import { ChunkIndicator } from "../ChunkIndicator";
@@ -71,6 +71,7 @@ export function PhoneBar({
         className={styles["controls"]}
         label={t("brief.mobile.briefControls")}
         ref={controlsRef}
+        variant={IconButtonVariants.OUTLINE}
         onClick={openBriefControls}
       >
         <Icon name={IconNames.SLIDERS_HORIZONTAL} size={IconSizes.LG} />

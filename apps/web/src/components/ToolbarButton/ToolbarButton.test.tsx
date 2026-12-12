@@ -29,12 +29,15 @@ describe("ToolbarButton", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it("is boxed by default and ghost when asked", () => {
+  it("is boxed by default and ghost or outlined when asked", () => {
     render(
       <>
         <ToolbarButton>Filter</ToolbarButton>
         <ToolbarButton variant={ToolbarButtonVariants.GHOST}>
           Collapse
+        </ToolbarButton>
+        <ToolbarButton variant={ToolbarButtonVariants.OUTLINED}>
+          Start
         </ToolbarButton>
       </>,
     );
@@ -48,5 +51,10 @@ describe("ToolbarButton", () => {
         .getByRole("button", { name: "Collapse" })
         .getAttribute("data-variant"),
     ).toBe("ghost");
+    expect(
+      screen
+        .getByRole("button", { name: "Start" })
+        .getAttribute("data-variant"),
+    ).toBe("outlined");
   });
 });
