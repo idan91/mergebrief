@@ -3,7 +3,7 @@ import { SummaryMediaPositions } from "brief-core/types";
 import { describe, expect, it } from "vitest";
 
 import type { StripEntry } from "../MediaStrip/types";
-import { placeSummaryMedia } from "./utils";
+import { placeSummaryMedia, startsWithHeading } from "./utils";
 
 const FIRST = "https://github.com/user-attachments/assets/first" as MediaKey;
 const SECOND = "https://github.com/user-attachments/assets/second" as MediaKey;
@@ -75,5 +75,24 @@ describe("placeSummaryMedia", () => {
     );
 
     expect(placed.pointer).toBeUndefined();
+  });
+});
+
+describe("startsWithHeading", () => {
+  it.each([
+    ["an ATX heading", "## Overview\n\nAdds a retry."],
+    ["a heading after blank lines", "\n\n# Overview"],
+    ["the deepest heading level", "###### Note"],
+  ])("finds %s at the start", (_case, markdown) => {
+    expect(startsWithHeading(markdown)).toBe(true);
+  });
+
+  it.each([
+    ["a paragraph", "Adds a retry.\n\n## Changelog"],
+    ["a hashtag with no space", "#625 lands the retry."],
+    ["an empty summary", ""],
+    ["seven hashes", "####### Not a heading"],
+  ])("finds no heading in %s", (_case, markdown) => {
+    expect(startsWithHeading(markdown)).toBe(false);
   });
 });

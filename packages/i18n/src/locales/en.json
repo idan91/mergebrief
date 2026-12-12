@@ -1054,6 +1054,7 @@
       "skipReasonDisabledByConfig": "disabled by config"
     },
     "summarySection": {
+      "heading": "Summary",
       "eyebrowDelta": "Delta brief",
       "noDescription": "_No PR description provided._"
     },

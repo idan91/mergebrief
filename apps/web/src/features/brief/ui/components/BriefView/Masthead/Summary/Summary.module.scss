@@ -12,6 +12,23 @@
     font-weight: 500;
   }
 
+  .heading {
+    margin-block: 0 var(--space-3);
+    color: var(--color-text-1);
+    font-size: var(--font-size-5);
+    font-weight: 600;
+    line-height: var(--line-height-heading);
+  }
+
+  .prose {
+    text-wrap: pretty;
+  }
+
+  // The lede's opening paragraph reads in primary ink; the rest stays soft.
+  .prose[data-lede="true"] > :first-child > p:first-child {
+    color: var(--color-text-1);
+  }
+
   // Out-ranks Markdown's own heading scale, which sizes a demoted `##` as a
   // sub-heading; here Overview and Changelog are the page's section headings.
   .summary .prose :is(h3, h4) {

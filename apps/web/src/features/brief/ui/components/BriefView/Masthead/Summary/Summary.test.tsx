@@ -377,3 +377,37 @@ describe("Summary", () => {
     expect(screen.getByRole("heading", { name: "Changelog" })).toBeTruthy();
   });
 });
+
+describe("Summary heading", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("names the section Summary above a summary with no heading of its own", () => {
+    renderSummary(makeBrief(WITH_CHANGELOG, undefined, "No media here."));
+
+    const headings = screen.getAllByRole("heading");
+    expect(headings.map((heading) => heading.textContent)).toEqual([
+      "Summary",
+      "Changelog",
+    ]);
+    expect(headings[0]?.tagName).toBe("H2");
+  });
+
+  it("adds no Summary heading when the summary opens with its own", () => {
+    renderSummary(makeBrief(`## Overview\n\n${WITH_CHANGELOG}`));
+
+    expect(screen.queryByRole("heading", { name: "Summary" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Overview" })).toBeTruthy();
+  });
+
+  it("lets the Delta eyebrow name a Delta summary instead", () => {
+    renderSummary({
+      ...makeBrief(WITH_CHANGELOG),
+      artifactKind: LocalBriefKinds.DELTA,
+    });
+
+    expect(screen.queryByRole("heading", { name: "Summary" })).toBeNull();
+    expect(screen.getByText("Delta brief")).toBeTruthy();
+  });
+});
