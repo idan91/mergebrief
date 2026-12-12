@@ -473,6 +473,20 @@ export type Catalog = typeof en & {
       note: (typeof en)["instance"]["triggerConditions"]["note"] & {
         merge: "These apply to every repository. A repository can replace any one of them, or switch it off, in its own {{path}}. Conditions on file paths are set there only.";
       };
+      try: (typeof en)["instance"]["triggerConditions"]["try"] & {
+        pull: "#{{number}}";
+        pullIn: "{{repo}} #{{number}}";
+        trying: "Trying {{pull}}…";
+        failure: (typeof en)["instance"]["triggerConditions"]["try"]["failure"] & {
+          gone: "{{pull}} is no longer open, so it cannot be tried.";
+          other: "{{pull}} could not be tried. Nothing has changed. Press it again to try once more.";
+        };
+        changed: "The conditions changed after {{pull}} was tried. Press it again to try them.";
+        mark: (typeof en)["instance"]["triggerConditions"]["try"]["mark"] & {
+          met: "Met on {{pull}}";
+          held: "Not met on {{pull}}";
+        };
+      };
       editLabel: "Edit {{name}}";
       short: (typeof en)["instance"]["triggerConditions"]["short"] & {
         conditions_one: "{{count}} condition";

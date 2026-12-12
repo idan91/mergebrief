@@ -1,6 +1,7 @@
 import type {
   ListConfigValue,
   ScalarConfigValue,
+  TriggerConditionsTryOutcome,
   VariableConfigValue,
   WithheldConfigValue,
 } from "contract";
@@ -12,11 +13,13 @@ import type {
   InstanceConfigKey,
   KeyLocation,
   Provider,
+  TriggerConditionKind,
   ValueOf,
 } from "types";
 
 import type { IconName } from "@web/components/Icon/types";
 import type { UnknownValue } from "@web/utils/open-enum/types";
+import type { HeldPlainCondition } from "@web/utils/unmet-conditions/types";
 
 /** The settings tabs the page can show; `?tab=` names one. */
 export const SettingsTabIds = {
@@ -152,4 +155,20 @@ export interface ModelProvider {
   /** The brand's name, the same in every language. */
   readonly name: string;
   readonly mark: IconName;
+}
+
+/** One condition of a tried draft as this bundle reads it, with the unmet items it reads. */
+export interface TriedCondition {
+  readonly kind: TriggerConditionKind;
+  /** It sits in the `any` group, where one member met is enough. */
+  readonly inAny: boolean;
+  readonly met: boolean;
+  readonly unmet: readonly HeldPlainCondition[];
+}
+
+/** A draft tried on a pull request's head; an outcome this bundle predates reads `unknown`. */
+export interface TriedPull {
+  readonly headSha: string;
+  readonly outcome: TriggerConditionsTryOutcome | UnknownValue;
+  readonly conditions: readonly TriedCondition[];
 }

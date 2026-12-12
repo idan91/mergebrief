@@ -22,6 +22,7 @@ import {
   type ConditionValues,
   type InstanceConditionKind,
   type SavedConditions,
+  type TrialMark,
   type TriggerConditionsDraft,
   type TriggerMode,
 } from "./types";
@@ -102,11 +103,12 @@ const VALUELESS_KINDS: ReadonlySet<InstanceConditionKind> = new Set([
   TriggerConditionKinds.REVIEW_REQUESTED,
 ]);
 
-/** The eight rows in order, each with the line it shows and the fault it holds. */
+/** The eight rows in order, each with the line it shows, the fault it holds and its mark for the pull request last tried. */
 export function listConditionRows(
   t: TFunction,
   draft: TriggerConditionsDraft,
   faults: ConditionFaults | undefined,
+  marks?: ReadonlyMap<InstanceConditionKind, TrialMark>,
 ): ConditionRowView[] {
   return INSTANCE_CONDITION_KINDS.map((kind) => {
     const placement = draft.placements[kind];
@@ -122,6 +124,7 @@ export function listConditionRows(
       fault,
       placement,
       takesValue: !VALUELESS_KINDS.has(kind),
+      mark: marks?.get(kind),
     };
   });
 }

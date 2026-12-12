@@ -3,6 +3,8 @@ import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { Popover } from "@web/components/Popover";
 import { PopoverFocusTargets } from "@web/components/Popover/types";
 import {
@@ -31,6 +33,9 @@ export interface ConditionRowProps {
  * takes a value, and where it sits in the block. A One of row carries a bar
  * on its leading edge, so the group reads as one down the list. A fault the
  * server would refuse takes the line's place, so every row keeps one height.
+ * With a pull request tried, the row carries its mark: a check where the
+ * condition is met, the waiting mark and what held it in the line's place
+ * where it is not.
  */
 export function ConditionRow({
   row,
@@ -41,6 +46,7 @@ export function ConditionRow({
   const { t } = useTranslation();
   const mobile = useMobileViewport();
   const faultId = useId();
+  const line = row.mark?.line ?? row.line;
 
   return (
     <li
@@ -49,10 +55,26 @@ export function ConditionRow({
       data-placement={row.placement}
     >
       <div className={styles["text"]}>
-        <span className={styles["name"]}>{row.name}</span>
+        <span className={styles["name"]}>
+          {row.mark === undefined ? null : (
+            <span
+              className={styles["mark"]}
+              data-state={row.mark.met ? "met" : "held"}
+            >
+              <Icon
+                name={
+                  row.mark.met ? IconNames.CHECK : IconNames.HOURGLASS_MEDIUM
+                }
+                size={IconSizes.SM}
+              />
+              <span className="sr-only">{row.mark.label}</span>
+            </span>
+          )}
+          {row.name}
+        </span>
         {row.fault === undefined ? (
-          <span className={styles["line"]} title={row.line}>
-            {row.line}
+          <span className={styles["line"]} title={line}>
+            {line}
           </span>
         ) : (
           <span

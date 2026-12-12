@@ -78,6 +78,13 @@ export interface StubSettingsServer {
   triggersFail: boolean;
   /** What the next trigger conditions save answers; absent stores the block. */
   triggersSave?: (() => Response | Promise<Response>) | undefined;
+  /** The pull requests the Try list answers, as the wire says them. */
+  triggerPulls: object[];
+  triggerPullsFail: boolean;
+  /** What a try answers; absent answers met with no condition judged. */
+  triggerTry?:
+    | ((request: SentRequest) => Response | Promise<Response>)
+    | undefined;
   readonly sent: SentRequest[];
 }
 
@@ -401,6 +408,23 @@ function saveTriggers(
   return readTriggers(server);
 }
 
+function readTriggerPulls(server: StubSettingsServer): Response {
+  if (server.triggerPullsFail) {
+    return refuse("internal-error", 500);
+  }
+  return Response.json({ pulls: server.triggerPulls });
+}
+
+function tryTriggers(
+  server: StubSettingsServer,
+  request: SentRequest,
+): Response | Promise<Response> {
+  if (server.triggerTry !== undefined) {
+    return server.triggerTry(request);
+  }
+  return Response.json({ headSha: "abc1234", outcome: "met", conditions: [] });
+}
+
 function route(
   server: StubSettingsServer,
   request: SentRequest,
@@ -423,6 +447,12 @@ function route(
   }
   if (request.path === TRIGGER_CONDITIONS_PATH) {
     return saving ? saveTriggers(server, request.body) : readTriggers(server);
+  }
+  if (request.path === `${TRIGGER_CONDITIONS_PATH}/pulls`) {
+    return readTriggerPulls(server);
+  }
+  if (request.path === `${TRIGGER_CONDITIONS_PATH}/try`) {
+    return tryTriggers(server, request);
   }
   if (request.path === GENERATOR_PATH && saving) {
     return saveGenerator(server, request.body);
@@ -451,7 +481,7 @@ function route(
   return refuse("not-found", 404);
 }
 
-/** Stubs `fetch` with a server holding a cap of 50, no draft wait, no Connection, no trigger conditions block and revision 12. Call from `beforeEach`; the caller unstubs. */
+/** Stubs `fetch` with a server holding a cap of 50, no draft wait, no Connection, no trigger conditions block, no pull request to try and revision 12. Call from `beforeEach`; the caller unstubs. */
 export function stubSettingsServer(): StubSettingsServer {
   const server: StubSettingsServer = {
     cap: 50,
@@ -471,6 +501,8 @@ export function stubSettingsServer(): StubSettingsServer {
     triggers: null,
     triggersUnreadable: false,
     triggersFail: false,
+    triggerPulls: [],
+    triggerPullsFail: false,
     sent: [],
   };
   const fetchMock = vi.fn<typeof fetch>((input, init) => {

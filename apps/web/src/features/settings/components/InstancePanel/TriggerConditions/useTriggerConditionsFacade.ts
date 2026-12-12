@@ -36,6 +36,7 @@ import {
   TRIGGER_MODE_ORDER,
 } from "./consts";
 import { buildChangeReadBack, buildReadBack } from "./read-back";
+import { useTrial } from "./TryPull/useTrial";
 import {
   findConditionFaults,
   hasFaults,
@@ -92,7 +93,8 @@ function focusChosenMode(modeRef: RefObject<HTMLDivElement | null>): void {
  * save refused as stale reads the block again and puts both to the
  * Operator. Faults the save would refuse are marked as they appear and keep
  * Save off. A stored block that cannot be read shows empty rows, and any
- * block saved over it replaces it.
+ * block saved over it replaces it. A pull request tried against the draft
+ * marks each row it judged.
  */
 export function useTriggerConditionsFacade({
   shown,
@@ -120,6 +122,7 @@ export function useTriggerConditionsFacade({
     isDirtyEdit(liveEdit, parseConditionsDraft, isSameConditions);
   const draft = liveEdit?.draft ?? read?.value ?? EMPTY_DRAFT;
   const faults = findConditionFaults(draft);
+  const trial = useTrial({ shown, draft });
   const outcome = state.outcome;
   useUnsavedComposerText(useId(), dirty);
 
@@ -294,7 +297,7 @@ export function useTriggerConditionsFacade({
     /** What Every push or Only on Generate does, while one of them is chosen. */
     modeNote,
     readBack: buildReadBack(t, draft),
-    rows: listConditionRows(t, draft, dirty ? faults : undefined),
+    rows: listConditionRows(t, draft, dirty ? faults : undefined, trial.marks),
     /** Faults show once the draft moves, so a page that just opened is never marked. */
     faults: dirty ? faults : undefined,
     dirty,
@@ -305,6 +308,8 @@ export function useTriggerConditionsFacade({
     problem:
       outcome?.kind === RowOutcomeKinds.PROBLEM ? outcome.notice : undefined,
     stale,
+    /** Try a pull request, whose marks the rows already carry. */
+    trial,
     choose,
     place,
     editValue,

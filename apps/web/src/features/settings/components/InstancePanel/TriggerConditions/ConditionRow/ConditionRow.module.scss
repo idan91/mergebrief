@@ -42,10 +42,26 @@
   }
 
   .name {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
     color: var(--color-text-1);
     font-size: var(--font-size-3);
     font-weight: 600;
     line-height: var(--line-height-compact);
+  }
+
+  .mark {
+    display: inline-flex;
+    flex: none;
+
+    &[data-state="met"] {
+      color: var(--color-positive);
+    }
+
+    &[data-state="held"] {
+      color: var(--color-warning);
+    }
   }
 
   .line {

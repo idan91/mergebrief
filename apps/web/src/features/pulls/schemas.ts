@@ -80,7 +80,7 @@ const triggerConditionSetterSchema = z.enum(TriggerConditionSetters);
 const configuredNamesSchema = z.array(z.string()).readonly();
 
 /** One unmet condition; a kind, bot, state or count this bundle predates fails the item. */
-const unmetPlainConditionSchema = z.discriminatedUnion("kind", [
+export const unmetPlainConditionSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal(TriggerConditionKinds.READY_FOR_REVIEW),
