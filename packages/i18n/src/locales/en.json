@@ -1677,6 +1677,8 @@
   },
   "tokens": {
     "heading": "API tokens",
+    "newToken": "New token",
+    "closeForm": "Close form",
     "nameLabel": "Token name",
     "namePlaceholder": "ci-reviewer",
     "expiresLabel": "Expires",

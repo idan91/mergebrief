@@ -4,21 +4,26 @@
 @layer components {
   .root {
     display: grid;
-    gap: var(--space-5);
+    gap: var(--space-4);
     container-type: inline-size;
   }
 
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
+    align-items: center;
+    justify-content: space-between;
+  }
+
   .heading {
-    margin: 0;
-    color: var(--color-text-1);
-    font-size: var(--font-size-4);
-    font-weight: 600;
-    line-height: var(--line-height-compact);
+    @include mixins.settings-section-heading;
   }
 
   .copy {
-    max-inline-size: 62ch;
+    max-inline-size: 72ch;
     margin: 0;
+    text-wrap: pretty;
     color: var(--color-text-2);
     font-size: var(--font-size-2);
   }
@@ -36,14 +41,24 @@
     border: 1px solid var(--color-line);
     border-radius: var(--radius-lg);
     background: var(--color-surface-1);
+
+    // The grid display would otherwise outrank the hidden attribute's own
+    // display: none, and the closed form would still show.
+    &[hidden] {
+      display: none;
+    }
   }
 
   .field {
     display: grid;
     gap: var(--space-3);
     min-inline-size: 0;
-    color: var(--color-text-2);
     font-size: var(--font-size-2);
+
+    > span:first-child {
+      color: var(--color-text-soft);
+      font-weight: 500;
+    }
 
     input,
     select {
@@ -101,7 +116,7 @@
   }
 
   .hint {
-    color: var(--color-text-3);
+    color: var(--color-text-2);
   }
 
   .error {
@@ -120,11 +135,14 @@
 
   .empty {
     display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
     align-items: center;
-    min-block-size: functions.to-rem(56px);
+    justify-content: center;
+    min-block-size: functions.to-rem(96px);
     margin: 0;
-    padding-block: var(--space-3);
-    padding-inline: var(--space-5);
+    padding: var(--space-5);
+    text-align: center;
     border: 1px solid var(--color-line);
     border-radius: var(--radius-lg);
     background: var(--color-surface-1);

@@ -1,14 +1,11 @@
 import { IconNames } from "@web/components/Icon/types";
 import { TokenSettings } from "@web/features/tokens";
 import { InstancePanel } from "./components/InstancePanel";
-import {
-  SettingsTabIds,
-  type SettingsPanelProps,
-  type SettingsTab,
-} from "./types";
+import { SettingsTabIds, type SettingsTab } from "./types";
 
-function TokensPanel({ namedByRail }: SettingsPanelProps) {
-  return <TokenSettings enabled namedByRail={namedByRail} />;
+/** The tokens section names itself with a visible heading, rail or not. */
+function TokensPanel() {
+  return <TokenSettings enabled />;
 }
 
 /** Every settings tab, in rail order. A new tab also takes a `SettingsTabIds` id and a catalog label. */

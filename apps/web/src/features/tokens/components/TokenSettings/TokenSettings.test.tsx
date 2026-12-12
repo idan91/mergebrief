@@ -65,6 +65,12 @@ function readScopeDescription(): string {
     .join(" ");
 }
 
+/** Opens the create form the way a person does and hands back its first field. */
+function openCreateForm(): HTMLElement {
+  fireEvent.click(screen.getByRole("button", { name: "New token" }));
+  return screen.getByRole("textbox", { name: /token name/i });
+}
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -75,6 +81,7 @@ const SECRET = "mergebrief_SHOWN_ONCE_SECRET";
 describe("TokenSettings", () => {
   it("mirrors the deterministic 400: an empty name cannot submit", () => {
     renderSettings();
+    openCreateForm();
     const button = screen.getByRole("button", { name: /create token/i });
     expect(button.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(button);
@@ -83,6 +90,7 @@ describe("TokenSettings", () => {
 
   it("will not mint until a scope is chosen, there is no default reach", () => {
     renderSettings();
+    openCreateForm();
     fireEvent.change(screen.getByLabelText(/token name/i), {
       target: { value: "ci-token" },
     });
@@ -107,6 +115,7 @@ describe("TokenSettings", () => {
 
   it("keeps the scope hint while the scope is chosen after the name", () => {
     renderSettings();
+    openCreateForm();
     const scopeHint = appI18n.t("tokens.scopeHint");
     const scopeRequired = appI18n.t("tokens.scopeRequired");
     const isCreateHeld = () =>
@@ -135,6 +144,7 @@ describe("TokenSettings", () => {
 
   it("ties a name reason to the name field, not the scope", () => {
     renderSettings();
+    openCreateForm();
     const nameField = screen.getByLabelText(/token name/i);
 
     fireEvent.change(nameField, { target: { value: "   " } });
@@ -149,6 +159,7 @@ describe("TokenSettings", () => {
 
   it("drops the name field's tie once the name is valid", () => {
     renderSettings();
+    openCreateForm();
     const nameField = screen.getByLabelText(/token name/i);
     fireEvent.change(nameField, { target: { value: "   " } });
 
@@ -180,6 +191,7 @@ describe("TokenSettings", () => {
   it("mints with the picked expiry and shows the token once", async () => {
     mintMock.mockResolvedValue({ token: SECRET, apiToken: LIVE_TOKEN });
     renderSettings();
+    openCreateForm();
 
     fireEvent.change(screen.getByLabelText(/token name/i), {
       target: { value: "ci-token" },
@@ -224,6 +236,7 @@ describe("TokenSettings", () => {
   it("dismissal is final, the token cannot be shown again from any state", async () => {
     mintMock.mockResolvedValue({ token: SECRET, apiToken: LIVE_TOKEN });
     renderSettings();
+    openCreateForm();
 
     fireEvent.change(screen.getByLabelText(/token name/i), {
       target: { value: "ci-token" },
@@ -249,6 +262,7 @@ describe("TokenSettings", () => {
   it("renders a catalog-backed create failure", async () => {
     mintMock.mockRejectedValue(new Error("provider detail"));
     renderSettings();
+    openCreateForm();
 
     fireEvent.change(screen.getByLabelText(/token name/i), {
       target: { value: "ci-token" },
@@ -312,6 +326,7 @@ describe("TokenSettings", () => {
   it("keeps Copy the one primary while a created token is shown", async () => {
     mintMock.mockResolvedValue({ token: SECRET, apiToken: LIVE_TOKEN });
     renderSettings();
+    openCreateForm();
     const create = screen.getByRole("button", { name: /create token/i });
     expect(create.getAttribute("data-variant")).toBe("primary");
 
@@ -346,6 +361,7 @@ describe("TokenSettings", () => {
     });
     mintMock.mockResolvedValue({ token: SECRET, apiToken: LIVE_TOKEN });
     renderSettings();
+    openCreateForm();
 
     fireEvent.change(screen.getByLabelText(/token name/i), {
       target: { value: "ci-token" },
@@ -372,6 +388,7 @@ describe("TokenSettings", () => {
     });
     mintMock.mockResolvedValue({ token: SECRET, apiToken: LIVE_TOKEN });
     renderSettings();
+    openCreateForm();
 
     fireEvent.change(screen.getByLabelText(/token name/i), {
       target: { value: "ci-token" },
@@ -404,6 +421,7 @@ describe("TokenSettings", () => {
       apiToken: { ...LIVE_TOKEN, id: "4" },
     });
     renderSettings();
+    openCreateForm();
 
     fireEvent.change(screen.getByLabelText(/token name/i), {
       target: { value: "ci-token" },
@@ -458,6 +476,7 @@ describe("TokenSettings", () => {
 
   it("leaves focus alone when a row turns revoked from elsewhere", async () => {
     const queryClient = renderSettings({ tokens: [LIVE_TOKEN] });
+    openCreateForm();
     const name = screen.getByLabelText(/token name/i);
     name.focus();
 
@@ -616,6 +635,107 @@ function readNarrowFullRowSelectors(): string[] {
   }
   return selectors;
 }
+
+describe("TokenSettings create form", () => {
+  it("names the section with a visible heading", () => {
+    renderSettings();
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "API tokens" }),
+    ).toBeTruthy();
+  });
+
+  it("keeps the form closed until New token opens it", () => {
+    renderSettings();
+    const opener = screen.getByRole("button", { name: "New token" });
+
+    expect(opener.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("textbox", { name: /token name/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /create token/i })).toBeNull();
+  });
+
+  it("opens the form with focus on the token name", () => {
+    renderSettings();
+
+    const name = openCreateForm();
+
+    const closer = screen.getByRole("button", { name: "Close form" });
+    expect(closer.getAttribute("aria-expanded")).toBe("true");
+    const form = document.getElementById(
+      closer.getAttribute("aria-controls") ?? "",
+    );
+    expect(form?.contains(name)).toBe(true);
+    expect(document.activeElement).toBe(name);
+  });
+
+  it("keeps the draft across a close and a reopen", () => {
+    renderSettings();
+    fireEvent.change(openCreateForm(), { target: { value: "ci-token" } });
+    fireEvent.change(screen.getByLabelText(/scope/i), {
+      target: { value: "read" },
+    });
+
+    const closer = screen.getByRole("button", { name: "Close form" });
+    closer.focus();
+    fireEvent.click(closer);
+
+    expect(screen.queryByRole("textbox", { name: /token name/i })).toBeNull();
+    const opener = screen.getByRole("button", { name: "New token" });
+    expect(document.activeElement).toBe(opener);
+
+    const name = openCreateForm();
+    expect(name).toHaveProperty("value", "ci-token");
+    expect(screen.getByLabelText(/scope/i)).toHaveProperty("value", "read");
+    expect(document.activeElement).toBe(name);
+  });
+
+  it("closes on Escape and hands focus back to the opener", () => {
+    renderSettings();
+    const name = openCreateForm();
+
+    fireEvent.keyDown(name, { key: "Escape" });
+
+    const opener = screen.getByRole("button", { name: "New token" });
+    expect(opener.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("hands focus to the opener after Done once the form is closed", async () => {
+    mintMock.mockResolvedValue({ token: SECRET, apiToken: LIVE_TOKEN });
+    renderSettings();
+    fireEvent.change(openCreateForm(), { target: { value: "ci-token" } });
+    fireEvent.change(screen.getByLabelText(/scope/i), {
+      target: { value: "read" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /create token/i }));
+    await screen.findByText(SECRET);
+
+    fireEvent.click(screen.getByRole("button", { name: "Close form" }));
+    fireEvent.click(screen.getByRole("button", { name: /^done$/i }));
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "New token" }),
+    );
+    expect(document.body.textContent).not.toContain(SECRET);
+  });
+
+  it("hands focus to the token name after Done while the form is open", async () => {
+    mintMock.mockResolvedValue({ token: SECRET, apiToken: LIVE_TOKEN });
+    renderSettings();
+    fireEvent.change(openCreateForm(), { target: { value: "ci-token" } });
+    fireEvent.change(screen.getByLabelText(/scope/i), {
+      target: { value: "read" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /create token/i }));
+    await screen.findByText(SECRET);
+
+    fireEvent.click(screen.getByRole("button", { name: /^done$/i }));
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("textbox", { name: /token name/i }),
+    );
+  });
+});
 
 describe("TokenSettings narrow form", () => {
   it("gives the name and the scope a row each, so a scope label fits", () => {
