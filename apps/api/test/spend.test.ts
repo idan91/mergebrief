@@ -8,8 +8,8 @@ import {
   type TenantContext,
   utcDayBounds,
 } from "persistence";
-import { claimTestRun } from "persistence/testing";
-import { AccessLevels, PrStates, type Mutable } from "types";
+import { claimTestRun, setTestDailyCap } from "persistence/testing";
+import { AccessLevels, DailyCaps, PrStates, type Mutable } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
 import { testLogger } from "./logging";
@@ -49,7 +49,7 @@ describe("GET /api/spend", () => {
     kp = createKeyProvider();
   });
 
-  function buildApp(options: AppOptions): ApiApp {
+  async function buildApp(options: AppOptions): Promise<ApiApp> {
     const deps: Mutable<AppDeps> = {
       logger: testLogger(),
       handle: harness.handle,
@@ -59,7 +59,7 @@ describe("GET /api/spend", () => {
       ...UNUSED_INSTALLATION_DEPS,
     };
     if (options.cap !== undefined) {
-      deps.spendPolicy = { maxGenerationsPerDay: options.cap };
+      await setTestDailyCap(harness.handle, options.cap ?? DailyCaps.UNLIMITED);
     }
     return createApp(deps);
   }
@@ -107,7 +107,7 @@ describe("GET /api/spend", () => {
   it("answers an Operator today's started runs against the cap", async () => {
     await startRuns(2);
 
-    const res = await readAsCookie(buildApp({ cap: DAILY_CAP }));
+    const res = await readAsCookie(await buildApp({ cap: DAILY_CAP }));
 
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
@@ -122,7 +122,7 @@ describe("GET /api/spend", () => {
     }
     await claimMoreUnits(large, 4);
 
-    const res = await readAsCookie(buildApp({ cap: DAILY_CAP }));
+    const res = await readAsCookie(await buildApp({ cap: DAILY_CAP }));
 
     const body: unknown = await res.json();
     expect(body).toMatchObject({
@@ -134,14 +134,14 @@ describe("GET /api/spend", () => {
   it("leaves the large runs out on a day with none", async () => {
     await startRuns(1);
 
-    const res = await readAsCookie(buildApp({ cap: DAILY_CAP }));
+    const res = await readAsCookie(await buildApp({ cap: DAILY_CAP }));
 
     const body: unknown = await res.json();
     expect(body).not.toHaveProperty("largeRuns");
   });
 
   it("names the UTC day the count covers and when it resets", async () => {
-    const res = await readAsCookie(buildApp({ cap: DAILY_CAP }));
+    const res = await readAsCookie(await buildApp({ cap: DAILY_CAP }));
     const { dayStartedAt, resetsAt } = (await res.json()) as {
       dayStartedAt: string;
       resetsAt: string;
@@ -155,13 +155,22 @@ describe("GET /api/spend", () => {
   });
 
   it("leaves the cap out on an uncapped Instance", async () => {
-    const res = await readAsCookie(buildApp({ cap: null }));
+    const res = await readAsCookie(await buildApp({ cap: null }));
 
     expect(await res.json()).not.toHaveProperty("cap");
   });
 
-  it("reports the default cap of 300 when no spend policy is given", async () => {
-    const res = await readAsCookie(buildApp({}));
+  it("reads a cap saved after the app started, with no restart", async () => {
+    const app = await buildApp({ cap: DAILY_CAP });
+    await readAsCookie(app);
+
+    await setTestDailyCap(harness.handle, 7);
+
+    expect(await (await readAsCookie(app)).json()).toMatchObject({ cap: 7 });
+  });
+
+  it("reports the default cap of 300 when no cap is saved", async () => {
+    const res = await readAsCookie(await buildApp({}));
 
     expect(await res.json()).toMatchObject({ cap: DEFAULT_DAILY_CAP });
   });
@@ -169,7 +178,9 @@ describe("GET /api/spend", () => {
   it("answers an Operator on an API token", async () => {
     const token = await seedApiToken(harness.handle, kp, AccessLevels.READ);
 
-    const res = await buildApp({}).request(PATH, {
+    const res = await (
+      await buildApp({})
+    ).request(PATH, {
       headers: { Authorization: `Bearer ${token}` },
     });
 
@@ -177,7 +188,7 @@ describe("GET /api/spend", () => {
   });
 
   it("refuses a viewer the config does not list with 403 operator-only", async () => {
-    const app = buildApp({ operatorIds: new Set([9919n]) });
+    const app = await buildApp({ operatorIds: new Set([9919n]) });
     const res = await readAsCookie(app);
 
     expect(res.status).toBe(403);
@@ -187,7 +198,7 @@ describe("GET /api/spend", () => {
   });
 
   it("answers 401 without a session", async () => {
-    const res = await buildApp({}).request(PATH);
+    const res = await (await buildApp({})).request(PATH);
 
     expect(res.status).toBe(401);
   });

@@ -24,7 +24,7 @@ import {
 } from "persistence";
 import type { GenerationStatus } from "types/generations";
 import { PrStates } from "types/pull-requests";
-import { seedGrant } from "persistence/testing";
+import { seedGrant, setTestDailyCap } from "persistence/testing";
 import type { z } from "zod/v4";
 import {
   DEFAULT_LINK_FETCH,
@@ -38,6 +38,7 @@ import { createI18n } from "i18n";
 import { RepoConfigPaths } from "repo-config";
 import { createLogger, type Logger } from "logging";
 import type { Mutable } from "types/utils";
+import { DailyCaps, type DailyCap } from "types/instance-settings";
 import {
   SINGLE_CALL_MAX_HUNKS,
   createBuiltInContextProviders,
@@ -1229,40 +1230,74 @@ export interface TaskOverrides extends Omit<
 > {
   readonly github?: FakeGitHub;
   readonly operatorToken?: OwnedOperatorToken;
+  /** The cap the instance holds when the task runs; absent is unlimited. */
+  readonly dailyCap?: DailyCap;
 }
 
 const NO_SETTINGS_READ_PAUSES = SETTINGS_READ_RETRY_DELAYS_MS.map(() => 0);
 
-function makeTaskDeps(overrides: TaskOverrides): GenerateTaskDeps {
-  const { github = makeGitHub(HEAD_1), operatorToken, ...rest } = overrides;
+/** The deps a test task runs on, and the cap the instance holds when it runs. */
+interface TestTaskSetup {
+  readonly deps: GenerateTaskDeps;
+  readonly dailyCap: DailyCap;
+}
+
+function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
+  const {
+    github = makeGitHub(HEAD_1),
+    operatorToken,
+    dailyCap = DailyCaps.UNLIMITED,
+    ...rest
+  } = overrides;
   return {
-    handle: harness.handle,
-    publicBaseUrl: PUBLIC_URL,
-    translate: createI18n().t,
-    generator: stubGenerator(),
-    contextProviders: createBuiltInContextProviders(DEFAULT_LINK_FETCH),
-    settingsReadRetryDelaysMs: NO_SETTINGS_READ_PAUSES,
-    ...rest,
-    github: openTestPort(github, operatorToken),
+    dailyCap,
+    deps: {
+      handle: harness.handle,
+      publicBaseUrl: PUBLIC_URL,
+      translate: createI18n().t,
+      generator: stubGenerator(),
+      contextProviders: createBuiltInContextProviders(DEFAULT_LINK_FETCH),
+      settingsReadRetryDelaysMs: NO_SETTINGS_READ_PAUSES,
+      ...rest,
+      github: openTestPort(github, operatorToken),
+    },
   };
 }
 
-/** The task over this test's harness, a fresh stub generator and a HEAD_1 fake GitHub. */
+/** The task saving the setup's cap before each run, as an Operator would have. */
+function runUnderDailyCap(
+  task: GenerateTask,
+  { dailyCap }: TestTaskSetup,
+): GenerateTask {
+  return async (payload, helpers) => {
+    await setTestDailyCap(harness.handle, dailyCap);
+    await task(payload, helpers);
+  };
+}
+
+/** The task over this test's harness, a fresh stub generator and a HEAD_1 fake GitHub; uncapped unless `dailyCap` says otherwise. */
 export function makeTask(overrides: TaskOverrides = {}): GenerateTask {
-  return createGenerateTask(makeTaskDeps(overrides));
+  const setup = makeTaskDeps(overrides);
+  return runUnderDailyCap(createGenerateTask(setup.deps), setup);
 }
 
 /** The recovery task over the same defaults as `makeTask`. */
 export function makeRecoveryTask(overrides: TaskOverrides = {}): GenerateTask {
-  return createRecoverGenerationTask(makeTaskDeps(overrides));
+  const setup = makeTaskDeps(overrides);
+  return runUnderDailyCap(createRecoverGenerationTask(setup.deps), setup);
 }
 
 /** The large pool's generate task over the same defaults as `makeTask`. */
 export function makeLargePoolTask(overrides: TaskOverrides = {}): GenerateTask {
-  return createGenerateTask(makeTaskDeps(overrides), { pool: RunPools.LARGE });
+  const setup = makeTaskDeps(overrides);
+  return runUnderDailyCap(
+    createGenerateTask(setup.deps, { pool: RunPools.LARGE }),
+    setup,
+  );
 }
 
 /** The Entry sync task over the same defaults as `makeTask`. */
 export function makeSyncEntryTask(overrides: TaskOverrides = {}): GenerateTask {
-  return createSyncEntryTask(makeTaskDeps(overrides));
+  const setup = makeTaskDeps(overrides);
+  return runUnderDailyCap(createSyncEntryTask(setup.deps), setup);
 }

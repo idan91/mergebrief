@@ -5,8 +5,9 @@ import {
   createGenerationProjection,
   type GenerationProjection,
 } from "persistence";
-import { claimTestRun } from "persistence/testing";
+import { claimTestRun, setTestDailyCap } from "persistence/testing";
 import { GenerationStatuses } from "types/generations";
+import { DailyCaps, type DailyCap } from "types/instance-settings";
 import { describe, expect, it } from "vitest";
 import { SpendCappedSignal } from "../../src/task/generate/logic/run-signals";
 import { claimRunUnits } from "../../src/task/generate/logic/spend-gate";
@@ -34,9 +35,10 @@ interface UnitsRun {
 }
 
 async function startUnitsRun(
-  cap: number | null,
+  cap: DailyCap,
   entryId: bigint | null = null,
 ): Promise<UnitsRun> {
+  await setTestDailyCap(harness.handle, cap);
   const { pr } = await trigger(HEAD_1);
   const projection = createGenerationProjection(harness.handle, ctx);
   const target = makeTarget(pr, HEAD_1);
@@ -45,7 +47,6 @@ async function startUnitsRun(
   const bodies: string[] = [];
   const context = {
     deps: {
-      spend: { maxGenerationsPerDay: cap },
       translate: createI18n().t,
       publicBaseUrl: PUBLIC_URL,
     },
@@ -149,7 +150,7 @@ describe("claimRunUnits", () => {
   });
 
   it("charges an uncapped instance whatever the count", async () => {
-    const { context, projection } = await startUnitsRun(null);
+    const { context, projection } = await startUnitsRun(DailyCaps.UNLIMITED);
 
     await claimRunUnits(context, 40);
 

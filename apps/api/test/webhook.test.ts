@@ -19,7 +19,7 @@ import {
   type PullRequestRowId,
   type RepoId,
 } from "persistence";
-import { approveTestTrigger } from "persistence/testing";
+import { approveTestTrigger, setTestDraftDebounce } from "persistence/testing";
 import { PrStates } from "types/pull-requests";
 import { AccessLevels } from "types/access-levels";
 import { startTestTracing, type TestTracing } from "logging/testing";
@@ -2736,7 +2736,10 @@ describe("POST /api/webhooks/github", () => {
   });
 
   describe("draft generation policy", () => {
-    function appWithPolicy(policy: { debounceSeconds: number | null }): ApiApp {
+    async function appWithPolicy(policy: {
+      debounceSeconds: number | null;
+    }): Promise<ApiApp> {
+      await setTestDraftDebounce(harness.handle, policy.debounceSeconds);
       return createApp({
         logger: testLogger(),
         handle: harness.handle,
@@ -2744,7 +2747,6 @@ describe("POST /api/webhooks/github", () => {
         auth: DUMMY_AUTH,
         ...UNUSED_INSTALLATION_DEPS,
         ...LISTED_OWNER_DEPS,
-        draftPolicy: policy,
       });
     }
 
@@ -2755,7 +2757,7 @@ describe("POST /api/webhooks/github", () => {
     }
 
     it("damps draft regeneration only after success and when configured", async () => {
-      const damped = appWithPolicy({ debounceSeconds: 900 });
+      const damped = await appWithPolicy({ debounceSeconds: 900 });
       await deliver(
         damped,
         "pull_request",
@@ -2775,7 +2777,7 @@ describe("POST /api/webhooks/github", () => {
     });
 
     it("keeps a draft's first brief on the normal window despite damping", async () => {
-      const damped = appWithPolicy({ debounceSeconds: 900 });
+      const damped = await appWithPolicy({ debounceSeconds: 900 });
       const before = Date.now();
       await deliver(
         damped,
@@ -2788,7 +2790,7 @@ describe("POST /api/webhooks/github", () => {
     });
 
     it("non-draft regenerations never damp", async () => {
-      const damped = appWithPolicy({ debounceSeconds: 900 });
+      const damped = await appWithPolicy({ debounceSeconds: 900 });
       await deliver(
         damped,
         "pull_request",
@@ -2806,7 +2808,7 @@ describe("POST /api/webhooks/github", () => {
     });
 
     it("queues a draft's first brief and a review on a known draft", async () => {
-      const plain = appWithPolicy({ debounceSeconds: null });
+      const plain = await appWithPolicy({ debounceSeconds: null });
       await deliver(
         plain,
         "pull_request",
@@ -2826,7 +2828,7 @@ describe("POST /api/webhooks/github", () => {
     });
 
     it("replaces pending draft damping with one short ready_for_review job", async () => {
-      const damped = appWithPolicy({ debounceSeconds: 900 });
+      const damped = await appWithPolicy({ debounceSeconds: 900 });
       await deliver(
         damped,
         "pull_request",
@@ -2851,7 +2853,7 @@ describe("POST /api/webhooks/github", () => {
     });
 
     it("uses the normal review window even when draft pushes are damped", async () => {
-      const damped = appWithPolicy({ debounceSeconds: 900 });
+      const damped = await appWithPolicy({ debounceSeconds: 900 });
       await deliver(
         damped,
         "pull_request",

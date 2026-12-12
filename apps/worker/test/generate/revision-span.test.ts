@@ -277,12 +277,14 @@ describe("generate task, the revision span on the PR's own diffs", () => {
     const github = makeGitHub(HEAD_1);
     arrangePrDiffs(github, A_PR_DIFF, A_PR_DIFF);
     arrangeForcePush(github);
-    const spend = { maxGenerationsPerDay: 2 };
-    const second = await pushSecondHead(github, { spend });
+    const dailyCap = 2;
+    const second = await pushSecondHead(github, { dailyCap });
     const generator = stubGenerator();
     const { logger, readLines } = captureLogger();
 
-    await makeTask({ github, generator, spend, log: logger })(second.payload);
+    await makeTask({ github, generator, dailyCap, log: logger })(
+      second.payload,
+    );
 
     const bodies = await readSpanBodies(second.pr);
     expect(bodies.marks).toMatchObject({ files: [] });

@@ -63,6 +63,23 @@ describe("openInstanceSettings, the first-boot copy", () => {
     expect([...allowed.users]).toEqual([4100n]);
   });
 
+  it("copies the file's daily cap and draft wait into the settings", async () => {
+    const file = makeFile();
+    const opened = await openQuietly({
+      ...file,
+      policy: {
+        ...file.policy,
+        spendPolicy: { maxGenerationsPerDay: 40 },
+        draftPolicy: { debounceSeconds: 90 },
+      },
+    });
+
+    expect(await opened.settingValues.read()).toEqual({
+      dailyCap: 40,
+      draftDebounceSeconds: 90,
+    });
+  });
+
   it("copies empty lists too, so a line added later is never read", async () => {
     await openQuietly(makeFile());
 
@@ -98,6 +115,21 @@ describe("openInstanceSettings, what it logs", () => {
     expect(warnings[1]).toContain(
       "allowed.accounts moved to Instance settings",
     );
+  });
+
+  it("warns for a daily cap and a draft wait the file still sets", async () => {
+    const { logger, lines } = testLogging();
+    const file = makeFile({
+      operators: [583231n],
+      fileKeys: ["spend.maxGenerationsPerDay", "drafts.debounceSeconds"],
+    });
+
+    await openInstanceSettings(harness.handle, file, logger);
+
+    expect(readMessages(lines, "warn")).toEqual([
+      "api composition: spend.maxGenerationsPerDay moved to Instance settings and the config file's line is no longer read, so a change to it changes nothing; remove the line from mergebrief.config.yaml",
+      "api composition: drafts.debounceSeconds moved to Instance settings and the config file's line is no longer read, so a change to it changes nothing; remove the line from mergebrief.config.yaml",
+    ]);
   });
 
   it("warns about nothing when the file sets no moved key", async () => {

@@ -23,6 +23,7 @@ import {
   type SettingChange,
   type SettingSaveResult,
   type StoredSettingEntry,
+  type ValueSeed,
 } from "./types";
 
 const FIRST_REVISION = 0n;
@@ -237,6 +238,49 @@ async function seedList(step: SaveStep, seed: ListSeed): Promise<boolean> {
   return true;
 }
 
+/** Writes one value; answers whether its key was free. */
+async function seedValue(step: SaveStep, seed: ValueSeed): Promise<boolean> {
+  const row = await findSettingRow(step.tx, seed.key);
+  if (row !== undefined) {
+    return false;
+  }
+  await setValue(step, {
+    kind: SettingChangeKinds.SET_VALUE,
+    key: seed.key,
+    value: seed.value,
+  });
+  return true;
+}
+
+/**
+ * Runs one first-boot copy: every seed that finds its key free is written at
+ * one new revision, which moves only when something was written. Two
+ * processes copying together queue on the revision row, so the second finds
+ * every key taken and writes nothing.
+ */
+async function seedEach<Seed>(
+  db: AppDrizzle,
+  seeds: readonly Seed[],
+  seedOne: (step: SaveStep, seed: Seed) => Promise<string | undefined>,
+): Promise<readonly string[]> {
+  return db.transaction(async (tx) => {
+    const current = await lockRevision(tx);
+    const step: SaveStep = { tx, revision: current + 1n, savedBy: undefined };
+    const copied: string[] = [];
+    for (const seed of seeds) {
+      // One seed after another: each reads the rows the last one wrote.
+      const key = await seedOne(step, seed);
+      if (key !== undefined) {
+        copied.push(key);
+      }
+    }
+    if (copied.length > 0) {
+      await moveRevision(step);
+    }
+    return copied;
+  });
+}
+
 function groupEntries(
   lists: readonly string[],
   rows: readonly (StoredSettingEntry & { readonly listKey: string })[],
@@ -317,25 +361,15 @@ export function createInstanceSettingsStore(
     },
 
     async seedLists(seeds) {
-      return db.transaction(async (tx) => {
-        const current = await lockRevision(tx);
-        const step: SaveStep = {
-          tx,
-          revision: current + 1n,
-          savedBy: undefined,
-        };
-        const copied: string[] = [];
-        for (const seed of seeds) {
-          // One list after another: each reads the rows the last one wrote.
-          if (await seedList(step, seed)) {
-            copied.push(seed.listKey);
-          }
-        }
-        if (copied.length > 0) {
-          await moveRevision(step);
-        }
-        return copied;
-      });
+      return seedEach(db, seeds, async (step, seed) =>
+        (await seedList(step, seed)) ? seed.listKey : undefined,
+      );
+    },
+
+    async seedValues(seeds) {
+      return seedEach(db, seeds, async (step, seed) =>
+        (await seedValue(step, seed)) ? seed.key : undefined,
+      );
     },
 
     async tryPassphrase(attempt) {

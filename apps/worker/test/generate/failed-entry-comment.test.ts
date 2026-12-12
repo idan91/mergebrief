@@ -648,16 +648,16 @@ describe("generate task, failed Entry comment", () => {
   it("an at-cap retry over a failed row posts capped, never failed", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    const spend = { maxGenerationsPerDay: 1 };
+    const dailyCap = 1;
     const failing = stubGenerator();
     failing.failNextWith = makeConnectionError();
     await expect(
-      makeTask({ github, generator: failing, spend })(payload, {
+      makeTask({ github, generator: failing, dailyCap })(payload, {
         job: FIRST_ATTEMPT,
       }),
     ).rejects.toThrow("Connection error");
 
-    await makeTask({ github, spend })(payload, { job: LAST_ATTEMPT });
+    await makeTask({ github, dailyCap })(payload, { job: LAST_ATTEMPT });
 
     expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.FAILED);
     const [body] = readLiveBodies(github);
@@ -668,13 +668,13 @@ describe("generate task, failed Entry comment", () => {
   it("a later head's capped run replaces an older head's failed body", async () => {
     const first = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    const spend = { maxGenerationsPerDay: 1 };
+    const dailyCap = 1;
     refuseDiffs(github);
-    await makeTask({ github, spend })(first.payload);
+    await makeTask({ github, dailyCap })(first.payload);
 
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     const second = await trigger(HEAD_2);
-    await makeTask({ github, spend })(second.payload);
+    await makeTask({ github, dailyCap })(second.payload);
 
     expect(await readRowStatus(second.pr, HEAD_2)).toBe(
       GenerationStatuses.CAPPED,
@@ -914,15 +914,15 @@ describe("generate task, failed Entry comment", () => {
   it("a capped run after a push leaves the older failed body", async () => {
     const first = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    const spend = { maxGenerationsPerDay: 1 };
+    const dailyCap = 1;
     refuseDiffs(github);
-    await makeTask({ github, spend })(first.payload);
+    await makeTask({ github, dailyCap })(first.payload);
     const olderFailed = readLiveBodies(github);
 
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     const second = await trigger(HEAD_2);
     pushHeadAfterFirstRead(github, NEWEST_HEAD);
-    await makeTask({ github, spend })(second.payload);
+    await makeTask({ github, dailyCap })(second.payload);
 
     expect(await readRowStatus(second.pr, HEAD_2)).toBe(
       GenerationStatuses.CAPPED,
@@ -1051,16 +1051,16 @@ describe("generate task, failed Entry comment", () => {
   it("a capped run that cannot read its head leaves the Entry", async () => {
     const first = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    const spend = { maxGenerationsPerDay: 1 };
+    const dailyCap = 1;
     refuseDiffs(github);
-    await makeTask({ github, spend })(first.payload);
+    await makeTask({ github, dailyCap })(first.payload);
     const olderFailed = readLiveBodies(github);
 
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     const second = await trigger(HEAD_2);
     failHeadReadsAfterFirst(github);
     const { logger, readLines } = captureLogger();
-    await makeTask({ github, spend, log: logger })(second.payload);
+    await makeTask({ github, dailyCap, log: logger })(second.payload);
 
     expect(await readRowStatus(second.pr, HEAD_2)).toBe(
       GenerationStatuses.CAPPED,

@@ -8,6 +8,7 @@ import {
   createGenerator,
   RUNTIME_MARKER_VAR,
 } from "generators";
+import { describeLeftoverLine } from "generators/instance-config";
 import {
   createAppClient,
   createOAuthApp,
@@ -26,6 +27,7 @@ import {
   createDb,
   createEnvKeyProvider,
   resolveMigrateCommand,
+  seedSettingValues,
 } from "persistence";
 import type { Mutable } from "types/utils";
 import { loadConfig } from "./config";
@@ -164,6 +166,9 @@ async function main(): Promise<void> {
   if (linkFetch !== undefined) {
     logger.warn(linkFetch.message, linkFetch.fields);
   }
+  for (const key of config.value.leftoverKeys) {
+    logger.warn(`worker composition: ${describeLeftoverLine(key)}`);
+  }
 
   // The tracker config's boot checks, awaited before the runner starts.
   const trackerRoot = {
@@ -218,7 +223,6 @@ async function main(): Promise<void> {
     github: createGitHubPort(createAppGitHubBinders(appClient), urlBoxDeps),
     publicBaseUrl: config.value.publicBaseUrl,
     translate: createI18n().t,
-    spend: config.value.spend,
     contextProviders: createBuiltInContextProviders(config.value.linkFetch),
     trackerRoot,
     jiraTransport,
@@ -293,6 +297,8 @@ async function main(): Promise<void> {
     runningVersion: config.value.serverVersion,
     log: logger,
     migrateCommand: resolveMigrateCommand(env[RUNTIME_MARKER_VAR]),
+    afterMigrations: () =>
+      seedSettingValues(handle, config.value.fileSettingValues, logger),
     concurrency: config.value.concurrency,
     largePool: {
       concurrency: config.value.largeConcurrency,

@@ -4,10 +4,17 @@
 import type { LoadedInstancePolicy } from "generators/instance-policy";
 import type { LoadedInstanceConfig } from "generators/instance-config";
 import type { Logger } from "logging";
-import type { AppDatabase } from "persistence";
-import type { DraftPolicy } from "types/drafts";
+import {
+  createInstanceSettingsReader,
+  createInstanceSettingsStore,
+  type AppDatabase,
+} from "persistence";
 import type { RequestLogVariables } from "../request-logging";
 import type { AllowedAccessSource } from "../instance-settings/allowed-access";
+import {
+  createSettingsSettingValues,
+  type SettingValuesSource,
+} from "../instance-settings/setting-values";
 import type { SettingsPassphrase } from "../instance-settings/settings-passphrase";
 import type { AuditEmitConfig } from "../product-operations/audit";
 import {
@@ -37,6 +44,7 @@ import { instanceConfigRoute } from "./instance-config";
 import { spendRoute } from "./spend";
 import { createInstallationResolver } from "./installation-resolver";
 import { reposRoutes } from "./repos";
+import { settingValuesRoute } from "./setting-values";
 import type {
   CommittedLookupBudgetLimits,
   UploadQuotaLimits,
@@ -76,10 +84,8 @@ export interface AppDeps {
   readonly serverVersion?: string;
   /** The release check `GET /api/version` reads; absent answers `{version}` only. */
   readonly updateCheck?: UpdateCheck;
-  /** Instance draft-PR policy; omitted = zero-config default. */
-  readonly draftPolicy?: DraftPolicy;
-  /** The daily generation cap the spend read reports; omitted = the default 300. */
-  readonly spendPolicy?: LoadedInstancePolicy["spendPolicy"];
+  /** The daily cap and the draft wait, read before each use; omitted = read from the Instance settings on `handle`. */
+  readonly settingValues?: SettingValuesSource;
   /** GitHub user ids of the Instance's Operators; omitted = nobody. */
   readonly operatorIds?: LoadedInstancePolicy["operatorIds"];
   /** Who besides Operators may use the instance, read before each use; omitted = nobody. */
@@ -105,8 +111,24 @@ export interface AppDeps {
   readonly localBriefsDir?: string | undefined;
 }
 
+/** The deps every route sees: the settings-backed values resolved once, so every route shares one reader's cache. */
+interface RouteDeps extends AppDeps {
+  readonly settingValues: SettingValuesSource;
+}
+
+function resolveRouteDeps(deps: AppDeps): RouteDeps {
+  const settingValues =
+    deps.settingValues ??
+    createSettingsSettingValues(
+      createInstanceSettingsReader(createInstanceSettingsStore(deps.handle)),
+      deps.logger,
+    );
+  return { ...deps, settingValues };
+}
+
 /** Compose the `/api` router over injected deps. */
-export function apiRoutes(deps: AppDeps): ProductRouter<ApiRoutesEnv> {
+export function apiRoutes(appDeps: AppDeps): ProductRouter<ApiRoutesEnv> {
+  const deps = resolveRouteDeps(appDeps);
   const app = productRouter<ApiRoutesEnv>();
   const serverVersion = deps.serverVersion ?? "dev";
   app.use(stampVersionHeader<ApiRoutesEnv>(serverVersion));
@@ -134,6 +156,7 @@ export function apiRoutes(deps: AppDeps): ProductRouter<ApiRoutesEnv> {
   app.route("/spend", spendRoute(deps));
   app.route("/instance-config", instanceConfigRoute(deps));
   app.route("/instance-settings/allowed", allowedListsRoute(deps));
+  app.route("/instance-settings", settingValuesRoute(deps));
   app.route("/repos", reposRoutes(deps, resolver, instanceAccess));
   // Session-gated only: the pasted URL's repo is outside the installation
   // model, so the engine's viewer-token fetch is the access check.

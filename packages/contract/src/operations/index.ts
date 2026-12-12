@@ -418,6 +418,18 @@ export const ProductOperations = {
     method: HttpMethods.DELETE,
     path: "/api/instance-settings/allowed/accounts/:entryId",
   },
+  [ProductActionIds.SET_DAILY_CAP]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/instance-settings/daily-cap",
+  },
+  [ProductActionIds.SET_DRAFT_DEBOUNCE]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/instance-settings/draft-debounce",
+  },
 } as const satisfies ProductOperationTable;
 
 type ProductOperationRows = typeof ProductOperations;

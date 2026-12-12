@@ -15,6 +15,7 @@ import {
 } from "types";
 import {
   describeKey,
+  describeMovedKey,
   renderFlow,
   toList,
   toOptional,
@@ -96,7 +97,7 @@ export function describeTriggerKeys(
       "triggerConditions",
       lines,
     ),
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.DRAFT_DEBOUNCE,
       "drafts.debounceSeconds",

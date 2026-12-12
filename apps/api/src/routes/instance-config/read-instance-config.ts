@@ -1,6 +1,7 @@
 import type { InstanceConfigView } from "contract";
 import type { LoadedInstanceConfig } from "generators/instance-config";
 import type { AllowedAccessSource } from "../../instance-settings/allowed-access";
+import type { SettingValuesSource } from "../../instance-settings/setting-values";
 import {
   describeCredentialKeys,
   describeLinkFetchKeys,
@@ -19,6 +20,8 @@ export interface ReadInstanceConfigDeps {
   readonly instanceConfig: LoadedInstanceConfig;
   /** The two `allowed` lists as the Instance settings hold them. */
   readonly allowedAccess: AllowedAccessSource;
+  /** The daily cap and the draft wait as the Instance settings hold them. */
+  readonly settingValues: SettingValuesSource;
   /** Whether `SETTINGS_PASSPHRASE` is set; the value never reaches the read. */
   readonly hasSettingsPassphrase: boolean;
 }
@@ -35,9 +38,10 @@ export async function readInstanceConfig(
   const { policy, config, fileKeys } = deps.instanceConfig;
   const context: KeyContext = { fileKeys };
   const allowed = await deps.allowedAccess.read();
+  const values = await deps.settingValues.read();
   return {
     keys: [
-      ...describeOverviewKeys(context, policy),
+      ...describeOverviewKeys(context, policy, values.dailyCap),
       ...describeAccessKeys(
         context,
         policy,
@@ -48,7 +52,7 @@ export async function readInstanceConfig(
       ...describeTriggerKeys(
         context,
         config.triggerConditions,
-        policy.draftPolicy.debounceSeconds,
+        values.draftDebounceSeconds,
       ),
       ...describeCredentialKeys(context, config),
       ...describeTrackerKeys(context, config),

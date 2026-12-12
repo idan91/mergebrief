@@ -42,6 +42,7 @@ import {
   readQueueJob,
 } from "./queue";
 import { sanitizeErrorDetail } from "logging";
+import { selectDailyCap } from "./instance-settings/setting-values";
 import { traceStore } from "./trace-store";
 import {
   truncateUnmetConditions,
@@ -67,6 +68,7 @@ import {
   GenerationStatuses,
   QueueTasks,
   TakeoverJobStates,
+  DailyCaps,
   type GenerationFailureCode,
   type GenerationPhase,
   type GenerationStatus,
@@ -137,12 +139,16 @@ interface TransitionOptions {
   readonly keepUpdatedAt?: boolean;
 }
 
-/** The day's cap window a started run is counted in. */
+/** The day's cap window a started run is counted in; the cap itself is read from Instance settings under the lock. */
 interface CapWindow {
-  /** Absent skips the count and the lock. */
-  readonly cap?: number;
   readonly from: Date;
   readonly to: Date;
+}
+
+/** The cap a start met, and the day's started units when it did. */
+export interface ReachedCap {
+  readonly cap: number;
+  readonly startedRuns: number;
 }
 
 export interface ClaimRunInput extends CapWindow {
@@ -221,10 +227,7 @@ export interface SpendBreakdown {
 
 export type ChargeRunOutcome =
   | { readonly kind: typeof ChargeOutcomes.CHARGED; readonly runId: string }
-  | {
-      readonly kind: typeof ChargeOutcomes.CAPPED;
-      readonly startedRuns: number;
-    };
+  | ({ readonly kind: typeof ChargeOutcomes.CAPPED } & ReachedCap);
 
 /** The row's claim as the database clock judges it. */
 export interface GenerationClaim {
@@ -264,9 +267,8 @@ interface RefusedClaimEnd {
   readonly errorCode?: GenerationFailureCode;
 }
 
-export interface CappedClaim extends RefusedClaimEnd {
+export interface CappedClaim extends RefusedClaimEnd, ReachedCap {
   readonly kind: typeof ClaimOutcomes.CAPPED;
-  readonly startedRuns: number;
 }
 
 export interface ExhaustedClaim extends RefusedClaimEnd {
@@ -453,14 +455,20 @@ export interface GenerationProjection {
     readonly to: Date;
   }): Promise<number>;
   /**
-   * Claim the row in one transaction that reads it `FOR UPDATE`; with `cap`
-   * set, under the instance advisory lock, so the cap is exact across slots
-   * and processes (a ceiling, not fair share). `finished` on a succeeded row,
-   * `running` under a live lease; `exhausted` after `MAX_GENERATION_ATTEMPTS`
-   * claims since a trigger and `capped` at the cap write the row's end under
-   * the same lock, so a trigger lands wholly before or after it (`ClaimEnds`);
-   * otherwise a run id, a lease of `leaseMs`, `running`, one more claim, one
-   * attempt row and, with `recovery`, the head's recovery job. A gone row is `claim-lost`.
+   * The cap as a ceiling, read with no lock and no write: the cap from
+   * Instance settings and the day's count when the count has met it,
+   * `undefined` under it. An unlimited instance answers without counting.
+   */
+  readCapReached(window: CapWindow): Promise<ReachedCap | undefined>;
+  /**
+   * Claim the row `FOR UPDATE` under the instance advisory lock, the cap read
+   * from Instance settings after it: exact across slots and processes (a
+   * ceiling, not fair share). `finished` on a succeeded row, `running` under a
+   * live lease; `exhausted` after `MAX_GENERATION_ATTEMPTS` claims since a
+   * trigger and `capped` at the cap write the row's end under the same lock, so
+   * a trigger lands wholly before or after it (`ClaimEnds`); otherwise a run id,
+   * a lease of `leaseMs`, `running`, one more claim, one attempt row and, with
+   * `recovery`, the head's recovery job. A gone row is `claim-lost`.
    */
   claimRun(
     input: ClaimRunInput,
@@ -700,19 +708,21 @@ async function recordAttempt(
   });
 }
 
-/** The day's started count when the cap refuses one more run; `undefined` under it or uncapped. */
+/** The cap and the day's started count when the cap refuses one more run; `undefined` under it or unlimited. */
 async function findCapReached(
   executor: GenerationExecutor,
   window: CapWindow,
-): Promise<number | undefined> {
-  if (window.cap === undefined) {
+): Promise<ReachedCap | undefined> {
+  const cap = await selectDailyCap(executor);
+  // An unlimited instance never pays for the count.
+  if (cap === DailyCaps.UNLIMITED) {
     return undefined;
   }
-  const started = await countStartedRuns(executor, window);
-  if (started < window.cap) {
+  const startedRuns = await countStartedRuns(executor, window);
+  if (startedRuns < cap) {
     return undefined;
   }
-  return started;
+  return { cap, startedRuns };
 }
 
 /** Serializes every start on the instance, so the cap count cannot race. */
@@ -1553,15 +1563,15 @@ export function createGenerationProjection(
         },
       };
     }
-    const startedRuns = await findCapReached(executor, input);
-    if (startedRuns !== undefined) {
+    const reached = await findCapReached(executor, input);
+    if (reached !== undefined) {
       const ended = await endRefusedClaim(executor, input, current, {
         set: CAPPED_END,
         syncsKeptFailure: false,
       });
       return {
         ok: true,
-        value: { kind: ClaimOutcomes.CAPPED, startedRuns, ...ended },
+        value: { kind: ClaimOutcomes.CAPPED, ...reached, ...ended },
       };
     }
 
@@ -1649,9 +1659,11 @@ export function createGenerationProjection(
     // holds: the claim day may overcount, but no claim escapes its cap.
     const crossedMidnight = attempt.startedAt < input.from;
     const carriedUnits = crossedMidnight ? attempt.units : 0;
-    if (input.cap !== undefined) {
+    const cap = await selectDailyCap(executor);
+    // An unlimited instance never pays for the count.
+    if (cap !== DailyCaps.UNLIMITED) {
       const started = await countStartedRuns(executor, input);
-      const left = Math.max(0, input.cap - started - carriedUnits);
+      const left = Math.max(0, cap - started - carriedUnits);
       if (input.units > left) {
         return {
           ok: true,
@@ -1659,7 +1671,7 @@ export function createGenerationProjection(
             kind: ChargeOutcomes.CAPPED,
             needed: input.units,
             left,
-            cap: input.cap,
+            cap,
           },
         };
       }
@@ -1682,9 +1694,9 @@ export function createGenerationProjection(
     executor: GenerationExecutor,
     input: ChargeRunInput,
   ): Promise<Result<ChargeRunOutcome, GenerationError>> {
-    const startedRuns = await findCapReached(executor, input);
-    if (startedRuns !== undefined) {
-      return { ok: true, value: { kind: ChargeOutcomes.CAPPED, startedRuns } };
+    const reached = await findCapReached(executor, input);
+    if (reached !== undefined) {
+      return { ok: true, value: { kind: ChargeOutcomes.CAPPED, ...reached } };
     }
 
     const found = await executor
@@ -1772,20 +1784,20 @@ export function createGenerationProjection(
       return countStartedRuns(db, input);
     },
 
+    async readCapReached(window) {
+      return findCapReached(db, window);
+    },
+
     async claimRun(input) {
       return db.transaction(async (tx) => {
-        if (input.cap !== undefined) {
-          await lockInstanceCap(tx);
-        }
+        await lockInstanceCap(tx);
         return claimRow(tx, input);
       });
     },
 
     async chargeRun(input) {
       return db.transaction(async (tx) => {
-        if (input.cap !== undefined) {
-          await lockInstanceCap(tx);
-        }
+        await lockInstanceCap(tx);
         return chargeRow(tx, input);
       });
     },
@@ -1797,9 +1809,7 @@ export function createGenerationProjection(
         );
       }
       return db.transaction(async (tx) => {
-        if (input.cap !== undefined) {
-          await lockInstanceCap(tx);
-        }
+        await lockInstanceCap(tx);
         return claimAttemptUnits(tx, input);
       });
     },

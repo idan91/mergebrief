@@ -112,7 +112,7 @@ An Operator's browser session can add a person or an account who may sign in. Wh
 
 With the passphrase set:
 
-- **A loosening save needs three things,** checked in this order: the Operator's browser session, a GitHub sign-in from the last 15 minutes, and the passphrase. Today the loosening saves are adding a person and adding an account. A request on an older sign-in is refused before the passphrase is read, so it never counts as a try.
+- **A loosening save needs three things,** checked in this order: the Operator's browser session, a GitHub sign-in from the last 15 minutes, and the passphrase. Today the loosening saves are adding a person, adding an account, and raising the daily cap or setting it `unlimited`. A request on an older sign-in is refused before the passphrase is read, so it never counts as a try.
 - **A tightening save never asks for it.** Removing a person or an account needs only the session and the recent sign-in.
 - **Five wrong tries within 15 minutes lock every save that needs the passphrase for 15 minutes,** for every Operator. The count lives in the database, so every api replica shares it and a restart does not clear it. A correct passphrase clears the count. Removals stay open while the lock holds.
 - **Every refused try is in the audit log** as a denied row whose reason is `settings-passphrase-required`, `settings-passphrase-wrong` or `settings-passphrase-locked` ([Query the audit log](./data-and-scaling.md#query-the-audit-log)). A save that carried the right passphrase is recorded as the save itself. No row holds anything of the passphrase.

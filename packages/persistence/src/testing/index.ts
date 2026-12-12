@@ -47,6 +47,7 @@ export {
   type FreshPostgresDatabase,
 } from "./fresh-database";
 export { seedGrant, type SeedGrantInput } from "./seed-grant";
+export { setTestDailyCap, setTestDraftDebounce } from "./setting-values";
 export {
   buildNamedPostgresUrl,
   terminateIdleTransactions,

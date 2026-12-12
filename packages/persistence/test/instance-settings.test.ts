@@ -347,6 +347,65 @@ describe("instance settings store, first-boot copy", () => {
   });
 });
 
+describe("instance settings store, first-boot copy of a value", () => {
+  it("copies each value with no row at one revision, by nobody", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+
+    const copied = await store.seedValues([
+      { key: DAILY_CAP, value: 40 },
+      { key: DRAFT_DEBOUNCE, value: null },
+    ]);
+
+    expect(copied).toEqual([DAILY_CAP, DRAFT_DEBOUNCE]);
+    const reading = await store.read();
+    expect(reading.revision).toBe(1n);
+    expect(reading.settings.get(DAILY_CAP)).toBe(40);
+    expect(reading.settings.get(DRAFT_DEBOUNCE)).toBeNull();
+    const savers = await shared.client.query(
+      "select updated_by from instance_setting order by key",
+    );
+    expect(savers.rows).toEqual([{ updated_by: null }, { updated_by: null }]);
+  });
+
+  it("leaves a value an Operator saved, and the revision", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    await saveFresh(store, setValue(DAILY_CAP, 40));
+
+    const copied = await store.seedValues([{ key: DAILY_CAP, value: 300 }]);
+
+    expect(copied).toEqual([]);
+    const reading = await store.read();
+    expect(reading.revision).toBe(1n);
+    expect(reading.settings.get(DAILY_CAP)).toBe(40);
+  });
+
+  it("copies only the values whose keys are still free", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    await saveFresh(store, setValue(DAILY_CAP, 40));
+
+    const copied = await store.seedValues([
+      { key: DAILY_CAP, value: 300 },
+      { key: DRAFT_DEBOUNCE, value: 120 },
+    ]);
+
+    expect(copied).toEqual([DRAFT_DEBOUNCE]);
+    const reading = await store.read();
+    expect(reading.revision).toBe(2n);
+    expect(reading.settings.get(DAILY_CAP)).toBe(40);
+    expect(reading.settings.get(DRAFT_DEBOUNCE)).toBe(120);
+  });
+
+  it("leaves a key that already holds a list alone", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    await saveFresh(store, addUser(4100));
+
+    const seed = store.seedValues([{ key: ALLOWED_USERS, value: 40 }]);
+
+    await expect(seed).resolves.toEqual([]);
+    expect((await store.read()).entries.get(ALLOWED_USERS)).toHaveLength(1);
+  });
+});
+
 describe("instance settings store, a key holds one kind", () => {
   it("refuses a value for a key that holds a list and keeps its entries", async () => {
     const store = createInstanceSettingsStore(shared.handle);

@@ -16,6 +16,7 @@ import {
   type TenantContext,
   utcDayBounds,
 } from "../src/index";
+import { setTestDailyCap } from "../src/testing";
 import {
   isInstallationId,
   isRepoId,
@@ -255,11 +256,11 @@ describe("claimRun under the cap", () => {
     const projection = createGenerationProjection(handle, CTX);
     const target = makeBriefTarget(pullRequestId, "first");
     await projection.upsertPending(target);
+    await setTestDailyCap(handle, 1);
 
     const started = await projection.claimRun({
       target,
       phase: GenerationPhases.FETCHING,
-      cap: 1,
       ...WINDOW,
     });
 

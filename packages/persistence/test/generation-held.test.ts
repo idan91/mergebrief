@@ -17,7 +17,12 @@ import {
   type RepoId,
   type ScopeContext,
 } from "../src/index";
-import { claimTestRun, failTestRun, succeedTestRun } from "../src/testing";
+import {
+  claimTestRun,
+  failTestRun,
+  setTestDailyCap,
+  succeedTestRun,
+} from "../src/testing";
 import { STATUS_CHECK_RECHECK_DELAY_SECONDS } from "../src/stores/ingest";
 import {
   GenerationFailureCodes,
@@ -307,14 +312,17 @@ describe("a held head between checks", () => {
   });
 
   it("ends capped at the day's cap, clearing its conditions", async () => {
-    const { gen, target } = await seedHeldHead();
+    const { gen, pullRequestId, target } = await seedHeldHead();
+    const spent = makeBriefTarget(pullRequestId, NEWER_HEAD_SHA);
+    await gen.upsertPending(spent);
+    await succeedTestRun(gen, spent);
+    await setTestDailyCap(shared.handle, 1);
 
     const claimed = await gen.claimRun({
       target,
       leaseMs: CAP_TEST_LEASE_MS,
       from: new Date(0),
       to: new Date("2100-01-01T00:00:00.000Z"),
-      cap: 0,
     });
 
     expect(claimed.ok && claimed.value.kind).toBe(ClaimOutcomes.CAPPED);

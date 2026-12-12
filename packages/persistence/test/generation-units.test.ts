@@ -23,11 +23,14 @@ import {
   type RepoId,
 } from "../src/types";
 import { generationAttempt } from "../src/schema/generation-attempt";
-import { GenerationStatuses, PrStates } from "types";
+import { setTestDailyCap } from "../src/testing";
+import { GenerationStatuses, PrStates, DailyCaps } from "types";
 import {
   STALE_RUN_ID,
   brandWith,
+  createQueryLog,
   makeBriefTarget,
+  recordStatements,
   registerSharedPglite,
 } from "./helpers";
 
@@ -113,10 +116,10 @@ describe("claimUnits", () => {
     const { projection, startRun } = await makeUnitsHarness();
     const runId = await startRun("fits");
 
+    await setTestDailyCap(shared.handle, 5);
     const claimed = await projection.claimUnits({
       runId,
       units: 4,
-      cap: 5,
       ...DAY,
     });
 
@@ -129,10 +132,10 @@ describe("claimUnits", () => {
     const runId = await startRun("too-large");
     await startRun("other");
 
+    await setTestDailyCap(shared.handle, 5);
     const claimed = await projection.claimUnits({
       runId,
       units: 4,
-      cap: 5,
       ...DAY,
     });
 
@@ -148,10 +151,10 @@ describe("claimUnits", () => {
     const runId = await startRun("over");
     await startRun("second");
 
+    await setTestDailyCap(shared.handle, 1);
     const claimed = await projection.claimUnits({
       runId,
       units: 2,
-      cap: 1,
       ...DAY,
     });
 
@@ -191,10 +194,10 @@ describe("claimUnits", () => {
     await projection.claimUnits({ runId, units: 2, ...YESTERDAY });
     await moveAttemptStart(runId, BEFORE_MIDNIGHT);
 
+    await setTestDailyCap(shared.handle, 5);
     const claimed = await projection.claimUnits({
       runId,
       units: 3,
-      cap: 5,
       ...TODAY,
     });
 
@@ -203,6 +206,39 @@ describe("claimUnits", () => {
       value: { kind: ChargeOutcomes.CAPPED, needed: 3, left: 2, cap: 5 },
     });
     expect(await projection.countStartedRuns(YESTERDAY)).toBe(3);
+  });
+
+  it("charges any units on an unlimited instance without a count", async () => {
+    const { startRun } = await makeUnitsHarness();
+    const runId = await startRun("unlimited");
+    await setTestDailyCap(shared.handle, DailyCaps.UNLIMITED);
+    const log = createQueryLog(shared.client);
+    const projection = createGenerationProjection(log.handle, CTX);
+
+    const run = await recordStatements(log, () =>
+      projection.claimUnits({ runId, units: 5000, ...DAY }),
+    );
+
+    expect(run.outcome).toEqual({
+      status: "fulfilled",
+      value: { ok: true, value: { kind: ChargeOutcomes.CHARGED } },
+    });
+    expect(run.statements.some((sql) => sql.includes("sum("))).toBe(false);
+  });
+
+  it("reads the cap saved since its last call", async () => {
+    const { projection, startRun } = await makeUnitsHarness();
+    const runId = await startRun("lowered");
+    await setTestDailyCap(shared.handle, 10);
+    await projection.claimUnits({ runId, units: 2, ...DAY });
+    await setTestDailyCap(shared.handle, 3);
+
+    const claimed = await projection.claimUnits({ runId, units: 2, ...DAY });
+
+    expect(claimed).toEqual({
+      ok: true,
+      value: { kind: ChargeOutcomes.CAPPED, needed: 2, left: 0, cap: 3 },
+    });
   });
 
   it("answers claim-lost for a run id no attempt row holds", async () => {

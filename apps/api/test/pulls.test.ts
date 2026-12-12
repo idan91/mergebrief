@@ -25,7 +25,12 @@ import {
 } from "persistence";
 import { GenerationFailureCodes, GenerationStatuses } from "types/generations";
 import { PrStates } from "types/pull-requests";
-import { claimTestRun, failTestRun, succeedTestRun } from "persistence/testing";
+import {
+  claimTestRun,
+  failTestRun,
+  setTestDraftDebounce,
+  succeedTestRun,
+} from "persistence/testing";
 import { WaitReasons } from "contract";
 import type { Mutable } from "types/utils";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -703,7 +708,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(JSON.stringify(body)).not.toContain("author_login");
   });
 
-  it("meta: carries the instance draftPolicy, default and injected", async () => {
+  it("meta: carries the instance draftPolicy, default and saved", async () => {
     stubGate();
     const cookie = await signIn();
     await seedPr(harness.handle, {
@@ -713,25 +718,15 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       authorLogin: "octocat",
     });
 
-    // Default app (no draftPolicy dep) → the zero-config policy.
+    // No saved draft wait: the built-in default, off.
     const res = await get(`/api/repos/${REPO_A}/pulls/7`, cookie);
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body["draftPolicy"]).toEqual({ debounceSeconds: null });
 
-    // Injected policy is echoed for the FE's copy states.
-    const policyApp = createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      ...UNUSED_INSTALLATION_DEPS,
-      ...LISTED_REVIEWER_DEPS,
-      draftPolicy: { debounceSeconds: 900 },
-    });
-    const policyRes = await policyApp.request(`/api/repos/${REPO_A}/pulls/7`, {
-      headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
-    });
+    // A saved draft wait reaches the next read, no restart, for the FE's copy states.
+    await setTestDraftDebounce(harness.handle, 900);
+    const policyRes = await get(`/api/repos/${REPO_A}/pulls/7`, cookie);
     expect(policyRes.status).toBe(200);
     const policyBody = (await policyRes.json()) as Record<string, unknown>;
     expect(policyBody["draftPolicy"]).toEqual({ debounceSeconds: 900 });

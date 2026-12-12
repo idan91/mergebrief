@@ -1,0 +1,161 @@
+// The two single values that moved out of the config file into Instance
+// settings: the daily cap and the draft wait. One stored shape and one parser
+// per key, so the API, the worker and the generation store read them alike.
+import { eq } from "drizzle-orm";
+import type { Logger } from "logging";
+import { InstanceConfigKeys } from "types/instance-config";
+import { type DailyCap, DailyCaps } from "types/instance-settings";
+import { z } from "zod/v4";
+import { type AppDatabase, type AppDrizzle } from "../../db/handle";
+import { instanceSetting } from "../../schema/instance-setting";
+import { createInstanceSettingsStore } from "./index";
+import type { ValueSeed } from "./types";
+
+/** A positive whole number of runs a day, or `unlimited`. */
+export const dailyCapSchema = z.union([
+  z.number().int().positive(),
+  z.literal(DailyCaps.UNLIMITED),
+]);
+
+/** Seconds a draft PR's push waits before it runs; null is off. */
+export const draftDebounceSecondsSchema = z
+  .number()
+  .positive()
+  .finite()
+  .nullable();
+
+export interface SettingValues {
+  readonly dailyCap: DailyCap;
+  /** Null when drafts run at once, as the stored shape holds it. */
+  readonly draftDebounceSeconds: number | null;
+}
+
+/** What a key with no row reads as: the file's built-in defaults. */
+export const DEFAULT_SETTING_VALUES: SettingValues = {
+  dailyCap: DailyCaps.DEFAULT,
+  draftDebounceSeconds: null,
+};
+
+export interface SettingValuesReading {
+  readonly values: SettingValues;
+  /** Keys whose stored value did not parse and read as the default instead. */
+  readonly unreadableKeys: readonly string[];
+}
+
+/** The config file's two values, in the file's own shape: null is unlimited or off. */
+export interface FileSettingValues {
+  readonly maxGenerationsPerDay: number | null;
+  readonly debounceSeconds: number | null;
+}
+
+interface ParsedValue<Value> {
+  readonly value: Value;
+  readonly readable: boolean;
+}
+
+function parseStored<Value>(
+  settings: ReadonlyMap<string, unknown>,
+  key: string,
+  schema: z.ZodType<Value>,
+  fallback: Value,
+): ParsedValue<Value> {
+  if (!settings.has(key)) {
+    return { value: fallback, readable: true };
+  }
+  const parsed = schema.safeParse(settings.get(key));
+  if (!parsed.success) {
+    return { value: fallback, readable: false };
+  }
+  return { value: parsed.data, readable: true };
+}
+
+/**
+ * Reads both values from a settings reading. A value that does not parse
+ * reads as its default, so a broken cap never lifts the cap.
+ */
+export function readSettingValues(
+  settings: ReadonlyMap<string, unknown>,
+): SettingValuesReading {
+  const cap = parseStored(
+    settings,
+    InstanceConfigKeys.DAILY_CAP,
+    dailyCapSchema,
+    DEFAULT_SETTING_VALUES.dailyCap,
+  );
+  const debounce = parseStored(
+    settings,
+    InstanceConfigKeys.DRAFT_DEBOUNCE,
+    draftDebounceSecondsSchema,
+    DEFAULT_SETTING_VALUES.draftDebounceSeconds,
+  );
+  const unreadableKeys: string[] = [];
+  if (!cap.readable) {
+    unreadableKeys.push(InstanceConfigKeys.DAILY_CAP);
+  }
+  if (!debounce.readable) {
+    unreadableKeys.push(InstanceConfigKeys.DRAFT_DEBOUNCE);
+  }
+  return {
+    values: { dailyCap: cap.value, draftDebounceSeconds: debounce.value },
+    unreadableKeys,
+  };
+}
+
+/**
+ * Reads the cap alone inside the caller's transaction, for the generation
+ * store's claim and charge. Same parser and same default as every reader.
+ */
+export async function selectDailyCap(
+  executor: Pick<AppDrizzle, "select">,
+): Promise<DailyCap> {
+  const rows = await executor
+    .select({ value: instanceSetting.value })
+    .from(instanceSetting)
+    .where(eq(instanceSetting.key, InstanceConfigKeys.DAILY_CAP));
+  const stored = rows[0]?.value;
+  // No row, or a list row with no value: the built-in default applies.
+  if (stored === undefined || stored === null) {
+    return DEFAULT_SETTING_VALUES.dailyCap;
+  }
+  const settings = new Map<string, unknown>([
+    [InstanceConfigKeys.DAILY_CAP, JSON.parse(stored)],
+  ]);
+  return readSettingValues(settings).values.dailyCap;
+}
+
+function toValueSeeds(file: FileSettingValues): readonly ValueSeed[] {
+  return [
+    {
+      key: InstanceConfigKeys.DAILY_CAP,
+      value: file.maxGenerationsPerDay ?? DailyCaps.UNLIMITED,
+    },
+    { key: InstanceConfigKeys.DRAFT_DEBOUNCE, value: file.debounceSeconds },
+  ];
+}
+
+/**
+ * The first-boot copy both processes make after migrations: each value with
+ * no row yet is copied from the file, defaults included. Then logs an error
+ * for a stored value that does not parse, naming the key and never the value.
+ */
+export async function seedSettingValues(
+  handle: AppDatabase,
+  file: FileSettingValues,
+  log: Logger,
+): Promise<void> {
+  const store = createInstanceSettingsStore(handle);
+  const copied = await store.seedValues(toValueSeeds(file));
+  if (copied.length > 0) {
+    log.info(
+      "instance settings: copied from the config file on this first boot",
+      { keys: copied },
+    );
+  }
+  const reading = await store.read();
+  for (const key of readSettingValues(reading.settings).unreadableKeys) {
+    log.error(
+      "instance settings: a stored value does not parse, so its built-in default applies",
+      { key },
+    );
+  }
+}

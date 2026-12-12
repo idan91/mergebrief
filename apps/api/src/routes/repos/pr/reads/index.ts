@@ -11,7 +11,6 @@ import {
 } from "contract";
 import type { Handler } from "hono";
 import type { OpenPullRequest } from "brief-core/pr-stack";
-import { DEFAULT_DRAFT_POLICY } from "generators/instance-policy";
 import type { Logger } from "logging";
 import type { AppDatabase } from "persistence";
 import { HttpStatuses } from "types/http";
@@ -152,12 +151,13 @@ function selectLiveReadOperator(
   return bindOperatorReader(deps, access.session.reviewerId);
 }
 
-function createReadPullHandler(deps: AuthRouteDeps): Handler<PullRequestEnv> {
+function createReadPullHandler(deps: ReadsRouteDeps): Handler<PullRequestEnv> {
   return async (c) => {
     const access = c.get("pullRequestAccess");
+    const { draftDebounceSeconds } = await deps.settingValues.read();
     const readDeps = {
       handle: deps.handle,
-      draftPolicy: deps.draftPolicy ?? DEFAULT_DRAFT_POLICY,
+      draftPolicy: { debounceSeconds: draftDebounceSeconds },
       operator: selectLiveReadOperator(deps, access),
       log: c.get("logger"),
     };

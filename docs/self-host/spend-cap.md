@@ -4,21 +4,17 @@ The daily cap limits how many generation runs the instance starts in one UTC day
 
 ## Set the cap
 
-Add a `spend:` block to `mergebrief.config.yaml`:
+The cap lives in the database. On the first start of `api` or `worker`, the value `spend.maxGenerationsPerDay` holds in `mergebrief.config.yaml` is copied there, or 300 when the file does not set it:
 
 ```yaml
-# mergebrief.config.yaml
+# mergebrief.config.yaml, read on the first start only
 spend:
   maxGenerationsPerDay: 50
 ```
 
-The value is a positive whole number, or `unlimited` to run with no cap. Then restart the two services that read it ([Apply a change](./configuration.md#apply-a-change)):
+After that first start the file's line is no longer read, and changing it changes nothing ([The daily cap and the draft wait](./configuration.md#the-daily-cap-and-the-draft-wait)). An Operator changes the cap through the API, signed in on the browser: `PUT /api/instance-settings/daily-cap` with `{ "value": 50, "readRevision": "<revision>" }` ([API changelog](../api-changelog.md)). The value is a positive whole number, or `unlimited` to run with no cap. It applies to the next run, with no restart.
 
-```sh
-docker compose restart api worker
-```
-
-A bad value refuses boot; `docker compose logs worker` and `docker compose logs api` name it.
+Raising the cap or setting `unlimited` needs the host passphrase when the instance sets one ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)); lowering it never does.
 
 **Check:** [see today's count](#see-todays-count): the line now ends "of its 50 runs today" (Settings) or "of 50 runs started today" (CLI).
 

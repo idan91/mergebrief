@@ -44,7 +44,12 @@ export interface LoadedInstanceConfig {
  * settings. The file's line is copied on the first boot that finds no
  * setting and never read again, so a line left in the file is named.
  */
-const MOVED_CONFIG_KEYS = ["allowed.users", "allowed.accounts"] as const;
+const MOVED_CONFIG_KEYS = [
+  "allowed.users",
+  "allowed.accounts",
+  "spend.maxGenerationsPerDay",
+  "drafts.debounceSeconds",
+] as const;
 export type MovedConfigKey = (typeof MOVED_CONFIG_KEYS)[number];
 
 /** The moved keys the file still sets, as the dotted paths `fileKeys` holds. */
@@ -52,6 +57,11 @@ export function listMovedConfigKeys(
   fileKeys: ReadonlySet<string>,
 ): readonly MovedConfigKey[] {
   return MOVED_CONFIG_KEYS.filter((key) => fileKeys.has(key));
+}
+
+/** The boot warning for a moved key the file still sets, the same in every process's log. */
+export function describeLeftoverLine(key: MovedConfigKey): string {
+  return `${key} moved to Instance settings and the config file's line is no longer read, so a change to it changes nothing; remove the line from mergebrief.config.yaml`;
 }
 
 /** The variable that holds one credential; no name when the file's text is not shaped like one. */

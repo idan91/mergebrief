@@ -5,7 +5,7 @@ import type {
 } from "github";
 import type { LoadedInstancePolicy } from "generators/instance-policy";
 import type { AppDatabase, AuthSessionRow, KeyProvider } from "persistence";
-import type { DraftPolicy, ValueOf, AccessLevel } from "types";
+import type { ValueOf, AccessLevel } from "types";
 import type { AllowedAccessSource } from "../../../instance-settings/allowed-access";
 
 /** The auth bundle injected into `createApp`; nothing here reads `process.env`. */
@@ -28,7 +28,6 @@ export interface AuthDeps {
 export interface AuthRouteDeps {
   readonly handle: AppDatabase;
   readonly auth: AuthDeps;
-  readonly draftPolicy?: DraftPolicy;
   /**
    * Operator PAT backstop (`MERGEBRIEF_URL_FALLBACK_TOKEN`), serving only its
    * owner. Read only through `resolveOperatorTokenFor`. Absent disables the

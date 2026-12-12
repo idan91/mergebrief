@@ -9,11 +9,13 @@ import {
   type LoadedInstanceConfig,
 } from "generators/instance-config";
 import type { KeyProvider } from "persistence";
+import { setTestDailyCap, setTestDraftDebounce } from "persistence/testing";
 import {
   AccessLevels,
   ConfigValueTypes,
   InstanceConfigKeys,
   KeyLocations,
+  DailyCaps,
   type InstanceConfigKey,
   type Mutable,
 } from "types";
@@ -157,7 +159,7 @@ describe("GET /api/instance-config", () => {
 
     expect(findKey(view, InstanceConfigKeys.DAILY_CAP)).toEqual({
       key: InstanceConfigKeys.DAILY_CAP,
-      livesIn: KeyLocations.DEFAULT,
+      livesIn: KeyLocations.DATABASE,
       value: { type: ConfigValueTypes.SCALAR, scalar: 300 },
     });
     expect(findKey(view, InstanceConfigKeys.PROVIDER)).toEqual({
@@ -182,9 +184,11 @@ describe("GET /api/instance-config", () => {
       (entry) => entry.livesIn !== KeyLocations.DEFAULT,
     );
     expect(elsewhere.map((entry) => entry.key)).toEqual([
+      InstanceConfigKeys.DAILY_CAP,
       InstanceConfigKeys.ALLOWED_USERS,
       InstanceConfigKeys.ALLOWED_ACCOUNTS,
       InstanceConfigKeys.SETTINGS_PASSPHRASE,
+      InstanceConfigKeys.DRAFT_DEBOUNCE,
     ]);
   });
 
@@ -259,6 +263,51 @@ describe("GET /api/instance-config", () => {
     ).not.toHaveProperty("leftover");
   });
 
+  it("answers the cap and draft wait as the database's, naming leftovers", async () => {
+    const config = loadFile(
+      [
+        "spend:",
+        "  maxGenerationsPerDay: 50",
+        "drafts:",
+        "  debounceSeconds: 120",
+      ].join("\n"),
+    );
+    await setTestDailyCap(harness.handle, 25);
+    await setTestDraftDebounce(harness.handle, 60);
+
+    const view = await readView(buildApp(config));
+
+    expect(findKey(view, InstanceConfigKeys.DAILY_CAP)).toEqual({
+      key: InstanceConfigKeys.DAILY_CAP,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: 25 },
+      leftover: "spend.maxGenerationsPerDay",
+    });
+    expect(findKey(view, InstanceConfigKeys.DRAFT_DEBOUNCE)).toEqual({
+      key: InstanceConfigKeys.DRAFT_DEBOUNCE,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: 60 },
+      leftover: "drafts.debounceSeconds",
+    });
+  });
+
+  it("answers unlimited and an unset draft wait from the database", async () => {
+    await setTestDailyCap(harness.handle, DailyCaps.UNLIMITED);
+    await setTestDraftDebounce(harness.handle, null);
+
+    const view = await readView(buildApp());
+
+    expect(findKey(view, InstanceConfigKeys.DAILY_CAP)).toEqual({
+      key: InstanceConfigKeys.DAILY_CAP,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: DailyCaps.UNLIMITED },
+    });
+    expect(findKey(view, InstanceConfigKeys.DRAFT_DEBOUNCE)).toEqual({
+      key: InstanceConfigKeys.DRAFT_DEBOUNCE,
+      livesIn: KeyLocations.DATABASE,
+    });
+  });
+
   it("names the file as where each key the file sets lives", async () => {
     const config = loadFile(
       [
@@ -274,19 +323,10 @@ describe("GET /api/instance-config", () => {
 
     const view = await readView(buildApp(config));
 
-    expect(findKey(view, InstanceConfigKeys.DAILY_CAP)).toEqual({
-      key: InstanceConfigKeys.DAILY_CAP,
-      livesIn: KeyLocations.FILE,
-      value: { type: ConfigValueTypes.SCALAR, scalar: 50 },
-    });
     expect(findKey(view, InstanceConfigKeys.OPERATORS)).toEqual({
       key: InstanceConfigKeys.OPERATORS,
       livesIn: KeyLocations.FILE,
       value: { type: ConfigValueTypes.LIST, items: ["101", "202"] },
-    });
-    expect(findKey(view, InstanceConfigKeys.DRAFT_DEBOUNCE)).toMatchObject({
-      livesIn: KeyLocations.FILE,
-      value: { scalar: 120 },
     });
     expect(findKey(view, InstanceConfigKeys.AUDIT_RETENTION)).toMatchObject({
       livesIn: KeyLocations.FILE,

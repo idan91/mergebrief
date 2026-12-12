@@ -9,13 +9,18 @@ import {
   type ContextSourcesConfig,
   type GeneratorConfig,
   type LinkFetchPolicy,
-  type SpendPolicy,
   type TrackerConfig,
 } from "generators";
+import {
+  listMovedConfigKeys,
+  loadInstanceConfig,
+  type MovedConfigKey,
+} from "generators/instance-config";
 import {
   isHttpUrl,
   loadConfig as loadPersistenceConfig,
   parseServerVersion,
+  type FileSettingValues,
   type ResolveDsnOptions,
 } from "persistence";
 import type { TriggerConditionsBlock } from "generators/trigger-conditions";
@@ -53,10 +58,12 @@ export interface WorkerConfig {
   /** The web deployment's public origin; the Entry comment's deep-link base. */
   readonly publicBaseUrl: string;
   /**
-   * The daily generation cap the task enforces: 300 when the config file
-   * carries no `spend` block, uncapped only under `unlimited`.
+   * The file's daily cap and draft wait, defaults included. Read only for
+   * the first-boot copy into Instance settings; every run reads the settings.
    */
-  readonly spend: SpendPolicy;
+  readonly fileSettingValues: FileSettingValues;
+  /** Moved keys the file still sets, each named in a boot warning. */
+  readonly leftoverKeys: readonly MovedConfigKey[];
   /** The credentialed context providers to construct; empty = built-ins only. */
   readonly contextSources: ContextSourcesConfig;
   /** The instance's default boards; a repo's own settings replace them. */
@@ -229,8 +236,22 @@ export function loadConfig(
     issues.push(...knobs.error);
   }
 
+  // The whole file again, for the draft wait and the keys it sets; the
+  // generator loader above keeps neither.
+  const instanceConfig = generatorConfig.ok
+    ? loadInstanceConfig(generatorConfig.value.source)
+    : undefined;
+  if (instanceConfig !== undefined && !instanceConfig.ok) {
+    issues.push(...instanceConfig.error.issues);
+  }
+
   const refused =
-    issues.length > 0 || !persistence.ok || !generatorConfig.ok || !knobs.ok;
+    issues.length > 0 ||
+    !persistence.ok ||
+    !generatorConfig.ok ||
+    !knobs.ok ||
+    instanceConfig === undefined ||
+    !instanceConfig.ok;
   if (refused) {
     return {
       ok: false,
@@ -258,7 +279,12 @@ export function loadConfig(
       prRetentionDays: generatorConfig.value.retention.pullRequestDays,
       generator: generatorConfig.value.generator,
       publicBaseUrl: knobs.value.publicBaseUrl,
-      spend: generatorConfig.value.spend,
+      fileSettingValues: {
+        maxGenerationsPerDay: generatorConfig.value.spend.maxGenerationsPerDay,
+        debounceSeconds:
+          instanceConfig.value.policy.draftPolicy.debounceSeconds,
+      },
+      leftoverKeys: listMovedConfigKeys(instanceConfig.value.fileKeys),
       contextSources: generatorConfig.value.contextSources,
       trackers: generatorConfig.value.trackers,
       siblingRepos: generatorConfig.value.siblingRepos,

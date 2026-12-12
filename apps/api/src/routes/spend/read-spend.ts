@@ -1,15 +1,16 @@
 import type { SpendView } from "contract";
-import type { LoadedInstancePolicy } from "generators/instance-policy";
 import {
   readSpendBreakdown,
   utcDayBounds,
   type AppDatabase,
 } from "persistence";
+import { DailyCaps } from "types/instance-settings";
 import type { Mutable } from "types/utils";
+import type { SettingValuesSource } from "../../instance-settings/setting-values";
 
 export interface ReadSpendDeps {
   readonly handle: AppDatabase;
-  readonly spendPolicy: LoadedInstancePolicy["spendPolicy"];
+  readonly settingValues: SettingValuesSource;
 }
 
 export async function readSpend(
@@ -24,9 +25,9 @@ export async function readSpend(
     dayStartedAt: day.from.toISOString(),
     resetsAt: day.to.toISOString(),
   };
-  const cap = deps.spendPolicy.maxGenerationsPerDay;
-  if (cap !== null) {
-    view.cap = cap;
+  const { dailyCap } = await deps.settingValues.read();
+  if (dailyCap !== DailyCaps.UNLIMITED) {
+    view.cap = dailyCap;
   }
   if (breakdown.largeRuns.runs > 0) {
     view.largeRuns = breakdown.largeRuns;

@@ -91,6 +91,12 @@ export interface ListSeed {
   readonly entries: readonly SeedEntry[];
 }
 
+/** One value as the instance copies it on first boot, from where its key lived before. */
+export interface ValueSeed {
+  readonly key: string;
+  readonly value: SettingValue;
+}
+
 /** How one host passphrase try ended, for the whole instance. */
 export const PassphraseTryOutcomes = {
   /** Saves that need the passphrase are locked; the try was not counted. */
@@ -132,6 +138,12 @@ export interface InstanceSettingsStore {
    * list included, so a copy happens once. Answers the keys it wrote.
    */
   seedLists(seeds: readonly ListSeed[]): Promise<readonly string[]>;
+  /**
+   * Write each value whose key has no row yet, all at one new revision, with
+   * nobody as the saver. A key that has a row is left as it is, so a copy
+   * happens once. Answers the keys it wrote.
+   */
+  seedValues(seeds: readonly ValueSeed[]): Promise<readonly string[]>;
   /**
    * One host passphrase try, under the lock row's `FOR UPDATE`, so tries
    * from every replica count once each. Locked answers without asking

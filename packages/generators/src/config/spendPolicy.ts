@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { DailyCaps } from "types/instance-settings";
 import type { Result } from "types/utils";
 import { configError, type ConfigError } from "../contract/errors";
 import { renderKey } from "./render-key";
@@ -16,24 +17,22 @@ export interface SpendPolicy {
   readonly maxGenerationsPerDay: number | null;
 }
 
-const DEFAULT_GENERATIONS_PER_DAY = 300;
-const UNLIMITED_CAP = "unlimited";
-const capIssue = `must be a positive whole number or "${UNLIMITED_CAP}"`;
+const capIssue = `must be a positive whole number or "${DailyCaps.UNLIMITED}"`;
 
 export const DEFAULT_SPEND_POLICY: SpendPolicy = {
-  maxGenerationsPerDay: DEFAULT_GENERATIONS_PER_DAY,
+  maxGenerationsPerDay: DailyCaps.DEFAULT,
 };
 
 const capSchema = z.union(
   [
     z.number().int(capIssue).positive(capIssue),
-    z.literal(UNLIMITED_CAP).transform(() => null),
+    z.literal(DailyCaps.UNLIMITED).transform(() => null),
   ],
   { error: capIssue },
 );
 
 const spendBlockSchema = z.strictObject({
-  maxGenerationsPerDay: capSchema.default(DEFAULT_GENERATIONS_PER_DAY),
+  maxGenerationsPerDay: capSchema.default(DailyCaps.DEFAULT),
 });
 
 /**

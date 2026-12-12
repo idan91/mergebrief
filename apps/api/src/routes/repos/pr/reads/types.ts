@@ -9,10 +9,13 @@ import type { PullRequestAccess } from "../../../../access/types";
 import type { FailureKinds } from "../../../../shared-errors/failures";
 import type { LiveFactsReader } from "../../../live-read/types";
 import type { AuthRouteDeps } from "../../../auth/session/types";
+import type { SettingValuesSource } from "../../../../instance-settings/setting-values";
 
 /** The reads leaf's deps: the process logger serves state no request owns, the span thread. */
 export interface ReadsRouteDeps extends AuthRouteDeps {
   readonly logger: Logger;
+  /** The draft wait the PR meta reports, read before each request. */
+  readonly settingValues: SettingValuesSource;
 }
 import type { TtlCache } from "../../../ttl-cache";
 

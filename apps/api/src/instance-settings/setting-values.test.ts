@@ -1,0 +1,81 @@
+// The daily cap and the draft wait read from the Instance settings before
+// each use, so a save reaches the next read with no restart.
+import {
+  createInstanceSettingsReader,
+  createInstanceSettingsStore,
+  SettingChangeKinds,
+  type InstanceSettingsStore,
+} from "persistence";
+import { InstanceConfigKeys } from "types/instance-config";
+import { DailyCaps } from "types/instance-settings";
+import { describe, expect, it } from "vitest";
+import { testLogging } from "../../test/logging";
+import { registerSharedPglite } from "../../test/shared-pglite";
+import { createSettingsSettingValues } from "./setting-values";
+
+const harness = registerSharedPglite();
+
+async function saveValue(
+  store: InstanceSettingsStore,
+  key: string,
+  value: string | number | null,
+): Promise<void> {
+  const saved = await store.save({
+    change: { kind: SettingChangeKinds.SET_VALUE, key, value },
+    readRevision: await store.readRevision(),
+  });
+  if (!saved.ok) {
+    throw new Error("fixture value was not saved");
+  }
+}
+
+describe("createSettingsSettingValues", () => {
+  it("reads the built-in defaults on an instance with no settings", async () => {
+    const store = createInstanceSettingsStore(harness.handle);
+    const source = createSettingsSettingValues(
+      createInstanceSettingsReader(store),
+      testLogging().logger,
+    );
+
+    expect(await source.read()).toEqual({
+      dailyCap: DailyCaps.DEFAULT,
+      draftDebounceSeconds: null,
+    });
+  });
+
+  it("reads a value saved after its last read", async () => {
+    const store = createInstanceSettingsStore(harness.handle);
+    const source = createSettingsSettingValues(
+      createInstanceSettingsReader(store),
+      testLogging().logger,
+    );
+    await source.read();
+
+    await saveValue(store, InstanceConfigKeys.DAILY_CAP, 12);
+    await saveValue(store, InstanceConfigKeys.DRAFT_DEBOUNCE, 45);
+
+    expect(await source.read()).toEqual({
+      dailyCap: 12,
+      draftDebounceSeconds: 45,
+    });
+  });
+
+  it("logs an unreadable value's key once per reading, never the value", async () => {
+    const store = createInstanceSettingsStore(harness.handle);
+    await saveValue(store, InstanceConfigKeys.DAILY_CAP, "a-secret-word");
+    const { logger, lines } = testLogging();
+    const source = createSettingsSettingValues(
+      createInstanceSettingsReader(store),
+      logger,
+    );
+
+    const first = await source.read();
+    await source.read();
+
+    expect(first.dailyCap).toBe(DailyCaps.DEFAULT);
+    const errors = lines().filter((line) => line["level"] === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.["key"]).toBe(InstanceConfigKeys.DAILY_CAP);
+    expect(JSON.stringify(lines())).not.toContain("a-secret-word");
+  });
+});

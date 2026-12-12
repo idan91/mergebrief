@@ -6,6 +6,7 @@ import {
   type PullRequestRow,
 } from "persistence";
 import { GenerationStatuses, type GenerationStatus } from "types/generations";
+import { DailyCaps } from "types/instance-settings";
 import type { z } from "zod/v4";
 import type { Effort, GenerateRequest, Generator } from "generators";
 import { RepoConfigPaths } from "repo-config";
@@ -35,15 +36,13 @@ import {
 setUpHarness();
 
 describe("generate task, daily generation cap", () => {
-  const UNCAPPED = { maxGenerationsPerDay: null };
-
   /** Burn one STARTED run so the instance cap has something to count. */
   async function burnOneRun(): Promise<{
     pr: PullRequestRow;
     payload: unknown;
   }> {
     const triggered = await trigger(HEAD_1);
-    await makeTask({ spend: UNCAPPED })(triggered.payload);
+    await makeTask({ dailyCap: DailyCaps.UNLIMITED })(triggered.payload);
     return triggered;
   }
 
@@ -60,7 +59,7 @@ describe("generate task, daily generation cap", () => {
     const { logger, readLines } = captureLogger();
     const task = makeTask({
       generator,
-      spend: { maxGenerationsPerDay: 2 },
+      dailyCap: 2,
       log: logger,
     });
 
@@ -86,10 +85,10 @@ describe("generate task, daily generation cap", () => {
   it("a review over a stored brief still builds its delta", async () => {
     const first = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    await makeTask({ github, spend: UNCAPPED })(first.payload);
+    await makeTask({ github, dailyCap: DailyCaps.UNLIMITED })(first.payload);
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     const second = await trigger(HEAD_2);
-    await makeTask({ github, spend: UNCAPPED })(second.payload);
+    await makeTask({ github, dailyCap: DailyCaps.UNLIMITED })(second.payload);
     await createTenantRepository(
       harness.handle,
       ctx,
@@ -101,9 +100,7 @@ describe("generate task, daily generation cap", () => {
     });
 
     const generator = stubGenerator();
-    await makeTask({ generator, github, spend: { maxGenerationsPerDay: 3 } })(
-      second.payload,
-    );
+    await makeTask({ generator, github, dailyCap: 3 })(second.payload);
 
     expect(generator.calls).toEqual(["delta"]);
     const store = createArtifactStore(harness.handle, ctx);
@@ -118,7 +115,7 @@ describe("generate task, daily generation cap", () => {
   });
 
   it("a paid retry over a stored brief counts toward the cap", async () => {
-    const CAP = { maxGenerationsPerDay: 2 };
+    const CAP = 2;
     const first = await trigger(HEAD_1);
     await createTenantRepository(
       harness.handle,
@@ -142,11 +139,11 @@ describe("generate task, daily generation cap", () => {
       origin: (effort: Effort) => inner.origin(effort),
     };
     await expect(
-      makeTask({ generator: failingDelta, spend: CAP })(first.payload),
+      makeTask({ generator: failingDelta, dailyCap: CAP })(first.payload),
     ).rejects.toThrow("Connection error");
 
     const retry = stubGenerator();
-    await makeTask({ generator: retry, spend: CAP })(first.payload);
+    await makeTask({ generator: retry, dailyCap: CAP })(first.payload);
 
     expect(retry.calls).toEqual(["delta"]);
     expect(
@@ -160,7 +157,7 @@ describe("generate task, daily generation cap", () => {
     await makeTask({
       generator: fresh,
       github: makeGitHub(HEAD_2),
-      spend: CAP,
+      dailyCap: CAP,
     })(second.payload);
     expect(fresh.calls).toEqual([]);
     const row = await createGenerationProjection(harness.handle, ctx).get(
@@ -171,7 +168,7 @@ describe("generate task, daily generation cap", () => {
 
   it("a stored-brief run refused at its first paid call writes no row", async () => {
     const first = await trigger(HEAD_1);
-    await makeTask({ spend: UNCAPPED })(first.payload);
+    await makeTask({ dailyCap: DailyCaps.UNLIMITED })(first.payload);
     await createTenantRepository(
       harness.handle,
       ctx,
@@ -199,7 +196,7 @@ describe("generate task, daily generation cap", () => {
       makeTask({
         generator: inner,
         github,
-        spend: { maxGenerationsPerDay: 2 },
+        dailyCap: 2,
         log: logger,
       })(first.payload),
     ).resolves.toBeUndefined();
@@ -214,7 +211,7 @@ describe("generate task, daily generation cap", () => {
   it("at the cap a stored-brief run owing a delta is refused", async () => {
     const first = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    await makeTask({ github, spend: UNCAPPED })(first.payload);
+    await makeTask({ github, dailyCap: DailyCaps.UNLIMITED })(first.payload);
     await createTenantRepository(
       harness.handle,
       ctx,
@@ -230,7 +227,7 @@ describe("generate task, daily generation cap", () => {
     await makeTask({
       generator,
       github,
-      spend: { maxGenerationsPerDay: 1 },
+      dailyCap: 1,
       log: logger,
     })(first.payload);
 
@@ -258,7 +255,7 @@ describe("generate task, daily generation cap", () => {
         size: optOut.length,
       },
     );
-    await makeTask({ github, spend: UNCAPPED })(payload);
+    await makeTask({ github, dailyCap: DailyCaps.UNLIMITED })(payload);
     expect(github.readComments(REPO).size).toBe(0);
 
     // The ready flip queues the same job again without a projection write.
@@ -268,7 +265,7 @@ describe("generate task, daily generation cap", () => {
     await makeTask({
       generator,
       github,
-      spend: { maxGenerationsPerDay: 1 },
+      dailyCap: 1,
       log: logger,
     })(payload);
 
@@ -285,7 +282,9 @@ describe("generate task, daily generation cap", () => {
     github.updatePullRequest(PR_REF, { baseSha: "d".repeat(40) });
     const generator = stubGenerator();
 
-    await makeTask({ generator, github, spend: UNCAPPED })(payload);
+    await makeTask({ generator, github, dailyCap: DailyCaps.UNLIMITED })(
+      payload,
+    );
 
     expect(generator.calls).toEqual(["brief"]);
     const row = await createGenerationProjection(harness.handle, ctx).get(
@@ -308,9 +307,7 @@ describe("generate task, daily generation cap", () => {
     github.updatePullRequest(PR_REF, { baseSha: "d".repeat(40) });
     const generator = stubGenerator();
 
-    await makeTask({ generator, github, spend: { maxGenerationsPerDay: 1 } })(
-      payload,
-    );
+    await makeTask({ generator, github, dailyCap: 1 })(payload);
 
     expect(generator.calls).toEqual([]);
     const row = await createGenerationProjection(harness.handle, ctx).get(
@@ -324,7 +321,7 @@ describe("generate task, daily generation cap", () => {
     const { pr, payload } = await burnOneRun();
     const github = makeGitHub(HEAD_1);
     github.failOn("fetchPullRequestFiles", FakeFailures.NOT_FOUND);
-    const task = makeTask({ github, spend: UNCAPPED });
+    const task = makeTask({ github, dailyCap: DailyCaps.UNLIMITED });
 
     await expect(task(payload)).resolves.toBeUndefined();
 
@@ -349,7 +346,7 @@ describe("generate task, daily generation cap", () => {
     await unsettleRow(GenerationStatuses.PENDING);
     const generator = stubGenerator();
 
-    await makeTask({ generator, spend: { maxGenerationsPerDay: 1 } })(payload);
+    await makeTask({ generator, dailyCap: 1 })(payload);
 
     expect(generator.calls).toEqual([]);
     const row = await createGenerationProjection(harness.handle, ctx).get(
@@ -360,7 +357,7 @@ describe("generate task, daily generation cap", () => {
 
   it("a stored-brief rerun refused at its paid call settles a failed row", async () => {
     const first = await trigger(HEAD_1);
-    await makeTask({ spend: UNCAPPED })(first.payload);
+    await makeTask({ dailyCap: DailyCaps.UNLIMITED })(first.payload);
     await createTenantRepository(
       harness.handle,
       ctx,
@@ -380,9 +377,7 @@ describe("generate task, daily generation cap", () => {
       },
     }));
 
-    await makeTask({ github, spend: { maxGenerationsPerDay: 2 } })(
-      first.payload,
-    );
+    await makeTask({ github, dailyCap: 2 })(first.payload);
 
     const row = await createGenerationProjection(harness.handle, ctx).get(
       makeTarget(first.pr, HEAD_1),
@@ -396,7 +391,7 @@ describe("generate task, daily generation cap", () => {
     const github = makeGitHub(HEAD_1);
     github.failOn("fetchPullRequestFiles", FakeFailures.NOT_FOUND);
 
-    await makeTask({ github, spend: UNCAPPED })(payload);
+    await makeTask({ github, dailyCap: DailyCaps.UNLIMITED })(payload);
 
     const row = await createGenerationProjection(harness.handle, ctx).get(
       makeTarget(pr, HEAD_1),
@@ -407,7 +402,7 @@ describe("generate task, daily generation cap", () => {
   it("excludes the deciding run from the cap so a first run can proceed", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const generator = stubGenerator();
-    await makeTask({ generator, spend: { maxGenerationsPerDay: 1 } })(payload);
+    await makeTask({ generator, dailyCap: 1 })(payload);
 
     expect(generator.calls).toEqual(["brief"]);
     expect(
@@ -428,7 +423,7 @@ describe("generate task, daily generation cap", () => {
     const task = makeTask({
       generator,
       github,
-      spend: { maxGenerationsPerDay: 1 },
+      dailyCap: 1,
       log: logger,
     });
 
@@ -480,7 +475,7 @@ describe("generate task, daily generation cap", () => {
     }
     github.addComment(REPO, liveId, "the ready body from the previous run");
 
-    await makeTask({ github, spend: { maxGenerationsPerDay: 1 } })(payload);
+    await makeTask({ github, dailyCap: 1 })(payload);
 
     // Replace-never-duplicate: still exactly ONE comment, now the capped body.
     expect(github.readComments(REPO).size).toBe(1);
@@ -516,7 +511,7 @@ describe("generate task, daily generation cap", () => {
       },
     }));
 
-    await makeTask({ github, spend: { maxGenerationsPerDay: 1 } })(payload);
+    await makeTask({ github, dailyCap: 1 })(payload);
 
     expect([...github.readComments(REPO).values()]).toEqual([
       "the ready body from the previous run",
@@ -539,7 +534,7 @@ describe("generate task, daily generation cap", () => {
       next: null,
     });
 
-    await makeTask({ github, spend: { maxGenerationsPerDay: 1 } })(payload);
+    await makeTask({ github, dailyCap: 1 })(payload);
 
     expect(github.readComments(REPO).size).toBe(0);
     expect(listCommentCalls(github)).toEqual([]);
@@ -553,17 +548,17 @@ describe("generate task, daily generation cap", () => {
       const failing = stubGenerator();
       failing.failNextWith = makeConnectionError();
       await expect(
-        makeTask({ generator: failing, spend: UNCAPPED })(first.payload),
+        makeTask({ generator: failing, dailyCap: DailyCaps.UNLIMITED })(
+          first.payload,
+        ),
       ).rejects.toThrow("Connection error");
     }
-    await makeTask({ spend: UNCAPPED })(first.payload);
+    await makeTask({ dailyCap: DailyCaps.UNLIMITED })(first.payload);
     const { pr, payload } = await trigger(HEAD_2);
     const generator = stubGenerator();
     const github = makeGitHub(HEAD_2);
 
-    await makeTask({ generator, github, spend: { maxGenerationsPerDay: 3 } })(
-      payload,
-    );
+    await makeTask({ generator, github, dailyCap: 3 })(payload);
 
     expect(generator.calls).toEqual([]);
     expect(
@@ -596,7 +591,7 @@ describe("generate task, daily generation cap", () => {
     await makeTask({
       generator,
       github: makeGitHub(HEAD_2),
-      spend: { maxGenerationsPerDay: 1 },
+      dailyCap: 1,
     })(payload);
 
     expect(generator.calls).toEqual([]);
