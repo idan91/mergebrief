@@ -46,6 +46,22 @@ describe("parseSettingsSearch", () => {
     ).toEqual({ tab: "instance", section: "connections" });
   });
 
+  it("reads a known trigger conditions view", () => {
+    expect(
+      parseSettingsSearch({
+        tab: "instance",
+        section: "generation",
+        view: "flow",
+      }),
+    ).toEqual({ tab: "instance", section: "generation", view: "flow" });
+  });
+
+  it("reads an unknown view as no choice and keeps the rest", () => {
+    expect(parseSettingsSearch({ tab: "instance", view: "board" })).toEqual({
+      tab: "instance",
+    });
+  });
+
   it("reads an unknown sub-tab as no choice and keeps the tab", () => {
     expect(
       parseSettingsSearch({ tab: "instance", section: "billing" }),

@@ -19,6 +19,8 @@ export function InstancePanel({
   active,
   section,
   onSectionChange,
+  triggerView,
+  onTriggerViewChange,
 }: SettingsPanelProps) {
   const { t } = useTranslation();
   const {
@@ -93,7 +95,9 @@ export function InstancePanel({
                 saver={saver}
                 section={entry}
                 shown={active && entry.id === shown}
+                triggerView={triggerView}
                 onRetry={retry}
+                onTriggerViewChange={onTriggerViewChange}
               />
             </div>
           </Tabs.Panel>

@@ -80,6 +80,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // A test that chose the flow would start the next one in it.
+  window.localStorage.clear();
   FakeBroadcastChannel.open.clear();
   vi.unstubAllGlobals();
 });

@@ -10,12 +10,14 @@ import {
 import {
   InstanceSectionIds,
   SettingsTabIds,
+  TriggerViews,
   type ConnectionService,
   type ConnectionsReadout,
   type InstanceSectionId,
   type SettingsSearch,
   type SettingsTab,
   type SettingsTabId,
+  type TriggerView,
 } from "./types";
 
 function isSettingsTabId(value: unknown): value is SettingsTabId {
@@ -30,7 +32,12 @@ export function isInstanceSectionId(
   return known;
 }
 
-/** `?tab=` and `?section=` as the address spells them; an unknown value reads as no choice. */
+export function isTriggerView(value: unknown): value is TriggerView {
+  const known = Object.values(TriggerViews).some((view) => view === value);
+  return known;
+}
+
+/** `?tab=`, `?section=` and `?view=` as the address spells them; an unknown value reads as no choice. */
 export function parseSettingsSearch(
   search: Record<string, unknown>,
 ): SettingsSearch {
@@ -42,6 +49,10 @@ export function parseSettingsSearch(
   const section = search["section"];
   if (isInstanceSectionId(section)) {
     parsed.section = section;
+  }
+  const view = search["view"];
+  if (isTriggerView(view)) {
+    parsed.view = view;
   }
   return parsed;
 }

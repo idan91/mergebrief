@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
-import { InstanceSectionIds } from "../../../types";
+import { InstanceSectionIds, TriggerViews } from "../../../types";
 import {
   TRIGGER_CONDITIONS_PATH,
   listSaves,
@@ -15,6 +15,7 @@ import {
   stubSettingsServer,
   type StubSettingsServer,
 } from "../value-save/test-utils";
+import { readStoredTriggerView, writeStoredTriggerView } from "./view-storage";
 
 const SAVED_BLOCK = {
   readyForReview: "on",
@@ -40,6 +41,11 @@ function findPlacement(
   });
 }
 
+function findView(form: HTMLElement, view: string): HTMLInputElement {
+  const group = within(form).getByRole("group", { name: "View" });
+  return within(group).getByRole<HTMLInputElement>("radio", { name: view });
+}
+
 function getSave(form: HTMLElement): HTMLElement {
   return within(form).getByRole("button", { name: "Save" });
 }
@@ -56,11 +62,50 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  window.localStorage.clear();
   FakeBroadcastChannel.open.clear();
   vi.unstubAllGlobals();
 });
 
 describe("the trigger conditions form", () => {
+  it("draws the list until a view is chosen, then keeps the choice", async () => {
+    const onTriggerViewChange = vi.fn();
+    mountInstance(InstanceSectionIds.GENERATION, 1, { onTriggerViewChange });
+    const form = await findForm();
+    expect(findView(form, "List").checked).toBe(true);
+
+    fireEvent.click(findView(form, "Flow"));
+
+    expect(findView(form, "Flow").checked).toBe(true);
+    expect(readStoredTriggerView()).toBe(TriggerViews.FLOW);
+    expect(onTriggerViewChange).toHaveBeenCalledWith(TriggerViews.FLOW);
+  });
+
+  it("draws the view this browser last chose", async () => {
+    writeStoredTriggerView(TriggerViews.FLOW);
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    const form = await screen.findByRole("form", {
+      name: "Trigger conditions",
+    });
+
+    await waitFor(() => {
+      expect(findView(form, "Flow").checked).toBe(true);
+    });
+  });
+
+  it("draws the view the address names over the stored one", async () => {
+    writeStoredTriggerView(TriggerViews.FLOW);
+    mountInstance(InstanceSectionIds.GENERATION, 1, {
+      triggerView: TriggerViews.LIST,
+    });
+
+    const form = await findForm();
+
+    expect(findView(form, "List").checked).toBe(true);
+    expect(readStoredTriggerView()).toBe(TriggerViews.FLOW);
+  });
+
   it("reads the saved block into its rows and reads it back as lines", async () => {
     server.triggers = SAVED_BLOCK;
     mountInstance(InstanceSectionIds.GENERATION);

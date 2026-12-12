@@ -6,7 +6,7 @@ import {
 } from "types";
 
 import type { UnknownValue } from "@web/utils/open-enum/types";
-import type { InstanceConfigEntry } from "../../../types";
+import type { InstanceConfigEntry, TriggerView } from "../../../types";
 import { AllowedAccounts } from "../AllowedAccounts";
 import { AllowedPeople } from "../AllowedPeople";
 import { AttachmentLimitsEditor } from "../AttachmentLimitsEditor";
@@ -46,6 +46,9 @@ export interface SectionBodyProps {
   retrying: boolean;
   /** This sub-tab is the one shown; an editor reads its own data only then. */
   shown: boolean;
+  /** The trigger conditions view the address names. */
+  triggerView: TriggerView | undefined;
+  onTriggerViewChange: ((view: TriggerView) => void) | undefined;
   /** The panel's one save, for the groups an Operator edits here. */
   saver: SettingSaver;
   /** Reads the config again; false when the read failed. */
@@ -53,7 +56,7 @@ export interface SectionBodyProps {
   onRetry: () => void;
 }
 
-export interface SectionGroupProps {
+export interface EditorGroupProps {
   group: InstanceGroup;
   entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>;
   revision: string;
@@ -61,6 +64,12 @@ export interface SectionGroupProps {
   shown: boolean;
   saver: SettingSaver;
   refreshConfig: () => Promise<boolean>;
+}
+
+export interface SectionGroupProps extends EditorGroupProps {
+  /** The trigger conditions view the address names. */
+  triggerView: TriggerView | undefined;
+  onTriggerViewChange: ((view: TriggerView) => void) | undefined;
 }
 
 /** The keys the generator form saves, in row order. */
@@ -83,7 +92,7 @@ function GeneratorGroup({
   shown,
   saver,
   refreshConfig,
-}: SectionGroupProps) {
+}: EditorGroupProps) {
   const choice = readGeneratorChoice([...entries.values()]);
   if (choice === undefined) {
     return (
@@ -125,6 +134,8 @@ function TriggerGroup({
   entries,
   revision,
   shown,
+  triggerView,
+  onTriggerViewChange,
   saver,
   refreshConfig,
 }: SectionGroupProps) {
@@ -152,6 +163,8 @@ function TriggerGroup({
           leftover={block.leftover}
           saver={saver}
           shown={shown}
+          view={triggerView}
+          onViewChange={onTriggerViewChange}
         />
       }
       refreshConfig={refreshConfig}
@@ -168,6 +181,8 @@ function SectionGroup({
   revision,
   generatorProviders,
   shown,
+  triggerView,
+  onTriggerViewChange,
   saver,
   refreshConfig,
 }: SectionGroupProps) {
@@ -194,6 +209,8 @@ function SectionGroup({
         revision={revision}
         saver={saver}
         shown={shown}
+        triggerView={triggerView}
+        onTriggerViewChange={onTriggerViewChange}
       />
     );
   }
@@ -290,6 +307,8 @@ export function SectionBody({
   failed,
   retrying,
   shown,
+  triggerView,
+  onTriggerViewChange,
   saver,
   refreshConfig,
   onRetry,
@@ -332,6 +351,8 @@ export function SectionBody({
           revision={revision}
           saver={saver}
           shown={shown}
+          triggerView={triggerView}
+          onTriggerViewChange={onTriggerViewChange}
         />
       ))}
       {hostRows.length > 0 ? <HostSettings rows={hostRows} /> : undefined}
