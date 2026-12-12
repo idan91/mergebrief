@@ -7,6 +7,8 @@ import styles from "./ConfigFailure.module.scss";
 
 export interface ConfigFailureProps {
   pending: boolean;
+  /** The viewer asked for the read again; a retry that fails too is said, since the block's own alert does not change. */
+  retried: boolean;
   onRetry: () => void;
   /** Stable across renders: the cleanup that calls it must run only on unmount. */
   onFocusHandOff: () => void;
@@ -15,6 +17,7 @@ export interface ConfigFailureProps {
 /** The config read that failed; leaving while it holds focus, it hands focus to the rows that replace it. */
 export function ConfigFailure({
   pending,
+  retried,
   onRetry,
   onFocusHandOff,
 }: ConfigFailureProps) {
@@ -42,6 +45,9 @@ export function ConfigFailure({
         scale={FailureBlockScales.REGION}
         onRetry={onRetry}
       />
+      <p className="sr-only" role="status">
+        {retried && !pending ? t("instance.loadFailed") : null}
+      </p>
     </div>
   );
 }

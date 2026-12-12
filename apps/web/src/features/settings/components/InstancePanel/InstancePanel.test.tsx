@@ -380,6 +380,22 @@ describe("InstancePanel", () => {
     expect(document.activeElement?.contains(row)).toBe(true);
   });
 
+  it("says a retry that fails too, and nothing before one is asked", async () => {
+    answer(() => respond({ code: "internal-error" }, 500));
+    mountPanel({ section: InstanceSectionIds.DATA });
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    const said = screen.getByRole("status");
+    expect(said.textContent).toBe("");
+
+    retry.focus();
+    fireEvent.click(retry);
+
+    await waitFor(() => {
+      expect(said.textContent).toBe("The instance's config could not be read");
+    });
+    expect(document.activeElement).toBe(retry);
+  });
+
   it("replaces the tab with the refusal when the viewer is no Operator", async () => {
     answer(() =>
       respond({ error: "operator only", code: "operator-only" }, 403),
