@@ -1,5 +1,5 @@
 import type { QueryKey } from "@tanstack/react-query";
-import type { ComponentType } from "react";
+import type { ComponentType, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SearchInput } from "../../SearchInput";
@@ -35,6 +35,11 @@ export interface DropdownSearchProps<Row> {
   getGroup?: ((row: Row) => string | undefined) | undefined;
   /** How long the typed text may be. */
   maxLength?: number | undefined;
+}
+
+/** A press anywhere under the field must not take focus out of it. */
+function keepFocusInField(event: MouseEvent): void {
+  event.preventDefault();
 }
 
 /**
@@ -82,7 +87,9 @@ export function DropdownSearch<Row>({
       <div
         className={styles["viewport"]}
         ref={facade.viewportRef}
+        role="presentation"
         onPointerDown={facade.noteListMove}
+        onMouseDown={keepFocusInField}
         onScroll={facade.trackListScroll}
         onWheel={facade.noteListMove}
       >

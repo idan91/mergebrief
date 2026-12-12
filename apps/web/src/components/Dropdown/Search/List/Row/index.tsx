@@ -1,4 +1,4 @@
-import type { MouseEvent, PointerEvent } from "react";
+import type { PointerEvent } from "react";
 
 import { DropdownOption } from "../../../Option";
 import { isValueSelected } from "../../../utils";
@@ -12,11 +12,6 @@ import styles from "./Row.module.scss";
 export interface SearchRowProps<Row> {
   entry: SearchWindowEntry<Row>;
   shared: SearchRowShared<Row>;
-}
-
-/** A press on a row must not take focus out of the field. */
-function keepFocusInField(event: MouseEvent): void {
-  event.preventDefault();
 }
 
 /**
@@ -69,7 +64,6 @@ export function SearchRow<Row>({ entry, shared }: SearchRowProps<Row>) {
       style={style}
       tabIndex={-1}
       onClick={() => shared.onChooseRow(index)}
-      onMouseDown={keepFocusInField}
       onPointerMove={pointAtRow}
     >
       <Label row={row.row} />

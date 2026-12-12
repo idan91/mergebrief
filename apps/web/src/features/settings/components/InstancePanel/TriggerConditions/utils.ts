@@ -10,9 +10,10 @@ import {
   KIND_FAULT_KEYS,
   KIND_NAME_KEYS,
   MODE_NAME_KEYS,
+  SIZE_TEXT_FAULT_KEY,
 } from "./consts";
 import { describeRowValue } from "./read-back";
-import { isSameBlock, readStoredDraft } from "./stored-block";
+import { holdsRefusedSize, isSameBlock, readStoredDraft } from "./stored-block";
 import {
   ConditionPlacements,
   TriggerModes,
@@ -110,13 +111,15 @@ export function listConditionRows(
   faults: ConditionFaults | undefined,
   marks?: ReadonlyMap<InstanceConditionKind, TrialMark>,
 ): ConditionRowView[] {
+  const refusedSize = holdsRefusedSize(draft);
   return INSTANCE_CONDITION_KINDS.map((kind) => {
     const placement = draft.placements[kind];
     const value = describeRowValue(t, kind, draft.values);
     const off = placement === ConditionPlacements.OFF;
     const line = off || value === undefined ? t(KIND_ABOUT_KEYS[kind]) : value;
-    const fault =
-      faults?.kinds.has(kind) === true ? t(KIND_FAULT_KEYS[kind]) : undefined;
+    const refusedText = refusedSize && kind === TriggerConditionKinds.SIZE;
+    const faultKey = refusedText ? SIZE_TEXT_FAULT_KEY : KIND_FAULT_KEYS[kind];
+    const fault = faults?.kinds.has(kind) === true ? t(faultKey) : undefined;
     return {
       kind,
       name: t(KIND_NAME_KEYS[kind]),

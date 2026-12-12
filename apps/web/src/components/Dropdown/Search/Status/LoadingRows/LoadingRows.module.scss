@@ -2,10 +2,8 @@
 @use "mixins";
 
 @layer components {
-  // An option's box, so nothing moves when the rows land: one line of its
-  // text between its block padding. The inset clears the tick column, so a
-  // bar sits where a label will: the option's inline padding, the tick's box,
-  // the gap between them.
+  // Kept in step with the option's box in Option.module.scss, so nothing
+  // moves when the rows land.
   .row {
     --tick-box: 16px;
 

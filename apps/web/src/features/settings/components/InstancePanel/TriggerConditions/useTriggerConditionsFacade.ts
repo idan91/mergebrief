@@ -31,9 +31,9 @@ import {
   isDirtyEdit,
   isStaleRefusal,
   markProblem,
-  markSaved,
   markStale,
   pickLiveEdit,
+  settleSaved,
 } from "../value-save/utils";
 import {
   EMPTY_DRAFT,
@@ -155,6 +155,14 @@ export function useTriggerConditionsFacade({
   const guardId = useId();
   useUnsavedComposerText(guardId, dirty);
 
+  // A view the address names is kept as if chosen here, so a return without it draws the same view.
+  const linkedView = shown ? addressView : undefined;
+  useEffect(() => {
+    if (linkedView !== undefined) {
+      writeStoredTriggerView(linkedView);
+    }
+  }, [linkedView]);
+
   // The mode switch may only take focus once this render has drawn it.
   useEffect(() => {
     if (!pendingFocus.current) {
@@ -239,11 +247,9 @@ export function useTriggerConditionsFacade({
   ): void {
     const held = sending || saver.busy;
     const savable = !hasFaults(findConditionFaults(sent.draft));
-    if (
-      !isDirtyEdit(sent, parseConditionsDraft, isSameConditions) ||
-      !savable ||
-      held
-    ) {
+    const changed = isDirtyEdit(sent, parseConditionsDraft, isSameConditions);
+    const sendable = changed && savable && !held;
+    if (!sendable) {
       return;
     }
     const { base } = sent;
@@ -262,8 +268,16 @@ export function useTriggerConditionsFacade({
       onSaved: (answer) => {
         queryClient.setQueryData(queryOptions.queryKey, answer);
         void queryClient.invalidateQueries({ queryKey: queryOptions.queryKey });
-        pendingFocus.current = true;
-        setState(markSaved());
+        const settled = settleSaved(
+          committedState.current,
+          sent.draft,
+          readSavedConditions(answer),
+        );
+        // Focus moves only onto a form that is done; one still being edited keeps it.
+        if (settled.edit === undefined) {
+          pendingFocus.current = true;
+        }
+        setState(settled);
       },
       onFailed: settleRefusal,
     });
@@ -321,18 +335,21 @@ export function useTriggerConditionsFacade({
         }
       : undefined;
 
+  const unread = query.data === undefined;
+  const unreadable = read !== undefined && read.value === undefined;
+
   return {
-    loading: query.data === undefined && !query.isError,
-    failed: query.data === undefined && query.isError,
+    loading: unread && !query.isError,
+    failed: unread && query.isError,
     retrying: query.isFetching,
     retry: () => {
       void query.refetch();
     },
     /** The stored block cannot be read, so every push is held until a block is saved over it. */
-    unreadable: read !== undefined && read.value === undefined,
+    unreadable,
     draft,
     modeOptions,
-    /** The list or the flow: two drawings of one draft. The address names one; without it the browser's last choice stands. */
+    /** The list or the flow: two drawings of one draft. The address names one and this browser keeps it; without it the browser's last choice stands. */
     view,
     viewOptions,
     chooseView,

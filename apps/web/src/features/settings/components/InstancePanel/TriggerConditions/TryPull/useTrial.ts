@@ -50,7 +50,9 @@ export function useTrial({ shown, draft }: TrialOptions) {
   const tried =
     trial === undefined ? undefined : findTriedPull(t, pulls ?? [], trial);
   const current = trial !== undefined && trial.draft === encoded;
-  const answer = current && !tryQuery.isFetching ? tryQuery.data : undefined;
+  // A failed try keeps the last answer's data; it shows no marks under the failure.
+  const answered = current && !tryQuery.isFetching && tryQuery.error === null;
+  const answer = answered ? tryQuery.data : undefined;
 
   function press(pull: PullButtonView): void {
     if (block !== undefined) {
@@ -61,7 +63,8 @@ export function useTrial({ shown, draft }: TrialOptions) {
       prNumber: pull.prNumber,
       draft: encoded,
     };
-    if (trial !== undefined && isSameTrial(trial, next)) {
+    const repeated = trial !== undefined && isSameTrial(trial, next);
+    if (repeated) {
       // A press while its try is out would drop that read and send another.
       if (!tryQuery.isFetching) {
         void tryQuery.refetch();
@@ -71,10 +74,16 @@ export function useTrial({ shown, draft }: TrialOptions) {
     setTrial(next);
   }
 
+  const pullsUnread = pullsQuery.data === undefined;
+  const marks =
+    answer === undefined || tried === undefined
+      ? undefined
+      : readTrialMarks(t, answer, tried.label);
+
   return {
     pulls,
-    pullsLoading: pullsQuery.data === undefined && !pullsQuery.isError,
-    pullsFailed: pullsQuery.data === undefined && pullsQuery.isError,
+    pullsLoading: pullsUnread && !pullsQuery.isError,
+    pullsFailed: pullsUnread && pullsQuery.isError,
     pullsRetrying: pullsQuery.isFetching,
     retryPulls: () => {
       void pullsQuery.refetch();
@@ -95,10 +104,7 @@ export function useTrial({ shown, draft }: TrialOptions) {
     /** What a push to the pull request tried would do now, while the answer shown matches the draft. */
     outcome: answer?.outcome,
     /** Each row's mark, while the answer shown matches the draft. */
-    marks:
-      answer === undefined || tried === undefined
-        ? undefined
-        : readTrialMarks(t, answer, tried.label),
+    marks,
     press,
   };
 }

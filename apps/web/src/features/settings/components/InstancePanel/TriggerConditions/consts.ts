@@ -77,6 +77,7 @@ export const EMPTY_DRAFT: TriggerConditionsDraft = {
       [SizeMeasures.ADDITIONS]: {},
       [SizeMeasures.DELETIONS]: {},
     },
+    sizeText: {},
     bots: {},
     names: {
       [TriggerConditionKinds.LABELS]: [],
@@ -159,6 +160,10 @@ export const KIND_FAULT_KEYS = {
     "instance.triggerConditions.fault.baseBranches",
   [TriggerConditionKinds.SIZE]: "instance.triggerConditions.fault.size",
 } as const satisfies Record<InstanceConditionKind, TranslationKey>;
+
+/** The Size row's fault while a field holds text that is not a whole number. */
+export const SIZE_TEXT_FAULT_KEY =
+  "instance.triggerConditions.editor.sizeInvalid" satisfies TranslationKey;
 
 export const VERDICT_NAME_KEYS = {
   [BotVerdicts.FINISHED]: "instance.triggerConditions.verdict.finished",

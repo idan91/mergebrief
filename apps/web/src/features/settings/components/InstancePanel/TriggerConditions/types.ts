@@ -38,10 +38,15 @@ export type NameListKind =
   | typeof TriggerConditionKinds.TITLE_KEYWORDS
   | typeof TriggerConditionKinds.BASE_BRANCHES;
 
+/** One size field: the measure and the end of its bounds it sets. */
+export type SizeFieldKey = `${SizeMeasure}.${keyof SizeBounds}`;
+
 /** Every value a row can hold, kept while its row is off so switching it back on restores it. */
 export interface ConditionValues {
   readonly ci: CiSetting;
   readonly size: Readonly<Record<SizeMeasure, SizeBounds>>;
+  /** Size fields' text as typed; text that is not a whole number leaves its bound as it was and faults the row. */
+  readonly sizeText: Readonly<Partial<Record<SizeFieldKey, string>>>;
   readonly bots: Readonly<Partial<Record<ReviewBot, BotVerdict>>>;
   readonly names: Readonly<Record<NameListKind, readonly string[]>>;
 }
@@ -67,7 +72,6 @@ export interface ConditionFaults {
 /** The saved block as the page reads it; undefined where the stored block cannot be read. */
 export type SavedConditions = TriggerConditionsDraft | undefined;
 
-/** One row as the list draws it. */
 /** How the pull request last tried bears on one row. */
 export interface TrialMark {
   readonly met: boolean;
@@ -77,6 +81,7 @@ export interface TrialMark {
   readonly line: string | undefined;
 }
 
+/** One row as the list draws it. */
 export interface ConditionRowView {
   readonly kind: InstanceConditionKind;
   readonly name: string;
@@ -90,3 +95,8 @@ export interface ConditionRowView {
   /** Its mark for the pull request last tried, while that try matches the draft. */
   readonly mark: TrialMark | undefined;
 }
+
+/** A size field's text read as a bound: a whole number, none, or text the save would refuse. */
+export type TypedBound =
+  | { readonly ok: true; readonly bound: number | undefined }
+  | { readonly ok: false };

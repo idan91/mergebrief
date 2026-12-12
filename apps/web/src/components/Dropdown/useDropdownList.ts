@@ -40,9 +40,13 @@ function keepReferenceAButton(role: ElementProps): ElementProps {
   return { ...role, reference };
 }
 
-/** A field, its list and a retry are three controls: the panel around them is a dialog, not the list. */
+/** A field, its list and a retry are three controls: the panel around them is a dialog, not the list, and the trigger says so. */
 function wrapListInDialog(role: ElementProps): ElementProps {
-  return { ...role, floating: { ...role.floating, role: "dialog" } };
+  return {
+    ...role,
+    reference: { ...role.reference, "aria-haspopup": "dialog" },
+    floating: { ...role.floating, role: "dialog" },
+  };
 }
 
 /**

@@ -318,6 +318,14 @@ describe("Dropdown.Search: the panel", () => {
     expect(dialog.hasAttribute("aria-multiselectable")).toBe(false);
   });
 
+  it("tells its trigger's users that it opens a dialog", async () => {
+    renderSearch({ fetchPage: stubSource(makeFruits(3)) });
+
+    const { trigger } = await openSearch();
+
+    expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+  });
+
   it("on a sheet, sits in the sheet's one dialog with focus in the field", async () => {
     renderSearch({ fetchPage: stubSource(makeFruits(3)), sheet: true });
     const { input } = await openSearch();
@@ -711,6 +719,35 @@ describe("Dropdown.Search: the keys", () => {
       fireEvent.click(options[2]!);
     });
     expect(onValueChange).toHaveBeenCalledWith("fruit-3");
+  });
+
+  it("keeps focus in the field on a press on a group's header", async () => {
+    renderSearch({ fetchPage: stubSource(makeFruits(6)), grouped: true });
+    const { input } = await openSearch();
+    await findOptions(6);
+    const stone = screen.getByRole("group", { name: "Stone" });
+
+    expect(fireEvent.mouseDown(within(stone).getByText("Stone"))).toBe(false);
+    expect(fireEvent.mouseDown(input)).toBe(true);
+  });
+
+  it("keeps focus in the field on a press on the status line", async () => {
+    renderSearch({ fetchPage: stubSource([]) });
+    await openSearch();
+
+    const empty = await screen.findByText("No results.", { selector: "p" });
+
+    expect(fireEvent.mouseDown(empty)).toBe(false);
+  });
+
+  it("keeps focus in the field on a press on a loading row", async () => {
+    const { fetchPage } = stubHeldSource();
+    renderSearch({ fetchPage });
+    await openSearch();
+
+    expect(fireEvent.mouseDown(screen.getByText("Loading results"))).toBe(
+      false,
+    );
   });
 
   it("leaves the active row alone while a finger moves over the rows", async () => {

@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 // The trigger conditions form through the Instance panel that mounts it: the
 // real save over a stubbed server.
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
@@ -103,7 +109,24 @@ describe("the trigger conditions form", () => {
     const form = await findForm();
 
     expect(findView(form, "List").checked).toBe(true);
-    expect(readStoredTriggerView()).toBe(TriggerViews.FLOW);
+    expect(readStoredTriggerView()).toBe(TriggerViews.LIST);
+  });
+
+  it("remembers a view the address names as if it were chosen", async () => {
+    mountInstance(InstanceSectionIds.GENERATION, 1, {
+      triggerView: TriggerViews.FLOW,
+    });
+    await screen.findByRole("form", { name: "Trigger conditions" });
+    cleanup();
+
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await screen.findByRole("form", {
+      name: "Trigger conditions",
+    });
+
+    await waitFor(() => {
+      expect(findView(form, "Flow").checked).toBe(true);
+    });
   });
 
   it("reads the saved block into its rows and reads it back as lines", async () => {
@@ -196,6 +219,82 @@ describe("the trigger conditions form", () => {
 
     expect(comma).toBe(true);
     expect(readReadsAs(form)).toContain("It has the label “needs, brief”");
+  });
+
+  it("refuses to save a size bound while its text is not a whole number", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+    fireEvent.click(findPlacement(form, "Size", "Required"));
+    fireEvent.click(within(form).getByRole("button", { name: "Edit Size" }));
+    const measure = await screen.findByRole("group", {
+      name: "Changed lines",
+    });
+    const field = within(measure).getByRole("textbox", { name: "At most" });
+
+    for (const typed of ["1", "1,", "1,0", "1,00", "1,000"]) {
+      fireEvent.change(field, { target: { value: typed } });
+    }
+    fireEvent.click(getSave(form));
+
+    const sizeRow = within(form)
+      .getByRole("group", { name: "Size" })
+      .closest("li");
+    expect(sizeRow?.textContent).toContain(
+      "Enter a whole number of lines, or leave the field empty.",
+    );
+    expect(getSave(form).getAttribute("aria-disabled")).toBe("true");
+    expect(listSaves(server, TRIGGER_CONDITIONS_PATH)).toHaveLength(0);
+
+    fireEvent.change(field, { target: { value: "1000" } });
+    fireEvent.click(getSave(form));
+
+    await waitFor(() => {
+      expect(listSaves(server, TRIGGER_CONDITIONS_PATH)).toHaveLength(1);
+    });
+    expect(listSaves(server, TRIGGER_CONDITIONS_PATH)[0]?.body).toEqual({
+      value: { size: { changedLines: { max: 1000 } } },
+      readRevision: "12",
+    });
+  });
+
+  it("keeps a row set while the save was out, to save next", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    server.triggersSave = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+    fireEvent.click(findPlacement(form, "Out of draft", "Required"));
+    fireEvent.click(getSave(form));
+    await waitFor(() => {
+      expect(listSaves(server, TRIGGER_CONDITIONS_PATH)).toHaveLength(1);
+    });
+
+    fireEvent.click(findPlacement(form, "CI", "Required"));
+    server.triggers = { readyForReview: "on" };
+    server.revision = 13;
+    answer(
+      Response.json({
+        revision: "13",
+        value: { readyForReview: "on" },
+        unreadable: false,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(getSave(form).getAttribute("aria-busy")).not.toBe("true");
+    });
+    expect(findPlacement(form, "CI", "Required").checked).toBe(true);
+    server.triggersSave = undefined;
+    fireEvent.click(getSave(form));
+    await waitFor(() => {
+      expect(listSaves(server, TRIGGER_CONDITIONS_PATH)).toHaveLength(2);
+    });
+    expect(listSaves(server, TRIGGER_CONDITIONS_PATH)[1]?.body).toEqual({
+      value: { readyForReview: "on", ci: "required" },
+      readRevision: "13",
+    });
   });
 
   it("keeps the rows under Every push until the save removes them", async () => {

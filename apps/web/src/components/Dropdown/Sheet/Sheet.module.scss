@@ -15,8 +15,7 @@
     }
   }
 
-  // A search part scrolls its own rows under a field that stays put.
-  // Matched by what the list holds, so it is laid out so from the start.
+  // Matched by what the list holds, so the first layout already has it.
   .list:has(> [data-dropdown-search]) {
     display: flex;
     flex-direction: column;

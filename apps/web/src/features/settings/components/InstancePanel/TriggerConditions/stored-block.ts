@@ -32,6 +32,7 @@ import {
   type ConditionValues,
   type InstanceConditionKind,
   type TriggerConditionsDraft,
+  type TypedBound,
 } from "./types";
 
 const EVERY_PUSH_BLOCK = "off";
@@ -230,18 +231,52 @@ const NO_FAULTS: ConditionFaults = {
   kinds: new Set(),
 };
 
+const WHOLE_NUMBER = /^\d+$/;
+
+/** A size field's text as a bound: empty is no bound, a whole number is one, anything else is refused. */
+export function readBound(text: string): TypedBound {
+  const typed = text.trim();
+  if (typed === "") {
+    return { ok: true, bound: undefined };
+  }
+  if (!WHOLE_NUMBER.test(typed)) {
+    return { ok: false };
+  }
+  return { ok: true, bound: Number(typed) };
+}
+
+/** Whether any size field holds text the save would refuse. */
+export function holdsRefusedBound(
+  sizeText: ConditionValues["sizeText"],
+): boolean {
+  return Object.values(sizeText).some((text) => !readBound(text).ok);
+}
+
+/** Whether a size the save would send still holds a field whose text is not a whole number. */
+export function holdsRefusedSize(draft: TriggerConditionsDraft): boolean {
+  const sizeSent =
+    draft.mode === TriggerModes.CONDITIONS &&
+    draft.placements[TriggerConditionKinds.SIZE] !== ConditionPlacements.OFF;
+  return sizeSent && holdsRefusedBound(draft.values.sizeText);
+}
+
 /** Where the save's own check would refuse the draft, so the page marks it before the server does. */
 export function findConditionFaults(
   draft: TriggerConditionsDraft,
 ): ConditionFaults {
   const parsed = parseInstanceTriggerConditions(writeStoredBlock(draft));
-  if (parsed.ok) {
+  const refusedSize = holdsRefusedSize(draft);
+  const saves = parsed.ok && !refusedSize;
+  if (saves) {
     return NO_FAULTS;
   }
   const kinds = new Set<InstanceConditionKind>();
+  if (refusedSize) {
+    kinds.add(TriggerConditionKinds.SIZE);
+  }
   let empty = false;
   let anyGroup = false;
-  for (const issue of parsed.error) {
+  for (const issue of parsed.ok ? [] : parsed.error) {
     const kind = findIssueKind(issue);
     if (kind !== undefined) {
       kinds.add(kind);

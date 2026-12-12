@@ -7,22 +7,26 @@ import {
   MEASURE_NAME_KEYS,
   MEASURE_ORDER,
 } from "../../consts";
-import type { ConditionValues } from "../../types";
+import { readBound } from "../../stored-block";
 import { BOUND_END_ORDER, BOUND_LABEL_KEYS } from "./consts";
-import { useSizeEditorFacade } from "./useSizeEditorFacade";
+import type { SizeValues } from "./types";
+import { readSizeText, typeSizeText } from "./utils";
 import styles from "./SizeEditor.module.scss";
 
 export interface SizeEditorProps {
-  size: ConditionValues["size"];
-  onChange: (size: ConditionValues["size"]) => void;
+  values: SizeValues;
+  onChange: (values: SizeValues) => void;
 }
 
-/** At least and at most for each measure; an empty field sets no limit. */
-export function SizeEditor({ size, onChange }: SizeEditorProps) {
+/**
+ * At least and at most for each measure; an empty field sets no limit. Each
+ * field keeps its text as typed; text that is not a whole number stays in
+ * its field under the reason and leaves its bound as it was.
+ */
+export function SizeEditor({ values, onChange }: SizeEditorProps) {
   const { t } = useTranslation();
   const hintId = useId();
   const fieldId = useId();
-  const editor = useSizeEditorFacade(size, onChange);
 
   return (
     <div className={styles["size"]}>
@@ -33,6 +37,8 @@ export function SizeEditor({ size, onChange }: SizeEditorProps) {
           </legend>
           {BOUND_END_ORDER.map((end) => {
             const id = `${fieldId}-${measure}-${end}`;
+            const text = readSizeText(values, measure, end);
+            const refused = !readBound(text).ok;
             return (
               <div key={end} className={styles["bound"]}>
                 <label className={styles["label"]} htmlFor={id}>
@@ -43,15 +49,15 @@ export function SizeEditor({ size, onChange }: SizeEditorProps) {
                   id={id}
                   keypad={NumberKeypads.WHOLE}
                   problem={
-                    editor.isRefused(measure, end)
+                    refused
                       ? t("instance.triggerConditions.editor.sizeInvalid")
                       : undefined
                   }
                   ref={null}
                   unit={t(MEASURE_INLINE_KEYS[measure])}
-                  value={editor.readText(measure, end)}
-                  onEdit={(text) => {
-                    editor.edit(measure, end, text);
+                  value={text}
+                  onEdit={(typed) => {
+                    onChange(typeSizeText(values, measure, end, typed));
                   }}
                 />
               </div>

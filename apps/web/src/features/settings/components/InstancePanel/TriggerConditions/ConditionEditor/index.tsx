@@ -45,14 +45,7 @@ export function ConditionEditor({
         />
       );
     case TriggerConditionKinds.SIZE:
-      return (
-        <SizeEditor
-          size={values.size}
-          onChange={(size) => {
-            onEdit({ size });
-          }}
-        />
-      );
+      return <SizeEditor values={values} onChange={onEdit} />;
     default: {
       const keys = NAME_LIST_FIELD_KEYS[kind];
       return (
