@@ -77,10 +77,11 @@ class ProviderUnreachableError extends Error {
 }
 
 /**
- * A row this process cannot open is not checked. A saved one is rejected,
- * as before. A live one is marked failing with the fixed reason a claim
- * reading gives, which another process that opens it asks to check again:
- * a process missing the settings key does not hold the row down.
+ * A row this process cannot open is not checked. A saved one is rejected. A
+ * live one is marked failing with the fixed reason a claim reading gives,
+ * its last check time kept, so another process that opens it may ask to
+ * check it again at once: a process missing the settings key does not hold
+ * the row down.
  */
 async function refuseUnopened(
   deps: CheckConnectionTaskDeps,

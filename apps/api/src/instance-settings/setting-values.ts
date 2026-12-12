@@ -6,6 +6,8 @@
 // save reaches the next read with no restart.
 import type { AttachmentLimitsForm } from "contract";
 import {
+  GENERATOR_SETTING_KEY,
+  isGeneratorRowUnreadable,
   readGeneratorSettings,
   type GeneratorSettings,
 } from "generators/generator-settings";
@@ -38,6 +40,8 @@ export interface SettingValuesReading extends SettingValues {
   readonly revision: bigint;
   /** The generator's stored values; one left unset is absent. */
   readonly generator: GeneratorSettings;
+  /** The stored provider, model and effort row does not parse: the worker refuses every run, and `generator`'s provider is no choice. */
+  readonly isGeneratorUnreadable: boolean;
   /** The Connection types whose key variable the worker read for the last time: a Connection holds that key now, or nothing does. */
   readonly keyVariablesRead: ReadonlySet<string>;
   /** The instance's trigger conditions; absent when none are stored or the stored block does not parse. */
@@ -100,9 +104,18 @@ export function createSettingsSettingValues(
           { key: InstanceConfigKeys.JIRA_LINK_HOSTS },
         );
       }
+      const isGeneratorUnreadable = isGeneratorRowUnreadable(generator);
+      if (isGeneratorUnreadable) {
+        log.error(
+          "instance settings: the stored provider, model and effort do not parse, so the worker refuses every run until the provider is chosen again",
+          { key: GENERATOR_SETTING_KEY },
+        );
+      }
       for (const key of [
         ...unreadableKeys,
-        ...generator.unreadableKeys,
+        ...generator.unreadableKeys.filter(
+          (unreadable) => unreadable !== GENERATOR_SETTING_KEY,
+        ),
         ...attachments.unreadableKeys,
       ]) {
         log.error(
@@ -138,6 +151,7 @@ export function createSettingsSettingValues(
         ...values,
         revision: reading.revision,
         generator: generator.values,
+        isGeneratorUnreadable,
         linkFetch: linkFetch.policy,
         jiraLinkHosts: jiraLinkHosts.hosts,
         trackers: trackers.entries.map((entry) => entry.tracker),

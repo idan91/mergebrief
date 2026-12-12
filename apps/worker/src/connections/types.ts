@@ -52,7 +52,7 @@ export interface ConnectionSource {
 export interface ConnectionSourceOptions {
   readonly store: Pick<
     ConnectionStore,
-    "list" | "listSealed" | "markFailing" | "markUnopenable"
+    "listSealed" | "markFailing" | "markUnopenable"
   >;
   /** Asks for a type's check again; absent means no reading asks. */
   readonly requestCheck?: ConnectionRecheck;
@@ -81,6 +81,8 @@ export interface ConnectionBootOptions {
   readonly fileGenerator: GeneratorConfig;
   /** The config file's tracker entries: the variables each one's credential was read from. */
   readonly contextSources: ContextSourcesConfig;
+  /** Every dotted path the config file sets: the lines boot names as no longer read. */
+  readonly fileKeys: ReadonlySet<string>;
   readonly log: Pick<Logger, "info" | "warn">;
 }
 

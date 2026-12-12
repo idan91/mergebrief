@@ -67,13 +67,16 @@ function describeFileOnlyKey(
  * the instance can run a CLI provider. A key that moved to Instance settings
  * shows the database's value, and `file` gives the keys only the file holds.
  * A default owned by the generation engine is not known here, so a key left
- * unset carries no value.
+ * unset carries no value. The provider and model carry no value while their
+ * row does not parse, and never name the file's line as left over: the
+ * block's schema needs both lines, so neither is one to remove.
  */
 export function describeGeneratorKeys(
   context: KeyContext,
   stored: GeneratorSettings,
   file: GeneratorConfig,
   runsCliProvider: boolean,
+  isUnreadable: boolean,
 ): readonly InstanceConfigKeyView[] {
   const describeMoved = (
     key: InstanceConfigKey,
@@ -88,8 +91,7 @@ export function describeGeneratorKeys(
     );
 
   return [
-    describeStoredKey(InstanceConfigKeys.PROVIDER, toScalar(stored.provider)),
-    describeStoredKey(InstanceConfigKeys.MODEL, toOptionalScalar(stored.model)),
+    ...describeChoiceKeys(stored, isUnreadable),
     describeMoved(InstanceConfigKeys.EFFORT, "effort", stored.effort),
     describeMoved(
       InstanceConfigKeys.FULL_REGENERATION,
@@ -118,6 +120,22 @@ export function describeGeneratorKeys(
       "forceMultiCall",
       stored.forceMultiCall,
     ),
+  ];
+}
+
+function describeChoiceKeys(
+  stored: GeneratorSettings,
+  isUnreadable: boolean,
+): readonly InstanceConfigKeyView[] {
+  if (isUnreadable) {
+    return [
+      describeStoredKey(InstanceConfigKeys.PROVIDER),
+      describeStoredKey(InstanceConfigKeys.MODEL),
+    ];
+  }
+  return [
+    describeStoredKey(InstanceConfigKeys.PROVIDER, toScalar(stored.provider)),
+    describeStoredKey(InstanceConfigKeys.MODEL, toOptionalScalar(stored.model)),
   ];
 }
 

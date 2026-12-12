@@ -356,6 +356,44 @@ describe("GET /api/instance-config", () => {
     });
   });
 
+  it("answers no provider or model value while their row does not parse", async () => {
+    const app = await bootApp(HARNESS_FILE);
+    await setTestSettingValue(harness.handle, GENERATOR_SETTING_KEY, {
+      provider: "claude-code",
+      apiKeyEnv: "NOT_A_STORED_FIELD",
+    });
+
+    const view = await readView(app);
+
+    expect(findKey(view, InstanceConfigKeys.PROVIDER)).toEqual({
+      key: InstanceConfigKeys.PROVIDER,
+      livesIn: KeyLocations.DATABASE,
+    });
+    expect(findKey(view, InstanceConfigKeys.MODEL)).toEqual({
+      key: InstanceConfigKeys.MODEL,
+      livesIn: KeyLocations.DATABASE,
+    });
+  });
+
+  it("answers the zero-config provider and no model while no row is stored", async () => {
+    const app = await bootApp(HARNESS_FILE);
+    await harness.raw("delete from instance_setting where key = $1", [
+      GENERATOR_SETTING_KEY,
+    ]);
+
+    const view = await readView(app);
+
+    expect(findKey(view, InstanceConfigKeys.PROVIDER)).toEqual({
+      key: InstanceConfigKeys.PROVIDER,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: "anthropic" },
+    });
+    expect(findKey(view, InstanceConfigKeys.MODEL)).toEqual({
+      key: InstanceConfigKeys.MODEL,
+      livesIn: KeyLocations.DATABASE,
+    });
+  });
+
   it("keeps a key only the file holds as the file's", async () => {
     const view = await readView(await bootApp(HARNESS_FILE));
 
@@ -385,6 +423,12 @@ describe("GET /api/instance-config", () => {
       livesIn: KeyLocations.DATABASE,
       value: { scalar: "claude-sonnet-5-5" },
     });
+    expect(findKey(view, InstanceConfigKeys.MODEL)).not.toHaveProperty(
+      "leftover",
+    );
+    expect(findKey(view, InstanceConfigKeys.PROVIDER)).not.toHaveProperty(
+      "leftover",
+    );
     expect(findKey(view, InstanceConfigKeys.EFFORT)).toEqual({
       key: InstanceConfigKeys.EFFORT,
       livesIn: KeyLocations.DATABASE,
@@ -419,6 +463,9 @@ describe("GET /api/instance-config", () => {
     expect(findKey(view, InstanceConfigKeys.PROVIDER)).toMatchObject({
       value: { scalar: "openai" },
     });
+    expect(findKey(view, InstanceConfigKeys.PROVIDER)).not.toHaveProperty(
+      "leftover",
+    );
     expect(findKey(view, InstanceConfigKeys.BASE_URL)).toEqual({
       key: InstanceConfigKeys.BASE_URL,
       livesIn: KeyLocations.DEFAULT,

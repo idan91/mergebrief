@@ -17,7 +17,6 @@ import {
   type GeneratorConfig,
   type HandedApiKey,
 } from "generators";
-import { describeLeftoverLine } from "generators/instance-config";
 import {
   createAppClient,
   createOAuthApp,
@@ -42,18 +41,19 @@ import {
   createProviderModelStore,
   resolveMigrateCommand,
 } from "persistence";
-import { ConnectionTypes } from "types/connections";
 import type { Mutable, Result } from "types/utils";
 import { loadConfig } from "./config";
 import { createConnectionSource } from "./connections";
 import { prepareConnections } from "./connections/boot";
 import { createFallbackTokenSource } from "./connections/fallback-token";
+import { createRecheckFailureLog } from "./connections/recheck-failure";
 import { seedInstanceSettings } from "./first-boot";
 import { createSettingsTriggerConditions } from "./trigger-conditions";
 import {
   ConnectionKeyRefusedError,
   ConnectionUnavailableError,
   createRunSettingsSource,
+  isUnreadableGeneratorRowError,
   RunSettingsError,
   type RunSettingsSource,
 } from "./run-settings";
@@ -195,7 +195,9 @@ function refuseGenerator(refusal: GeneratorRefusal, cause?: unknown): never {
  * stored block's generator, so a block that cannot run refuses boot here. A
  * provider with no Connection to take its key from does not, and neither
  * does a Connection whose key the provider refuses: the worker starts, and
- * each job ends failed until an Operator saves a key.
+ * each job ends failed until an Operator saves a key. A stored generator row
+ * that does not parse does not either: the reading logged it, and each
+ * claim fails until an Operator chooses the provider again.
  */
 async function takeBootReading(source: RunSettingsSource): Promise<void> {
   try {
@@ -209,6 +211,9 @@ async function takeBootReading(source: RunSettingsSource): Promise<void> {
         `worker composition: ${error.message}; every generation fails until then`,
         { connectionType: error.connectionType },
       );
+      return;
+    }
+    if (isUnreadableGeneratorRowError(error)) {
       return;
     }
     if (!(error instanceof RunSettingsError)) {
@@ -250,9 +255,6 @@ async function main(): Promise<void> {
     },
     listCredentialVars(config.value.generator, config.value.contextSources),
   );
-  for (const key of config.value.leftoverKeys) {
-    logger.warn(`worker composition: ${describeLeftoverLine(key)}`);
-  }
 
   const jiraTransport = JiraTransports.HTTP.create();
 
@@ -273,15 +275,7 @@ async function main(): Promise<void> {
   // claim reading opens again once its settings key is back.
   const requestConnectionCheck = createConnectionRecheck({
     store: connectionStore,
-    onFailure: (_error, type) => {
-      const what =
-        type === ConnectionTypes.GITHUB
-          ? "the URL fallback token's check"
-          : `the ${type} Connection's check`;
-      logger.warn(`asking for ${what} failed; a later job asks again`, {
-        connectionType: type,
-      });
-    },
+    onFailure: createRecheckFailureLog(logger),
   });
   // The URL fallback token's Connection, opened per url-box job for its
   // owner; a job denied while no check has read the owner retries. That job,
@@ -401,6 +395,7 @@ async function main(): Promise<void> {
         keyRef: config.value.settingsKeyRef,
         fileGenerator: config.value.generator,
         contextSources: config.value.contextSources,
+        fileKeys: config.value.fileKeys,
         log: logger,
       });
       if (!connections.ok) {

@@ -25,6 +25,8 @@ export type GeneratorErrorKind = ValueOf<typeof GeneratorErrorKinds>;
 export const ConfigErrorReasons = {
   /** The provider refused the API key at the boot probe (401 or 403). */
   KEY_REJECTED: "key-rejected",
+  /** The stored generator row does not parse, so no provider is chosen. */
+  GENERATOR_ROW_UNREADABLE: "generator-row-unreadable",
 } as const;
 export type ConfigErrorReason = ValueOf<typeof ConfigErrorReasons>;
 

@@ -127,6 +127,30 @@ describe("createSettingsSettingValues", () => {
     expect(JSON.stringify(lines())).not.toContain("a-secret-word");
   });
 
+  it("logs a generator row that does not parse as refusing every run", async () => {
+    const store = createInstanceSettingsStore(harness.handle);
+    await saveValue(store, GENERATOR_SETTING_KEY, {
+      provider: Providers.ANTHROPIC,
+      apiKeyEnv: "NOT_A_STORED_FIELD",
+    });
+    const { logger, lines } = testLogging();
+    const source = createSettingsSettingValues(
+      createInstanceSettingsReader(store),
+      logger,
+    );
+
+    const reading = await source.read();
+
+    expect(reading.isGeneratorUnreadable).toBe(true);
+    const errors = lines().filter((line) => line["level"] === "error");
+    expect(errors).toEqual([
+      expect.objectContaining({
+        key: GENERATOR_SETTING_KEY,
+        msg: expect.stringContaining("the worker refuses every run"),
+      }),
+    ]);
+  });
+
   it("answers the revision its values were read at", async () => {
     const store = createInstanceSettingsStore(harness.handle);
     const source = createSettingsSettingValues(

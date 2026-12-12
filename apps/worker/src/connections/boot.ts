@@ -12,10 +12,16 @@ import {
 } from "generators";
 import {
   findConnectionType,
+  isGeneratorRowUnreadable,
   nameProviderKeyVariable,
   readGeneratorSettings,
   resolveConnectionHost,
+  type GeneratorSettingsReading,
 } from "generators/generator-settings";
+import {
+  describeLeftoverLines,
+  describeOtherGeneratorLines,
+} from "generators/leftover-lines";
 import {
   buildJiraSiteOrigin,
   NOTION_API_ORIGIN,
@@ -24,15 +30,18 @@ import { FALLBACK_TOKEN_KEY, GITHUB_API_ORIGIN } from "github";
 import {
   ENV_KEYS_READ_SETTING_KEY,
   formatJiraCredential,
+  LIVE_STATES,
   SettingChangeKinds,
   SettingSaveFailures,
   type InstanceSettingsReading,
+  type SealedConnection,
 } from "persistence";
 import {
   ConnectionStates,
   ConnectionTypes,
   ProviderConnectionTypes,
   TrackerConnectionTypes,
+  type ConnectionState,
   type ConnectionType,
 } from "types/connections";
 import type { Provider } from "types/generator-config";
@@ -182,7 +191,7 @@ async function requestFallbackTokenOwner(
   if (row === undefined || row.ownerId !== undefined) {
     return;
   }
-  await options.connections.requestRecheck(ConnectionTypes.GITHUB, new Date());
+  await requestBootCheck(options, ConnectionTypes.GITHUB);
 }
 
 function refuseWithoutSettingsKey(
@@ -218,7 +227,7 @@ async function resealUnderCurrentRef(
   }
   for (const row of outcome.value.unopenable) {
     options.log.warn(
-      "a Connection sealed under an older key ref does not open, so it stays as it is: set the older key again, or save the Connection's secret again",
+      "a Connection sealed under an older key ref does not open, so a live one reads failing: set the older key again, or save the Connection's secret again",
       { connectionType: row.type, connectionId: row.id },
     );
     // Only a live row moves: a retired or pending one keeps its state.
@@ -231,28 +240,64 @@ async function resealUnderCurrentRef(
 }
 
 /**
- * A failing row that opens now asks for its check, so setting back the
- * settings key a row was sealed under is enough: a passing check puts it
- * back in use. A row saved for another host does not open and asks
- * nothing; the store refuses a check too soon after the last or while one
- * waits.
+ * Asks for a type's check without stopping boot: a failed ask is logged and
+ * asked again by the next boot, since the row it was for still qualifies.
+ * The store refuses a check too soon after the last or while one waits.
  */
-async function requestChecksOfFailingRows(
+async function requestBootCheck(
   options: ConnectionBootOptions,
+  type: ConnectionType,
 ): Promise<void> {
-  const rows = await options.connections.listSealed();
-  for (const row of rows) {
-    if (row.state !== ConnectionStates.FAILING) {
-      continue;
-    }
-    const opened = await openSealedRow(
-      row,
-      options.keyProvider,
-      options.fileGenerator,
+  try {
+    await options.connections.requestRecheck(type, new Date());
+  } catch (error: unknown) {
+    options.log.warn(
+      "connections boot: could not ask for a Connection's check, so the next boot asks again",
+      { connectionType: type, err: error },
     );
-    if (opened.ok) {
-      await options.connections.requestRecheck(row.type, new Date());
+  }
+}
+
+/**
+ * Whether boot asks for a row's check: an `active` row no check ran on, as a
+ * seal whose ask failed leaves it, or a `failing` row marked so because a
+ * process could not open it, which opens now: setting back the settings key
+ * it was sealed under is enough, and a passing check puts it back in use. A
+ * row its vendor refused is left to its own check.
+ */
+async function needsBootCheck(
+  options: ConnectionBootOptions,
+  row: SealedConnection,
+): Promise<boolean> {
+  if (row.state === ConnectionStates.ACTIVE) {
+    return row.lastCheckAt === undefined;
+  }
+  const isSealFailure =
+    row.state === ConnectionStates.FAILING &&
+    row.lastCheckError === UNOPENABLE_ERRORS[UnopenableReasons.SEAL];
+  if (!isSealFailure) {
+    return false;
+  }
+  const opened = await openSealedRow(
+    row,
+    options.keyProvider,
+    options.fileGenerator,
+  );
+  return opened.ok;
+}
+
+async function requestBootChecks(
+  options: ConnectionBootOptions,
+  sealed: readonly SealedConnection[],
+): Promise<void> {
+  const types = new Set<ConnectionType>();
+  for (const row of sealed) {
+    if (await needsBootCheck(options, row)) {
+      types.add(row.type);
     }
+  }
+  for (const type of types) {
+    await requestBootCheck(options, type);
   }
 }
 
@@ -306,6 +351,9 @@ async function sealEnvKey(
       return refuseWithoutSettingsKey(options.keyRef, saved.error.message);
     }
     if (saved.value !== undefined) {
+      // Its check is asked for once every seal is in (`requestBootChecks`),
+      // like a secret an Operator saves: a revoked token or a mistyped site
+      // turns the row failing instead of reading active.
       options.log.info(
         "the secret the environment held is now sealed in its Connection",
         {
@@ -314,9 +362,6 @@ async function sealEnvKey(
           variables: key.variables,
         },
       );
-      // Checked like a secret an Operator saves: a revoked token or a
-      // mistyped site turns the row failing instead of reading active.
-      await options.connections.requestRecheck(key.type, new Date());
     }
   }
 
@@ -324,56 +369,121 @@ async function sealEnvKey(
   return { ok: true, value: undefined };
 }
 
+/** What a type's Connections hold once boot sealed what it could. */
+interface ConnectionHold {
+  readonly readTypes: ReadonlySet<string>;
+  readonly liveTypes: ReadonlySet<string>;
+  /** Types with no live row and a removed one an Operator can see. */
+  readonly removedTypes: ReadonlySet<string>;
+}
+
+/** A read variable still set while no Connection of its type is live: removed, or never sealed. */
+function describeUnheldVariable(
+  type: ConnectionType,
+  variable: string,
+  hold: ConnectionHold,
+): string {
+  const why = hold.removedTypes.has(type)
+    ? `the ${type} Connection was removed and the worker never reads the variable again`
+    : `the worker reads it once and no ${type} Connection holds a secret from it, so nothing was sealed`;
+  return `${variable} is still set and no longer read: ${why}; connect ${type} on the Connections page and remove ${variable} from the environment`;
+}
+
 /** Each provider key variable still set after its one reading: named by the variable, every boot. */
 function warnAboutLeftoverVariables(
   options: ConnectionBootOptions,
-  provider: Provider,
-  readTypes: ReadonlySet<string>,
+  provider: Provider | undefined,
+  hold: ConnectionHold,
 ): void {
   for (const type of EVERY_PROVIDER_TYPE) {
     const variable = nameProviderKeyVariable(
       type,
       options.fileGenerator,
-      provider,
+      provider ?? type,
     );
     const isLeftover =
-      readTypes.has(type) && readEnvValue(options.env, variable) !== undefined;
-    if (isLeftover) {
-      options.log.warn(
-        `${variable} is still set and no longer read: the ${type} Connection holds the provider's key, so a change to the variable changes nothing; remove it from the environment`,
-        { connectionType: type, variable },
-      );
+      hold.readTypes.has(type) &&
+      readEnvValue(options.env, variable) !== undefined;
+    if (!isLeftover || variable === undefined) {
+      continue;
     }
+    const message = hold.liveTypes.has(type)
+      ? `${variable} is still set and no longer read: the ${type} Connection holds the provider's key, so a change to the variable changes nothing; remove it from the environment`
+      : describeUnheldVariable(type, variable, hold);
+    options.log.warn(message, { connectionType: type, variable });
   }
 }
 
-/** Each tracker variable still set after its type's one reading: named by the variable, every boot. */
+/**
+ * Each tracker variable still set after its type's one reading: named by the
+ * variable, every boot. Whether a Connection holds the credential decides
+ * the text, never which variables are set now: a Jira account sealed whole
+ * and then half removed is still held.
+ */
 function warnAboutLeftoverTrackerVariables(
   options: ConnectionBootOptions,
   trackerKeys: readonly EnvKey[],
-  readTypes: ReadonlySet<string>,
+  hold: ConnectionHold,
 ): void {
-  for (const key of trackerKeys.filter((entry) => readTypes.has(entry.type))) {
-    const missingVariables = key.variables.filter(
-      (variable) => readEnvValue(options.env, variable) === undefined,
-    );
+  const readKeys = trackerKeys.filter((entry) =>
+    hold.readTypes.has(entry.type),
+  );
+  for (const key of readKeys) {
     for (const variable of key.variables) {
       if (readEnvValue(options.env, variable) === undefined) {
         continue;
       }
-      if (missingVariables.length === 0) {
-        options.log.warn(
-          `${variable} is still set and no longer read: the ${key.type} credential is read only from its Connection, so a change to the variable changes nothing; remove it from the environment`,
-          { connectionType: key.type, variable },
-        );
-        continue;
-      }
-      options.log.warn(
-        `${variable} is still set and no longer read: ${missingVariables.join(" and ")} was not set when the worker read the ${key.type} credential, so nothing was sealed; connect ${key.type} on the Connections page and remove ${variable} from the environment`,
-        { connectionType: key.type, variable, missingVariables },
-      );
+      const message = hold.liveTypes.has(key.type)
+        ? `${variable} is still set and no longer read: the ${key.type} credential is read only from its Connection, so a change to the variable changes nothing; remove it from the environment`
+        : describeUnheldVariable(key.type, variable, hold);
+      options.log.warn(message, { connectionType: key.type, variable });
     }
   }
+}
+
+/** The config file's lines boot names as no longer read: once the types they name were read, and a provider or model the stored one replaced. */
+function warnAboutLeftoverLines(
+  options: ConnectionBootOptions,
+  generator: GeneratorSettingsReading,
+  hold: ConnectionHold,
+): void {
+  const lines = describeLeftoverLines(
+    options.fileKeys,
+    options.fileGenerator,
+    hold,
+  );
+  if (!isGeneratorRowUnreadable(generator)) {
+    lines.push(
+      ...describeOtherGeneratorLines(
+        options.fileKeys,
+        options.fileGenerator,
+        generator.values,
+      ),
+    );
+  }
+  for (const line of lines) {
+    options.log.warn(`worker composition: ${line}`);
+  }
+}
+
+function listTypesIn(
+  sealed: readonly SealedConnection[],
+  states: readonly ConnectionState[],
+): Set<string> {
+  const rows = sealed.filter((row) => states.includes(row.state));
+  return new Set(rows.map((row) => row.type));
+}
+
+function readConnectionHold(
+  readTypes: ReadonlySet<string>,
+  sealed: readonly SealedConnection[],
+): ConnectionHold {
+  const liveTypes = listTypesIn(sealed, LIVE_STATES);
+  const retiredTypes = listTypesIn(sealed, [ConnectionStates.RETIRED]);
+  const removedTypes = new Set(
+    [...retiredTypes].filter((type) => !liveTypes.has(type)),
+  );
+  return { readTypes, liveTypes, removedTypes };
 }
 
 /**
@@ -385,14 +495,21 @@ export async function prepareConnections(
   options: ConnectionBootOptions,
 ): Promise<Result<undefined, ConnectionBootRefusal>> {
   const reading = await options.settings.read();
-  const { provider } = readGeneratorSettings(reading.settings).values;
+  const generator = readGeneratorSettings(reading.settings);
+  // An unreadable row names no provider: no key is read for one, and the
+  // boot reading refuses the row by name.
+  const provider = isGeneratorRowUnreadable(generator)
+    ? undefined
+    : generator.values.provider;
   const readTypes = listReadTypes(reading);
   const trackerKeys = [
     ...listTrackerEnvKeys(options.env, options.contextSources),
     ...listFallbackTokenEnvKeys(options.env),
   ];
   const envKeys = [
-    findEnvKey(options, provider, readTypes),
+    provider === undefined
+      ? undefined
+      : findEnvKey(options, provider, readTypes),
     ...trackerKeys.filter((key) => !readTypes.has(key.type)),
   ].filter((key) => key !== undefined);
 
@@ -408,7 +525,6 @@ export async function prepareConnections(
     if (!resealed.ok) {
       return resealed;
     }
-    await requestChecksOfFailingRows(options);
   }
 
   for (const envKey of envKeys) {
@@ -418,10 +534,14 @@ export async function prepareConnections(
     }
   }
 
+  const sealedNow = await options.connections.listSealed();
+  await requestBootChecks(options, sealedNow);
   await requestFallbackTokenOwner(options);
 
-  const readNow = listReadTypes(await options.settings.read());
-  warnAboutLeftoverVariables(options, provider, readNow);
-  warnAboutLeftoverTrackerVariables(options, trackerKeys, readNow);
+  const settingsNow = await options.settings.read();
+  const hold = readConnectionHold(listReadTypes(settingsNow), sealedNow);
+  warnAboutLeftoverVariables(options, provider, hold);
+  warnAboutLeftoverTrackerVariables(options, trackerKeys, hold);
+  warnAboutLeftoverLines(options, generator, hold);
   return { ok: true, value: undefined };
 }

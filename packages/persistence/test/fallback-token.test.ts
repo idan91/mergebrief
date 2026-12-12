@@ -60,6 +60,8 @@ async function sealRow(type: ConnectionType): Promise<SealedConnection> {
     state: ConnectionStates.ACTIVE,
     keyRef: TEST_KEY_REF,
     sealedSecret: sealed.value,
+    lastCheckAt: undefined,
+    lastCheckError: undefined,
   };
 }
 

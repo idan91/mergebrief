@@ -9,7 +9,11 @@ import {
   type GeneratorKnobSavedResponse,
   type GeneratorSavedResponse,
 } from "contract";
-import { listRunnableProviders } from "generators/generator-settings";
+import {
+  listRunnableProviders,
+  readGeneratorSettings,
+  refuseUnreadableGeneratorRow,
+} from "generators/generator-settings";
 import { makeFakeGitHub } from "github/testing";
 import {
   createInstanceSettingsStore,
@@ -500,7 +504,9 @@ describe("the generator settings", () => {
     });
 
     it("judges against the zero-config provider when no row is stored", async () => {
-      await setTestSettingValue(harness.handle, GENERATOR_KEY, null);
+      await harness.raw("delete from instance_setting where key = $1", [
+        GENERATOR_KEY,
+      ]);
 
       const res = await saveGenerator(buildGuardedApp(), {
         provider: "anthropic",
@@ -560,6 +566,43 @@ describe("the generator settings", () => {
           reason: null,
         },
       ]);
+    });
+
+    it("records unreadable as the old provider of a row that does not parse", async () => {
+      await seedKey({ type: ConnectionTypes.OPENAI });
+      await setTestSettingValue(harness.handle, GENERATOR_KEY, {
+        provider: "anthropic",
+        apiKeyEnv: "NOT_A_STORED_FIELD",
+      });
+
+      await saveGenerator(buildApp(), { provider: "openai", model: "gpt-5.2" });
+
+      expect(await readAuditRows()).toEqual([
+        expect.objectContaining({
+          outcome: "ok",
+          old_value: "unreadable",
+          new_value: "openai",
+        }),
+      ]);
+    });
+  });
+
+  it("repairs a row that does not parse with a save of the default provider", async () => {
+    await seedKey();
+    await setTestSettingValue(harness.handle, GENERATOR_KEY, {
+      provider: "anthropic",
+      apiKeyEnv: "NOT_A_STORED_FIELD",
+    });
+
+    const res = await saveGenerator(buildApp(), { provider: "anthropic" });
+
+    expect(res.status).toBe(200);
+    expect(await readStored(GENERATOR_KEY)).toEqual({ provider: "anthropic" });
+    const reading = await createInstanceSettingsStore(harness.handle).read();
+    const stored = readGeneratorSettings(reading.settings);
+    expect(refuseUnreadableGeneratorRow(stored)).toEqual({
+      ok: true,
+      value: undefined,
     });
   });
 

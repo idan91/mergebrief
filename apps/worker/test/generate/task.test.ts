@@ -161,8 +161,7 @@ function recordContextQueries(): {
   return { queries, provider };
 }
 
-/** A recorded Notion behind global fetch: one private page with one paragraph. */
-/** Notion's API over global fetch; `refusal`, when set, is the status every call answers. */
+/** Notion's API over global fetch: one private page with one paragraph, or `refusal`, when set, as the status every call answers. */
 function stubNotionFetch(refusal?: number): {
   calls: string[];
   restore: () => void;

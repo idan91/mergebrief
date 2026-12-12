@@ -69,6 +69,7 @@ export async function readInstanceConfig(
         values.generator,
         config.generator,
         runsCliProvider,
+        values.isGeneratorUnreadable,
       ),
       ...describeTriggerKeys(
         context,

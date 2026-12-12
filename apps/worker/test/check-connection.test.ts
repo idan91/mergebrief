@@ -441,6 +441,47 @@ describe("a saved key for a provider with no key in use", () => {
       }),
     );
   });
+
+  it.each(Object.values(UnopenableReasons))(
+    "passes beside a failing key that cannot be sent: %s",
+    async (reason) => {
+      await seed({
+        state: ConnectionStates.FAILING,
+        secret: LIVE_KEY,
+        setAt: new Date("2026-12-01T00:00:00.000Z"),
+        lastCheckError: UNOPENABLE_ERRORS[reason],
+      });
+      const saved = await seed();
+      const check = await openCheck(lacksModel("claude-gone"), {
+        file: { provider: "anthropic", model: "claude-gone" },
+      });
+
+      await check.run(saved.id);
+
+      expect((await findConnection(saved.id)).state).toBe(
+        ConnectionStates.ACTIVE,
+      );
+    },
+  );
+
+  it("is rejected beside a failing key its vendor refused", async () => {
+    await seed({
+      state: ConnectionStates.FAILING,
+      secret: LIVE_KEY,
+      setAt: new Date("2026-12-01T00:00:00.000Z"),
+      lastCheckError: "invalid x-api-key",
+    });
+    const saved = await seed();
+    const check = await openCheck(lacksModel("claude-gone"), {
+      file: { provider: "anthropic", model: "claude-gone" },
+    });
+
+    await check.run(saved.id);
+
+    expect((await findConnection(saved.id)).state).toBe(
+      ConnectionStates.REJECTED,
+    );
+  });
 });
 
 const GATEWAY_FILE: GeneratorConfig = {
@@ -729,7 +770,11 @@ describe("a saved key that does not open here", () => {
   });
 
   it("marks a key in use failing with the settings key's fixed reason", async () => {
-    const live = await seed({ state: ConnectionStates.ACTIVE });
+    const checkedAt = new Date("2026-12-01T00:00:00.000Z");
+    const live = await seed({
+      state: ConnectionStates.ACTIVE,
+      lastCheckAt: checkedAt,
+    });
     const provider = passes();
     const check = await openCheck(provider, {
       keyProvider: createEnvKeyProvider({
@@ -743,6 +788,19 @@ describe("a saved key that does not open here", () => {
     expect(provider.requests).toEqual([]);
     expect(row.state).toBe(ConnectionStates.FAILING);
     expect(row.lastCheckError).toBe(UNOPENABLE_ERRORS[UnopenableReasons.SEAL]);
+    expect(row.lastCheckAt).toEqual(checkedAt);
+    expect(
+      check.readLogLines().filter((line) => line["outcome"] === "unopened"),
+    ).toEqual([
+      expect.objectContaining({
+        level: "warn",
+        evt: "connection.check",
+        connectionType: ConnectionTypes.ANTHROPIC,
+        connectionId: live.id,
+        reason: UnopenableReasons.SEAL,
+        marked: true,
+      }),
+    ]);
   });
 });
 

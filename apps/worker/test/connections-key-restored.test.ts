@@ -78,6 +78,7 @@ async function boot(env: Record<string, string>): Promise<void> {
     keyRef: NEW_KEY_REF,
     fileGenerator: { provider: "claude-code" },
     contextSources: [],
+    fileKeys: new Set(),
     log: captureLogger().logger,
   });
   expect(booted.ok).toBe(true);

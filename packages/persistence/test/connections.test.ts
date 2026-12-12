@@ -321,6 +321,42 @@ describe("reading Connections", () => {
     ]);
   });
 
+  it("hands each sealed row its last check's time and refusal", async () => {
+    const checkedAt = new Date("2026-12-01T00:00:00.000Z");
+    await seed({
+      state: ConnectionStates.FAILING,
+      setAt: new Date("2026-11-01T00:00:00.000Z"),
+      lastCheckAt: checkedAt,
+      lastCheckError: "invalid x-api-key",
+    });
+    await seed({
+      state: ConnectionStates.PENDING,
+      secret: OTHER_SECRET,
+      setAt: new Date("2026-12-02T00:00:00.000Z"),
+    });
+
+    const sealed = await createConnectionStore(shared.handle).listSealed();
+
+    expect(
+      sealed.map(({ state, lastCheckAt, lastCheckError }) => ({
+        state,
+        lastCheckAt,
+        lastCheckError,
+      })),
+    ).toEqual([
+      {
+        state: ConnectionStates.FAILING,
+        lastCheckAt: checkedAt,
+        lastCheckError: "invalid x-api-key",
+      },
+      {
+        state: ConnectionStates.PENDING,
+        lastCheckAt: undefined,
+        lastCheckError: undefined,
+      },
+    ]);
+  });
+
   it("opens a saved row back to its secret", async () => {
     await savePending();
 

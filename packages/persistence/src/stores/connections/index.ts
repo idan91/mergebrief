@@ -308,20 +308,33 @@ const SEALED_COLUMNS = {
   state: connection.state,
   keyRef: connection.keyRef,
   sealedSecret: connection.sealedSecret,
+  lastCheckAt: connection.lastCheckAt,
+  lastCheckError: connection.lastCheckError,
 };
 
-function keepSealed(
-  rows: readonly (Omit<SealedConnection, "sealedSecret"> & {
-    sealedSecret: string | null;
-  })[],
-): SealedConnection[] {
-  const sealed: SealedConnection[] = [];
-  for (const row of rows) {
-    if (row.sealedSecret !== null) {
-      sealed.push({ ...row, sealedSecret: row.sealedSecret });
-    }
+type SealedColumnsRow = Omit<
+  SealedConnection,
+  "sealedSecret" | "lastCheckAt" | "lastCheckError"
+> & {
+  readonly sealedSecret: string | null;
+  readonly lastCheckAt: Date | null;
+  readonly lastCheckError: string | null;
+};
+
+function toSealed(row: SealedColumnsRow): SealedConnection | undefined {
+  if (row.sealedSecret === null) {
+    return undefined;
   }
-  return sealed;
+  return {
+    ...row,
+    sealedSecret: row.sealedSecret,
+    lastCheckAt: row.lastCheckAt ?? undefined,
+    lastCheckError: row.lastCheckError ?? undefined,
+  };
+}
+
+function keepSealed(rows: readonly SealedColumnsRow[]): SealedConnection[] {
+  return rows.map(toSealed).filter((row) => row !== undefined);
 }
 
 /**
@@ -397,11 +410,14 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
             eq(connection.state, ConnectionStates.ACTIVE),
           ),
         );
-      if (row === undefined || row.sealedSecret === null) {
+      if (row === undefined) {
         return undefined;
       }
-      const { sealedSecret, ownerId } = row;
-      return { ...row, sealedSecret, ownerId: ownerId ?? undefined };
+      const sealed = toSealed(row);
+      if (sealed === undefined) {
+        return undefined;
+      }
+      return { ...sealed, ownerId: row.ownerId ?? undefined };
     },
 
     async savePending(input) {

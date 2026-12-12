@@ -8,6 +8,7 @@ import {
   composeGeneratorConfig,
   isProviderConnectionType,
   readGeneratorSettings,
+  refuseUnreadableGeneratorRow,
   type GeneratorSettings,
 } from "generators/generator-settings";
 import { readStoredLinkFetch } from "generators/link-fetch";
@@ -89,6 +90,10 @@ export function composeRunValues(
       : [],
     unreadableTrackerEntryIds: trackers.unreadableEntryIds,
   };
+  const refusal = refuseUnreadableGeneratorRow(stored);
+  if (!refusal.ok) {
+    return { values: refusal, ...unreadable };
+  }
   const block = composeGeneratorConfig(fileGenerator, stored.values, pin);
   if (!block.ok) {
     return { values: block, ...unreadable };

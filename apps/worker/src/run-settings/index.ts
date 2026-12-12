@@ -7,7 +7,10 @@ import {
   type Generator,
   type GeneratorConfig,
 } from "generators";
-import { findConnectionType } from "generators/generator-settings";
+import {
+  findConnectionType,
+  GENERATOR_SETTING_KEY,
+} from "generators/generator-settings";
 import type { ConnectionId, InstanceSettingsReading } from "persistence";
 import type { ConnectionType } from "types/connections";
 import { InstanceConfigKeys } from "types/instance-config";
@@ -60,6 +63,16 @@ export class RunSettingsError extends Error {
       this.reason = error.reason;
     }
   }
+}
+
+/** Whether a reading was refused for a stored generator row that does not parse: boot goes on, each claim fails. */
+export function isUnreadableGeneratorRowError(
+  error: unknown,
+): error is RunSettingsError {
+  return (
+    error instanceof RunSettingsError &&
+    error.reason === ConfigErrorReasons.GENERATOR_ROW_UNREADABLE
+  );
 }
 
 function isKeyRejected(error: unknown): error is RunSettingsError {
@@ -146,7 +159,9 @@ export function createRunSettingsSource(
       const composed = composeRunValues(options.fileGenerator, reading);
       for (const key of composed.unreadableKeys) {
         options.log.error(
-          "run settings: a stored generator value does not parse, so it reads as not set",
+          key === GENERATOR_SETTING_KEY
+            ? "run settings: the stored provider, model and effort do not parse, so every run is refused until the provider is chosen again"
+            : "run settings: a stored generator value does not parse, so it reads as not set",
           { key },
         );
       }

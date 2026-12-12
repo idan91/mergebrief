@@ -284,6 +284,27 @@ describe("a Connections reading", () => {
     expect(requestCheck).toHaveBeenCalledWith(ConnectionTypes.NOTION);
   });
 
+  it("reads the refusal from the sealed rows, with no second list", async () => {
+    await seed({
+      type: ConnectionTypes.NOTION,
+      host: "https://api.notion.com",
+      state: ConnectionStates.FAILING,
+      lastCheckError: UNOPENABLE_ERRORS[UnopenableReasons.SEAL],
+    });
+    const store = createConnectionStore(shared.handle);
+    const list = vi.fn(store.list);
+    const watched = { ...store, list };
+    const requestCheck = vi.fn();
+
+    await openSource(FILE, KEYS, {
+      store: watched,
+      requestCheck,
+    }).source.read();
+
+    expect(requestCheck).toHaveBeenCalledWith(ConnectionTypes.NOTION);
+    expect(list).not.toHaveBeenCalled();
+  });
+
   it("asks no check of a failing row its vendor refused", async () => {
     await seed({
       state: ConnectionStates.FAILING,

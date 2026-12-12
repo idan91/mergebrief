@@ -40,6 +40,7 @@ const ROOT_EXPORTS = [
   "InvalidArtifactBodyError",
   "KEY_REF_PATTERN",
   "KeyErrorCodes",
+  "LIVE_STATES",
   "MAX_GENERATION_ATTEMPTS",
   "PUBLISH_CLAIM_LEASE_MS",
   "PassphraseTryOutcomes",
