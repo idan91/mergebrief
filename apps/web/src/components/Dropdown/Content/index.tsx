@@ -28,7 +28,11 @@ export type DropdownContentProps =
   | DropdownPanelProps
   | DropdownSheetContentProps;
 
-/** The panel: Popover's, wearing the list chrome, its rows registered for navigation. */
+/**
+ * The panel: Popover's, wearing the list chrome, its rows registered for
+ * navigation. Around a search part it lays out the field over a list that
+ * scrolls on its own.
+ */
 export function DropdownContent({
   label,
   className,
@@ -36,6 +40,7 @@ export function DropdownContent({
   children,
 }: DropdownContentProps) {
   const dropdown = useDropdownContext();
+  const searchable = dropdown.search?.present === true;
   const rows = (
     <FloatingList
       elementsRef={dropdown.elementsRef}
@@ -47,7 +52,11 @@ export function DropdownContent({
 
   if (sheet) {
     return (
-      <DropdownSheet className={className} label={label}>
+      <DropdownSheet
+        className={className}
+        label={label}
+        searchable={searchable}
+      >
         {rows}
       </DropdownSheet>
     );

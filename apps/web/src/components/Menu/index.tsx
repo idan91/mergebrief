@@ -61,6 +61,7 @@ function MenuRoot({
       getItemProps,
       markSelected,
       close,
+      search: undefined,
     }),
     [activeIndex, elementsRef, labelsRef, getItemProps, markSelected, close],
   );

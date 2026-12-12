@@ -575,6 +575,13 @@ export type Catalog = typeof en & {
       ariaLabelTriggerSignedIn: "Account menu for {{login}}";
       signedInAs: "Signed in as {{login}}";
     };
+    dropdownSearch: (typeof en)["shell"]["dropdownSearch"] & {
+      loaded_one: "{{count}} result loaded";
+      loaded_other: "{{count}} results loaded";
+      matches_one: "{{count}} result matches “{{text}}”";
+      matches_other: "{{count}} results match “{{text}}”";
+      noMatches: "No results match “{{text}}”.";
+    };
   };
   home: (typeof en)["home"] & {
     personalLine: (typeof en)["home"]["personalLine"] & {

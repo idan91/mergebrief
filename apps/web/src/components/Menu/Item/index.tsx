@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { useId, useLayoutEffect, type ReactNode } from "react";
 
 import { useDropdownContext } from "../../Dropdown/context";
-import itemStyles from "../../Dropdown/Item/Item.module.scss";
+import optionStyles from "../../Dropdown/Option/Option.module.scss";
 import { Icon } from "../../Icon";
 import { IconNames, IconSizes } from "../../Icon/types";
 import styles from "./Item.module.scss";
@@ -92,7 +92,7 @@ export function MenuItem({
   });
   const role = readItemRole(stating, toggles);
   const label = (
-    <span className={clsx(itemStyles["label"], styles["label"])}>
+    <span className={clsx(optionStyles["label"], styles["label"])}>
       {children}
     </span>
   );
@@ -103,7 +103,7 @@ export function MenuItem({
       aria-checked={checked}
       aria-describedby={note === undefined ? undefined : reasonId}
       aria-disabled={refused ? true : undefined}
-      className={clsx(itemStyles["item"], styles["item"], className)}
+      className={clsx(optionStyles["option"], styles["item"], className)}
       data-state={unavailable ? "unavailable" : undefined}
       data-variant={danger ? "danger" : undefined}
       lang={lang}
@@ -113,12 +113,12 @@ export function MenuItem({
       type="button"
     >
       {stating ? (
-        <span aria-hidden="true" className={itemStyles["check"]}>
+        <span aria-hidden="true" className={optionStyles["check"]}>
           {checked ? <Icon name={IconNames.CHECK} size={IconSizes.MD} /> : null}
         </span>
       ) : null}
       {glyph === undefined ? null : (
-        <span className={clsx(itemStyles["glyph"], styles["glyph"])}>
+        <span className={clsx(optionStyles["glyph"], styles["glyph"])}>
           {glyph}
         </span>
       )}

@@ -44,3 +44,13 @@ export function readSelection(
     onValueChange: props.onValueChange,
   };
 }
+
+/** The values a selection holds, as a list either way. */
+export function readChosenValues(
+  selection: DropdownSelection,
+): readonly string[] {
+  if (selection.multiple) {
+    return selection.value;
+  }
+  return selection.value === undefined ? [] : [selection.value];
+}
