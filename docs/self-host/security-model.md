@@ -12,7 +12,7 @@ The defaults suit one person on a loopback-only machine. Before you point a doma
 4. **Rate-limit the webhook route at the proxy.** The app has no rate limit of its own ([compose.md](./compose.md#rate-limit-the-webhook-route-at-your-proxy)).
 5. **Keep every published port on loopback.** `web` listens on `127.0.0.1:3000` and `postgres` on `127.0.0.1:5432`; `api` publishes none. Only the proxy should reach `web`.
 6. **Register the App as private,** owned by your organization ([github-app.md](./github-app.md#who-can-install-and-sign-in)).
-7. **List only the people and accounts who may sign in** under `operators` and `allowed` ([compose.md](./compose.md#list-who-may-sign-in)). See [Who can sign in](#who-can-sign-in) for what each entry admits.
+7. **List only the people and accounts who may sign in** under `operators` and `allowed` before the first start ([compose.md](./compose.md#list-who-may-sign-in)). That start copies `allowed` into the database and never reads it again, so after it an Operator changes the people and accounts on Settings, the **Instance** tab, **Access**; `operators` stays in the file. See [Who can sign in](#who-can-sign-in) for what each entry admits.
 8. **Decide what the worker may fetch.** By default it fetches any public link in a pull request description. Set `linkFetch.mode` to `allowlist` or `off`, in the config file before the first start or through the Instance settings after it, and restrict the worker's egress at the network if it can reach internal services on routable addresses ([configuration.md](./configuration.md#linkfetch)).
 9. **Make the URL fallback token on your own account,** if you connect one at all. It serves only the account that owns it ([The URL fallback token](#the-url-fallback-token)).
 10. **Back up `.env` with the database.** It holds the session key that seals every stored GitHub token and the settings key that seals every Connection: the model provider keys, the Notion and Jira credentials and the URL fallback token ([backup-restore.md](./backup-restore.md#what-to-back-up)).
@@ -48,7 +48,7 @@ If your company has an identity provider such as Okta, you can decide who reache
 - **An open browser tab** calls `/api/auth/*` too, so it needs a reload once the identity provider's session expires.
 - **Leave compression off** at the proxy, for the same reason as in step 2 above.
 - **The proxy adds to `operators` and `allowed`;** it replaces neither.
-- **Leavers keep their API tokens** when you disable them in the identity provider, because tokens skip the proxy. Also remove them from the instance config or from the GitHub account that lets them in; they lose access at their next GitHub token rotation ([Who can sign in](#who-can-sign-in)).
+- **Leavers keep their API tokens** when you disable them in the identity provider, because tokens skip the proxy. Also remove them where they are let in: a person on Settings, the **Instance** tab, **Access**; an Operator from the config file's `operators` list, then `docker compose restart api`; a member of an allowed account from that account on GitHub; they lose access at their next GitHub token rotation ([Who can sign in](#who-can-sign-in)).
 
 ## Who can sign in
 
