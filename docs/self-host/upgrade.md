@@ -133,13 +133,13 @@ docker compose up -d --wait
 
 From the release that seals the provider key, the worker no longer reads the model provider's key from the environment at each start. On its first start on that release it reads the key once, seals it in the database under a new key, `SETTINGS_KEY_V1`, and ignores the variable from then on ([Where the provider key lives](./secrets.md#where-the-provider-key-lives)).
 
-1. **Before you upgrade, add the settings key** to `.env`, and keep the provider key's line where it is. Run this once, from the folder that holds `.env`:
+1. **Before you upgrade, add the settings key** to `.env`, and keep the provider key's line where it is. Run this from the folder that holds `.env`:
 
    ```sh
-   printf '\nSETTINGS_KEY_V1=%s\n' "$(openssl rand -base64 32)" >> .env
+   grep -q '^SETTINGS_KEY_V1=' .env || { key="$(openssl rand -base64 32)" && [ -n "$key" ] && printf '\nSETTINGS_KEY_V1=%s\n' "$key" >> .env; }
    ```
 
-   It makes a new key and appends its line. Check: `grep -c '^SETTINGS_KEY_V1=' .env` prints `1`.
+   It makes a new key and appends its line only when `.env` has no `SETTINGS_KEY_V1` line and `openssl` printed a key, so a second run changes nothing. Check: `grep -c '^SETTINGS_KEY_V1=' .env` prints `1`. If it prints more, an earlier command appended a line on each run, and the services read the last one: delete every `SETTINGS_KEY_V1` line except the last one with a value after `=`. If none has a value, delete them all and run the command again.
 
    Without it the worker refuses boot with `worker composition: SETTINGS_KEY_V1: ...` and seals nothing; add it and run `docker compose up -d`.
 2. **Upgrade** as usual.
