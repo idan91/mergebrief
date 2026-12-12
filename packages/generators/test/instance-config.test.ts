@@ -121,7 +121,10 @@ function loadFromText(contents: string): LoadedInstanceConfig {
 
 describe("resolveCredentialVariables", () => {
   it("names default key variables and no tracker token without an entry", () => {
-    const variables = resolveCredentialVariables(loadFromText("").config);
+    const variables = resolveCredentialVariables(
+      loadFromText("").config,
+      "anthropic",
+    );
 
     expect(variables).toEqual({
       anthropicKey: { name: "ANTHROPIC_API_KEY" },
@@ -145,7 +148,7 @@ describe("resolveCredentialVariables", () => {
       ].join("\n"),
     );
 
-    const variables = resolveCredentialVariables(loaded.config);
+    const variables = resolveCredentialVariables(loaded.config, "openrouter");
 
     expect(variables).toEqual({
       anthropicKey: { name: "ANTHROPIC_API_KEY" },
@@ -162,9 +165,28 @@ describe("resolveCredentialVariables", () => {
       "generator:\n  provider: anthropic\n  apiKeyEnv: sk-ant-api03-pasted\n",
     );
 
-    const variables = resolveCredentialVariables(loaded.config);
+    const variables = resolveCredentialVariables(loaded.config, "anthropic");
 
     expect(variables.anthropicKey).toEqual({});
+  });
+
+  it("names every default while the provider in effect is not the file's", () => {
+    const loaded = loadFromText(
+      [
+        "generator:",
+        "  provider: openrouter",
+        "  model: anthropic/claude-opus-4.8",
+        "  apiKeyEnv: ROUTER_KEY",
+      ].join("\n"),
+    );
+
+    const variables = resolveCredentialVariables(loaded.config, "openai");
+
+    expect(variables).toEqual({
+      anthropicKey: { name: "ANTHROPIC_API_KEY" },
+      openaiKey: { name: "OPENAI_API_KEY" },
+      openrouterKey: { name: "OPENROUTER_API_KEY" },
+    });
   });
 });
 
@@ -218,6 +240,47 @@ describe("listMovedConfigKeys", () => {
       "spend.maxGenerationsPerDay",
       "drafts.debounceSeconds",
     ]);
+  });
+
+  it("names the moved generator lines, never provider, model or file-only", () => {
+    const fileKeys = readFileKeys(
+      [
+        "generator:",
+        "  provider: codex",
+        "  model: gpt-5.2",
+        "  command: /opt/bin/codex",
+        "  effort: high",
+        "  fullRegeneration: always",
+        "  forceMultiCall: true",
+        "  detailConcurrency: 2",
+        "  revisionNarrative: false",
+        "  hugeSpanRatio: 0.3",
+        "  timeouts:",
+        "    hardMs: 600000",
+        "    inactivityMs: 120000",
+        "    killGraceMs: 2000",
+      ].join("\n"),
+    );
+
+    expect(listMovedConfigKeys(fileKeys)).toEqual([
+      "generator.effort",
+      "generator.fullRegeneration",
+      "generator.forceMultiCall",
+      "generator.detailConcurrency",
+      "generator.revisionNarrative",
+      "generator.hugeSpanRatio",
+      "generator.timeouts.hardMs",
+      "generator.timeouts.inactivityMs",
+      "generator.timeouts.killGraceMs",
+    ]);
+  });
+
+  it("names no generator line for a block of provider and model alone", () => {
+    const fileKeys = readFileKeys(
+      ["generator:", "  provider: openai", "  model: gpt-5.2"].join("\n"),
+    );
+
+    expect(listMovedConfigKeys(fileKeys)).toEqual([]);
   });
 });
 

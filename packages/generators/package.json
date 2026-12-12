@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./generation": "./src/contract/generation.ts",
     "./generator-config": "./src/config/generator-config.ts",
+    "./generator-settings": "./src/config/generator-settings.ts",
     "./instance-config": "./src/config/instance-config.ts",
     "./instance-policy": "./src/config/instancePolicy.ts",
     "./trackers": "./src/config/trackers.ts",

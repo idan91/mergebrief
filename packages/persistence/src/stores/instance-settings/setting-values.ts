@@ -1,6 +1,7 @@
 // The two single values that moved out of the config file into Instance
 // settings: the daily cap and the draft wait. One stored shape and one parser
 // per key, so the API, the worker and the generation store read them alike.
+// The first-boot copy also carries the values another package owns.
 import { eq } from "drizzle-orm";
 import type { Logger } from "logging";
 import { InstanceConfigKeys } from "types/instance-config";
@@ -9,7 +10,7 @@ import { z } from "zod/v4";
 import { type AppDatabase, type AppDrizzle } from "../../db/handle";
 import { instanceSetting } from "../../schema/instance-setting";
 import { createInstanceSettingsStore } from "./index";
-import type { ValueSeed } from "./types";
+import type { SettingValue, ValueSeed } from "./types";
 
 /** A positive whole number of runs a day, or `unlimited`. */
 export const dailyCapSchema = z.union([
@@ -46,6 +47,19 @@ export interface SettingValuesReading {
 export interface FileSettingValues {
   readonly maxGenerationsPerDay: number | null;
   readonly debounceSeconds: number | null;
+}
+
+/**
+ * Moved values a package above this one owns, such as the generator's: it
+ * names what to copy and which stored keys it cannot read.
+ */
+export interface OwnedSettingValues {
+  /** Each key with the value to copy while the key has no row. */
+  readonly seeds: readonly (readonly [key: string, value: SettingValue])[];
+  /** The owner's keys whose stored value does not parse. */
+  readonly listUnreadableKeys: (
+    settings: ReadonlyMap<string, unknown>,
+  ) => readonly string[];
 }
 
 interface ParsedValue<Value> {
@@ -135,16 +149,22 @@ function toValueSeeds(file: FileSettingValues): readonly ValueSeed[] {
 
 /**
  * The first-boot copy both processes make after migrations: each value with
- * no row yet is copied from the file, defaults included. Then logs an error
- * for a stored value that does not parse, naming the key and never the value.
+ * no row yet is copied from the file, defaults included, `owned` values in
+ * the same write. Then logs an error for a stored value that does not parse,
+ * naming the key and never the value.
  */
 export async function seedSettingValues(
   handle: AppDatabase,
   file: FileSettingValues,
   log: Logger,
+  owned?: OwnedSettingValues,
 ): Promise<void> {
   const store = createInstanceSettingsStore(handle);
-  const copied = await store.seedValues(toValueSeeds(file));
+  const ownedSeeds = (owned?.seeds ?? []).map(([key, value]) => ({
+    key,
+    value,
+  }));
+  const copied = await store.seedValues([...toValueSeeds(file), ...ownedSeeds]);
   if (copied.length > 0) {
     log.info(
       "instance settings: copied from the config file on this first boot",
@@ -152,7 +172,11 @@ export async function seedSettingValues(
     );
   }
   const reading = await store.read();
-  for (const key of readSettingValues(reading.settings).unreadableKeys) {
+  const unreadableKeys = [
+    ...readSettingValues(reading.settings).unreadableKeys,
+    ...(owned?.listUnreadableKeys(reading.settings) ?? []),
+  ];
+  for (const key of unreadableKeys) {
     log.error(
       "instance settings: a stored value does not parse, so its built-in default applies",
       { key },

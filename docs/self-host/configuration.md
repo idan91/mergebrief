@@ -21,7 +21,8 @@ Run these in the folder that holds `docker-compose.yml`. What applies a change d
 
 | Block in `mergebrief.config.yaml` | Restart |
 | --- | --- |
-| `generator`, `contextSources`, `trackers`, `triggerConditions`, `linkFetch`, `retention` | `docker compose restart worker` |
+| `generator`'s `apiKeyEnv`, `baseUrl`, `providerRouting`, `referer`, `title` and `command`, `contextSources`, `trackers`, `triggerConditions`, `linkFetch`, `retention` | `docker compose restart worker` |
+| Every other `generator` key | Nothing. The first start copied each into the database, and no service reads the line again ([The generator's keys](#the-generators-keys)). |
 | `operators`, `attachments`, `audit`, `updateCheck` | `docker compose restart api` |
 | `allowed` | Nothing. `api` copied it into the database on its first start and does not read the block again ([`allowed`](#drafts-spend-operators-allowed)). |
 | `spend.maxGenerationsPerDay`, `drafts.debounceSeconds` | Nothing. The first start copied each into the database, and no service reads the line again ([The daily cap and the draft wait](#the-daily-cap-and-the-draft-wait)). |
@@ -110,7 +111,7 @@ Columns: **Read by** names every process that parses the variable, so a bad valu
 
 | Variable | Read by | Default | Required | Accepts and does |
 | --- | --- | --- | --- | --- |
-| `MERGEBRIEF_CONFIG` | api, worker | `mergebrief.config.yaml` at the workspace root, when that file exists; `/app/mergebrief.config.yaml` under compose | no | Path to `mergebrief.config.yaml`. `docker-compose.yml` sets it to the file it mounts, so a value in `.env` reaches host processes only. Unset, a process reads the workspace root's `mergebrief.config.yaml`, and runs the zero-config defaults when there is none. A relative path resolves against the workspace root (the nearest directory above the working directory holding `pnpm-workspace.yaml`); an absolute one passes through. Set but empty, unreadable, not YAML, or a root that is not a mapping refuses boot. `api` reads only the `drafts`, `spend`, `operators`, `allowed`, `attachments`, `audit` and `updateCheck` blocks; `worker` reads the whole file ([Instance config](#instance-config-mergebriefconfigyaml)). |
+| `MERGEBRIEF_CONFIG` | api, worker | `mergebrief.config.yaml` at the workspace root, when that file exists; `/app/mergebrief.config.yaml` under compose | no | Path to `mergebrief.config.yaml`. `docker-compose.yml` sets it to the file it mounts, so a value in `.env` reaches host processes only. Unset, a process reads the workspace root's `mergebrief.config.yaml`, and runs the zero-config defaults when there is none. A relative path resolves against the workspace root (the nearest directory above the working directory holding `pnpm-workspace.yaml`); an absolute one passes through. Set but empty, unreadable, not YAML, or a root that is not a mapping refuses boot. `api` reads only the `drafts`, `spend`, `operators`, `allowed`, `attachments`, `audit` and `updateCheck` blocks, and the `generator` block for its first-start copy and the Instance tab; `worker` reads the whole file ([Instance config](#instance-config-mergebriefconfigyaml)). |
 | `ANTHROPIC_API_KEY` | worker | none | with the default provider | The key the zero-config `anthropic` provider reads. `generator.apiKeyEnv` names another variable. A provider whose key variable is unset or empty refuses boot. |
 | `OPENAI_API_KEY` | worker | none | with `provider: openai` | The `openai` provider's default key variable; same rules. |
 | `OPENROUTER_API_KEY` | worker | none | with `provider: openrouter` | The `openrouter` provider's default key variable; same rules. |
@@ -223,7 +224,7 @@ A process reads `mergebrief.config.yaml` from its workspace root, or the file `M
 
 | Key | Read by | Default when absent | What it holds |
 | --- | --- | --- | --- |
-| `generator` | worker | `provider: anthropic` | The generation backend. |
+| `generator` | worker; api and worker copy most of its keys on the first start | `provider: anthropic` | The generation backend. Its provider, model and tuning keys are copied into the database once ([The generator's keys](#the-generators-keys)). |
 | `drafts` | api and worker, on the first start only | no extra debounce | Draft pull request debounce. Copied into the database once. |
 | `spend` | api and worker, on the first start only | `maxGenerationsPerDay: 300` | The daily generation cap. Copied into the database once. |
 | `operators` | api; worker validates | nobody, so nobody can sign in | The GitHub user ids of the instance's Operators. |
@@ -238,7 +239,7 @@ A process reads `mergebrief.config.yaml` from its workspace root, or the file `M
 | `updateCheck` | api; worker validates | `enabled: true`, the project's own release file | Whether `api` fetches the release manifest, and from where. |
 | `x-*` | nobody | | Any root key starting with `x-` is ignored. |
 
-Any other root key refuses boot in `worker`. `api` reads only `drafts`, `spend`, `operators`, `allowed`, `attachments`, `audit` and `updateCheck`, so it ignores the rest of the file and needs no provider key. Every block rejects keys it does not define.
+Any other root key refuses boot in `worker`. `api` reads only `drafts`, `spend`, `operators`, `allowed`, `attachments`, `audit` and `updateCheck`, and `generator` for its first-start copy and the Instance tab, so it builds no provider and needs no provider key. Every block rejects keys it does not define.
 
 ### `generator`
 
@@ -264,6 +265,18 @@ Any other root key refuses boot in `worker`. `api` reads only `drafts`, `spend`,
 | `timeouts.killGraceMs` | `claude-code`, `codex`, `cursor` | `5000` | Positive whole milliseconds between the stop signal and the kill. |
 
 The harness providers are refused in the shipped image ([generators.md](./generators.md#subscription-cli-providers)).
+
+#### The generator's keys
+
+`provider`, `model`, `effort`, `fullRegeneration`, `forceMultiCall`, `detailConcurrency`, `revisionNarrative`, `hugeSpanRatio` and the three `timeouts` are copied into the database on the first start of `api` or `worker`, whichever comes first. Each is copied once, as the file wrote it at that start: a key the block leaves out is copied as not set, and its default from the table above applies. A file with no `generator` block copies `provider: anthropic`. The copy logs `instance settings: copied from the config file on this first boot`. From then on the worker reads these keys from the database, once for each run as the run starts, and the file's lines are no longer read. A change to one of those lines after that first start changes nothing.
+
+`api` and `worker` each copy from the file they were started with, so both must read the same file on that first start. Compose mounts one file into both.
+
+`apiKeyEnv`, `baseUrl`, `providerRouting`, `referer`, `title` and `command` stay in the file. The worker reads them at each start, and only while the file's `provider` is the one the database holds: a block that names another provider gives none of its keys, and that provider's defaults apply.
+
+The Instance tab of Settings shows each copied key as **Database**. While a copied line other than `provider` and `model` is still in the file, `api` and `worker` each log one `warn` per line at each start, such as `worker composition: generator.effort moved to Instance settings and the config file's line is no longer read, so a change to it changes nothing; remove the line from mergebrief.config.yaml`, and the Instance tab names the line as leftover. `provider` and `model` are never named: a `generator` block needs its `provider` line, and `openai` and `openrouter` need `model`. The whole block is still validated at each start, so a bad value refuses boot.
+
+A stored value that cannot be read is logged at `error` by its key, never its value, and reads as not set. A stored provider whose block cannot be built, such as `openai` with no model, refuses worker boot with `worker composition: invalid generator configuration`.
 
 ### `drafts`, `spend`, `operators`, `allowed`
 

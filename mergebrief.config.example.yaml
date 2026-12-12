@@ -43,6 +43,10 @@ operators: # example; no default
 
 # --- Generator (provider and model) ------------------------------------------
 # No block runs `anthropic` on ANTHROPIC_API_KEY with claude-opus-5-5.
+# The first start copies this block into the database, except apiKeyEnv,
+# baseUrl, providerRouting, referer, title and command, and never reads the
+# copied lines again, so write them before that start.
+# docs/self-host/configuration.md#the-generators-keys
 # Where each provider's model names come from, with an example for each:
 # docs/self-host/generators.md#model-names-by-provider
 # generator:

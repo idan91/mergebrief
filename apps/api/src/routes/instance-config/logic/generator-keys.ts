@@ -6,12 +6,18 @@ import {
   Providers,
   type GeneratorConfig,
 } from "generators/generator-config";
+import type {
+  GeneratorSettings,
+  StoredTimeouts,
+} from "generators/generator-settings";
 import {
   InstanceConfigKeys,
   type InstanceConfigKey,
 } from "types/instance-config";
 import {
   describeKey,
+  describeMovedKey,
+  describeStoredKey,
   toAddress,
   toOptional,
   toOptionNames,
@@ -25,11 +31,6 @@ type HarnessProvider =
   | typeof Providers.CLAUDE_CODE
   | typeof Providers.CODEX
   | typeof Providers.CURSOR;
-type HarnessConfig = Extract<GeneratorConfig, { provider: HarnessProvider }>;
-type OpenRouterConfig = Extract<
-  GeneratorConfig,
-  { provider: typeof Providers.OPENROUTER }
->;
 
 const DEFAULT_COMMANDS: Readonly<Record<HarnessProvider, string>> = {
   [Providers.CLAUDE_CODE]: DEFAULT_CLAUDE_COMMAND,
@@ -37,147 +38,191 @@ const DEFAULT_COMMANDS: Readonly<Record<HarnessProvider, string>> = {
   [Providers.CURSOR]: DEFAULT_CURSOR_COMMAND,
 };
 
+/**
+ * The file's block while it names the stored provider: the only block whose
+ * file-only keys anything reads. Absent, each of those keys is at its default.
+ */
+type ReadFileBlock = GeneratorConfig | undefined;
+
 function toOptionalScalar(
   value: string | number | boolean | undefined,
 ): ConfigValueView | undefined {
   return toOptional(value, toScalar);
 }
 
+/** A key only the file holds: the file's while `block` is read, the default otherwise. */
+function describeFileOnlyKey(
+  context: KeyContext,
+  key: InstanceConfigKey,
+  field: string,
+  block: ReadFileBlock,
+  value?: ConfigValueView,
+): InstanceConfigKeyView {
+  const path = block === undefined ? null : `${GENERATOR_PATH}.${field}`;
+  return describeKey(context, key, path, value);
+}
+
 /**
- * Generator: the keys the configured provider reads. A default owned by
- * the generation engine is not known here, so a key the file leaves unset
- * carries no value.
+ * Generator: the keys the stored provider reads. A key that moved to
+ * Instance settings shows the database's value, and `file` gives the keys
+ * only the file holds. A default owned by the generation engine is not
+ * known here, so a key left unset carries no value.
  */
 export function describeGeneratorKeys(
   context: KeyContext,
-  generator: GeneratorConfig,
+  stored: GeneratorSettings,
+  file: GeneratorConfig,
 ): readonly InstanceConfigKeyView[] {
-  const describe = (
+  const describeMoved = (
     key: InstanceConfigKey,
     field: string,
-    value?: ConfigValueView,
+    value: string | number | boolean | undefined,
   ): InstanceConfigKeyView =>
-    describeKey(context, key, `${GENERATOR_PATH}.${field}`, value);
+    describeMovedKey(
+      context,
+      key,
+      `${GENERATOR_PATH}.${field}`,
+      toOptionalScalar(value),
+    );
 
   return [
-    describe(
-      InstanceConfigKeys.PROVIDER,
-      "provider",
-      toScalar(generator.provider),
-    ),
-    describe(
-      InstanceConfigKeys.MODEL,
-      "model",
-      toOptionalScalar(generator.model),
-    ),
-    describe(
-      InstanceConfigKeys.EFFORT,
-      "effort",
-      toOptionalScalar(generator.effort),
-    ),
-    describe(
+    describeStoredKey(InstanceConfigKeys.PROVIDER, toScalar(stored.provider)),
+    describeStoredKey(InstanceConfigKeys.MODEL, toOptionalScalar(stored.model)),
+    describeMoved(InstanceConfigKeys.EFFORT, "effort", stored.effort),
+    describeMoved(
       InstanceConfigKeys.FULL_REGENERATION,
       "fullRegeneration",
-      toOptionalScalar(generator.fullRegeneration),
+      stored.fullRegeneration,
     ),
-    ...describeProviderKeys(context, generator),
-    describe(
+    ...describeProviderKeys(context, stored, file),
+    describeMoved(
       InstanceConfigKeys.DETAIL_CONCURRENCY,
       "detailConcurrency",
-      toOptionalScalar(generator.detailConcurrency),
+      stored.detailConcurrency,
     ),
-    describe(
+    describeMoved(
       InstanceConfigKeys.HUGE_SPAN_RATIO,
       "hugeSpanRatio",
-      toOptionalScalar(generator.hugeSpanRatio),
+      stored.hugeSpanRatio,
     ),
-    describe(
+    describeMoved(
       InstanceConfigKeys.REVISION_NARRATIVE,
       "revisionNarrative",
-      toOptionalScalar(generator.revisionNarrative),
+      stored.revisionNarrative,
     ),
-    describe(
+    describeMoved(
       InstanceConfigKeys.FORCE_MULTI_CALL,
       "forceMultiCall",
-      toOptionalScalar(generator.forceMultiCall),
+      stored.forceMultiCall,
     ),
   ];
 }
 
 function describeProviderKeys(
   context: KeyContext,
-  generator: GeneratorConfig,
+  stored: GeneratorSettings,
+  file: GeneratorConfig,
 ): readonly InstanceConfigKeyView[] {
-  switch (generator.provider) {
+  const block = file.provider === stored.provider ? file : undefined;
+  switch (stored.provider) {
     case Providers.ANTHROPIC:
     case Providers.OPENAI:
       return [
-        describeKey(
+        describeFileOnlyKey(
           context,
           InstanceConfigKeys.BASE_URL,
-          `${GENERATOR_PATH}.baseUrl`,
-          toOptional(generator.baseUrl, toAddress),
+          "baseUrl",
+          block,
+          toOptional(readBaseUrl(block), toAddress),
         ),
       ];
     case Providers.OPENROUTER:
-      return describeOpenRouterKeys(context, generator);
+      return describeOpenRouterKeys(context, block);
     case Providers.CLAUDE_CODE:
     case Providers.CODEX:
     case Providers.CURSOR:
-      return describeHarnessKeys(context, generator);
+      return [
+        describeFileOnlyKey(
+          context,
+          InstanceConfigKeys.COMMAND,
+          "command",
+          block,
+          toScalar(readCommand(block) ?? DEFAULT_COMMANDS[stored.provider]),
+        ),
+        ...describeTimeoutKeys(context, stored.timeouts),
+      ];
+  }
+}
+
+function readBaseUrl(block: ReadFileBlock): string | undefined {
+  switch (block?.provider) {
+    case Providers.ANTHROPIC:
+    case Providers.OPENAI:
+      return block.baseUrl;
+    default:
+      return undefined;
+  }
+}
+
+function readCommand(block: ReadFileBlock): string | undefined {
+  switch (block?.provider) {
+    case Providers.CLAUDE_CODE:
+    case Providers.CODEX:
+    case Providers.CURSOR:
+      return block.command;
+    default:
+      return undefined;
   }
 }
 
 function describeOpenRouterKeys(
   context: KeyContext,
-  generator: OpenRouterConfig,
+  block: ReadFileBlock,
 ): readonly InstanceConfigKeyView[] {
+  const routed = block?.provider === Providers.OPENROUTER ? block : undefined;
   return [
-    describeKey(
+    describeFileOnlyKey(
       context,
       InstanceConfigKeys.PROVIDER_ROUTING,
-      `${GENERATOR_PATH}.providerRouting`,
-      toOptional(generator.providerRouting, toOptionNames),
+      "providerRouting",
+      block,
+      toOptional(routed?.providerRouting, toOptionNames),
     ),
-    describeKey(
+    describeFileOnlyKey(
       context,
       InstanceConfigKeys.REFERER,
-      `${GENERATOR_PATH}.referer`,
-      toOptional(generator.referer, toAddress),
+      "referer",
+      block,
+      toOptional(routed?.referer, toAddress),
     ),
-    describeKey(
+    describeFileOnlyKey(
       context,
       InstanceConfigKeys.TITLE,
-      `${GENERATOR_PATH}.title`,
-      toOptional(generator.title, toScalar),
+      "title",
+      block,
+      toOptional(routed?.title, toScalar),
     ),
   ];
 }
 
-function describeHarnessKeys(
+/** The harness timers: each its own setting, named as the file's `timeouts` line wrote it. */
+function describeTimeoutKeys(
   context: KeyContext,
-  generator: HarnessConfig,
+  timeouts: StoredTimeouts,
 ): readonly InstanceConfigKeyView[] {
-  const timeouts = generator.timeouts ?? {};
-  const timeout = (
+  const describeTimeout = (
     key: InstanceConfigKey,
-    field: "hardMs" | "inactivityMs" | "killGraceMs",
+    field: keyof StoredTimeouts,
   ): InstanceConfigKeyView =>
-    describeKey(
+    describeMovedKey(
       context,
       key,
       `${GENERATOR_PATH}.timeouts.${field}`,
       toOptional(timeouts[field], toScalar),
     );
   return [
-    describeKey(
-      context,
-      InstanceConfigKeys.COMMAND,
-      `${GENERATOR_PATH}.command`,
-      toScalar(generator.command ?? DEFAULT_COMMANDS[generator.provider]),
-    ),
-    timeout(InstanceConfigKeys.HARD_TIMEOUT, "hardMs"),
-    timeout(InstanceConfigKeys.INACTIVITY_TIMEOUT, "inactivityMs"),
-    timeout(InstanceConfigKeys.KILL_GRACE, "killGraceMs"),
+    describeTimeout(InstanceConfigKeys.HARD_TIMEOUT, "hardMs"),
+    describeTimeout(InstanceConfigKeys.INACTIVITY_TIMEOUT, "inactivityMs"),
+    describeTimeout(InstanceConfigKeys.KILL_GRACE, "killGraceMs"),
   ];
 }

@@ -1,5 +1,10 @@
-// The daily cap and the draft wait, read from the Instance settings before
-// each use, so a save reaches the next read with no restart.
+// The single values the Instance settings hold: the daily cap, the draft
+// wait and the generator's. Read before each use, so a save reaches the next
+// read with no restart.
+import {
+  readGeneratorSettings,
+  type GeneratorSettings,
+} from "generators/generator-settings";
 import type { Logger } from "logging";
 import {
   readSettingValues,
@@ -8,13 +13,15 @@ import {
   type SettingValues,
 } from "persistence";
 
-/** Both values, with the revision of the reading they came from. */
+/** Every value, with the revision of the reading they came from. */
 export interface SettingValuesReading extends SettingValues {
   readonly revision: bigint;
+  /** The generator's stored values; one left unset is absent. */
+  readonly generator: GeneratorSettings;
 }
 
 export interface SettingValuesSource {
-  /** Both values in effect now. */
+  /** Every value in effect now. */
   read(): Promise<SettingValuesReading>;
 }
 
@@ -37,13 +44,18 @@ export function createSettingsSettingValues(
         return known;
       }
       const { values, unreadableKeys } = readSettingValues(reading.settings);
-      for (const key of unreadableKeys) {
+      const generator = readGeneratorSettings(reading.settings);
+      for (const key of [...unreadableKeys, ...generator.unreadableKeys]) {
         log.error(
           "instance settings: a stored value does not parse, so its built-in default applies",
           { key },
         );
       }
-      const answer = { ...values, revision: reading.revision };
+      const answer: SettingValuesReading = {
+        ...values,
+        revision: reading.revision,
+        generator: generator.values,
+      };
       parsed.set(reading, answer);
       return answer;
     },

@@ -1,12 +1,14 @@
 // The settings a run generates on. A run takes one reading at its claim and
 // keeps it to its end, so a change saved mid-run reaches the next claim only.
 import type { ConfigError, Generator, GeneratorConfig } from "generators";
+import type { InstanceSettingsReading } from "persistence";
 import type { Result } from "types/utils";
 import type {
-  PrebuiltGenerator,
+  ComposedRunValues,
   RunSettings,
   RunSettingsSource,
   RunSettingsSourceOptions,
+  RunValues,
 } from "./types";
 import {
   composeRunValues,
@@ -17,8 +19,9 @@ import {
 export type { RunSettings, RunSettingsSource } from "./types";
 
 /**
- * A reading whose generator could not be built. `transient` is a build a
- * retry may clear, such as a preflight that met a network fault.
+ * A reading with no generator to run on: the stored provider's schema refused
+ * its block, or the build failed. `transient` is a build a retry may clear,
+ * such as a preflight that met a network fault.
  */
 export class RunSettingsError extends Error {
   readonly issues: readonly string[];
@@ -45,16 +48,9 @@ function requireBuilt(built: Result<Generator, ConfigError>): Generator {
   return built.value;
 }
 
-function keepPrebuilt(
-  prebuilt: PrebuiltGenerator | undefined,
-): BuiltGenerator | undefined {
-  if (prebuilt === undefined) {
-    return undefined;
-  }
-  return {
-    key: serializeGeneratorConfig(prebuilt.config),
-    generator: Promise.resolve(prebuilt.generator),
-  };
+interface ComposedReading {
+  readonly revision: bigint;
+  readonly composed: ComposedRunValues;
 }
 
 export function createRunSettingsSource(
@@ -62,8 +58,35 @@ export function createRunSettingsSource(
 ): RunSettingsSource {
   // One entry: a run in flight holds its own generator, so only the newest
   // block's build is worth keeping.
-  let built = keepPrebuilt(options.prebuilt);
+  let built: BuiltGenerator | undefined;
+  let composedLast: ComposedReading | undefined;
   let last: RunSettings | undefined;
+
+  /**
+   * Composes a revision's values once, so a stored value that does not parse
+   * is logged once per reading and not once per run.
+   */
+  function composeOnce(reading: InstanceSettingsReading): RunValues {
+    if (composedLast?.revision !== reading.revision) {
+      const composed = composeRunValues(
+        options.fileGenerator,
+        reading.settings,
+      );
+      for (const key of composed.unreadableKeys) {
+        options.log.error(
+          "run settings: a stored generator value does not parse, so it reads as not set",
+          { key },
+        );
+      }
+      composedLast = { revision: reading.revision, composed };
+    }
+
+    const { values } = composedLast.composed;
+    if (!values.ok) {
+      throw new RunSettingsError(values.error);
+    }
+    return values.value;
+  }
 
   function buildShared(config: GeneratorConfig): Promise<Generator> {
     const key = serializeGeneratorConfig(config);
@@ -86,7 +109,7 @@ export function createRunSettingsSource(
   return {
     async read() {
       const reading = await options.reader.read();
-      const values = composeRunValues(options.file);
+      const values = composeOnce(reading);
       const generator = await buildShared(values.generator);
 
       const settings = shapeRunSettings(values, reading.revision, generator);

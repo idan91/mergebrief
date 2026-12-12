@@ -1,10 +1,4 @@
 import {
-  DEFAULT_DETAIL_CONCURRENCY,
-  DEFAULT_HUGE_SPAN_RATIO,
-  DEFAULT_REVISION_NARRATIVE_ENABLED,
-  type RevisionNarrativeConfig,
-} from "brief-core";
-import {
   loadGeneratorConfig,
   type ContextSourcesConfig,
   type GeneratorConfig,
@@ -42,18 +36,18 @@ export interface WorkerConfig {
   readonly concurrency: number;
   /** Slots of the large pool, which drains the multi-call runs (WORKER_LARGE_CONCURRENCY). */
   readonly largeConcurrency: number;
-  /** Detail calls a multi-call run keeps in flight at once (`generator.detailConcurrency`). */
-  readonly detailConcurrency: number;
-  /** `generator.forceMultiCall`: every brief runs multi-call; off when unset. */
-  readonly forceMultiCall: boolean;
   /** Audit retention window the scheduled sweep enforces; null = keep forever
    * (the default). Validated; floor included; by persistence's loader. */
   readonly auditRetentionDays: number | null;
   /** Days a closed pull request outlives its close before the scheduled
    * sweep erases it; null = keep forever (the default). */
   readonly prRetentionDays: number | null;
-  /** The validated generator block (instance config or zero-config default).
-   * Key resolution + boot probes happen inside createGenerator. */
+  /**
+   * The file's validated generator block, or the zero-config default. Its
+   * moved keys are read only for the first-boot copy into Instance settings;
+   * every run reads the settings, and takes from this block the keys no
+   * setting holds, such as `command` and `apiKeyEnv`.
+   */
   readonly generator: GeneratorConfig;
   /** The web deployment's public origin; the Entry comment's deep-link base. */
   readonly publicBaseUrl: string;
@@ -76,10 +70,6 @@ export interface WorkerConfig {
   readonly linkFetch: LinkFetchPolicy;
   /** `SERVER_VERSION`, recorded in `instance_version` at boot; `dev` when unset. */
   readonly serverVersion: string;
-  /** `generator.revisionNarrative`; on when unset. */
-  readonly revisionNarrative: RevisionNarrativeConfig;
-  /** `generator.hugeSpanRatio`; brief-core's default when unset. */
-  readonly hugeSpanRatio: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -105,7 +95,7 @@ export interface ConfigError {
 const DEFAULT_CONCURRENCY = 1;
 /** Zero slots would drain nothing, so the knob's floor is one. */
 const MIN_CONCURRENCY = 1;
-/** One large slot: a multi-call run holds up to `detailConcurrency` streams by itself. */
+/** One large slot: a multi-call run holds up to its detail concurrency in streams by itself. */
 const DEFAULT_LARGE_CONCURRENCY = 1;
 
 /** The worker's own knobs, parsed beside the loaders other packages own. */
@@ -271,10 +261,6 @@ export function loadConfig(
       poolMax: persistence.value.poolMax,
       concurrency: knobs.value.concurrency,
       largeConcurrency: knobs.value.largeConcurrency,
-      detailConcurrency:
-        generatorConfig.value.generator.detailConcurrency ??
-        DEFAULT_DETAIL_CONCURRENCY,
-      forceMultiCall: generatorConfig.value.generator.forceMultiCall ?? false,
       auditRetentionDays: generatorConfig.value.retention.auditDays,
       prRetentionDays: generatorConfig.value.retention.pullRequestDays,
       generator: generatorConfig.value.generator,
@@ -291,14 +277,6 @@ export function loadConfig(
       triggerConditions: generatorConfig.value.triggerConditions,
       linkFetch: generatorConfig.value.linkFetch,
       serverVersion: knobs.value.serverVersion,
-      revisionNarrative: {
-        enabled:
-          generatorConfig.value.generator.revisionNarrative ??
-          DEFAULT_REVISION_NARRATIVE_ENABLED,
-      },
-      hugeSpanRatio:
-        generatorConfig.value.generator.hugeSpanRatio ??
-        DEFAULT_HUGE_SPAN_RATIO,
     },
   };
 }

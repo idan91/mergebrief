@@ -49,6 +49,15 @@ const MOVED_CONFIG_KEYS = [
   "allowed.accounts",
   "spend.maxGenerationsPerDay",
   "drafts.debounceSeconds",
+  "generator.effort",
+  "generator.fullRegeneration",
+  "generator.forceMultiCall",
+  "generator.detailConcurrency",
+  "generator.revisionNarrative",
+  "generator.hugeSpanRatio",
+  "generator.timeouts.hardMs",
+  "generator.timeouts.inactivityMs",
+  "generator.timeouts.killGraceMs",
 ] as const;
 export type MovedConfigKey = (typeof MOVED_CONFIG_KEYS)[number];
 
@@ -147,25 +156,30 @@ export function findContextSources(
 /**
  * Name the variable behind each credential, never its value. `apiKeyEnv` is
  * any non-empty text to the generator schema, so a pasted key would pass it:
- * a name not shaped like a variable is withheld.
+ * a name not shaped like a variable is withheld. `provider` is the one in
+ * effect, which the Instance settings hold: the file's `apiKeyEnv` names a
+ * key only while the file's block names that provider.
  */
 export function resolveCredentialVariables(
   config: LoadedGeneratorConfig,
+  provider: Provider,
 ): CredentialVariables {
   const sources = findContextSources(config);
+  const fileKeyEnv = readFileKeyEnv(config, provider);
+  const nameProviderKey = (
+    owner: Provider,
+    defaultName: string,
+  ): CredentialVariable =>
+    nameVariable(
+      owner === provider ? (fileKeyEnv ?? defaultName) : defaultName,
+    );
   const variables: CredentialVariables = {
     anthropicKey: nameProviderKey(
-      config,
       Providers.ANTHROPIC,
       DEFAULT_ANTHROPIC_KEY_ENV,
     ),
-    openaiKey: nameProviderKey(
-      config,
-      Providers.OPENAI,
-      DEFAULT_OPENAI_KEY_ENV,
-    ),
+    openaiKey: nameProviderKey(Providers.OPENAI, DEFAULT_OPENAI_KEY_ENV),
     openrouterKey: nameProviderKey(
-      config,
       Providers.OPENROUTER,
       DEFAULT_OPENROUTER_KEY_ENV,
     ),
@@ -192,16 +206,16 @@ export function resolveCredentialVariables(
   return { ...variables, ...notion, ...jira };
 }
 
-function nameProviderKey(
+/** The file's `apiKeyEnv`, read only while the file's block names the provider in effect. */
+function readFileKeyEnv(
   config: LoadedGeneratorConfig,
   provider: Provider,
-  defaultName: string,
-): CredentialVariable {
+): string | undefined {
   const generator = config.generator;
   if (generator.provider !== provider || !("apiKeyEnv" in generator)) {
-    return nameVariable(defaultName);
+    return undefined;
   }
-  return nameVariable(generator.apiKeyEnv ?? defaultName);
+  return generator.apiKeyEnv;
 }
 
 function nameVariable(candidate: string): CredentialVariable {

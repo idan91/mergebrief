@@ -5,6 +5,11 @@ import {
   loadInstanceConfig,
   type LoadedInstanceConfig,
 } from "generators/instance-config";
+import {
+  GENERATOR_SETTING_KEY,
+  listGeneratorSeeds,
+} from "generators/generator-settings";
+import { createInstanceSettingsStore } from "persistence";
 import { describe, expect, it } from "vitest";
 import { testLogging } from "../../test/logging";
 import { registerSharedPglite } from "../../test/shared-pglite";
@@ -80,6 +85,74 @@ describe("openInstanceSettings, the first-boot copy", () => {
     });
   });
 
+  it("copies every generator key the file's block sets or leaves out", async () => {
+    const file = makeFile();
+    const opened = await openQuietly({
+      ...file,
+      config: {
+        ...file.config,
+        generator: {
+          provider: "codex",
+          model: "gpt-5.2",
+          effort: "high",
+          detailConcurrency: 3,
+          timeouts: { hardMs: 600_000 },
+        },
+      },
+    });
+
+    const reading = await opened.settingValues.read();
+    expect(reading.generator).toMatchObject({
+      provider: "codex",
+      model: "gpt-5.2",
+      effort: "high",
+      detailConcurrency: 3,
+      hugeSpanRatio: undefined,
+      timeouts: { hardMs: 600_000, inactivityMs: undefined },
+    });
+    const stored = await createInstanceSettingsStore(harness.handle).read();
+    const seededKeys = listGeneratorSeeds(file.config.generator).map(
+      ([key]) => key,
+    );
+    expect(seededKeys).toHaveLength(9);
+    for (const key of seededKeys) {
+      expect(stored.settings.has(key)).toBe(true);
+    }
+  });
+
+  it("copies the generator's keys once, so a second boot moves no revision", async () => {
+    const file = makeFile();
+    await openQuietly(file);
+    const store = createInstanceSettingsStore(harness.handle);
+    const first = await store.read();
+    const { logger, lines } = testLogging();
+
+    const opened = await openInstanceSettings(
+      harness.handle,
+      {
+        ...file,
+        config: {
+          ...file.config,
+          generator: { provider: "openai", model: "gpt-5.2", effort: "low" },
+        },
+      },
+      logger,
+    );
+
+    const second = await store.read();
+    expect(second.revision).toBe(first.revision);
+    expect(second.settings.get(GENERATOR_SETTING_KEY)).toEqual({
+      provider: "anthropic",
+    });
+    expect((await opened.settingValues.read()).generator.provider).toBe(
+      "anthropic",
+    );
+    const copies = lines().filter((line) =>
+      String(line["msg"]).includes("copied from the config file"),
+    );
+    expect(copies).toEqual([]);
+  });
+
   it("copies empty lists too, so a line added later is never read", async () => {
     await openQuietly(makeFile());
 
@@ -130,6 +203,33 @@ describe("openInstanceSettings, what it logs", () => {
       "api composition: spend.maxGenerationsPerDay moved to Instance settings and the config file's line is no longer read, so a change to it changes nothing; remove the line from mergebrief.config.yaml",
       "api composition: drafts.debounceSeconds moved to Instance settings and the config file's line is no longer read, so a change to it changes nothing; remove the line from mergebrief.config.yaml",
     ]);
+  });
+
+  it("warns for a moved generator line, never for the provider or model", async () => {
+    const { logger, lines } = testLogging();
+    const file = makeFile({
+      operators: [583231n],
+      fileKeys: [
+        "generator",
+        "generator.provider",
+        "generator.model",
+        "generator.command",
+        "generator.effort",
+        "generator.timeouts",
+        "generator.timeouts.hardMs",
+      ],
+    });
+
+    await openInstanceSettings(harness.handle, file, logger);
+
+    const warnings = readMessages(lines, "warn");
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toContain(
+      "generator.effort moved to Instance settings",
+    );
+    expect(warnings[1]).toContain(
+      "generator.timeouts.hardMs moved to Instance settings",
+    );
   });
 
   it("warns about nothing when the file sets no moved key", async () => {

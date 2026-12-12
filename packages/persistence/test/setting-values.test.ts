@@ -10,6 +10,7 @@ import {
   readSettingValues,
   seedSettingValues,
   selectDailyCap,
+  type OwnedSettingValues,
 } from "../src/stores/instance-settings/setting-values";
 import { SettingChangeKinds } from "../src/stores/instance-settings/types";
 import { captureLogLines, registerSharedPglite } from "./helpers";
@@ -17,6 +18,14 @@ import { captureLogLines, registerSharedPglite } from "./helpers";
 const shared = registerSharedPglite();
 
 const FILE_DEFAULTS = { maxGenerationsPerDay: 300, debounceSeconds: null };
+
+const OWNED_VALUES: OwnedSettingValues = {
+  seeds: [
+    ["owned-shape", { mode: "plain" }],
+    ["owned-knob", null],
+  ],
+  listUnreadableKeys: () => [],
+};
 
 async function saveRawCap(value: string | number): Promise<void> {
   await createInstanceSettingsStore(shared.handle).save({
@@ -192,6 +201,53 @@ describe("seedSettingValues", () => {
     const errors = lines().filter((line) => line["level"] === "error");
     expect(errors).toHaveLength(1);
     expect(errors[0]?.["key"]).toBe(InstanceConfigKeys.DAILY_CAP);
+    expect(JSON.stringify(errors)).not.toContain("a-secret-looking-word");
+  });
+
+  it("copies another owner's values in the same first-boot write", async () => {
+    const { log, lines } = captureLogLines();
+
+    await seedSettingValues(shared.handle, FILE_DEFAULTS, log, OWNED_VALUES);
+
+    const reading = await createInstanceSettingsStore(shared.handle).read();
+    expect(reading.revision).toBe(1n);
+    expect(reading.settings.get("owned-shape")).toEqual({ mode: "plain" });
+    expect(reading.settings.get("owned-knob")).toBeNull();
+    const copied = lines().find((line) => line["level"] === "info");
+    expect(copied?.["keys"]).toEqual([
+      InstanceConfigKeys.DAILY_CAP,
+      InstanceConfigKeys.DRAFT_DEBOUNCE,
+      "owned-shape",
+      "owned-knob",
+    ]);
+  });
+
+  it("leaves another owner's stored value as it is on a later boot", async () => {
+    const { log } = captureLogLines();
+    await seedSettingValues(shared.handle, FILE_DEFAULTS, log, OWNED_VALUES);
+
+    await seedSettingValues(shared.handle, FILE_DEFAULTS, log, {
+      ...OWNED_VALUES,
+      seeds: [["owned-shape", { mode: "edited-in-the-file" }]],
+    });
+
+    const reading = await createInstanceSettingsStore(shared.handle).read();
+    expect(reading.revision).toBe(1n);
+    expect(reading.settings.get("owned-shape")).toEqual({ mode: "plain" });
+  });
+
+  it("logs each key the other owner cannot read, never its value", async () => {
+    const { log, lines } = captureLogLines();
+
+    await seedSettingValues(shared.handle, FILE_DEFAULTS, log, {
+      seeds: [["owned-shape", "a-secret-looking-word"]],
+      listUnreadableKeys: (settings) =>
+        typeof settings.get("owned-shape") === "string" ? ["owned-shape"] : [],
+    });
+
+    const errors = lines().filter((line) => line["level"] === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.["key"]).toBe("owned-shape");
     expect(JSON.stringify(errors)).not.toContain("a-secret-looking-word");
   });
 });

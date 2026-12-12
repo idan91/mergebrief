@@ -1,31 +1,62 @@
 import {
+  DEFAULT_DETAIL_CONCURRENCY,
+  DEFAULT_HUGE_SPAN_RATIO,
+  DEFAULT_REVISION_NARRATIVE_ENABLED,
+} from "brief-core";
+import {
   FullRegenerations,
   type Generator,
   type GeneratorConfig,
 } from "generators";
+import {
+  composeGeneratorConfig,
+  readGeneratorSettings,
+  type GeneratorSettings,
+} from "generators/generator-settings";
 import type { Mutable } from "types/utils";
-import type { RunSettings, RunSettingsFile, RunValues } from "./types";
+import type { ComposedRunValues, RunSettings, RunValues } from "./types";
 
-/**
- * The one place a reading's generator values are decided. Every value is the
- * config file's; the Instance settings name none of them.
- */
-export function composeRunValues(file: RunSettingsFile): RunValues {
+/** The built-in default of every value the settings leave unset. */
+function resolveRunValues(
+  generator: GeneratorConfig,
+  stored: GeneratorSettings,
+): RunValues {
   const values: Mutable<RunValues> = {
-    generator: file.generator,
-    fullRegeneration:
-      file.generator.fullRegeneration ?? FullRegenerations.NEVER,
-    revisionNarrative: file.revisionNarrative,
-    hugeSpanRatio: file.hugeSpanRatio,
-    detailConcurrency: file.detailConcurrency,
-    forceMultiCall: file.forceMultiCall,
+    generator,
+    fullRegeneration: stored.fullRegeneration ?? FullRegenerations.NEVER,
+    revisionNarrative: {
+      enabled: stored.revisionNarrative ?? DEFAULT_REVISION_NARRATIVE_ENABLED,
+    },
+    hugeSpanRatio: stored.hugeSpanRatio ?? DEFAULT_HUGE_SPAN_RATIO,
+    detailConcurrency: stored.detailConcurrency ?? DEFAULT_DETAIL_CONCURRENCY,
+    forceMultiCall: stored.forceMultiCall ?? false,
   };
 
-  if (file.generator.effort !== undefined) {
-    values.effort = file.generator.effort;
+  if (stored.effort !== undefined) {
+    values.effort = stored.effort;
   }
 
   return values;
+}
+
+/**
+ * The one place a reading's generator values are decided: each from the
+ * reading's settings, and the block's file-only keys from `fileGenerator`.
+ */
+export function composeRunValues(
+  fileGenerator: GeneratorConfig,
+  settings: ReadonlyMap<string, unknown>,
+): ComposedRunValues {
+  const stored = readGeneratorSettings(settings);
+  const block = composeGeneratorConfig(fileGenerator, stored.values);
+  if (!block.ok) {
+    return { values: block, unreadableKeys: stored.unreadableKeys };
+  }
+
+  return {
+    values: { ok: true, value: resolveRunValues(block.value, stored.values) },
+    unreadableKeys: stored.unreadableKeys,
+  };
 }
 
 function sortObjectKeys(_key: string, value: unknown): unknown {

@@ -8,8 +8,13 @@ import {
   loadInstanceConfig,
   type LoadedInstanceConfig,
 } from "generators/instance-config";
+import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
 import type { KeyProvider } from "persistence";
-import { setTestDailyCap, setTestDraftDebounce } from "persistence/testing";
+import {
+  setTestDailyCap,
+  setTestDraftDebounce,
+  setTestSettingValue,
+} from "persistence/testing";
 import {
   AccessLevels,
   ConfigValueTypes,
@@ -25,6 +30,7 @@ import {
   createFixedAllowedAccess,
   type AllowedAccess,
 } from "../src/instance-settings/allowed-access";
+import { openInstanceSettings } from "../src/instance-settings/first-boot";
 import {
   createSettingsPassphrase,
   type SettingsPassphrase,
@@ -54,6 +60,17 @@ const ANTHROPIC_SECRETS_FILE = [
   `  url: https://mirror-user:${PLANTED}MIRRORPASS@mirror.example.com/manifest.json?sig=${PLANTED}SIG`,
   "x-secrets:",
   `  token: ${PLANTED}EXTENSION`,
+].join("\n");
+
+const HARNESS_FILE = [
+  "generator:",
+  "  provider: claude-code",
+  "  model: claude-sonnet-5-5",
+  "  command: /opt/bin/claude",
+  "  effort: high",
+  "  detailConcurrency: 3",
+  "  timeouts:",
+  "    hardMs: 900000",
 ].join("\n");
 
 const OPENROUTER_SECRETS_FILE = [
@@ -127,6 +144,13 @@ describe("GET /api/instance-config", () => {
     return createApp(deps);
   }
 
+  /** The app over `contents` after its first boot copied the file into the settings. */
+  async function bootApp(contents: string): Promise<ApiApp> {
+    const config = loadFile(contents);
+    await openInstanceSettings(harness.handle, config, testLogger());
+    return buildApp(config);
+  }
+
   async function readAsCookie(app: ApiApp): Promise<Response> {
     const { cookie } = await seedSignIn(harness.handle, kp);
     return app.request(PATH, {
@@ -164,7 +188,7 @@ describe("GET /api/instance-config", () => {
     });
     expect(findKey(view, InstanceConfigKeys.PROVIDER)).toEqual({
       key: InstanceConfigKeys.PROVIDER,
-      livesIn: KeyLocations.DEFAULT,
+      livesIn: KeyLocations.DATABASE,
       value: { type: ConfigValueTypes.SCALAR, scalar: "anthropic" },
     });
     expect(findKey(view, InstanceConfigKeys.ANTHROPIC_KEY)).toEqual({
@@ -188,8 +212,166 @@ describe("GET /api/instance-config", () => {
       InstanceConfigKeys.ALLOWED_USERS,
       InstanceConfigKeys.ALLOWED_ACCOUNTS,
       InstanceConfigKeys.SETTINGS_PASSPHRASE,
+      InstanceConfigKeys.PROVIDER,
+      InstanceConfigKeys.MODEL,
+      InstanceConfigKeys.EFFORT,
+      InstanceConfigKeys.FULL_REGENERATION,
+      InstanceConfigKeys.DETAIL_CONCURRENCY,
+      InstanceConfigKeys.HUGE_SPAN_RATIO,
+      InstanceConfigKeys.REVISION_NARRATIVE,
+      InstanceConfigKeys.FORCE_MULTI_CALL,
       InstanceConfigKeys.DRAFT_DEBOUNCE,
     ]);
+  });
+
+  it("answers moved generator keys as the database's, with their leftovers", async () => {
+    const view = await readView(await bootApp(HARNESS_FILE));
+
+    expect(findKey(view, InstanceConfigKeys.EFFORT)).toEqual({
+      key: InstanceConfigKeys.EFFORT,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: "high" },
+      leftover: "generator.effort",
+    });
+    expect(findKey(view, InstanceConfigKeys.DETAIL_CONCURRENCY)).toEqual({
+      key: InstanceConfigKeys.DETAIL_CONCURRENCY,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: 3 },
+      leftover: "generator.detailConcurrency",
+    });
+    expect(findKey(view, InstanceConfigKeys.HARD_TIMEOUT)).toEqual({
+      key: InstanceConfigKeys.HARD_TIMEOUT,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: 900_000 },
+      leftover: "generator.timeouts.hardMs",
+    });
+    for (const key of [
+      InstanceConfigKeys.FULL_REGENERATION,
+      InstanceConfigKeys.HUGE_SPAN_RATIO,
+      InstanceConfigKeys.REVISION_NARRATIVE,
+      InstanceConfigKeys.FORCE_MULTI_CALL,
+      InstanceConfigKeys.INACTIVITY_TIMEOUT,
+      InstanceConfigKeys.KILL_GRACE,
+    ]) {
+      expect(findKey(view, key)).toEqual({
+        key,
+        livesIn: KeyLocations.DATABASE,
+      });
+    }
+  });
+
+  it("answers the provider and model as the database's with no leftover", async () => {
+    const view = await readView(await bootApp(HARNESS_FILE));
+
+    expect(findKey(view, InstanceConfigKeys.PROVIDER)).toEqual({
+      key: InstanceConfigKeys.PROVIDER,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: "claude-code" },
+    });
+    expect(findKey(view, InstanceConfigKeys.MODEL)).toEqual({
+      key: InstanceConfigKeys.MODEL,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: "claude-sonnet-5-5" },
+    });
+  });
+
+  it("keeps a key only the file holds as the file's", async () => {
+    const view = await readView(await bootApp(HARNESS_FILE));
+
+    expect(findKey(view, InstanceConfigKeys.COMMAND)).toEqual({
+      key: InstanceConfigKeys.COMMAND,
+      livesIn: KeyLocations.FILE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: "/opt/bin/claude" },
+    });
+  });
+
+  it("shows the database's generator values when the file disagrees", async () => {
+    await bootApp(HARNESS_FILE);
+    const edited = loadFile(
+      [
+        "generator:",
+        "  provider: claude-code",
+        "  model: claude-opus-5-5",
+        "  effort: low",
+        "  timeouts:",
+        "    hardMs: 1000",
+      ].join("\n"),
+    );
+
+    const view = await readView(buildApp(edited));
+
+    expect(findKey(view, InstanceConfigKeys.MODEL)).toMatchObject({
+      livesIn: KeyLocations.DATABASE,
+      value: { scalar: "claude-sonnet-5-5" },
+    });
+    expect(findKey(view, InstanceConfigKeys.EFFORT)).toEqual({
+      key: InstanceConfigKeys.EFFORT,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: "high" },
+      leftover: "generator.effort",
+    });
+    expect(findKey(view, InstanceConfigKeys.HARD_TIMEOUT)).toMatchObject({
+      value: { scalar: 900_000 },
+      leftover: "generator.timeouts.hardMs",
+    });
+    expect(
+      findKey(view, InstanceConfigKeys.DETAIL_CONCURRENCY),
+    ).not.toHaveProperty("leftover");
+  });
+
+  it("lists the stored provider's rows over another provider's file block", async () => {
+    const app = await bootApp(
+      [
+        "generator:",
+        "  provider: anthropic",
+        "  apiKeyEnv: ACME_ANTHROPIC_KEY",
+        "  baseUrl: https://gateway.example.com",
+      ].join("\n"),
+    );
+    await setTestSettingValue(harness.handle, GENERATOR_SETTING_KEY, {
+      provider: "openai",
+      model: "gpt-5.2",
+    });
+
+    const view = await readView(app);
+
+    expect(findKey(view, InstanceConfigKeys.PROVIDER)).toMatchObject({
+      value: { scalar: "openai" },
+    });
+    expect(findKey(view, InstanceConfigKeys.BASE_URL)).toEqual({
+      key: InstanceConfigKeys.BASE_URL,
+      livesIn: KeyLocations.DEFAULT,
+    });
+    expect(findKey(view, InstanceConfigKeys.ANTHROPIC_KEY)).toEqual({
+      key: InstanceConfigKeys.ANTHROPIC_KEY,
+      livesIn: KeyLocations.DEFAULT,
+      value: { type: ConfigValueTypes.VARIABLE, variable: "ANTHROPIC_API_KEY" },
+    });
+    expect(findKey(view, InstanceConfigKeys.OPENAI_KEY)).toEqual({
+      key: InstanceConfigKeys.OPENAI_KEY,
+      livesIn: KeyLocations.DEFAULT,
+      value: { type: ConfigValueTypes.VARIABLE, variable: "OPENAI_API_KEY" },
+    });
+  });
+
+  it("lists a stored harness provider's rows over an API provider's file", async () => {
+    const app = await bootApp("generator:\n  provider: anthropic\n");
+    await setTestSettingValue(harness.handle, GENERATOR_SETTING_KEY, {
+      provider: "codex",
+    });
+
+    const view = await readView(app);
+
+    expect(findKey(view, InstanceConfigKeys.COMMAND)).toEqual({
+      key: InstanceConfigKeys.COMMAND,
+      livesIn: KeyLocations.DEFAULT,
+      value: { type: ConfigValueTypes.SCALAR, scalar: "codex" },
+    });
+    expect(findKey(view, InstanceConfigKeys.HARD_TIMEOUT)).toEqual({
+      key: InstanceConfigKeys.HARD_TIMEOUT,
+      livesIn: KeyLocations.DATABASE,
+    });
+    expect(findKey(view, InstanceConfigKeys.BASE_URL)).toBeUndefined();
   });
 
   it("answers the allowed lists from the settings, as the database's", async () => {
@@ -350,7 +532,7 @@ describe("GET /api/instance-config", () => {
 
   it("lists only the keys the configured provider reads", async () => {
     const view = await readView(
-      buildApp(loadFile("generator:\n  provider: claude-code\n")),
+      await bootApp("generator:\n  provider: claude-code\n"),
     );
 
     expect(findKey(view, InstanceConfigKeys.COMMAND)).toEqual({
@@ -363,15 +545,19 @@ describe("GET /api/instance-config", () => {
     expect(findKey(view, InstanceConfigKeys.REFERER)).toBeUndefined();
   });
 
-  it("sends no secret value, no fragment of one, and no extension key", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", `sk-ant-${PLANTED}ENVKEY`);
-    vi.stubEnv("OPENROUTER_API_KEY", `sk-or-${PLANTED}ENVKEY`);
-    vi.stubEnv("ACME_JIRA_TOKEN", `${PLANTED}JIRAENV`);
-    vi.stubEnv("NOTION_TOKEN", `secret_${PLANTED}NOTIONENV`);
-    vi.stubEnv("MERGEBRIEF_URL_FALLBACK_TOKEN", `ghp_${PLANTED}ENVFALLBACK`);
+  it.each([
+    ["an anthropic", ANTHROPIC_SECRETS_FILE],
+    ["an openrouter", OPENROUTER_SECRETS_FILE],
+  ])(
+    "sends no secret value, fragment of one or extension key of %s file",
+    async (_label, file) => {
+      vi.stubEnv("ANTHROPIC_API_KEY", `sk-ant-${PLANTED}ENVKEY`);
+      vi.stubEnv("OPENROUTER_API_KEY", `sk-or-${PLANTED}ENVKEY`);
+      vi.stubEnv("ACME_JIRA_TOKEN", `${PLANTED}JIRAENV`);
+      vi.stubEnv("NOTION_TOKEN", `secret_${PLANTED}NOTIONENV`);
+      vi.stubEnv("MERGEBRIEF_URL_FALLBACK_TOKEN", `ghp_${PLANTED}ENVFALLBACK`);
 
-    for (const file of [ANTHROPIC_SECRETS_FILE, OPENROUTER_SECRETS_FILE]) {
-      const res = await readAsCookie(buildApp(loadFile(file)));
+      const res = await readAsCookie(await bootApp(file));
 
       expect(res.status).toBe(200);
       const text = await res.text();
@@ -380,11 +566,11 @@ describe("GET /api/instance-config", () => {
       expect(text).not.toContain("gateway-user");
       expect(text).not.toContain("mirror-user");
       expect(text).not.toContain("ref-user");
-    }
-  });
+    },
+  );
 
   it("withholds a pasted key and strips URLs to origin and path", async () => {
-    const view = await readView(buildApp(loadFile(ANTHROPIC_SECRETS_FILE)));
+    const view = await readView(await bootApp(ANTHROPIC_SECRETS_FILE));
 
     expect(findKey(view, InstanceConfigKeys.ANTHROPIC_KEY)).toEqual({
       key: InstanceConfigKeys.ANTHROPIC_KEY,
@@ -406,7 +592,7 @@ describe("GET /api/instance-config", () => {
   });
 
   it("names context source variables and routing options by key alone", async () => {
-    const view = await readView(buildApp(loadFile(OPENROUTER_SECRETS_FILE)));
+    const view = await readView(await bootApp(OPENROUTER_SECRETS_FILE));
 
     expect(findKey(view, InstanceConfigKeys.JIRA_TOKEN)).toEqual({
       key: InstanceConfigKeys.JIRA_TOKEN,

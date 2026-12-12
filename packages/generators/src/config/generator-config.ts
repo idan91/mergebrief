@@ -27,7 +27,8 @@ export const DEFAULT_ANTHROPIC_KEY_ENV = "ANTHROPIC_API_KEY";
  * brief-core, not here. Adapters that cannot honor it stay honest via
  * the origin stamp (`effort: null`), never a config rejection.
  */
-const effortOption = z.enum(Efforts).optional();
+export const effortSchema = z.enum(Efforts);
+const effortOption = effortSchema.optional();
 
 /**
  * Cross-revision regeneration policy: whether a new revision's brief anchors
@@ -44,13 +45,16 @@ export const FullRegenerations = {
 } as const;
 export type FullRegeneration = ValueOf<typeof FullRegenerations>;
 
-const fullRegenerationOption = z.enum(FullRegenerations).optional();
+export const fullRegenerationSchema = z.enum(FullRegenerations);
+const fullRegenerationOption = fullRegenerationSchema.optional();
 
 /** Runs every brief through the multi-call path whatever the diff's size; off by default. */
-const forceMultiCallOption = z.boolean().optional();
+export const forceMultiCallSchema = z.boolean();
+const forceMultiCallOption = forceMultiCallSchema.optional();
 
 /** `false` skips the revision narrative against the previous brief; on by default. */
-const revisionNarrativeOption = z.boolean().optional();
+export const revisionNarrativeSchema = z.boolean();
+const revisionNarrativeOption = revisionNarrativeSchema.optional();
 
 const HUGE_SPAN_RATIO_OUT_OF_RANGE = "must be a number above 0 and at most 1";
 
@@ -59,17 +63,21 @@ const HUGE_SPAN_RATIO_OUT_OF_RANGE = "must be a number above 0 and at most 1";
  * falls back to the full brief; the DEFAULT is brief-core's
  * `DEFAULT_HUGE_SPAN_RATIO`.
  */
-const hugeSpanRatioOption = z
+export const hugeSpanRatioSchema = z
   .number(HUGE_SPAN_RATIO_OUT_OF_RANGE)
   .gt(0, HUGE_SPAN_RATIO_OUT_OF_RANGE)
-  .lte(1, HUGE_SPAN_RATIO_OUT_OF_RANGE)
-  .optional();
+  .lte(1, HUGE_SPAN_RATIO_OUT_OF_RANGE);
+const hugeSpanRatioOption = hugeSpanRatioSchema.optional();
 
 /**
  * Detail calls a multi-call run keeps in flight at once; the DEFAULT (8) is
  * brief-core's `DEFAULT_DETAIL_CONCURRENCY`.
  */
-const detailConcurrencyOption = z.number().int().min(1).optional();
+export const detailConcurrencySchema = z.number().int().min(1);
+const detailConcurrencyOption = detailConcurrencySchema.optional();
+
+/** A model id as every provider's block takes it; a provider may narrow it. */
+export const modelIdSchema = z.string().min(1);
 
 const ANTHROPIC_BASE_URL_VERSION_ISSUE =
   "anthropic takes the gateway host root with no /v1 (the SDK appends /v1/messages)";
@@ -91,7 +99,7 @@ export const anthropicOptions = z
      * Model id; default Opus 5.5. Sonnet (`claude-sonnet-5-5`) is the
      * cheaper option.
      */
-    model: z.string().min(1).optional(),
+    model: modelIdSchema.optional(),
     /** NAME of the env var holding the key (BYOK-by-env-name). */
     apiKeyEnv: z.string().min(1).optional(),
     /** Gateway host root without `/v1`; the canonical Anthropic host when absent. */
@@ -111,12 +119,15 @@ export const anthropicOptions = z
   })
   .strict();
 
+/** One harness timer, in milliseconds. */
+export const harnessTimeoutSchema = z.number().int().positive();
+
 /** Harness timer tunables. */
 const harnessTimeouts = z
   .object({
-    hardMs: z.number().int().positive().optional(),
-    inactivityMs: z.number().int().positive().optional(),
-    killGraceMs: z.number().int().positive().optional(),
+    hardMs: harnessTimeoutSchema.optional(),
+    inactivityMs: harnessTimeoutSchema.optional(),
+    killGraceMs: harnessTimeoutSchema.optional(),
   })
   .strict();
 
@@ -124,7 +135,7 @@ export const claudeCodeOptions = z
   .object({
     provider: z.literal(Providers.CLAUDE_CODE),
     /** Model id passed via --model; default Opus 5.5. */
-    model: z.string().min(1).optional(),
+    model: modelIdSchema.optional(),
     /** Binary path or name; default "claude" (PATH-resolved). */
     command: z.string().min(1).optional(),
     timeouts: harnessTimeouts.optional(),
@@ -144,7 +155,7 @@ export const codexOptions = z
     provider: z.literal(Providers.CODEX),
     /** Model id for -m; absent → the CLI's configured default (the origin stamp
      * shows "codex-default"). */
-    model: z.string().min(1).optional(),
+    model: modelIdSchema.optional(),
     /** Binary path or name; default "codex" (PATH-resolved). */
     command: z.string().min(1).optional(),
     timeouts: harnessTimeouts.optional(),
@@ -164,9 +175,7 @@ export const cursorOptions = z
     provider: z.literal(Providers.CURSOR),
     /** Model id VERBATIM from `cursor-agent --list-models`; effort rides
      * the id variant; bracketed ids refuse boot (the CLI rejects them). */
-    model: z
-      .string()
-      .min(1)
+    model: modelIdSchema
       .refine((value) => !value.includes("["), {
         message:
           "bracket overrides are rejected by cursor-agent — pick an effort variant id from `cursor-agent --list-models` (e.g. gpt-5.2-high)",
@@ -197,7 +206,7 @@ export const openaiOptions = z
   .object({
     provider: z.literal(Providers.OPENAI),
     /** Model id; REQUIRED: there is no honest universal default here. */
-    model: z.string().min(1),
+    model: modelIdSchema,
     /** NAME of the env var holding the key (BYOK-by-env-name). */
     apiKeyEnv: z.string().min(1).optional(),
     /**
@@ -221,7 +230,7 @@ export const openrouterOptions = z
   .object({
     provider: z.literal(Providers.OPENROUTER),
     /** Full OpenRouter slug (e.g. "anthropic/claude-opus-4.8"); REQUIRED. */
-    model: z.string().min(1),
+    model: modelIdSchema,
     apiKeyEnv: z.string().min(1).optional(),
     /**
      * OpenRouter provider-routing options (order, allow/deny, quantization…)

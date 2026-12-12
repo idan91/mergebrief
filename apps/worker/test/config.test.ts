@@ -285,17 +285,32 @@ describe("loadConfig", () => {
     expect(result.error.issues.join(";")).toContain("WORKER_LARGE_CONCURRENCY");
   });
 
-  it("defaults detailConcurrency to eight without a generator block", () => {
-    const result = loadConfig(VALID_ENV);
-    expect(result.ok && result.value.detailConcurrency).toBe(8);
-  });
-
-  it("reads detailConcurrency from the generator block", () => {
+  it("hands the file's generator block on whole, for the first-boot copy", () => {
     const path = configFile(
-      "generator:\n  provider: anthropic\n  detailConcurrency: 3\n",
+      [
+        "generator:",
+        "  provider: anthropic",
+        "  detailConcurrency: 3",
+        "  forceMultiCall: true",
+        "  revisionNarrative: false",
+        "  hugeSpanRatio: 0.5",
+      ].join("\n"),
     );
     const result = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: path });
-    expect(result.ok && result.value.detailConcurrency).toBe(3);
+    expect(result.ok && result.value.generator).toEqual({
+      provider: "anthropic",
+      detailConcurrency: 3,
+      forceMultiCall: true,
+      revisionNarrative: false,
+      hugeSpanRatio: 0.5,
+    });
+  });
+
+  it("hands on a block with no knob set, leaving each default to the reading", () => {
+    const result = loadConfig(VALID_ENV);
+    expect(result.ok && result.value.generator).toEqual({
+      provider: "anthropic",
+    });
   });
 
   it.each([
@@ -313,17 +328,6 @@ describe("loadConfig", () => {
     expect(result.error.issues.join(";")).toContain("detailConcurrency");
   });
 
-  it("reads forceMultiCall from the generator block, off by default", () => {
-    const unset = loadConfig(VALID_ENV);
-    expect(unset.ok && unset.value.forceMultiCall).toBe(false);
-
-    const path = configFile(
-      "generator:\n  provider: anthropic\n  forceMultiCall: true\n",
-    );
-    const result = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: path });
-    expect(result.ok && result.value.forceMultiCall).toBe(true);
-  });
-
   it("reads SERVER_VERSION unset and empty as dev", () => {
     const unset = loadConfig(VALID_ENV);
     expect(unset.ok && unset.value.serverVersion).toBe("dev");
@@ -331,34 +335,6 @@ describe("loadConfig", () => {
     expect(empty.ok && empty.value.serverVersion).toBe("dev");
     const set = loadConfig({ ...VALID_ENV, SERVER_VERSION: "1.4.0" });
     expect(set.ok && set.value.serverVersion).toBe("1.4.0");
-  });
-
-  it("defaults the revision narrative on", () => {
-    const unset = loadConfig(VALID_ENV);
-    expect(unset.ok && unset.value.revisionNarrative).toEqual({
-      enabled: true,
-    });
-  });
-
-  it("reads generator.revisionNarrative false as off", () => {
-    const path = configFile(
-      "generator:\n  provider: anthropic\n  revisionNarrative: false\n",
-    );
-    const result = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: path });
-    expect(result.ok && result.value.revisionNarrative).toEqual({
-      enabled: false,
-    });
-  });
-
-  it("defaults the huge span ratio to 0.65 and reads the generator's", () => {
-    const unset = loadConfig(VALID_ENV);
-    expect(unset.ok && unset.value.hugeSpanRatio).toBe(0.65);
-
-    const path = configFile(
-      "generator:\n  provider: anthropic\n  hugeSpanRatio: 0.5\n",
-    );
-    const set = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: path });
-    expect(set.ok && set.value.hugeSpanRatio).toBe(0.5);
   });
 
   it.each([
@@ -377,7 +353,7 @@ describe("loadConfig", () => {
 
   it("ignores a moved variable left empty", () => {
     const result = loadConfig({ ...VALID_ENV, HUGE_SPAN_RATIO: "" });
-    expect(result.ok && result.value.hugeSpanRatio).toBe(0.65);
+    expect(result.ok).toBe(true);
   });
 
   it.each([

@@ -33,10 +33,10 @@ import {
   createInstanceSettingsReader,
   createInstanceSettingsStore,
   resolveMigrateCommand,
-  seedSettingValues,
 } from "persistence";
 import type { Mutable, Result } from "types/utils";
 import { loadConfig } from "./config";
+import { seedInstanceSettings } from "./first-boot";
 import {
   createRunSettingsSource,
   RunSettingsError,
@@ -123,6 +123,11 @@ function exitOnConfigError(message: string): never {
 interface GuardedGeneratorInputs {
   /** The env with the resolved database URL and App private key joined in. */
   readonly secretEnv: Readonly<Record<string, string | undefined>>;
+  /**
+   * The config file's block. Its `apiKeyEnv` names a secret the env holds
+   * whichever provider the settings name, so the guard scans for it always.
+   */
+  readonly fileGenerator: GeneratorConfig;
   readonly contextSources: ContextSourcesConfig;
 }
 
@@ -155,7 +160,7 @@ async function buildGuardedGenerator(
     logger.warn(toolAccess.message, toolAccess.fields);
   }
   const credentialVars = listCredentialVars(
-    generatorConfig,
+    inputs.fileGenerator,
     inputs.contextSources,
   );
   const outputSecrets = collectOutputSecrets(inputs.secretEnv, credentialVars);
@@ -180,8 +185,8 @@ function refuseGenerator(refusal: GeneratorRefusal, cause?: unknown): never {
 }
 
 /**
- * The first settings reading, taken before any job is claimed, so a block
- * the reading names and boot did not build yet is refused here too.
+ * The first settings reading, taken before any job is claimed: it builds the
+ * stored block's generator, so a block that cannot run refuses boot here.
  */
 async function takeBootReading(source: RunSettingsSource): Promise<void> {
   try {
@@ -227,20 +232,9 @@ async function main(): Promise<void> {
       DATABASE_URL: config.value.databaseUrl,
       GITHUB_APP_PRIVATE_KEY: githubConfig.value.privateKey,
     },
+    fileGenerator: config.value.generator,
     contextSources: config.value.contextSources,
   };
-  // Before any DDL: a block that cannot run is a config error, and a config
-  // error must not migrate first.
-  const fileGenerator = await buildGuardedGenerator(
-    config.value.generator,
-    guardInputs,
-  );
-  if (!fileGenerator.ok) {
-    refuseGenerator({
-      issues: fileGenerator.error.issues,
-      transient: fileGenerator.error.transient === true,
-    });
-  }
   const linkFetch = buildLinkFetchWarning(config.value.linkFetch.mode);
   if (linkFetch !== undefined) {
     logger.warn(linkFetch.message, linkFetch.fields);
@@ -286,13 +280,10 @@ async function main(): Promise<void> {
   const settingsStore = createInstanceSettingsStore(handle);
   const runSettings = createRunSettingsSource({
     reader: createInstanceSettingsReader(settingsStore),
-    file: config.value,
+    fileGenerator: config.value.generator,
     buildGenerator: (generatorConfig) =>
       buildGuardedGenerator(generatorConfig, guardInputs),
-    prebuilt: {
-      config: config.value.generator,
-      generator: fileGenerator.value,
-    },
+    log: logger,
   });
   const appClient = createAppClient(githubConfig.value);
   const generateDeps: GenerateTaskDeps = {
@@ -363,7 +354,7 @@ async function main(): Promise<void> {
     log: logger,
     migrateCommand: resolveMigrateCommand(env[RUNTIME_MARKER_VAR]),
     afterMigrations: async () => {
-      await seedSettingValues(handle, config.value.fileSettingValues, logger);
+      await seedInstanceSettings(handle, config.value, logger);
       await takeBootReading(runSettings);
     },
     concurrency: config.value.concurrency,
