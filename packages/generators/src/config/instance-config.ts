@@ -31,9 +31,10 @@ export interface LoadedInstanceConfig {
   readonly policy: LoadedInstancePolicy;
   readonly config: LoadedGeneratorConfig;
   /**
-   * Every dotted path the file sets, such as `spend.maxGenerationsPerDay`.
-   * A list entry is named by its `type` or `kind`, so a Jira context source's
-   * site is `contextSources.jira.site`. `x-` keys are left out.
+   * Every dotted path the file sets up to three segments deep, such as
+   * `spend.maxGenerationsPerDay`; a deeper key is named by its three-segment
+   * prefix. A list entry is named by its `type` or `kind`, so a Jira context
+   * source's site is `contextSources.jira.site`. `x-` keys are left out.
    */
   readonly fileKeys: ReadonlySet<string>;
 }

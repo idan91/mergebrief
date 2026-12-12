@@ -1,6 +1,6 @@
 // `GET /api/instance-config`: every Instance config key, its value in effect
-// and where it lives, for the Instance's Operators only. Mounted outside
-// `/api/auth`, so an API token reaches it as a session does.
+// and where it lives, for the Instance's Operators only, signed in through the
+// browser: an API token is refused `human-only`.
 import { ProductQueryIds } from "contract";
 import { listRunnableProviders } from "generators/generator-settings";
 import {
