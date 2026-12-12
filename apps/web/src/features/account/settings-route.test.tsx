@@ -14,6 +14,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import { routeTree } from "../../routeTree.gen";
 import { buildViewerQueryOptions } from "./queries";
 import { ViewerStates, type ViewerState } from "./types";
@@ -36,10 +37,7 @@ const OPERATOR: ViewerState = {
   operator: true,
 };
 
-async function loadSettings(
-  viewer?: ViewerState,
-  path = "/settings",
-): Promise<() => URLSearchParams> {
+async function loadSettings(viewer?: ViewerState, path = "/settings") {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -61,7 +59,16 @@ async function loadSettings(
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return () => new URLSearchParams(router.state.location.searchStr);
+  return {
+    readAddress: () => new URLSearchParams(router.state.location.searchStr),
+    router,
+  };
+}
+
+/** Stands in for the Instance panel's save while its sign-in dialog holds a change. */
+function HeldSettingChange() {
+  useUnsavedComposerText("held-setting-change", true);
+  return null;
 }
 
 describe("the settings route", () => {
@@ -164,7 +171,7 @@ describe("the settings route", () => {
   });
 
   it("opens the Instance sub-tab the address names and writes a new one", async () => {
-    const readAddress = await loadSettings(
+    const { readAddress } = await loadSettings(
       OPERATOR,
       "/settings?tab=instance&section=connections",
     );
@@ -230,5 +237,42 @@ describe("the settings route", () => {
       "http://localhost",
     ).searchParams.get("returnTo");
     expect(returnTo).toBe("/settings?tab=instance");
+  });
+});
+
+describe("the settings route's leave warning", () => {
+  it("asks in its own words before leaving with a held change", async () => {
+    const { router } = await loadSettings(OPERATOR, "/settings?tab=instance");
+    render(<HeldSettingChange />);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+
+    // A blocked navigation never settles, so it is not awaited.
+    void router.navigate({ to: "/" });
+
+    await waitFor(() => {
+      expect(confirm).toHaveBeenCalledWith(
+        "A change on this page is not saved. Leave and discard it?",
+      );
+    });
+    expect(router.state.location.pathname).toBe("/settings");
+    confirm.mockRestore();
+  });
+
+  it("never asks when only the sub-tab changes", async () => {
+    const { readAddress, router } = await loadSettings(
+      OPERATOR,
+      "/settings?tab=instance",
+    );
+    render(<HeldSettingChange />);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+
+    await router.navigate({
+      to: "/settings",
+      search: { tab: "instance", section: "access" },
+    });
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect(readAddress().get("section")).toBe("access");
+    confirm.mockRestore();
   });
 });

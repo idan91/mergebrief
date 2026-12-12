@@ -1,3 +1,4 @@
+import type { TranslationKey } from "i18n";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useBlocker } from "@tanstack/react-router";
@@ -29,8 +30,11 @@ export function useUnsavedComposerText(id: string, unsaved: boolean): void {
 /**
  * Blocks in-app navigation behind a confirm while any composer holds
  * never-saved text, and arms beforeunload for hard navigations.
+ * `promptKey` names what the page would lose.
  */
-export function useUnsavedComposerBlocker(): void {
+export function useUnsavedComposerBlocker(
+  promptKey: TranslationKey = "shell.unsavedCommentLeavePrompt",
+): void {
   const { t } = useTranslation();
   useBlocker({
     shouldBlockFn: ({ current, next }) => {
@@ -42,7 +46,7 @@ export function useUnsavedComposerBlocker(): void {
       if (unsavedComposers.size === 0) {
         return false;
       }
-      return !window.confirm(t("shell.unsavedCommentLeavePrompt"));
+      return !window.confirm(t(promptKey));
     },
     enableBeforeUnload: () => unsavedComposers.size > 0,
   });

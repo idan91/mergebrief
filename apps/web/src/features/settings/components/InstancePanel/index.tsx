@@ -4,6 +4,7 @@ import { Tabs } from "@web/components/Tabs";
 import { InstanceSectionIds, type SettingsPanelProps } from "../../types";
 import { isInstanceSectionId } from "../../utils";
 import { ConfigRefused } from "./ConfigRefused";
+import { LeftoverNotice } from "./LeftoverNotice";
 import { SectionBody } from "./SectionBody";
 import { SignInDialog } from "./SignInDialog";
 import { SpendSection } from "./SpendSection";
@@ -11,7 +12,7 @@ import { INSTANCE_SECTIONS } from "./consts";
 import { useInstancePanelFacade } from "./useInstancePanelFacade";
 import styles from "./InstancePanel.module.scss";
 
-/** Every Instance config key on five sub-tabs; the address names the open one. Access lets an Operator change who may sign in. */
+/** Every Instance config key on five sub-tabs; the address names the open one. Access lets an Operator change who may sign in. A band above the sub-tabs names the config file lines no longer read. */
 export function InstancePanel({
   active,
   section,
@@ -20,6 +21,7 @@ export function InstancePanel({
   const { t } = useTranslation();
   const {
     entries,
+    leftovers,
     failed,
     refused,
     retrying,
@@ -45,6 +47,7 @@ export function InstancePanel({
 
   return (
     <>
+      {leftovers.length > 0 ? <LeftoverNotice lines={leftovers} /> : undefined}
       <Tabs value={shown} onValueChange={selectSection}>
         <Tabs.List
           className={styles["sections"]}

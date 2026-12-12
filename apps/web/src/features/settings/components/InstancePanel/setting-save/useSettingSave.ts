@@ -1,5 +1,5 @@
 import type { SignInOutcome } from "contract";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
 import {
   listenForSignInOutcome,
@@ -7,6 +7,7 @@ import {
   type SignInWindow,
 } from "@web/data/sign-in-window";
 import { useViewerSignIn } from "@web/features/account";
+import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import { IDLE_FLOW, SIGN_IN_WAIT_MS, WINDOW_CLOSED_POLL_MS } from "./consts";
 import {
   SaveFlowKinds,
@@ -36,7 +37,8 @@ import {
  * sign-in happens in its own window while this page keeps the change, and
  * the save goes out only when the session read shows the same person on a
  * fresh sign-in. The server stays the judge: its refusal for age opens the
- * same dialog.
+ * same dialog. A change the dialog holds is lost to a reload or a route
+ * change, so it arms the page's leave warning until it is sent or dropped.
  */
 export function useSettingSave() {
   const viewer = useViewerSignIn();
@@ -46,6 +48,7 @@ export function useSettingSave() {
   const signInWindow = useRef<SignInWindow | undefined>(undefined);
   const attempts = useRef(0);
   const sessionReads = useRef<Promise<void>>(Promise.resolve());
+  useUnsavedComposerText(useId(), isSignInFlow(flow));
 
   function moveTo(next: SaveFlow): void {
     latestFlow.current = next;

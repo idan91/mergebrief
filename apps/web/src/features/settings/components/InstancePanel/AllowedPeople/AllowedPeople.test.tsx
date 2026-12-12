@@ -233,13 +233,18 @@ describe("the people who may sign in", () => {
   it("offers a retry when the list cannot be read", async () => {
     server.listsFail = true;
     mountAccess();
-    const retry = await screen.findByRole("button", { name: "Try again" });
-    expect(screen.queryByLabelText("GitHub login")).toBeNull();
+    const region = await screen.findByRole("region", {
+      name: "People who may sign in",
+    });
+    const retry = await within(region).findByRole("button", {
+      name: "Try again",
+    });
+    expect(within(region).queryByLabelText("GitHub login")).toBeNull();
 
     server.listsFail = false;
     fireEvent.click(retry);
 
-    expect(await screen.findByText("cara")).toBeTruthy();
+    expect(await within(region).findByText("cara")).toBeTruthy();
   });
 
   it("refuses a malformed login before any request", async () => {

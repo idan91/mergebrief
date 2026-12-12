@@ -118,3 +118,12 @@ export function indexConfigEntries(
   }
   return entries;
 }
+
+/** The config file's dotted keys still set for keys that moved to the database, a key this bundle predates included. */
+export function listLeftovers(
+  readout: InstanceConfigReadout,
+): readonly string[] {
+  return readout.keys.flatMap((entry) =>
+    entry.leftover === undefined ? [] : [entry.leftover],
+  );
+}
