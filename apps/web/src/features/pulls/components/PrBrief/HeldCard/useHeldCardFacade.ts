@@ -12,6 +12,7 @@ import type { HeldCardProps } from ".";
 export function useHeldCardFacade({
   repoId,
   prNumber,
+  repoSlug,
   unmetConditions,
   unmetConditionsPartial,
   onAnnounce,
@@ -50,9 +51,15 @@ export function useHeldCardFacade({
         unmetConditionsPartial,
       );
 
+  const identity =
+    repoSlug === undefined
+      ? t("pulls.held.identityNumber", { number: prNumber })
+      : t("pulls.held.identity", { repo: repoSlug, number: prNumber });
+
   const offersEveryPush = offersGenerate && !generateEveryPush;
 
   return {
+    identity,
     heading,
     lead,
     showsConditions: !noLongerOpen,

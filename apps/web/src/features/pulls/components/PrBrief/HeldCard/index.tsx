@@ -1,6 +1,7 @@
 // The PR's current head is held by its trigger conditions and no brief is
-// shown for it: the conditions grouped by what clears them, and Generate
-// brief with a menu row that generates every push of the PR.
+// shown for it: the PR's identity with the way back to the Inbox, the
+// conditions grouped by what clears them, and Generate brief with a menu
+// row that generates every push of the PR.
 // Presentational; the state announcement and the every-push outcome live in
 // the body's regions, since a saved switch releases the head and removes
 // this card.
@@ -13,6 +14,7 @@ import type { HeldCondition } from "@web/utils/unmet-conditions/types";
 import { HeldConditionsLayouts } from "../HeldConditions/types";
 import { Menu } from "@web/components/Menu";
 import { TriggerAction, type TriggerMoreRuns } from "../TriggerAction";
+import { BackToInbox } from "./BackToInbox";
 import { useHeldCardFacade } from "./useHeldCardFacade";
 import styles from "./HeldCard.module.scss";
 
@@ -21,6 +23,8 @@ const HEADING_ID = "held-heading";
 export interface HeldCardProps {
   repoId: string;
   prNumber: number;
+  /** owner/name, absent until the meta names it. */
+  repoSlug?: string | undefined;
   unmetConditions: readonly HeldCondition[];
   /** The list left out an item the server or this bundle could not read. */
   unmetConditionsPartial: boolean;
@@ -37,6 +41,7 @@ export interface HeldCardProps {
 export function HeldCard(props: HeldCardProps) {
   const { t } = useTranslation();
   const {
+    identity,
     heading,
     lead,
     showsConditions,
@@ -67,6 +72,10 @@ export function HeldCard(props: HeldCardProps) {
       className={styles["panel"]}
       data-testid="brief-held-card"
     >
+      <div className={styles["identity"]}>
+        <span className={styles["ref"]}>{identity}</span>
+        <BackToInbox />
+      </div>
       <header className={styles["head"]}>
         <div className={styles["title"]}>
           <h1 className={styles["heading"]} id={HEADING_ID}>

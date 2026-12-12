@@ -293,6 +293,9 @@
       }
     },
     "held": {
+      "identity": "{{repo}} #{{number}}",
+      "identityNumber": "#{{number}}",
+      "backToInbox": "Back to inbox",
       "heading": "No brief for this push yet",
       "notOpenHeading": "No brief generated",
       "lead": {

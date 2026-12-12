@@ -23,6 +23,7 @@ vi.mock("../../../../../data/apiFetch", async (importOriginal) => {
 });
 
 import { apiFetch } from "../../../../../data/apiFetch";
+import { renderInRouter, renderStageInRouter } from "@web/test/router";
 import { answerApiFetch, stubQueryClient } from "../../../test-utils";
 import type { BriefAddressPort } from "@web/features/brief";
 import { appI18n, I18nProvider } from "../../../../../i18n/I18nProvider";
@@ -270,8 +271,8 @@ describe("PrBriefBody awaiting trigger on a closed PR", () => {
 });
 
 describe("PrBriefBody held", () => {
-  it("renders the held panel and announces the hold politely", () => {
-    render(
+  it("renders the held panel and announces the hold politely", async () => {
+    await renderInRouter(
       makeBody({
         status: "held",
         unmetConditions: [{ kind: "ready-for-review", setBy: "repo" }],
@@ -284,12 +285,12 @@ describe("PrBriefBody held", () => {
     );
   });
 
-  it("announces no brief for a closed PR's held head", () => {
+  it("announces no brief for a closed PR's held head", async () => {
     const meta: PrSummary = {
       ...makeMeta({ status: "held" }),
       state: "closed",
     };
-    render(makeBodyFor(meta));
+    await renderInRouter(makeBodyFor(meta));
 
     expect(getPageRegion().textContent).toBe(
       "No brief generated. This pull request is no longer open.",
@@ -313,9 +314,11 @@ describe("PrBriefBody every-push outcome", () => {
       viewerCanPush: true,
       generateEveryPush: true,
     };
-    const view = render(makeBodyFor(held, undefined, client));
+    const view = await renderStageInRouter(
+      makeBodyFor(held, undefined, client),
+    );
     vi.spyOn(client, "invalidateQueries").mockImplementation(async () => {
-      view.rerender(makeBodyFor(released, undefined, client));
+      view.update(makeBodyFor(released, undefined, client));
     });
 
     await act(async () => {
