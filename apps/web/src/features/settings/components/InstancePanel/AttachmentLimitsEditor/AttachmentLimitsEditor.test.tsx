@@ -38,6 +38,12 @@ function getSave(form: HTMLElement): HTMLElement {
   return within(form).getByRole("button", { name: "Save" });
 }
 
+/** The ids an element's description names that no element in the page holds. */
+function listMissingDescriptions(element: HTMLElement): string[] {
+  const ids = element.getAttribute("aria-describedby")?.split(" ") ?? [];
+  return ids.filter((id) => document.getElementById(id) === null);
+}
+
 beforeEach(() => {
   server = stubSettingsServer();
   vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
@@ -143,5 +149,25 @@ describe("the attachment limits form", () => {
       ),
     ).toBeTruthy();
     expect(files.value).toBe("5");
+  });
+
+  it("names both values on a stale refusal, every field still described", async () => {
+    server.dataSave = () => refuse("setting-changed-since-read", 409);
+    mountInstance(InstanceSectionIds.DATA);
+    const form = await findForm();
+    const files = getField(form, "Files one reviewer may attach");
+
+    type(files, "5");
+    server.attachments = { ...server.attachments, quotaFiles: 20 };
+    server.revision += 1;
+    fireEvent.click(getSave(form));
+
+    const notice = await within(form).findByRole("group", {
+      name: "Not saved: the value changed while you were editing",
+    });
+    expect(notice.textContent).toContain("20 files");
+    expect(notice.textContent).toContain("5 files");
+    expect(files.value).toBe("5");
+    expect(listMissingDescriptions(files)).toEqual([]);
   });
 });

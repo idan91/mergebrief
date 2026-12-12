@@ -301,6 +301,25 @@ describe("the generator form", () => {
       "The saved value is now Anthropic, default model, medium effort. The field still holds OpenAI, gpt-5.2, high effort.",
     );
   });
+
+  it("describes the form only by lines on the page during a stale refusal", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    await findProviderTrigger("OpenAI");
+    fireEvent.click(getEffort("High"));
+    server.generator = { provider: "anthropic" };
+    server.revision += 1;
+    server.generatorSave = () => refuse("setting-changed-since-read", 409);
+
+    fireEvent.click(getSave());
+    await screen.findByRole("group", {
+      name: "Not saved: the value changed while you were editing",
+    });
+
+    const form = screen.getByRole("form", { name: "Generator" });
+    const ids = form.getAttribute("aria-describedby")?.split(" ") ?? [];
+    const missing = ids.filter((id) => document.getElementById(id) === null);
+    expect(missing).toEqual([]);
+  });
 });
 
 const UNREADABLE_LINE =
