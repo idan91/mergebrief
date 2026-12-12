@@ -28,7 +28,8 @@ export function useCreateFormDisclosure() {
   }
 
   function closeOnEscape(event: KeyboardEvent<HTMLFormElement>): void {
-    if (event.key !== "Escape") {
+    // Escape during composition cancels the composition, not the form.
+    if (event.key !== "Escape" || event.nativeEvent.isComposing) {
       return;
     }
     event.preventDefault();

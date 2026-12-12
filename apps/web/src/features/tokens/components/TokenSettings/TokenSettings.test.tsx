@@ -700,6 +700,16 @@ describe("TokenSettings create form", () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it("stays open when Escape cancels a composition", () => {
+    renderSettings();
+    const name = openCreateForm();
+
+    fireEvent.keyDown(name, { key: "Escape", isComposing: true });
+
+    const closer = screen.getByRole("button", { name: "Close form" });
+    expect(closer.getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("hands focus to the opener after Done once the form is closed", async () => {
     mintMock.mockResolvedValue({ token: SECRET, apiToken: LIVE_TOKEN });
     renderSettings();
