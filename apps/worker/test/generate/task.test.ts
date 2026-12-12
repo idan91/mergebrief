@@ -65,6 +65,7 @@ import {
   stubGenerator,
   stubMultiCallGenerator,
   stubHangingGenerator,
+  stubRunSettingsSource,
   trigger,
 } from "./helpers";
 import {
@@ -1781,7 +1782,7 @@ describe("generate task", () => {
       handle: harness.handle,
       publicBaseUrl: PUBLIC_URL,
       translate: createI18n().t,
-      generator,
+      runSettings: stubRunSettingsSource({ generator }),
       contextProviders: createBuiltInContextProviders(DEFAULT_LINK_FETCH),
       github: createGitHubPort(createAppGitHubBinders(refusingApp)),
     });

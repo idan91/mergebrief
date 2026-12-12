@@ -26,6 +26,7 @@ import {
   type RepoId,
   type ReviewerId,
 } from "../src/types";
+import { TEST_SETTINGS_REVISION } from "../src/testing";
 import { GenerationPhases } from "types/generations";
 import { PrStates } from "types/pull-requests";
 import { brandWith, registerSharedPglite } from "./helpers";
@@ -447,6 +448,7 @@ describe("sweepStaleGenerationParts", () => {
     };
     await projection.upsertPending(target);
     const claimed = await projection.claimRun({
+      settingsRevision: TEST_SETTINGS_REVISION,
       target,
       phase: GenerationPhases.GENERATING,
       leaseMs: 120_000,

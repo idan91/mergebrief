@@ -21,7 +21,7 @@ import {
 } from "../consts";
 import {
   GeneratorCallOutcomes,
-  type GenerateTaskDeps,
+  type JobFailureInputs,
   type GeneratorCallOptions,
   type GeneratorCallOutcome,
 } from "../types";
@@ -101,7 +101,7 @@ export function isOutputCut(error: unknown): boolean {
  */
 export function emitProviderError(
   log: Logger,
-  deps: GenerateTaskDeps,
+  inputs: Pick<JobFailureInputs, "deps" | "settings">,
   thrown: unknown,
 ): void {
   // A permanent classification wraps the original throw, read through it.
@@ -119,7 +119,10 @@ export function emitProviderError(
     return;
   }
   // origin() is pure metadata; any effort yields the same provider name.
-  const provider = deps.generator.origin(deps.effort ?? "medium").provider;
+  const settings = inputs.settings ?? inputs.deps.runSettings.current();
+  const provider = settings.generator.origin(
+    settings.effort ?? "medium",
+  ).provider;
   const fields: LogFields = { evt: "provider.error", provider };
 
   if (typeof status === "number") {

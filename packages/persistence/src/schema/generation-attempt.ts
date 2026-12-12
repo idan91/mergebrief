@@ -1,7 +1,7 @@
 // `generation_attempt`: one row per claimed or paid run, the daily cap's
 // counter; a run that made no model call keeps its row at 0 units. No
 // foreign key to `generation`: purging a PR must not erase the day's spend.
-// Rows hold ids, counts and timestamps only.
+// Rows hold ids, counts, timestamps and the settings revision the run read.
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -34,6 +34,8 @@ export const generationAttempt = pgTable(
     partsDone: integer("parts_done").notNull().default(0),
     /** The detail calls the run's grouping planned, stored and fresh alike; null before the grouping call. */
     partsTotal: integer("parts_total"),
+    /** The Instance settings revision the run read at its claim or charge; null on a row recorded before the column. */
+    settingsRevision: bigint("settings_revision", { mode: "bigint" }),
   },
   (table) => [
     index("generation_attempt_started_at_idx").on(table.startedAt),

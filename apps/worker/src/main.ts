@@ -7,6 +7,10 @@ import {
   applyDefaultConfigPath,
   createGenerator,
   RUNTIME_MARKER_VAR,
+  type ConfigError,
+  type ContextSourcesConfig,
+  type Generator,
+  type GeneratorConfig,
 } from "generators";
 import { describeLeftoverLine } from "generators/instance-config";
 import {
@@ -26,11 +30,18 @@ import {
   closeDb,
   createDb,
   createEnvKeyProvider,
+  createInstanceSettingsReader,
+  createInstanceSettingsStore,
   resolveMigrateCommand,
   seedSettingValues,
 } from "persistence";
-import type { Mutable } from "types/utils";
+import type { Mutable, Result } from "types/utils";
 import { loadConfig } from "./config";
+import {
+  createRunSettingsSource,
+  RunSettingsError,
+  type RunSettingsSource,
+} from "./run-settings";
 import {
   createAppGitHubBinders,
   createGitHubPort,
@@ -109,6 +120,80 @@ function exitOnConfigError(message: string): never {
   process.exit(0);
 }
 
+interface GuardedGeneratorInputs {
+  /** The env with the resolved database URL and App private key joined in. */
+  readonly secretEnv: Readonly<Record<string, string | undefined>>;
+  readonly contextSources: ContextSourcesConfig;
+}
+
+/**
+ * The block's adapter with its output guarded. Keys resolve by env-var NAME
+ * and the adapter runs its startup checks here, so a block that cannot run
+ * is refused before a job generates on it.
+ */
+async function buildGuardedGenerator(
+  generatorConfig: GeneratorConfig,
+  inputs: GuardedGeneratorInputs,
+): Promise<Result<Generator, ConfigError>> {
+  const built = await createGenerator(generatorConfig, {
+    env,
+    failureDir: FAILURE_DUMP_DIR,
+    // warn, not info: everything the registry surfaces here is
+    // degraded/suspicious and should be alertable.
+    log: (message) => logger.warn(message),
+    onPlainHttp: (warning) => {
+      const line = shapePlainHttpLogLine(warning);
+      logger.warn(line.message, line.fields);
+    },
+  });
+  if (!built.ok) {
+    return built;
+  }
+
+  const toolAccess = buildToolAccessWarning(generatorConfig.provider);
+  if (toolAccess !== undefined) {
+    logger.warn(toolAccess.message, toolAccess.fields);
+  }
+  const credentialVars = listCredentialVars(
+    generatorConfig,
+    inputs.contextSources,
+  );
+  const outputSecrets = collectOutputSecrets(inputs.secretEnv, credentialVars);
+  return { ok: true, value: guardGeneratorOutput(built.value, outputSecrets) };
+}
+
+interface GeneratorRefusal {
+  readonly issues: readonly string[];
+  readonly transient: boolean;
+}
+
+/**
+ * A transient refusal (a preflight hitting network/5xx) keeps the throw →
+ * exit(1) → restart self-heal; only a deterministic config error stays down.
+ */
+function refuseGenerator(refusal: GeneratorRefusal, cause?: unknown): never {
+  const message = `worker composition: invalid generator configuration — ${refusal.issues.join("; ")}`;
+  if (refusal.transient) {
+    throw new Error(message, { cause });
+  }
+  exitOnConfigError(message);
+}
+
+/**
+ * The first settings reading, taken before any job is claimed, so a block
+ * the reading names and boot did not build yet is refused here too.
+ */
+async function takeBootReading(source: RunSettingsSource): Promise<void> {
+  try {
+    await source.read();
+  } catch (error) {
+    if (!(error instanceof RunSettingsError)) {
+      throw error;
+    }
+    refuseGenerator(error, error);
+  }
+}
+
 function describeRetention(days: number | null): string {
   return days === null ? "unset (rows kept forever)" : `${days}d`;
 }
@@ -134,33 +219,27 @@ async function main(): Promise<void> {
     );
   }
 
-  // The instance config (or zero-config default) selects the adapter; keys
-  // resolve by env-var NAME and adapters run their startup checks here, a
-  // misconfigured instance refuses boot before taking jobs.
-  const generator = await createGenerator(config.value.generator, {
-    env,
-    failureDir: FAILURE_DUMP_DIR,
-    // warn, not info: everything the registry surfaces here is
-    // degraded/suspicious and should be alertable.
-    log: (message) => logger.warn(message),
-    onPlainHttp: (warning) => {
-      const line = shapePlainHttpLogLine(warning);
-      logger.warn(line.message, line.fields);
+  // The resolved values join the env so a file-sourced database URL or
+  // private key is scanned for too.
+  const guardInputs: GuardedGeneratorInputs = {
+    secretEnv: {
+      ...env,
+      DATABASE_URL: config.value.databaseUrl,
+      GITHUB_APP_PRIVATE_KEY: githubConfig.value.privateKey,
     },
-  });
-  if (!generator.ok) {
-    const message = `worker composition: invalid generator configuration — ${generator.error.issues.join("; ")}`;
-    // Transient construction failures (a boot preflight hitting network/5xx)
-    // keep the throw → exit(1) → restart self-heal; only deterministic
-    // config errors stay down.
-    if (generator.error.transient) {
-      throw new Error(message);
-    }
-    exitOnConfigError(message);
-  }
-  const toolAccess = buildToolAccessWarning(config.value.generator.provider);
-  if (toolAccess !== undefined) {
-    logger.warn(toolAccess.message, toolAccess.fields);
+    contextSources: config.value.contextSources,
+  };
+  // Before any DDL: a block that cannot run is a config error, and a config
+  // error must not migrate first.
+  const fileGenerator = await buildGuardedGenerator(
+    config.value.generator,
+    guardInputs,
+  );
+  if (!fileGenerator.ok) {
+    refuseGenerator({
+      issues: fileGenerator.error.issues,
+      transient: fileGenerator.error.transient === true,
+    });
   }
   const linkFetch = buildLinkFetchWarning(config.value.linkFetch.mode);
   if (linkFetch !== undefined) {
@@ -204,22 +283,21 @@ async function main(): Promise<void> {
       { log: logger },
     );
   }
-  const configuredEffort = config.value.generator.effort;
-  const configuredFullRegeneration = config.value.generator.fullRegeneration;
-  // The resolved values join the env so a file-sourced database URL or
-  // private key is scanned for too.
-  const outputSecrets = collectOutputSecrets(
-    {
-      ...env,
-      DATABASE_URL: config.value.databaseUrl,
-      GITHUB_APP_PRIVATE_KEY: githubConfig.value.privateKey,
+  const settingsStore = createInstanceSettingsStore(handle);
+  const runSettings = createRunSettingsSource({
+    reader: createInstanceSettingsReader(settingsStore),
+    file: config.value,
+    buildGenerator: (generatorConfig) =>
+      buildGuardedGenerator(generatorConfig, guardInputs),
+    prebuilt: {
+      config: config.value.generator,
+      generator: fileGenerator.value,
     },
-    listCredentialVars(config.value.generator, config.value.contextSources),
-  );
+  });
   const appClient = createAppClient(githubConfig.value);
-  const generateDeps: Mutable<GenerateTaskDeps> = {
+  const generateDeps: GenerateTaskDeps = {
     handle,
-    generator: guardGeneratorOutput(generator.value, outputSecrets),
+    runSettings,
     github: createGitHubPort(createAppGitHubBinders(appClient), urlBoxDeps),
     publicBaseUrl: config.value.publicBaseUrl,
     translate: createI18n().t,
@@ -228,21 +306,8 @@ async function main(): Promise<void> {
     jiraTransport,
     siblingRepos: config.value.siblingRepos,
     triggerConditions: config.value.triggerConditions,
-    revisionNarrative: config.value.revisionNarrative,
-    hugeSpanRatio: config.value.hugeSpanRatio,
-    detailConcurrency: config.value.detailConcurrency,
-    forceMultiCall: config.value.forceMultiCall,
     log: logger,
   };
-
-  // Absent → brief-core's medium default.
-  if (configuredEffort !== undefined) {
-    generateDeps.effort = configuredEffort;
-  }
-  // Absent → never.
-  if (configuredFullRegeneration !== undefined) {
-    generateDeps.fullRegeneration = configuredFullRegeneration;
-  }
 
   const generate = createGenerateTask(generateDeps);
   const recoverGeneration = createRecoverGenerationTask(generateDeps);
@@ -297,8 +362,10 @@ async function main(): Promise<void> {
     runningVersion: config.value.serverVersion,
     log: logger,
     migrateCommand: resolveMigrateCommand(env[RUNTIME_MARKER_VAR]),
-    afterMigrations: () =>
-      seedSettingValues(handle, config.value.fileSettingValues, logger),
+    afterMigrations: async () => {
+      await seedSettingValues(handle, config.value.fileSettingValues, logger);
+      await takeBootReading(runSettings);
+    },
     concurrency: config.value.concurrency,
     largePool: {
       concurrency: config.value.largeConcurrency,

@@ -151,7 +151,13 @@ export interface ReachedCap {
   readonly startedRuns: number;
 }
 
-export interface ClaimRunInput extends CapWindow {
+/** What a run names when it starts counting: the Instance settings revision it read. */
+interface RunSettingsStamp {
+  /** The revision of the settings reading the run generates on; its attempt row records it. */
+  readonly settingsRevision: bigint;
+}
+
+export interface ClaimRunInput extends CapWindow, RunSettingsStamp {
   readonly target: GenerationTarget;
   readonly phase?: GenerationPhase;
   readonly leaseMs: number;
@@ -179,7 +185,7 @@ export interface EntrySyncJobInput {
   readonly delaySeconds: number;
 }
 
-export interface ChargeRunInput extends CapWindow {
+export interface ChargeRunInput extends CapWindow, RunSettingsStamp {
   readonly target: GenerationTarget;
 }
 
@@ -210,6 +216,8 @@ export interface RunAttempt {
   readonly partsDone: number;
   /** The grouping's planned detail calls; null until `recordPartsPlanned`. */
   readonly partsTotal: number | null;
+  /** The Instance settings revision the run read; null on a row recorded before the column. */
+  readonly settingsRevision: bigint | null;
 }
 
 /** A multi-call run's plan as the grouping call set it: every detail call, and how many were already stored. */
@@ -695,16 +703,21 @@ export async function readSpendBreakdown(
   };
 }
 
+interface AttemptRecord extends RunSettingsStamp {
+  readonly generationId: bigint;
+  readonly runId: string;
+}
+
 async function recordAttempt(
   executor: GenerationExecutor,
   scope: RowScope,
-  generationId: bigint,
-  runId: string,
+  attempt: AttemptRecord,
 ): Promise<void> {
   await executor.insert(generationAttempt).values({
     installationId: scope.installationId,
-    runId,
-    generationId,
+    runId: attempt.runId,
+    generationId: attempt.generationId,
+    settingsRevision: attempt.settingsRevision,
   });
 }
 
@@ -1594,7 +1607,11 @@ export function createGenerationProjection(
     if (!claimed.ok) {
       return claimed;
     }
-    await recordAttempt(executor, scope, claimed.value.id, runId);
+    await recordAttempt(executor, scope, {
+      generationId: claimed.value.id,
+      runId,
+      settingsRevision: input.settingsRevision,
+    });
     if (input.recovery !== undefined) {
       await addQueueJob(executor, {
         identifier: QueueTasks.RECOVER_GENERATION,
@@ -1709,7 +1726,11 @@ export function createGenerationProjection(
       return failClaimLost(input.target);
     }
     const runId = randomUUID();
-    await recordAttempt(executor, scope, row.id, runId);
+    await recordAttempt(executor, scope, {
+      generationId: row.id,
+      runId,
+      settingsRevision: input.settingsRevision,
+    });
     return { ok: true, value: { kind: ChargeOutcomes.CHARGED, runId } };
   }
 
@@ -1868,6 +1889,7 @@ export function createGenerationProjection(
           units: generationAttempt.units,
           partsDone: generationAttempt.partsDone,
           partsTotal: generationAttempt.partsTotal,
+          settingsRevision: generationAttempt.settingsRevision,
         })
         .from(generationAttempt)
         .where(matchesAttempt(runId))

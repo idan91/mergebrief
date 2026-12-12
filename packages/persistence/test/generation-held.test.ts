@@ -22,6 +22,7 @@ import {
   failTestRun,
   setTestDailyCap,
   succeedTestRun,
+  TEST_SETTINGS_REVISION,
 } from "../src/testing";
 import { STATUS_CHECK_RECHECK_DELAY_SECONDS } from "../src/stores/ingest";
 import {
@@ -319,6 +320,7 @@ describe("a held head between checks", () => {
     await setTestDailyCap(shared.handle, 1);
 
     const claimed = await gen.claimRun({
+      settingsRevision: TEST_SETTINGS_REVISION,
       target,
       leaseMs: CAP_TEST_LEASE_MS,
       from: new Date(0),

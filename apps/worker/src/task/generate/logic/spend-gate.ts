@@ -32,6 +32,7 @@ import {
   type SpendCharge,
   type SpendGateInputs,
 } from "../types";
+import { requireRunSettings } from "../utils";
 import { getAfterLeaseDelaySeconds } from "./claim-recovery";
 import { queueEntrySync, queueEntrySyncOnLostWrite } from "./entry-sync";
 import { ClaimLostSignal, SpendCappedSignal } from "./run-signals";
@@ -90,6 +91,7 @@ function buildClaimInput(
     target,
     phase: GenerationPhases.FETCHING,
     leaseMs: CLAIM_LEASE_MS,
+    settingsRevision: requireRunSettings(inputs.run).revision,
   };
   const recovery: Mutable<RecoveryJobInput> = {
     delaySeconds: getAfterLeaseDelaySeconds(CLAIM_LEASE_MS),
@@ -163,7 +165,12 @@ async function chargeStoredBriefRun(context: RunContext): Promise<void> {
   const { payload, projection, target, repoSlug, log } = context;
 
   const day = readToday();
-  const chargeInput: ChargeRunInput = { from: day.from, to: day.to, target };
+  const chargeInput: ChargeRunInput = {
+    from: day.from,
+    to: day.to,
+    target,
+    settingsRevision: requireRunSettings(context.run).revision,
+  };
   const charge = await projection.chargeRun(chargeInput);
   if (!charge.ok) {
     throw new ClaimLostSignal(charge.error.message);

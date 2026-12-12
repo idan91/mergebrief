@@ -19,6 +19,7 @@ import {
   setTestDailyCap,
   succeedTestRun,
   type PgliteHarness,
+  TEST_SETTINGS_REVISION,
 } from "../src/testing";
 import {
   isInstallationId,
@@ -106,6 +107,7 @@ function readRunId(outcome: ClaimRunOutcome): string {
 async function claim(world: ClaimWorld): Promise<ClaimRunOutcome> {
   return unwrap(
     await world.gen.claimRun({
+      settingsRevision: TEST_SETTINGS_REVISION,
       target: world.target,
       leaseMs: LEASE_MS,
       ...WINDOW,
@@ -120,6 +122,7 @@ async function claimAsRun(
 ): Promise<ClaimRunOutcome> {
   return unwrap(
     await world.gen.claimRun({
+      settingsRevision: TEST_SETTINGS_REVISION,
       target: world.target,
       leaseMs: LEASE_MS,
       entrySync: { delaySeconds: ENTRY_SYNC_DELAY_SECONDS },
@@ -167,6 +170,7 @@ describe("claimRun", () => {
 
     const outcome = unwrap(
       await world.gen.claimRun({
+        settingsRevision: TEST_SETTINGS_REVISION,
         target: world.target,
         phase: GenerationPhases.FETCHING,
         leaseMs: LEASE_MS,
@@ -433,6 +437,7 @@ describe("claimRun attempt budget and recovery job", () => {
     readRunId(
       unwrap(
         await world.gen.claimRun({
+          settingsRevision: TEST_SETTINGS_REVISION,
           target: world.target,
           leaseMs: LEASE_MS,
           recovery: { delaySeconds: 125 },
@@ -457,6 +462,7 @@ describe("claimRun attempt budget and recovery job", () => {
     readRunId(await claim(world));
 
     await world.gen.claimRun({
+      settingsRevision: TEST_SETTINGS_REVISION,
       target: world.target,
       leaseMs: LEASE_MS,
       recovery: { delaySeconds: 125 },
@@ -476,7 +482,11 @@ describe("chargeRun", () => {
     await setTestDailyCap(world.harness.handle, 2);
 
     const charged = unwrap(
-      await world.gen.chargeRun({ target: world.target, ...WINDOW }),
+      await world.gen.chargeRun({
+        settingsRevision: TEST_SETTINGS_REVISION,
+        target: world.target,
+        ...WINDOW,
+      }),
     );
 
     expect(charged.kind).toBe(ChargeOutcomes.CHARGED);
@@ -490,7 +500,11 @@ describe("chargeRun", () => {
     await setTestDailyCap(world.harness.handle, 1);
 
     const refused = unwrap(
-      await world.gen.chargeRun({ target: world.target, ...WINDOW }),
+      await world.gen.chargeRun({
+        settingsRevision: TEST_SETTINGS_REVISION,
+        target: world.target,
+        ...WINDOW,
+      }),
     );
 
     expect(refused).toEqual({
@@ -731,8 +745,17 @@ describe("a pull request deleted under a claimed row", () => {
       await gen.markFailed(target, FAILED_RUN.failure),
       await gen.markSuperseded(target),
       await gen.markCapped(target),
-      await gen.claimRun({ target, leaseMs: LEASE_MS, ...WINDOW }),
-      await gen.chargeRun({ target, ...WINDOW }),
+      await gen.claimRun({
+        settingsRevision: TEST_SETTINGS_REVISION,
+        target,
+        leaseMs: LEASE_MS,
+        ...WINDOW,
+      }),
+      await gen.chargeRun({
+        settingsRevision: TEST_SETTINGS_REVISION,
+        target,
+        ...WINDOW,
+      }),
     ];
 
     for (const result of results) {

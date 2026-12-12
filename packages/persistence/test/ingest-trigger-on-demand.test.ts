@@ -19,7 +19,11 @@ import {
   type TenantContext,
 } from "../src/index";
 import { TRIGGER_ON_DEMAND_DELAY_SECONDS } from "../src/stores/ingest";
-import { claimTestRun, succeedTestRun } from "../src/testing";
+import {
+  claimTestRun,
+  succeedTestRun,
+  TEST_SETTINGS_REVISION,
+} from "../src/testing";
 import {
   isInstallationId,
   isRepoId,
@@ -112,6 +116,7 @@ async function claimOutcome(
   world: TriggerOnDemandWorld,
 ): Promise<ClaimOutcome> {
   const claimed = await world.gen.claimRun({
+    settingsRevision: TEST_SETTINGS_REVISION,
     target: world.target,
     ...LAPSED_LEASE,
     ...ANY_DAY,

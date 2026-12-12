@@ -41,6 +41,7 @@ import type {
 } from "github";
 import { GenerationStatuses } from "types/generations";
 import type { Result, ValueOf } from "types/utils";
+import type { RunSettings, RunSettingsSource } from "../../run-settings/types";
 import type { EntryCommentLink } from "../entry-comment/types";
 import type { AcquiredRepoConfig } from "../repo-config";
 import type { GitHubPort, PullRequestSource } from "../github-port";
@@ -64,7 +65,8 @@ export interface GenerationOrigin {
 
 export interface GenerateTaskDeps {
   readonly handle: AppDatabase;
-  readonly generator: Generator;
+  /** The generator and its values: a run takes one reading at its claim and keeps it. */
+  readonly runSettings: RunSettingsSource;
   readonly github: GitHubPort;
   /** The web deployment's public origin, the Entry comment's deep-link base. */
   readonly publicBaseUrl: string;
@@ -72,10 +74,6 @@ export interface GenerateTaskDeps {
   readonly translate: TFunction;
   /** Head-poll cadence during streaming; default ~20s. */
   readonly headPollIntervalMs?: number;
-  /** Instance-config reasoning effort; absent → engine default. */
-  readonly effort?: Effort;
-  /** Cross-revision regeneration policy; absent → `never` (anchored). */
-  readonly fullRegeneration?: FullRegeneration;
   /** The context providers main.ts built from the instance's `linkFetch` policy. */
   readonly contextProviders: readonly ContextProvider[];
   /** What main.ts offers every tracker's read; GitHub's transport is bound per job. */
@@ -88,14 +86,6 @@ export interface GenerateTaskDeps {
   readonly settingsReadRetryDelaysMs?: readonly number[];
   /** The instance's trigger conditions; absent means none, so only a repo's own hold a push. */
   readonly triggerConditions?: TriggerConditionsBlock | undefined;
-  /** The revision-narrative gate main.ts read; absent means enabled. */
-  readonly revisionNarrative?: RevisionNarrativeConfig;
-  /** The huge-span ratio main.ts read; absent means the default. */
-  readonly hugeSpanRatio?: number;
-  /** Detail calls a multi-call run keeps in flight at once; absent means `DEFAULT_DETAIL_CONCURRENCY`. */
-  readonly detailConcurrency?: number;
-  /** The instance's `forceMultiCall` switch: every brief runs multi-call; absent means off. */
-  readonly forceMultiCall?: boolean;
   readonly log?: Logger;
 }
 
@@ -475,6 +465,11 @@ export interface RunState {
   attempt?: number;
   /** Model calls this run made through its generator. */
   providerCalls: number;
+  /**
+   * The settings reading the run generates on, taken once: at its claim, or
+   * for a run over a stored brief that takes none, once the cap let it on.
+   */
+  settings?: RunSettings;
   /** The Entry gate once the run inputs resolved it; a later failure reuses it. */
   entryCommentAllowed?: boolean;
   /**
@@ -647,6 +642,8 @@ export interface JobFailureInputs {
   readonly leaveRow: boolean;
   /** The claim's run id; absent before the claim, when unclaimed marks apply. */
   readonly runId: string | undefined;
+  /** The run's settings reading; absent when it failed before taking one. */
+  readonly settings: RunSettings | undefined;
   /** A recovery job's run: a takeover's retry is its successor recovery job. */
   readonly recovering: boolean;
   /** graphile's job row slice; absent on direct test invocations. */
@@ -707,6 +704,8 @@ export interface RunProgress {
 
 export interface SpendGateInputs {
   readonly deps: GenerateTaskDeps;
+  /** Holds the settings reading whose revision the claim records. */
+  readonly run: RunState;
   readonly projection: GenerationProjection;
   readonly target: GenerationTarget;
   readonly recovering: boolean;
@@ -766,6 +765,8 @@ export interface BriefGenerationInputs {
   /** The RAW generator, for the anchor decision's `origin()` read only. */
   readonly anchorGenerator: Generator;
   readonly effort: Effort | undefined;
+  /** The Instance settings revision of the run's reading; the brief row records it. */
+  readonly settingsRevision: bigint;
   readonly store: ArtifactStore;
   readonly source: PullRequestSource;
   readonly projection: GenerationProjection;

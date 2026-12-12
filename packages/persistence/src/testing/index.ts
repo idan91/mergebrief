@@ -139,6 +139,9 @@ export async function createPgliteHarness(
   };
 }
 
+/** The settings revision a test's run names when the test does not vary it. */
+export const TEST_SETTINGS_REVISION = 1n;
+
 const TEST_LEASE_MS = 120_000;
 const ANY_DAY = {
   from: new Date(0),
@@ -158,6 +161,7 @@ export async function claimTestRun(
   options: TestClaimOptions = {},
 ): Promise<string> {
   const claimed = await projection.claimRun({
+    settingsRevision: TEST_SETTINGS_REVISION,
     target,
     phase: options.phase ?? GenerationPhases.FETCHING,
     leaseMs: options.leaseMs ?? TEST_LEASE_MS,

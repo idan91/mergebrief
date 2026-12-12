@@ -59,7 +59,7 @@ export interface StartWorkerOptions {
   readonly log?: Logger;
   /** Named in a check-only refusal; omitted = the checkout command. */
   readonly migrateCommand?: MigrateCommand;
-  /** Runs once the schema is current and before any job is claimed: the first-boot copy of Instance settings. */
+  /** Runs once the schema is current and before any job is claimed: the first-boot copy of Instance settings, then the boot settings reading. */
   readonly afterMigrations?: () => Promise<void>;
 }
 

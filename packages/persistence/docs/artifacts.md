@@ -2,6 +2,7 @@
 
 - Writes are idempotent `ON CONFLICT (natural key) DO UPDATE`; natural keys lead with `installation_id`. `comparison_marks` and `hunk_span` bodies are coordinates-only (strict Zod; no `baselineLabel`/`baselineIndex`/line content), so neither holds code. `revision_narrative` writes verify brief anchoring.
 - `brief`, `delta` and `revision_narrative` carry a NOT NULL `body_version`, and every writer stamps its body shape version; a rewrite replaces the stamp with the body.
+- `brief` carries a nullable `settings_revision`, the Instance settings revision the writing run read (`BriefWriteInput.settingsRevision`): a rewrite replaces it with the body, and a write that names none stores NULL. `delta` and `revision_narrative` carry none.
 
 ## Comparison marks
 

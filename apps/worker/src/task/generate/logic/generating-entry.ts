@@ -3,7 +3,6 @@ import {
   isHeadGeneratingEntryBody,
   isHeadHeldEntryBody,
 } from "../../entry-comment";
-import { DEFAULT_DETAIL_CONCURRENCY } from "brief-core";
 import {
   DETAIL_CALL_MINUTES,
   ESTIMATE_STEP_MINUTES,
@@ -17,7 +16,7 @@ import {
   type SupersessionWatch,
   type UnreadHeadRead,
 } from "../types";
-import { deriveNextHeadIndex } from "../utils";
+import { deriveNextHeadIndex, requireRunSettings } from "../utils";
 import {
   buildLandedWriteCheck,
   queueSyncAfterLandedWrite,
@@ -177,8 +176,7 @@ async function editLargeGeneratingEntry(
   }
 
   const headIndex = deriveNextHeadIndex(priorBriefs);
-  const detailConcurrency =
-    deps.detailConcurrency ?? DEFAULT_DETAIL_CONCURRENCY;
+  const { detailConcurrency } = requireRunSettings(context.run);
   const estimateMinutes = estimateMultiCallMinutes(
     calls.missing,
     detailConcurrency,

@@ -16,6 +16,7 @@ import {
   type PullRequestRow,
 } from "persistence";
 import { AnchorStates } from "types/generations";
+import type { RunSettings } from "../../run-settings/types";
 import { PermanentJobError } from "../failure";
 import { splitRepoSlug } from "../github-port";
 import type { EntryCommentHeldLinks } from "../entry-comment/types";
@@ -28,8 +29,20 @@ import {
   type GenerateTaskHelpers,
   type GenerationOrigin,
   type RunStart,
+  type RunState,
   type StoredBodyRecovery,
 } from "./types";
+
+/**
+ * The settings reading the run took at its claim. A reader the run reaches
+ * only after that decision calls this, so a missing reading is a wiring bug.
+ */
+export function requireRunSettings(run: RunState): RunSettings {
+  if (run.settings === undefined) {
+    throw new Error("generate: the run has no settings reading");
+  }
+  return run.settings;
+}
 
 /**
  * Artifact origin data from the engine's `Generation` metadata. `effort` is
