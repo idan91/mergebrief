@@ -184,10 +184,10 @@ export function createUpdateCheck(deps: UpdateCheckDeps): UpdateCheck {
     if (force || turnedOn) {
       return true;
     }
-    return (
+    const isSnapshotStale =
       lastFetchMs !== undefined &&
-      Date.now() - lastFetchMs > MAX_SNAPSHOT_AGE_MS
-    );
+      Date.now() - lastFetchMs > MAX_SNAPSHOT_AGE_MS;
+    return isSnapshotStale;
   }
 
   async function runRefresh(force: boolean): Promise<void> {
