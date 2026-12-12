@@ -1,0 +1,96 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  // The heading matches the read-only groups around the form.
+  .group {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .heading {
+    margin: 0;
+    color: var(--color-text-1);
+    font-size: var(--font-size-4);
+    font-weight: 600;
+    line-height: var(--line-height-compact);
+  }
+
+  .card {
+    display: grid;
+    gap: var(--space-5);
+    margin-block: var(--space-2) var(--space-3);
+    padding: var(--space-5);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-card);
+
+    @include mixins.for-phone {
+      padding: var(--space-4);
+    }
+  }
+
+  .mode,
+  .budget {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  // A grid lays the floated legend out as a row over the options.
+  .choice {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    > legend {
+      color: var(--color-text-1);
+      font-size: var(--font-size-3);
+      line-height: var(--line-height-body);
+    }
+
+    // Taller on touch, with the text kept centred in the taller target.
+    label {
+      @media (pointer: coarse) {
+        display: grid;
+        align-content: center;
+        min-block-size: functions.to-rem(44px);
+      }
+    }
+  }
+
+  .label {
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    line-height: var(--line-height-body);
+  }
+
+  .hint,
+  .note {
+    margin: 0;
+    max-inline-size: 62ch;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  // The save outcome and the status line stay in the tree while empty, so
+  // their arrival is read out; both empty, they take back the card's gap.
+  .footer {
+    display: grid;
+    min-inline-size: 0;
+
+    &:has(> [data-state="empty"]):has(> .note:empty) {
+      margin-block-start: calc(-1 * var(--space-5));
+    }
+  }
+
+  .note:not(:empty) {
+    margin-block-start: var(--space-3);
+  }
+}

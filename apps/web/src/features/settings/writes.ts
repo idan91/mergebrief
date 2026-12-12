@@ -2,8 +2,9 @@
 // sends one at a time. A settings save names the revision of the reading it
 // saved from; a Connection write names none, and the newest wins. A save
 // that loosens the guard (an add, a raised or lifted daily cap, a changed
-// generator provider or model, every Connection write) carries the host
-// passphrase where one is set: in its header, never the address or the body.
+// generator provider or model, a wider link fetching, every Connection
+// write) carries the host passphrase where one is set: in its header, never
+// the address or the body.
 import {
   AllowedListQueryKeys,
   encodeSettingsPassphrase,
@@ -16,11 +17,13 @@ import {
   type DailyCapSavedResponse,
   type SaveConnectionBody,
   type DraftDebounceSavedResponse,
+  type LinkFetchSavedResponse,
   type ProductActionId,
   type SetDailyCapBody,
   type SetDraftDebounceBody,
   type SetGeneratorBody,
   type SetGeneratorKnobBody,
+  type SetLinkFetchBody,
   type SetTriggerConditionsBody,
   type TriggerConditionsView,
 } from "contract";
@@ -38,6 +41,7 @@ import {
   dailyCapSavedSchema,
   draftDebounceSavedSchema,
   generatorSavedSchema,
+  linkFetchSavedSchema,
   triggerConditionsViewSchema,
 } from "./schemas";
 import type {
@@ -224,6 +228,18 @@ export async function refreshProviderModels(
   await request(ProductActionIds.REFRESH_PROVIDER_MODELS, {
     params: { provider: type },
   });
+}
+
+/** The link fetching form, saved whole; a wider mode or a new host carries the passphrase. */
+export function setLinkFetch(
+  body: SetLinkFetchBody,
+  passphrase?: string,
+): Promise<LinkFetchSavedResponse> {
+  return request(
+    ProductActionIds.SET_LINK_FETCH,
+    withPassphrase({ params: {}, body }, passphrase),
+    linkFetchSavedSchema,
+  );
 }
 
 /** Seals the key as the type's row waiting for its check; the answer is that row, never the key. */

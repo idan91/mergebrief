@@ -17,6 +17,8 @@ import { ConfigSkeleton } from "../ConfigSkeleton";
 import { ConnectionList } from "../ConnectionList";
 import { GeneratorForm } from "../GeneratorForm";
 import { readGeneratorChoice } from "../GeneratorForm/utils";
+import { LinkFetchEditor } from "../LinkFetchEditor";
+import { readLinkFetchValue } from "../LinkFetchEditor/utils";
 import { useHandedOffFocus } from "../hooks/useHandedOffFocus";
 import type { SettingSaver } from "../setting-save/types";
 import { TriggerConditions } from "../TriggerConditions";
@@ -208,6 +210,19 @@ function SectionGroup({
       saver={saver}
     />
   );
+  const linkFetch =
+    group.editor === InstanceEditors.LINK_FETCH
+      ? readLinkFetchValue([...entries.values()])
+      : undefined;
+  if (linkFetch !== undefined) {
+    return (
+      <LinkFetchEditor
+        refreshConfig={refreshConfig}
+        saved={{ value: linkFetch.value, revision }}
+        saver={saver}
+      />
+    );
+  }
   if (group.editor === InstanceEditors.CONNECTIONS) {
     return (
       <ConnectionList entries={entries} saver={saver} shown={shown}>

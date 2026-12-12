@@ -118,6 +118,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
           InstanceConfigKeys.LINK_FETCH_HOSTS,
           InstanceConfigKeys.LINK_FETCH_MAX_CHARS,
         ],
+        editor: InstanceEditors.LINK_FETCH,
       },
     ],
   },
