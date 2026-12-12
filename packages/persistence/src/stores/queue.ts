@@ -5,10 +5,16 @@
 import { sql } from "drizzle-orm";
 import { readActiveTraceparent } from "logging";
 import type { AppDrizzle } from "../db/handle";
-import { JobKeyModes, type GrantRowId, type JobKeyMode } from "../types";
+import {
+  JobKeyModes,
+  type ConnectionId,
+  type GrantRowId,
+  type JobKeyMode,
+} from "../types";
 import type { RowScope } from "./scope";
 import {
   QueueTasks,
+  type CheckConnectionJobPayload,
   type GenerateJobPayload,
   type InstallationGenerateJobPayload,
   type JobTraceContext,
@@ -29,12 +35,19 @@ export const MAX_GENERATION_ATTEMPTS = 3;
  */
 export const ENTRY_SYNC_MAX_ATTEMPTS = 10;
 
+/**
+ * A Connection check's attempts. graphile waits exp(attempts) seconds between
+ * them, so five give a provider about a minute and a half to answer before
+ * the key is refused as unchecked.
+ */
+export const CONNECTION_CHECK_MAX_ATTEMPTS = 5;
+
 type QueueExecutor = Pick<AppDrizzle, "execute">;
 type QueueReader = Pick<AppDrizzle, "select">;
 
 export interface QueueJob {
   readonly identifier: QueueTask;
-  readonly payload: GenerateJobPayload;
+  readonly payload: GenerateJobPayload | CheckConnectionJobPayload;
   readonly key: string;
   readonly delaySeconds: number;
   readonly keyMode: JobKeyMode;
@@ -138,6 +151,28 @@ export async function addEntrySyncJob(
     delaySeconds,
     keyMode: JobKeyModes.REPLACE,
     maxAttempts: ENTRY_SYNC_MAX_ATTEMPTS,
+  });
+}
+
+/** One check per saved secret: a save makes a new row, so a new key. */
+export function getConnectionCheckJobKey(connectionId: ConnectionId): string {
+  return `${QueueTasks.CHECK_CONNECTION}:${connectionId}`;
+}
+
+/** The check of one Connection row, due now. The payload names the row and holds nothing of its secret. */
+export async function addConnectionCheckJob(
+  executor: QueueExecutor,
+  connectionId: ConnectionId,
+): Promise<void> {
+  await addQueueJob(executor, {
+    identifier: QueueTasks.CHECK_CONNECTION,
+    payload: stampTraceparent<CheckConnectionJobPayload>({
+      connection_id: connectionId,
+    }),
+    key: getConnectionCheckJobKey(connectionId),
+    delaySeconds: 0,
+    keyMode: JobKeyModes.REPLACE,
+    maxAttempts: CONNECTION_CHECK_MAX_ATTEMPTS,
   });
 }
 

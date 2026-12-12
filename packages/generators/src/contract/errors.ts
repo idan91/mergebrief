@@ -21,6 +21,13 @@ export const GeneratorErrorKinds = {
 } as const;
 export type GeneratorErrorKind = ValueOf<typeof GeneratorErrorKinds>;
 
+/** Why a construction failed, where a caller acts on the reason itself. */
+export const ConfigErrorReasons = {
+  /** The provider refused the API key at the boot probe (401 or 403). */
+  KEY_REJECTED: "key-rejected",
+} as const;
+export type ConfigErrorReason = ValueOf<typeof ConfigErrorReasons>;
+
 /**
  * Expected construction failure (bad config, missing key var, failed boot
  * probe). Mirrors the worker-config ConfigError pattern: per-field issues,
@@ -36,12 +43,14 @@ export interface ConfigError {
    * restart self-heal for it. Absent = deterministic.
    */
   readonly transient?: true;
+  /** Set only where a caller acts on the reason; never parsed out of `issues`. */
+  readonly reason?: ConfigErrorReason;
 }
 
 /** Build the failed Result for a construction path. */
 export function configError(
   issues: readonly string[],
-  opts?: { transient: true },
+  opts?: { transient?: true; reason?: ConfigErrorReason },
 ): {
   ok: false;
   error: ConfigError;
@@ -54,6 +63,9 @@ export function configError(
 
   if (opts?.transient) {
     error.transient = true;
+  }
+  if (opts?.reason !== undefined) {
+    error.reason = opts.reason;
   }
 
   return { ok: false, error };

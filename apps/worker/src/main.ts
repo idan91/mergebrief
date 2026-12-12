@@ -42,6 +42,7 @@ import { createConnectionSource } from "./connections";
 import { prepareConnections } from "./connections/boot";
 import { seedInstanceSettings } from "./first-boot";
 import {
+  ConnectionKeyRefusedError,
   ConnectionUnavailableError,
   createRunSettingsSource,
   RunSettingsError,
@@ -58,10 +59,15 @@ import {
   createSyncEntryTask,
   type GenerateTaskDeps,
 } from "./task/generate";
+import { createCheckConnectionTask } from "./task/check-connection";
 import { RunPools } from "./task/generate/types";
 import { createReconcileWebhookDeliveriesTask } from "./task/reconcile-webhook-deliveries";
 import { RECONCILE_WEBHOOK_DELIVERIES_CRONTAB } from "./task/reconcile-webhook-deliveries/consts";
 import { createSweepAuditTask, SWEEP_AUDIT_CRONTAB } from "./task/sweep-audit";
+import {
+  createSweepConnectionsTask,
+  SWEEP_CONNECTIONS_CRONTAB,
+} from "./task/sweep-connections";
 import {
   createSweepGenerationPartsTask,
   SWEEP_GENERATION_PARTS_CRONTAB,
@@ -180,14 +186,18 @@ function refuseGenerator(refusal: GeneratorRefusal, cause?: unknown): never {
 /**
  * The first settings reading, taken before any job is claimed: it builds the
  * stored block's generator, so a block that cannot run refuses boot here. A
- * provider with no Connection to take its key from does not: the worker
- * starts, and each job ends failed until an Operator saves the key.
+ * provider with no Connection to take its key from does not, and neither
+ * does a Connection whose key the provider refuses: the worker starts, and
+ * each job ends failed until an Operator saves a key.
  */
 async function takeBootReading(source: RunSettingsSource): Promise<void> {
   try {
     await source.read();
   } catch (error) {
-    if (error instanceof ConnectionUnavailableError) {
+    const startsWithoutKey =
+      error instanceof ConnectionUnavailableError ||
+      error instanceof ConnectionKeyRefusedError;
+    if (startsWithoutKey) {
       logger.warn(
         `worker composition: ${error.message}; every generation fails until then`,
         { connectionType: error.connectionType },
@@ -281,8 +291,9 @@ async function main(): Promise<void> {
   }
   const settingsStore = createInstanceSettingsStore(handle);
   const connectionStore = createConnectionStore(handle);
+  const settingsReader = createInstanceSettingsReader(settingsStore);
   const runSettings = createRunSettingsSource({
-    reader: createInstanceSettingsReader(settingsStore),
+    reader: settingsReader,
     fileGenerator: config.value.generator,
     buildGenerator,
     connections: createConnectionSource({
@@ -354,6 +365,15 @@ async function main(): Promise<void> {
     handle,
     log: logger,
   });
+  const sweepConnections = createSweepConnectionsTask({ handle, log: logger });
+  const checkConnection = createCheckConnectionTask({
+    store: connectionStore,
+    keyProvider,
+    fileGenerator: config.value.generator,
+    settings: settingsReader,
+    envSecrets,
+    log: logger,
+  });
 
   const runner = await startWorker({
     databaseUrl: config.value.databaseUrl,
@@ -399,11 +419,13 @@ async function main(): Promise<void> {
       recoverGeneration: (payload, helpers) =>
         recoverGeneration(payload, helpers),
       syncEntry: (payload, helpers) => syncEntry(payload, helpers),
+      checkConnection: (payload, helpers) => checkConnection(payload, helpers),
       sweepAudit: () => sweepAudit(),
       sweepSessions: () => sweepSessions(),
       sweepPullRequests: () => sweepPullRequests(),
       sweepWebhookDeliveries: () => sweepWebhookDeliveries(),
       sweepGenerationParts: () => sweepGenerationParts(),
+      sweepConnections: () => sweepConnections(),
       reconcileWebhookDeliveries: () => reconcileWebhookDeliveries(),
     }),
     // Unset retention → a retention job still runs and deletes nothing.
@@ -413,6 +435,7 @@ async function main(): Promise<void> {
       SWEEP_PULL_REQUESTS_CRONTAB,
       SWEEP_WEBHOOK_DELIVERIES_CRONTAB,
       SWEEP_GENERATION_PARTS_CRONTAB,
+      SWEEP_CONNECTIONS_CRONTAB,
       RECONCILE_WEBHOOK_DELIVERIES_CRONTAB,
     ].join("\n"),
     // graphile's lifecycle logs flow through the logging boundary.

@@ -3,6 +3,7 @@ import { QueueTasks } from "types/jobs";
 import { traceJob } from "./task/job-span";
 import { RECONCILE_WEBHOOK_DELIVERIES_TASK } from "./task/reconcile-webhook-deliveries/consts";
 import { SWEEP_AUDIT_TASK } from "./task/sweep-audit";
+import { SWEEP_CONNECTIONS_TASK } from "./task/sweep-connections";
 import { SWEEP_GENERATION_PARTS_TASK } from "./task/sweep-generation-parts";
 import { SWEEP_PULL_REQUESTS_TASK } from "./task/sweep-pull-requests";
 import { SWEEP_SESSIONS_TASK } from "./task/sweep-sessions";
@@ -12,11 +13,13 @@ export interface WorkerTasks {
   readonly generate: Task;
   readonly recoverGeneration: Task;
   readonly syncEntry: Task;
+  readonly checkConnection: Task;
   readonly sweepAudit: Task;
   readonly sweepSessions: Task;
   readonly sweepPullRequests: Task;
   readonly sweepWebhookDeliveries: Task;
   readonly sweepGenerationParts: Task;
+  readonly sweepConnections: Task;
   readonly reconcileWebhookDeliveries: Task;
 }
 
@@ -47,6 +50,10 @@ export function buildTaskList(tasks: WorkerTasks): TaskList {
       tasks.recoverGeneration,
     ),
     [QueueTasks.SYNC_ENTRY]: traceJob(QueueTasks.SYNC_ENTRY, tasks.syncEntry),
+    [QueueTasks.CHECK_CONNECTION]: traceJob(
+      QueueTasks.CHECK_CONNECTION,
+      tasks.checkConnection,
+    ),
     // Scheduled jobs: instance-wide, not tenant-scoped, worker-only.
     [SWEEP_AUDIT_TASK]: traceJob(SWEEP_AUDIT_TASK, tasks.sweepAudit),
     [SWEEP_SESSIONS_TASK]: traceJob(SWEEP_SESSIONS_TASK, tasks.sweepSessions),
@@ -61,6 +68,10 @@ export function buildTaskList(tasks: WorkerTasks): TaskList {
     [SWEEP_GENERATION_PARTS_TASK]: traceJob(
       SWEEP_GENERATION_PARTS_TASK,
       tasks.sweepGenerationParts,
+    ),
+    [SWEEP_CONNECTIONS_TASK]: traceJob(
+      SWEEP_CONNECTIONS_TASK,
+      tasks.sweepConnections,
     ),
     [RECONCILE_WEBHOOK_DELIVERIES_TASK]: traceJob(
       RECONCILE_WEBHOOK_DELIVERIES_TASK,

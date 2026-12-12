@@ -112,9 +112,9 @@ An Operator's browser session can add a person or an account who may sign in. Wh
 
 With the passphrase set:
 
-- **A loosening save needs three things,** checked in this order: the Operator's browser session, a GitHub sign-in from the last 15 minutes, and the passphrase. Today the loosening saves are adding a person, adding an account, and raising the daily cap or setting it `unlimited`. A request on an older sign-in is refused before the passphrase is read, so it never counts as a try.
+- **A loosening save needs three things,** checked in this order: the Operator's browser session, a GitHub sign-in from the last 15 minutes, and the passphrase. Today the loosening saves are adding a person, adding an account, raising the daily cap or setting it `unlimited`, and saving or removing the model provider's key. A request on an older sign-in is refused before the passphrase is read, so it never counts as a try.
 - **A tightening save never asks for it.** Removing a person or an account needs only the session and the recent sign-in.
-- **Five wrong tries within 15 minutes lock every save that needs the passphrase for 15 minutes,** for every Operator. The count lives in the database, so every api replica shares it and a restart does not clear it. A correct passphrase clears the count. Removals stay open while the lock holds.
+- **Five wrong tries within 15 minutes lock every save that needs the passphrase for 15 minutes,** for every Operator. The count lives in the database, so every api replica shares it and a restart does not clear it. A correct passphrase clears the count. Removing a person or an account stays open while the lock holds.
 - **Every refused try is in the audit log** as a denied row whose reason is `settings-passphrase-required`, `settings-passphrase-wrong` or `settings-passphrase-locked` ([Query the audit log](./data-and-scaling.md#query-the-audit-log)). A save that carried the right passphrase is recorded as the save itself. No row holds anything of the passphrase.
 - **It is not a setting.** The Settings page shows whether it is on and cannot change it, so a session cannot turn it off. To change or remove it, edit `.env` and run `docker compose up -d`.
 
@@ -123,6 +123,7 @@ What a stolen Operator session can do, with a GitHub sign-in from the last 15 mi
 | | No passphrase set | Passphrase set |
 | --- | --- | --- |
 | Add a person or an account who may sign in | Yes | No, not without the passphrase |
+| Replace or remove the model provider's key | Yes | No, not without the passphrase |
 | Remove a person or an account | Yes | Yes |
 | Read what the Operator can read | Yes | Yes |
 | Stop Operators adding anyone, 15 minutes at a time, by guessing wrong five times | Does not apply | Yes |
@@ -172,7 +173,7 @@ A reviewer's own GitHub access decides every read. [How MergeBrief works](../arc
 
 - **Is** a GitHub user whose numeric id is in the instance config's `operators` list ([Who can sign in](#who-can-sign-in)).
 - **Reads** everything their reviewer access gives them, plus instance-wide state no repository scopes: today's started runs against the daily cap, on the Instance tab of Settings or with `mergebrief spend`, and every key of the instance config with where it is set, on the same tab. A credential shows the name of the environment variable that holds it, never its value. An address shows its origin and path only, so keep a secret out of an address's path.
-- **Writes** four settings on the Instance tab: the daily cap, the draft wait, and the two sign-in lists, the accounts whose installations count and the people who may sign in. Each save needs their browser session and a GitHub sign-in from the last 15 minutes, and an API token cannot save. On an instance that sets `SETTINGS_PASSPHRASE`, adding to either list, and raising the daily cap or lifting it, needs the host passphrase too ([Require a host passphrase for loosening changes](#require-a-host-passphrase-for-loosening-changes)). The role grants no repository reach.
+- **Writes** four settings on the Instance tab: the daily cap, the draft wait, and the two sign-in lists, the accounts whose installations count and the people who may sign in. Through the API, they also save, replace and remove the model provider's key, which no answer ever returns ([Replace or remove the provider key](./secrets.md#replace-or-remove-the-provider-key)). Each save needs their browser session and a GitHub sign-in from the last 15 minutes, and an API token cannot save. On an instance that sets `SETTINGS_PASSPHRASE`, adding to either list, raising the daily cap or lifting it, and any write of the provider's key, needs the host passphrase too ([Require a host passphrase for loosening changes](#require-a-host-passphrase-for-loosening-changes)). The role grants no repository reach.
 
 Owning the URL fallback token does not make anyone an operator; only the `operators` list does. Every signed-in user sees the version notice.
 
@@ -208,7 +209,7 @@ Apart from the per-reviewer [attachment upload quota](./attachments.md#limit-upl
 - **Same-origin writes.** A cookie request that changes state must prove it came from this instance: it carries `Sec-Fetch-Site: same-origin`, or an `Origin` equal to `PUBLIC_BASE_URL`'s origin. Anything else answers 403.
 - **API tokens.** An API token starts with `mergebrief_`, is stored as a SHA-256 hash, and carries the scope chosen when it was created. The `/api/auth/*` routes ignore it, so a stolen token cannot create another token or sign its owner out ([cli.md](../use/cli.md#create-a-token)).
 - **The CLI's copy.** The CLI stores its token in plain text in `~/.config/mergebrief/config.json` (under `$XDG_CONFIG_HOME` when set), a file only its owner can read (mode `0600`).
-- **The model provider's key.** The worker seals it in the database under the settings key on its first start and opens it for each run; the api never opens it and answers at most its last four characters ([Where the provider key lives](./secrets.md#where-the-provider-key-lives)). A database copy without `SETTINGS_KEY_V1` cannot read it.
+- **The model provider's key.** The worker seals it in the database under the settings key on its first start and opens it for each run. The api seals a key an Operator saves, never opens one, and answers at most its last four characters; the worker proves a saved key with the provider before any run uses it ([Where the provider key lives](./secrets.md#where-the-provider-key-lives)). A database copy without `SETTINGS_KEY_V1` cannot read it.
 - **GitHub tokens.** Each user's access and refresh token pair is stored encrypted under the session key ([How GitHub tokens are stored](./secrets.md#how-github-tokens-are-stored)). A user who revokes the App on github.com loses every session, API token and stored GitHub token here ([github-app.md](./github-app.md#reviewer-sign-in)).
 
 ### The worker

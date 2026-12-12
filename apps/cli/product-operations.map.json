@@ -245,6 +245,12 @@
       "owner": "maintainer"
     }
   },
+  "remove-connection": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a Connection is saved on a browser session",
+      "owner": "maintainer"
+    }
+  },
   "reopen-risk": {
     "command": "mergebrief risk reopen <number>"
   },
@@ -269,6 +275,12 @@
   "revoke-token": {
     "webOnly": {
       "reason": "Revocation is cookie-only for the same reason as creating a token: a stolen token must not be able to revoke the owner's tokens",
+      "owner": "maintainer"
+    }
+  },
+  "save-connection": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a Connection is saved on a browser session",
       "owner": "maintainer"
     }
   },

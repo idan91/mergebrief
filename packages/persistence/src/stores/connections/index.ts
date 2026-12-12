@@ -2,24 +2,33 @@
 // instance holds for outside services, one row per saved secret. `list` is the
 // read for every process that opens no secret and selects no sealed column.
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
-import { ConnectionStates, type ConnectionType } from "types/connections";
+import { and, asc, eq, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
+import {
+  ConnectionStates,
+  type ConnectionState,
+  type ConnectionType,
+} from "types/connections";
 import type { Result } from "types/utils";
 import type { CryptoError } from "../../auth/crypto";
 import { type AppDatabase, type AppDrizzle, internal } from "../../db/handle";
 import { connection } from "../../schema/connection";
 import { isConnectionId, type ConnectionId } from "../../types";
+import { addConnectionCheckJob } from "../queue";
 import { traceStore } from "../trace-store";
-import { CONNECTION_CHECK_ERROR_MAX_LENGTH } from "./consts";
+import {
+  CONNECTION_CHECK_ERROR_MAX_LENGTH,
+  RETIRED_CONNECTION_RETENTION_MS,
+} from "./consts";
 import { openConnectionSecret, sealConnectionSecret } from "./seal";
 import type {
   ConnectionRef,
+  ConnectionRemoval,
   ConnectionStore,
   ConnectionSummary,
   ResealInput,
   SealedConnection,
 } from "./types";
-import { deriveLastFour } from "./utils";
+import { deriveLastFour, writeSealed } from "./utils";
 
 /** Every column a summary reads. No sealed column and no key ref is among them. */
 const SUMMARY_COLUMNS = {
@@ -85,19 +94,171 @@ const REPLACED_BY_A_SAVE = [
   ConnectionStates.REJECTED,
 ];
 
+/** Answers how many rows it deleted. */
 async function deleteUnusedRows(
   tx: AppDrizzle,
   type: ConnectionType,
-): Promise<void> {
+): Promise<number> {
   const isUnusedRowOfType = and(
     eq(connection.type, type),
     inArray(connection.state, REPLACED_BY_A_SAVE),
   );
-  await tx.delete(connection).where(isUnusedRowOfType);
+  const deleted = await tx
+    .delete(connection)
+    .where(isUnusedRowOfType)
+    .returning({ id: connection.id });
+  return deleted.length;
 }
 
 /** The states of the secret in use. */
-const LIVE_STATES = [ConnectionStates.ACTIVE, ConnectionStates.FAILING];
+const LIVE_STATES: readonly ConnectionState[] = [
+  ConnectionStates.ACTIVE,
+  ConnectionStates.FAILING,
+];
+
+function isLiveRowOfType(type: ConnectionType) {
+  return and(eq(connection.type, type), inArray(connection.state, LIVE_STATES));
+}
+
+async function holdsLiveRow(
+  tx: AppDrizzle,
+  type: ConnectionType,
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: connection.id })
+    .from(connection)
+    .where(isLiveRowOfType(type))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/**
+ * Retires the type's live row, which keeps its sealed secret. `except` names
+ * the row taking its place. Answers whether a row was retired.
+ */
+async function retireLiveRow(
+  tx: AppDrizzle,
+  type: ConnectionType,
+  except?: ConnectionId,
+): Promise<boolean> {
+  const isReplacedRow =
+    except === undefined
+      ? isLiveRowOfType(type)
+      : and(isLiveRowOfType(type), ne(connection.id, except));
+  const retired = await tx
+    .update(connection)
+    .set({ state: ConnectionStates.RETIRED, retiredAt: sql`now()` })
+    .where(isReplacedRow)
+    .returning({ id: connection.id });
+  return retired.length > 0;
+}
+
+/** A row's type and state, read inside its type's lock so no other transition moves it meanwhile. */
+interface LockedRow {
+  readonly type: ConnectionType;
+  readonly state: ConnectionState;
+}
+
+/**
+ * Takes the lock of the row's type, then reads the row again: the state a
+ * transition judges is the one no save, check or removal can still change.
+ */
+async function lockRow(
+  tx: AppDrizzle,
+  id: ConnectionId,
+): Promise<LockedRow | undefined> {
+  const columns = { type: connection.type, state: connection.state };
+  const [found] = await tx
+    .select(columns)
+    .from(connection)
+    .where(eq(connection.id, id));
+  if (found === undefined) {
+    return undefined;
+  }
+  await lockTypeSaves(tx, found.type);
+  const [locked] = await tx
+    .select(columns)
+    .from(connection)
+    .where(eq(connection.id, id));
+  return locked;
+}
+
+/** A check's result on a row in use: its state, when it ran, and its error or none. */
+async function recordLiveCheck(
+  db: AppDrizzle,
+  id: ConnectionId,
+  state: ConnectionState,
+  error: string | null,
+): Promise<boolean> {
+  const written = await db
+    .update(connection)
+    .set({
+      state,
+      lastCheckAt: sql`now()`,
+      lastCheckError: error,
+    })
+    .where(and(eq(connection.id, id), inArray(connection.state, LIVE_STATES)))
+    .returning({ id: connection.id });
+  return written.length > 0;
+}
+
+function capCheckError(error: string): string {
+  return error.slice(0, CONNECTION_CHECK_ERROR_MAX_LENGTH);
+}
+
+async function activatePending(
+  tx: AppDrizzle,
+  id: ConnectionId,
+  type: ConnectionType,
+): Promise<boolean> {
+  // Retired first: the type holds one live row at a time.
+  await retireLiveRow(tx, type, id);
+  const activated = await tx
+    .update(connection)
+    .set({
+      state: ConnectionStates.ACTIVE,
+      lastCheckAt: sql`now()`,
+      lastCheckError: null,
+    })
+    .where(
+      and(
+        eq(connection.id, id),
+        eq(connection.state, ConnectionStates.PENDING),
+      ),
+    )
+    .returning({ id: connection.id });
+  return activated.length > 0;
+}
+
+async function rejectPending(
+  tx: AppDrizzle,
+  id: ConnectionId,
+  type: ConnectionType,
+  error: string,
+): Promise<boolean> {
+  // The type keeps one rejected row: an older one gives way to this refusal.
+  const isOlderRejectedRow = and(
+    eq(connection.type, type),
+    eq(connection.state, ConnectionStates.REJECTED),
+  );
+  await tx.delete(connection).where(isOlderRejectedRow);
+  const rejected = await tx
+    .update(connection)
+    .set({
+      state: ConnectionStates.REJECTED,
+      sealedSecret: null,
+      lastCheckAt: sql`now()`,
+      lastCheckError: error,
+    })
+    .where(
+      and(
+        eq(connection.id, id),
+        eq(connection.state, ConnectionStates.PENDING),
+      ),
+    )
+    .returning({ id: connection.id });
+  return rejected.length > 0;
+}
 
 /** The states that refuse a secret the instance found itself: one in use, and one an Operator replaced or removed. */
 const HELD_BY_AN_OPERATOR = [...LIVE_STATES, ConnectionStates.RETIRED];
@@ -197,6 +358,14 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
       return keepSealed(rows);
     },
 
+    async findSealed(id) {
+      const rows = await db
+        .select(SEALED_COLUMNS)
+        .from(connection)
+        .where(eq(connection.id, id));
+      return keepSealed(rows)[0];
+    },
+
     async savePending(input) {
       const id = mintConnectionId();
       const sealed = await sealConnectionSecret(
@@ -209,28 +378,37 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
         return sealed;
       }
 
-      const saved = await db.transaction(async (tx) => {
-        await lockTypeSaves(tx, input.type);
-        await deleteUnusedRows(tx, input.type);
-        return tx
-          .insert(connection)
-          .values({
-            id,
-            type: input.type,
-            host: input.host,
-            state: ConnectionStates.PENDING,
-            sealedSecret: sealed.value,
-            keyRef: input.keyRef,
-            lastFour: deriveLastFour(input.secret),
-            setBy: input.setBy ?? null,
-          })
-          .returning(SUMMARY_COLUMNS);
-      });
-      const row = saved[0];
+      const saved = await writeSealed(() =>
+        db.transaction(async (tx) => {
+          await lockTypeSaves(tx, input.type);
+          await deleteUnusedRows(tx, input.type);
+          const replacesLive = await holdsLiveRow(tx, input.type);
+          const rows = await tx
+            .insert(connection)
+            .values({
+              id,
+              type: input.type,
+              host: input.host,
+              state: ConnectionStates.PENDING,
+              sealedSecret: sealed.value,
+              keyRef: input.keyRef,
+              lastFour: deriveLastFour(input.secret),
+              setBy: input.setBy ?? null,
+            })
+            .returning(SUMMARY_COLUMNS);
+          // In the row's transaction: a pending row always has its check queued.
+          await addConnectionCheckJob(tx, id);
+          return { rows, replacesLive };
+        }),
+      );
+      const row = saved.rows[0];
       if (row === undefined) {
         throw new Error("a connection insert returned no row");
       }
-      return { ok: true, value: toSummary(row) };
+      return {
+        ok: true,
+        value: { connection: toSummary(row), replacesLive: saved.replacesLive },
+      };
     },
 
     async saveFirstActive(input) {
@@ -245,25 +423,27 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
         return sealed;
       }
 
-      const saved = await db.transaction(async (tx) => {
-        await lockTypeSaves(tx, input.type);
-        if (await holdsOperatorRow(tx, input.type)) {
-          return [];
-        }
-        return tx
-          .insert(connection)
-          .values({
-            id,
-            type: input.type,
-            host: input.host,
-            state: ConnectionStates.ACTIVE,
-            sealedSecret: sealed.value,
-            keyRef: input.keyRef,
-            lastFour: deriveLastFour(input.secret),
-            setBy: null,
-          })
-          .returning(SUMMARY_COLUMNS);
-      });
+      const saved = await writeSealed(() =>
+        db.transaction(async (tx) => {
+          await lockTypeSaves(tx, input.type);
+          if (await holdsOperatorRow(tx, input.type)) {
+            return [];
+          }
+          return tx
+            .insert(connection)
+            .values({
+              id,
+              type: input.type,
+              host: input.host,
+              state: ConnectionStates.ACTIVE,
+              sealedSecret: sealed.value,
+              keyRef: input.keyRef,
+              lastFour: deriveLastFour(input.secret),
+              setBy: null,
+            })
+            .returning(SUMMARY_COLUMNS);
+        }),
+      );
       const row = saved[0];
       return {
         ok: true,
@@ -271,19 +451,69 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
       };
     },
 
-    async markFailing(id, error) {
-      const marked = await db
-        .update(connection)
-        .set({
-          state: ConnectionStates.FAILING,
-          lastCheckAt: sql`now()`,
-          lastCheckError: error.slice(0, CONNECTION_CHECK_ERROR_MAX_LENGTH),
-        })
-        .where(
-          and(eq(connection.id, id), inArray(connection.state, LIVE_STATES)),
-        )
+    markFailing(id, error) {
+      return recordLiveCheck(
+        db,
+        id,
+        ConnectionStates.FAILING,
+        capCheckError(error),
+      );
+    },
+
+    activate(id) {
+      return db.transaction(async (tx) => {
+        const row = await lockRow(tx, id);
+        if (row === undefined) {
+          return false;
+        }
+        if (row.state === ConnectionStates.PENDING) {
+          return activatePending(tx, id, row.type);
+        }
+        return recordLiveCheck(tx, id, ConnectionStates.ACTIVE, null);
+      });
+    },
+
+    reject(id, error) {
+      const capped = capCheckError(error);
+      return db.transaction(async (tx) => {
+        const row = await lockRow(tx, id);
+        if (row === undefined) {
+          return undefined;
+        }
+        if (row.state === ConnectionStates.PENDING) {
+          const rejected = await rejectPending(tx, id, row.type, capped);
+          return rejected ? ConnectionStates.REJECTED : undefined;
+        }
+        const failing = await recordLiveCheck(
+          tx,
+          id,
+          ConnectionStates.FAILING,
+          capped,
+        );
+        return failing ? ConnectionStates.FAILING : undefined;
+      });
+    },
+
+    remove(type) {
+      return db.transaction(async (tx): Promise<ConnectionRemoval> => {
+        await lockTypeSaves(tx, type);
+        const retiredLive = await retireLiveRow(tx, type);
+        const deletedUnused = await deleteUnusedRows(tx, type);
+        return { retiredLive, deletedUnused };
+      });
+    },
+
+    async purgeRetired(now) {
+      const cutoff = new Date(now.getTime() - RETIRED_CONNECTION_RETENTION_MS);
+      const isPastRetention = and(
+        eq(connection.state, ConnectionStates.RETIRED),
+        lt(connection.retiredAt, cutoff),
+      );
+      const purged = await db
+        .delete(connection)
+        .where(isPastRetention)
         .returning({ id: connection.id });
-      return marked.length > 0;
+      return purged.length;
     },
 
     async reseal(input) {

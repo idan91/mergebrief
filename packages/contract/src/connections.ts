@@ -28,3 +28,34 @@ export interface ConnectionView {
 export interface ConnectionsView {
   readonly connections: readonly ConnectionView[];
 }
+
+/** How long a secret `save-connection` takes may be, counted after trimming. */
+export const ConnectionSecretBounds = {
+  MIN_LENGTH: 16,
+  MAX_LENGTH: 512,
+} as const;
+
+// A space, a tab, a line break or any other control character.
+const WHITESPACE_OR_CONTROL = /[\s\p{Cc}]/u;
+
+/** `save-connection`: the secret, sent once. No response answers it back. */
+export interface SaveConnectionBody {
+  readonly secret: string;
+}
+
+/**
+ * The secret as it is stored: trimmed, or `undefined` for one the save
+ * refuses with `connection-secret-invalid`. A key is one run of 16 to 512
+ * characters; a space or a line break inside it is a paste gone wrong. The
+ * page runs the same check before it sends.
+ */
+export function parseConnectionSecret(raw: string): string | undefined {
+  const secret = raw.trim();
+  const isLengthAllowed =
+    secret.length >= ConnectionSecretBounds.MIN_LENGTH &&
+    secret.length <= ConnectionSecretBounds.MAX_LENGTH;
+  if (!isLengthAllowed || WHITESPACE_OR_CONTROL.test(secret)) {
+    return undefined;
+  }
+  return secret;
+}

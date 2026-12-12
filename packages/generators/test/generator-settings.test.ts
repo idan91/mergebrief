@@ -14,6 +14,7 @@ import {
   listUnreadableGeneratorKeys,
   nameProviderKeyVariable,
   readGeneratorSettings,
+  resolveConnectionBaseUrl,
   resolveConnectionHost,
   type GeneratorSettings,
 } from "../src/config/generator-settings";
@@ -444,6 +445,38 @@ describe("a provider's Connection", () => {
       expect(findConnectionType(provider)).toBeUndefined();
     },
   );
+});
+
+describe("resolveConnectionBaseUrl", () => {
+  it.each([
+    ["anthropic", "https://api.anthropic.com"],
+    ["openai", "https://api.openai.com/v1"],
+    ["openrouter", "https://openrouter.ai/api/v1"],
+  ] as const)("is the %s provider's own root with no baseUrl", (type, root) => {
+    expect(resolveConnectionBaseUrl(type, { provider: "claude-code" })).toBe(
+      root,
+    );
+  });
+
+  it("is the file's baseUrl as written, path included", () => {
+    const root = resolveConnectionBaseUrl("openai", {
+      provider: "openai",
+      model: "gpt-5.2",
+      baseUrl: "https://Gateway.Internal.Example:8443/v1",
+    });
+
+    expect(root).toBe("https://Gateway.Internal.Example:8443/v1");
+  });
+
+  it("ignores a baseUrl the file sets for another provider", () => {
+    const root = resolveConnectionBaseUrl("anthropic", {
+      provider: "openai",
+      model: "gpt-5.2",
+      baseUrl: "https://gateway.internal.example/v1",
+    });
+
+    expect(root).toBe("https://api.anthropic.com");
+  });
 });
 
 describe("resolveConnectionHost", () => {

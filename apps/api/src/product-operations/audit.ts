@@ -62,6 +62,8 @@ declare module "hono" {
     auditEntryKey?: string;
     /** A single-value save's value before and after; see `stampAuditValueChange`. */
     auditValueChange?: AuditValueChange;
+    /** What a write did to a Connection; see `stampAuditChange`. */
+    auditChange?: string;
   }
 }
 
@@ -161,6 +163,17 @@ export function stampAuditValueChange(
   if (AuditMetadataSchema.safeParse(candidate).success) {
     c.set("auditValueChange", change);
   }
+}
+
+/**
+ * Name what a write did to a Connection, such as `replaced`, once it landed.
+ * A fixed token of the route's own, never anything of the secret.
+ */
+export function stampAuditChange(
+  c: { set(key: "auditChange", value: string): void },
+  change: string,
+): void {
+  c.set("auditChange", change);
 }
 
 /** Name a denial whose wire code is a deliberate collapse. */
@@ -277,6 +290,8 @@ interface AuditTokens {
   readonly entryKey: string | undefined;
   /** A single-value save's value before and after. */
   readonly valueChange: AuditValueChange | undefined;
+  /** What a write did to a Connection. */
+  readonly change: string | undefined;
 }
 
 function buildAuditMetadata(tokens: AuditTokens): AuditMetadata | undefined {
@@ -293,6 +308,9 @@ function buildAuditMetadata(tokens: AuditTokens): AuditMetadata | undefined {
   if (tokens.valueChange !== undefined) {
     metadata[AuditMetadataKeys.OLD_VALUE] = tokens.valueChange.oldValue;
     metadata[AuditMetadataKeys.NEW_VALUE] = tokens.valueChange.newValue;
+  }
+  if (tokens.change !== undefined) {
+    metadata[AuditMetadataKeys.CHANGE] = tokens.change;
   }
   return Object.keys(metadata).length > 0 ? metadata : undefined;
 }
@@ -395,6 +413,7 @@ export function createAuditMiddleware(
       setting,
       entryKey: c.get("auditEntryKey"),
       valueChange: c.get("auditValueChange"),
+      change: c.get("auditChange"),
     });
     if (metadata !== undefined) {
       row.metadata = metadata;

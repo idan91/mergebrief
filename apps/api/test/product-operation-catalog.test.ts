@@ -158,10 +158,18 @@ const EXPECTED_POLICY = {
     "browserSessionOnly",
     "requiresStoredPullRequest",
   ],
+  [ProductActionIds.REMOVE_CONNECTION]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductActionIds.REPLY_TO_COMMENT]: ["requiresStoredPullRequest"],
   [ProductActionIds.RESOLVE_THREAD]: ["requiresStoredPullRequest"],
   [ProductActionIds.REVOKE_SESSIONS]: [],
   [ProductActionIds.REVOKE_TOKEN]: [],
+  [ProductActionIds.SAVE_CONNECTION]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductActionIds.SET_DAILY_CAP]: ["browserSessionOnly", "requiresOperator"],
   [ProductActionIds.SET_DRAFT_DEBOUNCE]: [
     "browserSessionOnly",

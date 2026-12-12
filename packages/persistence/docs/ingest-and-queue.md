@@ -20,4 +20,4 @@ Reads the PR row's sticky trigger-condition stamps, null as absent (`readConditi
 
 ## `stores/queue.ts`
 
-Holds every `graphile_worker.add_job` call this package makes, the job payload builder, and `readQueueJob`, the one read of graphile's job table. Ingest and `claimRun` (which queues the head's recovery job in the claim's transaction) both go through it.
+Holds every `graphile_worker.add_job` call this package makes, the job payload builder, and `readQueueJob`, the one read of graphile's job table. Ingest and `claimRun` (which queues the head's recovery job in the claim's transaction) both go through it, and so does the Connection store's `savePending`: `addConnectionCheckJob` queues one `check-connection` job per saved row, keyed `check-connection:<row id>`, due at once, with `CONNECTION_CHECK_MAX_ATTEMPTS` attempts. Its payload (`CheckConnectionJobPayload`, `types`) is the row's id and the trace context, never anything of the secret, and it follows the same add-one-release, remove-the-next rule as `GenerateJobPayload`.

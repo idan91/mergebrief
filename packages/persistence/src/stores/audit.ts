@@ -45,6 +45,8 @@ export const AuditMetadataKeys = {
   OLD_VALUE: "old_value",
   /** The value the save set, in the same form as `old_value`. */
   NEW_VALUE: "new_value",
+  /** What a write did to a Connection: `connected`, `replaced` or `removed`. */
+  CHANGE: "change",
 } as const;
 export type AuditMetadataKey = ValueOf<typeof AuditMetadataKeys>;
 

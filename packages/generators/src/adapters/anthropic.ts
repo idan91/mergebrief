@@ -69,7 +69,7 @@ export interface AnthropicStreamingClient {
  * Convert residual JSON parsing rejections into floor-visible attempts.
  * The shared schema floor owns validation regardless of native structured-output enforcement.
  */
-const DEFAULT_MODEL = "claude-opus-5-5";
+export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
 const CUT_STOP_REASON: Anthropic.StopReason = "max_tokens";
 const HTTP_BAD_REQUEST = 400;
 const HTTP_TOO_MANY_REQUESTS = 429;
@@ -124,7 +124,9 @@ export interface AnthropicClientOptions {
   /** The Instance config's gateway host root, without `/v1`; the canonical host when absent. */
   baseUrl?: string | undefined;
   /** Injected for fetch-level test fixtures. */
-  fetch?: typeof globalThis.fetch;
+  fetch?: typeof globalThis.fetch | undefined;
+  /** Injected so tests skip the SDK's retry backoff; absent keeps its default. */
+  maxRetries?: number | undefined;
 }
 
 /**
@@ -146,6 +148,9 @@ export function createAnthropicClient(
   if (options.fetch) {
     clientOptions.fetch = options.fetch;
   }
+  if (options.maxRetries !== undefined) {
+    clientOptions.maxRetries = options.maxRetries;
+  }
   return new Anthropic(clientOptions);
 }
 
@@ -157,7 +162,7 @@ export class AnthropicGenerator implements Generator {
   constructor(
     client: AnthropicStreamingClient,
     failureDir = "out",
-    model: string = DEFAULT_MODEL,
+    model: string = DEFAULT_ANTHROPIC_MODEL,
   ) {
     this.client = client;
     this.failureDir = failureDir;
@@ -402,7 +407,7 @@ export class AnthropicGenerator implements Generator {
  * Classify recognized SDK auth/config/transient failures after SDK retries.
  * Unknown failures, aborts and custom rejections must propagate unchanged.
  */
-function classifySdkError(error: unknown): unknown {
+export function classifySdkError(error: unknown): unknown {
   if (isRefusedRedirect(error)) {
     return new GeneratorError(
       GeneratorErrorKinds.CONFIG,

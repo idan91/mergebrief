@@ -2,7 +2,7 @@
 // through the worker's own task list, and its payload passes the worker's
 // parser. The stubbed jobs table cannot prove either. Runs only against
 // MERGEBRIEF_TEST_POSTGRES_URL: skipped locally when unset, red under CI.
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import {
   Logger as GraphileLogger,
   makeWorkerUtils,
@@ -14,8 +14,12 @@ import {
 } from "graphile-worker";
 import {
   closeDb,
+  createConnectionStore,
   createDb,
+  createEnvKeyProvider,
   createGenerationProjection,
+  createInstanceSettingsReader,
+  createInstanceSettingsStore,
   createIngestRoutines,
   createTenantRepository,
   ensureAppSchema,
@@ -27,19 +31,23 @@ import {
   type TenantContext,
 } from "persistence";
 import { createBuiltInContextProviders } from "brief-core";
-import { DEFAULT_LINK_FETCH } from "generators";
+import { DEFAULT_LINK_FETCH, type GeneratorConfig } from "generators";
 import { createI18n } from "i18n";
 import type { FakeGitHub } from "github/testing";
 import { startTestTracing } from "logging/testing";
-import { readTestPostgresUrl } from "persistence/testing";
+import { readTestPostgresUrl, seedConnection } from "persistence/testing";
 import { GenerationFailureCodes, PrStates } from "types";
+import { ConnectionStates, ConnectionTypes } from "types/connections";
 import { describe, expect, it } from "vitest";
+import { seedInstanceSettings } from "../src/first-boot";
+import { createCheckConnectionTask } from "../src/task/check-connection";
 import { buildEntryCommentGeneratingBody } from "../src/task/entry-comment";
 import { createSyncEntryTask } from "../src/task/generate";
 import { createGitHubPort } from "../src/task/github-port";
 import { parseGeneratePayload } from "../src/task/payload";
 import { buildTaskList } from "../src/task-list";
 import {
+  captureLogger,
   HEAD_1,
   interceptInstallationRepo,
   makeEntryLink,
@@ -67,11 +75,13 @@ function buildRecordingTaskList(generate: Task): TaskList {
     generate,
     recoverGeneration: failUnexpectedTask,
     syncEntry: failUnexpectedTask,
+    checkConnection: failUnexpectedTask,
     sweepAudit: failUnexpectedTask,
     sweepSessions: failUnexpectedTask,
     sweepPullRequests: failUnexpectedTask,
     sweepWebhookDeliveries: failUnexpectedTask,
     sweepGenerationParts: failUnexpectedTask,
+    sweepConnections: failUnexpectedTask,
     reconcileWebhookDeliveries: failUnexpectedTask,
   });
 }
@@ -182,11 +192,13 @@ function buildSyncTaskList(
       recordSync();
       await syncEntry(payload, helpers);
     },
+    checkConnection: failUnexpectedTask,
     sweepAudit: failUnexpectedTask,
     sweepSessions: failUnexpectedTask,
     sweepPullRequests: failUnexpectedTask,
     sweepWebhookDeliveries: failUnexpectedTask,
     sweepGenerationParts: failUnexpectedTask,
+    sweepConnections: failUnexpectedTask,
     reconcileWebhookDeliveries: failUnexpectedTask,
   });
 }
@@ -469,6 +481,128 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
         [...github.readComments(REPO).keys()][0],
       );
       expect(await readSyncJob(utils, pullRequestId)).toBeUndefined();
+    } finally {
+      await utils.release();
+      await closeDb(handle);
+    }
+  });
+});
+
+const SETTINGS_KEY_REF = "SETTINGS_KEY_V1";
+const ANTHROPIC_HOST = "https://api.anthropic.com";
+const ANTHROPIC_FILE: GeneratorConfig = { provider: "anthropic" };
+const OLD_KEY = "sk-ant-api03-old-key-0123456789abcdef";
+const SAVED_KEY = "sk-ant-api03-saved-key-aaaabbbbccccdddd";
+
+function buildCheckTaskList(checkConnection: Task): TaskList {
+  return buildTaskList({
+    generate: failUnexpectedTask,
+    recoverGeneration: failUnexpectedTask,
+    syncEntry: failUnexpectedTask,
+    checkConnection,
+    sweepAudit: failUnexpectedTask,
+    sweepSessions: failUnexpectedTask,
+    sweepPullRequests: failUnexpectedTask,
+    sweepWebhookDeliveries: failUnexpectedTask,
+    sweepGenerationParts: failUnexpectedTask,
+    sweepConnections: failUnexpectedTask,
+    reconcileWebhookDeliveries: failUnexpectedTask,
+  });
+}
+
+describe.skipIf(databaseUrl === undefined)("a saved key, save to use", () => {
+  it("is checked by the queued job and retires the key it replaces", async () => {
+    const url = databaseUrl ?? "";
+    await prepareQueue(url);
+    const handle = createDb(url);
+    const utils = await makeWorkerUtils({
+      connectionString: url,
+      logger: SILENT_GRAPHILE_LOGGER,
+    });
+    const keyProvider = createEnvKeyProvider({
+      [SETTINGS_KEY_REF]: randomBytes(32).toString("base64"),
+    });
+    const store = createConnectionStore(handle);
+    const log = captureLogger();
+    const sentKeys: (string | null)[] = [];
+    try {
+      // The table is instance-wide and this test is its only writer here.
+      await utils.withPgClient((client) =>
+        client.query("delete from connection"),
+      );
+      await seedInstanceSettings(
+        handle,
+        {
+          fileSettingValues: {
+            maxGenerationsPerDay: null,
+            debounceSeconds: null,
+          },
+          generator: ANTHROPIC_FILE,
+        },
+        log.logger,
+      );
+      const old = await seedConnection(handle, {
+        type: ConnectionTypes.ANTHROPIC,
+        state: ConnectionStates.ACTIVE,
+        secret: OLD_KEY,
+        host: ANTHROPIC_HOST,
+        keyProvider,
+        keyRef: SETTINGS_KEY_REF,
+      });
+      const checkConnection = createCheckConnectionTask({
+        store,
+        keyProvider,
+        fileGenerator: ANTHROPIC_FILE,
+        settings: createInstanceSettingsReader(
+          createInstanceSettingsStore(handle),
+        ),
+        envSecrets: [],
+        log: log.logger,
+        fetch: async (_input, init) => {
+          sentKeys.push(new Headers(init?.headers).get("x-api-key"));
+          return Response.json({
+            data: [{ type: "model", id: "claude-opus-5-5" }],
+            has_more: false,
+          });
+        },
+        maxRetries: 0,
+      });
+
+      const saved = await store.savePending({
+        type: ConnectionTypes.ANTHROPIC,
+        host: ANTHROPIC_HOST,
+        secret: SAVED_KEY,
+        setBy: undefined,
+        keyProvider,
+        keyRef: SETTINGS_KEY_REF,
+      });
+      if (!saved.ok) {
+        throw new Error(`the save failed: ${saved.error.code}`);
+      }
+      const queued = await utils.withPgClient((client) =>
+        client.query<{ payload: unknown }>(
+          "select payload from graphile_worker._private_jobs where key = $1",
+          [`check-connection:${saved.value.connection.id}`],
+        ),
+      );
+      await runOnce({
+        connectionString: url,
+        logger: SILENT_GRAPHILE_LOGGER,
+        taskList: buildCheckTaskList(checkConnection),
+      });
+
+      const rows = await store.list();
+      const states = new Map(rows.map((row) => [row.id, row.state]));
+      expect(saved.value.replacesLive).toBe(true);
+      expect(JSON.stringify(queued.rows)).not.toContain(SAVED_KEY);
+      expect(queued.rows.map((row) => row.payload)).toEqual([
+        expect.objectContaining({ connection_id: saved.value.connection.id }),
+      ]);
+      expect(sentKeys).toEqual([SAVED_KEY]);
+      expect(states.get(saved.value.connection.id)).toBe(
+        ConnectionStates.ACTIVE,
+      );
+      expect(states.get(old.id)).toBe(ConnectionStates.RETIRED);
     } finally {
       await utils.release();
       await closeDb(handle);

@@ -121,6 +121,7 @@ async function main(): Promise<void> {
     instanceConfig: boot.instanceConfig,
     providerKeyVariables: boot.providerKeyVariables,
     settingsPassphrase: boot.api.settingsPassphrase,
+    settingsKeyRef: boot.api.settingsKeyRef,
     updateCheck,
     audit: {
       privateWrites: boot.auditPrivateWrites,

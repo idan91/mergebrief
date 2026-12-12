@@ -37,6 +37,7 @@ export { AccessLevels, type AccessLevel } from "./access-levels";
 export type { DraftPolicy } from "./drafts";
 export {
   QueueTasks,
+  type CheckConnectionJobPayload,
   type GenerateJobPayload,
   type InstallationGenerateJobPayload,
   type JobTraceContext,

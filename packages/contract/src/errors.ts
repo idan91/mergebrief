@@ -55,6 +55,8 @@ export const ApiErrorCodes = {
   SETTINGS_PASSPHRASE_REQUIRED: "settings-passphrase-required",
   SETTINGS_PASSPHRASE_WRONG: "settings-passphrase-wrong",
   SETTINGS_PASSPHRASE_LOCKED: "settings-passphrase-locked",
+  CONNECTION_SECRET_INVALID: "connection-secret-invalid",
+  SETTINGS_KEY_UNAVAILABLE: "settings-key-unavailable",
   GITHUB_UNAVAILABLE: "github-unavailable",
   ARTIFACT_UNREADABLE: "artifact-unreadable",
   INTERNAL_ERROR: "internal-error",
@@ -146,6 +148,8 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED]: HttpStatuses.FORBIDDEN,
   [ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG]: HttpStatuses.FORBIDDEN,
   [ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED]: HttpStatuses.TOO_MANY_REQUESTS,
+  [ApiErrorCodes.CONNECTION_SECRET_INVALID]: HttpStatuses.BAD_REQUEST,
+  [ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE]: HttpStatuses.INTERNAL_SERVER_ERROR,
   [ApiErrorCodes.GITHUB_UNAVAILABLE]: HttpStatuses.BAD_GATEWAY,
   [ApiErrorCodes.ARTIFACT_UNREADABLE]: HttpStatuses.INTERNAL_SERVER_ERROR,
   [ApiErrorCodes.INTERNAL_ERROR]: HttpStatuses.INTERNAL_SERVER_ERROR,
@@ -232,6 +236,10 @@ export const ApiErrorEnglishByCode = {
   [ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG]: "the host passphrase is wrong",
   [ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED]:
     "too many wrong host passphrases, saves that need it are locked for 15 minutes",
+  [ApiErrorCodes.CONNECTION_SECRET_INVALID]:
+    "a key is 16 to 512 characters with no spaces",
+  [ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE]:
+    "this server has no settings key, so it cannot store a key",
   [ApiErrorCodes.GITHUB_UNAVAILABLE]: "github is unavailable or rate limited",
   [ApiErrorCodes.ARTIFACT_UNREADABLE]: "artifact unreadable",
   [ApiErrorCodes.INTERNAL_ERROR]: "internal error",

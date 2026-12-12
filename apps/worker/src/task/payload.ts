@@ -4,16 +4,23 @@
 // back into branded ids. Anything that doesn't parse is a poisoned/foreign
 // job, not a transient failure: callers drop it rather than retry.
 import {
+  isConnectionId,
   isGrantRowId,
   isPullRequestRowId,
   parseScopeContext,
+  type ConnectionId,
   type GrantRowId,
   type OwnerContext,
   type PullRequestRowId,
   type TenantContext,
 } from "persistence";
 import { z } from "zod/v4";
-import type { GenerateJobPayload, JobTraceContext, Result } from "types";
+import type {
+  CheckConnectionJobPayload,
+  GenerateJobPayload,
+  JobTraceContext,
+  Result,
+} from "types";
 
 /** What both job shapes carry: which PR, at which head. */
 interface GeneratePayloadTarget {
@@ -147,6 +154,39 @@ export function parseGeneratePayload(
   }
 
   return parseOwnerPayload(raw.data.owner_user_id, raw.data.grant_id, target);
+}
+
+const RawCheckConnectionSchema = z.object({
+  connection_id: z.string().min(1, "connection_id must not be empty"),
+});
+
+/** The same pin for the check job: its contract must be valid input here. */
+type CheckContractIsParseable =
+  CheckConnectionJobPayload extends z.input<typeof RawCheckConnectionSchema>
+    ? true
+    : never;
+const CHECK_CONTRACT_PIN: CheckContractIsParseable = true;
+void CHECK_CONTRACT_PIN;
+
+/**
+ * Validate an untrusted `check-connection` payload into the row's id. The
+ * payload names a row and carries nothing of its secret. Never throws.
+ */
+export function parseCheckConnectionPayload(
+  payload: unknown,
+): Result<ConnectionId, string> {
+  const raw = RawCheckConnectionSchema.safeParse(payload);
+  if (!raw.success) {
+    return {
+      ok: false,
+      error: raw.error.issues.map((issue) => issue.message).join("; "),
+    };
+  }
+  const id = raw.data.connection_id;
+  if (!isConnectionId(id)) {
+    return { ok: false, error: "connection_id is not a valid Connection id" };
+  }
+  return { ok: true, value: id };
 }
 
 /** A W3C traceparent is 55 characters; anything longer is not one. */

@@ -34,4 +34,10 @@ regexes = [
   '''sk-test-0123456789abcdefghijQRST''',
   # apps/worker/test/run-settings-connection.test.ts: JWT-shaped sentinel the output guard must catch
   '''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiJzZW50aW5lbCJ9\.c2lnbmF0dXJl''',
+  # packages/contract/test/connections.test.ts: provider key the secret parser accepts
+  '''^sk-test-0123456789abcdef$''',
+  # apps/worker/test/check-connection.test.ts: webhook secret the check must not read
+  '''whsec-env-secret-0123456789abcdef''',
+  # packages/generators/test/model-list.test.ts: key sent to the stubbed model list
+  '''sk-test-0123456789abcdefKEYS''',
 ]

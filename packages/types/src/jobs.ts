@@ -10,6 +10,8 @@ export const QueueTasks = {
   RECOVER_GENERATION_LARGE: "recover-generation-large",
   /** Renders a head's Entry comment from its generation row; the generate payload. */
   SYNC_ENTRY: "sync-entry",
+  /** Checks a saved Connection's secret against its provider before anything uses it. */
+  CHECK_CONNECTION: "check-connection",
 } as const;
 export type QueueTask = ValueOf<typeof QueueTasks>;
 
@@ -44,3 +46,11 @@ export interface UrlBoxGenerateJobPayload extends JobTraceContext {
 export type GenerateJobPayload =
   | InstallationGenerateJobPayload
   | UrlBoxGenerateJobPayload;
+
+/**
+ * The check of one saved Connection. It names the row and nothing of its
+ * secret: the worker opens the row it reads by this id.
+ */
+export interface CheckConnectionJobPayload extends JobTraceContext {
+  readonly connection_id: string;
+}

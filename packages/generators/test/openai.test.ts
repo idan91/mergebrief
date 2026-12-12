@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { APIUserAbortError } from "openai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod/v4";
-import { GeneratorError, GeneratorErrorKinds } from "../src/contract/errors";
+import {
+  ConfigErrorReasons,
+  GeneratorError,
+  GeneratorErrorKinds,
+} from "../src/contract/errors";
 import {
   GeneratorWarningKinds,
   type GeneratorWarning,
@@ -744,6 +748,7 @@ describe("openai preflight and registry entry", () => {
     expect(text).not.toContain("SENTINEL");
     // Deterministic, must stay down, never restart.
     expect(direct.error.transient).toBeUndefined();
+    expect(direct.error.reason).toBe(ConfigErrorReasons.KEY_REJECTED);
   });
 
   it("tags 5xx and network preflight failures transient", async () => {
@@ -794,6 +799,7 @@ describe("openai preflight and registry entry", () => {
     }
     expect(direct.error.issues.join("; ")).toContain('"gpt-nope" not found');
     expect(direct.error.transient).toBeUndefined();
+    expect(direct.error.reason).toBeUndefined();
   });
 
   it("downgrades preflight failures to warnings when baseUrl is set", async () => {

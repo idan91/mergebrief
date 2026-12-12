@@ -15,4 +15,5 @@
 ## Other sweeps
 
 - `sweepWebhookDeliveries`: every delivery past the 72-hour window, one statement.
+- `purgeRetired` (the Connection store, `stores/connections/`): every `retired` Connection retired over 24 hours ago (`RETIRED_CONNECTION_RETENTION_MS`), one statement, instance-wide. A replaced or removed secret stays sealed that long only so the worker's output secret guard still scans for it; no other state is ever swept.
 - `sweepStaleGenerationParts`: every generation part span whose newest part is over a week old, unless a live claim holds its head, one statement.
