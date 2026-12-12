@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { SaveEffects, TrackerEntryRules, type TicketTracker } from "types";
 
 import { ApiError, ApiErrorCodes } from "@web/data/apiFetch";
+import { useAnnouncer } from "@web/hooks/useAnnouncer";
 import type { InstanceConfigEntry } from "../../../../types";
 import {
   buildInstanceConfigQueryOptions,
@@ -89,7 +90,7 @@ export function useTrackerEntries({
   const [removingId, setRemovingId] = useState<string>();
   const [problem, setProblem] = useState<ListNotice>();
   const [listProblem, setListProblem] = useState<ListNotice>();
-  const [savedLine, setSavedLine] = useState("");
+  const { text: savedLine, announce: announceSaved } = useAnnouncer();
   const openerRef = useRef<HTMLElement>(null);
   const controls = useRef(new Map<string, HTMLButtonElement>());
   // The control a settled write hands focus to, until it is on the page.
@@ -230,7 +231,7 @@ export function useTrackerEntries({
             : writeSavedEntry(current, answer, replacedId),
         );
         settle();
-        setSavedLine(
+        announceSaved(
           t(
             replacedId === undefined
               ? "instance.trackers.added"
@@ -288,7 +289,7 @@ export function useTrackerEntries({
               },
         );
         settle();
-        setSavedLine(t("instance.trackers.removed", { tracker: label }));
+        announceSaved(t("instance.trackers.removed", { tracker: label }));
         if (editingId === entry.id) {
           close();
         }

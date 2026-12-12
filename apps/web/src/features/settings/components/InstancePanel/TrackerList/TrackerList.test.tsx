@@ -394,6 +394,29 @@ describe("the trackers on Connections", () => {
     });
   });
 
+  it("says the same outcome again when a save repeats it", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const row = await findRow("Jira");
+    fireEvent.click(within(row).getByRole("button", { name: "Edit Jira" }));
+    typeInto("Project keys", "WEB, OPS, PAY");
+    clickSave();
+    const line = await screen.findByText("Jira tracker saved.");
+    const said: string[] = [];
+    new MutationObserver(() => {
+      said.push(line.textContent ?? "");
+    }).observe(line, { childList: true, characterData: true, subtree: true });
+    const edit = await within(row).findByRole("button", { name: "Edit Jira" });
+
+    fireEvent.click(edit);
+    typeInto("Project keys", "WEB");
+    clickSave();
+
+    await waitFor(() => {
+      expect(said).toEqual(["", "Jira tracker saved."]);
+    });
+    expect(line.getAttribute("role")).toBe("status");
+  });
+
   it("removes a tracker with the read's revision and no passphrase", async () => {
     server.passphraseOn = true;
     mountInstance(InstanceSectionIds.CONNECTIONS);

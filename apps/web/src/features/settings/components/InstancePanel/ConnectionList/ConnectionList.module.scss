@@ -27,9 +27,10 @@
     text-wrap: pretty;
   }
 
-  // The result line is always mounted, and takes no room while it is empty.
+  // The result line is always mounted, as a live region must be, and takes no
+  // room while it is empty.
   .saved:empty {
-    display: none;
+    position: absolute;
   }
 
   .problem {
