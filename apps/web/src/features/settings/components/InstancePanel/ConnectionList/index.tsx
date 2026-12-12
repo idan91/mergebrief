@@ -77,7 +77,12 @@ export function ConnectionList({
         {trackers.savedLine}
       </p>
       {trackers.listProblem === undefined ? undefined : (
-        <p className={styles["problem"]} role="alert">
+        <p
+          className={styles["problem"]}
+          ref={trackers.listProblemLine}
+          role="alert"
+          tabIndex={-1}
+        >
           {t(trackers.listProblem.key, trackers.listProblem.values)}
         </p>
       )}

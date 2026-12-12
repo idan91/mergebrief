@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 // The trackers through the Instance panel that mounts them: the real config
 // read and save over a stubbed server, with the trackers routes stubbed here.
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { SETTINGS_PASSPHRASE_HEADER } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -177,6 +184,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  focusManager.setFocused(undefined);
   FakeBroadcastChannel.open.clear();
   vi.unstubAllGlobals();
 });
@@ -577,6 +585,25 @@ describe("the trackers on Connections", () => {
     expect(
       screen.getByRole("textbox", { name: "Project keys" }),
     ).toHaveProperty("value", "WEB");
+  });
+
+  it("hands focus to the notice when the tracker being edited is gone", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const jira = await findRow("Jira");
+    fireEvent.click(within(jira).getByRole("button", { name: "Edit Jira" }));
+    screen.getByRole("textbox", { name: "Project keys" }).focus();
+    trackers.entries = trackers.entries.filter((entry) => entry.id !== "32");
+
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    const line = await screen.findByText(
+      "That tracker was changed or removed since this page read it. Nothing was saved. The list now shows what is stored.",
+    );
+    expect(screen.queryByRole("textbox", { name: "Project keys" })).toBe(null);
+    expect(document.activeElement).toBe(line);
   });
 
   it("keeps Edit and Add off while a save is out", async () => {

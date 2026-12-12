@@ -5,7 +5,7 @@ import type {
   TrackerSavedResponse,
   TrackersView,
 } from "contract";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SaveEffects, TrackerEntryRules, type TicketTracker } from "types";
 
@@ -73,6 +73,8 @@ function isGone(error: unknown): boolean {
  * Focus: Cancel hands it back to the control that opened the form. A saved
  * change lands on its row's Edit, a new Notion board on Add board, and a
  * removal on the kind's add control, each once that control is on the page.
+ * A form whose tracker leaves the list with focus in it hands focus to the
+ * notice that says so.
  */
 export function useTrackerEntries({
   siblingRepos,
@@ -95,6 +97,7 @@ export function useTrackerEntries({
   const controls = useRef(new Map<string, HTMLButtonElement>());
   // The control a settled write hands focus to, until it is on the page.
   const awaitedControl = useRef<string>(undefined);
+  const listProblemLine = useRef<HTMLParagraphElement>(null);
 
   const view = read.data;
   const entries = view?.entries ?? [];
@@ -108,6 +111,16 @@ export function useTrackerEntries({
   const takenKinds = listTakenKinds(entries);
   const addingKind =
     open?.mode === TrackerFormModes.ADD ? open.kind : undefined;
+
+  useEffect(() => {
+    const line = listProblemLine.current;
+    if (!editedGone || line === null) {
+      return;
+    }
+    if (isFocusLost(line.ownerDocument.activeElement)) {
+      line.focus();
+    }
+  }, [editedGone]);
 
   function takeFocus(control: HTMLButtonElement): void {
     awaitedControl.current = undefined;
@@ -346,6 +359,7 @@ export function useTrackerEntries({
     problem,
     /** A refusal that outlives its row or form: a removal's, or a change to a tracker that is gone. */
     listProblem: listProblem ?? (editedGone ? TRACKER_GONE : undefined),
+    listProblemLine,
     savedLine,
     registerControl,
     toggleEdit,
