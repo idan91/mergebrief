@@ -4,7 +4,7 @@
 @layer components {
   .groups {
     display: grid;
-    gap: var(--space-8);
+    gap: var(--space-7);
   }
 
   .group {
@@ -17,7 +17,7 @@
   .heading {
     display: flex;
     align-items: center;
-    block-size: calc(var(--font-size-4) * var(--line-height-compact));
+    block-size: calc(var(--font-size-5) * var(--line-height-heading));
   }
 
   .list {
@@ -38,7 +38,7 @@
 
     align-items: center;
     min-block-size: calc(
-      var(--font-size-3) * var(--line-height-body) + 2 * var(--space-4)
+      var(--font-size-3) * var(--line-height-body) + 2 * var(--space-5)
     );
     padding-inline: var(--space-5);
 
@@ -55,7 +55,7 @@
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: var(--space-6);
     place-items: center end;
-    padding: var(--space-4) var(--space-5);
+    padding: var(--space-5);
 
     @include mixins.for-phone {
       grid-template-columns: minmax(0, 1fr);

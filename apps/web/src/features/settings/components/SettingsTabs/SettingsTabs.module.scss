@@ -1,0 +1,42 @@
+@use "mixins";
+
+// The Tabs primitive's own rail rules match at two classes' weight, so each
+// rule here carries one more attribute than the rule it replaces: equal
+// weight would leave the winner to stylesheet load order.
+@layer components {
+  @include mixins.for-phone {
+    .shell[data-variant="rail"]:has(> .switcher) {
+      row-gap: var(--space-4);
+    }
+
+    .switcher[role="tablist"][data-variant="rail"] {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-2);
+      padding: var(--space-2);
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius-lg);
+      background: var(--color-surface-1);
+
+      > [role="tab"][data-variant="rail"] {
+        justify-content: center;
+        gap: var(--space-3);
+        padding: var(--space-3);
+        border: 1px solid transparent;
+        border-radius: var(--radius-md);
+        font-size: var(--font-size-2);
+
+        svg {
+          display: block;
+          flex: none;
+        }
+      }
+
+      > [role="tab"][data-variant="rail"][aria-selected="true"] {
+        border-color: var(--color-accent-edge);
+        background: var(--color-surface-3);
+        color: var(--color-text-1);
+      }
+    }
+  }
+}

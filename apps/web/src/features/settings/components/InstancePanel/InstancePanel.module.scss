@@ -4,10 +4,23 @@
   .sections {
     @include mixins.scrolling-tab-list;
 
+    &[role="tablist"] {
+      gap: var(--space-3);
+      padding-inline: 0;
+    }
+
+    > [role="tab"] {
+      padding-inline: var(--space-3);
+    }
+
     @include mixins.for-phone {
       &[role="tablist"] {
+        justify-content: space-between;
         gap: 0;
-        padding-inline: var(--space-1);
+      }
+
+      > [role="tab"] {
+        padding-inline: var(--space-2);
       }
     }
   }

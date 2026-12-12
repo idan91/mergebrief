@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Button } from "@web/components/Button";
+import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
+import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 
 import {
   InstanceSectionIds,
@@ -11,8 +13,10 @@ import {
   type SettingsTab,
 } from "../../types";
 import { SettingsTabs } from ".";
+import styles from "./SettingsTabs.module.scss";
 
 afterEach(cleanup);
+afterEach(resetMediaQueries);
 
 function TokensStub({ active }: SettingsPanelProps) {
   const state = active ? "shown" : "hidden";
@@ -107,5 +111,29 @@ describe("SettingsTabs", () => {
     expect(screen.getByText("instance panel shown on access")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "open data" }));
     expect(onSectionChange).toHaveBeenCalledWith(InstanceSectionIds.DATA);
+  });
+
+  it("folds into a two-tab switcher on a phone that keeps its icons and keys", () => {
+    setMediaQueryMatches(MOBILE_QUERY, true);
+    const onSelect = vi.fn();
+    render(
+      <SettingsTabs
+        active={TOKENS}
+        onSelect={onSelect}
+        tabs={[TOKENS, SECOND]}
+      />,
+    );
+
+    const list = screen.getByRole("tablist", { name: "Settings sections" });
+    const tabs = screen.getAllByRole("tab");
+    fireEvent.keyDown(tabs[0]!, { key: "ArrowRight" });
+
+    expect(list.getAttribute("aria-orientation")).toBe("horizontal");
+    expect(list.classList.contains(styles["switcher"]!)).toBe(true);
+    expect(tabs.map((tab) => tab.querySelector("svg") !== null)).toEqual([
+      true,
+      true,
+    ]);
+    expect(onSelect).toHaveBeenCalledWith("instance");
   });
 });

@@ -10,6 +10,7 @@ import type {
   SettingsTab,
   SettingsTabId,
 } from "../../types";
+import styles from "./SettingsTabs.module.scss";
 
 export interface SettingsTabsProps {
   tabs: readonly SettingsTab[];
@@ -57,11 +58,15 @@ export function SettingsTabs({
 
   return (
     <Tabs
+      className={styles["shell"]}
       onValueChange={selectById}
       value={active.id}
       variant={TabsVariants.RAIL}
     >
-      <Tabs.List label={t("shell.settingsSections")}>
+      <Tabs.List
+        className={styles["switcher"]}
+        label={t("shell.settingsSections")}
+      >
         {tabs.map((tab) => (
           <Tabs.Tab key={tab.id} value={tab.id}>
             <Icon name={tab.icon} size={IconSizes.MD} />
