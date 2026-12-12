@@ -111,10 +111,10 @@ export interface PullRequestSource {
   fetchMergeBase(base: string, head: string): GitHubCall<string>;
   /** Absent on a url-box job: the viewer's token never writes. */
   readonly entryComments?: EntryComments;
-  /** Absent on a url-box job, which no trigger condition holds. */
   /**
    * What the trigger-condition check reads about the push; only an
    * installation job has them, and only an installation job is checked.
+   * Absent on a url-box job, which no trigger condition holds.
    */
   readonly conditionReads?: ConditionReads;
 }
