@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { GeneratorError, GeneratorErrorKinds } from "../src/contract/errors";
+import {
+  ConfigErrorReasons,
+  configError,
+  GeneratorError,
+  GeneratorErrorKinds,
+} from "../src/contract/errors";
 import { z } from "zod/v4";
 import { CLAUDE_CLI_ENV } from "../src/adapters/claudeCode";
 import { CODEX_CLI_ENV } from "../src/adapters/codex";
@@ -19,7 +24,6 @@ import {
 } from "../src/harness/run";
 import { harnessTimeoutError, redactSecrets } from "../src/harness/redact";
 import { probeHarnessCli } from "../src/harness/probe";
-import { configError } from "../src/contract/errors";
 import { expectEmptyRemovedCwds, SHIM_CLI_ENV } from "./helpers";
 
 /**
@@ -888,6 +892,7 @@ describe("probeHarnessCli", () => {
     expect(text).toContain("timed out");
     expect(text).not.toContain("not authenticated");
     expect(result.error.transient).toBe(true);
+    expect(result.error.reason).toBe(ConfigErrorReasons.PROBE_NO_VERDICT);
   });
 
   it("surfaces interpreter warnings through log and still passes", async () => {

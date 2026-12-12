@@ -27,6 +27,8 @@ export const ConfigErrorReasons = {
   KEY_REJECTED: "key-rejected",
   /** The stored generator row does not parse, so no provider is chosen. */
   GENERATOR_ROW_UNREADABLE: "generator-row-unreadable",
+  /** A CLI probe ended with no verdict: a timeout, a signal, or a spawn the system refused. */
+  PROBE_NO_VERDICT: "probe-no-verdict",
 } as const;
 export type ConfigErrorReason = ValueOf<typeof ConfigErrorReasons>;
 

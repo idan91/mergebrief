@@ -59,6 +59,28 @@ describe("the boot reading", () => {
     );
   });
 
+  it("starts on a CLI probe that gave no verdict and logs it at error", async () => {
+    const log = captureLogger();
+    const refusal = new RunSettingsError({
+      code: "invalid",
+      message: "the probe timed out",
+      issues: ["claude: version probe timed out before completing"],
+      transient: true,
+      reason: ConfigErrorReasons.PROBE_NO_VERDICT,
+    });
+
+    await expect(
+      takeBootReading(stubRefusingSource(refusal), log.logger),
+    ).resolves.toBeUndefined();
+
+    expect(log.readLines()).toMatchObject([
+      {
+        level: "error",
+        msg: "worker composition: invalid generator configuration — claude: version probe timed out before completing; the worker starts, and each generation tries the CLI again",
+      },
+    ]);
+  });
+
   it("starts the worker with a warning when the provider has no Connection", async () => {
     const log = captureLogger();
     const refusal = new ConnectionUnavailableError(
