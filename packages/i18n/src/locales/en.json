@@ -2547,6 +2547,10 @@
       "budgetHint": "The most text all fetched links add to one brief.",
       "budgetUnit": "characters",
       "summary": "Link fetching from {{from}} to {{to}}",
+      "readBack": {
+        "lead": "What changes",
+        "budget": "Linked text per brief: {{from, number}} to {{to, number}} characters"
+      },
       "describe": {
         "off": "off",
         "public": "public",

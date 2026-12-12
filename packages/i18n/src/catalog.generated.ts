@@ -701,6 +701,9 @@ export type Catalog = typeof en & {
       hostLabel: "Host {{number}}";
       removeHost: "Remove host {{number}}";
       summary: "Link fetching from {{from}} to {{to}}";
+      readBack: (typeof en)["instance"]["linkFetch"]["readBack"] & {
+        budget: "Linked text per brief: {{from, number}} to {{to, number}} characters";
+      };
       describe: (typeof en)["instance"]["linkFetch"]["describe"] & {
         allowlist_one: "allowlist ({{count}} host)";
         allowlist_other: "allowlist ({{count}} hosts)";

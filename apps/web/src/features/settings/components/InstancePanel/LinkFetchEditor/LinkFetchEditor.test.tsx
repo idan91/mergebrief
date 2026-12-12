@@ -433,6 +433,37 @@ describe("the link fetching form on an instance with a host passphrase", () => {
     expect(saves).toEqual([]);
   });
 
+  it("lists the hosts added and removed and the budget in the dialog", async () => {
+    storeForm({
+      mode: "allowlist",
+      hosts: ["a.example.com"],
+      maxTotalChars: 40_000,
+    });
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findMode("Allowlist");
+    typeInto(getHost(1), "b.example.com");
+    typeInto(
+      screen.getByRole<HTMLInputElement>("textbox", {
+        name: "Linked text per brief",
+      }),
+      "20000",
+    );
+
+    clickSave();
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Enter the host passphrase to save",
+    });
+    const lines = within(dialog)
+      .getAllByRole("listitem")
+      .map((line) => line.textContent);
+    expect(lines).toEqual([
+      "Newb.example.com",
+      "Removeda.example.com",
+      "ChangedLinked text per brief: 40,000 to 20,000 characters",
+    ]);
+  });
+
   it("narrows to off with no passphrase", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await chooseMode("Off");
