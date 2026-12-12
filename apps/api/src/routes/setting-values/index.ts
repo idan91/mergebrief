@@ -1,178 +1,36 @@
-// `/api/instance-settings/daily-cap` and `/draft-debounce`: the two single
-// values an Operator saves, on a browser session. The server judges whether a
-// save loosens the guard from the value in effect, and every save goes
-// through `saveSettingForRequest`.
+// `/api/instance-settings/<key>`: the single values an Operator saves, on a
+// browser session: the daily cap, the draft wait, the generator form and
+// each generator knob and CLI timer. Each route names its key from a
+// constant, judges the effect against the value in effect, and saves through
+// `saveSettingForRequest`.
+import { ProductActionIds } from "contract";
+import { listRunnableProviders } from "generators/generator-settings";
 import {
-  ApiErrorCodes,
-  ProductActionIds,
-  decideDailyCapEffect,
-  type DailyCapSavedResponse,
-  type DraftDebounceSavedResponse,
-} from "contract";
-import type { Context, Handler } from "hono";
-import {
-  SettingChangeKinds,
+  createConnectionStore,
   createInstanceSettingsStore,
-  dailyCapSchema,
-  draftDebounceSecondsSchema,
-  readSettingValues,
-  type InstanceSettingsStore,
-  type SavedSetting,
-  type SettingValue,
-  type SettingValues,
+  createProviderModelStore,
 } from "persistence";
-import { HttpStatuses } from "types/http";
-import { InstanceConfigKeys } from "types/instance-config";
-import { SaveEffects, type SaveEffect } from "types/instance-settings";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
-import { saveSettingForRequest } from "../../instance-settings";
 import type { SaveSettingDeps } from "../../instance-settings/types";
-import type { AuditValueChange } from "../../product-operations/audit";
 import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
-import { BadRequest } from "../../shared-errors/api-error";
 import {
-  chooseStaleCheckRevision,
-  toAuditDraftDebounce,
-} from "./logic/save-effect";
-import { settingValueBodySchema } from "./schemas";
-import type { SettingValuesRouteDeps } from "./types";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
-const DAILY_CAP_PATH = "/daily-cap";
-const DRAFT_DEBOUNCE_PATH = "/draft-debounce";
-
-const OPERATOR_POLICY = {
-  browserSessionOnly: true,
-  requiresOperator: true,
-  requiresPushAccess: false,
-  requiresInstallation: false,
-  requiresStoredPullRequest: false,
-} as const;
-
-interface ParsedBody {
-  readonly value: unknown;
-  readonly readRevision: bigint;
-}
-
-/** The values in effect now, with the revision they were read at. */
-interface CurrentValues {
-  readonly values: SettingValues;
-  readonly revision: bigint;
-}
-
-/** One single-value save, judged and ready for the store. */
-interface ValueSave {
-  readonly key: string;
-  readonly value: SettingValue;
-  readonly effect: SaveEffect;
-  readonly valueChange: AuditValueChange;
-}
-
-interface RouteContext {
-  readonly store: InstanceSettingsStore;
-  readonly saveDeps: SaveSettingDeps;
-}
-
-async function readBody(c: Context<AuthzEnv>): Promise<ParsedBody> {
-  const raw: unknown = await c.req.json().catch(() => undefined);
-  const parsed = settingValueBodySchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new BadRequest();
-  }
-  return parsed.data;
-}
-
-async function readCurrentValues(
-  store: InstanceSettingsStore,
-): Promise<CurrentValues> {
-  const reading = await store.read();
-  const { values } = readSettingValues(reading.settings);
-  return { values, revision: reading.revision };
-}
-
-function saveValue(
-  c: Context<AuthzEnv>,
-  route: RouteContext,
-  save: ValueSave,
-  revisions: { readonly page: bigint; readonly reading: bigint },
-): Promise<SavedSetting> {
-  return saveSettingForRequest(c, route.saveDeps, {
-    change: {
-      kind: SettingChangeKinds.SET_VALUE,
-      key: save.key,
-      value: save.value,
-    },
-    readRevision: chooseStaleCheckRevision(revisions.page, revisions.reading),
-    effect: save.effect,
-    valueChange: save.valueChange,
-  });
-}
-
-function createSaveDailyCapHandler(route: RouteContext): Handler<AuthzEnv> {
-  return async (c) => {
-    const body = await readBody(c);
-    const cap = dailyCapSchema.safeParse(body.value);
-    if (!cap.success) {
-      throw new BadRequest(ApiErrorCodes.DAILY_CAP_INVALID);
-    }
-    const current = await readCurrentValues(route.store);
-    const save: ValueSave = {
-      key: InstanceConfigKeys.DAILY_CAP,
-      value: cap.data,
-      effect: decideDailyCapEffect(current.values.dailyCap, cap.data),
-      valueChange: { oldValue: current.values.dailyCap, newValue: cap.data },
-    };
-
-    const saved = await saveValue(c, route, save, {
-      page: body.readRevision,
-      reading: current.revision,
-    });
-    const response: DailyCapSavedResponse = {
-      revision: String(saved.revision),
-      value: cap.data,
-    };
-    return c.json(response, HttpStatuses.OK, NO_STORE);
-  };
-}
-
-function createSaveDraftDebounceHandler(
-  route: RouteContext,
-): Handler<AuthzEnv> {
-  return async (c) => {
-    const body = await readBody(c);
-    const seconds = draftDebounceSecondsSchema.safeParse(body.value);
-    if (!seconds.success) {
-      throw new BadRequest(ApiErrorCodes.DRAFT_DEBOUNCE_INVALID);
-    }
-    const current = await readCurrentValues(route.store);
-    const oldSeconds = current.values.draftDebounceSeconds;
-    // The draft wait only moves when a draft's brief runs; it lets no one in
-    // and lifts no limit, so no value of it asks for the passphrase.
-    const save: ValueSave = {
-      key: InstanceConfigKeys.DRAFT_DEBOUNCE,
-      value: seconds.data,
-      effect: SaveEffects.NEITHER,
-      valueChange: {
-        oldValue: toAuditDraftDebounce(oldSeconds),
-        newValue: toAuditDraftDebounce(seconds.data),
-      },
-    };
-
-    const saved = await saveValue(c, route, save, {
-      page: body.readRevision,
-      reading: current.revision,
-    });
-    const response: DraftDebounceSavedResponse = {
-      revision: String(saved.revision),
-      value: seconds.data,
-    };
-    return c.json(response, HttpStatuses.OK, NO_STORE);
-  };
-}
+  DAILY_CAP_PATH,
+  DRAFT_DEBOUNCE_PATH,
+  GENERATOR_PATH,
+  KNOB_ROUTES,
+  OPERATOR_POLICY,
+} from "./consts";
+import { createSaveGeneratorHandler } from "./generator";
+import { createSaveKnobHandler } from "./generator-knobs";
+import {
+  createSaveDailyCapHandler,
+  createSaveDraftDebounceHandler,
+} from "./policy-values";
+import type { RouteContext, SettingValuesRouteDeps } from "./types";
 
 export function settingValuesRoute(
   deps: SettingValuesRouteDeps,
@@ -184,11 +42,24 @@ export function settingValuesRoute(
     now: deps.now ?? (() => new Date()),
     passphrase: deps.settingsPassphrase,
   };
-  const route: RouteContext = { store, saveDeps };
+  const route: RouteContext = {
+    store,
+    saveDeps,
+    connections: createConnectionStore(deps.handle),
+    models: createProviderModelStore(deps.handle),
+    generatorProviders:
+      deps.generatorProviders ?? listRunnableProviders(undefined),
+  };
+  const knobPaths = KNOB_ROUTES.map((knob) => `/${knob.key}`);
 
   // Scoped to this router's own paths: it mounts beside the `allowed`
   // router under the same prefix, which runs its own session layer.
-  for (const path of [DAILY_CAP_PATH, DRAFT_DEBOUNCE_PATH]) {
+  for (const path of [
+    DAILY_CAP_PATH,
+    DRAFT_DEBOUNCE_PATH,
+    GENERATOR_PATH,
+    ...knobPaths,
+  ]) {
     app.use(path, sessionLayer(deps), accessStampLayer());
   }
   app.action(
@@ -201,5 +72,17 @@ export function settingValuesRoute(
     DRAFT_DEBOUNCE_PATH,
     createSaveDraftDebounceHandler(route),
   );
+  app.action(
+    { id: ProductActionIds.SET_GENERATOR, ...OPERATOR_POLICY },
+    GENERATOR_PATH,
+    createSaveGeneratorHandler(route),
+  );
+  for (const knob of KNOB_ROUTES) {
+    app.action(
+      { id: knob.id, ...OPERATOR_POLICY },
+      `/${knob.key}`,
+      createSaveKnobHandler(route, knob),
+    );
+  }
   return app;
 }

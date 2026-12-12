@@ -49,5 +49,7 @@ export interface InstanceConfigKeyView {
 export interface InstanceConfigView {
   /** The Instance settings revision this read is at. A single-value save sends it back as `readRevision`. */
   readonly revision: string;
+  /** The generator providers this Instance can run, in the order a picker lists them: the API providers, then the CLI providers, which the shipped image leaves out. */
+  readonly generatorProviders: readonly string[];
   readonly keys: readonly InstanceConfigKeyView[];
 }

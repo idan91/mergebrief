@@ -63,15 +63,17 @@ function describeFileOnlyKey(
 }
 
 /**
- * Generator: the keys the stored provider reads. A key that moved to
- * Instance settings shows the database's value, and `file` gives the keys
- * only the file holds. A default owned by the generation engine is not
- * known here, so a key left unset carries no value.
+ * Generator: the keys the stored provider reads, and the CLI timers wherever
+ * the instance can run a CLI provider. A key that moved to Instance settings
+ * shows the database's value, and `file` gives the keys only the file holds.
+ * A default owned by the generation engine is not known here, so a key left
+ * unset carries no value.
  */
 export function describeGeneratorKeys(
   context: KeyContext,
   stored: GeneratorSettings,
   file: GeneratorConfig,
+  runsCliProvider: boolean,
 ): readonly InstanceConfigKeyView[] {
   const describeMoved = (
     key: InstanceConfigKey,
@@ -95,6 +97,7 @@ export function describeGeneratorKeys(
       stored.fullRegeneration,
     ),
     ...describeProviderKeys(context, stored, file),
+    ...(runsCliProvider ? describeTimeoutKeys(context, stored.timeouts) : []),
     describeMoved(
       InstanceConfigKeys.DETAIL_CONCURRENCY,
       "detailConcurrency",
@@ -149,7 +152,6 @@ function describeProviderKeys(
           block,
           toScalar(readCommand(block) ?? DEFAULT_COMMANDS[stored.provider]),
         ),
-        ...describeTimeoutKeys(context, stored.timeouts),
       ];
   }
 }

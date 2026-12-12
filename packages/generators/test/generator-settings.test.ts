@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { InstanceConfigKeys } from "types/instance-config";
+import { Runtimes } from "types/runtime";
 import {
   GeneratorConfigSchema,
   type GeneratorConfig,
@@ -11,6 +12,7 @@ import {
   listGeneratorSeeds,
   findConnectionType,
   listProviderKeyVariables,
+  listRunnableProviders,
   listUnreadableGeneratorKeys,
   nameProviderKeyVariable,
   readGeneratorSettings,
@@ -499,6 +501,31 @@ describe("a provider's Connection", () => {
       expect(findConnectionType(provider)).toBeUndefined();
     },
   );
+});
+
+describe("listRunnableProviders", () => {
+  it("lists the API providers, then the CLI providers, from a checkout", () => {
+    expect(listRunnableProviders(undefined)).toEqual([
+      "anthropic",
+      "openai",
+      "openrouter",
+      "claude-code",
+      "codex",
+      "cursor",
+    ]);
+  });
+
+  it("lists only the API providers in the shipped image", () => {
+    expect(listRunnableProviders(Runtimes.COMPOSE_WORKER)).toEqual([
+      "anthropic",
+      "openai",
+      "openrouter",
+    ]);
+  });
+
+  it("lists every provider for a runtime marker it does not know", () => {
+    expect(listRunnableProviders("other")).toHaveLength(6);
+  });
 });
 
 describe("resolveConnectionBaseUrl", () => {
