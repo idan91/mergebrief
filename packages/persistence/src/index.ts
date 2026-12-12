@@ -205,6 +205,7 @@ export {
   DEFAULT_SETTINGS_KEY_REF,
   ENV_KEYS_READ_SETTING_KEY,
 } from "./stores/connections/consts";
+export { RecheckOutcomes } from "./stores/connections/types";
 export { openConnectionSecret } from "./stores/connections/seal";
 export {
   ConnectionWriteError,
@@ -219,10 +220,20 @@ export type {
   FirstActiveConnectionInput,
   PendingConnectionInput,
   PendingSave,
+  RecheckOutcome,
+  RecheckRequest,
   ResealInput,
   ResealOutcome,
   SealedConnection,
 } from "./stores/connections/types";
+// The stored models: what each provider lists, instance-wide and unscoped.
+export { createProviderModelStore } from "./stores/provider-models";
+export type {
+  ProviderModelInput,
+  ProviderModelListing,
+  ProviderModelStore,
+  StoredModel,
+} from "./stores/provider-models/types";
 // The webhook delivery seen-set and its instance-wide sweep: unscoped, read
 // before any tenant write.
 export {

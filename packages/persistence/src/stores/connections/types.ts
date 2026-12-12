@@ -1,5 +1,5 @@
 import type { ConnectionState, ConnectionType } from "types/connections";
-import type { Result } from "types/utils";
+import type { Result, ValueOf } from "types/utils";
 import type { CryptoError, KeyProvider } from "../../auth/crypto";
 import type { ConnectionId, ReviewerId } from "../../types";
 
@@ -55,6 +55,19 @@ export interface ConnectionRemoval {
   readonly deletedUnused: number;
 }
 
+export const RecheckOutcomes = {
+  QUEUED: "queued",
+  NO_CONNECTION: "no-connection",
+  TOO_SOON: "too-soon",
+} as const;
+export type RecheckOutcome = ValueOf<typeof RecheckOutcomes>;
+
+export interface RecheckRequest {
+  readonly outcome: RecheckOutcome;
+  /** How long until a request is taken again; set only when it came too soon. */
+  readonly retryAfterSeconds?: number | undefined;
+}
+
 /** A secret the instance read itself, such as a key its environment held before Connections. */
 export type FirstActiveConnectionInput = Omit<PendingConnectionInput, "setBy">;
 
@@ -103,6 +116,8 @@ export interface ConnectionStore {
    * error first. Answers the new state, or `undefined` for a row left alone.
    */
   reject(id: ConnectionId, error: string): Promise<ConnectionState | undefined>;
+  /** Queue the type's live row's check again: nothing for a type with no live row, one checked under `CONNECTION_RECHECK_MIN_INTERVAL_MS` before `now`, or one whose earlier request still waits, runs or retries. */
+  requestRecheck(type: ConnectionType, now: Date): Promise<RecheckRequest>;
   /** Retire the type's live row, kept sealed for the output secret guard, and delete its pending and rejected rows. */
   remove(type: ConnectionType): Promise<ConnectionRemoval>;
   /** Delete every `retired` row retired more than `RETIRED_CONNECTION_RETENTION_MS` before `now`; answers how many. */

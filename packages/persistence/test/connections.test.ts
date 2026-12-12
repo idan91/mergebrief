@@ -12,13 +12,15 @@ import {
 import { createConnectionStore } from "../src/stores/connections";
 import {
   CONNECTION_CHECK_ERROR_MAX_LENGTH,
+  CONNECTION_RECHECK_MIN_INTERVAL_MS,
   RETIRED_CONNECTION_RETENTION_MS,
 } from "../src/stores/connections/consts";
 import { openConnectionSecret } from "../src/stores/connections/seal";
-import type {
-  ConnectionSummary,
-  PendingConnectionInput,
-  SealedConnection,
+import {
+  RecheckOutcomes,
+  type ConnectionSummary,
+  type PendingConnectionInput,
+  type SealedConnection,
 } from "../src/stores/connections/types";
 import { ConnectionWriteError } from "../src/stores/connections/utils";
 import { CONNECTION_CHECK_MAX_ATTEMPTS } from "../src/stores/queue";
@@ -915,6 +917,143 @@ describe("rejecting a checked Connection", () => {
     expect((await findRow(pending.id))?.lastCheckError).toHaveLength(
       CONNECTION_CHECK_ERROR_MAX_LENGTH,
     );
+  });
+});
+
+describe("asking for a key in use to be checked again", () => {
+  const NOW = new Date("2026-12-10T12:00:00.000Z");
+  const RECHECK_KEY = "check-connection:recheck:anthropic";
+
+  function agoMs(ms: number): Date {
+    return new Date(NOW.getTime() - ms);
+  }
+
+  it("queues the live row's check under the type's own key", async () => {
+    const live = await seed({ state: ConnectionStates.FAILING });
+
+    const request = await createConnectionStore(shared.handle).requestRecheck(
+      ConnectionTypes.ANTHROPIC,
+      NOW,
+    );
+
+    expect(request).toEqual({ outcome: RecheckOutcomes.QUEUED });
+    expect(await readCheckJobs()).toMatchObject([
+      {
+        task_identifier: "check-connection",
+        payload: { connection_id: live.id },
+        key: RECHECK_KEY,
+        max_attempts: CONNECTION_CHECK_MAX_ATTEMPTS,
+      },
+    ]);
+  });
+
+  const WAIT_FOR_A_QUEUED_CHECK = {
+    outcome: RecheckOutcomes.TOO_SOON,
+    retryAfterSeconds: CONNECTION_RECHECK_MIN_INTERVAL_MS / 1000,
+  };
+
+  /** The re-check job's attempts and due time, as graphile holds them. */
+  function readRecheckProgress(): Promise<Record<string, unknown>[]> {
+    return shared.harness.raw(
+      `select attempts, run_at from graphile_worker.jobs where key = '${RECHECK_KEY}'`,
+    );
+  }
+
+  it("refuses a second request while the first one's check waits", async () => {
+    await seed();
+    const store = createConnectionStore(shared.handle);
+    await store.requestRecheck(ConnectionTypes.ANTHROPIC, NOW);
+
+    const second = await store.requestRecheck(ConnectionTypes.ANTHROPIC, NOW);
+
+    expect(second).toEqual(WAIT_FOR_A_QUEUED_CHECK);
+    expect(await readCheckJobs()).toHaveLength(1);
+  });
+
+  it("refuses a request while the check is running", async () => {
+    await seed();
+    const store = createConnectionStore(shared.handle);
+    await store.requestRecheck(ConnectionTypes.ANTHROPIC, NOW);
+    await shared.harness.raw(
+      `update graphile_worker.jobs set locked_at = now() where key = '${RECHECK_KEY}'`,
+    );
+
+    const second = await store.requestRecheck(ConnectionTypes.ANTHROPIC, NOW);
+
+    expect(second).toEqual(WAIT_FOR_A_QUEUED_CHECK);
+    expect(await readCheckJobs()).toHaveLength(1);
+  });
+
+  it("leaves a check waiting out a retry's backoff as it is", async () => {
+    await seed();
+    const store = createConnectionStore(shared.handle);
+    await store.requestRecheck(ConnectionTypes.ANTHROPIC, NOW);
+    await shared.harness.raw(
+      `update graphile_worker.jobs
+          set attempts = 2, run_at = now() + interval '30 seconds'
+        where key = '${RECHECK_KEY}'`,
+    );
+    const inBackoff = await readRecheckProgress();
+
+    const second = await store.requestRecheck(ConnectionTypes.ANTHROPIC, NOW);
+
+    expect(second).toEqual(WAIT_FOR_A_QUEUED_CHECK);
+    expect(await readRecheckProgress()).toEqual(inBackoff);
+  });
+
+  it("takes a request once the earlier check spent its attempts", async () => {
+    await seed();
+    const store = createConnectionStore(shared.handle);
+    await store.requestRecheck(ConnectionTypes.ANTHROPIC, NOW);
+    await shared.harness.raw(
+      `update graphile_worker.jobs set attempts = max_attempts where key = '${RECHECK_KEY}'`,
+    );
+
+    const second = await store.requestRecheck(ConnectionTypes.ANTHROPIC, NOW);
+
+    expect(second).toEqual({ outcome: RecheckOutcomes.QUEUED });
+    expect(await readRecheckProgress()).toMatchObject([{ attempts: 0 }]);
+  });
+
+  it("queues nothing for a type with no key in use", async () => {
+    await seed({ state: ConnectionStates.RETIRED });
+    await savePending();
+    const queuedBySave = await readCheckJobs();
+
+    const request = await createConnectionStore(shared.handle).requestRecheck(
+      ConnectionTypes.ANTHROPIC,
+      NOW,
+    );
+
+    expect(request).toEqual({ outcome: RecheckOutcomes.NO_CONNECTION });
+    expect(await readCheckJobs()).toEqual(queuedBySave);
+  });
+
+  it("queues nothing for a key checked under a minute ago", async () => {
+    const checkedAgoMs = 20_000;
+    await seed({ lastCheckAt: agoMs(checkedAgoMs) });
+
+    const request = await createConnectionStore(shared.handle).requestRecheck(
+      ConnectionTypes.ANTHROPIC,
+      NOW,
+    );
+
+    expect(request).toEqual({
+      outcome: RecheckOutcomes.TOO_SOON,
+      retryAfterSeconds: 40,
+    });
+    expect(await readCheckJobs()).toEqual([]);
+  });
+
+  it("takes a request once the minute is up", async () => {
+    await seed({ lastCheckAt: agoMs(CONNECTION_RECHECK_MIN_INTERVAL_MS) });
+
+    const request = await createConnectionStore(shared.handle).requestRecheck(
+      ConnectionTypes.ANTHROPIC,
+      NOW,
+    );
+
+    expect(request.outcome).toBe(RecheckOutcomes.QUEUED);
   });
 });
 

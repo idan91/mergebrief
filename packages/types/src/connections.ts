@@ -25,3 +25,11 @@ export const ConnectionStates = {
   REJECTED: "rejected",
 } as const;
 export type ConnectionState = ValueOf<typeof ConnectionStates>;
+
+/** Where a provider says a model stands. A retired model can no longer be called and is never stored. */
+export const ModelLifecycles = {
+  ACTIVE: "active",
+  DEPRECATED: "deprecated",
+  RETIRED: "retired",
+} as const;
+export type ModelLifecycle = ValueOf<typeof ModelLifecycles>;

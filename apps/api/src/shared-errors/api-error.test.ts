@@ -54,6 +54,8 @@ describe("ApiError classes", () => {
     new BadRequest(ApiErrorCodes.DRAFT_DEBOUNCE_INVALID),
     new BadRequest(ApiErrorCodes.CONNECTION_SECRET_INVALID),
     new InternalError(ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE),
+    new Conflict(ApiErrorCodes.PROVIDER_NOT_CONNECTED),
+    new TooManyRequests(ApiErrorCodes.MODEL_REFRESH_TOO_SOON),
     new Forbidden(ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED),
     new Forbidden(ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG),
     new TooManyRequests(ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED),

@@ -73,7 +73,7 @@ function anthropicPage(ids: readonly string[], hasMore = false) {
 function openAiList(ids: readonly string[]) {
   return {
     object: "list",
-    data: ids.map((id) => ({ id, object: "model", created: 1, owned_by: "x" })),
+    data: ids.map((id) => ({ id, object: "model", created: 0, owned_by: "x" })),
   };
 }
 
@@ -93,8 +93,16 @@ describe("listing Anthropic's models", () => {
       ok: true,
       value: {
         models: [
-          { id: "claude-a", displayName: "Name of claude-a" },
-          { id: "claude-b", displayName: "Name of claude-b" },
+          {
+            id: "claude-a",
+            displayName: "Name of claude-a",
+            releasedAt: "2026-01-01T00:00:00.000Z",
+          },
+          {
+            id: "claude-b",
+            displayName: "Name of claude-b",
+            releasedAt: "2026-01-01T00:00:00.000Z",
+          },
         ],
       },
     });
@@ -425,7 +433,7 @@ describe("listing OpenRouter's models", () => {
     });
     expect(capturing.requests.map((request) => request.url)).toEqual([
       "https://openrouter.ai/api/v1/key",
-      "https://openrouter.ai/api/v1/models",
+      "https://openrouter.ai/api/v1/models?sort=top-weekly",
     ]);
     expect(capturing.requests[0]?.headers.get("authorization")).toBe(
       `Bearer ${KEY}`,
@@ -488,8 +496,8 @@ describe("listing OpenRouter's models", () => {
     });
     expect(capturing.requests.map((request) => request.url)).toEqual([
       "https://openrouter.ai/api/v1/key",
-      "https://openrouter.ai/api/v1/models",
-      "https://openrouter.ai/api/v1/models?offset=2&limit=2",
+      "https://openrouter.ai/api/v1/models?sort=top-weekly",
+      "https://openrouter.ai/api/v1/models?sort=top-weekly&offset=2&limit=2",
     ]);
   });
 
@@ -650,6 +658,28 @@ describe("a 200 that is no model list", () => {
   });
 });
 
+describe("a release time no calendar holds", () => {
+  it("is left out and the list still answers", async () => {
+    // Milliseconds sent where seconds belong: a year far past 9999.
+    const capturing = stubCapturingFetch(() =>
+      json({
+        object: "list",
+        data: [
+          { id: "gpt-a", object: "model", created: 1e13, owned_by: "x" },
+          { id: "gpt-b", object: "model", created: 1e300, owned_by: "x" },
+        ],
+      }),
+    );
+
+    const listed = await list(ConnectionTypes.OPENAI, capturing);
+
+    expect(listed).toEqual({
+      ok: true,
+      value: { models: [{ id: "gpt-a" }, { id: "gpt-b" }] },
+    });
+  });
+});
+
 describe("a provider that never answers", () => {
   // Resolves nothing: it rejects only when the SDK's own timer aborts the call.
   const hang: typeof globalThis.fetch = (_input, init) =>
@@ -669,6 +699,131 @@ describe("a provider that never answers", () => {
     expect(listed).toMatchObject({
       ok: false,
       error: { kind: ModelListFailureKinds.UNREACHABLE },
+    });
+  });
+});
+
+describe("what each provider says of a model", () => {
+  it("reads Anthropic's dates, line, lifecycle and structured output flag", async () => {
+    const capturing = stubCapturingFetch(() =>
+      json({
+        data: [
+          {
+            ...anthropicModel("claude-a"),
+            lifecycle: "deprecated",
+            line: "opus",
+            retires_at: "2027-03-01T00:00:00Z",
+            capabilities: { structured_outputs: { supported: true } },
+          },
+          {
+            ...anthropicModel("claude-b"),
+            created_at: "1970-01-01T00:00:00Z",
+            lifecycle: "a-word-of-tomorrow",
+            line: null,
+            retires_at: null,
+            capabilities: null,
+          },
+        ],
+        has_more: false,
+        first_id: "claude-a",
+        last_id: "claude-b",
+      }),
+    );
+
+    const listed = await list(ConnectionTypes.ANTHROPIC, capturing);
+
+    expect(listed).toEqual({
+      ok: true,
+      value: {
+        models: [
+          {
+            id: "claude-a",
+            displayName: "Name of claude-a",
+            releasedAt: "2026-01-01T00:00:00.000Z",
+            retiresAt: "2027-03-01T00:00:00.000Z",
+            line: "opus",
+            lifecycle: "deprecated",
+            supportsStructuredOutput: true,
+          },
+          { id: "claude-b", displayName: "Name of claude-b" },
+        ],
+      },
+    });
+  });
+
+  it("asks OpenRouter for its top-weekly order and reads each model's facts", async () => {
+    const capturing = stubCapturingFetch((url) =>
+      url.endsWith("/key")
+        ? json({ data: { label: "key" } })
+        : json({
+            data: [
+              {
+                id: "a/one",
+                name: "One",
+                created: 1_767_225_600,
+                expiration_date: "2027-06-01",
+                supported_parameters: ["temperature", "structured_outputs"],
+              },
+              { id: "b/two", supported_parameters: ["temperature"] },
+              { id: "c/three", expiration_date: null },
+            ],
+          }),
+    );
+
+    const listed = await list(ConnectionTypes.OPENROUTER, capturing);
+
+    expect(listed).toEqual({
+      ok: true,
+      value: {
+        models: [
+          {
+            id: "a/one",
+            displayName: "One",
+            releasedAt: "2026-01-01T00:00:00.000Z",
+            retiresAt: "2027-06-01T00:00:00.000Z",
+            supportsStructuredOutput: true,
+          },
+          { id: "b/two", supportsStructuredOutput: false },
+          { id: "c/three" },
+        ],
+      },
+    });
+    expect(capturing.requests[1]?.url).toBe(
+      "https://openrouter.ai/api/v1/models?sort=top-weekly",
+    );
+  });
+
+  it("reads OpenAI's release and shutdown dates", async () => {
+    const capturing = stubCapturingFetch(() =>
+      json({
+        object: "list",
+        data: [
+          {
+            id: "gpt-a",
+            object: "model",
+            created: 1_767_225_600,
+            owned_by: "openai",
+            shutdown_date: "2027-06-01",
+          },
+          { id: "gpt-b", object: "model", owned_by: "openai" },
+        ],
+      }),
+    );
+
+    const listed = await list(ConnectionTypes.OPENAI, capturing);
+
+    expect(listed).toEqual({
+      ok: true,
+      value: {
+        models: [
+          {
+            id: "gpt-a",
+            releasedAt: "2026-01-01T00:00:00.000Z",
+            retiresAt: "2027-06-01T00:00:00.000Z",
+          },
+          { id: "gpt-b" },
+        ],
+      },
     });
   });
 });

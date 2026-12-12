@@ -15,6 +15,7 @@ import type { RowScope } from "./scope";
 import {
   QueueTasks,
   type CheckConnectionJobPayload,
+  type ConnectionType,
   type GenerateJobPayload,
   type InstallationGenerateJobPayload,
   type JobTraceContext,
@@ -172,6 +173,35 @@ export async function addConnectionCheckJob(
     key: getConnectionCheckJobKey(connectionId),
     delaySeconds: 0,
     keyMode: JobKeyModes.REPLACE,
+    maxAttempts: CONNECTION_CHECK_MAX_ATTEMPTS,
+  });
+}
+
+/** One waiting re-check per type, however often an Operator asks. */
+export function getConnectionRecheckJobKey(type: ConnectionType): string {
+  return `${QueueTasks.CHECK_CONNECTION}:recheck:${type}`;
+}
+
+/**
+ * The check of a type's live row again, as an Operator's Refresh asks. The
+ * key alone holds no limit: graphile adds a second job beside a locked one
+ * and resets the attempts and due time of one that failed before. The
+ * caller reads `readQueueJob` first and adds nothing while a job is under
+ * way, so this only ever replaces a job that spent its attempts.
+ */
+export async function addConnectionRecheckJob(
+  executor: QueueExecutor,
+  connectionId: ConnectionId,
+  type: ConnectionType,
+): Promise<void> {
+  await addQueueJob(executor, {
+    identifier: QueueTasks.CHECK_CONNECTION,
+    payload: stampTraceparent<CheckConnectionJobPayload>({
+      connection_id: connectionId,
+    }),
+    key: getConnectionRecheckJobKey(type),
+    delaySeconds: 0,
+    keyMode: JobKeyModes.PRESERVE_RUN_AT,
     maxAttempts: CONNECTION_CHECK_MAX_ATTEMPTS,
   });
 }

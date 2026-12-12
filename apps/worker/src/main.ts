@@ -34,6 +34,7 @@ import {
   createEnvKeyProvider,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
+  createProviderModelStore,
   resolveMigrateCommand,
 } from "persistence";
 import type { Mutable, Result } from "types/utils";
@@ -368,6 +369,7 @@ async function main(): Promise<void> {
   const sweepConnections = createSweepConnectionsTask({ handle, log: logger });
   const checkConnection = createCheckConnectionTask({
     store: connectionStore,
+    models: createProviderModelStore(handle),
     keyProvider,
     fileGenerator: config.value.generator,
     settings: settingsReader,

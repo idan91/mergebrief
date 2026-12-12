@@ -18,6 +18,7 @@ import {
   createEnvKeyProvider,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
+  createProviderModelStore,
   type ConnectionSummary,
   type KeyProvider,
 } from "persistence";
@@ -797,6 +798,7 @@ describe("a saved key that passed its check", () => {
     });
     const check = createCheckConnectionTask({
       store: createConnectionStore(shared.handle),
+      models: createProviderModelStore(shared.handle),
       keyProvider: KEYS,
       fileGenerator: ANTHROPIC_FILE,
       settings: createInstanceSettingsReader(

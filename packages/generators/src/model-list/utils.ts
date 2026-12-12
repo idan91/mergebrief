@@ -1,4 +1,9 @@
-import { MODEL_LIST_MAX_PAGES, NOT_FOUND_STATUS } from "./consts";
+import {
+  LATEST_KNOWN_TIME_MS,
+  MODEL_LIST_MAX_PAGES,
+  MS_PER_SECOND,
+  NOT_FOUND_STATUS,
+} from "./consts";
 
 /** An SDK list page, as both provider SDKs shape one. */
 interface SdkPage<Item> {
@@ -51,4 +56,20 @@ export async function answersById(
     }
     throw error;
   }
+}
+
+/**
+ * A provider's time as ISO 8601: a date string, or Unix seconds. Absent for
+ * a value that names no time, the Unix epoch included, which a provider
+ * sends for a release date it does not know.
+ */
+export function readIsoTime(raw: unknown): string | undefined {
+  const isSeconds = typeof raw === "number";
+  if (!isSeconds && typeof raw !== "string") {
+    return undefined;
+  }
+  const time = isSeconds ? raw * MS_PER_SECOND : Date.parse(raw);
+  const isKnown =
+    Number.isFinite(time) && time > 0 && time <= LATEST_KNOWN_TIME_MS;
+  return isKnown ? new Date(time).toISOString() : undefined;
 }

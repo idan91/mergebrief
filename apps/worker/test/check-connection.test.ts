@@ -10,11 +10,18 @@ import {
   createEnvKeyProvider,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
+  createProviderModelStore,
   type ConnectionSummary,
   type KeyProvider,
+  type ProviderModelListing,
+  type ProviderModelStore,
 } from "persistence";
 import { seedConnection, type SeedConnectionInput } from "persistence/testing";
-import { ConnectionStates, ConnectionTypes } from "types/connections";
+import {
+  ConnectionStates,
+  ConnectionTypes,
+  type ConnectionType,
+} from "types/connections";
 import { describe, expect, it } from "vitest";
 import { seedInstanceSettings } from "../src/first-boot";
 import { createCheckConnectionTask } from "../src/task/check-connection";
@@ -118,6 +125,7 @@ function stubProvider(answer: Provider["answer"]): Provider {
 
 interface CheckInputs {
   readonly file?: GeneratorConfig;
+  readonly models?: Pick<ProviderModelStore, "replace">;
   readonly keyProvider?: KeyProvider;
   readonly env?: Record<string, string>;
 }
@@ -148,6 +156,7 @@ async function openCheck(
   );
   const task = createCheckConnectionTask({
     store: createConnectionStore(shared.handle),
+    models: inputs.models ?? createProviderModelStore(shared.handle),
     keyProvider: inputs.keyProvider ?? KEYS,
     fileGenerator: file,
     settings: createInstanceSettingsReader(
@@ -597,5 +606,197 @@ describe("a check of the key in use", () => {
     const row = await findConnection(failing.id);
     expect(row.state).toBe(ConnectionStates.ACTIVE);
     expect(row.lastCheckError).toBeUndefined();
+  });
+});
+
+interface ListedModel {
+  readonly id: string;
+  readonly line: string;
+  readonly answersSchema: boolean;
+}
+
+/** A page whose models say what Anthropic's list says of each. */
+function describedPage(models: readonly ListedModel[]): Response {
+  return json({
+    data: models.map((model) => ({
+      type: "model",
+      id: model.id,
+      display_name: `Claude ${model.id}`,
+      created_at: "2026-02-03T00:00:00Z",
+      lifecycle: "active",
+      line: model.line,
+      capabilities: {
+        structured_outputs: { supported: model.answersSchema },
+      },
+    })),
+    has_more: false,
+    first_id: models[0]?.id ?? null,
+    last_id: models.at(-1)?.id ?? null,
+  });
+}
+
+const DESCRIBED: readonly ListedModel[] = [
+  { id: DEFAULT_MODEL, line: "opus", answersSchema: true },
+  { id: "claude-opus-older", line: "opus", answersSchema: true },
+  { id: "claude-text-only", line: "haiku", answersSchema: false },
+];
+
+function describes(): Provider {
+  return stubProvider(() => describedPage(DESCRIBED));
+}
+
+function readStoredModels(
+  type: ConnectionType = ConnectionTypes.ANTHROPIC,
+): Promise<ProviderModelListing> {
+  return createProviderModelStore(shared.handle).list(type);
+}
+
+/** A list stored before the check under test, to see whether the check moves it. */
+async function seedStoredModel(): Promise<void> {
+  await createProviderModelStore(shared.handle).replace(
+    ConnectionTypes.ANTHROPIC,
+    [{ id: "claude-stored-earlier", rank: 0, isLead: true }],
+  );
+}
+
+describe("the model list a check reads", () => {
+  it("is stored in the provider's order with its lead group", async () => {
+    const saved = await seed();
+    const check = await openCheck(describes());
+
+    await check.run(saved.id);
+
+    const stored = await readStoredModels();
+    expect(stored.refreshedAt).toBeInstanceOf(Date);
+    expect(stored.models).toEqual([
+      {
+        id: DEFAULT_MODEL,
+        displayName: `Claude ${DEFAULT_MODEL}`,
+        releasedAt: new Date("2026-02-03T00:00:00Z"),
+        line: "opus",
+        lifecycle: "active",
+        rank: 0,
+        isLead: true,
+      },
+      {
+        id: "claude-opus-older",
+        displayName: "Claude claude-opus-older",
+        releasedAt: new Date("2026-02-03T00:00:00Z"),
+        line: "opus",
+        lifecycle: "active",
+        rank: 1,
+        isLead: false,
+      },
+    ]);
+  });
+
+  it("is stored when the key cannot use the model in effect", async () => {
+    const saved = await seed();
+    const provider = stubProvider((path) =>
+      path.startsWith("/v1/models?")
+        ? describedPage(DESCRIBED)
+        : refuse(404, "model: claude-gone"),
+    );
+    const check = await openCheck(provider, {
+      file: { provider: "anthropic", model: "claude-gone" },
+    });
+
+    await check.run(saved.id);
+
+    expect((await findConnection(saved.id)).state).toBe(
+      ConnectionStates.REJECTED,
+    );
+    const stored = await readStoredModels();
+    expect(stored.models.map((model) => model.id)).toEqual([
+      DEFAULT_MODEL,
+      "claude-opus-older",
+    ]);
+  });
+
+  it("settles the key before a failed store of the list is tried again", async () => {
+    const saved = await seed();
+    const check = await openCheck(describes(), {
+      models: { replace: () => Promise.reject(new Error("the store is down")) },
+    });
+
+    await expect(check.run(saved.id)).rejects.toThrow("the store is down");
+
+    expect((await findConnection(saved.id)).state).toBe(
+      ConnectionStates.ACTIVE,
+    );
+  });
+
+  it("replaces the list stored before it", async () => {
+    await seedStoredModel();
+    const saved = await seed();
+    const check = await openCheck(describes());
+
+    await check.run(saved.id);
+
+    const stored = await readStoredModels();
+    expect(stored.models.map((model) => model.id)).not.toContain(
+      "claude-stored-earlier",
+    );
+  });
+
+  it("leaves the stored list as it is when the provider refuses the key", async () => {
+    await seedStoredModel();
+    const saved = await seed();
+    const check = await openCheck(
+      stubProvider(() => refuse(401, "invalid x-api-key")),
+    );
+
+    await check.run(saved.id);
+
+    const stored = await readStoredModels();
+    expect(stored.models.map((model) => model.id)).toEqual([
+      "claude-stored-earlier",
+    ]);
+  });
+
+  it("leaves the stored list as it is when the provider does not answer", async () => {
+    await seedStoredModel();
+    const saved = await seed();
+    const check = await openCheck(
+      stubProvider(() => refuse(503, "overloaded")),
+    );
+
+    await expect(check.run(saved.id)).rejects.toThrow("could not be reached");
+
+    const stored = await readStoredModels();
+    expect(stored.models.map((model) => model.id)).toEqual([
+      "claude-stored-earlier",
+    ]);
+  });
+
+  it("is stored under the provider it came from and no other", async () => {
+    const saved = await seed();
+    const check = await openCheck(describes());
+
+    await check.run(saved.id);
+
+    const other = await readStoredModels(ConnectionTypes.OPENAI);
+    expect(other.models).toEqual([]);
+    expect(other.refreshedAt).toBeUndefined();
+  });
+
+  it("is stored again by a check of the key in use, which stamps the check", async () => {
+    await seedStoredModel();
+    const live = await seed({
+      state: ConnectionStates.ACTIVE,
+      secret: LIVE_KEY,
+    });
+    const check = await openCheck(describes());
+
+    await check.run(live.id);
+
+    const row = await findConnection(live.id);
+    expect(row.state).toBe(ConnectionStates.ACTIVE);
+    expect(row.lastCheckAt).toBeInstanceOf(Date);
+    const stored = await readStoredModels();
+    expect(stored.models.map((model) => model.id)).toEqual([
+      DEFAULT_MODEL,
+      "claude-opus-older",
+    ]);
   });
 });

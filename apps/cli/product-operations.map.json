@@ -80,6 +80,12 @@
       "owner": "maintainer"
     }
   },
+  "list-provider-models": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a model is picked on a browser session",
+      "owner": "maintainer"
+    }
+  },
   "list-repos": {
     "command": "mergebrief repos"
   },
@@ -229,6 +235,12 @@
   },
   "reclassify-group": {
     "command": "mergebrief reclassify <number>"
+  },
+  "refresh-provider-models": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a model list is refreshed on a browser session",
+      "owner": "maintainer"
+    }
   },
   "regenerate-brief": {
     "command": "mergebrief generate <number|url>"

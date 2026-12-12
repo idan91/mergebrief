@@ -13,20 +13,29 @@ import type { CryptoError } from "../../auth/crypto";
 import { type AppDatabase, type AppDrizzle, internal } from "../../db/handle";
 import { connection } from "../../schema/connection";
 import { isConnectionId, type ConnectionId } from "../../types";
-import { addConnectionCheckJob } from "../queue";
+import {
+  addConnectionCheckJob,
+  addConnectionRecheckJob,
+  getConnectionRecheckJobKey,
+  readQueueJob,
+} from "../queue";
 import { traceStore } from "../trace-store";
 import {
   CONNECTION_CHECK_ERROR_MAX_LENGTH,
+  CONNECTION_RECHECK_MIN_INTERVAL_MS,
+  MS_PER_SECOND,
   RETIRED_CONNECTION_RETENTION_MS,
 } from "./consts";
 import { openConnectionSecret, sealConnectionSecret } from "./seal";
-import type {
-  ConnectionRef,
-  ConnectionRemoval,
-  ConnectionStore,
-  ConnectionSummary,
-  ResealInput,
-  SealedConnection,
+import {
+  RecheckOutcomes,
+  type ConnectionRef,
+  type ConnectionRemoval,
+  type ConnectionStore,
+  type ConnectionSummary,
+  type RecheckRequest,
+  type ResealInput,
+  type SealedConnection,
 } from "./types";
 import { deriveLastFour, writeSealed } from "./utils";
 
@@ -260,6 +269,15 @@ async function rejectPending(
   return rejected.length > 0;
 }
 
+/** How long a row checked at `lastCheckAt` waits before an Operator's request checks it again; 0 once it may. */
+function computeRecheckWaitMs(lastCheckAt: Date | null, now: Date): number {
+  if (lastCheckAt === null) {
+    return 0;
+  }
+  const sinceCheckMs = now.getTime() - lastCheckAt.getTime();
+  return Math.max(0, CONNECTION_RECHECK_MIN_INTERVAL_MS - sinceCheckMs);
+}
+
 /** The states that refuse a secret the instance found itself: one in use, and one an Operator replaced or removed. */
 const HELD_BY_AN_OPERATOR = [...LIVE_STATES, ConnectionStates.RETIRED];
 
@@ -491,6 +509,48 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
           capped,
         );
         return failing ? ConnectionStates.FAILING : undefined;
+      });
+    },
+
+    requestRecheck(type, now) {
+      return db.transaction(async (tx): Promise<RecheckRequest> => {
+        await lockTypeSaves(tx, type);
+        const [live] = await tx
+          .select({ id: connection.id, lastCheckAt: connection.lastCheckAt })
+          .from(connection)
+          .where(
+            and(
+              eq(connection.type, type),
+              inArray(connection.state, LIVE_STATES),
+            ),
+          );
+        if (live === undefined) {
+          return { outcome: RecheckOutcomes.NO_CONNECTION };
+        }
+
+        const waitMs = computeRecheckWaitMs(live.lastCheckAt, now);
+        if (waitMs > 0) {
+          const retryAfterSeconds = Math.ceil(waitMs / MS_PER_SECOND);
+          return { outcome: RecheckOutcomes.TOO_SOON, retryAfterSeconds };
+        }
+
+        // `last_check_at` moves only when a check ends with a verdict, and
+        // graphile runs a keyed job again at once when one is locked or has
+        // failed before. So a check that waits, runs or sits in a retry's
+        // backoff refuses the request itself.
+        const queued = await readQueueJob(tx, getConnectionRecheckJobKey(type));
+        const isUnderWay =
+          queued !== undefined && (queued.locked || queued.hasAttemptsLeft);
+        if (isUnderWay) {
+          return {
+            outcome: RecheckOutcomes.TOO_SOON,
+            retryAfterSeconds:
+              CONNECTION_RECHECK_MIN_INTERVAL_MS / MS_PER_SECOND,
+          };
+        }
+
+        await addConnectionRecheckJob(tx, live.id, type);
+        return { outcome: RecheckOutcomes.QUEUED };
       });
     },
 

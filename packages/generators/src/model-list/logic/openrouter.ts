@@ -9,7 +9,7 @@ import type {
   ModelSource,
   ProviderModel,
 } from "../types";
-import { isNotFound } from "../utils";
+import { isNotFound, readIsoTime } from "../utils";
 
 const KEY_PATH = "/key";
 const MODELS_PATH = "/models";
@@ -17,6 +17,9 @@ const UNRECOGNIZED_LIST = "OpenRouter /models returned an unrecognized shape";
 // Only the query of a next link is read, so the base it is parsed against is never requested.
 const LINK_PARSE_BASE = "https://next-link.invalid";
 const WHOLE_NUMBER = /^\d{1,9}$/;
+// The order the stored list leads with. It only reorders: the list stays whole.
+const LIST_ORDER = { sort: "top-weekly" } as const;
+const STRUCTURED_OUTPUT_PARAMETER = "structured_outputs";
 
 const pageSchema = z.object({
   data: z.array(z.unknown()),
@@ -25,7 +28,10 @@ const pageSchema = z.object({
 
 const modelSchema = z.object({
   id: z.string().min(1),
-  name: z.string().optional(),
+  name: z.string().optional().catch(undefined),
+  created: z.unknown().optional(),
+  expiration_date: z.unknown().optional(),
+  supported_parameters: z.array(z.string()).optional().catch(undefined),
 });
 
 interface PageQuery {
@@ -68,8 +74,17 @@ function toProviderModel(entry: unknown): ProviderModel | undefined {
   if (!parsed.success) {
     return undefined;
   }
-  const { id, name } = parsed.data;
-  return name === undefined ? { id } : { id, displayName: name };
+  const { id, name, created, expiration_date, supported_parameters } =
+    parsed.data;
+  return {
+    id,
+    displayName: name,
+    releasedAt: readIsoTime(created),
+    retiresAt: readIsoTime(expiration_date),
+    supportsStructuredOutput: supported_parameters?.includes(
+      STRUCTURED_OUTPUT_PARAMETER,
+    ),
+  };
 }
 
 /**
@@ -94,10 +109,10 @@ async function listModels(
   const models: ProviderModel[] = [];
   let query: PageQuery | undefined;
   for (let fetched = 0; fetched < MODEL_LIST_MAX_PAGES; fetched += 1) {
-    const payload: unknown = await client.get(
-      MODELS_PATH,
-      query === undefined ? { timeout } : { query: { ...query }, timeout },
-    );
+    const payload: unknown = await client.get(MODELS_PATH, {
+      query: { ...LIST_ORDER, ...query },
+      timeout,
+    });
     const page = pageSchema.safeParse(payload);
     if (!page.success) {
       throw new GeneratorError(GeneratorErrorKinds.CONFIG, UNRECOGNIZED_LIST);
