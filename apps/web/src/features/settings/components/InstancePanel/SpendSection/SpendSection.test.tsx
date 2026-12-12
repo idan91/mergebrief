@@ -80,8 +80,10 @@ function renderPanel(): void {
 
 async function findSentence(): Promise<string> {
   const heading = await screen.findByRole("heading", { name: "Daily runs" });
-  const sentence = heading.nextElementSibling?.textContent ?? "";
-  return sentence;
+  // The count box leads with the sentence; the stale line, the meter and
+  // the capped note follow it.
+  const countBox = heading.nextElementSibling;
+  return countBox?.firstElementChild?.textContent ?? "";
 }
 
 beforeEach(() => {
@@ -148,6 +150,7 @@ describe("SpendSection", () => {
     expect(sentence).toContain(
       "This instance has used all 50 of its runs today.",
     );
+    expect(sentence).not.toContain("New pushes are skipped");
     expect(screen.getByText(/New pushes are skipped/)).toBeTruthy();
   });
 
