@@ -88,11 +88,11 @@ const CONFIG = {
     { key: "openai-key", livesIn: "file", value: { type: "withheld" } },
     { key: "audit-retention", livesIn: "default" },
     {
-      key: "trigger-conditions",
+      key: "trackers",
       livesIn: "file",
       value: {
         type: "list",
-        items: ["readyForReview: on", "any.labels: [needs-brief]"],
+        items: ["jira: acme.atlassian.net", "notion: workspace"],
       },
     },
   ],
@@ -311,15 +311,15 @@ describe("InstancePanel", () => {
     expect(screen.queryByText("Command", { selector: "dt" })).toBeNull();
   });
 
-  it("lists the trigger conditions one to a line and other lists on one", async () => {
+  it("lists the trackers one to a line and other lists on one", async () => {
     answer(() => respond(CONFIG));
-    mountPanel({ section: InstanceSectionIds.GENERATION });
+    mountPanel({ section: InstanceSectionIds.CONNECTIONS });
 
-    const conditions = await findRow("Conditions");
-    const lines = within(conditions).getAllByRole("listitem");
+    const trackers = await findRow("Boards");
+    const lines = within(trackers).getAllByRole("listitem");
     expect(lines.map((line) => line.textContent)).toEqual([
-      "readyForReview: on",
-      "any.labels: [needs-brief]",
+      "jira: acme.atlassian.net",
+      "notion: workspace",
     ]);
     const operators = await findRow("Operators");
     expect(within(operators).queryAllByRole("listitem")).toEqual([]);

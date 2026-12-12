@@ -19,6 +19,7 @@ import { GeneratorForm } from "../GeneratorForm";
 import { readGeneratorChoice } from "../GeneratorForm/utils";
 import { useHandedOffFocus } from "../hooks/useHandedOffFocus";
 import type { SettingSaver } from "../setting-save/types";
+import { TriggerConditions } from "../TriggerConditions";
 import {
   InstanceEditors,
   type InstanceGroup,
@@ -104,6 +105,48 @@ function GeneratorGroup({
   );
 }
 
+/** The trigger conditions form over the group's other rows, or every row where the server sent no block key. */
+function TriggerGroup({
+  group,
+  entries,
+  revision,
+  shown,
+  saver,
+  refreshConfig,
+}: SectionGroupProps) {
+  const block = entries.get(InstanceConfigKeys.TRIGGER_CONDITIONS);
+  if (block === undefined) {
+    return (
+      <ConfigGroup
+        entries={entries}
+        group={group}
+        refreshConfig={refreshConfig}
+        revision={revision}
+        saver={saver}
+      />
+    );
+  }
+  const rest = group.keys.filter(
+    (key) => key !== InstanceConfigKeys.TRIGGER_CONDITIONS,
+  );
+  return (
+    <ConfigGroup
+      entries={entries}
+      group={{ ...group, keys: rest }}
+      lead={
+        <TriggerConditions
+          leftover={block.leftover}
+          saver={saver}
+          shown={shown}
+        />
+      }
+      refreshConfig={refreshConfig}
+      revision={revision}
+      saver={saver}
+    />
+  );
+}
+
 /** A group as rows, or as its editor when the server sent the key the editor saves. */
 function SectionGroup({
   group,
@@ -117,6 +160,19 @@ function SectionGroup({
   if (group.editor === InstanceEditors.GENERATOR) {
     return (
       <GeneratorGroup
+        entries={entries}
+        generatorProviders={generatorProviders}
+        group={group}
+        refreshConfig={refreshConfig}
+        revision={revision}
+        saver={saver}
+        shown={shown}
+      />
+    );
+  }
+  if (group.editor === InstanceEditors.TRIGGER_CONDITIONS) {
+    return (
+      <TriggerGroup
         entries={entries}
         generatorProviders={generatorProviders}
         group={group}

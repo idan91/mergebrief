@@ -1842,7 +1842,12 @@
       }
     },
     "heldChange": {
-      "label": "Change"
+      "label": "Change",
+      "mark": {
+        "new": "New",
+        "changed": "Changed",
+        "removed": "Removed"
+      }
     },
     "passphrase": {
       "title": "Enter the host passphrase to save",
@@ -1890,6 +1895,151 @@
       "noWait": "no wait",
       "seconds_one": "{{count}} second",
       "seconds_other": "{{count}} seconds"
+    },
+    "triggerConditions": {
+      "mode": {
+        "legend": "When to brief a push",
+        "conditions": "When conditions pass",
+        "everyPush": "Every push",
+        "onlyOnGenerate": "Only on Generate",
+        "everyPushNote": "No condition is in force. Every push to a pull request is briefed, up to the daily cap.",
+        "onlyOnGenerateNote": "Nothing is briefed by itself. A pull request is briefed only when someone presses Generate on it.",
+        "rowsKept": "Setting a row switches conditions back on."
+      },
+      "placement": {
+        "off": "Off",
+        "required": "Required",
+        "anyGroup": "One of"
+      },
+      "kind": {
+        "readyForReview": "Out of draft",
+        "reviewRequested": "Review requested",
+        "ci": "CI",
+        "bots": "Review bots",
+        "labels": "Labels",
+        "titleKeywords": "Title words",
+        "baseBranches": "Base branch",
+        "size": "Size"
+      },
+      "about": {
+        "readyForReview": "Holds a draft until it is marked ready for review.",
+        "reviewRequested": "Holds a push until a review is requested from someone. Stays met once it was.",
+        "ci": "Holds a push until CI has passed on it.",
+        "bots": "Holds a push until a review bot has finished, approved or reported clean.",
+        "labels": "Holds a push unless the pull request has one of these labels.",
+        "titleKeywords": "Holds a push unless the title has one of these words.",
+        "baseBranches": "Holds a push unless the pull request targets one of these branches.",
+        "size": "Holds a pull request that is smaller or larger than you set."
+      },
+      "line": {
+        "readyForReview": "The pull request is out of draft",
+        "reviewRequested": "A review has been requested",
+        "ciRequired": "Required CI has passed",
+        "ciNamed_one": "The check {{names}} has passed",
+        "ciNamed_other": "The checks {{names}} have passed",
+        "ciNamedEmpty": "Checks you name have passed",
+        "botsEmpty": "A review bot you choose has finished",
+        "labels_one": "It has the label {{names}}",
+        "labels_other": "It has one of the labels {{names}}",
+        "labelsEmpty": "It has a label you name",
+        "titleKeywords_one": "Its title has the word {{names}}",
+        "titleKeywords_other": "Its title has one of the words {{names}}",
+        "titleKeywordsEmpty": "Its title has a word you name",
+        "baseBranches_one": "It targets {{names}}",
+        "baseBranches_other": "It targets one of {{names}}",
+        "baseBranchesEmpty": "It targets a branch you name",
+        "size": "It has {{bounds}}",
+        "sizeEmpty": "Its size is within a limit you set"
+      },
+      "bot": {
+        "finished": "{{bot}} has finished",
+        "approved": "{{bot}} has approved",
+        "clean": "{{bot}} reports clean"
+      },
+      "bound": {
+        "atMost": "at most {{max}} {{measure}}",
+        "atLeast": "at least {{min}} {{measure}}",
+        "between": "{{min}} to {{max}} {{measure}}"
+      },
+      "verdict": {
+        "finished": "Finished",
+        "approved": "Approved",
+        "clean": "Clean"
+      },
+      "measure": {
+        "changedLines": "Changed lines",
+        "additions": "Added lines",
+        "deletions": "Deleted lines"
+      },
+      "value": {
+        "ciRequired": "Required checks"
+      },
+      "readBack": {
+        "readsAs": "Reads as:",
+        "everyPush": "Brief every push.",
+        "everyPushKept": "Brief every push. The conditions you set are kept but not in force.",
+        "onlyOnGenerate": "Brief a push only when someone presses Generate.",
+        "onlyOnGenerateKept": "Brief a push only when someone presses Generate. The conditions you set are kept but not in force.",
+        "none": "No condition is set yet.",
+        "allOf": "Brief a push when all of these are true:",
+        "anyOf": "Brief a push when at least one of these is true:",
+        "anyGroup": "At least one of these:"
+      },
+      "fault": {
+        "lead": "Not saved yet. The save would refuse what is marked.",
+        "empty": "Set at least one condition, or choose Every push.",
+        "anyGroup": "One of needs two conditions or more. Set a second row to One of, or make this one Required.",
+        "refused": "The save would refuse this condition.",
+        "ci": "Name at least one check, or use the required checks.",
+        "bots": "Switch on at least one bot.",
+        "labels": "Add at least one label.",
+        "titleKeywords": "Add at least one word.",
+        "baseBranches": "Add at least one branch.",
+        "size": "Set a minimum, a maximum or both, with no minimum above its maximum."
+      },
+      "editor": {
+        "labels": "Label names",
+        "labelsPlaceholder": "Type a label, then Enter",
+        "titleKeywords": "Words",
+        "titleKeywordsPlaceholder": "Type a word, then Enter",
+        "baseBranches": "Branches",
+        "baseBranchesPlaceholder": "Type a branch, then Enter",
+        "ciLegend": "Which checks",
+        "ciRequired": "Required checks",
+        "ciNamed": "Checks I name",
+        "checks": "Check names",
+        "checksPlaceholder": "Type a check name, then Enter",
+        "ciRequiredHint": "Reads the checks the base branch's rulesets require. Where a repository requires none, this passes at once.",
+        "botsAll": "A push waits for every bot you switch on here, not for any one of them.",
+        "botsHint": "Each bot must be set up to review every push, or a push waits for a review that never starts.",
+        "botOff": "Off",
+        "botNeverApproves": "{{bot}} never approves a pull request.",
+        "botOnlyClean": "Only {{bot}} reports clean.",
+        "sizeMin": "At least",
+        "sizeMax": "At most",
+        "sizeHint": "Leave a field empty for no limit. A pull request over a maximum is never briefed by itself.",
+        "sizeInvalid": "Enter a whole number of lines, or leave the field empty."
+      },
+      "token": {
+        "listed": "{{name}} is already listed.",
+        "full": "A list holds at most {{max}} entries.",
+        "remove": "Remove {{name}}"
+      },
+      "note": {
+        "merge": "These apply to every repository. A repository can replace any one of them, or switch it off, in its own {{path}}. Conditions on file paths are set there only.",
+        "releases": "Changing a condition releases nothing already held. A held pull request is looked at again on its next push, or when someone presses Generate."
+      },
+      "edit": "Edit",
+      "editLabel": "Edit {{name}}",
+      "unreadable": "The saved trigger conditions cannot be read, so every push is being held. Set new conditions and save them to replace the saved ones.",
+      "loading": "Loading the trigger conditions",
+      "loadFailed": "The trigger conditions could not be read. Nothing has changed.",
+      "invalid": "The server refused these conditions. Fix the condition marked, then save again.",
+      "short": {
+        "conditions_one": "{{count}} condition",
+        "conditions_other": "{{count}} conditions",
+        "unreadable": "conditions that cannot be read"
+      }
     },
     "generator": {
       "together": "These three save together. A brief already running finishes on the model it started with.",

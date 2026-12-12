@@ -1,0 +1,257 @@
+// @vitest-environment jsdom
+// The trigger conditions form through the Instance panel that mounts it: the
+// real save over a stubbed server.
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
+import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
+import { InstanceSectionIds } from "../../../types";
+import {
+  TRIGGER_CONDITIONS_PATH,
+  listSaves,
+  mountInstance,
+  refuse,
+  stubSettingsServer,
+  type StubSettingsServer,
+} from "../value-save/test-utils";
+
+const SAVED_BLOCK = {
+  readyForReview: "on",
+  ci: "required",
+  any: { labels: ["needs-brief"], titleKeywords: ["[brief]"] },
+};
+let server: StubSettingsServer;
+
+async function findForm(): Promise<HTMLElement> {
+  const form = await screen.findByRole("form", { name: "Trigger conditions" });
+  await within(form).findByRole("group", { name: "Out of draft" });
+  return form;
+}
+
+function findPlacement(
+  form: HTMLElement,
+  row: string,
+  placement: string,
+): HTMLInputElement {
+  const group = within(form).getByRole("group", { name: row });
+  return within(group).getByRole<HTMLInputElement>("radio", {
+    name: placement,
+  });
+}
+
+function getSave(form: HTMLElement): HTMLElement {
+  return within(form).getByRole("button", { name: "Save" });
+}
+
+function readReadsAs(form: HTMLElement): string {
+  const label = within(form).getByRole("heading", { name: "Reads as:" });
+  return label.parentElement?.textContent ?? "";
+}
+
+beforeEach(() => {
+  server = stubSettingsServer();
+  server.triggersListed = true;
+  vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
+});
+
+afterEach(() => {
+  FakeBroadcastChannel.open.clear();
+  vi.unstubAllGlobals();
+});
+
+describe("the trigger conditions form", () => {
+  it("reads the saved block into its rows and reads it back as lines", async () => {
+    server.triggers = SAVED_BLOCK;
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+
+    expect(findPlacement(form, "Out of draft", "Required").checked).toBe(true);
+    expect(findPlacement(form, "Labels", "One of").checked).toBe(true);
+    expect(findPlacement(form, "Size", "Off").checked).toBe(true);
+    expect(within(form).getByText("needs-brief")).toBeTruthy();
+    expect(readReadsAs(form)).toBe(
+      "Reads as:Brief a push when all of these are true:" +
+        "The pull request is out of draftRequired CI has passed" +
+        "At least one of these:It has the label needs-brief" +
+        "Its title has the word [brief]",
+    );
+    expect(getSave(form).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("saves a row set to Required as the whole block", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+    expect(
+      within(form).getByRole<HTMLInputElement>("radio", { name: "Every push" })
+        .checked,
+    ).toBe(true);
+
+    fireEvent.click(findPlacement(form, "Out of draft", "Required"));
+    expect(hasUnsavedComposerText()).toBe(true);
+    fireEvent.click(getSave(form));
+
+    await waitFor(() => {
+      expect(within(form).getByText("Saved")).toBeTruthy();
+    });
+    expect(listSaves(server, TRIGGER_CONDITIONS_PATH)[0]?.body).toEqual({
+      value: { readyForReview: "on" },
+      readRevision: "12",
+    });
+    expect(
+      within(form).getByRole<HTMLInputElement>("radio", {
+        name: "When conditions pass",
+      }).checked,
+    ).toBe(true);
+  });
+
+  it("marks a row the save would refuse and keeps Save off", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+
+    fireEvent.click(findPlacement(form, "Labels", "Required"));
+
+    expect(within(form).getByText("Add at least one label.")).toBeTruthy();
+    expect(
+      within(form).queryByText(
+        "Holds a push unless the pull request has one of these labels.",
+      ),
+    ).toBe(null);
+    expect(getSave(form).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("adds a typed label from the row's editor", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+    fireEvent.click(findPlacement(form, "Labels", "Required"));
+
+    fireEvent.click(within(form).getByRole("button", { name: "Edit Labels" }));
+    const field = await screen.findByRole("textbox", { name: "Label names" });
+    fireEvent.change(field, { target: { value: "urgent" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.change(field, { target: { value: "urgent" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    expect(screen.getByText("urgent is already listed.").role).toBe("alert");
+    expect(readReadsAs(form)).toContain("It has the label urgent");
+    expect(getSave(form).getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("keeps the rows under Every push and says they are not in force", async () => {
+    server.triggers = SAVED_BLOCK;
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+
+    fireEvent.click(within(form).getByRole("radio", { name: "Every push" }));
+
+    expect(findPlacement(form, "Out of draft", "Required").checked).toBe(true);
+    expect(readReadsAs(form)).toBe(
+      "Reads as:Brief every push. The conditions you set are kept but not in force.",
+    );
+  });
+
+  it("marks each line of the change in the sign-in dialog", async () => {
+    server.triggers = SAVED_BLOCK;
+    server.triggersSave = () => refuse("sign-in-too-old", 403);
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+
+    fireEvent.click(findPlacement(form, "Review requested", "Required"));
+    fireEvent.click(findPlacement(form, "CI", "One of"));
+    fireEvent.click(findPlacement(form, "Title words", "Off"));
+    fireEvent.click(getSave(form));
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Sign in again to save",
+    });
+    expect(within(dialog).getByText("Trigger conditions")).toBeTruthy();
+    expect(dialog.textContent).toContain("NewA review has been requested");
+    expect(dialog.textContent).toContain("ChangedRequired CI has passed");
+    expect(dialog.textContent).toContain(
+      "RemovedIts title has the word [brief]",
+    );
+  });
+
+  it("says an unreadable block holds pushes and saves a new one over it", async () => {
+    server.triggers = { paths: ["src/**"] };
+    server.triggersUnreadable = true;
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+
+    expect(
+      within(form).getByText(
+        "The saved trigger conditions cannot be read, so every push is being held. Set new conditions and save them to replace the saved ones.",
+      ).role,
+    ).toBe("status");
+    fireEvent.click(within(form).getByRole("radio", { name: "Every push" }));
+    fireEvent.click(getSave(form));
+
+    await waitFor(() => {
+      expect(listSaves(server, TRIGGER_CONDITIONS_PATH)).toHaveLength(1);
+    });
+    expect(listSaves(server, TRIGGER_CONDITIONS_PATH)[0]?.body).toEqual({
+      value: "off",
+      readRevision: "12",
+    });
+  });
+
+  it("says why the server refused the block", async () => {
+    server.triggersSave = () => refuse("trigger-conditions-invalid", 400);
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+
+    fireEvent.click(findPlacement(form, "CI", "Required"));
+    fireEvent.click(getSave(form));
+
+    expect((await within(form).findByRole("alert")).textContent).toBe(
+      "The server refused these conditions. Fix the condition marked, then save again.",
+    );
+  });
+
+  it("puts both blocks to the Operator when the save is stale", async () => {
+    server.triggersSave = () => {
+      server.triggersSave = undefined;
+      server.triggers = { reviewRequested: "on", ci: "required" };
+      server.revision += 1;
+      return refuse("setting-changed-since-read", 409);
+    };
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+
+    fireEvent.click(findPlacement(form, "CI", "Required"));
+    fireEvent.click(getSave(form));
+
+    const notice = await within(form).findByRole("group", {
+      name: "Not saved: the value changed while you were editing",
+    });
+    expect(notice.textContent).toContain(
+      "The saved value is now 2 conditions. The field still holds 1 condition.",
+    );
+    fireEvent.click(
+      within(notice).getByRole("button", { name: "Keep 2 conditions" }),
+    );
+    expect(findPlacement(form, "Review requested", "Required").checked).toBe(
+      true,
+    );
+  });
+
+  it("offers Retry when the block cannot be read", async () => {
+    server.triggersFail = true;
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    const form = await screen.findByRole("form", {
+      name: "Trigger conditions",
+    });
+    const alert = await within(form).findByRole("alert");
+    expect(alert.textContent).toContain(
+      "The trigger conditions could not be read. Nothing has changed.",
+    );
+    expect(within(form).queryByRole("heading", { name: "Reads as:" })).toBe(
+      null,
+    );
+    server.triggersFail = false;
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+
+    await within(form).findByRole("group", { name: "Out of draft" });
+  });
+});

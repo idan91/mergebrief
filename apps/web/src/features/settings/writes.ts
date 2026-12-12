@@ -21,6 +21,8 @@ import {
   type SetDraftDebounceBody,
   type SetGeneratorBody,
   type SetGeneratorKnobBody,
+  type SetTriggerConditionsBody,
+  type TriggerConditionsView,
 } from "contract";
 
 import { request } from "../../data/request";
@@ -36,6 +38,7 @@ import {
   dailyCapSavedSchema,
   draftDebounceSavedSchema,
   generatorSavedSchema,
+  triggerConditionsViewSchema,
 } from "./schemas";
 import type {
   AllowedEntryRemoval,
@@ -133,6 +136,17 @@ export function setGenerator(
     ProductActionIds.SET_GENERATOR,
     withPassphrase({ params: {}, body }, passphrase),
     generatorSavedSchema,
+  );
+}
+
+/** Saves the whole trigger conditions block, or none; a condition only holds a push back, so no block carries the passphrase. */
+export function setTriggerConditions(
+  body: SetTriggerConditionsBody,
+): Promise<TriggerConditionsView> {
+  return request(
+    ProductActionIds.SET_TRIGGER_CONDITIONS,
+    { params: {}, body },
+    triggerConditionsViewSchema,
   );
 }
 

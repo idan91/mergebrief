@@ -164,6 +164,27 @@ describe("the save flow's steps", () => {
     expect(saved).toEqual(["9"]);
   });
 
+  it("holds a change's read-back lines for the dialog", () => {
+    const readBack = {
+      lead: "Brief a push when all of these are true:",
+      lines: [{ id: "ci", text: "Required CI has passed", mark: "new" }],
+    } as const;
+    const held = holdChange(
+      {
+        summary: "Trigger conditions",
+        readBack,
+        effect: SaveEffects.NEITHER,
+        send: () => Promise.resolve("9"),
+        onSaved: () => {},
+        onFailed: () => {},
+      },
+      true,
+    );
+
+    expect(held.readBack).toEqual(readBack);
+    expect(held.needsPassphrase).toBe(false);
+  });
+
   it("holds a loosening change as needing the passphrase where it is on", async () => {
     const sent: (string | undefined)[] = [];
     const change = {

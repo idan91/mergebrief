@@ -62,7 +62,10 @@ function PassphraseForm({
         }}
       >
         <div className={styles["body"]}>
-          <HeldChangeSummary summary={flow.change.summary} />
+          <HeldChangeSummary
+            summary={flow.change.summary}
+            readBack={flow.change.readBack}
+          />
           <PassphraseField
             problem={entry.problem}
             ref={fieldRef}

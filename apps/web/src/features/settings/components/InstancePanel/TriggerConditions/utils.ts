@@ -1,0 +1,127 @@
+import type { TriggerConditionsView } from "contract";
+import type { TFunction } from "i18next";
+
+import type { ParsedDraft, ValueReading } from "../value-save/types";
+import { TriggerConditionKinds } from "types";
+
+import {
+  INSTANCE_CONDITION_KINDS,
+  KIND_ABOUT_KEYS,
+  KIND_FAULT_KEYS,
+  KIND_NAME_KEYS,
+  MODE_NAME_KEYS,
+} from "./consts";
+import { describeRowValue } from "./read-back";
+import { isSameBlock, readStoredDraft } from "./stored-block";
+import {
+  ConditionPlacements,
+  TriggerModes,
+  type ConditionFaults,
+  type ConditionPlacement,
+  type ConditionRowView,
+  type ConditionValues,
+  type InstanceConditionKind,
+  type SavedConditions,
+  type TriggerConditionsDraft,
+  type TriggerMode,
+} from "./types";
+
+/** The draft under another mode; its rows stay as they are, kept but not in force. */
+export function chooseMode(
+  draft: TriggerConditionsDraft,
+  mode: TriggerMode,
+): TriggerConditionsDraft {
+  return { ...draft, mode };
+}
+
+/** The draft with one row moved; setting a row switches conditions back on. */
+export function placeCondition(
+  draft: TriggerConditionsDraft,
+  kind: InstanceConditionKind,
+  placement: ConditionPlacement,
+): TriggerConditionsDraft {
+  const placements = { ...draft.placements, [kind]: placement };
+  const setsRow = placement !== ConditionPlacements.OFF;
+  const mode = setsRow ? TriggerModes.CONDITIONS : draft.mode;
+  return { ...draft, mode, placements };
+}
+
+/** The draft with some of the rows' values replaced. */
+export function editValues(
+  draft: TriggerConditionsDraft,
+  values: Partial<ConditionValues>,
+): TriggerConditionsDraft {
+  return { ...draft, values: { ...draft.values, ...values } };
+}
+
+/** The read as the page holds it: the saved draft, or none where the stored block cannot be read. */
+export function readSavedConditions(
+  view: TriggerConditionsView,
+): ValueReading<SavedConditions> {
+  const value = view.unreadable ? undefined : readStoredDraft(view.value);
+  return { value, revision: view.revision };
+}
+
+/** Every draft can be sent: the faults it holds are marked on the page and keep Save off. */
+export function parseConditionsDraft(
+  draft: TriggerConditionsDraft,
+): ParsedDraft<SavedConditions> {
+  return { ok: true, value: draft };
+}
+
+/** Whether two readings save the same block; an unreadable block matches only another. */
+export function isSameConditions(
+  one: SavedConditions,
+  other: SavedConditions,
+): boolean {
+  if (one === undefined || other === undefined) {
+    return one === other;
+  }
+  return isSameBlock(one, other);
+}
+
+/** A block in a few words, for a stale refusal's two choices. */
+export function describeConditionsBriefly(
+  t: TFunction,
+  conditions: SavedConditions,
+): string {
+  if (conditions === undefined) {
+    return t("instance.triggerConditions.short.unreadable");
+  }
+  if (conditions.mode !== TriggerModes.CONDITIONS) {
+    return t(MODE_NAME_KEYS[conditions.mode]);
+  }
+  const count = INSTANCE_CONDITION_KINDS.filter(
+    (kind) => conditions.placements[kind] !== ConditionPlacements.OFF,
+  ).length;
+  return t("instance.triggerConditions.short.conditions", { count });
+}
+
+const VALUELESS_KINDS: ReadonlySet<InstanceConditionKind> = new Set([
+  TriggerConditionKinds.READY_FOR_REVIEW,
+  TriggerConditionKinds.REVIEW_REQUESTED,
+]);
+
+/** The eight rows in order, each with the line it shows and the fault it holds. */
+export function listConditionRows(
+  t: TFunction,
+  draft: TriggerConditionsDraft,
+  faults: ConditionFaults | undefined,
+): ConditionRowView[] {
+  return INSTANCE_CONDITION_KINDS.map((kind) => {
+    const placement = draft.placements[kind];
+    const value = describeRowValue(t, kind, draft.values);
+    const off = placement === ConditionPlacements.OFF;
+    const line = off || value === undefined ? t(KIND_ABOUT_KEYS[kind]) : value;
+    const fault =
+      faults?.kinds.has(kind) === true ? t(KIND_FAULT_KEYS[kind]) : undefined;
+    return {
+      kind,
+      name: t(KIND_NAME_KEYS[kind]),
+      line,
+      fault,
+      placement,
+      takesValue: !VALUELESS_KINDS.has(kind),
+    };
+  });
+}

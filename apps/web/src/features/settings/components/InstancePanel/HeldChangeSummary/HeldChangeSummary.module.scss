@@ -23,4 +23,9 @@
     line-height: var(--line-height-body);
     overflow-wrap: anywhere;
   }
+
+  .readBack {
+    margin: 0;
+    padding-block-start: var(--space-2);
+  }
 }

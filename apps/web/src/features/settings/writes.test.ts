@@ -32,6 +32,7 @@ import {
   setInactivityTimeout,
   setKillGrace,
   setRevisionNarrative,
+  setTriggerConditions,
 } from "./writes";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -296,6 +297,21 @@ describe("the single-value saves", () => {
     expect(readCall().url).toBe("/api/instance-settings/draft-debounce");
     expect(readCall().init.method).toBe("PUT");
     expect(readCall().init.body).toBe(JSON.stringify(body));
+  });
+
+  it("saves the trigger conditions block with no passphrase", async () => {
+    const view = { revision: "13", value: "off", unreadable: false };
+    fetchMock.mockResolvedValue(Response.json(view));
+    const body = { value: "off", readRevision: "12" };
+
+    const answer = await setTriggerConditions(body);
+
+    expect(answer).toEqual(view);
+    const { url, init } = readCall();
+    expect(url).toBe("/api/instance-settings/trigger-conditions");
+    expect(init.method).toBe("PUT");
+    expect(init.body).toBe(JSON.stringify(body));
+    expect(readHeaders(init)).not.toHaveProperty(SETTINGS_PASSPHRASE_HEADER);
   });
 
   it("throws malformed for a saved cap the parser cannot read", async () => {

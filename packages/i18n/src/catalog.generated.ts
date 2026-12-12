@@ -439,6 +439,46 @@ export type Catalog = typeof en & {
       seconds_one: "{{count}} second";
       seconds_other: "{{count}} seconds";
     };
+    triggerConditions: (typeof en)["instance"]["triggerConditions"] & {
+      line: (typeof en)["instance"]["triggerConditions"]["line"] & {
+        ciNamed_one: "The check {{names}} has passed";
+        ciNamed_other: "The checks {{names}} have passed";
+        labels_one: "It has the label {{names}}";
+        labels_other: "It has one of the labels {{names}}";
+        titleKeywords_one: "Its title has the word {{names}}";
+        titleKeywords_other: "Its title has one of the words {{names}}";
+        baseBranches_one: "It targets {{names}}";
+        baseBranches_other: "It targets one of {{names}}";
+        size: "It has {{bounds}}";
+      };
+      bot: (typeof en)["instance"]["triggerConditions"]["bot"] & {
+        finished: "{{bot}} has finished";
+        approved: "{{bot}} has approved";
+        clean: "{{bot}} reports clean";
+      };
+      bound: (typeof en)["instance"]["triggerConditions"]["bound"] & {
+        atMost: "at most {{max}} {{measure}}";
+        atLeast: "at least {{min}} {{measure}}";
+        between: "{{min}} to {{max}} {{measure}}";
+      };
+      editor: (typeof en)["instance"]["triggerConditions"]["editor"] & {
+        botNeverApproves: "{{bot}} never approves a pull request.";
+        botOnlyClean: "Only {{bot}} reports clean.";
+      };
+      token: (typeof en)["instance"]["triggerConditions"]["token"] & {
+        listed: "{{name}} is already listed.";
+        full: "A list holds at most {{max}} entries.";
+        remove: "Remove {{name}}";
+      };
+      note: (typeof en)["instance"]["triggerConditions"]["note"] & {
+        merge: "These apply to every repository. A repository can replace any one of them, or switch it off, in its own {{path}}. Conditions on file paths are set there only.";
+      };
+      editLabel: "Edit {{name}}";
+      short: (typeof en)["instance"]["triggerConditions"]["short"] & {
+        conditions_one: "{{count}} condition";
+        conditions_other: "{{count}} conditions";
+      };
+    };
     generator: (typeof en)["instance"]["generator"] & {
       noKeyDetail: "{{name}} has no key in use. Save its key on Connections first.";
       modelTypedRequired: "Type the model's id. {{name}} needs one.";
