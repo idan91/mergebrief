@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { RetentionFloorDays } from "types/instance-settings";
 import type { Result } from "types/utils";
 import { configError, type ConfigError } from "../contract/errors";
 import { renderKey } from "./render-key";
@@ -19,13 +20,6 @@ export const DEFAULT_RETENTION_POLICY: RetentionPolicy = {
   pullRequestDays: null,
 };
 
-/** Audit history must outlive a review session, so a shorter window is
- * refused, never widened in silence. */
-const AUDIT_FLOOR_DAYS = 30;
-
-/** A closed pull request is swept the day after its close at the shortest. */
-const PULL_REQUEST_FLOOR_DAYS = 1;
-
 function buildDaysSchema(floorDays: number): z.ZodType<number> {
   return z
     .number("must be a number of days")
@@ -34,8 +28,8 @@ function buildDaysSchema(floorDays: number): z.ZodType<number> {
 }
 
 const retentionBlockSchema = z.strictObject({
-  auditDays: buildDaysSchema(AUDIT_FLOOR_DAYS).optional(),
-  pullRequestDays: buildDaysSchema(PULL_REQUEST_FLOOR_DAYS).optional(),
+  auditDays: buildDaysSchema(RetentionFloorDays.AUDIT).optional(),
+  pullRequestDays: buildDaysSchema(RetentionFloorDays.PULL_REQUEST).optional(),
 });
 
 /** Parse a raw `retention` root value; a key never echoes a pasted credential. */

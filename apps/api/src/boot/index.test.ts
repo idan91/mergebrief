@@ -83,22 +83,6 @@ describe("boot loadBootConfig on an empty env", () => {
 });
 
 describe("boot loadBootConfig on the update check", () => {
-  it("leaves the check on without a config file", () => {
-    const { logger } = testLogging();
-    const boot = loadBootConfig(SERVICE_ENV, logger);
-    expect(boot.updateCheck.enabled).toBe(true);
-  });
-
-  it("turns the check off when the config says so", () => {
-    const { logger } = testLogging();
-    const path = writeConfig("updateCheck:\n  enabled: false\n");
-    const boot = loadBootConfig(
-      { ...SERVICE_ENV, MERGEBRIEF_CONFIG: path },
-      logger,
-    );
-    expect(boot.updateCheck.enabled).toBe(false);
-  });
-
   it("exits on a mirror that is not an http URL", async () => {
     stubExit();
     const { logger, lines } = testLogging();

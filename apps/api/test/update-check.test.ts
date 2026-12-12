@@ -56,7 +56,7 @@ function makeCheck(overrides: Partial<UpdateCheckDeps> = {}): Fixture {
   const logging = testLogging({ LOG_LEVEL: "debug" });
   const check = createUpdateCheck({
     serverVersion: "1.4.0",
-    enabled: true,
+    readEnabled: async () => true,
     url: MANIFEST_URL,
     fetch,
     log: logging.logger,
@@ -203,7 +203,6 @@ describe("update check", () => {
 
     vi.setSystemTime(new Date(BOOT.getTime() + PAST_WINDOW_MS));
     check.snapshot();
-    expect(fetch).toHaveBeenCalledTimes(2);
     // Joins the attempt the snapshot started rather than fetching again.
     await check.refresh();
     check.snapshot();
@@ -265,8 +264,8 @@ describe("update check", () => {
     }
   });
 
-  it("never fetches when the knob is off", async () => {
-    const { check, fetch } = makeCheck({ enabled: false });
+  it("never fetches when the switch is off", async () => {
+    const { check, fetch } = makeCheck({ readEnabled: async () => false });
 
     check.start();
     await check.refresh();
@@ -274,6 +273,50 @@ describe("update check", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(check.snapshot()).toEqual({ version: "1.4.0" });
     check.stop();
+  });
+
+  it("fetches at the next snapshot once the switch is turned on", async () => {
+    let enabled = false;
+    const { check, fetch } = makeCheck({ readEnabled: async () => enabled });
+    await check.refresh();
+
+    enabled = true;
+    check.snapshot();
+
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(check.snapshot()).toMatchObject({ latest: "1.6.0" }),
+    );
+  });
+
+  it("drops the answer at the next snapshot once the switch is turned off", async () => {
+    let enabled = true;
+    const { check, fetch } = makeCheck({ readEnabled: async () => enabled });
+    await check.refresh();
+    expect(check.snapshot()).toMatchObject({ latest: "1.6.0" });
+
+    enabled = false;
+    check.snapshot();
+
+    await vi.waitFor(() =>
+      expect(check.snapshot()).toEqual({ version: "1.4.0" }),
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("fetches nothing when the switch cannot be read, and names no value", async () => {
+    const { check, fetch, logging } = makeCheck({
+      readEnabled: async () => {
+        throw new Error("connection refused at postgres://leak-marker");
+      },
+    });
+
+    await check.refresh();
+
+    expect(fetch).not.toHaveBeenCalled();
+    const failures = filterLinesFor(logging, "update.check.fail");
+    expect(failures).toHaveLength(1);
+    expect(JSON.stringify(failures)).not.toContain("leak-marker");
   });
 
   it("fetches once after the boot delay", async () => {

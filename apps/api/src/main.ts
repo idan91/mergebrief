@@ -90,7 +90,8 @@ async function main(): Promise<void> {
 
   const updateCheck = createUpdateCheck({
     serverVersion: boot.api.serverVersion,
-    enabled: boot.updateCheck.enabled,
+    readEnabled: async () =>
+      (await settings.settingValues.read()).updateCheckEnabled,
     url: boot.updateCheck.url,
     fetch,
     log: logger,
@@ -136,8 +137,6 @@ async function main(): Promise<void> {
     listAppInstallationAccounts: () => listAppInstallationAccounts(githubApp),
     operatorToken,
     githubAppSlug: boot.github.appSlug,
-    attachmentQuota: boot.attachmentLimits.attachmentQuota,
-    mediaMaxBytes: boot.attachmentLimits.mediaMaxBytes,
     localBriefsDir,
     auth: {
       oauthClientId: boot.github.oauthClientId,

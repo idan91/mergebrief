@@ -6,7 +6,6 @@ describe("resolveUpdateCheckSource", () => {
     expect(resolveUpdateCheckSource({ enabled: true })).toEqual({
       ok: true,
       value: {
-        enabled: true,
         url: expect.stringMatching(
           /^https:\/\/github\.com\/.+\/releases\/latest\/download\/version\.json$/,
         ),
@@ -14,11 +13,11 @@ describe("resolveUpdateCheckSource", () => {
     });
   });
 
-  it("takes the mirror and the switch the instance config gives", () => {
+  it("takes the mirror the instance config gives", () => {
     const mirror = "https://mirror.example.test/version.json";
     expect(resolveUpdateCheckSource({ enabled: false, url: mirror })).toEqual({
       ok: true,
-      value: { enabled: false, url: mirror },
+      value: { url: mirror },
     });
   });
 

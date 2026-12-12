@@ -21,14 +21,15 @@ Run these in the folder that holds `docker-compose.yml`. What applies a change d
 
 | Block in `mergebrief.config.yaml` | Restart |
 | --- | --- |
-| `generator`'s `baseUrl`, `providerRouting`, `referer`, `title` and `command`, `contextSources`, `trackers[].siblingRepos`, `retention` | `docker compose restart worker` |
+| `generator`'s `baseUrl`, `providerRouting`, `referer`, `title` and `command`, `contextSources`, `trackers[].siblingRepos` | `docker compose restart worker` |
 | Every other `generator` key | Nothing. The first start copied each into the database, and no service reads the line again ([The generator's keys](#the-generators-keys)). |
-| `operators`, `attachments`, `audit`, `updateCheck` | `docker compose restart api` |
+| `operators`, `audit`, `updateCheck.url` | `docker compose restart api` |
 | `allowed` | Nothing. `api` copied it into the database on its first start and does not read the block again ([`allowed`](#drafts-spend-operators-allowed)). |
 | `spend.maxGenerationsPerDay`, `drafts.debounceSeconds` | Nothing. The first start copied each into the database, and no service reads the line again ([The daily cap and the draft wait](#the-daily-cap-and-the-draft-wait)). |
 | `triggerConditions` | Nothing. The first start copied the block into the database, and no service reads it again ([`triggerConditions`](#triggerconditions)). |
 | `linkFetch` | Nothing. The first start copied each key into the database, and no service reads the block again ([`linkFetch`](#linkfetch)). |
 | `trackers`, except `siblingRepos` | Nothing. The first start copied each entry into the database, and no service reads the list again ([`contextSources`, `trackers`](#contextsources-trackers)). |
+| `attachments`, `retention`, `updateCheck.enabled` | Nothing. The first start copied each key into the database, and no service reads the line again ([`retention`, `audit`](#retention-audit), [`attachments`](#attachments), [`updateCheck`](#updatecheck)). |
 
 `docker compose restart api worker` is always safe. After changing both files, run `docker compose up -d` first, then the restart the config change needs: `up -d` leaves a service alone when its environment did not change.
 
@@ -114,7 +115,7 @@ Columns: **Read by** names every process that parses the variable, so a bad valu
 
 | Variable | Read by | Default | Required | Accepts and does |
 | --- | --- | --- | --- | --- |
-| `MERGEBRIEF_CONFIG` | api, worker | `mergebrief.config.yaml` at the workspace root, when that file exists; `/app/mergebrief.config.yaml` under compose | no | Path to `mergebrief.config.yaml`. `docker-compose.yml` sets it to the file it mounts, so a value in `.env` reaches host processes only. Unset, a process reads the workspace root's `mergebrief.config.yaml`, and runs the zero-config defaults when there is none. A relative path resolves against the workspace root (the nearest directory above the working directory holding `pnpm-workspace.yaml`); an absolute one passes through. Set but empty, unreadable, not YAML, or a root that is not a mapping refuses boot. `api` reads only the `drafts`, `spend`, `operators`, `allowed`, `attachments`, `audit` and `updateCheck` blocks, and the `generator` block for its first-start copy and the Instance tab; `worker` reads the whole file ([Instance config](#instance-config-mergebriefconfigyaml)). |
+| `MERGEBRIEF_CONFIG` | api, worker | `mergebrief.config.yaml` at the workspace root, when that file exists; `/app/mergebrief.config.yaml` under compose | no | Path to `mergebrief.config.yaml`. `docker-compose.yml` sets it to the file it mounts, so a value in `.env` reaches host processes only. Unset, a process reads the workspace root's `mergebrief.config.yaml`, and runs the zero-config defaults when there is none. A relative path resolves against the workspace root (the nearest directory above the working directory holding `pnpm-workspace.yaml`); an absolute one passes through. Set but empty, unreadable, not YAML, or a root that is not a mapping refuses boot. `api` reads only the `drafts`, `spend`, `operators`, `allowed`, `attachments`, `retention`, `audit` and `updateCheck` blocks, and the `generator` block for its first-start copy and the Instance tab; `worker` reads the whole file ([Instance config](#instance-config-mergebriefconfigyaml)). |
 | `ANTHROPIC_API_KEY` | worker | none | on the worker's first start with the default provider | The zero-config `anthropic` provider's key. `generator.apiKeyEnv` names another variable. The worker reads it once, on its first start with that provider, seals it in the database as the provider's Connection and never reads the variable again; each later start logs a warning naming the variable until you remove it ([Where the provider key lives](./secrets.md#where-the-provider-key-lives)). Unset or empty at that first start, the worker still boots and every generation fails, naming the Connection. |
 | `SETTINGS_KEY_V1` (or the name `SETTINGS_KEY_REF` gives) | api, worker | none | once a provider key is sealed, or is about to be | Base64 of exactly 32 bytes (`openssl rand -base64 32`). The key every Connection's secret is sealed under. The worker refuses boot without it when the database holds a Connection or the environment holds a provider key to seal. The api seals a key an Operator saves under it and never opens one: without it the api still boots, and a save answers `500 settings-key-unavailable`. Both processes need the same value. Keep it with the database's backups: a Connection opens under no other key. |
 | `SETTINGS_KEY_REF` | api, worker | `SETTINGS_KEY_V1` | no | The NAME of the variable Connections are sealed under: an uppercase letter, then uppercase letters, digits or underscores. Anything else refuses boot, of the api too. Empty takes the default. The api seals each saved key under it. At each start the worker seals every Connection again that names another variable, so the older key stays set for that one start ([Rotate the settings key](./secrets.md#rotate-the-settings-key)). |
@@ -238,13 +239,13 @@ A process reads `mergebrief.config.yaml` from its workspace root, or the file `M
 | `trackers` | api and worker, on the first start only; worker reads `siblingRepos` | none: GitHub issues only | The boards and Jira projects every repository reads tickets from. Copied into the database once. |
 | `triggerConditions` | api and worker, on the first start only | none | Conditions every push must meet before it generates; a repository's own block merges over them per kind. Copied into the database once. |
 | `linkFetch` | api and worker, on the first start only | `mode: public` | Which links in a PR description the worker may fetch. Copied into the database once. |
-| `retention` | worker | keep forever | How long the daily sweeps keep audit rows and closed pull requests. |
+| `retention` | api and worker, on the first start only | keep forever | How long the daily sweeps keep audit rows and closed pull requests. Copied into the database once. |
 | `audit` | api; worker validates | `privateWrites: true` | Whether writes that stay inside the instance are recorded. |
-| `attachments` | api; worker validates | 10 files or 30 MB per 10 minutes, 100 MB of media | What one reviewer may upload, and the largest media file the API streams. |
-| `updateCheck` | api; worker validates | `enabled: true`, the project's own release file | Whether `api` fetches the release manifest, and from where. |
+| `attachments` | api, on its first start only; worker validates | 10 files or 30 MB per 10 minutes, 100 MB of media | What one reviewer may upload, and the largest media file the API streams. `api` copies it into the database once. |
+| `updateCheck` | api, `enabled` on its first start only; worker validates | `enabled: true`, the project's own release file | Whether `api` fetches the release manifest, and from where. `api` copies `enabled` into the database once. |
 | `x-*` | nobody | | Any root key starting with `x-` is ignored. |
 
-Any other root key refuses boot in `worker`. `api` reads only `drafts`, `spend`, `operators`, `allowed`, `attachments`, `audit` and `updateCheck`, and `generator` for its first-start copy and the Instance tab, so it builds no provider, needs no provider key and opens no Connection: it only seals a key an Operator saves. Every block rejects keys it does not define.
+Any other root key refuses boot in `worker`. `api` reads only `drafts`, `spend`, `operators`, `allowed`, `attachments`, `retention`, `audit` and `updateCheck`, and `generator` for its first-start copy and the Instance tab, so it builds no provider, needs no provider key and opens no Connection: it only seals a key an Operator saves. Every block rejects keys it does not define.
 
 ### `generator`
 
@@ -350,6 +351,10 @@ The API saves one entry at a time: `POST /api/instance-settings/trackers`, and `
 | `retention.auditDays` | unset (keep forever) | Days the daily sweep keeps audit rows: a whole number of at least 30. |
 | `audit.privateWrites` | `true` | `false` stops `api` recording writes that stay inside the instance; writes that reach GitHub and every denial are recorded either way. |
 
+Both retention windows are copied into the database on the first start of `api` or `worker`, whichever comes first, as the value in effect at that start: a file with no `retention` block copies keep forever. The file's lines are not read after that, so a change to them changes nothing. An Operator changes either window from a browser session: `PUT /api/instance-settings/pull-request-retention` and `PUT /api/instance-settings/audit-retention` ([API changelog](../api-changelog.md)). A shorter window, or a window where there was none, asks for the host passphrase when one is set. The save deletes nothing: the next nightly sweep deletes what falls outside the new window ([Prune closed pull requests](./data-and-scaling.md#prune-closed-pull-requests)).
+
+Each sweep reads its window once, at its start. A stored window that does not parse, or sits under its floor, reads as keep forever and deletes nothing, and both services log its key, never its value. While a line is still in the file, `api` and `worker` each log one `warn` per line at each start and the Instance tab names it as leftover. The lines are still validated, so a bad value refuses boot. `audit.privateWrites` stays in the file and is read at each start of `api`.
+
 To stop recording private writes:
 
 ```yaml
@@ -382,12 +387,16 @@ With `privateWrites: true`, the same query shows an `archive-pull` row from that
 | `attachments.quotaWindowMinutes` | `10` | The window's length in minutes: a positive whole number. Each `api` replica counts on its own ([attachments.md](./attachments.md#limit-uploads-per-reviewer)). |
 | `attachments.mediaMaxMb` | `100` | The largest video or image, in megabytes, the API streams: a positive whole number, judged on the file's full size; a larger one answers `413 media-too-large`, and the page shows "could not load" with an Open on GitHub link ([attachments.md](./attachments.md#limit-the-size-of-images-and-videos-shown)). |
 
+`api` copies the four keys into the database on its first start, each as the value in effect at that start, the defaults included, and does not read the block again: a change to it changes nothing. It reads the stored limits at each upload and each media read, so a save applies to the next request with no restart; a reviewer's open window keeps its count. A stored value that does not parse reads as that key's default, and `api` logs its key, never its value. An Operator saves the four limits together from a browser session, with no passphrase: `PUT /api/instance-settings/attachments` ([API changelog](../api-changelog.md)). While a line is still in the file, `api` and `worker` each log one `warn` per line at each start and the Instance tab names it as leftover. The block is still validated, so a bad value refuses boot.
+
 ### `updateCheck`
 
 | Key | Default | Accepts |
 | --- | --- | --- |
 | `updateCheck.enabled` | `true` | `false` stops the hourly fetch of `version.json` and with it the version notice ([The update check](./upgrade.md#turn-off-or-mirror-the-update-check)). Anything but `true` or `false` refuses boot. |
 | `updateCheck.url` | `https://github.com/idan91/mergebrief/releases/latest/download/version.json` | A mirror of `version.json`: an absolute `http` or `https` URL with no credentials in it. `api` refuses any other value; `worker` checks only that it is text. |
+
+`api` copies `updateCheck.enabled` into the database on its first start, `true` when the file leaves it out, and does not read the line again. It reads the stored switch before each fetch: turned off, it fetches nothing and drops the answer it held; turned on, it fetches when the version is next read. A stored value that does not parse reads as on. An Operator turns the check off or on from a browser session, with no passphrase: `PUT /api/instance-settings/update-check` ([API changelog](../api-changelog.md)). While the line is still in the file, `api` and `worker` each log one `warn` at each start and the Instance tab names it as leftover. `updateCheck.url` stays in the file and is read at each start of `api`.
 
 ### `linkFetch`
 

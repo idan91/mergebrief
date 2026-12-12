@@ -75,13 +75,6 @@ function envBool(defaultValue: boolean): z.ZodType<boolean> {
   }, z.boolean());
 }
 
-/** Audit history must outlive a review session, so a shorter window is a
- * misconfiguration to refuse, not a value to silently widen. */
-export const AUDIT_RETENTION_FLOOR_DAYS = 30;
-
-/** A closed pull request is swept the day after its close at the shortest. */
-export const PR_RETENTION_FLOOR_DAYS = 1;
-
 /** Postgres connection URL: a parseable URL whose scheme is postgres(ql). */
 const databaseUrlSchema = z
   .string({ error: "DATABASE_URL is required" })

@@ -338,6 +338,18 @@
       "owner": "maintainer"
     }
   },
+  "set-attachment-limits": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
+  "set-audit-retention": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
   "set-daily-cap": {
     "webOnly": {
       "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
@@ -410,6 +422,12 @@
       "owner": "maintainer"
     }
   },
+  "set-pull-request-retention": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
   "set-review-outcome": {
     "command": "mergebrief outcome <number>"
   },
@@ -420,6 +438,12 @@
     }
   },
   "set-trigger-conditions": {
+    "webOnly": {
+      "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
+  "set-update-check": {
     "webOnly": {
       "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
       "owner": "maintainer"

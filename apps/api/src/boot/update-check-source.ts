@@ -7,9 +7,8 @@ import { DEFAULT_UPDATE_CHECK_URL } from "../update-check/consts";
 const UPDATE_CHECK_URL_NOT_HTTP =
   "updateCheck.url: must be an absolute http(s) URL without credentials";
 
+/** Where the check fetches from; whether it fetches is the Instance setting `update-check`. */
 export interface UpdateCheckSource {
-  /** Whether the api fetches the release manifest at all. */
-  readonly enabled: boolean;
   readonly url: string;
 }
 
@@ -28,5 +27,5 @@ export function resolveUpdateCheckSource(
     };
   }
 
-  return { ok: true, value: { enabled: settings.enabled, url } };
+  return { ok: true, value: { url } };
 }

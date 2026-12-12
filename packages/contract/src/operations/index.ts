@@ -574,6 +574,30 @@ export const ProductOperations = {
     method: HttpMethods.DELETE,
     path: "/api/instance-settings/trackers/:entryId",
   },
+  [ProductActionIds.SET_ATTACHMENT_LIMITS]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/instance-settings/attachments",
+  },
+  [ProductActionIds.SET_PULL_REQUEST_RETENTION]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/instance-settings/pull-request-retention",
+  },
+  [ProductActionIds.SET_AUDIT_RETENTION]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/instance-settings/audit-retention",
+  },
+  [ProductActionIds.SET_UPDATE_CHECK]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/instance-settings/update-check",
+  },
 } as const satisfies ProductOperationTable;
 
 type ProductOperationRows = typeof ProductOperations;

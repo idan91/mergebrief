@@ -1,13 +1,8 @@
-import type { InstanceConfigKeyView } from "contract";
+import type { AttachmentLimitsForm, InstanceConfigKeyView } from "contract";
 import type { LoadedInstanceConfig } from "generators/instance-config";
+import type { StoredRetention } from "persistence";
 import { InstanceConfigKeys } from "types/instance-config";
 import type { DailyCap } from "types/instance-settings";
-import {
-  DEFAULT_MEDIA_MAX_MB,
-  DEFAULT_UPLOAD_QUOTA_FILES,
-  DEFAULT_UPLOAD_QUOTA_MB,
-  DEFAULT_UPLOAD_QUOTA_WINDOW_MINUTES,
-} from "../../repos/pr/attachments/consts";
 import type { AllowedAccess } from "../../../instance-settings/allowed-access";
 import { DEFAULT_UPDATE_CHECK_URL } from "../../../update-check/consts";
 import {
@@ -22,33 +17,31 @@ import {
 } from "./values";
 
 type LoadedInstancePolicy = LoadedInstanceConfig["policy"];
-type RetentionPolicy = LoadedInstanceConfig["config"]["retention"];
 
-/** Overview: the daily cap, from the Instance settings, and the release check. */
+/** Overview: the daily cap and the update check's switch, from the Instance settings, and the release check's address from the file. */
 export function describeOverviewKeys(
   context: KeyContext,
   policy: LoadedInstancePolicy,
-  dailyCap: DailyCap,
+  stored: { readonly dailyCap: DailyCap; readonly updateCheckEnabled: boolean },
 ): readonly InstanceConfigKeyView[] {
-  const updateCheck = policy.updateCheck;
   return [
     describeMovedKey(
       context,
       InstanceConfigKeys.DAILY_CAP,
       "spend.maxGenerationsPerDay",
-      toScalar(dailyCap),
+      toScalar(stored.dailyCap),
     ),
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.UPDATE_CHECK,
       "updateCheck.enabled",
-      toScalar(updateCheck.enabled),
+      toScalar(stored.updateCheckEnabled),
     ),
     describeKey(
       context,
       InstanceConfigKeys.UPDATE_CHECK_URL,
       "updateCheck.url",
-      toAddress(updateCheck.url ?? DEFAULT_UPDATE_CHECK_URL),
+      toAddress(policy.updateCheck.url ?? DEFAULT_UPDATE_CHECK_URL),
     ),
   ];
 }
@@ -90,47 +83,48 @@ export function describeAccessKeys(
   ];
 }
 
-/** Data: attachment limits, how long rows are kept (no days keeps them forever), and whether private writes are recorded. */
+/** Data: the attachment limits and how long rows are kept (no days keeps them forever), from the Instance settings, and whether private writes are recorded, from the file. */
 export function describeDataKeys(
   context: KeyContext,
   policy: LoadedInstancePolicy,
-  retention: RetentionPolicy,
+  stored: {
+    readonly attachmentLimits: AttachmentLimitsForm;
+    readonly retention: StoredRetention;
+  },
 ): readonly InstanceConfigKeyView[] {
-  const attachments = policy.attachments;
+  const { attachmentLimits, retention } = stored;
   return [
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.ATTACHMENT_FILES,
       "attachments.quotaFiles",
-      toScalar(attachments.quotaFiles ?? DEFAULT_UPLOAD_QUOTA_FILES),
+      toScalar(attachmentLimits.quotaFiles),
     ),
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.ATTACHMENT_MEGABYTES,
       "attachments.quotaMb",
-      toScalar(attachments.quotaMb ?? DEFAULT_UPLOAD_QUOTA_MB),
+      toScalar(attachmentLimits.quotaMb),
     ),
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.ATTACHMENT_WINDOW,
       "attachments.quotaWindowMinutes",
-      toScalar(
-        attachments.quotaWindowMinutes ?? DEFAULT_UPLOAD_QUOTA_WINDOW_MINUTES,
-      ),
+      toScalar(attachmentLimits.quotaWindowMinutes),
     ),
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.MEDIA_MAX_MEGABYTES,
       "attachments.mediaMaxMb",
-      toScalar(attachments.mediaMaxMb ?? DEFAULT_MEDIA_MAX_MB),
+      toScalar(attachmentLimits.mediaMaxMb),
     ),
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.PULL_REQUEST_RETENTION,
       "retention.pullRequestDays",
       toOptional(retention.pullRequestDays ?? undefined, toScalar),
     ),
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.AUDIT_RETENTION,
       "retention.auditDays",

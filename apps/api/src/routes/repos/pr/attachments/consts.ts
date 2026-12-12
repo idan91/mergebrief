@@ -1,8 +1,4 @@
-import type {
-  CommittedLookupBudgetLimits,
-  StreamWindow,
-  UploadQuotaLimits,
-} from "./types";
+import type { CommittedLookupBudgetLimits, StreamWindow } from "./types";
 
 /**
  * Opened directly rather than through an <img>, the response is a document
@@ -38,15 +34,9 @@ export const BYTES_PER_MB = 1024 * 1024;
 export const DEFAULT_UPLOAD_QUOTA_FILES = 10;
 export const DEFAULT_UPLOAD_QUOTA_MB = 30;
 export const DEFAULT_UPLOAD_QUOTA_WINDOW_MINUTES = 10;
-export const DEFAULT_UPLOAD_QUOTA_LIMITS: UploadQuotaLimits = {
-  maxFiles: DEFAULT_UPLOAD_QUOTA_FILES,
-  maxBytes: DEFAULT_UPLOAD_QUOTA_MB * BYTES_PER_MB,
-  windowMs: DEFAULT_UPLOAD_QUOTA_WINDOW_MINUTES * MS_PER_MINUTE,
-};
 /** Reviewers tracked at once; past it the longest-idle window is dropped. */
 export const UPLOAD_QUOTA_MAX_ENTRIES = 10_000;
 
-/** The Contents API's JSON answer, which names the file's `download_url`. */
 export const CONTENTS_JSON_MEDIA_TYPE = "application/vnd.github+json";
 /** The one host a `download_url` may name; never a host from PR text. */
 export const RAW_DOWNLOAD_HOST = "raw.githubusercontent.com";

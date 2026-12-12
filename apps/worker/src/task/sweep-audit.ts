@@ -1,9 +1,14 @@
 // The `sweep-audit` task: audit retention on graphile's cron. Instance-wide,
-// not ctx-bound: retention is an operator env setting. Unset retention keeps
-// everything; the task still runs and deletes nothing, so an upgrade never
-// starts erasing an adopter's history on its own.
-import { sweepAuditLog, type AppDatabase } from "persistence";
+// not ctx-bound: the window is an Instance setting, read once when the task
+// starts. Unset retention keeps everything; the task still runs and deletes
+// nothing, so an upgrade never starts erasing an adopter's history on its own.
+import {
+  sweepAuditLog,
+  type AppDatabase,
+  type InstanceSettingsReader,
+} from "persistence";
 import type { Logger } from "logging";
+import { readRetentionWindow } from "./retention-reading";
 
 /** The registered task name; the crontab line below names the same string. */
 export const SWEEP_AUDIT_TASK = "sweep-audit";
@@ -17,8 +22,8 @@ export const SWEEP_AUDIT_CRONTAB = `17 3 * * * ${SWEEP_AUDIT_TASK}`;
 
 export interface SweepAuditTaskDeps {
   readonly handle: AppDatabase;
-  /** `retention.auditDays`; null (the default) = keep forever. */
-  readonly retentionDays: number | null;
+  /** Where `retention.auditDays` is read from, once per run. */
+  readonly settings: InstanceSettingsReader;
   readonly log: Logger;
 }
 
@@ -30,11 +35,12 @@ export function createSweepAuditTask(
   deps: SweepAuditTaskDeps,
 ): () => Promise<void> {
   return async function sweepAudit(): Promise<void> {
-    const deleted = await sweepAuditLog(
-      deps.handle,
-      deps.retentionDays,
-      new Date(),
+    const days = await readRetentionWindow(
+      deps.settings,
+      deps.log,
+      "auditDays",
     );
+    const deleted = await sweepAuditLog(deps.handle, days, new Date());
     if (deleted > 0) {
       deps.log.info(`sweep-audit: erased ${deleted} audit rows past retention`);
     }

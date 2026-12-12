@@ -274,6 +274,7 @@ describe("GET /api/instance-config", () => {
     );
     expect(elsewhere.map((entry) => entry.key)).toEqual([
       InstanceConfigKeys.DAILY_CAP,
+      InstanceConfigKeys.UPDATE_CHECK,
       InstanceConfigKeys.ALLOWED_USERS,
       InstanceConfigKeys.ALLOWED_ACCOUNTS,
       InstanceConfigKeys.SETTINGS_PASSPHRASE,
@@ -295,6 +296,12 @@ describe("GET /api/instance-config", () => {
       InstanceConfigKeys.LINK_FETCH_MODE,
       InstanceConfigKeys.LINK_FETCH_HOSTS,
       InstanceConfigKeys.LINK_FETCH_MAX_CHARS,
+      InstanceConfigKeys.ATTACHMENT_FILES,
+      InstanceConfigKeys.ATTACHMENT_MEGABYTES,
+      InstanceConfigKeys.ATTACHMENT_WINDOW,
+      InstanceConfigKeys.MEDIA_MAX_MEGABYTES,
+      InstanceConfigKeys.PULL_REQUEST_RETENTION,
+      InstanceConfigKeys.AUDIT_RETENTION,
     ]);
   });
 
@@ -704,13 +711,63 @@ describe("GET /api/instance-config", () => {
       livesIn: KeyLocations.FILE,
       value: { type: ConfigValueTypes.LIST, items: ["101", "202"] },
     });
-    expect(findKey(view, InstanceConfigKeys.AUDIT_RETENTION)).toMatchObject({
-      livesIn: KeyLocations.FILE,
-      value: { scalar: 90 },
+    expect(findKey(view, InstanceConfigKeys.AUDIT_RETENTION)).toEqual({
+      key: InstanceConfigKeys.AUDIT_RETENTION,
+      livesIn: KeyLocations.DATABASE,
+      leftover: "retention.auditDays",
     });
     expect(findKey(view, InstanceConfigKeys.PULL_REQUEST_RETENTION)).toEqual({
       key: InstanceConfigKeys.PULL_REQUEST_RETENTION,
-      livesIn: KeyLocations.DEFAULT,
+      livesIn: KeyLocations.DATABASE,
+    });
+  });
+
+  it("answers the attachment, retention and update check rows as stored", async () => {
+    const app = await bootApp(
+      [
+        "attachments:",
+        "  quotaFiles: 4",
+        "retention:",
+        "  pullRequestDays: 14",
+        "updateCheck:",
+        "  enabled: false",
+      ].join("\n"),
+    );
+    await setTestSettingValue(
+      harness.handle,
+      InstanceConfigKeys.AUDIT_RETENTION,
+      365,
+    );
+
+    const view = await readView(app);
+
+    expect(findKey(view, InstanceConfigKeys.ATTACHMENT_FILES)).toEqual({
+      key: InstanceConfigKeys.ATTACHMENT_FILES,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: 4 },
+      leftover: "attachments.quotaFiles",
+    });
+    expect(findKey(view, InstanceConfigKeys.MEDIA_MAX_MEGABYTES)).toEqual({
+      key: InstanceConfigKeys.MEDIA_MAX_MEGABYTES,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: 100 },
+    });
+    expect(findKey(view, InstanceConfigKeys.PULL_REQUEST_RETENTION)).toEqual({
+      key: InstanceConfigKeys.PULL_REQUEST_RETENTION,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: 14 },
+      leftover: "retention.pullRequestDays",
+    });
+    expect(findKey(view, InstanceConfigKeys.AUDIT_RETENTION)).toEqual({
+      key: InstanceConfigKeys.AUDIT_RETENTION,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: 365 },
+    });
+    expect(findKey(view, InstanceConfigKeys.UPDATE_CHECK)).toEqual({
+      key: InstanceConfigKeys.UPDATE_CHECK,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.SCALAR, scalar: false },
+      leftover: "updateCheck.enabled",
     });
   });
 

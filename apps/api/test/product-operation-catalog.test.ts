@@ -230,6 +230,22 @@ const EXPECTED_POLICY = {
   [ProductActionIds.ADD_TRACKER]: ["browserSessionOnly", "requiresOperator"],
   [ProductActionIds.CHANGE_TRACKER]: ["browserSessionOnly", "requiresOperator"],
   [ProductActionIds.REMOVE_TRACKER]: ["browserSessionOnly", "requiresOperator"],
+  [ProductActionIds.SET_ATTACHMENT_LIMITS]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
+  [ProductActionIds.SET_PULL_REQUEST_RETENTION]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
+  [ProductActionIds.SET_AUDIT_RETENTION]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
+  [ProductActionIds.SET_UPDATE_CHECK]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductActionIds.SET_REVISION_NARRATIVE]: [
     "browserSessionOnly",
     "requiresOperator",

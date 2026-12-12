@@ -18,6 +18,7 @@ import type { Logger } from "logging";
 import {
   createInstanceSettingsReader,
   createInstanceSettingsStore,
+  listRetentionSeeds,
   seedSettingValues,
   type AppDatabase,
 } from "persistence";
@@ -27,16 +28,18 @@ import {
   createSettingsAllowedAccess,
   type AllowedAccessSource,
 } from "./allowed-access";
+import { listAttachmentLimitSeeds } from "./attachment-limits";
 import { toAllowedSeed } from "./logic/allowed-lists";
 import {
   createSettingsSettingValues,
   type SettingValuesSource,
 } from "./setting-values";
+import { listUpdateCheckSeeds } from "./update-check-switch";
 
 export interface OpenedInstanceSettings {
   /** Who besides Operators may use the instance, read from the settings before each use. */
   readonly allowedAccess: AllowedAccessSource;
-  /** The daily cap, the draft wait, the generator's values and the trigger conditions, read from the settings before each use. */
+  /** The single values (the daily cap, the draft wait, the generator's, the attachment limits, retention, the update check and the rest), read from the settings before each use. */
   readonly settingValues: SettingValuesSource;
 }
 
@@ -83,6 +86,9 @@ export async function openInstanceSettings(
         ...listTriggerConditionSeeds(file.config.triggerConditions),
         ...linkFetch.values,
         ...listJiraLinkHostSeeds(file.config.contextSources),
+        ...listRetentionSeeds(file.config.retention),
+        ...listAttachmentLimitSeeds(file.policy.attachments),
+        ...listUpdateCheckSeeds(file.policy.updateCheck),
       ],
       // An unreadable trigger conditions or link fetching row reads narrower
       // rather than taking a default, so its reader logs it, not this line.

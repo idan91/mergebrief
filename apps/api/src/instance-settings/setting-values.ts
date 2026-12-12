@@ -1,8 +1,10 @@
 // The single values the Instance settings hold: the daily cap, the draft
 // wait, the generator's, the instance's trigger conditions, link fetching,
-// the Jira site's link hosts and the trackers, with the provider key
-// variables the worker read for the last time. Read before each use, so a save reaches the next read with no
-// restart.
+// the Jira site's link hosts, the trackers, the attachment limits, the two
+// retention windows and the update check's switch, with the provider key
+// variables the worker read for the last time. Read before each use, so a
+// save reaches the next read with no restart.
+import type { AttachmentLimitsForm } from "contract";
 import {
   readGeneratorSettings,
   type GeneratorSettings,
@@ -19,13 +21,17 @@ import type { Logger } from "logging";
 import {
   ENV_KEYS_READ_SETTING_KEY,
   readSettingValues,
+  readStoredRetention,
   type InstanceSettingsReader,
   type InstanceSettingsReading,
   type SettingValues,
+  type StoredRetention,
 } from "persistence";
 import { InstanceConfigKeys } from "types/instance-config";
 import type { LinkFetchPolicy } from "types/link-fetch";
 import type { Mutable } from "types/utils";
+import { readStoredAttachmentLimits } from "./attachment-limits";
+import { readStoredUpdateCheck } from "./update-check-switch";
 
 /** Every value, with the revision of the reading they came from. */
 export interface SettingValuesReading extends SettingValues {
@@ -42,6 +48,12 @@ export interface SettingValuesReading extends SettingValues {
   readonly jiraLinkHosts: readonly string[];
   /** The trackers as the worker reads them: an entry that does not parse or clashes with another is left out. */
   readonly trackers: readonly TrackerConfig[];
+  /** The four attachment limits in the file's units; a stored value that does not parse reads as its default. */
+  readonly attachmentLimits: AttachmentLimitsForm;
+  /** The two retention windows as the worker's purges read them: a stored value that does not parse reads as forever. */
+  readonly retention: StoredRetention;
+  /** Whether the api fetches the release manifest; a stored value that does not parse reads as on. */
+  readonly updateCheckEnabled: boolean;
 }
 
 export interface SettingValuesSource {
@@ -79,13 +91,20 @@ export function createSettingsSettingValues(
           { key: InstanceConfigKeys.TRACKERS, entryId: String(id) },
         );
       }
+      const attachments = readStoredAttachmentLimits(reading.settings);
+      const retention = readStoredRetention(reading.settings);
+      const updateCheck = readStoredUpdateCheck(reading.settings);
       if (jiraLinkHosts.unreadable) {
         log.error(
           "instance settings: the stored Jira link hosts do not parse, so no other host's link counts as the site's",
           { key: InstanceConfigKeys.JIRA_LINK_HOSTS },
         );
       }
-      for (const key of [...unreadableKeys, ...generator.unreadableKeys]) {
+      for (const key of [
+        ...unreadableKeys,
+        ...generator.unreadableKeys,
+        ...attachments.unreadableKeys,
+      ]) {
         log.error(
           "instance settings: a stored value does not parse, so its built-in default applies",
           { key },
@@ -103,6 +122,18 @@ export function createSettingsSettingValues(
           { key },
         );
       }
+      for (const key of retention.unreadableKeys) {
+        log.error(
+          "instance settings: a stored retention window does not parse, so it reads as forever and the purge deletes nothing under it",
+          { key },
+        );
+      }
+      if (updateCheck.unreadable) {
+        log.error(
+          "instance settings: the stored update check switch does not parse, so the check stays on",
+          { key: InstanceConfigKeys.UPDATE_CHECK },
+        );
+      }
       const answer: Mutable<SettingValuesReading> = {
         ...values,
         revision: reading.revision,
@@ -110,6 +141,9 @@ export function createSettingsSettingValues(
         linkFetch: linkFetch.policy,
         jiraLinkHosts: jiraLinkHosts.hosts,
         trackers: trackers.entries.map((entry) => entry.tracker),
+        attachmentLimits: attachments.limits,
+        retention: retention.retention,
+        updateCheckEnabled: updateCheck.enabled,
         keyVariablesRead: new Set(
           reading.entries
             .get(ENV_KEYS_READ_SETTING_KEY)

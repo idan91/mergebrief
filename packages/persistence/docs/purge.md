@@ -2,8 +2,10 @@
 
 ## Retention (`src/stores/purge.ts`)
 
-- `sweepAuditLog`: the audit log's only removal, instance-wide, unset by default, refusing any window under the 30-day floor.
-- `sweepClosedPullRequests`: pull request retention, the instance config's `retention.pullRequestDays`, unset by default, one-day floor. It reads only `pull_request.closed_at`: closing a PR arms nothing, so a row closed before the setting existed is swept like any other. It erases every row closed or merged before the operator's window, both scope worlds, batched 500 per transaction with one `delete` audit entry per installation or owner each batch erased from.
+- `sweepAuditLog`: the audit log's only removal, instance-wide, unset by default, refusing any window under the 30-day floor (`RetentionFloorDays.AUDIT`, types).
+- `sweepClosedPullRequests`: pull request retention, unset by default, one-day floor (`RetentionFloorDays.PULL_REQUEST`). It reads only `pull_request.closed_at`: closing a PR arms nothing, so a row closed before the setting existed is swept like any other. It erases every row closed or merged before the operator's window, both scope worlds, batched 500 per transaction with one `delete` audit entry per installation or owner each batch erased from.
+
+- Both windows are Instance settings (`stores/instance-settings/retention.ts`): `readStoredRetention` reads `pull-request-retention` and `audit-retention` from one reading, null for no row or a stored null. A value that does not parse, or sits under its floor, reads as null, keep forever, and its key is named in `unreadableKeys` so the caller logs the key, never the value. `listRetentionSeeds` is the first-boot copy of the file's `retention` block.
 
 ## Credentials
 

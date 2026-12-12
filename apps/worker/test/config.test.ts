@@ -2,10 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { validateRetentionBlock } from "generators";
-import {
-  AUDIT_RETENTION_FLOOR_DAYS,
-  PR_RETENTION_FLOOR_DAYS,
-} from "persistence";
+import { RetentionFloorDays } from "types/instance-settings";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config";
 
@@ -46,10 +43,10 @@ describe("loadConfig", () => {
   it("carries the audit retention window, refusing one under the floor", () => {
     const keptPath = configFile("retention:\n  auditDays: 90\n");
     const kept = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: keptPath });
-    expect(kept.ok && kept.value.auditRetentionDays).toBe(90);
+    expect(kept.ok && kept.value.retention.auditDays).toBe(90);
     // Unset is the default posture: keep forever.
     const unset = loadConfig(VALID_ENV);
-    expect(unset.ok && unset.value.auditRetentionDays).toBe(null);
+    expect(unset.ok && unset.value.retention.auditDays).toBe(null);
 
     const shortPath = configFile("retention:\n  auditDays: 7\n");
     const refused = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: shortPath });
@@ -63,23 +60,23 @@ describe("loadConfig", () => {
   it("carries the pull request retention window, unset means keep forever", () => {
     const keptPath = configFile("retention:\n  pullRequestDays: 30\n");
     const kept = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: keptPath });
-    expect(kept.ok && kept.value.prRetentionDays).toBe(30);
+    expect(kept.ok && kept.value.retention.pullRequestDays).toBe(30);
     const unset = loadConfig(VALID_ENV);
-    expect(unset.ok && unset.value.prRetentionDays).toBe(null);
+    expect(unset.ok && unset.value.retention.pullRequestDays).toBe(null);
   });
 
   it("refuses a retention window the sweeps' own floors would refuse", () => {
     const underAuditFloor = validateRetentionBlock({
-      auditDays: AUDIT_RETENTION_FLOOR_DAYS - 1,
+      auditDays: RetentionFloorDays.AUDIT - 1,
     });
     const atAuditFloor = validateRetentionBlock({
-      auditDays: AUDIT_RETENTION_FLOOR_DAYS,
+      auditDays: RetentionFloorDays.AUDIT,
     });
     const underPullRequestFloor = validateRetentionBlock({
-      pullRequestDays: PR_RETENTION_FLOOR_DAYS - 1,
+      pullRequestDays: RetentionFloorDays.PULL_REQUEST - 1,
     });
     const atPullRequestFloor = validateRetentionBlock({
-      pullRequestDays: PR_RETENTION_FLOOR_DAYS,
+      pullRequestDays: RetentionFloorDays.PULL_REQUEST,
     });
 
     expect(underAuditFloor.ok).toBe(false);

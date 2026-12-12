@@ -87,18 +87,22 @@ function parseJson(text: string): Result<unknown, string> {
   }
 }
 
-/** The release check for one API process: at most one fetch an hour, one log line per new release. */
+/**
+ * The release check for one API process: at most one fetch an hour, one log
+ * line per new release. The switch is read before each fetch and on each
+ * snapshot, so turning it off drops the answer and turning it on fetches at
+ * the next snapshot, with no restart.
+ */
 export function createUpdateCheck(deps: UpdateCheckDeps): UpdateCheck {
   const runningParse = parseSemver(deps.serverVersion);
   const running = runningParse.ok ? runningParse.value : undefined;
-  const active =
-    deps.enabled &&
-    running !== undefined &&
-    !DEV_VERSIONS.has(deps.serverVersion);
+  const active = running !== undefined && !DEV_VERSIONS.has(deps.serverVersion);
   const bootDelayMs = deps.bootDelayMs ?? BOOT_DELAY_MS;
 
   let cached: CachedAnswer | undefined;
-  let lastAttemptMs: number | undefined;
+  let lastFetchMs: number | undefined;
+  let switchedOn = true;
+  let started = false;
   let inFlight: Promise<void> | undefined;
   let bootTimer: NodeJS.Timeout | undefined;
   let announcedLatest: string | undefined;
@@ -165,10 +169,42 @@ export function createUpdateCheck(deps: UpdateCheckDeps): UpdateCheck {
     return manifest.value;
   }
 
-  async function runRefresh(): Promise<void> {
+  /** A switch that cannot be read is off this time: the check never fetches on a guess. */
+  async function readSwitch(): Promise<boolean> {
+    try {
+      return await deps.readEnabled();
+    } catch {
+      reportFailure("switch unreadable");
+      return false;
+    }
+  }
+
+  /** Whether this refresh fetches: always when asked, else on a switch just turned on or an hour-old fetch. */
+  function isFetchDue(force: boolean, turnedOn: boolean): boolean {
+    if (force || turnedOn) {
+      return true;
+    }
+    return (
+      lastFetchMs !== undefined &&
+      Date.now() - lastFetchMs > MAX_SNAPSHOT_AGE_MS
+    );
+  }
+
+  async function runRefresh(force: boolean): Promise<void> {
     if (!active || running === undefined) {
       return;
     }
+    const enabled = await readSwitch();
+    const turnedOn = enabled && !switchedOn;
+    switchedOn = enabled;
+    if (!enabled) {
+      cached = undefined;
+      return;
+    }
+    if (!isFetchDue(force, turnedOn)) {
+      return;
+    }
+    lastFetchMs = Date.now();
     let manifest: VersionManifest | undefined;
     try {
       manifest = await fetchManifest();
@@ -197,10 +233,11 @@ export function createUpdateCheck(deps: UpdateCheckDeps): UpdateCheck {
     announce(snapshot);
   }
 
-  function refresh(): Promise<void> {
+  /** One run at a time; a call while one runs shares it. */
+  function startRefresh(force: boolean): Promise<void> {
     if (inFlight === undefined) {
-      lastAttemptMs = Date.now();
-      inFlight = runRefresh().finally(() => {
+      started = true;
+      inFlight = runRefresh(force).finally(() => {
         inFlight = undefined;
       });
     }
@@ -214,7 +251,7 @@ export function createUpdateCheck(deps: UpdateCheckDeps): UpdateCheck {
       }
       bootTimer = setTimeout(() => {
         bootTimer = undefined;
-        void refresh();
+        void startRefresh(true);
       }, bootDelayMs);
       bootTimer.unref();
     },
@@ -224,13 +261,10 @@ export function createUpdateCheck(deps: UpdateCheckDeps): UpdateCheck {
         bootTimer = undefined;
       }
     },
-    refresh,
+    refresh: () => startRefresh(true),
     snapshot() {
-      const attemptDue =
-        lastAttemptMs !== undefined &&
-        Date.now() - lastAttemptMs > MAX_SNAPSHOT_AGE_MS;
-      if (attemptDue) {
-        void refresh();
+      if (started) {
+        void startRefresh(false);
       }
       return cached?.snapshot ?? { version: deps.serverVersion };
     },

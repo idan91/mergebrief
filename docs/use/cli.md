@@ -427,7 +427,7 @@ If your proxy accepts static headers instead, such as a service token, add them 
 
 Under `npx`, the update hints suggest `npx mergebrief@x.y.z` instead of `npm i -g`. `mergebrief auth status` also shows `latest`, the newest release the server knows of, which is the one place you see that the server itself is behind.
 
-To turn the update line and the major-version warning off, and stop the CLI asking npm, set `MERGEBRIEF_NO_VERSION_WARNING` to any value. The suffix on a failed command stays, because it is part of the error. The instance's own `updateCheck.enabled: false` does not silence the CLI.
+To turn the update line and the major-version warning off, and stop the CLI asking npm, set `MERGEBRIEF_NO_VERSION_WARNING` to any value. The suffix on a failed command stays, because it is part of the error. Turning off the instance's own update check does not silence the CLI.
 
 ```sh
 export MERGEBRIEF_NO_VERSION_WARNING=1

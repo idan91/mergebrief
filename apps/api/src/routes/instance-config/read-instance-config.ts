@@ -57,7 +57,7 @@ export async function readInstanceConfig(
     revision: String(values.revision),
     generatorProviders: deps.generatorProviders,
     keys: [
-      ...describeOverviewKeys(context, policy, values.dailyCap),
+      ...describeOverviewKeys(context, policy, values),
       ...describeAccessKeys(
         context,
         policy,
@@ -83,7 +83,7 @@ export async function readInstanceConfig(
       }),
       ...describeTrackerKeys(context, config, values.trackers),
       ...describeLinkFetchKeys(context, values.linkFetch),
-      ...describeDataKeys(context, policy, config.retention),
+      ...describeDataKeys(context, policy, values),
     ],
   };
 }

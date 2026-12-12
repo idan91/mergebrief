@@ -14,6 +14,10 @@ export const NO_STORE = { "cache-control": "no-store" } as const;
 export const DAILY_CAP_PATH = "/daily-cap";
 export const DRAFT_DEBOUNCE_PATH = "/draft-debounce";
 export const GENERATOR_PATH = "/generator";
+export const ATTACHMENTS_PATH = "/attachments";
+export const PULL_REQUEST_RETENTION_PATH = "/pull-request-retention";
+export const AUDIT_RETENTION_PATH = "/audit-retention";
+export const UPDATE_CHECK_PATH = "/update-check";
 
 export const OPERATOR_POLICY = {
   browserSessionOnly: true,

@@ -1,8 +1,10 @@
 // `/api/instance-settings/<key>`: the single values an Operator saves, on a
-// browser session: the daily cap, the draft wait, the generator form and
-// each generator knob and CLI timer. Each route names its key from a
-// constant, judges the effect against the value in effect, and saves through
-// `saveSettingForRequest`.
+// browser session: the daily cap, the draft wait, the generator form, each
+// generator knob and CLI timer, the two retention windows and the update
+// check switch, and the attachment limits as one form. Each route names its
+// key from a constant, judges the effect against the value in effect, and
+// saves through `saveSettingForRequest` (`saveSettingsForRequest` for the
+// form).
 import { ProductActionIds } from "contract";
 import { listRunnableProviders } from "generators/generator-settings";
 import {
@@ -17,13 +19,24 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
+import { createSaveAttachmentLimitsHandler } from "./attachment-limits";
 import {
+  ATTACHMENTS_PATH,
+  AUDIT_RETENTION_PATH,
   DAILY_CAP_PATH,
   DRAFT_DEBOUNCE_PATH,
   GENERATOR_PATH,
   KNOB_ROUTES,
   OPERATOR_POLICY,
+  PULL_REQUEST_RETENTION_PATH,
+  UPDATE_CHECK_PATH,
 } from "./consts";
+import {
+  AUDIT_RETENTION_ROUTE,
+  PULL_REQUEST_RETENTION_ROUTE,
+  createSaveRetentionHandler,
+  createSaveUpdateCheckHandler,
+} from "./data-values";
 import { createSaveGeneratorHandler } from "./generator";
 import { createSaveKnobHandler } from "./generator-knobs";
 import {
@@ -58,6 +71,10 @@ export function settingValuesRoute(
     DAILY_CAP_PATH,
     DRAFT_DEBOUNCE_PATH,
     GENERATOR_PATH,
+    ATTACHMENTS_PATH,
+    PULL_REQUEST_RETENTION_PATH,
+    AUDIT_RETENTION_PATH,
+    UPDATE_CHECK_PATH,
     ...knobPaths,
   ]) {
     app.use(path, sessionLayer(deps), accessStampLayer());
@@ -76,6 +93,26 @@ export function settingValuesRoute(
     { id: ProductActionIds.SET_GENERATOR, ...OPERATOR_POLICY },
     GENERATOR_PATH,
     createSaveGeneratorHandler(route),
+  );
+  app.action(
+    { id: ProductActionIds.SET_ATTACHMENT_LIMITS, ...OPERATOR_POLICY },
+    ATTACHMENTS_PATH,
+    createSaveAttachmentLimitsHandler(route),
+  );
+  app.action(
+    { id: ProductActionIds.SET_PULL_REQUEST_RETENTION, ...OPERATOR_POLICY },
+    PULL_REQUEST_RETENTION_PATH,
+    createSaveRetentionHandler(route, PULL_REQUEST_RETENTION_ROUTE),
+  );
+  app.action(
+    { id: ProductActionIds.SET_AUDIT_RETENTION, ...OPERATOR_POLICY },
+    AUDIT_RETENTION_PATH,
+    createSaveRetentionHandler(route, AUDIT_RETENTION_ROUTE),
+  );
+  app.action(
+    { id: ProductActionIds.SET_UPDATE_CHECK, ...OPERATOR_POLICY },
+    UPDATE_CHECK_PATH,
+    createSaveUpdateCheckHandler(route),
   );
   for (const knob of KNOB_ROUTES) {
     app.action(

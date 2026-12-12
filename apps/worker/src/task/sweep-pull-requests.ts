@@ -1,9 +1,15 @@
 // The `sweep-pull-requests` task: pull request retention on graphile's cron.
-// Instance-wide, not ctx-bound: retention is an operator env setting. Unset
-// retention keeps everything; the task still runs and deletes nothing, so an
-// upgrade never starts erasing an adopter's briefs on its own.
-import { sweepClosedPullRequests, type AppDatabase } from "persistence";
+// Instance-wide, not ctx-bound: the window is an Instance setting, read once
+// when the task starts. Unset retention keeps everything; the task still runs
+// and deletes nothing, so an upgrade never starts erasing an adopter's briefs
+// on its own.
+import {
+  sweepClosedPullRequests,
+  type AppDatabase,
+  type InstanceSettingsReader,
+} from "persistence";
 import type { Logger } from "logging";
+import { readRetentionWindow } from "./retention-reading";
 
 export const SWEEP_PULL_REQUESTS_TASK = "sweep-pull-requests";
 
@@ -15,8 +21,8 @@ export const SWEEP_PULL_REQUESTS_CRONTAB = `47 3 * * * ${SWEEP_PULL_REQUESTS_TAS
 
 export interface SweepPullRequestsTaskDeps {
   readonly handle: AppDatabase;
-  /** `retention.pullRequestDays`; null (the default) = keep forever. */
-  readonly retentionDays: number | null;
+  /** Where `retention.pullRequestDays` is read from, once per run. */
+  readonly settings: InstanceSettingsReader;
   readonly log: Logger;
 }
 
@@ -25,9 +31,14 @@ export function createSweepPullRequestsTask(
   deps: SweepPullRequestsTaskDeps,
 ): () => Promise<void> {
   return async function sweepPullRequests(): Promise<void> {
+    const days = await readRetentionWindow(
+      deps.settings,
+      deps.log,
+      "pullRequestDays",
+    );
     const deleted = await sweepClosedPullRequests(
       deps.handle,
-      deps.retentionDays,
+      days,
       new Date(),
     );
 

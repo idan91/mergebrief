@@ -10,7 +10,9 @@ import {
   type FakeGitHub,
 } from "github/testing";
 import { createTenantRepository, type KeyProvider } from "persistence";
+import { setTestSettingValue } from "persistence/testing";
 import { PrStates, AccessLevels } from "types";
+import { InstanceConfigKeys } from "types/instance-config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { testLogger } from "./logging";
@@ -47,6 +49,7 @@ const FILE_NAME_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$/;
 
 const QUOTA = { maxFiles: 2, maxBytes: 1024, windowMs: 60_000 };
+const MEDIA_MAX_BYTES = 100 * 1024 * 1024;
 
 interface WireError {
   readonly code: string;
@@ -79,7 +82,10 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/attachments", () => {
       webhookSecret: SECRET,
       auth: buildFakeAuthDeps(kp, fake),
       ...buildFakeInstallationDeps(fake),
-      attachmentQuota: QUOTA,
+      readAttachmentLimits: async () => ({
+        quota: QUOTA,
+        mediaMaxBytes: MEDIA_MAX_BYTES,
+      }),
     });
     arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeFakeRepository(fake, REPO_ID);
@@ -187,6 +193,28 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/attachments", () => {
     expect(retryAfterSeconds).toBeLessThanOrEqual(60);
     expect(fake.calls).toHaveLength(githubCalls);
     expect(listCommits()).toHaveLength(2);
+  });
+
+  it("holds an upload to the stored file limit, read at each request", async () => {
+    app = createApp({
+      logger: testLogger(),
+      handle: harness.handle,
+      webhookSecret: SECRET,
+      auth: buildFakeAuthDeps(kp, fake),
+      ...buildFakeInstallationDeps(fake),
+    });
+    expect((await upload(cookieHeaders)).status).toBe(201);
+    await setTestSettingValue(
+      harness.handle,
+      InstanceConfigKeys.ATTACHMENT_FILES,
+      1,
+    );
+
+    const refused = await upload(cookieHeaders);
+
+    expect(refused.status).toBe(429);
+    expect(await readCode(refused)).toBe("attachment-limit-reached");
+    expect(listCommits()).toHaveLength(1);
   });
 
   it("charges a failed push and never an oversize or mistyped file", async () => {

@@ -101,12 +101,7 @@ export type {
 // Persistence env config (Zod-parsed; injectable env, never reads process.env).
 // `ResolveDsnOptions` carries the DATABASE_URL_FILE reader + warning sink;
 // composition roots pass their logger's `warn`.
-export {
-  AUDIT_RETENTION_FLOOR_DAYS,
-  PR_RETENTION_FLOOR_DAYS,
-  ConfigErrorCodes,
-  loadConfig,
-} from "./db/config";
+export { ConfigErrorCodes, loadConfig } from "./db/config";
 export type {
   PersistenceConfig,
   ConfigError,
@@ -183,6 +178,14 @@ export {
   type SettingValues,
   type SettingValuesReading,
 } from "./stores/instance-settings/setting-values";
+export {
+  auditRetentionSchema,
+  listRetentionSeeds,
+  pullRequestRetentionSchema,
+  readStoredRetention,
+  type StoredRetention,
+  type StoredRetentionReading,
+} from "./stores/instance-settings/retention";
 export {
   PassphraseTryOutcomes,
   SettingChangeKinds,
