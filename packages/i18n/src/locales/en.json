@@ -442,7 +442,7 @@
       "trigger-conditions-invalid": "These trigger conditions are not valid. Fix the condition marked, then save again.",
       "link-fetch-invalid": "Link fetching was not saved. Each host must be an exact lowercase host name, and the allowlist needs at least one.",
       "attachment-limits-invalid": "The attachment limits were not saved. Each must be a whole number above 0, and the megabytes per window at least 10.",
-      "retention-days-invalid": "The retention window was not saved. Use a whole number of days, at least 1 for pull requests and 30 for audit history, or keep forever.",
+      "retention-days-invalid": "The retention window was not saved. Use a whole number of days up to 36,500, at least 1 for pull requests and 30 for audit history, or keep forever.",
       "settings-passphrase-required": "Enter the host passphrase to save this change.",
       "settings-passphrase-wrong": "That passphrase is wrong. Check it and try again.",
       "settings-passphrase-locked": "Too many wrong passphrases. Saves that need the passphrase are locked for 15 minutes.",
@@ -2547,6 +2547,10 @@
       "budgetHint": "The most text all fetched links add to one brief.",
       "budgetUnit": "characters",
       "summary": "Link fetching from {{from}} to {{to}}",
+      "readBack": {
+        "lead": "What changes",
+        "budget": "Linked text per brief: {{from, number}} to {{to, number}} characters"
+      },
       "describe": {
         "off": "off",
         "public": "public",

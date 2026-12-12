@@ -18,8 +18,8 @@ export interface NumberFieldProps {
   /** What the number counts, after the field. */
   unit: string;
   keypad: NumberKeypad;
-  /** The id of the hint that says what the number sets. */
-  hintId: string;
+  /** The id of the hint that says what the number sets; absent while that hint is off the page. */
+  hintId: string | undefined;
   /** Why the text cannot be saved; read out through the field's alert. */
   problem: string | undefined;
   disabled?: boolean;
@@ -50,12 +50,15 @@ export function NumberField({
   const unitId = useId();
   const problemId = useId();
   const invalid = problem === undefined ? undefined : true;
+  const describedBy = [unitId, hintId, problemId]
+    .filter((part) => part !== undefined)
+    .join(" ");
 
   return (
     <div className={styles["field"]}>
       <div className={styles["entry"]}>
         <input
-          aria-describedby={`${unitId} ${hintId} ${problemId}`}
+          aria-describedby={describedBy}
           aria-invalid={invalid}
           autoComplete="off"
           className={styles["input"]}

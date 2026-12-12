@@ -44,6 +44,8 @@ export function AttachmentLimitsEditor({
     firstFieldRef,
     saveRef,
   });
+  // The note goes with Save while a stale refusal shows its two values.
+  const hintId = form.stale === undefined ? noteId : undefined;
 
   return (
     <section aria-labelledby={headingId} className={styles["group"]}>
@@ -72,7 +74,7 @@ export function AttachmentLimitsEditor({
                   {t(spec.labelKey)}
                 </label>
                 <NumberField
-                  hintId={noteId}
+                  hintId={hintId}
                   id={fieldId}
                   keypad={NumberKeypads.WHOLE}
                   problem={problem}

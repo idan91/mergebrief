@@ -73,10 +73,13 @@ export function GeneratorForm({
   const providerLabel = t("instance.key.provider");
   const formNotes = [
     form.unreadable ? unreadableId : undefined,
-    sentenceId,
+    // The sentence goes with Save while a stale refusal shows its two values.
+    form.stale === undefined ? sentenceId : undefined,
     form.problem === undefined ? undefined : refusalId,
   ];
-  const formDescribedBy = formNotes.filter((id) => id !== undefined).join(" ");
+  const formNoteIds = formNotes.filter((id) => id !== undefined);
+  const formDescribedBy =
+    formNoteIds.length === 0 ? undefined : formNoteIds.join(" ");
   const modelDescribedBy = problemShown
     ? `${modelHintId} ${problemId}`
     : modelHintId;
@@ -202,10 +205,13 @@ export function GeneratorForm({
         />
       </div>
       {problemShown ? (
-        <p className={styles["problem"]} id={problemId}>
+        <p aria-hidden className={styles["problem"]} id={problemId}>
           {form.draftProblem}
         </p>
       ) : null}
+      <p aria-live="polite" className="sr-only" role="status">
+        {form.draftProblem}
+      </p>
       <SaveOutcome
         busy={saver.busy}
         dirty={form.dirty}

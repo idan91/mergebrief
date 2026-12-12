@@ -22,6 +22,7 @@ export function AllowedAccounts({ shown, saver }: AllowedAccountsProps) {
   const blockId = useId();
   const accounts = useAllowedAccountsFacade(shown, saver);
   const blockedBy = accounts.listBlock === undefined ? undefined : blockId;
+  const toggleHeld = accounts.listBlock !== undefined || accounts.addOut;
 
   return (
     <AllowedList
@@ -46,7 +47,7 @@ export function AllowedAccounts({ shown, saver }: AllowedAccountsProps) {
             aria-describedby={blockedBy}
             aria-expanded={accounts.open}
             className={styles["open"]}
-            disabled={accounts.listBlock !== undefined}
+            disabled={toggleHeld}
             ref={accounts.addStart}
             onClick={accounts.toggleCandidates}
           >
@@ -65,6 +66,7 @@ export function AllowedAccounts({ shown, saver }: AllowedAccountsProps) {
             {accounts.open ? (
               <Candidates
                 addingId={accounts.addingId}
+                addOut={accounts.addOut}
                 block={accounts.listBlock}
                 busy={accounts.busy}
                 failed={accounts.candidatesFailed}

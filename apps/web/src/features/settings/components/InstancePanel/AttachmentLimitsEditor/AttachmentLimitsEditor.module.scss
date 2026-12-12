@@ -30,7 +30,6 @@
     }
   }
 
-  // Two limits to a line, one on a phone.
   .fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

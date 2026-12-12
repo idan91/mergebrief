@@ -28,6 +28,8 @@ let form: StoredForm;
 let saves: SentRequest[];
 /** What the next link fetching save answers; absent is the success. */
 let nextSave: (() => Response) | undefined;
+/** What a link fetching save waits on before it answers; absent answers at once. */
+let saveHold: Promise<void> | undefined;
 
 function writeFormKeys(): void {
   const hosts =
@@ -105,7 +107,7 @@ function stubLinkFetchRoute(): void {
           new Headers(init?.headers).get(SETTINGS_PASSPHRASE_HEADER) ??
           undefined,
       });
-      return Promise.resolve(saveForm(body));
+      return (saveHold ?? Promise.resolve()).then(() => saveForm(body));
     }),
   );
 }
@@ -142,6 +144,7 @@ beforeEach(() => {
   server = stubSettingsServer();
   saves = [];
   nextSave = undefined;
+  saveHold = undefined;
   storeForm({ mode: "public", hosts: [], maxTotalChars: 40_000 });
   stubLinkFetchRoute();
   vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
@@ -363,6 +366,40 @@ describe("the link fetching form", () => {
     expect((await findMode("Off")).checked).toBe(true);
   });
 
+  it("keeps a host typed while the save is out once the save lands", async () => {
+    storeForm({
+      mode: "allowlist",
+      hosts: ["a.example.com"],
+      maxTotalChars: 40_000,
+    });
+    let release: () => void = () => {};
+    saveHold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findMode("Allowlist");
+    typeInto(getHost(1), "b.example.com");
+
+    clickSave();
+    await waitFor(() => {
+      expect(saves).toHaveLength(1);
+    });
+    typeInto(getHost(1), "c.example.com");
+    release();
+
+    await waitFor(() => {
+      expect(form.hosts).toEqual(["b.example.com"]);
+    });
+    await waitFor(() => {
+      expect(
+        screen
+          .getByRole("button", { name: "Save" })
+          .getAttribute("aria-disabled"),
+      ).toBeNull();
+    });
+    expect(getHost(1).value).toBe("c.example.com");
+  });
+
   it("names both forms when another Operator saved first", async () => {
     nextSave = () => {
       storeForm({ mode: "off", hosts: [], maxTotalChars: 40_000 });
@@ -431,6 +468,37 @@ describe("the link fetching form on an instance with a host passphrase", () => {
       }),
     ).toBeTruthy();
     expect(saves).toEqual([]);
+  });
+
+  it("lists the hosts added and removed and the budget in the dialog", async () => {
+    storeForm({
+      mode: "allowlist",
+      hosts: ["a.example.com"],
+      maxTotalChars: 40_000,
+    });
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findMode("Allowlist");
+    typeInto(getHost(1), "b.example.com");
+    typeInto(
+      screen.getByRole<HTMLInputElement>("textbox", {
+        name: "Linked text per brief",
+      }),
+      "20000",
+    );
+
+    clickSave();
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Enter the host passphrase to save",
+    });
+    const lines = within(dialog)
+      .getAllByRole("listitem")
+      .map((line) => line.textContent);
+    expect(lines).toEqual([
+      "Newb.example.com",
+      "Removeda.example.com",
+      "ChangedLinked text per brief: 40,000 to 20,000 characters",
+    ]);
   });
 
   it("narrows to off with no passphrase", async () => {

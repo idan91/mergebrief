@@ -86,6 +86,25 @@ describe("the update check switch", () => {
     });
   });
 
+  it("names both values when another Operator saved first", async () => {
+    server.dataSave = () => {
+      server.revision += 1;
+      return refuse("setting-changed-since-read", 409);
+    };
+    mountInstance(InstanceSectionIds.OVERVIEW);
+    const box = await findBox();
+
+    fireEvent.click(box);
+
+    const notice = await screen.findByRole("group", {
+      name: "Not saved: the value changed while you were editing",
+    });
+    expect(notice.textContent).toContain(
+      "The saved value is now On. The field still holds Off.",
+    );
+    expect(listSaves(server, UPDATE_CHECK_PATH)).toHaveLength(1);
+  });
+
   it("drops a box click while an unconfirmed save is read back", async () => {
     server.dataSave = () => Promise.reject(new TypeError("Failed to fetch"));
     mountInstance(InstanceSectionIds.OVERVIEW);

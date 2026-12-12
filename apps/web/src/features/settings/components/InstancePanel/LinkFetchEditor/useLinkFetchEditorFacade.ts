@@ -36,6 +36,7 @@ import type { LinkFetchDraft } from "./types";
 import {
   checkLinkFetchDraft,
   describeLinkFetch,
+  describeLinkFetchChange,
   isDirtyLinkFetchEdit,
   markLinkFetchStale,
   pickLiveLinkFetchEdit,
@@ -266,6 +267,7 @@ export function useLinkFetchEditorFacade({
         from: describeLinkFetch(t, base.value),
         to: describeLinkFetch(t, next),
       }),
+      readBack: describeLinkFetchChange(t, base.value, next),
       effect: decideLinkFetchEffect(base.value, next),
       opener: saveRef.current ?? undefined,
       send: (passphrase) =>

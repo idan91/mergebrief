@@ -137,6 +137,8 @@ export function useAllowedAccountsFacade(shown: boolean, saver: SettingSaver) {
     listBlock,
     addProblem,
     addingId: list.addingId,
+    /** An add is on the wire; the candidates stay open so its outcome is seen there. */
+    addOut: list.addingId !== undefined,
     add,
     registerAdd,
     remove: list.remove,

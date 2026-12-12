@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { LinkFetchModes, type LinkFetchPolicy } from "types";
 
+import { appI18n } from "@web/i18n/I18nProvider";
+
 import type { InstanceConfigEntry } from "../../../types";
 import type { LinkFetchDraft } from "./types";
 import {
   checkLinkFetchDraft,
+  describeLinkFetchChange,
   isSameLinkFetch,
   markLinkFetchStale,
   readLinkFetchValue,
@@ -238,5 +241,33 @@ describe("markLinkFetchStale", () => {
       edit: { draft: toLinkFetchDraft(DOCS), base: fresh },
       outcome: { kind: "stale", theirs: fresh.value },
     });
+  });
+});
+
+describe("the lines that name a link fetching change", () => {
+  it("names nothing beyond the summary when only the mode moves", () => {
+    const off = { ...PUBLIC, mode: LinkFetchModes.OFF };
+
+    expect(describeLinkFetchChange(appI18n.t, PUBLIC, off)).toBeUndefined();
+  });
+
+  it("names the allowlist's hosts as removed when it leaves the allowlist", () => {
+    const lines = describeLinkFetchChange(appI18n.t, DOCS, {
+      ...PUBLIC,
+      maxTotalChars: DOCS.maxTotalChars,
+    })?.lines;
+
+    expect(lines).toEqual([
+      {
+        id: "removed:docs.example.com",
+        text: "docs.example.com",
+        mark: "removed",
+      },
+      {
+        id: "removed:wiki.example.org",
+        text: "wiki.example.org",
+        mark: "removed",
+      },
+    ]);
   });
 });

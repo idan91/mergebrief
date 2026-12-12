@@ -38,7 +38,7 @@ export function toRetentionDraft(days: RetentionDays): string {
   return days === null ? FOREVER_OPTION : String(days);
 }
 
-/** The window a menu value would save: keep forever, or whole days at the spec's floor or over, as the server's own rule has it. */
+/** The window a menu value would save: keep forever, or whole days from the spec's floor to its ceiling, as the server's own rule has it. */
 export function parseRetentionDraft(
   spec: RetentionSpec,
   draft: string,
@@ -47,7 +47,8 @@ export function parseRetentionDraft(
     return { ok: true, value: null };
   }
   const days = WHOLE_NUMBER.test(draft) ? Number(draft) : Number.NaN;
-  const valid = Number.isSafeInteger(days) && days >= spec.floorDays;
+  const inWindow = days >= spec.floorDays && days <= spec.ceilingDays;
+  const valid = Number.isSafeInteger(days) && inWindow;
   return valid ? { ok: true, value: days } : { ok: false };
 }
 

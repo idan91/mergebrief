@@ -64,18 +64,18 @@ function findEntry(
   return keys.find((entry) => entry.key === key);
 }
 
-/** A scalar the entry holds: absent value is `null`, a value of any other shape `undefined`. */
+/** The string scalar the entry holds, `value` absent where it holds none; absent where it holds a value of any other shape. */
 function readScalar(
   entry: InstanceConfigEntry | undefined,
-): string | null | undefined {
+): SavedValue<string | undefined> | undefined {
   if (entry?.value === undefined) {
-    return null;
+    return { value: undefined };
   }
   const { value } = entry;
   if (value.type !== ConfigValueTypes.SCALAR) {
     return undefined;
   }
-  return typeof value.scalar === "string" ? value.scalar : undefined;
+  return typeof value.scalar === "string" ? { value: value.scalar } : undefined;
 }
 
 /**
@@ -90,17 +90,19 @@ export function readGeneratorChoice(
   if (providerEntry !== undefined && providerEntry.value === undefined) {
     return { value: undefined };
   }
-  const provider = readScalar(providerEntry);
+  const provider = readScalar(providerEntry)?.value;
   const model = readScalar(findEntry(keys, InstanceConfigKeys.MODEL));
   const effort = readScalar(findEntry(keys, InstanceConfigKeys.EFFORT));
+  const effortValue = effort?.value;
+  const effortReadable =
+    effort !== undefined &&
+    (effortValue === undefined || isEffort(effortValue));
   const readable =
-    isProvider(provider) &&
-    model !== undefined &&
-    (effort === null || isEffort(effort));
+    isProvider(provider) && model !== undefined && effortReadable;
   if (!readable) {
     return undefined;
   }
-  return { value: shapeChoice(provider, model ?? "", effort ?? undefined) };
+  return { value: shapeChoice(provider, model.value ?? "", effortValue) };
 }
 
 function toScalar(scalar: string | undefined): ConfigValue | undefined {

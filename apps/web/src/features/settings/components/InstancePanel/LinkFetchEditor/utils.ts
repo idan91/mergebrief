@@ -10,6 +10,11 @@ import {
 } from "types";
 
 import type { ConfigValue, InstanceConfigEntry } from "../../../types";
+import {
+  ChangeMarks,
+  type ReadBack,
+  type ReadBackLine,
+} from "../setting-save/types";
 import { CLEAN_ROW } from "../value-save/consts";
 import {
   RowOutcomeKinds,
@@ -257,6 +262,48 @@ export function describeLinkFetch(
   return policy.mode === LinkFetchModes.PUBLIC
     ? t("instance.linkFetch.describe.public")
     : t("instance.linkFetch.describe.off");
+}
+
+function listSavedHosts(policy: LinkFetchPolicy): readonly string[] {
+  return policy.mode === LinkFetchModes.ALLOWLIST ? policy.hosts : [];
+}
+
+/** What a save changes beyond its mode, as marked lines: each host added, each removed, and the budget; absent when only the mode moves. */
+export function describeLinkFetchChange(
+  t: TFunction,
+  from: LinkFetchPolicy,
+  to: LinkFetchPolicy,
+): ReadBack | undefined {
+  const fromHosts = listSavedHosts(from);
+  const toHosts = listSavedHosts(to);
+  const added = toHosts.filter((host) => !fromHosts.includes(host));
+  const removed = fromHosts.filter((host) => !toHosts.includes(host));
+  const lines: ReadBackLine[] = [
+    ...added.map((host) => ({
+      id: `added:${host}`,
+      text: host,
+      mark: ChangeMarks.NEW,
+    })),
+    ...removed.map((host) => ({
+      id: `removed:${host}`,
+      text: host,
+      mark: ChangeMarks.REMOVED,
+    })),
+  ];
+  if (from.maxTotalChars !== to.maxTotalChars) {
+    lines.push({
+      id: "budget",
+      text: t("instance.linkFetch.readBack.budget", {
+        from: from.maxTotalChars,
+        to: to.maxTotalChars,
+      }),
+      mark: ChangeMarks.CHANGED,
+    });
+  }
+  if (lines.length === 0) {
+    return undefined;
+  }
+  return { lead: t("instance.linkFetch.readBack.lead"), lines };
 }
 
 // The row-state steps below follow value-save's, comparing two forms as
