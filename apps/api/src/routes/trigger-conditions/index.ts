@@ -3,10 +3,12 @@
 // save runs the check the worker runs on the stored block
 // (`parseInstanceTriggerConditions`), never asks GitHub whether a name
 // exists, and never loosens the guard, so it never asks for the passphrase.
+// `/pulls` and `/try` are Try a pull request's reads: they store nothing.
 import {
   ApiErrorCodes,
   ProductActionIds,
   ProductQueryIds,
+  TriggerConditionsTryBounds,
   type TriggerConditionsView,
 } from "contract";
 import {
@@ -20,20 +22,28 @@ import type { Logger } from "logging";
 import {
   SettingChangeKinds,
   createInstanceSettingsStore,
+  createTryPullStore,
   type InstanceSettingsStore,
+  type TryPullStore,
 } from "persistence";
 import { HttpStatuses } from "types/http";
 import { InstanceConfigKeys } from "types/instance-config";
 import { SaveEffects } from "types/instance-settings";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
-import type { AuthzEnv } from "../../access/types";
+import type { AuthzEnv, InstallationBinder } from "../../access/types";
 import { saveSettingForRequest } from "../../instance-settings";
 import type { SaveSettingDeps } from "../../instance-settings/types";
 import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
-import { BadRequest } from "../../shared-errors/api-error";
+import {
+  BadRequest,
+  NotFound,
+  type ApiError,
+} from "../../shared-errors/api-error";
+import { resolveGitHubDenialError } from "../../shared-errors/github-denial";
+import { DenialPostures } from "../../shared-errors/github-denial/types";
 import { chooseStaleCheckRevision } from "../setting-values/logic/save-effect";
 import { settingValueBodySchema } from "../setting-values/schemas";
 import type { SettingValuesRouteDeps } from "../setting-values/types";
@@ -41,9 +51,24 @@ import {
   summarizeStoredTriggerConditions,
   summarizeTriggerConditions,
 } from "./logic/audit-summary";
+import { tryQuerySchema } from "./schemas";
+import {
+  TryDraftFailureKinds,
+  listTryPulls,
+  tryDraft,
+  type TryDraftDeps,
+  type TryDraftFailure,
+} from "./try-draft";
+
+export interface TriggerConditionsRouteDeps extends SettingValuesRouteDeps {
+  /** The installation credential Try a pull request reads the head on. */
+  readonly bindInstallationGitHub: InstallationBinder;
+}
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 const KEY = InstanceConfigKeys.TRIGGER_CONDITIONS;
+const PULLS_PATH = "/pulls";
+const TRY_PATH = "/try";
 /** How a refusal's log names an issue on the block as a whole. */
 const WHOLE_BLOCK = "triggerConditions";
 
@@ -149,8 +174,46 @@ function createSaveHandler(route: RouteContext): Handler<AuthzEnv> {
   };
 }
 
+function createListPullsHandler(pulls: TryPullStore): Handler<AuthzEnv> {
+  return async (c) => {
+    const view = await listTryPulls(pulls, TriggerConditionsTryBounds.PULLS);
+    return c.json(view, HttpStatuses.OK, NO_STORE);
+  };
+}
+
+/** No row is a 404; GitHub's refusal on the installation's read answers as every App read does. */
+function toTryError(failure: TryDraftFailure): ApiError {
+  if (failure.kind === TryDraftFailureKinds.PULL_NOT_FOUND) {
+    return new NotFound();
+  }
+  return resolveGitHubDenialError(failure.error, DenialPostures.APP_READ);
+}
+
+function createTryHandler(deps: TryDraftDeps): Handler<AuthzEnv> {
+  return async (c) => {
+    const query = tryQuerySchema.safeParse(c.req.query());
+    if (!query.success) {
+      throw new BadRequest();
+    }
+    const draft = parseInstanceTriggerConditions(query.data.draft);
+    if (!draft.ok) {
+      logRefusal(c.get("logger"), draft.error);
+      throw new BadRequest(ApiErrorCodes.TRIGGER_CONDITIONS_INVALID);
+    }
+    const tried = await tryDraft(deps, {
+      repoId: query.data.repoId,
+      prNumber: query.data.prNumber,
+      draft: draft.value,
+    });
+    if (!tried.ok) {
+      throw toTryError(tried.error);
+    }
+    return c.json(tried.value, HttpStatuses.OK, NO_STORE);
+  };
+}
+
 export function triggerConditionsRoute(
-  deps: SettingValuesRouteDeps,
+  deps: TriggerConditionsRouteDeps,
 ): ProductRouter<AuthzEnv> {
   const app = productRouter<AuthzEnv>();
   const store = createInstanceSettingsStore(deps.handle);
@@ -163,7 +226,14 @@ export function triggerConditionsRoute(
     },
   };
 
-  app.use("/", sessionLayer(deps), accessStampLayer());
+  const tryDeps: TryDraftDeps = {
+    pulls: createTryPullStore(deps.handle),
+    bindInstallationGitHub: deps.bindInstallationGitHub,
+  };
+
+  for (const path of ["/", PULLS_PATH, TRY_PATH]) {
+    app.use(path, sessionLayer(deps), accessStampLayer());
+  }
   app.query(
     { id: ProductQueryIds.READ_TRIGGER_CONDITIONS, ...OPERATOR_POLICY },
     "/",
@@ -173,6 +243,16 @@ export function triggerConditionsRoute(
     { id: ProductActionIds.SET_TRIGGER_CONDITIONS, ...OPERATOR_POLICY },
     "/",
     createSaveHandler(route),
+  );
+  app.query(
+    { id: ProductQueryIds.LIST_TRIGGER_CONDITION_PULLS, ...OPERATOR_POLICY },
+    PULLS_PATH,
+    createListPullsHandler(tryDeps.pulls),
+  );
+  app.query(
+    { id: ProductQueryIds.TRY_TRIGGER_CONDITIONS, ...OPERATOR_POLICY },
+    TRY_PATH,
+    createTryHandler(tryDeps),
   );
   return app;
 }

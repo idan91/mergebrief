@@ -17,6 +17,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.3",
     "brief-core": "workspace:*",
+    "condition-check": "workspace:*",
     "contract": "workspace:*",
     "generators": "workspace:*",
     "github": "workspace:*",

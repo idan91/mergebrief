@@ -112,6 +112,18 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/instance-settings/trigger-conditions",
   },
+  [ProductQueryIds.LIST_TRIGGER_CONDITION_PULLS]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/instance-settings/trigger-conditions/pulls",
+  },
+  [ProductQueryIds.TRY_TRIGGER_CONDITIONS]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/instance-settings/trigger-conditions/try",
+  },
   [ProductQueryIds.READ_BRIEF]: {
     kind: OperationKinds.QUERY,
     classification: AccessLevels.READ,

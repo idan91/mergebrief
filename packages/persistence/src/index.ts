@@ -123,6 +123,14 @@ export {
   readConditionStamps,
   type ConditionStamps,
 } from "./stores/condition-stamps";
+// Instance-wide: the open pull requests an Operator tries the instance's
+// trigger conditions against (`stores/try-pulls.ts`).
+export { createTryPullStore } from "./stores/try-pulls";
+export type {
+  RecentlyPushedPull,
+  TryPullStore,
+  TryPullTarget,
+} from "./stores/try-pulls";
 export { ScopeViolationError } from "./stores/scope";
 export {
   parseTenantContext,

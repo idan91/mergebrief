@@ -4,6 +4,8 @@ export {
   digestPathGlobs,
   evaluateTriggerConditions,
   isVerdictOnPaths,
+  judgeEachCondition,
+  type ConditionVerdict,
   type OwedStamps,
 } from "./evaluate";
 export { buildConditionFacts, readHeadReports } from "./head-reports";

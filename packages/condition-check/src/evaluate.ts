@@ -521,3 +521,40 @@ export function evaluateTriggerConditions(
   }
   return unmet;
 }
+
+/** One condition's verdict on its own: what it found unmet, empty when met. */
+export interface ConditionVerdict {
+  readonly kind: TriggerConditionKind;
+  /** Whether it sits in the `any` group, where one member met is enough. */
+  readonly inAny: boolean;
+  readonly unmet: readonly UnmetPlainCondition[];
+}
+
+function judgeCondition(
+  condition: EffectiveCondition,
+  facts: ConditionFacts,
+  inAny: boolean,
+): ConditionVerdict {
+  return {
+    kind: condition.setting.kind,
+    inAny,
+    unmet: checkCondition(condition, facts),
+  };
+}
+
+/**
+ * Every condition judged on its own, in the block's order: the conditions
+ * that must all pass, then the `any` group's members. The push's own answer
+ * stays `evaluateTriggerConditions`; this is the per-condition view of it.
+ */
+export function judgeEachCondition(
+  effective: EffectiveTriggerConditions,
+  facts: ConditionFacts,
+): ConditionVerdict[] {
+  return [
+    ...effective.all.map((condition) =>
+      judgeCondition(condition, facts, false),
+    ),
+    ...effective.any.map((condition) => judgeCondition(condition, facts, true)),
+  ];
+}
