@@ -9,10 +9,8 @@
     overflow-y: auto;
   }
 
-  // A search part scrolls its own rows under a field that stays put, and
-  // its width holds while the rows under it change. Matched by what the
-  // panel holds, so the list has its height on the first layout: its rows
-  // are counted against it before the part has reported itself.
+  // Matched by what the panel holds, not by a flag the part sets: its rows
+  // are counted against the list's height before the part reports itself.
   .panel:has(> [data-dropdown-search]) {
     display: flex;
     flex-direction: column;
