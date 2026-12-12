@@ -17,8 +17,14 @@ import {
 
 let server: StubSettingsServer;
 
+async function findEdit(): Promise<HTMLElement> {
+  return screen.findByRole("button", { name: "Edit Jira link hosts" });
+}
+
+/** Opens the form under the Jira Connection's row and answers its fields. */
 async function findEditor(): Promise<HTMLElement> {
-  return screen.findByRole("group", { name: "Jira link hosts" });
+  fireEvent.click(await findEdit());
+  return screen.getByRole("group", { name: "Jira link hosts" });
 }
 
 function getHost(number: number): HTMLInputElement {
@@ -51,6 +57,35 @@ afterEach(() => {
 });
 
 describe("the Jira link hosts", () => {
+  it("names the saved hosts on the Jira row with the form closed", async () => {
+    server.linkHosts = ["jira.acme.example", "tickets.acme.example"];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const edit = await findEdit();
+    const row = edit.closest("li");
+
+    expect(row?.textContent).toContain("Jira");
+    expect(row?.textContent).toContain(
+      "Link hostsjira.acme.example, tickets.acme.example",
+    );
+    expect(edit.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("group", { name: "Jira link hosts" })).toBe(null);
+  });
+
+  it("drops the draft and returns to Edit when Cancel closes the form", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findEditor();
+    typeInto(getHost(1), "tickets.acme.example");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    const edit = await findEdit();
+    expect(edit.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(edit);
+    fireEvent.click(edit);
+    expect(getHost(1).value).toBe("jira.acme.example");
+  });
+
   it("lists the stored hosts, one field each, in place of a read-only row", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
@@ -66,6 +101,9 @@ describe("the Jira link hosts", () => {
     server.linkHosts = [];
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
+    expect((await findEdit()).closest("li")?.textContent).toContain(
+      "Link hostsNone",
+    );
     const editor = await findEditor();
     expect(within(editor).queryAllByRole("textbox")).toEqual([]);
     expect(

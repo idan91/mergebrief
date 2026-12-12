@@ -3,6 +3,9 @@ import { DnsLabelRules, JiraSiteRules } from "types";
 import type { HostListCopy } from "../HostList/types";
 import type { ValueSaveCopy } from "../value-save/types";
 
+/** Between two host names on the summary line. */
+export const HOSTS_JOINER = ", ";
+
 export const LINK_HOSTS_COPY: HostListCopy = {
   legend: "instance.key.jiraLinkHosts",
   hint: "instance.jiraLinkHosts.hint",

@@ -98,13 +98,21 @@ describe("listTakenKinds", () => {
   it("takes GitHub and Jira once each, never Notion", () => {
     const entries = [makeEntry("31", "github"), makeEntry("32", "jira")];
 
-    expect([...listTakenKinds(entries, undefined)]).toEqual(["github", "jira"]);
+    expect([...listTakenKinds(entries)]).toEqual(["github", "jira"]);
   });
 
-  it("leaves the edited entry's own kind free", () => {
-    const entries = [makeEntry("31", "github"), makeEntry("32", "jira")];
+  it("leaves Notion free however many boards the list holds", () => {
+    const board = {
+      kind: "notion",
+      keyPrefix: "ACME",
+      databaseId: NOTION_ID,
+    } as const;
+    const entries: TrackerEntryView[] = [
+      { id: "31", tracker: board },
+      { id: "32", tracker: { ...board, keyPrefix: "OPS" } },
+    ];
 
-    expect([...listTakenKinds(entries, "32")]).toEqual(["github"]);
+    expect([...listTakenKinds(entries)]).toEqual([]);
   });
 });
 

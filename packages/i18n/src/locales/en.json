@@ -2229,6 +2229,10 @@
       "hostLabel": "Link host {{number}}",
       "removeHost": "Remove link host {{number}}",
       "addHost": "Add link host",
+      "rowLabel": "Link hosts",
+      "none": "None",
+      "edit": "Edit",
+      "editLabel": "Edit Jira link hosts",
       "summary": "Jira link hosts from {{from}} to {{to}}",
       "describe_one": "{{count}} host",
       "describe_other": "{{count}} hosts",
@@ -2288,7 +2292,7 @@
       }
     },
     "connections": {
-      "lead": "A key or token is write-only. After you save it, this page shows its last four characters and nothing more.",
+      "lead": "A Connection is the key or token MergeBrief holds for one service. Once saved, it shows as its last four characters only.",
       "loading": "Loading connections",
       "loadFailed": "The connections could not be read",
       "loadFailedDetail": "The server did not answer. Nothing has changed.",
@@ -2458,7 +2462,7 @@
       }
     },
     "trackers": {
-      "lead": "The boards a brief reads ticket context from. Each one reads through its Connection above.",
+      "lead": "A tracker is a board a brief reads ticket context from. A Notion or Jira board reads through its Connection above, and GitHub Issues needs none.",
       "loading": "Reading the trackers…",
       "loadFailed": "The trackers could not be read.",
       "empty": "No tracker yet. Briefs read no ticket context until one is added.",
@@ -2471,10 +2475,10 @@
       "removing": "Removing…",
       "removeLabel": "Remove {{name}}",
       "form": {
-        "add": "New tracker",
+        "add": "New {{tracker}} tracker",
         "edit": "Change {{tracker}}"
       },
-      "kindLegend": "Tracker",
+      "connectionTitle": "{{name}} Connection",
       "kindTaken": "This instance already has a {{tracker}} tracker.",
       "field": {
         "keyPrefix": "Key prefix",

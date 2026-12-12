@@ -266,16 +266,21 @@ function SectionGroup({
   if (group.editor === InstanceEditors.CONNECTIONS) {
     const linkHosts = readJiraLinkHosts([...entries.values()]);
     return (
-      <ConnectionList entries={entries} saver={saver} shown={shown}>
-        {linkHosts === undefined ? (
-          rows
-        ) : (
-          <JiraLinkHostsEditor
-            refreshConfig={refreshConfig}
-            saved={{ value: linkHosts.value, revision }}
-            saver={saver}
-          />
-        )}
+      <ConnectionList
+        entries={entries}
+        jiraLinkHosts={
+          linkHosts === undefined ? undefined : (
+            <JiraLinkHostsEditor
+              refreshConfig={refreshConfig}
+              saved={{ value: linkHosts.value, revision }}
+              saver={saver}
+            />
+          )
+        }
+        saver={saver}
+        shown={shown}
+      >
+        {linkHosts === undefined ? rows : undefined}
       </ConnectionList>
     );
   }

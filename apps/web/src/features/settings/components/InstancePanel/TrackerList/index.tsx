@@ -2,13 +2,16 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconSizes } from "@web/components/Icon/types";
+import { Menu } from "@web/components/Menu";
 import { Skeleton } from "@web/components/Skeleton";
 import type { InstanceConfigEntry } from "../../../types";
 import type { SettingSaver } from "../setting-save/types";
+import { ProviderMark } from "../ProviderMark";
 import { LOADING_ROWS } from "./consts";
 import { TrackerForm } from "./TrackerForm";
 import { TrackerRow } from "./TrackerRow";
-import { TrackerFormModes } from "./types";
 import { useTrackerListFacade } from "./useTrackerListFacade";
 import styles from "./TrackerList.module.scss";
 
@@ -24,8 +27,8 @@ export interface TrackerListProps {
 /**
  * The boards a brief reads ticket context from, one row each with its
  * provider's mark: Edit opens the tracker's form under its row, Remove
- * takes it out, and Add tracker opens a new one's form under the list. One
- * form is open at a time.
+ * takes it out, and Add tracker opens a menu of kinds, then the chosen
+ * kind's form under the list. One form is open at a time.
  */
 export function TrackerList({ siblingRepos, saver, shown }: TrackerListProps) {
   const { t } = useTranslation();
@@ -85,11 +88,8 @@ export function TrackerList({ siblingRepos, saver, shown }: TrackerListProps) {
                   formId={formId}
                   removing={removing}
                   view={row}
-                  onEdit={() => {
-                    list.toggle({
-                      mode: TrackerFormModes.EDIT,
-                      entryId: entry.id,
-                    });
+                  onEdit={(opener) => {
+                    list.toggleEdit(entry.id, opener);
                   }}
                   onRemove={(opener) => {
                     list.remove(entry, opener);
@@ -107,8 +107,7 @@ export function TrackerList({ siblingRepos, saver, shown }: TrackerListProps) {
                         problem={list.problem}
                         saved={entry.tracker}
                         sending={list.sending}
-                        takenKinds={list.takenKinds}
-                        onClose={list.close}
+                        onClose={list.cancel}
                         onSave={list.save}
                       />
                     ) : undefined}
@@ -128,39 +127,58 @@ export function TrackerList({ siblingRepos, saver, shown }: TrackerListProps) {
         </p>
       )}
       <div className={styles["add"]}>
-        <Button
-          aria-controls={list.addFormId}
-          aria-describedby={list.addDescribedBy}
-          aria-expanded={list.adding}
-          disabled={list.full || list.loading || list.failed || list.busy}
-          ref={list.addRef}
-          size={ButtonSizes.SM}
-          onClick={() => {
-            list.toggle({ mode: TrackerFormModes.ADD });
-          }}
-        >
-          {t("instance.trackers.add")}
-        </Button>
+        <Menu>
+          <Menu.Trigger>
+            <Button
+              aria-describedby={list.addDescribedBy}
+              disabled={list.full || list.loading || list.failed || list.busy}
+              ref={list.addRef}
+              size={ButtonSizes.SM}
+            >
+              {t("instance.trackers.add")}
+              <Icon
+                className={styles["addCaret"]}
+                name={IconNames.CARET_DOWN}
+                size={IconSizes.SM}
+              />
+            </Button>
+          </Menu.Trigger>
+          <Menu.Content>
+            {list.addKinds.map((choice) => (
+              <Menu.Item
+                key={choice.kind}
+                glyph={<ProviderMark name={choice.mark} />}
+                unavailableReason={choice.unavailableReason}
+                onSelect={() => {
+                  list.startAdd(choice.kind);
+                }}
+              >
+                {choice.name}
+              </Menu.Item>
+            ))}
+          </Menu.Content>
+        </Menu>
         {list.full ? (
           <p className={styles["note"]} id={list.fullHintId}>
             {list.fullHint}
           </p>
         ) : undefined}
       </div>
-      <div className={styles["card"]} hidden={!list.adding} id={list.addFormId}>
-        {list.adding ? (
+      {list.adding === undefined ? undefined : (
+        <div className={styles["card"]}>
           <TrackerForm
+            key={list.adding.kind}
             busy={list.busy}
-            label={t("instance.trackers.form.add")}
+            label={list.adding.label}
             problem={list.problem}
-            saved={undefined}
+            saved={list.adding.kind}
             sending={list.sending}
-            takenKinds={list.takenKinds}
-            onClose={list.close}
+            titleMark={list.adding.mark}
+            onClose={list.cancel}
             onSave={list.save}
           />
-        ) : undefined}
-      </div>
+        </div>
+      )}
       {list.siblingReposIdle ? (
         <p className={styles["note"]}>{t("instance.trackers.siblingIdle")}</p>
       ) : undefined}

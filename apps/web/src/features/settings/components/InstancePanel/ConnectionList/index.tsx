@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { InstanceConfigKey } from "types";
+import { ConnectionTypes, type InstanceConfigKey } from "types";
 
 import { Button, ButtonSizes } from "@web/components/Button";
 import { FailureBlock } from "@web/components/FailureBlock";
@@ -21,6 +21,8 @@ export interface ConnectionListProps {
   saver: SettingSaver;
   /** The Connections sub-tab is the one shown; the list is read only then. */
   shown: boolean;
+  /** The Jira link hosts, which sit under the Jira Connection's row, or alone while the list could not be read. */
+  jiraLinkHosts?: ReactNode;
   /** The read-only rows under the list. */
   children?: ReactNode;
 }
@@ -29,12 +31,13 @@ export interface ConnectionListProps {
  * Every secret the instance uses, one row each: the model providers, the
  * trackers and GitHub's URL fallback token, which an Operator connects,
  * replaces and removes here. A service's form opens under its row, one at a
- * time.
+ * time. The Jira row also carries the site's link hosts.
  */
 export function ConnectionList({
   entries,
   saver,
   shown,
+  jiraLinkHosts,
   children,
 }: ConnectionListProps) {
   const { t } = useTranslation();
@@ -79,6 +82,9 @@ export function ConnectionList({
           onRetry={list.retry}
         />
       ) : undefined}
+      {list.failed && jiraLinkHosts !== undefined ? (
+        <div className={styles["list"]}>{jiraLinkHosts}</div>
+      ) : undefined}
       {list.services === undefined ? undefined : (
         <ul className={styles["list"]}>
           {list.services.map(({ view, open, formId, sending }) => (
@@ -120,6 +126,7 @@ export function ConnectionList({
                   />
                 ) : undefined}
               </div>
+              {view.type === ConnectionTypes.JIRA ? jiraLinkHosts : undefined}
             </ConnectionRow>
           ))}
         </ul>

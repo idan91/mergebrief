@@ -45,6 +45,7 @@ import {
   type ConnectionWrite,
   type ReadingContext,
   type SecretCopy,
+  type ServiceBadge,
   type ServiceReading,
   type ServiceRefusal,
   type ServiceRowContext,
@@ -204,75 +205,113 @@ function sayRefusedDetail(
   return row.lastCheckError ?? t(context.copy.refused, { name: context.name });
 }
 
-interface StatusLine {
-  readonly status: ConnectionStatus;
-  readonly detail: string;
+/** Where a type's Connection stands, by the first rule that holds. */
+export function readConnectionStatus(
+  rows: readonly ConnectionEntry[],
+): ConnectionStatus {
+  const live = rows.find(isLive);
+  if (findState(rows, ConnectionStates.PENDING) !== undefined) {
+    return ConnectionStatuses.CHECKING;
+  }
+  if (live?.state === ConnectionStates.FAILING) {
+    return ConnectionStatuses.FAILING;
+  }
+  if (live !== undefined) {
+    return ConnectionStatuses.CONNECTED;
+  }
+  if (findState(rows, ConnectionStates.REJECTED) !== undefined) {
+    return ConnectionStatuses.KEY_REFUSED;
+  }
+  if (findState(rows, UnknownValues.UNKNOWN) !== undefined) {
+    return ConnectionStatuses.UNKNOWN;
+  }
+  return ConnectionStatuses.NOT_CONNECTED;
 }
 
-/** The badge and the second line, by the first rule that holds. */
-function decideStatus(
+/** The second line of a type with a key in use: the newer key refused, the older key's deletion, or the key itself. */
+function sayConnectedDetail(
+  t: TFunction,
+  rows: readonly ConnectionEntry[],
+  live: ConnectionEntry,
+  context: ReadingContext,
+): string {
+  if (findState(rows, ConnectionStates.REJECTED) !== undefined) {
+    return t(context.copy.newRefused, {
+      name: context.name,
+      lastFour: live.lastFour,
+    });
+  }
+  const retainedDeletionMs = findLatestDeletionMs(rows, context.nowMs);
+  if (retainedDeletionMs !== undefined) {
+    const when = formatDeletion(t, retainedDeletionMs, context);
+    return sayReplaced(t, live, when, context);
+  }
+  return sayKeyLine(t, live, context);
+}
+
+/** The second line of a type with no key: the removed key's deletion, the variable read once, or what the Connection is for. */
+function sayNotConnectedDetail(
   t: TFunction,
   rows: readonly ConnectionEntry[],
   context: ReadingContext,
-): StatusLine {
-  const { name, copy } = context;
-  const pending = findState(rows, ConnectionStates.PENDING);
-  const live = rows.find(isLive);
-  const rejected = findState(rows, ConnectionStates.REJECTED);
+): string {
   const retainedDeletionMs = findLatestDeletionMs(rows, context.nowMs);
-
-  if (pending !== undefined) {
-    const detail =
-      live === undefined
-        ? t(copy.checking, { name })
-        : t(copy.checkingNew, {
-            name,
-            lastFour: live.lastFour,
-          });
-    return { status: ConnectionStatuses.CHECKING, detail };
-  }
-  if (live?.state === ConnectionStates.FAILING) {
-    const detail = sayRefusedDetail(t, live, context);
-    return { status: ConnectionStatuses.FAILING, detail };
-  }
-  if (rejected !== undefined && live !== undefined) {
-    const detail = t(copy.newRefused, {
-      name,
-      lastFour: live.lastFour,
-    });
-    return { status: ConnectionStatuses.CONNECTED, detail };
-  }
-  if (rejected !== undefined) {
-    const detail = sayRefusedDetail(t, rejected, context);
-    return { status: ConnectionStatuses.KEY_REFUSED, detail };
-  }
-  if (live !== undefined && retainedDeletionMs !== undefined) {
-    const when = formatDeletion(t, retainedDeletionMs, context);
-    const detail = sayReplaced(t, live, when, context);
-    return { status: ConnectionStatuses.CONNECTED, detail };
-  }
-  if (live !== undefined) {
-    const detail = sayKeyLine(t, live, context);
-    return { status: ConnectionStatuses.CONNECTED, detail };
-  }
-  if (findState(rows, UnknownValues.UNKNOWN) !== undefined) {
-    const detail = t("instance.connections.detail.unknown");
-    return { status: ConnectionStatuses.UNKNOWN, detail };
-  }
   if (retainedDeletionMs !== undefined) {
     const when = formatDeletion(t, retainedDeletionMs, context);
-    const detail = t(copy.removed, { when });
-    return { status: ConnectionStatuses.NOT_CONNECTED, detail };
+    return t(context.copy.removed, { when });
   }
   if (context.hostVariable !== undefined) {
-    const detail = t(copy.readOnce, {
+    return t(context.copy.readOnce, {
       variable: context.hostVariable,
       name: context.name,
     });
-    return { status: ConnectionStatuses.NOT_CONNECTED, detail };
   }
-  const detail = t(context.purposeKey);
-  return { status: ConnectionStatuses.NOT_CONNECTED, detail };
+  return t(context.purposeKey);
+}
+
+/** The second line under a status's badge. */
+function sayStatusDetail(
+  t: TFunction,
+  rows: readonly ConnectionEntry[],
+  status: ConnectionStatus,
+  context: ReadingContext,
+): string {
+  const { name, copy } = context;
+  const live = rows.find(isLive);
+  const rejected = findState(rows, ConnectionStates.REJECTED);
+  if (status === ConnectionStatuses.CHECKING) {
+    return live === undefined
+      ? t(copy.checking, { name })
+      : t(copy.checkingNew, { name, lastFour: live.lastFour });
+  }
+  if (status === ConnectionStatuses.FAILING && live !== undefined) {
+    return sayRefusedDetail(t, live, context);
+  }
+  if (status === ConnectionStatuses.CONNECTED && live !== undefined) {
+    return sayConnectedDetail(t, rows, live, context);
+  }
+  if (status === ConnectionStatuses.KEY_REFUSED && rejected !== undefined) {
+    return sayRefusedDetail(t, rejected, context);
+  }
+  if (status === ConnectionStatuses.UNKNOWN) {
+    return t("instance.connections.detail.unknown");
+  }
+  return sayNotConnectedDetail(t, rows, context);
+}
+
+/** A type's badge as its Connection's row says it; a refused secret is named as a key or a token. */
+export function readServiceBadge(
+  t: TFunction,
+  service: ConnectionService,
+  connections: readonly ConnectionEntry[],
+): ServiceBadge {
+  const status = readConnectionStatus(listTypeRows(connections, service.type));
+  const badge = STATUS_BADGES[status];
+  const labelKey =
+    status === ConnectionStatuses.KEY_REFUSED
+      ? SECRET_COPY[service.secretKind].statusRefused
+      : badge.labelKey;
+  return { label: t(labelKey), color: badge.color };
 }
 
 /** One service's row from the rows its type holds. */
@@ -289,7 +328,8 @@ export function readService(
     rows.some((row) => row.state === ConnectionStates.PENDING) ||
     findState(rows, UnknownValues.UNKNOWN) !== undefined;
   const refused = live?.state === ConnectionStates.FAILING ? live : rejected;
-  const { status, detail } = decideStatus(t, rows, context);
+  const status = readConnectionStatus(rows);
+  const detail = sayStatusDetail(t, rows, status, context);
 
   return {
     status,
@@ -437,11 +477,7 @@ export function buildServiceRow(
     viewerId: context.viewerId,
     hostVariable: readHostVariable(context.entries, service.configKey),
   });
-  const badge = STATUS_BADGES[reading.status];
-  const badgeKey =
-    reading.status === ConnectionStatuses.KEY_REFUSED
-      ? copy.statusRefused
-      : badge.labelKey;
+  const badge = readServiceBadge(t, service, connections);
   const actionNameKey =
     reading.action === ConnectionActions.REPLACE
       ? copy.replaceNamed
@@ -458,7 +494,7 @@ export function buildServiceRow(
     name,
     mark: service.mark,
     aside: sayAside(t, service, usedByGenerator, site),
-    badge: t(badgeKey),
+    badge: badge.label,
     badgeColor: badge.color,
     detail: reading.detail,
     hostVariable: reading.hostVariable,
