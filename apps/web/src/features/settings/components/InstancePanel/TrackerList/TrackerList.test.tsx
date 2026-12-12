@@ -182,11 +182,15 @@ describe("the trackers on Connections", () => {
     expect((await findRow("Jira")).textContent).toContain("WEB, OPS");
   });
 
-  it("shows siblingRepos as the file's row, with no control", async () => {
+  it("leaves siblingRepos to the keys set on the host, with no control", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
-    const region = await findTrackers();
+    const list = await findTrackers();
+    const host = screen.getByRole("region", { name: "Set on the host" });
 
-    const label = within(region).getByText("Issues in sibling repositories");
+    expect(
+      within(list).queryByText("Issues in sibling repositories"),
+    ).toBeNull();
+    const label = within(host).getByText("Issues in sibling repositories");
     const row = label.closest("div");
     expect(row?.textContent).toContain("Config file");
     expect(row?.querySelector("button, input")).toBeNull();

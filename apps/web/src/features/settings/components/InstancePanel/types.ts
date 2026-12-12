@@ -41,7 +41,7 @@ export const InstanceEditors = {
   /** The provider, model and effort as one form over the group's other rows. */
   GENERATOR: "generator",
   LINK_FETCH: "link-fetch",
-  /** The stored trackers as rows an Operator adds, edits and removes, over siblingRepos read-only. */
+  /** The stored trackers as rows an Operator adds, edits and removes. */
   TRACKERS: "trackers",
   /** The trigger conditions block as one form over the group's other rows. */
   TRIGGER_CONDITIONS: "trigger-conditions",
@@ -53,8 +53,9 @@ export interface InstanceGroup {
   readonly id: string;
   /** Absent where the rows sit under a heading another part of the tab draws. */
   readonly headingKey?: TranslationKey;
+  /** The keys the group's editor saves, shown as read-only rows where this bundle cannot hand them to it. */
   readonly keys: readonly InstanceConfigKey[];
-  /** Keys an Operator edits on the page, each a row with its control, after the read-only rows. */
+  /** Keys an Operator edits on the page, each a row with its control. */
   readonly editedKeys?: readonly InstanceConfigKey[];
   /** Rows behind an Advanced disclosure. */
   readonly advancedKeys?: readonly InstanceConfigKey[];
@@ -68,9 +69,11 @@ export interface PresentKey {
   readonly entry: InstanceConfigEntry;
 }
 
-/** One Instance sub-tab: its label and its groups, in order. */
+/** One Instance sub-tab: its label, its groups in order, and the keys that change only on the host. */
 export interface InstanceSection {
   readonly id: InstanceSectionId;
   readonly labelKey: TranslationKey;
   readonly groups: readonly InstanceGroup[];
+  /** Keys the page shows and never edits, in one list under the groups. */
+  readonly hostKeys: readonly InstanceConfigKey[];
 }

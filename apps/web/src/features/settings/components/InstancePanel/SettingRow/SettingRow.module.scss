@@ -1,23 +1,23 @@
+@use "functions";
 @use "mixins";
 
 @layer components {
-  // The columns, padding and line track ConfigRow's, so an edited key sits on
-  // the grid of the read-only rows around it.
+  // The label and hint take the wider column and the control the narrower
+  // one, at the row's end. The row draws no line: the list it sits in does.
   .row {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr) 6rem;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 
     // The second row takes what a tall hint adds, so the save stays under the
     // control and not under the hint's last line.
     grid-template-rows: auto 1fr;
-    column-gap: var(--space-4);
-    align-items: baseline;
-    padding-block: var(--space-3);
-    border-block-end: 1px solid var(--color-line);
+    column-gap: var(--space-6);
+    padding: var(--space-4) var(--space-5);
 
     @include mixins.for-phone {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: none;
+      padding-inline: var(--space-4);
     }
   }
 
@@ -25,6 +25,7 @@
     display: grid;
     grid-row: 1 / span 2;
     gap: var(--space-1);
+    align-content: start;
     min-width: 0;
 
     @include mixins.for-phone {
@@ -61,14 +62,24 @@
     font-size: var(--font-size-2);
   }
 
+  // As tall as a field at least, so a box or a link centres where a field
+  // would. A label over a one-line hint stands 44px and a field 38px: set
+  // down 4px, the field's top edge meets the label's capitals and its bottom
+  // edge the hint's baseline.
   .control {
+    display: flex;
     grid-row: 1;
-    grid-column: 2 / -1;
+    grid-column: 2;
+    align-items: center;
+    justify-content: flex-end;
     min-width: 0;
+    min-block-size: functions.to-rem(38px);
+    margin-block-start: var(--space-2);
 
     @include mixins.for-phone {
       grid-row: auto;
       grid-column: 1;
+      justify-content: flex-start;
       margin-block-start: var(--space-3);
     }
   }
@@ -77,7 +88,7 @@
   // The slot carries no gap of its own, since what fills it is often empty.
   .below {
     grid-row: 2;
-    grid-column: 2 / -1;
+    grid-column: 2;
     align-self: start;
     min-width: 0;
 

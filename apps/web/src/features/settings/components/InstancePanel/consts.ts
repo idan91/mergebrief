@@ -21,23 +21,16 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
       {
         id: "updates",
         headingKey: "instance.groups.updates",
-        keys: [InstanceConfigKeys.UPDATE_CHECK_URL],
+        keys: [],
         editedKeys: [InstanceConfigKeys.UPDATE_CHECK],
       },
     ],
+    hostKeys: [InstanceConfigKeys.UPDATE_CHECK_URL],
   },
   {
     id: InstanceSectionIds.ACCESS,
     labelKey: "instance.sections.access",
     groups: [
-      {
-        id: "access",
-        headingKey: "instance.groups.access",
-        keys: [
-          InstanceConfigKeys.OPERATORS,
-          InstanceConfigKeys.SETTINGS_PASSPHRASE,
-        ],
-      },
       {
         id: "accounts",
         headingKey: "instance.key.allowedAccounts",
@@ -50,6 +43,10 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
         keys: [InstanceConfigKeys.ALLOWED_USERS],
         editor: InstanceEditors.ALLOWED_PEOPLE,
       },
+    ],
+    hostKeys: [
+      InstanceConfigKeys.OPERATORS,
+      InstanceConfigKeys.SETTINGS_PASSPHRASE,
     ],
   },
   {
@@ -64,11 +61,6 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
           InstanceConfigKeys.PROVIDER,
           InstanceConfigKeys.MODEL,
           InstanceConfigKeys.EFFORT,
-          InstanceConfigKeys.BASE_URL,
-          InstanceConfigKeys.COMMAND,
-          InstanceConfigKeys.PROVIDER_ROUTING,
-          InstanceConfigKeys.REFERER,
-          InstanceConfigKeys.TITLE,
         ],
         editedKeys: [InstanceConfigKeys.FULL_REGENERATION],
         advancedKeys: [
@@ -89,6 +81,13 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
         editedKeys: [InstanceConfigKeys.DRAFT_DEBOUNCE],
       },
     ],
+    hostKeys: [
+      InstanceConfigKeys.BASE_URL,
+      InstanceConfigKeys.COMMAND,
+      InstanceConfigKeys.PROVIDER_ROUTING,
+      InstanceConfigKeys.REFERER,
+      InstanceConfigKeys.TITLE,
+    ],
   },
   {
     id: InstanceSectionIds.CONNECTIONS,
@@ -102,7 +101,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
       {
         id: "trackers",
         headingKey: "instance.groups.trackers",
-        keys: [InstanceConfigKeys.TRACKERS, InstanceConfigKeys.SIBLING_REPOS],
+        keys: [InstanceConfigKeys.TRACKERS],
         editor: InstanceEditors.TRACKERS,
       },
       {
@@ -116,6 +115,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
         editor: InstanceEditors.LINK_FETCH,
       },
     ],
+    hostKeys: [InstanceConfigKeys.SIBLING_REPOS],
   },
   {
     id: InstanceSectionIds.DATA,
@@ -135,13 +135,14 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
       {
         id: "retention",
         headingKey: "instance.groups.retention",
-        keys: [InstanceConfigKeys.AUDIT_PRIVATE_WRITES],
+        keys: [],
         editedKeys: [
           InstanceConfigKeys.PULL_REQUEST_RETENTION,
           InstanceConfigKeys.AUDIT_RETENTION,
         ],
       },
     ],
+    hostKeys: [InstanceConfigKeys.AUDIT_PRIVATE_WRITES],
   },
 ];
 

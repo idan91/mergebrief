@@ -1,6 +1,7 @@
 import { Trans, useTranslation } from "react-i18next";
 import { ConfigValueTypes, type InstanceConfigKey } from "types";
 
+import { BreakablePath } from "@web/components/BreakablePath";
 import type { ConfigValue } from "../../../types";
 import { LINE_LIST_KEYS, UNSET_LABELS } from "../consts";
 import styles from "./ConfigValueText.module.scss";
@@ -11,7 +12,7 @@ export interface ConfigValueTextProps {
   value: ConfigValue | undefined;
 }
 
-/** A key's value as text: a credential shows the variable that holds it, never a value. */
+/** A key's value as text: a credential shows the variable that holds it, never a value. An address or a path wraps after a slash. */
 export function ConfigValueText({ configKey, value }: ConfigValueTextProps) {
   const { t } = useTranslation();
 
@@ -28,7 +29,11 @@ export function ConfigValueText({ configKey, value }: ConfigValueTextProps) {
       if (typeof value.scalar === "number") {
         return <span className={styles["number"]}>{value.scalar}</span>;
       }
-      return <code className={styles["code"]}>{value.scalar}</code>;
+      return (
+        <code className={styles["code"]}>
+          <BreakablePath path={value.scalar} />
+        </code>
+      );
     case ConfigValueTypes.LIST: {
       if (value.items.length === 0) {
         return <>{t("instance.value.none")}</>;

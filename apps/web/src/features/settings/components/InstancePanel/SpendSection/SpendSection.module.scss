@@ -1,6 +1,22 @@
+@use "mixins";
+
 @layer components {
   .root {
     display: grid;
+    min-inline-size: 0;
+  }
+
+  // Today's count and its meter in one container, as the lists under it are.
+  .count {
+    display: grid;
+    padding: var(--space-5);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-1);
+
+    @include mixins.for-phone {
+      padding: var(--space-4);
+    }
   }
 
   .heading {

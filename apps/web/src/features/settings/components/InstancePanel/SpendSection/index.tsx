@@ -60,20 +60,22 @@ export function SpendSection({ active }: SpendSectionProps) {
       >
         {t("spend.heading")}
       </h2>
-      <SpendSentence reading={reading} view={view} />
-      {stale ? (
-        <p className={styles["stale"]}>
-          {t("spend.stale", { time: reading.readAtLocal })}
-        </p>
-      ) : undefined}
-      {view.cap === undefined ? undefined : (
-        <SpendMeter
-          cap={view.cap}
-          level={reading.level}
-          startedRuns={view.startedRuns}
-        />
-      )}
-      {capped ? <CappedNote /> : undefined}
+      <div className={styles["count"]}>
+        <SpendSentence reading={reading} view={view} />
+        {stale ? (
+          <p className={styles["stale"]}>
+            {t("spend.stale", { time: reading.readAtLocal })}
+          </p>
+        ) : undefined}
+        {view.cap === undefined ? undefined : (
+          <SpendMeter
+            cap={view.cap}
+            level={reading.level}
+            startedRuns={view.startedRuns}
+          />
+        )}
+        {capped ? <CappedNote /> : undefined}
+      </div>
     </section>
   );
 }

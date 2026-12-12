@@ -12,9 +12,12 @@
     }
   }
 
+  // The gap is the one between today's count and the cap row that sets it:
+  // the groups under them keep their own, wider one.
   .section {
     display: grid;
-    gap: var(--space-8);
+    gap: var(--space-4);
+    min-inline-size: 0;
     padding-block-start: var(--space-6);
   }
 }

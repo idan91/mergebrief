@@ -17,6 +17,7 @@ import {
 import {
   SpendLevels,
   type CountSentenceKey,
+  type PresentKey,
   type SpendLevel,
   type SpendReading,
 } from "./types";
@@ -121,6 +122,17 @@ export function indexConfigEntries(
     }
   }
   return entries;
+}
+
+/** The keys the config read sent, in the order asked, each with what the read holds for it. */
+export function listPresentKeys(
+  keys: readonly InstanceConfigKey[],
+  entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>,
+): readonly PresentKey[] {
+  return keys.flatMap((configKey) => {
+    const entry = entries.get(configKey);
+    return entry === undefined ? [] : [{ configKey, entry }];
+  });
 }
 
 /** The config file lines the entries name as left over, each once, in entry order; several keys can name one line. */

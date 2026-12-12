@@ -251,6 +251,23 @@ describe("InstancePanel", () => {
     expect(accounts.textContent).not.toContain("no longer read");
   });
 
+  it("lists the keys set on the host last, and says how one changes", async () => {
+    answer(() => respond(CONFIG));
+    mountPanel({ section: InstanceSectionIds.ACCESS });
+
+    const host = await screen.findByRole("region", { name: "Set on the host" });
+    expect(within(host).getByRole("heading", { level: 2 }).textContent).toBe(
+      "Set on the host",
+    );
+    expect(host.textContent).toContain(
+      "MergeBrief reads these from mergebrief.config.yaml or the environment when it starts. To change one, edit it on the host, then restart the API and the worker.",
+    );
+    expect(within(host).getByText("Operators")).toBeTruthy();
+    expect(within(host).queryByRole("button")).toBeNull();
+    expect(within(host).queryByRole("textbox")).toBeNull();
+    expect(host.parentElement?.lastElementChild).toBe(host);
+  });
+
   it("says the host passphrase is on, set by the environment", async () => {
     answer(() => respond(CONFIG));
     mountPanel({ section: InstanceSectionIds.ACCESS });

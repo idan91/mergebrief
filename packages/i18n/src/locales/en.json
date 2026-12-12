@@ -1728,7 +1728,6 @@
     },
     "groups": {
       "updates": "Updates",
-      "access": "Access",
       "generator": "Generator",
       "triggers": "Trigger conditions",
       "connections": "Connections",
@@ -1737,7 +1736,10 @@
       "attachments": "Attachments",
       "retention": "Retention"
     },
-    "readOnly": "To change a key marked Config file or Default, edit <0/> on the host, then restart the API and the worker.",
+    "host": {
+      "heading": "Set on the host",
+      "note": "MergeBrief reads these from <0/> or the environment when it starts. To change one, edit it on the host, then restart the API and the worker."
+    },
     "livesIn": {
       "file": "Config file",
       "default": "Default",

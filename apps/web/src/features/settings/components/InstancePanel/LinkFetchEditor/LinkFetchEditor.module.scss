@@ -5,7 +5,8 @@
   // The heading matches the read-only groups around the form.
   .group {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-4);
+    min-inline-size: 0;
   }
 
   .heading {
@@ -19,11 +20,10 @@
   .card {
     display: grid;
     gap: var(--space-5);
-    margin-block: var(--space-2) var(--space-3);
     padding: var(--space-5);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-lg);
-    background: var(--color-card);
+    background: var(--color-surface-1);
 
     @include mixins.for-phone {
       padding: var(--space-4);
@@ -72,7 +72,6 @@
   .hint,
   .note {
     margin: 0;
-    max-inline-size: 62ch;
     color: var(--color-text-2);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
