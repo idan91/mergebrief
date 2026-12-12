@@ -1,18 +1,20 @@
 // The stored models, instance-wide and never behind a scope: what each
 // provider lists, kept so the api serves an Operator's pick without a key
 // and without a call to the provider.
-import { asc, eq, sql } from "drizzle-orm";
-import type { ConnectionType } from "types/connections";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { type AppDatabase, type AppDrizzle, internal } from "../../db/handle";
+import { connection } from "../../schema/connection";
 import { providerModel } from "../../schema/provider-model";
+import type { ConnectionRef } from "../connections/types";
+import { lockTypeSaves } from "../connections/utils";
 import { traceStore } from "../trace-store";
-import { PROVIDER_MODEL_INSERT_CHUNK } from "./consts";
+import { LANDED_VERDICT_STATES } from "./consts";
 import type {
-  ProviderModelInput,
   ProviderModelListing,
   ProviderModelStore,
   StoredModel,
 } from "./types";
+import { writeProviderList } from "./write";
 
 type ModelRow = typeof providerModel.$inferSelect;
 
@@ -29,41 +31,22 @@ function toStoredModel(row: ModelRow): StoredModel {
   };
 }
 
-/** Serializes the replaces of one provider: two that race would both delete, and the second insert would meet the first's rows. */
-async function lockProviderList(
+/** Whether the checked row is still one its check's verdict moved, read under the type's lock. */
+async function hasLandedVerdict(
   tx: AppDrizzle,
-  provider: ConnectionType,
-): Promise<void> {
-  const lockKey = `provider-model:${provider}`;
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
-}
-
-async function insertModels(
-  tx: AppDrizzle,
-  provider: ConnectionType,
-  models: readonly ProviderModelInput[],
-): Promise<void> {
-  // One clock reading for the whole list: `now()` is the transaction's start.
-  const rows = models.map((model) => ({
-    provider,
-    modelId: model.id,
-    displayName: model.displayName,
-    releasedAt: model.releasedAt,
-    retiresAt: model.retiresAt,
-    line: model.line,
-    lifecycle: model.lifecycle,
-    providerRank: model.rank,
-    isLead: model.isLead,
-    refreshedAt: sql`now()`,
-  }));
-  for (
-    let start = 0;
-    start < rows.length;
-    start += PROVIDER_MODEL_INSERT_CHUNK
-  ) {
-    const chunk = rows.slice(start, start + PROVIDER_MODEL_INSERT_CHUNK);
-    await tx.insert(providerModel).values(chunk);
-  }
+  checked: ConnectionRef,
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: connection.id })
+    .from(connection)
+    .where(
+      and(
+        eq(connection.id, checked.id),
+        eq(connection.type, checked.type),
+        inArray(connection.state, LANDED_VERDICT_STATES),
+      ),
+    );
+  return row !== undefined;
 }
 
 export function createProviderModelStore(
@@ -72,18 +55,21 @@ export function createProviderModelStore(
   const db = internal(handle);
 
   return traceStore("providerModels", {
-    async replace(provider, models) {
+    async replace(checked, models) {
       if (models.length === 0) {
         return 0;
       }
-      await db.transaction(async (tx) => {
-        await lockProviderList(tx, provider);
-        await tx
-          .delete(providerModel)
-          .where(eq(providerModel.provider, provider));
-        await insertModels(tx, provider, models);
+      return db.transaction(async (tx) => {
+        // The type's lock first, as every verdict takes it: a save, a pass or
+        // a remove that would retire the row waits for this write or has
+        // already made the row one whose list is not stored.
+        await lockTypeSaves(tx, checked.type);
+        if (!(await hasLandedVerdict(tx, checked))) {
+          return 0;
+        }
+        await writeProviderList(tx, checked.type, models);
+        return models.length;
       });
-      return models.length;
     },
 
     async list(provider): Promise<ProviderModelListing> {

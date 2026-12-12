@@ -1,4 +1,5 @@
 import type { ConnectionType, ModelLifecycle } from "types/connections";
+import type { ConnectionRef } from "../connections/types";
 
 /** One stored model, as its provider described it at the last refresh. */
 export interface StoredModel {
@@ -27,13 +28,13 @@ export interface ProviderModelListing {
 
 export interface ProviderModelStore {
   /**
-   * Put `models` in place of the provider's stored list, in one transaction,
-   * and answer how many were stored. A list with no model in it stores
-   * nothing and leaves the stored list as it is: a provider that answered
-   * nothing storable must not wipe a list an Operator picks from.
+   * Put the list a check of `checked` read in place of its provider's, and
+   * answer how many were stored. An empty list stores nothing, so it never
+   * wipes a list an Operator picks from, and so does a row whose verdict did
+   * not land (`pending`, `retired` or deleted), read under the type's lock.
    */
   replace(
-    provider: ConnectionType,
+    checked: ConnectionRef,
     models: readonly ProviderModelInput[],
   ): Promise<number>;
   /** The provider's stored list, whole. */

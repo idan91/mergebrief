@@ -7,12 +7,12 @@ import {
   type ProviderModelsView,
 } from "contract";
 import { makeFakeGitHub } from "github/testing";
+import type { KeyProvider, ProviderModelInput } from "persistence";
 import {
-  createProviderModelStore,
-  type KeyProvider,
-  type ProviderModelInput,
-} from "persistence";
-import { seedConnection, type SeedConnectionInput } from "persistence/testing";
+  seedConnection,
+  seedProviderModels,
+  type SeedConnectionInput,
+} from "persistence/testing";
 import {
   AccessLevels,
   ConnectionStates,
@@ -105,8 +105,8 @@ describe("a provider's stored models", () => {
   function store(
     models: readonly ProviderModelInput[],
     provider: ConnectionType = ConnectionTypes.ANTHROPIC,
-  ): Promise<number> {
-    return createProviderModelStore(harness.handle).replace(provider, models);
+  ): Promise<void> {
+    return seedProviderModels(harness.handle, provider, models);
   }
 
   function seedKey(overrides: Partial<SeedConnectionInput> = {}) {
@@ -262,7 +262,7 @@ describe("a provider's stored models", () => {
   });
 
   describe("a page of the list", () => {
-    function storeMany(count: number): Promise<number> {
+    function storeMany(count: number): Promise<void> {
       const models = Array.from({ length: count }, (_, index) => ({
         id: `model-${String(index).padStart(2, "0")}`,
         rank: index,

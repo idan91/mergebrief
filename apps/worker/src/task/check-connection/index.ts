@@ -110,22 +110,25 @@ function describeRejectedState(state: ConnectionState | undefined): string {
   return "the row changed meanwhile";
 }
 
+/** Answers whether the verdict landed: false when the row was replaced or removed meanwhile. */
 async function rejectRow(
   deps: CheckConnectionTaskDeps,
   row: SealedConnection,
   error: string,
-): Promise<void> {
+): Promise<boolean> {
   const state = await deps.store.reject(row.id, error);
   deps.log.warn(
     `a Connection's key did not pass its check: ${describeRejectedState(state)}`,
     { evt: "connection.check", outcome: "rejected", ...nameRow(row), state },
   );
+  return state !== undefined;
 }
 
+/** Answers whether the verdict landed: false when the row was replaced or removed meanwhile. */
 async function passRow(
   deps: CheckConnectionTaskDeps,
   row: SealedConnection,
-): Promise<void> {
+): Promise<boolean> {
   const activated = await deps.store.activate(row.id);
   const outcome = activated ? "passed" : "stood-down";
   deps.log.info(
@@ -134,6 +137,7 @@ async function passRow(
       : "a Connection's key passed its check, but the row was replaced or removed meanwhile",
     { evt: "connection.check", outcome, ...nameRow(row) },
   );
+  return activated;
 }
 
 /**
@@ -209,20 +213,23 @@ async function checkRow(
     await giveUpOrRetry(deps, row, job);
     return;
   }
+  let isLanded: boolean;
   if (outcome.kind === CheckOutcomeKinds.PASS) {
-    await passRow(deps, row);
+    isLanded = await passRow(deps, row);
   } else {
     const secrets = [...deps.envSecrets, ...buildOutputSecrets(name, secret)];
     const error = maskSecrets(redactSecrets(outcome.error), secrets);
-    await rejectRow(deps, row, error);
+    isLanded = await rejectRow(deps, row, error);
   }
-  if (listed.ok) {
+  if (listed.ok && isLanded) {
     // The list is the provider's whatever the key's verdict on one model: a
     // list that did not answer stores nothing and the stored rows stay. It
     // is stored after the verdict, so a write that fails never holds a key
-    // pending: the retry finds the row settled.
+    // pending: the retry finds the row settled. A check that stood down
+    // stores nothing, and the store stores nothing for a row replaced or
+    // removed between the verdict and the write.
     await deps.models.replace(
-      row.type,
+      row,
       buildStoredList(row.type, listed.value.models),
     );
   }
