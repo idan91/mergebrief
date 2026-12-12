@@ -476,7 +476,7 @@ describe("the daily cap's row when the cap changed while it was edited", () => {
     clickSave();
 
     await findStaleNotice();
-    expect(await screen.findByText("3 of its 45")).toBeTruthy();
+    expect(await screen.findByText("3 of 45 runs")).toBeTruthy();
   });
 
   it("puts the stored cap in the field on Keep and lands there", async () => {

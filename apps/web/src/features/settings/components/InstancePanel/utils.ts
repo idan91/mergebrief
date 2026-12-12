@@ -17,7 +17,6 @@ import {
 } from "./consts";
 import {
   SpendLevels,
-  type CountSentenceKey,
   type PresentKey,
   type SpendLevel,
   type SpendReading,
@@ -83,20 +82,6 @@ export function deriveSpendReading(
     localIsUtc,
     readAtLocal,
   };
-}
-
-/** Under the cap, at it, or past it: a cap lowered mid-day leaves the count above it. */
-export function resolveCountKey(
-  startedRuns: number,
-  cap: number,
-): CountSentenceKey {
-  if (startedRuns > cap) {
-    return "spend.overCap";
-  }
-  if (startedRuns === cap) {
-    return "spend.allUsed";
-  }
-  return "spend.startedOfCap";
 }
 
 /** How much of the cap today's runs fill, in percent; a cap lowered mid-day leaves it full. */

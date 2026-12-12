@@ -10,7 +10,6 @@ import {
   listLeftovers,
   listPresentKeys,
   isPassphraseOn,
-  resolveCountKey,
 } from "./utils";
 
 const DAY_START = "2026-10-19T00:00:00.000Z";
@@ -80,16 +79,6 @@ describe("deriveSpendReading", () => {
     const reading = deriveSpendReading(stubView(3, 50), late, "en", "UTC");
 
     expect(reading.resetRelative).toBe("in 1 minute");
-  });
-});
-
-describe("resolveCountKey", () => {
-  it.each([
-    { startedRuns: 37, key: "spend.startedOfCap" },
-    { startedRuns: 50, key: "spend.allUsed" },
-    { startedRuns: 53, key: "spend.overCap" },
-  ])("says $startedRuns of 50 with $key", ({ startedRuns, key }) => {
-    expect(resolveCountKey(startedRuns, 50)).toBe(key);
   });
 });
 

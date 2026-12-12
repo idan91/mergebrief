@@ -212,13 +212,6 @@ describe("hard-fail catalog gates", () => {
       "shell.attach.hint": 1,
       "shell.versionNotice.available": 1,
       "shell.versionNotice.security": 1,
-      "spend.allUsed_one": 1,
-      "spend.allUsed_other": 1,
-      "spend.overCap": 1,
-      "spend.startedOfCap_one": 1,
-      "spend.startedOfCap_other": 1,
-      "spend.uncapped_one": 1,
-      "spend.uncapped_other": 1,
       "tokens.disclaimer": 1,
       "tokens.intro": 1,
     });

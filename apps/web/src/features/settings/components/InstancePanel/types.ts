@@ -12,12 +12,6 @@ export const SpendLevels = {
 } as const;
 export type SpendLevel = ValueOf<typeof SpendLevels>;
 
-/** The sentence that says a capped Instance's count. */
-export type CountSentenceKey =
-  | "spend.startedOfCap"
-  | "spend.allUsed"
-  | "spend.overCap";
-
 /** A spend read as the panel says it: the level and when the count resets. */
 export interface SpendReading {
   readonly level: SpendLevel;

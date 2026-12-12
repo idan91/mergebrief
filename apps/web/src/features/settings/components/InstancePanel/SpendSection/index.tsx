@@ -4,6 +4,7 @@ import { CappedNote } from "../CappedNote";
 import { PanelSkeleton } from "../PanelSkeleton";
 import { SpendFailure } from "../SpendFailure";
 import { SpendRefused } from "../SpendRefused";
+import { SpendCount } from "../SpendCount";
 import { SpendMeter } from "../SpendMeter";
 import { SpendSentence } from "../SpendSentence";
 import { SPEND_HEADING_ID } from "../consts";
@@ -61,12 +62,7 @@ export function SpendSection({ active }: SpendSectionProps) {
         {t("spend.heading")}
       </h2>
       <div className={styles["count"]}>
-        <SpendSentence reading={reading} view={view} />
-        {stale ? (
-          <p className={styles["stale"]}>
-            {t("spend.stale", { time: reading.readAtLocal })}
-          </p>
-        ) : undefined}
+        <SpendCount cap={view.cap} startedRuns={view.startedRuns} />
         {view.cap === undefined ? undefined : (
           <SpendMeter
             cap={view.cap}
@@ -74,6 +70,12 @@ export function SpendSection({ active }: SpendSectionProps) {
             startedRuns={view.startedRuns}
           />
         )}
+        <SpendSentence reading={reading} view={view} />
+        {stale ? (
+          <p className={styles["stale"]}>
+            {t("spend.stale", { time: reading.readAtLocal })}
+          </p>
+        ) : undefined}
         {capped ? <CappedNote /> : undefined}
       </div>
     </section>
