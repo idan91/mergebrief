@@ -14,6 +14,8 @@ describe("parseRetentionDraft", () => {
     ["30", { ok: true, value: 30 }],
     ["29", { ok: false }],
     ["30.5", { ok: false }],
+    ["36500", { ok: true, value: 36_500 }],
+    ["36501", { ok: false }],
     ["", { ok: false }],
   ])("reads the audit menu value %j as the server would", (draft, parsed) => {
     expect(parseRetentionDraft(AUDIT_RETENTION_SPEC, draft)).toEqual(parsed);

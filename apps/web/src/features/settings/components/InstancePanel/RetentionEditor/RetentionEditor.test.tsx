@@ -227,7 +227,7 @@ describe("the retention rows", () => {
     fireEvent.click(within(confirm).getByRole("button", { name: /Shorten/ }));
 
     expect((await within(confirm).findByRole("alert")).textContent).toBe(
-      "The retention window was not saved. Use a whole number of days, at least 1 for pull requests and 30 for audit history, or keep forever.",
+      "The retention window was not saved. Use a whole number of days up to 36,500, at least 1 for pull requests and 30 for audit history, or keep forever.",
     );
     expect(await findTrigger(AUDIT, "30 days")).toBeTruthy();
   });

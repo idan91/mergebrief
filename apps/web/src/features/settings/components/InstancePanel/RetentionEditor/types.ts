@@ -12,6 +12,8 @@ export interface RetentionSpec {
   readonly actionId: RetentionActionId;
   /** The shortest window the server takes, in days. */
   readonly floorDays: number;
+  /** The longest window the server takes, in days. */
+  readonly ceilingDays: number;
   /** The windows the menu offers, shortest first; keep forever follows them. */
   readonly presetDays: readonly number[];
   readonly labelKey: TranslationKey;

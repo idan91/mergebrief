@@ -1,6 +1,7 @@
 import { ApiErrorCodes, ProductActionIds } from "contract";
 import {
   InstanceConfigKeys,
+  RetentionCeilingDays,
   RetentionFloorDays,
   SettingsPassphraseLimits,
 } from "types";
@@ -15,6 +16,7 @@ export const PULL_REQUEST_RETENTION_SPEC: RetentionSpec = {
   configKey: InstanceConfigKeys.PULL_REQUEST_RETENTION,
   actionId: ProductActionIds.SET_PULL_REQUEST_RETENTION,
   floorDays: RetentionFloorDays.PULL_REQUEST,
+  ceilingDays: RetentionCeilingDays.PULL_REQUEST,
   presetDays: [7, 30, 90, 180, 365],
   labelKey: "instance.retention.pullRequests.label",
   hintKey: "instance.retention.pullRequests.hint",
@@ -25,6 +27,7 @@ export const AUDIT_RETENTION_SPEC: RetentionSpec = {
   configKey: InstanceConfigKeys.AUDIT_RETENTION,
   actionId: ProductActionIds.SET_AUDIT_RETENTION,
   floorDays: RetentionFloorDays.AUDIT,
+  ceilingDays: RetentionCeilingDays.AUDIT,
   presetDays: [30, 90, 180, 365, 730],
   labelKey: "instance.retention.audit.label",
   hintKey: "instance.retention.audit.hint",
