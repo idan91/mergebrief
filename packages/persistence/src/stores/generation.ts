@@ -43,6 +43,11 @@ import {
 } from "./queue";
 import { sanitizeErrorDetail } from "logging";
 import { selectDailyCap } from "./instance-settings/setting-values";
+import {
+  getRunModelColumns,
+  shapeRunModel,
+  type RunModelColumns,
+} from "./run-model";
 import { traceStore } from "./trace-store";
 import {
   truncateUnmetConditions,
@@ -78,6 +83,7 @@ import {
   type ValueOf,
   type UnmetCondition,
 } from "types";
+import type { RunModel } from "types/generations";
 
 export type GenerationRow = typeof generation.$inferSelect;
 
@@ -151,10 +157,12 @@ export interface ReachedCap {
   readonly startedRuns: number;
 }
 
-/** What a run names when it starts counting: the Instance settings revision it read. */
+/** What a run names when it starts counting, recorded on its attempt row. */
 interface RunSettingsStamp {
-  /** The revision of the settings reading the run generates on; its attempt row records it. */
+  /** The revision of the settings reading the run generates on. */
   readonly settingsRevision: bigint;
+  /** The provider and model that reading's generator was built for. */
+  readonly runModel: RunModel;
 }
 
 export interface ClaimRunInput extends CapWindow, RunSettingsStamp {
@@ -218,6 +226,8 @@ export interface RunAttempt {
   readonly partsTotal: number | null;
   /** The Instance settings revision the run read; null on a row recorded before the column. */
   readonly settingsRevision: bigint | null;
+  /** What the run generates on; absent on a row the previous release recorded. */
+  readonly runModel?: RunModel;
 }
 
 /** A multi-call run's plan as the grouping call set it: every detail call, and how many were already stored. */
@@ -703,6 +713,21 @@ export async function readSpendBreakdown(
   };
 }
 
+interface StoredRunAttempt
+  extends Omit<RunAttempt, "runModel">, RunModelColumns {}
+
+function shapeRunAttempt(row: StoredRunAttempt): RunAttempt {
+  const { provider, model, ...counts } = row;
+  const attempt: Mutable<RunAttempt> = counts;
+
+  const runModel = shapeRunModel({ provider, model });
+  if (runModel !== undefined) {
+    attempt.runModel = runModel;
+  }
+
+  return attempt;
+}
+
 interface AttemptRecord extends RunSettingsStamp {
   readonly generationId: bigint;
   readonly runId: string;
@@ -718,6 +743,7 @@ async function recordAttempt(
     runId: attempt.runId,
     generationId: attempt.generationId,
     settingsRevision: attempt.settingsRevision,
+    ...getRunModelColumns(attempt.runModel),
   });
 }
 
@@ -1611,6 +1637,7 @@ export function createGenerationProjection(
       generationId: claimed.value.id,
       runId,
       settingsRevision: input.settingsRevision,
+      runModel: input.runModel,
     });
     if (input.recovery !== undefined) {
       await addQueueJob(executor, {
@@ -1730,6 +1757,7 @@ export function createGenerationProjection(
       generationId: row.id,
       runId,
       settingsRevision: input.settingsRevision,
+      runModel: input.runModel,
     });
     return { ok: true, value: { kind: ChargeOutcomes.CHARGED, runId } };
   }
@@ -1890,11 +1918,14 @@ export function createGenerationProjection(
           partsDone: generationAttempt.partsDone,
           partsTotal: generationAttempt.partsTotal,
           settingsRevision: generationAttempt.settingsRevision,
+          provider: generationAttempt.provider,
+          model: generationAttempt.model,
         })
         .from(generationAttempt)
         .where(matchesAttempt(runId))
         .limit(1);
-      return rows[0];
+      const row = rows[0];
+      return row === undefined ? undefined : shapeRunAttempt(row);
     },
 
     async readClaim(target) {

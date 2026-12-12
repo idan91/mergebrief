@@ -31,6 +31,7 @@ import {
   GenerationPhases,
   GenerationStatuses,
   type GenerationPhase,
+  type RunModel,
 } from "types/generations";
 import { createMigratedPglite } from "./pglite-snapshot";
 
@@ -155,6 +156,12 @@ export async function createPgliteHarness(
 /** The settings revision a test's run names when the test does not vary it. */
 export const TEST_SETTINGS_REVISION = 1n;
 
+/** The provider and model a test's run names when the test does not vary them. */
+export const TEST_RUN_MODEL: RunModel = {
+  provider: "anthropic",
+  model: "claude-opus-5-5",
+};
+
 const TEST_LEASE_MS = 120_000;
 const ANY_DAY = {
   from: new Date(0),
@@ -175,6 +182,7 @@ export async function claimTestRun(
 ): Promise<string> {
   const claimed = await projection.claimRun({
     settingsRevision: TEST_SETTINGS_REVISION,
+    runModel: TEST_RUN_MODEL,
     target,
     phase: options.phase ?? GenerationPhases.FETCHING,
     leaseMs: options.leaseMs ?? TEST_LEASE_MS,

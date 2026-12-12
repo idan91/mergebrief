@@ -135,3 +135,10 @@ export const FreshRestartReasons = {
   MODEL_SWAP: "model-swap",
 } as const;
 export type FreshRestartReason = ValueOf<typeof FreshRestartReasons>;
+
+/** The provider and model a run generates on, as its generator block names them. */
+export interface RunModel {
+  readonly provider: string;
+  /** Absent is the adapter's default. */
+  readonly model?: string;
+}

@@ -13,6 +13,7 @@ import type { ConnectionType } from "types/connections";
 import type { Result } from "types/utils";
 import type { ConnectionSource, ConnectionsReading } from "../connections";
 import type { OutputSecret } from "../task/generate/logic/output-secret";
+import type { RunModel } from "types/generations";
 
 /** The generator values of one reading, before the generator is built. */
 export interface RunValues {
@@ -33,12 +34,18 @@ export interface RunSettings extends Omit<RunValues, "generator"> {
   readonly revision: bigint;
   /** Built from the reading's block, its output already guarded for secrets. */
   readonly generator: Generator;
+  /** The provider and model the block names: what the run's attempt row and stored parts record. */
+  readonly runModel: RunModel;
 }
 
 export interface RunSettingsSource {
-  /** A new reading; a run takes one at its claim and keeps it. */
-  read(): Promise<RunSettings>;
-  /** The process's last reading; none before the first one that built a generator. */
+  /**
+   * A new reading; a run takes one at its claim and keeps it. With `pin`, the
+   * generator is built for that provider and model in place of the stored
+   * ones, and every other value is still the new reading's.
+   */
+  read(pin?: RunModel): Promise<RunSettings>;
+  /** The process's last unpinned reading; none before the first one that built a generator. */
   current(): RunSettings | undefined;
 }
 

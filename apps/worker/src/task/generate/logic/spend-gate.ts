@@ -85,13 +85,15 @@ function buildClaimInput(
   day: UtcDay,
 ): ClaimRunInput {
   const { target, existingBrief, pickedUpAt } = inputs;
+  const settings = requireRunSettings(inputs.run);
   const claimInput: Mutable<ClaimRunInput> = {
     from: day.from,
     to: day.to,
     target,
     phase: GenerationPhases.FETCHING,
     leaseMs: CLAIM_LEASE_MS,
-    settingsRevision: requireRunSettings(inputs.run).revision,
+    settingsRevision: settings.revision,
+    runModel: settings.runModel,
   };
   const recovery: Mutable<RecoveryJobInput> = {
     delaySeconds: getAfterLeaseDelaySeconds(CLAIM_LEASE_MS),
@@ -165,11 +167,13 @@ async function chargeStoredBriefRun(context: RunContext): Promise<void> {
   const { payload, projection, target, repoSlug, log } = context;
 
   const day = readToday();
+  const settings = requireRunSettings(context.run);
   const chargeInput: ChargeRunInput = {
     from: day.from,
     to: day.to,
     target,
-    settingsRevision: requireRunSettings(context.run).revision,
+    settingsRevision: settings.revision,
+    runModel: settings.runModel,
   };
   const charge = await projection.chargeRun(chargeInput);
   if (!charge.ok) {

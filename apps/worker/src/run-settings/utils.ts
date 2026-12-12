@@ -30,6 +30,7 @@ import {
   type OutputSecret,
 } from "../task/generate/logic/output-secret";
 import type { ComposedRunValues, RunSettings, RunValues } from "./types";
+import type { RunModel } from "types/generations";
 
 /** The built-in default of every value the settings leave unset. */
 function resolveRunValues(
@@ -57,13 +58,15 @@ function resolveRunValues(
 /**
  * The one place a reading's generator values are decided: each from the
  * reading's settings, and the block's file-only keys from `fileGenerator`.
+ * A `pin` replaces the stored provider and model in the block, nothing else.
  */
 export function composeRunValues(
   fileGenerator: GeneratorConfig,
   settings: ReadonlyMap<string, unknown>,
+  pin?: RunModel,
 ): ComposedRunValues {
   const stored = readGeneratorSettings(settings);
-  const block = composeGeneratorConfig(fileGenerator, stored.values);
+  const block = composeGeneratorConfig(fileGenerator, stored.values, pin);
   if (!block.ok) {
     return { values: block, unreadableKeys: stored.unreadableKeys };
   }
@@ -89,6 +92,19 @@ export function serializeGeneratorConfig(config: GeneratorConfig): string {
   return JSON.stringify(config, sortObjectKeys);
 }
 
+/** The provider and model a block names; no model is the adapter's default. */
+export function readRunModel(config: GeneratorConfig): RunModel {
+  if (config.model === undefined) {
+    return { provider: config.provider };
+  }
+  return { provider: config.provider, model: config.model };
+}
+
+/** Whether two runs generate on one provider and model; no model matches no model only. */
+export function isSameRunModel(left: RunModel, right: RunModel): boolean {
+  return left.provider === right.provider && left.model === right.model;
+}
+
 export function shapeRunSettings(
   values: RunValues,
   revision: bigint,
@@ -97,6 +113,7 @@ export function shapeRunSettings(
   const settings: Mutable<RunSettings> = {
     revision,
     generator,
+    runModel: readRunModel(values.generator),
     fullRegeneration: values.fullRegeneration,
     revisionNarrative: values.revisionNarrative,
     hugeSpanRatio: values.hugeSpanRatio,

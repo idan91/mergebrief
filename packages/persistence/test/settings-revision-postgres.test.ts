@@ -12,7 +12,7 @@ import {
   createTenantRepository,
   utcDayBounds,
 } from "../src/index";
-import { readTestPostgresUrl } from "../src/testing";
+import { readTestPostgresUrl, TEST_RUN_MODEL } from "../src/testing";
 import { PrStates } from "types/pull-requests";
 import {
   connectMigrated,
@@ -56,11 +56,13 @@ describe.skipIf(databaseUrl === undefined)(
           target: claimTarget,
           leaseMs: LEASE_MS,
           settingsRevision: WIDE_REVISION,
+          runModel: TEST_RUN_MODEL,
           ...DAY,
         });
         const charged = await projection.chargeRun({
           target: chargeTarget,
           settingsRevision: WIDE_REVISION,
+          runModel: TEST_RUN_MODEL,
           ...DAY,
         });
 

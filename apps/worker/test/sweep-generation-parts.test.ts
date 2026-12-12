@@ -6,6 +6,7 @@ import {
   GenerationPartKinds,
   type GenerationSpan,
 } from "persistence";
+import { TEST_RUN_MODEL } from "persistence/testing";
 import { describe, expect, it } from "vitest";
 import { createSweepGenerationPartsTask } from "../src/task/sweep-generation-parts";
 import {
@@ -33,6 +34,7 @@ async function seedSpans(): Promise<readonly GenerationSpan[]> {
     await store.write({
       ...span,
       partKey: "detail:1",
+      runModel: TEST_RUN_MODEL,
       body: { kind: GenerationPartKinds.DETAIL, chunks: [] },
     });
   }

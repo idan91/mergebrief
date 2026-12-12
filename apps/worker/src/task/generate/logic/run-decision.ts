@@ -17,6 +17,7 @@ import {
   buildAfterLeaseRequest,
   scheduleClaimRecovery,
 } from "./claim-recovery";
+import { readClaimSettings } from "./claim-settings";
 import { postFailedEntry } from "./failed-entry";
 import { listRunStops, traceRunStep } from "./step-span";
 import { applySpendGate, refuseAtCap } from "./spend-gate";
@@ -59,8 +60,8 @@ export async function decideRun(context: RunContext): Promise<RunDecision> {
     "generation.claim",
     listRunStops(context),
     async (span) => {
-      // The run's one settings reading: the claim records its revision.
-      run.settings = await context.deps.runSettings.read();
+      // The run's one settings reading: the claim records its revision, provider and model.
+      run.settings = await readClaimSettings(context);
       const claimed = await applySpendGate(payload, context);
       span.setAttributes({ "mergebrief.claim": claimed.kind });
       return claimed;

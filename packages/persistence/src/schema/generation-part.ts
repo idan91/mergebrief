@@ -2,6 +2,7 @@
 // calls so a retry resumes instead of paying for them again. Keyed by the
 // span the brief will cover plus the part's key; the body is chunks only,
 // checked by `GenerationPartBodySchema` on write, so it never holds code.
+// Each row names the provider and model of the run that wrote it.
 import {
   bigint,
   check,
@@ -12,7 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { PullRequestRowId } from "../types";
 import { isJsonObject, matchesPattern } from "./checks";
-import { artifactColumns, tenantColumns } from "./columns";
+import { artifactColumns, runModelColumns, tenantColumns } from "./columns";
 import { pullRequest } from "./pull-request";
 
 /** A part's key: lowercase tokens joined by `:`, such as `detail:3` or `detail:3:1`. */
@@ -30,6 +31,7 @@ export const generationPart = pgTable(
     baseSha: text("base_sha").notNull(),
     headSha: text("head_sha").notNull(),
     partKey: text("part_key").notNull(),
+    ...runModelColumns(),
     ...artifactColumns(),
   },
   (table) => [

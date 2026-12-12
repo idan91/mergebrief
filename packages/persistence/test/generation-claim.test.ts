@@ -19,6 +19,7 @@ import {
   setTestDailyCap,
   succeedTestRun,
   type PgliteHarness,
+  TEST_RUN_MODEL,
   TEST_SETTINGS_REVISION,
 } from "../src/testing";
 import {
@@ -108,6 +109,7 @@ async function claim(world: ClaimWorld): Promise<ClaimRunOutcome> {
   return unwrap(
     await world.gen.claimRun({
       settingsRevision: TEST_SETTINGS_REVISION,
+      runModel: TEST_RUN_MODEL,
       target: world.target,
       leaseMs: LEASE_MS,
       ...WINDOW,
@@ -123,6 +125,7 @@ async function claimAsRun(
   return unwrap(
     await world.gen.claimRun({
       settingsRevision: TEST_SETTINGS_REVISION,
+      runModel: TEST_RUN_MODEL,
       target: world.target,
       leaseMs: LEASE_MS,
       entrySync: { delaySeconds: ENTRY_SYNC_DELAY_SECONDS },
@@ -171,6 +174,7 @@ describe("claimRun", () => {
     const outcome = unwrap(
       await world.gen.claimRun({
         settingsRevision: TEST_SETTINGS_REVISION,
+        runModel: TEST_RUN_MODEL,
         target: world.target,
         phase: GenerationPhases.FETCHING,
         leaseMs: LEASE_MS,
@@ -438,6 +442,7 @@ describe("claimRun attempt budget and recovery job", () => {
       unwrap(
         await world.gen.claimRun({
           settingsRevision: TEST_SETTINGS_REVISION,
+          runModel: TEST_RUN_MODEL,
           target: world.target,
           leaseMs: LEASE_MS,
           recovery: { delaySeconds: 125 },
@@ -463,6 +468,7 @@ describe("claimRun attempt budget and recovery job", () => {
 
     await world.gen.claimRun({
       settingsRevision: TEST_SETTINGS_REVISION,
+      runModel: TEST_RUN_MODEL,
       target: world.target,
       leaseMs: LEASE_MS,
       recovery: { delaySeconds: 125 },
@@ -484,6 +490,7 @@ describe("chargeRun", () => {
     const charged = unwrap(
       await world.gen.chargeRun({
         settingsRevision: TEST_SETTINGS_REVISION,
+        runModel: TEST_RUN_MODEL,
         target: world.target,
         ...WINDOW,
       }),
@@ -502,6 +509,7 @@ describe("chargeRun", () => {
     const refused = unwrap(
       await world.gen.chargeRun({
         settingsRevision: TEST_SETTINGS_REVISION,
+        runModel: TEST_RUN_MODEL,
         target: world.target,
         ...WINDOW,
       }),
@@ -747,12 +755,14 @@ describe("a pull request deleted under a claimed row", () => {
       await gen.markCapped(target),
       await gen.claimRun({
         settingsRevision: TEST_SETTINGS_REVISION,
+        runModel: TEST_RUN_MODEL,
         target,
         leaseMs: LEASE_MS,
         ...WINDOW,
       }),
       await gen.chargeRun({
         settingsRevision: TEST_SETTINGS_REVISION,
+        runModel: TEST_RUN_MODEL,
         target,
         ...WINDOW,
       }),

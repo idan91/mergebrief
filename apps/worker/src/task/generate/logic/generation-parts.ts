@@ -12,7 +12,8 @@ import {
   type GenerationPartRow,
   type GenerationSpan,
 } from "persistence";
-import { GenerationFailureCodes } from "types/generations";
+import { GenerationFailureCodes, type RunModel } from "types/generations";
+import { isSameRunModel } from "../../../run-settings/utils";
 import { PermanentJobError, TransientJobError } from "../../failure";
 import {
   GitAttributesReadings,
@@ -104,6 +105,26 @@ interface PartDigests {
   readonly anchorPlan: string;
 }
 
+/** What a span's stored parts must agree with before this run reads them. */
+interface PartResumeInputs {
+  /** A reader of the `.gitattributes` digest: it throws while the file is unread. */
+  readonly requireGitAttributesDigest: () => string;
+  readonly anchorPlanDigest: string;
+  /** The provider and model this run generates on. */
+  readonly runModel: RunModel;
+}
+
+/**
+ * A part another provider or model wrote, or one stored before parts named
+ * theirs, never joins this run's: the brief would mix two models.
+ */
+function isWrittenOnRunModel(
+  row: GenerationPartRow,
+  runModel: RunModel,
+): boolean {
+  return row.runModel !== undefined && isSameRunModel(row.runModel, runModel);
+}
+
 /**
  * Why a span's stored parts cannot seed this run: detail parts are reusable
  * only under the grouping that planned their batches, and a grouping is
@@ -141,11 +162,24 @@ async function readSpanParts(
   }
 }
 
+/** Why a span's rows cannot seed this run whatever their bodies hold; unread rows are ones the store no longer parses. */
+function readRowStaleReason(
+  rows: readonly GenerationPartRow[] | undefined,
+  runModel: RunModel,
+): string | undefined {
+  if (rows === undefined) {
+    return "off their stored shape";
+  }
+  if (!rows.every((row) => isWrittenOnRunModel(row, runModel))) {
+    return "on another provider or model";
+  }
+  return undefined;
+}
+
 /** A span holding no part needs no digest, so an unread `.gitattributes` fails only a span with parts. */
 async function listResumableParts(
   context: RunContext,
-  requireGitAttributesDigest: () => string,
-  anchorPlanDigest: string,
+  inputs: PartResumeInputs,
 ): Promise<StoredParts> {
   const { log } = context;
   const rows = await readSpanParts(context);
@@ -154,13 +188,12 @@ async function listResumableParts(
     return byKey;
   }
   const digests: PartDigests = {
-    gitAttributes: requireGitAttributesDigest(),
-    anchorPlan: anchorPlanDigest,
+    gitAttributes: inputs.requireGitAttributesDigest(),
+    anchorPlan: inputs.anchorPlanDigest,
   };
   const stale =
-    rows === undefined
-      ? "off their stored shape"
-      : readStaleReason(byKey, digests);
+    readRowStaleReason(rows, inputs.runModel) ??
+    readStaleReason(byKey, digests);
   if (stale === undefined) {
     return byKey;
   }
@@ -306,11 +339,11 @@ export function createMultiCallRun(
     };
   }
   function readStored(): Promise<StoredParts> {
-    stored ??= listResumableParts(
-      context,
+    stored ??= listResumableParts(context, {
       requireGitAttributesDigest,
-      requireAnchorPlanDigest(),
-    );
+      anchorPlanDigest: requireAnchorPlanDigest(),
+      runModel: settings.runModel,
+    });
     return stored;
   }
   /**
@@ -352,6 +385,7 @@ export function createMultiCallRun(
         await parts.write({
           ...span,
           partKey: key,
+          runModel: settings.runModel,
           body: wrapPartBody(key, body, readDigests),
         });
         const completed = readCompletedDetailCall(key);

@@ -1,5 +1,6 @@
 // The Instance settings revision a run read: its attempt row holds it from
-// the claim or the charge, and the brief it writes holds it beside the origin.
+// the claim or the charge, beside the provider and model the run generates
+// on, and the brief it writes holds it beside the origin.
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { describe, expect, it } from "vitest";
 import {
@@ -21,6 +22,7 @@ import {
 } from "../src/types";
 import { PrStates } from "types/pull-requests";
 import { brandWith, makeBriefTarget, registerSharedPglite } from "./helpers";
+import type { RunModel } from "types/generations";
 
 const TENANT: InstallationId = brandWith(isInstallationId, 8800n);
 const REPO: RepoId = brandWith(isRepoId, 8801n);
@@ -29,6 +31,7 @@ const LEASE_MS = 120_000;
 const DAY = utcDayBounds(new Date());
 const READ_REVISION = 14n;
 const LATER_REVISION = 15n;
+const RUN_MODEL: RunModel = { provider: "anthropic", model: "claude-opus-5-5" };
 
 const shared = registerSharedPglite();
 
@@ -71,6 +74,7 @@ describe("a run's attempt row", () => {
       target,
       leaseMs: LEASE_MS,
       settingsRevision: READ_REVISION,
+      runModel: RUN_MODEL,
       ...DAY,
     });
 
@@ -89,6 +93,7 @@ describe("a run's attempt row", () => {
     const charged = await projection.chargeRun({
       target,
       settingsRevision: READ_REVISION,
+      runModel: RUN_MODEL,
       ...DAY,
     });
 
@@ -97,6 +102,65 @@ describe("a run's attempt row", () => {
     }
     const attempt = await projection.readRunAttempt(charged.value.runId);
     expect(attempt?.settingsRevision).toBe(READ_REVISION);
+  });
+
+  it("holds the provider and model its claim named", async () => {
+    const projection = createGenerationProjection(shared.handle, CTX);
+    const target = makeBriefTarget(await openPullRequest(), "claimed-model");
+    await projection.upsertPending(target);
+
+    const claimed = await projection.claimRun({
+      target,
+      leaseMs: LEASE_MS,
+      settingsRevision: READ_REVISION,
+      runModel: RUN_MODEL,
+      ...DAY,
+    });
+
+    if (!claimed.ok || claimed.value.kind !== ClaimOutcomes.CLAIMED) {
+      throw new Error("expected a claim");
+    }
+    const attempt = await projection.readRunAttempt(claimed.value.runId);
+    expect(attempt?.runModel).toEqual(RUN_MODEL);
+  });
+
+  it("holds the provider alone for a claim on the adapter's default model", async () => {
+    const projection = createGenerationProjection(shared.handle, CTX);
+    const target = makeBriefTarget(await openPullRequest(), "default-model");
+    await projection.upsertPending(target);
+
+    const claimed = await projection.claimRun({
+      target,
+      leaseMs: LEASE_MS,
+      settingsRevision: READ_REVISION,
+      runModel: { provider: "codex" },
+      ...DAY,
+    });
+
+    if (!claimed.ok || claimed.value.kind !== ClaimOutcomes.CLAIMED) {
+      throw new Error("expected a claim");
+    }
+    const attempt = await projection.readRunAttempt(claimed.value.runId);
+    expect(attempt?.runModel).toEqual({ provider: "codex" });
+  });
+
+  it("holds the provider and model its charge named", async () => {
+    const projection = createGenerationProjection(shared.handle, CTX);
+    const target = makeBriefTarget(await openPullRequest(), "charged-model");
+    await projection.upsertPending(target);
+
+    const charged = await projection.chargeRun({
+      target,
+      settingsRevision: READ_REVISION,
+      runModel: RUN_MODEL,
+      ...DAY,
+    });
+
+    if (!charged.ok || charged.value.kind !== ChargeOutcomes.CHARGED) {
+      throw new Error("expected a charge");
+    }
+    const attempt = await projection.readRunAttempt(charged.value.runId);
+    expect(attempt?.runModel).toEqual(RUN_MODEL);
   });
 });
 

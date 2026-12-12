@@ -7,6 +7,7 @@ import {
   InstanceConfigKeys,
   type ConnectionType,
   type Result,
+  type RunModel,
 } from "types";
 import { z } from "zod/v4";
 import type { ConfigError } from "../contract/errors";
@@ -234,7 +235,7 @@ export function listGeneratorSeeds(
 }
 
 /** Whether a provider's block takes `timeouts`: the harness providers. */
-function takesTimeouts(provider: Provider): boolean {
+function takesTimeouts(provider: string): boolean {
   const options = GeneratorConfigSchema.options.find(
     (candidate) => candidate.shape.provider.value === provider,
   );
@@ -260,26 +261,30 @@ function pickFileOnlyKeys(file: GeneratorConfig): Record<string, unknown> {
 
 /**
  * The block a reading's generator is built from: the stored provider and
- * model, the stored timers for a provider that takes them, and the file's
- * file-only keys while the file names the same provider. The effort and the
- * worker's knobs stay out: no adapter reads them when it is built. Refused
- * when the provider's own schema refuses the block, such as a stored
- * provider that needs a model with none stored.
+ * model, or the `pin`'s in their place, the stored timers for a provider that
+ * takes them, and the file's file-only keys while the file names the same
+ * provider. A pin with no model builds on the adapter's default whatever model
+ * is stored, and a pinned provider this release does not know is refused. The effort and the worker's knobs stay out: no adapter reads them
+ * when it is built. Refused when the provider's own schema refuses the block,
+ * such as a stored provider that needs a model with none stored.
  */
 export function composeGeneratorConfig(
   file: GeneratorConfig,
   stored: GeneratorSettings,
+  pin?: RunModel,
 ): Result<GeneratorConfig, ConfigError> {
-  const block: Record<string, unknown> = { provider: stored.provider };
-  if (stored.model !== undefined) {
-    block["model"] = stored.model;
+  const provider = pin?.provider ?? stored.provider;
+  const model = pin === undefined ? stored.model : pin.model;
+  const block: Record<string, unknown> = { provider };
+  if (model !== undefined) {
+    block["model"] = model;
   }
 
   const timeouts = pickSetTimeouts(stored.timeouts);
-  if (takesTimeouts(stored.provider) && Object.keys(timeouts).length > 0) {
+  if (takesTimeouts(provider) && Object.keys(timeouts).length > 0) {
     block["timeouts"] = timeouts;
   }
-  if (file.provider === stored.provider) {
+  if (file.provider === provider) {
     Object.assign(block, pickFileOnlyKeys(file));
   }
 
