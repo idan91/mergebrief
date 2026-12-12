@@ -37,6 +37,8 @@ export const AuditMetadataKeys = {
   KIND: "kind",
   COUNT: "count",
   REASON: "reason",
+  /** The key of the Instance setting a save acted on. */
+  SETTING: "setting",
 } as const;
 export type AuditMetadataKey = ValueOf<typeof AuditMetadataKeys>;
 

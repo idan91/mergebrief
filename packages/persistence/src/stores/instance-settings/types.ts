@@ -1,0 +1,99 @@
+import type { Result, ValueOf } from "types/utils";
+import type { ReviewerId } from "../../types";
+
+/** Anything JSON can hold: what a setting's value or a list entry's value is stored as. */
+export type SettingValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly SettingValue[]
+  | { readonly [field: string]: SettingValue };
+
+export interface StoredSettingEntry {
+  readonly id: bigint;
+  /** The entry's natural key inside its list, such as a GitHub id or a host. */
+  readonly entryKey: string;
+  /** As stored; the setting's owner parses it. */
+  readonly value: unknown;
+}
+
+/** Every Instance setting as of one revision. */
+export interface InstanceSettingsReading {
+  readonly revision: bigint;
+  /** A setting's value by key, as stored; the setting's owner parses it. */
+  readonly settings: ReadonlyMap<string, unknown>;
+  /** A list's entries by key; a list somebody emptied is present and empty. */
+  readonly entries: ReadonlyMap<string, readonly StoredSettingEntry[]>;
+}
+
+export const SettingChangeKinds = {
+  SET_VALUE: "set-value",
+  ADD_ENTRY: "add-entry",
+  REMOVE_ENTRY: "remove-entry",
+} as const;
+export type SettingChangeKind = ValueOf<typeof SettingChangeKinds>;
+
+export interface SetValueChange {
+  readonly kind: typeof SettingChangeKinds.SET_VALUE;
+  readonly key: string;
+  readonly value: SettingValue;
+}
+
+export interface AddEntryChange {
+  readonly kind: typeof SettingChangeKinds.ADD_ENTRY;
+  readonly listKey: string;
+  readonly entryKey: string;
+  readonly value: SettingValue;
+}
+
+export interface RemoveEntryChange {
+  readonly kind: typeof SettingChangeKinds.REMOVE_ENTRY;
+  readonly listKey: string;
+  readonly entryId: bigint;
+}
+
+export type SettingChange = SetValueChange | AddEntryChange | RemoveEntryChange;
+
+export interface SettingSave {
+  readonly change: SettingChange;
+  /** The revision of the reading the change was made against. */
+  readonly readRevision: bigint;
+  /** The Operator saving; absent for a value the instance writes itself. */
+  readonly savedBy?: ReviewerId;
+}
+
+export const SettingSaveFailures = {
+  /** The same setting, or the same list, changed after `readRevision`. */
+  STALE: "stale",
+  ENTRY_EXISTS: "entry-exists",
+  ENTRY_NOT_FOUND: "entry-not-found",
+} as const;
+export type SettingSaveFailure = ValueOf<typeof SettingSaveFailures>;
+
+export interface SavedSetting {
+  /** The revision this save moved the instance to. */
+  readonly revision: bigint;
+  /** The entry an add inserted or a remove deleted. */
+  readonly entryId?: bigint;
+}
+
+export type SettingSaveResult = Result<SavedSetting, SettingSaveFailure>;
+
+export interface InstanceSettingsStore {
+  /** The current revision alone: the cheap check a process makes before using its last reading. */
+  readRevision(): Promise<bigint>;
+  /** Every setting and every list entry, with the revision they are all read at. */
+  read(): Promise<InstanceSettingsReading>;
+  /**
+   * Apply one change and move the revision forward by one, in one
+   * transaction. Refused, with nothing written, when the setting changed
+   * after `readRevision`; a change to another setting is not a conflict.
+   */
+  save(save: SettingSave): Promise<SettingSaveResult>;
+}
+
+export interface InstanceSettingsReader {
+  /** The process's last reading, read again only when the revision moved. */
+  read(): Promise<InstanceSettingsReading>;
+}

@@ -25,6 +25,7 @@ import {
   type AppDatabase,
   type InstallationId,
   type AuditChannel,
+  type AuditMetadata,
   type AuditOutcome,
   type ScopeContext,
 } from "persistence";
@@ -51,6 +52,11 @@ declare module "hono" {
      * credential's own, then the repo's, then the pull request row's.
      */
     auditScope?: ScopeContext;
+    /**
+     * The key of the Instance setting a save acts on. A request carrying it
+     * is recorded whatever `audit.privateWrites` says.
+     */
+    auditSetting?: string;
   }
 }
 
@@ -98,6 +104,14 @@ export function stampAuditScope(
   c.set("auditScope", scope);
 }
 
+/** Name the Instance setting a save acts on; the key only, never its value. */
+export function stampAuditSetting(
+  c: { set(key: "auditSetting", value: string): void },
+  setting: string,
+): void {
+  c.set("auditSetting", setting);
+}
+
 /** Name a denial whose wire code is a deliberate collapse. */
 export function stampAuditReason(
   c: { set(key: "auditReason", value: string): void },
@@ -109,7 +123,8 @@ export function stampAuditReason(
 /**
  * Whether this row is written at all. `ok` private writes are the one
  * switchable class; denials and failures are security signal, and external
- * writes left the instance.
+ * writes left the instance. A save of an Instance setting is never
+ * switchable: the middleware writes its row without asking here.
  */
 export function isAuditRowWritten(
   classification: ProductActionDescriptor["classification"],
@@ -202,6 +217,21 @@ function readAuditPrincipal(value: unknown): AuditPrincipal | undefined {
   return { reviewerId, credentialId: id, channel };
 }
 
+/** The row's tokens: why a denial was refused, and which Instance setting a save acted on. */
+function buildAuditMetadata(
+  reason: string | undefined,
+  setting: string | undefined,
+): AuditMetadata | undefined {
+  const metadata: Record<string, string> = {};
+  if (reason !== undefined) {
+    metadata[AuditMetadataKeys.REASON] = reason;
+  }
+  if (setting !== undefined) {
+    metadata[AuditMetadataKeys.SETTING] = setting;
+  }
+  return Object.keys(metadata).length > 0 ? metadata : undefined;
+}
+
 interface AuditScope {
   readonly installationId: InstallationId | null;
   readonly source: PullRequestSource;
@@ -248,13 +278,14 @@ export function createAuditMiddleware(
       return;
     }
     const outcome = getOutcome(c.res.status);
-    if (
-      !isAuditRowWritten(
-        descriptor.classification,
-        outcome,
-        config.privateWrites,
-      )
-    ) {
+    const setting = c.get("auditSetting");
+    const isSwitchable = setting === undefined;
+    const isWritten = isAuditRowWritten(
+      descriptor.classification,
+      outcome,
+      config.privateWrites,
+    );
+    if (isSwitchable && !isWritten) {
       return;
     }
     // `session` belongs to the auth layers, so it is read out of the variable
@@ -294,8 +325,9 @@ export function createAuditMiddleware(
     if (target?.id !== undefined) {
       row.targetId = target.id;
     }
-    if (reason !== undefined) {
-      row.metadata = { [AuditMetadataKeys.REASON]: reason };
+    const metadata = buildAuditMetadata(reason, setting);
+    if (metadata !== undefined) {
+      row.metadata = metadata;
     }
     try {
       await writeAudit(deps.handle, row);
