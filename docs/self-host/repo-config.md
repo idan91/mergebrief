@@ -29,18 +29,14 @@ A bad block refuses boot, and the last line of `docker compose logs worker` name
 
 ## Damp draft regeneration
 
-The `drafts` block in `mergebrief.config.yaml` lengthens the wait before a draft pull request regenerates, to cut spend while its author pushes work in progress:
+The draft wait lengthens the wait before a draft pull request regenerates, to cut spend while its author pushes work in progress. On the **Instance** tab of Settings, open **Generation** and set **Draft wait (seconds)** under **Trigger conditions**, for example to `900`. The save needs no restart and no host passphrase, and applies to the next push ([Change the draft wait](../use/reviewing.md#change-the-draft-wait)).
+
+On a new instance, `drafts.debounceSeconds` in `mergebrief.config.yaml` sets the first value, which the first start copies into the database; after that the line is not read ([The daily cap and the draft wait](./configuration.md#the-daily-cap-and-the-draft-wait)):
 
 ```yaml
-# mergebrief.config.yaml
+# mergebrief.config.yaml, read on the first start only
 drafts:
   debounceSeconds: 900
-```
-
-Only the api reads the block, when a push arrives:
-
-```sh
-docker compose restart api
 ```
 
 **Check:** push twice to a draft pull request that already has a brief. The App's Entry comment changes to **Brief is generating for this push…** about 15 minutes after the first push, not about a minute after it.

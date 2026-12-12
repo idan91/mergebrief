@@ -139,7 +139,8 @@ GITHUB_OAUTH_CLIENT_SECRET=<client secret>
 SESSION_KEY_V1=<openssl rand -base64 32 output>
 
 # --- Settings key ------------------------------------------------------------
-# Seals the model provider's key at rest. Base64 of 32 bytes, a second value.
+# Seals every Connection at rest (provider keys, tracker credentials, the URL
+# fallback token); api and worker both read it. Base64 of 32 bytes, a second value.
 SETTINGS_KEY_V1=<openssl rand -base64 32 output>
 
 # --- Public origin -----------------------------------------------------------
@@ -425,7 +426,7 @@ While a tunnel is up, the instance is on the internet with whatever secrets it h
 
 ### 5. Make the URL fallback token on your own account
 
-`MERGEBRIEF_URL_FALLBACK_TOKEN` is optional, and most instances leave it unset. It is a GitHub token MergeBrief tries when a reviewer pastes a private pull request from a repository the App is not installed on ([configuration.md](./configuration.md#github-app-and-sign-in)). If you set it, the worker's first start seals it as the `github` Connection, and from then on an Operator replaces or removes it on the Instance tab of Settings ([Replace the URL fallback token](./secrets.md#replace-the-url-fallback-token)). It serves only the GitHub account that owns it, so make it on your own account, never a bot's. A token GitHub refuses reads **Token refused** or **Failing** on that row. Once a brief is open on the token, diff and file reads are limited to the commits MergeBrief recorded for that pull request, but any file at one of those commits is readable.
+The URL fallback token is optional, and most instances have none. It is a GitHub token MergeBrief tries when a reviewer pastes a private pull request from a repository the App is not installed on ([configuration.md](./configuration.md#github-app-and-sign-in)). It is the `github` Connection: an Operator connects, replaces or removes it on the Instance tab of Settings, and `MERGEBRIEF_URL_FALLBACK_TOKEN`, if you set it, is sealed there by the worker's first start and not read again ([Replace the URL fallback token](./secrets.md#replace-the-url-fallback-token)). It serves only the GitHub account that owns it, so make it on your own account, never a bot's. A token GitHub refuses reads **Token refused** or **Failing** on that row. Once a brief is open on the token, diff and file reads are limited to the commits MergeBrief recorded for that pull request, but any file at one of those commits is readable.
 
 ## External Postgres (managed database)
 
@@ -583,7 +584,7 @@ Tracing is off until `.env` names an OTLP endpoint ([observability.md](./observa
 | Put it in | What goes there |
 | --- | --- |
 | `.env` | Secrets and credentials, the database connection, `PUBLIC_BASE_URL`, and capacity: `WORKER_COUNT`, `WORKER_CONCURRENCY`, `WORKER_LARGE_CONCURRENCY`, `API_COUNT` |
-| `mergebrief.config.yaml` | The Operators (`operators`). On the first start only, also the provider and model (`generator`), who else may sign in (`allowed`) and the daily generation cap (`spend.maxGenerationsPerDay`), which then live in the database |
+| `mergebrief.config.yaml` | The Operators (`operators`) and a few keys read at each start. On the first start only, also the settings that then live in the database, such as the provider and model (`generator`), who else may sign in (`allowed`) and the daily generation cap (`spend.maxGenerationsPerDay`): an Operator changes those on the Instance tab of Settings ([Where each setting lives](./configuration.md#where-each-setting-lives)) |
 | A repository's `.mergebrief/` folder | That repository's own settings, set by its code owners ([Configure your repository](../repo-config/README.md)) |
 
 A value lives in one place only: the config file never holds a key, and `.env` never holds policy. `docker compose up --scale worker=N` overrides `WORKER_COUNT` for that run, and `DATABASE_URL_FILE` wins over `DATABASE_URL`.

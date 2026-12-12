@@ -167,7 +167,7 @@ GitHub Issues are read with the credential the job already holds:
 | Where | Credential | Reach |
 | --- | --- | --- |
 | Worker, installed repository | the App installation's token | the pull request's repository and its `issuesRepo`; every repository the installation covers with `siblingRepos: true`; never an issue from a repository less widely visible than the pull request's |
-| Worker, pasted pull request | the viewer's token, or `MERGEBRIEF_URL_FALLBACK_TOKEN` when the job's owner owns it | the pull request's own repository only |
+| Worker, pasted pull request | the viewer's token, or the URL fallback token (the `github` Connection) when the job's owner owns it | the pull request's own repository only |
 
 - **Visibility, not membership.** An issue in another repository is read only when that repository is at least as widely visible as the pull request's: private, internal, public, in that order. A private issue is never read for an internal or public pull request. Two private repositories with different members still read each other's issues, so point `issuesRepo` at a repository every reader of the pull request may see, and leave `siblingRepos` off where members differ.
 - **`issuesRepo` belongs to the repository.** Whoever can write the default branch's `.mergebrief/settings.yaml` can point it at any repository the installation covers. A pull request author can name any issue in it, including one they cannot see.

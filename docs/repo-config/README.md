@@ -52,4 +52,4 @@ A rejected `settings.yaml` also drops your trigger conditions, so the instance's
 - **Never blocking.** A rejected or unreadable file never stops a brief, the instance, or another repository. The brief generates without it and says so.
 - **On the record.** Every brief stores which files shaped it, with each file's path, blob SHA and outcome, and the Receipt keeps a permanent copy.
 
-The instance's operator keeps the model, the spend cap, who may sign in, and instance-wide defaults for trigger conditions and trackers in `mergebrief.config.yaml` ([configuration.md](../self-host/configuration.md)). Your files override those defaults for your repository where each page says so.
+The instance's operator sets the model, the spend cap, who may sign in, and instance-wide defaults for trigger conditions and trackers on the instance's settings page ([configuration.md](../self-host/configuration.md#where-each-setting-lives)). Your files override those defaults for your repository where each page says so.

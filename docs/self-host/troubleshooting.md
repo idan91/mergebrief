@@ -54,6 +54,7 @@ Three habits apply to every fix below:
 | A delivery answers 200 but no brief appears | [No brief appears](#no-brief-appears) |
 | "Brief available on demand", or "No brief for this push yet" | [No brief appears](#no-brief-appears) |
 | "Brief generation failed", or an Entry comment reading "No brief for `<sha>`: generation failed." | [A brief failed](#a-brief-failed) |
+| `run settings: the stored provider, model and effort do not parse` in the worker log | [The stored generator setting cannot be read](#the-stored-generator-setting-cannot-be-read) |
 | The brief opens but the pull request has no Entry comment | [No Entry comment appears](#no-entry-comment-appears) |
 | An amber warnings block, "Some brief text is longer than the length guidance", an unread ticket, or "...was too large to compare" | [The brief shows warnings](#the-brief-shows-warnings) |
 
@@ -123,7 +124,7 @@ For `api`, read the last line of `docker compose logs api`:
 | `api composition: invalid GitHub configuration` | A GitHub App variable is missing or malformed. | Same. |
 | `api composition: invalid persistence configuration` | `DATABASE_URL`, `DATABASE_URL_FILE`, `DATABASE_POOL_MAX` or `MERGEBRIEF_AUTO_MIGRATE` is invalid, such as a non-loopback `DATABASE_URL` without `sslmode=verify-full` or `sslmode=disable`, or a file the DSN names that cannot be read. | Fix it in `.env` and run `docker compose up -d`, or fix the mounted file and run `docker compose restart api worker`. |
 | `api composition: SESSION_KEY_V1 is missing or invalid` (or the name `SESSION_KEY_REF` gives) | The session key is unset, not base64, or not 32 bytes. | Set it from `openssl rand -base64 32`, then `docker compose up -d`. On an instance with users, set the old value back instead ([If the session key changed or was lost](./secrets.md#if-the-session-key-changed-or-was-lost)). |
-| `worker composition: SETTINGS_KEY_V1: ...` (or the name `SETTINGS_KEY_REF` gives) | The settings key is unset, not base64, or not 32 bytes, and the worker has a provider key to seal or a Connection to open. | Set it from `openssl rand -base64 32`, then `docker compose up -d`. On an instance that already holds a Connection, set the old value back instead ([If the settings key changed or was lost](./secrets.md#if-the-settings-key-changed-or-was-lost)). |
+| `worker composition: SETTINGS_KEY_V1: ...` (or the name `SETTINGS_KEY_REF` gives) | The settings key is unset, not base64, or not 32 bytes, and the worker has a secret from `.env` to seal or a Connection to open. | Set it from `openssl rand -base64 32`, then `docker compose up -d`. On an instance that already holds a Connection, set the old value back instead ([If the settings key changed or was lost](./secrets.md#if-the-settings-key-changed-or-was-lost)). |
 | `api composition: invalid instance policy` | A block the api reads from `mergebrief.config.yaml` is invalid: `drafts`, `spend`, `operators`, `allowed`, `attachments`, `audit` or `updateCheck`. The line names the key. | Fix the file, then `docker compose restart api worker`. |
 | `api composition: invalid tracing configuration` | An `OTEL_*` value is invalid while an endpoint is set. | Fix the value, or unset the endpoint, then `docker compose up -d`. |
 | `api composition: invalid logging configuration` | `LOG_LEVEL` is not `error`, `warn`, `info` or `debug`. | Fix or remove the variable, then `docker compose up -d`. |
@@ -192,9 +193,9 @@ A line `api composition: the instance names nobody` does not stop the api, but e
 
 **You see:** on **Settings**, **Instance**, **Access**, adding a person or an account opens "Enter the host passphrase to save", and then either "That passphrase is wrong. Check it and try again." or, under the list, "Too many wrong passphrases, so nothing was saved. Adding is locked for 15 minutes. Removing still works."
 
-**Cause:** the host sets `SETTINGS_PASSPHRASE`, and the save carried a different value. The value counts exactly as `.env` holds it, capitals and spaces included. Five wrong tries within 15 minutes lock every save that needs the passphrase for 15 minutes, for every Operator, whoever made the tries ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)).
+**Cause:** the host sets `SETTINGS_PASSPHRASE`, and the save carried a different value. The value counts exactly as `.env` holds it, capitals and spaces included. Five wrong tries within 15 minutes lock every save that needs the passphrase for 15 minutes from the fifth, for every Operator, whoever made the tries ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)).
 
-**Fix:** read the value from the `.env` beside `docker-compose.yml` on the host and type it as written. When saves are locked, wait 15 minutes: restarting the api does not clear the lock, because the count lives in the database. If you did not make the wrong tries, find who did. `actor_id` is the GitHub user id of the session that tried:
+**Fix:** read the value from the `.env` beside `docker-compose.yml` on the host and type it as written. When saves are locked, wait for the lock to end. The notice always says 15 minutes, even when fewer are left; the refused save's `Retry-After` response header holds the seconds that remain. Restarting the api does not clear the lock, because the count lives in the database. If you did not make the wrong tries, find who did. `actor_id` is the GitHub user id of the session that tried:
 
 ```sh
 docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "
@@ -346,15 +347,15 @@ Every failure also logs `job.fail` in the worker, with the message `generate: pe
 | --- | --- | --- |
 | "The model provider rejected the configured credentials." | The provider refused the key its Connection holds (401 or 403): `provider.error` with `kind: auth`, and the Connection is marked `failing`. | Make the key valid again in the provider's console, or save a new one ([Replace or remove the provider key](./secrets.md#replace-or-remove-the-provider-key)), then **Regenerate brief**. A new value in `.env` is not read. |
 | "Generator configuration is invalid: the anthropic Connection ..." (or another provider's name) | The provider has no key the worker can use: none was in the environment at the worker's first start, an Operator removed it, `generator.baseUrl` names another host than the key was sealed for, or the settings key changed. The sentence says which. | [Where the provider key lives](./secrets.md#where-the-provider-key-lives) covers each case; saving the key again clears the first three ([Replace or remove the provider key](./secrets.md#replace-or-remove-the-provider-key)). |
-| "The model provider's rate limit was hit." | The provider answered 429 through every retry: `provider.error` with `kind: provider-transient`. | **Regenerate brief** later. If it repeats, lower the slot count or `generator.detailConcurrency`, or raise the provider's limit ([Worker slots](./generators.md#worker-slots)). |
+| "The model provider's rate limit was hit." | The provider answered 429 through every retry: `provider.error` with `kind: provider-transient`. | **Regenerate brief** later. If it repeats, lower the slot count or **Detail calls at once** ([Tune how a brief runs](./generators.md#tune-how-a-brief-runs)), or raise the provider's limit ([Worker slots](./generators.md#worker-slots)). |
 | "The model provider timed out before finishing." | The provider answered 408 (`kind: provider-transient`), or the call ran past its time limit (`kind: timeout`). | **Regenerate brief**. |
 | "The model provider could not be reached." | The provider answered 5xx, or the connection failed, through every retry: `kind: provider-transient`. | Check the provider's status and the host's outbound route to it, then **Regenerate brief**. |
 | "The model declined to summarize this pull request." | The model refused. | Nothing on the instance changes this push: a rerun refuses the same way, so no button is offered. The next push is briefed as usual. |
 | "The model provider refused the request because the account reached a spend limit: ..." | `provider.error` with `kind: provider-spend-limit`. | Raise the limit on the provider's billing page, or wait for it to reset, then **Regenerate brief**. |
 | "The model returned output that could not be read as a brief." | The answer failed the brief's schema after salvage and one feedback retry. The raw answer is saved in the worker ([Read a failed generation's raw output](./observability.md#read-a-failed-generations-raw-output)). | **Regenerate brief**. If it repeats, use a stronger `model:` ([generators.md](./generators.md#brief-text-runs-long-on-a-weaker-model)). |
 | "Generation stopped: the output contained a value this instance treats as secret. Your operator has been told." | The model's output held the value of one of the worker's secret variables, so nothing was stored. The `job.fail` line reads `generation output contained the value of <VARIABLE> at <field>`, naming the variable, never the value. | Find where the value came from: the pull request, its description or a linked ticket. If it is there, it is exposed: rotate that secret ([secrets.md](./secrets.md)). A rerun of this push fails the same way. |
-| "The brief ran past the model's output length limit and was cut off before it finished. ..." | The answer reached the model's output token cap. The raw answer is saved, as for unreadable output. | A rerun is cut the same way, so no button is offered. The next push is briefed as usual. If it repeats across pull requests, try another `model:`. |
-| "Generator configuration is invalid: ..." | The worker's `generator:` block failed at run time; the text after the colon names the problem. | Fix the `generator:` block and run `docker compose restart worker`, or fix its key variable in `.env` and run `docker compose up -d`. A line the first start copied into the database is no longer read ([The generator's keys](./configuration.md#the-generators-keys)). Then **Regenerate brief** ([generators.md](./generators.md#switch-the-provider)). |
+| "The brief ran past the model's output length limit and was cut off before it finished. ..." | The answer reached the model's output token cap. The raw answer is saved, as for unreadable output. | A rerun is cut the same way, so no button is offered. The next push is briefed as usual. If it repeats across pull requests, try another **Model** ([Switch the model](./generators.md#switch-the-model)). |
+| "Generator configuration is invalid: ..." | The run's generator could not be built: its provider has no Connection whose key opens, or a setting of it is wrong. The text after the colon names the problem. | Save the provider's key on the Instance tab's **Connections** sub-tab, or fix the setting the text names on the **Generation** sub-tab ([Where each setting lives](./configuration.md#where-each-setting-lives)). A key that only the config file holds, such as `baseUrl` or `command`, is fixed in the `generator:` block, then `docker compose restart worker`. Then **Regenerate brief** ([generators.md](./generators.md#switch-the-provider)). |
 | "GitHub denied access to this repository's content." | GitHub refused the content read: the App lacks **Contents: Read**, the repository left the installation, or, for a pasted pull request, the reviewer or the URL fallback token cannot read it. | Grant the permission and accept it on the installation ([github-app.md](./github-app.md#permissions-least-privilege-exactly-these)), or add the repository back, then **Regenerate brief**. |
 | "The diff is too large to summarize. MergeBrief briefs a pull request only when it changes up to 3,000 files and GitHub serves its whole diff." | The pull request changes more than 3,000 files, or GitHub served its diff short. Past GitHub's diff limit the worker reads the compare API and accepts it only when it holds every changed file. | Split the pull request. |
 | "GitHub was unavailable while reading the pull request." | GitHub answered with an outage or a rate limit through every retry. | Check GitHub's status, then **Regenerate brief**. |
@@ -363,6 +364,14 @@ Every failure also logs `job.fail` in the worker, with the message `generate: pe
 | "No failure detail was recorded." | The run recorded no reason. | Read the worker's `job.fail` lines for that push. |
 
 A failure that needs the operator first, such as credentials or configuration, adds a line under the reason saying so, for example "An operator needs to update this instance's model provider credentials before a rerun can succeed."
+
+## The stored generator setting cannot be read
+
+**You see:** the worker starts and syncs as usual, but every brief fails. The worker logs `run settings: the stored provider, model and effort do not parse, so every run is refused until the provider is chosen again` at `error`, with `key: generator` and never the value, and each failed run's `job.fail` line carries `invalid generator configuration: generator: the stored provider, model and effort do not parse, so no run starts; choose the provider again in Instance settings`. The brief page shows the same text after "Generation failed:".
+
+**Cause:** the database row that holds the provider, model and effort does not parse, so the worker has no provider to run. It does not fall back to the default provider. Entry comments, Connection checks and the nightly sweeps need no provider, so they keep running.
+
+**Fix:** on **Settings**, **Instance**, **Generation**, choose the provider and model again and save. A save writes a new row over the one that does not parse, even when it names the default provider. The next run reads it; then **Regenerate brief** on the briefs that failed.
 
 ## No Entry comment appears
 
@@ -375,7 +384,7 @@ A failure that needs the operator first, such as credentials or configuration, a
 ## The brief shows warnings
 
 - **An amber warnings block under the header:** salvage, the feedback retry or a served-model mismatch fired. The brief is still valid ([generators.md](./generators.md#when-something-degrades)).
-- **"Some brief text is longer than the length guidance":** the model overran the length caps. A stronger `model:` fixes it; configuration does not ([generators.md](./generators.md#brief-text-runs-long-on-a-weaker-model)).
+- **"Some brief text is longer than the length guidance":** the model overran the length caps. A stronger **Model** fixes it; no other setting does ([generators.md](./generators.md#brief-text-runs-long-on-a-weaker-model)).
 - **The ticket card says unread:** the card names one of five codes ([trackers.md](./trackers.md#when-the-ticket-is-unread)). The brief is produced from the diff either way.
 - **"The change since the previous brief was too large to compare" or "The change since your last review was too large to compare":** the push changed more than 300 files, GitHub would not serve the diff, its changed lines reached `generator.hugeSpanRatio`, or it exceeds one call's limits. The brief itself is complete ([generators.md](./generators.md#the-300-file-span-limit)).
 
@@ -407,8 +416,11 @@ Related lines:
 | `rejected`, at `warn` | `a Connection's key did not pass its check`. A new credential is deleted and the one it replaced stays in use; a credential in use is marked `failing`. The row's stored reason says which: Notion refused the token, Jira refused the email and API token, or no Jira site answers at the saved site. | Save a working credential ([Rotate a tracker credential](./secrets.md#rotate-a-tracker-credential)). For Jira, check the site label and that the token belongs to that email. |
 | `passed`, at `warn` | `the Jira API token can do more than read issues: ...` The token is in use. | Create a token whose only scope is `read:jira-work` ([trackers.md](./trackers.md#2-create-an-api-token-with-one-scope)) and save it the same way. |
 | `unreachable`, at `warn` | `a Connection's provider could not be reached` after five tries. A credential in use stays as it is; a new one is rejected. | Check the worker's route to `api.notion.com`, or to the site and `api.atlassian.com`, then save again. |
+| `unopened`, at `warn` | `a Connection's secret does not open here, so it was not checked`, with `reason` and `marked`. The worker could not open the credential in use, so it asked Notion or Atlassian nothing; `marked: true` means the row is now `failing` with that reason. | Set the settings key the credential was sealed under again, or save the credential again ([If the settings key changed or was lost](./secrets.md#if-the-settings-key-changed-or-was-lost)). |
 
 No warning does not prove a Jira token is scoped right: the check answers only what Atlassian reports.
+
+The worker logs `warn` `asking for the notion Connection's check failed; a later job asks again` (or `jira`), with `connectionType`, when Notion or Atlassian refused the credential during a run, or a `failing` row opened again, and the worker could not queue its check, such as on a database error. Check the worker's database connection; the next job that meets the same case asks again.
 
 ## An audit row is missing
 
@@ -424,7 +436,7 @@ No warning does not prove a Jira token is scoped right: the check answers only w
 
 **Cause:** before storing a brief, delta brief or revision narrative, the worker checks its shape. This one did not pass, and was stored as the model wrote it. `firstPath` names the first field that failed; the line never carries body content.
 
-**Fix:** a single line needs nothing. If it repeats, collect the `kind` and `firstPath` values and report them; a different `model:` may stop it ([generators.md](./generators.md#switch-the-provider)).
+**Fix:** a single line needs nothing. If it repeats, collect the `kind` and `firstPath` values and report them; a different **Model** may stop it ([generators.md](./generators.md#switch-the-model)).
 
 ## The update check fails
 

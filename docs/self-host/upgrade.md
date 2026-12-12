@@ -148,7 +148,7 @@ From the release that seals the provider key, the worker no longer reads the mod
 
 ### Renamed and removed variables
 
-A variable an older release read and a newer one renamed or moved into `mergebrief.config.yaml` refuses boot, or logs a warning, naming its replacement. Remove it from `.env`, set the replacement, then apply both files: `docker compose up -d`, then `docker compose restart api worker` ([Apply a change](./configuration.md#apply-a-change)).
+A variable an older release read and a newer one renamed or moved into `mergebrief.config.yaml` refuses boot, or logs a warning, naming its replacement. Remove it from `.env`, set the replacement, then apply both files: `docker compose up -d`, then `docker compose restart api worker` ([Apply a change](./configuration.md#apply-a-change)). A replacement that is now an Instance setting, such as `generator.hugeSpanRatio` or `retention.auditDays`, is read from the file on the instance's first start only; after it, set the value on the Instance tab ([Where each setting lives](./configuration.md#where-each-setting-lives)).
 
 | Variable | What happens | Replace it with |
 | --- | --- | --- |
@@ -159,10 +159,15 @@ A variable an older release read and a newer one renamed or moved into `mergebri
 | `AUDIT_PRIVATE_WRITES` | Set at all, even empty, the api refuses boot: an empty value used to read as `false`. | `audit.privateWrites` |
 | `MERGEBRIEF_UPDATE_CHECK`, `MERGEBRIEF_UPDATE_CHECK_URL` | Set and not empty, the api refuses boot. | `updateCheck.enabled`, `updateCheck.url` |
 | `MERGEBRIEF_ATTACHMENT_QUOTA_FILES`, `MERGEBRIEF_ATTACHMENT_QUOTA_MB`, `MERGEBRIEF_ATTACHMENT_QUOTA_WINDOW_MINUTES`, `MERGEBRIEF_MEDIA_MAX_MB` | Set and not empty, the api refuses boot. | The `attachments` block |
+| `MERGEBRIEF_URL_FALLBACK_TOKEN` | Read once, on the worker's first start on a release that seals it, then ignored. While it is still set, the worker logs a `warn` naming it at each start. | The `github` Connection, which that first start writes; an Operator replaces it on the Instance tab ([Replace the URL fallback token](./secrets.md#replace-the-url-fallback-token)). Add `SETTINGS_KEY_V1` to `.env` before you upgrade. |
 | `MERGEBRIEF_URL_BOX_TOKEN` | Set and not empty, `api` and `worker` log one warning and ignore it. | `MERGEBRIEF_URL_FALLBACK_TOKEN` |
 | `MERGEBRIEF_URL_BOX_TOKEN_REVIEWERS` | Set and not empty, `api` and `worker` log one warning and ignore it. | Nothing: removed |
 
 Every key's format is in [configuration.md](./configuration.md#instance-config-mergebriefconfigyaml).
+
+### A retention window over 36,500 days
+
+From the release that caps the retention windows, `retention.pullRequestDays` or `retention.auditDays` over 36,500 in `mergebrief.config.yaml` refuses boot, as `retention: auditDays: must be at most 36500 days`. The file is still checked at each start even though its `retention` block is no longer read after the first one. Lower the line or delete it, then `docker compose up -d`. A window already stored over 36,500 days reads as keep forever until an Operator saves one on the **Data** sub-tab ([Change how long data is kept](../use/reviewing.md#change-how-long-data-is-kept)).
 
 ### A new Postgres major
 

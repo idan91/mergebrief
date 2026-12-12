@@ -124,7 +124,7 @@ Keep the `.pem` file private (`chmod 600`). If a client secret or private key le
 
 To change the repositories later, open the account's **Settings**, then **GitHub Apps** for an organization or **Applications** for a personal account, and **Configure** beside the App. Each account you install on is one installation, and MergeBrief keeps each repository's data separate under it.
 
-Installing lets nobody in by itself. The instance answers only to the accounts its `mergebrief.config.yaml` lists, so list yourself and your organization ([List who may sign in](./compose.md#list-who-may-sign-in)).
+Installing lets nobody in by itself. The instance answers only to the accounts it lists, which a new instance takes from `mergebrief.config.yaml`, so list yourself and your organization there before the first start ([List who may sign in](./compose.md#list-who-may-sign-in)).
 
 ## Check the App
 

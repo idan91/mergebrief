@@ -397,7 +397,7 @@ A token acts as you in every organization you reach. Click **Revoke** to stop on
 
 Operators of the instance also see an **Instance** tab. On **Overview**, **Daily runs** shows how many generation runs started today and when the count resets ([Cap daily generation spend](../self-host/spend-cap.md#see-todays-count)).
 
-**Overview**, **Access**, **Generation**, **Connections** and **Data** list every key of the instance config, its value, and whether `mergebrief.config.yaml` sets it or the default applies. **Connections** first lists Anthropic, OpenRouter, OpenAI, Notion, Jira and GitHub, each with its state. A credential shows the name of the environment variable that holds it, never its value, and a model provider's key shows its last four characters only. These settings are changed here: the daily cap and the version check on **Overview**; the generator's provider, model and effort, which save together, and the draft wait on **Generation**; the accounts and the people on **Access**; and the attachment limits and the two retention windows on **Data**. A model provider's key is saved, replaced or removed on **Connections** ([Replace or remove the provider key](../self-host/secrets.md#replace-or-remove-the-provider-key)). When a provider refused the key in use at its last check, **Connections** carries a **1 failing** mark, counting each such provider (the number alone on a phone), and a band under the header on Home and on each brief links to it. Every other key is read-only: to change one, edit the file on the host and restart the API and the worker. When `mergebrief.config.yaml` still sets a line that moved to the database, a **Leftover settings** band above the sub-tabs counts those lines and **Show them** lists them; remove them from the file before the next minor release, which will not start while they are there. The address names the open sub-tab, so a reload or a shared link opens the same one.
+**Overview**, **Access**, **Generation**, **Connections** and **Data** list every key of the instance config, its value, and where it lives: **Database** for a value saved here, **Config file**, **Environment** or **Default**. **Connections** first lists Anthropic, OpenRouter, OpenAI, Notion, Jira and GitHub, each with its state. A key or token saved here shows its last four characters only, and one the worker has not yet sealed into a Connection, such as the URL fallback token before the worker's first start with it set, shows the name of its variable, never its value. These settings are changed here: the daily cap and the version check on **Overview**; the accounts and the people on **Access**; the generator's provider, model and effort, which save together, full regeneration and the advanced settings, the trigger conditions and the draft wait on **Generation**; the model provider keys, the Notion and Jira credentials, the Jira link hosts, the trackers and link fetching on **Connections**; and the attachment limits and the two retention windows on **Data** ([Where each setting lives](../self-host/configuration.md#where-each-setting-lives)). A model provider's key is saved, replaced or removed on **Connections** ([Replace or remove the provider key](../self-host/secrets.md#replace-or-remove-the-provider-key)). When a provider refused the key in use at its last check, **Connections** carries a **1 failing** mark, counting each such provider (the number alone on a phone), and a band under the header on Home and on each brief links to it. Every other key is read-only: to change one, edit the file on the host and apply it ([Apply a change](../self-host/configuration.md#apply-a-change)). When `mergebrief.config.yaml` still sets a line that moved to the database, a **Leftover settings** band above the sub-tabs counts those lines and **Show them** lists them. A line that was in the file on the first start after its setting moved was copied into the database then; a line added or edited after that was never copied, and no service reads it either. Change the setting here, and remove the lines from the file before the next minor release, which will not start while they are there. The address names the open sub-tab, so a reload or a shared link opens the same one.
 
 ### Change the daily cap
 
@@ -425,7 +425,7 @@ This save never asks for the host passphrase. It needs a recent sign-in, and it 
 
 ### Turn the version check off
 
-Operators turn the hourly check for a newer release off or on on the **Instance** tab, on **Overview**, with the **Version check** box under **Updates**. The box saves when you click it, with no restart and no host passphrase. Off, the instance stops asking and the version notice goes; on again, it asks the next time the version is read. The **Release file address** row under it is read-only: it is set in `mergebrief.config.yaml` ([Turn off or mirror the update check](../self-host/upgrade.md#turn-off-or-mirror-the-update-check)).
+Operators turn the hourly check for a newer release off or on on the **Instance** tab, on **Overview**, with the **Version check** box under **Updates**. The box saves when you click it, with no restart and no host passphrase. Off, the instance stops asking and the version notice goes; on again, it asks the next time the version is read. The **Release file address** row above it is read-only: it is set in `mergebrief.config.yaml` ([Turn off or mirror the update check](../self-host/upgrade.md#turn-off-or-mirror-the-update-check)).
 
 **Check:** the row says **Saved**.
 
@@ -436,11 +436,11 @@ Operators change what one reviewer may attach, and the largest image or video a 
 1. Change any of the four fields: **Files one reviewer may attach**, **Total size one reviewer may attach** (at least 10 MB), **Counted over** (minutes), and **Largest image or video shown**. Each is a whole number, 1 or more.
 2. Click **Save**, or press Enter in a field. The four limits save together; **Cancel** puts the saved ones back.
 
-**Check:** the form says **Saved**. The next upload or image read is held to the new limits, with no restart. A reviewer's open window keeps its count. This save never asks for the host passphrase.
+**Check:** the form says **Saved**. The next upload or image read is held to the new limits, with no restart. A reviewer's open window keeps its count and now ends at its start plus the new window length. This save never asks for the host passphrase.
 
 ### Change how long data is kept
 
-Operators set how long closed pull requests and audit history are kept on the **Instance** tab, on **Data**, under **Retention** ([Data, retention and scaling](../self-host/data-and-scaling.md#prune-closed-pull-requests)). **Closed pull requests** takes a window of 1 day or more, and **Audit history** 30 days or more; **Keep forever** erases nothing.
+Operators set how long closed pull requests and audit history are kept on the **Instance** tab, on **Data**, under **Retention** ([Data, retention and scaling](../self-host/data-and-scaling.md#prune-closed-pull-requests)). **Closed pull requests** takes a window of 1 to 36,500 days, and **Audit history** 30 to 36,500 days; **Keep forever** erases nothing.
 
 1. Pick a window from the row's menu.
 2. A longer window, or **Keep forever**, saves with **Save**.
@@ -448,7 +448,7 @@ Operators set how long closed pull requests and audit history are kept on the **
 
 On an instance whose host sets a passphrase, a shorter window then asks for it, and every save needs a recent sign-in. Nothing is erased when you save: the next nightly purge erases what falls outside the new window, and it cannot be undone after that.
 
-**Check:** the row says **Saved** and shows the new window. The **Record writes inside the instance** row under it is read-only: it is set in `mergebrief.config.yaml`.
+**Check:** the row says **Saved** and shows the new window. The **Record writes inside the instance** row above the two windows is read-only: it is set in `mergebrief.config.yaml`.
 
 ### Add or remove an account whose installations count
 

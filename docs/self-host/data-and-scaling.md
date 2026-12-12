@@ -19,7 +19,7 @@ The `pull-request-retention` Instance setting makes the worker's daily sweep era
 > [!WARNING]
 > The first sweep after you set a window erases every pull request already past it, however long ago it closed, across every installation and every pasted pull request. Only a backup brings them back. Take one first ([Back up and restore](./backup-restore.md)).
 
-On a new instance, `retention.pullRequestDays` in `mergebrief.config.yaml` sets the first window: the first start of `api` or `worker` copies it into the database, and no service reads the line again ([`retention`, `audit`](./configuration.md#retention-audit)). After that first start, an Operator changes the window on the Instance tab of Settings, on **Data**, under **Retention** ([Change how long data is kept](../use/reviewing.md#change-how-long-data-is-kept)), or from a browser session with `PUT /api/instance-settings/pull-request-retention`, whole days of at least 1, or `null` to keep every row. A shorter window, or a window where there was none, asks the Operator to type the window back, then for the host passphrase when one is set. The save deletes nothing and needs no restart: the next sweep reads the new window at its start and deletes what falls outside it.
+On a new instance, `retention.pullRequestDays` in `mergebrief.config.yaml` sets the first window: the first start of `api` or `worker` copies it into the database, and no service reads the line again ([`retention`, `audit`](./configuration.md#retention-audit)). After that first start, an Operator changes the window on the Instance tab of Settings, on **Data**, under **Retention** ([Change how long data is kept](../use/reviewing.md#change-how-long-data-is-kept)), or from a browser session with `PUT /api/instance-settings/pull-request-retention`, whole days from 1 to 36,500, or `null` to keep every row. A shorter window, or a window where there was none, asks the Operator to type the window back, then for the host passphrase when one is set. The save deletes nothing and needs no restart: the next sweep reads the new window at its start and deletes what falls outside it.
 
 **Check:** the stored window, in days, or `null` for keep forever:
 
@@ -34,7 +34,7 @@ The window counts from the close on GitHub, not from the brief. A reopened pull 
 
 ## Prune the audit log
 
-The `audit-retention` Instance setting works the same way, at least 30 days and longer than your longest-open pull request, since audit has to outlive a review session. On a new instance, `retention.auditDays` sets the first window; after that, an Operator changes it on the same **Data** sub-tab or with `PUT /api/instance-settings/audit-retention`. A window under 30 days is refused when saved, and a stored one under 30 reads as keep forever when the sweep reads it. The save deletes nothing: the sweep runs daily at 03:17 UTC, reads its window at its start, and logs `sweep-audit: erased N audit rows past retention` when it deletes something. The same check query above shows the stored window.
+The `audit-retention` Instance setting works the same way, from 30 to 36,500 days and longer than your longest-open pull request, since audit has to outlive a review session. On a new instance, `retention.auditDays` sets the first window; after that, an Operator changes it on the same **Data** sub-tab or with `PUT /api/instance-settings/audit-retention`. A window under 30 days or over 36,500 is refused when saved, and a stored one outside those bounds reads as keep forever when the sweep reads it. The save deletes nothing: the sweep runs daily at 03:17 UTC, reads its window at its start, and logs `sweep-audit: erased N audit rows past retention` when it deletes something. The same check query above shows the stored window.
 
 With no window, the audit log is append-only and the daily sweep keeps every row. Nothing on the web tier can trigger the sweep; it runs only inside the worker.
 
@@ -58,7 +58,7 @@ Before you write your own query:
 - **A refusal that never resolved a credential is not in this table.** An unknown cookie, a revoked API token or an expired session has no actor to record. Those refusals are `api.access` lines with a 401.
 - **Two rows name a repository rather than a pull request:** `upload-attachment` and `purge-attachments`, the App's only pushes ([attachments.md](./attachments.md)), carry `target_type = repository` and the repository's id.
 
-`audit.privateWrites: false` in `mergebrief.config.yaml` stops `api` recording writes that stay inside the instance; writes that reach GitHub and every denial are recorded either way. Restart `api` after changing it.
+`audit.privateWrites: false` in `mergebrief.config.yaml` stops `api` recording writes that stay inside the instance; writes that reach GitHub, every denial and every Instance settings save, refused ones included, are recorded either way. Restart `api` after changing it.
 
 ### Erase one person's audit rows
 

@@ -15,10 +15,10 @@ The defaults suit one person on a loopback-only machine. Before you point a doma
 7. **List only the people and accounts who may sign in** under `operators` and `allowed` ([compose.md](./compose.md#list-who-may-sign-in)). See [Who can sign in](#who-can-sign-in) for what each entry admits.
 8. **Decide what the worker may fetch.** By default it fetches any public link in a pull request description. Set `linkFetch.mode` to `allowlist` or `off`, in the config file before the first start or through the Instance settings after it, and restrict the worker's egress at the network if it can reach internal services on routable addresses ([configuration.md](./configuration.md#linkfetch)).
 9. **Make the URL fallback token on your own account,** if you connect one at all. It serves only the account that owns it ([The URL fallback token](#the-url-fallback-token)).
-10. **Back up `.env` with the database.** It holds the session key that seals every stored GitHub token and the settings key that seals the model provider's key ([backup-restore.md](./backup-restore.md#what-to-back-up)).
+10. **Back up `.env` with the database.** It holds the session key that seals every stored GitHub token and the settings key that seals every Connection: the model provider keys, the Notion and Jira credentials and the URL fallback token ([backup-restore.md](./backup-restore.md#what-to-back-up)).
 11. **Stop tunnels** when you are not testing. A tunnel puts the instance on the internet ([compose.md](./compose.md#4-a-tunnel-is-production-exposure)).
 12. **Optionally, put sign-in behind your identity provider** ([below](#put-it-behind-an-identity-aware-proxy)).
-13. **Optionally, require a host passphrase** before an Operator session can let anyone new in ([below](#require-a-host-passphrase-for-loosening-changes)).
+13. **Optionally, require a host passphrase** before an Operator session can make a loosening change, such as letting someone new in or switching the model's key ([below](#require-a-host-passphrase-for-loosening-changes)).
 
 **Check** from the host, with your own domain:
 
@@ -96,7 +96,7 @@ Signed out, a visitor sees one sign-in page. Without a session every `/api` rout
 
 ## Require a host passphrase for loosening changes
 
-An Operator's browser session can add a person or an account who may sign in. Whoever steals that session while its GitHub sign-in is under 15 minutes old can add themselves a way back in. `SETTINGS_PASSPHRASE` puts a second secret in front of those saves. It lives in the host's `.env`, never in a browser, and it is off by default: the install steps do not generate one.
+An Operator's browser session changes the instance: who may sign in, which model and keys run, what the worker fetches and how long data is kept. Each save needs a GitHub sign-in from the last 15 minutes, but whoever steals the session cookie inside that window can make the same saves, including one that adds themselves a way back in. `SETTINGS_PASSPHRASE` puts a second secret in front of the saves that loosen the instance. It lives in the host's `.env`, never in a browser, and it is off by default: the install steps do not generate one.
 
 1. Generate a value on the host:
 
@@ -110,28 +110,51 @@ An Operator's browser session can add a person or an account who may sign in. Wh
 
 **Check:** on **Settings**, **Instance**, **Access**, the **Host passphrase** row reads **On**. Add a person: the page asks for the passphrase before it saves.
 
-With the passphrase set:
+### Which saves ask for it
 
-- **A loosening save needs three things,** checked in this order: the Operator's browser session, a GitHub sign-in from the last 15 minutes, and the passphrase. Today the loosening saves are adding a person, adding an account, raising the daily cap or setting it `unlimited`, and saving or removing the model provider's key. A request on an older sign-in is refused before the passphrase is read, so it never counts as a try.
-- **A tightening save never asks for it.** Removing a person or an account needs only the session and the recent sign-in.
-- **Five wrong tries within 15 minutes lock every save that needs the passphrase for 15 minutes,** for every Operator. The count lives in the database, so every api replica shares it and a restart does not clear it. A correct passphrase clears the count. Removing a person or an account stays open while the lock holds.
+Every save states whether it loosens the instance, tightens it, or neither. Only a loosening save asks for the passphrase:
+
+| Loosening: asks for the passphrase | Tightening: never asks | Neither: never asks |
+| --- | --- | --- |
+| Adding a person or an account who may sign in | Removing a person or an account | The draft wait |
+| Raising the daily cap or lifting it | Lowering the cap, or capping an unlimited instance | The effort alone, full regeneration and the advanced generator settings |
+| A changed provider or model | | Trigger conditions |
+| Connecting, replacing or removing any Connection: a model provider's key, the Notion token or the Jira credential | | The Jira link hosts |
+| A wider link fetching mode, or a host the allowlist did not hold | A narrower mode, or a removed host | Link fetching's text per brief alone |
+| Adding or changing a tracker | Removing a tracker | |
+| A shorter retention window, or a window where there was none | A longer window, or keep forever | The attachment limits and the version check |
+
+A value saved unchanged is neither. [Where each setting lives](./configuration.md#where-each-setting-lives) gives the same answer per setting.
+
+### How it is checked
+
+- **A loosening save needs three things,** checked in this order: the Operator's browser session, a GitHub sign-in from the last 15 minutes, and the passphrase. A request on an older sign-in, or with a value the save refuses, is refused before the passphrase is read, so it never counts as a try.
+- **Five wrong tries within 15 minutes lock every save that needs the passphrase for 15 minutes,** for every Operator. The count lives in the database, so every api replica shares it and a restart does not clear it. A correct passphrase clears the count. Tightening saves stay open while the lock holds.
 - **Every refused try is in the audit log** as a denied row whose reason is `settings-passphrase-required`, `settings-passphrase-wrong` or `settings-passphrase-locked` ([Query the audit log](./data-and-scaling.md#query-the-audit-log)). A save that carried the right passphrase is recorded as the save itself. No row holds anything of the passphrase.
 - **It is not a setting.** The Settings page shows whether it is on and cannot change it, so a session cannot turn it off. To change or remove it, edit `.env` and run `docker compose up -d`.
 
-What a stolen Operator session can do, with a GitHub sign-in from the last 15 minutes:
+The lock allows five guesses every 15 minutes, about 480 a day, so use a generated value and not a word. The browser sends the passphrase over your TLS in a request header, only with the save it belongs to, and keeps it out of storage, cookies and the address. The api holds a SHA-256 digest of the configured value, compares in constant time, and redacts the header from its logs. Anyone who can read `.env` on the host has the passphrase, as they have every other credential.
+
+### What a stolen session can do
+
+With an Operator's session and a GitHub sign-in from the last 15 minutes:
 
 | | No passphrase set | Passphrase set |
 | --- | --- | --- |
-| Add a person or an account who may sign in | Yes | No, not without the passphrase |
-| Replace or remove the model provider's key | Yes | No, not without the passphrase |
-| Remove a person or an account | Yes | Yes |
+| Add a person or an account who may sign in | Yes | No |
+| Connect, replace or remove a model provider's key or a tracker credential | Yes | No |
+| Switch the provider or the model, or raise or lift the daily cap | Yes | No |
+| Widen link fetching, or add or change a tracker | Yes | No |
+| Shorten a retention window, so the next nightly purge erases rows for good | Yes | No |
+| Change a save that is neither, such as the trigger conditions, the draft wait or the attachment limits | Yes | Yes |
+| Make a tightening save, such as removing a person or lowering the cap | Yes | Yes |
 | Read what the Operator can read | Yes | Yes |
-| Stop Operators adding anyone, 15 minutes at a time, by guessing wrong five times | Does not apply | Yes |
-| Stop Operators removing anyone | No | No |
+| Stop Operators making loosening saves, 15 minutes at a time, by guessing wrong five times | Does not apply | Yes |
+| Stop Operators making tightening saves | No | No |
 
-A session whose sign-in is older than 15 minutes saves nothing either way. It needs the Operator's GitHub account to sign in again.
+A session whose sign-in is older than 15 minutes saves nothing either way: the page asks the Operator to sign in with GitHub again. That fresh sign-in proves less than it seems. GitHub cannot be made to ask for the password again: a browser still signed in to github.com, where the App is already authorized, signs in again without a prompt (GitHub's documentation, checked on 2026-12-08). So the 15 minutes bound a copied cookie, not someone at the Operator's own unlocked browser, and only the passphrase stands in front of a loosening save there.
 
-The lock allows five guesses every 15 minutes, about 480 a day, so use a generated value and not a word. The browser sends the passphrase over your TLS in a request header, only with the save it belongs to, and keeps it out of storage, cookies and the address. The api holds a SHA-256 digest of the configured value, compares in constant time, and redacts the header from its logs. Anyone who can read `.env` on the host has the passphrase, as they have every other credential.
+A new sign-in ends the older session. When the Operator signs in again from the browser that holds the session, that session ends, and a copy of its cookie stops working with it ([Sessions and tokens](#sessions-and-tokens)).
 
 ## If an account or token leaks
 
@@ -173,7 +196,7 @@ A reviewer's own GitHub access decides every read. [How MergeBrief works](../arc
 
 - **Is** a GitHub user whose numeric id is in the instance config's `operators` list ([Who can sign in](#who-can-sign-in)).
 - **Reads** everything their reviewer access gives them, plus instance-wide state no repository scopes: today's started runs against the daily cap, on the Instance tab of Settings or with `mergebrief spend`, and every key of the instance config with where it is set, on the same tab. A credential shows the name of the environment variable that holds it, never its value, and a model provider's key shows its last four characters only. An address shows its origin and path only, so keep a secret out of an address's path.
-- **Writes** four settings on the Instance tab: the daily cap, the draft wait, and the two sign-in lists, the accounts whose installations count and the people who may sign in. On its **Connections** sub-tab they also save, replace and remove a model provider's key or a Notion or Jira credential, which no page or answer ever returns ([Replace or remove the provider key](./secrets.md#replace-or-remove-the-provider-key)). Each save needs their browser session and a GitHub sign-in from the last 15 minutes, and an API token cannot save. On an instance that sets `SETTINGS_PASSPHRASE`, adding to either list, raising the daily cap or lifting it, and any write of a Connection, needs the host passphrase too; the Jira link hosts never do ([Require a host passphrase for loosening changes](#require-a-host-passphrase-for-loosening-changes)). The role grants no repository reach.
+- **Writes** the Instance settings on the Instance tab of Settings, every setting [Where each setting lives](./configuration.md#where-each-setting-lives) places there, and saves, replaces and removes a model provider's key or a Notion or Jira credential on its **Connections** sub-tab, which no page or answer ever returns ([Replace or remove the provider key](./secrets.md#replace-or-remove-the-provider-key)). Each save needs their browser session and a GitHub sign-in from the last 15 minutes, and an API token cannot save. On an instance that sets `SETTINGS_PASSPHRASE`, a loosening save needs the host passphrase too ([Which saves ask for it](#which-saves-ask-for-it)). The role grants no repository reach.
 
 Owning the URL fallback token does not make anyone an operator; only the `operators` list does. Every signed-in user sees the version notice.
 
@@ -248,11 +271,11 @@ Logs go to stdout. Nothing reports back to the MergeBrief project: the update ch
 | GitHub's image hosts (`private-user-images.githubusercontent.com`, and the storage host a public image redirects to, today `github-production-user-asset-6210df.s3.amazonaws.com`) | api | Requests for image attachments | Same |
 | Model provider (`api.anthropic.com`, `api.openai.com/v1`, `openrouter.ai`, or `generator.baseUrl`) | worker | The pull request's text, diff and context, listed [below](#what-the-model-provider-receives) | Generation needs a provider. To keep code inside your network, point `openai`'s `baseUrl` at a compatible server you run ([generators.md](./generators.md#the-six-providers)) |
 | Update check (`github.com`, this project's GitHub Releases, and `release-assets.githubusercontent.com`, where the download redirects) | api | One `GET` for `version.json`, at most once an hour, with no instance id, version or count | The **Version check** box off on the Instance tab's Overview ([Turn the version check off](../use/reviewing.md#turn-the-version-check-off)), or `updateCheck.url` to fetch it from your own mirror ([configuration.md](./configuration.md#updatecheck)) |
-| Notion (`api.notion.com`) | worker | The integration token, the board's database id, the ticket number, and the page and block ids of the one ticket a pull request names. Installed repositories only ([trackers.md](./trackers.md#notion)) | Remove the Notion Connection and the `notion` entries from `trackers:` |
-| Jira (`api.atlassian.com`) | worker | The account email and API token, the site's cloud id and the issue key of the one ticket a pull request names. When a Jira Connection is saved, one request to `/myself` that asks what the token can do. Installed repositories only ([trackers.md](./trackers.md#jira)) | Remove the Jira Connection and the `jira` entries from `trackers:` |
-| Jira site (the site the Jira Connection is sealed for, `/_edge/tenant_info`) | worker | A plain `GET` with no credential, to look up the site's cloud id: once per worker process, at a Connection's check or the first Jira read, and again after a failed lookup or a cloud id Atlassian no longer knows ([trackers.md](./trackers.md#what-the-worker-asks-atlassian)) | Remove the Jira Connection and the `jira` entries from `trackers:` |
+| Notion (`api.notion.com`) | worker | The integration token, the board's database id, the ticket number, and the page and block ids of the one ticket a pull request names. Installed repositories only ([trackers.md](./trackers.md#notion)) | Remove the Notion Connection, or the Notion tracker under **Trackers** on the Instance tab's **Connections** sub-tab |
+| Jira (`api.atlassian.com`) | worker | The account email and API token, the site's cloud id and the issue key of the one ticket a pull request names. When a Jira Connection is saved, one request to `/myself` that asks what the token can do. Installed repositories only ([trackers.md](./trackers.md#jira)) | Remove the Jira Connection, or the Jira tracker under **Trackers** on the Instance tab's **Connections** sub-tab |
+| Jira site (the site the Jira Connection is sealed for, `/_edge/tenant_info`) | worker | A plain `GET` with no credential, to look up the site's cloud id: once per worker process, at a Connection's check or the first Jira read, and again after a failed lookup or a cloud id Atlassian no longer knows ([trackers.md](./trackers.md#what-the-worker-asks-atlassian)) | Remove the Jira Connection, or the Jira tracker under **Trackers** on the Instance tab's **Connections** sub-tab |
 | The OTLP endpoint you configure | api, worker, web | Trace spans, listed [below](#what-a-trace-carries) | Off by default. Leave both endpoint variables unset, or set `OTEL_SDK_DISABLED=true` |
-| Links in a pull request description | worker | A plain `GET` to up to five http(s) links, with no credentials and no redirects followed. Each answer's text, capped, goes to the model ([trackers.md](./trackers.md#links-in-the-description)) | `linkFetch.mode: off`, or `allowlist` to name the hosts ([configuration.md](./configuration.md#linkfetch)). `public` is the default, and the Instance tab notes a save that leaves it there |
+| Links in a pull request description | worker | A plain `GET` to up to five http(s) links, with no credentials and no redirects followed. Each answer's text, capped, goes to the model ([trackers.md](./trackers.md#links-in-the-description)) | Set the mode to off, or to an allowlist of hosts, under **Link fetching** on the Instance tab's **Connections** sub-tab ([configuration.md](./configuration.md#linkfetch)). `public` is the default, and the Instance tab notes a save that leaves it there |
 
 ### What the model provider receives
 
@@ -262,7 +285,7 @@ Logs go to stdout. Nothing reports back to the MergeBrief project: the update ch
 - The repository's `instructions.md` and custom attributes.
 - The primary ticket's text, and the text fetched from links in the description.
 
-`openai` and `openrouter` also check the model at boot, and `openrouter` sends `referer` and `title` when the config sets them. `openrouter` passes the request on to the upstream that serves the model, and the worker asks it for one that keeps no request data ([generators.md](./generators.md#openrouter)). A redirect from a provider is refused, never followed.
+`openai` and `openrouter` also check the model each time the worker builds the generator: at its start, and again after the stored generator settings or the key change; and `openrouter` sends `referer` and `title` when the config sets them. `openrouter` passes the request on to the upstream that serves the model, and the worker asks it for one that keeps no request data ([generators.md](./generators.md#openrouter)). A redirect from a provider is refused, never followed.
 
 ### What a trace carries
 
