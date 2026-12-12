@@ -674,6 +674,9 @@ export type Catalog = typeof en & {
       };
     };
     trackers: (typeof en)["instance"]["trackers"] & {
+      line: (typeof en)["instance"]["trackers"]["line"] & {
+        database: "Database {{id}}";
+      };
       full_one: "An instance holds {{count}} tracker at most. Remove one to add another.";
       full_other: "An instance holds {{count}} trackers at most. Remove one to add another.";
       editLabel: "Edit {{name}}";
@@ -682,16 +685,8 @@ export type Catalog = typeof en & {
         add: "New {{tracker}} tracker";
         edit: "Change {{tracker}}";
       };
-      connectionTitle: "{{name}} Connection";
-      kindTaken: "This instance already has a {{tracker}} tracker.";
       problem: (typeof en)["instance"]["trackers"]["problem"] & {
         passphraseLocked: "Too many wrong passphrases, so nothing was saved. Adding or changing a tracker is locked for {{minutes}} minutes. Removing still works.";
-      };
-      detail: (typeof en)["instance"]["trackers"]["detail"] & {
-        notion: "Database {{id}}";
-        jira_one: "Project {{keys}}";
-        jira_other: "Projects {{keys}}";
-        githubRepo: "Issues in {{repo}}";
       };
       summary: (typeof en)["instance"]["trackers"]["summary"] & {
         add: "Add the {{tracker}} tracker";

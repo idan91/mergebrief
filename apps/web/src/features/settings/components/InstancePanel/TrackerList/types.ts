@@ -1,14 +1,18 @@
 import type { TrackerForm } from "contract";
+import type { TranslationKey } from "i18n";
 import type { TicketTracker, ValueOf } from "types";
 
-import type { BadgeColor } from "@web/components/Badge";
 import type { IconName } from "@web/components/Icon/types";
 
-/** A tracker kind as a row and the form name it: a proper noun and its mark. */
+/** A tracker kind as its row and its forms name it: a proper noun, its mark, and the words of its add line. */
 export interface TrackerKindCopy {
   readonly kind: TicketTracker;
   readonly name: string;
   readonly mark: IconName;
+  /** The control that opens a new tracker's form. */
+  readonly addKey: TranslationKey;
+  /** What the add line says while the instance holds no tracker of the kind. */
+  readonly noneKey: TranslationKey;
 }
 
 /** The form's text fields, each as typed; a kind reads only its own. */
@@ -39,33 +43,21 @@ export const TrackerFormModes = {
   EDIT: "edit",
 } as const;
 
-/** The one form open under the list: a new tracker's of the kind Add tracker's menu chose, or the one an entry's Edit opened. */
+/** The one form open across the kinds: a new tracker's, which its kind's add control opened, or the one an entry's Edit opened. */
 export type OpenTrackerForm =
   | { readonly mode: typeof TrackerFormModes.ADD; readonly kind: TicketTracker }
   | { readonly mode: typeof TrackerFormModes.EDIT; readonly entryId: string };
 
-/** Where the Connection a tracker reads through stands, as that Connection's own row says it. */
-export interface TrackerConnectionBadge {
-  readonly label: string;
-  readonly color: BadgeColor;
-  /** Names the Connection the badge speaks of. */
-  readonly title: string;
-}
-
-/** One kind as Add tracker's menu offers it. */
-export interface TrackerKindChoice extends TrackerKindCopy {
-  /** Set for a kind the list already holds its one of. */
-  readonly unavailableReason: string | undefined;
-}
-
-/** One stored tracker as its row says it. */
+/** One stored tracker as its line under the service's row says it. */
 export interface TrackerRowView {
   readonly id: string;
-  readonly kind: TicketTracker;
-  readonly mark: IconName;
-  /** The kind's name, and a Notion board's prefix after it. */
+  /** The kind's name, and a Notion board's prefix after it: what Edit and Remove name. */
   readonly label: string;
-  readonly detail: string;
-  /** Absent for a kind that reads through no Connection, and until the Connections are read. */
-  readonly connection: TrackerConnectionBadge | undefined;
+  /** What the value is: a board, the projects, the issues. */
+  readonly caption: string;
+  readonly value: string;
+  /** The value is an identifier, set in code type; a sentence is not. */
+  readonly code: boolean;
+  /** What follows the value: a Notion board's database. */
+  readonly note: string | undefined;
 }

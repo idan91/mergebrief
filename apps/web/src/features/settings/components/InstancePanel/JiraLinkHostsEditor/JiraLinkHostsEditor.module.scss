@@ -22,14 +22,14 @@
 
   .line {
     display: flex;
+    flex-wrap: wrap;
     grid-column: 2;
-    gap: var(--space-3);
+    gap: 0 var(--space-3);
     align-items: baseline;
     min-inline-size: 0;
     margin: 0;
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
-    white-space: nowrap;
   }
 
   .label {
@@ -39,10 +39,9 @@
 
   .hosts {
     min-inline-size: 0;
-    overflow: hidden;
     color: var(--color-text-1);
     font-family: var(--font-mono);
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 
   .action {

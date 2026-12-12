@@ -13,7 +13,7 @@ import {
 } from "../utils";
 
 export interface TrackerFormOptions {
-  /** The stored tracker an Edit opened, or the kind Add tracker's menu chose for a new one. */
+  /** The stored tracker an Edit opened, or the kind whose add control opened a new one. */
   readonly saved: TrackerForm | TicketTracker;
   /** `guardId` names the form's leave-warning registration, which holds the change. */
   readonly onSave: (

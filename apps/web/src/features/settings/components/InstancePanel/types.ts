@@ -41,8 +41,6 @@ export const InstanceEditors = {
   /** The provider, model and effort as one form over the group's other rows. */
   GENERATOR: "generator",
   LINK_FETCH: "link-fetch",
-  /** The stored trackers as rows an Operator adds, edits and removes. */
-  TRACKERS: "trackers",
   /** The trigger conditions block as one form over the group's other rows. */
   TRIGGER_CONDITIONS: "trigger-conditions",
 } as const;

@@ -10,38 +10,33 @@ import { useTranslation } from "react-i18next";
 import { SaveEffects, TrackerEntryRules, type TicketTracker } from "types";
 
 import { ApiError, ApiErrorCodes } from "@web/data/apiFetch";
-import type { InstanceConfigEntry } from "../../../types";
+import type { InstanceConfigEntry } from "../../../../types";
 import {
-  buildConnectionsQueryOptions,
   buildInstanceConfigQueryOptions,
   buildTrackersQueryOptions,
-} from "../../../queries";
-import { findConnectionService } from "../../../utils";
-import { addTracker, changeTracker, removeTracker } from "../../../writes";
-import type { ListNotice } from "../allowed-lists/types";
-import { readServiceBadge } from "../connections/utils";
-import type { SettingSaver } from "../setting-save/types";
-import { explainValueSaveFailure } from "../value-save/utils";
+} from "../../../../queries";
+import { addTracker, changeTracker, removeTracker } from "../../../../writes";
+import type { ListNotice } from "../../allowed-lists/types";
+import type { SettingSaver } from "../../setting-save/types";
+import { explainValueSaveFailure } from "../../value-save/utils";
 import {
-  KIND_CONNECTIONS,
+  SINGLE_KINDS,
   TRACKER_GONE,
   TRACKER_KINDS,
   TRACKER_SAVE_COPY,
-} from "./consts";
-import {
-  TrackerFormModes,
-  type OpenTrackerForm,
-  type TrackerConnectionBadge,
-  type TrackerKindChoice,
-} from "./types";
+} from "../consts";
+import { TrackerFormModes, type OpenTrackerForm } from "../types";
 import {
   describeTrackerLabel,
+  isFocusLost,
   isSiblingReposOnInFile,
   listTakenKinds,
+  nameAddControl,
+  nameEditControl,
   toTrackerRowView,
-} from "./utils";
+} from "../utils";
 
-export interface TrackerListOptions {
+export interface TrackerEntriesOptions {
   /** The config file's siblingRepos row, as the config read holds it. */
   readonly siblingRepos: InstanceConfigEntry | undefined;
   readonly saver: SettingSaver;
@@ -68,37 +63,37 @@ function isGone(error: unknown): boolean {
 }
 
 /**
- * The instance's trackers: read while the sub-tab shows, one form open at a
- * time, and each add, change and removal sent through the panel's one save.
- * A row carries the badge of the Connection its kind reads through, from the
- * read the Connections list above shares.
- * An add or a change widens what runs read, so it asks for the passphrase
- * where one is set; a removal never does. Each save names the revision the
- * list was read at when it was asked for.
+ * The instance's trackers, by kind: read while the sub-tab shows, one form
+ * open at a time across every kind, and each add, change and removal sent
+ * through the panel's one save. An add or a change widens what runs read,
+ * so it asks for the passphrase where one is set; a removal never does.
+ * Each save names the revision the list was read at when it was asked for.
+ *
+ * Focus: Cancel hands it back to the control that opened the form. A saved
+ * change lands on its row's Edit, a new Notion board on Add board, and a
+ * removal on the kind's add control, each once that control is on the page.
  */
-export function useTrackerListFacade({
+export function useTrackerEntries({
   siblingRepos,
   saver,
   shown,
-}: TrackerListOptions) {
+}: TrackerEntriesOptions) {
   const { t } = useTranslation();
   const formIdBase = useId();
   const fullHintId = `${formIdBase}-full`;
   const queryClient = useQueryClient();
   const trackersQuery = buildTrackersQueryOptions();
   const read = useQuery({ ...trackersQuery, enabled: shown });
-  const connections = useQuery({
-    ...buildConnectionsQueryOptions(),
-    enabled: shown,
-  });
   const [open, setOpen] = useState<OpenTrackerForm>();
   const [sending, setSending] = useState(false);
   const [removingId, setRemovingId] = useState<string>();
   const [problem, setProblem] = useState<ListNotice>();
   const [listProblem, setListProblem] = useState<ListNotice>();
   const [savedLine, setSavedLine] = useState("");
-  const addRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLElement>(null);
+  const controls = useRef(new Map<string, HTMLButtonElement>());
+  // The control a settled write hands focus to, until it is on the page.
+  const awaitedControl = useRef<string>(undefined);
 
   const view = read.data;
   const entries = view?.entries ?? [];
@@ -110,25 +105,43 @@ export function useTrackerListFacade({
     editingId !== undefined && view !== undefined && editing === undefined;
   const full = entries.length >= TrackerEntryRules.MAX_TRACKERS;
   const takenKinds = listTakenKinds(entries);
-  const addKinds: readonly TrackerKindChoice[] = TRACKER_KINDS.map((copy) => ({
-    ...copy,
-    unavailableReason: takenKinds.has(copy.kind)
-      ? t("instance.trackers.kindTaken", { tracker: copy.name })
-      : undefined,
-  }));
+  const addingKind =
+    open?.mode === TrackerFormModes.ADD ? open.kind : undefined;
 
-  const addingCopy =
-    open?.mode === TrackerFormModes.ADD
-      ? TRACKER_KINDS.find((copy) => copy.kind === open.kind)
-      : undefined;
-  const adding =
-    addingCopy === undefined
-      ? undefined
-      : {
-          kind: addingCopy.kind,
-          mark: addingCopy.mark,
-          label: t("instance.trackers.form.add", { tracker: addingCopy.name }),
-        };
+  function takeFocus(control: HTMLButtonElement): void {
+    awaitedControl.current = undefined;
+    control.focus();
+  }
+
+  /** Hands focus to a named control now, or once it is on the page. */
+  function focusControl(name: string): void {
+    const control = controls.current.get(name);
+    if (control === undefined) {
+      awaitedControl.current = name;
+      return;
+    }
+    takeFocus(control);
+  }
+
+  function registerControl(
+    name: string,
+    control: HTMLButtonElement | null,
+  ): void {
+    if (control === null) {
+      controls.current.delete(name);
+      return;
+    }
+    controls.current.set(name, control);
+    if (awaitedControl.current !== name) {
+      return;
+    }
+    // The wait ends here either way: a control that arrives after the reader
+    // moved on must not pull focus out of what they are doing.
+    awaitedControl.current = undefined;
+    if (isFocusLost(control.ownerDocument.activeElement)) {
+      control.focus();
+    }
+  }
 
   function settle(): void {
     void queryClient.invalidateQueries({ queryKey: trackersQuery.queryKey });
@@ -149,6 +162,7 @@ export function useTrackerListFacade({
   }
 
   function toggleEdit(entryId: string, opener: HTMLElement): void {
+    awaitedControl.current = undefined;
     openerRef.current = opener;
     setProblem(undefined);
     setListProblem(undefined);
@@ -159,28 +173,15 @@ export function useTrackerListFacade({
     );
   }
 
-  /** Opens a new tracker's form for the kind the menu chose, over whichever form was open. */
-  function startAdd(kind: TicketTracker): void {
-    openerRef.current = addRef.current;
+  /** Opens a new tracker's form under its kind's row, over whichever form was open; the kind's own add control closes it again. */
+  function toggleAdd(kind: TicketTracker, opener: HTMLElement): void {
+    awaitedControl.current = undefined;
+    openerRef.current = opener;
     setProblem(undefined);
     setListProblem(undefined);
-    setOpen({ mode: TrackerFormModes.ADD, kind });
-  }
-
-  function readConnectionBadge(
-    kind: TicketTracker,
-  ): TrackerConnectionBadge | undefined {
-    const type = KIND_CONNECTIONS[kind];
-    const service =
-      type === undefined ? undefined : findConnectionService(type);
-    if (service === undefined || connections.data === undefined) {
-      return undefined;
-    }
-    const badge = readServiceBadge(t, service, connections.data.connections);
-    return {
-      ...badge,
-      title: t("instance.trackers.connectionTitle", { name: service.name }),
-    };
+    setOpen(
+      addingKind === kind ? undefined : { mode: TrackerFormModes.ADD, kind },
+    );
   }
 
   function refuse(error: unknown, setNotice: (notice: ListNotice) => void) {
@@ -198,6 +199,7 @@ export function useTrackerListFacade({
     }
     const readRevision = view.revision;
     const replacedId = editing?.id;
+    const { kind } = tracker;
     const label = describeTrackerLabel(tracker);
     const body = { tracker, readRevision };
     setProblem(undefined);
@@ -237,7 +239,11 @@ export function useTrackerListFacade({
           ),
         );
         close();
-        addRef.current?.focus();
+        // A kind the list holds once has no add control left to land on.
+        const landsOnRow = replacedId !== undefined || SINGLE_KINDS.has(kind);
+        focusControl(
+          landsOnRow ? nameEditControl(answer.entry.id) : nameAddControl(kind),
+        );
       },
       onFailed: (error) => {
         if (replacedId === undefined || !isGone(error)) {
@@ -247,7 +253,7 @@ export function useTrackerListFacade({
         // The form's entry is gone; the notice outlives the form and the refetch.
         close();
         refuse(error, setListProblem);
-        addRef.current?.focus();
+        focusControl(nameAddControl(kind));
       },
     });
   }
@@ -286,7 +292,7 @@ export function useTrackerListFacade({
         if (editingId === entry.id) {
           close();
         }
-        addRef.current?.focus();
+        focusControl(nameAddControl(entry.tracker.kind));
       },
       onFailed: (error) => {
         refuse(error, setListProblem);
@@ -294,22 +300,32 @@ export function useTrackerListFacade({
     });
   }
 
+  const kinds = TRACKER_KINDS.map((copy) => ({
+    ...copy,
+    rows: entries
+      .filter((entry) => entry.tracker.kind === copy.kind)
+      .map((entry) => {
+        const row = toTrackerRowView(t, entry);
+        return {
+          entry,
+          row,
+          editing: entry.id === editingId,
+          removing: entry.id === removingId,
+          formId: `${formIdBase}-${entry.id}`,
+          formLabel: t("instance.trackers.form.edit", { tracker: row.label }),
+          editControl: nameEditControl(entry.id),
+        };
+      }),
+    /** The kind takes another tracker: Notion always, Jira and GitHub Issues until the list holds theirs. */
+    addable: view !== undefined && !takenKinds.has(copy.kind),
+    adding: addingKind === copy.kind,
+    addControl: nameAddControl(copy.kind),
+    addFormId: `${formIdBase}-add-${copy.kind}`,
+    addFormLabel: t("instance.trackers.form.add", { tracker: copy.name }),
+  }));
+
   return {
-    rows: view?.entries.map((entry) => {
-      const row = toTrackerRowView(
-        t,
-        entry,
-        readConnectionBadge(entry.tracker.kind),
-      );
-      return {
-        entry,
-        row,
-        editing: entry.id === editingId,
-        removing: entry.id === removingId,
-        formId: `${formIdBase}-${entry.id}`,
-        formLabel: t("instance.trackers.form.edit", { tracker: row.label }),
-      };
-    }),
+    kinds,
     loading: shown && view === undefined && !read.isError,
     failed: read.isError && view === undefined,
     retrying: read.isFetching,
@@ -324,23 +340,20 @@ export function useTrackerListFacade({
     fullHint: t("instance.trackers.full", {
       count: TrackerEntryRules.MAX_TRACKERS,
     }),
-    addDescribedBy: full ? fullHintId : undefined,
-    /** The new tracker whose form is open: its kind, its mark and the form's title. */
-    adding,
-    addKinds,
-    empty: view !== undefined && entries.length === 0,
-    editing,
     busy: saver.busy,
     sending,
     problem,
     /** A refusal that outlives its row or form: a removal's, or a change to a tracker that is gone. */
     listProblem: listProblem ?? (editedGone ? TRACKER_GONE : undefined),
     savedLine,
-    addRef,
+    registerControl,
     toggleEdit,
-    startAdd,
+    toggleAdd,
     cancel,
     save,
     remove,
   };
 }
+
+/** The trackers as the Connections list draws them under each tracker service's row. */
+export type TrackerEntries = ReturnType<typeof useTrackerEntries>;

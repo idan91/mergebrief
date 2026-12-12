@@ -2,59 +2,76 @@
 @use "mixins";
 
 @layer components {
-  .item {
-    & + & {
-      border-block-start: 1px solid var(--color-line);
-    }
-  }
-
-  // The box tracks ConnectionRow's, so the two lists on the sub-tab read as one rhythm.
+  // The columns track ConnectionRow's, so the line starts under the service's
+  // name. The box tracks the Jira link hosts line's, so a service's lines
+  // read as one run.
   .row {
     display: grid;
-    grid-template-columns: functions.to-rem(20px) minmax(0, 1fr) auto auto;
+    grid-template-columns: functions.to-rem(20px) minmax(0, 1fr) auto;
     gap: var(--space-4);
     align-items: center;
-    block-size: functions.to-rem(60px);
+    min-block-size: functions.to-rem(44px);
+    padding-block-end: var(--space-3);
     padding-inline: var(--space-5);
 
+    // A phone line wraps as words do: Edit and Remove stay beside the value
+    // while they fit, and the note takes the next line whole. The start
+    // padding stands in for the mark's column, which tracks ConnectionRow's,
+    // and its gap.
     @include mixins.for-phone {
-      grid-template-columns: functions.to-rem(20px) minmax(0, 1fr) auto;
-      row-gap: var(--space-2);
-      align-content: center;
-      block-size: functions.to-rem(100px);
-      padding-inline: var(--space-4);
+      --mark-column: #{functions.to-rem(20px)};
+
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-3);
+      padding-inline: calc(var(--space-4) * 2 + var(--mark-column))
+        var(--space-4);
     }
   }
 
   .text {
-    display: grid;
-    min-inline-size: 0;
-  }
-
-  .name,
-  .detail {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 2;
+    gap: 0 var(--space-3);
+    align-items: baseline;
     min-inline-size: 0;
     margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .name {
-    color: var(--color-text-1);
-    font-size: var(--font-size-3);
-    font-weight: 500;
-    line-height: functions.to-rem(22px);
-  }
-
-  .detail {
-    color: var(--color-text-2);
     font-size: var(--font-size-2);
-    line-height: functions.to-rem(18px);
+    line-height: var(--line-height-body);
+
+    @include mixins.for-phone {
+      display: contents;
+    }
   }
 
-  .badge {
-    justify-self: end;
+  .caption {
+    flex: none;
+    color: var(--color-text-2);
+  }
+
+  .value,
+  .note {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .value {
+    color: var(--color-text-1);
+
+    &[data-type="code"] {
+      font-family: var(--font-mono);
+    }
+  }
+
+  .note {
+    color: var(--color-text-2);
+
+    @include mixins.for-phone {
+      flex-basis: 100%;
+      order: 2;
+    }
   }
 
   .actions {
@@ -63,9 +80,8 @@
     justify-content: flex-end;
 
     @include mixins.for-phone {
-      grid-column: 2 / -1;
-      justify-content: flex-start;
-      min-block-size: functions.to-rem(28px);
+      order: 1;
+      margin-inline-start: auto;
     }
   }
 }

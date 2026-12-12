@@ -11,16 +11,19 @@ import {
   type InstanceConfigKey,
 } from "types";
 
+import { BadgeColors } from "@web/components/Badge";
 import { ApiError, isSignInRequired } from "@web/data/apiFetch";
 import { formatDate } from "@web/i18n/locale";
 import { UnknownValues } from "@web/utils/open-enum/types";
-import type {
-  ConnectionEntry,
-  ConnectionService,
-  ConnectionsReadout,
-  InstanceConfigEntry,
+import {
+  SecretKinds,
+  type ConnectionEntry,
+  type ConnectionService,
+  type ConnectionsReadout,
+  type InstanceConfigEntry,
 } from "../../../types";
 import { formatSignInAge } from "../setting-save/utils";
+import type { TrackerKindCopy } from "../TrackerList/types";
 import {
   ACTION_LABELS,
   EMAIL_INVALID,
@@ -41,6 +44,7 @@ import {
   ConnectionStatuses,
   ConnectionWrites,
   type ConnectionProblem,
+  type ConnectionRowView,
   type ConnectionStatus,
   type ConnectionWrite,
   type ReadingContext,
@@ -314,6 +318,31 @@ export function readServiceBadge(
   return { label: t(labelKey), color: badge.color };
 }
 
+/**
+ * A tracker service's row with no Connection read behind it: GitHub Issues,
+ * which reads through the App's own installation, or a service whose
+ * Connection could not be read, which says what it is for and no status.
+ */
+export function buildTrackerServiceRow(
+  t: TFunction,
+  kind: Pick<TrackerKindCopy, "kind" | "name" | "mark">,
+  service: ConnectionService | undefined,
+): ConnectionRowView {
+  const tokenless = service === undefined;
+  return {
+    id: kind.kind,
+    name: kind.name,
+    mark: kind.mark,
+    aside: undefined,
+    badge: tokenless ? t("instance.trackers.noToken") : undefined,
+    badgeColor: BadgeColors.NEUTRAL,
+    detail: t(tokenless ? "instance.trackers.appAccess" : service.purposeKey),
+    hostVariable: undefined,
+    variableLineKey: SECRET_COPY[SecretKinds.TOKEN].readOnceCode,
+    refused: false,
+  };
+}
+
 /** One service's row from the rows its type holds. */
 export function readService(
   t: TFunction,
@@ -445,17 +474,15 @@ function readSite(rows: readonly ConnectionEntry[]): string | undefined {
 /** The first line's aside: the generator's provider, or the Jira site a row names. */
 function sayAside(
   t: TFunction,
-  service: ConnectionService,
   usedByGenerator: boolean,
   site: string | undefined,
 ): string | undefined {
   if (usedByGenerator) {
     return t("instance.connections.generatorAside");
   }
-  if (site !== undefined) {
-    return `${site}.${JiraSiteRules.CLOUD_DOMAIN}`;
-  }
-  return service.asideKey === undefined ? undefined : t(service.asideKey);
+  return site === undefined
+    ? undefined
+    : `${site}.${JiraSiteRules.CLOUD_DOMAIN}`;
 }
 
 /** A service's row as the list draws it, from every row the read holds. */
@@ -478,6 +505,10 @@ export function buildServiceRow(
     hostVariable: readHostVariable(context.entries, service.configKey),
   });
   const badge = readServiceBadge(t, service, connections);
+  // The key in use keeps the row connected; its second line is the newer key's refusal.
+  const replacementRefused =
+    reading.status === ConnectionStatuses.CONNECTED &&
+    reading.refusal !== undefined;
   const actionNameKey =
     reading.action === ConnectionActions.REPLACE
       ? copy.replaceNamed
@@ -493,13 +524,13 @@ export function buildServiceRow(
     site,
     name,
     mark: service.mark,
-    aside: sayAside(t, service, usedByGenerator, site),
+    aside: sayAside(t, usedByGenerator, site),
     badge: badge.label,
     badgeColor: badge.color,
     detail: reading.detail,
     hostVariable: reading.hostVariable,
     variableLineKey: copy.readOnceCode,
-    refused: REFUSED_STATUSES.has(reading.status),
+    refused: REFUSED_STATUSES.has(reading.status) || replacementRefused,
     action: reading.action,
     actionLabel: t(ACTION_LABELS[reading.action]),
     actionName: t(actionNameKey, { name }),

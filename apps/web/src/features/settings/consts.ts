@@ -65,7 +65,6 @@ export const GITHUB_SERVICE: ConnectionService = {
   mark: IconNames.GITHUB_MARK,
   secretKind: SecretKinds.GITHUB_TOKEN,
   purposeKey: "instance.connections.purpose.github",
-  asideKey: "instance.connections.aside.github",
 };
 
 /** Every service with a Connection, in the list's order. */

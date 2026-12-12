@@ -2,15 +2,27 @@ import { useQuery } from "@tanstack/react-query";
 import type { SaveConnectionBody } from "contract";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ConnectionType, InstanceConfigKey } from "types";
+import {
+  InstanceConfigKeys,
+  type ConnectionType,
+  type InstanceConfigKey,
+} from "types";
 
 import { useToast } from "@web/components/Toast/useToast";
 import { useViewerId } from "@web/features/account";
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { renderedLocale } from "@web/i18n/locale";
-import { CONNECTION_SERVICES } from "../../../consts";
+import {
+  GITHUB_SERVICE,
+  MODEL_PROVIDERS,
+  TRACKER_SERVICES,
+} from "../../../consts";
 import { buildConnectionsQueryOptions } from "../../../queries";
-import type { ConnectionsReadout, InstanceConfigEntry } from "../../../types";
+import type {
+  ConnectionService,
+  ConnectionsReadout,
+  InstanceConfigEntry,
+} from "../../../types";
 import { findConnectionService } from "../../../utils";
 import { SECRET_COPY } from "../connections/consts";
 import type { ServiceRowView } from "../connections/types";
@@ -20,10 +32,13 @@ import {
 } from "../connections/useConnectionWrites";
 import {
   buildServiceRow,
+  buildTrackerServiceRow,
   listSettledChecks,
   readGeneratorProvider,
 } from "../connections/utils";
 import type { SettingSaver } from "../setting-save/types";
+import { KIND_CONNECTIONS } from "../TrackerList/consts";
+import { useTrackerEntries } from "../TrackerList/hooks/useTrackerEntries";
 
 /** A service's row with what its form needs from the list. */
 export interface ServiceItem {
@@ -43,8 +58,11 @@ export interface ConnectionListOptions {
 }
 
 /**
- * The Connections list: the read, its rows, the one open form, the writes
- * and the result line. A check that ends between two reads is said once.
+ * The Connections list: the read, its rows by group, the one open
+ * Connection form, the writes and the result line, and the trackers each
+ * tracker service's row carries. A check that ends between two reads is
+ * said once. The tracker services keep their rows when the Connections
+ * could not be read, so their boards stay in reach.
  *
  * Focus: the row's action when its form closes, by Cancel or by a write
  * that landed.
@@ -65,6 +83,11 @@ export function useConnectionListFacade({
   const toast = useToast();
   const { show: showToast } = toast;
   const writes = useConnectionWrites({ saver, announce: showToast });
+  const trackers = useTrackerEntries({
+    siblingRepos: entries.get(InstanceConfigKeys.SIBLING_REPOS),
+    saver,
+    shown,
+  });
   const [openType, setOpenType] = useState<ConnectionType>();
   // A save settles after the Operator may have opened another row's form.
   const committedOpenType = useCommittedRef(openType);
@@ -98,25 +121,36 @@ export function useConnectionListFacade({
     generatorProvider: readGeneratorProvider(entries),
     entries,
   };
-  const services: readonly ServiceItem[] | undefined =
-    readout === undefined
-      ? undefined
-      : CONNECTION_SERVICES.map((service) => {
-          const view = buildServiceRow(
-            t,
-            service,
-            readout.connections,
-            rowContext,
-          );
-          return {
-            view,
-            open: openType === service.type,
-            formId: `${formIdPrefix}-${service.type}`,
-            sending: writes.sendingType === service.type,
-          };
-        });
+
+  function readItem(service: ConnectionService): ServiceItem | undefined {
+    if (readout === undefined) {
+      return undefined;
+    }
+    return {
+      view: buildServiceRow(t, service, readout.connections, rowContext),
+      open: openType === service.type,
+      formId: `${formIdPrefix}-${service.type}`,
+      sending: writes.sendingType === service.type,
+    };
+  }
 
   const failed = readout === undefined && connections.isError;
+  const loading = shown && readout === undefined && !failed;
+  const providers = MODEL_PROVIDERS.flatMap(
+    (service) => readItem(service) ?? [],
+  );
+  const trackerServices = trackers.kinds.map((kind) => {
+    const service = TRACKER_SERVICES.find(
+      (candidate) => candidate.type === KIND_CONNECTIONS[kind.kind],
+    );
+    const item = service === undefined ? undefined : readItem(service);
+    return {
+      kind,
+      /** Absent for GitHub Issues, which reads through no Connection, and while the Connections are unread. */
+      item,
+      row: item?.view ?? buildTrackerServiceRow(t, kind, service),
+    };
+  });
 
   function toggle(type: ConnectionType): void {
     setOpenType((current) => (current === type ? undefined : type));
@@ -176,10 +210,15 @@ export function useConnectionListFacade({
   }
 
   return {
-    services,
+    providers,
+    trackerServices,
+    github: readItem(GITHUB_SERVICE),
+    trackers,
     failed,
     /** Shapes stand in for the rows while the shown list is read; a hidden one draws none. */
-    loading: shown && services === undefined && !failed,
+    loading,
+    /** The tracker services wait for both reads, so a board never lands under a row already drawn. */
+    trackersLoading: loading || trackers.loading,
     retrying: connections.isFetching,
     retry,
     toggle,

@@ -68,9 +68,7 @@ export function JiraLinkHostsEditor({
           <span className={styles["label"]}>
             {t("instance.jiraLinkHosts.rowLabel")}
           </span>
-          <span className={styles["hosts"]} title={hosts}>
-            {hosts}
-          </span>
+          <span className={styles["hosts"]}>{hosts}</span>
         </p>
         <div className={styles["action"]}>
           <Button

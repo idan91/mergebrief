@@ -3,11 +3,12 @@ import type { TranslationKey } from "i18n";
 import { SettingsPassphraseLimits } from "types";
 
 import { BadgeColors } from "@web/components/Badge";
-import { CONNECTION_SERVICES } from "../../../consts";
+import { GITHUB_SERVICE, MODEL_PROVIDERS } from "../../../consts";
 import { SecretKinds, type SecretKind } from "../../../types";
 import type { ListNotice } from "../allowed-lists/types";
 import { MINUTES_PER_HOUR, MS_PER_MINUTE } from "../consts";
 import { HOURS_PER_DAY } from "../setting-save/consts";
+import { TRACKER_KINDS } from "../TrackerList/consts";
 import {
   ConnectionActions,
   ConnectionStatuses,
@@ -19,10 +20,14 @@ import {
 
 export const MS_PER_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR * MS_PER_MINUTE;
 
-/** The rows a loading list draws, one per Connection it will show. */
-export const LOADING_ROWS: readonly string[] = CONNECTION_SERVICES.map(
+/** The rows each group draws while the list is read, one per service it will show. */
+export const PROVIDER_SHAPES: readonly string[] = MODEL_PROVIDERS.map(
   (service) => service.type,
 );
+export const TRACKER_SHAPES: readonly string[] = TRACKER_KINDS.map(
+  (copy) => copy.kind,
+);
+export const GITHUB_SHAPES: readonly string[] = [GITHUB_SERVICE.type];
 
 export const STATUS_BADGES: Readonly<Record<ConnectionStatus, StatusBadge>> = {
   [ConnectionStatuses.CHECKING]: {

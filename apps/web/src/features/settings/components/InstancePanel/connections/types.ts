@@ -145,7 +145,8 @@ export interface ConnectionRowView {
   readonly name: string;
   readonly mark: IconName;
   readonly aside: string | undefined;
-  readonly badge: string;
+  /** Absent for a service whose Connection could not be read. */
+  readonly badge: string | undefined;
   readonly badgeColor: BadgeColor;
   readonly detail: string;
   /** The second line names this host variable, which the row sets in code type. */
