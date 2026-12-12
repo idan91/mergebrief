@@ -326,7 +326,7 @@ describe("the retention rows on an instance with a host passphrase", () => {
 
     const row = await findRow(AUDIT, "90 days");
     expect((await within(row).findByRole("alert")).textContent).toBe(
-      "Too many wrong passphrases, so nothing was saved. Shortening a window is locked for 15 minutes. Lengthening it still works.",
+      "Too many wrong passphrases, so nothing was saved. Shortening a window is locked for up to 15 minutes. Lengthening it still works.",
     );
   });
 });

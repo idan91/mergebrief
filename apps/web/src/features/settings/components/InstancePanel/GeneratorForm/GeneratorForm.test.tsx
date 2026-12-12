@@ -402,7 +402,7 @@ describe("the host passphrase on a generator save", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
     const alert = await screen.findByText(
-      "Too many wrong passphrases, so nothing was saved. Changing the provider or model is locked for 15 minutes. Changing the effort alone still works.",
+      "Too many wrong passphrases, so nothing was saved. Changing the provider or model is locked for up to 15 minutes. Changing the effort alone still works.",
     );
     expect(alert.getAttribute("role")).toBe("alert");
   });

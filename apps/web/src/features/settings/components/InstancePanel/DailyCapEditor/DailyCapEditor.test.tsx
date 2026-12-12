@@ -645,7 +645,7 @@ describe("the daily cap's row on an instance with a host passphrase", () => {
 
     expect(
       await screen.findByText(
-        "Too many wrong passphrases, so nothing was saved. Raising the cap is locked for 15 minutes. Lowering it still works.",
+        "Too many wrong passphrases, so nothing was saved. Raising the cap is locked for up to 15 minutes. Lowering it still works.",
       ),
     ).toBeTruthy();
     expect(field.value).toBe("60");

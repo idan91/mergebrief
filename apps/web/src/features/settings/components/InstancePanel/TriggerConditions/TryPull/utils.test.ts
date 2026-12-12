@@ -220,7 +220,7 @@ describe("describeTrial", () => {
       result: {
         label: "#12",
         title: "Fix the login flow",
-        verdict: "A push to it now would be briefed.",
+        verdict: "By these conditions, a push to it now would be briefed.",
       },
     });
   });
