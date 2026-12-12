@@ -96,18 +96,12 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
     groups: [
       {
         id: "connections",
-        headingKey: "instance.groups.connections",
         keys: [
-          InstanceConfigKeys.ANTHROPIC_KEY,
-          InstanceConfigKeys.OPENROUTER_KEY,
-          InstanceConfigKeys.OPENAI_KEY,
-          InstanceConfigKeys.NOTION_TOKEN,
-          InstanceConfigKeys.JIRA_TOKEN,
           InstanceConfigKeys.JIRA_EMAIL,
           InstanceConfigKeys.JIRA_SITE,
           InstanceConfigKeys.JIRA_LINK_HOSTS,
-          InstanceConfigKeys.URL_FALLBACK_TOKEN,
         ],
+        editor: InstanceEditors.CONNECTIONS,
       },
       {
         id: "trackers",

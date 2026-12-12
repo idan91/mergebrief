@@ -6,7 +6,13 @@ import type {
 } from "contract";
 import type { TranslationKey } from "i18n";
 import type { ComponentType } from "react";
-import type { InstanceConfigKey, KeyLocation, ValueOf } from "types";
+import type {
+  ConnectionState,
+  ConnectionType,
+  InstanceConfigKey,
+  KeyLocation,
+  ValueOf,
+} from "types";
 
 import type { IconName } from "@web/components/Icon/types";
 import type { UnknownValue } from "@web/utils/open-enum/types";
@@ -88,4 +94,25 @@ export interface InstanceConfigReadout {
 export interface AllowedEntryRemoval {
   readonly entryId: string;
   readonly readRevision: string;
+}
+
+/** One saved secret's row as the Connections read answers it; a type or a state this bundle predates reads `unknown`. */
+export interface ConnectionEntry {
+  readonly id: string;
+  readonly type: ConnectionType | UnknownValue;
+  readonly host: string;
+  readonly state: ConnectionState | UnknownValue;
+  /** Empty for a secret too short to show them. */
+  readonly lastFour: string;
+  /** The GitHub user id of the Operator who saved it, in decimal. */
+  readonly setBy?: string;
+  readonly setAt: string;
+  readonly lastCheckAt?: string;
+  /** The provider's own words for the last failed check. */
+  readonly lastCheckError?: string;
+  readonly retiredAt?: string;
+}
+
+export interface ConnectionsReadout {
+  readonly connections: readonly ConnectionEntry[];
 }

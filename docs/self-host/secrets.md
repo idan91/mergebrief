@@ -157,8 +157,8 @@ On an external database, change the password at the provider, then update `DATAB
 The model provider's key is a Connection: one row of the database's `connection` table, encrypted under the settings key. The api seals a key an Operator saves and never opens one; only the worker opens it, and it reaches no log, error message or API answer. A CLI provider signs in its own way ([Subscription CLI providers](./generators.md#subscription-cli-providers)).
 
 - **The first start reads the variable once.** On its first start with an API provider, the worker reads that provider's key from the variable `generator.apiKeyEnv` names in `mergebrief.config.yaml`, or, with none named, from `ANTHROPIC_API_KEY` for `anthropic`, `OPENAI_API_KEY` for `openai` and `OPENROUTER_API_KEY` for `openrouter`. It seals the key as the provider's Connection and logs `the provider key the environment held is now sealed in its Connection`. That start needs `SETTINGS_KEY_V1` and refuses boot without it.
-- **The variable is never read again**, set or not, and neither is the `generator.apiKeyEnv` line. A new value in `.env` changes nothing: an Operator replaces the key through the API ([Replace or remove the provider key](#replace-or-remove-the-provider-key)). Each worker start logs a `warn` naming the variable while it is still set, and the Instance tab of Settings shows the key as **Database** and names the variable and the line to remove. Remove both, then run `docker compose up -d`.
-- **No key at that first start** leaves the provider with no Connection. The worker boots and logs `worker composition: the anthropic Connection holds no key in use`, and every generation fails with "Generator configuration is invalid", naming the Connection. A key added to `.env` later is not read: save one through the API.
+- **The variable is never read again**, set or not, and neither is the `generator.apiKeyEnv` line. A new value in `.env` changes nothing: an Operator replaces the key on the Instance tab of Settings ([Replace or remove the provider key](#replace-or-remove-the-provider-key)). Each worker start logs a `warn` naming the variable while it is still set, and the Instance tab names the variable and the line to remove. Remove both, then run `docker compose up -d`.
+- **No key at that first start** leaves the provider with no Connection. The worker boots and logs `worker composition: the anthropic Connection holds no key in use`, and every generation fails with "Generator configuration is invalid", naming the Connection. A key added to `.env` later is not read: save one on the Instance tab.
 - **A key the provider refuses** (401 or 403) ends that run with "The model provider rejected the configured credentials." and marks the Connection `failing`. The worker sends the same key on the next run, until an Operator saves a new one. `openrouter`, and `openai` without a `baseUrl`, also check the key as the worker starts. A key refused there no longer stops the worker: it logs `worker composition: the provider refused the key of the openai Connection`, marks the Connection `failing` and starts, and every generation ends with "The model provider rejected the configured credentials." until an Operator saves a new key.
 - **The key is sealed for one host:** the provider's own, or the one `generator.baseUrl` named at the first start, as scheme, host name and port. Point `baseUrl` at another host, another port, or `http://` in place of `https://`, and the stored key does not open and is never sent there: generations fail, naming the Connection, until `baseUrl` names the first host again or an Operator saves the key again, which seals it for the host in effect then.
 
@@ -172,50 +172,27 @@ docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 
 ### Replace or remove the provider key
 
-An Operator replaces or removes a stored key through the API, with no restart. The Instance tab has no control for it yet, so run the call from the browser's console, in a tab signed in to MergeBrief as an Operator. The call needs that browser session and a GitHub sign-in from the last 15 minutes, so sign out and in again first when yours is older. An API token is refused.
+An Operator saves, replaces or removes a model provider's key on the Instance tab of Settings, with no restart. The page never shows a saved key, only its last four characters.
 
-1. **Save the new key.** `anthropic` names the provider; `openai` and `openrouter` are the others:
+1. **Open the list.** Open Settings, then the **Instance** tab, then **Connections**. Anthropic, OpenRouter and OpenAI each have a row with a button. Notion, Jira and GitHub are read from the host's environment and have none.
+2. **Save the new key.** Select **Connect** on a provider with no key, or **Replace** on one that has a key. Paste the key in the field and select **Save and check**.
+3. **Answer what the page asks.** With a host passphrase set ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)), the page asks for it before it saves. With a GitHub sign-in older than 15 minutes, it asks you to sign in again in a separate window, then saves. An API token is refused.
+4. **The worker checks the key** within seconds: it sends the key to the provider's models endpoint and, for the provider the instance generates on, checks that the key can use the model. The page says "Key saved. Checking it with Anthropic." and the row reads **Checking** until the check ends. A provider that does not answer is tried five times over about two minutes.
+5. **Check:** the page says "The Anthropic key is connected." and the row reads **Connected** with the new key's last four characters. Runs claimed from then on generate on it. The key it replaced stays sealed for 24 hours, so brief output is still scanned for it while runs that began on it finish, and the row says when it is deleted. The query above shows the new key as `active` and the old one as `retired`.
 
-   ```js
-   await fetch("/api/instance-settings/connections/anthropic", {
-     method: "PUT",
-     headers: { "content-type": "application/json" },
-     body: JSON.stringify({ secret: "<the new key>" }),
-   }).then((answer) => answer.json());
-   ```
+When the check fails, the page says "Anthropic refused the key.", the new key is deleted and the old key keeps working. The row says the new key was refused, and its button opens the form with the provider's own words above the field, until the next save.
 
-   It answers the new key's row with `state: "pending"` and the key's last four characters, never the key. The console keeps the line you typed, so clear its history afterwards.
+**Remove the key** from the row's form: select **Remove connection**, then **Remove**, or **Keep** to leave it. The key in use is retired at once and deleted after the same 24 hours, a key still waiting for its check is deleted, and every generation on that provider fails, naming the Connection, until a key is saved.
 
-2. **The worker checks the key** within seconds: it sends the key to the provider's models endpoint and, for the provider the instance generates on, checks that the key can use the model. A provider that does not answer is tried five times over about two minutes.
+The API takes the same calls from a browser session only: `PUT /api/instance-settings/connections/<provider>` with `{ "secret": "<the key>" }`, and `DELETE` on the same path ([API changelog](../api-changelog.md)).
 
-3. **Check:** the query above shows the new key's last four characters as `active`. Runs claimed from then on generate on it. The key it replaced shows `retired`: it stays sealed for 24 hours, so brief output is still scanned for it while runs that began on it finish, and is then deleted.
-
-When the check fails, the new key is deleted and the old key keeps working. The row stays as `rejected` with the provider's own words, until the next save:
-
-```sh
-docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select type, state, last_check_error from connection"'
-```
-
-**With a host passphrase set** ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)), a save or a removal sends it too, as base64url in a header:
-
-```js
-const passphrase = btoa("<the passphrase>").replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-await fetch("/api/instance-settings/connections/anthropic", {
-  method: "PUT",
-  headers: { "content-type": "application/json", "mergebrief-settings-passphrase": passphrase },
-  body: JSON.stringify({ secret: "<the new key>" }),
-}).then((answer) => answer.json());
-```
-
-**Remove the key** with `method: "DELETE"` and no body. The key in use is retired at once and deleted after the same 24 hours, a key still waiting for its check is deleted, and every generation on that provider fails, naming the Connection, until a key is saved.
-
-| The call answers | Cause | Fix |
+| The page says | Cause | Fix |
 | --- | --- | --- |
-| `400 connection-secret-invalid` | The key is shorter than 16 characters, longer than 512, or holds a space or a line break. | Paste the key again, whole and alone. |
-| `403 sign-in-too-old` | The GitHub sign-in is older than 15 minutes. | Sign out, sign in again, then repeat the call. |
-| `403 settings-passphrase-required` or `settings-passphrase-wrong` | The instance sets a host passphrase and the call sent none, or another one. | Send the passphrase header. |
-| `404 not-found` on a `DELETE` | That provider holds no key. | Nothing to remove. |
-| `500 settings-key-unavailable` | The api's environment has no usable settings key, so it cannot seal the key. Its log has a `connection.seal.fail` line naming the variable. | Set `SETTINGS_KEY_V1` to the worker's value in the api's environment too, run `docker compose up -d`, then save again. |
+| "A key is 16 to 512 characters, with no spaces or line breaks." | The key is shorter or longer than that, or holds a space or a line break. | Paste the key again, whole and alone. |
+| "That passphrase is wrong. Check it and try again." | The instance sets a host passphrase and you entered another one. | Enter the passphrase `SETTINGS_PASSPHRASE` holds. |
+| "Too many wrong passphrases, so nothing was saved. Saving is locked for 15 minutes." | Too many wrong passphrases in a row. | Wait 15 minutes, then save again with the right one. |
+| "Only an operator of this instance can change its connections. Nothing was saved." | Your account is not an Operator. | Ask an Operator to save the key. |
+| "This instance cannot store keys until its settings key is set on the host." | The api's environment has no usable settings key, so it cannot seal the key. Its log has a `connection.seal.fail` line naming the variable. | Set `SETTINGS_KEY_V1` to the worker's value in the api's environment too, run `docker compose up -d`, then save again. |
 
 ## Rotate the settings key
 

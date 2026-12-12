@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "../../data/apiFetch";
-import { SettingsTabIds, type SettingsTab } from "./types";
+import { CONNECTIONS_POLL_MS } from "./consts";
 import {
+  SettingsTabIds,
+  type ConnectionEntry,
+  type SettingsTab,
+} from "./types";
+import {
+  decideConnectionsPollMs,
   deriveEnabledTabs,
   isOperatorOnlyFailure,
   parseSettingsSearch,
@@ -91,5 +97,36 @@ describe("isOperatorOnlyFailure", () => {
 
     expect(isOperatorOnlyFailure(outage)).toBe(false);
     expect(isOperatorOnlyFailure(new Error("network"))).toBe(false);
+  });
+});
+
+function makeRow(type: string, state: string): ConnectionEntry {
+  return {
+    id: `${type}-${state}`,
+    type: type === "anthropic" ? "anthropic" : "openai",
+    host: "api.example",
+    state: state === "pending" ? "pending" : "active",
+    lastFour: "4f2a",
+    setAt: "2026-12-10T09:00:00.000Z",
+  };
+}
+
+describe("decideConnectionsPollMs", () => {
+  it("polls while any type holds a key waiting for its check", () => {
+    const readout = {
+      connections: [
+        makeRow("anthropic", "active"),
+        makeRow("openai", "pending"),
+      ],
+    };
+
+    expect(decideConnectionsPollMs(readout)).toBe(CONNECTIONS_POLL_MS);
+  });
+
+  it("stops once nothing waits, and before the first read", () => {
+    const readout = { connections: [makeRow("anthropic", "active")] };
+
+    expect(decideConnectionsPollMs(readout)).toBe(false);
+    expect(decideConnectionsPollMs(undefined)).toBe(false);
   });
 });

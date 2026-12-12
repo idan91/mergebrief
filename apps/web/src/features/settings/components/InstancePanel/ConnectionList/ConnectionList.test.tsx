@@ -1,0 +1,406 @@
+// @vitest-environment jsdom
+// The Connections list through the Instance panel that mounts it: the real
+// read, the real writes and their dialogs over a stubbed server.
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
+import { InstanceSectionIds } from "../../../types";
+import {
+  CONNECTIONS_PATH,
+  mountInstance,
+  refuse,
+  stubSettingsServer,
+  type StubConnection,
+  type StubSettingsServer,
+} from "../value-save/test-utils";
+
+const KEY = "sk-ant-0123456789abcdef";
+const OPERATOR_ID = "4012345";
+const MINUTE_MS = 60_000;
+let server: StubSettingsServer;
+
+function makeConnection(
+  overrides: Partial<StubConnection> = {},
+): StubConnection {
+  return {
+    id: "1",
+    type: "anthropic",
+    host: "api.anthropic.com",
+    state: "active",
+    lastFour: "9c1d",
+    setBy: OPERATOR_ID,
+    setAt: "2026-12-01T09:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function minutesAgo(minutes: number): string {
+  return new Date(Date.now() - minutes * MINUTE_MS).toISOString();
+}
+
+async function findRow(name: string): Promise<HTMLElement> {
+  const label = await screen.findByText(name, { selector: "li span" });
+  const row = label.closest("li");
+  if (row === null) {
+    throw new Error(`no row holds ${name}`);
+  }
+  return row;
+}
+
+function listWrites(method: string): readonly string[] {
+  return server.sent
+    .filter((request) => request.method === method)
+    .map((request) => request.path);
+}
+
+async function openForm(actionName: string): Promise<HTMLInputElement> {
+  fireEvent.click(await screen.findByRole("button", { name: actionName }));
+  return screen.findByLabelText<HTMLInputElement>(/^(Key|New key)$/u);
+}
+
+function typeKey(field: HTMLInputElement, text: string): void {
+  fireEvent.change(field, { target: { value: text } });
+}
+
+function clickSave(): void {
+  fireEvent.click(screen.getByRole("button", { name: "Save and check" }));
+}
+
+beforeEach(() => {
+  server = stubSettingsServer();
+  server.extraKeys = [
+    {
+      key: "provider",
+      livesIn: "file",
+      value: { type: "scalar", scalar: "anthropic" },
+    },
+    {
+      key: "notion-token",
+      livesIn: "file",
+      value: { type: "variable", variable: "NOTION_TOKEN" },
+    },
+    { key: "jira-token", livesIn: "default" },
+    {
+      key: "jira-site",
+      livesIn: "file",
+      value: { type: "scalar", scalar: "acme.atlassian.net" },
+    },
+    {
+      key: "url-fallback-token",
+      livesIn: "environment",
+      value: { type: "variable", variable: "MERGEBRIEF_URL_FALLBACK_TOKEN" },
+    },
+  ];
+  vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
+});
+
+afterEach(() => {
+  FakeBroadcastChannel.open.clear();
+  vi.unstubAllGlobals();
+});
+
+describe("the Connections list", () => {
+  it("lists six connections, model providers first, read-only ones last", async () => {
+    server.connections = [makeConnection()];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const list = await screen.findByRole("list");
+    const names = within(list)
+      .getAllByRole("listitem")
+      .map((row) => row.querySelector("p > span")?.textContent);
+    expect(names).toEqual([
+      "Anthropic",
+      "OpenRouter",
+      "OpenAI",
+      "Notion",
+      "Jira",
+      "GitHub",
+    ]);
+    const anthropic = await findRow("Anthropic");
+    expect(anthropic.textContent).toContain("used by the generator");
+    expect(anthropic.textContent).toContain("Connected");
+    expect(within(anthropic).getByRole("button").textContent).toBe("Replace");
+    expect(
+      screen.getByRole("button", { name: "Connect OpenRouter" }).textContent,
+    ).toBe("Connect");
+    const notion = await findRow("Notion");
+    expect(within(notion).queryByRole("button")).toBeNull();
+    expect(within(notion).getByText("NOTION_TOKEN").tagName).toBe("CODE");
+    expect((await findRow("Jira")).textContent).toContain("Not set");
+    expect(screen.getByText("acme.atlassian.net")).toBeTruthy();
+  });
+
+  it("names the environment variable a Connection's key left set", async () => {
+    server.extraKeys = [
+      {
+        key: "anthropic-key",
+        livesIn: "database",
+        value: { type: "withheld" },
+        leftoverVariable: "ACME_ANTHROPIC_KEY",
+      },
+    ];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const variable = await screen.findByText("ACME_ANTHROPIC_KEY");
+    expect(variable.tagName).toBe("CODE");
+    expect(variable.parentElement?.textContent).toBe(
+      "Remove ACME_ANTHROPIC_KEY from the environment. That variable is no longer read.",
+    );
+  });
+
+  it("shows six row shapes while the connections are read", async () => {
+    const pending = new Promise<Response>(() => undefined);
+    const fetchStub = vi.mocked(fetch);
+    const answer = fetchStub.getMockImplementation();
+    fetchStub.mockImplementation((input, init) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      return url.endsWith(CONNECTIONS_PATH)
+        ? pending
+        : (answer?.(input, init) ?? pending);
+    });
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const label = await screen.findByText("Loading connections");
+    const skeleton = label.closest("[aria-busy='true']");
+    const shapes = skeleton?.querySelector("[aria-hidden='true']");
+    expect(shapes?.children).toHaveLength(6);
+    expect(screen.getByRole("heading", { name: "Connections" })).toBeTruthy();
+  });
+
+  it("offers a retry in place of a list it could not read", async () => {
+    server.connectionsFail = true;
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    await screen.findByRole("heading", {
+      name: "The connections could not be read",
+    });
+    expect(screen.getByText("acme.atlassian.net")).toBeTruthy();
+    server.connectionsFail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await findRow("Anthropic");
+  });
+
+  it("opens one form at a time and puts focus in its key field", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const field = await openForm("Connect Anthropic");
+    const anthropic = screen.getByRole("button", { name: "Connect Anthropic" });
+    expect(document.activeElement).toBe(field);
+    expect(anthropic.getAttribute("aria-expanded")).toBe("true");
+    expect(field.type).toBe("password");
+    expect(field.getAttribute("autocomplete")).toBe("off");
+    await openForm("Connect OpenAI");
+    expect(anthropic.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getAllByRole("form")).toHaveLength(1);
+  });
+
+  it("refuses a malformed key under the field without sending it", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const field = await openForm("Connect Anthropic");
+    typeKey(field, "sk ant short");
+    clickSave();
+
+    const alert = await screen.findByText(
+      "A key is 16 to 512 characters, with no spaces or line breaks.",
+    );
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(field.getAttribute("aria-describedby")).toContain(alert.id);
+    expect(listWrites("PUT")).toEqual([]);
+  });
+
+  it("saves a key, closes the form and says the check started", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const field = await openForm("Connect Anthropic");
+    typeKey(field, `  ${KEY}  `);
+    clickSave();
+
+    await screen.findByText("Key saved. Checking it with Anthropic.");
+    const sent = server.sent.find((request) => request.method === "PUT");
+    expect(sent?.path).toBe(`${CONNECTIONS_PATH}/anthropic`);
+    expect(sent?.body).toEqual({ secret: KEY });
+    expect(screen.queryByRole("form")).toBeNull();
+    const action = screen.getByRole("button", {
+      name: "Replace the Anthropic key",
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(action);
+    });
+    expect((await findRow("Anthropic")).textContent).toContain("Checking");
+  });
+
+  it("asks for the host passphrase before a save on a guarded instance", async () => {
+    server.passphraseOn = true;
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const field = await openForm("Connect Anthropic");
+    typeKey(field, KEY);
+    clickSave();
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Enter the host passphrase to save",
+    });
+    expect(dialog.textContent).toContain("Connect Anthropic");
+    expect(dialog.textContent).not.toContain(KEY);
+    fireEvent.change(within(dialog).getByLabelText("Host passphrase"), {
+      target: { value: "open sesame" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await screen.findByText("Key saved. Checking it with Anthropic.");
+    const sent = server.sent.find((request) => request.method === "PUT");
+    expect(sent?.passphrase).toBeDefined();
+  });
+
+  it("keeps the form open with a key the server refused", async () => {
+    server.connectionSave = () => refuse("connection-secret-invalid", 400);
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const field = await openForm("Connect Anthropic");
+    typeKey(field, KEY);
+    clickSave();
+
+    await screen.findByText(
+      "A key is 16 to 512 characters, with no spaces or line breaks.",
+    );
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("form")).toBeTruthy();
+  });
+
+  it("says the instance cannot store keys until the host sets one", async () => {
+    server.connectionSave = () => refuse("settings-key-unavailable", 500);
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    typeKey(await openForm("Connect Anthropic"), KEY);
+    clickSave();
+
+    await screen.findByText(
+      "This instance cannot store keys until its settings key is set on the host.",
+    );
+    expect(screen.getByRole("form")).toBeTruthy();
+  });
+
+  it("cannot say whether a save it never heard back from landed", async () => {
+    server.connectionSave = () => Promise.reject(new TypeError("offline"));
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    typeKey(await openForm("Connect Anthropic"), KEY);
+    clickSave();
+
+    const problem = await screen.findByText(
+      "The key may or may not have been saved. The row above shows what the instance holds.",
+    );
+    expect(problem.getAttribute("role")).toBe("alert");
+    expect(screen.getByRole("form")).toBeTruthy();
+  });
+
+  it("drops the typed key on Cancel and hands focus back to the row", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    typeKey(await openForm("Connect Anthropic"), KEY);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    const action = screen.getByRole("button", { name: "Connect Anthropic" });
+    expect(document.activeElement).toBe(action);
+    const field = await openForm("Connect Anthropic");
+    expect(field.value).toBe("");
+  });
+
+  it("leads the form with the provider's refusal of the key in use", async () => {
+    server.connections = [
+      makeConnection({
+        state: "failing",
+        lastCheckAt: minutesAgo(9),
+        lastCheckError: "invalid x-api-key",
+      }),
+    ];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const anthropic = await findRow("Anthropic");
+    expect(anthropic.textContent).toContain("Failing");
+    await openForm("Replace the Anthropic key");
+    const form = screen.getByRole("form");
+    expect(form.textContent).toContain(
+      "Anthropic refused this key 9 minutes ago",
+    );
+    expect(within(form).getByLabelText("New key")).toBeTruthy();
+    expect(form.textContent).toContain(
+      "It is checked before it replaces the one in use.",
+    );
+  });
+
+  it("removes a key after asking once more and says it is gone", async () => {
+    server.connections = [makeConnection()];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    await openForm("Replace the Anthropic key");
+    fireEvent.click(screen.getByRole("button", { name: "Remove connection" }));
+
+    const keep = screen.getByRole("button", { name: "Keep" });
+    expect(document.activeElement).toBe(keep);
+    expect(screen.getByRole("form").textContent).toContain(
+      "The generator uses it, so runs fail until a new key is saved.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+
+    await screen.findByText("The Anthropic key is removed.");
+    expect(listWrites("DELETE")).toEqual([`${CONNECTIONS_PATH}/anthropic`]);
+    expect((await findRow("Anthropic")).textContent).toContain("Not connected");
+  });
+
+  it("keeps the key on Keep and hands focus back to Remove", async () => {
+    server.connections = [makeConnection()];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    await openForm("Replace the Anthropic key");
+    fireEvent.click(screen.getByRole("button", { name: "Remove connection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+
+    const remove = screen.getByRole("button", { name: "Remove connection" });
+    expect(document.activeElement).toBe(remove);
+    expect(listWrites("DELETE")).toEqual([]);
+  });
+
+  it("counts a removal that found nothing to remove as done", async () => {
+    server.connections = [makeConnection()];
+    server.connectionRemove = () => refuse("not-found", 404);
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    await openForm("Replace the Anthropic key");
+    fireEvent.click(screen.getByRole("button", { name: "Remove connection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+
+    await screen.findByText("The Anthropic key is removed.");
+    expect(screen.queryByRole("form")).toBeNull();
+  });
+
+  it("says once that a waiting key's check passed", async () => {
+    server.connections = [makeConnection({ id: "7", state: "pending" })];
+    const panel = mountInstance(InstanceSectionIds.CONNECTIONS);
+    expect((await findRow("Anthropic")).textContent).toContain("Checking");
+
+    server.connections = [makeConnection({ id: "7" })];
+    await panel.rereadConnections();
+
+    await screen.findByText("The Anthropic key is connected.");
+    await panel.rereadConnections();
+    expect(screen.getAllByText("The Anthropic key is connected.")).toHaveLength(
+      1,
+    );
+  });
+
+  it("says a waiting key's check failed", async () => {
+    server.connections = [makeConnection({ id: "7", state: "pending" })];
+    const panel = mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findRow("Anthropic");
+
+    server.connections = [
+      makeConnection({ id: "7", state: "rejected", lastFour: "" }),
+    ];
+    await panel.rereadConnections();
+
+    await screen.findByText("Anthropic refused the key.");
+    expect((await findRow("Anthropic")).textContent).toContain("Key refused");
+  });
+});

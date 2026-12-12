@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
 import {
+  ConnectionLimits,
   ConnectionStates,
   type ConnectionState,
   type ConnectionType,
@@ -24,7 +25,6 @@ import {
   CONNECTION_CHECK_ERROR_MAX_LENGTH,
   CONNECTION_RECHECK_MIN_INTERVAL_MS,
   MS_PER_SECOND,
-  RETIRED_CONNECTION_RETENTION_MS,
 } from "./consts";
 import { openConnectionSecret, sealConnectionSecret } from "./seal";
 import {
@@ -564,7 +564,9 @@ export function createConnectionStore(handle: AppDatabase): ConnectionStore {
     },
 
     async purgeRetired(now) {
-      const cutoff = new Date(now.getTime() - RETIRED_CONNECTION_RETENTION_MS);
+      const cutoff = new Date(
+        now.getTime() - ConnectionLimits.RETIRED_RETENTION_MS,
+      );
       const isPastRetention = and(
         eq(connection.state, ConnectionStates.RETIRED),
         lt(connection.retiredAt, cutoff),

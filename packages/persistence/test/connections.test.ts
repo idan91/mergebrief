@@ -2,7 +2,11 @@
 // summary read carries nothing of it but its last four characters, and only
 // the sealed read hands back what opening needs.
 import { randomBytes, randomUUID } from "node:crypto";
-import { ConnectionStates, ConnectionTypes } from "types/connections";
+import {
+  ConnectionLimits,
+  ConnectionStates,
+  ConnectionTypes,
+} from "types/connections";
 import { describe, expect, it, onTestFinished } from "vitest";
 import {
   createEnvKeyProvider,
@@ -13,7 +17,6 @@ import { createConnectionStore } from "../src/stores/connections";
 import {
   CONNECTION_CHECK_ERROR_MAX_LENGTH,
   CONNECTION_RECHECK_MIN_INTERVAL_MS,
-  RETIRED_CONNECTION_RETENTION_MS,
 } from "../src/stores/connections/consts";
 import { openConnectionSecret } from "../src/stores/connections/seal";
 import {
@@ -1113,10 +1116,10 @@ describe("removing a type's Connection", () => {
 describe("purging retired Connections", () => {
   const NOW = new Date("2026-12-10T12:00:00.000Z");
   const JUST_INSIDE = new Date(
-    NOW.getTime() - RETIRED_CONNECTION_RETENTION_MS + 1000,
+    NOW.getTime() - ConnectionLimits.RETIRED_RETENTION_MS + 1000,
   );
   const JUST_PAST = new Date(
-    NOW.getTime() - RETIRED_CONNECTION_RETENTION_MS - 1000,
+    NOW.getTime() - ConnectionLimits.RETIRED_RETENTION_MS - 1000,
   );
 
   it("deletes only retired rows past the retention", async () => {
@@ -1149,6 +1152,6 @@ describe("purging retired Connections", () => {
   });
 
   it("keeps a secret for 24 hours after it is retired", () => {
-    expect(RETIRED_CONNECTION_RETENTION_MS).toBe(24 * 60 * 60 * 1000);
+    expect(ConnectionLimits.RETIRED_RETENTION_MS).toBe(24 * 60 * 60 * 1000);
   });
 });

@@ -120,7 +120,7 @@ export interface ConnectionStore {
   requestRecheck(type: ConnectionType, now: Date): Promise<RecheckRequest>;
   /** Retire the type's live row, kept sealed for the output secret guard, and delete its pending and rejected rows. */
   remove(type: ConnectionType): Promise<ConnectionRemoval>;
-  /** Delete every `retired` row retired more than `RETIRED_CONNECTION_RETENTION_MS` before `now`; answers how many. */
+  /** Delete every `retired` row retired more than `ConnectionLimits.RETIRED_RETENTION_MS` before `now`; answers how many. */
   purgeRetired(now: Date): Promise<number>;
   /**
    * Seal a secret the instance read itself into the type's live `active` row,

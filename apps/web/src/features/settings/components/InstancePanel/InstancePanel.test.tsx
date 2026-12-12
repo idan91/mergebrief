@@ -114,6 +114,9 @@ function answer(config: () => Promise<Response>): void {
     if (url.includes("/api/instance-config")) {
       return config();
     }
+    if (url.includes("/api/instance-settings/connections")) {
+      return respond({ connections: [] });
+    }
     return url.includes("/api/instance-settings/allowed")
       ? respond(ALLOWED)
       : respond(SPEND);
@@ -238,13 +241,14 @@ describe("InstancePanel", () => {
     answer(() => respond(CONFIG));
     mountPanel({ section: InstanceSectionIds.CONNECTIONS });
 
-    const anthropic = await findRow("Anthropic");
-    expect(within(anthropic).getByText("ANTHROPIC_API_KEY").tagName).toBe(
-      "CODE",
+    const variable = await screen.findByText("ANTHROPIC_API_KEY");
+    const anthropic = variable.closest("li");
+    expect(variable.tagName).toBe("CODE");
+    expect(anthropic?.textContent).toContain(
+      "The next worker start reads ANTHROPIC_API_KEY once",
     );
-    expect(anthropic.textContent).toContain("Read from ANTHROPIC_API_KEY");
-    const openai = await findRow("OpenAI");
-    expect(openai.textContent).toContain("Not shown");
+    expect(anthropic?.textContent).toContain("Not connected");
+    expect(screen.queryByText("Not shown")).toBeNull();
   });
 
   it("names the variable a Connection's key left in the environment", async () => {
@@ -263,12 +267,10 @@ describe("InstancePanel", () => {
     );
     mountPanel({ section: InstanceSectionIds.CONNECTIONS });
 
-    const anthropic = await findRow("Anthropic");
-    expect(within(anthropic).getByText("ACME_ANTHROPIC_KEY").tagName).toBe(
-      "CODE",
-    );
-    expect(anthropic.textContent).toBe(
-      "AnthropicNot shownRemove ACME_ANTHROPIC_KEY from the environment. That variable is no longer read.Database",
+    const variable = await screen.findByText("ACME_ANTHROPIC_KEY");
+    expect(variable.tagName).toBe("CODE");
+    expect(variable.parentElement?.textContent).toBe(
+      "Remove ACME_ANTHROPIC_KEY from the environment. That variable is no longer read.",
     );
   });
 

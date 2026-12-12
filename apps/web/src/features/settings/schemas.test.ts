@@ -6,6 +6,8 @@ import type {
   AllowedEntryRemovedResponse,
   AllowedListsView,
   AllowedPersonView,
+  ConnectionView,
+  ConnectionsView,
   DailyCapSavedResponse,
   DraftDebounceSavedResponse,
   InstanceConfigView,
@@ -24,12 +26,18 @@ import {
   allowedEntryRemovedSchema,
   allowedListsSchema,
   allowedPersonSchema,
+  connectionSchema,
+  connectionsSchema,
   dailyCapSavedSchema,
   draftDebounceSavedSchema,
   instanceConfigSchema,
   spendViewSchema,
 } from "./schemas";
-import type { InstanceConfigReadout } from "./types";
+import type {
+  ConnectionEntry,
+  ConnectionsReadout,
+  InstanceConfigReadout,
+} from "./types";
 
 const WIRE_SPEND = {
   startedRuns: 37,
@@ -314,7 +322,109 @@ describe("the single-value save answers", () => {
   });
 });
 
+const WIRE_ACTIVE_CONNECTION = {
+  id: "c0a8f2d4-1b9e-4c55-9f0e-6a1d2b3c4d5e",
+  type: "anthropic",
+  host: "api.anthropic.com",
+  state: "active",
+  lastFour: "4f2a",
+  setBy: "4012345",
+  setAt: "2026-12-03T10:12:00.000Z",
+  lastCheckAt: "2026-12-10T09:00:00.000Z",
+};
+
+const WIRE_REJECTED_CONNECTION = {
+  id: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
+  type: "openai",
+  host: "api.openai.com",
+  state: "rejected",
+  lastFour: "",
+  setAt: "2026-12-10T08:58:00.000Z",
+  lastCheckAt: "2026-12-10T08:59:00.000Z",
+  lastCheckError: "Incorrect API key provided.",
+};
+
+describe("connectionsSchema", () => {
+  it("reads every saved secret's row", () => {
+    const wire = {
+      connections: [WIRE_ACTIVE_CONNECTION, WIRE_REJECTED_CONNECTION],
+    };
+
+    expect(parseWithSchema(connectionsSchema, wire)).toEqual({
+      ok: true,
+      value: wire,
+    });
+  });
+
+  it("reads a retired row with when it was retired", () => {
+    const retired = {
+      ...WIRE_ACTIVE_CONNECTION,
+      state: "retired",
+      retiredAt: "2026-12-10T07:00:00.000Z",
+    };
+
+    const parsed = parseWithSchema(connectionsSchema, {
+      connections: [retired],
+    });
+
+    expect(parsed).toEqual({ ok: true, value: { connections: [retired] } });
+  });
+
+  it("reads a type and a state this bundle predates as unknown", () => {
+    const later = { ...WIRE_ACTIVE_CONNECTION, type: "jira", state: "paused" };
+
+    const parsed = parseWithSchema(connectionsSchema, { connections: [later] });
+
+    expect(parsed).toEqual({
+      ok: true,
+      value: {
+        connections: [{ ...later, type: "unknown", state: "unknown" }],
+      },
+    });
+  });
+
+  it("rejects a row without its last four characters", () => {
+    const { lastFour: _lastFour, ...partial } = WIRE_ACTIVE_CONNECTION;
+
+    const parsed = parseWithSchema(connectionsSchema, {
+      connections: [partial],
+    });
+
+    expect(parsed.ok).toBe(false);
+  });
+
+  it("reads the row a save answers", () => {
+    const pending = {
+      ...WIRE_ACTIVE_CONNECTION,
+      state: "pending",
+      lastCheckAt: undefined,
+    };
+    const { lastCheckAt: _lastCheckAt, ...wire } = pending;
+
+    expect(parseWithSchema(connectionSchema, wire)).toEqual({
+      ok: true,
+      value: wire,
+    });
+  });
+});
+
 const PINS = {
+  connectionMatchesEntry: true satisfies Equals<
+    z.output<typeof connectionSchema>,
+    ConnectionEntry
+  >,
+  connectionReadsOnlyWireFields: true satisfies ReadsWireFields<
+    z.output<typeof connectionSchema>,
+    ConnectionView
+  >,
+  connectionsMatchReadout: true satisfies Equals<
+    z.output<typeof connectionsSchema>,
+    ConnectionsReadout
+  >,
+  connectionsReadOnlyWireFields: true satisfies ReadsWireFields<
+    z.output<typeof connectionsSchema>,
+    ConnectionsView
+  >,
   instanceConfigMatchesReadout: true satisfies Equals<
     z.output<typeof instanceConfigSchema>,
     InstanceConfigReadout

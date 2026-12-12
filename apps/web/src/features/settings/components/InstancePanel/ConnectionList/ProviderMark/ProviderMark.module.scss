@@ -1,0 +1,16 @@
+@use "functions";
+
+@layer components {
+  .box {
+    display: inline-grid;
+    place-items: center;
+    inline-size: functions.to-rem(20px);
+    block-size: functions.to-rem(20px);
+    color: var(--color-text-2);
+  }
+
+  .mark {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+}

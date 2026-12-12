@@ -9,6 +9,7 @@ import { AllowedPeople } from "../AllowedPeople";
 import { ConfigFailure } from "../ConfigFailure";
 import { ConfigGroup } from "../ConfigGroup";
 import { ConfigSkeleton } from "../ConfigSkeleton";
+import { ConnectionList } from "../ConnectionList";
 import { useHandedOffFocus } from "../hooks/useHandedOffFocus";
 import type { SettingSaver } from "../setting-save/types";
 import {
@@ -69,7 +70,7 @@ function SectionGroup({
       <AllowedPeople leftover={people.leftover} saver={saver} shown={shown} />
     );
   }
-  return (
+  const rows = (
     <ConfigGroup
       entries={entries}
       group={group}
@@ -78,6 +79,14 @@ function SectionGroup({
       saver={saver}
     />
   );
+  if (group.editor === InstanceEditors.CONNECTIONS) {
+    return (
+      <ConnectionList entries={entries} saver={saver} shown={shown}>
+        {rows}
+      </ConnectionList>
+    );
+  }
+  return rows;
 }
 
 /** One sub-tab's groups, or their shapes, or the failed read's retry; a retry that brings the rows hands focus to them. */

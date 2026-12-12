@@ -35,6 +35,7 @@ export interface SpendReading {
 export const InstanceEditors = {
   ALLOWED_ACCOUNTS: "allowed-accounts",
   ALLOWED_PEOPLE: "allowed-people",
+  CONNECTIONS: "connections",
 } as const;
 export type InstanceEditor = ValueOf<typeof InstanceEditors>;
 
@@ -48,7 +49,7 @@ export interface InstanceGroup {
   readonly editedKeys?: readonly InstanceConfigKey[];
   /** Rows behind an Advanced disclosure. */
   readonly advancedKeys?: readonly InstanceConfigKey[];
-  /** The editor that stands in for the group's rows. */
+  /** The editor that stands in for the group's rows; the Connections list draws them under itself. */
   readonly editor?: InstanceEditor;
 }
 
