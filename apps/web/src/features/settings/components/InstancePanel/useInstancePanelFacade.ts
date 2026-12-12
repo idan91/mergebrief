@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { useFailingProviders } from "../../hooks/useFailingProviders";
 import { buildInstanceConfigQueryOptions } from "../../queries";
@@ -45,7 +46,10 @@ export function useInstancePanelFacade(active: boolean) {
   const save = useSettingSave(isPassphraseOn(entries));
   const failingProviders = useFailingProviders(active);
 
+  const [retried, setRetried] = useState(false);
+
   function retry(): void {
+    setRetried(true);
     void config.refetch();
   }
 
@@ -69,6 +73,8 @@ export function useInstancePanelFacade(active: boolean) {
     failed,
     refused,
     retrying: config.isFetching,
+    /** Whether the viewer asked for the read again, so what replaces the retry takes its focus. */
+    retried,
     retry,
     saver: save.saver,
     signInFlow: save.signInFlow,

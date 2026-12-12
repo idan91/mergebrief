@@ -33,6 +33,7 @@ export function InstancePanel({
     failed,
     refused,
     retrying,
+    retried,
     retry,
     saver,
     signInFlow,
@@ -50,7 +51,7 @@ export function InstancePanel({
     failingCount > 0 ? <FailingBadge count={failingCount} /> : undefined;
 
   if (refused) {
-    return <ConfigRefused />;
+    return <ConfigRefused takesFocus={retried} />;
   }
 
   function selectSection(value: string): void {

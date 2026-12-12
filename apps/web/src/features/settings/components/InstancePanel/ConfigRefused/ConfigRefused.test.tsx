@@ -54,4 +54,15 @@ describe("the operator-only refusal", () => {
     });
     expect(document.activeElement).toBe(heading);
   });
+
+  it("leaves focus alone when the page opens on the refusal", async () => {
+    refusing = true;
+
+    mountInstance(InstanceSectionIds.DATA);
+
+    await screen.findByRole("heading", {
+      name: "The instance's config is for operators",
+    });
+    expect(document.activeElement).toBe(document.body);
+  });
 });
