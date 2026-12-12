@@ -202,10 +202,13 @@ export function GeneratorForm({
         />
       </div>
       {problemShown ? (
-        <p className={styles["problem"]} id={problemId}>
+        <p aria-hidden className={styles["problem"]} id={problemId}>
           {form.draftProblem}
         </p>
       ) : null}
+      <p aria-live="polite" className="sr-only" role="status">
+        {form.draftProblem}
+      </p>
       <SaveOutcome
         busy={saver.busy}
         dirty={form.dirty}

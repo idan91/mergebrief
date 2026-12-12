@@ -472,8 +472,31 @@ describe("the model control", () => {
 
     expect(isSaveOff()).toBe(true);
     expect(
-      screen.getByText("OpenAI needs a model. Pick one before saving."),
+      screen.getByText("OpenAI needs a model. Pick one before saving.", {
+        selector: "p:not(.sr-only)",
+      }),
     ).toBeTruthy();
+  });
+
+  it("says the draft's problem in a status region mounted before it", async () => {
+    server.models = { openai: { refreshedAt: null, items: [] } };
+    mountInstance(InstanceSectionIds.GENERATION);
+    const field = await screen.findByRole<HTMLInputElement>("textbox", {
+      name: "Model",
+    });
+    const regionsBefore = screen.getAllByRole("status");
+
+    fireEvent.change(field, { target: { value: "" } });
+
+    const said = screen
+      .getAllByRole("status")
+      .find(
+        (region) =>
+          region.textContent ===
+          "OpenAI needs a model. Pick one before saving.",
+      );
+    expect(said).toBeDefined();
+    expect(regionsBefore).toContain(said);
   });
 });
 
