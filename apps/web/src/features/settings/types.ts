@@ -1,8 +1,15 @@
+import type {
+  ListConfigValue,
+  ScalarConfigValue,
+  VariableConfigValue,
+  WithheldConfigValue,
+} from "contract";
 import type { TranslationKey } from "i18n";
 import type { ComponentType } from "react";
-import type { ValueOf } from "types/utils";
+import type { InstanceConfigKey, KeyLocation, ValueOf } from "types";
 
 import type { IconName } from "@web/components/Icon/types";
+import type { UnknownValue } from "@web/utils/open-enum/types";
 
 /** The settings tabs the page can show; `?tab=` names one. */
 export const SettingsTabIds = {
@@ -11,12 +18,25 @@ export const SettingsTabIds = {
 } as const;
 export type SettingsTabId = ValueOf<typeof SettingsTabIds>;
 
+/** The Instance tab's sub-tabs; `?section=` names one. */
+export const InstanceSectionIds = {
+  OVERVIEW: "overview",
+  ACCESS: "access",
+  GENERATION: "generation",
+  CONNECTIONS: "connections",
+  DATA: "data",
+} as const;
+export type InstanceSectionId = ValueOf<typeof InstanceSectionIds>;
+
 /** What every settings panel is told; a hidden panel stays mounted. */
 export interface SettingsPanelProps {
   /** Its tab is the one shown; a panel that polls pauses while hidden. */
   readonly active: boolean;
   /** The rail beside it names the panel, so the panel's own heading only needs to reach assistive tech. */
   readonly namedByRail: boolean;
+  /** The sub-tab the address names; a panel without sub-tabs ignores it. */
+  readonly section?: InstanceSectionId | undefined;
+  readonly onSectionChange?: ((section: InstanceSectionId) => void) | undefined;
 }
 
 /** One tab in the registry: what the rail shows and the panel it opens. */
@@ -29,7 +49,31 @@ export interface SettingsTab {
   readonly Panel: ComponentType<SettingsPanelProps>;
 }
 
-/** The settings route's search: the tab the address asks for, when it names a known one. */
+/** The settings route's search: the tab and sub-tab the address asks for, when each names a known one. */
 export interface SettingsSearch {
   readonly tab?: SettingsTabId;
+  readonly section?: InstanceSectionId;
+}
+
+/** A value type this bundle predates: the row shows that it is not shown. */
+export interface UnreadableConfigValue {
+  readonly type: UnknownValue;
+}
+
+export type ConfigValue =
+  | ScalarConfigValue
+  | ListConfigValue
+  | VariableConfigValue
+  | WithheldConfigValue
+  | UnreadableConfigValue;
+
+/** One key as the Instance tab reads it; a location this bundle predates reads `unknown`. */
+export interface InstanceConfigEntry {
+  readonly key: InstanceConfigKey | UnknownValue;
+  readonly livesIn: KeyLocation | UnknownValue;
+  readonly value?: ConfigValue;
+}
+
+export interface InstanceConfigReadout {
+  readonly keys: readonly InstanceConfigEntry[];
 }

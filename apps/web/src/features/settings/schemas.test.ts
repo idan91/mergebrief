@@ -1,6 +1,6 @@
 // Parser tests against realistic wire bodies: route tests that seed the query
 // cache bypass the parser, so a shape drift would otherwise ship green.
-import type { SpendView } from "contract";
+import type { InstanceConfigView, SpendView } from "contract";
 import { describe, expect, it } from "vitest";
 import type { Equals } from "types/utils";
 import type { z } from "zod/v4";
@@ -8,7 +8,8 @@ import type { z } from "zod/v4";
 import { parseWithSchema } from "@web/utils/parse-with-schema";
 import type { ReadsWireFields } from "@web/test/wire-fields";
 
-import { spendViewSchema } from "./schemas";
+import { instanceConfigSchema, spendViewSchema } from "./schemas";
+import type { InstanceConfigReadout } from "./types";
 
 const WIRE_SPEND = {
   startedRuns: 37,
@@ -47,7 +48,81 @@ describe("spendViewSchema", () => {
   });
 });
 
+const WIRE_INSTANCE_CONFIG = {
+  keys: [
+    {
+      key: "daily-cap",
+      livesIn: "file",
+      value: { type: "scalar", scalar: 50 },
+    },
+    {
+      key: "operators",
+      livesIn: "file",
+      value: { type: "list", items: ["101"] },
+    },
+    {
+      key: "anthropic-key",
+      livesIn: "default",
+      value: { type: "variable", variable: "ANTHROPIC_API_KEY" },
+    },
+    { key: "openai-key", livesIn: "file", value: { type: "withheld" } },
+    { key: "model", livesIn: "default" },
+  ],
+};
+
+describe("instanceConfigSchema", () => {
+  it("reads every key with its value and where it lives", () => {
+    const parsed = parseWithSchema(instanceConfigSchema, WIRE_INSTANCE_CONFIG);
+
+    expect(parsed).toEqual({ ok: true, value: WIRE_INSTANCE_CONFIG });
+  });
+
+  it("reads an unknown location and value type, keeping the key", () => {
+    const parsed = parseWithSchema(instanceConfigSchema, {
+      keys: [
+        {
+          key: "daily-cap",
+          livesIn: "database",
+          value: { type: "encrypted", ciphertext: "x" },
+        },
+      ],
+    });
+
+    expect(parsed).toEqual({
+      ok: true,
+      value: {
+        keys: [
+          { key: "daily-cap", livesIn: "unknown", value: { type: "unknown" } },
+        ],
+      },
+    });
+  });
+
+  it("keeps an unknown key rather than failing the list", () => {
+    const parsed = parseWithSchema(instanceConfigSchema, {
+      keys: [{ key: "settings-passphrase", livesIn: "default" }],
+    });
+
+    expect(parsed).toEqual({
+      ok: true,
+      value: { keys: [{ key: "unknown", livesIn: "default" }] },
+    });
+  });
+
+  it("rejects a body without its keys", () => {
+    expect(parseWithSchema(instanceConfigSchema, {}).ok).toBe(false);
+  });
+});
+
 const PINS = {
+  instanceConfigMatchesReadout: true satisfies Equals<
+    z.output<typeof instanceConfigSchema>,
+    InstanceConfigReadout
+  >,
+  instanceConfigReadsOnlyWireFields: true satisfies ReadsWireFields<
+    z.output<typeof instanceConfigSchema>,
+    InstanceConfigView
+  >,
   matchesWire: true satisfies Equals<
     z.output<typeof spendViewSchema>,
     SpendView

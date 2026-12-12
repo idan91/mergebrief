@@ -1,4 +1,9 @@
 import { z } from "zod/v4";
+import { ConfigValueTypes, InstanceConfigKeys, KeyLocations } from "types";
+
+import { buildOpenEnumSchema } from "@web/utils/open-enum";
+import { UnknownValues } from "@web/utils/open-enum/types";
+import { isRecord } from "@web/utils/typeGuards";
 
 export const spendViewSchema = z
   .object({
@@ -10,5 +15,61 @@ export const spendViewSchema = z
       .exactOptional(),
     dayStartedAt: z.string(),
     resetsAt: z.string(),
+  })
+  .readonly();
+
+const KNOWN_VALUE_TYPES: ReadonlySet<string> = new Set(
+  Object.values(ConfigValueTypes),
+);
+
+/** A value type this bundle predates reads as `unknown` with no fields, whatever it carried. */
+function readKnownValueType(value: unknown): unknown {
+  const typed = isRecord(value) && typeof value["type"] === "string";
+  if (!typed || KNOWN_VALUE_TYPES.has(String(value["type"]))) {
+    return value;
+  }
+  return { type: UnknownValues.UNKNOWN };
+}
+
+const configValueSchema = z.preprocess(
+  readKnownValueType,
+  z.discriminatedUnion("type", [
+    z
+      .object({
+        type: z.literal(ConfigValueTypes.SCALAR),
+        scalar: z.union([z.string(), z.number(), z.boolean()]),
+      })
+      .readonly(),
+    z
+      .object({
+        type: z.literal(ConfigValueTypes.LIST),
+        items: z.array(z.string()).readonly(),
+      })
+      .readonly(),
+    z
+      .object({
+        type: z.literal(ConfigValueTypes.VARIABLE),
+        variable: z.string(),
+      })
+      .readonly(),
+    z.object({ type: z.literal(ConfigValueTypes.WITHHELD) }).readonly(),
+    z.object({ type: z.literal(UnknownValues.UNKNOWN) }).readonly(),
+  ]),
+);
+
+/** A key, a location or a value type this bundle predates reads `unknown`; none fails the list. */
+export const instanceConfigSchema = z
+  .object({
+    keys: z
+      .array(
+        z
+          .object({
+            key: buildOpenEnumSchema(InstanceConfigKeys),
+            livesIn: buildOpenEnumSchema(KeyLocations),
+            value: configValueSchema.exactOptional(),
+          })
+          .readonly(),
+      )
+      .readonly(),
   })
   .readonly();

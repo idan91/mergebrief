@@ -5,7 +5,13 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { routeTree } from "../../routeTree.gen";
@@ -23,10 +29,17 @@ afterEach(() => {
   fetchMock.mockReset();
 });
 
+const OPERATOR: ViewerState = {
+  kind: ViewerStates.SIGNED_IN,
+  login: "octocat",
+  avatarUrl: "https://avatars.example/octocat.png",
+  operator: true,
+};
+
 async function loadSettings(
   viewer?: ViewerState,
   path = "/settings",
-): Promise<void> {
+): Promise<() => URLSearchParams> {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -48,6 +61,7 @@ async function loadSettings(
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return () => new URLSearchParams(router.state.location.searchStr);
 }
 
 describe("the settings route", () => {
@@ -147,6 +161,25 @@ describe("the settings route", () => {
 
     expect(instance.getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("tab", { name: "API tokens" })).toBeTruthy();
+  });
+
+  it("opens the Instance sub-tab the address names and writes a new one", async () => {
+    const readAddress = await loadSettings(
+      OPERATOR,
+      "/settings?tab=instance&section=connections",
+    );
+
+    const connections = await screen.findByRole("tab", {
+      name: "Connections",
+    });
+    expect(connections.getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Data" }));
+
+    await waitFor(() => {
+      expect(readAddress().get("section")).toBe("data");
+    });
+    expect(readAddress().get("tab")).toBe("instance");
   });
 
   it("treats a viewer it could not confirm as signed out", async () => {

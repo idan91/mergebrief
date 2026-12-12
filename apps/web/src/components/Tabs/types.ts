@@ -6,3 +6,9 @@ export const TabsVariants = {
   RAIL: "rail",
 } as const;
 export type TabsVariant = ValueOf<typeof TabsVariants>;
+
+/** A box's two edges along the row, in viewport pixels. */
+export interface InlineSpan {
+  readonly start: number;
+  readonly end: number;
+}

@@ -395,7 +395,9 @@ A token acts as you in every organization you reach. Click **Revoke** to stop on
 
 ### See today's runs
 
-Operators of the instance also see an **Instance** tab. **Daily runs** shows how many generation runs started today and when the count resets ([Cap daily generation spend](../self-host/spend-cap.md#see-todays-count)).
+Operators of the instance also see an **Instance** tab. On **Overview**, **Daily runs** shows how many generation runs started today and when the count resets ([Cap daily generation spend](../self-host/spend-cap.md#see-todays-count)).
+
+**Overview**, **Access**, **Generation**, **Connections** and **Data** list every key of the instance config, its value, and whether `mergebrief.config.yaml` sets it or the default applies. A credential shows the name of the environment variable that holds it, never its value. The tab is read-only: to change a key, edit the file on the host and restart the API and the worker. The address names the open sub-tab, so a reload or a shared link opens the same one.
 
 ### Sign out
 

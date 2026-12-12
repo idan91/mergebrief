@@ -1,4 +1,7 @@
-import type { ValueOf } from "types/utils";
+import type { TranslationKey } from "i18n";
+import type { InstanceConfigKey, ValueOf } from "types";
+
+import type { InstanceSectionId } from "../../types";
 
 /** How close today's started runs sit to the daily cap. */
 export const SpendLevels = {
@@ -26,4 +29,21 @@ export interface SpendReading {
   readonly localIsUtc: boolean;
   /** When the shown count was read, on the viewer's clock. */
   readonly readAtLocal: string;
+}
+
+/** One group of rows on a sub-tab; a group whose keys the server sent none of is left out. */
+export interface InstanceGroup {
+  readonly id: string;
+  /** Absent where the rows sit under a heading another part of the tab draws. */
+  readonly headingKey?: TranslationKey;
+  readonly keys: readonly InstanceConfigKey[];
+  /** Rows behind an Advanced disclosure. */
+  readonly advancedKeys?: readonly InstanceConfigKey[];
+}
+
+/** One Instance sub-tab: its label and its groups, in order. */
+export interface InstanceSection {
+  readonly id: InstanceSectionId;
+  readonly labelKey: TranslationKey;
+  readonly groups: readonly InstanceGroup[];
 }
