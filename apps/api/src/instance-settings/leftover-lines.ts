@@ -27,9 +27,11 @@ export async function warnAboutLeftoverLines(
   const readEntries = reading.entries.get(ENV_KEYS_READ_SETTING_KEY) ?? [];
   const rows = await sources.connections.list();
   const live = rows.filter((row) => LIVE_STATES.includes(row.state));
+  const readTypes = readEntries.map((entry) => entry.entryKey);
+  const liveTypes = live.map((row) => row.type);
   const lines = describeLeftoverLines(file.fileKeys, file.config.generator, {
-    readTypes: new Set(readEntries.map((entry) => entry.entryKey)),
-    liveTypes: new Set(live.map((row) => row.type)),
+    readTypes: new Set(readTypes),
+    liveTypes: new Set(liveTypes),
   });
   for (const line of lines) {
     log.warn(`api composition: ${line}`);
