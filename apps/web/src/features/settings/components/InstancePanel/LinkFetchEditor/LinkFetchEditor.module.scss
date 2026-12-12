@@ -53,7 +53,6 @@
       line-height: var(--line-height-body);
     }
 
-    // Taller on touch, with the text kept centred in the taller target.
     label {
       @media (pointer: coarse) {
         display: grid;

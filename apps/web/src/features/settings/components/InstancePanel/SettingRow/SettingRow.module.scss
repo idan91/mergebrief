@@ -2,8 +2,7 @@
 @use "mixins";
 
 @layer components {
-  // The label and hint take the wider column and the control the narrower
-  // one, at the row's end. The row draws no line: the list it sits in does.
+  // The row draws no line: the list it sits in does.
   .row {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -71,7 +70,6 @@
     }
   }
 
-  // Under the control, not the label: a save belongs to the field it saves.
   // The slot carries no gap of its own, since what fills it is often empty.
   .below {
     grid-row: 2;
