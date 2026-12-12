@@ -128,8 +128,8 @@ A value saved unchanged is neither. [Where each setting lives](./configuration.m
 
 ### How it is checked
 
-- **A loosening save needs three things,** checked in this order: the Operator's browser session, a GitHub sign-in from the last 15 minutes, and the passphrase. A request on an older sign-in, or with a value the save refuses, is refused before the passphrase is read, so it never counts as a try.
-- **Five wrong tries within 15 minutes lock every save that needs the passphrase for 15 minutes,** for every Operator. The count lives in the database, so every api replica shares it and a restart does not clear it. A correct passphrase clears the count. Tightening saves stay open while the lock holds.
+- **A loosening save needs three things,** checked in this order: the Operator's browser session, a GitHub sign-in from the last 15 minutes, and the passphrase. A request on an older sign-in, or with a value the save refuses, is refused before the passphrase is read, so it never counts as a try. Two refusals come after it, so a wrong passphrase counts there: a setting another save changed since the page read it, and an add of a person or an account that the list or GitHub refuses, such as a full list, an entry already listed, or a login that no longer names who was picked.
+- **Five wrong tries within 15 minutes of the first wrong one lock every save that needs the passphrase for 15 minutes,** for every Operator. The count lives in the database, so every api replica shares it and a restart does not clear it. A correct passphrase clears the count. Tightening saves stay open while the lock holds.
 - **Every refused try is in the audit log** as a denied row whose reason is `settings-passphrase-required`, `settings-passphrase-wrong` or `settings-passphrase-locked` ([Query the audit log](./data-and-scaling.md#query-the-audit-log)). A save that carried the right passphrase is recorded as the save itself. No row holds anything of the passphrase.
 - **It is not a setting.** The Settings page shows whether it is on and cannot change it, so a session cannot turn it off. To change or remove it, edit `.env` and run `docker compose up -d`.
 
