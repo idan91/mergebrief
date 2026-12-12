@@ -91,6 +91,10 @@ export type Catalog = typeof en & {
       overCapUnits_one: "This pull request needs {{count}} more run to be briefed in parts, and this instance's daily cap of {{cap}} cannot fit that in one day.";
       overCapUnits_other: "This pull request needs {{count}} more runs to be briefed in parts, and this instance's daily cap of {{cap}} cannot fit that in one day.";
     };
+    held: (typeof en)["pulls"]["held"] & {
+      identity: "{{repo}} #{{number}}";
+      identityNumber: "#{{number}}";
+    };
     failed: (typeof en)["pulls"]["failed"] & {
       attempts_one: "{{count}} attempt so far.";
       attempts_other: "{{count}} attempts so far.";
