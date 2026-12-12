@@ -73,7 +73,7 @@ interface StubServer {
   candidates: object[];
   /** What the next candidates read, add and removal answer; absent is the success. */
   candidatesRead?: (() => Response | Promise<Response>) | undefined;
-  add?: () => Response;
+  add?: () => Response | Promise<Response>;
   removal?: () => Response | Promise<Response>;
   readonly sent: SentRequest[];
   /** The Instance config read says the host passphrase is on. */
@@ -420,6 +420,39 @@ describe("the accounts whose installations count", () => {
     expect(
       within(region).getByRole("button", { name: "Add widgets" }),
     ).toBeTruthy();
+  });
+
+  it("holds the candidates open while an add is out, so its refusal is seen", async () => {
+    let answerAdd: (response: Response) => void = () => {};
+    server.add = () =>
+      new Promise<Response>((resolve) => {
+        answerAdd = resolve;
+      });
+    mountAccess();
+    const region = await findAccounts();
+    await openCandidates(region);
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add widgets" }),
+    );
+    await waitFor(() => {
+      expect(sentTo("POST", ACCOUNTS_PATH)).toHaveLength(1);
+    });
+    const close = within(region).getByRole("button", { name: "Close" });
+    const open = within(region).getByRole("button", { name: "Add an account" });
+    await waitFor(() => {
+      expect(close.getAttribute("aria-disabled")).toBe("true");
+    });
+    expect(open.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(close);
+    fireEvent.click(open);
+    answerAdd(refuse("not-found", 404));
+
+    expect((await within(region).findByRole("alert")).textContent).toBe(
+      "MergeBrief's GitHub App is no longer installed on widgets. Nothing was saved.",
+    );
+    expect(open.getAttribute("aria-expanded")).toBe("true");
+    expect(close.getAttribute("aria-disabled")).toBeNull();
   });
 
   it("says the App left the account when the add finds it gone", async () => {

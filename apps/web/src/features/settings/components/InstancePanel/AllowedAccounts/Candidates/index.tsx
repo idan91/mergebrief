@@ -16,6 +16,8 @@ export interface CandidatesProps {
   retrying: boolean;
   /** The GitHub id whose add is on the wire. */
   addingId: string | undefined;
+  /** An add is on the wire; Close waits for its outcome, which shows here. */
+  addOut: boolean;
   /** The panel's save is busy; the page sends one change at a time. */
   busy: boolean;
   /** Why no candidate can be added, such as a full list. */
@@ -38,6 +40,7 @@ export function Candidates({
   failed,
   retrying,
   addingId,
+  addOut,
   busy,
   block,
   problem,
@@ -63,6 +66,7 @@ export function Candidates({
         </h3>
         <Button
           className={styles["close"]}
+          disabled={addOut}
           size={ButtonSizes.SM}
           variant={ButtonVariants.GHOST}
           onClick={onClose}
