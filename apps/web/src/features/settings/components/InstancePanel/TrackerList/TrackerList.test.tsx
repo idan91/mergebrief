@@ -531,6 +531,31 @@ describe("the trackers on Connections", () => {
     expect(screen.queryByRole("textbox", { name: "Project keys" })).toBe(null);
   });
 
+  it("keeps an open add form when a re-read shows its kind taken", async () => {
+    trackers.entries = trackers.entries.filter((entry) => entry.id === "31");
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const jira = await findRow("Jira");
+    fireEvent.click(within(jira).getByRole("button", { name: "Add projects" }));
+    typeInto("Project keys", "WEB");
+    trackers.entries = [
+      ...trackers.entries,
+      { id: "32", tracker: { kind: "jira", projectKeys: ["OPS"] } },
+    ];
+    const github = await findRow("GitHub Issues");
+
+    fireEvent.click(
+      within(github).getByRole("button", { name: "Remove GitHub Issues" }),
+    );
+
+    await within(jira).findByRole("button", { name: "Edit Jira" });
+    expect(
+      within(jira).getByRole("form", { name: "New Jira tracker" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("textbox", { name: "Project keys" }),
+    ).toHaveProperty("value", "WEB");
+  });
+
   it("keeps Edit and Add off while a save is out", async () => {
     let answer: (response: Response) => void = () => undefined;
     trackers.save = () =>
