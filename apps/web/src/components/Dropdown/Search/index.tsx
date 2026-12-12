@@ -87,6 +87,7 @@ export function DropdownSearch<Row>({
       <div
         className={styles["viewport"]}
         ref={facade.viewportRef}
+        role="presentation"
         onPointerDown={facade.noteListMove}
         onMouseDown={keepFocusInField}
         onScroll={facade.trackListScroll}
