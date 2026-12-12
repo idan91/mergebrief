@@ -12,6 +12,7 @@ import {
   findConditionFaults,
   hasFaults,
   isSameBlock,
+  readBound,
   readStoredDraft,
   writeStoredBlock,
 } from "./stored-block";
@@ -189,5 +190,19 @@ describe("findConditionFaults", () => {
 
     expect(hasFaults(findConditionFaults(everyPush))).toBe(false);
     expect(hasFaults(findConditionFaults(onGenerate))).toBe(false);
+  });
+});
+
+describe("readBound", () => {
+  it("reads empty as no bound and digits as a whole number", () => {
+    expect(readBound("  ")).toEqual({ ok: true, bound: undefined });
+    expect(readBound(" 400 ")).toEqual({ ok: true, bound: 400 });
+    expect(readBound("0")).toEqual({ ok: true, bound: 0 });
+  });
+
+  it("refuses a fraction, a sign or words", () => {
+    expect(readBound("1.5")).toEqual({ ok: false });
+    expect(readBound("-3")).toEqual({ ok: false });
+    expect(readBound("ten")).toEqual({ ok: false });
   });
 });

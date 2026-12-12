@@ -7,9 +7,10 @@ import {
   MEASURE_NAME_KEYS,
   MEASURE_ORDER,
 } from "../../consts";
+import { readBound } from "../../stored-block";
 import { BOUND_END_ORDER, BOUND_LABEL_KEYS } from "./consts";
 import type { SizeValues } from "./types";
-import { readBound, readSizeText, typeSizeText } from "./utils";
+import { readSizeText, typeSizeText } from "./utils";
 import styles from "./SizeEditor.module.scss";
 
 export interface SizeEditorProps {

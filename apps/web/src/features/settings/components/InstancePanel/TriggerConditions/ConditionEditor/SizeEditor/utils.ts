@@ -1,34 +1,9 @@
 import type { SizeBounds } from "generators/trigger-conditions";
 import type { SizeMeasure } from "types";
 
+import { readBound } from "../../stored-block";
 import type { ConditionValues } from "../../types";
-import {
-  BoundEnds,
-  type BoundEnd,
-  type SizeValues,
-  type TypedBound,
-} from "./types";
-
-const WHOLE_NUMBER = /^\d+$/;
-
-/** A field's text as a bound: empty is no bound, a whole number is one, anything else is refused. */
-export function readBound(text: string): TypedBound {
-  const typed = text.trim();
-  if (typed === "") {
-    return { ok: true, bound: undefined };
-  }
-  if (!WHOLE_NUMBER.test(typed)) {
-    return { ok: false };
-  }
-  return { ok: true, bound: Number(typed) };
-}
-
-/** Whether any size field holds text the save would refuse. */
-export function holdsRefusedBound(
-  sizeText: ConditionValues["sizeText"],
-): boolean {
-  return Object.values(sizeText).some((text) => !readBound(text).ok);
-}
+import { BoundEnds, type BoundEnd, type SizeValues } from "./types";
 
 /** A bound as its field shows it. */
 export function writeBound(bound: number | undefined): string {

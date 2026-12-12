@@ -2,29 +2,9 @@ import { SizeMeasures } from "types";
 import { describe, expect, it } from "vitest";
 
 import { EMPTY_DRAFT } from "../../consts";
+import { holdsRefusedBound } from "../../stored-block";
 import { BoundEnds } from "./types";
-import {
-  holdsRefusedBound,
-  readBound,
-  readSizeText,
-  typeSizeText,
-  withBound,
-  writeBound,
-} from "./utils";
-
-describe("readBound", () => {
-  it("reads empty as no bound and digits as a whole number", () => {
-    expect(readBound("  ")).toEqual({ ok: true, bound: undefined });
-    expect(readBound(" 400 ")).toEqual({ ok: true, bound: 400 });
-    expect(readBound("0")).toEqual({ ok: true, bound: 0 });
-  });
-
-  it("refuses a fraction, a sign or words", () => {
-    expect(readBound("1.5")).toEqual({ ok: false });
-    expect(readBound("-3")).toEqual({ ok: false });
-    expect(readBound("ten")).toEqual({ ok: false });
-  });
-});
+import { readSizeText, typeSizeText, withBound, writeBound } from "./utils";
 
 describe("withBound", () => {
   it("sets one end and clears it again", () => {

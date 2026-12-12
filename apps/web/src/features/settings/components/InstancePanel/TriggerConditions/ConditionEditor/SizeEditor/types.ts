@@ -9,10 +9,5 @@ export const BoundEnds = {
 } as const;
 export type BoundEnd = ValueOf<typeof BoundEnds>;
 
-/** A typed bound: a whole number, none, or text the save would refuse. */
-export type TypedBound =
-  | { readonly ok: true; readonly bound: number | undefined }
-  | { readonly ok: false };
-
 /** The Size row's values: its bounds and its fields' text as typed. */
 export type SizeValues = Pick<ConditionValues, "size" | "sizeText">;

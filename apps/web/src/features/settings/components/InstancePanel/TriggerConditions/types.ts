@@ -95,3 +95,8 @@ export interface ConditionRowView {
   /** Its mark for the pull request last tried, while that try matches the draft. */
   readonly mark: TrialMark | undefined;
 }
+
+/** A size field's text read as a bound: a whole number, none, or text the save would refuse. */
+export type TypedBound =
+  | { readonly ok: true; readonly bound: number | undefined }
+  | { readonly ok: false };
