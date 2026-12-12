@@ -236,6 +236,31 @@ describe("the Connections list", () => {
     expect(listWrites("PUT")).toEqual([]);
   });
 
+  it("says a malformed key's refusal again when it repeats", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const field = await openForm("Connect Anthropic");
+    typeKey(field, "sk ant short");
+    fireEvent.submit(field);
+    const alert = await screen.findByText(
+      "A key is 16 to 512 characters, with no spaces or line breaks.",
+    );
+    const said: string[] = [];
+    new MutationObserver(() => {
+      said.push(alert.textContent ?? "");
+    }).observe(alert, { childList: true, characterData: true, subtree: true });
+
+    typeKey(field, "sk ant other");
+    fireEvent.submit(field);
+
+    await waitFor(() => {
+      expect(said).toEqual([
+        "",
+        "A key is 16 to 512 characters, with no spaces or line breaks.",
+      ]);
+    });
+    expect(document.activeElement).toBe(field);
+  });
+
   it("saves a key, closes the form and says the check started", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
