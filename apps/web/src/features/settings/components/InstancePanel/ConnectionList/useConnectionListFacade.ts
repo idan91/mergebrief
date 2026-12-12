@@ -134,7 +134,8 @@ export function useConnectionListFacade({
     };
   }
 
-  const failed = readout === undefined && connections.isError;
+  // A retry of a read that holds no data goes back to pending, so the error count says a read failed.
+  const failed = readout === undefined && connections.errorUpdateCount > 0;
   const loading = shown && readout === undefined && !failed;
   const providers = MODEL_PROVIDERS.flatMap(
     (service) => readItem(service) ?? [],
