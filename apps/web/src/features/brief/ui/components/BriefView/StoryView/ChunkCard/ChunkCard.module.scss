@@ -312,7 +312,10 @@
     }
 
     // Clipped to its row: the Viewed box's 44px touch area would otherwise
-    // reach up over the menu and take taps on its lower edge.
+    // reach up over the menu and take taps on its lower edge. The clip path
+    // holds the area one more pixel off the menu: the browser rounds a tap
+    // and this clip each their own way, so on a row that sits half a pixel
+    // off the grid a tap on the menu's last two pixels met the clip's edge.
     .reviewToggle {
       grid-row: 2;
       grid-column: 1 / -1;
@@ -320,6 +323,7 @@
       justify-self: end;
       padding-inline-end: var(--space-4);
       overflow-y: clip;
+      clip-path: inset(1px -100vmax 0);
     }
 
     // Nested under .head to outrank IconButton's own size rule: a 44px wide
@@ -394,6 +398,7 @@
       flex: none;
       padding-inline-end: var(--space-2);
       overflow-y: visible;
+      clip-path: none;
     }
 
     .head .actions {

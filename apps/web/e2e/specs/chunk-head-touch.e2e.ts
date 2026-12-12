@@ -11,6 +11,13 @@ const UPRIGHT_PHONE = { width: 390, height: 844 };
 /** From the menu's padding box: two pixels above the Viewed row. */
 const MENU_BOTTOM_EDGE = { x: 22, y: 29 };
 
+/**
+ * How far the page sits off the pixel grid. Text above the chunk rarely ends
+ * on a whole pixel, and the browser rounds the tap and the Viewed box's clip
+ * each their own way, so the tap is tried at every quarter.
+ */
+const PIXEL_PHASES = [0, 0.25, 0.5, 0.75] as const;
+
 const SIDEWAYS_PHONE = { width: 844, height: 390 };
 /** How far above the Viewed label a sideways tap lands, inside its 44px touch area. */
 const ABOVE_VIEWED_LABEL_PX = 8;
@@ -44,16 +51,21 @@ test.describe("sideways", () => {
   });
 });
 
-test("a tap on the menu's bottom edge opens the menu, not the Viewed box", async ({
-  page,
-}) => {
-  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
-  const chunk = page.getByTestId("brief-chunk").first();
-  const menu = chunk.locator('button[aria-haspopup="dialog"]');
+for (const phase of PIXEL_PHASES) {
+  test(`a tap on the menu's bottom edge opens the menu ${String(phase)}px off the grid`, async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const chunk = page.getByTestId("brief-chunk").first();
+    const menu = chunk.locator('button[aria-haspopup="dialog"]');
 
-  await chunk.evaluate((card) => card.scrollIntoView({ block: "center" }));
-  await menu.tap({ position: MENU_BOTTOM_EDGE });
+    await page.evaluate((offset) => {
+      document.body.style.paddingBlockStart = `${String(offset)}px`;
+    }, phase);
+    await chunk.evaluate((card) => card.scrollIntoView({ block: "center" }));
+    await menu.tap({ position: MENU_BOTTOM_EDGE });
 
-  await expect(menu).toHaveAttribute("aria-expanded", "true");
-  await expect(chunk.getByRole("checkbox")).not.toBeChecked();
-});
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await expect(chunk.getByRole("checkbox")).not.toBeChecked();
+  });
+}
