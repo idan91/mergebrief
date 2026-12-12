@@ -112,6 +112,14 @@ export {
 } from "./comparisons";
 export { TicketTrackers, type TicketTracker } from "./trackers";
 export {
+  ConfigValueTypes,
+  InstanceConfigKeys,
+  KeyLocations,
+  type ConfigValueType,
+  type InstanceConfigKey,
+  type KeyLocation,
+} from "./instance-config";
+export {
   BotStates,
   BotVerdicts,
   ReviewBots,

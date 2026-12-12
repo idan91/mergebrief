@@ -110,6 +110,7 @@ async function main(): Promise<void> {
     spendPolicy: boot.spendPolicy,
     operatorIds: boot.operatorIds,
     allowedAccess: boot.allowedAccess,
+    instanceConfig: boot.instanceConfig,
     updateCheck,
     audit: {
       privateWrites: boot.auditPrivateWrites,

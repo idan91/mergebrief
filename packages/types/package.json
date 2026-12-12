@@ -17,6 +17,7 @@
     "./generations": "./src/generations.ts",
     "./http": "./src/http.ts",
     "./inbox": "./src/inbox.ts",
+    "./instance-config": "./src/instance-config.ts",
     "./jobs": "./src/jobs.ts",
     "./pull-requests": "./src/pull-requests.ts",
     "./reviews": "./src/reviews.ts",

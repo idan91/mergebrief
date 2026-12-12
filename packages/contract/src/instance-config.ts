@@ -1,0 +1,47 @@
+import type {
+  ConfigValueTypes,
+  InstanceConfigKey,
+  KeyLocation,
+} from "types/instance-config";
+
+/** A literal as the config file writes it: a number, a word or `true`. */
+export interface ScalarConfigValue {
+  readonly type: typeof ConfigValueTypes.SCALAR;
+  readonly scalar: string | number | boolean;
+}
+
+/** Several literals, such as user ids or hosts; empty when the file sets an empty list. */
+export interface ListConfigValue {
+  readonly type: typeof ConfigValueTypes.LIST;
+  readonly items: readonly string[];
+}
+
+/** A credential: the name of the environment variable that holds it, never its value. */
+export interface VariableConfigValue {
+  readonly type: typeof ConfigValueTypes.VARIABLE;
+  readonly variable: string;
+}
+
+/** A value the server will not send, because it does not have the shape of a variable name and could be the secret itself. */
+export interface WithheldConfigValue {
+  readonly type: typeof ConfigValueTypes.WITHHELD;
+}
+
+export type ConfigValueView =
+  | ScalarConfigValue
+  | ListConfigValue
+  | VariableConfigValue
+  | WithheldConfigValue;
+
+/** One key of the Instance config: where its value in effect lives and what it is. */
+export interface InstanceConfigKeyView {
+  readonly key: InstanceConfigKey;
+  readonly livesIn: KeyLocation;
+  /** Absent when the key is unset and unset has a meaning of its own, or when the generator applies a default the server does not hold. */
+  readonly value?: ConfigValueView;
+}
+
+/** What `read-instance-config` answers: every key that applies to this Instance, in no particular order. */
+export interface InstanceConfigView {
+  readonly keys: readonly InstanceConfigKeyView[];
+}

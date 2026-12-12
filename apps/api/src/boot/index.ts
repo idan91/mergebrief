@@ -1,6 +1,7 @@
 // The pieces both entries (`main.ts`, `migrate.ts`) share: build the logger,
 // load every config block or exit. Each entry reads env itself (the
 // composition-root rule); nothing here constructs a database or a server.
+import { loadInstanceConfig } from "generators/instance-config";
 import { loadInstancePolicy } from "generators/instance-policy";
 import { loadConfig as loadGitHubConfig } from "github";
 import { createLogger, type Logger } from "logging";
@@ -77,13 +78,22 @@ export function loadBootConfig(
     );
   }
   // The drafts, spend, operators, allowed, attachments, audit and updateCheck
-  // blocks only: the generator block is the worker's concern, so this process
-  // needs no adapter validation and no provider keys.
+  // blocks run this process. The whole file is then read once more for the
+  // Operator's Instance tab: it loads no adapter and reads no provider key,
+  // and refuses the same file the worker refuses.
   const instancePolicy = loadInstancePolicy(env);
   if (!instancePolicy.ok) {
     exitOnConfigError(
       logger,
       `api composition: invalid instance policy: ${instancePolicy.error.issues.join("; ")}`,
+      configExitCode,
+    );
+  }
+  const instanceConfig = loadInstanceConfig(instancePolicy.value.source);
+  if (!instanceConfig.ok) {
+    exitOnConfigError(
+      logger,
+      `api composition: invalid instance config: ${instanceConfig.error.issues.join("; ")}`,
       configExitCode,
     );
   }
@@ -124,6 +134,7 @@ export function loadBootConfig(
     attachmentLimits: attachmentLimits.value,
     auditPrivateWrites: instancePolicy.value.audit.privateWrites,
     updateCheck: updateCheck.value,
+    instanceConfig: instanceConfig.value,
   };
 }
 

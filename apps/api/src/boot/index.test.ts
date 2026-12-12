@@ -160,6 +160,35 @@ describe("boot loadBootConfig on the update check", () => {
   });
 });
 
+describe("boot loadBootConfig on the whole Instance config", () => {
+  it("reads every key the file sets for the Instance tab", () => {
+    const { logger } = testLogging();
+    const path = writeConfig(
+      "operators: [101]\ngenerator:\n  provider: claude-code\n",
+    );
+    const boot = loadBootConfig(
+      { ...SERVICE_ENV, MERGEBRIEF_CONFIG: path },
+      logger,
+    );
+    expect(boot.instanceConfig.config.generator.provider).toBe("claude-code");
+    expect(boot.instanceConfig.fileKeys.has("generator.provider")).toBe(true);
+  });
+
+  it("exits on a generator block the worker would refuse", async () => {
+    stubExit();
+    const { logger, lines } = testLogging();
+    const path = writeConfig(
+      "operators: [101]\ngenerator:\n  provider: nope\n",
+    );
+    const code = await exitCodeOf(() =>
+      loadBootConfig({ ...SERVICE_ENV, MERGEBRIEF_CONFIG: path }, logger),
+    );
+    expect(code).toBe(ExitCodes.SUCCESS);
+    const messages = lines().map((line) => String(line["msg"]));
+    expect(messages.join("; ")).toContain("invalid instance config");
+  });
+});
+
 describe("boot loadMigrateConfig", () => {
   it("needs only the database url and reads the version as dev", async () => {
     stubExit();
