@@ -4,7 +4,7 @@
 // --- root: cross-cutting plumbing ------------------------------------------
 
 // Zod-parsed env config; env is injected, never read from `process.env`.
-export { loadConfig, ConfigErrorCodes } from "./config";
+export { loadConfig, ConfigErrorCodes, FALLBACK_TOKEN_KEY } from "./config";
 export type { GitHubConfig, ConfigError, ConfigErrorCode } from "./config";
 
 // GitHub's account `type` and repository visibility vocabularies, read by

@@ -27,6 +27,7 @@ import {
   findDefaultConfigFile,
   readConfigRoot,
   resolveEnvConfigPath,
+  type ConfigRoot,
 } from "./readRoot";
 import { renderKey } from "./render-key";
 import {
@@ -188,8 +189,15 @@ export function loadInstancePolicy(
   if (!root.ok) {
     return root;
   }
+  return parseInstancePolicyRoot(root.value, resolved.value);
+}
 
-  const blocks = root.value ?? {};
+/** Parse the policy blocks of a root `readConfigRoot` read from `source`. */
+export function parseInstancePolicyRoot(
+  root: ConfigRoot,
+  source: string,
+): Result<LoadedInstancePolicy, ConfigError> {
+  const blocks = root ?? {};
   const draftPolicy = readBlock(
     blocks["drafts"],
     validateDraftsBlock,
@@ -257,7 +265,7 @@ export function loadInstancePolicy(
       attachments: attachments.value,
       audit: audit.value,
       updateCheck: updateCheck.value,
-      source: resolved.value,
+      source,
     },
   };
 }

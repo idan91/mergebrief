@@ -22,7 +22,11 @@ import {
   type RetentionPolicy,
 } from "./retention";
 import { validateOperatorsBlock } from "./operators";
-import { readConfigRoot, resolveEnvConfigPath } from "./readRoot";
+import {
+  readConfigRoot,
+  resolveEnvConfigPath,
+  type ConfigRoot,
+} from "./readRoot";
 import { renderKey } from "./render-key";
 import {
   DEFAULT_SPEND_POLICY,
@@ -34,7 +38,7 @@ import {
   defaultGeneratorConfig,
   validateGeneratorConfig,
   type GeneratorConfig,
-} from "./registry";
+} from "./generator-config";
 import {
   DEFAULT_TRACKERS,
   validateTrackersBlock,
@@ -120,8 +124,14 @@ export function loadGeneratorConfigFile(
   if (!read.ok) {
     return read;
   }
-  const root = read.value;
+  return parseGeneratorConfigRoot(read.value, path);
+}
 
+/** Parse a root `readConfigRoot` read from `path`; every block is checked as the full loader does. */
+export function parseGeneratorConfigRoot(
+  root: ConfigRoot,
+  path: string,
+): Result<LoadedGeneratorConfig, ConfigError> {
   if (root === null) {
     // An empty file is a valid zero-config choice.
     return {

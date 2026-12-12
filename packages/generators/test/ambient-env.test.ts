@@ -6,7 +6,8 @@ import type * as OpenAiModule from "openai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createOpenAiCore } from "../src/adapters/openai";
 import { createOpenRouterCore } from "../src/adapters/openrouter";
-import { createGenerator, Providers } from "../src/config/registry";
+import { Providers } from "../src/config/generator-config";
+import { createGenerator } from "../src/config/registry";
 import { stubAmbientOpenAiEnv, stubCapturingFetch } from "./helpers";
 
 /**

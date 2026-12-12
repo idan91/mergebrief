@@ -1,5 +1,5 @@
-import { z } from "zod/v4";
-import type { Result, ValueOf } from "types";
+import type { z } from "zod/v4";
+import type { Result } from "types";
 import {
   ClaudeCodeGenerator,
   CLAUDE_CLI_ENV,
@@ -25,7 +25,6 @@ import {
 import { createOpenAiCore } from "../adapters/openai";
 import { createOpenRouterCore } from "../adapters/openrouter";
 import { configError, type ConfigError } from "../contract/errors";
-import { Efforts } from "../contract/generation";
 import {
   AnthropicGenerator,
   createAnthropicClient,
@@ -34,18 +33,25 @@ import type { Generator, Logger } from "../contract/generator";
 import { probeHarnessCli } from "../harness/probe";
 import { checkCliVersion } from "../harness/version-floor";
 import { COMPOSE_WORKER_RUNTIME, ENV_VAR_NAME } from "./consts";
+import {
+  anthropicOptions,
+  claudeCodeOptions,
+  codexOptions,
+  cursorOptions,
+  DEFAULT_ANTHROPIC_KEY_ENV,
+  DEFAULT_CLAUDE_COMMAND,
+  DEFAULT_CODEX_COMMAND,
+  DEFAULT_CURSOR_COMMAND,
+  DEFAULT_OPENAI_KEY_ENV,
+  DEFAULT_OPENROUTER_KEY_ENV,
+  openaiOptions,
+  openrouterOptions,
+  Providers,
+  validateGeneratorConfig,
+  type GeneratorConfig,
+  type Provider,
+} from "./generator-config";
 import { RUNTIME_MARKER_VAR } from "./instancePolicy";
-
-/** Provider vocabulary. */
-export const Providers = {
-  ANTHROPIC: "anthropic",
-  CLAUDE_CODE: "claude-code",
-  CODEX: "codex",
-  CURSOR: "cursor",
-  OPENAI: "openai",
-  OPENROUTER: "openrouter",
-} as const;
-export type Provider = ValueOf<typeof Providers>;
 
 /** What a startup wiring injects; roots stay the only process.env readers. */
 export interface CreateGeneratorDeps {
@@ -121,229 +127,6 @@ function resolveApiKey(
   }
   return { ok: true, value: key };
 }
-
-const DEFAULT_ANTHROPIC_KEY_ENV = "ANTHROPIC_API_KEY";
-
-/**
- * Normalized reasoning effort: the closed contract vocabulary
- * (`low | medium | high`), requested per generation. Optional on every
- * adapter; the DEFAULT (`medium`) lives at the consumption site in
- * brief-core, not here. Adapters that cannot honor it stay honest via
- * the origin stamp (`effort: null`), never a config rejection.
- */
-const effortOption = z.enum(Efforts).optional();
-
-/**
- * Cross-revision regeneration policy: whether a new revision's brief anchors
- * to the previous one. `never` (the DEFAULT, applied at the worker's
- * consumption site like effort's) = always anchored; `on-model-swap` = fresh
- * restart only when the previous brief's stamped provider/model differs from
- * the current config; `always` = kill-switch, every generation fresh (also
- * the eval baseline-compat mode).
- */
-export const FullRegenerations = {
-  ALWAYS: "always",
-  ON_MODEL_SWAP: "on-model-swap",
-  NEVER: "never",
-} as const;
-export type FullRegeneration = ValueOf<typeof FullRegenerations>;
-
-const fullRegenerationOption = z.enum(FullRegenerations).optional();
-
-/** Runs every brief through the multi-call path whatever the diff's size; off by default. */
-const forceMultiCallOption = z.boolean().optional();
-
-/** `false` skips the revision narrative against the previous brief; on by default. */
-const revisionNarrativeOption = z.boolean().optional();
-
-const HUGE_SPAN_RATIO_OUT_OF_RANGE = "must be a number above 0 and at most 1";
-
-/**
- * The share of a pull request's changed lines at which an incremental span
- * falls back to the full brief; the DEFAULT is brief-core's
- * `DEFAULT_HUGE_SPAN_RATIO`.
- */
-const hugeSpanRatioOption = z
-  .number(HUGE_SPAN_RATIO_OUT_OF_RANGE)
-  .gt(0, HUGE_SPAN_RATIO_OUT_OF_RANGE)
-  .lte(1, HUGE_SPAN_RATIO_OUT_OF_RANGE)
-  .optional();
-
-/**
- * Detail calls a multi-call run keeps in flight at once; the DEFAULT (8) is
- * brief-core's `DEFAULT_DETAIL_CONCURRENCY`.
- */
-const detailConcurrencyOption = z.number().int().min(1).optional();
-
-const ANTHROPIC_BASE_URL_VERSION_ISSUE =
-  "anthropic takes the gateway host root with no /v1 (the SDK appends /v1/messages)";
-
-const VERSION_SEGMENT_SUFFIX = /\/v1\/?$/;
-
-function endsWithVersionSegment(url: string): boolean {
-  try {
-    return VERSION_SEGMENT_SUFFIX.test(new URL(url).pathname);
-  } catch {
-    return false;
-  }
-}
-
-const anthropicOptions = z
-  .object({
-    provider: z.literal(Providers.ANTHROPIC),
-    /**
-     * Model id; default Opus 5.5. Sonnet (`claude-sonnet-5-5`) is the
-     * cheaper option.
-     */
-    model: z.string().min(1).optional(),
-    /** NAME of the env var holding the key (BYOK-by-env-name). */
-    apiKeyEnv: z.string().min(1).optional(),
-    /** Gateway host root without `/v1`; the canonical Anthropic host when absent. */
-    baseUrl: z
-      .string()
-      .url()
-      .refine((url) => !endsWithVersionSegment(url), {
-        message: ANTHROPIC_BASE_URL_VERSION_ISSUE,
-      })
-      .optional(),
-    effort: effortOption,
-    fullRegeneration: fullRegenerationOption,
-    forceMultiCall: forceMultiCallOption,
-    revisionNarrative: revisionNarrativeOption,
-    hugeSpanRatio: hugeSpanRatioOption,
-    detailConcurrency: detailConcurrencyOption,
-  })
-  .strict();
-
-/** Harness timer tunables. */
-const harnessTimeouts = z
-  .object({
-    hardMs: z.number().int().positive().optional(),
-    inactivityMs: z.number().int().positive().optional(),
-    killGraceMs: z.number().int().positive().optional(),
-  })
-  .strict();
-
-const claudeCodeOptions = z
-  .object({
-    provider: z.literal(Providers.CLAUDE_CODE),
-    /** Model id passed via --model; default Opus 5.5. */
-    model: z.string().min(1).optional(),
-    /** Binary path or name; default "claude" (PATH-resolved). */
-    command: z.string().min(1).optional(),
-    timeouts: harnessTimeouts.optional(),
-    effort: effortOption,
-    fullRegeneration: fullRegenerationOption,
-    forceMultiCall: forceMultiCallOption,
-    revisionNarrative: revisionNarrativeOption,
-    hugeSpanRatio: hugeSpanRatioOption,
-    detailConcurrency: detailConcurrencyOption,
-  })
-  .strict();
-
-const DEFAULT_CLAUDE_COMMAND = "claude";
-
-const codexOptions = z
-  .object({
-    provider: z.literal(Providers.CODEX),
-    /** Model id for -m; absent → the CLI's configured default (the origin stamp
-     * shows "codex-default"). */
-    model: z.string().min(1).optional(),
-    /** Binary path or name; default "codex" (PATH-resolved). */
-    command: z.string().min(1).optional(),
-    timeouts: harnessTimeouts.optional(),
-    effort: effortOption,
-    fullRegeneration: fullRegenerationOption,
-    forceMultiCall: forceMultiCallOption,
-    revisionNarrative: revisionNarrativeOption,
-    hugeSpanRatio: hugeSpanRatioOption,
-    detailConcurrency: detailConcurrencyOption,
-  })
-  .strict();
-
-const DEFAULT_CODEX_COMMAND = "codex";
-
-const cursorOptions = z
-  .object({
-    provider: z.literal(Providers.CURSOR),
-    /** Model id VERBATIM from `cursor-agent --list-models`; effort rides
-     * the id variant; bracketed ids refuse boot (the CLI rejects them). */
-    model: z
-      .string()
-      .min(1)
-      .refine((value) => !value.includes("["), {
-        message:
-          "bracket overrides are rejected by cursor-agent — pick an effort variant id from `cursor-agent --list-models` (e.g. gpt-5.2-high)",
-      })
-      .optional(),
-    /** Binary path or name; default "cursor-agent" (PATH-resolved). */
-    command: z.string().min(1).optional(),
-    /**
-     * Note: cursor's stream is pipe-silent until exit, so an unset
-     * inactivityMs defaults to hardMs (wall-clock only), not the shared
-     * 3-minute watchdog.
-     */
-    timeouts: harnessTimeouts.optional(),
-    effort: effortOption,
-    fullRegeneration: fullRegenerationOption,
-    forceMultiCall: forceMultiCallOption,
-    revisionNarrative: revisionNarrativeOption,
-    hugeSpanRatio: hugeSpanRatioOption,
-    detailConcurrency: detailConcurrencyOption,
-  })
-  .strict();
-
-const DEFAULT_CURSOR_COMMAND = "cursor-agent";
-
-const DEFAULT_OPENAI_KEY_ENV = "OPENAI_API_KEY";
-
-const openaiOptions = z
-  .object({
-    provider: z.literal(Providers.OPENAI),
-    /** Model id; REQUIRED: there is no honest universal default here. */
-    model: z.string().min(1),
-    /** NAME of the env var holding the key (BYOK-by-env-name). */
-    apiKeyEnv: z.string().min(1).optional(),
-    /**
-     * OpenAI-compatible server escape hatch. When set, the /models
-     * preflight downgrades to warnings (self-hosted servers may not
-     * implement it).
-     */
-    baseUrl: z.string().url().optional(),
-    effort: effortOption,
-    fullRegeneration: fullRegenerationOption,
-    forceMultiCall: forceMultiCallOption,
-    revisionNarrative: revisionNarrativeOption,
-    hugeSpanRatio: hugeSpanRatioOption,
-    detailConcurrency: detailConcurrencyOption,
-  })
-  .strict();
-
-const DEFAULT_OPENROUTER_KEY_ENV = "OPENROUTER_API_KEY";
-
-const openrouterOptions = z
-  .object({
-    provider: z.literal(Providers.OPENROUTER),
-    /** Full OpenRouter slug (e.g. "anthropic/claude-opus-4.8"); REQUIRED. */
-    model: z.string().min(1),
-    apiKeyEnv: z.string().min(1).optional(),
-    /**
-     * OpenRouter provider-routing options (order, allow/deny, quantization…)
-     * passed through under `provider`; `require_parameters: true` is forced
-     * over whatever is set here.
-     */
-    providerRouting: z.record(z.string(), z.unknown()).optional(),
-    /** Attribution headers. */
-    referer: z.string().min(1).optional(),
-    title: z.string().min(1).optional(),
-    effort: effortOption,
-    fullRegeneration: fullRegenerationOption,
-    forceMultiCall: forceMultiCallOption,
-    revisionNarrative: revisionNarrativeOption,
-    hugeSpanRatio: hugeSpanRatioOption,
-    detailConcurrency: detailConcurrencyOption,
-  })
-  .strict();
 
 export const GENERATOR_REGISTRY = {
   [Providers.ANTHROPIC]: defineEntry({
@@ -529,23 +312,8 @@ export const GENERATOR_REGISTRY = {
   }),
 } as const;
 
-/**
- * The instance-config `generator:` block schema, derived from the registry.
- * The YAML loader parses against this; `createGenerator` re-validates so
- * programmatic callers get the same errors.
- */
-export const GeneratorConfigSchema = z.discriminatedUnion("provider", [
-  GENERATOR_REGISTRY[Providers.ANTHROPIC].options,
-  GENERATOR_REGISTRY[Providers.CLAUDE_CODE].options,
-  GENERATOR_REGISTRY[Providers.CODEX].options,
-  GENERATOR_REGISTRY[Providers.CURSOR].options,
-  GENERATOR_REGISTRY[Providers.OPENAI].options,
-  GENERATOR_REGISTRY[Providers.OPENROUTER].options,
-]);
-export type GeneratorConfig = z.infer<typeof GeneratorConfigSchema>;
-
 // Compile-time sync guards: adding a registry entry without listing its
-// options schema in the union above (or its case in the dispatch below)
+// options schema in `GeneratorConfigSchema` (or its case in the dispatch below)
 // breaks the build instead of leaving the provider unconstructible.
 type RegistryProviders = keyof typeof GENERATOR_REGISTRY;
 type UnionProviders = GeneratorConfig["provider"];
@@ -560,80 +328,11 @@ const registryCoversUnion: AssertRegistryCoversUnion = true;
 void unionCoversRegistry;
 void registryCoversUnion;
 
-/** Zero-config default. */
-export const defaultGeneratorConfig: GeneratorConfig = {
-  provider: Providers.ANTHROPIC,
-};
-
 const HARNESS_PROVIDERS: ReadonlySet<Provider> = new Set([
   Providers.CLAUDE_CODE,
   Providers.CODEX,
   Providers.CURSOR,
 ]);
-
-/** Provider tokens with registry entries. */
-function registeredProviders(): string[] {
-  return Object.keys(GENERATOR_REGISTRY);
-}
-
-/**
- * Provider tokens are short kebab-case words (no digits; key material like
- * `sk-ant-api03-…` is kebab-shaped but digit-bearing and long); anything
- * outside this grammar is echoed redacted.
- */
-const PROVIDER_TOKEN = /^[a-z][a-z-]{0,19}$/;
-
-function describeConfigIssues(error: z.ZodError, config: unknown): string[] {
-  // An unknown provider gets a purpose-built message naming the vocabulary;
-  // the raw discriminated-union error is cryptic. The rejected value is
-  // echoed ONLY when it looks like a token (a pasted credential must never
-  // reach errors or logs).
-  if (
-    typeof config === "object" &&
-    config !== null &&
-    "provider" in config &&
-    !registeredProviders().includes(String(Reflect.get(config, "provider")))
-  ) {
-    const rejected = String(Reflect.get(config, "provider"));
-    const shown = PROVIDER_TOKEN.test(rejected)
-      ? `"${rejected}"`
-      : "(redacted)";
-    return [
-      `provider: unknown provider ${shown} (valid: ${registeredProviders().join(", ")})`,
-    ];
-  }
-  return error.issues.map((issue) => {
-    const path = issue.path.join(".") || "config";
-    // Strict-object rejections list the offending KEY NAMES; render them
-    // through the same token gate so a credential pasted as a key never
-    // reaches errors or logs (typos like "modle" still echo).
-    if (issue.code === "unrecognized_keys") {
-      const shown = issue.keys
-        .map((key) => (CONFIG_KEY_TOKEN.test(key) ? `"${key}"` : "(redacted)"))
-        .join(", ");
-      return `${path}: unrecognized key(s): ${shown}`;
-    }
-    return `${path}: ${issue.message}`;
-  });
-}
-
-/** Config keys are short camelCase identifiers; echo anything else redacted. */
-const CONFIG_KEY_TOKEN = /^[A-Za-z][A-Za-z-]{0,19}$/;
-
-/**
- * Validate a config value against the registry-derived union WITHOUT
- * constructing (the YAML loader's early gate; `createGenerator` re-runs the
- * same validation so programmatic callers get identical errors).
- */
-export function validateGeneratorConfig(
-  config: unknown,
-): Result<GeneratorConfig, ConfigError> {
-  const parsed = GeneratorConfigSchema.safeParse(config);
-  if (!parsed.success) {
-    return configError(describeConfigIssues(parsed.error, config));
-  }
-  return { ok: true, value: parsed.data };
-}
 
 /**
  * Validate a generator config and construct its adapter. Async because
@@ -644,15 +343,15 @@ export async function createGenerator(
   config: unknown,
   deps: CreateGeneratorDeps,
 ): Promise<Result<Generator, ConfigError>> {
-  const parsed = GeneratorConfigSchema.safeParse(config);
-  if (!parsed.success) {
-    return configError(describeConfigIssues(parsed.error, config));
+  const parsed = validateGeneratorConfig(config);
+  if (!parsed.ok) {
+    return parsed;
   }
   // Harness CLIs are never installed in the compose worker image. Refuse with
   // the operator's actual options BEFORE the probe hunts for a binary that
   // cannot exist there.
   if (
-    HARNESS_PROVIDERS.has(parsed.data.provider) &&
+    HARNESS_PROVIDERS.has(parsed.value.provider) &&
     deps.env[RUNTIME_MARKER_VAR] === COMPOSE_WORKER_RUNTIME
   ) {
     return configError([
@@ -661,21 +360,24 @@ export async function createGenerator(
   }
   // Dispatch by discriminant; the switch keeps option-to-create type
   // correlation without casts; exhaustiveness is compiler-checked.
-  switch (parsed.data.provider) {
+  switch (parsed.value.provider) {
     case Providers.ANTHROPIC:
-      return GENERATOR_REGISTRY[Providers.ANTHROPIC].create(parsed.data, deps);
+      return GENERATOR_REGISTRY[Providers.ANTHROPIC].create(parsed.value, deps);
     case Providers.CLAUDE_CODE:
       return GENERATOR_REGISTRY[Providers.CLAUDE_CODE].create(
-        parsed.data,
+        parsed.value,
         deps,
       );
     case Providers.CODEX:
-      return GENERATOR_REGISTRY[Providers.CODEX].create(parsed.data, deps);
+      return GENERATOR_REGISTRY[Providers.CODEX].create(parsed.value, deps);
     case Providers.CURSOR:
-      return GENERATOR_REGISTRY[Providers.CURSOR].create(parsed.data, deps);
+      return GENERATOR_REGISTRY[Providers.CURSOR].create(parsed.value, deps);
     case Providers.OPENAI:
-      return GENERATOR_REGISTRY[Providers.OPENAI].create(parsed.data, deps);
+      return GENERATOR_REGISTRY[Providers.OPENAI].create(parsed.value, deps);
     case Providers.OPENROUTER:
-      return GENERATOR_REGISTRY[Providers.OPENROUTER].create(parsed.data, deps);
+      return GENERATOR_REGISTRY[Providers.OPENROUTER].create(
+        parsed.value,
+        deps,
+      );
   }
 }

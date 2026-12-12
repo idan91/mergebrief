@@ -8,6 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./generation": "./src/contract/generation.ts",
+    "./generator-config": "./src/config/generator-config.ts",
+    "./instance-config": "./src/config/instance-config.ts",
     "./instance-policy": "./src/config/instancePolicy.ts",
     "./trackers": "./src/config/trackers.ts",
     "./trigger-conditions": "./src/config/trigger-conditions/index.ts"

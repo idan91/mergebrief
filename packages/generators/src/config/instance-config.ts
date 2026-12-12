@@ -1,0 +1,251 @@
+import type { Result } from "types/utils";
+import type { ConfigError } from "../contract/errors";
+import { ENV_VAR_NAME } from "./consts";
+import {
+  ContextSourceTypes,
+  DEFAULT_JIRA_EMAIL_ENV,
+  DEFAULT_JIRA_TOKEN_ENV,
+  DEFAULT_NOTION_TOKEN_ENV,
+  type ContextSourcesConfig,
+} from "./context-sources";
+import {
+  DEFAULT_ANTHROPIC_KEY_ENV,
+  DEFAULT_OPENAI_KEY_ENV,
+  DEFAULT_OPENROUTER_KEY_ENV,
+  Providers,
+  type Provider,
+} from "./generator-config";
+import {
+  DEFAULT_INSTANCE_POLICY,
+  parseInstancePolicyRoot,
+  type LoadedInstancePolicy,
+} from "./instancePolicy";
+import {
+  loadGeneratorConfig,
+  parseGeneratorConfigRoot,
+  type LoadedGeneratorConfig,
+} from "./loader";
+import { readConfigRoot, type ConfigRoot } from "./readRoot";
+
+/** The whole Instance config one process read, and which of its keys the file sets. */
+export interface LoadedInstanceConfig {
+  readonly policy: LoadedInstancePolicy;
+  readonly config: LoadedGeneratorConfig;
+  /**
+   * Every dotted path the file sets, such as `spend.maxGenerationsPerDay`.
+   * A list entry is named by its `type` or `kind`, so a Jira context source's
+   * site is `contextSources.jira.site`. `x-` keys are left out.
+   */
+  readonly fileKeys: ReadonlySet<string>;
+}
+
+/** The variable that holds one credential; no name when the file's text is not shaped like one. */
+export interface CredentialVariable {
+  readonly name?: string;
+}
+
+/** Each credential's variable; a context source's are present only when the file lists that source. */
+export interface CredentialVariables {
+  readonly anthropicKey: CredentialVariable;
+  readonly openaiKey: CredentialVariable;
+  readonly openrouterKey: CredentialVariable;
+  readonly notionToken?: CredentialVariable;
+  readonly jiraToken?: CredentialVariable;
+  readonly jiraEmail?: CredentialVariable;
+}
+
+type ContextSource = ContextSourcesConfig[number];
+type NotionContextSource = Extract<
+  ContextSource,
+  { type: typeof ContextSourceTypes.NOTION }
+>;
+type JiraContextSource = Extract<
+  ContextSource,
+  { type: typeof ContextSourceTypes.JIRA }
+>;
+
+/** The context sources the file lists, one per type. */
+export interface FoundContextSources {
+  readonly notion?: NotionContextSource;
+  readonly jira?: JiraContextSource;
+}
+
+const EXTENSION_KEY_PREFIX = "x-";
+const ENTRY_NAME_FIELDS: readonly string[] = ["type", "kind"];
+const MAX_KEY_DEPTH = 3;
+
+/**
+ * Read the whole file once, through both loaders, so every reader of it
+ * refuses the same file. `source` is the resolved path the instance policy
+ * came from; null reads the zero-config defaults.
+ */
+export function loadInstanceConfig(
+  source: string | null,
+): Result<LoadedInstanceConfig, ConfigError> {
+  if (source === null) {
+    return loadZeroConfig();
+  }
+
+  const root = readConfigRoot(source);
+  if (!root.ok) {
+    return root;
+  }
+  const policy = parseInstancePolicyRoot(root.value, source);
+  if (!policy.ok) {
+    return policy;
+  }
+  const config = parseGeneratorConfigRoot(root.value, source);
+  if (!config.ok) {
+    return config;
+  }
+
+  const fileKeys = listFileKeys(root.value);
+  return {
+    ok: true,
+    value: { policy: policy.value, config: config.value, fileKeys },
+  };
+}
+
+export function findContextSources(
+  config: LoadedGeneratorConfig,
+): FoundContextSources {
+  let found: FoundContextSources = {};
+  for (const source of config.contextSources) {
+    found =
+      source.type === ContextSourceTypes.NOTION
+        ? { ...found, notion: source }
+        : { ...found, jira: source };
+  }
+  return found;
+}
+
+/**
+ * Name the variable behind each credential, never its value. `apiKeyEnv` is
+ * any non-empty text to the generator schema, so a pasted key would pass it:
+ * a name not shaped like a variable is withheld.
+ */
+export function resolveCredentialVariables(
+  config: LoadedGeneratorConfig,
+): CredentialVariables {
+  const sources = findContextSources(config);
+  const variables: CredentialVariables = {
+    anthropicKey: nameProviderKey(
+      config,
+      Providers.ANTHROPIC,
+      DEFAULT_ANTHROPIC_KEY_ENV,
+    ),
+    openaiKey: nameProviderKey(
+      config,
+      Providers.OPENAI,
+      DEFAULT_OPENAI_KEY_ENV,
+    ),
+    openrouterKey: nameProviderKey(
+      config,
+      Providers.OPENROUTER,
+      DEFAULT_OPENROUTER_KEY_ENV,
+    ),
+  };
+  const notion =
+    sources.notion === undefined
+      ? {}
+      : {
+          notionToken: nameVariable(
+            sources.notion.tokenEnv ?? DEFAULT_NOTION_TOKEN_ENV,
+          ),
+        };
+  const jira =
+    sources.jira === undefined
+      ? {}
+      : {
+          jiraToken: nameVariable(
+            sources.jira.tokenEnv ?? DEFAULT_JIRA_TOKEN_ENV,
+          ),
+          jiraEmail: nameVariable(
+            sources.jira.emailEnv ?? DEFAULT_JIRA_EMAIL_ENV,
+          ),
+        };
+  return { ...variables, ...notion, ...jira };
+}
+
+function nameProviderKey(
+  config: LoadedGeneratorConfig,
+  provider: Provider,
+  defaultName: string,
+): CredentialVariable {
+  const generator = config.generator;
+  if (generator.provider !== provider || !("apiKeyEnv" in generator)) {
+    return nameVariable(defaultName);
+  }
+  return nameVariable(generator.apiKeyEnv ?? defaultName);
+}
+
+function nameVariable(candidate: string): CredentialVariable {
+  return ENV_VAR_NAME.test(candidate) ? { name: candidate } : {};
+}
+
+function loadZeroConfig(): Result<LoadedInstanceConfig, ConfigError> {
+  const config = loadGeneratorConfig({});
+  if (!config.ok) {
+    return config;
+  }
+  const policy: LoadedInstancePolicy = {
+    ...DEFAULT_INSTANCE_POLICY,
+    source: null,
+  };
+  return {
+    ok: true,
+    value: { policy, config: config.value, fileKeys: new Set() },
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readEntryName(entry: Record<string, unknown>): string | undefined {
+  for (const field of ENTRY_NAME_FIELDS) {
+    const name = entry[field];
+    if (typeof name === "string") {
+      return name;
+    }
+  }
+  return undefined;
+}
+
+function collectKeys(
+  value: unknown,
+  path: string,
+  depth: number,
+  keys: Set<string>,
+): void {
+  keys.add(path);
+  if (depth >= MAX_KEY_DEPTH) {
+    return;
+  }
+
+  if (isRecord(value)) {
+    for (const [key, child] of Object.entries(value)) {
+      collectKeys(child, `${path}.${key}`, depth + 1, keys);
+    }
+    return;
+  }
+  if (!Array.isArray(value)) {
+    return;
+  }
+  for (const entry of value) {
+    const name = isRecord(entry) ? readEntryName(entry) : undefined;
+    if (name !== undefined) {
+      collectKeys(entry, `${path}.${name}`, depth + 1, keys);
+    }
+  }
+}
+
+function listFileKeys(root: ConfigRoot): ReadonlySet<string> {
+  const keys = new Set<string>();
+  for (const [key, value] of Object.entries(root ?? {})) {
+    if (!key.startsWith(EXTENSION_KEY_PREFIX)) {
+      collectKeys(value, key, 1, keys);
+    }
+  }
+  return keys;
+}

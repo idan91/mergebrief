@@ -3,14 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMPOSE_WORKER_RUNTIME } from "../src/config/consts";
 import { RUNTIME_MARKER_VAR } from "../src/config/instancePolicy";
 import {
-  createGenerator,
   defaultGeneratorConfig,
   FullRegenerations,
-  GENERATOR_REGISTRY,
   GeneratorConfigSchema,
   Providers,
   validateGeneratorConfig,
-} from "../src/config/registry";
+} from "../src/config/generator-config";
+import { createGenerator, GENERATOR_REGISTRY } from "../src/config/registry";
 import { Efforts } from "../src/contract/generation";
 
 /**
