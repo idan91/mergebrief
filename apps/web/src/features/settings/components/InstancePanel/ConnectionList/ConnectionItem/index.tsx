@@ -71,6 +71,7 @@ export function ConnectionItem({
           aria-controls={formId}
           aria-expanded={open}
           aria-label={view.actionName}
+          disabled={sending}
           ref={(action) => {
             onRegisterAction(view.type, action);
           }}

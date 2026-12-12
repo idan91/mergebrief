@@ -331,6 +331,35 @@ describe("the Connections list", () => {
     );
   });
 
+  it("keeps the form open while its save is out, so a refusal lands in it", async () => {
+    let answer: ((response: Response) => void) | undefined;
+    server.connectionSave = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    typeKey(await openForm("Connect Anthropic"), KEY);
+    clickSave();
+    await waitFor(() => {
+      expect(listWrites("PUT")).toHaveLength(1);
+    });
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const action = screen.getByRole("button", { name: "Connect Anthropic" });
+
+    fireEvent.click(cancel);
+    fireEvent.click(action);
+
+    expect(cancel.getAttribute("aria-disabled")).toBe("true");
+    expect(action.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("form")).toBeTruthy();
+    answer?.(refuse("settings-key-unavailable", 500));
+    const problem = await screen.findByText(
+      "This instance cannot store keys until its settings key is set on the host.",
+    );
+    expect(problem.getAttribute("role")).toBe("alert");
+    expect(cancel.getAttribute("aria-disabled")).toBe(null);
+  });
+
   it("says a save the server could not read was not saved", async () => {
     server.connectionSave = () => refuse("invalid-request", 400);
     mountInstance(InstanceSectionIds.CONNECTIONS);

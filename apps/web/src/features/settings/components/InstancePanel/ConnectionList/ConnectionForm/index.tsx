@@ -22,7 +22,8 @@ export interface ConnectionFormProps extends ConnectionFormOptions {
  * A service's secret form under its row: the service's refusal when it
  * refused the secret, Jira's site and account email, the secret field, what
  * makes a good secret, and Remove, Cancel and Save and check. Remove asks
- * once more in place.
+ * once more in place. While its write is out, Cancel and the row's own
+ * action are off, so a refusal lands in a form that is still open.
  */
 export function ConnectionForm({
   view,
@@ -136,6 +137,7 @@ export function ConnectionForm({
           ) : undefined}
           <div className={styles["buttons"]}>
             <Button
+              disabled={sending}
               size={ButtonSizes.SM}
               type="button"
               variant={ButtonVariants.SECONDARY}
