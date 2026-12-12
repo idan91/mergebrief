@@ -318,6 +318,14 @@ describe("Dropdown.Search: the panel", () => {
     expect(dialog.hasAttribute("aria-multiselectable")).toBe(false);
   });
 
+  it("tells its trigger's users that it opens a dialog", async () => {
+    renderSearch({ fetchPage: stubSource(makeFruits(3)) });
+
+    const { trigger } = await openSearch();
+
+    expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+  });
+
   it("on a sheet, sits in the sheet's one dialog with focus in the field", async () => {
     renderSearch({ fetchPage: stubSource(makeFruits(3)), sheet: true });
     const { input } = await openSearch();
