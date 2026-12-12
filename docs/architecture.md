@@ -69,7 +69,7 @@ Draft pull requests get the comment too. A repository that sets `entryCommentOnD
 
 ## Who can read what
 
-- **Signing in** is limited to the people and accounts the instance config lists ([security-model.md](./self-host/security-model.md#who-can-sign-in)).
+- **Signing in** is limited to the Operators the instance config lists and the people and accounts on the **Access** sub-tab of the Instance settings ([security-model.md](./self-host/security-model.md#who-can-sign-in)).
 - **Every read uses your own GitHub access.** When you open a brief, the api checks with your GitHub token that you can read the repository. If you cannot, the answer is "not found", the same as for a pull request that does not exist.
 - **A brief is shared.** Everyone who can read the repository on GitHub reads the same brief for the same commit.
 - **Your review session is private.** Drafts, read marks and dispositions are yours alone until you submit, and the review posts to GitHub as you.

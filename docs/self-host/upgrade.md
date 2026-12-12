@@ -133,13 +133,13 @@ docker compose up -d --wait
 
 From the release that seals the provider key, the worker no longer reads the model provider's key from the environment at each start. On its first start on that release it reads the key once, seals it in the database under a new key, `SETTINGS_KEY_V1`, and ignores the variable from then on ([Where the provider key lives](./secrets.md#where-the-provider-key-lives)).
 
-1. **Before you upgrade, add the settings key** to `.env`, and keep the provider key's line where it is. Run this once, from the folder that holds `.env`:
+1. **Before you upgrade, add the settings key** to `.env`, and keep the provider key's line where it is. Run this from the folder that holds `.env`:
 
    ```sh
-   printf '\nSETTINGS_KEY_V1=%s\n' "$(openssl rand -base64 32)" >> .env
+   grep -q '^SETTINGS_KEY_V1=' .env || { key="$(openssl rand -base64 32)" && [ -n "$key" ] && printf '\nSETTINGS_KEY_V1=%s\n' "$key" >> .env; }
    ```
 
-   It makes a new key and appends its line. Check: `grep -c '^SETTINGS_KEY_V1=' .env` prints `1`.
+   It makes a new key and appends its line only when `.env` has no `SETTINGS_KEY_V1` line and `openssl` printed a key, so a second run changes nothing. Check: `grep -c '^SETTINGS_KEY_V1=' .env` prints `1`. If it prints more, an earlier command appended a line on each run, and the services read the last one. The worker sealed its secrets under the key it read on its first start on this release, which may be an earlier line, so move the extra lines to a file outside the folder and do not delete them yet. Leave only the last line with a value after `=`, and run `docker compose up -d`. If `docker compose logs worker` then shows `a Connection's secret does not open`, that line is not the sealing key: put each saved line back in turn as the only `SETTINGS_KEY_V1` line and run `docker compose up -d` until the log line stops ([If the settings key changed or was lost](./secrets.md#if-the-settings-key-changed-or-was-lost)). Delete the saved file once it does. If no line has a value, delete them all and run the command again.
 
    Without it the worker refuses boot with `worker composition: SETTINGS_KEY_V1: ...` and seals nothing; add it and run `docker compose up -d`.
 2. **Upgrade** as usual.
