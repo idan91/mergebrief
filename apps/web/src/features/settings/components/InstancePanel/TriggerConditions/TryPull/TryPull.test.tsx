@@ -96,7 +96,9 @@ describe("try a pull request", () => {
     fireEvent.click(pull);
 
     const status = within(area).getByRole("status");
-    await within(status).findByText("A push to it now would be held.");
+    await within(status).findByText(
+      "By these conditions, a push to it now would be held.",
+    );
     expect(status.textContent).toContain("Fix the login flow");
     expect(pull.getAttribute("aria-pressed")).toBe("true");
     const sent = listTries()[0];
@@ -115,6 +117,15 @@ describe("try a pull request", () => {
     expect(findRow("CI").textContent).not.toContain("#12");
   });
 
+  it("says the repository's own settings file is not counted", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    const area = await findTry();
+
+    expect(area.textContent).toContain(
+      "What its repository sets in its own .mergebrief/settings.yaml is not counted.",
+    );
+  });
+
   it("says a met pull request would be briefed", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     const area = await findTry();
@@ -122,7 +133,7 @@ describe("try a pull request", () => {
     fireEvent.click(await within(area).findByRole("button", { name: "#9" }));
 
     const verdict = await within(area).findByText(
-      "A push to it now would be briefed.",
+      "By these conditions, a push to it now would be briefed.",
     );
     expect(verdict.closest("[role=status]")?.textContent).toContain(
       "Bump the toolchain",
@@ -135,7 +146,9 @@ describe("try a pull request", () => {
     const area = await findTry();
     const pull = await within(area).findByRole("button", { name: "#12" });
     fireEvent.click(pull);
-    await within(area).findByText("A push to it now would be held.");
+    await within(area).findByText(
+      "By these conditions, a push to it now would be held.",
+    );
 
     const ci = within(screen.getByRole("group", { name: "CI" })).getByRole(
       "radio",
@@ -148,14 +161,16 @@ describe("try a pull request", () => {
     );
     expect(findRow("Out of draft").textContent).not.toContain("Met on #12");
     fireEvent.click(pull);
-    await within(area).findByText("A push to it now would be held.");
+    await within(area).findByText(
+      "By these conditions, a push to it now would be held.",
+    );
     expect(listTries()).toHaveLength(2);
   });
 
   it("tries a pull request again when pressed after another one", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     const area = await findTry();
-    const verdict = "A push to it now would be briefed.";
+    const verdict = "By these conditions, a push to it now would be briefed.";
     const first = await within(area).findByRole("button", { name: "#12" });
     fireEvent.click(first);
     await within(area).findByText(verdict);
@@ -182,7 +197,9 @@ describe("try a pull request", () => {
     const area = await findTry();
     const pull = await within(area).findByRole("button", { name: "#12" });
     fireEvent.click(pull);
-    await within(area).findByText("A push to it now would be held.");
+    await within(area).findByText(
+      "By these conditions, a push to it now would be held.",
+    );
     let answerSecond: (response: Response) => void = () => undefined;
     server.triggerTry = () =>
       new Promise<Response>((resolve) => {
@@ -196,7 +213,9 @@ describe("try a pull request", () => {
     fireEvent.click(pull);
     answerSecond(Response.json(HELD));
 
-    await within(area).findByText("A push to it now would be held.");
+    await within(area).findByText(
+      "By these conditions, a push to it now would be held.",
+    );
     expect(listTries()).toHaveLength(2);
   });
 
@@ -206,7 +225,9 @@ describe("try a pull request", () => {
     const area = await findTry();
     const pull = await within(area).findByRole("button", { name: "#12" });
     fireEvent.click(pull);
-    await within(area).findByText("A push to it now would be held.");
+    await within(area).findByText(
+      "By these conditions, a push to it now would be held.",
+    );
     expect(findRow("Out of draft").textContent).toContain("Met on #12");
     server.triggerTry = () => refuse("internal-error", 500);
 

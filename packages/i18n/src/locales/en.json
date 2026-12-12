@@ -1737,7 +1737,7 @@
     },
     "host": {
       "heading": "Set on the host",
-      "note": "MergeBrief reads these from <0/> or the environment when it starts. To change one, edit it on the host, then restart the API and the worker."
+      "note": "MergeBrief reads these from <0/> or the environment when it starts. To change one, edit it on the host. A change to the file applies once the API and the worker restart. A change to the environment applies only once their containers are recreated, since a restart keeps the old value."
     },
     "livesIn": {
       "file": "Config file",
@@ -1752,7 +1752,7 @@
       "body": "MergeBrief copied them into its database, and this page is where they change now. Remove them from <0/> before the next minor release, which will not start while they are there.",
       "variablesLead_one": "{{count}} environment variable is no longer read",
       "variablesLead_other": "{{count}} environment variables are no longer read",
-      "variablesBody": "A Connection holds each key or token now, and the Connections sub-tab is where it changes. Remove each variable from the host's environment.",
+      "variablesBody": "MergeBrief reads each key or token from a Connection now, never from these variables, and the Connections sub-tab is where one is saved or changed. Remove each variable from the host's environment.",
       "mixedLead": "{{total}} leftover settings are no longer read",
       "mixedBody": "MergeBrief keeps them in its database now, and this page is where they change. Remove the lines from <0/> before the next minor release, which will not start while they are there, and the variables from the host's environment.",
       "show": "Show them",
@@ -1861,7 +1861,7 @@
         "signedOut": "Your session ended, so nothing was saved. Reload the page and sign in, then make the change again.",
         "unconfirmed": "MergeBrief could not confirm this was saved. The list now shows what is stored.",
         "githubUnavailable": "GitHub did not answer, so nothing was saved. Try again in a moment.",
-        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Adding is locked for {{minutes}} minutes. Removing still works."
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Adding is locked for up to {{minutes}} minutes. Removing still works."
       }
     },
     "heldChange": {
@@ -1909,7 +1909,7 @@
       "summary": "Daily cap from {{from}} to {{to}}",
       "noCap": "no cap",
       "problem": {
-        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Raising the cap is locked for {{minutes}} minutes. Lowering it still works."
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Raising the cap is locked for up to {{minutes}} minutes. Lowering it still works."
       }
     },
     "draftWait": {
@@ -2057,7 +2057,7 @@
       },
       "try": {
         "heading": "Try a pull request",
-        "lead": "Check these conditions against a pull request pushed recently. Nothing is saved and nothing is briefed.",
+        "lead": "Check these conditions against a pull request pushed recently. Nothing is saved and nothing is briefed. What its repository sets in its own {{path}} is not counted.",
         "loading": "Reading the pull requests pushed recently",
         "none": "No pull request to try yet. Once a push reaches MergeBrief, its pull request shows here.",
         "pullsFailed": "The pull requests pushed recently could not be read.",
@@ -2065,8 +2065,8 @@
         "pullIn": "{{repo}} #{{number}}",
         "trying": "Trying {{pull}}…",
         "outcome": {
-          "met": "A push to it now would be briefed.",
-          "held": "A push to it now would be held.",
+          "met": "By these conditions, a push to it now would be briefed.",
+          "held": "By these conditions, a push to it now would be held.",
           "unknown": "This page cannot read what the server answered for it."
         },
         "failure": {
@@ -2152,7 +2152,7 @@
       "unreadable": "The saved generator setting could not be read. Choose the provider and model again, then save.",
       "unreadableChoice": "a setting that could not be read",
       "problem": {
-        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Changing the provider or model is locked for {{minutes}} minutes. Changing the effort alone still works."
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Changing the provider or model is locked for up to {{minutes}} minutes. Changing the effort alone still works."
       },
       "choice": "{{provider}}, {{model}}, {{effort}} effort",
       "defaultModel": "default model",
@@ -2401,7 +2401,7 @@
         "keyUnavailable": "This instance cannot store keys until its settings key is set on the host.",
         "notOperator": "Only an operator of this instance can change its connections. Nothing was saved.",
         "signedOut": "Your session ended, so nothing was saved. Reload the page and sign in, then make the change again.",
-        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Saving is locked for {{minutes}} minutes.",
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Saving is locked for up to {{minutes}} minutes.",
         "saveUnconfirmed": "The key may or may not have been saved. The row above shows what the instance holds.",
         "saveUnread": "The server could not read this save, so the key was not saved. Reload the page and try again.",
         "removeUnconfirmed": "The key may or may not have been removed. The row above shows what the instance holds."
@@ -2515,7 +2515,7 @@
         "issuesRepo": "Write it as owner/repo.",
         "changed": "The trackers changed since this page read them. Nothing was saved. The list now shows what is stored.",
         "gone": "That tracker was changed or removed since this page read it. Nothing was saved. The list now shows what is stored.",
-        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Adding or changing a tracker is locked for {{minutes}} minutes. Removing still works.",
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Adding or changing a tracker is locked for up to {{minutes}} minutes. Removing still works.",
         "exists": "That tracker is already on the list. Nothing was saved. The list now shows what is stored."
       },
       "summary": {
@@ -2563,7 +2563,7 @@
         "noHost": "Add at least one host, or choose another mode.",
         "tooManyHosts": "An allowlist holds at most {{count}} hosts.",
         "budget": "Enter a whole number of characters, 1 or more.",
-        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Widening link fetching is locked for {{minutes}} minutes. Narrowing it still works."
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Widening link fetching is locked for up to {{minutes}} minutes. Narrowing it still works."
       }
     },
     "attachments": {
@@ -2617,7 +2617,7 @@
         "action": "Shorten to {{window}}"
       },
       "problem": {
-        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Shortening a window is locked for {{minutes}} minutes. Lengthening it still works."
+        "passphraseLocked": "Too many wrong passphrases, so nothing was saved. Shortening a window is locked for up to {{minutes}} minutes. Lengthening it still works."
       }
     },
     "updateCheck": {

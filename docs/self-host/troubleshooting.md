@@ -191,7 +191,7 @@ A line `api composition: the instance names nobody` does not stop the api, but e
 
 ## A settings save is refused for its passphrase
 
-**You see:** on **Settings**, **Instance**, **Access**, adding a person or an account opens "Enter the host passphrase to save", and then either "That passphrase is wrong. Check it and try again." or, under the list, "Too many wrong passphrases, so nothing was saved. Adding is locked for 15 minutes. Removing still works."
+**You see:** on **Settings**, **Instance**, **Access**, adding a person or an account opens "Enter the host passphrase to save", and then either "That passphrase is wrong. Check it and try again." or, under the list, "Too many wrong passphrases, so nothing was saved. Adding is locked for up to 15 minutes. Removing still works."
 
 **Cause:** the host sets `SETTINGS_PASSPHRASE`, and the save carried a different value. The value counts exactly as `.env` holds it, capitals and spaces included. Five wrong tries within 15 minutes of the first wrong one lock every save that needs the passphrase for 15 minutes from the fifth, for every Operator, whoever made the tries ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)).
 

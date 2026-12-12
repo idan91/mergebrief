@@ -684,7 +684,7 @@ describe("the people list on an instance with a host passphrase", () => {
     await enterPassphrase(PASSPHRASE);
 
     expect((await within(region).findByRole("alert")).textContent).toBe(
-      "Too many wrong passphrases, so nothing was saved. Adding is locked for 15 minutes. Removing still works.",
+      "Too many wrong passphrases, so nothing was saved. Adding is locked for up to 15 minutes. Removing still works.",
     );
   });
 });

@@ -422,7 +422,7 @@ export type Catalog = typeof en & {
       problem: (typeof en)["instance"]["allowed"]["problem"] & {
         alreadyListed: "{{login}} is already on the list.";
         alreadyRemoved: "{{name}} was already removed.";
-        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Adding is locked for {{minutes}} minutes. Removing still works.";
+        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Adding is locked for up to {{minutes}} minutes. Removing still works.";
       };
     };
     valueSave: (typeof en)["instance"]["valueSave"] & {
@@ -435,7 +435,7 @@ export type Catalog = typeof en & {
     dailyCap: (typeof en)["instance"]["dailyCap"] & {
       summary: "Daily cap from {{from}} to {{to}}";
       problem: (typeof en)["instance"]["dailyCap"]["problem"] & {
-        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Raising the cap is locked for {{minutes}} minutes. Lowering it still works.";
+        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Raising the cap is locked for up to {{minutes}} minutes. Lowering it still works.";
       };
     };
     draftWait: (typeof en)["instance"]["draftWait"] & {
@@ -478,6 +478,7 @@ export type Catalog = typeof en & {
         merge: "These apply to every repository. A repository can replace any one of them, or switch it off, in its own {{path}}. Conditions on file paths are set there only.";
       };
       try: (typeof en)["instance"]["triggerConditions"]["try"] & {
+        lead: "Check these conditions against a pull request pushed recently. Nothing is saved and nothing is briefed. What its repository sets in its own {{path}} is not counted.";
         pull: "#{{number}}";
         pullIn: "{{repo}} #{{number}}";
         trying: "Trying {{pull}}…";
@@ -512,7 +513,7 @@ export type Catalog = typeof en & {
       summary: "Generator from {{from}} to {{to}}";
       summaryOverUnreadable: "Generator set to {{to}}, over a saved setting that could not be read";
       problem: (typeof en)["instance"]["generator"]["problem"] & {
-        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Changing the provider or model is locked for {{minutes}} minutes. Changing the effort alone still works.";
+        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Changing the provider or model is locked for up to {{minutes}} minutes. Changing the effort alone still works.";
       };
       choice: "{{provider}}, {{model}}, {{effort}} effort";
     };
@@ -639,7 +640,7 @@ export type Catalog = typeof en & {
       };
       problem: (typeof en)["instance"]["connections"]["problem"] & {
         secretInvalid: "A key is {{min}} to {{max}} characters, with no spaces or line breaks.";
-        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Saving is locked for {{minutes}} minutes.";
+        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Saving is locked for up to {{minutes}} minutes.";
       };
       token: (typeof en)["instance"]["connections"]["token"] & {
         detail: (typeof en)["instance"]["connections"]["token"]["detail"] & {
@@ -686,7 +687,7 @@ export type Catalog = typeof en & {
         edit: "Change {{tracker}}";
       };
       problem: (typeof en)["instance"]["trackers"]["problem"] & {
-        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Adding or changing a tracker is locked for {{minutes}} minutes. Removing still works.";
+        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Adding or changing a tracker is locked for up to {{minutes}} minutes. Removing still works.";
       };
       summary: (typeof en)["instance"]["trackers"]["summary"] & {
         add: "Add the {{tracker}} tracker";
@@ -710,7 +711,7 @@ export type Catalog = typeof en & {
       };
       problem: (typeof en)["instance"]["linkFetch"]["problem"] & {
         tooManyHosts: "An allowlist holds at most {{count}} hosts.";
-        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Widening link fetching is locked for {{minutes}} minutes. Narrowing it still works.";
+        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Widening link fetching is locked for up to {{minutes}} minutes. Narrowing it still works.";
       };
     };
     attachments: (typeof en)["instance"]["attachments"] & {
@@ -736,7 +737,7 @@ export type Catalog = typeof en & {
         action: "Shorten to {{window}}";
       };
       problem: (typeof en)["instance"]["retention"]["problem"] & {
-        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Shortening a window is locked for {{minutes}} minutes. Lengthening it still works.";
+        passphraseLocked: "Too many wrong passphrases, so nothing was saved. Shortening a window is locked for up to {{minutes}} minutes. Lengthening it still works.";
       };
     };
     updateCheck: (typeof en)["instance"]["updateCheck"] & {

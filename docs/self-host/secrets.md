@@ -198,7 +198,7 @@ The API takes the same calls from a browser session only: `PUT /api/instance-set
 | --- | --- | --- |
 | "A key is 16 to 512 characters, with no spaces or line breaks." | The key is shorter or longer than that, or holds a space or a line break. | Paste the key again, whole and alone. |
 | "That passphrase is wrong. Check it and try again." | The instance sets a host passphrase and you entered another one. | Enter the passphrase `SETTINGS_PASSPHRASE` holds. |
-| "Too many wrong passphrases, so nothing was saved. Saving is locked for 15 minutes." | Too many wrong passphrases in a row. | Wait 15 minutes, then save again with the right one. |
+| "Too many wrong passphrases, so nothing was saved. Saving is locked for up to 15 minutes." | Too many wrong passphrases in a row. | Wait 15 minutes, then save again with the right one. |
 | "Only an operator of this instance can change its connections. Nothing was saved." | Your account is not an Operator. | Ask an Operator to save the key. |
 | "This instance cannot store keys until its settings key is set on the host." | The api's environment has no usable settings key, so it cannot seal the key. Its log has a `connection.seal.fail` line naming the variable. | Set `SETTINGS_KEY_V1` to the worker's value in the api's environment too, run `docker compose up -d`, then save again. |
 

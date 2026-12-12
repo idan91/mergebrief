@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
+import { RepoConfigPaths } from "repo-config/consts";
 
 import { Button, ButtonSizes } from "@web/components/Button";
 import { PullList } from "./PullList";
@@ -90,7 +91,9 @@ export function TryPull({
         {t("instance.triggerConditions.try.heading")}
       </h3>
       <p className={styles["lead"]}>
-        {t("instance.triggerConditions.try.lead")}
+        {t("instance.triggerConditions.try.lead", {
+          path: RepoConfigPaths.SETTINGS,
+        })}
       </p>
       {body}
       {blocked === undefined ? null : (

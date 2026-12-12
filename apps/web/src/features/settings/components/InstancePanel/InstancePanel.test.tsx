@@ -268,7 +268,7 @@ describe("InstancePanel", () => {
       "Set on the host",
     );
     expect(host.textContent).toContain(
-      "MergeBrief reads these from mergebrief.config.yaml or the environment when it starts. To change one, edit it on the host, then restart the API and the worker.",
+      "MergeBrief reads these from mergebrief.config.yaml or the environment when it starts. To change one, edit it on the host. A change to the file applies once the API and the worker restart. A change to the environment applies only once their containers are recreated, since a restart keeps the old value.",
     );
     expect(within(host).getByText("Operators")).toBeTruthy();
     expect(within(host).queryByRole("button")).toBeNull();
@@ -594,7 +594,7 @@ describe("the leftover settings band", () => {
       "1 environment variable is no longer read",
     );
     expect(band.textContent).toContain(
-      "A Connection holds each key or token now, and the Connections sub-tab is where it changes. Remove each variable from the host's environment.",
+      "MergeBrief reads each key or token from a Connection now, never from these variables, and the Connections sub-tab is where one is saved or changed. Remove each variable from the host's environment.",
     );
     expect(band.textContent).not.toContain("will not start");
     fireEvent.click(within(band).getByRole("button", { name: "Show them" }));
