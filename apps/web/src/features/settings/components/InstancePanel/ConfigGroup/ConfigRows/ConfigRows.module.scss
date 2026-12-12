@@ -1,0 +1,12 @@
+@layer components {
+  .rows {
+    margin: 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-1);
+
+    > * + * {
+      border-block-start: 1px solid var(--color-line);
+    }
+  }
+}
