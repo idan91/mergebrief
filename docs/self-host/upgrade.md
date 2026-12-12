@@ -129,13 +129,31 @@ A breaking release needs more than the upgrade: a new required or removed env ke
 docker compose up -d --wait
 ```
 
+### The provider key moves into the database
+
+From the release that seals the provider key, the worker no longer reads the model provider's key from the environment at each start. On its first start on that release it reads the key once, seals it in the database under a new key, `SETTINGS_KEY_V1`, and ignores the variable from then on ([Where the provider key lives](./secrets.md#where-the-provider-key-lives)).
+
+1. **Before you upgrade, add the settings key** to `.env`, and keep the provider key's line where it is:
+
+   ```dotenv
+   # openssl rand -base64 32
+   SETTINGS_KEY_V1=<base64-32-bytes>
+   ```
+
+   Without it the worker refuses boot with `worker composition: SETTINGS_KEY_V1: ...` and seals nothing; add it and run `docker compose up -d`.
+2. **Upgrade** as usual.
+3. **Check:** `docker compose logs worker | grep 'sealed in its Connection'` shows one line naming the provider.
+4. **Remove the provider key's line** from `.env`, and the `generator.apiKeyEnv` line from `mergebrief.config.yaml` if it has one, then run `docker compose up -d`. Until you do, the worker logs a `warn` naming the variable at each start, and the Instance tab of Settings names both.
+5. **Back up `.env` again:** a restored database opens its Connections only under the same `SETTINGS_KEY_V1`.
+
 ### Renamed and removed variables
 
 A variable an older release read and a newer one renamed or moved into `mergebrief.config.yaml` refuses boot, or logs a warning, naming its replacement. Remove it from `.env`, set the replacement, then apply both files: `docker compose up -d`, then `docker compose restart api worker` ([Apply a change](./configuration.md#apply-a-change)).
 
 | Variable | What happens | Replace it with |
 | --- | --- | --- |
-| `GENERATOR_API_KEY_ENV` | Set at all, even empty, the worker refuses boot. | `generator.apiKeyEnv` |
+| `GENERATOR_API_KEY_ENV` | Set at all, even empty, the worker refuses boot. | Nothing: unset it. The provider's key is its Connection in the database. |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, or the variable `generator.apiKeyEnv` names | Read once, on the worker's first start on a release that seals the provider key, then ignored. While it is still set, the worker logs a `warn` naming it at each start. | The provider's Connection, which that first start writes. Add `SETTINGS_KEY_V1` to `.env` before you upgrade ([The provider key moves into the database](#the-provider-key-moves-into-the-database)). |
 | `REVISION_NARRATIVE_ENABLED`, `HUGE_SPAN_RATIO` | Set and not empty, the worker refuses boot. | `generator.revisionNarrative`, `generator.hugeSpanRatio` |
 | `AUDIT_RETENTION_DAYS`, `PR_RETENTION_DAYS` | Set and not empty, the worker refuses boot. | `retention.auditDays`, `retention.pullRequestDays` |
 | `AUDIT_PRIVATE_WRITES` | Set at all, even empty, the api refuses boot: an empty value used to read as `false`. | `audit.privateWrites` |

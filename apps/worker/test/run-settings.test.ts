@@ -29,7 +29,7 @@ import {
 } from "../src/run-settings";
 import type { GeneratorBuilder } from "../src/run-settings/types";
 import { serializeGeneratorConfig } from "../src/run-settings/utils";
-import { captureLogger } from "./generate/helpers";
+import { captureLogger, stubConnectionSource } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 
 const shared = registerSharedPglite();
@@ -75,30 +75,36 @@ function loadBootConfig(contents: string): WorkerConfig {
   return loaded.value;
 }
 
-function stubBuiltGenerator(): Generator {
+/** A built generator that names which build it came from: a reading's generator is guarded anew, so it is told by its origin, never by identity. */
+function stubBuiltGenerator(build: number): Generator {
   return {
     generate: () => Promise.reject(new Error("this test makes no model call")),
-    origin: (effort) => ({ provider: "stub", model: "stub-model", effort }),
+    origin: (effort) => ({
+      provider: "stub",
+      model: `stub-build-${build}`,
+      effort,
+    }),
   };
+}
+
+/** Which build a reading's generator came from, counted from zero. */
+function readBuild(generator: Generator): string {
+  return generator.origin("medium").model;
 }
 
 interface RecordingBuilder {
   readonly build: GeneratorBuilder;
   readonly configs: GeneratorConfig[];
-  readonly generators: Generator[];
 }
 
 /** A builder that records each config it is asked for and hands back a fresh stub. */
 function recordBuilds(): RecordingBuilder {
   const configs: GeneratorConfig[] = [];
-  const generators: Generator[] = [];
   return {
     configs,
-    generators,
     build: (config) => {
+      const generator = stubBuiltGenerator(configs.length);
       configs.push(config);
-      const generator = stubBuiltGenerator();
-      generators.push(generator);
       return Promise.resolve({ ok: true, value: generator });
     },
   };
@@ -123,6 +129,8 @@ function openSource(
     reader: createInstanceSettingsReader(store),
     fileGenerator: file.generator,
     buildGenerator,
+    connections: stubConnectionSource(),
+    envSecrets: [],
     log,
   });
 }
@@ -151,7 +159,7 @@ describe("a run settings reading after the first boot's copy", () => {
         timeouts: { hardMs: 900_000, inactivityMs: 120_000, killGraceMs: 5000 },
       },
     ]);
-    expect(reading.generator).toBe(builder.generators[0]);
+    expect(readBuild(reading.generator)).toBe("stub-build-0");
     expect(reading.effort).toBe("high");
     expect(reading.fullRegeneration).toBe("on-model-swap");
     expect(reading.forceMultiCall).toBe(true);
@@ -284,7 +292,7 @@ describe("a run settings source's generator", () => {
 
     expect(second.revision).toBe(first.revision + 1n);
     expect(builder.configs).toHaveLength(1);
-    expect(second.generator).toBe(first.generator);
+    expect(readBuild(second.generator)).toBe(readBuild(first.generator));
   });
 
   it("is built again when the stored model changes, earlier readings kept", async () => {
@@ -337,7 +345,7 @@ describe("a run settings source's generator", () => {
     expect(second.detailConcurrency).toBe(5);
     expect(second.effort).toBe("low");
     expect(builder.configs).toHaveLength(1);
-    expect(second.generator).toBe(first.generator);
+    expect(readBuild(second.generator)).toBe(readBuild(first.generator));
   });
 
   it("is built once for readers that arrive together", async () => {
@@ -347,7 +355,8 @@ describe("a run settings source's generator", () => {
     const readings = await Promise.all([source.read(), source.read()]);
 
     expect(builder.configs).toHaveLength(1);
-    expect(readings[0].generator).toBe(readings[1].generator);
+    expect(readBuild(readings[0].generator)).toBe("stub-build-0");
+    expect(readBuild(readings[1].generator)).toBe("stub-build-0");
   });
 
   it("throws the build's issues, and builds again on the next reading", async () => {
@@ -377,7 +386,7 @@ describe("a run settings source's generator", () => {
       issues: ["apiKeyEnv: ANTHROPIC_API_KEY is not set"],
       transient: false,
     });
-    expect(reading.generator).toBe(builder.generators[0]);
+    expect(readBuild(reading.generator)).toBe("stub-build-0");
   });
 
   it("marks a build a retry may clear as transient", async () => {
@@ -499,7 +508,7 @@ describe("a stored generator value the worker cannot use", () => {
     const reading = await source.read();
 
     expect(builder.configs).toEqual([{ provider: "openai", model: "gpt-5.2" }]);
-    expect(reading.generator).toBe(builder.generators[0]);
+    expect(readBuild(reading.generator)).toBe("stub-build-0");
   });
 });
 
@@ -542,9 +551,9 @@ describe("the process's current run settings", () => {
     expect(source.current()).toBe(reading);
   });
 
-  it("throws before any reading", () => {
+  it("is nothing before any reading", () => {
     const source = openSource(loadBootConfig(""), recordBuilds().build);
 
-    expect(() => source.current()).toThrow(/before the first reading/);
+    expect(source.current()).toBeUndefined();
   });
 });

@@ -8,9 +8,10 @@ import {
   createGenerator,
   RUNTIME_MARKER_VAR,
   type ConfigError,
-  type ContextSourcesConfig,
+  type CreateGeneratorDeps,
   type Generator,
   type GeneratorConfig,
+  type HandedApiKey,
 } from "generators";
 import { describeLeftoverLine } from "generators/instance-config";
 import {
@@ -28,6 +29,7 @@ import { createGraphileLogFactory, createLogger } from "logging";
 import { stopTracing } from "logging/tracing";
 import {
   closeDb,
+  createConnectionStore,
   createDb,
   createEnvKeyProvider,
   createInstanceSettingsReader,
@@ -36,8 +38,11 @@ import {
 } from "persistence";
 import type { Mutable, Result } from "types/utils";
 import { loadConfig } from "./config";
+import { createConnectionSource } from "./connections";
+import { prepareConnections } from "./connections/boot";
 import { seedInstanceSettings } from "./first-boot";
 import {
+  ConnectionUnavailableError,
   createRunSettingsSource,
   RunSettingsError,
   type RunSettingsSource,
@@ -83,7 +88,6 @@ import { buildToolAccessWarning } from "./tool-access";
 import { checkTrackerBoot } from "./tracker-boot";
 import {
   collectOutputSecrets,
-  guardGeneratorOutput,
   listCredentialVars,
 } from "./task/generate/logic/output-secret";
 
@@ -120,27 +124,17 @@ function exitOnConfigError(message: string): never {
   process.exit(0);
 }
 
-interface GuardedGeneratorInputs {
-  /** The env with the resolved database URL and App private key joined in. */
-  readonly secretEnv: Readonly<Record<string, string | undefined>>;
-  /**
-   * The config file's block. Its `apiKeyEnv` names a secret the env holds
-   * whichever provider the settings name, so the guard scans for it always.
-   */
-  readonly fileGenerator: GeneratorConfig;
-  readonly contextSources: ContextSourcesConfig;
-}
-
 /**
- * The block's adapter with its output guarded. Keys resolve by env-var NAME
- * and the adapter runs its startup checks here, so a block that cannot run
+ * The block's adapter, its output not yet guarded: the run settings source
+ * guards it per reading. An API provider's key is its Connection's, handed in
+ * here, and the adapter runs its startup checks, so a block that cannot run
  * is refused before a job generates on it.
  */
-async function buildGuardedGenerator(
+async function buildGenerator(
   generatorConfig: GeneratorConfig,
-  inputs: GuardedGeneratorInputs,
+  apiKey?: HandedApiKey,
 ): Promise<Result<Generator, ConfigError>> {
-  const built = await createGenerator(generatorConfig, {
+  const deps: Mutable<CreateGeneratorDeps> = {
     env,
     failureDir: FAILURE_DUMP_DIR,
     // warn, not info: everything the registry surfaces here is
@@ -150,7 +144,11 @@ async function buildGuardedGenerator(
       const line = shapePlainHttpLogLine(warning);
       logger.warn(line.message, line.fields);
     },
-  });
+  };
+  if (apiKey !== undefined) {
+    deps.apiKey = apiKey;
+  }
+  const built = await createGenerator(generatorConfig, deps);
   if (!built.ok) {
     return built;
   }
@@ -159,12 +157,7 @@ async function buildGuardedGenerator(
   if (toolAccess !== undefined) {
     logger.warn(toolAccess.message, toolAccess.fields);
   }
-  const credentialVars = listCredentialVars(
-    inputs.fileGenerator,
-    inputs.contextSources,
-  );
-  const outputSecrets = collectOutputSecrets(inputs.secretEnv, credentialVars);
-  return { ok: true, value: guardGeneratorOutput(built.value, outputSecrets) };
+  return built;
 }
 
 interface GeneratorRefusal {
@@ -186,12 +179,21 @@ function refuseGenerator(refusal: GeneratorRefusal, cause?: unknown): never {
 
 /**
  * The first settings reading, taken before any job is claimed: it builds the
- * stored block's generator, so a block that cannot run refuses boot here.
+ * stored block's generator, so a block that cannot run refuses boot here. A
+ * provider with no Connection to take its key from does not: the worker
+ * starts, and each job ends failed until an Operator saves the key.
  */
 async function takeBootReading(source: RunSettingsSource): Promise<void> {
   try {
     await source.read();
   } catch (error) {
+    if (error instanceof ConnectionUnavailableError) {
+      logger.warn(
+        `worker composition: ${error.message}; every generation fails until then`,
+        { connectionType: error.connectionType },
+      );
+      return;
+    }
     if (!(error instanceof RunSettingsError)) {
       throw error;
     }
@@ -225,16 +227,16 @@ async function main(): Promise<void> {
   }
 
   // The resolved values join the env so a file-sourced database URL or
-  // private key is scanned for too.
-  const guardInputs: GuardedGeneratorInputs = {
-    secretEnv: {
+  // private key is scanned for too. The file's `apiKeyEnv` names a secret
+  // the env may still hold after its Connection took the key over.
+  const envSecrets = collectOutputSecrets(
+    {
       ...env,
       DATABASE_URL: config.value.databaseUrl,
       GITHUB_APP_PRIVATE_KEY: githubConfig.value.privateKey,
     },
-    fileGenerator: config.value.generator,
-    contextSources: config.value.contextSources,
-  };
+    listCredentialVars(config.value.generator, config.value.contextSources),
+  );
   const linkFetch = buildLinkFetchWarning(config.value.linkFetch.mode);
   if (linkFetch !== undefined) {
     logger.warn(linkFetch.message, linkFetch.fields);
@@ -278,11 +280,18 @@ async function main(): Promise<void> {
     );
   }
   const settingsStore = createInstanceSettingsStore(handle);
+  const connectionStore = createConnectionStore(handle);
   const runSettings = createRunSettingsSource({
     reader: createInstanceSettingsReader(settingsStore),
     fileGenerator: config.value.generator,
-    buildGenerator: (generatorConfig) =>
-      buildGuardedGenerator(generatorConfig, guardInputs),
+    buildGenerator,
+    connections: createConnectionSource({
+      store: connectionStore,
+      keyProvider,
+      fileGenerator: config.value.generator,
+      log: logger,
+    }),
+    envSecrets,
     log: logger,
   });
   const appClient = createAppClient(githubConfig.value);
@@ -355,6 +364,20 @@ async function main(): Promise<void> {
     migrateCommand: resolveMigrateCommand(env[RUNTIME_MARKER_VAR]),
     afterMigrations: async () => {
       await seedInstanceSettings(handle, config.value, logger);
+      const connections = await prepareConnections({
+        connections: connectionStore,
+        settings: settingsStore,
+        env,
+        keyProvider,
+        keyRef: config.value.settingsKeyRef,
+        fileGenerator: config.value.generator,
+        log: logger,
+      });
+      if (!connections.ok) {
+        exitOnConfigError(
+          `worker composition: ${connections.error.issues.join("; ")}`,
+        );
+      }
       await takeBootReading(runSettings);
     },
     concurrency: config.value.concurrency,

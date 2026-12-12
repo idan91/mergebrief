@@ -46,6 +46,28 @@ export interface PendingConnectionInput {
   readonly keyRef: string;
 }
 
+/** A secret the instance read itself, such as a key its environment held before Connections. */
+export type FirstActiveConnectionInput = Omit<PendingConnectionInput, "setBy">;
+
+export interface ResealInput {
+  readonly keyProvider: KeyProvider;
+  /** The key every row is sealed under afterwards. */
+  readonly keyRef: string;
+}
+
+/** A row named without anything of its secret. */
+export interface ConnectionRef {
+  readonly id: ConnectionId;
+  readonly type: ConnectionType;
+}
+
+export interface ResealOutcome {
+  /** How many rows now sit under the current key ref. */
+  readonly resealed: number;
+  /** Rows whose old key did not open them. They are left as they were. */
+  readonly unopenable: readonly ConnectionRef[];
+}
+
 export interface ConnectionStore {
   /** Every row, by type then save time. The only read a process that opens no secret uses. */
   list(): Promise<ConnectionSummary[]>;
@@ -58,4 +80,24 @@ export interface ConnectionStore {
   savePending(
     input: PendingConnectionInput,
   ): Promise<Result<ConnectionSummary, CryptoError>>;
+  /**
+   * Seal a secret the instance read itself into the type's live `active` row,
+   * saved by nobody. Stores nothing and answers `undefined` when the type
+   * already holds a live or a retired row: a secret an Operator saved or
+   * removed is never replaced by one the instance found.
+   */
+  saveFirstActive(
+    input: FirstActiveConnectionInput,
+  ): Promise<Result<ConnectionSummary | undefined, CryptoError>>;
+  /**
+   * Mark a live row `failing` with the provider's refusal, cut to
+   * `CONNECTION_CHECK_ERROR_MAX_LENGTH`. The caller redacts the text first.
+   * False when the row is no longer live.
+   */
+  markFailing(id: ConnectionId, error: string): Promise<boolean>;
+  /**
+   * Seal again, under the current key ref, every row sealed under another.
+   * A row keeps its id. Fails only when the current key does not seal.
+   */
+  reseal(input: ResealInput): Promise<Result<ResealOutcome, CryptoError>>;
 }

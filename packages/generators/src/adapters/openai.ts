@@ -3,7 +3,9 @@ import type { Result } from "types/utils";
 import { configError, type ConfigError } from "../contract/errors";
 import type { Logger } from "../contract/generator";
 import { OpenAiCompatibleCore, type OpenAiChatTransport } from "./openaiCore";
+import { DEFAULT_OPENAI_BASE_URL } from "../config/consts";
 import {
+  CHECK_KEY_VARIABLE_ADVICE,
   isRefusedRedirect,
   NO_REDIRECT_FETCH_OPTIONS,
   REFUSED_REDIRECT_MESSAGE,
@@ -15,10 +17,10 @@ import {
  * Custom baseURL probes warn instead of refusing boot because compatible servers may lack /models.
  */
 
-const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
-
 export interface OpenAiAssemblyOptions {
   apiKey: string;
+  /** What a refused key's message tells the operator to do; the env key's advice when absent. */
+  rejectedKeyAdvice?: string | undefined;
   model: string;
   failureDir: string;
   baseUrl?: string | undefined;
@@ -77,7 +79,11 @@ export async function createOpenAiCore(
   const client = new OpenAI(clientOptions);
   const log = options.log ?? (() => {});
 
-  const probe = await modelPreflight(client, options.model);
+  const probe = await modelPreflight(
+    client,
+    options.model,
+    options.rejectedKeyAdvice ?? CHECK_KEY_VARIABLE_ADVICE,
+  );
   if (!probe.ok) {
     if (options.baseUrl === undefined) {
       return probe;
@@ -118,6 +124,7 @@ function sanitizedOrigin(baseUrl: string): string {
 async function modelPreflight(
   client: OpenAI,
   model: string,
+  rejectedKeyAdvice: string,
 ): Promise<Result<undefined, ConfigError>> {
   try {
     await client.models.retrieve(model);
@@ -129,7 +136,7 @@ async function modelPreflight(
         : undefined;
     if (status === 401 || status === 403) {
       return configError([
-        "provider API key was rejected (401/403) — check the configured apiKeyEnv variable's value",
+        `provider API key was rejected (401/403): ${rejectedKeyAdvice}`,
       ]);
     }
     if (status === 404) {

@@ -14,3 +14,12 @@ export const DEFAULT_CONFIG_FILE = "mergebrief.config.yaml";
 
 /** The `RUNTIME_MARKER_VAR` value the compose worker image bakes. */
 export const COMPOSE_WORKER_RUNTIME = Runtimes.COMPOSE_WORKER;
+
+/**
+ * Each API provider's own host root, used when the Instance config sets no
+ * `baseUrl`. Here, apart from the adapters, so a reader that loads no SDK can
+ * name a provider's host.
+ */
+export const DEFAULT_ANTHROPIC_BASE_URL = "https://api.anthropic.com";
+export const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
+export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";

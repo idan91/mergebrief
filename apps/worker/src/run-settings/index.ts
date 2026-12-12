@@ -1,17 +1,30 @@
 // The settings a run generates on. A run takes one reading at its claim and
 // keeps it to its end, so a change saved mid-run reaches the next claim only.
 import type { ConfigError, Generator, GeneratorConfig } from "generators";
+import { findConnectionType } from "generators/generator-settings";
 import type { InstanceSettingsReading } from "persistence";
+import type { ConnectionType } from "types/connections";
+import { GenerationFailureCodes } from "types/generations";
 import type { Result } from "types/utils";
+import type { ConnectionsReading, OpenedConnection } from "../connections";
+import { PermanentJobError } from "../task/failure";
+import { guardGeneratorOutput } from "../task/generate/logic/output-secret";
+import { followConnection } from "./logic/follow-connection";
 import type {
+  ActiveGenerator,
   ComposedRunValues,
+  FollowConnectionDeps,
   RunSettings,
   RunSettingsSource,
   RunSettingsSourceOptions,
   RunValues,
 } from "./types";
 import {
+  collectGuardSecrets,
   composeRunValues,
+  describeMissingConnection,
+  findLiveConnection,
+  nameConnection,
   serializeGeneratorConfig,
   shapeRunSettings,
 } from "./utils";
@@ -35,8 +48,28 @@ export class RunSettingsError extends Error {
   }
 }
 
+/**
+ * A reading whose API provider has no Connection to take its key from: none
+ * saved, or one that does not open. No retry clears it, so a job that meets
+ * it ends failed for good, and the message says what an Operator does.
+ */
+export class ConnectionUnavailableError extends PermanentJobError {
+  readonly connectionType: ConnectionType;
+
+  constructor(connectionType: ConnectionType, message: string) {
+    super(message, {
+      failure: {
+        code: GenerationFailureCodes.GENERATION_CONFIG,
+        params: { detail: message },
+      },
+    });
+    this.name = "ConnectionUnavailableError";
+    this.connectionType = connectionType;
+  }
+}
+
 interface BuiltGenerator {
-  /** The block's canonical text. */
+  /** The block's canonical text and the row id of the Connection whose key it was built on. */
   readonly key: string;
   readonly generator: Promise<Generator>;
 }
@@ -88,13 +121,23 @@ export function createRunSettingsSource(
     return values.value;
   }
 
-  function buildShared(config: GeneratorConfig): Promise<Generator> {
-    const key = serializeGeneratorConfig(config);
+  function buildShared(
+    config: GeneratorConfig,
+    connection?: OpenedConnection,
+  ): Promise<Generator> {
+    const key = `${serializeGeneratorConfig(config)}\n${connection?.id ?? ""}`;
     if (built?.key === key) {
       return built.generator;
     }
 
-    const generator = options.buildGenerator(config).then(requireBuilt);
+    const apiKey =
+      connection === undefined
+        ? undefined
+        : {
+            value: connection.secret,
+            rejectedAdvice: `save a new key for ${nameConnection(connection.type)}`,
+          };
+    const generator = options.buildGenerator(config, apiKey).then(requireBuilt);
     const entry: BuiltGenerator = { key, generator };
     built = entry;
     // A failed build is not kept: the next reading builds again.
@@ -106,11 +149,59 @@ export function createRunSettingsSource(
     return generator;
   }
 
+  function requireLiveConnection(
+    type: ConnectionType,
+    connections: ConnectionsReading,
+  ): OpenedConnection {
+    const live = findLiveConnection(type, connections.opened);
+    if (live === undefined) {
+      throw new ConnectionUnavailableError(
+        type,
+        describeMissingConnection(type, connections.unopenable),
+      );
+    }
+    return live;
+  }
+
+  async function buildOnConnection(
+    config: GeneratorConfig,
+    type: ConnectionType,
+    connections: ConnectionsReading,
+  ): Promise<ActiveGenerator> {
+    const live = requireLiveConnection(type, connections);
+    const secrets = collectGuardSecrets(options.envSecrets, connections);
+    const generator = await buildShared(config, live);
+    return {
+      generator: guardGeneratorOutput(generator, secrets),
+      connectionId: live.id,
+      secrets,
+    };
+  }
+
+  async function buildForReading(config: GeneratorConfig): Promise<Generator> {
+    const connections = await options.connections.read();
+    const type = findConnectionType(config.provider);
+    if (type === undefined) {
+      const secrets = collectGuardSecrets(options.envSecrets, connections);
+      return guardGeneratorOutput(await buildShared(config), secrets);
+    }
+    const deps: FollowConnectionDeps = {
+      type,
+      connections: options.connections,
+      buildOn: (fresh) => buildOnConnection(config, type, fresh),
+      log: options.log,
+    };
+    return followConnection(
+      deps,
+      await buildOnConnection(config, type, connections),
+    );
+  }
+
   return {
     async read() {
       const reading = await options.reader.read();
       const values = composeOnce(reading);
-      const generator = await buildShared(values.generator);
+      const generator = await buildForReading(values.generator);
 
       const settings = shapeRunSettings(values, reading.revision, generator);
       if (last === undefined || settings.revision >= last.revision) {
@@ -118,11 +209,6 @@ export function createRunSettingsSource(
       }
       return settings;
     },
-    current() {
-      if (last === undefined) {
-        throw new Error("run settings: current() ran before the first reading");
-      }
-      return last;
-    },
+    current: () => last,
   };
 }

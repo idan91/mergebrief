@@ -9,8 +9,12 @@ import {
   FILE_ONLY_GENERATOR_KEYS,
   GENERATOR_SETTING_KEY,
   listGeneratorSeeds,
+  findConnectionType,
+  listProviderKeyVariables,
   listUnreadableGeneratorKeys,
+  nameProviderKeyVariable,
   readGeneratorSettings,
+  resolveConnectionHost,
   type GeneratorSettings,
 } from "../src/config/generator-settings";
 
@@ -272,7 +276,6 @@ describe("composeGeneratorConfig", () => {
       value: {
         provider: "openrouter",
         model: "openai/gpt-5.2",
-        apiKeyEnv: "MY_ROUTER_KEY",
         providerRouting: { order: ["anthropic"] },
         referer: "https://briefs.example",
         title: "Briefs",
@@ -408,10 +411,14 @@ describe("the generator block's keys", () => {
     "timeouts",
   ];
 
-  it("are each stored as a setting or kept from the file, for every provider", () => {
+  // The provider's Connection holds the key, so the instance reads no name for it.
+  const CONNECTION_REPLACED_KEYS = ["apiKeyEnv"];
+
+  it("are each stored, kept from the file or replaced by a Connection", () => {
     const classified = new Set([
       ...STORED_BLOCK_KEYS,
       ...FILE_ONLY_GENERATOR_KEYS,
+      ...CONNECTION_REPLACED_KEYS,
     ]);
 
     for (const options of GeneratorConfigSchema.options) {
@@ -420,5 +427,152 @@ describe("the generator block's keys", () => {
       );
       expect(unclassified).toEqual([]);
     }
+  });
+});
+
+describe("a provider's Connection", () => {
+  it.each(["anthropic", "openai", "openrouter"] as const)(
+    "holds the %s key",
+    (provider) => {
+      expect(findConnectionType(provider)).toBe(provider);
+    },
+  );
+
+  it.each(["claude-code", "codex", "cursor"] as const)(
+    "holds nothing for the %s harness",
+    (provider) => {
+      expect(findConnectionType(provider)).toBeUndefined();
+    },
+  );
+});
+
+describe("resolveConnectionHost", () => {
+  it.each([
+    ["anthropic", "https://api.anthropic.com"],
+    ["openai", "https://api.openai.com"],
+    ["openrouter", "https://openrouter.ai"],
+  ] as const)(
+    "is the %s provider's own origin with no baseUrl",
+    (type, host) => {
+      expect(resolveConnectionHost(type, { provider: "claude-code" })).toBe(
+        host,
+      );
+    },
+  );
+
+  it("is the file's baseUrl origin, host in lower case, no path", () => {
+    const host = resolveConnectionHost("openai", {
+      provider: "openai",
+      model: "gpt-5.2",
+      baseUrl: "https://Gateway.Internal.Example:8443/v1",
+    });
+
+    expect(host).toBe("https://gateway.internal.example:8443");
+  });
+
+  it("tells http from https on one host name", () => {
+    const secure = resolveConnectionHost("openai", {
+      provider: "openai",
+      model: "gpt-5.2",
+      baseUrl: "https://gateway.internal.example/v1",
+    });
+    const plain = resolveConnectionHost("openai", {
+      provider: "openai",
+      model: "gpt-5.2",
+      baseUrl: "http://gateway.internal.example/v1",
+    });
+
+    expect(secure).toBe("https://gateway.internal.example");
+    expect(plain).toBe("http://gateway.internal.example");
+  });
+
+  it("tells a port from the scheme's default one", () => {
+    const host = resolveConnectionHost("openai", {
+      provider: "openai",
+      model: "gpt-5.2",
+      baseUrl: "http://gateway.internal.example:443/v1",
+    });
+
+    expect(host).toBe("http://gateway.internal.example:443");
+  });
+
+  it("ignores a baseUrl the file sets for another provider", () => {
+    const host = resolveConnectionHost("openai", {
+      provider: "anthropic",
+      baseUrl: "https://gateway.internal.example",
+    });
+
+    expect(host).toBe("https://api.openai.com");
+  });
+});
+
+describe("nameProviderKeyVariable", () => {
+  const file: GeneratorConfig = {
+    provider: "openai",
+    model: "gpt-5.2",
+    apiKeyEnv: "MY_OPENAI_KEY",
+  };
+
+  it("is the file's apiKeyEnv for the file's provider in effect", () => {
+    expect(nameProviderKeyVariable("openai", file, "openai")).toBe(
+      "MY_OPENAI_KEY",
+    );
+  });
+
+  it("is the default once another provider is in effect", () => {
+    expect(nameProviderKeyVariable("openai", file, "anthropic")).toBe(
+      "OPENAI_API_KEY",
+    );
+  });
+
+  it("is the default for a provider the file does not name", () => {
+    expect(nameProviderKeyVariable("anthropic", file, "anthropic")).toBe(
+      "ANTHROPIC_API_KEY",
+    );
+  });
+
+  it("withholds a name not shaped like a variable", () => {
+    const pasted: GeneratorConfig = {
+      provider: "anthropic",
+      apiKeyEnv: "sk-ant-api03-pasted",
+    };
+
+    expect(
+      nameProviderKeyVariable("anthropic", pasted, "anthropic"),
+    ).toBeUndefined();
+  });
+});
+
+describe("listProviderKeyVariables", () => {
+  it("lists each provider's default and the file's own variable", () => {
+    const file: GeneratorConfig = {
+      provider: "openai",
+      model: "gpt-5.2",
+      apiKeyEnv: "MY_OPENAI_KEY",
+    };
+
+    expect(listProviderKeyVariables(file)).toEqual([
+      "ANTHROPIC_API_KEY",
+      "OPENAI_API_KEY",
+      "OPENROUTER_API_KEY",
+      "MY_OPENAI_KEY",
+    ]);
+  });
+
+  it("leaves out a file name not shaped like a variable", () => {
+    const pasted: GeneratorConfig = {
+      provider: "anthropic",
+      apiKeyEnv: "sk-ant-api03-pasted",
+    };
+
+    expect(listProviderKeyVariables(pasted)).toEqual([
+      "ANTHROPIC_API_KEY",
+      "OPENAI_API_KEY",
+      "OPENROUTER_API_KEY",
+    ]);
+  });
+
+  it("lists the defaults alone for a harness provider", () => {
+    expect(listProviderKeyVariables({ provider: "codex" })).toHaveLength(3);
   });
 });

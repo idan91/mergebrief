@@ -1,11 +1,16 @@
 // The Connection store: a saved secret is sealed into its own row, the
 // summary read carries nothing of it but its last four characters, and only
 // the sealed read hands back what opening needs.
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
 import { describe, expect, it } from "vitest";
-import { CryptoErrorCodes } from "../src/auth/crypto";
+import {
+  createEnvKeyProvider,
+  CryptoErrorCodes,
+  type KeyProvider,
+} from "../src/auth/crypto";
 import { createConnectionStore } from "../src/stores/connections";
+import { CONNECTION_CHECK_ERROR_MAX_LENGTH } from "../src/stores/connections/consts";
 import { openConnectionSecret } from "../src/stores/connections/seal";
 import type {
   ConnectionSummary,
@@ -373,5 +378,245 @@ describe("the connection table's own rules", () => {
     ],
   ] as const)("refuses %s", async (_name, row, constraint) => {
     await expectCheckViolation(insertRaw(row), `connection_${constraint}`);
+  });
+});
+
+describe("sealing a secret the instance read itself", () => {
+  function saveFirstActive(secret: string = SECRET) {
+    return createConnectionStore(shared.handle).saveFirstActive({
+      type: ConnectionTypes.ANTHROPIC,
+      host: HOST,
+      secret,
+      keyProvider: TEST_KEY_PROVIDER,
+      keyRef: TEST_KEY_REF,
+    });
+  }
+
+  it("stores the type's live active row, saved by nobody", async () => {
+    const saved = await saveFirstActive();
+
+    expect(saved).toMatchObject({
+      ok: true,
+      value: {
+        type: ConnectionTypes.ANTHROPIC,
+        host: HOST,
+        state: ConnectionStates.ACTIVE,
+        lastFour: "cdef",
+        setBy: undefined,
+      },
+    });
+    const sealed = await createConnectionStore(shared.handle).listSealed();
+    expect(await openSealed(sealed[0])).toEqual({ ok: true, value: SECRET });
+  });
+
+  it.each([ConnectionStates.ACTIVE, ConnectionStates.FAILING])(
+    "stores nothing over a live %s row",
+    async (state) => {
+      await seed({ state, secret: OTHER_SECRET });
+
+      const saved = await saveFirstActive();
+
+      expect(saved).toEqual({ ok: true, value: undefined });
+      expect(await listStates()).toEqual([`anthropic:${state}`]);
+    },
+  );
+
+  it("never seals back a Connection that was removed", async () => {
+    await seed({ state: ConnectionStates.RETIRED });
+
+    const saved = await saveFirstActive();
+
+    expect(saved).toEqual({ ok: true, value: undefined });
+    expect(await listStates()).toEqual(["anthropic:retired"]);
+  });
+
+  it("stores beside a pending row and another type's live row", async () => {
+    await seed({ state: ConnectionStates.PENDING, secret: OTHER_SECRET });
+    await seed({ type: ConnectionTypes.OPENAI });
+
+    const saved = await saveFirstActive();
+
+    expect(saved.ok && saved.value?.state).toBe(ConnectionStates.ACTIVE);
+    expect(await listStates()).toEqual([
+      "anthropic:pending",
+      "anthropic:active",
+      "openai:active",
+    ]);
+  });
+
+  it("stores one row for two boots that race", async () => {
+    const saves = await Promise.all([saveFirstActive(), saveFirstActive()]);
+
+    const stored = saves.filter((save) => save.ok && save.value !== undefined);
+    expect(stored).toHaveLength(1);
+    expect(await listStates()).toEqual(["anthropic:active"]);
+  });
+
+  it("stores nothing on a key failure", async () => {
+    const saved = await createConnectionStore(shared.handle).saveFirstActive({
+      type: ConnectionTypes.ANTHROPIC,
+      host: HOST,
+      secret: SECRET,
+      keyProvider: TEST_KEY_PROVIDER,
+      keyRef: "NO_SUCH_KEY",
+    });
+
+    expect(saved.ok).toBe(false);
+    expect(await listStates()).toEqual([]);
+  });
+});
+
+describe("marking a Connection failing", () => {
+  it("moves a live row to failing with the refusal and its time", async () => {
+    const live = await seed();
+
+    const marked = await createConnectionStore(shared.handle).markFailing(
+      live.id,
+      "401 invalid x-api-key",
+    );
+
+    expect(marked).toBe(true);
+    const rows = await createConnectionStore(shared.handle).list();
+    expect(rows[0]).toMatchObject({
+      id: live.id,
+      state: ConnectionStates.FAILING,
+      lastCheckError: "401 invalid x-api-key",
+    });
+    expect(rows[0]?.lastCheckAt).toBeInstanceOf(Date);
+  });
+
+  it.each([ConnectionStates.PENDING, ConnectionStates.RETIRED])(
+    "leaves a %s row as it is",
+    async (state) => {
+      const row = await seed({ state });
+
+      const marked = await createConnectionStore(shared.handle).markFailing(
+        row.id,
+        "401",
+      );
+
+      expect(marked).toBe(false);
+      expect(await listStates()).toEqual([`anthropic:${state}`]);
+    },
+  );
+
+  it("marks only the row it names", async () => {
+    const live = await seed();
+    await seed({ type: ConnectionTypes.OPENAI });
+
+    await createConnectionStore(shared.handle).markFailing(live.id, "401");
+
+    expect(await listStates()).toEqual(["anthropic:failing", "openai:active"]);
+  });
+
+  it("keeps no more of the refusal than the cap", async () => {
+    const live = await seed();
+
+    await createConnectionStore(shared.handle).markFailing(
+      live.id,
+      "x".repeat(CONNECTION_CHECK_ERROR_MAX_LENGTH + 50),
+    );
+
+    const rows = await createConnectionStore(shared.handle).list();
+    expect(rows[0]?.lastCheckError).toHaveLength(
+      CONNECTION_CHECK_ERROR_MAX_LENGTH,
+    );
+  });
+});
+
+describe("re-sealing under the current key ref", () => {
+  const OLD_REF = "SETTINGS_KEY_V1";
+  const NEW_REF = "SETTINGS_KEY_V2";
+  const keys = {
+    [OLD_REF]: randomBytes(32).toString("base64"),
+    [NEW_REF]: randomBytes(32).toString("base64"),
+  };
+  const BOTH_KEYS = createEnvKeyProvider(keys);
+  const NEW_KEY_ONLY = createEnvKeyProvider({ [NEW_REF]: keys[NEW_REF] });
+
+  function seedUnderOldRef(overrides: Partial<SeedConnectionInput> = {}) {
+    return seed({ keyProvider: BOTH_KEYS, keyRef: OLD_REF, ...overrides });
+  }
+
+  function reseal(keyProvider: KeyProvider) {
+    return createConnectionStore(shared.handle).reseal({
+      keyProvider,
+      keyRef: NEW_REF,
+    });
+  }
+
+  it("opens every row under the new ref afterwards, ids unchanged", async () => {
+    const live = await seedUnderOldRef();
+    const retired = await seedUnderOldRef({
+      state: ConnectionStates.RETIRED,
+      secret: OTHER_SECRET,
+      setAt: EARLIER,
+    });
+
+    const outcome = await reseal(BOTH_KEYS);
+
+    expect(outcome).toEqual({
+      ok: true,
+      value: { resealed: 2, unopenable: [] },
+    });
+    const sealed = await createConnectionStore(shared.handle).listSealed();
+    expect(sealed.map((row) => [row.id, row.keyRef])).toEqual([
+      [retired.id, NEW_REF],
+      [live.id, NEW_REF],
+    ]);
+    const opened = await Promise.all(
+      sealed.map((row) => openConnectionSecret(NEW_KEY_ONLY, row)),
+    );
+    expect(opened).toEqual([
+      { ok: true, value: OTHER_SECRET },
+      { ok: true, value: SECRET },
+    ]);
+  });
+
+  it("leaves a row already under the current ref untouched", async () => {
+    await seed({ keyProvider: BOTH_KEYS, keyRef: NEW_REF });
+    const before = await createConnectionStore(shared.handle).listSealed();
+
+    const outcome = await reseal(BOTH_KEYS);
+
+    expect(outcome).toEqual({
+      ok: true,
+      value: { resealed: 0, unopenable: [] },
+    });
+    expect(await createConnectionStore(shared.handle).listSealed()).toEqual(
+      before,
+    );
+  });
+
+  it("reports a row whose old key is gone and leaves it", async () => {
+    const stranded = await seedUnderOldRef();
+    const before = await createConnectionStore(shared.handle).listSealed();
+
+    const outcome = await reseal(NEW_KEY_ONLY);
+
+    expect(outcome).toEqual({
+      ok: true,
+      value: {
+        resealed: 0,
+        unopenable: [{ id: stranded.id, type: ConnectionTypes.ANTHROPIC }],
+      },
+    });
+    expect(await createConnectionStore(shared.handle).listSealed()).toEqual(
+      before,
+    );
+  });
+
+  it("fails and rewrites nothing when the current key does not seal", async () => {
+    await seedUnderOldRef();
+    const before = await createConnectionStore(shared.handle).listSealed();
+
+    const outcome = await reseal(
+      createEnvKeyProvider({ [OLD_REF]: keys[OLD_REF] }),
+    );
+
+    expect(outcome.ok).toBe(false);
+    expect(await createConnectionStore(shared.handle).listSealed()).toEqual(
+      before,
+    );
   });
 });

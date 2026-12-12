@@ -142,6 +142,30 @@ describe("boot loadBootConfig on the whole Instance config", () => {
     expect(boot.instanceConfig.fileKeys.has("generator.provider")).toBe(true);
   });
 
+  it("names the provider key variables the environment sets", () => {
+    const { logger } = testLogging();
+    const path = writeConfig(
+      "operators: [101]\ngenerator:\n  provider: anthropic\n  apiKeyEnv: ACME_ANTHROPIC_KEY\n",
+    );
+
+    const boot = loadBootConfig(
+      {
+        ...SERVICE_ENV,
+        MERGEBRIEF_CONFIG: path,
+        ACME_ANTHROPIC_KEY: "sk-ant-api03-a-key",
+        OPENAI_API_KEY: "sk-proj-a-key",
+        OPENROUTER_API_KEY: "",
+        GITHUB_TOKEN: "ghp_not_a_provider_key",
+      },
+      logger,
+    );
+
+    expect([...boot.providerKeyVariables].toSorted()).toEqual([
+      "ACME_ANTHROPIC_KEY",
+      "OPENAI_API_KEY",
+    ]);
+  });
+
   it("exits on a generator block the worker would refuse", async () => {
     stubExit();
     const { logger, lines } = testLogging();

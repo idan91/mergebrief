@@ -21,7 +21,7 @@ Both run the same compose release, so you can move from the first to the second.
 
 - **Docker Engine with Docker Compose 2.24.4 or newer.** The compose files use features older releases reject. Check with `docker compose version`. The image runs on `linux/amd64` and `linux/arm64`.
 - **A GitHub account that can register an App.** For an organization's App, you need to be an owner or a GitHub App manager there. There is no shared hosted App ([github-app.md](./github-app.md)).
-- **A model provider API key.** The default provider reads `ANTHROPIC_API_KEY`; `openai` and `openrouter` read their own ([generators.md](./generators.md)). The subscription CLI providers (`claude-code`, `codex`, `cursor`) do not run in the image ([generators.md](./generators.md#subscription-cli-providers)).
+- **A model provider API key.** The worker reads the default provider's from `ANTHROPIC_API_KEY` on its first start and seals it in the database; `openai` and `openrouter` have their own variables ([generators.md](./generators.md)). The subscription CLI providers (`claude-code`, `codex`, `cursor`) do not run in the image ([generators.md](./generators.md#subscription-cli-providers)).
 - **A public HTTPS URL.** GitHub delivers webhooks only to a public URL, and sign-in cookies need `https://` on any host but `localhost`. On a server that is your domain behind a reverse proxy; on your own machine it is a tunnel such as ngrok.
 - **`openssl`**, to generate secrets, and optionally the **`gh`** CLI, to look up GitHub ids.
 

@@ -7,6 +7,7 @@ import {
   createIngestRoutines,
   createTenantRepository,
   GenerationKinds,
+  isConnectionId,
   isPullRequestRowId,
   isRepoId,
   isReviewerId,
@@ -22,6 +23,11 @@ import {
   type ReviewerId,
   type PullRequestUpsertInput,
 } from "persistence";
+import {
+  ConnectionStates,
+  ConnectionTypes,
+  type ConnectionType,
+} from "types/connections";
 import type { GenerationStatus } from "types/generations";
 import { PrStates } from "types/pull-requests";
 import {
@@ -77,6 +83,7 @@ import type {
   RunSettings,
   RunSettingsSource,
 } from "../../src/run-settings/types";
+import type { ConnectionSource } from "../../src/connections";
 import { SETTINGS_READ_RETRY_DELAYS_MS } from "../../src/task/generate/logic/run-gates";
 import {
   openPerTestPglite,
@@ -1240,6 +1247,8 @@ export type RunSettingsOverrides = Partial<Omit<RunSettings, "revision">>;
 
 /** A source whose readings a test swaps; a run that already read keeps its own. */
 export interface StubRunSettingsSource extends RunSettingsSource {
+  /** A stub always holds a reading. */
+  current(): RunSettings;
   /** Replaces the named fields of every later reading. */
   set(next: Partial<RunSettings>): void;
 }
@@ -1265,6 +1274,35 @@ function shapeStubRunSettings(initial: StubRunSettings): RunSettings {
     settings.effort = initial.effort;
   }
   return settings;
+}
+
+const STUB_CONNECTION_IDS: Readonly<Record<ConnectionType, string>> = {
+  [ConnectionTypes.ANTHROPIC]: "00000000-0000-4000-8000-00000000000a",
+  [ConnectionTypes.OPENAI]: "00000000-0000-4000-8000-00000000000b",
+  [ConnectionTypes.OPENROUTER]: "00000000-0000-4000-8000-00000000000c",
+};
+
+/** What `stubConnectionSource` opens for every provider. */
+export const STUB_CONNECTION_SECRET = "sk-stub-connection-key-0123456789";
+
+/** A source whose every reading holds an opened live key for each provider, for a test that is not about Connections. */
+export function stubConnectionSource(): ConnectionSource {
+  const opened = Object.values(ConnectionTypes).map((type) => {
+    const id = STUB_CONNECTION_IDS[type];
+    if (!isConnectionId(id)) {
+      throw new Error("a stub connection id is no UUID");
+    }
+    return {
+      id,
+      type,
+      state: ConnectionStates.ACTIVE,
+      secret: STUB_CONNECTION_SECRET,
+    };
+  });
+  return {
+    read: () => Promise.resolve({ opened, unopenable: [] }),
+    markFailing: () => Promise.resolve(false),
+  };
 }
 
 /** Readings at `TEST_SETTINGS_REVISION` over a fresh stub generator and the built-in defaults, unless `initial` says otherwise. */

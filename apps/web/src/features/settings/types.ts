@@ -74,6 +74,8 @@ export interface InstanceConfigEntry {
   readonly value?: ConfigValue;
   /** The config file's dotted key still set for a key that moved to the database. */
   readonly leftover?: string;
+  /** The environment variable still set for a key a Connection holds now. */
+  readonly leftoverVariable?: string;
 }
 
 export interface InstanceConfigReadout {

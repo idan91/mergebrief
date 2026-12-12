@@ -2,7 +2,7 @@
 // address it listens on and the values `createApp` needs that no other loader
 // owns. Every other config block comes from the package that owns it.
 import { SETTINGS_PASSPHRASE_MAX_LENGTH } from "contract";
-import { isHttpUrl, parseServerVersion } from "persistence";
+import { isHttpUrl, KEY_REF_PATTERN, parseServerVersion } from "persistence";
 import { Runtimes } from "types/runtime";
 import type { Mutable, Result, ValueOf } from "types/utils";
 import { z } from "zod/v4";
@@ -43,10 +43,6 @@ export interface ApiConfig {
   readonly settingsPassphrase?: SettingsPassphrase;
 }
 
-// A ref names a variable, so a value shaped like key material is refused
-// before it could be logged as a name.
-const ENV_VAR_NAME_PATTERN = /^[A-Z][A-Z0-9_]*$/;
-
 const SessionKeyRefSchema = z.preprocess(
   (value) => {
     if (value === undefined || value === "") {
@@ -54,12 +50,11 @@ const SessionKeyRefSchema = z.preprocess(
     }
     return value;
   },
+  // A ref names a variable, so a value shaped like key material is refused
+  // before it could be logged as a name.
   z
     .string()
-    .regex(
-      ENV_VAR_NAME_PATTERN,
-      "must name an env var, such as SESSION_KEY_V2",
-    ),
+    .regex(KEY_REF_PATTERN, "must name an env var, such as SESSION_KEY_V2"),
 );
 
 const PortSchema = z

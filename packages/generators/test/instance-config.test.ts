@@ -220,6 +220,17 @@ describe("listMovedConfigKeys", () => {
     expect(listMovedConfigKeys(fileKeys)).toEqual(["allowed.accounts"]);
   });
 
+  it("names the apiKeyEnv line a Connection replaced", () => {
+    const fileKeys = readFileKeys(
+      "generator:\n  provider: anthropic\n  apiKeyEnv: MY_KEY\n",
+    );
+
+    expect(listMovedConfigKeys(fileKeys)).toEqual(["generator.apiKeyEnv"]);
+    expect(describeLeftoverLine("generator.apiKeyEnv")).toContain(
+      "the provider's Connection holds its key",
+    );
+  });
+
   it("names nothing for a file that sets no moved key", () => {
     const fileKeys = readFileKeys("operators: [583231]");
 

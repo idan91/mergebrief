@@ -13,7 +13,22 @@ import {
   readGeneratorSettings,
   type GeneratorSettings,
 } from "generators/generator-settings";
+import {
+  ConnectionStates,
+  type ConnectionState,
+  type ConnectionType,
+} from "types/connections";
 import type { Mutable } from "types/utils";
+import {
+  UnopenableReasons,
+  type ConnectionsReading,
+  type OpenedConnection,
+  type UnopenableConnection,
+} from "../connections";
+import {
+  buildOutputSecrets,
+  type OutputSecret,
+} from "../task/generate/logic/output-secret";
 import type { ComposedRunValues, RunSettings, RunValues } from "./types";
 
 /** The built-in default of every value the settings leave unset. */
@@ -94,4 +109,55 @@ export function shapeRunSettings(
   }
 
   return settings;
+}
+
+/** How a message, a mask and a guard hit name a Connection: by type, never by anything of its secret. */
+export function nameConnection(type: ConnectionType): string {
+  return `the ${type} Connection`;
+}
+
+/** The states of the secret in use. */
+const LIVE_STATES: readonly ConnectionState[] = [
+  ConnectionStates.ACTIVE,
+  ConnectionStates.FAILING,
+];
+
+/** The row whose key a provider's calls are sent with, if it opened. */
+export function findLiveConnection<
+  Row extends Pick<OpenedConnection, "type" | "state">,
+>(type: ConnectionType, rows: readonly Row[]): Row | undefined {
+  return rows.find(
+    (row) => row.type === type && LIVE_STATES.includes(row.state),
+  );
+}
+
+/** Why a provider has no key to run on, and what an Operator does about it. */
+export function describeMissingConnection(
+  type: ConnectionType,
+  unopenable: readonly UnopenableConnection[],
+): string {
+  const name = nameConnection(type);
+  const live = findLiveConnection(type, unopenable);
+  if (live === undefined) {
+    return `${name} holds no key in use: an Operator saves the provider's key as that Connection`;
+  }
+  if (live.reason === UnopenableReasons.HOST_CHANGED) {
+    return `${name} was saved for another host than the one the instance sends to now, so its key does not open: an Operator saves the key again`;
+  }
+  return `${name} does not open under the instance's settings key: set the key it was sealed under again, or an Operator saves the provider's key again`;
+}
+
+/**
+ * What one reading's guard scans for: the env's secrets and every Connection
+ * secret that opened, whatever its state. A replaced or removed key is still
+ * a secret, and a pending one already is.
+ */
+export function collectGuardSecrets(
+  envSecrets: readonly OutputSecret[],
+  connections: ConnectionsReading,
+): OutputSecret[] {
+  const connectionSecrets = connections.opened.flatMap((connection) =>
+    buildOutputSecrets(nameConnection(connection.type), connection.secret),
+  );
+  return [...envSecrets, ...connectionSecrets];
 }

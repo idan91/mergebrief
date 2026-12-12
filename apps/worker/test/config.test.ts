@@ -223,7 +223,38 @@ describe("loadConfig", () => {
     }
     const text = result.error.issues.join(";");
     expect(text).toContain("GENERATOR_API_KEY_ENV: removed");
-    expect(text).toContain("generator.apiKeyEnv");
+    expect(text).toContain("Connection");
+    expect(text).not.toContain("MY_PROVIDER_KEY");
+  });
+
+  it("seals Connections under SETTINGS_KEY_V1 by default", () => {
+    const unset = loadConfig(VALID_ENV);
+    const empty = loadConfig({ ...VALID_ENV, SETTINGS_KEY_REF: "" });
+
+    expect(unset.ok && unset.value.settingsKeyRef).toBe("SETTINGS_KEY_V1");
+    expect(empty.ok && empty.value.settingsKeyRef).toBe("SETTINGS_KEY_V1");
+  });
+
+  it("reads the key ref SETTINGS_KEY_REF names", () => {
+    const result = loadConfig({
+      ...VALID_ENV,
+      SETTINGS_KEY_REF: "SETTINGS_KEY_V2",
+    });
+
+    expect(result.ok && result.value.settingsKeyRef).toBe("SETTINGS_KEY_V2");
+  });
+
+  it("refuses a SETTINGS_KEY_REF shaped like a key, never echoing it", () => {
+    const pasted = "c2VjcmV0LWtleS1tYXRlcmlhbC0zMi1ieXRlcw==";
+    const result = loadConfig({ ...VALID_ENV, SETTINGS_KEY_REF: pasted });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      return;
+    }
+    const text = result.error.issues.join(";");
+    expect(text).toContain("SETTINGS_KEY_REF: must name an env var");
+    expect(text).not.toContain(pasted);
   });
 
   it("rejects a missing PUBLIC_BASE_URL", () => {

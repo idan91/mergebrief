@@ -34,6 +34,8 @@ export interface BootConfig {
   readonly updateCheck: UpdateCheckSource;
   /** The whole file, read for the Operator's Instance tab. */
   readonly instanceConfig: LoadedInstanceConfig;
+  /** The provider key variables the environment sets, by name, never a value: the Instance tab names one a Connection replaced. */
+  readonly providerKeyVariables: ReadonlySet<string>;
 }
 
 /** The two values the migrate entry loads: nothing about GitHub, sessions

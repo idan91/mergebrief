@@ -1702,6 +1702,7 @@
       "environment": "Environment"
     },
     "leftover": "Remove <0/> from the config file. That line is no longer read.",
+    "leftoverVariable": "Remove <0/> from the environment. That variable is no longer read.",
     "leftovers": {
       "label": "Leftover settings",
       "lead_one": "{{count}} line in the config file is no longer read",

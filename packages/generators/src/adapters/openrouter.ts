@@ -3,7 +3,9 @@ import type { Result } from "types/utils";
 import { configError, type ConfigError } from "../contract/errors";
 import type { Logger } from "../contract/generator";
 import { GeneratorWarningKinds } from "../contract/types";
+import { OPENROUTER_BASE_URL } from "../config/consts";
 import {
+  CHECK_KEY_VARIABLE_ADVICE,
   isRefusedRedirect,
   NO_REDIRECT_FETCH_OPTIONS,
   REFUSED_REDIRECT_MESSAGE,
@@ -24,8 +26,6 @@ import {
  * Warn on served-model mismatches while preserving the configured origin declaration.
  */
 
-const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
-
 /**
  * OpenRouter's own default is "allow", which routes to upstreams that keep
  * request data and may train on it. "deny" can leave a model no upstream,
@@ -38,6 +38,8 @@ const MODEL_SLUG = /^[\w.:-]+\/[\w.:-]+$/;
 
 export interface OpenRouterAssemblyOptions {
   apiKey: string;
+  /** What a refused key's message tells the operator to do; the env key's advice when absent. */
+  rejectedKeyAdvice?: string | undefined;
   /** Full OpenRouter slug, e.g. "anthropic/claude-opus-4.8". */
   model: string;
   failureDir: string;
@@ -97,7 +99,11 @@ export async function createOpenRouterCore(
 
   const client = new OpenAI(clientOptions);
 
-  const listing = await modelListing(client, options.model);
+  const listing = await modelListing(
+    client,
+    options.model,
+    options.rejectedKeyAdvice ?? CHECK_KEY_VARIABLE_ADVICE,
+  );
   if (!listing.ok) {
     return listing;
   }
@@ -218,6 +224,7 @@ async function* verifyServedModel(
 async function modelListing(
   client: OpenAI,
   model: string,
+  rejectedKeyAdvice: string,
 ): Promise<Result<ModelListing, ConfigError>> {
   let payload: unknown;
   try {
@@ -229,7 +236,7 @@ async function modelListing(
         : undefined;
     if (status === 401 || status === 403) {
       return configError([
-        "OpenRouter rejected the API key (401/403) — check the configured apiKeyEnv variable's value",
+        `OpenRouter rejected the API key (401/403): ${rejectedKeyAdvice}`,
       ]);
     }
     if (isRefusedRedirect(error)) {

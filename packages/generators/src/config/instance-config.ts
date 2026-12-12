@@ -1,3 +1,4 @@
+import { ConnectionTypes, type ConnectionType } from "types/connections";
 import type { Result } from "types/utils";
 import type { ConfigError } from "../contract/errors";
 import { ENV_VAR_NAME } from "./consts";
@@ -8,13 +9,8 @@ import {
   DEFAULT_NOTION_TOKEN_ENV,
   type ContextSourcesConfig,
 } from "./context-sources";
-import {
-  DEFAULT_ANTHROPIC_KEY_ENV,
-  DEFAULT_OPENAI_KEY_ENV,
-  DEFAULT_OPENROUTER_KEY_ENV,
-  Providers,
-  type Provider,
-} from "./generator-config";
+import type { Provider } from "./generator-config";
+import { nameProviderKeyVariable } from "./generator-settings";
 import {
   DEFAULT_INSTANCE_POLICY,
   parseInstancePolicyRoot,
@@ -41,14 +37,16 @@ export interface LoadedInstanceConfig {
 
 /**
  * Config-file keys whose setting moved into the database, as Instance
- * settings. The file's line is copied on the first boot that finds no
- * setting and never read again, so a line left in the file is named.
+ * settings or, for `generator.apiKeyEnv`, as the provider's Connection. The
+ * file's line is copied on the first boot that finds no setting and never
+ * read again, so a line left in the file is named.
  */
 const MOVED_CONFIG_KEYS = [
   "allowed.users",
   "allowed.accounts",
   "spend.maxGenerationsPerDay",
   "drafts.debounceSeconds",
+  "generator.apiKeyEnv",
   "generator.effort",
   "generator.fullRegeneration",
   "generator.forceMultiCall",
@@ -68,8 +66,13 @@ export function listMovedConfigKeys(
   return MOVED_CONFIG_KEYS.filter((key) => fileKeys.has(key));
 }
 
+const API_KEY_ENV_KEY: MovedConfigKey = "generator.apiKeyEnv";
+
 /** The boot warning for a moved key the file still sets, the same in every process's log. */
 export function describeLeftoverLine(key: MovedConfigKey): string {
+  if (key === API_KEY_ENV_KEY) {
+    return `${key} is no longer read: the provider's Connection holds its key, so a change to the line changes nothing; remove the line from mergebrief.config.yaml`;
+  }
   return `${key} moved to Instance settings and the config file's line is no longer read, so a change to it changes nothing; remove the line from mergebrief.config.yaml`;
 }
 
@@ -165,24 +168,14 @@ export function resolveCredentialVariables(
   provider: Provider,
 ): CredentialVariables {
   const sources = findContextSources(config);
-  const fileKeyEnv = readFileKeyEnv(config, provider);
-  const nameProviderKey = (
-    owner: Provider,
-    defaultName: string,
-  ): CredentialVariable =>
-    nameVariable(
-      owner === provider ? (fileKeyEnv ?? defaultName) : defaultName,
+  const nameProviderKey = (type: ConnectionType): CredentialVariable =>
+    toCredentialVariable(
+      nameProviderKeyVariable(type, config.generator, provider),
     );
   const variables: CredentialVariables = {
-    anthropicKey: nameProviderKey(
-      Providers.ANTHROPIC,
-      DEFAULT_ANTHROPIC_KEY_ENV,
-    ),
-    openaiKey: nameProviderKey(Providers.OPENAI, DEFAULT_OPENAI_KEY_ENV),
-    openrouterKey: nameProviderKey(
-      Providers.OPENROUTER,
-      DEFAULT_OPENROUTER_KEY_ENV,
-    ),
+    anthropicKey: nameProviderKey(ConnectionTypes.ANTHROPIC),
+    openaiKey: nameProviderKey(ConnectionTypes.OPENAI),
+    openrouterKey: nameProviderKey(ConnectionTypes.OPENROUTER),
   };
   const notion =
     sources.notion === undefined
@@ -206,16 +199,8 @@ export function resolveCredentialVariables(
   return { ...variables, ...notion, ...jira };
 }
 
-/** The file's `apiKeyEnv`, read only while the file's block names the provider in effect. */
-function readFileKeyEnv(
-  config: LoadedGeneratorConfig,
-  provider: Provider,
-): string | undefined {
-  const generator = config.generator;
-  if (generator.provider !== provider || !("apiKeyEnv" in generator)) {
-    return undefined;
-  }
-  return generator.apiKeyEnv;
+function toCredentialVariable(name: string | undefined): CredentialVariable {
+  return name === undefined ? {} : { name };
 }
 
 function nameVariable(candidate: string): CredentialVariable {

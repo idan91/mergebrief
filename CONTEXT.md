@@ -431,6 +431,9 @@ _Avoid_: send, post, finish (informal)
 `mergebrief.config.yaml`, read from the workspace root or from the path the **Operator** gives in `MERGEBRIEF_CONFIG`: the generator (provider, model, effort, `fullRegeneration`), the `drafts` policy, the `spend` cap, the `operators` list, the `allowed` lists, shared `trackers`, the `contextSources` and `linkFetch` blocks, instance-wide `triggerConditions`, the `attachments` limits, the `retention` windows, the `audit` switch and the `updateCheck` switch. No file means the zero-config defaults: drafts generate with the normal debounce, no **Trigger conditions**, a cap of 300 a day, no Operators, and so nobody who may sign in or start a brief.
 _Avoid_: config (bare), settings (that is the repository's `settings.yaml`), env (the keys are named in the file, never held by it)
 
+**Connection**:
+A secret the **Instance** holds for an outside service, write-only: once saved it can be replaced or removed, never read back.
+
 **Repo config**:
 The `.mergebrief/` directory a repository commits, read from its default branch: `instructions.md` (**Repo instructions**), `settings.yaml` (workflow: `entryCommentOnDrafts`, `trackers`, `trustedBots`) and `policy.yaml` (**Custom attributes** and **De-emphasis**). A file that fails to fetch closes what it governs rather than guessing.
 _Avoid_: repo YAML, repo settings (one file of it), project config

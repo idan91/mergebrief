@@ -94,6 +94,13 @@ const WIRE_INSTANCE_CONFIG = {
       value: { type: "list", items: ["4100"] },
       leftover: "allowed.users",
     },
+    {
+      key: "openrouter-key",
+      livesIn: "database",
+      value: { type: "withheld" },
+      leftover: "generator.apiKeyEnv",
+      leftoverVariable: "OPENROUTER_API_KEY",
+    },
   ],
 };
 

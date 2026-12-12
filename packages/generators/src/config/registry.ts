@@ -23,6 +23,7 @@ import {
   interpretCursorAbout,
 } from "../adapters/cursor";
 import { createOpenAiCore } from "../adapters/openai";
+import { CHECK_KEY_VARIABLE_ADVICE } from "../adapters/utils";
 import { createOpenRouterCore } from "../adapters/openrouter";
 import { configError, type ConfigError } from "../contract/errors";
 import {
@@ -61,6 +62,23 @@ export interface CreateGeneratorDeps {
   log?: Logger;
   /** A root that tags the plain-http warning takes it here; without one it goes to `log`. */
   onPlainHttp?: (warning: PlainHttpWarning) => void;
+  /**
+   * An API provider's key, from a root that holds it outside the env. Given
+   * one, no variable is read for the key and the block's `apiKeyEnv` is
+   * ignored. A harness provider takes none.
+   */
+  apiKey?: HandedApiKey;
+}
+
+export interface HandedApiKey {
+  readonly value: string;
+  /** What a refused key's message tells the operator to do. It names where the key lives, never the key. */
+  readonly rejectedAdvice: string;
+}
+
+interface ResolvedApiKey {
+  readonly value: string;
+  readonly rejectedAdvice: string;
 }
 
 export interface PlainHttpWarning {
@@ -111,21 +129,31 @@ function warnOnPlainHttp(
   deps.log?.(warning.message);
 }
 
-/** Reads `apiKeyEnv` (or the adapter default) from the injected env by NAME. */
+/** The handed key when the root gave one; otherwise `apiKeyEnv` (or the adapter default) read from the injected env by NAME. */
 function resolveApiKey(
-  env: CreateGeneratorDeps["env"],
+  deps: CreateGeneratorDeps,
   keyEnv: string,
-): Result<string, ConfigError> {
+): Result<ResolvedApiKey, ConfigError> {
+  if (deps.apiKey !== undefined) {
+    if (deps.apiKey.value.length === 0) {
+      return configError(["the provider API key handed in is empty"]);
+    }
+    return { ok: true, value: deps.apiKey };
+  }
+
   if (!ENV_VAR_NAME.test(keyEnv)) {
     return configError([
       "apiKeyEnv: must be an environment variable NAME (UPPERCASE letters, digits, underscores) — never a key value",
     ]);
   }
-  const key = env[keyEnv];
+  const key = deps.env[keyEnv];
   if (typeof key !== "string" || key.length === 0) {
     return configError([`${keyEnv}: provider API key env var is not set`]);
   }
-  return { ok: true, value: key };
+  return {
+    ok: true,
+    value: { value: key, rejectedAdvice: CHECK_KEY_VARIABLE_ADVICE },
+  };
 }
 
 export const GENERATOR_REGISTRY = {
@@ -133,7 +161,7 @@ export const GENERATOR_REGISTRY = {
     options: anthropicOptions,
     create: async (options, deps) => {
       const key = resolveApiKey(
-        deps.env,
+        deps,
         options.apiKeyEnv ?? DEFAULT_ANTHROPIC_KEY_ENV,
       );
       if (!key.ok) {
@@ -144,7 +172,7 @@ export const GENERATOR_REGISTRY = {
         ok: true,
         value: new AnthropicGenerator(
           createAnthropicClient({
-            apiKey: key.value,
+            apiKey: key.value.value,
             baseUrl: options.baseUrl,
           }),
           deps.failureDir,
@@ -270,7 +298,7 @@ export const GENERATOR_REGISTRY = {
     options: openaiOptions,
     create: async (options, deps) => {
       const key = resolveApiKey(
-        deps.env,
+        deps,
         options.apiKeyEnv ?? DEFAULT_OPENAI_KEY_ENV,
       );
       if (!key.ok) {
@@ -278,7 +306,8 @@ export const GENERATOR_REGISTRY = {
       }
       warnOnPlainHttp(options.baseUrl, deps);
       return createOpenAiCore({
-        apiKey: key.value,
+        apiKey: key.value.value,
+        rejectedKeyAdvice: key.value.rejectedAdvice,
         model: options.model,
         failureDir: deps.failureDir,
         baseUrl: options.baseUrl,
@@ -291,14 +320,15 @@ export const GENERATOR_REGISTRY = {
     options: openrouterOptions,
     create: async (options, deps) => {
       const key = resolveApiKey(
-        deps.env,
+        deps,
         options.apiKeyEnv ?? DEFAULT_OPENROUTER_KEY_ENV,
       );
       if (!key.ok) {
         return key;
       }
       return createOpenRouterCore({
-        apiKey: key.value,
+        apiKey: key.value.value,
+        rejectedKeyAdvice: key.value.rejectedAdvice,
         model: options.model,
         failureDir: deps.failureDir,
         providerRouting: options.providerRouting,

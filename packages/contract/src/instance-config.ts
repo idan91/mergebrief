@@ -22,7 +22,7 @@ export interface VariableConfigValue {
   readonly variable: string;
 }
 
-/** A value the server will not send, because it does not have the shape of a variable name and could be the secret itself. */
+/** A value the server will not send: a secret a Connection holds, or a variable's name that does not have the shape of one and could be the secret itself. */
 export interface WithheldConfigValue {
   readonly type: typeof ConfigValueTypes.WITHHELD;
 }
@@ -41,6 +41,8 @@ export interface InstanceConfigKeyView {
   readonly value?: ConfigValueView;
   /** The config file's dotted key that is still set though this key moved to the database. The file's line is no longer read. */
   readonly leftover?: string;
+  /** The environment variable that is still set though a Connection holds this key. The variable is no longer read. */
+  readonly leftoverVariable?: string;
 }
 
 /** What `read-instance-config` answers: every key that applies to this Instance, in no particular order. */

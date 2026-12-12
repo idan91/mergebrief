@@ -93,6 +93,8 @@ export interface AppDeps {
   readonly allowedAccess?: AllowedAccessSource;
   /** The whole Instance config the Operator's Instance tab reads; omitted = the zero-config defaults. */
   readonly instanceConfig?: LoadedInstanceConfig;
+  /** The provider key variables the environment sets, by name: the Instance tab names one a Connection replaced; omitted = none. */
+  readonly providerKeyVariables?: ReadonlySet<string> | undefined;
   /** Audit knobs from persistence config; omitted = private writes on. */
   readonly audit?: AuditEmitConfig;
   /**

@@ -119,6 +119,7 @@ async function main(): Promise<void> {
     allowedAccess: settings.allowedAccess,
     settingValues: settings.settingValues,
     instanceConfig: boot.instanceConfig,
+    providerKeyVariables: boot.providerKeyVariables,
     settingsPassphrase: boot.api.settingsPassphrase,
     updateCheck,
     audit: {

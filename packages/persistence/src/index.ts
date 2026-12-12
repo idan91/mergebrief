@@ -200,12 +200,21 @@ export {
 // instance-wide and unscoped. `list` selects no sealed column; only a process
 // that opens secrets calls `listSealed` and `openConnectionSecret`.
 export { createConnectionStore } from "./stores/connections";
+export {
+  CONNECTION_CHECK_ERROR_MAX_LENGTH,
+  DEFAULT_SETTINGS_KEY_REF,
+  ENV_KEYS_READ_SETTING_KEY,
+} from "./stores/connections/consts";
 export { openConnectionSecret } from "./stores/connections/seal";
 export type {
+  ConnectionRef,
   ConnectionSealBinding,
   ConnectionStore,
   ConnectionSummary,
+  FirstActiveConnectionInput,
   PendingConnectionInput,
+  ResealInput,
+  ResealOutcome,
   SealedConnection,
 } from "./stores/connections/types";
 // The webhook delivery seen-set and its instance-wide sweep: unscoped, read
@@ -507,6 +516,7 @@ export {
   encryptToken,
   decryptToken,
   createEnvKeyProvider,
+  KEY_REF_PATTERN,
   KeyErrorCodes,
   CryptoErrorCodes,
 } from "./auth/crypto";
