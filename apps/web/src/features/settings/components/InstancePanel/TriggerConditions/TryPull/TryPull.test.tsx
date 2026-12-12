@@ -200,6 +200,25 @@ describe("try a pull request", () => {
     expect(listTries()).toHaveLength(2);
   });
 
+  it("drops the earlier answer's marks when a repeat try fails", async () => {
+    server.triggerTry = () => Response.json(HELD);
+    mountInstance(InstanceSectionIds.GENERATION);
+    const area = await findTry();
+    const pull = await within(area).findByRole("button", { name: "#12" });
+    fireEvent.click(pull);
+    await within(area).findByText("A push to it now would be held.");
+    expect(findRow("Out of draft").textContent).toContain("Met on #12");
+    server.triggerTry = () => refuse("internal-error", 500);
+
+    fireEvent.click(pull);
+
+    await within(area).findByText(
+      "#12 could not be tried. Nothing has changed. Press it again to try once more.",
+    );
+    expect(findRow("Out of draft").textContent).not.toContain("#12");
+    expect(findRow("Labels").textContent).not.toContain("#12");
+  });
+
   it("keeps a draft with a fault from being tried and says why", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     const area = await findTry();

@@ -50,7 +50,9 @@ export function useTrial({ shown, draft }: TrialOptions) {
   const tried =
     trial === undefined ? undefined : findTriedPull(t, pulls ?? [], trial);
   const current = trial !== undefined && trial.draft === encoded;
-  const answer = current && !tryQuery.isFetching ? tryQuery.data : undefined;
+  // A failed try keeps the last answer's data; it shows no marks under the failure.
+  const answered = current && !tryQuery.isFetching && tryQuery.error === null;
+  const answer = answered ? tryQuery.data : undefined;
 
   function press(pull: PullButtonView): void {
     if (block !== undefined) {
