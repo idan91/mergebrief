@@ -1,5 +1,6 @@
 import type { Brief } from "../../../../../model/types";
 import { IconNames } from "@web/components/Icon/types";
+import type { Provider } from "types/generator-config";
 import styles from "./ProviderBadge.module.scss";
 import { ProviderMark } from "./ProviderMark";
 import {
@@ -13,8 +14,7 @@ import {
  * distinct from an API/SDK run: the CLI owns routing and auth, so
  * "claude-code" and "anthropic" are different trust shapes even when the
  * same model served. Carried in TEXT (the end tag), never color alone.
- * Mirrors `Providers` in packages/generators/src/config/registry.ts, kept
- * as plain data here, since client code must not pull provider SDKs.
+ * One entry per `Providers` value, which the type check holds.
  */
 const PROVIDER_CLASS_TAG: Record<string, ProviderGenerationType> = {
   anthropic: ProviderGenerationTypes.API,
@@ -23,7 +23,7 @@ const PROVIDER_CLASS_TAG: Record<string, ProviderGenerationType> = {
   "claude-code": ProviderGenerationTypes.CLI,
   codex: ProviderGenerationTypes.CLI,
   cursor: ProviderGenerationTypes.CLI,
-};
+} satisfies Record<Provider, ProviderGenerationType>;
 
 /**
  * Official marks by provider slug. `codex` is deliberately absent: OpenAI
