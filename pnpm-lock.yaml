@@ -353,6 +353,9 @@ importers:
       brief-core:
         specifier: workspace:*
         version: link:../../packages/brief-core
+      condition-check:
+        specifier: workspace:*
+        version: link:../../packages/condition-check
       generators:
         specifier: workspace:*
         version: link:../../packages/generators
@@ -463,6 +466,46 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^4.1.12
         version: 4.1.12(vitest@4.1.12)
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@22.19.21)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@2.0.1))(vite@8.1.7(@types/node@22.19.21)(esbuild@0.28.2)(jiti@2.7.0)(less@4.8.0)(sass@1.101.0)(stylus@0.62.0)(tsx@4.22.4)(yaml@2.9.0))
+
+  packages/condition-check:
+    dependencies:
+      brief-core:
+        specifier: workspace:*
+        version: link:../brief-core
+      generators:
+        specifier: workspace:*
+        version: link:../generators
+      github:
+        specifier: workspace:*
+        version: link:../github
+      logging:
+        specifier: workspace:*
+        version: link:../logging
+      persistence:
+        specifier: workspace:*
+        version: link:../persistence
+      types:
+        specifier: workspace:*
+        version: link:../types
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.6
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.19.21
+      '@vitest/coverage-v8':
+        specifier: ^4.1.12
+        version: 4.1.12(vitest@4.1.12)
+      i18n:
+        specifier: workspace:*
+        version: link:../i18n
       typescript:
         specifier: ^5.7.0
         version: 5.9.3

@@ -9,7 +9,9 @@ import {
   GENERATOR_SETTING_KEY,
   listGeneratorSeeds,
 } from "generators/generator-settings";
+import { parseInstanceTriggerConditions } from "generators/trigger-conditions";
 import { createInstanceSettingsStore } from "persistence";
+import { InstanceConfigKeys } from "types/instance-config";
 import { describe, expect, it } from "vitest";
 import { testLogging } from "../../test/logging";
 import { registerSharedPglite } from "../../test/shared-pglite";
@@ -41,6 +43,19 @@ function makeFile(lists: FileLists = {}): LoadedInstanceConfig {
       },
     },
     fileKeys: new Set(lists.fileKeys),
+  };
+}
+
+/** The zero-config file with `raw` as its `triggerConditions` block. */
+function makeTriggerFile(raw: unknown): LoadedInstanceConfig {
+  const parsed = parseInstanceTriggerConditions(raw);
+  if (!parsed.ok) {
+    throw new Error("the test's trigger conditions failed to parse");
+  }
+  const file = makeFile();
+  return {
+    ...file,
+    config: { ...file.config, triggerConditions: parsed.value },
   };
 }
 
@@ -151,6 +166,33 @@ describe("openInstanceSettings, the first-boot copy", () => {
       String(line["msg"]).includes("copied from the config file"),
     );
     expect(copies).toEqual([]);
+  });
+
+  it("copies the file's trigger conditions once, in the file's shape", async () => {
+    const file = makeTriggerFile({ readyForReview: "on", labels: ["ready"] });
+    const opened = await openQuietly(file);
+
+    await openQuietly(makeTriggerFile({ labels: ["later"] }));
+
+    const stored = await createInstanceSettingsStore(harness.handle).read();
+    expect(stored.settings.get(InstanceConfigKeys.TRIGGER_CONDITIONS)).toEqual({
+      readyForReview: "on",
+      labels: ["ready"],
+    });
+    const reading = await opened.settingValues.read();
+    expect(reading.triggerConditions).toEqual(file.config.triggerConditions);
+  });
+
+  it("stores no trigger conditions when the file sets none", async () => {
+    const opened = await openQuietly(makeFile());
+
+    const stored = await createInstanceSettingsStore(harness.handle).read();
+    expect(stored.settings.get(InstanceConfigKeys.TRIGGER_CONDITIONS)).toBe(
+      null,
+    );
+    expect((await opened.settingValues.read()).triggerConditions).toBe(
+      undefined,
+    );
   });
 
   it("copies empty lists too, so a line added later is never read", async () => {

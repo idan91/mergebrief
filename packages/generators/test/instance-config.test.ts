@@ -220,6 +220,14 @@ describe("listMovedConfigKeys", () => {
     expect(listMovedConfigKeys(fileKeys)).toEqual(["allowed.accounts"]);
   });
 
+  it("names the triggerConditions block the file still sets", () => {
+    const fileKeys = readFileKeys(
+      "triggerConditions:\n  readyForReview: on\n  labels: [ready]\n",
+    );
+
+    expect(listMovedConfigKeys(fileKeys)).toEqual(["triggerConditions"]);
+  });
+
   it("names the apiKeyEnv line a Connection replaced", () => {
     const fileKeys = readFileKeys(
       "generator:\n  provider: anthropic\n  apiKeyEnv: MY_KEY\n",

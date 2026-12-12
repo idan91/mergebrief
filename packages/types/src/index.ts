@@ -159,6 +159,8 @@ export {
   type ReviewBot,
   type SizeBoundSide,
   type SizeMeasure,
+  type StoredConditionValue,
+  type StoredTriggerConditions,
   type TriggerConditionKind,
   type TriggerConditionSetter,
   type UnmetBot,

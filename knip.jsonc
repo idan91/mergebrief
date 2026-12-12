@@ -80,6 +80,7 @@
         "test/fixtures/idle-span-thread.ts",
       ],
     },
+    "packages/condition-check": { "entry": ["src/index.ts"] },
     "packages/contract": { "entry": ["src/index.ts"] },
     "packages/brief-core": {
       "entry": ["src/index.ts", "src/types.ts", "src/artifact/index.ts"],

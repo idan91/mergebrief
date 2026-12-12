@@ -314,6 +314,20 @@ module.exports = {
       },
     },
     {
+      name: "condition-check-imports-persistence-only-as-types",
+      comment:
+        "The push check opens no database: persistence is imported for the stamp types only, and drizzle-orm and pg never at runtime. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: { path: "^packages/condition-check/" },
+      to: {
+        path: [
+          "^packages/persistence/",
+          "(^|node_modules/)(drizzle-orm|pg)(/|$)",
+        ],
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
       name: "pino-constructed-only-in-logger",
       comment:
         "createLogger is the one place pino is built: no other module imports it, type-only imports included, so no pino type reaches an exported signature.",

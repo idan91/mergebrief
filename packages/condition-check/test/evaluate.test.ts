@@ -16,11 +16,8 @@ import {
   digestPathGlobs,
   evaluateTriggerConditions,
   isVerdictOnPaths,
-} from "../src/task/generate/logic/condition-check/evaluate";
-import type {
-  ConditionFacts,
-  HeadReports,
-} from "../src/task/generate/logic/condition-check/types";
+} from "../src/evaluate";
+import type { ConditionFacts, HeadReports } from "../src/types";
 import { isWaitingCondition } from "i18n";
 import { createLogger, type Logger } from "logging";
 

@@ -1,11 +1,15 @@
 // The single values the Instance settings hold: the daily cap, the draft
-// wait and the generator's, with the provider key variables the worker read
-// for the last time. Read before each use, so a save reaches the next read
+// wait, the generator's and the instance's trigger conditions, with the
+// provider key variables the worker read for the last time. Read before each use, so a save reaches the next read
 // with no restart.
 import {
   readGeneratorSettings,
   type GeneratorSettings,
 } from "generators/generator-settings";
+import {
+  readStoredTriggerConditions,
+  type TriggerConditionsBlock,
+} from "generators/trigger-conditions";
 import type { Logger } from "logging";
 import {
   ENV_KEYS_READ_SETTING_KEY,
@@ -14,6 +18,8 @@ import {
   type InstanceSettingsReading,
   type SettingValues,
 } from "persistence";
+import { InstanceConfigKeys } from "types/instance-config";
+import type { Mutable } from "types/utils";
 
 /** Every value, with the revision of the reading they came from. */
 export interface SettingValuesReading extends SettingValues {
@@ -22,6 +28,8 @@ export interface SettingValuesReading extends SettingValues {
   readonly generator: GeneratorSettings;
   /** The Connection types whose key variable the worker read for the last time: a Connection holds that key now, or nothing does. */
   readonly keyVariablesRead: ReadonlySet<string>;
+  /** The instance's trigger conditions; absent when none are stored or the stored block does not parse. */
+  readonly triggerConditions?: TriggerConditionsBlock;
 }
 
 export interface SettingValuesSource {
@@ -49,13 +57,20 @@ export function createSettingsSettingValues(
       }
       const { values, unreadableKeys } = readSettingValues(reading.settings);
       const generator = readGeneratorSettings(reading.settings);
+      const triggers = readStoredTriggerConditions(reading.settings);
       for (const key of [...unreadableKeys, ...generator.unreadableKeys]) {
         log.error(
           "instance settings: a stored value does not parse, so its built-in default applies",
           { key },
         );
       }
-      const answer: SettingValuesReading = {
+      if (triggers.unreadable) {
+        log.error(
+          "instance settings: the stored trigger conditions do not parse, so the worker holds every push",
+          { key: InstanceConfigKeys.TRIGGER_CONDITIONS },
+        );
+      }
+      const answer: Mutable<SettingValuesReading> = {
         ...values,
         revision: reading.revision,
         generator: generator.values,
@@ -65,6 +80,9 @@ export function createSettingsSettingValues(
             ?.map((entry) => entry.entryKey),
         ),
       };
+      if (!triggers.unreadable && triggers.block !== undefined) {
+        answer.triggerConditions = triggers.block;
+      }
       parsed.set(reading, answer);
       return answer;
     },

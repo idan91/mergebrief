@@ -3,6 +3,7 @@
 // App-installation job binds the installation; a url-box job binds the
 // VIEWER's grant-resolved token, decrypted lazily, per job, never stored,
 // with the operator token as the probe-decided backstop.
+import type { ConditionReads } from "condition-check";
 import {
   bindInstallationGitHub,
   bindOperatorGitHub,
@@ -10,8 +11,6 @@ import {
   GitHubApiErrorCodes,
   RenewalFailureCodes,
   type AppClient,
-  type CheckRun,
-  type CommitStatus,
   type GitHubApiError,
   type GitHubCall,
   type GitHubCallFailure,
@@ -26,11 +25,9 @@ import {
   type RepoFileResult,
   type RepoReader,
   type RepositoryVisibility,
-  type RequiredStatusCheck,
   type ReviewerBindingOptions,
   type ReviewerCredential,
   type ReviewerGitHub,
-  type SubmittedReview,
 } from "github";
 import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { Logger } from "logging";
@@ -58,19 +55,6 @@ export type EntryComments = Pick<
   | "fetchComment"
   | "listIssueComments"
 >;
-
-/**
- * What the trigger-condition check reads about the push; only an installation
- * job has them, and only an installation job is checked.
- */
-export interface ConditionReads {
-  /** Needs Checks: read; an installation without it answers forbidden. */
-  listCheckRuns(ref: string): GitHubCall<CheckRun[]>;
-  /** Needs Commit statuses: read; an installation without it answers forbidden. */
-  listCommitStatuses(ref: string): GitHubCall<CommitStatus[]>;
-  listSubmittedReviews(): GitHubCall<SubmittedReview[]>;
-  listRequiredStatusChecks(branch: string): GitHubCall<RequiredStatusCheck[]>;
-}
 
 /** The GitHub calls a generate job performs, bound to one (credential, repo, PR). */
 export interface PullRequestSource {
@@ -126,6 +110,10 @@ export interface PullRequestSource {
   /** Absent on a url-box job: the viewer's token never writes. */
   readonly entryComments?: EntryComments;
   /** Absent on a url-box job, which no trigger condition holds. */
+  /**
+   * What the trigger-condition check reads about the push; only an
+   * installation job has them, and only an installation job is checked.
+   */
   readonly conditionReads?: ConditionReads;
 }
 

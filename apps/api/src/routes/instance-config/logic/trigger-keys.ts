@@ -14,7 +14,6 @@ import {
   type TriggerConditionKind,
 } from "types";
 import {
-  describeKey,
   describeMovedKey,
   renderFlow,
   toList,
@@ -91,7 +90,7 @@ export function describeTriggerKeys(
     toList(renderTriggerConditionLines(block)),
   );
   return [
-    describeKey(
+    describeMovedKey(
       context,
       InstanceConfigKeys.TRIGGER_CONDITIONS,
       "triggerConditions",

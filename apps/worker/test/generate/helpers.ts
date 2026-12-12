@@ -4,6 +4,8 @@ import { onTestFinished } from "vitest";
 import {
   createEnvKeyProvider,
   createGenerationProjection,
+  createInstanceSettingsReader,
+  createInstanceSettingsStore,
   createIngestRoutines,
   createTenantRepository,
   GenerationKinds,
@@ -22,6 +24,7 @@ import {
   type RepoId,
   type ReviewerId,
   type PullRequestUpsertInput,
+  type SettingValue,
 } from "persistence";
 import {
   ConnectionStates,
@@ -33,6 +36,7 @@ import { PrStates } from "types/pull-requests";
 import {
   seedGrant,
   setTestDailyCap,
+  setTestSettingValue,
   TEST_RUN_MODEL,
   TEST_SETTINGS_REVISION,
 } from "persistence/testing";
@@ -44,11 +48,17 @@ import {
   type GenerateRequest,
   type Generator,
 } from "generators";
+import {
+  formatTriggerConditions,
+  type TriggerConditionsBlock,
+} from "generators/trigger-conditions";
 import { createI18n } from "i18n";
 import { RepoConfigPaths } from "repo-config";
 import { createLogger, type Logger } from "logging";
 import type { Mutable } from "types/utils";
 import { DailyCaps, type DailyCap } from "types/instance-settings";
+import { InstanceConfigKeys } from "types/instance-config";
+import type { StoredTriggerConditions } from "types/trigger-conditions";
 import {
   DEFAULT_DETAIL_CONCURRENCY,
   DEFAULT_HUGE_SPAN_RATIO,
@@ -84,6 +94,7 @@ import type {
   RunSettingsSource,
 } from "../../src/run-settings/types";
 import type { ConnectionSource } from "../../src/connections";
+import { createSettingsTriggerConditions } from "../../src/trigger-conditions";
 import { SETTINGS_READ_RETRY_DELAYS_MS } from "../../src/task/generate/logic/run-gates";
 import {
   openPerTestPglite,
@@ -1322,8 +1333,14 @@ export function stubRunSettingsSource(
 
 /** Deps a test varies; `github` is the fake the task's port binds. */
 export interface TaskOverrides
-  extends Omit<Partial<GenerateTaskDeps>, "github">, RunSettingsOverrides {
+  extends
+    Omit<Partial<GenerateTaskDeps>, "github" | "triggerConditions">,
+    RunSettingsOverrides {
   readonly github?: FakeGitHub;
+  /** The instance's trigger conditions when the task runs, saved as an Operator would; absent is none. */
+  readonly triggerConditions?: TriggerConditionsBlock;
+  /** A raw stored value in place of `triggerConditions`, for a row the check a save runs refuses. */
+  readonly storedTriggerConditions?: SettingValue;
   readonly operatorToken?: OwnedOperatorToken;
   /** The cap the instance holds when the task runs; absent is unlimited. */
   readonly dailyCap?: DailyCap;
@@ -1333,10 +1350,12 @@ export interface TaskOverrides
 
 const NO_SETTINGS_READ_PAUSES = SETTINGS_READ_RETRY_DELAYS_MS.map(() => 0);
 
-/** The deps a test task runs on, and the cap the instance holds when it runs. */
+/** The deps a test task runs on, and the settings the instance holds when it runs. */
 interface TestTaskSetup {
   readonly deps: GenerateTaskDeps;
   readonly dailyCap: DailyCap;
+  readonly triggerConditions: TriggerConditionsBlock | undefined;
+  readonly storedTriggerConditions: SettingValue | undefined;
 }
 
 function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
@@ -1344,6 +1363,8 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
     github = makeGitHub(HEAD_1),
     operatorToken,
     dailyCap = DailyCaps.UNLIMITED,
+    triggerConditions,
+    storedTriggerConditions,
     settingsRevision = TEST_SETTINGS_REVISION,
     generator,
     effort,
@@ -1355,10 +1376,19 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
     runModel,
     ...rest
   } = overrides;
+  const settingsReader = createInstanceSettingsReader(
+    createInstanceSettingsStore(harness.handle),
+  );
   return {
     dailyCap,
+    triggerConditions,
+    storedTriggerConditions,
     deps: {
       handle: harness.handle,
+      triggerConditions: createSettingsTriggerConditions(
+        settingsReader,
+        captureLogger().logger,
+      ),
       publicBaseUrl: PUBLIC_URL,
       translate: createI18n().t,
       runSettings: stubRunSettingsSource({
@@ -1380,13 +1410,26 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
   };
 }
 
-/** The task saving the setup's cap before each run, as an Operator would have. */
+function formatStoredConditions(
+  block: TriggerConditionsBlock | undefined,
+): StoredTriggerConditions | null {
+  return block === undefined ? null : formatTriggerConditions(block);
+}
+
+/** The task saving the setup's cap and trigger conditions before each run, as an Operator would have. */
 function runUnderDailyCap(
   task: GenerateTask,
-  { dailyCap }: TestTaskSetup,
+  { dailyCap, triggerConditions, storedTriggerConditions }: TestTaskSetup,
 ): GenerateTask {
+  const storedConditions =
+    storedTriggerConditions ?? formatStoredConditions(triggerConditions);
   return async (payload, helpers) => {
     await setTestDailyCap(harness.handle, dailyCap);
+    await setTestSettingValue(
+      harness.handle,
+      InstanceConfigKeys.TRIGGER_CONDITIONS,
+      storedConditions,
+    );
     await task(payload, helpers);
   };
 }

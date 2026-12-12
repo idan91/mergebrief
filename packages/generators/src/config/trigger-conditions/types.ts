@@ -2,6 +2,7 @@ import type {
   BotVerdict,
   ReviewBot,
   SizeMeasure,
+  StoredTriggerConditions,
   TriggerConditionKind,
   TriggerConditionKinds,
   TriggerConditionSetter,
@@ -95,3 +96,25 @@ export interface TriggerConditionsIssue {
   readonly path: readonly TriggerConditionsPathSegment[];
   readonly message: string;
 }
+
+/** The first-boot copy of the file's block; null when the file sets none. */
+export type TriggerConditionsSeed = readonly [
+  key: string,
+  value: StoredTriggerConditions | null,
+];
+
+/** The stored block, parsed; no block is none. */
+export interface ReadableTriggerConditions {
+  readonly unreadable: false;
+  readonly block?: TriggerConditionsBlock;
+}
+
+/** A stored value the check a save runs refuses: never read as none. */
+export interface UnreadableTriggerConditions {
+  readonly unreadable: true;
+}
+
+/** The stored block in one of three states: a block, none, or unreadable. */
+export type StoredTriggerConditionsReading =
+  | ReadableTriggerConditions
+  | UnreadableTriggerConditions;

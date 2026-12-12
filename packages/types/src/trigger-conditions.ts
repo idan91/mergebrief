@@ -151,3 +151,15 @@ export interface UnmetAnyGroup {
 
 /** One stored unmet item on a held head, as the wire carries it. */
 export type UnmetCondition = UnmetPlainCondition | UnmetAnyGroup;
+
+/** One value of the instance's stored block, in the file's shape. */
+export type StoredConditionValue =
+  | string
+  | number
+  | readonly StoredConditionValue[]
+  | { readonly [key: string]: StoredConditionValue };
+
+/** The instance's block as Instance settings hold it and the wire carries it: the file's shape, or `off`. */
+export type StoredTriggerConditions =
+  | string
+  | { readonly [key: string]: StoredConditionValue };

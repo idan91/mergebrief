@@ -15,7 +15,7 @@ import {
   buildEntryCommentGeneratingBody,
   buildEntryCommentHeldBody,
 } from "../../src/task/entry-comment";
-import { digestPathGlobs } from "../../src/task/generate/logic/condition-check/evaluate";
+import { digestPathGlobs } from "condition-check";
 import { FakeFailures, type FakeGitHub, type FakeReview } from "github/testing";
 import { createI18n } from "i18n";
 import type { TFunction } from "i18next";
@@ -425,6 +425,38 @@ describe("generate task, trigger conditions", () => {
       github,
       triggerConditions: makeInstanceConditions({ never: "on" }),
     })(payload);
+
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
+  });
+
+  it("holds every push on a stored block that does not parse", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_1);
+    addSettings(github, "version: 1\ntriggerConditions: off\n");
+
+    await makeTask({
+      github,
+      storedTriggerConditions: { paths: ["src/**"] },
+    })(payload);
+
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
+    expect(await readUnmet(pr)).toEqual([{ kind: "never", setBy: "instance" }]);
+  });
+
+  it("generates a click-released head under an unreadable block", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const broken = { storedTriggerConditions: "everything" };
+    await makeTask(broken)(payload);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
+
+    await createIngestRoutines(harness.handle, ctx).triggerOnDemand({
+      pullRequestId: pr.id,
+      approverId: makeReviewerId(900n),
+    });
+    const released = await harness.raw(
+      "select payload from graphile_worker.jobs where task_identifier = 'generate' order by id desc limit 1",
+    );
+    await makeTask(broken)(released[0]?.["payload"]);
 
     expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
