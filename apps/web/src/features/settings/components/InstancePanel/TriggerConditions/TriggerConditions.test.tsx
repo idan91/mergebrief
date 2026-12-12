@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 // The trigger conditions form through the Instance panel that mounts it: the
 // real save over a stubbed server.
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
@@ -103,7 +109,24 @@ describe("the trigger conditions form", () => {
     const form = await findForm();
 
     expect(findView(form, "List").checked).toBe(true);
-    expect(readStoredTriggerView()).toBe(TriggerViews.FLOW);
+    expect(readStoredTriggerView()).toBe(TriggerViews.LIST);
+  });
+
+  it("remembers a view the address names as if it were chosen", async () => {
+    mountInstance(InstanceSectionIds.GENERATION, 1, {
+      triggerView: TriggerViews.FLOW,
+    });
+    await screen.findByRole("form", { name: "Trigger conditions" });
+    cleanup();
+
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await screen.findByRole("form", {
+      name: "Trigger conditions",
+    });
+
+    await waitFor(() => {
+      expect(findView(form, "Flow").checked).toBe(true);
+    });
   });
 
   it("reads the saved block into its rows and reads it back as lines", async () => {

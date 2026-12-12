@@ -155,6 +155,13 @@ export function useTriggerConditionsFacade({
   const guardId = useId();
   useUnsavedComposerText(guardId, dirty);
 
+  // A view the address names is kept as if chosen here, so a return without it draws the same view.
+  useEffect(() => {
+    if (shown && addressView !== undefined) {
+      writeStoredTriggerView(addressView);
+    }
+  }, [shown, addressView]);
+
   // The mode switch may only take focus once this render has drawn it.
   useEffect(() => {
     if (!pendingFocus.current) {
@@ -340,7 +347,7 @@ export function useTriggerConditionsFacade({
     unreadable: read !== undefined && read.value === undefined,
     draft,
     modeOptions,
-    /** The list or the flow: two drawings of one draft. The address names one; without it the browser's last choice stands. */
+    /** The list or the flow: two drawings of one draft. The address names one and this browser keeps it; without it the browser's last choice stands. */
     view,
     viewOptions,
     chooseView,
