@@ -16,8 +16,10 @@ import {
   type ConditionPlacement,
   type InstanceConditionKind,
   type NameListKind,
+  TriggerViews,
   type TriggerConditionsDraft,
   type TriggerMode,
+  type TriggerView,
 } from "./types";
 
 /** The rows, in the order the page lists them. */
@@ -37,6 +39,11 @@ export const TRIGGER_MODE_ORDER = [
   TriggerModes.EVERY_PUSH,
   TriggerModes.ONLY_ON_GENERATE,
 ] as const satisfies readonly TriggerMode[];
+
+export const VIEW_ORDER = [
+  TriggerViews.LIST,
+  TriggerViews.FLOW,
+] as const satisfies readonly TriggerView[];
 
 export const PLACEMENT_ORDER = [
   ConditionPlacements.OFF,
@@ -93,6 +100,11 @@ export const MODE_NOTE_KEYS = {
   [TriggerModes.ONLY_ON_GENERATE]:
     "instance.triggerConditions.mode.onlyOnGenerateNote",
 } as const satisfies Partial<Record<TriggerMode, TranslationKey>>;
+
+export const VIEW_NAME_KEYS = {
+  [TriggerViews.LIST]: "instance.triggerConditions.view.list",
+  [TriggerViews.FLOW]: "instance.triggerConditions.view.flow",
+} as const satisfies Record<TriggerView, TranslationKey>;
 
 export const PLACEMENT_NAME_KEYS = {
   [ConditionPlacements.OFF]: "instance.triggerConditions.placement.off",

@@ -3,8 +3,6 @@ import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
-import { Icon } from "@web/components/Icon";
-import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { Popover } from "@web/components/Popover";
 import { PopoverFocusTargets } from "@web/components/Popover/types";
 import {
@@ -13,6 +11,7 @@ import {
   type SegmentedOption,
 } from "@web/components/SegmentedControl";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
+import { ConditionMark } from "../ConditionMark";
 import type {
   ConditionPlacement,
   ConditionRowView,
@@ -56,20 +55,7 @@ export function ConditionRow({
     >
       <div className={styles["text"]}>
         <span className={styles["name"]}>
-          {row.mark === undefined ? null : (
-            <span
-              className={styles["mark"]}
-              data-state={row.mark.met ? "met" : "held"}
-            >
-              <Icon
-                name={
-                  row.mark.met ? IconNames.CHECK : IconNames.HOURGLASS_MEDIUM
-                }
-                size={IconSizes.SM}
-              />
-              <span className="sr-only">{row.mark.label}</span>
-            </span>
-          )}
+          {row.mark === undefined ? null : <ConditionMark mark={row.mark} />}
           {row.name}
         </span>
         {row.fault === undefined ? (

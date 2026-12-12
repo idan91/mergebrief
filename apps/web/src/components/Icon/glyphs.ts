@@ -45,6 +45,7 @@ import OpenaiGlyph from "../icons/openai.svg?react";
 import OpenrouterGlyph from "../icons/openrouter.svg?react";
 import PencilSimpleLineGlyph from "../icons/pencil-simple-line.svg?react";
 import PlayGlyph from "../icons/play.svg?react";
+import PlusGlyph from "../icons/plus.svg?react";
 import QuestionGlyph from "../icons/question.svg?react";
 import QuotesGlyph from "../icons/quotes.svg?react";
 import RecordGlyph from "../icons/record.svg?react";
@@ -103,6 +104,7 @@ export const GLYPHS: Readonly<Record<IconName, Glyph>> = {
   [IconNames.MAGNIFYING_GLASS]: MagnifyingGlassGlyph,
   [IconNames.PENCIL_SIMPLE_LINE]: PencilSimpleLineGlyph,
   [IconNames.PLAY]: PlayGlyph,
+  [IconNames.PLUS]: PlusGlyph,
   [IconNames.QUESTION]: QuestionGlyph,
   [IconNames.QUOTES]: QuotesGlyph,
   [IconNames.RECORD]: RecordGlyph,
