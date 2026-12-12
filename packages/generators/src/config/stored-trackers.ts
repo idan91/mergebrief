@@ -9,16 +9,16 @@ import {
   InstanceConfigKeys,
   type InstanceConfigKey,
 } from "types/instance-config";
-import { TicketTrackers } from "types/trackers";
+import { TicketTrackers, TrackerEntryRules } from "types/trackers";
 import type { Result } from "types/utils";
 import {
-  MAX_TRACKERS,
   TrackerConfigSchema,
   refineTrackerSettings,
   type TrackerConfig,
 } from "./trackers";
 
 const TRACKERS_KEY = InstanceConfigKeys.TRACKERS;
+const { MAX_TRACKERS } = TrackerEntryRules;
 const NOTION_KEY_SEPARATOR = ":";
 /** Where a list rule's issue names the entry it refuses: `trackers.<index>...`. */
 const ISSUE_INDEX_POSITION = 1;

@@ -92,7 +92,6 @@ export {
 export { DEFAULT_LINK_FETCH } from "./config/link-fetch";
 export {
   DEFAULT_TRACKERS,
-  MAX_TRACKERS,
   refineTrackerSettings,
   resolveEffectiveTrackers,
   resolveTrackerConfigs,

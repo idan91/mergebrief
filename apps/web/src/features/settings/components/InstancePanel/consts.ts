@@ -105,6 +105,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
         id: "trackers",
         headingKey: "instance.groups.trackers",
         keys: [InstanceConfigKeys.TRACKERS, InstanceConfigKeys.SIBLING_REPOS],
+        editor: InstanceEditors.TRACKERS,
       },
       {
         id: "links",
@@ -199,7 +200,6 @@ export const KEY_LABELS: Readonly<Record<InstanceConfigKey, TranslationKey>> = {
 /** The list keys whose every item is a whole entry, shown one to a line. */
 export const LINE_LIST_KEYS: ReadonlySet<InstanceConfigKey> = new Set([
   InstanceConfigKeys.TRIGGER_CONDITIONS,
-  InstanceConfigKeys.TRACKERS,
 ]);
 
 /** What a key with no value means, where it means more than "not set". */

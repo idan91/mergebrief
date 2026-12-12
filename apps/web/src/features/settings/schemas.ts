@@ -9,6 +9,7 @@ import {
   KeyLocations,
   LinkFetchModes,
   Providers,
+  TicketTrackers,
   TriggerConditionKinds,
   type StoredConditionValue,
   type StoredTriggerConditions,
@@ -304,3 +305,56 @@ export const triedPullSchema = z.preprocess(
     })
     .readonly(),
 );
+
+/** One stored tracker; an entry of a kind this bundle predates drops alone. */
+const trackerEntrySchema = z
+  .object({
+    id: z.string(),
+    tracker: z
+      .discriminatedUnion("kind", [
+        z.object({
+          kind: z.literal(TicketTrackers.NOTION),
+          keyPrefix: z.string(),
+          databaseId: z.string(),
+        }),
+        z.object({
+          kind: z.literal(TicketTrackers.JIRA),
+          projectKeys: z.array(z.string()).readonly(),
+        }),
+        z.object({
+          kind: z.literal(TicketTrackers.GITHUB),
+          issuesRepo: z.string().exactOptional(),
+        }),
+      ])
+      .readonly(),
+  })
+  .readonly();
+
+function keepReadableTrackers(value: unknown): unknown {
+  if (!isRecord(value) || !Array.isArray(value["entries"])) {
+    return value;
+  }
+  const entries = value["entries"].filter(
+    (entry) => z.safeParse(trackerEntrySchema, entry).success,
+  );
+  return { ...value, entries };
+}
+
+export const trackersViewSchema = z.preprocess(
+  keepReadableTrackers,
+  z
+    .object({
+      revision: z.string(),
+      entries: z.array(trackerEntrySchema).readonly(),
+      siblingRepos: z.boolean(),
+    })
+    .readonly(),
+);
+
+export const trackerSavedSchema = z
+  .object({ revision: z.string(), entry: trackerEntrySchema })
+  .readonly();
+
+export const trackerRemovedSchema = z
+  .object({ revision: z.string() })
+  .readonly();

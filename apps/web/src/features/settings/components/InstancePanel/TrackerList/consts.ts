@@ -1,0 +1,101 @@
+import type { TranslationKey } from "i18n";
+import {
+  SettingsPassphraseLimits,
+  TicketTrackers,
+  type TicketTracker,
+} from "types";
+
+import { ApiErrorCodes } from "@web/data/apiFetch";
+import { IconNames } from "@web/components/Icon/types";
+import type { ValueSaveCopy } from "../value-save/types";
+import {
+  TrackerFields,
+  type TrackerField,
+  type TrackerKindCopy,
+} from "./types";
+
+/** The kinds in the order the form offers them. */
+export const TRACKER_KINDS: readonly TrackerKindCopy[] = [
+  { kind: TicketTrackers.NOTION, name: "Notion", mark: IconNames.NOTION },
+  { kind: TicketTrackers.JIRA, name: "Jira", mark: IconNames.JIRA },
+  {
+    kind: TicketTrackers.GITHUB,
+    name: "GitHub Issues",
+    mark: IconNames.GITHUB_MARK,
+  },
+];
+
+/** The kinds a list holds once at most. */
+export const SINGLE_KINDS: ReadonlySet<TicketTracker> = new Set([
+  TicketTrackers.JIRA,
+  TicketTrackers.GITHUB,
+]);
+
+/** The fields each kind's form shows, in order. */
+export const KIND_FIELDS: Readonly<
+  Record<TicketTracker, readonly TrackerField[]>
+> = {
+  [TicketTrackers.NOTION]: [
+    TrackerFields.KEY_PREFIX,
+    TrackerFields.DATABASE_ID,
+  ],
+  [TicketTrackers.JIRA]: [TrackerFields.PROJECT_KEYS],
+  [TicketTrackers.GITHUB]: [TrackerFields.ISSUES_REPO],
+};
+
+export interface TrackerFieldCopy {
+  readonly label: TranslationKey;
+  readonly hint: TranslationKey;
+  readonly problem: TranslationKey;
+}
+
+export const FIELD_COPY: Readonly<Record<TrackerField, TrackerFieldCopy>> = {
+  [TrackerFields.KEY_PREFIX]: {
+    label: "instance.trackers.field.keyPrefix",
+    hint: "instance.trackers.hint.keyPrefix",
+    problem: "instance.trackers.problem.keyPrefix",
+  },
+  [TrackerFields.DATABASE_ID]: {
+    label: "instance.trackers.field.databaseId",
+    hint: "instance.trackers.hint.databaseId",
+    problem: "instance.trackers.problem.databaseId",
+  },
+  [TrackerFields.PROJECT_KEYS]: {
+    label: "instance.trackers.field.projectKeys",
+    hint: "instance.trackers.hint.projectKeys",
+    problem: "instance.trackers.problem.projectKeys",
+  },
+  [TrackerFields.ISSUES_REPO]: {
+    label: "instance.trackers.field.issuesRepo",
+    hint: "instance.trackers.hint.issuesRepo",
+    problem: "instance.trackers.problem.issuesRepo",
+  },
+};
+
+/** Jira project keys are typed as one line, split on commas and spaces. */
+export const PROJECT_KEY_SEPARATOR = /[\s,]+/;
+
+export const TRACKER_SAVE_COPY: ValueSaveCopy = {
+  invalid: { key: "pulls.briefError.tracker-invalid" },
+  passphraseLocked: {
+    key: "instance.trackers.problem.passphraseLocked",
+    values: { minutes: SettingsPassphraseLimits.LOCK_MINUTES },
+  },
+  refusals: {
+    [ApiErrorCodes.TRACKER_INVALID]: {
+      key: "pulls.briefError.tracker-invalid",
+    },
+    [ApiErrorCodes.TRACKER_NOT_CONNECTED]: {
+      key: "pulls.briefError.tracker-not-connected",
+    },
+    [ApiErrorCodes.TRACKER_CONFLICT]: {
+      key: "pulls.briefError.tracker-conflict",
+    },
+    [ApiErrorCodes.NOT_FOUND]: { key: "instance.trackers.problem.gone" },
+    [ApiErrorCodes.SETTING_CHANGED_SINCE_READ]: {
+      key: "instance.trackers.problem.changed",
+    },
+  },
+};
+
+export const LOADING_ROWS: readonly string[] = ["first", "second"];
