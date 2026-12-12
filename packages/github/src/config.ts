@@ -6,8 +6,6 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod/v4";
 import type { Result, ValueOf } from "types/utils";
-import { isOperatorToken } from "./client/operator";
-import type { OperatorToken } from "./client/types";
 
 // ---------------------------------------------------------------------------
 // Public config shape.
@@ -23,8 +21,6 @@ export interface GitHubConfig {
   readonly oauthClientSecret: string;
   /** The App's URL name (`github.com/apps/<slug>`); absent, Home offers no Install link. */
   readonly appSlug: string | undefined;
-  /** `MERGEBRIEF_URL_FALLBACK_TOKEN`; absent, no operator token. */
-  readonly operatorToken?: OperatorToken | undefined;
 }
 
 export interface LoadConfigOptions {
@@ -64,7 +60,7 @@ const WEBHOOK_SECRET_MIN_LENGTH = 32;
 const REMOVED_REVIEWERS_KEY = "MERGEBRIEF_URL_BOX_TOKEN_REVIEWERS";
 const REMOVED_REVIEWERS_WARNING = `${REMOVED_REVIEWERS_KEY} is no longer read: the URL fallback token now serves only the GitHub account that owns it. Remove the key.`;
 
-/** The variable that holds the URL fallback token. */
+/** The variable the worker's first boot seals as the URL fallback token's Connection; no config reads it. */
 export const FALLBACK_TOKEN_KEY = "MERGEBRIEF_URL_FALLBACK_TOKEN";
 const RENAMED_TOKEN_KEY = "MERGEBRIEF_URL_BOX_TOKEN";
 const RENAMED_TOKEN_WARNING = `${RENAMED_TOKEN_KEY} is no longer read: rename it to ${FALLBACK_TOKEN_KEY}.`;
@@ -111,7 +107,6 @@ const ConfigSchema = z
         .regex(APP_SLUG_PATTERN, "GITHUB_APP_SLUG must be the App's URL name")
         .optional(),
     ),
-    [FALLBACK_TOKEN_KEY]: z.preprocess(readEmptyAsUnset, z.string().optional()),
   })
   .superRefine((data, ctx) => {
     const hasKey = data.GITHUB_APP_PRIVATE_KEY !== undefined;
@@ -184,15 +179,6 @@ function resolvePrivateKey(data: ParsedEnv): Result<string, ConfigError> {
   return { ok: true, value: pem };
 }
 
-function parseOperatorToken(
-  value: string | undefined,
-): OperatorToken | undefined {
-  if (value === undefined || !isOperatorToken(value)) {
-    return undefined;
-  }
-  return value;
-}
-
 // ---------------------------------------------------------------------------
 // Loader.
 // ---------------------------------------------------------------------------
@@ -245,7 +231,6 @@ export function loadConfig(
       oauthClientId: parsed.data.GITHUB_OAUTH_CLIENT_ID,
       oauthClientSecret: parsed.data.GITHUB_OAUTH_CLIENT_SECRET,
       appSlug: parsed.data.GITHUB_APP_SLUG,
-      operatorToken: parseOperatorToken(parsed.data[FALLBACK_TOKEN_KEY]),
     },
   };
 }

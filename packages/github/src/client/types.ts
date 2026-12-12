@@ -120,25 +120,41 @@ export interface ReviewerCredential {
 
 export type OperatorToken = Brand<string, "OperatorToken">;
 
-/** The operator token and the one GitHub account it serves. */
-export interface OwnedOperatorToken {
-  readonly token: OperatorToken;
-  /** False for everyone until the owner lookup resolves, and after a refusal. */
-  isOwnedBy(reviewerId: ReviewerId): boolean;
-  /** True while the owner lookup has neither resolved nor been refused. */
-  isLookupPending(): boolean;
+export const OperatorTokenReads = {
+  /** The token, opened for this one use: the asking account owns it. */
+  OWNED: "owned",
+  /** No token is in use, or it serves another account. */
+  NOT_SERVED: "not-served",
+  /** A token is in use, but no check has read whose it is yet. */
+  OWNER_PENDING: "owner-pending",
+} as const;
+
+export type OperatorTokenRead =
+  | {
+      readonly kind: typeof OperatorTokenReads.OWNED;
+      readonly token: OperatorToken;
+    }
+  | { readonly kind: typeof OperatorTokenReads.NOT_SERVED }
+  | { readonly kind: typeof OperatorTokenReads.OWNER_PENDING };
+
+/**
+ * The URL fallback token, read where it is stored on every call and opened
+ * only for the one GitHub account that owns it. Nothing keeps the token
+ * between calls.
+ */
+export interface OperatorTokenSource {
+  /** Asks for the token's check again while no check has read its owner. */
+  openFor(reviewerId: ReviewerId): Promise<OperatorTokenRead>;
+  /**
+   * GitHub refused the token on a live call: asks for its check again, so a
+   * token GitHub no longer accepts reads failing and serves nobody. Never
+   * throws and never waits on the request.
+   */
+  reportRefused(): void;
 }
 
-/** Runs `retry` once, `delayMs` from now. */
-export type RetryScheduler = (
-  retry: () => Promise<void>,
-  delayMs: number,
-) => void;
-
-export interface OperatorOwnerDeps {
-  readonly log: Logger;
+export interface OperatorOwnerOptions {
   readonly octokitFactory?: UserOctokitFactory;
-  readonly scheduleRetry?: RetryScheduler;
 }
 
 /**
@@ -154,6 +170,8 @@ export interface OperatorReads {
    * when a denied read at caller-chosen commits would fall back.
    */
   loadKnownCommits(): Promise<ReadonlySet<string>>;
+  /** Told when GitHub refuses the operator token on one of these reads. */
+  readonly onRefused?: () => void;
 }
 
 export interface ReviewerBindingOptions {
@@ -165,6 +183,8 @@ export interface ReviewerBindingOptions {
 
 export interface OperatorBindingOptions {
   readonly octokitFactory?: UserOctokitFactory;
+  /** Told each time GitHub refuses the token with a 401. */
+  readonly onRefused?: () => void;
 }
 
 /** A call input with the bound repository's coordinates left out. */

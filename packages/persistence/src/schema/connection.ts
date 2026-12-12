@@ -51,6 +51,8 @@ export const connection = pgTable(
     lastFour: text("last_four").notNull(),
     /** The Operator's GitHub user id; NULL for a secret the instance sealed itself. */
     setBy: bigint("set_by", { mode: "bigint" }).$type<ReviewerId>(),
+    /** The GitHub user a `github` row's token acts as, as its last passing check read it; NULL until then and on every other type. */
+    ownerId: bigint("owner_id", { mode: "bigint" }).$type<ReviewerId>(),
     setAt: timestamp("set_at", { withTimezone: true }).notNull().defaultNow(),
     lastCheckAt: timestamp("last_check_at", { withTimezone: true }),
     /** The provider's own words for why the last check failed. */
@@ -88,6 +90,10 @@ export const connection = pgTable(
         table.state,
         ConnectionStates.REJECTED,
       ),
+    ),
+    check(
+      "connection_owner_id_check",
+      sql`${table.ownerId} is null or ${table.type} = ${sql.raw(`'${ConnectionTypes.GITHUB}'`)}`,
     ),
     check(
       "connection_retired_at_check",

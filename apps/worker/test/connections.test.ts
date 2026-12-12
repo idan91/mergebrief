@@ -100,6 +100,10 @@ describe("a Connections reading", () => {
       type: ConnectionTypes.JIRA,
       host: "https://acme.atlassian.net",
     });
+    await seed({
+      type: ConnectionTypes.GITHUB,
+      host: "https://api.github.com",
+    });
 
     const reading = await openSource().source.read();
 
@@ -107,6 +111,7 @@ describe("a Connections reading", () => {
       expect.arrayContaining([
         [ConnectionTypes.NOTION, "https://api.notion.com"],
         [ConnectionTypes.JIRA, "https://acme.atlassian.net"],
+        [ConnectionTypes.GITHUB, "https://api.github.com"],
       ]),
     );
   });
@@ -114,6 +119,7 @@ describe("a Connections reading", () => {
   it.each([
     [ConnectionTypes.NOTION, "https://notion.example.test"],
     [ConnectionTypes.JIRA, "https://jira.example.com"],
+    [ConnectionTypes.GITHUB, "https://github.example.com"],
   ])("does not open a %s row sealed for %s", async (type, host) => {
     const row = await seed({ type, host });
 

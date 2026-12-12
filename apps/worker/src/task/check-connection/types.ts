@@ -1,12 +1,15 @@
 import type { JiraTransport, NotionTransport } from "brief-core";
 import type { GeneratorConfig } from "generators";
+import type { GitHubApiError, OperatorToken } from "github";
 import type { Logger } from "logging";
 import type {
   ConnectionStore,
   InstanceSettingsReader,
   KeyProvider,
   ProviderModelStore,
+  ReviewerId,
 } from "persistence";
+import type { Result } from "types/utils";
 import type { OutputSecret } from "../generate/logic/output-secret";
 
 export interface CheckConnectionTaskDeps {
@@ -23,6 +26,8 @@ export interface CheckConnectionTaskDeps {
     readonly notion: NotionTransport;
     readonly jira: JiraTransport;
   };
+  /** What the URL fallback token's Connection is proved through. */
+  readonly github: GitHubTokenOwnerReader;
   /** The secrets the env holds, masked out of a stored refusal with the row's own. */
   readonly envSecrets: readonly OutputSecret[];
   readonly log: Logger;
@@ -30,6 +35,13 @@ export interface CheckConnectionTaskDeps {
   readonly fetch?: typeof globalThis.fetch | undefined;
   /** Injected so tests skip the SDK's retry backoff; absent keeps its default. */
   readonly maxRetries?: number | undefined;
+}
+
+/** Whose token this is, by GitHub's own answer: production's is `readOperatorTokenOwner`. */
+export interface GitHubTokenOwnerReader {
+  readTokenOwner(
+    token: OperatorToken,
+  ): Promise<Result<ReviewerId, GitHubApiError>>;
 }
 
 export const CheckOutcomeKinds = {

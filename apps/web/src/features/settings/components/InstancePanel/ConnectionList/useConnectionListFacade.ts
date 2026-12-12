@@ -11,14 +11,13 @@ import { CONNECTION_SERVICES } from "../../../consts";
 import { buildConnectionsQueryOptions } from "../../../queries";
 import type { ConnectionsReadout, InstanceConfigEntry } from "../../../types";
 import { findConnectionService } from "../../../utils";
-import { HOST_CREDENTIALS, SECRET_COPY } from "../connections/consts";
+import { SECRET_COPY } from "../connections/consts";
 import type { ServiceRowView } from "../connections/types";
 import {
   useConnectionWrites,
   type ConnectionWriteOutcome,
 } from "../connections/useConnectionWrites";
 import {
-  buildHostRow,
   buildServiceRow,
   listLeftoverVariables,
   listSettledChecks,
@@ -114,9 +113,6 @@ export function useConnectionListFacade({
             sending: writes.sendingType === service.type,
           };
         });
-  const hosts = HOST_CREDENTIALS.map((credential) =>
-    buildHostRow(t, credential, entries),
-  );
 
   const failed = readout === undefined && connections.isError;
 
@@ -175,7 +171,6 @@ export function useConnectionListFacade({
 
   return {
     services,
-    hosts,
     leftoverVariables: listLeftoverVariables(entries),
     failed,
     /** Shapes stand in for the rows while the shown list is read; a hidden one draws none. */

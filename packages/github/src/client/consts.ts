@@ -11,8 +11,8 @@ export const CREATE_OCTOKIT_OPTIONS = {
 } as const satisfies UserOctokitOptions;
 
 /**
- * The owner lookup runs its own backoff, and a rate-limit wait would hold
- * boot, so octokit neither retries nor waits.
+ * The owner read is a Connection's check, which its job retries, so octokit
+ * neither retries nor waits out a rate limit.
  */
 export const OWNER_LOOKUP_OCTOKIT_OPTIONS = {
   retry: false,
@@ -20,5 +20,6 @@ export const OWNER_LOOKUP_OCTOKIT_OPTIONS = {
 } as const satisfies UserOctokitOptions;
 
 export const OWNER_LOOKUP_TIMEOUT_MS = 10_000;
-export const OWNER_RETRY_FIRST_DELAY_MS = 30_000;
-export const OWNER_RETRY_MAX_DELAY_MS = 900_000;
+
+/** The origin the URL fallback token's Connection is sealed for and its check reads. */
+export const GITHUB_API_ORIGIN = "https://api.github.com";

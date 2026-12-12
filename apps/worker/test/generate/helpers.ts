@@ -73,7 +73,7 @@ import {
 } from "brief-core";
 import type {
   InstallationRepoClient,
-  OwnedOperatorToken,
+  OperatorTokenSource,
   PullRequestFile,
   PullRequestInfo,
   PullRequestRef,
@@ -91,6 +91,7 @@ import {
   type GenerateTaskDeps,
 } from "../../src/task/generate";
 import { buildEntryCommentCappedBody } from "../../src/task/entry-comment";
+import type { GitHubTokenOwnerReader } from "../../src/task/check-connection/types";
 import type { EntryCommentLink } from "../../src/task/entry-comment/types";
 import { RunPools, type GenerateTask } from "../../src/task/generate/types";
 import type {
@@ -797,7 +798,7 @@ export function refuseDiffs(github: FakeGitHub): void {
 /** The task's port over the fake, with the url-box path over this harness's grants. */
 export function openTestPort(
   github: FakeGitHub,
-  operatorToken?: OwnedOperatorToken,
+  operatorToken?: OperatorTokenSource,
 ): GitHubPort {
   const urlBox: Mutable<UrlBoxAuthDeps> = {
     handle: harness.handle,
@@ -1319,6 +1320,14 @@ export function makeTrackerTransports(): {
   };
 }
 
+/** A GitHub token check for a suite that checks no URL fallback token: any call fails the test. */
+export function stubNoGitHubCheck(): GitHubTokenOwnerReader {
+  return {
+    readTokenOwner: () =>
+      Promise.reject(new Error("this suite checks no GitHub token")),
+  };
+}
+
 /** What `stubConnectionSource` opens for every provider. */
 export const STUB_CONNECTION_SECRET = "sk-stub-connection-key-0123456789";
 
@@ -1367,7 +1376,7 @@ export interface TaskOverrides
   readonly triggerConditions?: TriggerConditionsBlock;
   /** A raw stored value in place of `triggerConditions`, for a row the check a save runs refuses. */
   readonly storedTriggerConditions?: SettingValue;
-  readonly operatorToken?: OwnedOperatorToken;
+  readonly operatorToken?: OperatorTokenSource;
   /** The cap the instance holds when the task runs; absent is unlimited. */
   readonly dailyCap?: DailyCap;
   /** The revision the stub source's readings name; absent is `TEST_SETTINGS_REVISION`. */

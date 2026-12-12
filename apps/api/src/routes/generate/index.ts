@@ -64,7 +64,7 @@ function createGenerateBriefHandler(
       throwInstanceAccessFailure(allowed.error);
     }
 
-    const operator = bindOperatorReader(deps, session.reviewerId);
+    const operator = await bindOperatorReader(deps, session.reviewerId);
     const generated = await generateBrief(
       { handle: deps.handle, operator, log },
       request,

@@ -8,6 +8,7 @@ import {
   createExchange,
   createFixedRunner,
   createInstallationRunner,
+  createReportingRunner,
   createReviewerRunners,
 } from "./runners";
 import { CredentialKinds, type FakeGitHub } from "./types";
@@ -110,11 +111,11 @@ export function makeFakeGitHub(): FakeGitHub {
         },
       );
     },
-    bindOperatorGitHub(token) {
-      const run = createFixedRunner(send, {
-        kind: CredentialKinds.OPERATOR,
-        token,
-      });
+    bindOperatorGitHub(token, options = {}) {
+      const run = createReportingRunner(
+        createFixedRunner(send, { kind: CredentialKinds.OPERATOR, token }),
+        options.onRefused,
+      );
       return {
         ...buildAccountReader(world, run),
         forRepo(repo) {

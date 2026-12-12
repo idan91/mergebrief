@@ -137,7 +137,7 @@ describe("bindGrantedPullRequestGitHub", () => {
 
   it("retries the granted pull request's denied read on the operator", async () => {
     const access = makeAccess(AccessFootings.OPERATOR);
-    const github = bindGrantedPullRequestGitHub(deps, access, log);
+    const github = await bindGrantedPullRequestGitHub(deps, access, log);
 
     await github.forRepo(REPO).fetchRenderedMediaSources(GRANTED_PR);
 
@@ -146,7 +146,7 @@ describe("bindGrantedPullRequestGitHub", () => {
 
   it("keeps another pull request's denied read on the viewer", async () => {
     const access = makeAccess(AccessFootings.OPERATOR);
-    const github = bindGrantedPullRequestGitHub(deps, access, log);
+    const github = await bindGrantedPullRequestGitHub(deps, access, log);
 
     const read = await github.forRepo(REPO).fetchRenderedMediaSources(8);
 
@@ -156,7 +156,7 @@ describe("bindGrantedPullRequestGitHub", () => {
 
   it("knows no commit without the row, so a ref read stays the viewer's", async () => {
     const access = makeAccess(AccessFootings.OPERATOR);
-    const github = bindGrantedPullRequestGitHub(deps, access, log);
+    const github = await bindGrantedPullRequestGitHub(deps, access, log);
 
     await github
       .forRepo(REPO)
@@ -165,9 +165,11 @@ describe("bindGrantedPullRequestGitHub", () => {
     expect(listTokens(fake)).toEqual([VIEWER_TOKEN]);
   });
 
-  it("answers a reviewer-footed access with its own binding", () => {
+  it("answers a reviewer-footed access with its own binding", async () => {
     const access = makeAccess(AccessFootings.REVIEWER);
 
-    expect(bindGrantedPullRequestGitHub(deps, access, log)).toBe(access.github);
+    const github = await bindGrantedPullRequestGitHub(deps, access, log);
+
+    expect(github).toBe(access.github);
   });
 });

@@ -876,6 +876,41 @@ describe("GET /api/instance-config", () => {
     });
   });
 
+  it("answers the URL fallback token its Connection holds as withheld", async () => {
+    await seedProviderConnection({
+      type: ConnectionTypes.GITHUB,
+      secret: `ghp_${PLANTED}FALLBACK`,
+    });
+    await markKeyVariableRead(ConnectionTypes.GITHUB);
+    const app = await bootApp(
+      "operators: [101]\n",
+      new Set(["MERGEBRIEF_URL_FALLBACK_TOKEN"]),
+    );
+
+    const res = await readAsCookie(app);
+
+    const body = await res.text();
+    const view = JSON.parse(body) as InstanceConfigView;
+    expect(findKey(view, InstanceConfigKeys.URL_FALLBACK_TOKEN)).toEqual({
+      key: InstanceConfigKeys.URL_FALLBACK_TOKEN,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: ConfigValueTypes.WITHHELD },
+      leftoverVariable: "MERGEBRIEF_URL_FALLBACK_TOKEN",
+    });
+    expect(body).not.toContain(PLANTED);
+  });
+
+  it("answers a read URL fallback token with no Connection as not set", async () => {
+    await markKeyVariableRead(ConnectionTypes.GITHUB);
+
+    const view = await readView(await bootApp("operators: [101]\n", new Set()));
+
+    expect(findKey(view, InstanceConfigKeys.URL_FALLBACK_TOKEN)).toEqual({
+      key: InstanceConfigKeys.URL_FALLBACK_TOKEN,
+      livesIn: KeyLocations.DATABASE,
+    });
+  });
+
   it("lists only the keys the configured provider reads", async () => {
     const view = await readView(
       await bootApp("generator:\n  provider: claude-code\n"),

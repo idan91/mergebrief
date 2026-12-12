@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { bindOperatorGitHub, isOperatorToken } from "../../src/client/operator";
 import { GitHubApiErrorCodes } from "../../src/errors";
 import {
@@ -47,6 +47,45 @@ describe("bindOperatorGitHub", () => {
     );
     expect(stub.requests).toHaveLength(1);
   });
+
+  it("tells onRefused each time GitHub refuses the operator token", async () => {
+    const stub = stubGitHubFetch(() => ({
+      status: 401,
+      body: { message: "Bad credentials" },
+    }));
+    const onRefused = vi.fn();
+    const github = bindOperatorGitHub(requireOperatorToken(OPERATOR), {
+      octokitFactory: makeOctokitFactory(stub),
+      onRefused,
+    });
+
+    await github.forRepo(REPO).fetchPullRequest(7);
+    await github.fetchRepositoryById(requireRepoId(4242n));
+
+    expect(onRefused).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([200, 404])(
+    "leaves onRefused untold when GitHub answers %i",
+    async (status) => {
+      const stub = stubGitHubFetch(() => ({
+        status,
+        body:
+          status === 200
+            ? makeRepositoryBody("acme/widgets")
+            : { message: "Not Found" },
+      }));
+      const onRefused = vi.fn();
+      const github = bindOperatorGitHub(requireOperatorToken(OPERATOR), {
+        octokitFactory: makeOctokitFactory(stub),
+        onRefused,
+      });
+
+      await github.fetchRepositoryById(requireRepoId(4242n));
+
+      expect(onRefused).not.toHaveBeenCalled();
+    },
+  );
 
   it("refuses an empty operator token", () => {
     expect(isOperatorToken("")).toBe(false);

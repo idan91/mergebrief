@@ -18,6 +18,11 @@ export interface SealedConnection extends ConnectionSealBinding {
   readonly sealedSecret: string;
 }
 
+/** The URL fallback token's row in use, with the GitHub account its last passing check found; `undefined` before one ran. */
+export interface FallbackTokenRow extends SealedConnection {
+  readonly ownerId: ReviewerId | undefined;
+}
+
 /** A Connection as every reader but the opener sees it: nothing of the secret but its last four characters. */
 export interface ConnectionSummary {
   readonly id: ConnectionId;
@@ -33,6 +38,11 @@ export interface ConnectionSummary {
   /** The provider's own words for why the last check failed. */
   readonly lastCheckError: string | undefined;
   readonly retiredAt: Date | undefined;
+  /**
+   * Set on the `github` token in use while no check has read whose it is: it
+   * serves nobody until one does. The owner itself is never in a summary.
+   */
+  readonly awaitsOwner?: true | undefined;
 }
 
 export interface PendingConnectionInput {
@@ -97,6 +107,8 @@ export interface ConnectionStore {
   listSealed(): Promise<SealedConnection[]>;
   /** One row that holds a secret, for its check; `undefined` when the row is gone or holds none. */
   findSealed(id: ConnectionId): Promise<SealedConnection | undefined>;
+  /** The `github` row whose token is in use, `active` only: a failing, pending or retired token serves nobody. */
+  findFallbackToken(): Promise<FallbackTokenRow | undefined>;
   /**
    * Seal the secret into a new `pending` row in place of the type's older
    * pending and rejected ones, and queue its check in the same transaction.
@@ -107,9 +119,11 @@ export interface ConnectionStore {
   /**
    * A check passed: a `pending` row becomes `active` and the live row it
    * replaces `retired`, in one transaction; a live row is `active` again.
-   * False for a row that is gone, `retired` or `rejected`.
+   * False for a row that is gone, `retired` or `rejected`. `ownerId`, the
+   * account a `github` token's check read, is stored with it; absent keeps
+   * the row's own.
    */
-  activate(id: ConnectionId): Promise<boolean>;
+  activate(id: ConnectionId, ownerId?: ReviewerId): Promise<boolean>;
   /**
    * A check failed for good: a `pending` row becomes `rejected` and loses its
    * secret, a live row becomes `failing` and keeps it. The caller redacts the
@@ -143,3 +157,52 @@ export interface ConnectionStore {
    */
   reseal(input: ResealInput): Promise<Result<ResealOutcome, CryptoError>>;
 }
+
+export const FallbackTokenRefusals = {
+  /** The row is another type's: its secret is not opened. */
+  NOT_THE_FALLBACK_TOKEN: "not-the-fallback-token",
+} as const;
+
+export type FallbackTokenRefusalCode = ValueOf<typeof FallbackTokenRefusals>;
+
+export interface FallbackTokenRefusal {
+  readonly code: FallbackTokenRefusalCode;
+}
+
+export const FallbackTokenOpenings = {
+  OWNED: "owned",
+  /** No token is in use, or it is another account's. */
+  NOT_SERVED: "not-served",
+  /** A token is in use, but no check has read whose it is yet. */
+  OWNER_PENDING: "owner-pending",
+  /** The token's account asked, and the settings key did not open it. */
+  UNOPENABLE: "unopenable",
+} as const;
+
+export type FallbackTokenOpening =
+  | {
+      readonly kind: typeof FallbackTokenOpenings.OWNED;
+      readonly token: string;
+    }
+  | { readonly kind: typeof FallbackTokenOpenings.NOT_SERVED }
+  | { readonly kind: typeof FallbackTokenOpenings.OWNER_PENDING }
+  | {
+      readonly kind: typeof FallbackTokenOpenings.UNOPENABLE;
+      /** The key the row is sealed under, which is safe to log. */
+      readonly keyRef: string;
+    };
+
+export interface FallbackTokenDeps {
+  readonly store: Pick<ConnectionStore, "findFallbackToken">;
+  readonly keyProvider: KeyProvider;
+}
+
+export interface FallbackTokenRecheckDeps {
+  readonly store: Pick<ConnectionStore, "requestRecheck">;
+  /** Told of a request that failed; the request or job that asked carries on. */
+  readonly onFailure: (error: unknown) => void;
+  readonly now?: () => Date;
+}
+
+/** Asks for the URL fallback token's check again, never throwing and never waited on. */
+export type FallbackTokenRecheck = () => void;

@@ -28,7 +28,7 @@ import { ConnectionStates, ConnectionTypes } from "types/connections";
 import type { Result } from "types/utils";
 import { describe, expect, it } from "vitest";
 import { createCheckConnectionTask } from "../src/task/check-connection";
-import { captureLogger } from "./generate/helpers";
+import { captureLogger, stubNoGitHubCheck } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 import { JIRA_EMAIL, JIRA_SITE, JIRA_TOKEN } from "./helpers";
 
@@ -152,6 +152,7 @@ function openCheck(trackers: {
       notion: trackers.notion ?? NotionTransports.HTTP.create(),
       jira: trackers.jira ?? JiraTransports.HTTP.create(),
     },
+    github: stubNoGitHubCheck(),
     envSecrets: [],
     log: log.logger,
     maxRetries: 0,

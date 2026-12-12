@@ -1,6 +1,7 @@
 import {
   isDenial,
   isWithinReach,
+  reportOperatorRefusal,
   selectOperatorFallback,
   type OperatorFallback,
 } from "../client/operator-fallback";
@@ -130,6 +131,20 @@ export function createFixedRunner(
   return async (request) => send(credential, request);
 }
 
+/** The operator's runner, telling `onRefused` of each 401 as the real binding does. */
+export function createReportingRunner(
+  run: FakeRunner,
+  onRefused: (() => void) | undefined,
+): FakeRunner {
+  return async (request) => {
+    const result = await run(request);
+    if (!result.ok && result.error.code === GitHubApiErrorCodes.UNAUTHORIZED) {
+      onRefused?.();
+    }
+    return result;
+  };
+}
+
 /**
  * A removed installation's token mint answers 404 inside the call, as
  * octokit's lazy mint does, so the call's own 404 handling applies.
@@ -182,13 +197,7 @@ async function runWithFallback<Value>(
   if (!isUnauthorized(operator)) {
     return operator;
   }
-  fallback.log.warn(
-    "URL fallback token rejected by GitHub, check MERGEBRIEF_URL_FALLBACK_TOKEN",
-    {
-      owner: fallback.reads.repo.owner,
-      repo: fallback.reads.repo.repo,
-    },
-  );
+  reportOperatorRefusal(fallback);
   return ownResult;
 }
 

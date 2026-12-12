@@ -1,7 +1,7 @@
 // What a Connection save seals and where its secret is sent, per type. A
-// provider's host comes from the file's generator block, Notion's is fixed,
-// and Jira's is built from the site label alone, so no free text in a body
-// ever names the host a secret goes to.
+// provider's host comes from the file's generator block, GitHub's and
+// Notion's are fixed, and Jira's is built from the site label alone, so no
+// free text in a body ever names the host a secret goes to.
 import {
   ApiErrorCodes,
   parseConnectionSecret,
@@ -18,6 +18,7 @@ import {
   NOTION_API_ORIGIN,
   buildJiraSiteOrigin,
 } from "generators/tracker-connections";
+import { GITHUB_API_ORIGIN } from "github";
 import { formatJiraCredential } from "persistence";
 import {
   ConnectionTypes,
@@ -94,8 +95,21 @@ export function readSaveTarget(
   if (type === ConnectionTypes.JIRA) {
     return readJiraTarget(body, secret);
   }
-  const host = isProviderConnectionType(type)
-    ? resolveConnectionHost(type, fileGenerator)
+  return {
+    ok: true,
+    value: { host: resolveFixedHost(type, fileGenerator), secret },
+  };
+}
+
+/** The host of a type whose save names none: the provider's from the file, GitHub's and Notion's fixed. */
+function resolveFixedHost(
+  type: ConnectionType,
+  fileGenerator: GeneratorConfig,
+): string {
+  if (isProviderConnectionType(type)) {
+    return resolveConnectionHost(type, fileGenerator);
+  }
+  return type === ConnectionTypes.GITHUB
+    ? GITHUB_API_ORIGIN
     : NOTION_API_ORIGIN;
-  return { ok: true, value: { host, secret } };
 }

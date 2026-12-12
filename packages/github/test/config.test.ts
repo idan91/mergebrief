@@ -209,26 +209,14 @@ describe("loadConfig", () => {
       return { config, warnings };
     }
 
-    it("parses the token alone", () => {
+    it("reads nothing of the token: its Connection holds it", () => {
       const { config, warnings } = loadWithWarnings({
         ...BASE_ENV,
         MERGEBRIEF_URL_FALLBACK_TOKEN: OPERATOR_TOKEN,
       });
 
-      expect(config.operatorToken).toBe(OPERATOR_TOKEN);
+      expect(JSON.stringify(config)).not.toContain(OPERATOR_TOKEN);
       expect(warnings).toEqual([]);
-    });
-
-    it("leaves the operator token absent when it is empty", () => {
-      const config = ok(
-        loadConfig({ ...BASE_ENV, MERGEBRIEF_URL_FALLBACK_TOKEN: "" }),
-      );
-
-      expect(config.operatorToken).toBeUndefined();
-    });
-
-    it("leaves the operator token absent when it is unset", () => {
-      expect(ok(loadConfig(BASE_ENV)).operatorToken).toBeUndefined();
     });
 
     it.each([
@@ -244,7 +232,7 @@ describe("loadConfig", () => {
       expect(warnings).toHaveLength(1);
       expect(warnings[0]).toContain(REMOVED_KEY);
       expect(warnings[0]).not.toContain("583231");
-      expect(config.operatorToken).toBe(token === "" ? undefined : token);
+      expect(JSON.stringify(config)).not.toContain(OPERATOR_TOKEN);
     });
 
     it("stays silent about an empty removed reviewer list", () => {
@@ -263,7 +251,7 @@ describe("loadConfig", () => {
         [RENAMED_KEY]: OPERATOR_TOKEN,
       });
 
-      expect(config.operatorToken).toBeUndefined();
+      expect(JSON.stringify(config)).not.toContain(OPERATOR_TOKEN);
       expect(warnings).toHaveLength(1);
       expect(warnings[0]).toContain(RENAMED_KEY);
       expect(warnings[0]).toContain("MERGEBRIEF_URL_FALLBACK_TOKEN");

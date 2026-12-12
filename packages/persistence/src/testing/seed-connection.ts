@@ -21,6 +21,8 @@ export interface SeedConnectionInput {
   /** Defaults to `<type>.test`. */
   readonly host?: string;
   readonly setBy?: ReviewerId;
+  /** The account a `github` row's token acts as. */
+  readonly ownerId?: ReviewerId | undefined;
   /** Defaults to now. */
   readonly setAt?: Date;
   readonly lastCheckAt?: Date;
@@ -74,6 +76,7 @@ export async function seedConnection(
       ...row,
       sealedSecret: isRejected ? null : sealed.value,
       keyRef: input.keyRef,
+      ownerId: input.ownerId,
     });
   return row;
 }

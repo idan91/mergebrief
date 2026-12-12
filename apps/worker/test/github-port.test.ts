@@ -12,7 +12,7 @@ import {
   type FakeGitHub,
 } from "github/testing";
 import { GenerationFailureCodes } from "types/generations";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PermanentJobError, TransientJobError } from "../src/task/failure";
 import { createGitHubPort } from "../src/task/github-port";
 import {
@@ -33,7 +33,7 @@ setUpHarness();
 const OWNER = makeReviewerId(555n);
 const OPERATOR_TOKEN = "ghp_operator";
 const OWNED_OPERATOR = stubOwnedOperatorToken(OPERATOR_TOKEN, OWNER);
-const PENDING_OPERATOR = stubPendingOperatorToken(OPERATOR_TOKEN);
+const PENDING_OPERATOR = stubPendingOperatorToken();
 const { installationId } = parseTenantContext({ installationId: 42 });
 
 const AS_VIEWER: FakeCredential = {
@@ -207,6 +207,31 @@ describe("createGitHubPort openUrlBoxPullRequestSource", () => {
     expect(source.entryComments).toBeUndefined();
   });
 
+  it("asks for the token's check when GitHub refuses it mid-job", async () => {
+    const github = makeGitHub(HEAD_1);
+    github.failOn(
+      "fetchPullRequest",
+      FakeFailures.NOT_FOUND,
+      CredentialKinds.REVIEWER,
+    );
+    github.failOn(
+      "fetchDiff",
+      FakeFailures.UNAUTHORIZED,
+      CredentialKinds.OPERATOR,
+    );
+    const reportRefused = vi.fn();
+    const grantId = await seedViewerGrant();
+    const source = await openTestPort(github, {
+      ...OWNED_OPERATOR,
+      reportRefused,
+    }).openUrlBoxPullRequestSource(makeUrlBoxRequest(grantId));
+
+    const diff = await source.fetchDiff();
+
+    expect(diff.ok).toBe(false);
+    expect(reportRefused).toHaveBeenCalledTimes(1);
+  });
+
   it("switches to the operator after a FORBIDDEN probe", async () => {
     const github = makeGitHub(HEAD_1);
     github.failOn(
@@ -343,8 +368,7 @@ describe("createGitHubPort openUrlBoxPullRequestSource", () => {
       makeUrlBoxRequest(grantId, makeReviewerId(556n)),
     );
 
-    // The same branch as no token at all: no probe, the task's read surfaces it.
-    expect(github.calls).toEqual([]);
+    // The denied probe is served once, as with no token at all.
     const result = await source.fetchPullRequest();
 
     expect(result.ok).toBe(false);

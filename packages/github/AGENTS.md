@@ -23,7 +23,7 @@ What the layout can't show:
 - `operations/issue.ts` reads with `redirect: "manual"`: the 301 a transferred issue or a renamed repository's old name answers reads `not-found` unfollowed on every binding, so no caller's repository bound is checked against one repo while the body comes from another.
 - `operations/status-checks/` reads a commit's check runs (`filter: all`, reruns included) and statuses, and a branch's ruleset-required checks (`GET /rules/branches/{branch}`; classic branch protection is not read). GitHub Free's 403 on a private repository's rules read, told by its message, reads as nothing required.
 - `operations/repo-visibility.ts` reads a repository's visibility by name for every binding's `fetchRepositoryVisibility`; an answer without `visibility` reads it from `private`.
-- `client/operator-owner.ts` resolves the operator PAT's owner once at boot (`GET /user`) and serves that id only. A 401, a non-rate-limit 403 or a 404 refuses it for the process lifetime; any other failure serves nobody while an unref'd timer retries (30 s doubling to 15 min).
+- `client/operator-owner.ts` asks GitHub once, under `OWNER_LOOKUP_TIMEOUT_MS`, whose the URL fallback token is (`GET /user`), for the worker's Connection check. `isTokenRefusal` reads a 401, a non-rate-limit 403 or a 404 as a refusal; any other failure is no verdict. The token itself is a Connection: `OperatorTokenSource` is the shape both apps open it through, per call, and this package holds and reads no token of its own. A 401 on it calls `onRefused` (`bindOperatorGitHub`'s option, `OperatorReads.onRefused` in the reviewer binding's fallback), which the apps wire to `reportRefused`.
 
 ## Invariants (enforced, don't weaken)
 

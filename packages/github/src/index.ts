@@ -63,8 +63,16 @@ export type {
 export { bindReviewerGitHub } from "./client/reviewer";
 export { bindInstallationGitHub } from "./client/installation";
 export { bindOperatorGitHub, isOperatorToken } from "./client/operator";
-export { resolveOperatorTokenOwner } from "./client/operator-owner";
-export { CredentialFailureCodes, RenewalFailureCodes } from "./client/types";
+export { GITHUB_API_ORIGIN } from "./client/consts";
+export {
+  isTokenRefusal,
+  readOperatorTokenOwner,
+} from "./client/operator-owner";
+export {
+  CredentialFailureCodes,
+  OperatorTokenReads,
+  RenewalFailureCodes,
+} from "./client/types";
 export type {
   CredentialFailure,
   CredentialFailureCode,
@@ -78,7 +86,8 @@ export type {
   OperatorBindingOptions,
   OperatorReads,
   OperatorToken,
-  OwnedOperatorToken,
+  OperatorTokenRead,
+  OperatorTokenSource,
   RepoReader,
   RepoScoped,
   ReviewerBindingOptions,

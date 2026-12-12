@@ -15,11 +15,12 @@ import {
   createAppClient,
   listAppInstallationAccounts,
   readInstallationPresence,
-  resolveOperatorTokenOwner,
 } from "github";
 import { stopTracing } from "logging/tracing";
 import {
   closeDb,
+  createConnectionStore,
+  createFallbackTokenRecheck,
   createDb,
   createEnvKeyProvider,
   ensureAppSchema,
@@ -27,6 +28,10 @@ import {
   resolveMigrateCommand,
   type AppDatabase,
 } from "persistence";
+import {
+  checkFallbackTokenKey,
+  createOperatorTokenSource,
+} from "./access/operator-token";
 import { createApp } from "./app";
 import { createBootLogger, exitOnConfigError, loadBootConfig } from "./boot";
 import { loadEnvFiles } from "./boot/env-file";
@@ -105,14 +110,28 @@ async function main(): Promise<void> {
 
   // One App client, so every installation binding shares its tokens.
   const githubApp = createAppClient(boot.github);
-  // Awaited once before serving; a lookup still pending serves nobody.
-  const configuredOperatorToken = boot.github.operatorToken;
-  const operatorToken =
-    configuredOperatorToken === undefined
-      ? undefined
-      : await resolveOperatorTokenOwner(configuredOperatorToken, {
-          log: logger,
-        });
+  // The URL fallback token's Connection, read and opened per request. A
+  // token whose owner no check has read, or that GitHub refuses on a live
+  // call, asks the worker to check it again.
+  const connectionStore = createConnectionStore(handle);
+  const operatorTokenDeps = {
+    store: connectionStore,
+    keyProvider,
+    log: logger,
+  };
+  await checkFallbackTokenKey(operatorTokenDeps);
+  const operatorToken = createOperatorTokenSource({
+    ...operatorTokenDeps,
+    requestCheck: createFallbackTokenRecheck({
+      store: connectionStore,
+      onFailure: (error) => {
+        logger.warn(
+          "asking for the URL fallback token's check failed; a later request asks again",
+          { connectionType: "github", err: error },
+        );
+      },
+    }),
+  });
   const app = createApp({
     handle,
     webhookSecret: boot.github.webhookSecret,

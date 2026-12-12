@@ -31,7 +31,11 @@ import { seedInstanceSettings } from "../src/first-boot";
 import { createCheckConnectionTask } from "../src/task/check-connection";
 import { UNREACHABLE_ERROR } from "../src/task/check-connection/consts";
 import { collectOutputSecrets } from "../src/task/generate/logic/output-secret";
-import { captureLogger, makeTrackerTransports } from "./generate/helpers";
+import {
+  captureLogger,
+  makeTrackerTransports,
+  stubNoGitHubCheck,
+} from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 
 const shared = registerSharedPglite();
@@ -50,6 +54,7 @@ const HOSTS = {
   [ConnectionTypes.OPENROUTER]: "https://openrouter.ai",
   [ConnectionTypes.NOTION]: "https://api.notion.com",
   [ConnectionTypes.JIRA]: "https://acme.atlassian.net",
+  [ConnectionTypes.GITHUB]: "https://api.github.com",
 };
 const FIRST_ATTEMPT = { attempts: 1, max_attempts: 5 };
 const LAST_ATTEMPT = { attempts: 5, max_attempts: 5 };
@@ -169,6 +174,7 @@ async function openCheck(
       createInstanceSettingsStore(shared.handle),
     ),
     trackers: makeTrackerTransports(),
+    github: stubNoGitHubCheck(),
     envSecrets: collectOutputSecrets(inputs.env ?? {}),
     log: log.logger,
     fetch: provider.fetch,

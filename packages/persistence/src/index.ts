@@ -219,8 +219,16 @@ export {
   DEFAULT_SETTINGS_KEY_REF,
   ENV_KEYS_READ_SETTING_KEY,
 } from "./stores/connections/consts";
-export { RecheckOutcomes } from "./stores/connections/types";
+export {
+  FallbackTokenOpenings,
+  RecheckOutcomes,
+} from "./stores/connections/types";
 export { openConnectionSecret } from "./stores/connections/seal";
+// The one opener the api may call: it opens only the URL fallback token's row.
+export {
+  createFallbackTokenRecheck,
+  openFallbackTokenFor,
+} from "./stores/connections/fallback-token";
 export {
   formatJiraCredential,
   parseJiraCredential,
@@ -236,6 +244,11 @@ export type {
   ConnectionSealBinding,
   ConnectionStore,
   ConnectionSummary,
+  FallbackTokenDeps,
+  FallbackTokenOpening,
+  FallbackTokenRecheck,
+  FallbackTokenRecheckDeps,
+  FallbackTokenRow,
   FirstActiveConnectionInput,
   PendingConnectionInput,
   PendingSave,

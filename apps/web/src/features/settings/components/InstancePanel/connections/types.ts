@@ -18,13 +18,6 @@ export const ConnectionStatuses = {
 } as const;
 export type ConnectionStatus = ValueOf<typeof ConnectionStatuses>;
 
-/** What a credential set on the host reads as: the row cannot tell more than whether the config names its variable. */
-export const HostStatuses = {
-  SET: "set",
-  NOT_SET: "not-set",
-} as const;
-export type HostStatus = ValueOf<typeof HostStatuses>;
-
 /** The row's action: a type with no key in use or waiting connects, any other replaces. */
 export const ConnectionActions = {
   CONNECT: "connect",
@@ -53,21 +46,9 @@ export const ConnectionFields = {
 } as const;
 export type ConnectionField = ValueOf<typeof ConnectionFields>;
 
-/** A credential only the host sets, shown read-only. */
-export interface HostCredential {
-  readonly id: string;
-  readonly configKey: InstanceConfigKey;
-  readonly name: string;
-  readonly mark: IconName;
-  /** What the credential is for, said while the config names no variable. */
-  readonly purposeKey: TranslationKey;
-  readonly asideKey?: TranslationKey;
-}
-
-/** The sentences a second line sets around a host variable: a credential the host holds, or a key or token the worker has yet to read. */
+/** The sentences a second line sets around a host variable: a key or token the worker has yet to read. */
 export type VariableLineKey = Extract<
   TranslationKey,
-  | "instance.connections.detail.readFromCode"
   | "instance.connections.detail.readOnceCode"
   | "instance.connections.token.detail.readOnceCode"
 >;

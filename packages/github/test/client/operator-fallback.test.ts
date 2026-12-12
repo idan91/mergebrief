@@ -33,6 +33,7 @@ async function loadPassedCommits(): Promise<ReadonlySet<string>> {
 function bindWithOperator(
   stub: GitHubFetchStub,
   loadKnownCommits = loadPassedCommits,
+  onRefused = vi.fn(),
 ) {
   const log = makeLogger();
   const github = bindReviewerGitHub(stubCredential(OLD_TOKEN, undefined), {
@@ -43,6 +44,7 @@ function bindWithOperator(
       repo: REPO,
       prNumber: 7,
       loadKnownCommits,
+      onRefused,
     },
   });
   return { github, log };
@@ -97,6 +99,32 @@ describe("bindReviewerGitHub operator reads", () => {
 
     expect(result.ok || result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(log.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the token's check when the operator token gets a 401", async () => {
+    const onRefused = vi.fn();
+    const { github } = bindWithOperator(
+      stubDeniedReviewer(UNAUTHORIZED),
+      loadPassedCommits,
+      onRefused,
+    );
+
+    await github.forRepo(REPO).fetchPullRequest(7);
+
+    expect(onRefused).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for no check when the operator token answers", async () => {
+    const onRefused = vi.fn();
+    const { github } = bindWithOperator(
+      stubDeniedReviewer(PULL),
+      loadPassedCommits,
+      onRefused,
+    );
+
+    await github.forRepo(REPO).fetchPullRequest(7);
+
+    expect(onRefused).not.toHaveBeenCalled();
   });
 
   it("keeps a failure that is not a denial off the operator token", async () => {

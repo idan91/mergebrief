@@ -14,10 +14,15 @@ import {
 } from "persistence";
 import { seedConnection } from "persistence/testing";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
+import { QueueTasks } from "types/jobs";
 import { describe, expect, it } from "vitest";
 import { prepareConnections } from "../src/connections/boot";
 import { seedInstanceSettings } from "../src/first-boot";
-import { captureLogger, type CapturedLogger } from "./generate/helpers";
+import {
+  captureLogger,
+  makeReviewerId,
+  type CapturedLogger,
+} from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 import { JIRA_EMAIL, JIRA_TOKEN } from "./helpers";
 
@@ -514,5 +519,95 @@ describe("the first boot with tracker tokens in the environment", () => {
     expect(message).toContain("JIRA_EMAIL was not set");
     expect(message).not.toContain("Connection holds");
     expect(JSON.stringify(log.readLines())).not.toContain(JIRA_TOKEN);
+  });
+});
+
+const FALLBACK_TOKEN = "github_pat_env_fallback_0123456789FALL";
+const FALLBACK_ENV = {
+  ...SETTINGS_KEYS,
+  MERGEBRIEF_URL_FALLBACK_TOKEN: FALLBACK_TOKEN,
+};
+
+function bootFallbackToken(env: Record<string, string> = FALLBACK_ENV) {
+  return boot({ file: { provider: "claude-code" }, env });
+}
+
+function readCheckJobs(): Promise<Record<string, unknown>[]> {
+  return shared.raw(
+    `select payload from graphile_worker.jobs
+      where task_identifier = '${QueueTasks.CHECK_CONNECTION}'`,
+  );
+}
+
+describe("the first boot with the URL fallback token in the environment", () => {
+  it("seals it as GitHub's active Connection and queues its check", async () => {
+    const { result } = await bootFallbackToken();
+
+    expect(result.ok).toBe(true);
+    const rows = await listConnections();
+    expect(rows).toEqual([
+      expect.objectContaining({
+        type: ConnectionTypes.GITHUB,
+        host: "https://api.github.com",
+        state: ConnectionStates.ACTIVE,
+        lastFour: "FALL",
+      }),
+    ]);
+    expect(await listReadTypes()).toEqual([ConnectionTypes.GITHUB]);
+    expect(await readCheckJobs()).toEqual([
+      { payload: { connection_id: rows[0]?.id } },
+    ]);
+  });
+
+  it("marks nothing read and seals nothing while the variable is unset", async () => {
+    const { result } = await bootFallbackToken(SETTINGS_KEYS);
+
+    expect(result.ok).toBe(true);
+    expect(await listReadTypes()).toEqual([]);
+    expect(await listConnections()).toEqual([]);
+  });
+
+  it("asks once more for the owner of a token no check has read", async () => {
+    await bootFallbackToken();
+    await shared.raw("delete from graphile_worker.jobs");
+
+    await bootFallbackToken();
+
+    expect(await readCheckJobs()).toHaveLength(1);
+  });
+
+  it("queues no check for a token whose owner is known", async () => {
+    await seedConnection(shared.handle, {
+      type: ConnectionTypes.GITHUB,
+      state: ConnectionStates.ACTIVE,
+      secret: FALLBACK_TOKEN,
+      host: "https://api.github.com",
+      ownerId: makeReviewerId(101n),
+      keyProvider: createEnvKeyProvider(SETTINGS_KEYS),
+      keyRef: KEY_REF,
+    });
+
+    await bootFallbackToken();
+
+    expect(await readCheckJobs()).toEqual([]);
+  });
+
+  it("writes the token to no log line", async () => {
+    const { log } = await bootFallbackToken();
+
+    expect(JSON.stringify(log.readLines())).not.toContain(FALLBACK_TOKEN);
+  });
+
+  it("names the variable still set on a later boot", async () => {
+    await bootFallbackToken();
+
+    const { log } = await bootFallbackToken();
+
+    expect(readLeftoverLines(log)).toEqual([
+      expect.objectContaining({
+        connectionType: ConnectionTypes.GITHUB,
+        variable: "MERGEBRIEF_URL_FALLBACK_TOKEN",
+      }),
+    ]);
   });
 });

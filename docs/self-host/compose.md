@@ -425,7 +425,7 @@ While a tunnel is up, the instance is on the internet with whatever secrets it h
 
 ### 5. Make the URL fallback token on your own account
 
-`MERGEBRIEF_URL_FALLBACK_TOKEN` is optional, and most instances leave it unset. It is a GitHub token MergeBrief tries when a reviewer pastes a private pull request from a repository the App is not installed on ([configuration.md](./configuration.md#github-app-and-sign-in)). If you set it, it serves only the GitHub account that owns it, so make it on your own account, never a bot's. GitHub refusing it logs `url-fallback-token.owner.fail` with the fix. Once a brief is open on the token, diff and file reads are limited to the commits MergeBrief recorded for that pull request, but any file at one of those commits is readable.
+`MERGEBRIEF_URL_FALLBACK_TOKEN` is optional, and most instances leave it unset. It is a GitHub token MergeBrief tries when a reviewer pastes a private pull request from a repository the App is not installed on ([configuration.md](./configuration.md#github-app-and-sign-in)). If you set it, the worker's first start seals it as the `github` Connection, and from then on an Operator replaces or removes it on the Instance tab of Settings ([Replace the URL fallback token](./secrets.md#replace-the-url-fallback-token)). It serves only the GitHub account that owns it, so make it on your own account, never a bot's. A token GitHub refuses reads **Token refused** or **Failing** on that row. Once a brief is open on the token, diff and file reads are limited to the commits MergeBrief recorded for that pull request, but any file at one of those commits is readable.
 
 ## External Postgres (managed database)
 

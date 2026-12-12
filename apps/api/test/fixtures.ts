@@ -8,7 +8,7 @@ import {
   bindOperatorGitHub,
   bindReviewerGitHub,
   createUserOctokit,
-  type OwnedOperatorToken,
+  type OperatorTokenSource,
   type UserOctokitFactory,
   type UserOctokitOptions,
 } from "github";
@@ -119,7 +119,7 @@ export function brandRepoId(value: bigint): RepoId {
 export function buildOperatorToken(
   token: string,
   ownerId: number = REVIEWER_ID,
-): OwnedOperatorToken {
+): OperatorTokenSource {
   return stubOwnedOperatorToken(token, brandReviewerId(BigInt(ownerId)));
 }
 

@@ -2305,9 +2305,7 @@
         "connected": "Connected",
         "keyRefused": "Key refused",
         "notConnected": "Not connected",
-        "unknown": "Unknown",
-        "onHost": "On the host",
-        "notSet": "Not set"
+        "unknown": "Unknown"
       },
       "detail": {
         "purpose": "A model provider the generator can use.",
@@ -2320,8 +2318,6 @@
         "removed": "Removed. The key is deleted after {{when}}.",
         "unknown": "This page does not know this state. Reload to update.",
         "deletionTime": "{{day}} at {{time}}",
-        "readFrom": "Read from {{variable}} on the host",
-        "readFromCode": "Read from <0/> on the host",
         "readOnce": "No key saved. The next worker start reads {{variable}} once if the generator uses {{name}}.",
         "readOnceCode": "No key saved. The next worker start reads <0/> once if the generator uses {{name}}.",
         "keyLine": {
@@ -2427,6 +2423,12 @@
           "secretInvalid": "A token is {{min}} to {{max}} characters, with no spaces or line breaks.",
           "saveUnconfirmed": "The token may or may not have been saved. The row above shows what the instance holds.",
           "removeUnconfirmed": "The token may or may not have been removed. The row above shows what the instance holds."
+        }
+      },
+      "github": {
+        "form": {
+          "adviceConnect": "Use a fine-grained token made for this instance alone that can only read the repositories people add by URL. It serves only the account that owns it, and it is checked before any run uses it.",
+          "adviceReplace": "Use a fine-grained token made for this instance alone that can only read the repositories people add by URL. It serves only the account that owns it, and it is checked before it replaces the one in use."
         }
       },
       "jira": {

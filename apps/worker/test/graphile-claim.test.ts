@@ -50,6 +50,7 @@ import { buildTaskList } from "../src/task-list";
 import {
   captureLogger,
   makeTrackerTransports,
+  stubNoGitHubCheck,
   HEAD_1,
   interceptInstallationRepo,
   makeEntryLink,
@@ -560,6 +561,7 @@ describe.skipIf(databaseUrl === undefined)("a saved key, save to use", () => {
           createInstanceSettingsStore(handle),
         ),
         trackers: makeTrackerTransports(),
+        github: stubNoGitHubCheck(),
         envSecrets: [],
         log: log.logger,
         fetch: async (_input, init) => {

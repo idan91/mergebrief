@@ -141,10 +141,10 @@ function createReadBriefHandler(
 }
 
 /** The operator answers the live read only behind a pass on its token. */
-function selectLiveReadOperator(
+async function selectLiveReadOperator(
   deps: AuthRouteDeps,
   access: PullRequestAccess,
-): LiveFactsReader | undefined {
+): Promise<LiveFactsReader | undefined> {
   if (access.footing !== AccessFootings.OPERATOR) {
     return undefined;
   }
@@ -158,7 +158,7 @@ function createReadPullHandler(deps: ReadsRouteDeps): Handler<PullRequestEnv> {
     const readDeps = {
       handle: deps.handle,
       draftPolicy: { debounceSeconds: draftDebounceSeconds },
-      operator: selectLiveReadOperator(deps, access),
+      operator: await selectLiveReadOperator(deps, access),
       log: c.get("logger"),
     };
     const meta: PullMetaView = await readPull(readDeps, access);

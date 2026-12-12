@@ -1,7 +1,8 @@
 // What boot does to Connections once the schema is current, before the first
 // settings reading: require the settings key when a secret must be sealed or
-// opened, re-seal rows under an older key ref, and seal the provider key and
-// the tracker tokens the environment held before Connections, once per type.
+// opened, re-seal rows under an older key ref, and seal the provider key,
+// the tracker tokens and the URL fallback token the environment held before
+// Connections, once per type.
 import {
   ContextSourceTypes,
   DEFAULT_JIRA_EMAIL_ENV,
@@ -19,6 +20,7 @@ import {
   buildJiraSiteOrigin,
   NOTION_API_ORIGIN,
 } from "generators/tracker-connections";
+import { FALLBACK_TOKEN_KEY, GITHUB_API_ORIGIN } from "github";
 import {
   ENV_KEYS_READ_SETTING_KEY,
   formatJiraCredential,
@@ -27,6 +29,7 @@ import {
   type InstanceSettingsReading,
 } from "persistence";
 import {
+  ConnectionTypes,
   ProviderConnectionTypes,
   TrackerConnectionTypes,
   type ConnectionType,
@@ -141,6 +144,38 @@ function listTrackerEnvKeys(
       },
     ];
   });
+}
+
+/** The URL fallback token, read from its one variable, and only once one sets it: an instance that never set it has nothing to move. */
+function listFallbackTokenEnvKeys(env: ConnectionBootOptions["env"]): EnvKey[] {
+  const secret = readEnvValue(env, FALLBACK_TOKEN_KEY);
+  if (secret === undefined) {
+    return [];
+  }
+  return [
+    {
+      type: ConnectionTypes.GITHUB,
+      host: GITHUB_API_ORIGIN,
+      variables: [FALLBACK_TOKEN_KEY],
+      isUnnamed: false,
+      secret,
+    },
+  ];
+}
+
+/**
+ * A URL fallback token in use serves nobody until a check reads its owner:
+ * the first boot's seal, and a token whose earlier check never got that far,
+ * ask for one. Nothing is queued while one already waits.
+ */
+async function requestFallbackTokenOwner(
+  options: ConnectionBootOptions,
+): Promise<void> {
+  const row = await options.connections.findFallbackToken();
+  if (row === undefined || row.ownerId !== undefined) {
+    return;
+  }
+  await options.connections.requestRecheck(ConnectionTypes.GITHUB, new Date());
 }
 
 function refuseWithoutSettingsKey(
@@ -311,7 +346,10 @@ export async function prepareConnections(
   const reading = await options.settings.read();
   const { provider } = readGeneratorSettings(reading.settings).values;
   const readTypes = listReadTypes(reading);
-  const trackerKeys = listTrackerEnvKeys(options.env, options.contextSources);
+  const trackerKeys = [
+    ...listTrackerEnvKeys(options.env, options.contextSources),
+    ...listFallbackTokenEnvKeys(options.env),
+  ];
   const envKeys = [
     findEnvKey(options, provider, readTypes),
     ...trackerKeys.filter((key) => !readTypes.has(key.type)),
@@ -337,6 +375,8 @@ export async function prepareConnections(
       return sealedKey;
     }
   }
+
+  await requestFallbackTokenOwner(options);
 
   const readNow = listReadTypes(await options.settings.read());
   warnAboutLeftoverVariables(options, provider, readNow);

@@ -102,6 +102,36 @@ describe("the Connections read", () => {
       expect(view).toEqual({ connections: [] });
     });
 
+    it("answers a token in use with no owner read yet as pending", async () => {
+      await seed({
+        type: ConnectionTypes.GITHUB,
+        state: ConnectionStates.ACTIVE,
+        host: "https://api.github.com",
+      });
+
+      const view = await readView(await signInOperator());
+
+      expect(view.connections.map((row) => row.state)).toEqual([
+        ConnectionStates.PENDING,
+      ]);
+    });
+
+    it("answers a token whose owner is known as active, naming no owner", async () => {
+      await seed({
+        type: ConnectionTypes.GITHUB,
+        state: ConnectionStates.ACTIVE,
+        host: "https://api.github.com",
+        ownerId: brandReviewerId(4242n),
+      });
+
+      const view = await readView(await signInOperator());
+
+      expect(view.connections.map((row) => row.state)).toEqual([
+        ConnectionStates.ACTIVE,
+      ]);
+      expect(JSON.stringify(view)).not.toContain("4242");
+    });
+
     it("answers a saved secret's last four, date, who and host", async () => {
       const saved = await seed({
         type: ConnectionTypes.ANTHROPIC,

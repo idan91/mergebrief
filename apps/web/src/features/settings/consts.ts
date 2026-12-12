@@ -57,8 +57,20 @@ export const TRACKER_SERVICES: readonly ConnectionService[] = [
   },
 ];
 
+/** The URL fallback token's Connection: the GitHub token that reads pull requests added by URL for the account that owns it. */
+export const GITHUB_SERVICE: ConnectionService = {
+  type: ConnectionTypes.GITHUB,
+  configKey: InstanceConfigKeys.URL_FALLBACK_TOKEN,
+  name: "GitHub",
+  mark: IconNames.GITHUB_MARK,
+  secretKind: SecretKinds.GITHUB_TOKEN,
+  purposeKey: "instance.connections.purpose.github",
+  asideKey: "instance.connections.aside.github",
+};
+
 /** Every service with a Connection, in the list's order. */
 export const CONNECTION_SERVICES: readonly ConnectionService[] = [
   ...MODEL_PROVIDERS,
   ...TRACKER_SERVICES,
+  GITHUB_SERVICE,
 ];

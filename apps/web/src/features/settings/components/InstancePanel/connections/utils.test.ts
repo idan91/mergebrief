@@ -12,15 +12,19 @@ import {
 import { ApiError } from "@web/data/apiFetch";
 import { appI18n } from "@web/i18n/I18nProvider";
 import { UnknownValues } from "@web/utils/open-enum/types";
-import { MODEL_PROVIDERS, TRACKER_SERVICES } from "../../../consts";
-import type {
-  ConnectionEntry,
-  ConnectionsReadout,
-  InstanceConfigEntry,
+import {
+  GITHUB_SERVICE,
+  MODEL_PROVIDERS,
+  TRACKER_SERVICES,
+} from "../../../consts";
+import {
+  SecretKinds,
+  type ConnectionEntry,
+  type ConnectionsReadout,
+  type InstanceConfigEntry,
 } from "../../../types";
 import {
   EMAIL_INVALID,
-  HOST_CREDENTIALS,
   KEY_UNAVAILABLE,
   NOT_OPERATOR,
   PASSPHRASE_LOCKED,
@@ -36,7 +40,6 @@ import {
   type ReadingContext,
 } from "./types";
 import {
-  buildHostRow,
   buildServiceRow,
   explainConnectionFailure,
   listLeftoverVariables,
@@ -436,6 +439,18 @@ describe("listLeftoverVariables", () => {
     ]);
     expect(listLeftoverVariables(entries)).toEqual(["ANTHROPIC_API_KEY"]);
   });
+
+  it("lists the URL fallback token's variable still set on the host", () => {
+    const entries = makeEntries([
+      [
+        InstanceConfigKeys.URL_FALLBACK_TOKEN,
+        { leftoverVariable: "MERGEBRIEF_URL_FALLBACK_TOKEN" },
+      ],
+    ]);
+    expect(listLeftoverVariables(entries)).toEqual([
+      "MERGEBRIEF_URL_FALLBACK_TOKEN",
+    ]);
+  });
 });
 
 describe("buildServiceRow", () => {
@@ -520,44 +535,24 @@ describe("buildServiceRow", () => {
   });
 });
 
-describe("buildHostRow", () => {
-  const [github] = HOST_CREDENTIALS;
+describe("buildServiceRow for the URL fallback token", () => {
+  it("says what the token is for beside its name and offers to connect it", () => {
+    const row = buildServiceRow(t, GITHUB_SERVICE, [], {
+      nowMs: NOW_MS,
+      locale: "en",
+      viewerId: VIEWER_ID,
+      generatorProvider: "anthropic",
+      entries: makeEntries([]),
+    });
 
-  it("names the variable a credential set on the host is read from", () => {
-    if (github === undefined) {
-      throw new Error("no credential");
-    }
-    const entries = makeEntries([
-      [
-        InstanceConfigKeys.URL_FALLBACK_TOKEN,
-        {
-          value: { type: ConfigValueTypes.VARIABLE, variable: "GITHUB_TOKEN" },
-        },
-      ],
-    ]);
-    expect(buildHostRow(t, github, entries)).toEqual({
+    expect(row).toMatchObject({
       id: "github",
       name: "GitHub",
-      mark: github.mark,
       aside: "token for pull requests added by URL",
-      badge: "On the host",
-      badgeColor: "neutral",
-      detail: "Read from GITHUB_TOKEN on the host",
-      hostVariable: "GITHUB_TOKEN",
-      variableLineKey: "instance.connections.detail.readFromCode",
-      refused: false,
-    });
-  });
-
-  it("says what an unset credential is for", () => {
-    if (github === undefined) {
-      throw new Error("no credential");
-    }
-    expect(buildHostRow(t, github, makeEntries([]))).toMatchObject({
-      aside: "token for pull requests added by URL",
-      badge: "Not set",
+      badge: "Not connected",
       detail: "Reads pull requests added by URL.",
-      hostVariable: undefined,
+      actionName: "Connect GitHub",
+      copy: SECRET_COPY[SecretKinds.GITHUB_TOKEN],
     });
   });
 });

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { Hono, type Handler } from "hono";
-import type { OwnedOperatorToken } from "github";
+import type { OperatorTokenSource } from "github";
 import {
   CredentialKinds,
   FakeFailures,
@@ -86,7 +86,7 @@ const VIEWER_OWNED_TOKEN = stubOwnedOperatorToken(
 interface GateAppOptions {
   readonly channel?: ViewerPrincipal["channel"];
   readonly installations?: InstallationResolver;
-  readonly operatorToken?: OwnedOperatorToken;
+  readonly operatorToken?: OperatorTokenSource;
 }
 
 const INSTALLATION_ID = brand(10n, isInstallationId);
@@ -448,8 +448,8 @@ describe("repoAuthzLayer operator token owner", () => {
       token: stubOwnedOperatorToken(OPERATOR_PAT, brand(43n, isReviewerId)),
     },
     {
-      name: "the owner lookup is pending",
-      token: stubPendingOperatorToken(OPERATOR_PAT),
+      name: "no check has found the owner yet",
+      token: stubPendingOperatorToken(),
     },
   ])("answers the plain 404 when $name", async ({ token }) => {
     const app = await buildGateApp({ operatorToken: token });
