@@ -1,0 +1,64 @@
+@use "functions";
+
+@layer components {
+  .body {
+    display: flex;
+    flex-direction: column;
+
+    // The live regions stay in the tree while empty, so they take no gap.
+    > :not(:empty) ~ :not(:empty) {
+      margin-block-start: var(--space-4);
+    }
+  }
+
+  .change {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding-block: var(--space-3-5);
+    padding-inline: var(--space-4);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
+  }
+
+  .changeLabel {
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .changeText {
+    margin: 0;
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    font-weight: 500;
+    line-height: var(--line-height-body);
+    overflow-wrap: anywhere;
+  }
+
+  .hint,
+  .status {
+    margin: 0;
+    color: var(--color-text-soft);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .problem {
+    display: grid;
+    gap: var(--space-2);
+    color: var(--color-negative);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+
+    p {
+      margin: 0;
+    }
+  }
+
+  .action {
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+}

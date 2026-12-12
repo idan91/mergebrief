@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 import { SignInOutcomes } from "contract";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { listenForSignInOutcome } from "@web/data/sign-in-window";
+import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { SignInEndPage } from "./index";
+
+afterEach(() => {
+  FakeBroadcastChannel.open.clear();
+  vi.unstubAllGlobals();
+});
 
 describe("SignInEndPage", () => {
   it("says a separate-window sign-in went through", () => {
@@ -44,6 +51,16 @@ describe("SignInEndPage", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
       "This window has finished",
     );
+  });
+
+  it("tells the page that started the sign-in how it ended", () => {
+    vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
+    const onOutcome = vi.fn();
+    listenForSignInOutcome(onOutcome);
+
+    render(<SignInEndPage outcome={SignInOutcomes.CANCELLED} />);
+
+    expect(onOutcome).toHaveBeenCalledWith(SignInOutcomes.CANCELLED);
   });
 
   it("offers no way into the app", () => {

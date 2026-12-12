@@ -1,0 +1,159 @@
+import {
+  ApiErrorCodes,
+  SAVE_SIGN_IN_MAX_AGE_MS,
+  type SignInOutcome,
+} from "contract";
+import type { Mutable } from "types/utils";
+
+import { ApiError } from "@web/data/apiFetch";
+import type { ViewerSignIn } from "@web/features/account";
+import {
+  HOURS_PER_DAY,
+  MINUTES_PER_HOUR,
+  MS_PER_MINUTE,
+  OUTCOME_SETBACKS,
+} from "./consts";
+import {
+  SaveFlowKinds,
+  SignInVerdicts,
+  type AskingFlow,
+  type BlockedFlow,
+  type HeldChange,
+  type SaveFlow,
+  type SettingChange,
+  type SignInFlow,
+  type SignInSetback,
+  type SignInVerdict,
+  type WaitingFlow,
+} from "./types";
+
+/** Whether the page asks for a sign-in before sending a save. An age it cannot tell is left to the server. */
+export function isSignInTooOld(
+  signedInAtMs: number | undefined,
+  nowMs: number,
+): boolean {
+  if (signedInAtMs === undefined || Number.isNaN(signedInAtMs)) {
+    return false;
+  }
+  const ageMs = nowMs - signedInAtMs;
+  return ageMs > SAVE_SIGN_IN_MAX_AGE_MS;
+}
+
+/** The server's own refusal for age, which opens the same dialog. */
+export function isSignInTooOldRefusal(error: unknown): boolean {
+  return (
+    error instanceof ApiError && error.code === ApiErrorCodes.SIGN_IN_TOO_OLD
+  );
+}
+
+/** What the session read after a sign-in came back says about saving as `madeBy`. */
+export function judgeReturnedSignIn(
+  madeBy: ViewerSignIn | undefined,
+  returned: ViewerSignIn | undefined,
+  nowMs: number,
+): SignInVerdict {
+  const makerId = madeBy?.id;
+  const returnedId = returned?.id;
+  if (makerId === undefined || returnedId === undefined) {
+    return SignInVerdicts.UNCONFIRMED;
+  }
+  if (makerId !== returnedId) {
+    return SignInVerdicts.DIFFERENT_PERSON;
+  }
+
+  const signedInAtMs = returned?.signedInAtMs;
+  const fresh =
+    signedInAtMs !== undefined && !isSignInTooOld(signedInAtMs, nowMs);
+  return fresh ? SignInVerdicts.CONFIRMED : SignInVerdicts.STILL_OLD;
+}
+
+/** Why an ended sign-in leaves the change unsaved; none when only the session read can tell. */
+export function resolveOutcomeSetback(
+  outcome: SignInOutcome | undefined,
+): SignInSetback | undefined {
+  if (outcome === undefined) {
+    return undefined;
+  }
+  return OUTCOME_SETBACKS[outcome];
+}
+
+/** `42 minutes ago`, in the largest whole unit, in the viewer's locale. */
+export function formatSignInAge(
+  signedInAtMs: number,
+  nowMs: number,
+  locale: string,
+): string {
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
+  const minutes = Math.floor((nowMs - signedInAtMs) / MS_PER_MINUTE);
+  if (minutes < MINUTES_PER_HOUR) {
+    return relative.format(-minutes, "minute");
+  }
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+  if (hours < HOURS_PER_DAY) {
+    return relative.format(-hours, "hour");
+  }
+  const days = Math.floor(hours / HOURS_PER_DAY);
+  return relative.format(-days, "day");
+}
+
+export function holdChange<Answer>(change: SettingChange<Answer>): HeldChange {
+  return {
+    summary: change.summary,
+    run: () => change.send().then(change.onSaved),
+    onFailed: change.onFailed,
+    opener: change.opener,
+  };
+}
+
+export interface SignInAsk {
+  readonly change: HeldChange;
+  readonly madeBy: ViewerSignIn | undefined;
+  readonly nowMs: number;
+  readonly setback?: SignInSetback | undefined;
+}
+
+export function askForSignIn({
+  change,
+  madeBy,
+  nowMs,
+  setback,
+}: SignInAsk): AskingFlow {
+  const asking: Mutable<AskingFlow> = {
+    kind: SaveFlowKinds.ASKING,
+    change,
+    madeBy,
+    askedAtMs: nowMs,
+  };
+  if (setback !== undefined) {
+    asking.setback = setback;
+  }
+  return asking;
+}
+
+export function startWaiting(flow: SignInFlow, attempt: number): WaitingFlow {
+  return {
+    kind: SaveFlowKinds.WAITING,
+    change: flow.change,
+    madeBy: flow.madeBy,
+    askedAtMs: flow.askedAtMs,
+    attempt,
+  };
+}
+
+export function reportBlockedWindow(flow: SignInFlow): BlockedFlow {
+  return {
+    kind: SaveFlowKinds.BLOCKED,
+    change: flow.change,
+    madeBy: flow.madeBy,
+    askedAtMs: flow.askedAtMs,
+  };
+}
+
+/** Whether the sign-in dialog shows this step. */
+export function isSignInFlow(flow: SaveFlow): flow is SignInFlow {
+  return (
+    flow.kind === SaveFlowKinds.ASKING ||
+    flow.kind === SaveFlowKinds.WAITING ||
+    flow.kind === SaveFlowKinds.BLOCKED
+  );
+}

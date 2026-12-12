@@ -1,0 +1,49 @@
+@use "functions";
+
+@layer components {
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-4);
+    align-items: center;
+    min-block-size: functions.to-rem(56px);
+    padding-block: var(--space-3);
+    padding-inline: var(--space-5);
+
+    & + & {
+      border-block-start: 1px solid var(--color-line);
+    }
+  }
+
+  .text {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  .name,
+  .detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .name {
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    font-weight: 500;
+    line-height: functions.to-rem(20px);
+  }
+
+  .detail {
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    font-variant-numeric: tabular-nums;
+    line-height: functions.to-rem(18px);
+  }
+
+  .remove {
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+}

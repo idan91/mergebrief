@@ -1,0 +1,538 @@
+// @vitest-environment jsdom
+// The people list through the Instance panel that mounts it: the real save
+// and its sign-in dialog, over a stubbed server.
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { buildViewerQueryOptions } from "@web/features/account/queries";
+import { ViewerStates, type ViewerState } from "@web/features/account/types";
+import { broadcast, FakeBroadcastChannel } from "@web/test/broadcast-channel";
+import { InstanceSectionIds } from "../../../types";
+import { InstancePanel } from "..";
+
+const MINUTE_MS = 60_000;
+const OPERATOR_ID = "4012345";
+const LISTS_PATH = "/api/instance-settings/allowed";
+const USERS_PATH = `${LISTS_PATH}/users`;
+const LOOKUP_PATH = `${USERS_PATH}/lookup`;
+
+const CONFIG = {
+  keys: [
+    {
+      key: "operators",
+      livesIn: "file",
+      value: { type: "list", items: [OPERATOR_ID] },
+    },
+    {
+      key: "allowed-users",
+      livesIn: "database",
+      value: { type: "list", items: ["4100"] },
+      leftover: "allowed.users",
+    },
+    {
+      key: "allowed-accounts",
+      livesIn: "database",
+      value: { type: "list", items: [] },
+    },
+  ],
+};
+
+const CARA = { id: "1", githubId: "4100", login: "cara" };
+const FROM_FILE = { id: "2", githubId: "4200" };
+const DEV = { id: "3", githubId: "4300", login: "dev" };
+const OCTOCAT = {
+  githubId: "5000",
+  login: "octocat",
+  name: "Mona Lisa",
+  avatarUrl: "https://a/5000",
+};
+
+interface SentRequest {
+  readonly method: string;
+  readonly url: string;
+  readonly body: unknown;
+}
+
+interface StubServer {
+  lists: { revision: string; users: object[]; accounts: object[] };
+  /** What the next lookup, add and removal answer; absent is the success. */
+  lookup?: () => Response;
+  add?: () => Response;
+  removal?: () => Response;
+  listsFail: boolean;
+  signedInMinutesAgo: number;
+  viewerId: string;
+  readonly sent: SentRequest[];
+}
+
+const fetchMock = vi.fn<typeof fetch>();
+const openMock = vi.fn<typeof window.open>();
+let server: StubServer;
+
+function refuse(code: string, status: number): Response {
+  return Response.json({ error: code, code }, { status });
+}
+
+function isoMinutesAgo(minutes: number): string {
+  return new Date(Date.now() - minutes * MINUTE_MS).toISOString();
+}
+
+function route(method: string, url: string): Response {
+  const path = url.split("?")[0] ?? "";
+  if (path === "/api/instance-config") {
+    return Response.json(CONFIG);
+  }
+  if (path === "/api/auth/session") {
+    return Response.json({
+      viewer: { id: server.viewerId, login: "op", avatarUrl: "https://a/1" },
+      operator: true,
+      signedInAt: isoMinutesAgo(server.signedInMinutesAgo),
+    });
+  }
+  if (path === LISTS_PATH) {
+    return server.listsFail
+      ? refuse("internal-error", 500)
+      : Response.json(server.lists);
+  }
+  if (path === LOOKUP_PATH) {
+    return server.lookup?.() ?? Response.json(OCTOCAT);
+  }
+  if (path === USERS_PATH && method === "POST") {
+    const entry = { id: "4", githubId: OCTOCAT.githubId, login: "octocat" };
+    return (
+      server.add?.() ?? Response.json({ revision: "8", entry }, { status: 201 })
+    );
+  }
+  if (path.startsWith(`${USERS_PATH}/`) && method === "DELETE") {
+    return server.removal?.() ?? Response.json({ revision: "8" });
+  }
+  return refuse("not-found", 404);
+}
+
+function readBody(init: RequestInit | undefined): unknown {
+  return typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+}
+
+function sentTo(method: string): SentRequest[] {
+  return server.sent.filter((request) => request.method === method);
+}
+
+function mountAccess(signedInMinutesAgo = 5) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const viewer: ViewerState = {
+    kind: ViewerStates.SIGNED_IN,
+    id: OPERATOR_ID,
+    login: "op",
+    avatarUrl: "https://a/1",
+    operator: true,
+    signedInAt: isoMinutesAgo(signedInMinutesAgo),
+  };
+  queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <InstancePanel active namedByRail section={InstanceSectionIds.ACCESS} />
+    </QueryClientProvider>,
+  );
+}
+
+/** A saved change is said in a status region a sighted Operator reads too. */
+function expectShown(line: HTMLElement): void {
+  expect(line.getAttribute("role")).toBe("status");
+  expect(line.classList.contains("sr-only")).toBe(false);
+}
+
+async function findPeople(): Promise<HTMLElement> {
+  const region = await screen.findByRole("region", {
+    name: "People who may sign in",
+  });
+  await within(region).findByLabelText("GitHub login");
+  return region;
+}
+
+async function lookUp(region: HTMLElement, login: string): Promise<void> {
+  fireEvent.change(within(region).getByLabelText("GitHub login"), {
+    target: { value: login },
+  });
+  fireEvent.click(within(region).getByRole("button", { name: "Look up" }));
+  await waitFor(() => {
+    expect(
+      within(region).queryByRole("button", { name: "Looking up…" }),
+    ).toBeNull();
+  });
+}
+
+beforeEach(() => {
+  server = {
+    lists: { revision: "7", users: [CARA, FROM_FILE, DEV], accounts: [] },
+    listsFail: false,
+    signedInMinutesAgo: 0,
+    viewerId: OPERATOR_ID,
+    sent: [],
+  };
+  fetchMock.mockImplementation((input, init) => {
+    const url = input instanceof Request ? input.url : input.toString();
+    const method = init?.method ?? "GET";
+    server.sent.push({ method, url, body: readBody(init) });
+    return Promise.resolve(route(method, url));
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
+  vi.stubGlobal("open", openMock);
+});
+
+afterEach(() => {
+  FakeBroadcastChannel.open.clear();
+  fetchMock.mockReset();
+  openMock.mockReset();
+  vi.unstubAllGlobals();
+});
+
+describe("the people who may sign in", () => {
+  it("lists each person by login and id, or by id alone", async () => {
+    mountAccess();
+    const region = await findPeople();
+
+    const rows = within(region)
+      .getAllByRole("listitem")
+      .map((row) => row.textContent);
+    expect(rows).toEqual([
+      "caraGitHub user id 4100Remove",
+      "GitHub user id 4200Copied from the config fileRemove",
+      "devGitHub user id 4300Remove",
+    ]);
+  });
+
+  it("names the config file's line that is no longer read", async () => {
+    mountAccess();
+    const region = await findPeople();
+
+    expect(within(region).getByText("allowed.users").tagName).toBe("CODE");
+    expect(region.textContent).toContain(
+      "Remove allowed.users from the config file. That line is no longer read.",
+    );
+  });
+
+  it("says so when nobody is listed", async () => {
+    server.lists.users = [];
+    mountAccess();
+    const region = await findPeople();
+
+    expect(within(region).getByText("Nobody is listed.")).toBeTruthy();
+    expect(within(region).queryByRole("list")).toBeNull();
+  });
+
+  it("offers a retry when the list cannot be read", async () => {
+    server.listsFail = true;
+    mountAccess();
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(screen.queryByLabelText("GitHub login")).toBeNull();
+
+    server.listsFail = false;
+    fireEvent.click(retry);
+
+    expect(await screen.findByText("cara")).toBeTruthy();
+  });
+
+  it("refuses a malformed login before any request", async () => {
+    mountAccess();
+    const region = await findPeople();
+
+    await lookUp(region, "not a login");
+
+    const field = within(region).getByLabelText("GitHub login");
+    expect(within(region).getByRole("alert").textContent).toBe(
+      "A GitHub login holds letters, digits, hyphens and underscores, and starts with a letter or a digit.",
+    );
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(field);
+    expect(server.sent.some((sent) => sent.url.includes("lookup"))).toBe(false);
+  });
+
+  it("shows who GitHub found for the Operator to confirm", async () => {
+    mountAccess();
+    const region = await findPeople();
+
+    await lookUp(region, " octocat ");
+
+    expect(server.sent.at(-1)?.url).toBe(`${LOOKUP_PATH}?login=octocat`);
+    expect(region.textContent).toContain("Mona Lisa");
+    expect(region.textContent).toContain(
+      "GitHub user id 5000. MergeBrief stores the id, so a renamed account keeps its access.",
+    );
+    expect(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    ).toBeTruthy();
+    const heard = await within(region).findByText(
+      "Found octocat. Confirm the account to add it.",
+    );
+    expect(heard.getAttribute("role")).toBe("status");
+  });
+
+  it("says nobody has the login when GitHub knows no such person", async () => {
+    server.lookup = () => refuse("not-found", 404);
+    mountAccess();
+    const region = await findPeople();
+
+    await lookUp(region, "ghost");
+
+    expect(within(region).getByRole("alert").textContent).toBe(
+      "No person on GitHub has the login ghost. An organization or a bot cannot be added here.",
+    );
+    expect(within(region).queryByRole("button", { name: /^Add / })).toBeNull();
+  });
+
+  it("holds the add of someone the list already has", async () => {
+    server.lookup = () =>
+      Response.json({ ...OCTOCAT, githubId: CARA.githubId, login: "cara-2" });
+    mountAccess();
+    const region = await findPeople();
+
+    await lookUp(region, "cara-2");
+    const add = within(region).getByRole("button", { name: "Add cara-2" });
+    fireEvent.click(add);
+
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    expect(within(region).getByRole("alert").textContent).toBe(
+      "cara-2 is already on the list.",
+    );
+    expect(sentTo("POST")).toEqual([]);
+  });
+
+  it("drops the found person when the Operator says it is not them", async () => {
+    mountAccess();
+    const region = await findPeople();
+    await lookUp(region, "octocat");
+
+    fireEvent.click(within(region).getByRole("button", { name: "Not them" }));
+
+    expect(
+      within(region).queryByRole("button", { name: "Add octocat" }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      within(region).getByLabelText("GitHub login"),
+    );
+  });
+
+  it("adds the confirmed person at once on a fresh sign-in", async () => {
+    mountAccess();
+    const region = await findPeople();
+    await lookUp(region, "octocat");
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    );
+
+    expect(await within(region).findByText("octocat")).toBeTruthy();
+    expect(sentTo("POST")).toEqual([
+      {
+        method: "POST",
+        url: USERS_PATH,
+        body: { login: "octocat", githubId: "5000", readRevision: "7" },
+      },
+    ]);
+    const field =
+      within(region).getByLabelText<HTMLInputElement>("GitHub login");
+    expect(field.value).toBe("");
+    expect(document.activeElement).toBe(field);
+    expect(within(region).getAllByRole("listitem")).toHaveLength(4);
+    expectShown(await within(region).findByText("octocat may now sign in."));
+  });
+
+  it("says why an add was refused and reads the list again", async () => {
+    server.add = () => refuse("setting-changed-since-read", 409);
+    mountAccess();
+    const region = await findPeople();
+    await lookUp(region, "octocat");
+    const readsBefore = sentTo("GET").filter((sent) => sent.url === LISTS_PATH);
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    );
+
+    expect((await within(region).findByRole("alert")).textContent).toBe(
+      "The list changed since this page read it. Nothing was saved. The list now shows what is stored.",
+    );
+    expect(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    ).toBeTruthy();
+    await waitFor(() => {
+      const reads = sentTo("GET").filter((sent) => sent.url === LISTS_PATH);
+      expect(reads.length).toBe(readsBefore.length + 1);
+    });
+  });
+
+  it("removes a person and lands focus on the next row", async () => {
+    mountAccess();
+    const region = await findPeople();
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Remove cara" }),
+    );
+
+    await waitFor(() => {
+      expect(within(region).queryByText("cara")).toBeNull();
+    });
+    expect(sentTo("DELETE").map((sent) => sent.url)).toEqual([
+      `${USERS_PATH}/1?readRevision=7`,
+    ]);
+    expect(document.activeElement).toBe(
+      within(region).getByRole("button", {
+        name: "Remove GitHub user id 4200",
+      }),
+    );
+    expectShown(
+      await within(region).findByText(
+        "cara was removed. They cannot sign in again or start a brief. A session they already have can keep reading until it is next renewed.",
+      ),
+    );
+  });
+
+  it("sends the next save at the revision the last one answered", async () => {
+    mountAccess();
+    const region = await findPeople();
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Remove cara" }),
+    );
+    await waitFor(() => {
+      expect(within(region).queryByText("cara")).toBeNull();
+    });
+    fireEvent.click(within(region).getByRole("button", { name: "Remove dev" }));
+    await waitFor(() => {
+      expect(sentTo("DELETE")).toHaveLength(2);
+    });
+
+    expect(sentTo("DELETE").at(-1)?.url).toBe(`${USERS_PATH}/3?readRevision=8`);
+  });
+
+  it("says a person was already removed when the entry is gone", async () => {
+    server.removal = () => refuse("not-found", 404);
+    mountAccess();
+    const region = await findPeople();
+
+    fireEvent.click(within(region).getByRole("button", { name: "Remove dev" }));
+
+    expect((await within(region).findByRole("alert")).textContent).toBe(
+      "dev was already removed.",
+    );
+  });
+
+  it("asks for a sign-in before a save on an old one, naming the change", async () => {
+    mountAccess(42);
+    const region = await findPeople();
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Remove cara" }),
+    );
+
+    const dialog = screen.getByRole("dialog", {
+      name: "Sign in again to save",
+    });
+    expect(dialog.textContent).toContain(
+      "Remove cara from the people who may sign in",
+    );
+    expect(sentTo("DELETE")).toEqual([]);
+  });
+
+  it("keeps the change unsaved in its place when the sign-in is cancelled", async () => {
+    mountAccess(42);
+    const region = await findPeople();
+    await lookUp(region, "octocat");
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    const add = within(region).getByRole("button", { name: "Add octocat" });
+    expect(add.getAttribute("aria-disabled")).not.toBe("true");
+    expect(sentTo("POST")).toEqual([]);
+  });
+
+  it("opens the same dialog when the server refuses the sign-in's age", async () => {
+    server.add = () => refuse("sign-in-too-old", 403);
+    mountAccess();
+    const region = await findPeople();
+    await lookUp(region, "octocat");
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    );
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Sign in again to save",
+    });
+    expect(dialog.textContent).toContain("Let octocat sign in");
+    expect(within(region).queryByRole("alert")).toBeNull();
+  });
+
+  it("saves after the same person signs in again in the other window", async () => {
+    const opened = {
+      closed: false,
+      opener: window as unknown,
+      location: { replace: vi.fn<(href: string) => void>() },
+      close: () => {
+        opened.closed = true;
+      },
+    };
+    openMock.mockReturnValue(opened as unknown as Window);
+    mountAccess(42);
+    const region = await findPeople();
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Remove cara" }),
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Continue with GitHub" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Waiting for GitHub…" }),
+    ).toBeTruthy();
+    broadcast("mergebrief.sign-in", { outcome: "signed-in" });
+
+    await waitFor(() => {
+      expect(within(region).queryByText("cara")).toBeNull();
+    });
+    expect(sentTo("DELETE")).toHaveLength(1);
+    expect(opened.closed).toBe(true);
+  });
+
+  it("saves nothing when someone else signs in in the other window", async () => {
+    const opened = {
+      closed: false,
+      opener: window as unknown,
+      location: { replace: vi.fn<(href: string) => void>() },
+      close: () => {
+        opened.closed = true;
+      },
+    };
+    openMock.mockReturnValue(opened as unknown as Window);
+    server.viewerId = "999";
+    mountAccess(42);
+    const region = await findPeople();
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Remove cara" }),
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Continue with GitHub" }),
+    );
+    broadcast("mergebrief.sign-in", { outcome: "signed-in" });
+
+    const dialog = screen.getByRole("dialog");
+    expect((await within(dialog).findByRole("alert")).textContent).toContain(
+      "You signed in as a different GitHub account. Nothing was saved.",
+    );
+    expect(sentTo("DELETE")).toEqual([]);
+    expect(within(region).getByText("cara")).toBeTruthy();
+  });
+});

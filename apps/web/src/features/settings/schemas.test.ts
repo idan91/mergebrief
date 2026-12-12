@@ -1,6 +1,13 @@
 // Parser tests against realistic wire bodies: route tests that seed the query
 // cache bypass the parser, so a shape drift would otherwise ship green.
-import type { InstanceConfigView, SpendView } from "contract";
+import type {
+  AllowedEntryAddedResponse,
+  AllowedEntryRemovedResponse,
+  AllowedListsView,
+  AllowedPersonView,
+  InstanceConfigView,
+  SpendView,
+} from "contract";
 import { describe, expect, it } from "vitest";
 import type { Equals } from "types/utils";
 import type { z } from "zod/v4";
@@ -8,7 +15,14 @@ import type { z } from "zod/v4";
 import { parseWithSchema } from "@web/utils/parse-with-schema";
 import type { ReadsWireFields } from "@web/test/wire-fields";
 
-import { instanceConfigSchema, spendViewSchema } from "./schemas";
+import {
+  allowedEntryAddedSchema,
+  allowedEntryRemovedSchema,
+  allowedListsSchema,
+  allowedPersonSchema,
+  instanceConfigSchema,
+  spendViewSchema,
+} from "./schemas";
 import type { InstanceConfigReadout } from "./types";
 
 const WIRE_SPEND = {
@@ -120,6 +134,77 @@ describe("instanceConfigSchema", () => {
   });
 });
 
+const WIRE_ALLOWED_LISTS = {
+  revision: "7",
+  users: [
+    { id: "1", githubId: "6011223" },
+    { id: "4", githubId: "4100", login: "cara" },
+  ],
+  accounts: [{ id: "3", githubId: "9000111" }],
+};
+
+describe("allowedListsSchema", () => {
+  it("reads both lists, an entry copied from the file without a login", () => {
+    const parsed = parseWithSchema(allowedListsSchema, WIRE_ALLOWED_LISTS);
+
+    expect(parsed).toEqual({ ok: true, value: WIRE_ALLOWED_LISTS });
+  });
+
+  it("rejects a reading without its revision", () => {
+    const { revision: _revision, ...unversioned } = WIRE_ALLOWED_LISTS;
+
+    expect(parseWithSchema(allowedListsSchema, unversioned).ok).toBe(false);
+  });
+});
+
+describe("allowedPersonSchema", () => {
+  const WIRE_PERSON = {
+    githubId: "4100",
+    login: "cara",
+    avatarUrl: "https://avatars.githubusercontent.com/u/4100",
+  };
+
+  it("reads a person with and without a display name", () => {
+    const named = { ...WIRE_PERSON, name: "Cara Diaz" };
+
+    expect(parseWithSchema(allowedPersonSchema, WIRE_PERSON)).toEqual({
+      ok: true,
+      value: WIRE_PERSON,
+    });
+    expect(parseWithSchema(allowedPersonSchema, named)).toEqual({
+      ok: true,
+      value: named,
+    });
+  });
+
+  it("rejects a person without an id", () => {
+    const { githubId: _githubId, ...nameless } = WIRE_PERSON;
+
+    expect(parseWithSchema(allowedPersonSchema, nameless).ok).toBe(false);
+  });
+});
+
+describe("the allowed-list save answers", () => {
+  it("reads an add's new revision and entry", () => {
+    const added = {
+      revision: "8",
+      entry: { id: "5", githubId: "4100", login: "cara" },
+    };
+
+    expect(parseWithSchema(allowedEntryAddedSchema, added)).toEqual({
+      ok: true,
+      value: added,
+    });
+  });
+
+  it("reads a removal's new revision and rejects a body without one", () => {
+    expect(
+      parseWithSchema(allowedEntryRemovedSchema, { revision: "9" }),
+    ).toEqual({ ok: true, value: { revision: "9" } });
+    expect(parseWithSchema(allowedEntryRemovedSchema, {}).ok).toBe(false);
+  });
+});
+
 const PINS = {
   instanceConfigMatchesReadout: true satisfies Equals<
     z.output<typeof instanceConfigSchema>,
@@ -136,6 +221,22 @@ const PINS = {
   readsOnlyWireFields: true satisfies ReadsWireFields<
     z.output<typeof spendViewSchema>,
     SpendView
+  >,
+  allowedListsMatchWire: true satisfies Equals<
+    z.output<typeof allowedListsSchema>,
+    AllowedListsView
+  >,
+  allowedPersonMatchesWire: true satisfies Equals<
+    z.output<typeof allowedPersonSchema>,
+    AllowedPersonView
+  >,
+  allowedEntryAddedMatchesWire: true satisfies Equals<
+    z.output<typeof allowedEntryAddedSchema>,
+    AllowedEntryAddedResponse
+  >,
+  allowedEntryRemovedMatchesWire: true satisfies Equals<
+    z.output<typeof allowedEntryRemovedSchema>,
+    AllowedEntryRemovedResponse
   >,
 } as const;
 

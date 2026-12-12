@@ -9,5 +9,6 @@ export function shapeViewer(
   reviewerId: ReviewerId,
   reviewerLogin: string | null,
 ): ViewerView {
-  return { login: reviewerLogin, avatarUrl: `${AVATAR_ORIGIN}${reviewerId}` };
+  const id = String(reviewerId);
+  return { id, login: reviewerLogin, avatarUrl: `${AVATAR_ORIGIN}${id}` };
 }

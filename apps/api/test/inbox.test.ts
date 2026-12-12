@@ -498,6 +498,7 @@ describe("GET /api/inbox", () => {
       total: 2,
       counts: { new: 1, inProgress: 0, reviewed: 0, updated: 0 },
       viewer: {
+        id: String(REVIEWER),
         login: "octocat",
         avatarUrl: `https://avatars.githubusercontent.com/u/${REVIEWER}`,
       },

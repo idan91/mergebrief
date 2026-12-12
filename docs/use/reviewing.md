@@ -397,7 +397,21 @@ A token acts as you in every organization you reach. Click **Revoke** to stop on
 
 Operators of the instance also see an **Instance** tab. On **Overview**, **Daily runs** shows how many generation runs started today and when the count resets ([Cap daily generation spend](../self-host/spend-cap.md#see-todays-count)).
 
-**Overview**, **Access**, **Generation**, **Connections** and **Data** list every key of the instance config, its value, and whether `mergebrief.config.yaml` sets it or the default applies. A credential shows the name of the environment variable that holds it, never its value. The tab is read-only: to change a key, edit the file on the host and restart the API and the worker. The address names the open sub-tab, so a reload or a shared link opens the same one.
+**Overview**, **Access**, **Generation**, **Connections** and **Data** list every key of the instance config, its value, and whether `mergebrief.config.yaml` sets it or the default applies. A credential shows the name of the environment variable that holds it, never its value. Every key is read-only here except the people on **Access**: to change any other key, edit the file on the host and restart the API and the worker. The address names the open sub-tab, so a reload or a shared link opens the same one.
+
+### Add or remove a person who may sign in
+
+Operators change this list on the **Instance** tab, under **Access**, in **People who may sign in**. It is the `allowed.users` list ([Who can sign in](../self-host/security-model.md#who-can-sign-in)), and a change applies at once, with no restart.
+
+1. Type the person's exact GitHub login under **GitHub login** and click **Look up**.
+2. Check the name, the avatar and the GitHub user id on the card. Click **Add** with their login, or **Not them** to start over.
+3. To take someone off, click **Remove** on their row.
+
+**Check:** the page says the person may now sign in, and their row joins the list. A removed person cannot sign in again or start a brief; a session they already have can read until GitHub next renews it, about every 8 hours of use.
+
+A save needs a GitHub sign-in from the last 15 minutes. With an older one, a dialog names the change and **Continue with GitHub** opens the sign-in in a separate window. The page stays open and saves once you are signed in as the same account. If your browser blocks the window, allow pop-ups for the site and continue again; **Sign in in this tab** leaves the page and drops the change.
+
+A row shows the login MergeBrief stored when the person was added, as plain text, and a person copied from the config file shows only their id. The id is what grants access, so a renamed account keeps its access under its old login here. Only people can be added: an organization or a bot is refused. The list holds 1000 people.
 
 ### Sign out
 

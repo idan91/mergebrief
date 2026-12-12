@@ -31,6 +31,12 @@ export interface SpendReading {
   readonly readAtLocal: string;
 }
 
+/** The groups an Operator edits on the page instead of reading as rows. */
+export const InstanceEditors = {
+  ALLOWED_PEOPLE: "allowed-people",
+} as const;
+export type InstanceEditor = ValueOf<typeof InstanceEditors>;
+
 /** One group of rows on a sub-tab; a group whose keys the server sent none of is left out. */
 export interface InstanceGroup {
   readonly id: string;
@@ -39,6 +45,8 @@ export interface InstanceGroup {
   readonly keys: readonly InstanceConfigKey[];
   /** Rows behind an Advanced disclosure. */
   readonly advancedKeys?: readonly InstanceConfigKey[];
+  /** The editor that stands in for the group's rows. */
+  readonly editor?: InstanceEditor;
 }
 
 /** One Instance sub-tab: its label and its groups, in order. */

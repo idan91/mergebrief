@@ -22,6 +22,38 @@ describe("parseViewer", () => {
     });
   });
 
+  it("reads the viewer's GitHub id and when the session signed in", () => {
+    const body = {
+      viewer: { ...VIEWER, id: "4012345" },
+      operator: true,
+      signedInAt: "2026-12-10T03:00:00.000Z",
+    };
+
+    expect(parseViewer(body)).toStrictEqual({
+      kind: ViewerStates.SIGNED_IN,
+      id: "4012345",
+      login: "octocat",
+      avatarUrl: VIEWER.avatarUrl,
+      operator: true,
+      signedInAt: "2026-12-10T03:00:00.000Z",
+    });
+  });
+
+  it("reads a malformed id or sign-in time as absent", () => {
+    const body = {
+      viewer: { ...VIEWER, id: 4012345 },
+      operator: false,
+      signedInAt: "yesterday",
+    };
+
+    expect(parseViewer(body)).toStrictEqual({
+      kind: ViewerStates.SIGNED_IN,
+      login: "octocat",
+      avatarUrl: VIEWER.avatarUrl,
+      operator: false,
+    });
+  });
+
   it("reads a missing or malformed Operator flag as not an Operator", () => {
     expect(parseViewer({ viewer: VIEWER })).toMatchObject({ operator: false });
     expect(parseViewer({ viewer: VIEWER, operator: "yes" })).toMatchObject({
