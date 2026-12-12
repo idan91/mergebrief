@@ -703,7 +703,7 @@ describe("the trackers on Connections", () => {
     expect(document.activeElement).toBe(prefix);
   });
 
-  it("keeps an open form and its draft while a retried Connections read is out", async () => {
+  it("keeps an open form and its draft while a Connections retry is out", async () => {
     server.connectionsFail = true;
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await screen.findByText("The connections could not be read");
