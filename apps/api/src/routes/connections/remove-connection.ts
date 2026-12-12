@@ -1,12 +1,10 @@
 import type { ConnectionRemoval, ConnectionStore } from "persistence";
 import type { ConnectionType } from "types/connections";
-import type { Result, ValueOf } from "types/utils";
-
-export const RemoveConnectionFailures = {
-  /** The type holds no secret in use, waiting or refused. */
-  NOTHING_TO_REMOVE: "nothing-to-remove",
-} as const;
-export type RemoveConnectionFailure = ValueOf<typeof RemoveConnectionFailures>;
+import type { Result } from "types/utils";
+import {
+  RemoveConnectionFailures,
+  type RemoveConnectionFailure,
+} from "./types";
 
 /**
  * Remove a type's Connection: the secret in use is retired, kept sealed for
