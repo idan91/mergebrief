@@ -40,7 +40,7 @@ import {
   type ProductRouter,
 } from "../../product-operations/product-router";
 import { BadRequest, NotFound } from "../../shared-errors/api-error";
-import { wireIdSchema, wireRevisionSchema } from "../allowed-lists/schemas";
+import { wireIdSchema, wireRevisionSchema } from "../wire-bounds";
 import { NO_STORE, OPERATOR_POLICY } from "../setting-values/consts";
 import { chooseStaleCheckRevision } from "../setting-values/logic/save-effect";
 import { judgeTrackerSave } from "./logic/judge-save";

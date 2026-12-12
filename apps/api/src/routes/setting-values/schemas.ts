@@ -1,7 +1,7 @@
 import { effortSchema } from "generators/generator-config";
 import { Providers } from "types/generator-config";
 import { z } from "zod/v4";
-import { wireRevisionSchema } from "../allowed-lists/schemas";
+import { wireRevisionSchema } from "../wire-bounds";
 
 /**
  * A save's body as the wire carries it. `value` is any JSON here, so a body
