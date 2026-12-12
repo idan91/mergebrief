@@ -5,8 +5,10 @@ import type {
   SettingChange,
   SettingSaveFailure,
 } from "persistence";
+import type { SaveEffect } from "types/instance-settings";
 import type { Result, ValueOf } from "types/utils";
 import type { AuthChannel } from "../routes/auth/session/types";
+import type { SettingsPassphrase } from "./settings-passphrase";
 
 /** Who is saving, as the request's credential shows them. */
 export interface SettingSaver {
@@ -24,6 +26,7 @@ export interface SettingSaver {
 export interface OperatorSettingSave {
   readonly change: SettingChange;
   readonly readRevision: bigint;
+  readonly effect: SaveEffect;
   /**
    * What the entry a removal names stands for, such as a GitHub id, where
    * the route read it. The audit row records it; an add carries its own.
@@ -34,6 +37,8 @@ export interface OperatorSettingSave {
 export interface SaveSettingDeps {
   readonly store: InstanceSettingsStore;
   readonly now: () => Date;
+  /** `SETTINGS_PASSPHRASE`; absent, no save asks for one. */
+  readonly passphrase?: SettingsPassphrase | undefined;
 }
 
 /** Why the rules refused a save before the store saw it. */
@@ -41,8 +46,36 @@ export const SaveRuleFailures = {
   API_TOKEN: "api-token",
   NOT_OPERATOR: "not-operator",
   SIGN_IN_TOO_OLD: "sign-in-too-old",
+  /** The save needs the passphrase and the request carried none it could read. Not a try. */
+  PASSPHRASE_REQUIRED: "passphrase-required",
+  PASSPHRASE_WRONG: "passphrase-wrong",
+  /** Too many wrong tries; the request's passphrase was not read. */
+  PASSPHRASE_LOCKED: "passphrase-locked",
 } as const;
 export type SaveRuleFailure = ValueOf<typeof SaveRuleFailures>;
+
+/** Why a passphrase try refused, with when the lock ends where it is the lock. */
+export type PassphraseRefusal =
+  | {
+      readonly failure:
+        | typeof SaveRuleFailures.PASSPHRASE_REQUIRED
+        | typeof SaveRuleFailures.PASSPHRASE_WRONG;
+    }
+  | {
+      readonly failure: typeof SaveRuleFailures.PASSPHRASE_LOCKED;
+      readonly lockedUntil: Date;
+    };
+
+export type PassphraseTryResult = Result<undefined, PassphraseRefusal>;
+
+/**
+ * The last rule of a loosening save on an instance with a passphrase. The
+ * request layer supplies it, so it can read the header only once the earlier
+ * rules passed and try it at most once per request.
+ */
+export type PassphraseRule = (
+  passphrase: SettingsPassphrase,
+) => Promise<SaveRuleFailure | undefined>;
 
 export type SaveSettingFailure = SaveRuleFailure | SettingSaveFailure;
 

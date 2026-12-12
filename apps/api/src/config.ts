@@ -1,10 +1,15 @@
 // The API process's own configuration, parsed from an INJECTED env map: the
 // address it listens on and the values `createApp` needs that no other loader
 // owns. Every other config block comes from the package that owns it.
+import { SETTINGS_PASSPHRASE_MAX_LENGTH } from "contract";
 import { isHttpUrl, parseServerVersion } from "persistence";
 import { Runtimes } from "types/runtime";
 import type { Mutable, Result, ValueOf } from "types/utils";
 import { z } from "zod/v4";
+import {
+  readSettingsPassphrase,
+  type SettingsPassphrase,
+} from "./instance-settings/settings-passphrase";
 
 /** Loopback by default: the API is reached through the web tier, not directly. */
 export const DEFAULT_API_HOST = "127.0.0.1";
@@ -34,6 +39,8 @@ export interface ApiConfig {
   readonly localBriefsDir?: string;
   /** `SESSION_KEY_REF`: the env var NAME sign-in and refresh seal under. */
   readonly sessionKeyRef: string;
+  /** `SETTINGS_PASSPHRASE`: absent when unset, and then no save asks for one. */
+  readonly settingsPassphrase?: SettingsPassphrase;
 }
 
 // A ref names a variable, so a value shaped like key material is refused
@@ -69,6 +76,9 @@ const PRODUCTION_NODE_ENV = "production";
 const PUBLIC_BASE_URL_REQUIRED =
   "PUBLIC_BASE_URL is required for reviewer auth";
 
+/** Static, so a refusal never repeats the value. */
+const SETTINGS_PASSPHRASE_TOO_LONG = `must be ${String(SETTINGS_PASSPHRASE_MAX_LENGTH)} characters or fewer`;
+
 const ConfigSchema = z.object({
   MERGEBRIEF_API_HOST: z.string().min(1).optional(),
   MERGEBRIEF_API_PORT: PortSchema.optional(),
@@ -83,6 +93,10 @@ const ConfigSchema = z.object({
   MERGEBRIEF_RUNTIME: z.string().optional(),
   NODE_ENV: z.string().optional(),
   SESSION_KEY_REF: SessionKeyRefSchema,
+  SETTINGS_PASSPHRASE: z
+    .string()
+    .max(SETTINGS_PASSPHRASE_MAX_LENGTH, SETTINGS_PASSPHRASE_TOO_LONG)
+    .optional(),
 });
 type ParsedConfig = z.infer<typeof ConfigSchema>;
 
@@ -152,6 +166,10 @@ export function loadConfig(
     sessionKeyRef: value.SESSION_KEY_REF,
   };
 
+  const settingsPassphrase = readSettingsPassphrase(value.SETTINGS_PASSPHRASE);
+  if (settingsPassphrase !== undefined) {
+    config.settingsPassphrase = settingsPassphrase;
+  }
   const localBriefsDir = readLocalBriefsDir(value);
   if (localBriefsDir !== undefined) {
     config.localBriefsDir = localBriefsDir;

@@ -11,6 +11,7 @@ import { HttpStatuses } from "types/http";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
 import { createFixedAllowedAccess } from "../../instance-settings/allowed-access";
+import type { SettingsPassphrase } from "../../instance-settings/settings-passphrase";
 import {
   productRouter,
   type ProductRouter,
@@ -30,6 +31,8 @@ const NOBODY_ALLOWED = createFixedAllowedAccess({
 export interface InstanceConfigRouteDeps extends AuthRouteDeps {
   /** The whole file as boot read it; omitted = the zero-config defaults. */
   readonly instanceConfig?: LoadedInstanceConfig;
+  /** Read only for whether it is set. */
+  readonly settingsPassphrase?: SettingsPassphrase | undefined;
 }
 
 function readZeroConfig(): LoadedInstanceConfig {
@@ -57,6 +60,7 @@ export function instanceConfigRoute(
   const readDeps: ReadInstanceConfigDeps = {
     instanceConfig: deps.instanceConfig ?? readZeroConfig(),
     allowedAccess: deps.allowedAccess ?? NOBODY_ALLOWED,
+    hasSettingsPassphrase: deps.settingsPassphrase !== undefined,
   };
   app.use("/", sessionLayer(deps), accessStampLayer());
   app.query(

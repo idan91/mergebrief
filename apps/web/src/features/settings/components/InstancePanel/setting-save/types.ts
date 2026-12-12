@@ -1,15 +1,17 @@
-import type { ValueOf } from "types/utils";
+import type { SaveEffect, ValueOf } from "types";
 
 import type { ViewerSignIn } from "@web/features/account";
 
 /** One save an Operator asked for. It lives in page memory only, until it is sent or dropped. */
 export interface SettingChange<Answer> {
-  /** The change in words, for the dialog that asks for a sign-in. */
+  /** The change in words, for the dialog that holds it. */
   readonly summary: string;
-  /** Sends the save; a refusal rejects with its `ApiError`. */
-  readonly send: () => Promise<Answer>;
+  /** A loosening change needs the host passphrase on an instance that set one. */
+  readonly effect: SaveEffect;
+  /** Sends the save with the host passphrase where it needs one; a refusal rejects with its `ApiError`. */
+  readonly send: (passphrase: string | undefined) => Promise<Answer>;
   readonly onSaved: (answer: Answer) => void;
-  /** What was caught when the save was refused or could not be sent. A sign-in that is too old never reaches it. */
+  /** What was caught when the save was refused or could not be sent. A sign-in too old, or a passphrase missing or wrong, never reaches it. */
   readonly onFailed: (error: unknown) => void;
   /** The control that asked, where focus returns when the dialog closes. */
   readonly opener?: HTMLElement | undefined;
@@ -18,7 +20,9 @@ export interface SettingChange<Answer> {
 /** A change as the flow holds it, its answer's type folded away. */
 export interface HeldChange {
   readonly summary: string;
-  readonly run: () => Promise<void>;
+  /** The dialog asks for the host passphrase and the save carries it. */
+  readonly needsPassphrase: boolean;
+  readonly run: (passphrase: string | undefined) => Promise<void>;
   readonly onFailed: (error: unknown) => void;
   readonly opener: HTMLElement | undefined;
 }
@@ -56,7 +60,15 @@ export const SaveFlowKinds = {
   WAITING: "waiting",
   /** The browser refused to open the sign-in window. */
   BLOCKED: "blocked",
+  /** The dialog asks for the host passphrase alone, on a fresh sign-in. */
+  PASSPHRASE: "passphrase",
 } as const;
+
+/** Why the passphrase dialog asks again. */
+export const PassphraseProblems = {
+  WRONG: "wrong",
+} as const;
+export type PassphraseProblem = ValueOf<typeof PassphraseProblems>;
 
 interface HeldForSignIn {
   readonly change: HeldChange;
@@ -75,10 +87,19 @@ export interface WaitingFlow extends HeldForSignIn {
   readonly kind: typeof SaveFlowKinds.WAITING;
   /** Names this try, so a settle from an earlier one changes nothing. */
   readonly attempt: number;
+  /** Typed in the dialog before the sign-in; it goes out with the save once the sign-in is confirmed. */
+  readonly passphrase?: string;
 }
 
 export interface BlockedFlow extends HeldForSignIn {
   readonly kind: typeof SaveFlowKinds.BLOCKED;
+}
+
+export interface PassphraseFlow {
+  readonly kind: typeof SaveFlowKinds.PASSPHRASE;
+  readonly change: HeldChange;
+  readonly madeBy: ViewerSignIn | undefined;
+  readonly problem?: PassphraseProblem;
 }
 
 /** Where one save stands. One save is in flight at a time, so the panel holds one. */
@@ -87,17 +108,21 @@ export type SaveFlow =
   | { readonly kind: typeof SaveFlowKinds.SAVING; readonly change: HeldChange }
   | AskingFlow
   | WaitingFlow
-  | BlockedFlow;
+  | BlockedFlow
+  | PassphraseFlow;
 
 /** A flow the sign-in dialog shows. */
 export type SignInFlow = AskingFlow | WaitingFlow | BlockedFlow;
 
+/** A flow that holds an unsaved change behind a dialog. */
+export type HoldingFlow = SignInFlow | PassphraseFlow;
+
 /** What a setting's editor needs of the panel's one save. */
 export interface SettingSaver {
-  /** A save is in flight or waits on a sign-in; every Save control is off. */
+  /** A save is in flight or waits behind a dialog; every Save control is off. */
   readonly busy: boolean;
   /** The save itself is on the wire. */
   readonly saving: boolean;
-  /** Sends the change, asking for a sign-in first when this one is too old. Ignored while busy. */
+  /** Sends the change, asking first for a sign-in when this one is too old and for the passphrase where the change needs it. Ignored while busy. */
   readonly submit: <Answer>(change: SettingChange<Answer>) => void;
 }

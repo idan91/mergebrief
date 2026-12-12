@@ -38,6 +38,7 @@ const ROOT_EXPORTS = [
   "MAX_GENERATION_ATTEMPTS",
   "PR_RETENTION_FLOOR_DAYS",
   "PUBLISH_CLAIM_LEASE_MS",
+  "PassphraseTryOutcomes",
   "ReviewSessionErrorCodes",
   "SchemaCheckErrorCodes",
   "ScopeContextSchema",

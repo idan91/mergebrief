@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { InstanceConfigKeys } from "types";
+import { InstanceConfigKeys, SaveEffects } from "types";
 
 import { useAnnouncer } from "@web/hooks/useAnnouncer";
 import { findAllowedPerson } from "../../../queries";
@@ -111,8 +111,10 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
     setFlow(showFound(person));
     saver.submit({
       summary: t("instance.people.addSummary", { login: person.login }),
+      effect: SaveEffects.LOOSENING,
       opener,
-      send: () => list.sendMarked(change, () => addAllowedPerson(body)),
+      send: (passphrase) =>
+        list.sendMarked(change, () => addAllowedPerson(body, passphrase)),
       onSaved: (answer) => {
         list.writeAdded(answer);
         lookups.current += 1;

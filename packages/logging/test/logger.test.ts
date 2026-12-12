@@ -138,6 +138,22 @@ describe("createLogger redaction", () => {
     expect(raw).toContain("curl/8");
   });
 
+  it("removes the host passphrase header and any passphrase field", () => {
+    const destination = captureDestination();
+    const log = createLogger({ env: {}, destination });
+    log.info("settings save", {
+      headers: { "mergebrief-settings-passphrase": "aGVhZGVyLXNlY3JldA" },
+      passphrase: "top-secret",
+      save: { passphrase: "deep-secret", kind: "add" },
+    });
+    const line = destination.lines()[0];
+    const raw = destination.raw()[0];
+    expect(line?.["save"]).toEqual({ kind: "add" });
+    for (const leaked of ["aGVhZGVyLXNlY3JldA", "top-secret", "deep-secret"]) {
+      expect(raw).not.toContain(leaked);
+    }
+  });
+
   it("removes the full secret-key vocabulary at top level", () => {
     const destination = captureDestination();
     const log = createLogger({ env: {}, destination });

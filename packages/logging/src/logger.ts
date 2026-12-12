@@ -73,6 +73,7 @@ const SECRET_KEYS = [
   "databaseUrl",
   "apiKey",
   "password",
+  "passphrase",
   "authorization",
   "cookie",
 ] as const;
@@ -83,6 +84,7 @@ const REDACT_PATHS = [
   'headers["set-cookie"]',
   'headers["x-api-key"]',
   'headers["x-hub-signature-256"]',
+  'headers["mergebrief-settings-passphrase"]',
   ...SECRET_KEYS,
   ...SECRET_KEYS.map((key) => `*.${key}`),
   ...SECRET_KEYS.map((key) => `params.${key}`),

@@ -1,0 +1,62 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+
+    // The alert stays in the tree while empty, so it takes no gap.
+    > .problem:empty {
+      margin-block-start: calc(-1 * var(--space-3));
+    }
+  }
+
+  .label {
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .input {
+    inline-size: 100%;
+    block-size: functions.to-rem(38px);
+    padding-inline: var(--space-4);
+    border: 1px solid var(--color-control-edge);
+    border-radius: var(--radius-md);
+    background: var(--color-ground);
+    color: var(--color-text-1);
+    font-size: var(--font-size-2);
+
+    @include mixins.touch-field-text;
+    @include mixins.focus-visible;
+
+    &[aria-invalid="true"] {
+      border-color: var(--color-negative);
+    }
+
+    &:read-only {
+      color: var(--color-text-2);
+    }
+
+    @media (pointer: coarse) {
+      block-size: functions.to-rem(44px);
+    }
+  }
+
+  .hint,
+  .problem {
+    margin: 0;
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+
+  .hint {
+    color: var(--color-text-2);
+  }
+
+  .problem {
+    color: var(--color-negative);
+  }
+}

@@ -45,7 +45,6 @@ export const DEFAULT_UPLOAD_QUOTA_LIMITS: UploadQuotaLimits = {
 };
 /** Reviewers tracked at once; past it the longest-idle window is dropped. */
 export const UPLOAD_QUOTA_MAX_ENTRIES = 10_000;
-export const RETRY_AFTER_HEADER = "retry-after";
 
 /** The Contents API's JSON answer, which names the file's `download_url`. */
 export const CONTENTS_JSON_MEDIA_TYPE = "application/vnd.github+json";

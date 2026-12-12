@@ -1,4 +1,4 @@
-import { InstanceConfigKeys } from "types";
+import { InstanceConfigKeys, SettingsPassphraseLimits } from "types";
 
 import { removeAllowedAccount, removeAllowedPerson } from "../../../writes";
 import type {
@@ -19,6 +19,10 @@ export const SIGNED_OUT: ListNotice = {
 };
 export const GITHUB_UNAVAILABLE: ListNotice = {
   key: "instance.allowed.problem.githubUnavailable",
+};
+export const PASSPHRASE_LOCKED: ListNotice = {
+  key: "instance.allowed.problem.passphraseLocked",
+  values: { minutes: SettingsPassphraseLimits.LOCK_MINUTES },
 };
 export const SAVE_UNCONFIRMED: ListNotice = {
   key: "instance.allowed.problem.unconfirmed",

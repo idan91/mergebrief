@@ -35,6 +35,7 @@ Three habits apply to every fix below:
 | GitHub reports a `redirect_uri` mismatch | [Sign-in does not stick](#sign-in-does-not-stick) |
 | Every page answers 403 `forbidden host` | [Every request answers 403 forbidden host](#every-request-answers-403-forbidden-host) |
 | Reads work, but posting, submitting or signing out answers 403 | [Writes answer 403 forbidden](#writes-answer-403-forbidden) |
+| "That passphrase is wrong", or "Too many wrong passphrases" when an Operator adds a person or an account | [A settings save is refused for its passphrase](#a-settings-save-is-refused-for-its-passphrase) |
 | Every GitHub-backed request answers 500 | [Requests answer 500 after a key change](#requests-answer-500-after-a-key-change) |
 | One user's GitHub-backed requests answer 500 or 502, or one user is signed out, with `token.refresh.fail` or `token.refresh.unavailable` in the api log | [GitHub token refresh fails](#github-token-refresh-fails) |
 
@@ -186,6 +187,24 @@ A line `api composition: the instance names nobody` does not stop the api, but e
 **Cause:** the account is not an Operator, is not in `allowed.users`, and is in no installation on a listed account ([Who can sign in](./security-model.md#who-can-sign-in)). An instance with no config file refuses everyone, you included, and the api logs `the instance names nobody` when it starts.
 
 **Fix:** find the id in the api log's refusal line, or look it up ([Who can sign in](./security-model.md#who-can-sign-in)), and add it under `operators`, then run `docker compose restart api worker`. To let a single person in without making them an Operator, add them on the Settings page instead, which needs no restart ([Add or remove a person who may sign in](../use/reviewing.md#add-or-remove-a-person-who-may-sign-in)). An id under `allowed.users` or an organization under `allowed.accounts` in the file counts only when it was there at the api's first start ([`allowed`](./configuration.md#drafts-spend-operators-allowed)). Never take an id from someone else's link or message without checking whose it is. Under compose the file is the `mergebrief.config.yaml` beside `docker-compose.yml`; on the host it is the one at the repo root, unless `MERGEBRIEF_CONFIG` names another.
+
+## A settings save is refused for its passphrase
+
+**You see:** on **Settings**, **Instance**, **Access**, adding a person or an account opens "Enter the host passphrase to save", and then either "That passphrase is wrong. Check it and try again." or, under the list, "Too many wrong passphrases, so nothing was saved. Adding is locked for 15 minutes. Removing still works."
+
+**Cause:** the host sets `SETTINGS_PASSPHRASE`, and the save carried a different value. The value counts exactly as `.env` holds it, capitals and spaces included. Five wrong tries within 15 minutes lock every save that needs the passphrase for 15 minutes, for every Operator, whoever made the tries ([Require a host passphrase for loosening changes](./security-model.md#require-a-host-passphrase-for-loosening-changes)).
+
+**Fix:** read the value from the `.env` beside `docker-compose.yml` on the host and type it as written. When saves are locked, wait 15 minutes: restarting the api does not clear the lock, because the count lives in the database. If you did not make the wrong tries, find who did. `actor_id` is the GitHub user id of the session that tried:
+
+```sh
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "
+  select occurred_at, actor_id, metadata->>'\''reason'\'' as reason, client
+  from audit_log
+  where metadata->>'\''reason'\'' like '\''settings-passphrase-%'\''
+  order by occurred_at desc limit 20;"'
+```
+
+To stop asking for a passphrase, remove the line from `.env` and run `docker compose up -d`.
 
 ## Sign-in does not stick
 

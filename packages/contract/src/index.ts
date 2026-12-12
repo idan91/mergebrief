@@ -195,6 +195,13 @@ export type {
   UpdateDraftCommentBody,
 } from "./session";
 export {
+  SETTINGS_PASSPHRASE_HEADER,
+  SETTINGS_PASSPHRASE_HEADER_MAX_LENGTH,
+  SETTINGS_PASSPHRASE_MAX_LENGTH,
+  decodeSettingsPassphrase,
+  encodeSettingsPassphrase,
+} from "./settings-passphrase";
+export {
   SAVE_SIGN_IN_MAX_AGE_MS,
   SEPARATE_SIGN_IN_WINDOW,
   SIGN_IN_END_PATH,

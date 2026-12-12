@@ -15,6 +15,7 @@ import {
   type InstanceSettingsStore,
 } from "persistence";
 import { HttpStatuses } from "types/http";
+import { SaveEffects } from "types/instance-settings";
 import { bindRequestGitHub } from "../../access/reviewer-binding";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
@@ -126,6 +127,7 @@ async function saveNewEntry(
       value: add.entry.value,
     },
     readRevision: add.readRevision,
+    effect: SaveEffects.LOOSENING,
   });
   if (saved.entryId === undefined) {
     throw new Error("an entry add saved without an entry id");
@@ -149,7 +151,12 @@ function createAddPersonHandler(route: RouteContext): Handler<AuthzEnv> {
       throw new BadRequest();
     }
     const kind = AllowedListKinds.USERS;
-    refuseDisallowedSave(c, route.saveDeps, LIST_KEY_BY_KIND[kind]);
+    await refuseDisallowedSave(
+      c,
+      route.saveDeps,
+      LIST_KEY_BY_KIND[kind],
+      SaveEffects.LOOSENING,
+    );
 
     const { github } = bindRequestGitHub(
       route.deps,
@@ -176,7 +183,12 @@ function createAddAccountHandler(route: RouteContext): Handler<AuthzEnv> {
       throw new BadRequest();
     }
     const kind = AllowedListKinds.ACCOUNTS;
-    refuseDisallowedSave(c, route.saveDeps, LIST_KEY_BY_KIND[kind]);
+    await refuseDisallowedSave(
+      c,
+      route.saveDeps,
+      LIST_KEY_BY_KIND[kind],
+      SaveEffects.LOOSENING,
+    );
 
     const entry = await resolveAccountEntry(
       {
@@ -210,7 +222,12 @@ function createRemoveEntryHandler(
       throw new BadRequest();
     }
     const listKey = LIST_KEY_BY_KIND[kind];
-    refuseDisallowedSave(c, route.saveDeps, listKey);
+    await refuseDisallowedSave(
+      c,
+      route.saveDeps,
+      listKey,
+      SaveEffects.TIGHTENING,
+    );
 
     const entry = await findAllowedEntry(route.store, kind, entryId.data);
     if (entry === undefined) {
@@ -224,6 +241,7 @@ function createRemoveEntryHandler(
       },
       readRevision: readRevision.data,
       removedEntryKey: entry.entryKey,
+      effect: SaveEffects.TIGHTENING,
     });
     const body: AllowedEntryRemovedResponse = {
       revision: String(saved.revision),
@@ -238,7 +256,12 @@ export function allowedListsRoute(
   const app = productRouter<AuthzEnv>();
   const store = createInstanceSettingsStore(deps.handle);
   const now = deps.now ?? (() => new Date());
-  const route: RouteContext = { deps, store, saveDeps: { store, now } };
+  const saveDeps: SaveSettingDeps = {
+    store,
+    now,
+    passphrase: deps.settingsPassphrase,
+  };
+  const route: RouteContext = { deps, store, saveDeps };
 
   app.use("*", sessionLayer(deps), accessStampLayer());
   app.query(

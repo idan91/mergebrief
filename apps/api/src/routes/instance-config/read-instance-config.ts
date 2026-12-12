@@ -19,6 +19,8 @@ export interface ReadInstanceConfigDeps {
   readonly instanceConfig: LoadedInstanceConfig;
   /** The two `allowed` lists as the Instance settings hold them. */
   readonly allowedAccess: AllowedAccessSource;
+  /** Whether `SETTINGS_PASSPHRASE` is set; the value never reaches the read. */
+  readonly hasSettingsPassphrase: boolean;
 }
 
 /**
@@ -36,7 +38,12 @@ export async function readInstanceConfig(
   return {
     keys: [
       ...describeOverviewKeys(context, policy),
-      ...describeAccessKeys(context, policy, allowed),
+      ...describeAccessKeys(
+        context,
+        policy,
+        allowed,
+        deps.hasSettingsPassphrase,
+      ),
       ...describeGeneratorKeys(context, config.generator),
       ...describeTriggerKeys(
         context,

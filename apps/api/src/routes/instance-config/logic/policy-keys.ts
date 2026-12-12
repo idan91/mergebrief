@@ -10,6 +10,7 @@ import {
 import type { AllowedAccess } from "../../../instance-settings/allowed-access";
 import { DEFAULT_UPDATE_CHECK_URL } from "../../../update-check/consts";
 import {
+  describeEnvironmentKey,
   describeKey,
   describeMovedKey,
   toAddress,
@@ -53,11 +54,16 @@ export function describeOverviewKeys(
   ];
 }
 
-/** Access: the Operators from the file, and who besides them may sign in, from the Instance settings. */
+/**
+ * Access: the Operators from the file, who besides them may sign in, from the
+ * Instance settings, and whether the environment sets a host passphrase. The
+ * passphrase is on or off, never its value.
+ */
 export function describeAccessKeys(
   context: KeyContext,
   policy: LoadedInstancePolicy,
   allowed: AllowedAccess,
+  hasSettingsPassphrase: boolean,
 ): readonly InstanceConfigKeyView[] {
   return [
     describeKey(
@@ -77,6 +83,10 @@ export function describeAccessKeys(
       InstanceConfigKeys.ALLOWED_ACCOUNTS,
       "allowed.accounts",
       toIdList(allowed.accounts),
+    ),
+    describeEnvironmentKey(
+      InstanceConfigKeys.SETTINGS_PASSPHRASE,
+      toScalar(hasSettingsPassphrase),
     ),
   ];
 }

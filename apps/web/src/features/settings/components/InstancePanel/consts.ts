@@ -38,7 +38,10 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
       {
         id: "access",
         headingKey: "instance.groups.access",
-        keys: [InstanceConfigKeys.OPERATORS],
+        keys: [
+          InstanceConfigKeys.OPERATORS,
+          InstanceConfigKeys.SETTINGS_PASSPHRASE,
+        ],
       },
       {
         id: "accounts",
@@ -162,6 +165,7 @@ export const KEY_LABELS: Readonly<Record<InstanceConfigKey, TranslationKey>> = {
   [InstanceConfigKeys.OPERATORS]: "instance.key.operators",
   [InstanceConfigKeys.ALLOWED_USERS]: "instance.key.allowedUsers",
   [InstanceConfigKeys.ALLOWED_ACCOUNTS]: "instance.key.allowedAccounts",
+  [InstanceConfigKeys.SETTINGS_PASSPHRASE]: "instance.key.settingsPassphrase",
   [InstanceConfigKeys.PROVIDER]: "instance.key.provider",
   [InstanceConfigKeys.MODEL]: "instance.key.model",
   [InstanceConfigKeys.EFFORT]: "instance.key.effort",

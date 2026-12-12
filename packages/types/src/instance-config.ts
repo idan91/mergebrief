@@ -8,6 +8,7 @@ export const InstanceConfigKeys = {
   OPERATORS: "operators",
   ALLOWED_USERS: "allowed-users",
   ALLOWED_ACCOUNTS: "allowed-accounts",
+  SETTINGS_PASSPHRASE: "settings-passphrase",
   PROVIDER: "provider",
   MODEL: "model",
   EFFORT: "effort",
@@ -50,11 +51,12 @@ export const InstanceConfigKeys = {
 } as const;
 export type InstanceConfigKey = ValueOf<typeof InstanceConfigKeys>;
 
-/** Where a key's value in effect lives: the config file, the built-in default when the file leaves it out, or the database for a key that moved to Instance settings. */
+/** Where a key's value in effect lives: the config file, the built-in default when the file leaves it out, the database for a key that moved to Instance settings, or the server's environment for a key only it sets and no page can change. */
 export const KeyLocations = {
   FILE: "file",
   DEFAULT: "default",
   DATABASE: "database",
+  ENVIRONMENT: "environment",
 } as const;
 export type KeyLocation = ValueOf<typeof KeyLocations>;
 

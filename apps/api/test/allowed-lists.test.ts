@@ -4,6 +4,8 @@
 import {
   AllowedListBounds,
   ApiErrorCodes,
+  SETTINGS_PASSPHRASE_HEADER,
+  encodeSettingsPassphrase,
   type AllowedAccountCandidatesView,
   type AllowedEntryAddedResponse,
   type AllowedListsView,
@@ -14,11 +16,12 @@ import {
   createInstanceSettingsStore,
   type KeyProvider,
 } from "persistence";
-import { AccessLevels } from "types";
+import { AccessLevels, SettingsPassphraseLimits } from "types";
 import { InstanceConfigKeys } from "types/instance-config";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
 import { createSettingsAllowedAccess } from "../src/instance-settings/allowed-access";
+import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
 import { testLogger } from "./logging";
 import {
   REVIEWER_ID,
@@ -47,11 +50,14 @@ const CARA = {
 const ACME = { id: 9001n, login: "acme" };
 const PR_URL = "https://github.com/o/r/pull/7";
 const SIXTEEN_MINUTES_MS = 16 * 60_000;
+const PASSPHRASE = "correct horse battery";
 
 interface Send {
   readonly method?: "GET" | "POST" | "DELETE";
   readonly cookie: string;
   readonly body?: unknown;
+  /** The host passphrase the request carries, encoded as the page sends it. */
+  readonly passphrase?: string;
 }
 
 describe("the allowed lists", () => {
@@ -109,6 +115,11 @@ describe("the allowed lists", () => {
       ...SAME_ORIGIN_HEADERS,
       Cookie: `__Host-mergebrief_session=${options.cookie}`,
     };
+    if (options.passphrase !== undefined) {
+      headers[SETTINGS_PASSPHRASE_HEADER] = encodeSettingsPassphrase(
+        options.passphrase,
+      );
+    }
     const init: RequestInit = { method: options.method ?? "GET", headers };
     if (options.body !== undefined) {
       headers["content-type"] = "application/json";
@@ -581,6 +592,131 @@ describe("the allowed lists", () => {
       expect(listed.status).toBe(202);
       expect(removed.status).toBe(403);
       expect(await readCode(removed)).toBe(ApiErrorCodes.ACCOUNT_NOT_ALLOWED);
+    });
+  });
+
+  describe("on an instance with a host passphrase", () => {
+    function buildGuardedApp(overrides: Partial<AppDeps> = {}): ApiApp {
+      return buildApp({
+        settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
+        ...overrides,
+      });
+    }
+
+    function addCaraWith(app: ApiApp, cookie: string, passphrase?: string) {
+      const body = {
+        login: CARA.login,
+        githubId: String(CARA.id),
+        readRevision: "0",
+      };
+      const options: Send =
+        passphrase === undefined
+          ? { method: "POST", cookie, body }
+          : { method: "POST", cookie, body, passphrase };
+      return send(app, "/users", options);
+    }
+
+    async function lockPassphraseSaves(app: ApiApp, cookie: string) {
+      for (
+        let index = 0;
+        index < SettingsPassphraseLimits.MAX_WRONG_TRIES;
+        index += 1
+      ) {
+        await addCaraWith(app, cookie, "guess");
+      }
+    }
+
+    it("adds a person when the save carries the passphrase", async () => {
+      const app = buildGuardedApp();
+      const cookie = await signInOperator();
+
+      const added = await readAdded(await addCaraWith(app, cookie, PASSPHRASE));
+
+      expect(added.entry.githubId).toBe("4100");
+    });
+
+    it("asks GitHub nothing for an add with a wrong passphrase", async () => {
+      const app = buildGuardedApp();
+      const cookie = await signInOperator();
+
+      const res = await addCaraWith(app, cookie, "guess");
+
+      expect(res.status).toBe(403);
+      expect(await readCode(res)).toBe(ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG);
+      expect(fake.listCalls("fetchPersonByLogin")).toEqual([]);
+      expect(await readAuditRows()).toEqual([
+        {
+          operation: "add-allowed-person",
+          outcome: "denied",
+          setting: InstanceConfigKeys.ALLOWED_USERS,
+          entry_key: null,
+          reason: ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG,
+        },
+      ]);
+    });
+
+    it("asks an account add without the passphrase for it", async () => {
+      const app = buildGuardedApp();
+      const cookie = await signInOperator();
+
+      const res = await addAcme(app, cookie);
+
+      expect(res.status).toBe(403);
+      expect(await readCode(res)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
+      );
+      expect(fake.listCalls("listAppInstallationAccounts")).toEqual([]);
+    });
+
+    it("removes a person with no passphrase while passphrase saves are locked", async () => {
+      const app = buildGuardedApp();
+      const cookie = await signInOperator();
+      const added = await readAdded(await addCaraWith(app, cookie, PASSPHRASE));
+      await lockPassphraseSaves(app, cookie);
+
+      const locked = await send(app, "/accounts", {
+        method: "POST",
+        cookie,
+        body: { githubId: String(ACME.id), readRevision: added.revision },
+        passphrase: PASSPHRASE,
+      });
+      const removed = await send(
+        app,
+        `/users/${added.entry.id}?readRevision=${added.revision}`,
+        { method: "DELETE", cookie },
+      );
+
+      expect(locked.status).toBe(429);
+      expect(await readCode(locked)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED,
+      );
+      expect(removed.status).toBe(200);
+      expect((await readLists(app, cookie)).users).toEqual([]);
+    });
+
+    it("looks a person and the accounts up with no passphrase", async () => {
+      const app = buildGuardedApp();
+      const cookie = await signInOperator();
+
+      const person = await send(app, `/users/lookup?login=${CARA.login}`, {
+        cookie,
+      });
+      const candidates = await send(app, "/accounts/candidates", { cookie });
+
+      expect(person.status).toBe(200);
+      expect(candidates.status).toBe(200);
+    });
+
+    it("counts no try from a sign-in older than 15 minutes", async () => {
+      const cookie = await signInOperator();
+      const later = buildGuardedApp({
+        now: () => new Date(Date.now() + SIXTEEN_MINUTES_MS),
+      });
+      await lockPassphraseSaves(later, cookie);
+
+      const res = await addCaraWith(buildGuardedApp(), cookie, PASSPHRASE);
+
+      expect(res.status).toBe(201);
     });
   });
 });

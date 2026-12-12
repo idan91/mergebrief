@@ -91,6 +91,30 @@ export interface ListSeed {
   readonly entries: readonly SeedEntry[];
 }
 
+/** How one host passphrase try ended, for the whole instance. */
+export const PassphraseTryOutcomes = {
+  /** Saves that need the passphrase are locked; the try was not counted. */
+  LOCKED: "locked",
+  WRONG: "wrong",
+  CORRECT: "correct",
+} as const;
+export type PassphraseTryOutcome = ValueOf<typeof PassphraseTryOutcomes>;
+
+export type PassphraseTry =
+  | {
+      readonly outcome: typeof PassphraseTryOutcomes.LOCKED;
+      readonly lockedUntil: Date;
+    }
+  | { readonly outcome: typeof PassphraseTryOutcomes.WRONG }
+  | { readonly outcome: typeof PassphraseTryOutcomes.CORRECT };
+
+/** One try as the caller judges it: the store never sees the passphrase. */
+export interface PassphraseAttempt {
+  readonly now: Date;
+  /** Called only when saves are not locked, inside the try's row lock. */
+  readonly isCorrect: () => boolean;
+}
+
 export interface InstanceSettingsStore {
   /** The current revision alone: the cheap check a process makes before using its last reading. */
   readRevision(): Promise<bigint>;
@@ -108,6 +132,13 @@ export interface InstanceSettingsStore {
    * list included, so a copy happens once. Answers the keys it wrote.
    */
   seedLists(seeds: readonly ListSeed[]): Promise<readonly string[]>;
+  /**
+   * One host passphrase try, under the lock row's `FOR UPDATE`, so tries
+   * from every replica count once each. Locked answers without asking
+   * `isCorrect`; correct clears the count; the wrong try that reaches the
+   * limit sets the lock and still answers wrong.
+   */
+  tryPassphrase(attempt: PassphraseAttempt): Promise<PassphraseTry>;
 }
 
 export interface InstanceSettingsReader {

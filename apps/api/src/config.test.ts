@@ -1,3 +1,4 @@
+import { SETTINGS_PASSPHRASE_MAX_LENGTH } from "contract";
 import { describe, expect, it } from "vitest";
 import { loadConfig, loadServerVersion } from "./config";
 
@@ -146,5 +147,50 @@ describe("loadConfig refusals never echo the value", () => {
     const text = result.error.issues.join("; ");
     expect(text).toContain(key);
     expect(text).not.toContain(MARKER);
+  });
+});
+
+describe("loadConfig SETTINGS_PASSPHRASE", () => {
+  const BASE = { PUBLIC_BASE_URL: "https://brief.example.test" };
+
+  it.each([undefined, "", "   ", "\t\n"])(
+    "reads %p as no passphrase",
+    (value) => {
+      const loaded = loadConfig({ ...BASE, SETTINGS_PASSPHRASE: value });
+
+      expect(loaded.ok && loaded.value.settingsPassphrase).toBeUndefined();
+    },
+  );
+
+  it("holds a set passphrase only as something to compare with", () => {
+    const loaded = loadConfig({ ...BASE, SETTINGS_PASSPHRASE: "open sesame" });
+
+    const passphrase = loaded.ok ? loaded.value.settingsPassphrase : undefined;
+    expect(passphrase?.matches("open sesame")).toBe(true);
+    expect(passphrase?.matches("open sesame ")).toBe(false);
+    expect(JSON.stringify(loaded)).not.toContain("open sesame");
+  });
+
+  it("takes the longest passphrase a save can carry", () => {
+    const longest = "a".repeat(SETTINGS_PASSPHRASE_MAX_LENGTH);
+
+    const loaded = loadConfig({ ...BASE, SETTINGS_PASSPHRASE: longest });
+
+    const passphrase = loaded.ok ? loaded.value.settingsPassphrase : undefined;
+    expect(passphrase?.matches(longest)).toBe(true);
+  });
+
+  it("refuses one too long for any save to carry, without repeating it", () => {
+    const tooLong = "z".repeat(SETTINGS_PASSPHRASE_MAX_LENGTH + 1);
+
+    const loaded = loadConfig({ ...BASE, SETTINGS_PASSPHRASE: tooLong });
+
+    expect(loaded).toMatchObject({
+      ok: false,
+      error: {
+        issues: ["SETTINGS_PASSPHRASE: must be 256 characters or fewer"],
+      },
+    });
+    expect(JSON.stringify(loaded)).not.toContain("zzzz");
   });
 });

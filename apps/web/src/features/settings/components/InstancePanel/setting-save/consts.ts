@@ -6,8 +6,10 @@ import {
 import type { TranslationKey } from "i18n";
 
 import {
+  PassphraseProblems,
   SaveFlowKinds,
   SignInSetbacks,
+  type PassphraseProblem,
   type SaveFlow,
   type SignInSetback,
 } from "./types";
@@ -46,4 +48,10 @@ export const SETBACK_COPY: Readonly<Record<SignInSetback, TranslationKey>> = {
   [SignInSetbacks.NOT_ALLOWED]: "instance.signIn.setback.notAllowed",
   [SignInSetbacks.DIFFERENT_PERSON]: "instance.signIn.setback.differentPerson",
   [SignInSetbacks.UNCONFIRMED]: "instance.signIn.setback.unconfirmed",
+};
+
+export const PASSPHRASE_PROBLEM_COPY: Readonly<
+  Record<PassphraseProblem, TranslationKey>
+> = {
+  [PassphraseProblems.WRONG]: "instance.passphrase.wrong",
 };

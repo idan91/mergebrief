@@ -2,6 +2,7 @@
 // Wire-level tests: each save's method, address and body, and that its
 // answer runs the parser.
 import { QueryClient } from "@tanstack/react-query";
+import { encodeSettingsPassphrase, SETTINGS_PASSPHRASE_HEADER } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../../data/apiFetch";
@@ -18,6 +19,22 @@ import {
 } from "./writes";
 
 const fetchMock = vi.fn<typeof fetch>();
+
+const ADDED = { revision: "8", entry: { id: "5", githubId: "4100" } };
+
+function answerAdded(): void {
+  fetchMock.mockImplementation(() =>
+    Promise.resolve(Response.json(ADDED, { status: 201 })),
+  );
+}
+
+function readHeaders(init: RequestInit): Record<string, string> {
+  const headers = init.headers;
+  if (headers === undefined) {
+    return {};
+  }
+  return Object.fromEntries(new Headers(headers));
+}
 
 function readCall(index = 0): { url: string; init: RequestInit } {
   const call = fetchMock.mock.calls[index];
@@ -158,6 +175,49 @@ describe("the allowed-list saves", () => {
       "/api/instance-settings/allowed/accounts/6?readRevision=8",
     );
     expect(readCall().init.method).toBe("DELETE");
+  });
+
+  it.each([
+    [
+      "a person",
+      (passphrase: string) =>
+        addAllowedPerson(
+          { login: "cara", githubId: "4100", readRevision: "7" },
+          passphrase,
+        ),
+    ],
+    [
+      "an account",
+      (passphrase: string) =>
+        addAllowedAccount({ githubId: "9000", readRevision: "7" }, passphrase),
+    ],
+  ])("adds %s with the passphrase in its header", async (_kind, add) => {
+    answerAdded();
+
+    await add("correct horse");
+
+    const { url, init } = readCall();
+    expect(readHeaders(init)).toMatchObject({
+      [SETTINGS_PASSPHRASE_HEADER]: encodeSettingsPassphrase("correct horse"),
+    });
+    expect(url).not.toContain("correct");
+    expect(init.body).not.toContain("correct");
+  });
+
+  it("sends no passphrase header without a passphrase", async () => {
+    answerAdded();
+
+    await addAllowedPerson({
+      login: "cara",
+      githubId: "4100",
+      readRevision: "7",
+    });
+    await removeAllowedPerson({ entryId: "5", readRevision: "8" });
+
+    for (const index of [0, 1]) {
+      const headers = readHeaders(readCall(index).init);
+      expect(Object.keys(headers)).not.toContain(SETTINGS_PASSPHRASE_HEADER);
+    }
   });
 
   it("throws the wire code of a refused save", async () => {
