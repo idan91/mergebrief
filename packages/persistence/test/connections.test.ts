@@ -1153,6 +1153,25 @@ describe("asking for a key in use to be checked again", () => {
     expect(await readCheckJobs()).toHaveLength(1);
   });
 
+  it("takes a request when the lock is older than any check runs", async () => {
+    await seed();
+    const store = createConnectionStore(shared.handle);
+    await store.requestRecheck(ConnectionTypes.ANTHROPIC, NOW);
+    await shared.harness.raw(
+      `update graphile_worker.jobs
+          set locked_at = now() - interval '11 minutes'
+        where key = '${RECHECK_KEY}'`,
+    );
+
+    const second = await store.requestRecheck(ConnectionTypes.ANTHROPIC, NOW);
+
+    expect(second).toEqual({ outcome: RecheckOutcomes.QUEUED });
+    const waiting = await shared.harness.raw(
+      `select locked_at from graphile_worker.jobs where key = '${RECHECK_KEY}'`,
+    );
+    expect(waiting).toEqual([{ locked_at: null }]);
+  });
+
   it("leaves a check waiting out a retry's backoff as it is", async () => {
     await seed();
     const store = createConnectionStore(shared.handle);

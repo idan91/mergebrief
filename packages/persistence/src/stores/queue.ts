@@ -187,7 +187,8 @@ export function getConnectionRecheckJobKey(type: ConnectionType): string {
  * key alone holds no limit: graphile adds a second job beside a locked one
  * and resets the attempts and due time of one that failed before. The
  * caller reads `readQueueJob` first and adds nothing while a job is under
- * way, so this only ever replaces a job that spent its attempts.
+ * way, so this only ever replaces a job that spent its attempts, or adds one
+ * beside a lock its worker died holding.
  */
 export async function addConnectionRecheckJob(
   executor: QueueExecutor,
@@ -209,6 +210,8 @@ export async function addConnectionRecheckJob(
 /** Where one keyed job stands, judged by the database clock. */
 export interface QueueJobState {
   readonly locked: boolean;
+  /** How long a worker has held the lock; 0 while unlocked. */
+  readonly lockAgeMs: number;
   readonly startsLater: boolean;
   /** False once graphile spent the attempts: the job stays, unlocked, and never runs. */
   readonly hasAttemptsLeft: boolean;
@@ -223,6 +226,10 @@ export async function readQueueJob(
   const rows = await reader
     .select({
       locked: sql<boolean>`job.locked_at is not null`,
+      lockAgeMs:
+        sql<number>`coalesce(extract(epoch from now() - job.locked_at) * 1000, 0)`.mapWith(
+          Number,
+        ),
       startsLater: sql<boolean>`job.run_at > now()`,
       hasAttemptsLeft: sql<boolean>`job.attempts < job.max_attempts`,
       runAt: sql<Date>`job.run_at`.mapWith(
