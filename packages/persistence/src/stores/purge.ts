@@ -15,7 +15,12 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { traceStore } from "./trace-store";
-import type { Mutable } from "types";
+import {
+  type Mutable,
+  RetentionCeilingDays,
+  RetentionFloorDays,
+  PullRequestSources,
+} from "types";
 import { insertAudit, type AuditEntry } from "./audit";
 import { type AppDatabase, type AppDrizzle, internal } from "../db/handle";
 import { auditLog } from "../schema/audit-log";
@@ -30,11 +35,6 @@ import {
   type RepoId,
   type ReviewerId,
 } from "../types";
-import {
-  RetentionCeilingDays,
-  RetentionFloorDays,
-} from "types/instance-settings";
-import { PullRequestSources } from "types/pull-requests";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 

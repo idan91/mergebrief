@@ -10,9 +10,7 @@ import {
 import { makeFakeGitHub } from "github/testing";
 import { createInstanceSettingsStore, type KeyProvider } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
-import { AccessLevels } from "types";
-import { JiraLinkHostLimits } from "types/connections";
-import { InstanceConfigKeys } from "types/instance-config";
+import { AccessLevels, JiraLinkHostLimits, InstanceConfigKeys } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
 import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";

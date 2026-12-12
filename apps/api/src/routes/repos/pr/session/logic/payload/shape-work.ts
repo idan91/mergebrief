@@ -4,12 +4,13 @@
 // differ only in whether a subject has a row id yet, so one payload type
 // covers both and `materialized` is what tells them apart.
 import type { CarriedWork, ReviewSessionSnapshot } from "persistence";
-import type {
-  DispositionEvidence,
-  DispositionEvidenceKind,
-} from "types/dispositions";
-import { ReviewOutcomes } from "types/reviews";
-import { CommentAnchorKinds, type Mutable } from "types";
+import {
+  type DispositionEvidence,
+  type DispositionEvidenceKind,
+  ReviewOutcomes,
+  CommentAnchorKinds,
+  type Mutable,
+} from "types";
 import type {
   DraftCommentPayload,
   FileDraftCommentPayload,

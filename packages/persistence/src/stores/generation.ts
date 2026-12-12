@@ -80,10 +80,10 @@ import {
   type GenerationUnitsParams,
   type Mutable,
   type Result,
+  type RunModel,
   type ValueOf,
   type UnmetCondition,
 } from "types";
-import type { RunModel } from "types/generations";
 
 export type GenerationRow = typeof generation.$inferSelect;
 

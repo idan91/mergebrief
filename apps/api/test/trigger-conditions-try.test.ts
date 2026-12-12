@@ -16,12 +16,12 @@ import {
   parseTenantContext,
   type KeyProvider,
 } from "persistence";
-import { AccessLevels } from "types";
-import { PrStates } from "types/pull-requests";
 import {
+  AccessLevels,
+  PrStates,
   TriggerConditionKinds,
   TriggerConditionSetters,
-} from "types/trigger-conditions";
+} from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { testLogger } from "./logging";

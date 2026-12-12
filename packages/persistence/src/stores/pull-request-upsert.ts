@@ -4,8 +4,7 @@
 // guard whenever the input carries one.
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { PgColumn, PgUpdateSetSource } from "drizzle-orm/pg-core";
-import type { Mutable } from "types";
-import { PrStates, type PrState } from "types/pull-requests";
+import { type Mutable, PrStates, type PrState } from "types";
 import type { internal } from "../db/handle";
 import { pullRequest } from "../schema/pull-request";
 import type { LiveReadStamp } from "./live-read";

@@ -13,8 +13,11 @@ import {
   type InboxSort,
   InboxLayouts,
   InboxSortDirections,
-} from "types/inbox";
-import { GenerationStatuses, type GenerationStatus, type Mutable } from "types";
+  GenerationStatuses,
+  type GenerationStatus,
+  type Mutable,
+  PrStates,
+} from "types";
 import { describe, expect, it } from "vitest";
 import {
   createArtifactStore,
@@ -45,7 +48,6 @@ import {
   type RepoId,
   type ReviewerId,
 } from "../src/types";
-import { PrStates } from "types/pull-requests";
 import {
   DEFAULT_INBOX_FILTERS,
   brandWith,

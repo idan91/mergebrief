@@ -2,7 +2,7 @@
 // connection. This suite runs only against a real Postgres named by
 // MERGEBRIEF_TEST_POSTGRES_URL: skipped locally when unset, red under CI.
 import { and, eq } from "drizzle-orm";
-import { CommentAnchorKinds } from "types";
+import { CommentAnchorKinds, PrStates, ReviewOutcomes } from "types";
 import { describe, expect, it } from "vitest";
 import { internal } from "../src/db/handle";
 import {
@@ -23,8 +23,6 @@ import {
   type PullRequestRowId,
   type ReviewerId,
 } from "../src/types";
-import { PrStates } from "types/pull-requests";
-import { ReviewOutcomes } from "types/reviews";
 import {
   brandWith,
   connectMigrated,

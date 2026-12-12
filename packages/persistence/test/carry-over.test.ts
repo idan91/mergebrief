@@ -1,7 +1,16 @@
 // Exercise carry through the tenant-bound store. A wrong anchor can look valid,
 // so include negative cases where a re-minted chunk merely reused an id.
 import type { PGlite } from "@electric-sql/pglite";
-import { CommentAnchorKinds, type Mutable } from "types";
+import {
+  CommentAnchorKinds,
+  type Mutable,
+  type Result,
+  ChangeGroupCategories,
+  ReviewOutcomes,
+  DispositionDecisions,
+  DiffSides,
+  type DiffSide,
+} from "types";
 import { describe, expect, it } from "vitest";
 import {
   createArtifactStore,
@@ -19,7 +28,6 @@ import type {
   ReviewSessionView,
   TenantContext,
 } from "../src/index";
-import type { Result } from "types/utils";
 import {
   isInstallationId,
   isRepoId,
@@ -32,9 +40,6 @@ import {
   type ReviewerId,
   type ReviewSessionId,
 } from "../src/types";
-import { ChangeGroupCategories, ReviewOutcomes } from "types/reviews";
-import { DispositionDecisions } from "types/dispositions";
-import { DiffSides, type DiffSide } from "types/comments";
 import { brandWith, registerSharedPglite } from "./helpers";
 
 const TENANT: InstallationId = brandWith(isInstallationId, 1000n);

@@ -11,8 +11,7 @@ import {
 } from "github/testing";
 import { createTenantRepository, type KeyProvider } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
-import { PrStates, AccessLevels } from "types";
-import { InstanceConfigKeys } from "types/instance-config";
+import { PrStates, AccessLevels, InstanceConfigKeys } from "types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { testLogger } from "./logging";

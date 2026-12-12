@@ -16,8 +16,11 @@ import {
   createInstanceSettingsStore,
   type KeyProvider,
 } from "persistence";
-import { AccessLevels, SettingsPassphraseLimits } from "types";
-import { InstanceConfigKeys } from "types/instance-config";
+import {
+  AccessLevels,
+  SettingsPassphraseLimits,
+  InstanceConfigKeys,
+} from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
 import { createSettingsAllowedAccess } from "../src/instance-settings/allowed-access";

@@ -11,8 +11,10 @@ import {
   type ConnectionsView,
   type SaveConnectionBody,
 } from "contract";
-import type { GeneratorConfig } from "generators/generator-config";
-import { defaultGeneratorConfig } from "generators/generator-config";
+import {
+  defaultGeneratorConfig,
+  type GeneratorConfig,
+} from "generators/generator-config";
 import type { Context, Handler } from "hono";
 import {
   DEFAULT_SETTINGS_KEY_REF,

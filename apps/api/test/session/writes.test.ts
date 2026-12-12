@@ -1,7 +1,11 @@
 // Any session write may materialize carried state atomically before applying its action.
 // Pre-materialization draft ids must resolve to copies; frozen sessions refuse all writes.
 // Repeated read marks are idempotent and every write inherits the router scope gate.
-import { createTenantRepository, PUBLISH_CLAIM_LEASE_MS } from "persistence";
+import {
+  createTenantRepository,
+  PUBLISH_CLAIM_LEASE_MS,
+  type KeyProvider,
+} from "persistence";
 import {
   ChangeGroupCategories,
   CommentAnchorKinds,
@@ -11,7 +15,6 @@ import {
   ReviewOutcomes,
   AccessLevels,
 } from "types";
-import type { KeyProvider } from "persistence";
 import { makeFakeGitHub, type FakeGitHub } from "github/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";

@@ -18,8 +18,7 @@ import {
   type GrantRowId,
   type ReviewerId,
 } from "../types";
-import { PullRequestSources, type AccessLevel } from "types";
-import type { Result } from "types/utils";
+import { PullRequestSources, type AccessLevel, type Result } from "types";
 import { TokenMintErrorCodes, type TokenMintErrorCode } from "./types";
 import {
   type GithubGrantRow,

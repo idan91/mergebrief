@@ -36,6 +36,7 @@ import {
   type DraftPolicy,
   type Mutable,
   type Result,
+  PrStates,
 } from "types";
 import {
   GitHubAccountTypes,
@@ -82,7 +83,6 @@ import {
   type TenantContext,
   type TriggerGenerationInput,
 } from "persistence";
-import { PrStates } from "types/pull-requests";
 import { ApiErrorCodes } from "contract";
 import {
   BadGateway,
