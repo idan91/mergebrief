@@ -156,11 +156,12 @@ export function useTriggerConditionsFacade({
   useUnsavedComposerText(guardId, dirty);
 
   // A view the address names is kept as if chosen here, so a return without it draws the same view.
+  const linkedView = shown ? addressView : undefined;
   useEffect(() => {
-    if (shown && addressView !== undefined) {
-      writeStoredTriggerView(addressView);
+    if (linkedView !== undefined) {
+      writeStoredTriggerView(linkedView);
     }
-  }, [shown, addressView]);
+  }, [linkedView]);
 
   // The mode switch may only take focus once this render has drawn it.
   useEffect(() => {
@@ -246,11 +247,9 @@ export function useTriggerConditionsFacade({
   ): void {
     const held = sending || saver.busy;
     const savable = !hasFaults(findConditionFaults(sent.draft));
-    if (
-      !isDirtyEdit(sent, parseConditionsDraft, isSameConditions) ||
-      !savable ||
-      held
-    ) {
+    const changed = isDirtyEdit(sent, parseConditionsDraft, isSameConditions);
+    const sendable = changed && savable && !held;
+    if (!sendable) {
       return;
     }
     const { base } = sent;
@@ -336,15 +335,18 @@ export function useTriggerConditionsFacade({
         }
       : undefined;
 
+  const unread = query.data === undefined;
+  const unreadable = read !== undefined && read.value === undefined;
+
   return {
-    loading: query.data === undefined && !query.isError,
-    failed: query.data === undefined && query.isError,
+    loading: unread && !query.isError,
+    failed: unread && query.isError,
     retrying: query.isFetching,
     retry: () => {
       void query.refetch();
     },
     /** The stored block cannot be read, so every push is held until a block is saved over it. */
-    unreadable: read !== undefined && read.value === undefined,
+    unreadable,
     draft,
     modeOptions,
     /** The list or the flow: two drawings of one draft. The address names one and this browser keeps it; without it the browser's last choice stands. */

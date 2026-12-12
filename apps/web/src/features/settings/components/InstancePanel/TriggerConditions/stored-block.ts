@@ -245,7 +245,8 @@ export function findConditionFaults(
 ): ConditionFaults {
   const parsed = parseInstanceTriggerConditions(writeStoredBlock(draft));
   const refusedSize = holdsRefusedSize(draft);
-  if (parsed.ok && !refusedSize) {
+  const saves = parsed.ok && !refusedSize;
+  if (saves) {
     return NO_FAULTS;
   }
   const kinds = new Set<InstanceConditionKind>();
