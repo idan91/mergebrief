@@ -34,9 +34,8 @@
   }
 
   .row {
-    display: grid;
-    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr) 6rem;
-    gap: var(--space-4);
+    @include mixins.config-row-columns;
+
     align-items: center;
     min-block-size: calc(
       var(--font-size-3) * var(--line-height-body) + 2 * var(--space-4)

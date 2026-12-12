@@ -9,13 +9,12 @@
       transparent
     );
 
+    @include mixins.option-box;
+
     display: flex;
-    gap: var(--space-3);
     align-items: center;
     inline-size: 100%;
     min-inline-size: 0;
-    padding-block: var(--space-3);
-    padding-inline: var(--space-3-5);
     border: 0;
     border-radius: var(--radius-md);
     background: none;
@@ -49,8 +48,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    inline-size: 16px;
-    block-size: 16px;
+    inline-size: mixins.$option-tick-box;
+    block-size: mixins.$option-tick-box;
     color: var(--color-accent);
   }
 
