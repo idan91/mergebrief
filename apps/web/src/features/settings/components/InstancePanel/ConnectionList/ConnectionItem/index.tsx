@@ -52,8 +52,15 @@ export function ConnectionItem({
   onRemove,
   children,
 }: ConnectionItemProps) {
+  // The empty holder keeps `children` in the same slot as the branch below,
+  // so a read that brings the item in keeps their open forms mounted.
   if (item === undefined) {
-    return <ConnectionRow view={row}>{children}</ConnectionRow>;
+    return (
+      <ConnectionRow view={row}>
+        <div hidden />
+        {children}
+      </ConnectionRow>
+    );
   }
   const { view, open, formId, sending } = item;
 

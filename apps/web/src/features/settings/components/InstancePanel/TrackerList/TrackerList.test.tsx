@@ -564,6 +564,25 @@ describe("the trackers on Connections", () => {
     });
   });
 
+  it("keeps an open form and its draft when the Connections read recovers", async () => {
+    server.connectionsFail = true;
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await screen.findByText("The connections could not be read");
+    await findTrackers();
+    startNotionAdd();
+    typeInto("Key prefix", "ACME");
+    const prefix = screen.getByRole("textbox", { name: "Key prefix" });
+    prefix.focus();
+    server.connectionsFail = false;
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect((await findRow("Notion")).textContent).toContain("Connected");
+    expect(screen.getByRole("textbox", { name: "Key prefix" })).toBe(prefix);
+    expect(prefix).toHaveProperty("value", "ACME");
+    expect(document.activeElement).toBe(prefix);
+  });
+
   it("offers no add while the trackers cannot be read, and keeps the rows", async () => {
     trackers.read = () => refuse("internal-error", 500);
     mountInstance(InstanceSectionIds.CONNECTIONS);
