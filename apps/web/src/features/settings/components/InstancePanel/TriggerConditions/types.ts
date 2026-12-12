@@ -72,7 +72,6 @@ export interface ConditionFaults {
 /** The saved block as the page reads it; undefined where the stored block cannot be read. */
 export type SavedConditions = TriggerConditionsDraft | undefined;
 
-/** One row as the list draws it. */
 /** How the pull request last tried bears on one row. */
 export interface TrialMark {
   readonly met: boolean;
@@ -82,6 +81,7 @@ export interface TrialMark {
   readonly line: string | undefined;
 }
 
+/** One row as the list draws it. */
 export interface ConditionRowView {
   readonly kind: InstanceConditionKind;
   readonly name: string;
