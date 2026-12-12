@@ -244,6 +244,29 @@ describe("an advanced switch row", () => {
     expect(screen.queryByRole("button", { name: "Save" })).toBe(null);
   });
 
+  it("leaves another row's unsaved edit alone when it saves", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(4);
+    fireEvent.change(findField("Detail calls at once"), {
+      target: { value: "4" },
+    });
+    const readsBefore = countReads(server, CONFIG_PATH);
+
+    fireEvent.click(findSwitch("Revision narrative"));
+
+    await screen.findByText("Saved");
+    await waitFor(() => {
+      expect(countReads(server, CONFIG_PATH)).toBeGreaterThan(readsBefore);
+    });
+    expect(findField("Detail calls at once").value).toBe("4");
+    expect(
+      screen
+        .getByRole("button", { name: "Save" })
+        .getAttribute("aria-disabled"),
+    ).toBeNull();
+    expect(listSaves(server, buildKnobPath("detail-concurrency"))).toEqual([]);
+  });
+
   it("reads mixed while it is not set", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     await openAdvanced(4);
