@@ -2,6 +2,7 @@ import { z } from "zod/v4";
 import {
   Efforts,
   FullRegenerations,
+  GeneratorKnobLimits,
   Providers,
   type Provider,
   type Result,
@@ -51,15 +52,18 @@ const HUGE_SPAN_RATIO_OUT_OF_RANGE = "must be a number above 0 and at most 1";
  */
 export const hugeSpanRatioSchema = z
   .number(HUGE_SPAN_RATIO_OUT_OF_RANGE)
-  .gt(0, HUGE_SPAN_RATIO_OUT_OF_RANGE)
-  .lte(1, HUGE_SPAN_RATIO_OUT_OF_RANGE);
+  .gt(GeneratorKnobLimits.HUGE_SPAN_RATIO_ABOVE, HUGE_SPAN_RATIO_OUT_OF_RANGE)
+  .lte(GeneratorKnobLimits.MAX_HUGE_SPAN_RATIO, HUGE_SPAN_RATIO_OUT_OF_RANGE);
 const hugeSpanRatioOption = hugeSpanRatioSchema.optional();
 
 /**
  * Detail calls a multi-call run keeps in flight at once; the DEFAULT (8) is
  * brief-core's `DEFAULT_DETAIL_CONCURRENCY`.
  */
-export const detailConcurrencySchema = z.number().int().min(1);
+export const detailConcurrencySchema = z
+  .number()
+  .int()
+  .min(GeneratorKnobLimits.MIN_DETAIL_CONCURRENCY);
 const detailConcurrencyOption = detailConcurrencySchema.optional();
 
 /** A model id as every provider's block takes it; a provider may narrow it. */
@@ -106,7 +110,11 @@ export const anthropicOptions = z
   .strict();
 
 /** One harness timer, in milliseconds. */
-export const harnessTimeoutSchema = z.number().int().positive();
+export const harnessTimeoutSchema = z
+  .number()
+  .int()
+  .gt(GeneratorKnobLimits.TIMEOUT_ABOVE_MS)
+  .lte(GeneratorKnobLimits.MAX_TIMEOUT_MS);
 
 /** Harness timer tunables. */
 const harnessTimeouts = z

@@ -3,6 +3,7 @@ import { InstanceConfigKeys } from "types/instance-config";
 import { Runtimes } from "types/runtime";
 import {
   GeneratorConfigSchema,
+  harnessTimeoutSchema,
   type GeneratorConfig,
 } from "../src/config/generator-config";
 import {
@@ -55,6 +56,16 @@ function readRows(rows: Record<string, unknown>) {
 function storeSeeds(file: GeneratorConfig): Map<string, unknown> {
   return new Map<string, unknown>(listGeneratorSeeds(file));
 }
+
+describe("harnessTimeoutSchema", () => {
+  it("takes the longest delay a timer holds", () => {
+    expect(harnessTimeoutSchema.safeParse(2_147_483_647).success).toBe(true);
+  });
+
+  it("refuses a delay a timer would run at once", () => {
+    expect(harnessTimeoutSchema.safeParse(2_147_483_648).success).toBe(false);
+  });
+});
 
 describe("readGeneratorSettings", () => {
   it("reads the provider, model and effort from the generator row", () => {
@@ -144,6 +155,7 @@ describe("readGeneratorSettings", () => {
     [InstanceConfigKeys.HARD_TIMEOUT, -1],
     [InstanceConfigKeys.INACTIVITY_TIMEOUT, "180000"],
     [InstanceConfigKeys.KILL_GRACE, 0.5],
+    [InstanceConfigKeys.HARD_TIMEOUT, 2_147_483_648],
   ])("reads an unparseable %s row as not set and names its key", (key, raw) => {
     const reading = readRows({ [key]: raw });
 

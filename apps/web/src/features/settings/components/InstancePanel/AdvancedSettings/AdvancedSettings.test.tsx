@@ -1,0 +1,233 @@
+// @vitest-environment jsdom
+// The generator's Advanced rows through the Instance panel that mounts
+// them: the disclosure, each row's own save, and the CLI timers.
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
+import { InstanceSectionIds } from "../../../types";
+import {
+  buildKnobPath,
+  listSaves,
+  mountInstance,
+  refuse,
+  stubSettingsServer,
+  type StubSettingsServer,
+} from "../value-save/test-utils";
+
+const GENERATOR_KNOBS = {
+  "full-regeneration": null,
+  "detail-concurrency": null,
+  "huge-span-ratio": 0.5,
+  "revision-narrative": null,
+  "force-multi-call": false,
+};
+const CLI_TIMERS = {
+  "hard-timeout": 900_000,
+  "inactivity-timeout": null,
+  "kill-grace": 5000,
+};
+let server: StubSettingsServer;
+
+async function openAdvanced(count: number): Promise<HTMLElement> {
+  const name = `Show ${count} advanced settings`;
+  const link = await screen.findByRole("button", { name });
+  fireEvent.click(link);
+  return link;
+}
+
+function findField(name: string): HTMLInputElement {
+  const field = screen.getByRole("textbox", { name });
+  if (!(field instanceof HTMLInputElement)) {
+    throw new Error(`${name} is not an input`);
+  }
+  return field;
+}
+
+function findSwitch(name: string): HTMLInputElement {
+  const box = screen.getByRole("checkbox", { name });
+  if (!(box instanceof HTMLInputElement)) {
+    throw new Error(`${name} is not an input`);
+  }
+  return box;
+}
+
+beforeEach(() => {
+  server = stubSettingsServer();
+  server.knobs = { ...GENERATOR_KNOBS };
+  vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
+});
+
+afterEach(() => {
+  FakeBroadcastChannel.open.clear();
+  vi.unstubAllGlobals();
+});
+
+describe("the advanced settings disclosure", () => {
+  it("opens the four generator rows in place and closes them", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    const link = await openAdvanced(4);
+
+    expect(link.getAttribute("aria-expanded")).toBe("true");
+    expect(link.textContent).toBe("Hide advanced settings");
+    expect(findField("Detail calls at once")).toBeDefined();
+    expect(findSwitch("Brief in parts")).toBeDefined();
+    fireEvent.click(link);
+    expect(link.getAttribute("aria-expanded")).toBe("false");
+    expect(
+      screen.queryByRole("textbox", { name: "Detail calls at once" }),
+    ).toBe(null);
+  });
+
+  it("starts closed on each page load", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    const link = await screen.findByRole("button", {
+      name: "Show 4 advanced settings",
+    });
+
+    expect(link.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("counts and shows the timers when the read lists them", async () => {
+    server.knobs = { ...GENERATOR_KNOBS, ...CLI_TIMERS };
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    await openAdvanced(7);
+
+    expect(findField("Time limit").value).toBe("900");
+    expect(findField("Stop grace period").value).toBe("5");
+    expect(findField("Silence limit").value).toBe("");
+  });
+
+  it("stays open while a row in it holds an edit", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    const link = await openAdvanced(4);
+
+    fireEvent.change(findField("Detail calls at once"), {
+      target: { value: "4" },
+    });
+    fireEvent.click(link);
+
+    expect(link.getAttribute("aria-expanded")).toBe("true");
+    expect(link.getAttribute("aria-disabled")).toBe("true");
+    expect(
+      screen.getByText(
+        "Advanced stays open while a setting in it is unsaved or refused.",
+      ),
+    ).toBeDefined();
+  });
+});
+
+describe("an advanced number row", () => {
+  it("refuses a count under one before anything is sent", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(4);
+
+    fireEvent.change(findField("Detail calls at once"), {
+      target: { value: "0" },
+    });
+
+    expect(
+      screen.getByText(
+        "Enter a whole number of 1 or more, or leave it empty for the default.",
+      ),
+    ).toBeDefined();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(save);
+    expect(listSaves(server, buildKnobPath("detail-concurrency"))).toHaveLength(
+      0,
+    );
+  });
+
+  it("saves a timer typed in seconds as milliseconds", async () => {
+    server.knobs = { ...GENERATOR_KNOBS, ...CLI_TIMERS };
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(7);
+
+    fireEvent.change(findField("Silence limit"), { target: { value: "1.5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await screen.findByText("Saved");
+    const [save] = listSaves(server, buildKnobPath("inactivity-timeout"));
+    expect(save?.body).toEqual({ value: 1500, readRevision: "12" });
+  });
+
+  it("refuses a timer longer than a timer holds before the save", async () => {
+    server.knobs = { ...GENERATOR_KNOBS, ...CLI_TIMERS };
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(7);
+
+    fireEvent.change(findField("Time limit"), { target: { value: "2147484" } });
+
+    expect(findField("Time limit").getAttribute("aria-invalid")).toBe("true");
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(save);
+    expect(listSaves(server, buildKnobPath("hard-timeout"))).toHaveLength(0);
+  });
+
+  it("marks a value that is not set as the built-in default", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(4);
+
+    expect(findField("Detail calls at once").value).toBe("");
+    expect(screen.getAllByText("Built-in default").length).toBeGreaterThan(0);
+  });
+
+  it("saves the default as null from Use the default", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(4);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Use the default for Full brief threshold",
+      }),
+    );
+
+    await waitFor(() => {
+      expect(findField("Full brief threshold").value).toBe("");
+    });
+    const [save] = listSaves(server, buildKnobPath("huge-span-ratio"));
+    expect(save?.body).toEqual({ value: null, readRevision: "12" });
+  });
+});
+
+describe("an advanced switch row", () => {
+  it("saves on change, with no Save to press", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(4);
+
+    fireEvent.click(findSwitch("Revision narrative"));
+
+    await screen.findByText("Saved");
+    const [save] = listSaves(server, buildKnobPath("revision-narrative"));
+    expect(save?.body).toEqual({ value: true, readRevision: "12" });
+    expect(screen.queryByRole("button", { name: "Save" })).toBe(null);
+  });
+
+  it("reads mixed while it is not set", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    await openAdvanced(4);
+
+    expect(findSwitch("Revision narrative").indeterminate).toBe(true);
+    expect(findSwitch("Brief in parts").indeterminate).toBe(false);
+  });
+
+  it("puts the switch back and says why when the save is refused", async () => {
+    server.knobSave = () => refuse("invalid-request", 400);
+    mountInstance(InstanceSectionIds.GENERATION);
+    const link = await openAdvanced(4);
+
+    fireEvent.click(findSwitch("Brief in parts"));
+
+    const refusal = await screen.findByText(
+      "The server refused this value, so nothing was saved.",
+    );
+    expect(refusal.getAttribute("role")).toBe("alert");
+    expect(findSwitch("Brief in parts").checked).toBe(false);
+    expect(link.getAttribute("aria-disabled")).toBe("true");
+  });
+});

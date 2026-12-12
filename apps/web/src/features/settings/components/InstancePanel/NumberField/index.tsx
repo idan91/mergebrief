@@ -1,4 +1,4 @@
-import { useId, type Ref } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import type { ValueOf } from "types";
 
 import styles from "./NumberField.module.scss";
@@ -23,6 +23,8 @@ export interface NumberFieldProps {
   /** Why the text cannot be saved; read out through the field's alert. */
   problem: string | undefined;
   disabled?: boolean;
+  /** Drawn on the field's line after the unit, such as an action for the value. */
+  trailing?: ReactNode;
   onEdit: (text: string) => void;
 }
 
@@ -42,6 +44,7 @@ export function NumberField({
   hintId,
   problem,
   disabled = false,
+  trailing,
   onEdit,
 }: NumberFieldProps) {
   const unitId = useId();
@@ -69,6 +72,7 @@ export function NumberField({
         <span className={styles["unit"]} id={unitId}>
           {unit}
         </span>
+        {trailing}
       </div>
       <p className={styles["problem"]} id={problemId} role="alert">
         {problem}

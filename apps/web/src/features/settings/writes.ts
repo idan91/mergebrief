@@ -20,11 +20,13 @@ import {
   type SetDailyCapBody,
   type SetDraftDebounceBody,
   type SetGeneratorBody,
+  type SetGeneratorKnobBody,
 } from "contract";
 
 import { request } from "../../data/request";
 import type { ApiRequest } from "../../data/request/types";
 import type { ConnectionType } from "types/connections";
+import type { FullRegeneration } from "types/generator-config";
 
 import {
   allowedEntryAddedSchema,
@@ -132,6 +134,73 @@ export function setGenerator(
     withPassphrase({ params: {}, body }, passphrase),
     generatorSavedSchema,
   );
+}
+
+type GeneratorKnobActionId =
+  | typeof ProductActionIds.SET_FULL_REGENERATION
+  | typeof ProductActionIds.SET_DETAIL_CONCURRENCY
+  | typeof ProductActionIds.SET_HUGE_SPAN_RATIO
+  | typeof ProductActionIds.SET_REVISION_NARRATIVE
+  | typeof ProductActionIds.SET_FORCE_MULTI_CALL
+  | typeof ProductActionIds.SET_HARD_TIMEOUT
+  | typeof ProductActionIds.SET_INACTIVITY_TIMEOUT
+  | typeof ProductActionIds.SET_KILL_GRACE;
+
+/** A generator knob or CLI timer; none moves a guard, so none carries the passphrase. `null` saves the default. */
+function setGeneratorKnob<Value extends FullRegeneration | number | boolean>(
+  id: GeneratorKnobActionId,
+  body: SetGeneratorKnobBody<Value>,
+): Promise<GeneratorSavedReceipt> {
+  return request(id, { params: {}, body }, generatorSavedSchema);
+}
+
+export function setFullRegeneration(
+  body: SetGeneratorKnobBody<FullRegeneration>,
+): Promise<GeneratorSavedReceipt> {
+  return setGeneratorKnob(ProductActionIds.SET_FULL_REGENERATION, body);
+}
+
+export function setDetailConcurrency(
+  body: SetGeneratorKnobBody<number>,
+): Promise<GeneratorSavedReceipt> {
+  return setGeneratorKnob(ProductActionIds.SET_DETAIL_CONCURRENCY, body);
+}
+
+export function setHugeSpanRatio(
+  body: SetGeneratorKnobBody<number>,
+): Promise<GeneratorSavedReceipt> {
+  return setGeneratorKnob(ProductActionIds.SET_HUGE_SPAN_RATIO, body);
+}
+
+export function setRevisionNarrative(
+  body: SetGeneratorKnobBody<boolean>,
+): Promise<GeneratorSavedReceipt> {
+  return setGeneratorKnob(ProductActionIds.SET_REVISION_NARRATIVE, body);
+}
+
+export function setForceMultiCall(
+  body: SetGeneratorKnobBody<boolean>,
+): Promise<GeneratorSavedReceipt> {
+  return setGeneratorKnob(ProductActionIds.SET_FORCE_MULTI_CALL, body);
+}
+
+/** The three CLI timers, in milliseconds; refused where the instance runs no CLI provider. */
+export function setHardTimeout(
+  body: SetGeneratorKnobBody<number>,
+): Promise<GeneratorSavedReceipt> {
+  return setGeneratorKnob(ProductActionIds.SET_HARD_TIMEOUT, body);
+}
+
+export function setInactivityTimeout(
+  body: SetGeneratorKnobBody<number>,
+): Promise<GeneratorSavedReceipt> {
+  return setGeneratorKnob(ProductActionIds.SET_INACTIVITY_TIMEOUT, body);
+}
+
+export function setKillGrace(
+  body: SetGeneratorKnobBody<number>,
+): Promise<GeneratorSavedReceipt> {
+  return setGeneratorKnob(ProductActionIds.SET_KILL_GRACE, body);
 }
 
 /** Queues the worker's check of the provider's key in use, which stores its model list again; answers before the list moves. */

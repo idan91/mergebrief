@@ -22,8 +22,16 @@ import {
   saveConnection,
   refreshProviderModels,
   setDailyCap,
+  setDetailConcurrency,
   setDraftDebounce,
+  setForceMultiCall,
+  setFullRegeneration,
   setGenerator,
+  setHardTimeout,
+  setHugeSpanRatio,
+  setInactivityTimeout,
+  setKillGrace,
+  setRevisionNarrative,
 } from "./writes";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -454,5 +462,40 @@ describe("the Connection read and writes", () => {
     await expect(save).rejects.toMatchObject({
       code: "connection-secret-invalid",
     });
+  });
+});
+
+describe("the generator knobs' wire", () => {
+  it.each([
+    ["full-regeneration", setFullRegeneration, "on-model-swap"],
+    ["detail-concurrency", setDetailConcurrency, 4],
+    ["huge-span-ratio", setHugeSpanRatio, 0.5],
+    ["revision-narrative", setRevisionNarrative, false],
+    ["force-multi-call", setForceMultiCall, true],
+    ["hard-timeout", setHardTimeout, 900_000],
+    ["inactivity-timeout", setInactivityTimeout, 180_000],
+    ["kill-grace", setKillGrace, 5000],
+  ] as const)("saves %s at the read's revision", async (path, save, value) => {
+    fetchMock.mockResolvedValue(Response.json({ revision: "13", value }));
+    const body = { value, readRevision: "12" };
+
+    const answer = await save(body as never);
+
+    expect(answer).toEqual({ revision: "13" });
+    expect(readCall().url).toBe(`/api/instance-settings/${path}`);
+    expect(readCall().init.method).toBe("PUT");
+    expect(readCall().init.body).toBe(JSON.stringify(body));
+    expect(readHeaders(readCall().init)).not.toHaveProperty(
+      SETTINGS_PASSPHRASE_HEADER,
+    );
+  });
+
+  it("sends the default as null", async () => {
+    fetchMock.mockResolvedValue(Response.json({ revision: "13", value: null }));
+    const body = { value: null, readRevision: "12" };
+
+    await setDetailConcurrency(body);
+
+    expect(readCall().init.body).toBe(JSON.stringify(body));
   });
 });

@@ -3,13 +3,16 @@ import { useTranslation } from "react-i18next";
 import { InstanceConfigKeys, type InstanceConfigKey } from "types";
 
 import type { InstanceConfigEntry } from "../../../types";
+import { AdvancedSettings } from "../AdvancedSettings";
 import { ConfigRow } from "../ConfigRow";
 import { DailyCapEditor } from "../DailyCapEditor";
 import { readSavedCap } from "../DailyCapEditor/utils";
 import { DraftWaitEditor } from "../DraftWaitEditor";
 import { readSavedWait } from "../DraftWaitEditor/utils";
+import { FullRegenerationEditor } from "../FullRegenerationEditor";
+import { readSavedRegeneration } from "../knob-save/utils";
 import type { SettingSaver } from "../setting-save/types";
-import type { InstanceGroup } from "../types";
+import type { InstanceGroup, PresentKey } from "../types";
 import styles from "./ConfigGroup.module.scss";
 
 export interface ConfigGroupProps {
@@ -23,11 +26,6 @@ export interface ConfigGroupProps {
   refreshConfig: () => Promise<boolean>;
   /** An editor drawn under the heading, ahead of the rows. */
   lead?: ReactNode;
-}
-
-interface PresentKey {
-  readonly configKey: InstanceConfigKey;
-  readonly entry: InstanceConfigEntry;
 }
 
 function listPresentKeys(
@@ -92,6 +90,21 @@ function EditedRow({ row, revision, saver, refreshConfig }: EditedRowProps) {
       />
     );
   }
+  const regeneration =
+    configKey === InstanceConfigKeys.FULL_REGENERATION
+      ? readSavedRegeneration(entry)
+      : undefined;
+  if (regeneration !== undefined) {
+    return (
+      <FullRegenerationEditor
+        leftover={entry.leftover}
+        refreshConfig={refreshConfig}
+        revision={revision}
+        saved={regeneration}
+        saver={saver}
+      />
+    );
+  }
   return <ConfigRows rows={[row]} />;
 }
 
@@ -141,12 +154,12 @@ export function ConfigGroup({
         />
       ))}
       {advanced.length > 0 ? (
-        <details className={styles["advanced"]}>
-          <summary className={styles["summary"]}>
-            {t("instance.groups.advanced")}
-          </summary>
-          <ConfigRows rows={advanced} />
-        </details>
+        <AdvancedSettings
+          refreshConfig={refreshConfig}
+          revision={revision}
+          rows={advanced}
+          saver={saver}
+        />
       ) : undefined}
     </section>
   );

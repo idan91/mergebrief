@@ -12,6 +12,7 @@ import {
   type RowState,
   type SavedValue,
   type ValueCodec,
+  type ValueEdit,
   type ValueReading,
   type ValueSaveCopy,
 } from "./types";
@@ -51,6 +52,8 @@ export interface ValueSaveOptions<Draft, Value> {
   readonly focusControl: (value: Value) => void;
   /** Runs once the stored value moved: this row saved it, or a stale refusal's read found it changed. */
   readonly onStoredChange?: () => void;
+  /** A refused save drops its draft, so a control that saves on change shows the stored value again. */
+  readonly revertsRefusedDraft?: boolean;
 }
 
 /**
@@ -149,7 +152,8 @@ export function useValueSave<Draft, Value>(
       return;
     }
     const notice = explainValueSaveFailure(error, copy);
-    setState((current) => markProblem(current, notice));
+    const reverts = options.revertsRefusedDraft === true;
+    setState((current) => markProblem(reverts ? CLEAN_ROW : current, notice));
   }
 
   function writeSaved(answer: ValueReading<Value>): void {
@@ -161,25 +165,23 @@ export function useValueSave<Draft, Value>(
     void queryClient.invalidateQueries({ queryKey: configQuery.queryKey });
   }
 
-  function save(opener: HTMLElement | undefined): void {
+  function submit(
+    sent: ValueEdit<Draft, Value>,
+    opener: HTMLElement | undefined,
+  ): void {
+    const next = codec.parseDraft(sent.draft);
     const held = sending || saver.busy;
-    // Enter in the field is no answer to a stale refusal; its two buttons are.
-    const awaitsChoice = outcome?.kind === RowOutcomeKinds.STALE;
-    if (liveEdit === undefined || !dirty || !parsed.ok || held) {
+    if (!isDirtyEdit(sent, codec.parseDraft, isSame) || !next.ok || held) {
       return;
     }
-    if (awaitsChoice) {
-      return;
-    }
-    const { base } = liveEdit;
-    const next = parsed.value;
+    const { base } = sent;
     setState(clearOutcome);
     saver.submit({
-      summary: options.summarise(base.value, next),
-      effect: options.decideEffect(base.value, next),
+      summary: options.summarise(base.value, next.value),
+      effect: options.decideEffect(base.value, next.value),
       opener,
       send: (passphrase) =>
-        sendMarked(() => options.send(next, base.revision, passphrase)),
+        sendMarked(() => options.send(next.value, base.revision, passphrase)),
       onSaved: (answer) => {
         writeSaved(answer);
         setOwnSave(answer);
@@ -189,6 +191,24 @@ export function useValueSave<Draft, Value>(
       },
       onFailed: settleRefusal,
     });
+  }
+
+  function save(opener: HTMLElement | undefined): void {
+    // Enter in the field is no answer to a stale refusal; its two buttons are.
+    const awaitsChoice = outcome?.kind === RowOutcomeKinds.STALE;
+    if (liveEdit === undefined || awaitsChoice) {
+      return;
+    }
+    submit(liveEdit, opener);
+  }
+
+  /** Puts `next` in the row and saves it at once: a control that saves on change, or a way back to a value. */
+  function commit(next: Draft, opener: HTMLElement | undefined): void {
+    const changed = editDraft(liveEdit, next, read);
+    setState(changed);
+    if (changed.edit !== undefined) {
+      submit(changed.edit, opener);
+    }
   }
 
   function keepTheirs(): void {
@@ -213,6 +233,8 @@ export function useValueSave<Draft, Value>(
       : undefined;
 
   return {
+    /** The value stored now, as the row last read or saved it. */
+    stored: read.value,
     /** What the row's controls hold. */
     draft,
     dirty,
@@ -228,6 +250,7 @@ export function useValueSave<Draft, Value>(
     edit,
     cancel,
     save,
+    commit,
     keepTheirs,
     reviewOwn,
   };

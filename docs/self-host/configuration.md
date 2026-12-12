@@ -263,9 +263,9 @@ Any other root key refuses boot in `worker`. `api` reads only `drafts`, `spend`,
 | `providerRouting` | `openrouter` | none | A mapping passed to OpenRouter under `provider`; `require_parameters: true` is always forced. `data_collection: deny` is sent unless the mapping names its own value ([generators.md](./generators.md#openrouter)). |
 | `referer`, `title` | `openrouter` | none | Non-empty strings sent as attribution headers. |
 | `command` | `claude-code`, `codex`, `cursor` | `claude`, `codex`, `cursor-agent` | The CLI binary, a path or a name on `PATH`. |
-| `timeouts.hardMs` | `claude-code`, `codex`, `cursor` | `900000` (15 minutes) | Positive whole milliseconds: the wall-clock cap on one run. |
-| `timeouts.inactivityMs` | `claude-code`, `codex`, `cursor` | `180000` (3 minutes); `cursor`: `hardMs` | Positive whole milliseconds without output before the run is stopped. |
-| `timeouts.killGraceMs` | `claude-code`, `codex`, `cursor` | `5000` | Positive whole milliseconds between the stop signal and the kill. |
+| `timeouts.hardMs` | `claude-code`, `codex`, `cursor` | `900000` (15 minutes) | Whole milliseconds above 0 and at most 2147483647: the wall-clock cap on one run. |
+| `timeouts.inactivityMs` | `claude-code`, `codex`, `cursor` | `180000` (3 minutes); `cursor`: `hardMs` | Whole milliseconds above 0 and at most 2147483647 without output before the run is stopped. |
+| `timeouts.killGraceMs` | `claude-code`, `codex`, `cursor` | `5000` | Whole milliseconds above 0 and at most 2147483647 between the stop signal and the kill. |
 
 The harness providers are refused in the shipped image ([generators.md](./generators.md#subscription-cli-providers)).
 

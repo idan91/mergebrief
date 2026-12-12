@@ -9,6 +9,8 @@ export interface SettingRowProps {
   hint: string;
   /** The id of the control the label names. */
   controlId: string;
+  /** The label's own id, for a control that names itself by it. */
+  labelId?: string | undefined;
   /** The hint's id, for the control to name as its description. */
   hintId: string;
   /** The config file's dotted key still set for this key, which is no longer read. */
@@ -24,6 +26,7 @@ export function SettingRow({
   label,
   hint,
   controlId,
+  labelId,
   hintId,
   leftover,
   children,
@@ -32,7 +35,7 @@ export function SettingRow({
   return (
     <div className={styles["row"]}>
       <div className={styles["text"]}>
-        <label className={styles["label"]} htmlFor={controlId}>
+        <label className={styles["label"]} htmlFor={controlId} id={labelId}>
           {label}
         </label>
         <p className={styles["hint"]} id={hintId}>

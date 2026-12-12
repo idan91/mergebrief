@@ -653,6 +653,11 @@ describe("the generator settings", () => {
         code: ApiErrorCodes.GENERATOR_TIMEOUT_INVALID,
       },
       {
+        key: InstanceConfigKeys.HARD_TIMEOUT,
+        value: 2_147_483_648,
+        code: ApiErrorCodes.GENERATOR_TIMEOUT_INVALID,
+      },
+      {
         key: InstanceConfigKeys.FULL_REGENERATION,
         value: "sometimes",
         code: ApiErrorCodes.INVALID_REQUEST,

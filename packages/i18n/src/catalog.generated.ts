@@ -450,6 +450,23 @@ export type Catalog = typeof en & {
       summary: "Generator from {{from}} to {{to}}";
       choice: "{{provider}}, {{model}}, {{effort}} effort";
     };
+    knobs: (typeof en)["instance"]["knobs"] & {
+      summary: "{{label}} from {{from}} to {{to}}";
+      useDefaultFor: "Use the default for {{label}}";
+      seconds_one: "{{count}} second";
+      seconds_other: "{{count}} seconds";
+      timerRule: "Enter seconds above 0 and up to {{max}}, to the millisecond at most, or leave it empty for the default.";
+      detailConcurrency: (typeof en)["instance"]["knobs"]["detailConcurrency"] & {
+        rule: "Enter a whole number of {{min}} or more, or leave it empty for the default.";
+      };
+      hugeSpanRatio: (typeof en)["instance"]["knobs"]["hugeSpanRatio"] & {
+        rule: "Enter a number above {{above}} and at most {{max}}, or leave it empty for the default.";
+      };
+      advanced: (typeof en)["instance"]["knobs"]["advanced"] & {
+        show_one: "Show {{count}} advanced setting";
+        show_other: "Show {{count}} advanced settings";
+      };
+    };
     people: (typeof en)["instance"]["people"] & {
       entryId: "GitHub user id {{id}}";
       removeSummary: "Remove {{name}} from the people who may sign in";

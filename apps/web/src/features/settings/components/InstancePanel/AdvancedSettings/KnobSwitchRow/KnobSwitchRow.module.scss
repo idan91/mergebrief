@@ -1,0 +1,15 @@
+@use "functions";
+
+@layer components {
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+
+    // As tall as a number field on touch, so a switch row stands as tall as the rows beside it.
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+}

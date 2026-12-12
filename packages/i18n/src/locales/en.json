@@ -1711,7 +1711,6 @@
       "updates": "Updates",
       "access": "Access",
       "generator": "Generator",
-      "advanced": "Advanced",
       "triggers": "Trigger conditions",
       "connections": "Connections",
       "trackers": "Trackers",
@@ -1930,6 +1929,67 @@
         "low": "low",
         "medium": "medium",
         "high": "high"
+      }
+    },
+    "knobs": {
+      "summary": "{{label}} from {{from}} to {{to}}",
+      "defaultValue": "the default",
+      "useDefault": "Use the default",
+      "useDefaultFor": "Use the default for {{label}}",
+      "refused": "The server refused this value, so nothing was saved.",
+      "cliUnavailable": "This instance runs no CLI provider, so its timers cannot be saved. Nothing was saved.",
+      "on": "on",
+      "off": "off",
+      "seconds_one": "{{count}} second",
+      "seconds_other": "{{count}} seconds",
+      "secondsUnit": "seconds",
+      "timerRule": "Enter seconds above 0 and up to {{max}}, to the millisecond at most, or leave it empty for the default.",
+      "fullRegeneration": {
+        "hint": "When a new revision is briefed from scratch.",
+        "option": {
+          "always": "Always",
+          "onModelSwap": "On model swap",
+          "never": "Never"
+        },
+        "word": {
+          "always": "always",
+          "onModelSwap": "on model swap",
+          "never": "never"
+        }
+      },
+      "detailConcurrency": {
+        "hint": "Detail calls one brief sends at once.",
+        "unit": "calls",
+        "rule": "Enter a whole number of {{min}} or more, or leave it empty for the default."
+      },
+      "hugeSpanRatio": {
+        "hint": "Share of changed lines that earns a full brief.",
+        "unit": "of the changed lines",
+        "rule": "Enter a number above {{above}} and at most {{max}}, or leave it empty for the default."
+      },
+      "revisionNarrative": {
+        "hint": "Opens a revision's brief with what changed."
+      },
+      "forceMultiCall": {
+        "hint": "Briefs every pull request in parts."
+      },
+      "hardTimeout": {
+        "label": "Time limit",
+        "hint": "The longest one CLI run may take."
+      },
+      "inactivityTimeout": {
+        "label": "Silence limit",
+        "hint": "How long a CLI run may go silent."
+      },
+      "killGrace": {
+        "label": "Stop grace period",
+        "hint": "Time a stopped CLI run gets to exit."
+      },
+      "advanced": {
+        "show_one": "Show {{count}} advanced setting",
+        "show_other": "Show {{count}} advanced settings",
+        "hide": "Hide advanced settings",
+        "held": "Advanced stays open while a setting in it is unsaved or refused."
       }
     },
     "people": {
