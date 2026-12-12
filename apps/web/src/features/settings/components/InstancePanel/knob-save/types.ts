@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import type { InstanceConfigKey } from "types";
 
 import type { ListNotice } from "../allowed-lists/types";
-import type { NumberKeypad } from "../NumberField";
+import type { NumberKeypad } from "../NumberField/types";
 import type { StaleValues } from "../SaveOutcome";
 import type { ValueCodec, ValueSaveCopy } from "../value-save/types";
 

@@ -18,7 +18,7 @@ import {
   setRevisionNarrative,
 } from "../../../writes";
 import type { ListNotice } from "../allowed-lists/types";
-import { NumberKeypads } from "../NumberField";
+import { NumberKeypads } from "../NumberField/types";
 import type { ParsedDraft, ValueSaveCopy } from "../value-save/types";
 import { buildKeyCodec } from "../value-save/utils";
 import { FULL_REGENERATION_WORD_KEYS, MS_PER_SECOND } from "./consts";

@@ -2,12 +2,9 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
-import { Skeleton } from "@web/components/Skeleton";
+import { PullList } from "./PullList";
 import type { PullButtonView, TrialReport } from "./types";
 import styles from "./TryPull.module.scss";
-
-const SHAPE_COUNT = 3;
-const SHAPES = Array.from({ length: SHAPE_COUNT }, (_, index) => index);
 
 export interface TryPullProps {
   pulls: readonly PullButtonView[] | undefined;
@@ -19,45 +16,6 @@ export interface TryPullProps {
   report: TrialReport | undefined;
   onPress: (pull: PullButtonView) => void;
   onRetryPulls: () => void;
-}
-
-export interface PullListProps {
-  pulls: readonly PullButtonView[];
-  pressedKey: string | undefined;
-  blocked: boolean;
-  blockedId: string;
-  onPress: (pull: PullButtonView) => void;
-}
-
-/** The buttons, one per pull request; one stays pressed once tried. */
-function PullList({
-  pulls,
-  pressedKey,
-  blocked,
-  blockedId,
-  onPress,
-}: PullListProps) {
-  return (
-    <ul className={styles["pulls"]}>
-      {pulls.map((pull) => (
-        <li key={pull.key}>
-          <Button
-            aria-describedby={blocked ? blockedId : undefined}
-            aria-pressed={pull.key === pressedKey}
-            className={styles["pull"]}
-            disabled={blocked}
-            size={ButtonSizes.SM}
-            title={pull.title}
-            onClick={() => {
-              onPress(pull);
-            }}
-          >
-            {pull.label}
-          </Button>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 /**
@@ -84,14 +42,13 @@ export function TryPull({
   let body = null;
   if (pullsLoading) {
     body = (
-      <Skeleton
-        className={styles["pulls"]}
-        label={t("instance.triggerConditions.try.loading")}
-      >
-        {SHAPES.map((shape) => (
-          <Skeleton.Rectangle key={shape} className={styles["shape"]} />
-        ))}
-      </Skeleton>
+      <PullList
+        blocked={blocked !== undefined}
+        blockedId={blockedId}
+        pressedKey={pressedKey}
+        pulls={undefined}
+        onPress={onPress}
+      />
     );
   } else if (pullsFailed) {
     body = (

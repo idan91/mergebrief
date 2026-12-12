@@ -9,8 +9,8 @@ import {
 import type { AuthzEnv } from "../../access/types";
 import { saveSettingForRequest } from "../../instance-settings";
 import { BadRequest } from "../../shared-errors/api-error";
+import { settingValueBodySchema } from "../wire-bounds";
 import { chooseStaleCheckRevision } from "./logic/save-effect";
-import { settingValueBodySchema } from "./schemas";
 import type {
   CurrentReading,
   ParsedBody,
