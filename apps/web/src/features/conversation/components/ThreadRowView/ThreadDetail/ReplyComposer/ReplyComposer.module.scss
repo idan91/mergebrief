@@ -2,7 +2,7 @@
   .composer {
     display: grid;
     gap: var(--space-3);
-    margin-block-start: var(--space-2-5);
+    margin-block-start: var(--space-5);
   }
 
   .actions {
@@ -13,7 +13,7 @@
   }
 
   .composerLabel {
-    color: var(--color-text-2);
-    font-size: var(--font-size-1);
+    color: var(--color-text-soft);
+    font-size: var(--font-size-2);
   }
 }
