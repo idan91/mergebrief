@@ -309,6 +309,7 @@ export function useLinkFetchEditorFacade({
       ? {
           theirs: describeLinkFetch(t, outcome.theirs),
           mine: describeLinkFetch(t, checked.value),
+          detail: describeLinkFetchChange(t, outcome.theirs, checked.value),
         }
       : undefined;
   const savedHere = outcome?.kind === RowOutcomeKinds.SAVED;

@@ -2,6 +2,8 @@ import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
+import { ReadBackLines } from "../ReadBackLines";
+import type { ReadBack } from "../setting-save/types";
 import styles from "./StaleNotice.module.scss";
 
 export interface StaleNoticeProps {
@@ -9,6 +11,8 @@ export interface StaleNoticeProps {
   theirs: string;
   /** The value still in the field, in words. */
   mine: string;
+  /** What saving the field's value would change in the saved one, for values whose words alone can read the same. */
+  detail?: ReadBack | undefined;
   /** The panel's one save is busy with another change. */
   busy: boolean;
   /** Puts the saved value back in the field. */
@@ -25,6 +29,7 @@ export interface StaleNoticeProps {
 export function StaleNotice({
   theirs,
   mine,
+  detail,
   busy,
   onKeep,
   onReview,
@@ -32,6 +37,8 @@ export function StaleNotice({
   const { t } = useTranslation();
   const leadId = useId();
   const copyId = useId();
+  const detailId = useId();
+  const describedBy = detail === undefined ? copyId : `${copyId} ${detailId}`;
   const blockRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,7 +47,7 @@ export function StaleNotice({
 
   return (
     <div
-      aria-describedby={copyId}
+      aria-describedby={describedBy}
       aria-labelledby={leadId}
       className={styles["notice"]}
       ref={blockRef}
@@ -53,6 +60,11 @@ export function StaleNotice({
       <p className={styles["copy"]} id={copyId}>
         {t("instance.valueSave.stale.copy", { theirs, mine })}
       </p>
+      {detail === undefined ? null : (
+        <div id={detailId}>
+          <ReadBackLines readBack={detail} />
+        </div>
+      )}
       <div className={styles["actions"]}>
         <Button
           className={styles["action"]}

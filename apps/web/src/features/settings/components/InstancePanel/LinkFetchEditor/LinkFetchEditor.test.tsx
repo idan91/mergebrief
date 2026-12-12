@@ -422,6 +422,42 @@ describe("the link fetching form", () => {
       }),
     ).toBeTruthy();
   });
+
+  it("lists what differs when both forms read the same in words", async () => {
+    storeForm({
+      mode: "allowlist",
+      hosts: ["a.example.com"],
+      maxTotalChars: 40_000,
+    });
+    nextSave = () => {
+      storeForm({
+        mode: "allowlist",
+        hosts: ["c.example.com"],
+        maxTotalChars: 30_000,
+      });
+      server.revision += 1;
+      return refuse("setting-changed-since-read", 409);
+    };
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findMode("Allowlist");
+    typeInto(getHost(1), "b.example.com");
+
+    clickSave();
+
+    const notice = await screen.findByRole("group", {
+      name: "Not saved: the value changed while you were editing",
+    });
+    const lines = within(notice)
+      .getAllByRole("listitem")
+      .map((line) => line.textContent);
+    expect(lines).toEqual([
+      "Newb.example.com",
+      "Removedc.example.com",
+      "ChangedLinked text per brief: 30,000 to 40,000 characters",
+    ]);
+    const described = notice.getAttribute("aria-describedby")?.split(" ") ?? [];
+    expect(described).toHaveLength(2);
+  });
 });
 
 describe("the link fetching form on an instance with a host passphrase", () => {
