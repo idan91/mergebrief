@@ -1,7 +1,8 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
-import { NumberField, NumberKeypads } from "../../../NumberField";
+import { NumberField } from "../../../NumberField";
+import { NumberKeypads } from "../../../NumberField/types";
 import {
   MEASURE_INLINE_KEYS,
   MEASURE_NAME_KEYS,

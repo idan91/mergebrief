@@ -9,6 +9,7 @@ import {
   type GeneratorConfig,
 } from "generators";
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
+import { DEFAULT_LINK_FETCH } from "generators/link-fetch";
 import {
   createArtifactStore,
   createGenerationPartStore,
@@ -126,6 +127,7 @@ async function bootInstance(): Promise<Instance> {
     {
       fileSettingValues: { maxGenerationsPerDay: null, debounceSeconds: null },
       generator: fileGenerator,
+      linkFetch: DEFAULT_LINK_FETCH,
     },
     log.logger,
   );

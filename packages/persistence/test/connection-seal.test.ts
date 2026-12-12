@@ -131,16 +131,24 @@ describe("the Connection seal", () => {
     expectSilent(error, sealedSecret);
   });
 
-  it("keeps a host that holds the separator apart from its neighbours", async () => {
-    const sealedSecret = await sealSecret(SECRET, {
+  it("keeps a host that holds the separator apart from the key ref beside it", async () => {
+    const splitRef = `b","${KEY_REF}`;
+    const provider = createEnvKeyProvider({
+      [KEY_REF]: KEY_B64,
+      [splitRef]: KEY_B64,
+    });
+    const sealed = await sealConnectionSecret(provider, KEY_REF, SECRET, {
       ...BINDING,
       host: 'a","b',
     });
+    if (!sealed.ok) {
+      throw new Error(`setup: seal failed (${sealed.error.code})`);
+    }
 
     const error = readFailure(
       await openConnectionSecret(
-        PROVIDER,
-        makeSealedRow(sealedSecret, { host: "a" }),
+        provider,
+        makeSealedRow(sealed.value, { host: "a", keyRef: splitRef }),
       ),
     );
 

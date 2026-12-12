@@ -5,6 +5,7 @@ import type { InstanceConfigReadout } from "../../types";
 import {
   deriveMeterFillPercent,
   deriveSpendReading,
+  hasReadFailedSince,
   indexConfigEntries,
   listLeftovers,
   listPresentKeys,
@@ -273,5 +274,29 @@ describe("isPassphraseOn", () => {
     expect(isPassphraseOn(indexConfigEntries(readPassphrase("on")))).toBe(
       false,
     );
+  });
+});
+
+describe("hasReadFailedSince", () => {
+  const MOUNTED_AT = 1_000;
+
+  it.each([
+    { name: "a failure since the mount", errorUpdatedAt: 1_500, failed: true },
+    { name: "no failure yet", errorUpdatedAt: 0, failed: false },
+    {
+      name: "another reader's older failure",
+      errorUpdatedAt: 400,
+      failed: false,
+    },
+  ])("reads $name", ({ errorUpdatedAt, failed }) => {
+    const read = { data: undefined, errorUpdatedAt };
+
+    expect(hasReadFailedSince(read, MOUNTED_AT)).toBe(failed);
+  });
+
+  it("reads a read that holds data as not failed", () => {
+    const read = { data: { connections: [] }, errorUpdatedAt: 1_500 };
+
+    expect(hasReadFailedSince(read, MOUNTED_AT)).toBe(false);
   });
 });

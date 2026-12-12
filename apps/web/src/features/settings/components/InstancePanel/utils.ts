@@ -1,3 +1,4 @@
+import type { QueryObserverResult } from "@tanstack/react-query";
 import type { SpendView } from "contract";
 import {
   ConfigValueTypes,
@@ -158,4 +159,16 @@ export function isPassphraseOn(
 ): boolean {
   const value = entries?.get(InstanceConfigKeys.SETTINGS_PASSPHRASE)?.value;
   return value?.type === ConfigValueTypes.SCALAR && value.scalar === true;
+}
+
+/**
+ * Whether a read that holds no data failed at or after `sinceMs`. A retry
+ * resets such a query to pending, so `isError` alone drops the failure while
+ * the retry is out; a failure from before `sinceMs` was another reader's.
+ */
+export function hasReadFailedSince(
+  read: Pick<QueryObserverResult, "data" | "errorUpdatedAt">,
+  sinceMs: number,
+): boolean {
+  return read.data === undefined && read.errorUpdatedAt >= sinceMs;
 }

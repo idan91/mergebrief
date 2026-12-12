@@ -2,6 +2,7 @@
 // its revision recorded on the run's attempt row and on the brief it writes.
 import type { GenerateRequest, Generator, GeneratorConfig } from "generators";
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
+import { DEFAULT_LINK_FETCH } from "generators/link-fetch";
 import {
   createArtifactStore,
   createInstanceSettingsReader,
@@ -140,6 +141,7 @@ async function openStoredSettingsSource(): Promise<StoredSettingsSource> {
     {
       fileSettingValues: { maxGenerationsPerDay: null, debounceSeconds: null },
       generator: fileGenerator,
+      linkFetch: DEFAULT_LINK_FETCH,
     },
     log,
   );

@@ -538,6 +538,34 @@ describe("a provider with no key in use", () => {
   });
 });
 
+describe("a saved model the provider's list no longer holds", () => {
+  const UNLISTED =
+    "This model isn't in the provider's list. Pick one from the list, or refresh the list first.";
+
+  it("says so on the model field before any save", async () => {
+    server.generator = { provider: "openai", model: "gpt-4-retired" };
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    const trigger = await findModelTrigger("gpt-4-retired");
+    const note = await screen.findByText(UNLISTED);
+
+    expect(note.getAttribute("role")).toBe("status");
+    expect(note.getAttribute("data-tone")).toBe("problem");
+    expect(trigger.getAttribute("aria-describedby")?.split(" ")).toContain(
+      note.id,
+    );
+  });
+
+  it("says nothing of it for a model on the list", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    await findModelTrigger("gpt-5.2");
+    await screen.findByText(/^List refreshed /);
+
+    expect(screen.queryByText(UNLISTED)).toBeNull();
+  });
+});
+
 describe("Refresh", () => {
   it("says when the list was last read", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
@@ -566,13 +594,38 @@ describe("Refresh", () => {
 
     await waitFor(
       () => {
-        expect(screen.getByText("The model list is refreshed.")).toBeTruthy();
+        expect(screen.getByText(/^The model list is refreshed\./)).toBeTruthy();
       },
       { timeout: REFRESH_WAIT_MS },
     );
     await openModels("gpt-5.2");
     await screen.findByRole("option", { name: /gpt-6/ });
     expect(countModelReads("openai")).toBeGreaterThan(before);
+  });
+
+  it("says the saved model is off a refreshed list that dropped it", async () => {
+    server.modelRefresh = () => {
+      server.models["openai"] = {
+        refreshedAt: REFRESHED_AT,
+        items: [{ id: "gpt-6", isLead: true }],
+      };
+      return new Response(null, { status: 202 });
+    };
+    mountInstance(InstanceSectionIds.GENERATION);
+    await findModelTrigger("gpt-5.2");
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Refresh the OpenAI model list",
+      }),
+    );
+
+    const note = await screen.findByText(
+      "The model list is refreshed. This model isn't in the provider's list. Pick one from the list, or refresh the list first.",
+      undefined,
+      { timeout: REFRESH_WAIT_MS },
+    );
+    expect(note.getAttribute("data-tone")).toBe("problem");
   });
 
   it("waits for a newer list time when none was read first", async () => {

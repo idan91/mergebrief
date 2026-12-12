@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import type { ListNotice } from "../allowed-lists/types";
 import { SaveActions, type SaveNote } from "../SaveActions";
+import type { ReadBack } from "../setting-save/types";
 import { StaleNotice } from "../StaleNotice";
 import styles from "./SaveOutcome.module.scss";
 
@@ -11,6 +12,8 @@ import styles from "./SaveOutcome.module.scss";
 export interface StaleValues {
   readonly theirs: string;
   readonly mine: string;
+  /** What saving `mine` would change in `theirs`, as marked lines. */
+  readonly detail?: ReadBack | undefined;
 }
 
 export interface SaveOutcomeProps {
@@ -87,6 +90,7 @@ export function SaveOutcome({
       ) : (
         <StaleNotice
           busy={busy}
+          detail={stale.detail}
           mine={stale.mine}
           theirs={stale.theirs}
           onKeep={onKeep}

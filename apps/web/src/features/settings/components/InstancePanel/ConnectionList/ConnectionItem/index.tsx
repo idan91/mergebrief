@@ -62,7 +62,7 @@ export function ConnectionItem({
       </ConnectionRow>
     );
   }
-  const { view, open, formId, sending } = item;
+  const { view, open, formId, sending, writeOut } = item;
 
   return (
     <ConnectionRow
@@ -71,7 +71,7 @@ export function ConnectionItem({
           aria-controls={formId}
           aria-expanded={open}
           aria-label={view.actionName}
-          disabled={sending}
+          disabled={writeOut}
           ref={(action) => {
             onRegisterAction(view.type, action);
           }}

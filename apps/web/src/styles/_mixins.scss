@@ -162,6 +162,38 @@
   );
 }
 
+// An Instance settings row's columns: label, value and source. The loading
+// row that stands in for it takes the same, so the values land in place.
+@mixin config-row-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr) functions.to-rem(96px);
+  gap: var(--space-4);
+}
+
+// A dropdown option's tick box, and the room the option keeps around it and
+// its label.
+$option-tick-box: 16px;
+
+@mixin option-box {
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-3-5);
+}
+
+// The loading row that stands in for an option: as tall as one, its bar
+// where the label will sit, so nothing moves when the options land.
+@mixin option-stand-in {
+  --option-tick-box: #{$option-tick-box};
+
+  block-size: calc(
+    var(--font-size-2) * var(--line-height-body) + 2 * var(--space-3)
+  );
+  padding-inline: calc(
+      var(--space-3-5) + var(--option-tick-box) + var(--space-3)
+    )
+    var(--space-3-5);
+}
+
 // The part ink a settle starts from. Content that waits to settle rests at it.
 $ink-settle-start: 0.35;
 

@@ -23,6 +23,8 @@ export interface SectionBodyProps {
   generatorProviders: readonly (Provider | UnknownValue)[];
   failed: boolean;
   retrying: boolean;
+  /** The viewer asked for the config read again. */
+  retried: boolean;
   /** This sub-tab is the one shown; an editor reads its own data only then. */
   shown: boolean;
   /** The trigger conditions view the address names. */
@@ -43,6 +45,7 @@ export function SectionBody({
   generatorProviders,
   failed,
   retrying,
+  retried,
   shown,
   triggerView,
   onTriggerViewChange,
@@ -66,6 +69,7 @@ export function SectionBody({
     return (
       <ConfigFailure
         pending={retrying}
+        retried={retried}
         onFocusHandOff={handOffFocus}
         onRetry={onRetry}
       />

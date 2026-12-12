@@ -1,4 +1,6 @@
 import type { TrackerEntryView, TrackerForm } from "contract";
+import { checkTrackerList } from "generators/stored-trackers";
+import type { TrackerConfig } from "generators/trackers";
 import type { TFunction } from "i18next";
 import {
   ConfigValueTypes,
@@ -109,6 +111,23 @@ export function isDirtyTrackerDraft(
     draft.projectKeys !== base.projectKeys ||
     draft.issuesRepo !== base.issuesRepo
   );
+}
+
+function toTrackerConfig(tracker: TrackerForm): TrackerConfig {
+  return tracker.kind === TicketTrackers.JIRA
+    ? { ...tracker, projectKeys: [...tracker.projectKeys] }
+    : tracker;
+}
+
+/** Whether saving `tracker` breaks a rule across the list, by the server's own check, against the entries less the one it replaces. */
+export function clashesWithList(
+  tracker: TrackerForm,
+  entries: readonly TrackerEntryView[],
+  replacedId: string | undefined,
+): boolean {
+  const others = entries.filter((entry) => entry.id !== replacedId);
+  const list = [...others.map((entry) => entry.tracker), tracker];
+  return !checkTrackerList(list.map(toTrackerConfig)).ok;
 }
 
 /** The kinds the list already holds its one of, which take no second. */

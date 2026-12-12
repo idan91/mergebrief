@@ -4,6 +4,7 @@
 import { randomBytes } from "node:crypto";
 import type { ContextSourcesConfig, GeneratorConfig } from "generators";
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
+import { DEFAULT_LINK_FETCH } from "generators/link-fetch";
 import {
   createConnectionStore,
   createEnvKeyProvider,
@@ -67,6 +68,7 @@ async function boot(inputs: BootInputs = {}): Promise<Boot> {
     {
       fileSettingValues: { maxGenerationsPerDay: null, debounceSeconds: null },
       generator: file,
+      linkFetch: DEFAULT_LINK_FETCH,
     },
     log.logger,
   );

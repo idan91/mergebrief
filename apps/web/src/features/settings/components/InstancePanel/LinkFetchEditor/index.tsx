@@ -10,7 +10,8 @@ import {
   SegmentedControl,
   SegmentedDensities,
 } from "@web/components/SegmentedControl";
-import { NumberField, NumberKeypads } from "../NumberField";
+import { NumberField } from "../NumberField";
+import { NumberKeypads } from "../NumberField/types";
 import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
 import type { ValueReading } from "../value-save/types";

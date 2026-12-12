@@ -98,6 +98,7 @@ export function InstancePanel({
                 failed={failed}
                 generatorProviders={generatorProviders}
                 refreshConfig={refreshConfig}
+                retried={retried}
                 retrying={retrying}
                 revision={revision}
                 saver={saver}

@@ -2,7 +2,8 @@ import type { AttachmentLimitsForm } from "contract";
 import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { NumberField, NumberKeypads } from "../NumberField";
+import { NumberField } from "../NumberField";
+import { NumberKeypads } from "../NumberField/types";
 import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
 import type { ValueReading } from "../value-save/types";

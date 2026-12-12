@@ -1,14 +1,7 @@
 import { useId, type ReactNode, type Ref } from "react";
-import type { ValueOf } from "types";
 
+import type { NumberKeypad } from "./types";
 import styles from "./NumberField.module.scss";
-
-/** The keypad a touch keyboard opens with. */
-export const NumberKeypads = {
-  WHOLE: "numeric",
-  DECIMAL: "decimal",
-} as const;
-export type NumberKeypad = ValueOf<typeof NumberKeypads>;
 
 export interface NumberFieldProps {
   id: string;

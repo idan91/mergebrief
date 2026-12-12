@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import type { DailyCap } from "types";
 
 import { Checkbox } from "@web/components/Checkbox";
-import { NumberField, NumberKeypads } from "../NumberField";
+import { NumberField } from "../NumberField";
+import { NumberKeypads } from "../NumberField/types";
 import { SaveOutcome } from "../SaveOutcome";
 import { SettingRow } from "../SettingRow";
 import type { SettingSaver } from "../setting-save/types";

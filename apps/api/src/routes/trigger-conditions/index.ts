@@ -45,8 +45,8 @@ import {
 import { resolveGitHubDenialError } from "../../shared-errors/github-denial";
 import { DenialPostures } from "../../shared-errors/github-denial/types";
 import { chooseStaleCheckRevision } from "../setting-values/logic/save-effect";
-import { settingValueBodySchema } from "../setting-values/schemas";
 import type { SettingValuesRouteDeps } from "../setting-values/types";
+import { settingValueBodySchema } from "../wire-bounds";
 import {
   summarizeStoredTriggerConditions,
   summarizeTriggerConditions,

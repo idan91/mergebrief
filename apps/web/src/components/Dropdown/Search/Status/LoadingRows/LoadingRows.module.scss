@@ -2,18 +2,11 @@
 @use "mixins";
 
 @layer components {
-  // Kept in step with the option's box in Option.module.scss, so nothing
-  // moves when the rows land.
   .row {
-    --tick-box: 16px;
+    @include mixins.option-stand-in;
 
     display: flex;
     align-items: center;
-    block-size: calc(
-      var(--font-size-2) * var(--line-height-body) + 2 * var(--space-3)
-    );
-    padding-inline: calc(var(--space-3-5) + var(--tick-box) + var(--space-3))
-      var(--space-3-5);
 
     @include mixins.for-phone {
       block-size: functions.to-rem(44px);
