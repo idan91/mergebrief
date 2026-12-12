@@ -233,9 +233,26 @@ describe("try a pull request", () => {
     expect(pull.getAttribute("aria-disabled")).toBe("true");
     expect(
       within(area).getByText(
-        "Fix the condition marked before trying a pull request.",
+        "These conditions cannot be saved as they stand, so they cannot be tried yet.",
       ),
     ).toBeTruthy();
+    expect(listTries()).toHaveLength(0);
+  });
+
+  it("says why a block nothing marks cannot be tried", async () => {
+    server.triggers = { paths: ["src/**"] };
+    server.triggersUnreadable = true;
+    mountInstance(InstanceSectionIds.GENERATION);
+    const area = await findTry();
+    const pull = await within(area).findByRole("button", { name: "#12" });
+
+    fireEvent.click(pull);
+
+    expect(pull.getAttribute("aria-disabled")).toBe("true");
+    expect(area.textContent).toContain(
+      "These conditions cannot be saved as they stand, so they cannot be tried yet.",
+    );
+    expect(area.textContent).not.toContain("marked");
     expect(listTries()).toHaveLength(0);
   });
 

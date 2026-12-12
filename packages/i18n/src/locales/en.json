@@ -2075,7 +2075,7 @@
           "other": "{{pull}} could not be tried. Nothing has changed. Press it again to try once more."
         },
         "blocked": {
-          "faulty": "Fix the condition marked before trying a pull request.",
+          "faulty": "These conditions cannot be saved as they stand, so they cannot be tried yet.",
           "tooLong": "These conditions are too long to try against a pull request. Shorten a list to try them."
         },
         "changed": "The conditions changed after {{pull}} was tried. Press it again to try them.",
