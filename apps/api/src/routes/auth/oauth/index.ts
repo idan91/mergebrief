@@ -32,7 +32,7 @@ import {
   HOST_COOKIE_CLEAR,
   SESSION_COOKIE,
 } from "../session/consts";
-import { completeSignIn } from "./complete-sign-in";
+import { completeSignIn, revokeEndedGrants } from "./complete-sign-in";
 import { returnToSchema } from "./return-to";
 import { HttpStatuses } from "types/http";
 
@@ -138,8 +138,11 @@ export function oauthRoute(deps: AuthRouteDeps): Hono<AuthzEnv> {
       return redirectWithFailure(c, signedIn.error, separateWindow);
     }
 
-    setCookie(c, SESSION_COOKIE, signedIn.value, HOST_COOKIE_ATTRIBUTES);
-    return redirectSignedIn(c, storedReturnTo, separateWindow);
+    const { sessionToken, endedGrants } = signedIn.value;
+    setCookie(c, SESSION_COOKIE, sessionToken, HOST_COOKIE_ATTRIBUTES);
+    const answer = redirectSignedIn(c, storedReturnTo, separateWindow);
+    revokeEndedGrants(deps, endedGrants, log);
+    return answer;
   });
 
   return app;

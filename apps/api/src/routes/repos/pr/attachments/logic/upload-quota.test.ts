@@ -68,6 +68,48 @@ describe("reserveUpload", () => {
     expect(next).toMatchObject({ ok: true, value: { files: 1 } });
   });
 
+  it("ends the open window at a shortened window's end", () => {
+    const quota = makeQuota();
+    reserveUpload(quota, REVIEWER, 100, START);
+    const shortened = {
+      ...quota,
+      limits: { ...quota.limits, windowMs: 10_000 },
+    };
+
+    expect(reserveUpload(shortened, REVIEWER, 1, START + 10_000)).toEqual({
+      ok: true,
+      value: { startedAt: START + 10_000, files: 1, bytes: 1 },
+    });
+  });
+
+  it("keeps counting the open window to a lengthened window's end", () => {
+    const quota = makeQuota();
+    reserveUpload(quota, REVIEWER, 100, START);
+    const lengthened = {
+      ...quota,
+      limits: { ...quota.limits, windowMs: 2 * WINDOW_MS },
+    };
+    reserveUpload(lengthened, REVIEWER, 1, START + WINDOW_MS / 2);
+
+    expect(reserveUpload(lengthened, REVIEWER, 1, START + WINDOW_MS)).toEqual({
+      ok: false,
+      error: { retryAfterSeconds: WINDOW_MS / 1_000 },
+    });
+    expect(
+      reserveUpload(lengthened, REVIEWER, 1, START + 2 * WINDOW_MS).ok,
+    ).toBe(true);
+  });
+
+  it("names at least one second to wait", () => {
+    const quota = makeQuota();
+    reserveUpload(quota, REVIEWER, 100, START);
+
+    expect(reserveUpload(quota, REVIEWER, 1, START + WINDOW_MS - 1)).toEqual({
+      ok: false,
+      error: { retryAfterSeconds: 1 },
+    });
+  });
+
   it("counts two reviewers apart", () => {
     const quota = makeQuota();
     reserveUpload(quota, REVIEWER, 100, START);

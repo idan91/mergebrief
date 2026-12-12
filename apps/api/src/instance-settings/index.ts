@@ -170,8 +170,8 @@ export async function saveSettingForRequest(
 
 /**
  * Save a form's changes as one for the request's Operator, or throw the
- * refusal's wire answer. Stamped first with the form's name, so a refused
- * save's audit row names it too.
+ * refusal's wire answer. Stamped first with the form's name, or the list
+ * entry it replaces, so a refused save's audit row names it too.
  */
 export async function saveSettingsForRequest(
   c: Context<AuthzEnv>,
@@ -179,7 +179,12 @@ export async function saveSettingsForRequest(
   save: OperatorSettingsSave,
 ): Promise<SavedSettings> {
   stampAuditSetting(c, save.setting);
-  stampAuditTarget(c, SETTING_TARGET);
+  if (save.replacedEntry === undefined) {
+    stampAuditTarget(c, SETTING_TARGET);
+  } else {
+    stampAuditTarget(c, ENTRY_TARGET, save.replacedEntry.entryId);
+    stampAuditEntryKey(c, save.replacedEntry.entryKey);
+  }
   if (save.valueChange !== undefined) {
     stampAuditValueChange(c, save.valueChange);
   }

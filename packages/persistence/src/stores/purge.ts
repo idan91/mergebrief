@@ -30,7 +30,10 @@ import {
   type RepoId,
   type ReviewerId,
 } from "../types";
-import { RetentionFloorDays } from "types/instance-settings";
+import {
+  RetentionCeilingDays,
+  RetentionFloorDays,
+} from "types/instance-settings";
 import { PullRequestSources } from "types/pull-requests";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -264,10 +267,11 @@ export async function sweepClosedPullRequests(
   }
   const isWholeWindow =
     Number.isInteger(retentionDays) &&
-    retentionDays >= RetentionFloorDays.PULL_REQUEST;
+    retentionDays >= RetentionFloorDays.PULL_REQUEST &&
+    retentionDays <= RetentionCeilingDays.PULL_REQUEST;
   if (!isWholeWindow) {
     throw new Error(
-      `pull request retention must be a whole number of days, at least ${RetentionFloorDays.PULL_REQUEST}, got ${retentionDays}`,
+      `pull request retention must be a whole number of days, at least ${RetentionFloorDays.PULL_REQUEST} and at most ${RetentionCeilingDays.PULL_REQUEST}, got ${retentionDays}`,
     );
   }
   const cutoff = new Date(now.getTime() - retentionDays * MS_PER_DAY);
@@ -386,12 +390,13 @@ export async function sweepAuditLog(
   }
   // Guard the primitive itself: a short or fractional window reaching this far
   // would erase history the operator never agreed to lose.
-  if (
-    !Number.isInteger(retentionDays) ||
-    retentionDays < RetentionFloorDays.AUDIT
-  ) {
+  const isWholeWindow =
+    Number.isInteger(retentionDays) &&
+    retentionDays >= RetentionFloorDays.AUDIT &&
+    retentionDays <= RetentionCeilingDays.AUDIT;
+  if (!isWholeWindow) {
     throw new Error(
-      `audit retention must be a whole number of days >= ${RetentionFloorDays.AUDIT}, got ${retentionDays}`,
+      `audit retention must be a whole number of days >= ${RetentionFloorDays.AUDIT} and at most ${RetentionCeilingDays.AUDIT}, got ${retentionDays}`,
     );
   }
   const cutoff = new Date(now.getTime() - retentionDays * MS_PER_DAY);

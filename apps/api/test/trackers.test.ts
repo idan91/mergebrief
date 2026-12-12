@@ -146,6 +146,18 @@ describe("the instance's trackers", () => {
     return "code" in body ? body.code : undefined;
   }
 
+  async function readAuditRows(): Promise<Record<string, unknown>[]> {
+    return harness.raw(
+      `select outcome, target_type, target_id::text as target_id,
+              metadata->>'setting' as setting,
+              metadata->>'entry_key' as entry_key
+         from audit_log
+        where metadata->>'setting' = $1
+        order by id`,
+      [LIST_KEY],
+    );
+  }
+
   async function readWrongTries(): Promise<unknown[]> {
     const rows = await harness.raw(
       "select wrong_tries from settings_passphrase_lock",
@@ -203,9 +215,13 @@ describe("the instance's trackers", () => {
     app: ApiApp,
     entryId: string,
     tracker: unknown,
+    passphrase?: string,
   ): Promise<Response> {
     const body = { tracker, readRevision: await readRevision() };
-    return sendAs(app, { method: "PUT", path: `${PATH}/${entryId}`, body });
+    const path = `${PATH}/${entryId}`;
+    return passphrase === undefined
+      ? sendAs(app, { method: "PUT", path, body })
+      : sendAs(app, { method: "PUT", path, body, passphrase });
   }
 
   async function removeTracker(
@@ -426,7 +442,102 @@ describe("the instance's trackers", () => {
     });
   });
 
+  describe("the audit row", () => {
+    it("names the added entry's id and key", async () => {
+      const id = await addStored(GITHUB);
+
+      expect(await readAuditRows()).toEqual([
+        {
+          outcome: "ok",
+          target_type: "instance_setting_entry",
+          target_id: id,
+          setting: LIST_KEY,
+          entry_key: "github",
+        },
+      ]);
+    });
+
+    it("names the changed entry's id and key", async () => {
+      await seedTrackerConnection(TrackerConnectionTypes.JIRA);
+      const id = await addStored(JIRA);
+
+      await changeTracker(buildApp(), id, { ...JIRA, projectKeys: ["DEV"] });
+
+      expect((await readAuditRows())[1]).toEqual({
+        outcome: "ok",
+        target_type: "instance_setting_entry",
+        target_id: id,
+        setting: LIST_KEY,
+        entry_key: "jira",
+      });
+    });
+
+    it("leaves out a Notion key the ledger refuses, keeping the id", async () => {
+      await seedTrackerConnection(TrackerConnectionTypes.NOTION);
+      const id = await addStored(NOTION);
+
+      await changeTracker(buildApp(), id, {
+        ...NOTION,
+        databaseId: "d".repeat(32),
+      });
+
+      expect((await readAuditRows())[1]).toEqual({
+        outcome: "ok",
+        target_type: "instance_setting_entry",
+        target_id: id,
+        setting: LIST_KEY,
+        entry_key: null,
+      });
+    });
+
+    it("names a refused change's entry id and key", async () => {
+      const id = await addStored(GITHUB);
+
+      await changeTracker(buildGuardedApp(), id, { kind: "github" });
+
+      expect((await readAuditRows())[1]).toMatchObject({
+        outcome: "denied",
+        target_type: "instance_setting_entry",
+        target_id: id,
+        entry_key: "github",
+      });
+    });
+
+    it("names the removed entry's id and key", async () => {
+      const id = await addStored(GITHUB);
+
+      await removeTracker(buildApp(), id);
+
+      expect((await readAuditRows())[1]).toEqual({
+        outcome: "ok",
+        target_type: "instance_setting_entry",
+        target_id: id,
+        setting: LIST_KEY,
+        entry_key: "github",
+      });
+    });
+  });
+
   describe("changing", () => {
+    it("asks for the host passphrase, since a change widens what runs read", async () => {
+      const id = await addStored(GITHUB);
+      const app = buildGuardedApp();
+
+      const refused = await changeTracker(app, id, { kind: "github" });
+      const saved = await changeTracker(
+        app,
+        id,
+        { kind: "github" },
+        PASSPHRASE,
+      );
+
+      expect(refused.status).toBe(403);
+      expect(await readCode(refused)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
+      );
+      expect(saved.status).toBe(200);
+    });
+
     it("replaces the entry and answers it under a new id", async () => {
       const oldId = await addStored(GITHUB);
 
