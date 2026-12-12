@@ -1,0 +1,92 @@
+// The Inbox is one surface: the fold line sits between its rows with no gap.
+// On a phone a row stacks its states and actions under its facts; on a
+// desktop they stay beside the title.
+import { expect, test, type Page } from "@playwright/test";
+
+import {
+  EDGE_TOLERANCE_PX,
+  getBottom,
+  getMiddle,
+  getRight,
+  readBox,
+  type Box,
+} from "../support/geometry";
+import { waitForFirstLoad } from "../support/page";
+
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1280, height: 900 };
+/** Two 20px title lines. */
+const TITLE_BUDGET_PX = 40;
+const MIN_TARGET_PX = 24;
+
+async function gotoInbox(page: Page): Promise<void> {
+  await page.goto("/");
+  await waitForFirstLoad(page);
+}
+
+async function readRowBoxes(page: Page): Promise<Box[]> {
+  const rows = await page.getByTestId("inbox-row").all();
+  return Promise.all(rows.map((row) => readBox(row)));
+}
+
+test("the fold line sits between the rows of one surface", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await gotoInbox(page);
+  const fold = page.locator("#inbox-fold");
+  const foldBox = await readBox(fold);
+  const surfaceBox = await readBox(fold.locator(".."));
+  const rowBoxes = await readRowBoxes(page);
+
+  const above = rowBoxes.filter((box) => box.y < foldBox.y);
+  const below = rowBoxes.filter((box) => box.y > foldBox.y);
+  expect(above.length).toBeGreaterThan(0);
+  expect(below.length).toBeGreaterThan(0);
+  const lastAbove = Math.max(...above.map(getBottom));
+  const firstBelow = Math.min(...below.map((box) => box.y));
+  expect(Math.abs(lastAbove - foldBox.y)).toBeLessThanOrEqual(
+    EDGE_TOLERANCE_PX,
+  );
+  expect(Math.abs(firstBelow - getBottom(foldBox))).toBeLessThanOrEqual(
+    EDGE_TOLERANCE_PX,
+  );
+  for (const box of [foldBox, ...rowBoxes]) {
+    expect(box.x).toBeGreaterThanOrEqual(surfaceBox.x);
+    expect(getRight(box)).toBeLessThanOrEqual(getRight(surfaceBox));
+    expect(getBottom(box)).toBeLessThanOrEqual(getBottom(surfaceBox));
+  }
+});
+
+test("a phone row stacks its actions under its facts", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await gotoInbox(page);
+
+  for (const row of await page.getByTestId("inbox-row").all()) {
+    const titleBox = await readBox(row.getByTestId("inbox-row-title"));
+    const linkBox = await readBox(row.locator("[data-row-link]"));
+    const actionBox = await readBox(row.getByRole("button").last());
+
+    expect(titleBox.height).toBeLessThanOrEqual(TITLE_BUDGET_PX);
+    expect(actionBox.y).toBeGreaterThanOrEqual(getBottom(linkBox));
+    expect(actionBox.width).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+    expect(actionBox.height).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+  }
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("a desktop row keeps its actions beside its title", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await gotoInbox(page);
+
+  for (const row of await page.getByTestId("inbox-row").all()) {
+    const linkBox = await readBox(row.locator("[data-row-link]"));
+    const actionBox = await readBox(row.getByRole("button").last());
+    const middle = getMiddle(actionBox);
+
+    expect(middle).toBeGreaterThan(linkBox.y);
+    expect(middle).toBeLessThan(getBottom(linkBox));
+    expect(actionBox.x).toBeGreaterThanOrEqual(getRight(linkBox));
+  }
+});

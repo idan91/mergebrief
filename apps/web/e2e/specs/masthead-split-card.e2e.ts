@@ -1,38 +1,23 @@
 // The Split card fills the masthead beside the summary: it starts on the
 // masthead's top edge, ends on the fold stack's bottom edge, and keeps its
 // height while a fold is open. Each share draws its bar under its own label.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { HELD_ATTRIBUTE } from "../../src/features/brief/ui/components/BriefView/Masthead/consts";
 import { FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
+import {
+  EDGE_TOLERANCE_PX,
+  getBottom,
+  getRight,
+  readBox,
+} from "../support/geometry";
 import { gotoSettledBrief } from "../support/page";
 
 const DESKTOP_WIDTHS = [1280, 1350, 1600] as const;
 const VIEWPORT_HEIGHT = 950;
-/** Layout rounds a sub-pixel edge either way. */
-const EDGE_TOLERANCE_PX = 1;
 /** The card's bottom padding plus its 1px edge. */
 const LAST_ROW_TO_CARD_BOTTOM_PX = 25;
 const BAR_HEIGHT_PX = 6;
-
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-async function readBox(target: Locator): Promise<Box> {
-  const box = await target.boundingBox();
-  if (box === null) {
-    throw new Error("the element has no box");
-  }
-  return box;
-}
-
-function getBottom(box: Box): number {
-  return box.y + box.height;
-}
 
 function getMasthead(page: Page) {
   const masthead = page.getByTestId("masthead");
@@ -94,9 +79,7 @@ test("each share draws a row-wide bar under its name and percentage", async ({
       EDGE_TOLERANCE_PX,
     );
     expect(barBox.height).toBe(BAR_HEIGHT_PX);
-    const percentRightGap = Math.abs(
-      percentBox.x + percentBox.width - (rowBox.x + rowBox.width),
-    );
+    const percentRightGap = Math.abs(getRight(percentBox) - getRight(rowBox));
     expect(percentRightGap).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
   }
 });
