@@ -74,6 +74,8 @@ export interface StubSettingsServer {
   /** The Connection rows the read answers, as the wire says them. */
   connections: StubConnection[];
   connectionsFail: boolean;
+  /** What a Connections read answers; absent is the stub's own. */
+  connectionsRead?: (() => Response | Promise<Response>) | undefined;
   /** What the next Connection save or removal answers; absent is the stub's own. */
   connectionSave?: (() => Response | Promise<Response>) | undefined;
   connectionRemove?: (() => Response | Promise<Response>) | undefined;
@@ -459,7 +461,12 @@ function refreshModels(
   return server.modelRefresh?.() ?? new Response(null, { status: 202 });
 }
 
-function readConnections(server: StubSettingsServer): Response {
+function readConnections(
+  server: StubSettingsServer,
+): Response | Promise<Response> {
+  if (server.connectionsRead !== undefined) {
+    return server.connectionsRead();
+  }
   if (server.connectionsFail) {
     return refuse("internal-error", 500);
   }

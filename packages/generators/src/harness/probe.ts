@@ -1,6 +1,11 @@
 import type { Result } from "types/utils";
-import { configError, type ConfigError } from "../contract/errors";
-import { GeneratorError, GeneratorErrorKinds } from "../contract/errors";
+import {
+  ConfigErrorReasons,
+  configError,
+  GeneratorError,
+  GeneratorErrorKinds,
+  type ConfigError,
+} from "../contract/errors";
 import type { Logger } from "../contract/generator";
 import { redactSecrets } from "./redact";
 import {
@@ -18,8 +23,16 @@ import {
 
 // Refuse misconfigured boots: version probes prove the CLI runs and auth preflight proves credentials.
 
-/** A probe that ended with no verdict (a timeout, a signal, a spawn the system refused) says nothing of the config, so a retry may pass. */
-const NO_VERDICT = { transient: true } as const;
+/**
+ * A probe that ended with no verdict (a timeout, a signal, a spawn the system
+ * refused) says nothing of the config, so a retry may pass. The reason lets a
+ * boot tell it from a network fault: a CLI that hangs on every run would
+ * otherwise restart the process for good.
+ */
+const NO_VERDICT = {
+  transient: true,
+  reason: ConfigErrorReasons.PROBE_NO_VERDICT,
+} as const;
 
 export interface HarnessProbeArgs {
   command: string;

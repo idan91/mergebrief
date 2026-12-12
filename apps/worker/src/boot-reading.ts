@@ -1,4 +1,5 @@
 // The settings reading a worker takes once at boot, before any job is claimed.
+import { ConfigErrorReasons } from "generators";
 import type { Logger } from "logging";
 import {
   ConnectionKeyRefusedError,
@@ -14,8 +15,9 @@ import {
  * throw exits 1 and the restart reads again. Every other refusal leaves the
  * worker running, since sync-entry, the Connection checks and the sweeps need
  * no provider, and Settings takes another provider only once a worker checked
- * its key. Each job then ends failed until an Operator saves what runs. A
- * stored generator row that does not parse was logged by the reading itself.
+ * its key. So does a CLI probe with no verdict, which a CLI that hangs on
+ * every run would restart for good. Each job then ends failed, or retries
+ * that probe. A stored generator row that does not parse was logged already.
  */
 export async function takeBootReading(
   source: RunSettingsSource,
@@ -41,6 +43,12 @@ export async function takeBootReading(
       throw error;
     }
     const message = `worker composition: invalid generator configuration — ${error.issues.join("; ")}`;
+    if (error.reason === ConfigErrorReasons.PROBE_NO_VERDICT) {
+      log.error(
+        `${message}; the worker starts, and each generation tries the CLI again`,
+      );
+      return;
+    }
     if (error.transient) {
       throw new Error(message, { cause: error });
     }
