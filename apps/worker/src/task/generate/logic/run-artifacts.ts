@@ -149,7 +149,7 @@ async function generateFreshBrief(
   return generated;
 }
 
-/** The fresh brief, with the span's parts discarded when the failure is the merge's. */
+/** The fresh brief, with the span's parts discarded when no retry can finish on them. */
 async function writeFreshBriefOverParts(
   payload: ParsedGeneratePayload,
   multiCall: MultiCallRunInputs,
@@ -158,7 +158,7 @@ async function writeFreshBriefOverParts(
   try {
     return await writeFreshBrief(payload, { ...inputs, multiCall });
   } catch (error) {
-    await multiCall.discardPartsOnMergeFailure(error);
+    await multiCall.discardPartsNoRetryFinishes(error);
     throw error;
   }
 }

@@ -17,7 +17,7 @@ import {
   buildAfterLeaseRequest,
   scheduleClaimRecovery,
 } from "./claim-recovery";
-import { readClaimSettings } from "./claim-settings";
+import { readClaimSettings, readNewestSettings } from "./claim-settings";
 import { postFailedEntry } from "./failed-entry";
 import { listRunStops, traceRunStep } from "./step-span";
 import { applySpendGate, refuseAtCap } from "./spend-gate";
@@ -99,7 +99,7 @@ async function decideUnclaimedStoredBriefRun(
   }
 
   // Taken only once the cap let the run on; its charge records the revision.
-  run.settings = await context.deps.runSettings.read();
+  run.settings = await readNewestSettings(context);
   return { kind: RunDecisionKinds.STORED_BRIEF, storedBrief };
 }
 

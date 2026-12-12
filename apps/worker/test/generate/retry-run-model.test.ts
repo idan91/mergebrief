@@ -1,7 +1,13 @@
 // A retry over stored parts finishes on the provider and model that wrote
 // them, so one brief never mixes two models. Driven through the real settings
 // source over the harness's store, reopened where a test restarts the worker.
-import type { ConfigError, Generator, GeneratorConfig } from "generators";
+import {
+  GeneratorError,
+  GeneratorErrorKinds,
+  type ConfigError,
+  type Generator,
+  type GeneratorConfig,
+} from "generators";
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
 import {
   createArtifactStore,
@@ -76,6 +82,18 @@ function stubStampedGenerator(
     }),
   };
   return stamped;
+}
+
+/** The provider's answer to a call that names a model it no longer serves. */
+function makeModelGoneError(): GeneratorError {
+  const cause = Object.assign(new Error("NotFoundError (status 404): "), {
+    status: 404,
+  });
+  return new GeneratorError(
+    GeneratorErrorKinds.CONFIG,
+    "404 model: claude-sonnet-5-5",
+    { cause },
+  );
 }
 
 function nameBlock(config: GeneratorConfig): string {
@@ -366,6 +384,46 @@ describe("a retry over stored parts", () => {
     expect((await readBrief(pr))?.model).toBe(WRITER_MODEL);
   });
 
+  it("drops the parts when the provider no longer serves their model", async () => {
+    const instance = await bootInstance();
+    const runSettings = instance.openSource();
+    const { pr, retry } = await failFirstAttempt(instance, runSettings);
+    await setTestSettingValue(harness.handle, GENERATOR_SETTING_KEY, SAVED);
+    instance.generatorFor(WRITER).failOn("detail:2", makeModelGoneError());
+
+    await expect(retry(runSettings)).resolves.toBeUndefined();
+
+    expect(await listPartKeys(pr)).toEqual([]);
+    expect(listWarnings(instance.log)).toContain(
+      "generate: the provider no longer serves the model that wrote the stored part(s), deleting them so a re-trigger runs on the saved model",
+    );
+
+    await retry(runSettings);
+
+    expect(instance.generatorFor(SAVED).calls.slice(0, 3)).toEqual([
+      "grouping",
+      "detail:1",
+      "detail:2",
+    ]);
+    expect((await readBrief(pr))?.model).toBe(SAVED_MODEL);
+  });
+
+  it("keeps the parts when the provider refuses a call for another reason", async () => {
+    const instance = await bootInstance();
+    const runSettings = instance.openSource();
+    const { pr, retry } = await failFirstAttempt(instance, runSettings);
+    instance
+      .generatorFor(WRITER)
+      .failOn(
+        "detail:2",
+        new GeneratorError(GeneratorErrorKinds.CONFIG, "400 invalid request"),
+      );
+
+    await expect(retry(runSettings)).resolves.toBeUndefined();
+
+    expect(await listPartKeys(pr)).toEqual(["grouping", "detail:1"]);
+  });
+
   it("keeps the parts when the writer's model cannot be built for now", async () => {
     const instance = await bootInstance();
     const { pr, retry } = await failFirstAttempt(
@@ -390,6 +448,34 @@ describe("a retry over stored parts", () => {
 });
 
 describe("a run with no stored parts", () => {
+  it("ends a block refused for good as a config failure with its text", async () => {
+    const instance = await bootInstance();
+    instance.refuseBuild(WRITER, {
+      code: "invalid",
+      message: "the claude CLI is not installed",
+      issues: ["the claude CLI is not installed"],
+    });
+    const { pr, payload } = await trigger(HEAD_1);
+
+    await expect(
+      makeTask({
+        github: makeMultiCallGitHub(HEAD_1),
+        runSettings: instance.openSource(),
+        log: instance.log.logger,
+      })(payload),
+    ).resolves.toBeUndefined();
+
+    const projection = createGenerationProjection(harness.handle, ctx);
+    expect(await projection.get(makeTarget(pr, HEAD_1))).toMatchObject({
+      status: GenerationStatuses.FAILED,
+      errorCode: "generation-config",
+      errorParams: {
+        detail:
+          "invalid generator configuration: the claude CLI is not installed",
+      },
+    });
+  });
+
   it("generates on the saved model and records it on its attempt row", async () => {
     const instance = await bootInstance();
     await setTestSettingValue(harness.handle, GENERATOR_SETTING_KEY, SAVED);

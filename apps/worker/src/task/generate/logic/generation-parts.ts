@@ -22,7 +22,7 @@ import {
   type RunContext,
 } from "../types";
 import { requireRunSettings } from "../utils";
-import { isClassifiedThrow, isPermanentFailure } from "./errors";
+import { isClassifiedThrow, isModelGone, isPermanentFailure } from "./errors";
 import { postLargeGeneratingEntry } from "./generating-entry";
 import { claimRunUnits } from "./spend-gate";
 import { throwOnClaimLost } from "./supersession-watch";
@@ -432,7 +432,14 @@ export function createMultiCallRun(
         anchorPlanDigest = digestAnchorPlan(previous);
         await readStored();
       }),
-    async discardPartsOnMergeFailure(error) {
+    async discardPartsNoRetryFinishes(error) {
+      if (isModelGone(error)) {
+        log.warn(
+          "generate: the provider no longer serves the model that wrote the stored part(s), deleting them so a re-trigger runs on the saved model",
+        );
+        await sweepSpanParts(context);
+        return;
+      }
       const deterministic = isPermanentFailure(error) && hasEveryDetailPart();
       if (!deterministic) {
         return;
