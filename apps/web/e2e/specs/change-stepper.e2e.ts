@@ -111,3 +111,20 @@ test("the change stepper wraps from the last change back to the first", async ({
   await stepTo(page, "Next change", keys[0]);
   await expect(announcement).toHaveText("Wrapped around to the first change.");
 });
+
+for (const view of ["unified", "split"]) {
+  test(`selecting a line beside a ${view} revision rail keeps the line link`, async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, `${COMPARED_FULL}&diff=${view}`);
+    await waitForSettledDiffs(page);
+    const row = page.locator('#c4 tr:has([data-line-new="542"])').first();
+    const number = row.locator("[data-gutter] + [data-select-anchor]").last();
+    await number.evaluate((cell) =>
+      cell.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    // A continuation row, just inside the number beside the outer rail or seam.
+    await number.click({ position: { x: 3, y: 10 } });
+    await expect(page).toHaveURL(/[?&]l=c4\.R542(?:&|$)/);
+  });
+}

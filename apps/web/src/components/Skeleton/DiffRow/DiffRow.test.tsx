@@ -85,10 +85,10 @@ describe("DiffRow", () => {
     const split = readDeclarations(rules, ".code[data-view=split]");
 
     expect(unified.get("padding-inline-start")).toBe(
-      "var(--skeleton-rail, 0.875rem)",
+      "var(--skeleton-rail, var(--diff-gutter-w))",
     );
     expect(split.get("grid-template-columns")).toBe(
-      "var(--skeleton-rail, 0.875rem) 2.625rem minmax(0, 1fr) var(--skeleton-rail, 0.875rem) 2.625rem minmax(0, 1fr)",
+      "var(--skeleton-rail, var(--diff-gutter-w)) 2.625rem minmax(0, 1fr) var(--skeleton-rail, var(--diff-gutter-w)) 2.625rem minmax(0, 1fr)",
     );
   });
 

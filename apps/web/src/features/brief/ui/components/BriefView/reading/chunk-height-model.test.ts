@@ -301,17 +301,17 @@ const PHONE_390: PhoneLayout = { widthPx: 390, cardBleeds: true };
 
 describe("derivePhoneWrapColumns", () => {
   it.each([
-    [320, true, 29, 21],
-    [390, true, 38, 21],
-    [524, true, 55, 21],
-    [600, true, 65, 26],
-    [759, true, 85, 36],
-    [760, false, 74, 31],
-    [768, false, 75, 31],
-    [800, false, 79, 33],
-    [880, false, 90, 38],
-    [844, false, 85, 36],
-    [932, false, 96, 42],
+    [320, true, 28, 20],
+    [390, true, 37, 20],
+    [524, true, 54, 20],
+    [600, true, 64, 25],
+    [759, true, 84, 35],
+    [760, false, 73, 29],
+    [768, false, 74, 30],
+    [800, false, 78, 32],
+    [880, false, 88, 37],
+    [844, false, 84, 35],
+    [932, false, 95, 40],
   ])(
     "fits a %ipx phone's code cells",
     (widthPx, cardBleeds, unified, split) => {
@@ -323,11 +323,11 @@ describe("derivePhoneWrapColumns", () => {
   );
 
   it.each([
-    [750, true, 47, 47, 73],
-    [750, true, 59, 0, 76],
-    [844, false, 47, 47, 85],
-    [844, false, 59, 59, 82],
-    [932, false, 59, 59, 93],
+    [750, true, 47, 47, 72],
+    [750, true, 59, 0, 75],
+    [844, false, 47, 47, 84],
+    [844, false, 59, 59, 81],
+    [932, false, 59, 59, 92],
   ])(
     "narrows a %ipx phone's code by its notch insets",
     (widthPx, cardBleeds, leftPx, rightPx, unified) => {
@@ -338,10 +338,10 @@ describe("derivePhoneWrapColumns", () => {
     },
   );
 
-  it("matches a 390px unified cell's 300px of code", () => {
+  it("matches a 390px unified cell's 290px of code", () => {
     const { unified } = derivePhoneWrapColumns(PHONE_390);
 
-    expect(unified).toBe(Math.floor(300 / CODE_GLYPH_PX));
+    expect(unified).toBe(Math.floor(290 / CODE_GLYPH_PX));
   });
 
   it("keeps the default root's columns when the root size is unknown", () => {
@@ -352,12 +352,12 @@ describe("derivePhoneWrapColumns", () => {
     );
   });
 
-  it("fits a 278px unified cell's code under a 20px root font", () => {
+  it("fits a 265.5px unified cell's code under a 20px root font", () => {
     const largeText = { ...PHONE_390, remPx: 20 };
 
     expect(derivePhoneWrapColumns(largeText)).toEqual({
-      unified: Math.floor(278 / (CODE_GLYPH_PX * 1.25)),
-      split: 15,
+      unified: Math.floor(265.5 / (CODE_GLYPH_PX * 1.25)),
+      split: 14,
     });
   });
 
