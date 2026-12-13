@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import { IconNames } from "@web/components/Icon/types";
 import { AllowedList } from "../AllowedList";
 import { AddPlacements } from "../AllowedList/types";
 import type { SettingSaver } from "../setting-save/types";
@@ -27,6 +28,7 @@ export function AllowedPeople({ shown, saver }: AllowedPeopleProps) {
       emptyText={t("instance.people.empty")}
       failed={people.failed}
       heading={t("instance.key.allowedUsers")}
+      icon={IconNames.USER}
       loadingLabel={t("instance.people.loading")}
       removalProblem={people.removalProblem}
       retrying={people.retrying}

@@ -7,7 +7,7 @@
     gap: var(--space-4);
     align-items: center;
     min-block-size: functions.to-rem(56px);
-    padding-block: var(--space-5);
+    padding-block: var(--space-3);
     padding-inline: var(--space-5);
 
     & + & {
@@ -23,9 +23,7 @@
 
   .name,
   .detail {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .name {
