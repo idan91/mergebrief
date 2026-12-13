@@ -137,13 +137,24 @@
       }
     }
 
-    &[aria-pressed="true"] {
+    &[aria-pressed="true"]:not([aria-disabled="true"]) {
       @include mixins.selected-choice;
       @include mixins.forced-selected;
     }
 
     &[aria-disabled="true"] {
       @include mixins.unavailable-control;
+
+      &[aria-pressed="true"] {
+        box-shadow: functions.inset-ring(var(--color-control-edge));
+
+        @include mixins.forced-colors {
+          forced-color-adjust: none;
+          border-color: Highlight;
+          background: Canvas;
+          color: GrayText;
+        }
+      }
     }
   }
 
