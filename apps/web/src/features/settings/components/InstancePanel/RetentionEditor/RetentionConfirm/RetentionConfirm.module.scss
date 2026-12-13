@@ -6,16 +6,12 @@
   // leads to rows erased for good.
   .confirm {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     margin-block-start: var(--space-3);
-    padding: var(--space-5);
+    padding: var(--space-4);
     border: 1px solid var(--color-negative);
     border-radius: var(--radius-lg);
     background: var(--color-negative-tint-faint);
-
-    @include mixins.for-breakpoint("tablet", "<=") {
-      padding: var(--space-4);
-    }
   }
 
   .heading {
@@ -63,6 +59,7 @@
     flex-wrap: wrap;
     gap: var(--space-3);
     align-items: center;
+    justify-content: flex-end;
   }
 
   .actions button {

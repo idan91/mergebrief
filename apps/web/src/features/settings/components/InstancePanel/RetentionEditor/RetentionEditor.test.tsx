@@ -46,7 +46,7 @@ async function choose(
 
 function findConfirm(window: string): Promise<HTMLElement> {
   return screen.findByRole("group", {
-    name: `Shortening to ${window} erases data for good`,
+    name: `Shorten to ${window}?`,
   });
 }
 
@@ -135,7 +135,7 @@ describe("the retention rows", () => {
     mountInstance(InstanceSectionIds.DATA);
     await choose(AUDIT, "365 days", "730 days");
 
-    expect(screen.queryByRole("group", { name: /erases data/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: /^Shorten to / })).toBeNull();
     await clickSave(AUDIT, "730 days");
 
     await screen.findByText("Saved");
@@ -162,11 +162,9 @@ describe("the retention rows", () => {
 
     const confirm = await findConfirm("90 days");
     expect(confirm.textContent).toContain(
-      "The next nightly purge erases every audit row older than 90 days.",
+      "The next nightly purge permanently deletes audit entries older than 90 days.",
     );
-    expect(confirm.textContent).toContain(
-      "Nothing is erased when you save. It happens at the next nightly purge, and it cannot be undone after that.",
-    );
+    expect(confirm.textContent).toContain("Saving deletes nothing.");
     const row = await findRow(AUDIT, "90 days");
     expect(within(row).queryByRole("button", { name: "Save" })).toBeNull();
     const shorten = within(confirm).getByRole("button", {
@@ -189,7 +187,7 @@ describe("the retention rows", () => {
       listSaves(server, AUDIT_RETENTION_PATH).map((sent) => sent.body),
     ).toEqual([{ value: 90, readRevision: "12" }]);
     expect(await findTrigger(AUDIT, "90 days")).toBeTruthy();
-    expect(screen.queryByRole("group", { name: /erases data/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: /^Shorten to / })).toBeNull();
   });
 
   it("asks for confirmation for a first window after keep forever", async () => {
@@ -198,7 +196,7 @@ describe("the retention rows", () => {
 
     const confirm = await findConfirm("365 days");
     expect(confirm.textContent).toContain(
-      "The next nightly purge erases every pull request closed more than 365 days ago, with its briefs.",
+      "The next nightly purge permanently deletes local records and briefs for PRs closed over 365 days ago.",
     );
   });
 
@@ -213,7 +211,7 @@ describe("the retention rows", () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(trigger);
     });
-    expect(screen.queryByRole("group", { name: /erases data/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: /^Shorten to / })).toBeNull();
     expect(listSaves(server, AUDIT_RETENTION_PATH)).toEqual([]);
   });
 
@@ -278,7 +276,7 @@ describe("the retention rows on an instance with a host passphrase", () => {
     );
     expect(dialog.textContent).toContain("Nothing is erased when you save.");
     expect(dialog.textContent).toContain(
-      "The next nightly purge erases every audit row older than 90 days.",
+      "The next nightly purge permanently deletes audit entries older than 90 days.",
     );
     expect(listSaves(server, AUDIT_RETENTION_PATH)).toEqual([]);
     fireEvent.change(within(dialog).getByLabelText("Host passphrase"), {

@@ -2637,14 +2637,14 @@
       "pullRequests": {
         "label": "Closed pull requests",
         "hint": "How long a closed or merged pull request is kept with its briefs.",
-        "erases_one": "The next nightly purge erases every pull request closed more than {{count}} day ago, with its briefs.",
-        "erases_other": "The next nightly purge erases every pull request closed more than {{count}} days ago, with its briefs."
+        "erases_one": "The next nightly purge permanently deletes local records and briefs for PRs closed over {{count}} day ago.",
+        "erases_other": "The next nightly purge permanently deletes local records and briefs for PRs closed over {{count}} days ago."
       },
       "audit": {
         "label": "Audit history",
         "hint": "How long the audit log keeps a row. At least 30 days.",
-        "erases_one": "The next nightly purge erases every audit row older than {{count}} day.",
-        "erases_other": "The next nightly purge erases every audit row older than {{count}} days."
+        "erases_one": "The next nightly purge permanently deletes audit entries older than {{count}} day.",
+        "erases_other": "The next nightly purge permanently deletes audit entries older than {{count}} days."
       },
       "days_one": "{{count}} day",
       "days_other": "{{count}} days",
@@ -2656,8 +2656,8 @@
         "save": "Nothing is erased when you save."
       },
       "confirm": {
-        "heading": "Shortening to {{window}} erases data for good",
-        "whenErased": "Nothing is erased when you save. It happens at the next nightly purge, and it cannot be undone after that.",
+        "heading": "Shorten to {{window}}?",
+        "whenErased": "Saving deletes nothing.",
         "prompt": "Type <0>{{phrase}}</0> to confirm",
         "action": "Shorten to {{window}}"
       },
