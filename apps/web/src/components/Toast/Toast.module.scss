@@ -9,7 +9,9 @@
     inset-inline-start: calc((100% - var(--sidebar-covered-w)) / 2);
     z-index: functions.get-z-index("toast");
     display: flex;
-    gap: var(--space-4);
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
+    justify-content: center;
     align-items: center;
     max-inline-size: min(functions.to-rem(560px), calc(100vw - var(--space-6)));
     inline-size: max-content;
@@ -26,6 +28,7 @@
     opacity: 0;
     pointer-events: none;
     text-align: center;
+    overflow-wrap: anywhere;
     transform: translate(
       -50%,
       calc(100% + #{functions.to-rem(28px)} + var(--sidebar-reserve-bottom))

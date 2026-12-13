@@ -581,12 +581,14 @@ $ink-settle-start: 0.35;
 }
 
 @mixin bottom-sheet-chrome {
-  --scroller-bg: var(--color-surface-1);
+  --scroller-bg: var(--color-dialog);
 
-  border-block-start: 1px solid var(--color-line-strong);
+  border-block-start: 1px solid var(--color-dialog-edge);
   border-start-start-radius: var(--radius-lg);
   border-start-end-radius: var(--radius-lg);
-  background: var(--color-surface-1);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  background: var(--color-dialog);
   box-shadow: var(--shadow-sheet);
 }
 

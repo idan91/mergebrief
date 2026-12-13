@@ -3,11 +3,10 @@
 
 @layer components {
   .option {
-    --option-pointed-fill: color-mix(
-      in srgb,
-      var(--color-line-strong) 40%,
-      transparent
-    );
+    --option-radius: #{functions.inner-radius(
+        var(--radius-lg),
+        calc(var(--space-2) + 1px)
+      )};
 
     @include mixins.option-box;
 
@@ -16,21 +15,35 @@
     inline-size: 100%;
     min-inline-size: 0;
     border: 0;
-    border-radius: var(--radius-md);
+    border-radius: var(--option-radius);
     background: none;
     color: var(--color-text-1);
     cursor: pointer;
     font-size: var(--font-size-2);
     text-align: start;
 
+    &[aria-selected="true"],
+    &[aria-checked="true"] {
+      background: var(--color-well);
+      font-weight: 600;
+    }
+
     @include mixins.hover {
-      &:hover {
-        background: var(--option-pointed-fill);
+      &:hover:not([aria-disabled="true"]) {
+        background: var(--color-card-sunken);
       }
     }
 
+    &:active:not([aria-disabled="true"]) {
+      background: var(--color-ground);
+    }
+
+    @include mixins.focus-visible {
+      outline-offset: -2px;
+    }
+
     &[data-active] {
-      background: var(--option-pointed-fill);
+      background: var(--color-card-sunken);
       box-shadow: functions.inset-ring(var(--color-cursor-ring));
 
       @include mixins.forced-current;
