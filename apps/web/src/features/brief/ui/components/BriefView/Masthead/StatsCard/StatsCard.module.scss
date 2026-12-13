@@ -1,3 +1,5 @@
+@use "mixins";
+
 @layer components {
   .card {
     display: flex;
@@ -43,20 +45,44 @@
     color: var(--color-warning);
   }
 
+  .section[data-own-draft="true"] {
+    color: var(--color-text-3);
+
+    .label,
+    .open svg {
+      color: inherit;
+    }
+
+    .fill {
+      background: var(--color-text-3);
+
+      @include mixins.forced-fill;
+    }
+  }
+
   .meter {
-    inline-size: 100%;
+    overflow: hidden;
     block-size: 6px;
-    accent-color: var(--color-text-soft);
-    border: 0;
+    border-radius: var(--radius-xs);
     background: var(--color-line);
 
-    &::-webkit-progress-bar {
-      background: var(--color-line);
+    @include mixins.forced-colors {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
+
+  .fill {
+    display: block;
+    block-size: 100%;
+    border-radius: inherit;
+    background: var(--color-text-soft);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: transform var(--motion-slow) var(--ease-in-out);
     }
 
-    &::-webkit-progress-value {
-      background: var(--color-text-soft);
-    }
+    @include mixins.forced-fill;
   }
 
   .label {

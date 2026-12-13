@@ -86,6 +86,10 @@
   .folds > section {
     --bar-title-inset: var(--space-5);
 
+    > [data-bar-panel]:not([hidden]) {
+      padding-block-start: var(--space-4);
+    }
+
     > div:first-child {
       min-block-size: 0;
       padding-inline: 0;

@@ -1,4 +1,5 @@
 @use "functions";
+@use "layout";
 @use "mixins";
 
 @layer components {
@@ -9,7 +10,12 @@
     }
 
     display: flex;
-    flex: 1;
+    flex: none;
+
+    @include layout.when-story-stacks {
+      flex: 1;
+    }
+
     gap: var(--space-1);
     overflow: hidden;
     min-inline-size: functions.to-rem(80px);

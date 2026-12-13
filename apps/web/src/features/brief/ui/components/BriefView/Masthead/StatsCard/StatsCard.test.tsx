@@ -20,12 +20,16 @@ const TWO_CONCERNS: ConcernRollup[] = [
   { concern: "test", added: 30, deleted: 0 },
 ];
 
-function renderCard(rollup: ConcernRollup[], subject: Brief = brief) {
+function renderCard(
+  rollup: ConcernRollup[],
+  subject: Brief = brief,
+  ownDraft = false,
+) {
   const model = buildBriefViewModel(subject);
   return render(
     <StatsCard
       totals={{ reviewed: 1, chunkTotal: 3, flagTotal: 5, flagsResolved: 2 }}
-      ownDraft={false}
+      ownDraft={ownDraft}
       brief={subject}
       model={model}
       shares={computeConcernShares(rollup, { added: 20, deleted: 0 })}
@@ -46,6 +50,17 @@ describe("StatsCard", () => {
     expect(screen.getByTestId("coverage-line").textContent).toBe(
       "Covers basebas..headhea · 3 commits",
     );
+  });
+
+  it("shows viewed and flag totals during optional draft review", () => {
+    renderCard(TWO_CONCERNS, brief, true);
+
+    expect(
+      screen.getByRole("heading", { name: "Review progress (optional)" }),
+    ).toBeTruthy();
+    expect(screen.getByText("1 of 3 viewed")).toBeTruthy();
+    expect(screen.getByText("3 open flags")).toBeTruthy();
+    expect(screen.getByText("2 resolved")).toBeTruthy();
   });
 
   it("lists the Split in vocabulary order with the remainder last", () => {

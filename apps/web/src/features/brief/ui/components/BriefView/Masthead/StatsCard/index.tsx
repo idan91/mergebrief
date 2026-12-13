@@ -38,39 +38,38 @@ export function StatsCard({
 }: StatsCardProps) {
   const { t } = useTranslation();
   const openFlags = totals.flagTotal - totals.flagsResolved;
+  const progressLabel = ownDraft
+    ? t("brief.masthead.optionalReviewProgress")
+    : t("brief.masthead.reviewProgress");
+  const fraction =
+    totals.chunkTotal > 0 ? totals.reviewed / totals.chunkTotal : 0;
+  const fillStyle = { transform: `translateX(${(fraction - 1) * 100}%)` };
   const cardClassName = clsx(styles["card"], className);
 
   return (
     <div className={cardClassName} data-testid="stats-card" ref={ref}>
       <SplitBar shares={shares} />
-      {ownDraft ? null : (
-        <section className={styles["section"]}>
-          <div className={styles["counts"]}>
-            <h2 className={styles["label"]}>
-              {t("brief.masthead.reviewProgress")}
-            </h2>
-            {t("brief.mobile.viewedSummary", {
-              viewed: totals.reviewed,
-              total: totals.chunkTotal,
-            })}
-          </div>
-          {totals.chunkTotal > 0 ? (
-            <progress
-              aria-hidden="true"
-              className={styles["meter"]}
-              max={totals.chunkTotal}
-              value={totals.reviewed}
-            />
-          ) : null}
-          <div className={styles["counts"]}>
-            <span className={styles["open"]}>
-              <Icon name={IconNames.WARNING_DIAMOND} />
-              {t("brief.masthead.openFlags", { count: openFlags })}
-            </span>
-            {t("brief.group.resolved", { count: totals.flagsResolved })}
-          </div>
-        </section>
-      )}
+      <section className={styles["section"]} data-own-draft={ownDraft}>
+        <div className={styles["counts"]}>
+          <h2 className={styles["label"]}>{progressLabel}</h2>
+          {t("brief.mobile.viewedSummary", {
+            viewed: totals.reviewed,
+            total: totals.chunkTotal,
+          })}
+        </div>
+        {totals.chunkTotal > 0 ? (
+          <span aria-hidden="true" className={styles["meter"]}>
+            <span className={styles["fill"]} style={fillStyle} />
+          </span>
+        ) : null}
+        <div className={styles["counts"]}>
+          <span className={styles["open"]}>
+            <Icon name={IconNames.FLAG} />
+            {t("brief.masthead.openFlags", { count: openFlags })}
+          </span>
+          {t("brief.group.resolved", { count: totals.flagsResolved })}
+        </div>
+      </section>
       <section className={styles["section"]}>
         <h2 className={styles["label"]}>{t("brief.masthead.generatedBy")}</h2>
         <Provenance
