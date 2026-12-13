@@ -49,10 +49,14 @@ $pinned-title-floor: functions.to-rem(320px);
     white-space: nowrap;
   }
 
-  // Shrink weights: the reference gives way first, then the title; the
-  // status keeps its words.
+  // The reference gives way first, then the title, then the status.
   .pinnedStatus {
     flex: none;
+
+    // The small MarkLoader is 14px, followed by the pinned row gap.
+    max-inline-size: calc(100% - 14px - var(--space-3-5));
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: var(--color-text-1);
     font-size: var(--font-size-3);
     font-weight: 600;
@@ -146,7 +150,7 @@ $pinned-title-floor: functions.to-rem(320px);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 
-    @include mixins.for-breakpoint("small-mobile", "<=") {
+    @include mixins.for-phone {
       display: none;
     }
   }

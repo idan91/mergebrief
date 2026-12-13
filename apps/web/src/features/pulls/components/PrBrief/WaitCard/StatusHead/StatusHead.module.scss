@@ -4,8 +4,10 @@
   .head {
     --status-heading-size: var(--font-size-7);
 
-    display: grid;
     justify-items: start;
+    overflow-wrap: anywhere;
+
+    @include mixins.single-column-grid;
 
     @include mixins.for-breakpoint("small-mobile", "<") {
       --status-heading-size: var(--font-size-6);
@@ -38,7 +40,7 @@
     color: var(--color-text-1);
     font-size: var(--status-heading-size);
     font-weight: 600;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.022em;
     line-height: var(--line-height-display);
     text-wrap: balance;
   }
@@ -46,17 +48,16 @@
   .pr {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3-5);
+    gap: var(--space-3) var(--space-3-5);
     align-items: baseline;
-    margin-block-start: var(--space-3-5);
+    margin-block-start: var(--space-3);
     font-size: var(--font-size-3);
-    line-height: var(--line-height-compact);
+    line-height: var(--line-height-body);
   }
 
   .prTitle {
     color: var(--color-text-soft);
     font-weight: 500;
-    overflow-wrap: anywhere;
   }
 
   .prRef {

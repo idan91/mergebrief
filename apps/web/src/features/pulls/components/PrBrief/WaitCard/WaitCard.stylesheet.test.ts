@@ -23,6 +23,7 @@ const SHEETS = {
   toolbar: "./DiffList/FilesToolbar/FilesToolbar.module.scss",
   filter: "./FilterField/FilterField.module.scss",
   rail: "./FileRail/FileRail.module.scss",
+  bar: "./TrackBar/TrackBar.module.scss",
 } as const;
 
 function readSheet(path: string): string {
@@ -110,6 +111,10 @@ describe("the wait page's phone layout", () => {
   it("moves the filter into the list's toolbar wherever the rail is gone", () => {
     expect(readOnPhone(SHEETS.toolbar, ".filter").get("display")).toBe("block");
     expect(readOnPhone(SHEETS.filter, ".field").has("block-size")).toBe(true);
+  });
+
+  it("leaves the full row to the pinned phase track on every phone", () => {
+    expect(readOnPhone(SHEETS.bar, ".pinnedParts").get("display")).toBe("none");
   });
 
   it("keeps no room for a rail pick under the list on a phone", () => {

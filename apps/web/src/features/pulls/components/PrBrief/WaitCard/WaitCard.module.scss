@@ -7,7 +7,11 @@
     grid-template-columns: minmax(0, 1fr);
 
     &[data-variant="rail"] {
-      grid-template-columns: var(--wait-rail-w) minmax(0, 1fr);
+      --wait-tree-row-h: #{functions.to-rem(30px)};
+
+      grid-template-columns:
+        clamp(var(--wait-rail-w), 27vw, #{functions.to-rem(390px)})
+        minmax(0, 1fr);
 
       @include mixins.for-phone {
         grid-template-columns: minmax(0, 1fr);
