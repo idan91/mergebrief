@@ -18,7 +18,15 @@
     font-size: var(--font-size-3);
   }
 
-  .body > button {
-    justify-self: end;
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-4);
+
+    > p {
+      flex: 1 1 18ch;
+    }
   }
 }

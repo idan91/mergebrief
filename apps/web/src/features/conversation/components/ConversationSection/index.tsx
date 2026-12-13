@@ -73,6 +73,8 @@ export function ConversationSection(props: ConversationSectionProps) {
     facade.summaryParts.length === 0 ? undefined : (
       <HeadSummary parts={facade.summaryParts} />
     );
+  const empty =
+    conversation !== undefined && digest.length === 0 && verdicts.length === 0;
   const refreshAction = open ? (
     <Button
       disabled={query.isFetching}
@@ -105,7 +107,16 @@ export function ConversationSection(props: ConversationSectionProps) {
     >
       {visited ? (
         <div className={styles["body"]}>
-          {refreshAction}
+          <div className={styles["actions"]}>
+            {empty ? (
+              <p className={rowStyles["note"]}>
+                {isFilterActive(facade.filter)
+                  ? t("conversation.noneMatchFilter")
+                  : t("conversation.noneYet")}
+              </p>
+            ) : null}
+            {refreshAction}
+          </div>
           {query.isPending ? (
             <p className={rowStyles["note"]} role="status">
               {t("conversation.loading")}
@@ -143,14 +154,6 @@ export function ConversationSection(props: ConversationSectionProps) {
                 threads={facade.filtered?.threads}
                 onThread={facade.landOnThread}
               />
-              {digest.length === 0 && verdicts.length === 0 ? (
-                <p className={rowStyles["note"]}>
-                  {isFilterActive(facade.filter)
-                    ? t("conversation.noneMatchFilter")
-                    : t("conversation.noneYet")}
-                </p>
-              ) : null}
-
               {facade.filtered?.threads.length ? (
                 <h3 className={styles["label"]}>
                   {t("conversation.fileThreads")}
