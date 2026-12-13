@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
+import { MOBILE_QUERY, MOBILE_WIDTH_QUERY } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { Tabs } from ".";
 import { TabsVariants } from "./types";
@@ -44,14 +44,15 @@ describe("Tabs rail variant", () => {
   afterEach(resetMediaQueries);
 
   it("reads as a horizontal tablist once the rail folds into a row", () => {
-    setMediaQueryMatches(MOBILE_QUERY, true);
+    setMediaQueryMatches(MOBILE_WIDTH_QUERY, true);
     renderRail("a", () => {});
 
     const list = screen.getByRole("tablist", { name: "Sections" });
     expect(list.getAttribute("aria-orientation")).toBe("horizontal");
   });
 
-  it("lays the tablist out vertically", () => {
+  it("keeps the rail vertical on a wide landscape phone", () => {
+    setMediaQueryMatches(MOBILE_QUERY, true);
     renderRail("a", () => {});
     const list = screen.getByRole("tablist", { name: "Sections" });
 

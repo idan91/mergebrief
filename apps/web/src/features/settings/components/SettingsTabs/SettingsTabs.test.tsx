@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Button } from "@web/components/Button";
-import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
+import { MOBILE_WIDTH_QUERY } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 
 import {
@@ -114,7 +114,7 @@ describe("SettingsTabs", () => {
   });
 
   it("folds into a two-tab switcher on a phone that keeps its icons and keys", () => {
-    setMediaQueryMatches(MOBILE_QUERY, true);
+    setMediaQueryMatches(MOBILE_WIDTH_QUERY, true);
     const onSelect = vi.fn();
     render(
       <SettingsTabs

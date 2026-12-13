@@ -13,7 +13,7 @@
       grid-template-columns: functions.to-rem(184px) minmax(0, 1fr);
       column-gap: var(--space-8);
 
-      @include mixins.for-phone {
+      @include mixins.for-breakpoint("mobile", "<=") {
         grid-template-columns: minmax(0, 1fr);
         row-gap: var(--space-7);
       }
