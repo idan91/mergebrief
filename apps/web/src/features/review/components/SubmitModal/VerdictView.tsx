@@ -78,75 +78,77 @@ export function VerdictView({
 
   return (
     <>
-      <Modal.Header
-        close={close}
-        detail={t("review.submit.intro")}
-        headingRef={headingRef}
-        id="submit-modal-heading"
-        title={t("review.submit.heading")}
-      />
-      <fieldset className={styles["outcomes"]}>
-        <legend>{t("review.submit.outcomeLegend")}</legend>
-        <div className={styles["choices"]}>
-          {OUTCOMES.map((option) => (
-            <label
-              className={styles["outcome"]}
-              data-state={outcome === option ? "active" : undefined}
-              key={option}
-            >
-              <input
-                checked={outcome === option}
-                name={outcomeGroupName}
-                type="radio"
-                value={option}
-                onChange={() => setOutcome(option)}
-              />
-              {reviewOutcomeLabel(t, option)}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <MarkdownTextarea
-        value={reviewComment}
-        onChange={editComment}
-        label={t("review.submit.commentLabel")}
-        labelVisible
-        placeholder={t("review.submit.commentPlaceholder")}
-        mentionSuggestions={mentions.mentionSuggestions}
-        onMentionQueryChange={mentions.onMentionQueryChange}
-        mentionListLayout={MentionListLayouts.FLOATING}
-        announce={announce}
-        announceQuietly={announceQuietly}
-        ariaInvalid={attachErrorShown}
-        describedBy={attachErrorShown ? attachErrorId : undefined}
-        onAttachError={setAttachError}
-        onSubmit={submit.attempt}
-      />
-      {attachErrorShown ? (
-        <p
-          className={styles["submitStatus"]}
-          data-kind="error"
-          id={attachErrorId}
-          role="alert"
-        >
-          {attachError}
-        </p>
-      ) : null}
-      {stale.head ? (
-        <div className={styles["staleWarning"]}>
-          {/* The live region and describedby target is the TEXT alone,
+      <div className={styles["verdictBody"]}>
+        <Modal.Header
+          close={close}
+          detail={t("review.submit.intro")}
+          headingRef={headingRef}
+          id="submit-modal-heading"
+          title={t("review.submit.heading")}
+        />
+        <fieldset className={styles["outcomes"]}>
+          <legend>{t("review.submit.outcomeLegend")}</legend>
+          <div className={styles["choices"]}>
+            {OUTCOMES.map((option) => (
+              <label
+                className={styles["outcome"]}
+                data-state={outcome === option ? "active" : undefined}
+                key={option}
+              >
+                <input
+                  checked={outcome === option}
+                  name={outcomeGroupName}
+                  type="radio"
+                  value={option}
+                  onChange={() => setOutcome(option)}
+                />
+                {reviewOutcomeLabel(t, option)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <MarkdownTextarea
+          value={reviewComment}
+          onChange={editComment}
+          label={t("review.submit.commentLabel")}
+          labelVisible
+          placeholder={t("review.submit.commentPlaceholder")}
+          mentionSuggestions={mentions.mentionSuggestions}
+          onMentionQueryChange={mentions.onMentionQueryChange}
+          mentionListLayout={MentionListLayouts.FLOATING}
+          announce={announce}
+          announceQuietly={announceQuietly}
+          ariaInvalid={attachErrorShown}
+          describedBy={attachErrorShown ? attachErrorId : undefined}
+          onAttachError={setAttachError}
+          onSubmit={submit.attempt}
+        />
+        {attachErrorShown ? (
+          <p
+            className={styles["submitStatus"]}
+            data-kind="error"
+            id={attachErrorId}
+            role="alert"
+          >
+            {attachError}
+          </p>
+        ) : null}
+        {stale.head ? (
+          <div className={styles["staleWarning"]}>
+            {/* The live region and describedby target is the TEXT alone,
               a live region wrapping the checkbox would re-announce the
               control on every state change. */}
-          <p id="submit-modal-stale-warning" role="status">
-            {t("review.submit.staleWarning")}
-          </p>
-          <div className={styles["staleAck"]}>
-            <Checkbox checked={stale.acked} onChange={stale.setAcked}>
-              {t("review.submit.staleAck")}
-            </Checkbox>
+            <p id="submit-modal-stale-warning" role="status">
+              {t("review.submit.staleWarning")}
+            </p>
+            <div className={styles["staleAck"]}>
+              <Checkbox checked={stale.acked} onChange={stale.setAcked}>
+                {t("review.submit.staleAck")}
+              </Checkbox>
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
       <Modal.Footer
         reason={<SubmitStatusLines reasonShown={reasonShown} status={status} />}
       >

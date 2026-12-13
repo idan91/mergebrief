@@ -19,6 +19,25 @@
     }
   }
 
+  .submitBox[data-variant="verdict"] {
+    display: flex;
+    flex-direction: column;
+
+    @media (width <= 720px) {
+      max-block-size: calc(100dvh - #{functions.to-rem(24px)});
+    }
+  }
+
+  // Keep the last focus target clear of the footer even when the keyboard
+  // leaves just enough height for the stale acknowledgement and its label.
+  .verdictBody {
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-2-5);
+    margin: calc(-1 * var(--space-2-5));
+  }
+
   .submitBox[data-variant="receipt"] {
     display: flex;
     flex-direction: column;
