@@ -1,5 +1,5 @@
 import { Trans, useTranslation } from "react-i18next";
-import { memo, useRef } from "react";
+import { memo } from "react";
 
 import { Button } from "@web/components/Button";
 import { ChunkStrip } from "../../../ChunkStrip";
@@ -14,7 +14,7 @@ import {
   type AttributedGroupView,
 } from "../../../../../../model/utils/view-model";
 import { RiskSurface } from "../RiskSurface";
-import { useStuckAttributes } from "@web/hooks/useStuckAttributes";
+import { useGroupCardPosition } from "../useGroupCardPosition";
 import { useAttributedGroupCardFacade } from "./useAttributedGroupCardFacade";
 
 export interface AttributedGroupCardProps extends Omit<
@@ -47,8 +47,7 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
     setEvidenceTarget,
     toggleRiskGroup,
   } = useAttributedGroupCardFacade({ group, model });
-  const cardRef = useRef<HTMLElement | null>(null);
-  useStuckAttributes(cardRef);
+  const { cardRef, fits } = useGroupCardPosition();
   const headingId = deriveGroupHeadingId(group.id);
   const showReclassify =
     group.group.uncertain && !isReclassified && !flagsReadOnly;
@@ -69,7 +68,12 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
     );
 
   return (
-    <article className={`${styles["card"]} reveal`} id={id} ref={cardRef}>
+    <article
+      className={`${styles["card"]} reveal`}
+      id={id}
+      ref={cardRef}
+      data-fits={fits ? "" : undefined}
+    >
       <div className={styles["head"]}>
         <GroupCardHead
           dominant={dominant}

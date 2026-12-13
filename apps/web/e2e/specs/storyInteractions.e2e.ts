@@ -4,6 +4,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
+import { EDGE_TOLERANCE_PX, getBottom, readBox } from "../support/geometry";
 import { gotoSettledBrief } from "../support/page";
 
 test("chunk cards collapse and expand", async ({ page }) => {
@@ -391,4 +392,94 @@ test("a line stepped to over the bottom bar comes out above it", async ({
 
   await expect(target).toBeFocused();
   await expect.poll(() => readBarOverlap(target)).toBeLessThanOrEqual(0);
+});
+
+const SHORT_DESKTOP = { width: 1440, height: 480 };
+const TALL_DESKTOP = { width: 1440, height: 920 };
+const WHEEL_STEP_PX = 80;
+
+async function expectPageWheel(target: Locator) {
+  const page = target.page();
+  await target.evaluate((element) =>
+    element.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await target.hover();
+  const readScroll = () => page.evaluate(() => window.scrollY);
+  const before = await readScroll();
+
+  await page.mouse.wheel(0, WHEEL_STEP_PX);
+
+  await expect.poll(readScroll).toBeGreaterThan(before);
+}
+
+test("wheeling over a tall change-group card scrolls the page", async ({
+  page,
+}) => {
+  await page.setViewportSize(SHORT_DESKTOP);
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const cards = page.getByTestId("story-group").locator(":scope > article");
+  const first = cards.first();
+  const risks = cards.getByRole("region").last();
+
+  await expectPageWheel(first.getByRole("heading", { level: 2 }));
+  await expectPageWheel(first.getByRole("paragraph").first());
+  await expectPageWheel(first.getByRole("toolbar"));
+  await expectPageWheel(risks.getByRole("listitem").first().locator("bdi"));
+
+  await risks.focus();
+  const before = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press("PageDown");
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(before);
+  await expect(risks).toBeFocused();
+
+  const offsets = await cards
+    .locator("*")
+    .evaluateAll(
+      (elements) =>
+        elements.filter((element) => element.scrollTop !== 0).length,
+    );
+  expect(offsets).toBe(0);
+});
+
+test("a fitting change-group card pins until its group ends", async ({
+  page,
+}) => {
+  await page.setViewportSize(TALL_DESKTOP);
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const groups = page.getByTestId("story-group");
+  const card = groups.first().locator(":scope > article");
+  const toolbar = page.getByTestId("reading-toolbar");
+
+  await groups
+    .first()
+    .evaluate((group) =>
+      group.scrollIntoView({ block: "start", behavior: "instant" }),
+    );
+  await expect
+    .poll(async () => {
+      const top = (await readBox(card)).y;
+      const bottom = getBottom(await readBox(toolbar));
+      return Math.abs(top - bottom);
+    })
+    .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+
+  await page.setViewportSize(SHORT_DESKTOP);
+  await expect
+    .poll(async () => {
+      const groupTop = (await readBox(groups.first())).y;
+      const cardTop = (await readBox(card)).y;
+      return Math.abs(cardTop - groupTop);
+    })
+    .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  await page.setViewportSize(TALL_DESKTOP);
+  await expect(card).toBeInViewport({ ratio: 1 });
+
+  await groups
+    .nth(1)
+    .evaluate((group) =>
+      group.scrollIntoView({ block: "start", behavior: "instant" }),
+    );
+  await expect(card).not.toBeInViewport();
 });
