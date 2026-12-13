@@ -76,7 +76,7 @@
     &[data-current] {
       background: var(--color-surface-3);
 
-      &:not(:focus-visible) {
+      &:where(:not(:focus-visible)) {
         outline: 1px solid var(--color-line-strong);
         outline-offset: -1px;
       }
