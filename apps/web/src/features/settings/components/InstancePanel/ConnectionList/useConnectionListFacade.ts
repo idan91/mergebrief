@@ -39,6 +39,7 @@ import {
 import type { SettingSaver } from "../setting-save/types";
 import { KIND_CONNECTIONS } from "../TrackerList/consts";
 import { useTrackerEntries } from "../TrackerList/hooks/useTrackerEntries";
+import { isFocusLost } from "../TrackerList/utils";
 import { hasReadFailedSince } from "../utils";
 
 /** A service's row with what its form needs from the list. */
@@ -68,7 +69,8 @@ export interface ConnectionListOptions {
  * could not be read, so their boards stay in reach.
  *
  * Focus: the row's action when its form closes, by Cancel or by a write
- * that landed.
+ * that landed. An action that leaves the page while it holds focus hands it
+ * to the action its service draws next.
  */
 export function useConnectionListFacade({
   entries,
@@ -96,6 +98,8 @@ export function useConnectionListFacade({
   // A save settles after the Operator may have opened another row's form.
   const committedOpenType = useCommittedRef(openType);
   const actionButtons = useRef(new Map<ConnectionType, HTMLButtonElement>());
+  /** The service whose action held focus as it left the page. */
+  const orphanedFocus = useRef<ConnectionType>(undefined);
   const previousRead = useRef<ConnectionsReadout>(undefined);
   const readout = connections.data;
 
@@ -175,9 +179,20 @@ export function useConnectionListFacade({
     button: HTMLButtonElement | null,
   ): void {
     if (button === null) {
+      const leaving = actionButtons.current.get(type);
+      if (leaving?.ownerDocument.activeElement === leaving) {
+        orphanedFocus.current = type;
+      }
       actionButtons.current.delete(type);
-    } else {
-      actionButtons.current.set(type, button);
+      return;
+    }
+    actionButtons.current.set(type, button);
+    if (orphanedFocus.current !== type) {
+      return;
+    }
+    orphanedFocus.current = undefined;
+    if (isFocusLost(button.ownerDocument.activeElement)) {
+      button.focus();
     }
   }
 

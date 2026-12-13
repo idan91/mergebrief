@@ -757,6 +757,46 @@ describe("a Notion or Jira Connection", () => {
     );
   });
 
+  it("hands focus to Connect when a managed token is removed", async () => {
+    server.connections = [
+      makeConnection({ type: "notion", host: "https://api.notion.com" }),
+    ];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    await openTokenForm("Replace the Notion token");
+    fireEvent.click(screen.getByRole("button", { name: "Remove connection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+
+    await screen.findByText("The Notion token is removed.");
+    const connect = await screen.findByRole("button", {
+      name: "Connect Notion",
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(connect);
+    });
+  });
+
+  it("keeps a typed token when the token in use starts failing", async () => {
+    const notion = makeConnection({
+      type: "notion",
+      host: "https://api.notion.com",
+    });
+    server.connections = [notion];
+    const panel = mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    const field = await openTokenForm("Replace the Notion token");
+    typeKey(field, TOKEN);
+    server.connections = [
+      { ...notion, state: "failing", lastCheckAt: minutesAgo(1) },
+    ];
+    await panel.rereadConnections();
+
+    await screen.findAllByText(/^Notion refused this token/u);
+    expect(
+      screen.getByLabelText<HTMLInputElement>(/^(Token|New token)$/u).value,
+    ).toBe(TOKEN);
+  });
+
   it("says a refused Notion token is a token", async () => {
     server.connections = [
       makeConnection({

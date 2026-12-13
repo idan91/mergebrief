@@ -32,7 +32,8 @@ const CREDENTIAL_LED: ReadonlySet<TrackerLayout> = new Set([
  * the region Manage opens. The region opens on its own when a form inside it
  * opens, so a form is never open out of sight; collapsing only hides it, so
  * a draft survives. Manage is off while a write is out, so a pending
- * outcome is never hidden.
+ * outcome is never hidden. A new layout puts the Connection's form
+ * elsewhere, so it waits until that form closes and the draft stays.
  */
 export function useTrackerServiceFacade({
   kind,
@@ -57,12 +58,18 @@ export function useTrackerServiceFacade({
   }
 
   const stored = kind.rows.map((line) => line.entry.tracker);
-  const layout = pickTrackerLayout({
+  const pickedLayout = pickTrackerLayout({
     kind: kind.kind,
     connection: item?.view,
     read: trackers.read,
     count: stored.length,
   });
+  const [heldLayout, setHeldLayout] = useState(pickedLayout);
+  const credentialOpen = item?.open === true;
+  if (!credentialOpen && heldLayout !== pickedLayout) {
+    setHeldLayout(pickedLayout);
+  }
+  const layout = credentialOpen ? heldLayout : pickedLayout;
   const service = TRACKER_SERVICES.find(
     (candidate) => candidate.type === KIND_CONNECTIONS[kind.kind],
   );
