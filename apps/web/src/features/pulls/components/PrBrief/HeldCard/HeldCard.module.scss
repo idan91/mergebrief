@@ -34,10 +34,11 @@
   .head {
     display: flex;
     flex-wrap: wrap;
-    column-gap: var(--space-6);
+    gap: var(--space-3) var(--space-6);
     align-items: flex-start;
     justify-content: space-between;
     padding: var(--space-6);
+    background: var(--color-card-sunken);
   }
 
   .title {
@@ -54,6 +55,7 @@
     font-weight: 600;
     line-height: var(--line-height-heading);
     letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
     text-wrap: balance;
   }
 
