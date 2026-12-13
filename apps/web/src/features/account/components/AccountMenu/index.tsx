@@ -111,7 +111,7 @@ export function AccountMenu({ onOpenShortcuts }: AccountMenuProps) {
             />
           </IconButton>
         </Menu.Trigger>
-        <Menu.Content>
+        <Menu.Content className={styles["menu"]}>
           {signedIn && viewer.login !== undefined ? (
             <Menu.Label>
               {t("shell.accountMenu.signedInAs", { login: viewer.login })}

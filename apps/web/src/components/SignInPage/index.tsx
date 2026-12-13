@@ -89,22 +89,24 @@ export function SignInPage({
               <p className={styles["lead"]}>{lead}</p>
             )}
           </div>
-          {failure === undefined ? null : <FailureBox failure={failure} />}
-          <Button
-            as="a"
-            className={styles["signIn"]}
-            href={href}
-            aria-busy={ariaBusy}
-            variant="primary"
-            onClick={markOpening}
-          >
-            {opening ? (
-              <span aria-hidden="true" className={styles["spinner"]} />
-            ) : (
-              <Icon name={IconNames.GITHUB_LOGO} />
-            )}
-            {label}
-          </Button>
+          <div className={styles["actions"]}>
+            {failure === undefined ? null : <FailureBox failure={failure} />}
+            <Button
+              as="a"
+              className={styles["signIn"]}
+              href={href}
+              aria-busy={ariaBusy}
+              variant="primary"
+              onClick={markOpening}
+            >
+              {opening ? (
+                <span aria-hidden="true" className={styles["spinner"]} />
+              ) : (
+                <Icon name={IconNames.GITHUB_LOGO} />
+              )}
+              {label}
+            </Button>
+          </div>
         </div>
         <div className={styles["footer"]}>
           <p>{t("shell.signIn.note")}</p>

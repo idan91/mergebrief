@@ -6,7 +6,11 @@
 
     display: inline-flex;
     align-items: center;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-md);
+  }
+
+  .menu {
+    overflow-wrap: anywhere;
   }
 
   .pendingSlot {
