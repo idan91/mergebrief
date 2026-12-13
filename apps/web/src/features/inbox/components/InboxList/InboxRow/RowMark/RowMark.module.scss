@@ -1,14 +1,22 @@
+@use "functions";
+
 @layer components {
   .mark {
-    display: grid;
-    place-items: center;
-    inline-size: 20px;
-    block-size: 20px;
-    color: var(--color-accent);
+    flex: none;
+    inline-size: functions.to-rem(32px);
+    pointer-events: auto;
+
+    &[data-review] {
+      color: var(--color-accent);
+    }
 
     &[data-review="reviewed"],
     &[data-review="yours"] {
       color: var(--color-text-2);
+    }
+
+    &[aria-hidden] {
+      pointer-events: none;
     }
   }
 }

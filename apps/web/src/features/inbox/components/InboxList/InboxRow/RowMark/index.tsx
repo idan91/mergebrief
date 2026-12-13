@@ -1,9 +1,15 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { InboxReviewState } from "types/inbox";
 
+import { Callout } from "@web/components/Callout";
+import { useCalloutHover } from "@web/components/Callout/useCalloutHover";
+import { IconButton, IconButtonSizes } from "@web/components/IconButton";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { ReviewMark } from "@web/components/ReviewMark";
 import { UnknownValues, type UnknownValue } from "@web/utils/open-enum/types";
+import { readReviewStateTip } from "./utils";
 import styles from "./RowMark.module.scss";
 
 export interface RowMarkProps {
@@ -11,13 +17,12 @@ export interface RowMarkProps {
   reviewState: InboxReviewState | UnknownValue | undefined;
 }
 
-/**
- * The review mark at row size; the viewer's own rows carry the person icon
- * instead. Hidden from assistive technology, since the row link names the
- * state in words; the lead slot over it names the state to a pointer.
- */
 export function RowMark({ reviewState }: RowMarkProps) {
-  if (reviewState === UnknownValues.UNKNOWN) {
+  const { t } = useTranslation();
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const hover = useCalloutHover();
+  const tip = readReviewStateTip(t, reviewState);
+  if (reviewState === UnknownValues.UNKNOWN || tip === undefined) {
     return (
       <span
         aria-hidden="true"
@@ -29,17 +34,38 @@ export function RowMark({ reviewState }: RowMarkProps) {
   }
 
   return (
-    <span
-      aria-hidden="true"
-      className={styles["mark"]}
-      data-review={reviewState ?? "yours"}
-      data-testid="inbox-row-mark"
-    >
-      {reviewState === undefined ? (
-        <Icon name={IconNames.USER} />
-      ) : (
-        <ReviewMark size={IconSizes.LG} state={reviewState} />
-      )}
-    </span>
+    <>
+      <IconButton
+        className={styles["mark"]}
+        data-review={reviewState ?? "yours"}
+        data-testid="inbox-row-mark"
+        label={tip}
+        ref={setAnchor}
+        size={IconButtonSizes.MD}
+        onBlur={hover.close}
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          hover.show();
+        }}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(":focus-visible")) {
+            hover.show();
+          }
+        }}
+        onPointerEnter={hover.arm}
+        onPointerLeave={hover.disarm}
+      >
+        {reviewState === undefined ? (
+          <Icon name={IconNames.USER} />
+        ) : (
+          <ReviewMark size={IconSizes.LG} state={reviewState} />
+        )}
+      </IconButton>
+      {hover.open && anchor !== null ? (
+        <Callout anchor={anchor} compact fit onClose={hover.close}>
+          <Callout.Title>{tip}</Callout.Title>
+        </Callout>
+      ) : null}
+    </>
   );
 }

@@ -1,17 +1,6 @@
 @use "functions";
 @use "mixins";
 
-@mixin shows-checkbox {
-  .lead {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .state {
-    opacity: 0;
-  }
-}
-
 @layer components {
   .row {
     --row-bg: var(--color-surface-1);
@@ -27,7 +16,7 @@
     column-gap: var(--space-4);
     align-items: center;
     min-block-size: functions.to-rem(56px);
-    padding-block: var(--space-4);
+    padding-block: var(--space-3);
     padding-inline: var(--space-5) var(--space-3);
 
     & + & {
@@ -91,50 +80,18 @@
     }
   }
 
-  /* Above the link's overlay, so the pointer meets the slot rather than the mark under it. */
   .lead {
     position: relative;
     z-index: 1;
     grid-row: 1;
     grid-column: 1;
-    opacity: 0;
-    transition: opacity var(--motion-fast) ease;
-  }
-
-  .state {
-    display: grid;
-    grid-row: 1 / span 2;
-    grid-column: 1;
-    transition: opacity var(--motion-fast) ease;
-  }
-
-  .row[data-cursor="true"] .lead,
-  .row[data-cursor="true"] .state {
-    transition: none;
-  }
-
-  .row:is([data-selecting="true"], [data-cursor="true"], :has(:focus-visible)) {
-    @include shows-checkbox;
-  }
-
-  @include mixins.hover {
-    .row:hover {
-      @include shows-checkbox;
-    }
-  }
-
-  /* A tap on the hidden box would tick it unseen; it falls through to the link. */
-  @media (hover: none) {
-    .lead {
-      pointer-events: none;
-    }
   }
 
   .main {
     display: grid;
     grid-row: 1;
-    grid-column: 1 / 3;
-    grid-template-columns: 20px minmax(0, 1fr);
+    grid-column: 2;
+    grid-template-columns: minmax(0, 1fr);
     row-gap: var(--space-2);
     column-gap: inherit;
     align-items: center;
@@ -142,11 +99,6 @@
     color: inherit;
     text-decoration: none;
     outline: 0;
-
-    > .title,
-    > .sub {
-      grid-column: 2;
-    }
 
     /* The whole row is the target; the link's box stays where the text is. */
     &::after {
@@ -171,7 +123,7 @@
     overflow-x: clip;
     color: var(--color-text-soft);
     font-size: var(--font-size-3);
-    font-weight: 500;
+    font-weight: 600;
     line-height: functions.to-rem(20px);
   }
 
@@ -211,7 +163,7 @@
     grid-row: 1;
     grid-column: 3;
     pointer-events: none;
-    gap: var(--space-5);
+    gap: var(--space-3);
     align-items: center;
   }
 
@@ -266,16 +218,15 @@
   @include mixins.for-breakpoint("small-mobile", "<") {
     .row {
       gap: var(--space-2) var(--space-3);
-      padding-block: var(--space-4) var(--space-3);
+      padding-block: var(--space-3);
       padding-inline: var(--space-4);
     }
 
     .main {
-      grid-column: 1 / -1;
+      grid-column: 2 / -1;
     }
 
-    .lead,
-    .state {
+    .lead {
       align-self: start;
     }
 
@@ -297,8 +248,9 @@
     .end {
       grid-row: 2;
       grid-column: 2 / -1;
-      gap: var(--space-4);
-      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
 
     .sub:has(.reason) {

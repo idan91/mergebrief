@@ -73,6 +73,11 @@ function resolveCursorIndex(
   return Math.min(placement.index, rowKeys.length - 1);
 }
 
+interface CollapsedFold {
+  firstHidden: number;
+  reveal: () => void;
+}
+
 /**
  * The keyboard cursor over the page's rows: j and k move it, and so do the
  * arrows while focus is inside `listRef`, stopping at either end; Enter opens the row under it, x ticks or unticks
@@ -87,9 +92,14 @@ export function useInboxCursor(
   listRef: RefObject<HTMLElement | null>,
   onOpen: (index: number) => void,
   onToggleSelect?: (index: number) => void,
+  fold?: CollapsedFold,
 ): InboxCursor {
   const [placement, setPlacement] = useState(UNPLACED);
-  const index = resolveCursorIndex(placement, rowKeys);
+  const resolved = resolveCursorIndex(placement, rowKeys);
+  const lastVisible =
+    fold === undefined ? rowKeys.length - 1 : fold.firstHidden - 1;
+  const index = Math.min(resolved, lastVisible);
+  const latestFold = useLatestRef(fold);
   const rowKey = rowKeys[index];
   // Adjusted during render, not in an effect: a re-read that moved the row,
   // or took it away, re-pins the cursor before anything paints.
@@ -120,6 +130,10 @@ export function useInboxCursor(
           return;
         }
         event.preventDefault();
+        const collapsed = latestFold.current;
+        if (collapsed !== undefined && next >= collapsed.firstHidden) {
+          collapsed.reveal();
+        }
         setPlacement((previous) => ({
           rowKey: keys[next],
           index: next,
@@ -149,7 +163,14 @@ export function useInboxCursor(
 
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [latestIndex, latestOpen, latestRowKeys, latestToggle, listRef]);
+  }, [
+    latestFold,
+    latestIndex,
+    latestOpen,
+    latestRowKeys,
+    latestToggle,
+    listRef,
+  ]);
 
   function setCursorRow(next: number): void {
     const nextKey = rowKeys[next];

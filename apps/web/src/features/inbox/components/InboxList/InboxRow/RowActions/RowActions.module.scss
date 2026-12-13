@@ -4,6 +4,9 @@
 @layer components {
   .actions {
     display: flex;
+    flex: none;
+    justify-content: flex-end;
+    min-inline-size: functions.to-rem(66px);
     gap: var(--space-1);
     align-items: center;
     pointer-events: auto;
@@ -28,33 +31,9 @@
     @include mixins.focus-visible;
   }
 
-  @include mixins.hover {
-    .actions {
-      opacity: 0;
-      transition: opacity var(--motion-fast) ease;
-    }
-
-    li:is(:hover, :focus-within, [data-cursor="true"]) .actions,
-    .actions:has([aria-expanded="true"]) {
-      opacity: 1;
-    }
-
-    li[data-cursor="true"] .actions {
-      transition: none;
-    }
-  }
-
-  @media (hover: none) {
-    .link {
-      display: none;
-    }
-  }
-
   @include mixins.for-breakpoint("small-mobile", "<") {
     .actions {
       gap: var(--space-3);
-      margin-inline-start: auto;
-      opacity: 1;
     }
 
     .actions > :is(a, button) {

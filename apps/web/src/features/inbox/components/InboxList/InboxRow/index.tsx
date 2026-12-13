@@ -49,7 +49,6 @@ export interface InboxRowProps {
   cursor: boolean;
   /** The row is ticked for a bulk action. */
   selected: boolean;
-  /** Rows are being selected, so every row shows its box. */
   selecting?: boolean;
   /** `range` is a shift-click: the rows since the last tick take `checked`. */
   onSelectRow: (item: InboxItem, checked: boolean, range?: boolean) => void;
@@ -75,9 +74,7 @@ export interface InboxRowProps {
  * Two lines: the title with its chips, then the source, repository,
  * number, age and a held head's first reason; on a phone the title and the
  * reason take up to two lines each and the states and actions a line below.
- * The selection checkbox replaces the review mark on hover, focus and while
- * selecting, and stays in the tab order. The whole row is one link to the
- * brief; the lead slot sits above it so the pointer meets the slot's callout.
+ * The checkbox, review mark and actions are separate targets outside the link.
  */
 export function InboxRow({
   item,
@@ -154,7 +151,6 @@ export function InboxRow({
     >
       <RowLead
         className={styles["lead"]}
-        reviewState={item.reviewState}
         selected={selected}
         title={rowTitle}
         onSelect={handleSelect}
@@ -166,9 +162,6 @@ export function InboxRow({
         to="/repos/$repoId/pulls/$prNumber"
       >
         <ScreenReaderOnly>{description}</ScreenReaderOnly>{" "}
-        <span className={styles["state"]}>
-          <RowMark reviewState={item.reviewState} />
-        </span>
         <span className={styles["title"]}>
           <span className={styles["titleText"]} data-testid="inbox-row-title">
             {titleSegments.map((segment, position) =>
@@ -251,6 +244,7 @@ export function InboxRow({
       </Link>
       <span className={styles["end"]}>
         <RowEnd draft={item.draft} generation={generation} state={item.state} />
+        <RowMark reviewState={item.reviewState} />
         <RowActions
           archived={archived}
           archiveHeld={archiveHeld}

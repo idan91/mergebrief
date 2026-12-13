@@ -14,6 +14,7 @@ import {
 import { waitForFirstLoad } from "../support/page";
 
 const PHONE = { width: 390, height: 844 };
+const SMALL_PHONE = { width: 350, height: 844 };
 const DESKTOP = { width: 1280, height: 900 };
 /** Two 20px title lines. */
 const TITLE_BUDGET_PX = 40;
@@ -89,4 +90,66 @@ test("a desktop row keeps its actions beside its title", async ({ page }) => {
     expect(middle).toBeLessThan(getBottom(linkBox));
     expect(actionBox.x).toBeGreaterThanOrEqual(getRight(linkBox));
   }
+});
+
+test.describe("touch", () => {
+  test.use({ hasTouch: true, viewport: PHONE });
+
+  test("a tap names a review mark without opening or selecting the row", async ({
+    page,
+  }) => {
+    await gotoInbox(page);
+    const row = page.getByTestId("inbox-row").first();
+    const mark = row.getByRole("button", { name: "New", exact: true });
+    await mark.tap();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toHaveText("New");
+    await expect(row.getByRole("checkbox")).not.toBeChecked();
+    await expect(page).toHaveURL(/\/$/);
+    await page.getByRole("heading", { name: "Briefs", exact: true }).tap();
+    await expect(tip).toBeHidden();
+  });
+});
+
+for (const viewport of [PHONE, DESKTOP]) {
+  test(`selection leaves the first row in place at ${String(viewport.width)}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await gotoInbox(page);
+    const first = page.getByTestId("inbox-row").first();
+    const box = first.getByRole("checkbox");
+    const before = await readBox(first);
+    await box.press("Space");
+    await expect(box).toBeChecked();
+    expect(await readBox(first)).toEqual(before);
+    await box.press("Space");
+    await expect(box).not.toBeChecked();
+    expect(await readBox(first)).toEqual(before);
+  });
+}
+
+test("the eligibility message leaves narrow rows in place", async ({
+  page,
+}) => {
+  await page.setViewportSize(SMALL_PHONE);
+  await gotoInbox(page);
+  const rows = page.getByTestId("inbox-row");
+  const reviewed = rows.filter({
+    has: page.getByRole("button", { name: "Reviewed", exact: true }),
+  });
+  const checkbox = reviewed.getByRole("checkbox");
+  const first = rows.first();
+  function readFirstTop(): Promise<number> {
+    return first.evaluate(
+      (row) => row.getBoundingClientRect().top + window.scrollY,
+    );
+  }
+
+  const before = await readFirstTop();
+  await checkbox.press("Space");
+  await expect(page.getByText("1 cannot be deleted")).toBeVisible();
+  expect(await readFirstTop()).toBe(before);
+  await checkbox.press("Space");
+  expect(await readFirstTop()).toBe(before);
 });
