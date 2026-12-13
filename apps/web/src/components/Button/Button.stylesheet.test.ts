@@ -19,14 +19,12 @@ const BUTTON_STYLESHEET = fileURLToPath(
 const rules = parseCompiledRules(compileStylesheet(BUTTON_STYLESHEET));
 
 describe("Button stylesheet ghost variants", () => {
-  it("keeps a focused disabled ghost edgeless and its ink undimmed", () => {
-    const focused = readDeclarations(
-      rules,
-      ".button[aria-disabled=true][data-variant=ghost]:focus-visible",
-    );
+  it("keeps unavailable controls filled and muted without dimming focus", () => {
+    const disabled = readDeclarations(rules, ".button[aria-disabled=true]");
 
-    expect(focused.get("border-color")).toBe("transparent");
-    expect(focused.has("color")).toBe(false);
+    expect(disabled.get("background")).toBe("var(--color-surface-2)");
+    expect(disabled.get("color")).toBe("var(--color-text-3)");
+    expect(disabled.has("opacity")).toBe(false);
   });
 
   it("rests with no edge or fill, in Text 2", () => {
@@ -38,18 +36,14 @@ describe("Button stylesheet ghost variants", () => {
     expect(ghost.has("background")).toBe(false);
   });
 
-  it("keeps the medium corner over the small size's", () => {
-    const ghostIndex = rules.findIndex(
-      (rule) => rule.selectors.join(", ") === GHOSTS,
-    );
-    const smallIndex = rules.findIndex(
-      (rule) => rule.selectors.join(", ") === ".button[data-size=sm]",
-    );
+  it("keeps the same control corner for small and ghost buttons", () => {
+    const button = readDeclarations(rules, ".button");
+    const small = readDeclarations(rules, ".button[data-size=sm]");
+    const ghosts = readDeclarations(rules, GHOSTS);
 
-    expect(readDeclarations(rules, GHOSTS).get("border-radius")).toBe(
-      "var(--radius-md)",
-    );
-    expect(ghostIndex).toBeGreaterThan(smallIndex);
+    expect(button.get("border-radius")).toBe("var(--radius-md)");
+    expect(small.has("border-radius")).toBe(false);
+    expect(ghosts.has("border-radius")).toBe(false);
   });
 
   it("steps to Surface 3 under the pointer", () => {

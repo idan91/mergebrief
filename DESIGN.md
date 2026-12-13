@@ -148,11 +148,12 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - `Button` variants: `primary`, `secondary` (the default), `quiet`, `danger`, `ghost` and `ghost-danger`. Sizes: `md` and `sm`.
 - Corner `--radius-md`. Secondary is transparent with a `--color-line-strong` border.
 - Danger is outline only: `--color-negative` text and edge, `--color-negative-tint-medium` under the pointer. In dialogs use `--color-dialog-danger` and `--color-dialog-danger-edge` for the enabled action only. Keep Cancel neutral and Submit primary.
-- Ghost and `IconButton` have no edge or fill, in Text 2. Under the pointer they take Surface 3 and Text 1.
+- Ghost and `IconButton` have no edge or fill, in Text 2. Hover lifts the ghost to Surface 3 and the icon to Surface 2 with Text 1.
 - Press: `Button`, `IconButton` and the filter trigger scale to 0.97 over `--motion-fast` on the entrance curve. Rows and toolbar buttons step their background instead. Hover changes colour, never a control's position.
 - Disabled buttons keep a subdued fill and muted text. Keep the focus ring at full strength on `aria-disabled` controls and preserve any explanation on attempted activation.
 - Off, for words and key caps that name something unavailable right now: the words step down to `--color-text-3` and the cap lies flat (`Kbd`'s `inactive`). Never opacity, which takes the words under the contrast they hold everywhere else.
-- `Checkbox`: one size, an 18px box with a 1px `--color-control-edge` edge and `--radius-xs` on Surface 2. Checked or mixed, it takes an accent edge, Surface 3 and an accent tick or dash 2px thick. A caller's `className` lands on its label.
+- `Checkbox`: one size, an 18px box with a 1px `--color-control-edge` edge and `--radius-xs` on Well. Checked or mixed, it takes an accent edge, Surface 3 and an accent tick or dash 2px thick. A caller's `className` lands on its label.
+- Horizontal tabs and segmented choices share a recessed track. Draw the selection with Surface 3 and an inset control edge. Keep the focus ring independent of selection and the vertical rail unboxed.
 
 ### Lists and rows
 

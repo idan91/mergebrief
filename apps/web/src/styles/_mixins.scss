@@ -45,6 +45,53 @@
   }
 }
 
+@mixin unavailable-control {
+  border-color: var(--color-line);
+  background: var(--color-surface-2);
+  color: var(--color-text-3);
+  cursor: not-allowed;
+
+  @include forced-colors {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
+
+@mixin inset-track {
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-well);
+}
+
+@mixin inset-choice {
+  border-radius: var(--radius-choice);
+  background: transparent;
+  color: var(--color-text-2);
+
+  @include hover {
+    &:hover {
+      background: var(--color-surface-2);
+      color: var(--color-text-1);
+    }
+  }
+
+  &:active {
+    background: var(--color-line-strong);
+  }
+}
+
+@mixin selected-choice {
+  background: var(--color-surface-3);
+  box-shadow: functions.inset-ring(var(--color-control-edge));
+  color: var(--color-text-1);
+
+  &:active {
+    background: var(--color-line-strong);
+  }
+}
+
 // A touch screen holds :hover after a tap, until the next tap elsewhere. Every
 // rule naming :hover sits inside this.
 @mixin hover {
