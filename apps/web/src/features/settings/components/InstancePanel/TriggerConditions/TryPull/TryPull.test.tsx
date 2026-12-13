@@ -117,12 +117,12 @@ describe("try a pull request", () => {
     expect(findRow("CI").textContent).not.toContain("#12");
   });
 
-  it("says the repository's own settings file is not counted", async () => {
+  it("explains that the trial ignores repository overrides and makes no changes", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     const area = await findTry();
 
     expect(area.textContent).toContain(
-      "What its repository sets in its own .mergebrief/settings.yaml is not counted.",
+      "Test without saving or generating a brief. Repository overrides are ignored.",
     );
   });
 
@@ -298,7 +298,7 @@ describe("try a pull request", () => {
     const area = await findTry();
 
     await within(area).findByText(
-      "No pull request to try yet. Once a push reaches MergeBrief, its pull request shows here.",
+      "No recent pull requests. Push to an open PR to see it here.",
     );
     expect(within(area).queryByRole("button")).toBe(null);
   });

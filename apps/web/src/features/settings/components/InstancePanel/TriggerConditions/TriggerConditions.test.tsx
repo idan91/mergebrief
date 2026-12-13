@@ -309,9 +309,9 @@ describe("the trigger conditions form", () => {
       "Reads as:Brief every push. Saving this removes the conditions you set.",
     );
     expect(
-      within(form).getByText(/stay on this page until you save/).textContent,
+      within(form).getByText(/Saving clears these conditions/).textContent,
     ).toContain(
-      "The conditions you set stay on this page until you save, and saving removes them.",
+      "Saving clears these conditions. Set a condition to use it again.",
     );
   });
 

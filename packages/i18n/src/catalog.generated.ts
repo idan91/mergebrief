@@ -484,7 +484,6 @@ export type Catalog = typeof en & {
         merge: "These apply to every repository. A repository can replace any one of them, or switch it off, in its own {{path}}. Conditions on file paths are set there only.";
       };
       try: (typeof en)["instance"]["triggerConditions"]["try"] & {
-        lead: "Check these conditions against a pull request pushed recently. Nothing is saved and nothing is briefed. What its repository sets in its own {{path}} is not counted.";
         pull: "#{{number}}";
         pullIn: "{{repo}} #{{number}}";
         trying: "Trying {{pull}}…";
