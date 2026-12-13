@@ -87,8 +87,9 @@ async function stepTo(
 test("the change stepper steps through rails in order and back", async ({
   page,
 }) => {
-  await gotoSettledBrief(page, COMPARED_FULL);
+  await gotoSettledBrief(page, `${COMPARED_FULL}&diff=split`);
   const keys = await readRailKeysOnceDrawn(page);
+  expect(new Set(keys).size).toBe(keys.length);
   expect(keys.length).toBeGreaterThanOrEqual(3);
 
   await stepTo(page, "Next change", keys[0]);

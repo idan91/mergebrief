@@ -11,7 +11,7 @@ import type {
   AddressedReviewComment,
   BriefChunk,
 } from "../../../../model/types";
-import type { RowTokenMap } from "@web/utils/diffTokens/types";
+import type { DiffLine, RowTokenMap } from "@web/utils/diffTokens/types";
 import type { ValueOf, DiffSide } from "types";
 import type { DiffView, SplitSide } from "@web/components/DiffRows/types";
 import type { ExpandedRows } from "../../../../model/expansion/useExpandedRows";
@@ -65,7 +65,15 @@ export interface DiffTableProps {
   guest?: GuestRowsInput | undefined;
 }
 
+export interface RailTarget {
+  run: ComparisonRun;
+  location: string;
+  line: DiffLine;
+  placement: RailSide | undefined;
+}
+
 export interface RailView {
+  isJump: boolean;
   run: ComparisonRun | undefined;
   isStart: boolean;
   isEnd: boolean;

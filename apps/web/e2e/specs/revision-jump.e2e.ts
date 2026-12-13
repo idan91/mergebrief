@@ -127,3 +127,79 @@ test("a jump lands on an uncached revision, and a second one lands again", async
 
   await expectLandedOn(page, FIXTURE_BRIEFED_ANCHOR_THREAD_ID);
 });
+
+const COMPARED_SPLIT = `${FIXTURE_ROUTE_REV2}&view=full&compare=previous-brief&diff=split`;
+
+const MINIMUM_TARGET_PX = 24;
+const MAX_CALLOUT_GAP_PX = 20;
+
+test.describe("revision callouts", () => {
+  test.use({ hasTouch: true, contextOptions: { reducedMotion: "reduce" } });
+
+  test("both split gutters expose the paired revision change", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, COMPARED_SPLIT);
+    const row = page.locator(
+      '#c4 tr:has([data-line-old="360"]):has([data-line-new="539"])',
+    );
+    const buttons = row.locator("[data-gutter]").getByRole("button");
+    await expect(buttons).toHaveCount(2);
+    const preview = page.getByRole("tooltip");
+    const sides = [
+      { trigger: buttons.first(), location: "Old line 360" },
+      { trigger: buttons.last(), location: "New line 539" },
+    ];
+    for (const { trigger, location } of sides) {
+      await trigger.hover();
+      await expect(preview).toContainText(location);
+      await expect(preview).toBeInViewport({ ratio: 1 });
+      const anchor = await trigger.boundingBox();
+      const panel = await preview.boundingBox();
+      if (!anchor || !panel) {
+        throw new Error("Expected the revision trigger and its preview");
+      }
+      expect(anchor.width).toBeGreaterThanOrEqual(MINIMUM_TARGET_PX);
+      expect(anchor.height).toBeGreaterThanOrEqual(MINIMUM_TARGET_PX);
+      const gap = panel.x - anchor.x - anchor.width;
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(MAX_CALLOUT_GAP_PX);
+      await page.mouse.move(0, 0);
+      await expect(preview).toBeHidden();
+      await trigger.focus();
+      await expect(preview).toContainText(location);
+      await page.keyboard.press("Escape");
+      await expect(preview).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(preview).toContainText(location);
+      await page.keyboard.press("Escape");
+      await trigger.tap();
+      await expect(preview).toContainText(location);
+      await page.keyboard.press("Escape");
+    }
+  });
+
+  test("a deletion has two previews in split, one in unified and none in Off", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, COMPARED_SPLIT);
+    const chunk = page.locator("#c2");
+    const triggers = chunk.locator("[data-gutter]").getByRole("button");
+    await expect(triggers).toHaveCount(2);
+    await triggers.last().tap();
+    const preview = page.getByRole("tooltip");
+    await expect(preview).toContainText("Old line 481");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("d");
+    await expect(chunk.locator("table")).toHaveAttribute(
+      "data-view",
+      "unified",
+    );
+    await expect(triggers).toHaveCount(1);
+    const off = page.getByRole("radio", { name: "Off", exact: true });
+    await off.press("Space");
+    await expect(off).toBeChecked();
+    await expect(triggers).toHaveCount(0);
+  });
+});

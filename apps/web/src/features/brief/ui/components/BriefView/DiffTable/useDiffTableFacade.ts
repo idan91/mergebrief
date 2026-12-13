@@ -349,6 +349,7 @@ export function useDiffTableFacade({
     handleExpanded: landing.handleExpanded,
     handleAbandoned: landing.handleAbandoned,
     railHover: rail.railHover,
+    railDescriptionId: rail.descriptionId,
     handleRailEnter: rail.handleRailEnter,
     handleRailLeave: rail.handleRailLeave,
     handleToggleConversationThread,

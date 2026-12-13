@@ -34,7 +34,7 @@ import {
   showsThreadOnGuestRow,
   showsThreadOnRow,
 } from "./utils";
-import { RailSides } from "./types";
+import { type RailSide, RailSides } from "./types";
 import { type RowRef, RowRefKinds } from "../../../../model/expansion/types";
 
 export function DiffTable(props: DiffTableProps) {
@@ -186,51 +186,47 @@ export function DiffTable(props: DiffTableProps) {
     );
   }
 
-  function buildGutterCell(_line: DiffLine, index: number): ReactNode {
+  // SplitRows supplies the right cell when present, otherwise the lone deletion.
+  function buildRail(index: number, side: RailSide): ReactNode {
     const partner = model.pairPartners.get(index);
-    const other = partner === undefined ? undefined : rowViews[partner];
+    const edge = side === RailSides.EDGE;
+    const ownIndex = edge ? (partner ?? index) : index;
+    const otherIndex = edge ? index : (partner ?? index);
+    const own = rowViews[ownIndex];
     const rail = deriveSideRail({
-      side: RailSides.EDGE,
-      own: rowViews[index],
-      other,
+      side,
+      own,
+      other: rowViews[otherIndex],
       hasSeam: model.split,
       touchesOld: table.isOldSideRun,
     });
+    const changeIndex = own?.revRun ? ownIndex : otherIndex;
+    const line = rows[changeIndex];
+    const placement = edge ? undefined : RailSides.SEAM;
+    const described =
+      railHover?.line === line && railHover?.placement === placement;
+    const descriptionId = described ? table.railDescriptionId : undefined;
+    const spanned = edge && model.spannedRows.has(index);
     return (
       <RevisionGutterCell
-        run={table.overlayActive ? rail.run : undefined}
-        isStart={rail.isStart}
-        isEnd={rail.isEnd}
-        chunk={chunk}
+        rail={rail}
+        line={line}
+        t={t}
+        descriptionId={descriptionId}
         onRailEnter={table.handleRailEnter}
         onRailLeave={table.handleRailLeave}
-        spanned={model.spannedRows.has(index)}
+        placement={placement}
+        spanned={spanned}
       />
     );
   }
 
-  /** The seam speaks for the new side: `index` is the pair's lead, the right cell when it has one. */
+  function buildGutterCell(_line: DiffLine, index: number): ReactNode {
+    return buildRail(index, RailSides.EDGE);
+  }
+
   function buildSeamCell(_line: DiffLine, index: number): ReactNode {
-    const partner = model.pairPartners.get(index);
-    const rightView = rowViews[index];
-    const rail = deriveSideRail({
-      side: RailSides.SEAM,
-      own: rightView,
-      other: partner === undefined ? undefined : rowViews[partner],
-      hasSeam: true,
-      touchesOld: table.isOldSideRun,
-    });
-    return (
-      <RevisionGutterCell
-        run={table.overlayActive ? rail.run : undefined}
-        isStart={rail.isStart}
-        isEnd={rail.isEnd}
-        chunk={chunk}
-        onRailEnter={table.handleRailEnter}
-        onRailLeave={table.handleRailLeave}
-        placement={RailSides.SEAM}
-      />
-    );
+    return buildRail(index, RailSides.SEAM);
   }
 
   function buildNumberCellContent(
@@ -375,8 +371,10 @@ export function DiffTable(props: DiffTableProps) {
       {railHover && (
         <ComparisonCallout
           anchor={railHover.el}
+          target={railHover}
+          descriptionId={table.railDescriptionId}
           key={railHover.key}
-          onClose={() => table.handleRailLeave(railHover.el)}
+          onClose={(reason) => table.handleRailLeave(railHover.el, reason)}
           run={railHover.run}
           chunk={chunk}
           source={comparisonSource}

@@ -44,6 +44,8 @@
     background: var(--color-accent);
     pointer-events: none;
 
+    @include mixins.forced-fill;
+
     &[data-start] {
       border-start-start-radius: var(--radius-sm);
       border-start-end-radius: var(--radius-sm);
@@ -66,6 +68,7 @@
     inset-block: 0;
     inset-inline-start: 0;
     inline-size: functions.to-rem(24px);
+    min-block-size: functions.to-rem(24px);
     padding: 0;
     border: 0;
     background: transparent;
