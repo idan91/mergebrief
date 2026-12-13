@@ -18,12 +18,18 @@
 
   .heading {
     @include mixins.settings-section-heading;
+
+    display: flex;
+    gap: var(--space-3-5);
+    align-items: center;
+    font-size: var(--font-size-4);
   }
 
   .copy {
     max-inline-size: 72ch;
     margin: 0;
     text-wrap: pretty;
+    line-height: var(--line-height-body);
     color: var(--color-text-2);
     font-size: var(--font-size-2);
   }
@@ -35,12 +41,12 @@
       minmax(functions.to-rem(224px), 1.4fr)
       functions.to-rem(144px)
       auto;
-    gap: var(--space-4);
+    gap: var(--space-5) var(--space-4);
     align-items: end;
     padding: var(--space-5);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-lg);
-    background: var(--color-surface-1);
+    background: var(--color-well);
 
     // The grid display would otherwise outrank the hidden attribute's own
     // display: none, and the closed form would still show.
@@ -56,6 +62,8 @@
     font-size: var(--font-size-2);
 
     > span:first-child {
+      font-size: var(--font-size-3);
+      line-height: var(--line-height-compact);
       color: var(--color-text-soft);
       font-weight: 500;
     }
@@ -108,10 +116,21 @@
     min-block-size: functions.to-rem(38px);
   }
 
+  @media (pointer: coarse) {
+    .header button,
+    .create,
+    .field input,
+    .field select {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+
   .hint,
   .error {
     grid-column: 1 / -1;
     margin: 0;
+    line-height: var(--line-height-body);
+    overflow-wrap: anywhere;
     font-size: var(--font-size-2);
   }
 
@@ -152,7 +171,7 @@
 
   @container (width < #{functions.to-rem(720px)}) {
     .createForm {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr) auto;
       padding: var(--space-4);
     }
 

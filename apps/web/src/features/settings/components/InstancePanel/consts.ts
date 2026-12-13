@@ -126,6 +126,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
     groups: [
       {
         id: "attachments",
+        icon: IconNames.IMAGE,
         headingKey: "instance.groups.attachments",
         editor: InstanceEditors.ATTACHMENTS,
         keys: [
@@ -137,6 +138,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
       },
       {
         id: "retention",
+        icon: IconNames.CLOCK,
         headingKey: "instance.groups.retention",
         keys: [],
         editedKeys: [

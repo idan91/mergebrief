@@ -2,6 +2,8 @@ import type { AttachmentLimitsForm } from "contract";
 import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Icon } from "@web/components/Icon";
+import { IconNames } from "@web/components/Icon/types";
 import { NumberField } from "../NumberField";
 import { NumberKeypads } from "../NumberField/types";
 import { SaveOutcome } from "../SaveOutcome";
@@ -51,6 +53,7 @@ export function AttachmentLimitsEditor({
   return (
     <section aria-labelledby={headingId} className={styles["group"]}>
       <h2 className={styles["heading"]} id={headingId}>
+        <Icon name={IconNames.IMAGE} />
         {t("instance.groups.attachments")}
       </h2>
       <form

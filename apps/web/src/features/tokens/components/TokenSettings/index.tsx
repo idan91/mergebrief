@@ -76,6 +76,7 @@ export function TokenSettings({ enabled }: TokenSettingsProps) {
     <section aria-labelledby={HEADING_ID} className={styles["root"]}>
       <div className={styles["header"]}>
         <h2 className={styles["heading"]} id={HEADING_ID}>
+          <Icon name={IconNames.TERMINAL} />
           {t("tokens.heading")}
         </h2>
         <Button
