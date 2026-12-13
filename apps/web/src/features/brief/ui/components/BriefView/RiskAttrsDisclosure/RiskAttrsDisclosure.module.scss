@@ -19,12 +19,12 @@
     background: var(--color-warning);
   }
 
-  .sep {
-    color: var(--color-line-strong);
+  .flag,
+  .count {
+    color: var(--color-warning);
   }
 
   .count {
-    color: var(--color-warning);
     font-variant-numeric: tabular-nums;
     font-weight: 600;
   }

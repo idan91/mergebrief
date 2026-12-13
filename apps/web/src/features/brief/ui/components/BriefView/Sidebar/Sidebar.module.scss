@@ -101,7 +101,6 @@
     --tab-pad-block: var(--space-1);
 
     block-size: max(var(--chrome-row-h), var(--toolbar-h, 0px));
-    border-block-end: 1px solid var(--color-line);
   }
 
   .failure {

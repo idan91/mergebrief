@@ -15,18 +15,46 @@
       color var(--motion-fast),
       border-color var(--motion-fast);
 
-    @include mixins.inset-choice;
-
     @include mixins.focus-visible {
       outline-offset: -3px;
     }
 
+    &[data-variant="underline"] {
+      border-block-end: 2px solid transparent;
+      background: transparent;
+      color: var(--color-text-2);
+
+      @include mixins.hover {
+        &:hover {
+          color: var(--color-text-1);
+        }
+      }
+
+      &:active {
+        background: var(--color-surface-2);
+      }
+
+      &[aria-selected="true"] {
+        border-block-end-color: var(--color-accent);
+        color: var(--color-text-1);
+      }
+
+      @media (pointer: coarse) {
+        min-block-size: functions.to-rem(44px);
+      }
+    }
+
     &[aria-selected="true"] {
-      @include mixins.selected-choice;
       @include mixins.forced-selected($inset-ring: true);
     }
 
     &[data-variant="rail"] {
+      @include mixins.inset-choice;
+
+      &[aria-selected="true"] {
+        @include mixins.selected-choice;
+      }
+
       display: flex;
       align-items: center;
       gap: var(--space-3-5);
