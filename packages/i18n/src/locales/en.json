@@ -1755,6 +1755,9 @@
     },
     "host": {
       "heading": "Set on the host",
+      "setting": "Setting",
+      "value": "Value",
+      "source": "Source",
       "note": "MergeBrief reads these from <0/> or the environment when it starts. To change one, edit it on the host. A change to the file applies once the API and the worker restart. A change to the environment applies only once their containers are recreated, since a restart keeps the old value."
     },
     "livesIn": {
