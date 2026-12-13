@@ -71,7 +71,17 @@ function renderMasthead(
       repoSlug={briefFixture.pr.repo}
     >
       <VideoAssetsScope value={videoAssets}>
-        <Masthead brief={brief} model={buildBriefViewModel(brief)}>
+        <Masthead
+          ownDraft={false}
+          totals={{
+            reviewed: 0,
+            chunkTotal: 0,
+            flagsResolved: 0,
+            flagTotal: 0,
+          }}
+          brief={brief}
+          model={buildBriefViewModel(brief)}
+        >
           {null}
         </Masthead>
         <Markdown content={`![Chart](${GITHUB_IMAGE_URL})`} renderHtml />

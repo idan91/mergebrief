@@ -2,17 +2,21 @@ import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import clsx from "clsx";
 
+import type { ProgressTotals } from "@web/features/brief/ui/utils/progress";
 import type { Brief } from "../../../../../model/types";
 import type { RepoConfigContext } from "../../../../../model/utils/repo-config";
 import type { BriefViewModel } from "../../../../../model/utils/view-model";
 import { Provenance } from "../../Provenance";
 import { CoverageLine } from "../CoverageLine";
 import type { ConcernShare } from "../types";
-import { hasConcernSplit } from "../utils";
-import { SplitRows } from "./SplitRows";
+import { Icon } from "@web/components/Icon";
+import { IconNames } from "@web/components/Icon/types";
+import { SplitBar } from "../SplitBar";
 import styles from "./StatsCard.module.scss";
 
 export interface StatsCardProps {
+  totals: ProgressTotals;
+  ownDraft: boolean;
   brief: Brief;
   model: BriefViewModel;
   repoConfig?: RepoConfigContext | null | undefined;
@@ -21,8 +25,10 @@ export interface StatsCardProps {
   ref?: Ref<HTMLDivElement> | undefined;
 }
 
-/** The masthead's card: how the brief was generated, then the concern Split. */
+/** The masthead's card: concern Split, review progress and generation details. */
 export function StatsCard({
+  totals,
+  ownDraft,
   brief,
   model,
   repoConfig,
@@ -31,12 +37,40 @@ export function StatsCard({
   ref,
 }: StatsCardProps) {
   const { t } = useTranslation();
-  const showSplit = hasConcernSplit(shares);
+  const openFlags = totals.flagTotal - totals.flagsResolved;
   const cardClassName = clsx(styles["card"], className);
-  const splitClassName = clsx(styles["section"], styles["split"]);
 
   return (
     <div className={cardClassName} data-testid="stats-card" ref={ref}>
+      <SplitBar shares={shares} />
+      {ownDraft ? null : (
+        <section className={styles["section"]}>
+          <div className={styles["counts"]}>
+            <h2 className={styles["label"]}>
+              {t("brief.masthead.reviewProgress")}
+            </h2>
+            {t("brief.mobile.viewedSummary", {
+              viewed: totals.reviewed,
+              total: totals.chunkTotal,
+            })}
+          </div>
+          {totals.chunkTotal > 0 ? (
+            <progress
+              aria-hidden="true"
+              className={styles["meter"]}
+              max={totals.chunkTotal}
+              value={totals.reviewed}
+            />
+          ) : null}
+          <div className={styles["counts"]}>
+            <span className={styles["open"]}>
+              <Icon name={IconNames.WARNING_DIAMOND} />
+              {t("brief.masthead.openFlags", { count: openFlags })}
+            </span>
+            {t("brief.group.resolved", { count: totals.flagsResolved })}
+          </div>
+        </section>
+      )}
       <section className={styles["section"]}>
         <h2 className={styles["label"]}>{t("brief.masthead.generatedBy")}</h2>
         <Provenance
@@ -47,12 +81,6 @@ export function StatsCard({
         />
         <CoverageLine brief={brief} />
       </section>
-      {showSplit ? (
-        <section className={splitClassName}>
-          <h2 className={styles["label"]}>{t("brief.masthead.split")}</h2>
-          <SplitRows shares={shares} />
-        </section>
-      ) : null}
     </div>
   );
 }

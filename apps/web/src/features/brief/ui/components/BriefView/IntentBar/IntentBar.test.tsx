@@ -89,10 +89,14 @@ const BROAD: IntentCheck = {
 };
 
 describe("IntentBar", () => {
-  it("offers the legend beside the toggle only on a precise check", () => {
+  it("offers the legend inside an open precise check", () => {
     const { unmount } = render(
       <IntentBar intentCheck={PRECISE} jumpToGroup={() => {}} />,
     );
+    expect(
+      screen.queryByRole("button", { name: "What these mean" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
     const legend = screen.getByRole("button", { name: "What these mean" });
     const toggle = screen.getByRole("button", { name: /intent check/i });
     expect(toggle.contains(legend)).toBe(false);

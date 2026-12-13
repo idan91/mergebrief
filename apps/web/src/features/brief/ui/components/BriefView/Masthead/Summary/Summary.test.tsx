@@ -168,6 +168,7 @@ describe("Summary", () => {
   it("orders shown Media, lede, changelog, pointer line, then the strip", () => {
     renderSummary(makeBrief(WITH_CHANGELOG, BEFORE_AND_AFTER));
 
+    fireEvent.click(screen.getByRole("button", { name: "Show changelog" }));
     expectInDocumentOrder([
       screen.getByRole("button", { name: "Enlarge Before" }),
       screen.getByText(LEDE),
@@ -374,7 +375,7 @@ describe("Summary", () => {
     expect(screen.queryByTestId("summary-media-before-lede")).toBeNull();
     expect(screen.queryByTestId("summary-media-after-lede")).toBeNull();
     expect(screen.queryByRole("button", { name: POINTER_NAME })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Changelog" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show changelog" })).toBeTruthy();
   });
 });
 
@@ -383,21 +384,26 @@ describe("Summary heading", () => {
     cleanup();
   });
 
-  it("names the section Summary above a summary with no heading of its own", () => {
+  it("shows the overview and discloses the changelog on request", () => {
     renderSummary(makeBrief(WITH_CHANGELOG, undefined, "No media here."));
 
     const headings = screen.getAllByRole("heading");
     expect(headings.map((heading) => heading.textContent)).toEqual([
-      "Summary",
-      "Changelog",
+      "Overview",
     ]);
     expect(headings[0]?.tagName).toBe("H2");
+    fireEvent.click(screen.getByRole("button", { name: "Show changelog" }));
+    expect(screen.getByText("Retries twice")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide changelog" }));
+    expect(screen.queryByRole("heading", { name: "Changelog" })).toBeNull();
   });
 
   it("adds no Summary heading when the summary opens with its own", () => {
     renderSummary(makeBrief(`## Overview\n\n${WITH_CHANGELOG}`));
 
-    expect(screen.queryByRole("heading", { name: "Summary" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Overview", level: 2 }),
+    ).toBeNull();
     expect(screen.getByRole("heading", { name: "Overview" })).toBeTruthy();
   });
 
@@ -407,7 +413,9 @@ describe("Summary heading", () => {
       artifactKind: LocalBriefKinds.DELTA,
     });
 
-    expect(screen.queryByRole("heading", { name: "Summary" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Overview", level: 2 }),
+    ).toBeNull();
     expect(screen.getByText("Delta brief")).toBeTruthy();
   });
 });

@@ -258,6 +258,8 @@ export type Catalog = typeof en & {
       siblingSpanJumpGroup: "Go to chunk in {{group}}";
     };
     masthead: (typeof en)["brief"]["masthead"] & {
+      openFlags_one: "{{count}} open flag";
+      openFlags_other: "{{count}} open flags";
       coverage_one: "Covers <0/>..<1/> · {{count}} commit";
       coverage_other: "Covers <0/>..<1/> · {{count}} commits";
     };

@@ -3,6 +3,11 @@
 
 @layer components {
   .meter {
+    @include mixins.forced-colors {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+
     display: flex;
     flex: 1;
     gap: var(--space-1);
@@ -19,6 +24,8 @@
     flex-basis: 0;
     min-inline-size: 3px;
     background: var(--concern-color);
+
+    @include mixins.forced-fill;
   }
 
   .legend {
@@ -45,6 +52,8 @@
     block-size: 6px;
     border-radius: var(--radius-circle);
     background: var(--concern-color);
+
+    @include mixins.forced-fill;
   }
 
   .percent {

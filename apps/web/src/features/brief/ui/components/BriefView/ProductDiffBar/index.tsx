@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 import { useState } from "react";
 
 import type { ProductDiff } from "brief-core/types";
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
 import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import { ProductChangeItem } from "./ProductChangeItem";
@@ -45,7 +47,12 @@ export function ProductDiffBar({
       headingLevel={BarHeadingLevels.H2}
       open={open}
       summary={summary}
-      title={t("brief.productDiff.title")}
+      title={
+        <>
+          <Icon name={IconNames.GIT_PULL_REQUEST} size={IconSizes.LG} />
+          {t("brief.productDiff.title")}
+        </>
+      }
       onToggle={() => setOpen((value) => !value)}
     >
       {hasChanges ? (

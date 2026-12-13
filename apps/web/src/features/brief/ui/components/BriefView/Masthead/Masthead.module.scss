@@ -82,4 +82,65 @@
       display: none;
     }
   }
+
+  .folds > section {
+    --bar-title-inset: var(--bar-inset);
+
+    > div:first-child {
+      min-block-size: 0;
+      padding-inline: 0;
+    }
+
+    &[data-bar-open] > div:first-child {
+      background: var(--color-surface-2);
+    }
+
+    > div:first-child > h2 > button[aria-expanded] {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      min-block-size: functions.to-rem(44px);
+      padding-inline: var(--bar-inset);
+      outline-offset: calc(-1 * var(--space-2));
+      overflow-wrap: anywhere;
+
+      > svg {
+        grid-column: 3;
+        grid-row: 1;
+      }
+
+      > span:first-of-type {
+        display: flex;
+        align-items: center;
+        gap: var(--space-4);
+        grid-row: 1;
+        grid-column: 1;
+
+        svg {
+          flex: none;
+          color: var(--color-text-2);
+        }
+      }
+
+      > span + span {
+        grid-column: 2;
+        grid-row: 1;
+        text-align: end;
+      }
+
+      @include mixins.for-phone {
+        grid-template-columns: minmax(0, 1fr) auto;
+
+        > svg {
+          grid-column: 2;
+        }
+
+        > span + span {
+          grid-column: 1;
+          grid-row: 2;
+          text-align: start;
+          padding-inline-start: calc(var(--space-5) + var(--space-4));
+        }
+      }
+    }
+  }
 }
