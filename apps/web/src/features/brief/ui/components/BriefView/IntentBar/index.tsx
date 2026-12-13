@@ -10,7 +10,6 @@ import {
 } from "brief-core/types";
 import { AccessibleLink } from "@web/components/AccessibleLink";
 import { Chip } from "@web/components/Chip";
-import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
@@ -253,6 +252,14 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
     const showsInference =
       available || alignment !== undefined || scopeNote !== "";
     const partition = partitionIntentCheck(intentCheck);
+    const checkedCount = partition.checksOut.reduce(
+      (sum, bucket) => sum + bucket.items.length,
+      0,
+    );
+    const pendingCount = partition.needsALook.reduce(
+      (sum, bucket) => sum + bucket.items.length,
+      0,
+    );
     const ticketUrl = primaryTicket?.url;
     const checksOut = partition.checksOut.map((bucket) => (
       <IntentBucket
@@ -288,8 +295,10 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
         }
         onToggle={() => setOpen((value) => !value)}
       >
-        {legend}
-        {scopeNote !== "" ? <ScopeNote note={scopeNote} /> : null}
+        <div className={styles["context"]}>
+          {scopeNote !== "" ? <ScopeNote note={scopeNote} /> : null}
+          {legend}
+        </div>
         {primaryTicket ? (
           <TicketAlignment
             alignment={alignment}
@@ -300,9 +309,11 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
         {available ? (
           <div className={styles["split"]}>
             <div className={styles["splitCol"]}>
-              <ScreenReaderOnly as="h3">
+              <h3 className={styles["category"]} data-state="checked">
+                <Icon name={IconNames.CHECK_CIRCLE} />
                 {t("brief.intent.splitChecksOut")}
-              </ScreenReaderOnly>
+                <span aria-hidden="true">{checkedCount}</span>
+              </h3>
               {checksOut.length > 0 ? (
                 checksOut
               ) : (
@@ -312,9 +323,11 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
               )}
             </div>
             <div className={styles["splitCol"]}>
-              <ScreenReaderOnly as="h3">
+              <h3 className={styles["category"]} data-state="pending">
+                <Icon name={IconNames.MAGNIFYING_GLASS} />
                 {t("brief.intent.splitNeedsALook")}
-              </ScreenReaderOnly>
+                <span aria-hidden="true">{pendingCount}</span>
+              </h3>
               {needsALook.length > 0 ? (
                 needsALook
               ) : (

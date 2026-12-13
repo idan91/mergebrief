@@ -696,6 +696,12 @@ describe("IntentBar alarm buckets", () => {
     expect(
       screen.getByRole("heading", { level: 3, name: "Needs a look" }),
     ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Checks out" }).textContent,
+    ).toContain("1");
+    expect(
+      screen.getByRole("heading", { name: "Needs a look" }).textContent,
+    ).toContain("4");
     const bucketHeads = screen
       .getAllByRole("heading", { level: 4 })
       .map((node) => node.textContent);
@@ -708,7 +714,7 @@ describe("IntentBar alarm buckets", () => {
     ]);
   });
 
-  it("hides the split heads from sight and shows every bucket head", () => {
+  it("shows the split heads and every bucket head", () => {
     render(<IntentBar intentCheck={WITH_ALARMS} jumpToGroup={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
 
@@ -721,7 +727,7 @@ describe("IntentBar alarm buckets", () => {
     const hiddenBucketHeads = screen
       .getAllByRole("heading", { level: 4 })
       .filter((node) => node.closest(".sr-only") !== null);
-    expect(hiddenSplitHeads).toHaveLength(2);
+    expect(hiddenSplitHeads).toHaveLength(0);
     expect(hiddenBucketHeads).toEqual([]);
   });
 
