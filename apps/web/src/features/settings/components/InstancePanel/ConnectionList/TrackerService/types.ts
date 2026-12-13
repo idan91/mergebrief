@@ -28,6 +28,7 @@ export interface HeaderAction {
   readonly expanded: boolean;
   readonly describedBy: string | undefined;
   readonly disabled: boolean;
+  readonly filled: boolean;
   /** A disclosure: the caret turns with it. */
   readonly caret: boolean;
   readonly register: (button: HTMLButtonElement | null) => void;

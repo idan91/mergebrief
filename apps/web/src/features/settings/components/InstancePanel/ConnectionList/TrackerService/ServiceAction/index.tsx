@@ -23,6 +23,7 @@ export function ServiceAction({ action }: ServiceActionProps) {
       aria-expanded={action.expanded}
       aria-label={action.name}
       className={styles["action"]}
+      data-filled={action.filled ? "" : undefined}
       disabled={action.disabled}
       ref={action.register}
       size={ButtonSizes.SM}

@@ -3,10 +3,11 @@
 @layer components {
   .summary {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) fit-content(40%);
     gap: var(--space-3);
     align-items: center;
-    margin-block-start: var(--space-3);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--color-line);
   }
 
   .line {
@@ -36,6 +37,13 @@
   .action {
     display: flex;
     justify-content: flex-end;
+
+    > button {
+      min-inline-size: 0;
+      min-block-size: var(--space-7);
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
   }
 
   .form {

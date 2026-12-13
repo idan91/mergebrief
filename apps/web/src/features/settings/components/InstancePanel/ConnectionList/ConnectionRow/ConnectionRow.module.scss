@@ -14,11 +14,11 @@
 
     display: grid;
     grid-template-columns:
-      var(--mark-size) minmax(0, 1fr) auto
-      minmax(functions.to-rem(88px), auto);
+      var(--mark-size) minmax(0, 1fr) functions.to-rem(116px)
+      functions.to-rem(98px);
     gap: var(--space-4);
     align-items: center;
-    min-block-size: functions.to-rem(60px);
+    min-block-size: functions.to-rem(68px);
     padding: var(--space-4) var(--space-5);
 
     > :first-child {
@@ -27,7 +27,7 @@
     }
 
     @include mixins.for-phone {
-      grid-template-columns: var(--mark-size) minmax(0, 1fr) auto;
+      grid-template-columns: var(--mark-size) minmax(0, 1fr) fit-content(45%);
       row-gap: 0;
       align-content: center;
 
@@ -37,7 +37,7 @@
       padding: var(--space-4);
 
       &[data-actions="none"] {
-        min-block-size: functions.to-rem(60px);
+        min-block-size: functions.to-rem(68px);
 
         .action {
           display: none;
@@ -126,20 +126,67 @@
     font-size: var(--font-size-2);
   }
 
-  .badge {
-    justify-self: end;
+  .status {
+    min-inline-size: 0;
 
     @include mixins.for-phone {
       grid-row: 1;
       grid-column: 3;
+      justify-self: end;
+    }
+  }
+
+  .status .badge {
+    gap: var(--space-2);
+    max-inline-size: 100%;
+    white-space: normal;
+
+    > span {
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+
+    > svg {
+      flex: none;
+    }
+
+    &[data-color="positive"],
+    &[data-color="neutral"] {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      font-size: var(--font-size-2);
+      line-height: var(--name-line);
     }
   }
 
   .action {
     display: grid;
 
-    > * {
-      min-inline-size: functions.to-rem(88px);
+    > button {
+      min-inline-size: 0;
+      min-block-size: functions.to-rem(32px);
+      overflow-wrap: anywhere;
+      white-space: normal;
+
+      @media (pointer: coarse) {
+        min-block-size: functions.to-rem(44px);
+      }
+    }
+
+    > button[data-filled]:not([aria-disabled="true"]) {
+      border-color: var(--color-control-edge);
+      background: var(--color-surface-3);
+
+      @include mixins.hover {
+        &:hover {
+          background: var(--color-line);
+        }
+      }
+
+      &:active {
+        background: var(--color-line-strong);
+      }
     }
 
     @include mixins.for-phone {
@@ -147,8 +194,12 @@
       grid-row: 3;
       grid-column: 2 / -1;
       justify-content: flex-start;
-      min-block-size: functions.to-rem(28px);
       margin-block-start: var(--space-3);
+
+      > button {
+        min-inline-size: min(100%, functions.to-rem(94px));
+        max-inline-size: 100%;
+      }
     }
   }
 }

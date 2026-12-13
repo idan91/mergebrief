@@ -114,12 +114,14 @@ export function LinkFetchEditor({
           />
         ) : null}
         <div className={styles["budget"]}>
-          <label className={styles["label"]} htmlFor={budgetId}>
-            {t("instance.linkFetch.budgetLabel")}
-          </label>
-          <p className={styles["hint"]} id={budgetHintId}>
-            {t("instance.linkFetch.budgetHint")}
-          </p>
+          <div className={styles["budgetCopy"]}>
+            <label className={styles["label"]} htmlFor={budgetId}>
+              {t("instance.linkFetch.budgetLabel")}
+            </label>
+            <p className={styles["hint"]} id={budgetHintId}>
+              {t("instance.linkFetch.budgetHint")}
+            </p>
+          </div>
           <NumberField
             hintId={budgetHintId}
             id={budgetId}

@@ -3,7 +3,10 @@ import { useTranslation } from "react-i18next";
 import { TicketTrackers } from "types";
 
 import { TRACKER_SERVICES } from "../../../../consts";
-import type { ConnectionRowView } from "../../connections/types";
+import {
+  ConnectionActions,
+  type ConnectionRowView,
+} from "../../connections/types";
 import type { TrackerEntries } from "../../TrackerList/hooks/useTrackerEntries";
 import { KIND_CONNECTIONS } from "../../TrackerList/consts";
 import type { ServiceItemActions } from "../types";
@@ -90,6 +93,7 @@ export function useTrackerServiceFacade({
         expanded: kind.adding,
         describedBy: trackers.full ? trackers.fullHintId : undefined,
         disabled: trackers.full || trackers.busy,
+        filled: true,
         caret: false,
         register: (button) => {
           trackers.registerControl(kind.addControl, button);
@@ -111,6 +115,7 @@ export function useTrackerServiceFacade({
         expanded: item.open,
         describedBy: undefined,
         disabled: item.writeOut,
+        filled: connection.action === ConnectionActions.CONNECT,
         caret: false,
         register: (button) => {
           actions.onRegisterAction(connection.type, button);
@@ -128,6 +133,7 @@ export function useTrackerServiceFacade({
         expanded,
         describedBy: undefined,
         disabled: item?.writeOut === true || trackers.busy,
+        filled: false,
         caret: true,
         register: () => undefined,
         press: () => {
