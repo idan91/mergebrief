@@ -277,7 +277,8 @@ function renderSection(
       view.rerender(ui(null));
     });
   };
-  return { client, props, view, announce, tap, unmountSection };
+  const openSection = () => view.rerender(ui({ ...props, open: true }));
+  return { client, props, view, announce, tap, unmountSection, openSection };
 }
 
 function ready(): ConversationResult {
@@ -641,15 +642,46 @@ async function openThread() {
 }
 
 describe("thread resolution wiring", () => {
-  it("resolves through the plan and refetches THIS section's query", async () => {
+  it("uses the latest thread status when first opening after a refresh", async () => {
+    const refreshed = conversation();
+    const resolved = { ...refreshed.threads[0]!, isResolved: true };
+    const { client, openSection } = renderSection({
+      open: false,
+      plan: plan([
+        ready(),
+        {
+          kind: "ready",
+          conversation: { ...refreshed, threads: [resolved] },
+        },
+      ]),
+    });
+    await screen.findByRole("button", { name: /Conversation.*2 threads/ });
+    await client.invalidateQueries();
+    await screen.findByRole("button", { name: /Conversation.*1 thread/ });
+    openSection();
+    const row = await screen.findByRole("button", {
+      name: /This null check looks inverted/,
+    });
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("keeps the initially open thread visible after resolving it", async () => {
     const setResolved = vi.fn(async () => ({
       kind: "done" as const,
       resolved: true,
       alreadyInTargetState: false,
     }));
+    const refreshed = conversation();
+    const resolved = { ...refreshed.threads[0]!, isResolved: true };
     renderSection({
       plan: {
-        ...plan([ready(), ready()]),
+        ...plan([
+          ready(),
+          {
+            kind: "ready",
+            conversation: { ...refreshed, threads: [resolved] },
+          },
+        ]),
         resolution: {
           canResolve: true,
           setResolved,
@@ -657,11 +689,11 @@ describe("thread resolution wiring", () => {
         },
       },
     });
-    await openThread();
+    const row = await openThread();
     fireEvent.click(screen.getByTestId("thread-resolve"));
     await waitFor(() => expect(setResolved).toHaveBeenCalledWith(9001, true));
-    // The slim-row transition is refetched truth: the shared query must run
-    // again (the route evicted the server cache on the write).
+    await screen.findByRole("button", { name: /Unresolve/ });
+    expect(row.getAttribute("aria-expanded")).toBe("true");
     await waitFor(() =>
       expect((planQueryCalls.count as () => number)()).toBeGreaterThanOrEqual(
         2,

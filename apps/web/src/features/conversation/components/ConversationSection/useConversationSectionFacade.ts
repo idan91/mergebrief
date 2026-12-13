@@ -46,7 +46,7 @@ export function useConversationSectionFacade(props: ConversationSectionProps) {
     },
   );
 
-  const disclosure = useDigestDisclosure(filtered?.threads);
+  const disclosure = useDigestDisclosure(open ? filtered?.threads : undefined);
   const { relandInPlace, landOnThread } = useThreadLanding({
     focusThreadId,
     open,

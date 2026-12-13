@@ -27,14 +27,23 @@ export function useDigestDisclosure(
   const [choices, setChoices] = useState<ReadonlyMap<number, boolean>>(
     new Map(),
   );
-  const expandedThreads = new Set<number>();
+  // Seed each thread once. A resolve or refresh must not hide a focused
+  // action or an open reply when the thread's status changes.
+  let seeded: Map<number, boolean> | undefined;
   for (const thread of threads ?? []) {
-    const current = !thread.isOutdated && !thread.isResolved;
-    if (choices.get(thread.rootCommentId) ?? current) {
-      expandedThreads.add(thread.rootCommentId);
+    if (!choices.has(thread.rootCommentId)) {
+      seeded ??= new Map(choices);
+      seeded.set(
+        thread.rootCommentId,
+        !thread.isOutdated && !thread.isResolved,
+      );
     }
   }
-  for (const [id, chosen] of choices) {
+  if (seeded !== undefined) {
+    setChoices(seeded);
+  }
+  const expandedThreads = new Set<number>();
+  for (const [id, chosen] of seeded ?? choices) {
     if (chosen) {
       expandedThreads.add(id);
     }
