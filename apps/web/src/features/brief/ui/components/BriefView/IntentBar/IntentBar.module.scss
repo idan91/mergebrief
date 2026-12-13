@@ -9,6 +9,12 @@
     gap: var(--space-2);
     justify-content: flex-end;
 
+    > span {
+      gap: var(--space-2);
+      font-size: var(--font-size-2);
+      font-variant-numeric: tabular-nums;
+    }
+
     @include mixins.for-phone {
       justify-content: start;
     }
@@ -30,7 +36,7 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--space-3);
-    margin-block: var(--space-3);
+    margin-block-end: var(--space-4);
 
     > :first-child:not(:last-child) {
       margin-inline-end: auto;
@@ -117,14 +123,14 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     column-gap: var(--space-4);
-    padding-block: var(--space-4);
+    padding-block: var(--space-5);
     border-block-end: 1px solid var(--color-line);
   }
 
   .itemBody {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--space-2-5);
 
     // Bites only once the split wraps single-column (quotes run ~100ch
     // uncapped).
@@ -134,43 +140,36 @@
   }
 
   .intent {
-    color: var(--color-text-1);
-    font-size: var(--font-size-3);
-    font-weight: 500;
-    line-height: var(--line-height-compact);
-  }
+    // Separate a claim from its 15px evidence without competing with panel headings.
+    --intent-title-size: #{functions.to-rem(16px)};
 
-  .itemMeta {
-    color: var(--color-text-2);
-    font-size: var(--font-size-2);
+    color: var(--color-text-1);
+    font-size: var(--intent-title-size);
+    font-weight: 500;
     line-height: var(--line-height-body);
   }
 
-  .source {
-    color: var(--color-text-3);
-    font-size: var(--font-size-1);
-    white-space: nowrap;
+  .itemMeta {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-2-5) var(--space-3);
+    color: var(--color-text-2);
+    font-size: var(--font-size-3);
+    line-height: var(--line-height-body);
   }
 
-  .quote + .source::before {
-    content: " · ";
+  .quote {
+    min-inline-size: 0;
   }
 
-  .sourceLink {
-    color: inherit;
-    text-decoration: underline;
-    text-decoration-color: var(--color-line-strong);
-    text-underline-offset: functions.to-rem(3px);
+  .itemMeta .source {
+    min-block-size: functions.to-rem(24px);
+    font-size: var(--font-size-2);
 
-    @include mixins.hover {
-      &:hover {
-        color: var(--color-text-1);
-        text-decoration-color: currentcolor;
-      }
-    }
-
-    &:focus-visible {
-      @include mixins.focus-ring;
+    &[href] {
+      text-decoration: underline;
+      text-underline-offset: functions.to-rem(3px);
     }
   }
 

@@ -14,21 +14,6 @@ export function isHttpUrl(value: string): boolean {
   }
 }
 
-type IntentCountField = keyof Pick<
-  IntentCheck,
-  | "accomplished"
-  | "maskedFixes"
-  | "deviations"
-  | "statedButMissing"
-  | "doneButUnstated"
->;
-
-/** One count on the bar's head: the intent check's list and its plural label. */
-export interface IntentCountSpec {
-  field: IntentCountField;
-  labelKey: `brief.intent.${IntentCountField}`;
-}
-
 /** One bucket the split body renders: locale-free key, label, contents. */
 export interface IntentBucketSpec {
   key: string;
@@ -38,12 +23,8 @@ export interface IntentBucketSpec {
   alarm: boolean;
 }
 
-/** The counts worth stating: a clean run omits its zeros, the legend names them all. */
-export function listNonZeroIntentCounts(
-  intentCheck: IntentCheck,
-  counts: readonly IntentCountSpec[],
-): IntentCountSpec[] {
-  return counts.filter(({ field }) => intentCheck[field].length > 0);
+export function countIntentItems(buckets: readonly IntentBucketSpec[]): number {
+  return buckets.reduce((sum, bucket) => sum + bucket.items.length, 0);
 }
 
 function hasItems(bucket: IntentBucketSpec): boolean {

@@ -159,18 +159,12 @@ export type Catalog = typeof en & {
       bytesUsed: "{{used}} of {{budget}} bytes";
     };
     intent: (typeof en)["brief"]["intent"] & {
+      checkedCount_one: "{{count}} checks out";
+      checkedCount_other: "{{count}} check out";
+      pendingCount_one: "{{count}} needs a look";
+      pendingCount_other: "{{count}} need a look";
       showAll: "Show all {{count}}";
-      deviations_one: "<0>{{count}}</0> deviation";
-      deviations_other: "<0>{{count}}</0> deviations";
       unavailable: "Intent check unavailable: {{reason}}";
-      accomplished_one: "<0>{{count}}</0> accomplished";
-      accomplished_other: "<0>{{count}}</0> accomplished";
-      maskedFixes_one: "<0>{{count}}</0> masked fix";
-      maskedFixes_other: "<0>{{count}}</0> masked fixes";
-      statedButMissing_one: "<0>{{count}}</0> stated but missing";
-      statedButMissing_other: "<0>{{count}}</0> stated but missing";
-      doneButUnstated_one: "<0>{{count}}</0> done but unstated";
-      doneButUnstated_other: "<0>{{count}}</0> done but unstated";
       ticketUnread: "{{key}} could not be read.";
       reason: (typeof en)["brief"]["intent"]["reason"] & {
         "not-found": "{{tracker}} returned not found. The ticket was moved or deleted, or this deployment's credential cannot see it";
