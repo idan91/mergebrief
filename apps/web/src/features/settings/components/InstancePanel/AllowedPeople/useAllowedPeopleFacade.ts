@@ -58,11 +58,12 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
   }
 
   async function lookUp(login: string): Promise<void> {
-    const wanted = login.trim();
+    const entered = login.trim();
     const held = flow.kind === AddSteps.LOOKING || listBlock !== undefined;
-    if (wanted === "" || held || users === undefined) {
+    if (entered === "" || held || users === undefined) {
       return;
     }
+    const wanted = entered.replace(/^@/, "");
     const malformed = checkLogin(wanted);
     if (malformed !== undefined) {
       showLookupProblem(malformed);
