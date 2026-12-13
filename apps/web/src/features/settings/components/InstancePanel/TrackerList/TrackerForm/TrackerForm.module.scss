@@ -1,7 +1,6 @@
 @use "mixins";
 
 @layer components {
-  // A box in its service's region, on the step above the card.
   .form {
     display: grid;
     gap: var(--space-4);

@@ -2,13 +2,10 @@
 @use "mixins";
 
 @layer components {
-  // Each saved tracker is a line in its service's region, under a divider.
   .item {
     border-block-start: 1px solid var(--color-line);
   }
 
-  // What the tracker reads and a board's database id from the start, Edit
-  // and the trash control at the end.
   .row {
     display: flex;
     flex-wrap: wrap;
@@ -16,8 +13,6 @@
     align-items: center;
     padding-block: var(--space-4);
 
-    // A phone keeps the value and the actions on the first line and gives
-    // the database id the next one whole.
     @include mixins.for-phone {
       display: grid;
       grid-template-areas:

@@ -1,7 +1,6 @@
 @use "mixins";
 
 @layer components {
-  // A line in Jira's region, after its projects: the hosts, then Edit.
   .summary {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -38,7 +37,6 @@
     justify-content: flex-end;
   }
 
-  // A box under its line, as the region's other forms are.
   .form {
     display: grid;
     gap: var(--space-4);

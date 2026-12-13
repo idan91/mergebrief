@@ -24,7 +24,6 @@
     text-wrap: pretty;
   }
 
-  // The lede's opening paragraph reads in primary ink; the rest stays soft.
   .prose[data-lede="true"] > :first-child > p:first-child {
     color: var(--color-text-1);
   }

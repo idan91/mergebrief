@@ -2,8 +2,6 @@
 @use "mixins";
 
 @layer components {
-  // A square outlined control in the quieter ink: an action, not the danger
-  // colour, which the confirmation's own button carries.
   .remove.remove {
     inline-size: functions.to-rem(30px);
     block-size: functions.to-rem(30px);

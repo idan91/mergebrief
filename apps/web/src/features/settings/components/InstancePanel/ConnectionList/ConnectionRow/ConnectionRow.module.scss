@@ -8,10 +8,6 @@
     }
   }
 
-  // The mark sits on the name's first line, the badge and the action are
-  // centred on each other 12px apart, and every action shares one column
-  // edge: the column is at least 88px, and an action wider than that pushes
-  // its own row's badge, never the edge.
   .row {
     --name-line: #{functions.to-rem(22px)};
     --mark-size: #{functions.to-rem(20px)};
@@ -40,7 +36,6 @@
       min-block-size: functions.to-rem(100px);
       padding: var(--space-4);
 
-      // A row with no action has no third line to hold on a phone.
       &[data-actions="none"] {
         min-block-size: functions.to-rem(60px);
 
@@ -89,8 +84,6 @@
     overflow-wrap: anywhere;
   }
 
-  // A quiet chip: the generator's provider, or a Jira site. The chip is
-  // inline so a long site wraps line by line and its box hugs each line.
   .aside {
     flex: 0 1 auto;
     min-inline-size: 0;
@@ -145,7 +138,6 @@
   .action {
     display: grid;
 
-    // The action fills its column, so every row's action is as wide.
     > * {
       min-inline-size: functions.to-rem(88px);
     }

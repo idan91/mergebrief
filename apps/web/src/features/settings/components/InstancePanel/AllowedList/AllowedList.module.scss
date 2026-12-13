@@ -6,8 +6,6 @@
     display: grid;
     gap: var(--space-4);
 
-    // The add control shares the heading's line on a wide screen; on a
-    // phone it follows the list, where its words have the width.
     &[data-add="beside-heading"] {
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
@@ -25,7 +23,6 @@
       }
     }
 
-    // The add card is the list's lower half: no gap, no edge between them.
     &[data-add="joined"] {
       gap: 0;
 
@@ -42,12 +39,7 @@
   }
 
   .heading {
-    margin: 0;
-    color: var(--color-text-1);
-    font-size: var(--font-size-5);
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    line-height: var(--line-height-heading);
+    @include mixins.settings-section-heading;
   }
 
   .note {

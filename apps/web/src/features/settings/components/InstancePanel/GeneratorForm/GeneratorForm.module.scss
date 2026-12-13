@@ -36,8 +36,6 @@
     padding: 0;
     border: 0;
 
-    // Below the tablet width the model takes the effort's column, so the
-    // choice drops under both fields at its own width.
     @include mixins.for-breakpoint("tablet", "<=") {
       grid-column: 1 / -1;
       justify-self: start;

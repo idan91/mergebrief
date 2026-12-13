@@ -1,3 +1,5 @@
+@use "mixins";
+
 @layer components {
   .root {
     display: grid;
@@ -10,12 +12,7 @@
   }
 
   .heading {
-    margin: 0;
-    color: var(--color-text-1);
-    font-size: var(--font-size-5);
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    line-height: var(--line-height-heading);
+    @include mixins.settings-section-heading;
   }
 
   .lead,

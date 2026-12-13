@@ -2,8 +2,6 @@
 @use "mixins";
 
 @layer components {
-  // On a wide screen the add's parts join the list's own grid, so Add an
-  // account sits on the heading's line; on a phone they stack under the list.
   .add {
     display: contents;
 

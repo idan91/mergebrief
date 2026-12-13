@@ -103,8 +103,6 @@
     background: var(--color-line);
   }
 
-  // The one filled control: it starts the reading, so it leads at rest and
-  // steps up a surface under the pointer and on press.
   .navCluster .readThrough {
     background: var(--color-surface-2);
     color: var(--color-text-1);

@@ -1,8 +1,6 @@
 @use "mixins";
 
 @layer components {
-  // Takes the Split section's spare height and spreads the rows over it; the
-  // gap is the floor.
   .rows {
     display: flex;
     flex: auto;
