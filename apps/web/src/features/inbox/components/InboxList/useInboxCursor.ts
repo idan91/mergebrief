@@ -1,3 +1,4 @@
+import type { RouterHistory } from "@tanstack/react-router";
 import { useEffect, useState, type RefObject } from "react";
 
 import { useLatestRef } from "@web/hooks/useLatestRef";
@@ -55,6 +56,23 @@ const UNPLACED: CursorPlacement = {
   moveCount: 0,
 };
 
+interface CursorReturn {
+  entryKey: string;
+  rowKey: string;
+}
+
+// Keep only the last placement per router. A fresh visit to the same URL
+// has a different history key and must not move focus into the list.
+const cursorReturns = new WeakMap<RouterHistory, CursorReturn>();
+
+function readReturnPlacement(history: RouterHistory): CursorPlacement {
+  const saved = cursorReturns.get(history);
+  if (saved === undefined || saved.entryKey !== history.location.state.key) {
+    return UNPLACED;
+  }
+  return { ...UNPLACED, rowKey: saved.rowKey };
+}
+
 /**
  * The row the placement is on, wherever it sits now; when that row left,
  * whatever row took its place, pulled back onto the last row.
@@ -84,23 +102,32 @@ interface CollapsedFold {
  * it. It stays on its row when a re-read adds or removes rows above it; when
  * its own row leaves, the row in its place takes it, and a shorter list pulls
  * it back onto its last row. The index counts rows as rendered and is -1
- * until a key places it; `moveCount` counts key moves only. A key that would
+ * until a key places it or Back restores it; `moveCount` counts key moves only. A key that would
  * not move the cursor is left to the page, so the arrows scroll past an end.
  */
 export function useInboxCursor(
   rowKeys: readonly string[],
   listRef: RefObject<HTMLElement | null>,
+  history: RouterHistory,
   onOpen: (index: number) => void,
   onToggleSelect?: (index: number) => void,
   fold?: CollapsedFold,
 ): InboxCursor {
-  const [placement, setPlacement] = useState(UNPLACED);
+  const [placement, setPlacement] = useState(() =>
+    readReturnPlacement(history),
+  );
   const resolved = resolveCursorIndex(placement, rowKeys);
   const lastVisible =
     fold === undefined ? rowKeys.length - 1 : fold.firstHidden - 1;
   const index = Math.min(resolved, lastVisible);
   const latestFold = useLatestRef(fold);
   const rowKey = rowKeys[index];
+  useEffect(() => {
+    const entryKey = history.location.state.key;
+    if (entryKey !== undefined && rowKey !== undefined) {
+      cursorReturns.set(history, { entryKey, rowKey });
+    }
+  }, [history, rowKey]);
   // Adjusted during render, not in an effect: a re-read that moved the row,
   // or took it away, re-pins the cursor before anything paints.
   const shifted = placement.rowKey !== rowKey || placement.index !== index;

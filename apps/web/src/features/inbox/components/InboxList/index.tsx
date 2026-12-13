@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   useCallback,
   useEffect,
@@ -86,6 +86,7 @@ export function InboxList({
 }: InboxListProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { history } = useRouter();
   const queryClient = useQueryClient();
   const firstLoad = useFirstLoad();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -108,6 +109,7 @@ export function InboxList({
   const cursor = useInboxCursor(
     rowKeys,
     listsRef,
+    history,
     (index) => {
       const item = ordered[index];
       if (item === undefined) {

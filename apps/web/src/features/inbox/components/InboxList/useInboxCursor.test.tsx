@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { createMemoryHistory } from "@tanstack/react-router";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Button } from "@web/components/Button";
@@ -22,7 +23,16 @@ function Harness({
   onToggleSelect?: (index: number) => void;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
-  const cursor = useInboxCursor(rowKeys, listRef, onOpen, onToggleSelect);
+  const [history] = useState(() =>
+    createMemoryHistory({ initialEntries: ["/"] }),
+  );
+  const cursor = useInboxCursor(
+    rowKeys,
+    listRef,
+    history,
+    onOpen,
+    onToggleSelect,
+  );
   return (
     <>
       <div ref={listRef}>

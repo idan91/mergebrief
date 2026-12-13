@@ -183,6 +183,11 @@ test("the keyboard cursor carries focus, so Tab goes on from its row", async ({
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/repos\/\d+\/pulls\/\d+/);
+
+  await expect(page.getByTestId("brief-summary")).toBeVisible();
+  await page.goBack();
+  await expect(rowLink).toHaveAttribute("href", cursorRowHref);
+  await expect(rowLink).toBeFocused();
 });
 
 const GITHUB_LINK_NAME = "Open on GitHub";
