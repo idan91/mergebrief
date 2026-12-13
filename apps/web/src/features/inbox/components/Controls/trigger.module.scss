@@ -37,6 +37,10 @@
       }
     }
 
+    @include mixins.for-breakpoint("small-mobile", ">=") {
+      padding-inline: var(--space-3) var(--space-2);
+    }
+
     @include mixins.focus-visible;
   }
 

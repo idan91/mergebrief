@@ -25,7 +25,7 @@ export function ReviewCounts({ counts, reviews, onChoose }: ReviewCountsProps) {
         : counts[state];
     const label =
       state === InboxReviewStates.UPDATED
-        ? t("home.filters.sortUpdated")
+        ? t("shell.marks.updatedShort")
         : t(ReviewMarkLabelKeys[state]);
     const pressed = reviews.includes(state);
 

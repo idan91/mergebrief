@@ -5,6 +5,7 @@
   .controls {
     display: flex;
     flex: 1;
+    flex-wrap: wrap;
     gap: var(--space-3);
     align-items: center;
     justify-content: space-between;
@@ -12,7 +13,7 @@
   }
 
   .search {
-    flex: 0 2 functions.to-rem(220px);
+    flex: 0 0 functions.to-rem(210px);
     min-inline-size: functions.to-rem(140px);
   }
 
@@ -33,31 +34,31 @@
     gap: var(--space-3);
     align-items: center;
     justify-content: flex-end;
+    margin-inline-start: auto;
   }
 
   .clear {
     font-size: var(--font-size-2);
   }
 
-  @include mixins.for-breakpoint("tablet", "<") {
-    .controls {
-      flex-wrap: wrap;
-    }
-
+  // Keep the filter and action groups intact when a selection adds Clear.
+  @include mixins.for-breakpoint("small-mobile", ">=") {
+    .filters,
     .end {
-      margin-inline-start: auto;
+      flex-shrink: 0;
+      max-inline-size: 100%;
+      column-gap: var(--space-2-5);
     }
   }
 
   @include mixins.for-breakpoint("small-mobile", "<") {
     .controls {
       flex-basis: 100%;
-      flex-wrap: wrap;
       justify-content: flex-start;
     }
 
     .search {
-      flex-basis: 100%;
+      flex: 0 1 100%;
     }
   }
 

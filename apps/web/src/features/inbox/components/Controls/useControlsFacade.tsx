@@ -3,6 +3,7 @@ import {
   InboxArchivedFilters,
   InboxAuthorFilters,
   InboxGenerationFilters,
+  InboxReviewStates,
   InboxSortDirections,
   InboxSorts,
   InboxStatuses,
@@ -89,6 +90,9 @@ export function useControlsFacade(
       options: REVIEW_MARK_ORDER.map((state) => ({
         value: state,
         label: t(ReviewMarkLabelKeys[state]),
+        ...(state === InboxReviewStates.UPDATED
+          ? { triggerLabel: t("shell.marks.updatedShort") }
+          : {}),
       })),
       chosen: choices.reviews,
       multiple: true,
