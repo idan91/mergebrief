@@ -386,10 +386,11 @@ Open the account menu at the top right and click **Settings**.
 
 The **API tokens** tab makes tokens for the [CLI](./cli.md#create-a-token) and for agents.
 
-1. Enter a **Token name**.
-2. Pick a **Scope**: **Read only**, **Read and review in MergeBrief**, or **Read, review, and post to GitHub**. The scope is fixed for the token's life, so pick the least it needs.
-3. Pick when it **Expires**: **30 days**, **90 days**, **1 year** or **No expiry**.
-4. Click **Create token**, then **Copy token**. It is shown once.
+1. Click **New token**.
+2. Enter a **Token name**.
+3. Pick a **Scope**: **Read only**, **Read and review in MergeBrief**, or **Read, review, and post to GitHub**. The scope is fixed for the token's life, so pick the least it needs.
+4. Pick when it **Expires**: **30 days**, **90 days**, **1 year** or **No expiry**.
+5. Click **Create token**, then **Copy token**. It is shown once.
 
 A token acts as you in every organization you reach. Click **Revoke** to stop one; anything using it stops working.
 
@@ -397,7 +398,7 @@ A token acts as you in every organization you reach. Click **Revoke** to stop on
 
 Operators of the instance also see an **Instance** tab. On **Overview**, **Daily runs** shows how many generation runs started today and when the count resets ([Cap daily generation spend](../self-host/spend-cap.md#see-todays-count)).
 
-**Overview**, **Connections**, **Generation**, **Access** and **Data** list every key of the instance config, its value, and where it lives: **Database** for a value saved here, **Config file**, **Environment** or **Default**. **Connections** lists each service once, in three groups: the model providers Anthropic, OpenRouter and OpenAI; the ticket trackers Notion, Jira and GitHub Issues, each with its boards or projects on lines under its own row; and the GitHub token for pull requests added by URL. Each row says where its key or token stands. A key or token saved here shows its last four characters only, and one the worker has not yet sealed into a Connection, such as the URL fallback token before the worker's first start with it set, shows the name of its variable, never its value. These settings are changed here: the daily cap and the version check on **Overview**; the accounts and the people on **Access**; the generator's provider, model and effort, which save together, full regeneration and the advanced settings, the trigger conditions and the draft wait on **Generation**; the model provider keys, the Notion and Jira credentials, the Jira link hosts, the trackers and link fetching on **Connections**; and the attachment limits and the two retention windows on **Data** ([Where each setting lives](../self-host/configuration.md#where-each-setting-lives)). A model provider's key is saved, replaced or removed on **Connections** ([Replace or remove the provider key](../self-host/secrets.md#replace-or-remove-the-provider-key)). When a provider refused the key in use at its last check, **Connections** carries a **1 failing** mark, counting each such provider (the number alone on a phone), and a band under the header on Home and on each brief links to it. Every other key is read-only and sits under **Set on the host**, at the foot of its sub-tab: to change one, edit the file on the host and apply it ([Apply a change](../self-host/configuration.md#apply-a-change)). When `mergebrief.config.yaml` still sets a line that moved to the database, a **Leftover settings** band above the sub-tabs counts those lines and **Show them** lists them. The band counts an environment variable the same way once a Connection holds its key or token. A line that was in the file on the first start after its setting moved was copied into the database then; a line added or edited after that was never copied, and no service reads it either. Change the setting here, and remove the lines from the file before the next minor release, which will not start while they are there. The address names the open sub-tab, so a reload or a shared link opens the same one.
+**Overview**, **Connections**, **Generation**, **Access** and **Data** list every key of the instance config, its value, and where it lives: **Database** for a value saved here, **Config file**, **Environment** or **Default**. **Connections** lists each service once, in three groups: the model providers Anthropic, OpenRouter and OpenAI; the ticket trackers Notion, Jira and GitHub Issues, each with its boards or projects behind **Manage** on its own row; and the GitHub token for pull requests added by URL. Each row says where its key or token stands. A key or token saved here shows its last four characters only, and one the worker has not yet sealed into a Connection, such as the URL fallback token before the worker's first start with it set, shows the name of its variable, never its value. These settings are changed here: the daily cap and the version check on **Overview**; the accounts and the people on **Access**; the generator's provider, model and effort, which save together, full regeneration and the advanced settings, the trigger conditions and the draft wait on **Generation**; the model provider keys, the Notion and Jira credentials, the Jira link hosts, the trackers and link fetching on **Connections**; and the attachment limits and the two retention windows on **Data** ([Where each setting lives](../self-host/configuration.md#where-each-setting-lives)). A model provider's key is saved, replaced or removed on **Connections** ([Replace or remove the provider key](../self-host/secrets.md#replace-or-remove-the-provider-key)). When a provider refused the key in use at its last check, **Connections** carries a **1 failing** mark, counting each such provider (the number alone on a phone), and a band under the header on Home and on each brief links to it. Every other key is read-only and sits under **Set on the host**, at the foot of its sub-tab: to change one, edit the file on the host and apply it ([Apply a change](../self-host/configuration.md#apply-a-change)). When `mergebrief.config.yaml` still sets a line that moved to the database, a **Leftover settings** band above the sub-tabs counts those lines and **Show them** lists them. The band counts an environment variable the same way once a Connection holds its key or token. A line that was in the file on the first start after its setting moved was copied into the database then; a line added or edited after that was never copied, and no service reads it either. Change the setting here, and remove the lines from the file before the next minor release, which will not start while they are there. The address names the open sub-tab, so a reload or a shared link opens the same one.
 
 ### Change the daily cap
 
@@ -456,7 +457,7 @@ Operators change this list on the **Instance** tab, under **Access**, in **Organ
 
 1. Click **Add an account**. MergeBrief asks GitHub which accounts the App is installed on and lists the ones not already on the list.
 2. Click **Add** beside the account. Each account is added on its own; there is no select-all.
-3. To take an account off, click **Remove** on its row.
+3. To take an account off, click the trash button on its row, then **Remove account**.
 
 **Check:** the page says anyone in an installation on the account may now sign in, and its row joins the list. Once an account is removed, the people it let in cannot sign in again or start a brief unless another entry still names them; a session they already have can read until it is next renewed.
 
@@ -468,7 +469,7 @@ Operators change this list on the **Instance** tab, under **Access**, in **Peopl
 
 1. Type the person's exact GitHub login under **GitHub login** and click **Look up**.
 2. Check the name, the avatar and the GitHub user id on the card. Click **Add** with their login, or **Not them** to start over.
-3. To take someone off, click **Remove** on their row.
+3. To take someone off, click the trash button on their row, then **Remove person**.
 
 **Check:** the page says the person may now sign in, and their row joins the list. A removed person cannot sign in again or start a brief; a session they already have can read until GitHub next renews it, about every 8 hours of use.
 
