@@ -60,6 +60,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
     groups: [
       {
         id: "generator",
+        icon: IconNames.GEAR,
         headingKey: "instance.groups.generator",
         editor: InstanceEditors.GENERATOR,
         keys: [
@@ -80,6 +81,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
       },
       {
         id: "triggers",
+        icon: IconNames.LIST_CHECKS,
         headingKey: "instance.groups.triggers",
         editor: InstanceEditors.TRIGGER_CONDITIONS,
         keys: [InstanceConfigKeys.TRIGGER_CONDITIONS],

@@ -3,13 +3,15 @@
 
 @layer components {
   .row {
+    --placement-edge: 3px;
+
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-2) var(--space-5);
+    gap: var(--space-3-5) var(--space-5);
     align-items: center;
     padding-block: var(--space-4);
-    padding-inline: var(--space-4);
-    border-inline-start: 3px solid transparent;
+    padding-inline: calc(var(--space-5) - var(--placement-edge)) var(--space-5);
+    border-inline-start: var(--placement-edge) solid transparent;
 
     & + & {
       border-block-start: 1px solid var(--color-line);
@@ -32,6 +34,9 @@
 
     @include mixins.for-phone {
       grid-template-columns: minmax(0, 1fr);
+      padding-block: var(--space-4-5);
+      padding-inline: calc(var(--space-4-5) - var(--placement-edge))
+        var(--space-4-5);
     }
   }
 
@@ -47,11 +52,12 @@
     align-items: center;
     color: var(--color-text-1);
     font-size: var(--font-size-3);
-    font-weight: 500;
+    font-weight: 600;
     line-height: var(--line-height-compact);
   }
 
   .line {
+    max-inline-size: 62ch;
     color: var(--color-text-2);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
@@ -66,11 +72,23 @@
     justify-content: flex-end;
 
     @include mixins.for-phone {
+      flex-wrap: wrap;
       justify-content: space-between;
     }
   }
 
-  .edit {
+  .edit[data-variant] {
+    min-inline-size: functions.to-rem(46px);
+    border-color: transparent;
+    color: var(--color-text-soft);
+    font-weight: 500;
+
+    &[aria-expanded="true"] {
+      border-color: var(--color-line-strong);
+      background: var(--color-surface-3);
+      color: var(--color-text-1);
+    }
+
     @media (pointer: coarse) {
       min-block-size: functions.to-rem(44px);
     }
@@ -79,8 +97,40 @@
   .placement {
     margin-block: 0;
     margin-inline: auto 0;
+    min-inline-size: 0;
     padding: 0;
     border: 0;
+  }
+
+  .placement > div {
+    flex-wrap: wrap;
+    border-color: transparent;
+    background: transparent;
+
+    &:focus-within {
+      border-color: var(--color-line-strong);
+      background: var(--color-well);
+    }
+
+    @include mixins.hover {
+      &:hover {
+        border-color: var(--color-line-strong);
+        background: var(--color-well);
+      }
+    }
+
+    @media (pointer: fine) {
+      &[data-density] input + label {
+        min-block-size: functions.to-rem(26px);
+        padding-inline: var(--space-3-5);
+      }
+    }
+  }
+
+  .row:not([data-placement="off"]) .placement input:checked + label {
+    background: var(--color-text-soft);
+    box-shadow: none;
+    color: var(--color-ground);
   }
 
   .editor {
