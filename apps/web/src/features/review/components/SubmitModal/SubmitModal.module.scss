@@ -130,28 +130,30 @@
   .choices {
     @include mixins.inset-track;
 
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    @media (width < 22rem) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .outcome {
     @include mixins.inset-choice;
 
+    position: relative;
     display: flex;
-    flex: 1 1 auto;
     align-items: center;
     justify-content: center;
     min-inline-size: 0;
     min-block-size: functions.to-rem(36px);
-    gap: var(--space-3);
-    padding: var(--space-3);
+    padding: var(--space-2-5) var(--space-2);
     font-size: var(--font-size-2);
+    font-weight: 500;
+    line-height: var(--line-height-compact);
+    text-align: center;
     overflow-wrap: anywhere;
     cursor: pointer;
-
-    input {
-      flex-shrink: 0;
-    }
 
     &[data-state="active"] {
       @include mixins.selected-choice;
@@ -159,6 +161,8 @@
     }
 
     &:has(input:focus-visible) {
+      z-index: 1;
+
       @include mixins.focus-ring;
     }
 
@@ -167,8 +171,38 @@
     }
   }
 
-  .preview {
-    margin-inline-end: auto;
+  .verdictActions {
+    display: grid;
+    inline-size: 100%;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--space-3-5);
+
+    .preview {
+      justify-self: start;
+      padding-inline: var(--space-2);
+    }
+
+    @media (width <= 35rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+
+      .preview {
+        grid-column: 1 / -1;
+        justify-self: stretch;
+      }
+
+      > button {
+        padding-inline: var(--space-3);
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    @media (pointer: coarse) {
+      > button {
+        min-block-size: functions.to-rem(44px);
+      }
+    }
   }
 
   .staleWarning {

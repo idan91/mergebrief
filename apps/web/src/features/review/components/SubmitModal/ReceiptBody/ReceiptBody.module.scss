@@ -7,7 +7,11 @@
     gap: var(--space-4-5);
   }
 
-  .tabList {
+  .stack .tabList {
+    gap: var(--space-1);
+    padding-inline: 0;
+    border-block-end-color: var(--color-line-strong);
+
     @include mixins.scrolling-tab-list;
   }
 

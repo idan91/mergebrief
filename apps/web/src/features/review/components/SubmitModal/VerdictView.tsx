@@ -97,6 +97,7 @@ export function VerdictView({
               >
                 <input
                   checked={outcome === option}
+                  className="sr-only"
                   name={outcomeGroupName}
                   type="radio"
                   value={option}
@@ -152,11 +153,17 @@ export function VerdictView({
       <Modal.Footer
         reason={<SubmitStatusLines reasonShown={reasonShown} status={status} />}
       >
-        <Button className={styles["preview"]} onClick={previewReceipt}>
-          {t("review.submit.previewReceipt")}
-        </Button>
-        <Button onClick={close}>{t("review.submit.keepReviewing")}</Button>
-        <SubmitButton submit={submit} />
+        <div className={styles["verdictActions"]}>
+          <Button
+            className={styles["preview"]}
+            variant="ghost"
+            onClick={previewReceipt}
+          >
+            {t("review.submit.previewReceipt")}
+          </Button>
+          <Button onClick={close}>{t("review.submit.keepReviewing")}</Button>
+          <SubmitButton submit={submit} />
+        </div>
       </Modal.Footer>
     </>
   );
