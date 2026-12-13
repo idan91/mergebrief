@@ -5,10 +5,42 @@ import {
   readNumericCssVar,
   STICKY_STACK_HEIGHT_VAR,
 } from "@web/utils/css-vars";
+import { HOLD_FRAMES } from "../../reading/useHeldCardPosition";
+import { armScrollAbort } from "../../scroll-to-target/engine/abort";
+import { PLACED_DRIFT_PX } from "../../scroll-to-target/engine/consts";
 
 interface GroupCardPosition {
   cardRef: RefObject<HTMLElement | null>;
   fits: boolean;
+}
+
+// Opening a note can release the card several screens above its trigger.
+// The newly visible chunks can move the group again as they are measured.
+function holdCardTop(card: HTMLElement, heldTop: number) {
+  let framesLeft = HOLD_FRAMES;
+  let frame: number;
+  const disarm = armScrollAbort(stop);
+
+  function stop() {
+    cancelAnimationFrame(frame);
+    disarm();
+  }
+
+  function correct() {
+    const top = card.getBoundingClientRect().top - heldTop;
+    if (Math.abs(top) > PLACED_DRIFT_PX) {
+      window.scrollBy({ top, behavior: "instant" });
+    }
+    framesLeft -= 1;
+    if (framesLeft > 0) {
+      frame = requestAnimationFrame(correct);
+    } else {
+      disarm();
+    }
+  }
+
+  correct();
+  return stop;
 }
 
 export function useGroupCardPosition(): GroupCardPosition {
@@ -28,13 +60,10 @@ export function useGroupCardPosition(): GroupCardPosition {
       return;
     }
 
-    // An open note can release a pinned card several screens above its
-    // trigger. Keep that card in place without anchoring ordinary resizes.
-    if (heldTop.current !== undefined) {
-      const top = card.getBoundingClientRect().top - heldTop.current;
-      heldTop.current = undefined;
-      window.scrollBy({ top, behavior: "instant" });
-    }
+    const anchor = heldTop.current;
+    heldTop.current = undefined;
+    const release =
+      anchor === undefined ? undefined : holdCardTop(card, anchor);
 
     let previousHeight = card.getBoundingClientRect().height;
     const measure = () => {
@@ -45,7 +74,8 @@ export function useGroupCardPosition(): GroupCardPosition {
       const growingPastStack = fits && !fitsNow && height > previousHeight;
       const interacting =
         growingPastStack && card.matches(":focus-within, :hover");
-      if (interacting && top >= stackHeight) {
+      const pinned = Math.abs(top - stackHeight) <= PLACED_DRIFT_PX;
+      if (interacting && pinned) {
         heldTop.current = top;
       }
       previousHeight = height;
@@ -62,6 +92,7 @@ export function useGroupCardPosition(): GroupCardPosition {
     });
     window.addEventListener("resize", measure);
     return () => {
+      release?.();
       window.removeEventListener("resize", measure);
       stack.disconnect();
       size.disconnect();
