@@ -205,7 +205,10 @@ test("a line link this brief cannot scroll to drops the param and says so", asyn
   });
   await expect(page).not.toHaveURL(/[?&]l=/);
   await waitForSettledDiffs(page);
-  await page.getByRole("button", { name: "Dismiss" }).click();
+  await page
+    .getByTestId("line-link-notice")
+    .getByRole("button", { name: "Dismiss", exact: true })
+    .click();
   await expect(page.getByTestId("line-link-notice")).toBeHidden();
 });
 
