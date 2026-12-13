@@ -81,6 +81,38 @@
       }
     }
 
+    &:where([data-variant="outlined"]) {
+      min-block-size: functions.to-rem(32px);
+      padding-block: 0;
+      padding-inline: var(--space-4);
+      color: var(--color-text-soft);
+
+      @include mixins.for-breakpoint("tablet", "<=") {
+        padding-inline: var(--space-3);
+      }
+    }
+
+    &[data-variant="outlined"] {
+      @include mixins.hover {
+        &:where(:not([aria-disabled="true"])):hover {
+          color: var(--color-text-1);
+        }
+      }
+
+      &[aria-expanded="true"] {
+        border-color: var(--color-accent-edge);
+      }
+
+      &:is(
+        [aria-expanded="true"],
+        [aria-pressed="true"],
+        [aria-pressed="mixed"],
+        [data-state="active"]
+      ) {
+        color: var(--color-text-1);
+      }
+    }
+
     &[aria-disabled="true"] {
       cursor: default;
 

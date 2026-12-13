@@ -140,9 +140,41 @@ async function findRow(name: string): Promise<HTMLElement> {
   return item;
 }
 
+/** Opens a managed service's region, as its Manage does. A region already open, or one shown whole while the Connections are unread, stays as it is. */
+function openManage(name: string): void {
+  const manage = screen.queryByRole("button", { name: `Manage ${name}` });
+  if (manage !== null && manage.getAttribute("aria-expanded") !== "true") {
+    fireEvent.click(manage);
+  }
+}
+
 /** Opens a new board's form from the Notion row, the one kind the fixture leaves free. */
 function startNotionAdd(): void {
+  openManage("Notion");
   fireEvent.click(screen.getByRole("button", { name: "Add board" }));
+}
+
+/** Opens a stored tracker's form from its row in its service's region. */
+function startEdit(row: HTMLElement, service: string, name: string): void {
+  openManage(service);
+  fireEvent.click(within(row).getByRole("button", { name: `Edit ${name}` }));
+}
+
+/** Presses a stored tracker's trash control and confirms what its dialog names. */
+function confirmRemoval(trash: HTMLElement, confirm: string): void {
+  fireEvent.click(trash);
+  const dialog = screen.getByRole("dialog", { name: /^(Remove|Stop)/ });
+  fireEvent.click(within(dialog).getByRole("button", { name: confirm }));
+}
+
+/** Removes the GitHub Issues tracker through its region's trash control and the confirmation. */
+async function removeGithubIssues(): Promise<void> {
+  const github = await findRow("GitHub Issues");
+  openManage("GitHub Issues");
+  confirmRemoval(
+    within(github).getByRole("button", { name: "Remove GitHub Issues" }),
+    "Stop reading",
+  );
 }
 
 function typeInto(name: string, text: string): void {
@@ -174,6 +206,15 @@ beforeEach(() => {
       lastFour: "abcd",
       setAt: "2026-12-01T10:00:00.000Z",
     },
+    {
+      id: "72",
+      type: "jira",
+      host: "https://acme.atlassian.net",
+      site: "acme",
+      state: "active",
+      lastFour: "wxyz",
+      setAt: "2026-12-01T10:00:00.000Z",
+    },
   ];
   trackers = {
     revision: 7,
@@ -199,9 +240,11 @@ describe("the trackers on Connections", () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
 
     const github = await findRow("GitHub Issues");
-    expect(github.textContent).toContain("acme/tickets");
+    expect(github.textContent).toContain("Reads issues from acme/tickets.");
     expect(github.querySelector("[aria-hidden='true'] svg")).not.toBeNull();
-    expect((await findRow("Jira")).textContent).toContain("WEB, OPS");
+    expect((await findRow("Jira")).textContent).toContain(
+      "Reads tickets from 2 projects: WEB, OPS.",
+    );
   });
 
   it("names each service once, with its token state and its boards", async () => {
@@ -223,13 +266,18 @@ describe("the trackers on Connections", () => {
       null,
     );
     expect(notion.textContent).toContain("Connected");
-    expect(notion.textContent).toContain(`Database ${NOTION_ID}`);
+    expect(notion.textContent).toContain("Reads tickets from the ACME board.");
+    expect(
+      within(notion).queryByRole("button", { name: "Edit Notion ACME" }),
+    ).toBeNull();
+    openManage("Notion");
     expect(
       within(notion).getByRole("button", { name: "Edit Notion ACME" }),
     ).toBeTruthy();
-    expect(jira.textContent).toContain("Not connected");
-    expect(github.textContent).toContain("No token needed");
+    expect(jira.textContent).toContain("Connected");
+    expect(github.textContent).toContain("On");
     expect(github.textContent).not.toContain("onnected");
+    expect(github.textContent).not.toContain("Token");
   });
 
   it("leaves siblingRepos to the keys set on the host, with no control", async () => {
@@ -280,6 +328,7 @@ describe("the trackers on Connections", () => {
   it("returns to a row's Edit when its form is cancelled", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const row = await findRow("Jira");
+    openManage("Jira");
     const edit = within(row).getByRole("button", { name: "Edit Jira" });
     fireEvent.click(edit);
     typeInto("Project keys", "WEB, PAY");
@@ -306,7 +355,9 @@ describe("the trackers on Connections", () => {
         readRevision: "7",
       },
     ]);
-    expect((await findRow("ACME")).textContent).toContain(NOTION_ID);
+    expect((await findRow("ACME")).textContent).toContain(
+      "1a2b3c4d\u20267e8f9",
+    );
   });
 
   it("asks for the host passphrase before an add on a guarded instance", async () => {
@@ -376,8 +427,12 @@ describe("the trackers on Connections", () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findTrackers();
 
+    openManage("Jira");
+    openManage("Notion");
     expect(screen.queryByRole("button", { name: "Add projects" })).toBe(null);
-    expect(screen.queryByRole("button", { name: "Read issues" })).toBe(null);
+    expect(screen.queryByRole("button", { name: "Set up GitHub Issues" })).toBe(
+      null,
+    );
     expect(screen.getByRole("button", { name: "Add board" })).toBeTruthy();
   });
 
@@ -387,22 +442,27 @@ describe("the trackers on Connections", () => {
     const jira = await findRow("Jira");
     const github = await findRow("GitHub Issues");
 
-    expect(jira.textContent).toContain("No projects added");
-    expect(github.textContent).toContain("Issues are not read");
+    expect(jira.textContent).toContain("No projects added.");
+    expect(github.textContent).toContain("Off");
+    expect(github.textContent).toContain(
+      "Uses the GitHub App installation. No separate token required.",
+    );
+    openManage("Jira");
+    openManage("Jira");
     fireEvent.click(within(jira).getByRole("button", { name: "Add projects" }));
 
     expect(
       within(jira).getByRole("form", { name: "New Jira tracker" }),
     ).toBeTruthy();
     expect(
-      within(github).getByRole("button", { name: "Read issues" }),
+      within(github).getByRole("button", { name: "Set up GitHub Issues" }),
     ).toBeTruthy();
   });
 
   it("changes a Jira tracker's projects under the entry's id", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const row = await findRow("Jira");
-    fireEvent.click(within(row).getByRole("button", { name: "Edit Jira" }));
+    startEdit(row, "Jira", "Jira");
     typeInto("Project keys", "WEB, OPS, PAY");
 
     clickSave();
@@ -426,7 +486,7 @@ describe("the trackers on Connections", () => {
   it("says the same outcome again when a save repeats it", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const row = await findRow("Jira");
-    fireEvent.click(within(row).getByRole("button", { name: "Edit Jira" }));
+    startEdit(row, "Jira", "Jira");
     typeInto("Project keys", "WEB, OPS, PAY");
     clickSave();
     const line = await screen.findByText("Jira tracker saved.");
@@ -449,11 +509,7 @@ describe("the trackers on Connections", () => {
   it("removes a tracker with the read's revision and no passphrase", async () => {
     server.passphraseOn = true;
     mountInstance(InstanceSectionIds.CONNECTIONS);
-    const row = await findRow("GitHub Issues");
-
-    fireEvent.click(
-      within(row).getByRole("button", { name: "Remove GitHub Issues" }),
-    );
+    await removeGithubIssues();
 
     await screen.findByText("GitHub Issues tracker removed.");
     const [sent] = listWrites("DELETE");
@@ -462,7 +518,7 @@ describe("the trackers on Connections", () => {
     expect(sent?.passphrase).toBeUndefined();
     await waitFor(() => {
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Read issues" }),
+        screen.getByRole("button", { name: "Set up GitHub Issues" }),
       );
     });
   });
@@ -471,11 +527,12 @@ describe("the trackers on Connections", () => {
     trackers.remove = () => refuse("setting-changed-since-read", 409);
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const github = await findRow("GitHub Issues");
+    openManage("GitHub Issues");
     const remove = within(github).getByRole("button", {
       name: "Remove GitHub Issues",
     });
 
-    fireEvent.click(remove);
+    confirmRemoval(remove, "Stop reading");
 
     const line = await screen.findByText(
       "The trackers changed since this page read them. Nothing was saved. The list now shows what is stored.",
@@ -484,6 +541,9 @@ describe("the trackers on Connections", () => {
     expect(listWrites("DELETE")).toHaveLength(1);
     expect(github.textContent).toContain("acme/tickets");
     expect(screen.queryByText("GitHub Issues tracker removed.")).toBe(null);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(remove);
+    });
   });
 
   it("says a tracker another save already added is on the list", async () => {
@@ -525,7 +585,7 @@ describe("the trackers on Connections", () => {
     };
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const row = await findRow("Jira");
-    fireEvent.click(within(row).getByRole("button", { name: "Edit Jira" }));
+    startEdit(row, "Jira", "Jira");
     typeInto("Project keys", "WEB, PAY");
 
     clickSave();
@@ -555,8 +615,9 @@ describe("the trackers on Connections", () => {
     };
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const row = await findRow("Jira");
-    fireEvent.click(within(row).getByRole("button", { name: "Edit Jira" }));
+    startEdit(row, "Jira", "Jira");
     typeInto("Project keys", "WEB, PAY");
+    openManage("Notion");
     const elsewhere = screen.getByRole("button", { name: "Add board" });
     elsewhere.focus();
 
@@ -570,6 +631,7 @@ describe("the trackers on Connections", () => {
     trackers.entries = [];
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const jira = await findRow("Jira");
+    openManage("Jira");
     fireEvent.click(within(jira).getByRole("button", { name: "Add projects" }));
     typeInto("Project keys", "WEB");
     within(jira).getByRole("button", { name: "Save" }).focus();
@@ -587,13 +649,9 @@ describe("the trackers on Connections", () => {
   it("closes the form when its tracker drops off the list", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const jira = await findRow("Jira");
-    fireEvent.click(within(jira).getByRole("button", { name: "Edit Jira" }));
+    startEdit(jira, "Jira", "Jira");
     trackers.entries = trackers.entries.filter((entry) => entry.id !== "32");
-    const github = await findRow("GitHub Issues");
-
-    fireEvent.click(
-      within(github).getByRole("button", { name: "Remove GitHub Issues" }),
-    );
+    await removeGithubIssues();
 
     const line = await screen.findByText(
       "That tracker was changed or removed since this page read it. Nothing was saved. The list now shows what is stored.",
@@ -606,17 +664,14 @@ describe("the trackers on Connections", () => {
     trackers.entries = trackers.entries.filter((entry) => entry.id === "31");
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const jira = await findRow("Jira");
+    openManage("Jira");
     fireEvent.click(within(jira).getByRole("button", { name: "Add projects" }));
     typeInto("Project keys", "WEB");
     trackers.entries = [
       ...trackers.entries,
       { id: "32", tracker: { kind: "jira", projectKeys: ["OPS"] } },
     ];
-    const github = await findRow("GitHub Issues");
-
-    fireEvent.click(
-      within(github).getByRole("button", { name: "Remove GitHub Issues" }),
-    );
+    await removeGithubIssues();
 
     await within(jira).findByRole("button", { name: "Edit Jira" });
     expect(
@@ -631,15 +686,13 @@ describe("the trackers on Connections", () => {
     trackers.entries = trackers.entries.filter((entry) => entry.id === "31");
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const jira = await findRow("Jira");
+    openManage("Jira");
     fireEvent.click(within(jira).getByRole("button", { name: "Add projects" }));
     trackers.entries = [
       ...trackers.entries,
       { id: "32", tracker: { kind: "jira", projectKeys: ["OPS"] } },
     ];
-    const github = await findRow("GitHub Issues");
-    fireEvent.click(
-      within(github).getByRole("button", { name: "Remove GitHub Issues" }),
-    );
+    await removeGithubIssues();
     const edit = await within(jira).findByRole("button", { name: "Edit Jira" });
     const form = within(jira).getByRole("form", { name: "New Jira tracker" });
 
@@ -651,7 +704,7 @@ describe("the trackers on Connections", () => {
   it("hands focus to the notice when the tracker being edited is gone", async () => {
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const jira = await findRow("Jira");
-    fireEvent.click(within(jira).getByRole("button", { name: "Edit Jira" }));
+    startEdit(jira, "Jira", "Jira");
     screen.getByRole("textbox", { name: "Project keys" }).focus();
     trackers.entries = trackers.entries.filter((entry) => entry.id !== "32");
 
@@ -675,24 +728,30 @@ describe("the trackers on Connections", () => {
       });
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const jira = await findRow("Jira");
-    fireEvent.click(within(jira).getByRole("button", { name: "Edit Jira" }));
+    const github = await findRow("GitHub Issues");
+    openManage("GitHub Issues");
+    openManage("Notion");
+    startEdit(jira, "Jira", "Jira");
     typeInto("Project keys", "WEB, PAY");
     clickSave();
     await waitFor(() => {
       expect(listWrites("PUT")).toHaveLength(1);
     });
 
-    const github = await findRow("GitHub Issues");
     const edit = within(github).getByRole("button", {
       name: "Edit GitHub Issues",
     });
     fireEvent.click(edit);
 
     const add = screen.getByRole("button", { name: "Add board" });
+    const manage = screen.getByRole("button", { name: "Manage Notion" });
+    fireEvent.click(manage);
     fireEvent.click(add);
 
     expect(edit.getAttribute("aria-disabled")).toBe("true");
     expect(add.getAttribute("aria-disabled")).toBe("true");
+    expect(manage.getAttribute("aria-disabled")).toBe("true");
+    expect(manage.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("textbox", { name: "Project keys" })).toBeTruthy();
     answer(refuse("setting-changed-since-read", 409));
     await waitFor(() => {
@@ -813,5 +872,373 @@ describe("the trackers on Connections", () => {
     fireEvent.click(link);
 
     expect(shouldPromptOnLeave()).toBe(false);
+  });
+});
+
+describe("each tracker service's layout", () => {
+  function makeBoard(id: string, keyPrefix: string): StubEntry {
+    return {
+      id,
+      tracker: { kind: "notion", keyPrefix, databaseId: NOTION_ID },
+    };
+  }
+
+  it("offers only Connect on a disconnected Jira, its projects inactive", async () => {
+    server.connections = server.connections.filter(
+      (connection) => connection.type !== "jira",
+    );
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const jira = await findRow("Jira");
+
+    expect(jira.textContent).toContain("Not connected");
+    expect(jira.textContent).toContain(
+      "Saved projects stay inactive until Jira is connected.",
+    );
+    expect(jira.textContent).not.toContain("WEB");
+    const buttons = within(jira)
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label"));
+    expect(buttons).toEqual(["Connect Jira"]);
+    expect(
+      within(jira).queryByRole("button", { name: "Edit Jira link hosts" }),
+    ).toBeNull();
+
+    fireEvent.click(within(jira).getByRole("button", { name: "Connect Jira" }));
+
+    expect(within(jira).getByLabelText("Account email")).toBeTruthy();
+  });
+
+  it("asks a disconnected Notion with no boards to connect first", async () => {
+    server.connections = [];
+    trackers.entries = [];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const notion = await findRow("Notion");
+
+    expect(notion.textContent).toContain(
+      "Connect to choose which Notion boards to read.",
+    );
+    expect(within(notion).queryByRole("button", { name: "Add board" })).toBe(
+      null,
+    );
+  });
+
+  it("collapses a connected service under Manage, which names its region", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const notion = await findRow("Notion");
+    const manage = within(notion).getByRole("button", {
+      name: "Manage Notion",
+    });
+    const regionId = manage.getAttribute("aria-controls") ?? "";
+    const region = document.getElementById(regionId);
+
+    expect(manage.getAttribute("aria-expanded")).toBe("false");
+    expect(region?.hidden).toBe(true);
+    expect(notion.textContent).toContain("No boards added.");
+
+    fireEvent.click(manage);
+
+    expect(manage.getAttribute("aria-expanded")).toBe("true");
+    expect(region?.hidden).toBe(false);
+    expect(region?.textContent).toContain("Token");
+    expect(
+      within(notion).getByRole("button", { name: "Replace the Notion token" }),
+    ).toBeTruthy();
+    expect(
+      within(notion).getByRole("button", { name: "Add board" }),
+    ).toBeTruthy();
+  });
+
+  it("keeps a typed draft when Manage collapses and reopens the region", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findTrackers();
+    startNotionAdd();
+    typeInto("Key prefix", "ACME");
+    const manage = screen.getByRole("button", { name: "Manage Notion" });
+
+    fireEvent.click(manage);
+    expect(screen.queryByRole("textbox", { name: "Key prefix" })).toBeNull();
+    fireEvent.click(manage);
+
+    expect(screen.getByRole("textbox", { name: "Key prefix" })).toHaveProperty(
+      "value",
+      "ACME",
+    );
+  });
+
+  it("names one board, and bounds a summary of many", async () => {
+    trackers.entries = [
+      makeBoard("41", "ALPHA"),
+      makeBoard("42", "BETA"),
+      makeBoard("43", "GAMMA"),
+      makeBoard("44", "DELTA"),
+      makeBoard("45", "EPSILON"),
+    ];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    expect((await findRow("Notion")).textContent).toContain(
+      "Reads tickets from 5 boards: ALPHA, BETA, GAMMA and 2 more.",
+    );
+  });
+
+  it("names the one board a Notion service reads", async () => {
+    trackers.entries = [makeBoard("41", "BRIEF")];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+
+    expect((await findRow("Notion")).textContent).toContain(
+      "Reads tickets from the BRIEF board.",
+    );
+  });
+
+  it("puts Add board and its form after the last saved board", async () => {
+    trackers.entries = [makeBoard("41", "ALPHA"), makeBoard("42", "BETA")];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findTrackers();
+
+    startNotionAdd();
+
+    const add = screen.getByRole("button", { name: "Add board" });
+    const form = screen.getByRole("form", { name: "New Notion tracker" });
+    const lastBoard = screen.getByRole("button", { name: "Edit Notion BETA" });
+    expect(
+      lastBoard.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      add.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(add.getAttribute("aria-controls")).toBe(form.parentElement?.id);
+  });
+
+  it("shows a board's short database id and copies it whole", async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(() =>
+      Promise.resolve(),
+    );
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    trackers.entries = [makeBoard("41", "BRIEF")];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const notion = await findRow("Notion");
+    openManage("Notion");
+
+    const copy = within(notion).getByRole("button", {
+      name: "Copy the BRIEF board's database ID",
+    });
+    expect(copy.textContent).toContain("1a2b3c4d…7e8f9");
+    fireEvent.click(copy);
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(NOTION_ID);
+    });
+    expect(await within(notion).findByText("Copied")).toBeTruthy();
+  });
+
+  it("says when the database id could not be copied", async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(() =>
+      Promise.reject(new Error("denied")),
+    );
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    trackers.entries = [makeBoard("41", "BRIEF")];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const notion = await findRow("Notion");
+    openManage("Notion");
+
+    fireEvent.click(
+      within(notion).getByRole("button", {
+        name: "Copy the BRIEF board's database ID",
+      }),
+    );
+
+    expect(await within(notion).findByText("Copy failed")).toBeTruthy();
+  });
+
+  it("shows GitHub Issues Off with Set up when none is stored, then sets up", async () => {
+    trackers.entries = [];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const github = await findRow("GitHub Issues");
+    const setUp = within(github).getByRole("button", {
+      name: "Set up GitHub Issues",
+    });
+
+    expect(github.textContent).toContain("Off");
+    expect(setUp.textContent).toBe("Set up");
+    expect(setUp.getAttribute("aria-expanded")).toBe("false");
+    expect(within(github).getAllByRole("button")).toHaveLength(1);
+    fireEvent.click(setUp);
+
+    const form = within(github).getByRole("form", {
+      name: "Set up GitHub Issues",
+    });
+    expect(setUp.getAttribute("aria-expanded")).toBe("true");
+    expect(
+      within(form).getByRole("textbox", { name: "Issues repository" }),
+    ).toHaveProperty("value", "");
+    clickSave();
+
+    await screen.findByText("GitHub Issues tracker added.");
+    expect(listWrites("POST").map((sent) => sent.body)).toEqual([
+      { tracker: { kind: "github" }, readRevision: "7" },
+    ]);
+    expect(github.textContent).toContain(
+      "Reads issues from each pull request's own repository.",
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        within(github).getByRole("button", { name: "Edit GitHub Issues" }),
+      );
+    });
+  });
+
+  it("says nothing is off while the trackers are unread", async () => {
+    trackers.read = () => refuse("internal-error", 500);
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await screen.findByText("The trackers could not be read.");
+    const github = await findRow("GitHub Issues");
+
+    expect(github.textContent).not.toContain("Off");
+    expect(within(github).queryByRole("button")).toBeNull();
+  });
+
+  it("keeps a refused Notion's boards in view, with Replace on its row", async () => {
+    server.connections = [
+      {
+        id: "71",
+        type: "notion",
+        host: "https://api.notion.com",
+        state: "failing",
+        lastFour: "abcd",
+        setAt: "2026-12-01T10:00:00.000Z",
+      },
+    ];
+    trackers.entries = [makeBoard("41", "BRIEF")];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const notion = await findRow("Notion");
+
+    expect(
+      within(notion).queryByRole("button", { name: "Manage Notion" }),
+    ).toBeNull();
+    expect(
+      within(notion).getByRole("button", { name: "Replace the Notion token" }),
+    ).toBeTruthy();
+    expect(
+      within(notion).getByRole("button", { name: "Edit Notion BRIEF" }),
+    ).toBeTruthy();
+  });
+
+  it("holds Add board off at a full list, saying why", async () => {
+    trackers.entries = [
+      ...trackers.entries,
+      ...["A", "B", "C", "D", "E", "F"].map((prefix, index) =>
+        makeBoard(String(50 + index), prefix),
+      ),
+    ];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findTrackers();
+    openManage("Notion");
+
+    const add = screen.getByRole("button", { name: "Add board" });
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    const hint = document.getElementById(
+      add.getAttribute("aria-describedby") ?? "",
+    );
+    expect(hint?.textContent).toBe(
+      "An instance holds 8 trackers at most. Remove one to add another.",
+    );
+  });
+});
+
+describe("removing a tracker", () => {
+  it("confirms a board's removal by name, focusing Cancel, sending nothing", async () => {
+    trackers.entries = [
+      ...trackers.entries,
+      {
+        id: "33",
+        tracker: { kind: "notion", keyPrefix: "BRIEF", databaseId: NOTION_ID },
+      },
+    ];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const notion = await findRow("Notion");
+    openManage("Notion");
+
+    fireEvent.click(
+      within(notion).getByRole("button", { name: "Remove Notion BRIEF" }),
+    );
+
+    const dialog = screen.getByRole("dialog", {
+      name: "Remove the BRIEF board?",
+    });
+    expect(dialog.textContent).toContain(
+      "MergeBrief will stop reading its tickets. The board stays in Notion and your connection stays active.",
+    );
+    expect(document.activeElement).toBe(
+      within(dialog).getByRole("button", { name: "Cancel" }),
+    );
+    expect(
+      within(dialog).getByRole("button", { name: "Remove board" }),
+    ).toBeTruthy();
+    expect(listWrites("DELETE")).toEqual([]);
+  });
+
+  it("keeps the board and returns focus to its trash control on Escape", async () => {
+    trackers.entries = [
+      {
+        id: "33",
+        tracker: { kind: "notion", keyPrefix: "BRIEF", databaseId: NOTION_ID },
+      },
+    ];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const notion = await findRow("Notion");
+    openManage("Notion");
+    const trash = within(notion).getByRole("button", {
+      name: "Remove Notion BRIEF",
+    });
+    fireEvent.click(trash);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(trash);
+    });
+    expect(screen.queryByRole("dialog", { name: /board\?$/ })).toBeNull();
+    expect(listWrites("DELETE")).toEqual([]);
+  });
+
+  it("sends one removal on confirm and lands focus on Add board", async () => {
+    trackers.entries = [
+      {
+        id: "33",
+        tracker: { kind: "notion", keyPrefix: "BRIEF", databaseId: NOTION_ID },
+      },
+    ];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const notion = await findRow("Notion");
+    openManage("Notion");
+
+    confirmRemoval(
+      within(notion).getByRole("button", { name: "Remove Notion BRIEF" }),
+      "Remove board",
+    );
+
+    await screen.findByText("Notion BRIEF tracker removed.");
+    expect(listWrites("DELETE").map((sent) => sent.path)).toEqual([
+      `${TRACKERS_PATH}/33`,
+    ]);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        within(notion).getByRole("button", { name: "Add board" }),
+      );
+    });
+  });
+
+  it("names the Jira projects in their removal's confirmation", async () => {
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const jira = await findRow("Jira");
+    openManage("Jira");
+
+    fireEvent.click(within(jira).getByRole("button", { name: "Remove Jira" }));
+
+    const dialog = screen.getByRole("dialog", {
+      name: "Remove the Jira projects?",
+    });
+    expect(dialog.textContent).toContain(
+      "MergeBrief will stop reading tickets from WEB, OPS.",
+    );
   });
 });

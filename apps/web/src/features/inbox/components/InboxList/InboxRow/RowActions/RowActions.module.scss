@@ -49,4 +49,24 @@
       display: none;
     }
   }
+
+  @include mixins.for-breakpoint("small-mobile", "<") {
+    .actions {
+      gap: var(--space-3);
+      margin-inline-start: auto;
+      opacity: 1;
+    }
+
+    .actions > :is(a, button) {
+      border: 1px solid var(--color-line-strong);
+      border-radius: var(--radius-md);
+    }
+
+    @media (pointer: coarse) {
+      .actions > :is(a, button) {
+        inline-size: functions.to-rem(40px);
+        block-size: functions.to-rem(40px);
+      }
+    }
+  }
 }

@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import {
   act,
   cleanup,
   fireEvent,
@@ -22,6 +29,7 @@ vi.mock("../../../../../data/apiFetch", async (importOriginal) => {
 import { apiFetch } from "../../../../../data/apiFetch";
 import { I18nProvider } from "../../../../../i18n/I18nProvider";
 import { makeAnyGroup, UnmetFixtures } from "@web/test/unmet-conditions";
+import { renderStageInRouter } from "@web/test/router";
 import { answerApiFetch, stubQueryClient } from "../../../test-utils";
 import { HeldCard, type HeldCardProps } from ".";
 
@@ -60,11 +68,39 @@ function makeCard(overrides: Partial<HeldCardProps>, client: QueryClient) {
   );
 }
 
+/** The card in a memory router, which its Back to inbox link needs. */
 function renderCard(
   overrides: Partial<HeldCardProps> = {},
   client: QueryClient = stubQueryClient(),
 ) {
-  return render(makeCard(overrides, client));
+  return renderStageInRouter(makeCard(overrides, client));
+}
+
+/**
+ * The card on its own path in a router that loads a link's target on intent,
+ * as the app's router does. The loader given stands on the Inbox's path.
+ */
+async function renderCardBesideInbox(loadInbox: () => void): Promise<void> {
+  const rootRoute = createRootRoute();
+  const held = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/held",
+    component: () => makeCard({}, stubQueryClient()),
+  });
+  const inbox = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/",
+    loader: loadInbox,
+    component: () => null,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([held, inbox]),
+    history: createMemoryHistory({ initialEntries: ["/held"] }),
+    defaultPreload: "intent",
+    defaultPreloadDelay: 0,
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
 }
 
 function readStatusLines(): (string | null)[] {
@@ -94,16 +130,60 @@ afterEach(() => {
 });
 
 describe("HeldCard", () => {
-  it("says this push has no brief yet in the page heading", () => {
-    renderCard();
+  it("says this push has no brief yet in the page heading", async () => {
+    await renderCard();
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
       "No brief for this push yet",
     );
   });
 
-  it("splits the reasons into waits and changes under h2 titles", () => {
-    renderCard();
+  it("names the repository and pull request above the heading", async () => {
+    await renderCard({ repoSlug: "octo/hello" });
+
+    const card = screen.getByTestId("brief-held-card");
+    expect(within(card).getByText("octo/hello #7")).toBeTruthy();
+  });
+
+  it("names the pull request by number until the repository is known", async () => {
+    await renderCard();
+
+    expect(screen.getByText("#7")).toBeTruthy();
+  });
+
+  it("links back to the Inbox through the router", async () => {
+    await renderCard();
+
+    const back = screen.getByRole("link", { name: "Back to inbox" });
+    expect(back.getAttribute("href")).toBe("/");
+    expect(back.getAttribute("data-size")).toBe("sm");
+  });
+
+  it("starts loading the Inbox when the pointer rests on Back to inbox", async () => {
+    const loadInbox = vi.fn();
+    await renderCardBesideInbox(loadInbox);
+    expect(loadInbox).not.toHaveBeenCalled();
+
+    fireEvent.mouseEnter(screen.getByRole("link", { name: "Back to inbox" }));
+
+    await waitFor(() => {
+      expect(loadInbox).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("starts loading the Inbox when Back to inbox takes focus", async () => {
+    const loadInbox = vi.fn();
+    await renderCardBesideInbox(loadInbox);
+
+    fireEvent.focus(screen.getByRole("link", { name: "Back to inbox" }));
+
+    await waitFor(() => {
+      expect(loadInbox).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("splits the reasons into waits and changes under h2 titles", async () => {
+    await renderCard();
 
     const titles = screen.getAllByRole("heading", { level: 2 });
     expect(titles.map((title) => title.textContent)).toEqual([
@@ -127,8 +207,8 @@ describe("HeldCard", () => {
     ).toBeTruthy();
   });
 
-  it("nests an any group's members under one line", () => {
-    renderCard();
+  it("nests an any group's members under one line", async () => {
+    await renderCard();
 
     const group = screen.getByTestId("held-any-group");
     expect(within(group).getByText("Needs one of these:")).toBeTruthy();
@@ -140,8 +220,8 @@ describe("HeldCard", () => {
     ).toBeTruthy();
   });
 
-  it("marks each line with its owner in words, seen and spoken", () => {
-    renderCard({ unmetConditions: [UnmetFixtures.READY_FOR_REVIEW] });
+  it("marks each line with its owner in words, seen and spoken", async () => {
+    await renderCard({ unmetConditions: [UnmetFixtures.READY_FOR_REVIEW] });
 
     const line = screen.getByTestId("held-condition");
     expect(within(line).getByTestId("held-condition-owner").textContent).toBe(
@@ -152,8 +232,8 @@ describe("HeldCard", () => {
     ).toBeTruthy();
   });
 
-  it("ends the list with a line for conditions it could not show", () => {
-    renderCard({ unmetConditionsPartial: true });
+  it("ends the list with a line for conditions it could not show", async () => {
+    await renderCard({ unmetConditionsPartial: true });
 
     const partial = screen.getByTestId("held-partial");
     expect(partial.textContent).toBe("Some conditions could not be shown");
@@ -161,22 +241,22 @@ describe("HeldCard", () => {
     expect(rows[rows.length - 1]).toBe(partial);
   });
 
-  it("says why it waits when no condition could be shown", () => {
-    renderCard({ unmetConditions: [], unmetConditionsPartial: true });
+  it("says why it waits when no condition could be shown", async () => {
+    await renderCard({ unmetConditions: [], unmetConditionsPartial: true });
 
     expect(screen.getByTestId("held-partial").textContent).toBe(
       "Some conditions could not be shown",
     );
   });
 
-  it("shows no partial line for a whole list", () => {
-    renderCard();
+  it("shows no partial line for a whole list", async () => {
+    await renderCard();
 
     expect(screen.queryByTestId("held-partial")).toBeNull();
   });
 
-  it("says the head generates by itself when everything waits", () => {
-    renderCard({ unmetConditions: [UnmetFixtures.CI_RUNNING] });
+  it("says the head generates by itself when everything waits", async () => {
+    await renderCard({ unmetConditions: [UnmetFixtures.CI_RUNNING] });
 
     expect(
       screen.getByText("It generates by itself once these finish."),
@@ -184,8 +264,8 @@ describe("HeldCard", () => {
     expect(screen.queryByText("Needs a change first")).toBeNull();
   });
 
-  it("promises nothing when the list was read in part", () => {
-    renderCard({
+  it("promises nothing when the list was read in part", async () => {
+    await renderCard({
       unmetConditions: [UnmetFixtures.CI_RUNNING],
       unmetConditionsPartial: true,
     });
@@ -198,8 +278,8 @@ describe("HeldCard", () => {
     ).toBeNull();
   });
 
-  it("offers Generate brief to a pusher", () => {
-    renderCard();
+  it("offers Generate brief to a pusher", async () => {
+    await renderCard();
 
     expect(screen.getByRole("button", { name: GENERATE })).toBeTruthy();
   });
@@ -207,8 +287,8 @@ describe("HeldCard", () => {
   it.each([
     ["a viewer without push access", { viewerCanPush: false }],
     ["a PR outside an installation", { appInstalled: false }],
-  ] as const)("offers no Generate brief to %s", (_who, overrides) => {
-    renderCard(overrides);
+  ] as const)("offers no Generate brief to %s", async (_who, overrides) => {
+    await renderCard(overrides);
 
     expect(screen.queryByRole("button", { name: GENERATE })).toBeNull();
     expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(2);
@@ -216,8 +296,8 @@ describe("HeldCard", () => {
 
   it.each(["closed", "merged"] as const)(
     "on a %s PR says no brief was generated and lists no reasons",
-    (prState) => {
-      renderCard({ prState });
+    async (prState) => {
+      await renderCard({ prState });
 
       expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
         t("pulls.held.notOpenHeading"),
@@ -232,11 +312,11 @@ describe("HeldCard", () => {
     answerApiFetch(apiFetchMock, 202);
     const client = stubQueryClient();
     const onAnnounce = vi.fn();
-    const view = renderCard({ onAnnounce }, client);
+    const view = await renderCard({ onAnnounce }, client);
     const invalidate = vi
       .spyOn(client, "invalidateQueries")
       .mockImplementation(async () => {
-        view.rerender(<></>);
+        view.update(null);
       });
 
     fireEvent.click(screen.getByRole("button", { name: GENERATE }));
@@ -252,7 +332,7 @@ describe("HeldCard", () => {
 
   it("says so when the head stopped being held before the click", async () => {
     answerApiFetch(apiFetchMock, 409, "generation-not-regenerable");
-    renderCard();
+    await renderCard();
 
     fireEvent.click(screen.getByRole("button", { name: GENERATE }));
 
@@ -268,7 +348,7 @@ describe("HeldCard", () => {
         settle = resolve;
       }),
     );
-    renderCard();
+    await renderCard();
     const button = screen.getByRole("button", { name: GENERATE });
 
     fireEvent.click(button);
@@ -283,7 +363,7 @@ describe("HeldCard", () => {
   });
 
   it("offers generate on every push in a menu beside Generate brief", async () => {
-    renderCard();
+    await renderCard();
 
     await openMoreRuns();
 
@@ -298,8 +378,8 @@ describe("HeldCard", () => {
     ["a PR outside an installation", { appInstalled: false }],
     ["a closed PR", { prState: "closed" }],
     ["a PR that already generates every push", { generateEveryPush: true }],
-  ] as const)("offers no every-push menu to %s", (_who, overrides) => {
-    renderCard(overrides);
+  ] as const)("offers no every-push menu to %s", async (_who, overrides) => {
+    await renderCard(overrides);
 
     expect(screen.queryByRole("button", { name: MORE })).toBeNull();
   });
@@ -313,11 +393,11 @@ describe("HeldCard", () => {
     );
     const client = stubQueryClient();
     const onAnnounce = vi.fn();
-    const view = renderCard({ onAnnounce }, client);
+    const view = await renderCard({ onAnnounce }, client);
     const invalidate = vi
       .spyOn(client, "invalidateQueries")
       .mockImplementation(async () => {
-        view.rerender(<></>);
+        view.update(null);
       });
 
     await chooseEveryPush();
@@ -348,7 +428,7 @@ describe("HeldCard", () => {
   it("shows why under the buttons when the every-push write is refused", async () => {
     answerApiFetch(apiFetchMock, 404, "not-found");
     const onAnnounce = vi.fn();
-    renderCard({ onAnnounce });
+    await renderCard({ onAnnounce });
 
     await chooseEveryPush();
 

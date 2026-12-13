@@ -72,14 +72,12 @@ export interface InboxRowProps {
 }
 
 /**
- * Two lines, 56px: the title with its chips, then the source, repository,
- * number, age and a held head's first reason. The lead slot holds the
- * review mark, and the selection checkbox takes its place on hover,
- * keyboard focus and while rows are being selected; the checkbox stays in
- * the tab order and accessibility tree. The right edge carries the
- * generation state, a status other than Open and the actions. The whole row
- * is one link to the brief; the lead slot sits above it, so the pointer
- * meets the slot and its state callout over the mark.
+ * Two lines: the title with its chips, then the source, repository,
+ * number, age and a held head's first reason; on a phone the title and the
+ * reason take up to two lines each and the states and actions a line below.
+ * The selection checkbox replaces the review mark on hover, focus and while
+ * selecting, and stays in the tab order. The whole row is one link to the
+ * brief; the lead slot sits above it so the pointer meets the slot's callout.
  */
 export function InboxRow({
   item,
@@ -227,21 +225,23 @@ export function InboxRow({
         </span>
         <span className={styles["sub"]}>
           {" "}
-          {otherAuthor === undefined ? null : (
-            <span aria-hidden="true" className={styles["author"]}>
-              <AuthorChip linked={false} login={otherAuthor} />
-            </span>
-          )}
-          {item.source === PullRequestSources.URL ? (
-            <span className={styles["source"]}>
-              <Icon name={IconNames.LINK} size={IconSizes.SM} />
-            </span>
-          ) : null}
-          <span className={styles["repo"]}>{repoLabel}</span>{" "}
-          <span>{t("home.inbox.number", { number: item.prNumber })}</span>{" "}
-          {age === undefined ? null : (
-            <span suppressHydrationWarning>{age}</span>
-          )}{" "}
+          <span className={styles["meta"]}>
+            {otherAuthor === undefined ? null : (
+              <span aria-hidden="true" className={styles["author"]}>
+                <AuthorChip linked={false} login={otherAuthor} />
+              </span>
+            )}
+            {item.source === PullRequestSources.URL ? (
+              <span className={styles["source"]}>
+                <Icon name={IconNames.LINK} size={IconSizes.SM} />
+              </span>
+            ) : null}
+            <span className={styles["repo"]}>{repoLabel}</span>{" "}
+            <span>{t("home.inbox.number", { number: item.prNumber })}</span>{" "}
+            {age === undefined ? null : (
+              <span suppressHydrationWarning>{age}</span>
+            )}
+          </span>{" "}
           <RowReason
             className={styles["reason"]}
             generation={generation}

@@ -184,6 +184,17 @@ function expectShown(line: HTMLElement): void {
   expect(line.classList.contains("sr-only")).toBe(false);
 }
 
+/** Presses a row's trash control and confirms the removal its dialog names. */
+function confirmRemoval(trash: HTMLElement): void {
+  fireEvent.click(trash);
+  const dialog = screen.getByRole("dialog", {
+    name: /from the access list\?$/,
+  });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: /^Remove (person|account)$/ }),
+  );
+}
+
 async function findPeople(): Promise<HTMLElement> {
   const region = await screen.findByRole("region", {
     name: "People who may sign in",
@@ -244,9 +255,9 @@ describe("the people who may sign in", () => {
       .getAllByRole("listitem")
       .map((row) => row.textContent);
     expect(rows).toEqual([
-      "caraGitHub user id 4100Remove",
-      "GitHub user id 4200Copied from the config fileRemove",
-      "devGitHub user id 4300Remove",
+      "caraGitHub user id 4100",
+      "GitHub user id 4200Copied from the config file",
+      "devGitHub user id 4300",
     ]);
   });
 
@@ -408,9 +419,7 @@ describe("the people who may sign in", () => {
     mountAccess();
     const region = await findPeople();
 
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Remove cara" }),
-    );
+    confirmRemoval(within(region).getByRole("button", { name: "Remove cara" }));
 
     await waitFor(() => {
       expect(within(region).queryByText("cara")).toBeNull();
@@ -430,17 +439,56 @@ describe("the people who may sign in", () => {
     );
   });
 
-  it("sends the next save at the revision the last one answered", async () => {
+  it("confirms a person's removal by name; listed accounts still let them in", async () => {
     mountAccess();
     const region = await findPeople();
 
     fireEvent.click(
       within(region).getByRole("button", { name: "Remove cara" }),
     );
+
+    const dialog = screen.getByRole("dialog", {
+      name: "Remove cara from the access list?",
+    });
+    expect(dialog.textContent).toContain(
+      "This removes their own sign-in permission. Access through a listed organization or account stays in place.",
+    );
+    expect(document.activeElement).toBe(
+      within(dialog).getByRole("button", { name: "Cancel" }),
+    );
+    expect(sentTo("DELETE")).toEqual([]);
+  });
+
+  it("keeps the person and returns focus to their trash control on Cancel", async () => {
+    mountAccess();
+    const region = await findPeople();
+    const trash = within(region).getByRole("button", { name: "Remove cara" });
+    fireEvent.click(trash);
+
+    fireEvent.click(
+      within(
+        screen.getByRole("dialog", {
+          name: "Remove cara from the access list?",
+        }),
+      ).getByRole("button", { name: "Cancel" }),
+    );
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(trash);
+    });
+    expect(sentTo("DELETE")).toEqual([]);
+    expect(within(region).getByText("cara")).toBeTruthy();
+  });
+
+  it("sends the next save at the revision the last one answered", async () => {
+    mountAccess();
+    const region = await findPeople();
+
+    confirmRemoval(within(region).getByRole("button", { name: "Remove cara" }));
     await waitFor(() => {
       expect(within(region).queryByText("cara")).toBeNull();
     });
-    fireEvent.click(within(region).getByRole("button", { name: "Remove dev" }));
+    confirmRemoval(within(region).getByRole("button", { name: "Remove dev" }));
     await waitFor(() => {
       expect(sentTo("DELETE")).toHaveLength(2);
     });
@@ -453,7 +501,7 @@ describe("the people who may sign in", () => {
     mountAccess();
     const region = await findPeople();
 
-    fireEvent.click(within(region).getByRole("button", { name: "Remove dev" }));
+    confirmRemoval(within(region).getByRole("button", { name: "Remove dev" }));
 
     expect((await within(region).findByRole("alert")).textContent).toBe(
       "dev was already removed.",
@@ -464,9 +512,7 @@ describe("the people who may sign in", () => {
     mountAccess(42);
     const region = await findPeople();
 
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Remove cara" }),
-    );
+    confirmRemoval(within(region).getByRole("button", { name: "Remove cara" }));
 
     const dialog = screen.getByRole("dialog", {
       name: "Sign in again to save",
@@ -521,9 +567,7 @@ describe("the people who may sign in", () => {
     openMock.mockReturnValue(opened as unknown as Window);
     mountAccess(42);
     const region = await findPeople();
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Remove cara" }),
-    );
+    confirmRemoval(within(region).getByRole("button", { name: "Remove cara" }));
 
     fireEvent.click(
       screen.getByRole("button", { name: "Continue with GitHub" }),
@@ -553,9 +597,7 @@ describe("the people who may sign in", () => {
     server.viewerId = "999";
     mountAccess(42);
     const region = await findPeople();
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Remove cara" }),
-    );
+    confirmRemoval(within(region).getByRole("button", { name: "Remove cara" }));
 
     fireEvent.click(
       screen.getByRole("button", { name: "Continue with GitHub" }),
@@ -655,9 +697,7 @@ describe("the people list on an instance with a host passphrase", () => {
     mountAccess();
     const region = await findPeople();
 
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Remove cara" }),
-    );
+    confirmRemoval(within(region).getByRole("button", { name: "Remove cara" }));
 
     await waitFor(() => {
       expect(within(region).queryByText("cara")).toBeNull();

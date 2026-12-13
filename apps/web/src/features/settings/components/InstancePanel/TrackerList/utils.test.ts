@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { TrackerEntryView, TrackerForm } from "contract";
 import { describe, expect, it } from "vitest";
 
@@ -11,6 +12,8 @@ import {
   isDirtyTrackerDraft,
   isSiblingReposOnInFile,
   listTakenKinds,
+  sayRemovalAsk,
+  shortenDatabaseId,
   toTrackerDraft,
   toTrackerRowView,
 } from "./utils";
@@ -135,7 +138,7 @@ describe("describeTrackerLabel", () => {
 describe("toTrackerRowView", () => {
   const t = appI18n.t;
 
-  it("says a Notion board as its prefix, with its database after", () => {
+  it("says a Notion board by its prefix, its database id whole and short", () => {
     const tracker: TrackerForm = {
       kind: "notion",
       keyPrefix: "ACME",
@@ -147,8 +150,8 @@ describe("toTrackerRowView", () => {
       label: "Notion ACME",
       caption: "Board",
       value: "ACME",
-      code: true,
-      note: `Database ${NOTION_ID}`,
+      databaseId: NOTION_ID,
+      shortId: "1a2b3c4d\u20267e8f9",
     });
   });
 
@@ -172,7 +175,7 @@ describe("toTrackerRowView", () => {
     });
   });
 
-  it("sets a named issues repository in code type, and the default in words", () => {
+  it("names an issues repository, or the default in words", () => {
     const own = toTrackerRowView(t, { id: "1", tracker: { kind: "github" } });
     const named = toTrackerRowView(t, {
       id: "2",
@@ -181,9 +184,8 @@ describe("toTrackerRowView", () => {
 
     expect(own).toMatchObject({
       value: "Each pull request's own repository",
-      code: false,
     });
-    expect(named).toMatchObject({ value: "acme/tickets", code: true });
+    expect(named).toMatchObject({ value: "acme/tickets" });
   });
 });
 
@@ -246,5 +248,56 @@ describe("clashesWithList", () => {
     const added: TrackerForm = { ...board, keyPrefix: "PAY" };
 
     expect(clashesWithList(added, stored, undefined)).toBe(false);
+  });
+});
+
+describe("shortenDatabaseId", () => {
+  it("keeps the first eight and last five characters of a long id", () => {
+    expect(shortenDatabaseId("3935e9400eeb80b0ad46000b1ce17b37")).toBe(
+      "3935e940\u202617b37",
+    );
+  });
+
+  it("keeps an id too short to shorten whole", () => {
+    expect(shortenDatabaseId("1234567890abcd")).toBe("1234567890abcd");
+  });
+});
+
+describe("sayRemovalAsk", () => {
+  const t = appI18n.t;
+  const opener = document.createElement("button");
+
+  it("names a Notion board by its prefix", () => {
+    const tracker: TrackerForm = {
+      kind: "notion",
+      keyPrefix: "ACME",
+      databaseId: NOTION_ID,
+    };
+
+    expect(sayRemovalAsk(t, tracker, opener)).toEqual({
+      title: "Remove the ACME board?",
+      body: "MergeBrief will stop reading its tickets. The board stays in Notion and your connection stays active.",
+      confirmLabel: "Remove board",
+      opener,
+    });
+  });
+
+  it("names the Jira projects", () => {
+    const ask = sayRemovalAsk(
+      t,
+      { kind: "jira", projectKeys: ["WEB", "OPS"] },
+      opener,
+    );
+
+    expect(ask.body).toBe(
+      "MergeBrief will stop reading tickets from WEB, OPS. The projects stay in Jira and your connection stays active.",
+    );
+  });
+
+  it("says GitHub Issues stop being read and GitHub is untouched", () => {
+    const ask = sayRemovalAsk(t, { kind: "github" }, opener);
+
+    expect(ask.title).toBe("Stop reading GitHub Issues?");
+    expect(ask.confirmLabel).toBe("Stop reading");
   });
 });

@@ -78,12 +78,16 @@ function renderPanel(): void {
   mountPanel(true);
 }
 
-async function findSentence(): Promise<string> {
+async function findCountLine(): Promise<string> {
   const heading = await screen.findByRole("heading", { name: "Daily runs" });
-  // The count box leads with the sentence; the stale line, the meter and
-  // the capped note follow it.
+  // The count box leads with the count line; the meter, the reset line, the
+  // stale line and the capped note follow it.
   const countBox = heading.nextElementSibling;
   return countBox?.firstElementChild?.textContent ?? "";
+}
+
+function readResetLine(): string {
+  return screen.getByText(/The count resets at/).textContent ?? "";
 }
 
 beforeEach(() => {
@@ -99,22 +103,20 @@ afterEach(() => {
 });
 
 describe("SpendSection", () => {
-  it("says today's runs against the cap and when it resets", async () => {
+  it("says today's runs against the cap, what is left and when it resets", async () => {
     answerSpend({ startedRuns: 37, cap: 50, ...DAY });
     renderPanel();
 
-    const sentence = await findSentence();
+    const countLine = await findCountLine();
 
-    expect(sentence).toContain(
-      "This instance has started 37 of its 50 runs today.",
-    );
-    expect(sentence).toContain("The count resets at");
+    expect(countLine).toBe("37 of 50 runs 13 remaining");
+    expect(readResetLine()).toMatch(/^The count resets at .+ UTC, .+\.$/);
     expect(
       screen.getByRole("img", { name: "37 of 50 runs started today" }),
     ).toBeTruthy();
   });
 
-  it("names the large runs that took several of today's runs", async () => {
+  it("names the large runs that took several of today's runs under the meter", async () => {
     answerSpend({
       startedRuns: 37,
       cap: 50,
@@ -123,10 +125,11 @@ describe("SpendSection", () => {
     });
     renderPanel();
 
-    const sentence = await findSentence();
+    const countLine = await findCountLine();
 
-    expect(sentence).toContain(
-      "This instance has started 37 of its 50 runs today. 2 runs briefed in parts took 12 of them.",
+    expect(countLine).toBe("37 of 50 runs 13 remaining");
+    expect(readResetLine()).toMatch(
+      /^2 runs briefed in parts took 12 of them\. The count resets at/,
     );
   });
 
@@ -134,23 +137,33 @@ describe("SpendSection", () => {
     answerSpend({ startedRuns: 9, largeRuns: { runs: 1, units: 8 }, ...DAY });
     renderPanel();
 
-    const sentence = await findSentence();
+    const countLine = await findCountLine();
 
-    expect(sentence).toBe(
-      "This instance has started 9 runs today and has no daily cap. 1 run briefed in parts took 8 of them.",
+    expect(countLine).toBe("9 runs No daily cap");
+    expect(readResetLine()).toMatch(
+      /^1 run briefed in parts took 8 of them\. The count resets at/,
     );
   });
 
-  it("warns that pushes are skipped once the cap is used", async () => {
+  it("says one run in the singular against a cap of one", async () => {
+    answerSpend({ startedRuns: 0, cap: 1, ...DAY });
+    renderPanel();
+
+    const countLine = await findCountLine();
+
+    expect(countLine).toBe("0 of 1 run 1 remaining");
+  });
+
+  it("shows none remaining and warns pushes are skipped at the cap", async () => {
     answerSpend({ startedRuns: 50, cap: 50, ...DAY });
     renderPanel();
 
-    const sentence = await findSentence();
+    const countLine = await findCountLine();
 
-    expect(sentence).toContain(
-      "This instance has used all 50 of its runs today.",
-    );
-    expect(sentence).not.toContain("New pushes are skipped");
+    expect(countLine).toBe("50 of 50 runs 0 remaining");
+    expect(
+      screen.getByRole("img", { name: "50 of 50 runs started today" }),
+    ).toBeTruthy();
     expect(screen.getByText(/New pushes are skipped/)).toBeTruthy();
   });
 
@@ -158,7 +171,7 @@ describe("SpendSection", () => {
     answerSpend({ startedRuns: 50, cap: 50, ...DAY });
     renderPanel();
 
-    await findSentence();
+    await findCountLine();
     const note = screen.getByText(/New pushes are skipped/).textContent ?? "";
 
     expect(note).toContain("is briefed as usual on its next push");
@@ -170,7 +183,7 @@ describe("SpendSection", () => {
     answerSpend({ startedRuns: 46, cap: 50, ...DAY });
     renderPanel();
 
-    await findSentence();
+    await findCountLine();
 
     expect(screen.queryByText(/New pushes are skipped/)).toBeNull();
   });
@@ -179,11 +192,10 @@ describe("SpendSection", () => {
     answerSpend({ startedRuns: 1, ...DAY });
     renderPanel();
 
-    const sentence = await findSentence();
+    const countLine = await findCountLine();
 
-    expect(sentence).toBe(
-      "This instance has started 1 run today and has no daily cap.",
-    );
+    expect(countLine).toBe("1 run No daily cap");
+    expect(readResetLine()).toMatch(/^The count resets at/);
     expect(screen.queryByRole("img")).toBeNull();
   });
 
@@ -290,7 +302,7 @@ describe("SpendSection", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     answerSpend({ startedRuns: 3, cap: 50, ...DAY });
     renderPanel();
-    await findSentence();
+    await findCountLine();
     fetchMock.mockImplementation(() => answerFailure());
 
     await act(async () => {
@@ -314,7 +326,7 @@ describe("SpendSection", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     panel.show();
 
-    await findSentence();
+    await findCountLine();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -343,7 +355,7 @@ describe("SpendSection", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     answerSpend({ startedRuns: 3, cap: 50, ...DAY });
     renderPanel();
-    await findSentence();
+    await findCountLine();
     answerRefusal();
 
     await act(async () => {
@@ -393,15 +405,16 @@ describe("SpendSection", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("states both numbers when the count is past a lowered cap", async () => {
+  it("states how far the count is past a lowered cap", async () => {
     answerSpend({ startedRuns: 53, cap: 50, ...DAY });
     renderPanel();
 
-    const sentence = await findSentence();
+    const countLine = await findCountLine();
 
-    expect(sentence).toContain(
-      "This instance has started 53 runs today, past its cap of 50.",
-    );
+    expect(countLine).toBe("53 of 50 runs 3 over the cap");
+    expect(
+      screen.getByRole("img", { name: "53 of 50 runs started today" }),
+    ).toBeTruthy();
     expect(screen.getByText(/New pushes are skipped/)).toBeTruthy();
   });
 });

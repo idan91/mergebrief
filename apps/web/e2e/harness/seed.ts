@@ -43,6 +43,7 @@ import {
 import {
   E2E_DATABASE_URL,
   E2E_HIDDEN_INSTALLATION,
+  E2E_OPERATOR,
   E2E_OWNER_USER_ID,
   E2E_REPO_ID,
   E2E_REPO_SLUG,
@@ -383,6 +384,7 @@ async function main(): Promise<void> {
     for (const viewer of Object.values(E2E_STATE_VIEWERS)) {
       await seedSession(handle, viewer);
     }
+    await seedSession(handle, E2E_OPERATOR);
     process.stdout.write(
       `seeded: ${String(summary.briefs)} briefs, ${String(summary.narratives)} narratives, ${String(summary.marks)} marks\n`,
     );

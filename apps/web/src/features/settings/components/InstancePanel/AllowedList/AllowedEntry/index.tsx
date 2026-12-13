@@ -1,16 +1,16 @@
 import { useTranslation } from "react-i18next";
 
-import { Button, ButtonSizes } from "@web/components/Button";
 import type { EntryRow } from "../../allowed-lists/types";
+import { RemoveButton } from "../../RemoveButton";
 import styles from "./AllowedEntry.module.scss";
 
 export interface AllowedEntryProps {
   row: EntryRow;
   /** The panel's save is busy; the page sends one change at a time. */
   busy: boolean;
-  /** The row's own Remove is the control focus returns to. */
+  /** Asks for the removal; the row's own trash control is where focus returns when it is kept. */
   onRemove: (entryId: string, opener: HTMLElement) => void;
-  /** Hands the list this row's Remove, so a removal can land focus on a neighbour. */
+  /** Hands the list this row's trash control, so a removal can land focus on a neighbour. */
   onRegister: (entryId: string, button: HTMLButtonElement | null) => void;
 }
 
@@ -25,9 +25,6 @@ export function AllowedEntry({
   onRegister,
 }: AllowedEntryProps) {
   const { t } = useTranslation();
-  const removeLabel = row.removing
-    ? t("instance.allowed.removing")
-    : t("instance.allowed.remove");
 
   return (
     <li className={styles["row"]}>
@@ -35,21 +32,17 @@ export function AllowedEntry({
         <span className={styles["name"]}>{row.name}</span>
         <span className={styles["detail"]}>{row.detail}</span>
       </div>
-      <Button
-        aria-label={t("instance.allowed.removeLabel", { name: row.name })}
-        className={styles["remove"]}
+      <RemoveButton
         disabled={busy}
-        loading={row.removing}
-        ref={(button) => {
+        label={t("instance.allowed.removeLabel", { name: row.name })}
+        removing={row.removing}
+        onRegister={(button) => {
           onRegister(row.id, button);
         }}
-        size={ButtonSizes.SM}
-        onClick={(event) => {
-          onRemove(row.id, event.currentTarget);
+        onRemove={(opener) => {
+          onRemove(row.id, opener);
         }}
-      >
-        {removeLabel}
-      </Button>
+      />
     </li>
   );
 }

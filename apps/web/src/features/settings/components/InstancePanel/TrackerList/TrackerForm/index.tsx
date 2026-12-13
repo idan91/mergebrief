@@ -76,7 +76,7 @@ export function TrackerForm({
       ))}
       <SaveOutcome
         busy={busy}
-        dirty={form.dirty}
+        dirty={form.changed}
         holdsCancel
         holdsSave
         problem={problem}

@@ -74,6 +74,12 @@ describe("ChunkCard stylesheet", () => {
     expect(viewed.get("overflow-y")).toBe("clip");
   });
 
+  it("holds the Viewed box's touch area a pixel off the menu's row", () => {
+    const viewed = readDeclarations(rules, ".reviewToggle", PHONE_MEDIA);
+
+    expect(viewed.get("clip-path")).toBe("inset(1px -100vmax 0)");
+  });
+
   it("undoes the portrait rows' clip and end inset on a landscape phone", () => {
     const landscape = rules.filter(
       (rule) => rule.media?.includes(LANDSCAPE_QUERY) === true,
@@ -85,6 +91,7 @@ describe("ChunkCard stylesheet", () => {
         .find((value) => value !== undefined);
 
     expect(readLandscape(".reviewToggle", "overflow-y")).toBe("visible");
+    expect(readLandscape(".reviewToggle", "clip-path")).toBe("none");
     expect(readLandscape(".head .actions", "justify-items")).toBe("center");
     expect(readLandscape(".head .actions", "padding-inline-end")).toBe("0");
   });

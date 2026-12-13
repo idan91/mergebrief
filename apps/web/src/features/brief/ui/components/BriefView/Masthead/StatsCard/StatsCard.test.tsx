@@ -59,6 +59,16 @@ describe("StatsCard", () => {
     expect(rows[2]?.textContent).toContain("Unattributed");
   });
 
+  it("gives each Split row its name and share without line counts", () => {
+    renderCard(TWO_CONCERNS);
+
+    const rows = within(screen.getByTestId("split-rows")).getAllByRole(
+      "listitem",
+    );
+    expect(rows[0]?.textContent).toBe("Implementation50%");
+    expect(rows[1]?.textContent).toBe("Test30%");
+  });
+
   it("leaves the Split out of the details panel beside its rows", () => {
     renderCard(TWO_CONCERNS, { ...brief, concernView: TWO_CONCERNS });
     fireEvent.click(screen.getByRole("button", { name: "Brief details" }));

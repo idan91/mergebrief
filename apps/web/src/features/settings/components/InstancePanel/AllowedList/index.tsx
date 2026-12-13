@@ -4,8 +4,11 @@ import { useTranslation } from "react-i18next";
 import { Button, ButtonSizes } from "@web/components/Button";
 import { Skeleton } from "@web/components/Skeleton";
 import type { EntryRow, ListNotice } from "../allowed-lists/types";
+import { RemovalDialog } from "../RemovalDialog";
+import type { RemovalAsk } from "../RemovalDialog/types";
 import { AllowedEntry } from "./AllowedEntry";
 import { LOADING_ROWS } from "./consts";
+import type { AddPlacement } from "./types";
 import styles from "./AllowedList.module.scss";
 
 export interface AllowedListProps {
@@ -25,8 +28,15 @@ export interface AllowedListProps {
   savedLine: string;
   removalProblem: ListNotice | undefined;
   onRetry: () => void;
+  /** Asks for an entry's removal; the confirmation sends it. */
   onRemove: (entryId: string, opener: HTMLElement) => void;
+  /** The removal waiting on its confirmation. */
+  removalAsk: RemovalAsk | undefined;
+  onKeepRemoval: () => void;
+  onConfirmRemoval: () => void;
   onRegister: (entryId: string, button: HTMLButtonElement | null) => void;
+  /** Where the block's own add sits against the list. */
+  addPlacement: AddPlacement;
   /** The block's own add, after the list. */
   children: ReactNode;
 }
@@ -45,7 +55,11 @@ export function AllowedList({
   removalProblem,
   onRetry,
   onRemove,
+  removalAsk,
+  onKeepRemoval,
+  onConfirmRemoval,
   onRegister,
+  addPlacement,
   children,
 }: AllowedListProps) {
   const { t } = useTranslation();
@@ -54,7 +68,11 @@ export function AllowedList({
   const loading = rows === undefined && !failed;
 
   return (
-    <section aria-labelledby={headingId} className={styles["root"]}>
+    <section
+      aria-labelledby={headingId}
+      className={styles["root"]}
+      data-add={addPlacement}
+    >
       <h2 className={styles["heading"]} id={headingId}>
         {heading}
       </h2>
@@ -111,6 +129,11 @@ export function AllowedList({
         </p>
       )}
       {children}
+      <RemovalDialog
+        ask={removalAsk}
+        onConfirm={onConfirmRemoval}
+        onKeep={onKeepRemoval}
+      />
     </section>
   );
 }

@@ -40,7 +40,9 @@ export interface TrackerFieldView {
  * One tracker's fields, by its kind: a new tracker's from the menu that
  * opened the form, an edited one's own. Each field is checked by the config file's own rule as it
  * is typed, and a field is marked only once it differs from what the form
- * began with. Save stays off until the draft differs and keeps every rule.
+ * began with. Save stays off until the draft keeps every rule and is a
+ * change: an edit that differs, or any new tracker, so GitHub Issues' blank
+ * repository, which reads each pull request's own, saves as it opens.
  */
 export function useTrackerFormFacade({
   saved,
@@ -53,6 +55,8 @@ export function useTrackerFormFacade({
   const firstFieldRef = useRef<HTMLInputElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   const dirty = isDirtyTrackerDraft(draft, base);
+  const adding = typeof saved === "string";
+  const changed = adding || dirty;
   const checked = checkTrackerDraft(draft);
   const guardId = useId();
   useUnsavedComposerText(guardId, dirty);
@@ -82,7 +86,7 @@ export function useTrackerFormFacade({
   }
 
   function submit(): void {
-    if (!dirty || !checked.ok) {
+    if (!changed || !checked.ok) {
       return;
     }
     onSave(checked.value, saveRef.current ?? undefined, guardId);
@@ -96,6 +100,8 @@ export function useTrackerFormFacade({
   return {
     fields,
     dirty,
+    /** The draft would save a change: an edit that differs, or a new tracker. */
+    changed,
     savable: checked.ok,
     saveRef,
     editField,

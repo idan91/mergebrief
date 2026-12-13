@@ -24,6 +24,10 @@ export interface ListCopy {
   readonly listFull: TranslationKey;
   /** An add the server answers 404: what was picked is no longer there to add. */
   readonly missingOnAdd: TranslationKey;
+  /** The removal's confirmation: its title and body take the entry's name. */
+  readonly removalTitle: TranslationKey;
+  readonly removalBody: TranslationKey;
+  readonly removalConfirm: TranslationKey;
 }
 
 export type EntryRemover = (

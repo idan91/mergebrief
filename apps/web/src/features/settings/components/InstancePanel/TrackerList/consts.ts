@@ -24,23 +24,48 @@ export const TRACKER_KINDS: readonly TrackerKindCopy[] = [
     name: "Notion",
     mark: IconNames.NOTION,
     addKey: "instance.trackers.addKind.notion",
-    noneKey: "instance.trackers.none.notion",
+    addFormKey: "instance.trackers.form.add",
   },
   {
     kind: TicketTrackers.JIRA,
     name: "Jira",
     mark: IconNames.JIRA,
     addKey: "instance.trackers.addKind.jira",
-    noneKey: "instance.trackers.none.jira",
+    addFormKey: "instance.trackers.form.add",
   },
   {
     kind: TicketTrackers.GITHUB,
     name: "GitHub Issues",
     mark: IconNames.GITHUB_MARK,
     addKey: "instance.trackers.addKind.github",
-    noneKey: "instance.trackers.none.github",
+    addFormKey: "instance.trackers.form.setUp",
   },
 ];
+
+export interface RemovalCopy {
+  readonly title: TranslationKey;
+  readonly body: TranslationKey;
+  readonly confirm: TranslationKey;
+}
+
+/** What each kind's removal confirmation says: the target, and that the service itself is untouched. */
+export const REMOVAL_COPY: Readonly<Record<TicketTracker, RemovalCopy>> = {
+  [TicketTrackers.NOTION]: {
+    title: "instance.removal.notion.title",
+    body: "instance.removal.notion.body",
+    confirm: "instance.removal.notion.confirm",
+  },
+  [TicketTrackers.JIRA]: {
+    title: "instance.removal.jira.title",
+    body: "instance.removal.jira.body",
+    confirm: "instance.removal.jira.confirm",
+  },
+  [TicketTrackers.GITHUB]: {
+    title: "instance.removal.github.title",
+    body: "instance.removal.github.body",
+    confirm: "instance.removal.github.confirm",
+  },
+};
 
 /** The kinds a list holds once at most. */
 export const SINGLE_KINDS: ReadonlySet<TicketTracker> = new Set([

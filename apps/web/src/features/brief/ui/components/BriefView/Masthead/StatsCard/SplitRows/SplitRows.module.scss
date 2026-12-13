@@ -3,7 +3,9 @@
 @layer components {
   .rows {
     display: flex;
+    flex: auto;
     flex-direction: column;
+    justify-content: space-between;
     gap: var(--space-4);
     margin: 0;
     padding: 0;
@@ -14,8 +16,8 @@
     @include mixins.concern-color;
 
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: baseline;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: var(--space-2) var(--space-4);
     font-size: var(--font-size-2);
   }
@@ -34,26 +36,30 @@
     block-size: 8px;
     border-radius: var(--radius-circle);
     background: var(--concern-color);
-  }
 
-  .loc {
-    font-variant-numeric: tabular-nums;
+    @include mixins.forced-fill;
   }
 
   .percent {
     min-inline-size: 4ch;
     color: var(--color-text-1);
     font-variant-numeric: tabular-nums;
-    font-weight: 500;
+    font-weight: 600;
     text-align: end;
   }
 
   .bar {
     overflow: hidden;
+    grid-row: 2;
     grid-column: 1 / -1;
     block-size: 6px;
     border-radius: var(--radius-xs);
     background: var(--color-line);
+
+    @include mixins.forced-colors {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
 
     i {
       display: block;
@@ -61,6 +67,8 @@
       block-size: 100%;
       border-radius: inherit;
       background: var(--concern-color);
+
+      @include mixins.forced-fill;
     }
   }
 }

@@ -10,8 +10,14 @@ import {
 } from "types";
 
 import type { InstanceConfigEntry } from "../../../types";
+import type { RemovalAsk } from "../RemovalDialog/types";
 
-import { PROJECT_KEY_SEPARATOR, SINGLE_KINDS, TRACKER_KINDS } from "./consts";
+import {
+  PROJECT_KEY_SEPARATOR,
+  REMOVAL_COPY,
+  SINGLE_KINDS,
+  TRACKER_KINDS,
+} from "./consts";
 import {
   TrackerFields,
   type CheckedTrackerDraft,
@@ -28,6 +34,10 @@ const EMPTY_DRAFT: Omit<TrackerDraft, "kind"> = {
   issuesRepo: "",
 };
 const PROJECT_KEYS_JOINER = ", ";
+/** A database id shows its first and last characters; the copy control writes it whole. */
+const SHORT_ID_HEAD = 8;
+const SHORT_ID_TAIL = 5;
+const SHORT_ID_ELLIPSIS = "\u2026";
 
 export function findKindCopy(kind: TicketTracker): TrackerKindCopy {
   const copy = TRACKER_KINDS.find((item) => item.kind === kind);
@@ -146,7 +156,15 @@ export function describeTrackerLabel(tracker: TrackerForm): string {
     : name;
 }
 
-/** What a stored tracker reads, as its line says it: a caption, the value, and what follows it. */
+/** A database id as a row shows it: its start and end around an ellipsis, or whole when it is short. */
+export function shortenDatabaseId(id: string): string {
+  if (id.length <= SHORT_ID_HEAD + SHORT_ID_TAIL + 1) {
+    return id;
+  }
+  return `${id.slice(0, SHORT_ID_HEAD)}${SHORT_ID_ELLIPSIS}${id.slice(-SHORT_ID_TAIL)}`;
+}
+
+/** What a stored tracker reads, as its line says it: a caption, the value, and a Notion board's database. */
 function sayTrackerLine(
   t: TFunction,
   tracker: TrackerForm,
@@ -155,8 +173,8 @@ function sayTrackerLine(
     return {
       caption: t("instance.trackers.line.board"),
       value: tracker.keyPrefix,
-      code: true,
-      note: t("instance.trackers.line.database", { id: tracker.databaseId }),
+      databaseId: tracker.databaseId,
+      shortId: shortenDatabaseId(tracker.databaseId),
     };
   }
   if (tracker.kind === TicketTrackers.JIRA) {
@@ -164,16 +182,49 @@ function sayTrackerLine(
     return {
       caption: t("instance.trackers.line.projects", { count }),
       value: tracker.projectKeys.join(PROJECT_KEYS_JOINER),
-      code: true,
-      note: undefined,
+      databaseId: undefined,
+      shortId: undefined,
     };
   }
   const { issuesRepo } = tracker;
   return {
     caption: t("instance.trackers.line.issues"),
     value: issuesRepo ?? t("instance.trackers.line.ownRepository"),
-    code: issuesRepo !== undefined,
-    note: undefined,
+    databaseId: undefined,
+    shortId: undefined,
+  };
+}
+
+/** What a removal's confirmation names: a Notion board's prefix, or the Jira projects; a kind says only the one it has. */
+interface RemovalTarget {
+  readonly board: string;
+  readonly projects: string;
+}
+
+function readRemovalTarget(tracker: TrackerForm): RemovalTarget {
+  if (tracker.kind === TicketTrackers.NOTION) {
+    return { board: tracker.keyPrefix, projects: "" };
+  }
+  if (tracker.kind === TicketTrackers.JIRA) {
+    const projects = tracker.projectKeys.join(PROJECT_KEYS_JOINER);
+    return { board: "", projects };
+  }
+  return { board: "", projects: "" };
+}
+
+/** The confirmation a tracker's removal asks: the board or projects by name, and that the service itself is untouched. */
+export function sayRemovalAsk(
+  t: TFunction,
+  tracker: TrackerForm,
+  opener: HTMLElement,
+): RemovalAsk {
+  const copy = REMOVAL_COPY[tracker.kind];
+  const { board, projects } = readRemovalTarget(tracker);
+  return {
+    title: t(copy.title, { board, projects }),
+    body: t(copy.body, { board, projects }),
+    confirmLabel: t(copy.confirm),
+    opener,
   };
 }
 

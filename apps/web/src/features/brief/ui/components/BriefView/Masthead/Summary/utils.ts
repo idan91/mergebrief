@@ -54,3 +54,14 @@ export function placeSummaryMedia(
   }
   return placed;
 }
+
+/** A markdown heading (`#` to `######`) on the text's first non-blank line. */
+const LEADING_HEADING = /^\s*#{1,6}[ \t]/;
+
+/**
+ * Whether the summary opens with its own heading, so the section needs no
+ * Summary heading of its own above it.
+ */
+export function startsWithHeading(markdown: string): boolean {
+  return LEADING_HEADING.test(markdown);
+}

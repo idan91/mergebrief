@@ -176,6 +176,17 @@ function expectShown(line: HTMLElement): void {
   expect(line.classList.contains("sr-only")).toBe(false);
 }
 
+/** Presses a row's trash control and confirms the removal its dialog names. */
+function confirmRemoval(trash: HTMLElement): void {
+  fireEvent.click(trash);
+  const dialog = screen.getByRole("dialog", {
+    name: /from the access list\?$/,
+  });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: /^Remove (person|account)$/ }),
+  );
+}
+
 async function findAccounts(): Promise<HTMLElement> {
   const region = await screen.findByRole("region", {
     name: "Organizations and accounts",
@@ -233,9 +244,9 @@ describe("the accounts whose installations count", () => {
       .getAllByRole("listitem")
       .map((row) => row.textContent);
     expect(rows).toEqual([
-      "acmeGitHub account id 900Remove",
-      "GitHub account id 910Copied from the config fileRemove",
-      "octo-orgGitHub account id 920Remove",
+      "acmeGitHub account id 900",
+      "GitHub account id 910Copied from the config file",
+      "octo-orgGitHub account id 920",
     ]);
     expect(within(region).queryByRole("link")).toBeNull();
     expect(region.textContent).toContain(
@@ -502,9 +513,7 @@ describe("the accounts whose installations count", () => {
     mountAccess();
     const region = await findAccounts();
 
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Remove acme" }),
-    );
+    confirmRemoval(within(region).getByRole("button", { name: "Remove acme" }));
 
     await waitFor(() => {
       expect(within(region).queryByText("acme")).toBeNull();
@@ -529,24 +538,66 @@ describe("the accounts whose installations count", () => {
     mountAccess();
     const region = await findAccounts();
     // The stub knows no people route, so this removal is refused and the row stays.
-    fireEvent.click(
+    confirmRemoval(
       await screen.findByRole("button", { name: "Remove octocat" }),
     );
     await screen.findByText("octocat was already removed.");
 
     server.removal = () => new Promise<Response>(() => undefined);
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Remove acme" }),
-    );
+    confirmRemoval(within(region).getByRole("button", { name: "Remove acme" }));
 
     await waitFor(() => {
       expect(
-        within(region).getByRole("button", { name: "Remove acme" }).textContent,
-      ).toBe("Removing…");
+        within(region)
+          .getByRole("button", { name: "Remove acme" })
+          .getAttribute("aria-busy"),
+      ).toBe("true");
     });
     expect(
-      screen.getByRole("button", { name: "Remove octocat" }).textContent,
-    ).toBe("Remove");
+      screen
+        .getByRole("button", { name: "Remove octocat" })
+        .getAttribute("aria-busy"),
+    ).toBeNull();
+  });
+
+  it("confirms an account's removal by name; people listed alone keep access", async () => {
+    mountAccess();
+    const region = await findAccounts();
+    const trash = within(region).getByRole("button", { name: "Remove acme" });
+
+    fireEvent.click(trash);
+
+    const dialog = screen.getByRole("dialog", {
+      name: "Remove acme from the access list?",
+    });
+    expect(dialog.textContent).toContain(
+      "People in its installations can no longer sign in through it. People listed on their own keep their access.",
+    );
+    expect(document.activeElement).toBe(
+      within(dialog).getByRole("button", { name: "Cancel" }),
+    );
+    expect(
+      within(dialog).getByRole("button", { name: "Remove account" }),
+    ).toBeTruthy();
+    expect(sentTo("DELETE")).toEqual([]);
+  });
+
+  it("keeps the account and returns focus to its trash control on Escape", async () => {
+    mountAccess();
+    const region = await findAccounts();
+    const trash = within(region).getByRole("button", { name: "Remove acme" });
+    fireEvent.click(trash);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: /access list/ })).toBeNull();
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(trash);
+    });
+    expect(sentTo("DELETE")).toEqual([]);
+    expect(within(region).getByText("acme")).toBeTruthy();
   });
 
   it("lands on Add an account when the last account is removed", async () => {
@@ -554,9 +605,7 @@ describe("the accounts whose installations count", () => {
     mountAccess();
     const region = await findAccounts();
 
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Remove acme" }),
-    );
+    confirmRemoval(within(region).getByRole("button", { name: "Remove acme" }));
 
     await within(region).findByText("No account is listed.");
     expect(document.activeElement).toBe(
@@ -569,9 +618,7 @@ describe("the accounts whose installations count", () => {
     mountAccess();
     const region = await findAccounts();
 
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Remove acme" }),
-    );
+    confirmRemoval(within(region).getByRole("button", { name: "Remove acme" }));
 
     expect((await within(region).findByRole("alert")).textContent).toBe(
       "acme was already removed.",
@@ -582,9 +629,7 @@ describe("the accounts whose installations count", () => {
     mountAccess(42);
     const region = await findAccounts();
 
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Remove acme" }),
-    );
+    confirmRemoval(within(region).getByRole("button", { name: "Remove acme" }));
 
     const dialog = screen.getByRole("dialog", {
       name: "Sign in again to save",
@@ -630,9 +675,7 @@ describe("the accounts list on an instance with a host passphrase", () => {
     );
     await enterPassphrase(PASSPHRASE);
     await within(region).findByRole("button", { name: "Remove widgets" });
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Remove acme" }),
-    );
+    confirmRemoval(within(region).getByRole("button", { name: "Remove acme" }));
     await waitFor(() => {
       expect(sentTo("DELETE")).toHaveLength(1);
     });

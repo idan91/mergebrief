@@ -59,15 +59,9 @@ export function ConditionRow({
           {row.name}
         </span>
         {row.fault === undefined ? (
-          <span className={styles["line"]} title={line}>
-            {line}
-          </span>
+          <span className={styles["line"]}>{line}</span>
         ) : (
-          <span
-            className={clsx(styles["line"], styles["fault"])}
-            id={faultId}
-            title={row.fault}
-          >
+          <span className={clsx(styles["line"], styles["fault"])} id={faultId}>
             {row.fault}
           </span>
         )}

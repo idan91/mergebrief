@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconSizes } from "@web/components/Icon/types";
 import type { TrackerEntries } from "./hooks/useTrackerEntries";
 import { TrackerForm } from "./TrackerForm";
 import { TrackerRow } from "./TrackerRow";
@@ -11,15 +13,17 @@ export interface TrackerListProps {
   kind: TrackerEntries["kinds"][number];
   /** The tracker state every kind shares: one form open at a time, one save. */
   trackers: TrackerEntries;
+  /** The list draws its own add control; off where the service's row carries it, as GitHub Issues' Set up does. */
+  addLine: boolean;
 }
 
 /**
- * One tracker service's boards, under its row on the Connections list: a
- * line per stored tracker, with Edit, which opens its form under the line,
- * and Remove. A kind that takes another ends on an add line, whose control
- * opens the new tracker's form under it and closes it again.
+ * One tracker service's saved trackers, in its region on the Connections
+ * list: a line per stored tracker, with Edit, which opens its form under
+ * the line, and the trash control. A kind that takes another ends on its
+ * add control, whose form opens under it and closes again.
  */
-export function TrackerList({ kind, trackers }: TrackerListProps) {
+export function TrackerList({ kind, trackers, addLine }: TrackerListProps) {
   const { t } = useTranslation();
   const addOff = trackers.full || trackers.busy;
   const addDescribedBy = trackers.full ? trackers.fullHintId : undefined;
@@ -54,7 +58,7 @@ export function TrackerList({ kind, trackers }: TrackerListProps) {
                   trackers.registerControl(editControl, edit);
                 }}
                 onRemove={(opener) => {
-                  trackers.remove(entry, opener);
+                  trackers.askRemove(entry, opener);
                 }}
               >
                 <div className={styles["form"]} hidden={!editing} id={formId}>
@@ -75,28 +79,25 @@ export function TrackerList({ kind, trackers }: TrackerListProps) {
           )}
         </ul>
       )}
-      {kind.addable ? (
+      {addLine && kind.addable ? (
         <div className={styles["add"]}>
-          {kind.rows.length === 0 ? (
-            <p className={styles["none"]}>{t(kind.noneKey)}</p>
-          ) : undefined}
-          <div className={styles["addAction"]}>
-            <Button
-              aria-controls={kind.addFormId}
-              aria-describedby={addDescribedBy}
-              aria-expanded={kind.adding}
-              disabled={addOff}
-              ref={(add) => {
-                trackers.registerControl(kind.addControl, add);
-              }}
-              size={ButtonSizes.SM}
-              onClick={(event) => {
-                trackers.toggleAdd(kind.kind, event.currentTarget);
-              }}
-            >
-              {t(kind.addKey)}
-            </Button>
-          </div>
+          <Button
+            aria-controls={kind.addFormId}
+            aria-describedby={addDescribedBy}
+            aria-expanded={kind.adding}
+            className={styles["addButton"]}
+            disabled={addOff}
+            ref={(add) => {
+              trackers.registerControl(kind.addControl, add);
+            }}
+            size={ButtonSizes.SM}
+            onClick={(event) => {
+              trackers.toggleAdd(kind.kind, event.currentTarget);
+            }}
+          >
+            <Icon name={IconNames.PLUS} size={IconSizes.MD} />
+            {t(kind.addKey)}
+          </Button>
         </div>
       ) : undefined}
       {addFormHeld ? (

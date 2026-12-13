@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { TicketTrackers, type InstanceConfigKey } from "types";
+import type { InstanceConfigKey } from "types";
 
 import { Button, ButtonSizes } from "@web/components/Button";
 import { FailureBlock } from "@web/components/FailureBlock";
@@ -12,11 +12,13 @@ import {
   PROVIDER_SHAPES,
   TRACKER_SHAPES,
 } from "../connections/consts";
+import { RemovalDialog } from "../RemovalDialog";
 import type { SettingSaver } from "../setting-save/types";
-import { TrackerList } from "../TrackerList";
 import { ConnectionGroup } from "./ConnectionGroup";
 import { ConnectionItem } from "./ConnectionItem";
 import { RowShapes } from "./RowShapes";
+import { TrackerService } from "./TrackerService";
+import type { ServiceItemActions } from "./types";
 import { useConnectionListFacade } from "./useConnectionListFacade";
 import styles from "./ConnectionList.module.scss";
 
@@ -51,7 +53,7 @@ export function ConnectionList({
   const headingId = useId();
   const list = useConnectionListFacade({ entries, saver, shown });
   const { trackers } = list;
-  const itemActions = {
+  const itemActions: ServiceItemActions = {
     busy: list.busy,
     onClose: list.close,
     onRegisterAction: list.registerAction,
@@ -130,9 +132,8 @@ export function ConnectionList({
             list.providers.map((item) => (
               <ConnectionItem
                 key={item.view.id}
+                actions={itemActions}
                 item={item}
-                row={item.view}
-                {...itemActions}
               />
             ))
           )}
@@ -149,10 +150,15 @@ export function ConnectionList({
           />
         ) : (
           list.trackerServices.map(({ kind, item, row }) => (
-            <ConnectionItem key={row.id} item={item} row={row} {...itemActions}>
-              <TrackerList kind={kind} trackers={trackers} />
-              {kind.kind === TicketTrackers.JIRA ? jiraLinkHosts : undefined}
-            </ConnectionItem>
+            <TrackerService
+              key={row.id}
+              actions={itemActions}
+              item={item}
+              kind={kind}
+              linkHosts={jiraLinkHosts}
+              row={row}
+              trackers={trackers}
+            />
           ))
         )}
       </ConnectionGroup>
@@ -161,15 +167,16 @@ export function ConnectionList({
           {list.github === undefined ? (
             <RowShapes rows={GITHUB_SHAPES} />
           ) : (
-            <ConnectionItem
-              item={list.github}
-              row={list.github.view}
-              {...itemActions}
-            />
+            <ConnectionItem actions={itemActions} item={list.github} />
           )}
         </ConnectionGroup>
       )}
       {children}
+      <RemovalDialog
+        ask={trackers.removalAsk}
+        onConfirm={trackers.confirmRemoval}
+        onKeep={trackers.keepRemoval}
+      />
       <Toast
         message={list.toast.message}
         shown={list.toast.shown}

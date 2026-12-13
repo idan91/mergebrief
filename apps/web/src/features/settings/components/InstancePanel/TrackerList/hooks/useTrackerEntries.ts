@@ -18,6 +18,7 @@ import {
 } from "../../../../queries";
 import { addTracker, changeTracker, removeTracker } from "../../../../writes";
 import type { ListNotice } from "../../allowed-lists/types";
+import type { RemovalAsk } from "../../RemovalDialog/types";
 import type { SettingSaver } from "../../setting-save/types";
 import { hasReadFailedSince } from "../../utils";
 import { explainValueSaveFailure } from "../../value-save/utils";
@@ -37,6 +38,7 @@ import {
   listTakenKinds,
   nameAddControl,
   nameEditControl,
+  sayRemovalAsk,
   toTrackerRowView,
 } from "../utils";
 
@@ -61,21 +63,25 @@ function writeSavedEntry(
   };
 }
 
+/** A removal the Operator asked for, waiting on its confirmation. */
+interface AskedRemoval {
+  readonly entry: TrackerEntryView;
+  readonly ask: RemovalAsk;
+}
+
 /** A change or removal the server answers 404 named an entry another save changed or removed. */
 function isGone(error: unknown): boolean {
   return error instanceof ApiError && error.code === ApiErrorCodes.NOT_FOUND;
 }
 
 /**
- * The instance's trackers, by kind: read while the sub-tab shows, one form
- * open at a time across every kind, and each add, change and removal sent
- * through the panel's one save. An add or a change widens what runs read,
- * so it asks for the passphrase where one is set; a removal never does.
- * Each save names the revision the list was read at when it was asked for.
- *
- * Focus: Cancel hands it back to the form's opener. A saved change lands on
- * its row's Edit, a new Notion board on Add board, a removal on the kind's
- * add control, each once on the page; an edited tracker gone, on its notice.
+ * The instance's trackers, by kind: one form open at a time, each save through
+ * the panel's one save at the revision read. An add or a change widens what
+ * runs read, so it asks for the passphrase; a removal never does, and is
+ * confirmed by name before the one removal is sent.
+ * Focus: Cancel returns to the opener, a kept removal to its trash control; a
+ * saved change lands on its row's Edit, a new board on Add board, a removal
+ * on the kind's add control, an edited tracker gone on its notice.
  */
 export function useTrackerEntries({
   siblingRepos,
@@ -92,6 +98,7 @@ export function useTrackerEntries({
   const [open, setOpen] = useState<OpenTrackerForm>();
   const [sending, setSending] = useState(false);
   const [removingId, setRemovingId] = useState<string>();
+  const [asked, setAsked] = useState<AskedRemoval>();
   const [problem, setProblem] = useState<ListNotice>();
   const [listProblem, setListProblem] = useState<ListNotice>();
   const { text: savedLine, announce: announceSaved } = useAnnouncer();
@@ -335,6 +342,28 @@ export function useTrackerEntries({
     });
   }
 
+  /** Opens the confirmation for `entry`'s removal; nothing is sent yet. */
+  function askRemove(entry: TrackerEntryView, opener: HTMLElement): void {
+    if (view === undefined || saver.busy) {
+      return;
+    }
+    setAsked({ entry, ask: sayRemovalAsk(t, entry.tracker, opener) });
+  }
+
+  /** Closes the confirmation unsent; the dialog hands focus back to the trash control. */
+  function keepRemoval(): void {
+    setAsked(undefined);
+  }
+
+  /** Closes the confirmation and sends its removal, once. */
+  function confirmRemoval(): void {
+    if (asked === undefined) {
+      return;
+    }
+    setAsked(undefined);
+    remove(asked.entry, asked.ask.opener);
+  }
+
   const kinds = TRACKER_KINDS.map((copy) => ({
     ...copy,
     rows: entries
@@ -356,11 +385,13 @@ export function useTrackerEntries({
     adding: addingKind === copy.kind,
     addControl: nameAddControl(copy.kind),
     addFormId: `${formIdBase}-add-${copy.kind}`,
-    addFormLabel: t("instance.trackers.form.add", { tracker: copy.name }),
+    addFormLabel: t(copy.addFormKey, { tracker: copy.name }),
   }));
 
   return {
     kinds,
+    /** The list has been read: an unread list says nothing about what is set up. */
+    read: view !== undefined,
     loading: shown && view === undefined && !failed,
     failed,
     retrying: read.isFetching,
@@ -387,7 +418,11 @@ export function useTrackerEntries({
     toggleAdd,
     cancel,
     save,
-    remove,
+    askRemove,
+    keepRemoval,
+    confirmRemoval,
+    /** The removal waiting on its confirmation. */
+    removalAsk: asked?.ask,
   };
 }
 

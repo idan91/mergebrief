@@ -2,86 +2,100 @@
 @use "mixins";
 
 @layer components {
-  // The columns track ConnectionRow's, so the line starts under the service's
-  // name. The box tracks the Jira link hosts line's, so a service's lines
-  // read as one run.
+  .item {
+    border-block-start: 1px solid var(--color-line);
+  }
+
   .row {
-    display: grid;
-    grid-template-columns: functions.to-rem(20px) minmax(0, 1fr) auto;
-    gap: var(--space-4);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
     align-items: center;
-    min-block-size: functions.to-rem(44px);
-    padding-block-end: var(--space-3);
-    padding-inline: var(--space-5);
+    padding-block: var(--space-4);
 
-    // A phone line wraps as words do: Edit and Remove stay beside the value
-    // while they fit, and the note takes the next line whole. The start
-    // padding stands in for the mark's column, which tracks ConnectionRow's,
-    // and its gap.
     @include mixins.for-phone {
-      --mark-column: #{functions.to-rem(20px)};
-
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2) var(--space-3);
-      padding-inline: calc(var(--space-4) * 2 + var(--mark-column))
-        var(--space-4);
+      display: grid;
+      grid-template-areas:
+        "text actions"
+        "database database";
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-2) var(--space-4);
     }
   }
 
   .text {
     display: flex;
     flex-wrap: wrap;
-    grid-column: 2;
-    gap: 0 var(--space-3);
+    grid-area: text;
+    gap: 0 var(--space-2);
     align-items: baseline;
     min-inline-size: 0;
     margin: 0;
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
-
-    @include mixins.for-phone {
-      display: contents;
-    }
   }
 
   .caption {
     flex: none;
-    color: var(--color-text-2);
-  }
+    color: var(--color-text-1);
+    font-weight: 500;
 
-  .value,
-  .note {
-    flex: 0 1 auto;
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
+    // The value speaks for itself on a narrow line; the caption stays for a
+    // screen reader.
+    @include mixins.for-phone {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 
   .value {
+    flex: 0 1 auto;
+    min-inline-size: 0;
     color: var(--color-text-1);
-
-    &[data-type="code"] {
-      font-family: var(--font-mono);
-    }
+    font-weight: 500;
+    overflow-wrap: anywhere;
   }
 
-  .note {
+  .database {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: database;
+    gap: var(--space-3);
+    align-items: center;
+    min-inline-size: 0;
     color: var(--color-text-2);
+    font-size: var(--font-size-2);
+  }
 
-    @include mixins.for-phone {
-      flex-basis: 100%;
-      order: 2;
-    }
+  // The copy control shows the short id on an outlined chip, as wide in
+  // every state so the copied check does not move the line.
+  .database .copyId {
+    justify-content: center;
+    min-inline-size: functions.to-rem(148px);
+    padding-inline: var(--space-3);
+    border-color: var(--color-line-strong);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .shortId {
+    display: inline-flex;
+    gap: var(--space-3);
+    align-items: center;
+    font-size: var(--font-size-2);
+    font-weight: 400;
   }
 
   .actions {
     display: flex;
-    gap: var(--space-2);
-    justify-content: flex-end;
-
-    @include mixins.for-phone {
-      order: 1;
-      margin-inline-start: auto;
-    }
+    grid-area: actions;
+    gap: var(--space-3);
+    align-items: center;
+    margin-inline-start: auto;
   }
 }

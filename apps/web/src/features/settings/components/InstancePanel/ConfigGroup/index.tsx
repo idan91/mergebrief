@@ -10,6 +10,7 @@ import type { InstanceGroup } from "../types";
 import { listPresentKeys } from "../utils";
 import { ConfigRows } from "./ConfigRows";
 import { EditedRow } from "./EditedRow";
+import { resolveRowsLayout } from "./utils";
 import styles from "./ConfigGroup.module.scss";
 
 export interface ConfigGroupProps {
@@ -40,6 +41,7 @@ export function ConfigGroup({
   const edited = listPresentKeys(group.editedKeys ?? [], entries);
   const advanced = listPresentKeys(group.advancedKeys ?? [], entries);
   const settingCount = edited.length + advanced.length;
+  const rowsLayout = resolveRowsLayout(group);
   const empty = lead === undefined && rows.length === 0 && settingCount === 0;
 
   if (empty) {
@@ -57,7 +59,9 @@ export function ConfigGroup({
         </h2>
       )}
       {lead}
-      {rows.length > 0 ? <ConfigRows rows={rows} /> : undefined}
+      {rows.length > 0 ? (
+        <ConfigRows layout={rowsLayout} rows={rows} />
+      ) : undefined}
       {settingCount > 0 ? (
         <SettingRows>
           {edited.map((row) => (

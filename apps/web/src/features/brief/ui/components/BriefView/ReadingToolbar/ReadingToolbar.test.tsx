@@ -295,7 +295,7 @@ describe("ReadingToolbar read-through entry", () => {
 });
 
 describe("ReadingToolbar trigger skin", () => {
-  it("sets every trigger on the strip flat", () => {
+  it("outlines every trigger on the strip", () => {
     renderToolbar({
       filter: {
         filter: DEFAULT_CONVERSATION_FILTER,
@@ -314,7 +314,7 @@ describe("ReadingToolbar trigger skin", () => {
     ];
     const variants = triggers.map((trigger) => trigger.dataset["variant"]);
 
-    expect(variants).toEqual(["ghost", "ghost", "ghost", "ghost"]);
+    expect(variants).toEqual(["outlined", "outlined", "outlined", "outlined"]);
   });
 
   it("gives the read-through the emphasised label", () => {

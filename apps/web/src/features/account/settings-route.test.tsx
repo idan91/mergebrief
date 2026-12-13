@@ -136,7 +136,7 @@ describe("the settings route", () => {
     expect(heading.classList.contains("sr-only")).toBe(false);
   });
 
-  it("keeps the API tokens heading for assistive tech under the rail", async () => {
+  it("shows the API tokens heading beside the rail as well", async () => {
     await loadSettings(
       {
         kind: ViewerStates.SIGNED_IN,
@@ -150,7 +150,7 @@ describe("the settings route", () => {
     const heading = await screen.findByRole("heading", { name: "API tokens" });
 
     expect(screen.getByRole("tab", { name: "API tokens" })).toBeTruthy();
-    expect(heading.classList.contains("sr-only")).toBe(true);
+    expect(heading.classList.contains("sr-only")).toBe(false);
   });
 
   it("puts an Operator's Instance tab on the rail", async () => {

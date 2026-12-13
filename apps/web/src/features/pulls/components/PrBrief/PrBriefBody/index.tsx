@@ -241,6 +241,7 @@ function PrBriefBodyState({
             prNumber={prNumber}
             prState={meta.state}
             repoId={repoId}
+            repoSlug={meta.repoSlug}
             unmetConditions={state.unmetConditions}
             unmetConditionsPartial={state.unmetConditionsPartial}
             viewerCanPush={meta.viewerCanPush}

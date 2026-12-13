@@ -13,13 +13,15 @@ import {
 
 /**
  * The specs that write to the seeded database: they archive or erase Inbox
- * rows, or open the viewer's review session on the fixture pull request.
+ * rows, save an Instance setting, or open the viewer's review session on the
+ * fixture pull request.
  * Everything else only reads the seed, and some of it counts those rows.
  */
 const MUTATING_SPECS = [
   "**/inboxArchive.e2e.ts",
   "**/inboxBulk.e2e.ts",
   "**/inboxDelete.e2e.ts",
+  "**/instance-settings.e2e.ts",
   "**/review-from-changes.e2e.ts",
 ];
 

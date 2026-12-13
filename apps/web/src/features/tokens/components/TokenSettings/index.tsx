@@ -1,17 +1,16 @@
 // API-token settings section. All flow state lives in `useTokenSettings` -
 // this component only wires it to the DOM.
-import { useRef } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { RequestBounds } from "contract";
 import { useTokenSettings, SCOPE_UNCHOSEN } from "../../hooks/useTokenSettings";
-import { Button, ButtonVariants } from "@web/components/Button";
+import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
-import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import { renderedLocale } from "../../../../i18n/locale";
 import { SCOPE_LABEL_KEY, SCOPE_ORDER } from "./consts";
 import { CreatedToken } from "./CreatedToken";
 import { TokenRow } from "./TokenRow";
+import { useCreateFormDisclosure } from "./hooks/useCreateFormDisclosure";
 import styles from "./TokenSettings.module.scss";
 import { ExpiryChoices, MintFields } from "../../types";
 import { describeToken, parseExpiryChoice, parseScopeChoice } from "./utils";
@@ -19,8 +18,6 @@ import { describeToken, parseExpiryChoice, parseScopeChoice } from "./utils";
 export interface TokenSettingsProps {
   /** Only fetch/render once the viewer is known to be signed in. */
   enabled: boolean;
-  /** A rail beside the section names it; the heading then only reaches assistive tech. */
-  namedByRail?: boolean;
 }
 
 // An identifier, never copy: a translated binary name would be a broken instruction.
@@ -28,15 +25,13 @@ const CLI_BINARY = "mergebrief";
 const HEADING_ID = "token-settings-heading";
 const SCOPE_HINT_ID = "token-scope-hint";
 const CREATE_BLOCKED_ID = "token-create-blocked";
+const CREATE_FORM_ID = "token-create-form";
 
-export function TokenSettings({
-  enabled,
-  namedByRail = false,
-}: TokenSettingsProps) {
+export function TokenSettings({ enabled }: TokenSettingsProps) {
   const { i18n, t } = useTranslation();
   const state = useTokenSettings(enabled);
   const locale = renderedLocale(i18n.resolvedLanguage);
-  const nameRef = useRef<HTMLInputElement | null>(null);
+  const disclosure = useCreateFormDisclosure();
 
   if (!enabled) {
     return null;
@@ -44,7 +39,7 @@ export function TokenSettings({
 
   function finishWithToken() {
     state.dismissMintedToken();
-    nameRef.current?.focus();
+    disclosure.focusAfterToken();
   }
 
   const shownBlock = state.name === "" ? undefined : state.mintBlocked;
@@ -68,7 +63,9 @@ export function TokenSettings({
     revokedHere: state.revokedHereId === token.id,
     revoking: state.revokePendingId === token.id,
   }));
-  const heading = t("tokens.heading");
+  const disclosureLabel = disclosure.open
+    ? t("tokens.closeForm")
+    : t("tokens.newToken");
   // The shown-once Copy is the view's one primary while the token is up.
   const createVariant =
     state.mintedToken === null
@@ -77,15 +74,20 @@ export function TokenSettings({
 
   return (
     <section aria-labelledby={HEADING_ID} className={styles["root"]}>
-      {namedByRail ? (
-        <ScreenReaderOnly as="h2" id={HEADING_ID}>
-          {heading}
-        </ScreenReaderOnly>
-      ) : (
+      <div className={styles["header"]}>
         <h2 className={styles["heading"]} id={HEADING_ID}>
-          {heading}
+          {t("tokens.heading")}
         </h2>
-      )}
+        <Button
+          ref={disclosure.openerRef}
+          aria-controls={CREATE_FORM_ID}
+          aria-expanded={disclosure.open}
+          onClick={disclosure.toggle}
+          size={ButtonSizes.SM}
+        >
+          {disclosureLabel}
+        </Button>
+      </div>
       <p className={styles["copy"]}>
         <Trans
           components={[<code key="cli">{CLI_BINARY}</code>]}
@@ -93,8 +95,12 @@ export function TokenSettings({
         />
       </p>
 
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape bubbling from the form's own fields closes the disclosure; the fields stay the interactive elements */}
       <form
         className={styles["createForm"]}
+        hidden={!disclosure.open}
+        id={CREATE_FORM_ID}
+        onKeyDown={disclosure.closeOnEscape}
         onSubmit={(event) => {
           event.preventDefault();
           state.submitMint();
@@ -108,7 +114,7 @@ export function TokenSettings({
             maxLength={RequestBounds.TOKEN_NAME_LENGTH}
             onChange={(event) => state.setName(event.target.value)}
             placeholder={t("tokens.namePlaceholder")}
-            ref={nameRef}
+            ref={disclosure.nameRef}
             type="text"
             value={state.name}
           />

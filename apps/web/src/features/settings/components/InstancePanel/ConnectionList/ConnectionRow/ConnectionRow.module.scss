@@ -9,17 +9,25 @@
   }
 
   .row {
+    --name-line: #{functions.to-rem(22px)};
+    --mark-size: #{functions.to-rem(20px)};
+
     display: grid;
     grid-template-columns:
-      functions.to-rem(20px) minmax(0, 1fr) auto
-      functions.to-rem(96px);
+      var(--mark-size) minmax(0, 1fr) auto
+      minmax(functions.to-rem(88px), auto);
     gap: var(--space-4);
     align-items: center;
     min-block-size: functions.to-rem(60px);
-    padding: var(--space-3) var(--space-5);
+    padding: var(--space-4) var(--space-5);
+
+    > :first-child {
+      align-self: start;
+      margin-block-start: calc((var(--name-line) - var(--mark-size)) / 2);
+    }
 
     @include mixins.for-phone {
-      grid-template-columns: functions.to-rem(20px) minmax(0, 1fr) auto;
+      grid-template-columns: var(--mark-size) minmax(0, 1fr) auto;
       row-gap: 0;
       align-content: center;
 
@@ -28,7 +36,6 @@
       min-block-size: functions.to-rem(100px);
       padding: var(--space-4);
 
-      // A row with no action has no second line to hold on a phone.
       &[data-actions="none"] {
         min-block-size: functions.to-rem(60px);
 
@@ -41,6 +48,8 @@
 
   .text {
     display: grid;
+    align-self: start;
+    gap: var(--space-2);
     min-inline-size: 0;
 
     // On a phone the name and the second line are the row's own cells, so the
@@ -53,11 +62,11 @@
   .title {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--space-2);
-    align-items: baseline;
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
     min-inline-size: 0;
     margin: 0;
-    line-height: functions.to-rem(22px);
+    line-height: var(--name-line);
 
     @include mixins.for-phone {
       grid-row: 1;
@@ -71,15 +80,25 @@
     color: var(--color-text-1);
     font-size: var(--font-size-3);
     font-weight: 500;
+    line-height: var(--name-line);
     overflow-wrap: anywhere;
   }
 
   .aside {
     flex: 0 1 auto;
     min-inline-size: 0;
-    color: var(--color-text-2);
-    font-size: var(--font-size-2);
+    color: var(--color-text-soft);
+    font-size: var(--font-size-1);
+    font-weight: 500;
+    line-height: var(--name-line);
     overflow-wrap: anywhere;
+  }
+
+  .chip {
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-chip);
+    background: var(--color-surface-3);
+    box-decoration-break: clone;
   }
 
   .detail {
@@ -89,7 +108,7 @@
     font-size: var(--font-size-2);
     line-height: functions.to-rem(18px);
     overflow-wrap: anywhere;
-    text-wrap: balance;
+    text-wrap: pretty;
 
     &[data-tone="refused"] {
       color: var(--color-negative);
@@ -98,6 +117,7 @@
     @include mixins.for-phone {
       grid-row: 2;
       grid-column: 2 / -1;
+      margin-block-start: var(--space-2);
     }
   }
 
@@ -116,10 +136,14 @@
   }
 
   .action {
-    display: flex;
-    justify-content: flex-end;
+    display: grid;
+
+    > * {
+      min-inline-size: functions.to-rem(88px);
+    }
 
     @include mixins.for-phone {
+      display: flex;
       grid-row: 3;
       grid-column: 2 / -1;
       justify-content: flex-start;

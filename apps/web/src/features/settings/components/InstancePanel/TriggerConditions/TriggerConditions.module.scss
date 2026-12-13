@@ -52,8 +52,11 @@
   }
 
   .modeNote {
+    max-inline-size: 80ch;
     margin: 0;
-    color: var(--color-text-2);
+    padding-inline-start: var(--space-4);
+    border-inline-start: 2px solid var(--color-line-strong);
+    color: var(--color-text-soft);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
     text-wrap: pretty;

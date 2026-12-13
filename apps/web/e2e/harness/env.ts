@@ -99,6 +99,17 @@ export const E2E_STATE_VIEWERS = {
   },
 } as const satisfies Record<string, StateViewer>;
 
+/**
+ * The one viewer the instance config names an Operator. The Instance settings
+ * draw for this session alone, so every other spec keeps a plain viewer.
+ */
+export const E2E_OPERATOR = {
+  userId: 560n,
+  login: "e2e-operator",
+  cookie: "e2e-session-cookie-operator-0123456789",
+  token: "ghu_e2e_operator_token",
+} as const satisfies StateViewer;
+
 /** The one installation the hidden-state viewer reaches; its only row is merged. */
 export const E2E_HIDDEN_INSTALLATION = {
   id: 7004,
@@ -211,13 +222,21 @@ export function writeThrowawayGitHubKey(): string {
  * that is where they now live; the GitHub stub intercepts `api.github.com`
  * inside this process, which is what keeps the suite network-free.
  */
-/** The instance closes to everyone it omits, so the seeded viewer is listed. */
+/** The instance closes to everyone it omits, so the seeded viewer and the Operator are listed. */
 function writeInstanceConfig(): string {
   mkdirSync(ARTIFACTS_DIR, { recursive: true });
   const path = resolve(ARTIFACTS_DIR, "mergebrief.config.yaml");
   writeFileSync(
     path,
-    `allowed:\n  users:\n    - ${String(E2E_OWNER_USER_ID)}\n`,
+    [
+      "allowed:",
+      "  users:",
+      `    - ${String(E2E_OWNER_USER_ID)}`,
+      `    - ${String(E2E_OPERATOR.userId)}`,
+      "operators:",
+      `  - ${String(E2E_OPERATOR.userId)}`,
+      "",
+    ].join("\n"),
   );
   return path;
 }

@@ -10,7 +10,7 @@ import { MediaStrip } from "../MediaStrip";
 import type { MediaGallery } from "../MediaStrip/types";
 import { MediaPointer } from "./MediaPointer";
 import { ShownMedia } from "./ShownMedia";
-import { placeSummaryMedia } from "./utils";
+import { placeSummaryMedia, startsWithHeading } from "./utils";
 import styles from "./Summary.module.scss";
 
 export interface SummaryProps {
@@ -21,8 +21,9 @@ export interface SummaryProps {
 
 /**
  * The brief's summary in full with its Summary Media around the lede, then
- * the description's Media. A Delta summary shows no Summary Media and names
- * itself above the lede.
+ * the description's Media. A Summary heading leads unless the summary opens
+ * with its own; a Delta summary shows no Summary Media and names itself
+ * above the lede instead.
  */
 export function Summary({ brief, gallery }: SummaryProps) {
   const { t } = useTranslation();
@@ -36,6 +37,7 @@ export function Summary({ brief, gallery }: SummaryProps) {
       ? { lede: brief.summary }
       : splitBriefSummary(brief.summary);
   const openMedia = gallery.lightbox.openMedia;
+  const showsHeading = !delta && !startsWithHeading(brief.summary);
 
   return (
     <section
@@ -47,12 +49,17 @@ export function Summary({ brief, gallery }: SummaryProps) {
           {t("brief.summarySection.eyebrowDelta")}
         </div>
       ) : null}
+      {showsHeading ? (
+        <h2 className={styles["heading"]}>
+          {t("brief.summarySection.heading")}
+        </h2>
+      ) : null}
       <ShownMedia
         entries={placed.beforeLede}
         position={SummaryMediaPositions.BEFORE_LEDE}
         onOpen={openMedia}
       />
-      <div className={styles["prose"]}>
+      <div className={styles["prose"]} data-lede="true">
         <Markdown content={prose.lede} />
       </div>
       <ShownMedia

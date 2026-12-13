@@ -13,9 +13,13 @@
 
   .fields {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) auto;
     gap: var(--space-5);
     align-items: start;
+
+    @include mixins.for-breakpoint("tablet", "<=") {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    }
 
     @include mixins.for-phone {
       grid-template-columns: minmax(0, 1fr);
@@ -26,15 +30,21 @@
   .effort {
     display: grid;
     align-content: start;
-    gap: var(--space-2);
+    gap: var(--space-3);
     min-inline-size: 0;
     margin: 0;
     padding: 0;
     border: 0;
 
+    @include mixins.for-breakpoint("tablet", "<=") {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+
     > legend {
-      color: var(--color-text-2);
+      color: var(--color-text-soft);
       font-size: var(--font-size-2);
+      font-weight: 500;
       line-height: var(--line-height-compact);
     }
   }
@@ -61,8 +71,7 @@
   }
 
   .hint {
-    color: var(--color-text-3);
-    font-size: var(--font-size-1);
+    color: var(--color-text-2);
   }
 
   .problem {

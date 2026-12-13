@@ -7,6 +7,7 @@ import type { InstanceConfigEntry } from "../../../types";
 import { ConfigValueText } from "../ConfigValueText";
 import { KEY_LABELS } from "../consts";
 import styles from "./ConfigRow.module.scss";
+import { ConfigRowLayouts, type ConfigRowLayout } from "./types";
 
 const LOCATION_LABELS: Readonly<Record<KeyLocation, TranslationKey>> = {
   [KeyLocations.FILE]: "instance.livesIn.file",
@@ -18,10 +19,16 @@ const LOCATION_LABELS: Readonly<Record<KeyLocation, TranslationKey>> = {
 export interface ConfigRowProps {
   configKey: InstanceConfigKey;
   entry: InstanceConfigEntry;
+  /** A line in a list, or one figure in a row of them. */
+  layout?: ConfigRowLayout;
 }
 
 /** One key, read-only: its label, its value in effect, where it lives, and the config file's line or the environment variable a moved key left behind. */
-export function ConfigRow({ configKey, entry }: ConfigRowProps) {
+export function ConfigRow({
+  configKey,
+  entry,
+  layout = ConfigRowLayouts.LINE,
+}: ConfigRowProps) {
   const { t } = useTranslation();
   // A location this bundle predates has no label; the row leaves the cell empty.
   const locationLabel =
@@ -30,7 +37,7 @@ export function ConfigRow({ configKey, entry }: ConfigRowProps) {
       : LOCATION_LABELS[entry.livesIn];
 
   return (
-    <div className={styles["row"]}>
+    <div className={styles["row"]} data-layout={layout}>
       <dt className={styles["label"]}>{t(KEY_LABELS[configKey])}</dt>
       <dd className={styles["value"]}>
         <ConfigValueText configKey={configKey} value={entry.value} />
