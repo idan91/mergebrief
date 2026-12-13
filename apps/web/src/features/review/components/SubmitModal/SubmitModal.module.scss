@@ -2,8 +2,8 @@
 @use "mixins";
 
 @layer components {
-  .submitBox {
-    inline-size: functions.to-rem(640px);
+  .submitBox[data-variant] {
+    inline-size: functions.to-rem(680px);
     max-block-size: min(
       #{functions.to-rem(720px)},
       calc(100dvh - #{functions.to-rem(96px)})
@@ -17,24 +17,25 @@
     ) {
       max-block-size: calc(100dvh - #{functions.to-rem(24px)});
     }
+  }
 
-    &[data-variant="receipt"] {
-      display: flex;
-      flex-direction: column;
+  .submitBox[data-variant="receipt"] {
+    display: flex;
+    flex-direction: column;
 
-      @include mixins.for-size(
-        functions.get-breakpoint("landscape-height"),
-        max,
-        height
-      ) {
-        overscroll-behavior: contain;
-      }
+    @include mixins.for-size(
+      functions.get-breakpoint("landscape-height"),
+      max,
+      height
+    ) {
+      display: block;
+      overscroll-behavior: contain;
     }
   }
 
   .receiptBody {
     flex: 1 1 auto;
-    min-block-size: functions.to-rem(120px);
+    min-block-size: 0;
 
     // The scrollport would clip a tab's or the panel's focus ring at its
     // edges: the padding makes room for it and the margin cancels the shift.
@@ -48,35 +49,85 @@
       max,
       height
     ) {
-      overscroll-behavior: auto;
+      overflow-y: visible;
+    }
+  }
+
+  .submitBox .advisory {
+    gap: 0;
+    border: 1px solid var(--color-line);
+    border-image: none;
+    border-radius: var(--radius-md);
+    margin: 0;
+    padding: 0;
+    background: var(--color-well);
+
+    h3 {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin: 0;
+      padding: var(--space-3) var(--space-4);
+      border-block-end: 1px solid var(--color-line);
+      background: var(--color-surface-2);
+      color: var(--color-text-1);
+    }
+
+    > div + div {
+      border-block-start: 1px solid var(--color-line);
+    }
+
+    li > button[data-variant="item"] {
+      padding-inline: var(--space-4);
+      border-radius: 0;
+      outline-offset: -2px;
+
+      > span:nth-last-child(2):not(:first-child) {
+        flex-basis: functions.to-rem(126px);
+      }
+
+      @media (width <= 560px) {
+        > span:last-child {
+          flex-basis: 100%;
+        }
+      }
     }
   }
 
   .outcomes {
-    display: flex;
-    gap: var(--space-2-5);
+    min-inline-size: 0;
     padding: 0;
     border: 0;
-    margin-block: var(--space-2) var(--space-4-5);
+    margin-block: var(--space-2) var(--space-5);
 
     legend {
       padding: 0;
-      margin-block-end: var(--space-2-5);
-      color: var(--color-text-2);
+      margin-block-end: var(--space-3);
+      color: var(--color-dialog-detail);
       font-size: var(--font-size-2);
     }
   }
 
-  .outcome {
+  .choices {
+    @include mixins.inset-track;
+
     display: flex;
+    flex-wrap: wrap;
+  }
+
+  .outcome {
+    @include mixins.inset-choice;
+
+    display: flex;
+    flex: 1 1 auto;
     align-items: center;
+    justify-content: center;
+    min-inline-size: 0;
+    min-block-size: functions.to-rem(36px);
     gap: var(--space-3);
-    padding-block: var(--space-3);
-    padding-inline: var(--space-4);
-    border: 1px solid var(--color-line-strong);
-    border-radius: var(--radius-md);
-    color: var(--color-text-3);
+    padding: var(--space-3);
     font-size: var(--font-size-2);
+    overflow-wrap: anywhere;
     cursor: pointer;
 
     input {
@@ -84,12 +135,21 @@
     }
 
     &[data-state="active"] {
-      border-color: var(--color-text-3);
-      background: functions.ink-lift(var(--color-line));
-      color: var(--color-text-1);
-
+      @include mixins.selected-choice;
       @include mixins.forced-selected;
     }
+
+    &:has(input:focus-visible) {
+      @include mixins.focus-ring;
+    }
+
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+
+  .preview {
+    margin-inline-end: auto;
   }
 
   .staleWarning {
@@ -113,18 +173,12 @@
   .submitStatus {
     max-inline-size: 64ch;
     margin-block-end: var(--space-3-5);
-    color: var(--color-text-3);
+    color: var(--color-dialog-detail);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
 
     &[data-kind="error"] {
-      color: var(--color-negative);
-    }
-  }
-
-  @media (width <= 720px) {
-    .outcomes {
-      flex-wrap: wrap;
+      color: var(--color-dialog-danger);
     }
   }
 }

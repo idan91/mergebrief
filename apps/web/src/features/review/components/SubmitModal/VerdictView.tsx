@@ -87,22 +87,24 @@ export function VerdictView({
       />
       <fieldset className={styles["outcomes"]}>
         <legend>{t("review.submit.outcomeLegend")}</legend>
-        {OUTCOMES.map((option) => (
-          <label
-            className={styles["outcome"]}
-            data-state={outcome === option ? "active" : undefined}
-            key={option}
-          >
-            <input
-              checked={outcome === option}
-              name={outcomeGroupName}
-              type="radio"
-              value={option}
-              onChange={() => setOutcome(option)}
-            />
-            {reviewOutcomeLabel(t, option)}
-          </label>
-        ))}
+        <div className={styles["choices"]}>
+          {OUTCOMES.map((option) => (
+            <label
+              className={styles["outcome"]}
+              data-state={outcome === option ? "active" : undefined}
+              key={option}
+            >
+              <input
+                checked={outcome === option}
+                name={outcomeGroupName}
+                type="radio"
+                value={option}
+                onChange={() => setOutcome(option)}
+              />
+              {reviewOutcomeLabel(t, option)}
+            </label>
+          ))}
+        </div>
       </fieldset>
       <MarkdownTextarea
         value={reviewComment}
@@ -148,7 +150,7 @@ export function VerdictView({
       <Modal.Footer
         reason={<SubmitStatusLines reasonShown={reasonShown} status={status} />}
       >
-        <Button onClick={previewReceipt}>
+        <Button className={styles["preview"]} onClick={previewReceipt}>
           {t("review.submit.previewReceipt")}
         </Button>
         <Button onClick={close}>{t("review.submit.keepReviewing")}</Button>

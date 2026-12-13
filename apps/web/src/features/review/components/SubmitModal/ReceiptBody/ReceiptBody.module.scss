@@ -1,4 +1,3 @@
-@use "functions";
 @use "mixins";
 
 @layer components {
@@ -13,23 +12,19 @@
   }
 
   .count {
-    color: var(--color-text-3);
+    color: var(--color-text-2);
     font-variant-numeric: tabular-nums;
   }
 
-  // Outranks the shared panel's flex: 1, which would size it to its content.
+  // Only the receipt body scrolls, even for a long raw receipt.
   .stack .panel {
     flex: none;
-    block-size: functions.to-rem(136px);
-    padding-block: var(--space-3-5) var(--space-2);
-    overflow-y: auto;
+    min-inline-size: 0;
+    overflow: visible;
+    padding-block: var(--space-4) var(--space-2);
     outline: none;
 
     @include mixins.focus-visible;
-
-    @media (pointer: coarse) and (height > #{functions.get-breakpoint("landscape-height")}) {
-      overscroll-behavior: contain;
-    }
   }
 
   .signature {
@@ -43,7 +38,7 @@
   .groupHeading {
     margin-block: var(--space-2) var(--space-1);
     color: var(--color-text-2);
-    font-size: var(--font-size-1);
+    font-size: var(--font-size-2);
     font-weight: 600;
     line-height: var(--line-height-compact);
   }
@@ -122,8 +117,8 @@
     margin-block: var(--space-4) 0;
 
     dt {
-      color: var(--color-text-3);
-      font-size: var(--font-size-1);
+      color: var(--color-text-2);
+      font-size: var(--font-size-2);
     }
 
     dd {
