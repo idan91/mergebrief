@@ -117,7 +117,7 @@ describe("try a pull request", () => {
     expect(findRow("CI").textContent).not.toContain("#12");
   });
 
-  it("explains that the trial ignores repository overrides and makes no changes", async () => {
+  it("explains that the trial ignores overrides and makes no changes", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     const area = await findTry();
 
