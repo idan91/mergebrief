@@ -36,6 +36,8 @@
     block-size: 8px;
     border-radius: var(--radius-circle);
     background: var(--concern-color);
+
+    @include mixins.forced-fill;
   }
 
   .percent {
@@ -54,12 +56,19 @@
     border-radius: var(--radius-xs);
     background: var(--color-line);
 
+    @include mixins.forced-colors {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+
     i {
       display: block;
       min-inline-size: 2px;
       block-size: 100%;
       border-radius: inherit;
       background: var(--concern-color);
+
+      @include mixins.forced-fill;
     }
   }
 }

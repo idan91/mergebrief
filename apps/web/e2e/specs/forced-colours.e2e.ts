@@ -209,6 +209,18 @@ test("a phone hides the old link number's digits and the new number", async ({
   expect(await readStyle(newCell, "color")).toBe(TRANSPARENT);
 });
 
+test("the Split bars keep their fill and their track", async ({ page }) => {
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const colors = await readSystemColors(page);
+  const row = page.getByTestId("split-rows").getByRole("listitem").first();
+  const track = row.locator(":scope > span[aria-hidden]").last();
+  await expect(track).toBeVisible();
+
+  expect.soft(await readFill(track.locator("i"))).toBe(colors.canvasText);
+  expect.soft(await readStyle(track, "outline-style")).toBe("solid");
+  expect.soft(await readStyle(track, "outline-color")).toBe(colors.canvasText);
+});
+
 test("the inbox cursor row and the URL box show where the keyboard is", async ({
   page,
 }) => {
