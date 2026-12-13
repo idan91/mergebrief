@@ -131,6 +131,22 @@ describe("RowMark interaction", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
+  it("keeps a tapped mark open through a synthetic mouse leave until blur", () => {
+    startColdCalloutTimers();
+    render(<RowMark reviewState={InboxReviewStates.NEW} />);
+    const mark = screen.getByRole("button");
+
+    fireEvent.click(mark);
+    fireEvent.mouseLeave(mark);
+    act(() => {
+      vi.runAllTimers();
+    });
+
+    expect(screen.getByRole("tooltip").textContent).toBe("New");
+    act(() => mark.blur());
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
   it("names the row state at once on keyboard focus and closes on blur", () => {
     render(<RowMark reviewState={InboxReviewStates.NEW} />);
     const button = screen.getByRole("button");

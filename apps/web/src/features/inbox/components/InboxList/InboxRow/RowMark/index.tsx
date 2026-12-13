@@ -1,3 +1,4 @@
+import type { OpenChangeReason } from "@floating-ui/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { InboxReviewState } from "types/inbox";
@@ -33,6 +34,15 @@ export function RowMark({ reviewState }: RowMarkProps) {
     );
   }
 
+  function handleClose(reason?: OpenChangeReason): void {
+    // A tap can synthesize a mouse leave while the mark still has focus.
+    const pointerLeft = reason === "hover" || reason === "safe-polygon";
+    if (pointerLeft && document.activeElement === anchor) {
+      return;
+    }
+    hover.close();
+  }
+
   return (
     <>
       <IconButton
@@ -62,7 +72,7 @@ export function RowMark({ reviewState }: RowMarkProps) {
         )}
       </IconButton>
       {hover.open && anchor !== null ? (
-        <Callout anchor={anchor} compact fit onClose={hover.close}>
+        <Callout anchor={anchor} compact fit onClose={handleClose}>
           <Callout.Title>{tip}</Callout.Title>
         </Callout>
       ) : null}
