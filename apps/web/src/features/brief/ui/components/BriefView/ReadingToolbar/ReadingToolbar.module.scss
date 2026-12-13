@@ -14,12 +14,12 @@
     flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-3);
-    min-block-size: var(--chrome-row-h);
+    min-block-size: functions.to-rem(48px);
     margin-block-end: var(--space-4);
     padding: var(--space-2);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-lg);
-    background: var(--color-surface-1);
+    background: var(--color-chrome);
 
     // The bleed spans .main's inline padding in base.scss, whose end side
     // carries --sidebar-w; ReadingToolbar.stylesheet.test.ts compares. At
@@ -34,7 +34,7 @@
       inset-block: -2px -1px;
       inset-inline: calc(-1px - var(--main-gutter));
       border-block-end: 1px solid var(--color-line);
-      background: var(--color-surface-1);
+      background: var(--color-chrome);
       clip-path: inset(
         2px calc(1px + var(--main-gutter)) 1px round
           functions.inner-radius(var(--radius-lg), 1px)
@@ -104,13 +104,14 @@
   }
 
   .navCluster .readThrough {
-    background: var(--color-surface-2);
+    border-color: var(--color-line-strong);
+    background: var(--color-surface-3);
     color: var(--color-text-1);
     font-weight: 500;
 
     @include mixins.hover {
       &:hover {
-        background: var(--color-surface-3);
+        background: var(--color-accent-tint-medium);
       }
     }
 

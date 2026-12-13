@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import { useReviewSession } from "@web/features/review/session";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { LocSign, LocSigns } from "@web/components/LocSign";
@@ -35,6 +36,15 @@ export function GroupRow({
   const threadCount = groupThreadCounts?.get(group.id) ?? 0;
   const attributed = group.kind === GroupViewKinds.ATTRIBUTED;
 
+  const reviewedChunks = useReviewSession((state) => state.reviewedChunks);
+  const viewed = group.chunks.filter((chunk) =>
+    reviewedChunks.has(chunk.id),
+  ).length;
+  const total = group.chunks.length;
+  const flagCount = group.chunks.reduce(
+    (sum, chunk) => sum + chunk.riskSurface.length,
+    0,
+  );
   const ordinal = group.index + 1;
   const name = resolveGroupName(t, group);
   const dominant = useDominantCategory(group);
@@ -79,6 +89,18 @@ export function GroupRow({
             {attributed ? <> {t("brief.group.coreSuffix")}</> : null}
           </span>
         ) : null}
+      </span>
+      <span className={styles["progress"]}>
+        {flagCount > 0 ? (
+          <span>
+            <Icon name={IconNames.WARNING_DIAMOND} size={IconSizes.SM} />{" "}
+            {t("brief.group.flagsCount", { count: flagCount })}
+          </span>
+        ) : null}
+        {total > 0 ? (
+          <progress aria-hidden="true" max={total} value={viewed} />
+        ) : null}
+        {t("brief.mobile.viewedSummary", { viewed, total })}
       </span>
       {threadCount > 0 ? (
         <span className={styles["threads"]}>

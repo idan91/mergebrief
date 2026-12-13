@@ -39,9 +39,13 @@ describe("ReadingToolbar stylesheet", () => {
     const tabList = readDeclarations(sidebarRules, ".tabList");
     const railHead = readDeclarations(sidebarRules, ".head");
 
-    expect(resting.get("min-block-size")).toBe("var(--chrome-row-h)");
-    expect(tabList.get("block-size")).toBe("calc(var(--chrome-row-h) + 1px)");
-    expect(railHead.get("block-size")).toBe("var(--chrome-row-h)");
+    expect(resting.get("min-block-size")).toBe("3rem");
+    expect(tabList.get("block-size")).toBe(
+      "max(var(--chrome-row-h), var(--toolbar-h, 0px))",
+    );
+    expect(railHead.get("block-size")).toBe(
+      "max(var(--chrome-row-h), var(--toolbar-h, 0px))",
+    );
   });
 
   it("rests as a rounded panel in the story column", () => {

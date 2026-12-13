@@ -71,7 +71,7 @@
     border: 1px solid var(--color-line);
     border-start-start-radius: var(--radius-lg);
     border-start-end-radius: var(--radius-lg);
-    background: var(--color-well);
+    background: var(--color-card);
 
     &[data-stuck] {
       border-start-start-radius: 0;
@@ -130,6 +130,7 @@
     color: var(--color-text-1);
     font-family: var(--font-mono);
     font-size: var(--font-size-2);
+    font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
 

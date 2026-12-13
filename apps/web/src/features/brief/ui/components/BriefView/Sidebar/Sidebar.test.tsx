@@ -293,6 +293,9 @@ describe("Sidebar", () => {
       throw new Error("no list row");
     }
 
+    expect(listRow.textContent).toContain(
+      `0 of ${firstGroup.chunks.length} viewed`,
+    );
     fireEvent.click(listRow, { detail: 0 });
 
     expect(jumpToGroupHeading).toHaveBeenCalledWith(firstGroup.id);

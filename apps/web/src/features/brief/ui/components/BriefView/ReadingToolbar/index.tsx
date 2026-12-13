@@ -75,7 +75,8 @@ export function ReadingToolbar({
     }
     let lastHeight = "";
     const apply = () => {
-      const next = `${el.offsetHeight}px`;
+      const height = el.getBoundingClientRect().height;
+      const next = `${height}px`;
       if (next === lastHeight) {
         return;
       }

@@ -115,20 +115,20 @@ describe("ReadingToolbar height publication", () => {
   it("publishes the measured height as --toolbar-h and resets it on unmount", () => {
     // ChunkCard's sticky offset rides this var: a stale value after the bar
     // unmounts (focus mode, changes view) would pin chunk headers ~45px low.
-    const offsetHeight = vi
-      .spyOn(HTMLElement.prototype, "offsetHeight", "get")
-      .mockReturnValue(45);
+    const bounds = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(0, 0, 900, 48.5));
     try {
       const { unmount } = renderToolbar();
       expect(
         document.documentElement.style.getPropertyValue("--toolbar-h"),
-      ).toBe("45px");
+      ).toBe("48.5px");
       unmount();
       expect(
         document.documentElement.style.getPropertyValue("--toolbar-h"),
       ).toBe("0px");
     } finally {
-      offsetHeight.mockRestore();
+      bounds.mockRestore();
     }
   });
 });
