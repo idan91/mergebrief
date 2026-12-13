@@ -1,9 +1,17 @@
 // @vitest-environment jsdom
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import {
   act,
   cleanup,
   fireEvent,
+  render,
   screen,
   waitFor,
   within,
@@ -68,6 +76,33 @@ function renderCard(
   return renderStageInRouter(makeCard(overrides, client));
 }
 
+/**
+ * The card on its own path in a router that loads a link's target on intent,
+ * as the app's router does. The loader given stands on the Inbox's path.
+ */
+async function renderCardBesideInbox(loadInbox: () => void): Promise<void> {
+  const rootRoute = createRootRoute();
+  const held = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/held",
+    component: () => makeCard({}, stubQueryClient()),
+  });
+  const inbox = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/",
+    loader: loadInbox,
+    component: () => null,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([held, inbox]),
+    history: createMemoryHistory({ initialEntries: ["/held"] }),
+    defaultPreload: "intent",
+    defaultPreloadDelay: 0,
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
+}
+
 function readStatusLines(): (string | null)[] {
   return screen.getAllByRole("status").map((region) => region.textContent);
 }
@@ -122,6 +157,29 @@ describe("HeldCard", () => {
     const back = screen.getByRole("link", { name: "Back to inbox" });
     expect(back.getAttribute("href")).toBe("/");
     expect(back.getAttribute("data-size")).toBe("sm");
+  });
+
+  it("starts loading the Inbox when the pointer rests on Back to inbox", async () => {
+    const loadInbox = vi.fn();
+    await renderCardBesideInbox(loadInbox);
+    expect(loadInbox).not.toHaveBeenCalled();
+
+    fireEvent.mouseEnter(screen.getByRole("link", { name: "Back to inbox" }));
+
+    await waitFor(() => {
+      expect(loadInbox).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("starts loading the Inbox when Back to inbox takes focus", async () => {
+    const loadInbox = vi.fn();
+    await renderCardBesideInbox(loadInbox);
+
+    fireEvent.focus(screen.getByRole("link", { name: "Back to inbox" }));
+
+    await waitFor(() => {
+      expect(loadInbox).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("splits the reasons into waits and changes under h2 titles", async () => {
