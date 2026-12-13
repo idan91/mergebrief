@@ -1,6 +1,9 @@
 @layer components {
   .composer {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border-block-start: 1px solid var(--color-line);
+    padding-block-start: var(--space-4);
     gap: var(--space-3);
     margin-block-start: var(--space-5);
   }
@@ -13,7 +16,8 @@
   }
 
   .composerLabel {
-    color: var(--color-text-soft);
+    color: var(--color-text-1);
+    line-height: var(--line-height-body);
     font-size: var(--font-size-2);
   }
 }
