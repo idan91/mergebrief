@@ -1,28 +1,23 @@
-import { createLink } from "@tanstack/react-router";
+import { useLinkProps } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
-import {
-  Button,
-  ButtonElements,
-  ButtonSizes,
-  type ButtonAsAnchorProps,
-} from "@web/components/Button";
+import { Button, ButtonElements, ButtonSizes } from "@web/components/Button";
 
-type ButtonAnchorProps = Omit<ButtonAsAnchorProps, "as">;
-
-/** The Button's anchor form, which the router drives. */
-function ButtonAnchor(props: ButtonAnchorProps) {
-  return <Button {...props} as={ButtonElements.ANCHOR} />;
-}
-
-const ButtonLink = createLink(ButtonAnchor);
+const INBOX_PATH = "/";
 
 /** The way back to the Inbox: a small secondary button over client-side routing. */
 export function BackToInbox() {
   const { t } = useTranslation();
+  const { href = INBOX_PATH, onClick } = useLinkProps({ to: INBOX_PATH });
+
   return (
-    <ButtonLink size={ButtonSizes.SM} to="/">
+    <Button
+      as={ButtonElements.ANCHOR}
+      href={href}
+      size={ButtonSizes.SM}
+      onClick={onClick}
+    >
       {t("pulls.held.backToInbox")}
-    </ButtonLink>
+    </Button>
   );
 }
