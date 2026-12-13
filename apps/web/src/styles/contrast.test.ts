@@ -61,6 +61,7 @@ const CONTROL_SURFACES = [
   "--color-surface-1",
   "--color-surface-2",
   "--color-surface-3",
+  "--color-dialog",
 ] as const;
 const SELECTED_ROW_SURFACE = "--inbox-row-selected";
 const COLOR_MIX =
@@ -73,7 +74,6 @@ const OKLCH_PARTS = /^oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)$/;
 // cells, all at the AA line, the exception DESIGN.md names under Contrast.
 const SELECTED_ROW_TINT_TOKEN = "--diff-selected-tint";
 const SELECTED_GUTTER_TINT_TOKEN = "--diff-selected-gutter-tint";
-const WELL_BACKGROUND_SHARE = 0.25;
 const SELECTED_ROW_MIN = 4.5;
 const SELECTED_ROW_WORDS = [
   "--color-text-1",
@@ -99,11 +99,13 @@ const SURFACES = [
   "--color-surface-1",
   "--color-surface-2",
   "--color-surface-3",
+  "--color-dialog",
 ] as const;
 const PAGE_SURFACES = ["--color-ground", "--color-surface-1"] as const;
 const WORDS = [
   "--color-text-1",
   "--color-text-soft",
+  "--color-dialog-detail",
   "--color-text-2",
   "--color-text-3",
   "--color-diff-add-text",
@@ -329,11 +331,7 @@ describe("palette contrast", () => {
   it("keeps code and its syntax colours readable on a selected diff row", async () => {
     const colorOf = await resolvePalette();
     const declarations = await readTokenDeclarations();
-    const well = mixSrgb(
-      colorOf("--color-ground"),
-      colorOf("--color-surface-1"),
-      WELL_BACKGROUND_SHARE,
-    );
+    const well = colorOf("--color-well");
     const selected = mixSrgb(
       colorOf("--color-accent"),
       well,
@@ -354,11 +352,7 @@ describe("palette contrast", () => {
   it("keeps the numbers readable on a selected row's number cells", async () => {
     const colorOf = await resolvePalette();
     const declarations = await readTokenDeclarations();
-    const well = mixSrgb(
-      colorOf("--color-ground"),
-      colorOf("--color-surface-1"),
-      WELL_BACKGROUND_SHARE,
-    );
+    const well = colorOf("--color-well");
     const selected = mixSrgb(
       colorOf("--color-accent"),
       well,
@@ -422,6 +416,16 @@ describe("palette contrast", () => {
     }
 
     expect(failures).toEqual([]);
+  });
+
+  it("keeps destructive dialog labels and edges distinct at rest", async () => {
+    const colorOf = await resolvePalette();
+    const dialog = colorOf("--color-dialog");
+    const label = colorOf("--color-dialog-danger");
+    const edge = colorOf("--color-dialog-danger-edge");
+
+    expect(computeContrast(label, dialog)).toBeGreaterThanOrEqual(WORDS_MIN);
+    expect(computeContrast(edge, dialog)).toBeGreaterThanOrEqual(MARKS_MIN);
   });
 
   it("keeps the white label on the brand fill at the AA line", async () => {

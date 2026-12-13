@@ -7,7 +7,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 
 ## Principles
 
-- One dark palette. There is no light theme.
+- One dark Graphite palette. There is no light theme.
 - Flat surfaces. Depth comes from brightness steps and 1px hairlines. A list is one container with dividers, never a card per row.
 - No backdrop blur. Bars and panels that sit over content take an opaque fill.
 - One accent, one brand colour and four state colours. There is no info colour: a note that is neither a state nor the brand is neutral.
@@ -27,9 +27,10 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 | Chrome       | `--color-chrome`       | The Brief header's compare row and the sidebar's column, panel and narrow bar.  |
 | Card         | `--color-card`         | The Brief's reading cards. `--color-card-sunken` frames a block inside one.     |
 | Well         | `--color-well`         | The diff's code area, a step below Surface 1.                                   |
-| Surface 1    | `--color-surface-1`    | The list, sheets and code blocks.                                               |
+| Surface 1    | `--color-surface-1`    | Cards, lists and code blocks.                                               |
 | Surface 2    | `--color-surface-2`    | Hover and the URL box.                                                          |
-| Surface 3    | `--color-surface-3`    | Menus, dialogs, toasts, a pressed row and the keyboard cursor row.              |
+| Surface 3    | `--color-surface-3`    | Menus, toasts, pressed rows and the keyboard cursor row.              |
+| Dialog | `--color-dialog` | Dialogs, their sticky footers and sheets. Use `--color-dialog-edge` for the frame and `--color-dialog-detail` for supporting text. |
 | Scrim        | `--color-scrim`        | Behind dialogs and sheets.                                                      |
 | Text 1       | `--color-text-1`       | Headings, and titles that need the reviewer.                                    |
 | Text Soft    | `--color-text-soft`    | Reviewed titles, chip text and reading prose.                                   |
@@ -37,7 +38,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 | Text 3       | `--color-text-3`       | Placeholders, unreachable rows and line numbers. The floor for readable text.   |
 | Decorative   | `--color-decorative`   | Separators only. Never text.                                                    |
 | Line         | `--color-line`         | Dividers and default borders.                                                   |
-| Line Strong  | `--color-line-strong`  | The borders of buttons, filters, menus and dialogs.                             |
+| Line Strong  | `--color-line-strong`  | The borders of buttons, filters and menus.                             |
 | Control Edge | `--color-control-edge` | A form control's edge at rest: text fields, selects, checkboxes, the URL box.   |
 
 ### Accent and brand
@@ -64,13 +65,13 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 
 ### The One Hue rule
 
-- The theme is four numbers in `tokens.scss`: `--theme-hue` (286), `--accent-l` (91%), `--accent-c` (0) and `--gray-c` (0.01).
+- The theme is four numbers in `tokens.scss`: `--theme-hue` (286), `--accent-l` (91%), `--accent-c` (0) and `--gray-c` (0.002).
 - The accent and every grey derive from them in OKLCH at fixed lightness steps, so the palette moves together and every contrast holds.
 - A new grey is an `oklch()` step on `--gray-c` and `--theme-hue`, never a hex. No component states the hue.
 
 ### The Tinted Grey rule
 
-- Greys carry the theme hue at one low chroma, `--gray-c`. Two exceptions: the decorative grey doubles it and Text 1 takes a third.
+- Greys carry the theme hue at one low chroma, `--gray-c`. Decorative and raised edges double it. Ground, chrome and the text scale take a third.
 - Changing `--theme-hue` moves every grey at the same lightness. Setting `--gray-c` to 0 makes every grey neutral without touching the accent.
 - Surface 3 sits below Line in lightness on purpose: a menu's fill is darker than the hairline that edges it.
 
@@ -84,7 +85,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 
 `contrast.test.ts` holds every line below against the tokens. A new text, surface or mark token joins that test's lists.
 
-- **Words 5:1** or better on every surface (Ground, Surface 1, 2 and 3), and 5.5:1 on the page and the list (Ground and Surface 1). The accent and the state colours also set words, so they are held at the same two lines.
+- **Words 5:1** or better on every surface (Ground, Surface 1, 2 and 3, and Dialog), and 5.5:1 on the page and the list (Ground and Surface 1). The accent and the state colours also set words, so they are held at the same two lines.
 - **Marks 3:1** or better on every surface: the concern colours and the brand mark.
 - A form control's edge at rest is 3:1 or better on every fill a control sits on or holds, the Inbox's selected row included.
 - **Exception at the AA line (4.5:1): the selected diff row.** It lifts the well by 14% of the accent (`--diff-selected-tint`) and its number cells by 24% (`--diff-selected-gutter-tint`). Code and syntax colours read against the row, and the numbers in Text 1 against the number cells, at 4.5:1 or better.
@@ -101,10 +102,10 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 | `--font-size-1` | 11px | Badges, meta rows and key caps. The smallest step.                              |
 | `--font-size-2` | 13px | Sentences in the interface, control labels and code.                            |
 | `--font-size-3` | 15px | Row titles, section titles and reading prose.                                   |
-| `--font-size-4` | 17px | Panel titles and the lead line.                                                 |
-| `--font-size-5` | 20px | Page and group titles, and the Header lockup.                                   |
+| `--font-size-4` | 18px | Section and panel titles at weight 600, and the lead line.                                                 |
+| `--font-size-5` | 20px | Group titles, and the Header lockup.                                   |
 | `--font-size-6` | 24px | The Brief header's pull request title.                                          |
-| `--font-size-7` | 30px | The one line that owns a screen. Three of its four sites swap in `--font-size-6` under 760px; `EmptyBlock` keeps 30px. |
+| `--font-size-7` | 26px | Page titles at weight 600. Use `--font-size-6` for a compact title. |
 
 - Line height reads a `--line-height-*` step: control 1, display 1.1, heading 1.2, compact 1.35, body 1.5, reading 1.7. A row whose height other code counts sets a fixed line box with `functions.to-rem()`.
 - `--font-size-root` is the body's 14 to 15px clamp, the only fluid value. It is not a step; a component names a step.
@@ -125,8 +126,8 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 
 ## Shape and elevation
 
-- Corners: `--radius-xs` 2px (bars and markers), `--radius-sm` 4px (key caps, inner corners, small buttons), `--radius-chip` 6px (chips, badges, tooltips), `--radius-md` 8px (controls, toasts) and `--radius-lg` 12px (the list, the URL box, menus, dialogs, a sheet's top corners). `--radius-circle` is for avatars and dots, `--radius-pill` for pills, grips and scrollbar thumbs.
-- An inner corner is its surface's radius less its inset: `functions.inner-radius()`. Borders are 1px.
+- Corners: `--radius-xs` 2px (bars and markers), `--radius-sm` 4px (key caps and small checkbox details), `--radius-chip` 6px (chips, badges, tooltips), `--radius-md` 8px (buttons, fields, segmented controls, toasts) and `--radius-lg` 12px (cards, lists, menus, dialogs, a sheet's top corners). `--radius-circle` is for avatars and dots, `--radius-pill` for pills, grips and scrollbar thumbs.
+- An inner corner is its surface's radius less its inset: `functions.inner-radius()`. Count the 1px border in the inset. Round only exposed edges. Interior rows, dividers and pinned joins meet squarely.
 - Shadows appear only on what floats or invites input: `--shadow-float` (menus, popovers, callouts, dialogs), `--shadow-sheet` (sheets, the toast), `--shadow-raised` (raised in place), `--shadow-tooltip` (compact callouts), and `--shadow-lift` with `--shadow-lift-focus` (the URL box). Build a ring or an edge bar with `functions.ring`, `functions.inset-ring` or `functions.edge-bar`.
 - **The Mechanism Gradient Rule.** A gradient never colours a surface. It appears only as a mechanism: a sweep, a skeleton shimmer, a scroll-edge shadow, a mask or fade, a hatch, the progress bar's ramp.
 
@@ -145,11 +146,11 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 ### Buttons
 
 - `Button` variants: `primary`, `secondary` (the default), `quiet`, `danger`, `ghost` and `ghost-danger`. Sizes: `md` and `sm`.
-- Corner `--radius-md`. The `sm` size takes `--radius-sm`, except on the two ghosts. Secondary is transparent with a `--color-line-strong` border.
-- Danger is outline only: `--color-negative` text and edge, `--color-negative-tint-medium` under the pointer. There is no filled danger.
+- Corner `--radius-md`. Secondary is transparent with a `--color-line-strong` border.
+- Danger is outline only: `--color-negative` text and edge, `--color-negative-tint-medium` under the pointer. In dialogs use `--color-dialog-danger` and `--color-dialog-danger-edge` for the enabled action only. Keep Cancel neutral and Submit primary.
 - Ghost and `IconButton` have no edge or fill, in Text 2. Under the pointer they take Surface 3 and Text 1.
 - Press: `Button`, `IconButton` and the filter trigger scale to 0.97 over `--motion-fast` on the entrance curve. Rows and toolbar buttons step their background instead. Hover changes colour, never a control's position.
-- Disabled: `aria-disabled="true"` with `mixins.dimmed`, which dims to `--opacity-disabled` (45%). The control stays focusable and its focus ring keeps full strength; `dimmed-focus.test.ts` holds this.
+- Disabled buttons keep a subdued fill and muted text. Keep the focus ring at full strength on `aria-disabled` controls and preserve any explanation on attempted activation.
 - Off, for words and key caps that name something unavailable right now: the words step down to `--color-text-3` and the cap lies flat (`Kbd`'s `inactive`). Never opacity, which takes the words under the contrast they hold everywhere else.
 - `Checkbox`: one size, an 18px box with a 1px `--color-control-edge` edge and `--radius-xs` on Surface 2. Checked or mixed, it takes an accent edge, Surface 3 and an accent tick or dash 2px thick. A caller's `className` lands on its label.
 
@@ -167,7 +168,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 
 - `Chip`: `--radius-chip`, a fill of Text 1 at 7%, weight 500, Text Soft, 26px tall at least. The `fact` variant is 20px tall.
 - A pressed or changed chip takes `--color-accent-tint-subtle` behind `--color-accent-edge`, with accent text. A warning chip sits on `--color-warning-tint-medium` and takes `--color-warning-tint-strong` under the pointer.
-- `Badge`: `--radius-chip`, `--font-size-1`, weight 500, its own colour at `--tint-medium`, the words in their own case.
+- `Badge`: `--radius-chip`, `--font-size-1`, weight 500, its own colour at `--tint-subtle`, the words in their own case.
 
 ### Filters and pager
 
@@ -181,8 +182,8 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - A list too long to hand over whole takes `Dropdown.Search` in the panel: a search field that stays put over rows its source answers a page at a time, in a panel 320px wide. The row the arrows are on takes the pointer's fill and the cursor ring.
 - A dropdown that picks a form value opens from `Dropdown.FieldTrigger`, drawn as a field: the chosen row's mark and label, a caret at the end, the field's own height and border.
 - A compact callout is the tooltip: `--radius-chip` and `--shadow-tooltip`. It opens after a 350ms pointer rest, or at once on keyboard focus. Within 600ms of one leaving, the next opens with no delay and no entrance.
-- Dialog (`Modal`): Surface 3, a `--color-line-strong` border, `--radius-lg`, `--shadow-float`, 24px padding, 460px wide (560px for the wide box), over the scrim.
-- Bottom sheet: `mixins.bottom-sheet-chrome`. Surface 1 under a `--color-line-strong` top edge, `--radius-lg` top corners, `--shadow-sheet`, half the viewport tall.
+- Dialog (`Modal`): Dialog fill, a `--color-dialog-edge` border, `--radius-lg`, `--shadow-float`, 24px padding, 460px wide (560px for the wide box), over the scrim.
+- Bottom sheet: `mixins.bottom-sheet-chrome`. Dialog fill under a `--color-dialog-edge` top edge, `--radius-lg` top corners, `--shadow-sheet`, half the viewport tall.
 - Toast: Surface 3, a `--color-line-strong` border, `--radius-md`, `--shadow-sheet`, `--font-size-2` at weight 500, 560px wide at most. It hides with opacity so its live region stays in the accessibility tree.
 - URL box: 44px tall, Surface 2, `--radius-lg`, an inset `--color-control-edge` ring plus `--shadow-lift`. Focused, it takes Surface 3 and `--shadow-lift-focus`.
 
