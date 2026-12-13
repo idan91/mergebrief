@@ -65,13 +65,13 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 
 ### The One Hue rule
 
-- The theme is four numbers in `tokens.scss`: `--theme-hue` (286), `--accent-l` (91%), `--accent-c` (0) and `--gray-c` (0.002).
+- The theme is four numbers in `tokens.scss`: `--theme-hue` (286), `--accent-l` (91%), `--accent-c` (0) and `--gray-c` (0).
 - The accent and every grey derive from them in OKLCH at fixed lightness steps, so the palette moves together and every contrast holds.
 - A new grey is an `oklch()` step on `--gray-c` and `--theme-hue`, never a hex. No component states the hue.
 
 ### The Tinted Grey rule
 
-- Greys carry the theme hue at one low chroma, `--gray-c`. Decorative and raised edges double it. Ground, chrome and the text scale take a third.
+- Neutral greys share a single chroma, `--gray-c`. Decorative and raised edges double it. Ground, chrome and the text scale take a third.
 - Changing `--theme-hue` moves every grey at the same lightness. Setting `--gray-c` to 0 makes every grey neutral without touching the accent.
 - Surface 3 sits below Line in lightness on purpose: a menu's fill is darker than the hairline that edges it.
 

@@ -11,14 +11,13 @@
     // The theme is four numbers: the hue, the accent's lightness and chroma,
     // and the greys' chroma. Every grey derives from them in OKLCH at a fixed
     // lightness step, so the palette moves together and every contrast holds
-    // (DESIGN.md, the One Hue and Tinted Grey rules). The accent is a white:
-    // chroma 0 at 91%, so nothing on screen carries the hue but the greys.
+    // (DESIGN.md, the One Hue and Tinted Grey rules). The accent and greys are neutral.
     --theme-hue: 286;
     --accent-l: 91%;
     --accent-c: 0;
-    --gray-c: 0.002;
-    --gray-950: oklch(15% calc(var(--gray-c) / 3) var(--theme-hue));
-    --gray-900: oklch(21% var(--gray-c) var(--theme-hue));
+    --gray-c: 0;
+    --gray-950: oklch(14% calc(var(--gray-c) / 3) var(--theme-hue));
+    --gray-900: oklch(20% var(--gray-c) var(--theme-hue));
     --gray-850: oklch(23.2% var(--gray-c) var(--theme-hue));
     --gray-800: oklch(31.3% var(--gray-c) var(--theme-hue));
     --gray-825: oklch(24.7% var(--gray-c) var(--theme-hue));
@@ -46,10 +45,10 @@
     --color-surface-1: var(--gray-900); // base panel / nested fill
     --color-surface-2: var(--gray-850); // raised: hovers, popovers, toolbars
     --color-surface-3: var(--gray-825); // top: toasts, chips, highest hovers
-    --color-chrome: oklch(18.7% calc(var(--gray-c) / 3) var(--theme-hue));
+    --color-chrome: oklch(17.3% calc(var(--gray-c) / 3) var(--theme-hue));
     --color-card: var(--color-surface-1);
-    --color-card-sunken: oklch(18.2% var(--gray-c) var(--theme-hue));
-    --color-well: oklch(16.8% var(--gray-c) var(--theme-hue));
+    --color-card-sunken: oklch(17.8% var(--gray-c) var(--theme-hue));
+    --color-well: oklch(16.4% var(--gray-c) var(--theme-hue));
     --color-dialog: oklch(24.4% var(--gray-c) var(--theme-hue));
     --color-dialog-edge: var(--gray-600);
     --color-dialog-detail: oklch(83.6% var(--gray-c) var(--theme-hue));

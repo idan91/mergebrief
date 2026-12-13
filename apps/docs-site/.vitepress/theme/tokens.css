@@ -35,9 +35,10 @@
 }
 
 .dark {
+  --mb-gray-c: 0;
   --mb-card: var(--mb-surface-1);
-  --mb-ground: oklch(15% calc(var(--mb-gray-c) / 3) var(--mb-hue));
-  --mb-surface-1: oklch(21% var(--mb-gray-c) var(--mb-hue));
+  --mb-ground: oklch(14% calc(var(--mb-gray-c) / 3) var(--mb-hue));
+  --mb-surface-1: oklch(20% var(--mb-gray-c) var(--mb-hue));
   --mb-surface-2: oklch(23.2% var(--mb-gray-c) var(--mb-hue));
   --mb-surface-elevated: oklch(24.7% var(--mb-gray-c) var(--mb-hue));
   --mb-line: oklch(31.3% var(--mb-gray-c) var(--mb-hue));
