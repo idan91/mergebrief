@@ -32,6 +32,7 @@ import {
   NoInstallationLine,
   Pager,
   PersonalLine,
+  ReviewCounts,
   UrlBox,
   useControlsFacade,
   useInboxSearchState,
@@ -323,20 +324,31 @@ function SignedInHome({
   return (
     <>
       <div className={styles["lead"]}>
-        <PersonalLine
-          counts={page.counts}
-          empty={emptiness === InboxEmptinesses.EMPTY}
-        />
-        {firstRun ? (
-          <InstallFirst canGenerate={canGenerate} installUrl={installUrl} />
-        ) : (
-          <>
-            {canGenerate ? <UrlBox /> : null}
-            {noInstallation ? (
-              <NoInstallationLine installUrl={installUrl} />
-            ) : null}
-          </>
-        )}
+        <div className={styles["overview"]}>
+          <PersonalLine
+            counts={page.counts}
+            empty={emptiness === InboxEmptinesses.EMPTY}
+          />
+          {emptiness === InboxEmptinesses.EMPTY ? null : (
+            <div className={styles["counts"]}>
+              <ReviewCounts
+                counts={page.counts}
+                reviews={state.choices.reviews}
+                onChoose={state.chooseReview}
+              />
+            </div>
+          )}
+          {firstRun ? (
+            <InstallFirst canGenerate={canGenerate} installUrl={installUrl} />
+          ) : (
+            <>
+              {canGenerate ? <UrlBox /> : null}
+              {noInstallation ? (
+                <NoInstallationLine installUrl={installUrl} />
+              ) : null}
+            </>
+          )}
+        </div>
         <FailedReadLine code={failedRead} onRetry={onRetry} />
       </div>
       {emptiness === InboxEmptinesses.EMPTY ? (

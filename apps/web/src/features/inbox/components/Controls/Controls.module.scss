@@ -12,13 +12,14 @@
   }
 
   .search {
-    flex: 0 1 functions.to-rem(220px);
+    flex: 0 2 functions.to-rem(220px);
     min-inline-size: functions.to-rem(140px);
   }
 
   .filters {
     display: flex;
     flex: 1 1 auto;
+    min-inline-size: 0;
     flex-wrap: wrap;
     gap: var(--space-3);
     align-items: center;

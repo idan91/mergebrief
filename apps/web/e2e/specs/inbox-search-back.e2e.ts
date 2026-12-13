@@ -54,3 +54,38 @@ test("Back onto an older search puts that search in the field", async ({
 
   expect(faults).toEqual([]);
 });
+
+test("review counts follow the menu and history and preserve other filters", async ({
+  page,
+}) => {
+  await page.goto("/?q=ledger&author=others&sort=created");
+  await waitForFirstLoad(page);
+  const updated = page.getByRole("button", { name: "Updated 1", exact: true });
+  const fresh = page.getByRole("button", { name: "New 3", exact: true });
+  await updated.press("Space");
+  await expect(updated).toHaveAttribute("aria-pressed", "true");
+  await expect(updated).toBeFocused();
+  await page.getByRole("button", { name: /^Review / }).click();
+  await page.getByRole("option", { name: "New", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(fresh).toHaveAttribute("aria-pressed", "true");
+  await expect(updated).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("link", { name: "MergeBrief", exact: true }).click();
+  await expect(updated).toHaveAttribute("aria-pressed", "false");
+  await page.goBack();
+  await expect(fresh).toHaveAttribute("aria-pressed", "true");
+  await updated.click();
+  await expect(fresh).toHaveAttribute("aria-pressed", "false");
+  await expect(updated).toHaveAttribute("aria-pressed", "true");
+  await updated.click();
+  await expect(updated).toHaveAttribute("aria-pressed", "false");
+  const params = new URL(page.url()).searchParams;
+  expect(Object.fromEntries(params)).toEqual({
+    q: "ledger",
+    author: "others",
+    sort: "created",
+  });
+  await page.goForward();
+  await expect(page).toHaveURL(/\/$/);
+});

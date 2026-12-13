@@ -16,8 +16,11 @@
   }
 
   .heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
     color: var(--color-text-1);
-    font-size: var(--font-size-5);
+    font-size: var(--font-size-4);
     font-weight: 600;
     line-height: var(--line-height-heading);
     letter-spacing: -0.015em;
