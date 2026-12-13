@@ -124,6 +124,8 @@ export function ReplyComposer({
   // place unsent reply text lives, so an edit writes straight through.
   const [local, setLocal] = useState(() => readReplyDraft(threadId));
   const localRef = useRef(local);
+  const [writing, setWriting] = useState(local !== "");
+  const focusOnOpen = useRef(false);
   const edit = useCallback(
     (body: string) => {
       setLocal(body);
@@ -156,6 +158,7 @@ export function ReplyComposer({
     if (inFlight.current) {
       return;
     }
+    setWriting(true);
     edit(appendQuote(localRef.current, quote.block));
     const focusTimer = window.setTimeout(() => {
       const element = textareaElement.current;
@@ -272,6 +275,22 @@ export function ReplyComposer({
     })();
   };
 
+  if (!writing) {
+    return (
+      <div className={styles["actions"]}>
+        {leadingAction}
+        <Button
+          variant="quiet"
+          onClick={() => {
+            focusOnOpen.current = true;
+            setWriting(true);
+          }}
+        >
+          {t("conversation.reply")}
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className={styles["composer"]}>
       <MarkdownTextarea
@@ -282,6 +301,10 @@ export function ReplyComposer({
         labelClassName={styles["composerLabel"]}
         exposeTextarea={(element) => {
           textareaElement.current = element;
+          if (element && focusOnOpen.current) {
+            focusOnOpen.current = false;
+            element.focus();
+          }
         }}
         labelVisible
         mentionSuggestions={mentions.mentionSuggestions}

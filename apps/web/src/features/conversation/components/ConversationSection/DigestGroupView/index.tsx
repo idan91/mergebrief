@@ -105,6 +105,11 @@ export function DigestGroupView({
         </Button>
       ) : null}
       {prComments.length > 0 ? (
+        <h4 className={styles["groupLabel"]}>
+          {t("conversation.generalComments")}
+        </h4>
+      ) : null}
+      {prComments.length > 0 ? (
         <ul className={rowStyles["rows"]}>
           {prComments.map((comment) => (
             <PrCommentRow

@@ -12,6 +12,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -284,6 +285,38 @@ function ready(): ConversationResult {
 }
 
 describe("ConversationSection", () => {
+  it("links only a displayed opening review and focuses its thread", async () => {
+    const data = conversation();
+    const human = data.threads[0]!;
+    const opening = human.comments[0]!;
+    const linked = { ...human, comments: [{ ...opening, reviewId: 500 }] };
+    const orphan = {
+      ...human,
+      rootCommentId: 9003,
+      comments: [
+        { ...opening, commentId: 9003, reviewId: 501, body: "Unlinked" },
+        { ...opening, commentId: 9004, reviewId: 500, body: "A later reply" },
+      ],
+    };
+    renderSection({
+      plan: plan([
+        { kind: "ready", conversation: { ...data, threads: [linked, orphan] } },
+      ]),
+    });
+    const review = await screen.findByRole("list", { name: "Review verdicts" });
+    const links = within(review).getAllByRole("button");
+    expect(links).toHaveLength(1);
+    expect(links[0]?.textContent).toBe("src/a.ts:10");
+    expect(screen.getByText("No linked review")).toBeTruthy();
+    const toggle = screen.getByRole("button", {
+      name: /This null check looks inverted/,
+    });
+    fireEvent.click(toggle);
+    fireEvent.click(links[0]!);
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("marks the mentions in a review body on the verdict strip", async () => {
     const data = conversation();
     const reviews = data.reviews.map((review) => ({
@@ -348,12 +381,6 @@ describe("ConversationSection", () => {
     await waitFor(() =>
       expect(head.textContent).toContain("2 new since this brief"),
     );
-    // Expand alice's (human) thread row, its detail chips the comment.
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: /This null check looks inverted/,
-      }),
-    );
     expect(await screen.findByText("New since this brief")).toBeDefined();
   });
 
@@ -402,6 +429,8 @@ describe("ConversationSection", () => {
     const row = await screen.findByRole("button", {
       name: /This null check looks inverted/,
     });
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(row);
     expect(row.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(row);
     expect(row.getAttribute("aria-expanded")).toBe("true");
@@ -420,14 +449,14 @@ describe("ConversationSection", () => {
       name: /This null check looks inverted/,
     });
     fireEvent.click(row);
-    expect(row.getAttribute("aria-expanded")).toBe("true");
+    expect(row.getAttribute("aria-expanded")).toBe("false");
     await client.invalidateQueries();
     await waitFor(() =>
       expect(
         screen
           .getByRole("button", { name: /This null check looks inverted/ })
           .getAttribute("aria-expanded"),
-      ).toBe("true"),
+      ).toBe("false"),
     );
   });
 
@@ -607,7 +636,7 @@ async function openThread() {
   const row = await screen.findByRole("button", {
     name: /This null check looks inverted/,
   });
-  fireEvent.click(row);
+  expect(row.getAttribute("aria-expanded")).toBe("true");
   return row;
 }
 
@@ -909,8 +938,7 @@ describe("ConversationSection outdated-thread revision jump", () => {
   it("lands on the ?thread= target by auto-expanding its row", async () => {
     const { plan: jp } = jumpPlan("anchor-1", ["anchor-1"]);
     renderSection({ plan: jp, focusThreadId: 7777 });
-    // The targeted thread expands on its own, the reply composer (rendered
-    // only inside an expanded thread detail) appears with no manual click.
+    fireEvent.click(await screen.findByRole("button", { name: "Reply" }));
     expect(
       await screen.findByLabelText(/Reply \(posts to GitHub/),
     ).toBeDefined();

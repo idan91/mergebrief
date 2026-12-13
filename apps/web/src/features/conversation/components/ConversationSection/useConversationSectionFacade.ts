@@ -20,7 +20,6 @@ export function useConversationSectionFacade(props: ConversationSectionProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const query = useQuery(plan.queryOptions);
-  const disclosure = useDigestDisclosure();
 
   const conversation =
     query.data?.kind === "ready" ? query.data.conversation : undefined;
@@ -47,7 +46,8 @@ export function useConversationSectionFacade(props: ConversationSectionProps) {
     },
   );
 
-  const relandInPlace = useThreadLanding({
+  const disclosure = useDigestDisclosure(filtered?.threads);
+  const { relandInPlace, landOnThread } = useThreadLanding({
     focusThreadId,
     open,
     conversation,
@@ -84,6 +84,8 @@ export function useConversationSectionFacade(props: ConversationSectionProps) {
     filter,
     digest,
     verdicts,
+    filtered,
+    landOnThread,
     summaryParts,
     composer,
     disclosure,
