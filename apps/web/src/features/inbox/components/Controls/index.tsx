@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { LinkButton } from "@web/components/LinkButton";
 import type { SearchTextOverride } from "../../types";
+import { UrlBox } from "../UrlBox";
 import { CollapsedFilters } from "./CollapsedFilters";
 import styles from "./Controls.module.scss";
 import { Filter } from "./Filter";
@@ -14,6 +15,7 @@ import { HeldViewOptions, type FilterView, type HeldViewChoice } from "./types";
 import { useNarrowViewport } from "./useNarrowViewport";
 
 export interface ControlsProps {
+  canGenerate?: boolean;
   filters: readonly FilterView[];
   sort: FilterView;
   direction: FilterView;
@@ -43,6 +45,7 @@ export interface ControlsProps {
  * button below it, beside the Held view.
  */
 export function Controls({
+  canGenerate = false,
   filters,
   sort,
   direction,
@@ -103,6 +106,7 @@ export function Controls({
         )}
         <Filter filter={layout} placement="bottom-end" />
         <SortMenu direction={direction} sort={sort} />
+        {canGenerate ? <UrlBox toolbar /> : null}
       </div>
     </div>
   );

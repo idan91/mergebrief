@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 import { isInsideOverlay } from "@web/utils/overlay-target";
 import {
@@ -12,11 +12,8 @@ import { isTypingTarget } from "@web/utils/typingTarget";
  * asked to. A key typed into a field, pressed inside an open menu or with
  * single-key shortcuts off is left alone.
  */
-export function useFocusOnKey(
-  key: string,
-  fieldRef: RefObject<HTMLInputElement | null>,
-  selectsText = false,
-): void {
+export function useFocusOnKey(key: string, focus: () => void): void {
+  const focusField = useEffectEvent(focus);
   useEffect(() => {
     function focusOnKey(event: KeyboardEvent): void {
       const pressed = readShortcutKey(event) === key;
@@ -30,12 +27,9 @@ export function useFocusOnKey(
         return;
       }
       event.preventDefault();
-      fieldRef.current?.focus();
-      if (selectsText) {
-        fieldRef.current?.select();
-      }
+      focusField();
     }
     window.addEventListener("keydown", focusOnKey);
     return () => window.removeEventListener("keydown", focusOnKey);
-  }, [key, fieldRef, selectsText]);
+  }, [key]);
 }

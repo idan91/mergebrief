@@ -7,7 +7,7 @@ export interface NoInstallationLineProps {
   installUrl: string | undefined;
 }
 
-/** One quiet line under the URL box when GitHub shows the viewer no installation. */
+/** One quiet line in the Inbox overview when GitHub shows the viewer no installation. */
 export function NoInstallationLine({ installUrl }: NoInstallationLineProps) {
   const { t } = useTranslation();
 

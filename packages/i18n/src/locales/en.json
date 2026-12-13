@@ -2962,6 +2962,8 @@
       }
     },
     "urlBox": {
+      "newBrief": "New brief",
+      "heading": "Generate a brief",
       "ariaLabel": "Pull request URL",
       "placeholder": "Paste a pull request URL",
       "generate": "Generate brief",

@@ -117,9 +117,15 @@ test("the Inbox folds, marks and prints status only when not Open", async ({
     await expect(generate).toBeHidden();
 
     const urlBox = page.getByLabel("Pull request URL");
+    const trigger = page.getByRole("button", { name: "New brief" });
+    await expect(urlBox).toHaveCount(0);
+    await page.keyboard.press("u");
+    await expect(urlBox).toBeFocused();
     await urlBox.fill("https://github.com/acme/payments/pull/101");
     await expect(generate).toBeVisible();
     await urlBox.fill("");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
   });
 
   await test.step("the View control unfolds the list into one", async () => {

@@ -27,20 +27,18 @@
 
   @media (width > 980px) {
     .home {
-      padding-block-start: var(--space-7);
+      padding-block-start: var(--space-8);
     }
 
     .overview:has(.counts) {
-      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) fit-content(56%);
       column-gap: calc(var(--space-7) + var(--space-3));
       align-items: center;
     }
 
     .counts {
-      display: grid;
-      align-self: stretch;
       grid-column: 2;
-      grid-row: 1 / 3;
+      grid-row: 1;
     }
   }
 

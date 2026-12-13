@@ -27,6 +27,63 @@ afterEach(() => {
 });
 
 describe("UrlBox", () => {
+  it("opens on U and keeps the unfinished URL across Escape", async () => {
+    await renderInRouter(<UrlBox toolbar />);
+    const trigger = screen.getByRole("button", { name: "New brief" });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.keyDown(window, { key: "u" });
+    const field = await screen.findByRole("textbox", {
+      name: "Pull request URL",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    const url = "https://github.com/o/r/pull/7";
+    fireEvent.change(field, { target: { value: url } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+    fireEvent.click(trigger);
+    const reopened = await screen.findByRole("textbox", {
+      name: "Pull request URL",
+    });
+    expect((reopened as HTMLInputElement).value).toBe(url);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("announces a refusal after dismissal without stealing focus", async () => {
+    let refuse: (response: Response) => void = () => {};
+    fetchMock.mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        refuse = resolve;
+      }),
+    );
+    await renderInRouter(<UrlBox toolbar />);
+    const trigger = screen.getByRole("button", { name: "New brief" });
+    fireEvent.click(trigger);
+    const field = await screen.findByRole("textbox", {
+      name: "Pull request URL",
+    });
+    fireEvent.change(field, { target: { value: "https://example.com/x" } });
+    fireEvent.submit(field.closest("form")!);
+    fireEvent.keyDown(field, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+    await act(async () => {
+      refuse(
+        new Response(JSON.stringify({ code: "not-a-pr-url" }), {
+          status: 400,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    });
+    expect(
+      (
+        await screen.findByText(/look like a GitHub pull request URL/)
+      ).getAttribute("role"),
+    ).toBe("status");
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it("the U key focuses the field unless the viewer is typing", async () => {
     await renderInRouter(
       <>
