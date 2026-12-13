@@ -84,7 +84,7 @@
   }
 
   .folds > section {
-    --bar-title-inset: var(--bar-inset);
+    --bar-title-inset: var(--space-5);
 
     > div:first-child {
       min-block-size: 0;
@@ -99,7 +99,7 @@
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
       min-block-size: functions.to-rem(44px);
-      padding-inline: var(--bar-inset);
+      padding-inline: var(--space-5);
       outline-offset: calc(-1 * var(--space-2));
       overflow-wrap: anywhere;
 
