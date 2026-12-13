@@ -1,6 +1,7 @@
 import type { TranslationKey } from "i18n";
 import type { InstanceConfigKey, ValueOf } from "types";
 
+import type { IconName } from "@web/components/Icon/types";
 import type { InstanceConfigEntry, InstanceSectionId } from "../../types";
 
 /** How close today's started runs sit to the daily cap. */
@@ -45,6 +46,7 @@ export interface InstanceGroup {
   readonly id: string;
   /** Absent where the rows sit under a heading another part of the tab draws. */
   readonly headingKey?: TranslationKey;
+  readonly icon?: IconName;
   /** The keys the group's editor saves, shown as read-only rows where this bundle cannot hand them to it. */
   readonly keys: readonly InstanceConfigKey[];
   /** Keys an Operator edits on the page, each a row with its control. */
@@ -64,6 +66,7 @@ export interface PresentKey {
 /** One Instance sub-tab: its label, its groups in order, and the keys that change only on the host. */
 export interface InstanceSection {
   readonly id: InstanceSectionId;
+  readonly icon: IconName;
   readonly labelKey: TranslationKey;
   readonly groups: readonly InstanceGroup[];
   /** Keys the page shows and never edits, in one list under the groups. */

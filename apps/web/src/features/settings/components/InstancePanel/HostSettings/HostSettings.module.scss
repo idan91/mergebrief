@@ -1,4 +1,4 @@
-@use "mixins";
+@use "../layout";
 
 @layer components {
   .root {
@@ -13,7 +13,7 @@
   }
 
   .heading {
-    @include mixins.settings-section-heading;
+    @include layout.section-heading;
   }
 
   .note {

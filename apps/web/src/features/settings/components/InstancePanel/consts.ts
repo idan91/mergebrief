@@ -1,6 +1,7 @@
 import type { TranslationKey } from "i18n";
 import { InstanceConfigKeys, type InstanceConfigKey } from "types";
 
+import { IconNames } from "@web/components/Icon/types";
 import { InstanceSectionIds } from "../../types";
 import { InstanceEditors, type InstanceSection } from "./types";
 
@@ -15,11 +16,13 @@ export const SPEND_HEADING_ID = "spend-heading";
 export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
   {
     id: InstanceSectionIds.OVERVIEW,
+    icon: IconNames.LIST_BULLETS,
     labelKey: "instance.sections.overview",
     groups: [
       { id: "cap", keys: [], editedKeys: [InstanceConfigKeys.DAILY_CAP] },
       {
         id: "updates",
+        icon: IconNames.ARROWS_CLOCKWISE,
         headingKey: "instance.groups.updates",
         keys: [],
         editedKeys: [InstanceConfigKeys.UPDATE_CHECK],
@@ -29,6 +32,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
   },
   {
     id: InstanceSectionIds.CONNECTIONS,
+    icon: IconNames.LINK,
     labelKey: "instance.sections.connections",
     groups: [
       {
@@ -51,6 +55,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
   },
   {
     id: InstanceSectionIds.GENERATION,
+    icon: IconNames.GEAR,
     labelKey: "instance.sections.generation",
     groups: [
       {
@@ -91,6 +96,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
   },
   {
     id: InstanceSectionIds.ACCESS,
+    icon: IconNames.USERS,
     labelKey: "instance.sections.access",
     groups: [
       {
@@ -113,6 +119,7 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
   },
   {
     id: InstanceSectionIds.DATA,
+    icon: IconNames.STACK,
     labelKey: "instance.sections.data",
     groups: [
       {

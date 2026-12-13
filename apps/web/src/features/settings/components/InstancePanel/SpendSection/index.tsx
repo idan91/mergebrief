@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 
+import { Icon } from "@web/components/Icon";
+import { IconNames } from "@web/components/Icon/types";
 import { CappedNote } from "../CappedNote";
 import { PanelSkeleton } from "../PanelSkeleton";
 import { SpendFailure } from "../SpendFailure";
@@ -59,6 +61,7 @@ export function SpendSection({ active }: SpendSectionProps) {
         id={SPEND_HEADING_ID}
         tabIndex={-1}
       >
+        <Icon name={IconNames.CLOCK} />
         {t("spend.heading")}
       </h2>
       <div className={styles["count"]}>

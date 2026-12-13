@@ -1,4 +1,4 @@
-@use "mixins";
+@use "../layout";
 
 @layer components {
   .group {
@@ -8,6 +8,6 @@
   }
 
   .heading {
-    @include mixins.settings-section-heading;
+    @include layout.section-heading;
   }
 }

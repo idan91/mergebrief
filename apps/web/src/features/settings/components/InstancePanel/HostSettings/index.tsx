@@ -1,6 +1,8 @@
 import { useId } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
+import { Icon } from "@web/components/Icon";
+import { IconNames } from "@web/components/Icon/types";
 import { CONFIG_FILE } from "@web/utils/instance-config";
 import { ConfigRow } from "../ConfigRow";
 import type { PresentKey } from "../types";
@@ -20,6 +22,7 @@ export function HostSettings({ rows }: HostSettingsProps) {
     <section aria-labelledby={headingId} className={styles["root"]}>
       <div className={styles["intro"]}>
         <h2 className={styles["heading"]} id={headingId}>
+          <Icon name={IconNames.TERMINAL} />
           {t("instance.host.heading")}
         </h2>
         <p className={styles["note"]}>

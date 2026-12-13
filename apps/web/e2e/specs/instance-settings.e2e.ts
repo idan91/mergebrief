@@ -129,3 +129,38 @@ test("a malformed provider key is refused before any request is sent", async ({
   await expect(connect).toBeFocused();
   expect(writes).toEqual([]);
 });
+
+test("a focused daily cap draft survives folding the Instance rail", async ({
+  page,
+}) => {
+  const wide = { width: 881, height: 800 };
+  const narrow = { width: 880, height: 800 };
+  const address = "/settings?tab=instance&section=overview";
+  await page.setViewportSize(wide);
+  await page.goto(address);
+  const sections = page.getByRole("tablist", { name: "Instance sections" });
+  const cap = page.getByRole("textbox", { name: "Daily cap" });
+  await cap.fill("123");
+  await expect(sections).toHaveAttribute("aria-orientation", "vertical");
+
+  await page.setViewportSize(narrow);
+  await expect(sections).toHaveAttribute("aria-orientation", "horizontal");
+  await expect(cap).toBeFocused();
+  await expect(cap).toHaveValue("123");
+  await expect(page).toHaveURL(address);
+
+  await page.setViewportSize(wide);
+  await expect(sections).toHaveAttribute("aria-orientation", "vertical");
+  await expect(cap).toBeFocused();
+  await expect(cap).toHaveValue("123");
+  await sections.getByRole("tab", { name: "Overview" }).press("ArrowDown");
+  await expect(
+    sections.getByRole("tab", { name: /Connections/ }),
+  ).toBeFocused();
+  await expect(page).toHaveURL(/section=connections/);
+
+  await page.setViewportSize(narrow);
+  await page.keyboard.press("ArrowLeft");
+  await expect(page).toHaveURL(address);
+  await expect(cap).toHaveValue("123");
+});

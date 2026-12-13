@@ -11,7 +11,7 @@
     // control and not under the hint's last line.
     grid-template-rows: auto 1fr;
     column-gap: var(--space-6);
-    padding: var(--space-5);
+    padding: var(--space-3) var(--space-5);
 
     @include mixins.for-phone {
       grid-template-columns: minmax(0, 1fr);
@@ -37,7 +37,7 @@
     font-size: var(--font-size-3);
     font-weight: 500;
     line-height: var(--line-height-body);
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
   }
 
   .hint {
@@ -46,7 +46,7 @@
     color: var(--color-text-2);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
     text-wrap: pretty;
   }
 

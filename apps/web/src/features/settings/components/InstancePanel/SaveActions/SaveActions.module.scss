@@ -25,6 +25,7 @@
     color: var(--color-text-2);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
+    overflow-wrap: anywhere;
     text-wrap: pretty;
 
     &:empty {
@@ -33,9 +34,12 @@
     }
   }
 
-  .action {
+  .action[data-size="sm"] {
+    min-block-size: functions.to-rem(32px);
+    padding-inline: var(--space-4-5);
+
     & + & {
-      margin-inline-start: var(--space-3);
+      margin-inline-start: var(--space-4-5);
     }
 
     @media (pointer: coarse) {

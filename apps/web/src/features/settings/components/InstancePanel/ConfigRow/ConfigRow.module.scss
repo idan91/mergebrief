@@ -6,7 +6,7 @@
     @include mixins.config-row-columns;
 
     align-items: baseline;
-    padding: var(--space-5);
+    padding: var(--space-3) var(--space-5);
 
     @include mixins.for-phone {
       grid-template-columns: minmax(0, 1fr) fit-content(60%);

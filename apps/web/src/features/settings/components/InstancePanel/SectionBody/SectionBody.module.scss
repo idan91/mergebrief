@@ -1,7 +1,13 @@
+@use "mixins";
+
 @layer components {
   .body {
     display: grid;
     gap: var(--space-7);
     min-inline-size: 0;
+
+    @include mixins.for-breakpoint("mobile", "<=") {
+      gap: var(--section-gap-narrow);
+    }
   }
 }
