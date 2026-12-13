@@ -21,8 +21,13 @@
 
   .rows {
     display: grid;
+    overscroll-behavior: contain;
     overflow-y: auto;
     padding-block: var(--space-2);
+  }
+
+  .row + .row {
+    border-block-start: 1px solid var(--color-line);
   }
 
   .row {
@@ -44,7 +49,7 @@
 
     svg {
       flex: none;
-      color: var(--color-text-3);
+      color: var(--color-text-2);
     }
 
     &:active {

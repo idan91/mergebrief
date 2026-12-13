@@ -9,9 +9,9 @@
 
   .label {
     margin-block-end: var(--space-3);
-    color: var(--color-text-3);
-    font-size: var(--font-size-1);
-    font-weight: 400;
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    font-weight: 500;
   }
 
   .path {
@@ -22,7 +22,7 @@
   }
 
   .directory {
-    color: var(--color-text-3);
+    color: var(--color-text-2);
   }
 
   .basename {
@@ -39,8 +39,8 @@
     margin-block: var(--space-4) var(--space-4-5);
 
     dt {
-      color: var(--color-text-3);
-      font-size: var(--font-size-1);
+      color: var(--color-text-2);
+      font-size: var(--font-size-2);
     }
 
     dd {

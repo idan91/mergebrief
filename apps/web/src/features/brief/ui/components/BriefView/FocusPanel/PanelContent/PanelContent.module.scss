@@ -1,6 +1,7 @@
 @layer components {
   .head {
-    padding-block-start: var(--space-5);
+    padding-block: var(--space-4);
+    border-block-end: 1px solid var(--color-line);
     padding-inline: var(--space-6) var(--space-5);
   }
 
@@ -9,7 +10,8 @@
     min-block-size: 0;
     overflow: hidden auto;
     overscroll-behavior: contain;
-    padding-block: 0 var(--space-5);
+    padding-block: var(--space-4)
+      calc(var(--space-5) + env(safe-area-inset-bottom));
     padding-inline: var(--space-6);
     scrollbar-color: var(--color-line-strong) transparent;
     scrollbar-width: thin;
@@ -27,7 +29,7 @@
 
   .flags {
     margin-block-start: var(--space-4);
-    color: var(--color-text-3);
+    color: var(--color-text-2);
     font-variant-numeric: tabular-nums;
     font-size: var(--font-size-2);
   }
