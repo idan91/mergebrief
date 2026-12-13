@@ -7,7 +7,7 @@
     --card-inset: var(--space-6);
 
     margin-block-end: var(--space-7);
-    border: 1px solid color-mix(in oklch, var(--color-text-1) 8%, transparent);
+    border: 1px solid var(--color-line);
     border-radius: var(--radius-lg);
     background: var(--color-card);
 
@@ -28,7 +28,7 @@
   }
 
   .head {
-    padding-block: var(--space-5);
+    padding-block: var(--space-6) calc(var(--space-5) + var(--space-2));
     padding-inline: var(--card-inset);
   }
 

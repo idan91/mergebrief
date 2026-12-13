@@ -4,7 +4,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
-import { EDGE_TOLERANCE_PX, getBottom, readBox } from "../support/geometry";
+import {
+  EDGE_TOLERANCE_PX,
+  getBottom,
+  getMiddle,
+  readBox,
+} from "../support/geometry";
 import { gotoSettledBrief } from "../support/page";
 
 test("chunk cards collapse and expand", async ({ page }) => {
@@ -441,6 +446,47 @@ test("wheeling over a tall change-group card scrolls the page", async ({
         elements.filter((element) => element.scrollTop !== 0).length,
     );
   expect(offsets).toBe(0);
+});
+
+test("risk actions stay in place when selecting and clearing a file", async ({
+  page,
+}) => {
+  await page.setViewportSize(TALL_DESKTOP);
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const surface = page
+    .getByRole("region", { name: /Risk surface of/ })
+    .filter({ has: page.getByRole("checkbox") })
+    .first();
+  const row = surface.getByRole("listitem").first();
+  const box = row.getByRole("checkbox");
+  const label = row.locator("label");
+  const name = row.locator("bdi");
+  const address = surface.getByRole("button", { name: "Address selected" });
+  const dismiss = surface.getByRole("button", { name: /Dismiss selected/ });
+  const clear = surface.getByRole("button", { name: "Clear selection" });
+  await surface.evaluate((el) =>
+    el.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  const before = await readBox(name);
+  const center = getMiddle(await readBox(label));
+  expect(Math.abs(center - getMiddle(before))).toBeLessThanOrEqual(
+    EDGE_TOLERANCE_PX,
+  );
+  await expect(address).toBeDisabled();
+  await expect(dismiss).toBeDisabled();
+  await box.press("Space");
+  await expect(address).toBeEnabled();
+  await expect(dismiss).toBeEnabled();
+  expect(Math.abs((await readBox(name)).y - before.y)).toBeLessThanOrEqual(
+    EDGE_TOLERANCE_PX,
+  );
+  await clear.click();
+  await expect(box).not.toBeChecked();
+  await expect(address).toBeDisabled();
+  await expect(dismiss).toBeDisabled();
+  expect(Math.abs((await readBox(name)).y - before.y)).toBeLessThanOrEqual(
+    EDGE_TOLERANCE_PX,
+  );
 });
 
 test("a fitting change-group card pins until its group ends", async ({
