@@ -14,7 +14,6 @@
   > article {
     position: static;
     order: 1;
-    max-block-size: none;
   }
 }
 
@@ -61,17 +60,16 @@
     }
   }
 
-  // A viewport-capped flex column, so GroupCard's .body can be the inner
-  // scroll region under a fixed head.
   :global(.main) .group > article {
-    position: sticky;
-    inset-block-start: var(--sticky-stack-h);
-    display: flex;
-    flex-direction: column;
     order: initial;
     grid-row: 1;
     grid-column: 2;
-    max-block-size: calc(100vh - var(--sticky-stack-h) - 24px);
+    min-inline-size: 0;
+
+    &:where([data-fits]) {
+      position: sticky;
+      inset-block-start: var(--sticky-stack-h);
+    }
   }
 
   .group {

@@ -39,7 +39,7 @@
   .identity {
     grid-column: 2;
     min-inline-size: 0;
-    overflow: hidden;
+    overflow: clip visible;
   }
 
   .notesToggle {
