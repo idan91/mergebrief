@@ -28,6 +28,14 @@ export const DigestGroupKinds = {
 } as const;
 export type DigestGroupKind = ValueOf<typeof DigestGroupKinds>;
 
+export function getThreadLocation(thread: ConversationThread): string {
+  const path = formatDisplayPath(thread.path);
+  if (thread.line === undefined) {
+    return path;
+  }
+  return `${path}:${thread.line}`;
+}
+
 export interface DigestThreadRow {
   readonly kind: typeof DigestRowKinds.THREAD;
   readonly thread: ConversationThread;
@@ -36,6 +44,7 @@ export interface DigestThreadRow {
   readonly placement: ThreadPlacement;
   /** True when the thread came from this reviewer's recorded submits. */
   readonly isOwn: boolean;
+  readonly reviewer?: string;
   /** Short anchor revision label, outdated rows only. */
   readonly anchorLabel?: string;
   /**
@@ -207,13 +216,17 @@ function appendPlacedThread(
   thread: ConversationThread,
   row: DigestThreadRow,
   placement: FileOrChunkPlacement,
+  repeatFileHeaders: boolean,
 ): void {
   const matchingChunks =
     placement.kind === ThreadPlacementKinds.FILE_HEADER
       ? chunks.filter((chunk) => chunk.file === thread.path)
       : chunks.filter((chunk) => chunk.id === placement.chunkId);
 
-  for (const chunk of matchingChunks) {
+  const destinations = repeatFileHeaders
+    ? matchingChunks
+    : matchingChunks.slice(0, 1);
+  for (const chunk of destinations) {
     const list = byChunk.get(chunk.id) ?? [];
 
     if (placement.kind === ThreadPlacementKinds.FILE_HEADER) {
@@ -236,20 +249,45 @@ function appendPlacedThread(
 function collectDigestGroups(
   input: BuildConversationDigestInput,
   labelFor: DigestGroupLabel,
+  repeatFileHeaders = false,
 ): DigestGroup[] {
   const { conversation, chunks } = input;
   const byChunk = new Map<string, DigestThreadRow[]>();
   const outdated: DigestThreadRow[] = [];
   const general: DigestThreadRow[] = [];
+  const reviewers = new Map(
+    conversation.reviews.map((review) => [
+      review.reviewId,
+      review.author.login,
+    ]),
+  );
+  const seen = new Set<number>();
 
   for (const thread of conversation.threads) {
+    if (seen.has(thread.rootCommentId)) {
+      continue;
+    }
+    seen.add(thread.rootCommentId);
     const placement = placeThread(thread, chunks);
-    const row = threadRow(thread, placement, input);
+    const row: Mutable<DigestThreadRow> = threadRow(thread, placement, input);
+    const reviewId = thread.comments[0]?.reviewId;
+    const reviewer =
+      reviewId === undefined ? undefined : reviewers.get(reviewId);
+    if (reviewer !== undefined) {
+      row.reviewer = reviewer;
+    }
     if (
       placement.kind === ThreadPlacementKinds.CHUNK ||
       placement.kind === ThreadPlacementKinds.FILE_HEADER
     ) {
-      appendPlacedThread(byChunk, chunks, thread, row, placement);
+      appendPlacedThread(
+        byChunk,
+        chunks,
+        thread,
+        row,
+        placement,
+        repeatFileHeaders,
+      );
     } else if (placement.reason === UnanchoredReasons.OUTDATED) {
       outdated.push(row);
     } else {
@@ -383,7 +421,7 @@ export function buildInlineThreads(
   input: BuildConversationDigestInput,
 ): Map<string, DigestRow[]> {
   // Inline threads read only the chunk groups; the labels never render.
-  const groups = collectDigestGroups(input, () => "");
+  const groups = collectDigestGroups(input, () => "", true);
   const byChunk = new Map<string, DigestRow[]>();
   for (const group of groups) {
     if (group.kind !== DigestGroupKinds.CHUNK || group.chunkId === undefined) {

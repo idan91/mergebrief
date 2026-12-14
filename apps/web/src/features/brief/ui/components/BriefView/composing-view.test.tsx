@@ -126,8 +126,7 @@ function makeComment(
   };
 }
 
-async function postReplyFrom(threadRow: HTMLElement) {
-  fireEvent.click(threadRow);
+async function postSavedReply() {
   await screen.findByLabelText(/Reply \(posts to GitHub/);
   fireEvent.click(screen.getByRole("button", { name: "Reply" }));
   // The refetched thread, not the composer's own echo of the draft.
@@ -347,7 +346,9 @@ describe("BriefView, a reply posted from the brief", () => {
       name: /This check looks inverted/,
     });
 
-    await postReplyFrom(inlineRow);
+    expect(inlineRow.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(inlineRow);
+    await postSavedReply();
 
     expect(screen.queryByText("New since this brief")).toBeNull();
   });
@@ -362,7 +363,8 @@ describe("BriefView, a reply posted from the brief", () => {
       name: /This check looks inverted/,
     });
 
-    await postReplyFrom(sectionRow);
+    expect(sectionRow.getAttribute("aria-expanded")).toBe("true");
+    await postSavedReply();
 
     expect(screen.queryByText("New since this brief")).toBeNull();
   });

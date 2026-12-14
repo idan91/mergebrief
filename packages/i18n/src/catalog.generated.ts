@@ -382,6 +382,7 @@ export type Catalog = typeof en & {
     ariaLabelComment: "Comment by {{login}}";
     ariaLabelQuoteReply: "Quote reply to @{{login}}";
     replyTooLong: "This reply is longer than GitHub allows ({{max, number}} characters). Shorten it to post.";
+    linkedReview: "Review by @{{login}}";
     comments_one: "{{count}} comment";
     comments_other: "{{count}} comments";
     atRevision: "at {{label}}";

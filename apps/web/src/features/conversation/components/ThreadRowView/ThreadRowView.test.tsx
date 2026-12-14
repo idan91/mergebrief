@@ -253,6 +253,7 @@ describe("ThreadRowView, slim resolved rows", () => {
     expect(row.getAttribute("data-density")).toBe("full");
     expect(row.getAttribute("aria-expanded")).toBe("true");
     // The full ThreadDetail renders as it does for any expanded thread.
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
     expect(screen.getByLabelText(/Reply \(posts to GitHub/)).toBeDefined();
     expect(
       screen.getByRole("button", { name: "Jump to comment" }),

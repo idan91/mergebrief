@@ -171,6 +171,7 @@ describe("InlineThreads", () => {
       screen.queryByRole("button", { name: "Jump to comment" }),
     ).toBeNull();
     // The composer is present (replies from the chunk).
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
     expect(screen.getByLabelText(/Reply \(posts to GitHub/)).toBeDefined();
   });
 

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
@@ -7,6 +8,10 @@ import rowStyles from "../../../../rows.module.scss";
 import type { ConversationThread } from "../../../../types";
 import { CommentBody } from "../CommentBody";
 import styles from "./ThreadComment.module.scss";
+
+// Open threads keep their drafts mounted. Toggling another thread must not
+// parse unchanged comment bodies again.
+const CommentMarkdown = memo(Markdown);
 
 export interface ThreadCommentProps {
   comment: ConversationThread["comments"][number];
@@ -75,7 +80,7 @@ export function ThreadComment({
         )}
       </header>
       <CommentBody>
-        <Markdown
+        <CommentMarkdown
           content={comment.body}
           filePath={filePath}
           renderHtml

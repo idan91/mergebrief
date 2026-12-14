@@ -1,19 +1,17 @@
 // Chips need text as well as color; digest rows use button disclosures.
 // Keep expansion keyed by thread id across refetches. Refresh on focus/navigation
 // and manual request, without background polling.
-import { ReviewVerdictStates, type ReviewVerdictState } from "types";
+import { ReviewSummaries } from "./ReviewSummaries";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { UnknownValues } from "@web/utils/open-enum/types";
 import { isFilterActive } from "../../utils/filter";
 import { Button } from "@web/components/Button";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
-import { MentionText } from "@web/components/Markdown/MentionText";
 import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import rowStyles from "../../rows.module.scss";
-import { VERDICT_LABEL_KEYS } from "../../utils/chips";
 import { DigestGroupView } from "./DigestGroupView";
 import { HeadSummary } from "./HeadSummary";
 import { RegionBoundary } from "@web/components/RegionBoundary";
@@ -56,13 +54,6 @@ export interface ConversationSectionProps {
   beginSmoothScroll?: () => () => void;
 }
 
-const VERDICT_STATE_ATTRIBUTES: Record<ReviewVerdictState, string> = {
-  [ReviewVerdictStates.APPROVED]: "approved",
-  [ReviewVerdictStates.CHANGES_REQUESTED]: "changes-requested",
-  [ReviewVerdictStates.COMMENTED]: "commented",
-  [ReviewVerdictStates.DISMISSED]: "dismissed",
-};
-
 /**
  * Error states stay specific and the empty state teaches. Own threads carry a
  * "yours" tag from the review-id reconciliation, and drafts the reconciliation
@@ -72,12 +63,23 @@ export function ConversationSection(props: ConversationSectionProps) {
   const { plan, jumpToChunk, open, onToggle } = props;
   const { t } = useTranslation();
   const facade = useConversationSectionFacade(props);
+  const [visited, setVisited] = useState(open);
+  if (open && !visited) {
+    setVisited(true);
+  }
   const { query, conversation, digest, verdicts, disclosure } = facade;
 
   const summary =
     facade.summaryParts.length === 0 ? undefined : (
       <HeadSummary parts={facade.summaryParts} />
     );
+  const empty =
+    conversation !== undefined && digest.length === 0 && verdicts.length === 0;
+  const hasReviews = verdicts.length > 0;
+  const hasThreads = Boolean(facade.filtered?.threads.length);
+  const discussionHeading = hasThreads
+    ? t("conversation.fileThreads")
+    : t("conversation.generalComments");
   const refreshAction = open ? (
     <Button
       disabled={query.isFetching}
@@ -108,82 +110,64 @@ export function ConversationSection(props: ConversationSectionProps) {
       toggleId="conversation-heading"
       onToggle={onToggle}
     >
-      {open ? (
+      {visited ? (
         <div className={styles["body"]}>
-          {refreshAction}
-          {query.isPending ? (
-            <p className={rowStyles["note"]} role="status">
-              {t("conversation.loading")}
-            </p>
-          ) : null}
-          {query.isError ? (
-            <p className={rowStyles["error"]} role="alert">
-              {t("conversation.readFailed")}
-            </p>
-          ) : null}
-          {query.data?.kind === "unauthorized" ? (
-            <p className={rowStyles["error"]} role="alert">
-              {t("conversation.unauthorized")}
-            </p>
-          ) : null}
-          {query.data?.kind === "not-found" ? (
-            <p className={rowStyles["error"]} role="alert">
-              {t("conversation.notFound")}
-            </p>
-          ) : null}
-          {query.data?.kind === "unavailable" ? (
-            <p className={rowStyles["error"]} role="alert">
-              {t("conversation.unavailable")}
-            </p>
-          ) : null}
-
+          <div className={styles["actions"]}>
+            {empty ? (
+              <p className={rowStyles["note"]}>
+                {isFilterActive(facade.filter)
+                  ? t("conversation.noneMatchFilter")
+                  : t("conversation.noneYet")}
+              </p>
+            ) : null}
+            {conversation !== undefined && !empty ? (
+              <h3 className={styles["label"]}>
+                {hasReviews ? t("conversation.reviews") : discussionHeading}
+              </h3>
+            ) : null}
+            {query.isPending ? (
+              <p className={rowStyles["note"]} role="status">
+                {t("conversation.loading")}
+              </p>
+            ) : null}
+            {query.isError ? (
+              <p className={rowStyles["error"]} role="alert">
+                {t("conversation.readFailed")}
+              </p>
+            ) : null}
+            {query.data?.kind === "unauthorized" ? (
+              <p className={rowStyles["error"]} role="alert">
+                {t("conversation.unauthorized")}
+              </p>
+            ) : null}
+            {query.data?.kind === "not-found" ? (
+              <p className={rowStyles["error"]} role="alert">
+                {t("conversation.notFound")}
+              </p>
+            ) : null}
+            {query.data?.kind === "unavailable" ? (
+              <p className={rowStyles["error"]} role="alert">
+                {t("conversation.unavailable")}
+              </p>
+            ) : null}
+            {refreshAction}
+          </div>
           {conversation !== undefined ? (
             <RegionBoundary
               heading={<h3>{t("conversation.renderFailed")}</h3>}
               holdsServerFailure
               resetKey={threadsResetKey}
             >
-              {verdicts.length > 0 ? (
-                <ul
-                  aria-label={t("conversation.ariaLabelVerdicts")}
-                  className={styles["verdicts"]}
-                >
-                  {verdicts.map((review) => (
-                    <li className={styles["verdict"]} key={review.reviewId}>
-                      <span className={rowStyles["author"]}>
-                        @{review.author.login}
-                        {review.author.isBot ? (
-                          <span className={rowStyles["botTag"]}>
-                            {t("conversation.botTag")}
-                          </span>
-                        ) : null}
-                      </span>
-                      {review.state === UnknownValues.UNKNOWN ? null : (
-                        <span
-                          className={rowStyles["chip"]}
-                          data-state={VERDICT_STATE_ATTRIBUTES[review.state]}
-                        >
-                          {t(VERDICT_LABEL_KEYS[review.state])}
-                        </span>
-                      )}
-                      {review.body.trim() !== "" ? (
-                        <span className={rowStyles["rowLine"]}>
-                          <MentionText text={review.body} />
-                        </span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
+              <ReviewSummaries
+                reviews={verdicts}
+                threads={facade.filtered?.threads}
+                onThread={facade.landOnThread}
+              />
+              {hasReviews && hasThreads ? (
+                <h3 className={styles["label"]}>
+                  {t("conversation.fileThreads")}
+                </h3>
               ) : null}
-
-              {digest.length === 0 && verdicts.length === 0 ? (
-                <p className={rowStyles["note"]}>
-                  {isFilterActive(facade.filter)
-                    ? t("conversation.noneMatchFilter")
-                    : t("conversation.noneYet")}
-                </p>
-              ) : null}
-
               {digest.map((group) => (
                 <DigestGroupView
                   briefGeneratedAt={plan.briefGeneratedAt}
@@ -193,6 +177,7 @@ export function ConversationSection(props: ConversationSectionProps) {
                   group={group}
                   jumpToChunk={jumpToChunk}
                   key={group.id}
+                  showGeneralHeading={hasReviews || hasThreads}
                   showAll={disclosure.showAll}
                   shownAll={disclosure.shownAllGroups.has(group.id)}
                   toggleGroup={disclosure.toggleGroup}

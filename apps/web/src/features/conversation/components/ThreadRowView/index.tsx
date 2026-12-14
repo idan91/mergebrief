@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RowButton } from "@web/components/RowButton";
 import { THREAD_STATE_LABEL_KEYS, deriveThreadState } from "../../utils/chips";
-import type { DigestThreadRow } from "../../utils/digest";
+import { getThreadLocation, type DigestThreadRow } from "../../utils/digest";
 import rowStyles from "../../rows.module.scss";
 import { type ThreadRowElement, ThreadRowElements } from "../../types";
 import type { ThreadComposerWiring } from "../../wiring";
@@ -48,6 +49,11 @@ export function ThreadRowView({
 }: ThreadRowViewProps) {
   const { t } = useTranslation();
   const { thread } = row;
+  const [visited, setVisited] = useState(expanded);
+  if (expanded && !visited) {
+    setVisited(true);
+  }
+  const location = getThreadLocation(thread);
   const author = thread.comments[0]?.author;
   const commentCount = thread.comments.length;
   const digestLine = row.digestLine ?? t("conversation.digestCodeOnly");
@@ -69,6 +75,16 @@ export function ThreadRowView({
         hideJump ? undefined : thread.rootCommentId
       }
     >
+      {hideJump ? null : (
+        <div className={rowStyles["origin"]}>
+          <bdi>{location}</bdi>
+          <span>
+            {row.reviewer === undefined
+              ? t("conversation.noLinkedReview")
+              : t("conversation.linkedReview", { login: row.reviewer })}
+          </span>
+        </div>
+      )}
       <RowButton
         aria-expanded={expanded}
         data-testid="thread-row"
@@ -130,13 +146,15 @@ export function ThreadRowView({
           </>
         )}
       </RowButton>
-      {expanded ? (
-        <ThreadDetail
-          composer={composer}
-          hideJump={hideJump}
-          jumpToChunk={jumpToChunk}
-          row={row}
-        />
+      {visited ? (
+        <div hidden={!expanded}>
+          <ThreadDetail
+            composer={composer}
+            hideJump={hideJump}
+            jumpToChunk={jumpToChunk}
+            row={row}
+          />
+        </div>
       ) : null}
     </RowElement>
   );

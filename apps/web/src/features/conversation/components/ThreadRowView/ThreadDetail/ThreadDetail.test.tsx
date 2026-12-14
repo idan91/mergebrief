@@ -241,7 +241,13 @@ function renderDetail(options: RenderOptions = {}) {
   return { ...harness, composer, rerenderDetail, view };
 }
 
+function openReply() {
+  if (screen.queryByLabelText(/Reply \(posts to GitHub/) === null) {
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+  }
+}
 function type(text: string) {
+  openReply();
   fireEvent.change(screen.getByLabelText(/Reply \(posts to GitHub/), {
     target: { value: text },
   });
@@ -724,6 +730,7 @@ function getReplyDraft(threadId: number): string | null {
 }
 
 function getReplyTextarea(): HTMLTextAreaElement {
+  openReply();
   const textarea = screen.getByLabelText(/Reply \(posts to GitHub/);
   if (!(textarea instanceof HTMLTextAreaElement)) {
     throw new Error("reply box is not a textarea");
@@ -856,6 +863,12 @@ describe("ThreadDetail, quote reply", () => {
 });
 
 describe("ThreadDetail, reply composer", () => {
+  it("opens a fresh reply on demand and focuses its editor", () => {
+    renderDetail();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  });
   it("persists the draft as it is typed so navigation survives it", () => {
     renderDetail();
     type("half a thought");
@@ -921,6 +934,7 @@ describe("ThreadDetail, reply composer", () => {
 
   it("blocks an empty reply with a disabled button", () => {
     renderDetail();
+    openReply();
     const button = screen.getByRole("button", { name: "Reply" });
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(button.hasAttribute("disabled")).toBe(false);

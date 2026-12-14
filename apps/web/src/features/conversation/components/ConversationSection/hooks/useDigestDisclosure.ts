@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 
+import type { ConversationThread } from "../../../types";
 import { toggleSet } from "@web/utils/collections";
 import { DigestRowKinds, type DigestGroup } from "../../../utils/digest";
 import { holdsThread } from "../utils";
@@ -20,10 +21,33 @@ export interface DigestDisclosure {
   revealThread: (threadId: number, digest: readonly DigestGroup[]) => void;
 }
 
-export function useDigestDisclosure(): DigestDisclosure {
-  const [expandedThreads, setExpandedThreads] = useState<ReadonlySet<number>>(
-    new Set(),
+export function useDigestDisclosure(
+  threads: readonly ConversationThread[] | undefined,
+): DigestDisclosure {
+  const [choices, setChoices] = useState<ReadonlyMap<number, boolean>>(
+    new Map(),
   );
+  // Seed each thread once. A resolve or refresh must not hide a focused
+  // action or an open reply when the thread's status changes.
+  let seeded: Map<number, boolean> | undefined;
+  for (const thread of threads ?? []) {
+    if (!choices.has(thread.rootCommentId)) {
+      seeded ??= new Map(choices);
+      seeded.set(
+        thread.rootCommentId,
+        !thread.isOutdated && !thread.isResolved,
+      );
+    }
+  }
+  if (seeded !== undefined) {
+    setChoices(seeded);
+  }
+  const expandedThreads = new Set<number>();
+  for (const [id, chosen] of seeded ?? choices) {
+    if (chosen) {
+      expandedThreads.add(id);
+    }
+  }
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(
     new Set(),
   );
@@ -34,7 +58,7 @@ export function useDigestDisclosure(): DigestDisclosure {
   // Stable: the landing effect lists it as a dependency.
   const revealThread = useCallback(
     (threadId: number, digest: readonly DigestGroup[]) => {
-      setExpandedThreads((current) => new Set(current).add(threadId));
+      setChoices((current) => new Map(current).set(threadId, true));
       for (const group of digest) {
         for (const row of group.rows) {
           if (!holdsThread(row, threadId)) {
@@ -56,8 +80,10 @@ export function useDigestDisclosure(): DigestDisclosure {
     expandedThreads,
     expandedGroups,
     shownAllGroups,
-    toggleThread: (threadId) =>
-      setExpandedThreads((current) => toggleSet(current, threadId)),
+    toggleThread: (threadId) => {
+      const expand = !expandedThreads.has(threadId);
+      setChoices((current) => new Map(current).set(threadId, expand));
+    },
     toggleGroup: (key) =>
       setExpandedGroups((current) => toggleSet(current, key)),
     showAll: (groupId) =>

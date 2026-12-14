@@ -38,7 +38,7 @@
       color: inherit;
     }
 
-    /* The count sits in the run, not pushed to the far edge — its separator
+    /* The count sits in the run, not pushed to the far edge, its separator
        would otherwise strand itself before the auto margin's gap. */
     .count {
       margin-inline-start: 0;
@@ -57,7 +57,7 @@
     color: var(--color-decorative);
   }
 
-  /* Text-carrying chips (WCAG 1.4.1); factual tones — resolved is NOT a
+  /* Text-carrying chips (WCAG 1.4.1); factual tones, resolved is NOT a
      success green. */
   .chip {
     flex-shrink: 0;
@@ -92,7 +92,7 @@
     }
   }
 
-  /* Open/outdated rows only — the slim resolved run stays text-only by
+  /* Open/outdated rows only, the slim resolved run stays text-only by
      design (a settled row stops competing for attention). */
   .rowAvatar {
     flex-shrink: 0;
@@ -178,5 +178,21 @@
     margin: 0;
     color: var(--color-negative);
     font-size: var(--font-size-2);
+  }
+
+  .origin {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding-block-start: var(--space-4);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    overflow-wrap: anywhere;
+
+    bdi {
+      font-family: var(--font-mono);
+      color: var(--color-text-soft);
+    }
   }
 }

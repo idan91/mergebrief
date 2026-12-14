@@ -55,7 +55,11 @@ function landOnRow(
  * never pulls focus from the reviewer again. Returns a way to land on the
  * same thread once more.
  */
-export function useThreadLanding(input: ThreadLandingInput): () => void {
+interface ThreadLanding {
+  relandInPlace: () => void;
+  landOnThread: (threadId: number) => void;
+}
+export function useThreadLanding(input: ThreadLandingInput): ThreadLanding {
   const { focusThreadId, open, conversation, digest } = input;
   const { revealThread, beginSmoothScroll } = input;
   const landedThreadRef = useRef<number | undefined>(undefined);
@@ -96,8 +100,20 @@ export function useThreadLanding(input: ThreadLandingInput): () => void {
     revealThread,
   ]);
 
-  return () => {
+  const landOnThread = (threadId: number) => {
+    revealThread(threadId, digest);
+    window.requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLElement>(
+        `[${SECTION_THREAD_ATTRIBUTE}="${threadId}"]`,
+      );
+      if (row !== null) {
+        landOnRow(row, beginSmoothScroll);
+      }
+    });
+  };
+  const relandInPlace = () => {
     landedThreadRef.current = undefined;
     setLandingRequest((count) => count + 1);
   };
+  return { relandInPlace, landOnThread };
 }
