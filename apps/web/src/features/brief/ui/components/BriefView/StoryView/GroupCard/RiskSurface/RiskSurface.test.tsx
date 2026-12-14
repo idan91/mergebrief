@@ -126,14 +126,13 @@ describe("RiskSurface chooser", () => {
     expect(screen.getByText("3 flags")).toBeTruthy();
   });
 
-  it("hides Address and Dismiss until a file is selected", () => {
+  it("keeps both bulk actions unavailable before the first selection", () => {
     renderSurface(briefFixture);
-    expect(
-      screen.queryByRole("button", { name: "Address selected" }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Dismiss selected…" }),
-    ).toBeNull();
+    for (const name of ["Address selected", "Dismiss selected…"]) {
+      expect(
+        screen.getByRole("button", { name }).getAttribute("aria-disabled"),
+      ).toBe("true");
+    }
     expect(screen.queryByRole("button", { name: "Addressed" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Dismiss…" })).toBeNull();
   });

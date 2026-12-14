@@ -5,7 +5,7 @@
   .file {
     position: relative;
     display: grid;
-    grid-template-columns: functions.to-rem(24px) minmax(0, 1fr);
+    grid-template-columns: functions.to-rem(26px) minmax(0, 1fr);
     gap: var(--space-2);
     min-inline-size: 0;
     align-items: start;
@@ -28,15 +28,22 @@
     color: var(--color-text-1);
   }
 
+  .hit {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
   .check {
     display: grid;
     grid-column: 1;
-    inline-size: functions.to-rem(24px);
-    block-size: functions.to-rem(24px);
+    inline-size: functions.to-rem(26px);
+    block-size: functions.to-rem(26px);
     place-items: center;
   }
 
   .identity {
+    place-items: center start;
+    display: grid;
     grid-column: 2;
     min-inline-size: 0;
     overflow: clip visible;
@@ -46,8 +53,8 @@
     position: relative;
     display: grid;
     grid-column: 1;
-    inline-size: functions.to-rem(24px);
-    min-block-size: functions.to-rem(24px);
+    inline-size: functions.to-rem(26px);
+    min-block-size: functions.to-rem(26px);
     place-items: center;
     padding: 0;
     overflow: visible;
@@ -95,17 +102,20 @@
     display: inline-block;
     max-inline-size: 100%;
     min-inline-size: 0;
-
-    // Padding and a cancelling margin reach the 24px target floor inside its own
-    // clip box.
     overflow: hidden;
     padding-block: var(--space-2);
-    margin-block: calc(-1 * var(--space-2));
+    line-height: functions.to-rem(18px);
+
+    strong {
+      color: var(--color-text-1);
+      font-weight: 500;
+    }
+
     color: var(--color-text-3);
     direction: rtl;
     font-family: var(--font-mono);
-    font-size: var(--font-size-1);
-    text-align: start;
+    font-size: var(--font-size-2);
+    text-align: left;
     text-decoration: none;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -156,12 +166,12 @@
   .noteAttr {
     display: block;
     color: var(--color-warning);
-    font-size: var(--font-size-1);
+    font-size: var(--font-size-2);
   }
 
   .reopen {
     color: var(--color-text-2);
-    font-size: var(--font-size-1);
+    font-size: var(--font-size-2);
     text-decoration: none;
 
     @include mixins.hover {

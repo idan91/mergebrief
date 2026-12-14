@@ -7,6 +7,7 @@ import type {
 } from "@web/features/review/session";
 import { Checkbox } from "@web/components/Checkbox";
 import { LinkButton } from "@web/components/LinkButton";
+import { splitFilePath } from "../../../../utils";
 import { RiskBadge } from "../../../../RiskBadge";
 import { RiskChipDisclosure } from "../../../../RiskChipDisclosure";
 import {
@@ -53,6 +54,7 @@ export function FileRow({
 }: FileRowProps) {
   const { t } = useTranslation();
   const [notesOpen, setNotesOpen] = useState(false);
+  const { directories, basename } = splitFilePath(row.file);
   const openIds = row.openFlags.map((flag) => flag.id);
   const selectedCount = openIds.filter((flagId) =>
     selectedFlagSet.has(flagId),
@@ -91,6 +93,7 @@ export function FileRow({
       ) : (
         <span className={styles["check"]}>
           <Checkbox
+            className={styles["hit"]}
             ariaLabel={t("brief.group.selectFile", { file: row.displayFile })}
             checked={allSelected}
             disabled={nothingOpen}
@@ -100,11 +103,15 @@ export function FileRow({
       )}
       <div className={styles["identity"]}>
         <LinkButton
+          aria-label={row.displayFile}
           className={styles["path"]}
           title={row.displayFile}
           onClick={() => jumpToChunk(jumpChunkId)}
         >
-          <bdi dir="ltr">{row.displayFile}</bdi>
+          <bdi dir="ltr">
+            {directories.map((part) => part.text)}
+            <strong>{basename}</strong>
+          </bdi>
         </LinkButton>
       </div>
       <div className={styles["chipsRow"]}>

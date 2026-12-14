@@ -198,7 +198,9 @@ describe("RemainderGroupCard flags", () => {
         title: appI18n.t("brief.unattributed.remainderTitle"),
       }),
     });
-    expect(within(surface).getByText(SECRET_FILE)).toBeTruthy();
+    expect(
+      within(surface).getByRole("button", { name: SECRET_FILE }),
+    ).toBeTruthy();
   });
 
   it.each([

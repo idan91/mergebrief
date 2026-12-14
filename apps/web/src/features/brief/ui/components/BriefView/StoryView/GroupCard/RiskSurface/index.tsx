@@ -59,8 +59,11 @@ export function RiskSurface({
   const rows = groupFlagsByFile(groupFlags, dispositions, fileOrder);
   const openRows = rows.filter((row) => row.openFlags.length > 0);
   const resolvedRows = rows.filter((row) => row.openFlags.length === 0);
-  const selectedIds = [...selectedFlagSet];
+  const selectedIds = openRows
+    .flatMap((row) => row.openFlags.map((flag) => flag.id))
+    .filter((id) => selectedFlagSet.has(id));
   const selectedCount = selectedIds.length;
+  const emptySelection = selectedCount === 0;
   const fileCount = rows.length;
   const flagCount = groupFlags.length;
   const heading = t("brief.group.riskSurface");
@@ -86,9 +89,21 @@ export function RiskSurface({
             <span>{t("brief.group.flagsCount", { count: flagCount })}</span>
           </span>
         </div>
-        {selectedCount > 0 && !flagsReadOnly ? (
+        {openRows.length > 0 && !flagsReadOnly ? (
           <div className={styles["toolbar"]}>
+            <div className={styles["selection"]}>
+              <span>{selectedFlagsLabel}</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={emptySelection}
+                onClick={() => toggleRiskGroup(selectedIds)}
+              >
+                {t("home.inbox.select.clear")}
+              </Button>
+            </div>
             <Button
+              disabled={emptySelection}
               size="sm"
               onClick={() => {
                 setEvidenceTarget({
@@ -100,6 +115,7 @@ export function RiskSurface({
               {t("brief.group.addressSelected")}
             </Button>
             <Button
+              disabled={emptySelection}
               size="sm"
               onClick={() => {
                 setDismissTarget({
