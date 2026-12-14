@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { Popover } from "@web/components/Popover";
 import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import { ToolbarButton } from "@web/components/ToolbarButton";
@@ -23,7 +25,7 @@ export interface RiskAttrsDisclosureProps {
 }
 
 /**
- * Trigger `Risk attributes · N` opening a panel of attribute chips, keyed by attribute
+ * Trigger `Risk attributes N` opening a panel of attribute chips, keyed by attribute
  * and never group-ranked; a chip CYCLES its carrying targets in story order, and a
  * floor firing dots the trigger without auto-opening. Rendered IN-TREE because a
  * body portal stutters against a sticky bar.
@@ -65,10 +67,12 @@ export function RiskAttrsDisclosure({
                 data-emphasis-dot=""
               />
             ) : null}
+            <Icon
+              className={styles["flag"]}
+              name={IconNames.FLAG}
+              size={IconSizes.MD}
+            />
             {t("brief.toolbar.attrsLong")}
-            <span aria-hidden="true" className={styles["sep"]}>
-              ·
-            </span>
             <b className={styles["count"]}>{rail.entries.length}</b>
             {rail.floorFired ? (
               <ScreenReaderOnly>

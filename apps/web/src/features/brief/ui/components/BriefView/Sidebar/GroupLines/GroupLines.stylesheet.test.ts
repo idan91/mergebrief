@@ -21,10 +21,10 @@ describe("GroupLines stylesheet", () => {
     expect(line.get("margin-inline")).toBe("auto");
   });
 
-  it("hangs the thread mark off the centre, clear of the line", () => {
+  it("centres the thread mark between equal line segments", () => {
     const mark = readDeclarations(rules, ".threads");
 
-    expect(mark.get("inset-inline-end")).toBe("calc(50% + 12px)");
-    expect(mark.has("inset-inline-start")).toBe(false);
+    expect(mark.get("inset-inline")).toBe("0");
+    expect(mark.get("margin-inline")).toBe("auto");
   });
 });

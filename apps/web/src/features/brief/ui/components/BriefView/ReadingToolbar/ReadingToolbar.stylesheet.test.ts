@@ -39,14 +39,19 @@ describe("ReadingToolbar stylesheet", () => {
     const tabList = readDeclarations(sidebarRules, ".tabList");
     const railHead = readDeclarations(sidebarRules, ".head");
 
-    expect(resting.get("min-block-size")).toBe("var(--chrome-row-h)");
-    expect(tabList.get("block-size")).toBe("calc(var(--chrome-row-h) + 1px)");
-    expect(railHead.get("block-size")).toBe("var(--chrome-row-h)");
+    expect(resting.get("min-block-size")).toBe("3rem");
+    expect(tabList.get("block-size")).toBe(
+      "max(var(--chrome-row-h), var(--toolbar-h, 0px))",
+    );
+    expect(railHead.get("block-size")).toBe(
+      "max(var(--chrome-row-h), var(--toolbar-h, 0px))",
+    );
   });
 
-  it("rests as a rounded panel in the story column", () => {
-    expect(resting.get("border-radius")).toBe("var(--radius-lg)");
-    expect(resting.get("border")).toBe("1px solid var(--color-line)");
+  it("blends with the page at rest without a visible frame", () => {
+    expect(resting.has("border-radius")).toBe(false);
+    expect(resting.get("background")).toBe("var(--color-ground)");
+    expect(resting.get("border")).toBe("1px solid transparent");
     expect(resting.has("margin-inline")).toBe(false);
   });
 
@@ -71,9 +76,9 @@ describe("ReadingToolbar stylesheet", () => {
     expect(main.get("inline-size")).toBe("100%");
   });
 
-  it("clips the backdrop inside the panel's border at rest", () => {
+  it("clips the divider and the gutter bleed at rest", () => {
     expect(backdrop.get("clip-path")).toBe(
-      `inset(2px calc(1px + ${BLEED}) 1px round calc(var(--radius-lg) - 1px))`,
+      `inset(2px calc(1px + ${BLEED}) 1px)`,
     );
   });
 
@@ -82,20 +87,23 @@ describe("ReadingToolbar stylesheet", () => {
   });
 
   it("keeps only the bottom hairline while stuck", () => {
-    expect(stuck.get("border-color")).toBe("transparent");
+    expect(stuck.get("background")).toBe("var(--color-chrome)");
+    expect(stuckBackdrop.get("background")).toBe(stuck.get("background"));
     expect(backdrop.get("border-block-end")).toBe(
       "1px solid var(--color-line)",
     );
   });
 
   it("keeps its own box identical at rest and while stuck", () => {
-    expect([...stuck.keys()]).toEqual(["border-color"]);
+    expect([...stuck.keys()]).toEqual(["background"]);
     expect([...moving.keys()]).toEqual(["transition"]);
   });
 
-  it("fades the panel border and opens the backdrop on the base motion", () => {
-    expect(moving.get("transition")).toBe(`border-color ${MOTION}`);
-    expect(movingBackdrop.get("transition")).toBe(`clip-path ${MOTION}`);
+  it("fades the chrome and opens the backdrop on the base motion", () => {
+    expect(moving.get("transition")).toBe(`background-color ${MOTION}`);
+    expect(movingBackdrop.get("transition")).toBe(
+      `clip-path ${MOTION}, background-color ${MOTION}`,
+    );
   });
 
   it("holds still until its first reading has painted", () => {

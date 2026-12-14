@@ -58,7 +58,7 @@
     display: grid;
     flex: none;
     place-items: center;
-    block-size: var(--chrome-row-h);
+    block-size: max(var(--chrome-row-h), var(--toolbar-h, 0px));
   }
 
   .foot {
@@ -96,13 +96,11 @@
     }
   }
 
-  // The panel's share of the head row: the list's line lands where the
-  // stuck reading toolbar's does. The tabs fill the row; their start padding
-  // equals the underline's width, so the labels centre on it.
+  // The panel's share of the head row: match the measured toolbar when present.
   .tabList {
-    --tab-pad-block: var(--space-1) 0;
+    --tab-pad-block: var(--space-1);
 
-    block-size: calc(var(--chrome-row-h) + 1px);
+    block-size: max(var(--chrome-row-h), var(--toolbar-h, 0px));
   }
 
   .failure {

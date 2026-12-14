@@ -153,7 +153,8 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - Disabled buttons keep a subdued fill and muted text. Keep the focus ring at full strength on `aria-disabled` controls and preserve any explanation on attempted activation.
 - Off, for words and key caps that name something unavailable right now: the words step down to `--color-text-3` and the cap lies flat (`Kbd`'s `inactive`). Never opacity, which takes the words under the contrast they hold everywhere else.
 - `Checkbox`: one size, an 18px box with a 1px `--color-control-edge` edge and `--radius-xs` on Well. Checked or mixed, it takes an accent edge, Surface 3 and an accent tick or dash 2px thick. A caller's `className` lands on its label.
-- Horizontal tabs and segmented choices share a recessed track. Draw the selection with Surface 3 and an inset control edge. Keep the focus ring independent of selection and the vertical rail unboxed.
+- Sidebar and receipt tabs underline the current section. Editing modes and segmented choices use a recessed track and an inset selection. Keep the focus ring independent of selection and the vertical rail unboxed.
+- The reading toolbar rests on the page ground with quiet actions and a neutral filled Start read-through button. Pin it on opaque chrome with a single divider.
 
 ### Lists and rows
 

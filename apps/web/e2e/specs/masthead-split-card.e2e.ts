@@ -103,7 +103,7 @@ test("an open fold holds the card's height and closing it realigns", async ({
   await expectCardAligned(page);
 });
 
-test("the reading toolbar keeps its whole edge at rest and pins on scroll", async ({
+test("the reading toolbar blends into the page at rest and pins on scroll", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1350, height: VIEWPORT_HEIGHT });
@@ -112,10 +112,10 @@ test("the reading toolbar keeps its whole edge at rest and pins on scroll", asyn
 
   await expect(toolbar).not.toHaveAttribute("data-stuck", /.*/);
   for (const side of ["top", "right", "bottom", "left"]) {
-    await expect(toolbar).toHaveCSS(`border-${side}-width`, "1px");
+    await expect(toolbar).toHaveCSS(`border-${side}-color`, "rgba(0, 0, 0, 0)");
   }
-  await expect(toolbar).toHaveCSS("border-top-left-radius", "12px");
-  await expect(toolbar).toHaveCSS("border-top-right-radius", "12px");
+  await expect(toolbar).toHaveCSS("border-top-left-radius", "0px");
+  await expect(toolbar).toHaveCSS("border-top-right-radius", "0px");
 
   const restingTop = (await readBox(toolbar)).y;
   await page.evaluate((top) => {

@@ -1,6 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef } from "react";
 
+import { Icon } from "@web/components/Icon";
+import {
+  IconNames,
+  IconRotations,
+  IconSizes,
+} from "@web/components/Icon/types";
 import { ToolbarButton } from "@web/components/ToolbarButton";
 import { ToolbarButtonVariants } from "@web/components/ToolbarButton/types";
 import type { RevisionNavigation } from "../../../hooks/useRevisionNavigation";
@@ -75,7 +81,8 @@ export function ReadingToolbar({
     }
     let lastHeight = "";
     const apply = () => {
-      const next = `${el.offsetHeight}px`;
+      const height = el.getBoundingClientRect().height;
+      const next = `${height}px`;
       if (next === lastHeight) {
         return;
       }
@@ -102,7 +109,7 @@ export function ReadingToolbar({
           cycle={riskAttrCycle}
           jumpToGroup={jumpToGroup}
           rail={rail}
-          triggerVariant={ToolbarButtonVariants.OUTLINED}
+          triggerVariant={ToolbarButtonVariants.GHOST}
         />
       ) : null}
       {filter !== undefined ? (
@@ -110,7 +117,7 @@ export function ReadingToolbar({
           filter={filter.filter}
           hiddenInlineThreads={filter.hiddenInlineThreads}
           reviewers={filter.reviewers}
-          triggerVariant={ToolbarButtonVariants.OUTLINED}
+          triggerVariant={ToolbarButtonVariants.GHOST}
           verdicts={filter.verdicts}
           onChange={filter.onChange}
         />
@@ -118,7 +125,7 @@ export function ReadingToolbar({
       <div className={styles["navCluster"]}>
         <ToolbarButton
           aria-pressed={COLLAPSE_PRESSED[supportingCollapse]}
-          variant={ToolbarButtonVariants.OUTLINED}
+          variant={ToolbarButtonVariants.GHOST}
           onClick={toggleCollapseSupporting}
         >
           {/* CSS swaps which label renders; the accessible name follows
@@ -144,6 +151,11 @@ export function ReadingToolbar({
               <span className={styles["labelLong"]}>
                 {t("brief.toolbar.startReadThrough")}
               </span>
+              <Icon
+                name={IconNames.ARROW_UP}
+                rotation={IconRotations.QUARTER}
+                size={IconSizes.LG}
+              />
             </ToolbarButton>
           </>
         ) : null}
