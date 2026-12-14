@@ -20,6 +20,7 @@
 
   .title {
     margin: 0;
+    overflow-wrap: anywhere;
     color: var(--color-text-1);
     font-size: var(--font-size-4);
     font-weight: 600;
@@ -32,7 +33,7 @@
 
   .detail {
     margin-block: var(--space-2-5) 0;
-    color: var(--color-text-3);
+    color: var(--color-dialog-detail);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
   }

@@ -51,9 +51,9 @@
     overflow-y: auto;
     padding-block: var(--space-6);
     padding-inline: var(--space-6);
-    border: 1px solid var(--color-line-strong);
+    border: 1px solid var(--color-dialog-edge);
     border-radius: var(--radius-lg);
-    background: var(--color-surface-3);
+    background: var(--color-dialog);
     box-shadow: var(--shadow-float);
     outline: none;
     opacity: 0;
@@ -83,7 +83,7 @@
       border: 1px solid var(--color-control-edge);
       border-radius: var(--radius-md);
       outline: none;
-      background: var(--color-ground);
+      background: var(--color-well);
       color: var(--color-text-1);
       font-size: var(--font-size-2);
       line-height: var(--line-height-body);
@@ -100,7 +100,7 @@
 @layer components {
   .copy {
     margin-block: var(--space-3-5) var(--space-4-5);
-    color: var(--color-text-3);
+    color: var(--color-dialog-detail);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
   }
@@ -189,7 +189,7 @@
       display: flex;
       align-items: center;
       gap: var(--space-3);
-      color: var(--color-text-2);
+      color: var(--color-dialog-detail);
       font-size: var(--font-size-2);
     }
   }
@@ -200,7 +200,7 @@
     padding-inline: var(--space-4);
     border: 1px solid var(--color-control-edge);
     border-radius: var(--radius-md);
-    background: var(--color-ground);
+    background: var(--color-well);
     color: var(--color-text-1);
 
     @include mixins.touch-field-text;
@@ -209,7 +209,7 @@
   .target {
     min-block-size: 1lh;
     margin-block-end: var(--space-5);
-    color: var(--color-text-2);
+    color: var(--color-dialog-detail);
     font-size: var(--font-size-2);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
@@ -222,7 +222,7 @@
     padding-inline: var(--space-4-5);
     border: 1px solid var(--color-line-strong);
     border-radius: var(--radius-md);
-    background: var(--color-surface-2);
+    background: var(--color-card-sunken);
     color: var(--color-text-1);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);

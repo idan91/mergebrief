@@ -1,6 +1,8 @@
 @use "functions";
 
 .callout {
+  --callout-inner-radius: #{functions.inner-radius(var(--radius-lg), 1px)};
+
   z-index: functions.get-z-index("popover");
   display: flex;
   flex-direction: column;
@@ -9,6 +11,7 @@
   border-radius: var(--radius-lg);
   background: var(--color-surface-3);
   box-shadow: var(--shadow-float);
+  color: var(--color-text-1);
   white-space: normal;
   font-family: var(--font-sans);
 
@@ -22,7 +25,7 @@
   display: block;
   min-block-size: 0;
   padding: var(--space-4);
-  border-radius: inherit;
+  border-radius: var(--callout-inner-radius);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -33,6 +36,8 @@
 }
 
 .callout[data-compact] {
+  --callout-inner-radius: #{functions.inner-radius(var(--radius-chip), 1px)};
+
   border-radius: var(--radius-chip);
   box-shadow: var(--shadow-tooltip);
 
@@ -80,7 +85,7 @@
   display: block;
   margin-bottom: var(--space-2);
   color: var(--color-text-2);
-  font-size: var(--font-size-1);
+  font-size: var(--font-size-2);
 }
 
 .title {
@@ -114,6 +119,6 @@
   display: block;
   margin-top: var(--space-2);
   color: var(--color-text-2);
-  font-size: var(--font-size-1);
+  font-size: var(--font-size-2);
   line-height: var(--line-height-compact);
 }
