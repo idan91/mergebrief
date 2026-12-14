@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   compileStylesheet,
   parseCompiledRules,
+  readContainerDeclarations,
   readDeclarations,
 } from "@web/test/compiled-css";
 
@@ -30,7 +31,16 @@ describe("FilesToolbar stylesheet", () => {
     expect(pending.get("flex")).toBe(facts.get("flex"));
   });
 
-  it("keeps the facts on one line, so the controls never move down", () => {
+  it("reserves the loaded facts row while a narrow toolbar is loading", () => {
+    const shared = readContainerDeclarations(
+      rules,
+      ".pendingFacts, .facts",
+      "(width < 28rem)",
+    );
+    expect(shared.get("flex-basis")).toBe("100%");
+  });
+
+  it("keeps the facts on one line in a wide toolbar", () => {
     const facts = readDeclarations(rules, ".facts");
 
     expect(facts.get("flex-wrap")).toBeUndefined();

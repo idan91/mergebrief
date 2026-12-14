@@ -1,5 +1,7 @@
 @use "functions";
 
+$two-line-file-width: 480px;
+
 // Story-group geometry the splitter's JS mirrors: the card bounds track
 // STORY_CARD_* in StoryView/StorySplitter/consts.ts and the diff floor tracks
 // SPLIT_MIN_WIDTH_PX in StoryView/useSplitWidth.ts. Bounds stay px so the

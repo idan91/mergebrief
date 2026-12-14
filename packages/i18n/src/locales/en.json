@@ -227,6 +227,8 @@
       },
       "track": {
         "label": "Generation progress",
+        "waiting": "Waiting",
+        "generating": "Generating",
         "stepState": "{{step}}, {{state}}",
         "step": {
           "fetching": "Fetch",

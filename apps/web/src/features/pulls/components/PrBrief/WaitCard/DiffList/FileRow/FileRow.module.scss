@@ -1,4 +1,5 @@
 @use "functions";
+@use "layout";
 @use "mixins";
 
 @layer components {
@@ -118,5 +119,28 @@
     padding: var(--space-4) var(--space-5);
     color: var(--color-text-2);
     font-size: var(--font-size-2);
+  }
+
+  @media (width < layout.$two-line-file-width) {
+    .row {
+      grid-template-columns: var(--file-row-caret) minmax(0, 1fr) auto auto;
+      block-size: auto;
+      min-block-size: var(--wait-file-row-h);
+      padding-block: var(--space-3);
+      row-gap: var(--space-2);
+    }
+
+    .path {
+      grid-column: 2 / -1;
+    }
+
+    .name {
+      direction: rtl;
+      unicode-bidi: isolate;
+    }
+
+    .status {
+      grid-column: 2;
+    }
   }
 }
