@@ -4,6 +4,7 @@
 import { expect, test } from "@playwright/test";
 
 import { collectPageFaults } from "../support/console";
+import { EDGE_TOLERANCE_PX, getMiddle, readBox } from "../support/geometry";
 import { waitForFirstLoad } from "../support/page";
 
 const SEARCH_READS = "**/api/inbox?*q=*";
@@ -88,4 +89,26 @@ test("review counts follow the menu and history and preserve other filters", asy
   });
   await page.goForward();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("choosing Updated keeps the desktop Inbox toolbar on one line", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await waitForFirstLoad(page);
+  const updated = page.getByRole("button", { name: "Updated 1", exact: true });
+  await updated.press("Space");
+  await expect(updated).toHaveAttribute("aria-pressed", "true");
+  const middle = getMiddle(
+    await readBox(page.getByRole("button", { name: "Status", exact: true })),
+  );
+  for (const name of ["More filters", "New brief"]) {
+    const control = await readBox(
+      page.getByRole("button", { name, exact: true }),
+    );
+    expect(Math.abs(getMiddle(control) - middle)).toBeLessThanOrEqual(
+      EDGE_TOLERANCE_PX,
+    );
+  }
 });

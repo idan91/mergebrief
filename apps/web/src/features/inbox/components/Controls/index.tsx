@@ -97,13 +97,13 @@ export function Controls({
             <MoreFilters filters={moreFilters} />
           </>
         )}
-      </div>
-      <div className={styles["end"]}>
         {changedCount === 0 ? null : (
           <LinkButton className={styles["clear"]} onClick={onClear}>
             {t("home.filters.clear")}
           </LinkButton>
         )}
+      </div>
+      <div className={styles["end"]}>
         <Filter filter={layout} placement="bottom-end" />
         <SortMenu direction={direction} sort={sort} />
         {canGenerate ? <UrlBox toolbar /> : null}
