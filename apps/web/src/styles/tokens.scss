@@ -243,6 +243,10 @@
     --radius-chip: 6px; // chips, badges, tooltips, the URL box key hint
     --radius-md: 8px; // controls, toasts
     --radius-lg: 12px; // cards, lists, menus, panels, modals, sheets
+    --radius-choice: #{functions.inner-radius(
+        var(--radius-md),
+        calc(var(--space-1) + 1px)
+      )};
     --radius-pill: 999px; // pills
     --radius-circle: 50%; // avatars, dots, round icon buttons
 

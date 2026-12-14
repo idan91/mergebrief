@@ -31,17 +31,13 @@
 
     @include mixins.hover {
       &:not([aria-disabled="true"]):hover {
-        border-color: color-mix(
-          in srgb,
-          var(--color-line-strong) 60%,
-          var(--color-text-1)
-        );
-        background: color-mix(
-          in srgb,
-          var(--color-surface-1) 88%,
-          var(--color-text-1)
-        );
+        border-color: var(--color-control-edge);
+        background: var(--color-surface-2);
       }
+    }
+
+    &:not([aria-disabled="true"]):active {
+      background: var(--color-surface-3);
     }
 
     &[data-variant="primary"] {
@@ -100,13 +96,6 @@
 
       /* Row labels wrap rather than overflow their unwrapped flex rows. */
       white-space: normal;
-
-      @include mixins.hover {
-        &:not([aria-disabled="true"]):hover {
-          border-color: var(--color-line);
-          background: none;
-        }
-      }
     }
 
     /* For in-flow control rows (filter bars, toolbars) rather than the modal
@@ -114,7 +103,6 @@
     &[data-size="sm"] {
       padding-block: var(--space-2);
       padding-inline: var(--space-3-5);
-      border-radius: var(--radius-sm);
       font-size: var(--font-size-2);
       font-weight: 500;
     }
@@ -122,7 +110,6 @@
     &[data-variant="ghost"],
     &[data-variant="ghost-danger"] {
       border-color: transparent;
-      border-radius: var(--radius-md);
       color: var(--color-text-2);
       font-weight: 500;
 
@@ -133,6 +120,10 @@
           color: var(--color-text-1);
         }
       }
+    }
+
+    &[data-variant="ghost"]:not([aria-disabled="true"]):active {
+      background: var(--color-line-strong);
     }
 
     &[data-variant="ghost-danger"] {
@@ -146,38 +137,23 @@
       }
     }
 
+    &[aria-pressed="true"]:not([aria-disabled="true"]) {
+      @include mixins.selected-choice;
+      @include mixins.forced-selected;
+    }
+
     &[aria-disabled="true"] {
-      cursor: default;
+      @include mixins.unavailable-control;
 
-      @include mixins.dimmed {
-        border-color: functions.dim(var(--color-line-strong));
-      }
+      &[aria-pressed="true"] {
+        box-shadow: functions.inset-ring(var(--color-control-edge));
 
-      &[data-variant="primary"]:focus-visible {
-        border-color: functions.dim(var(--color-brand));
-        background: functions.dim(var(--color-brand));
-      }
-
-      &[data-variant="danger"]:focus-visible {
-        border-color: functions.dim(
-          color-mix(
-            in srgb,
-            var(--color-negative) 55%,
-            var(--color-line-strong)
-          )
-        );
-      }
-
-      &[data-variant="quiet"]:focus-visible {
-        border-color: functions.dim(var(--color-line));
-      }
-
-      &[data-variant="ghost"]:focus-visible {
-        border-color: transparent;
-      }
-
-      &[data-variant="ghost-danger"]:focus-visible {
-        border-color: transparent;
+        @include mixins.forced-colors {
+          forced-color-adjust: none;
+          border-color: Highlight;
+          background: Canvas;
+          color: GrayText;
+        }
       }
     }
   }

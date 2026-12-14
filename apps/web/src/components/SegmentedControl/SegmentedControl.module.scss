@@ -18,19 +18,15 @@
   .legend {
     float: inline-start;
     padding: 0;
-    color: var(--color-text-3);
-    font-size: var(--font-size-1);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
     white-space: nowrap;
   }
 
   .group {
-    --segmented-inner-radius: #{functions.inner-radius(var(--radius-md), 3px)};
-
     display: flex;
-    gap: var(--space-1);
-    padding: var(--space-1);
-    border: 1px solid var(--color-line-strong);
-    border-radius: var(--radius-md);
+
+    @include mixins.inset-track;
   }
 
   .option {
@@ -49,8 +45,7 @@
     min-block-size: functions.to-rem(24px);
     padding-block: var(--space-1);
     padding-inline: var(--space-3);
-    border-radius: var(--segmented-inner-radius);
-    color: var(--color-text-2);
+    font-weight: 500;
     font-size: var(--font-size-2);
     white-space: nowrap;
     text-align: center;
@@ -59,29 +54,15 @@
       background var(--motion-fast),
       color var(--motion-fast);
 
-    @include mixins.hover {
-      &:hover:not([data-unavailable]) {
-        background: var(--color-surface-2);
-        color: var(--color-text-1);
-      }
-    }
-
-    &:active:not([data-unavailable]) {
-      background: var(--color-surface-3);
-    }
+    @include mixins.inset-choice;
 
     &[data-state="active"] {
-      background: var(--color-accent-tint-subtle);
-      box-shadow: var(--shadow-inset-accent);
-      color: var(--color-accent);
-
+      @include mixins.selected-choice;
       @include mixins.forced-selected;
     }
 
     &[data-unavailable] {
-      cursor: not-allowed;
-
-      @include mixins.dimmed("input:focus-visible + &");
+      @include mixins.unavailable-control;
     }
   }
 
@@ -99,8 +80,37 @@
     @include mixins.focus-ring;
   }
 
-  .group[data-density="roomy"] .label {
-    padding-inline: var(--space-3-5);
+  .group[data-density="roomy"] {
+    padding: calc(var(--space-2-5) / 2);
+    background: var(--color-card-sunken);
+
+    .label {
+      display: inline-grid;
+      place-items: center;
+      min-block-size: functions.to-rem(28px);
+      padding: var(--space-2) var(--space-3-5);
+      border-radius: var(--radius-sm);
+      line-height: var(--line-height-compact);
+
+      @media (pointer: coarse) {
+        min-block-size: functions.to-rem(44px);
+      }
+    }
+
+    .label[data-state="active"]:not(:active) {
+      background: color-mix(
+        in srgb,
+        var(--color-text-1) 12%,
+        var(--color-card-sunken)
+      );
+      box-shadow: functions.inset-ring(
+        color-mix(in srgb, var(--color-control-edge) 94%, var(--color-well))
+      );
+    }
+
+    .label[data-unavailable] {
+      background: var(--color-well);
+    }
   }
 
   // The group's padding and edge take 6px, so a 32px label stands 38px

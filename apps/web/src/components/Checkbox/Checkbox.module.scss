@@ -33,10 +33,13 @@
       }
     }
 
-    &:where(:has(> .input:disabled)) {
-      cursor: default;
+    &:active .input:enabled + .box {
+      background: var(--color-line-strong);
+    }
 
-      @include mixins.dimmed(null);
+    &:where(:has(> .input:disabled)) {
+      color: var(--color-text-3);
+      cursor: not-allowed;
     }
 
     &:where([data-variant="bare"]) {
@@ -74,7 +77,7 @@
     height: 18px;
     border: 1px solid var(--color-control-edge);
     border-radius: var(--radius-xs);
-    background: var(--color-surface-2);
+    background: var(--color-well);
     transition:
       background var(--motion-fast),
       border-color var(--motion-fast);
@@ -131,6 +134,14 @@
     border-width: 0 0 2px;
     opacity: 1;
     transform: translate(-50%, -50%);
+  }
+
+  .input:disabled + .box {
+    @include mixins.unavailable-control;
+
+    &::after {
+      border-color: currentcolor;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

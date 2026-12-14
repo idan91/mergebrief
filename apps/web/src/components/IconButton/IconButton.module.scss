@@ -19,9 +19,18 @@
 
     @include mixins.hover {
       &:not([aria-disabled="true"]):hover {
-        background: var(--color-surface-3);
+        background: var(--color-surface-2);
         color: var(--color-text-1);
       }
+    }
+
+    &:not([aria-disabled="true"]):active {
+      background: var(--color-surface-3);
+    }
+
+    &[aria-pressed="true"] {
+      @include mixins.selected-choice;
+      @include mixins.forced-selected;
     }
 
     @media (prefers-reduced-motion: no-preference) {
@@ -61,9 +70,7 @@
     /* aria-disabled, never `disabled`: that drops focus at e.g. stepper
        ends. */
     &[aria-disabled="true"] {
-      cursor: not-allowed;
-
-      @include mixins.dimmed;
+      @include mixins.unavailable-control;
     }
   }
 }
