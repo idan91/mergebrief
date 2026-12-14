@@ -87,13 +87,17 @@ export function useControlsFacade(
     {
       id: "review",
       name: t("home.filters.review"),
-      options: REVIEW_MARK_ORDER.map((state) => ({
-        value: state,
-        label: t(ReviewMarkLabelKeys[state]),
-        ...(state === InboxReviewStates.UPDATED
-          ? { triggerLabel: t("shell.marks.updatedShort") }
-          : {}),
-      })),
+      options: REVIEW_MARK_ORDER.map((state) => {
+        const label = t(ReviewMarkLabelKeys[state]);
+        if (state === InboxReviewStates.UPDATED) {
+          return {
+            value: state,
+            label,
+            triggerLabel: t("shell.marks.updatedShort"),
+          };
+        }
+        return { value: state, label };
+      }),
       chosen: choices.reviews,
       multiple: true,
       changed: search.review !== undefined,
