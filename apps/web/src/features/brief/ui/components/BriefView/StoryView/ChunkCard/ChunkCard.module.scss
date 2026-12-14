@@ -49,7 +49,15 @@
     }
 
     &[data-state="open"] .head {
-      border-block-end-color: var(--color-line);
+      // A bottom border would cut diagonally across the current chunk's side edges.
+      --chunk-divider: #{functions.edge-bar(var(--color-line), 1px, "bottom")};
+
+      border-block-end: 0;
+      box-shadow: var(--chunk-divider);
+
+      @include mixins.forced-colors {
+        border-block-end: 1px solid CanvasText;
+      }
     }
   }
 
@@ -273,6 +281,10 @@
       // The twist's width plus the toggle gap, so the counts align under the path.
       --twist-lane: #{functions.to-rem(22px)};
 
+      // Give the menu the pixels clipped off Viewed so a rounded tap on
+      // the boundary still lands on a control.
+      --menu-edge: var(--space-1);
+
       display: grid;
       grid-template-columns: minmax(0, 1fr) functions.to-rem(44px);
       grid-template-rows: 1fr 1fr;
@@ -314,7 +326,7 @@
 
     // Clipped to its row: the Viewed box's 44px touch area would otherwise
     // reach up over the menu and take taps on its lower edge. The clip path
-    // holds the area one more pixel off the menu: the browser rounds a tap
+    // keeps the area clear of the menu: the browser rounds a tap
     // and this clip each their own way, so on a row that sits half a pixel
     // off the grid a tap on the menu's last two pixels met the clip's edge.
     .reviewToggle {
@@ -324,7 +336,7 @@
       justify-self: end;
       padding-inline-end: var(--space-4);
       overflow-y: clip;
-      clip-path: inset(1px -100vmax 0);
+      clip-path: inset(var(--menu-edge) -100vmax 0);
     }
 
     // Nested under .head to outrank IconButton's own size rule: a 44px wide
@@ -336,7 +348,7 @@
       grid-column: 2;
       justify-items: end;
       inline-size: 100%;
-      block-size: 100%;
+      block-size: calc(100% + var(--menu-edge));
       padding-inline-end: var(--space-3-5);
       border-radius: 0;
 

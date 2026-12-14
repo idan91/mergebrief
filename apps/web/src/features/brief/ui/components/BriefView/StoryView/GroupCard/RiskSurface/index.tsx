@@ -4,6 +4,8 @@ import type {
   Disposition,
   ReviewFlowActions,
 } from "@web/features/review/session";
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { Button } from "@web/components/Button";
 import { resolveGroupName } from "../../../../../../model/utils/resolve-group-name";
 import type {
@@ -24,6 +26,7 @@ export interface RiskSurfaceProps {
   fileOrder?: string[] | undefined;
   dispositions: Record<string, Disposition | undefined>;
   flagsReadOnly: boolean;
+  flagsReadOnlyReason?: string | undefined;
   selectedFlagSet: Set<string>;
   jumpToChunk: (chunkId: string) => void;
   reopenFlag: (flag: RiskFlag) => void;
@@ -40,6 +43,7 @@ export function RiskSurface({
   fileOrder: fileOrderOverride,
   dispositions,
   flagsReadOnly,
+  flagsReadOnlyReason,
   selectedFlagSet,
   jumpToChunk,
   reopenFlag,
@@ -66,6 +70,8 @@ export function RiskSurface({
   const emptySelection = selectedCount === 0;
   const fileCount = rows.length;
   const flagCount = groupFlags.length;
+  const hasOpenFlags = openRows.length > 0;
+  const showReason = hasOpenFlags && flagsReadOnly;
   const heading = t("brief.group.riskSurface");
   const regionLabel = t("brief.group.ariaLabelGroupRiskSurface", {
     title: resolveGroupName(t, group),
@@ -83,18 +89,25 @@ export function RiskSurface({
     >
       <div className={styles["inner"]}>
         <div className={styles["sectionHead"]}>
-          <h3 className={styles["heading"]}>{heading}</h3>
+          <h3 className={styles["heading"]} data-active={hasOpenFlags}>
+            <Icon name={IconNames.FLAG} size={IconSizes.LG} />
+            {heading}
+          </h3>
           <span className={styles["counts"]}>
             <span>{t("brief.group.filesCount", { count: fileCount })}</span>
             <span>{t("brief.group.flagsCount", { count: flagCount })}</span>
           </span>
         </div>
-        {openRows.length > 0 && !flagsReadOnly ? (
+        {showReason ? (
+          <p className={styles["reason"]}>
+            {flagsReadOnlyReason ?? t("brief.group.readOnlyFlags")}
+          </p>
+        ) : null}
+        {hasOpenFlags && !flagsReadOnly ? (
           <div className={styles["toolbar"]}>
             <div className={styles["selection"]}>
               <span>{selectedFlagsLabel}</span>
               <Button
-                variant="ghost"
                 size="sm"
                 disabled={emptySelection}
                 onClick={() => toggleRiskGroup(selectedIds)}

@@ -48,6 +48,7 @@ export function SectionFlags({
         dispositions={surface.dispositions}
         fileOrder={fileOrder}
         flagsReadOnly={surface.flagsReadOnly}
+        flagsReadOnlyReason={surface.flagsReadOnlyReason}
         group={group}
         groupFlags={sectionFlags}
         jumpToChunk={jumpToChunk}

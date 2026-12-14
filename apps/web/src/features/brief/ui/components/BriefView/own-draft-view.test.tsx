@@ -206,6 +206,21 @@ describe("own-draft Brief view", () => {
     ).toBeNull();
   });
 
+  it("explains the write lock before suggesting marking a draft ready", async () => {
+    const reason = "Switch to the current revision first.";
+    await mountBriefView({
+      brief: briefFixture,
+      ownDraft: {},
+      session: buildSessionPayload(),
+      readOnly: { reason },
+    });
+    const region = screen.getAllByRole("region", { name: /risk surface/i })[0]!;
+    expect(region.textContent).toContain(reason);
+    expect(
+      screen.queryByText(/mark this draft ready for review to act on flags/i),
+    ).toBeNull();
+  });
+
   it("hides submit and disposition controls, mirrors the risk flags", async () => {
     await renderBriefView({ markReady: vi.fn() });
 
@@ -215,15 +230,21 @@ describe("own-draft Brief view", () => {
     expect(screen.queryByText(/review receipt/i)).toBeNull();
     expect(screen.queryByText(/before you submit/i)).toBeNull();
 
+    expect(
+      screen.getAllByText(/mark this draft ready for review to act on flags/i)
+        .length,
+    ).toBeGreaterThan(0);
     expect(screen.getAllByText("No tests").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Addressed" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^dismiss/i })).toBeNull();
     expect(
       screen.queryByRole("button", { name: /address selected/i }),
     ).toBeNull();
-    expect(
-      screen.queryByRole("checkbox", { name: /select .* flag/i }),
-    ).toBeNull();
+    for (const box of screen.getAllByRole("checkbox", {
+      name: /select flags on/i,
+    })) {
+      expect(box).toHaveProperty("disabled", true);
+    }
   });
 
   it("progress reaches 100% from chunk read-through alone", async () => {

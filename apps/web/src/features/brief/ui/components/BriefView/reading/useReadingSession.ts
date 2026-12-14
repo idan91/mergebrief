@@ -8,6 +8,7 @@ import { createI18n } from "i18n";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 
+import { LINE_STOP_SELECTOR } from "@web/components/DiffRows/consts";
 import { readLandscapePhone } from "@web/hooks/useMobileViewport";
 import { useLatestRef } from "@web/hooks/useLatestRef";
 import { useScrollSpy } from "@web/hooks/useScrollSpy";
@@ -167,7 +168,7 @@ export interface UseReadingSessionValue {
   setActiveChunk: (chunkId: string) => void;
   /** Seats a chunk's head under the stack at once, leaving it open or closed as the reader set it. */
   placeChunkUnderStack: (chunkId: string) => void;
-  /** The keyboard-shortcut jump: under the stack while focus mode is on. */
+  /** Keep the target below the pinned controls in both reading modes. */
   jumpToChunkFromShortcut: (chunkId: string) => void;
   /** Ensure-open for row-target jumps; wayfinding jumps never call it. */
   openChunk: (chunkId: string) => void;
@@ -353,6 +354,7 @@ export function useReadingSession(
 
     return deriveUnresolvedItems(t, {
       chunks: brief.chunks,
+      chunkIds,
       remainderChunks,
       flags: model.flags,
       dispositions,
@@ -362,6 +364,7 @@ export function useReadingSession(
   }, [
     t,
     brief.chunks,
+    chunkIds,
     dispositions,
     model.flags,
     model.groups,
@@ -545,12 +548,20 @@ export function useReadingSession(
   // (the memo boundaries live at ChunkCard/GroupCard, whose props stay the
   // stable callbacks above). closeShortcuts is the one exception below.
   const jumpToChunkFromShortcut = (chunkId: string) => {
-    const focusActive =
-      document.getElementById(MAIN_CONTENT_ID)?.dataset["zen"] === "on";
-    const placement = focusActive
-      ? ScrollPlacements.UNDER_STACK
-      : ScrollPlacements.VIEWPORT_TOP;
-    jumpToChunk(chunkId, "auto", placement);
+    // Move the keyboard cursor with a jump out of a diff. Otherwise the next
+    // arrow key moves the old row back into view.
+    const active = document.activeElement;
+    const inDiff = Boolean(active?.closest(LINE_STOP_SELECTOR));
+    const onChunk =
+      active?.tagName === "ARTICLE" && chunkIds.includes(active.id);
+    const moveFocus = inDiff || onChunk;
+    jumpToChunk(
+      chunkId,
+      "auto",
+      ScrollPlacements.UNDER_STACK,
+      ScrollHistories.NONE,
+      moveFocus,
+    );
   };
 
   const toggleFocusMode = () => {

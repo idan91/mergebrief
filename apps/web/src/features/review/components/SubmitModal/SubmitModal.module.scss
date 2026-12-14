@@ -34,6 +34,12 @@
     min-block-size: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    scroll-padding-block: var(--space-3);
+
+    textarea {
+      scroll-margin-block: var(--space-3);
+    }
+
     padding: var(--space-2-5);
     margin: calc(-1 * var(--space-2-5));
   }
@@ -232,6 +238,55 @@
 
     &[data-kind="error"] {
       color: var(--color-dialog-danger);
+    }
+  }
+
+  @media (height <= 576px) {
+    .submitBox[data-variant="verdict"] {
+      --modal-inset: var(--space-3);
+      --modal-header-gap: var(--space-2);
+      --modal-footer-gap: var(--space-2);
+      --modal-footer-padding: var(--space-2);
+
+      padding-block: var(--modal-inset);
+      padding-inline: var(--space-4);
+    }
+
+    .verdictBody {
+      background:
+        linear-gradient(var(--color-dialog), var(--color-dialog)) bottom / 100%
+          var(--space-4) no-repeat local,
+        linear-gradient(transparent, var(--color-ground)) bottom / 100%
+          var(--space-4) no-repeat scroll;
+    }
+
+    .outcomes {
+      margin-block: 0 var(--space-3);
+
+      // Preserve the radio group's accessible name while making room
+      // for the first line of the editor above the pinned actions.
+      legend {
+        @include mixins.visually-hidden;
+      }
+    }
+
+    .submitStatus {
+      margin-block-end: var(--space-2);
+    }
+  }
+
+  // If the keyboard leaves less room than the header and actions together,
+  // let the whole dialog scroll so the editor stays reachable.
+  @media (height < 256px) {
+    .submitBox[data-variant="verdict"] {
+      --modal-footer-position: static;
+
+      display: block;
+    }
+
+    .verdictBody {
+      overflow: visible;
+      background: none;
     }
   }
 }

@@ -4,6 +4,7 @@ import {
   type ButtonVariant,
 } from "@web/components/Button";
 import { Kbd, KbdSizes } from "@web/components/Kbd";
+import { useSingleKeyShortcutsOn } from "@web/components/ShortcutsModal/useSingleKeyShortcutsOn";
 import styles from "./StepButton.module.scss";
 
 export interface StepButtonProps {
@@ -22,9 +23,10 @@ export function StepButton({
   disabled,
   onClick,
 }: StepButtonProps) {
+  const shortcutsOn = useSingleKeyShortcutsOn();
   return (
     <Button
-      aria-keyshortcuts={shortcut}
+      aria-keyshortcuts={shortcutsOn ? shortcut : undefined}
       className={styles["button"]}
       disabled={disabled}
       size={ButtonSizes.SM}
@@ -32,9 +34,11 @@ export function StepButton({
       onClick={onClick}
     >
       <span>{label}</span>
-      <span aria-hidden="true" className={styles["key"]}>
-        <Kbd size={KbdSizes.SM}>{shortcut}</Kbd>
-      </span>
+      {shortcutsOn ? (
+        <span aria-hidden="true" className={styles["key"]}>
+          <Kbd size={KbdSizes.SM}>{shortcut}</Kbd>
+        </span>
+      ) : null}
     </Button>
   );
 }

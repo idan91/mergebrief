@@ -142,6 +142,9 @@ function useOwnDraftPosture(
     flow.writesDisabledReason,
     ownDraftActive && staleHead,
   );
+  const flagsReadOnlyReason =
+    flow.writesDisabledReason ??
+    (ownDraftActive ? t("brief.group.draftFlags") : undefined);
   const flagsReadOnly = ownDraftActive || flow.writesDisabled;
   const postingCommentIds = inFlight.ids;
   const postBlockedExternally = submitPending
@@ -153,6 +156,7 @@ function useOwnDraftPosture(
     () => ({
       composerDisabledReason,
       flagsReadOnly,
+      flagsReadOnlyReason,
       postingCommentIds,
       postBlockedExternally,
       postComment: postNow,
@@ -160,6 +164,7 @@ function useOwnDraftPosture(
     [
       composerDisabledReason,
       flagsReadOnly,
+      flagsReadOnlyReason,
       postingCommentIds,
       postBlockedExternally,
       postNow,

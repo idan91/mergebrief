@@ -74,10 +74,14 @@ describe("ChunkCard stylesheet", () => {
     expect(viewed.get("overflow-y")).toBe("clip");
   });
 
-  it("holds the Viewed box's touch area a pixel off the menu's row", () => {
+  it("gives the menu exactly the strip clipped from the Viewed target", () => {
+    const head = readDeclarations(rules, ".head", PHONE_MEDIA);
+    const menu = readDeclarations(rules, ".head .actions", PHONE_MEDIA);
     const viewed = readDeclarations(rules, ".reviewToggle", PHONE_MEDIA);
 
-    expect(viewed.get("clip-path")).toBe("inset(1px -100vmax 0)");
+    expect(head.get("--menu-edge")).toBe("var(--space-1)");
+    expect(menu.get("block-size")).toBe("calc(100% + var(--menu-edge))");
+    expect(viewed.get("clip-path")).toBe("inset(var(--menu-edge) -100vmax 0)");
   });
 
   it("undoes the portrait rows' clip and end inset on a landscape phone", () => {

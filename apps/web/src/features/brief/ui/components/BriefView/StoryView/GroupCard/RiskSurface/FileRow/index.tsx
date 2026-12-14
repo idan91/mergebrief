@@ -74,6 +74,7 @@ export function FileRow({
     });
     return { flag, dim, showReopen, reopenLabel };
   });
+  const showNoteAttribute = row.flags.length > 1;
   const noteRows = notes.map((flag) => {
     const sentence =
       flag.note === undefined ? undefined : capitalizeSentence(flag.note);
@@ -85,22 +86,19 @@ export function FileRow({
     <li
       aria-current={current ? "true" : undefined}
       className={styles["file"]}
+      data-selected={allSelected ? "" : undefined}
       data-notes-open={notesOpen ? "" : undefined}
       data-state={current ? "current" : undefined}
     >
-      {flagsReadOnly ? (
-        <span aria-hidden="true" className={styles["check"]} />
-      ) : (
-        <span className={styles["check"]}>
-          <Checkbox
-            className={styles["hit"]}
-            ariaLabel={t("brief.group.selectFile", { file: row.displayFile })}
-            checked={allSelected}
-            disabled={nothingOpen}
-            onChange={() => toggleRiskGroup(openIds)}
-          />
-        </span>
-      )}
+      <span className={styles["check"]}>
+        <Checkbox
+          className={styles["hit"]}
+          ariaLabel={t("brief.group.selectFile", { file: row.displayFile })}
+          checked={allSelected}
+          disabled={nothingOpen || flagsReadOnly}
+          onChange={() => toggleRiskGroup(openIds)}
+        />
+      </span>
       <div className={styles["identity"]}>
         <LinkButton
           aria-label={row.displayFile}
@@ -114,60 +112,58 @@ export function FileRow({
           </bdi>
         </LinkButton>
       </div>
-      <div className={styles["chipsRow"]}>
-        {notes.length > 0 ? (
-          // oxlint-disable-next-line house/no-raw-button -- notes disclosure twist, not a product Button
-          <button
-            aria-expanded={notesOpen}
-            aria-label={t("brief.group.notesToggle")}
-            className={styles["notesToggle"]}
-            type="button"
-            onClick={() => setNotesOpen((open) => !open)}
-          >
-            <Icon
-              className={styles["twist"]}
-              name={IconNames.CARET_DOWN}
-              rotation={
-                notesOpen ? IconRotations.NONE : IconRotations.THREE_QUARTERS
-              }
-              size={IconSizes.SM}
-            />
-          </button>
-        ) : (
-          <span aria-hidden="true" className={styles["twistSlot"]} />
-        )}
-        <div className={styles["chips"]}>
-          {flagChips.map(({ flag, dim, showReopen, reopenLabel }) => (
-            <span className={styles["chipItem"]} key={flag.id}>
-              <span data-resolved={dim ? "" : undefined}>
-                <RiskChipDisclosure detail={<CatalogChipDetail flag={flag} />}>
-                  <RiskBadge
-                    attribute={flag.attr}
-                    meta={{
-                      source: flag.source,
-                      deEmphasized: flag.deEmphasized,
-                    }}
-                  />
-                </RiskChipDisclosure>
-              </span>
-              {showReopen ? (
-                <LinkButton
-                  aria-label={reopenLabel}
-                  className={styles["reopen"]}
-                  onClick={() => reopenFlag(flag)}
-                >
-                  {t("brief.group.reopen")}
-                </LinkButton>
-              ) : null}
+      {notes.length > 0 ? (
+        // oxlint-disable-next-line house/no-raw-button -- notes disclosure twist, not a product Button
+        <button
+          aria-expanded={notesOpen}
+          aria-label={t("brief.group.notesToggle", { file: row.displayFile })}
+          className={styles["notesToggle"]}
+          type="button"
+          onClick={() => setNotesOpen((open) => !open)}
+        >
+          {t("brief.group.notes")}
+          <Icon
+            name={IconNames.CARET_DOWN}
+            rotation={
+              notesOpen ? IconRotations.NONE : IconRotations.THREE_QUARTERS
+            }
+            size={IconSizes.SM}
+          />
+        </button>
+      ) : null}
+      <div className={styles["chips"]}>
+        {flagChips.map(({ flag, dim, showReopen, reopenLabel }) => (
+          <span className={styles["chipItem"]} key={flag.id}>
+            <span data-resolved={dim ? "" : undefined}>
+              <RiskChipDisclosure detail={<CatalogChipDetail flag={flag} />}>
+                <RiskBadge
+                  attribute={flag.attr}
+                  meta={{
+                    source: flag.source,
+                    deEmphasized: flag.deEmphasized,
+                  }}
+                />
+              </RiskChipDisclosure>
             </span>
-          ))}
-        </div>
+            {showReopen ? (
+              <LinkButton
+                aria-label={reopenLabel}
+                className={styles["reopen"]}
+                onClick={() => reopenFlag(flag)}
+              >
+                {t("brief.group.reopen")}
+              </LinkButton>
+            ) : null}
+          </span>
+        ))}
       </div>
       {notesOpen ? (
         <ul className={styles["notes"]}>
           {noteRows.map(({ flag, sentence, attributeLabel }) => (
             <li key={flag.id}>
-              <span className={styles["noteAttr"]}>{attributeLabel}</span>
+              {showNoteAttribute ? (
+                <span className={styles["noteAttr"]}>{attributeLabel}</span>
+              ) : null}
               {sentence}
             </li>
           ))}

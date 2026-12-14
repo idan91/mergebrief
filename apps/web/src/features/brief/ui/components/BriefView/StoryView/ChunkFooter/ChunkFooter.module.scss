@@ -1,3 +1,6 @@
+@use "layout";
+@use "functions";
+
 @layer components {
   .footer {
     display: flex;
@@ -8,11 +11,36 @@
     margin-block: 0 var(--space-8);
   }
 
-  .end {
+  .steps {
     display: flex;
-    flex-wrap: wrap;
     gap: var(--space-3);
+  }
+
+  .mark {
     margin-inline-start: auto;
+  }
+
+  @media (width < layout.$compact-chunk-footer-width) {
+    .steps {
+      display: grid;
+      gap: var(--space-3);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      inline-size: 100%;
+    }
+
+    .mark {
+      display: grid;
+      inline-size: 100%;
+    }
+
+    .steps > button,
+    .mark > button {
+      min-inline-size: 0;
+      min-block-size: functions.to-rem(44px);
+      white-space: normal;
+      overflow-wrap: anywhere;
+      padding-inline: var(--space-2);
+    }
   }
 
   [data-zen="on"] .footer {
