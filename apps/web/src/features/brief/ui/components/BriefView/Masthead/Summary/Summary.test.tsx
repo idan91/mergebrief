@@ -135,6 +135,13 @@ const BEFORE_AND_AFTER: SummaryMedia = {
 };
 
 describe("Summary", () => {
+  it("animates both visible panels independently of the grid wrapper", () => {
+    render(<StubbedSummary brief={briefFixture} />);
+    const summary = screen.getByTestId("brief-summary");
+    expect(summary.classList.contains("reveal")).toBe(false);
+    expect(summary.querySelectorAll(":scope > .reveal")).toHaveLength(2);
+  });
+
   afterEach(() => {
     cleanup();
     mermaid.render.mockReset();
@@ -163,6 +170,39 @@ describe("Summary", () => {
       artifactKind: LocalBriefKinds.DELTA,
     });
     expect(screen.getByText("Delta brief")).toBeTruthy();
+  });
+
+  it("opens a single image after the lede without a duplicate tile", () => {
+    renderSummary(
+      makeBrief(
+        LEDE,
+        {
+          shown: [{ key: AFTER, position: SummaryMediaPositions.AFTER_LEDE }],
+        },
+        `![After](${AFTER_URL})`,
+      ),
+    );
+    const image = screen.getByRole("button", { name: "Enlarge After" });
+    expectInDocumentOrder([screen.getByText(LEDE), image]);
+    expect(screen.queryByTestId("media-strip")).toBeNull();
+    fireEvent.click(image);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("keeps a leading image before the lede even when it is the only one", () => {
+    renderSummary(
+      makeBrief(
+        LEDE,
+        {
+          shown: [{ key: BEFORE, position: SummaryMediaPositions.BEFORE_LEDE }],
+        },
+        `![Before](${ATTACHMENT_ASSET_URL})`,
+      ),
+    );
+    expectInDocumentOrder([
+      screen.getByRole("button", { name: "Enlarge Before" }),
+      screen.getByText(LEDE),
+    ]);
   });
 
   it("orders shown Media, lede, changelog, pointer line, then the strip", () => {

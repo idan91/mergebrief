@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ConcernRollup } from "brief-core/types";
 import { describe, expect, it } from "vitest";
 
+import type { ProgressTotals } from "@web/features/brief/ui/utils/progress";
 import type { Brief } from "../../../../../model/types";
 import { buildBriefViewModel } from "../../../../../model/utils/view-model";
 import { briefFixture } from "../../../../../test-utils/fixtures";
@@ -24,11 +25,17 @@ function renderCard(
   rollup: ConcernRollup[],
   subject: Brief = brief,
   ownDraft = false,
+  totals: ProgressTotals = {
+    reviewed: 1,
+    chunkTotal: 3,
+    flagTotal: 5,
+    flagsResolved: 2,
+  },
 ) {
   const model = buildBriefViewModel(subject);
   return render(
     <StatsCard
-      totals={{ reviewed: 1, chunkTotal: 3, flagTotal: 5, flagsResolved: 2 }}
+      totals={totals}
       ownDraft={ownDraft}
       brief={subject}
       model={model}
@@ -38,6 +45,34 @@ function renderCard(
 }
 
 describe("StatsCard", () => {
+  it.each([true, false])(
+    "sets the open flag color for own draft %s",
+    (ownDraft) => {
+      renderCard(TWO_CONCERNS, brief, ownDraft);
+      const indicator = screen.getByText("3 open flags");
+      expect(indicator.dataset["active"]).toBe(String(!ownDraft));
+    },
+  );
+  it.each`
+    reviewed | chunkTotal | flagTotal | flagsResolved | ownDraft | complete
+    ${2}     | ${2}       | ${1}      | ${1}          | ${false} | ${true}
+    ${2}     | ${2}       | ${0}      | ${0}          | ${false} | ${true}
+    ${2}     | ${2}       | ${1}      | ${0}          | ${false} | ${false}
+    ${1}     | ${2}       | ${1}      | ${1}          | ${false} | ${false}
+    ${2}     | ${2}       | ${0}      | ${0}          | ${true}  | ${false}
+    ${0}     | ${0}       | ${0}      | ${0}          | ${false} | ${false}
+  `(
+    "sets completion to $complete for $reviewed/$chunkTotal chunks and $flagsResolved/$flagTotal flags with own draft $ownDraft",
+    ({ ownDraft, complete, ...totals }) => {
+      renderCard(TWO_CONCERNS, brief, ownDraft, totals);
+
+      const heading = screen.getByRole("heading", { name: /Review progress/ });
+      expect(heading.querySelector('[data-icon="check"]') !== null).toBe(
+        complete,
+      );
+    },
+  );
+
   it("shows how the brief was generated and the span it covers", () => {
     renderCard(TWO_CONCERNS);
 

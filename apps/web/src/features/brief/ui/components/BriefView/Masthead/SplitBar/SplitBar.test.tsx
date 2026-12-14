@@ -28,6 +28,18 @@ describe("SplitBar", () => {
     ]);
   });
 
+  it("distinguishes a small contribution from an empty concern", () => {
+    const shares = computeConcernShares([
+      { concern: "implementation", added: 999, deleted: 0 },
+      { concern: "test", added: 0, deleted: 1 },
+      { concern: "doc", added: 0, deleted: 0 },
+    ]);
+    const { container } = render(<SplitBar shares={shares} />);
+    expect(container.querySelectorAll("[aria-hidden] i")).toHaveLength(2);
+    expect(screen.getByText("<1%")).toBeTruthy();
+    expect(screen.queryByText("Doc")).toBeNull();
+  });
+
   it("renders nothing below two concerns", () => {
     const shares = computeConcernShares(
       [{ concern: "implementation", added: 40, deleted: 10 }],

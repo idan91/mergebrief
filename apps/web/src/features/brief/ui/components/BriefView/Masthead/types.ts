@@ -1,4 +1,3 @@
-import type { RefObject } from "react";
 import type { ValueOf } from "types/utils";
 
 import type { Concern } from "brief-core/types";
@@ -27,30 +26,12 @@ export interface UnattributedRemainderShare extends SplitShareBase {
 
 export type ConcernShare = AttributedConcernShare | UnattributedRemainderShare;
 
-export interface CardMinHeightInput {
-  summaryHeight: number;
-  rowGap: number;
-  /** The bar stack's height with every bar closed. */
-  collapsedStackHeight: number;
-}
-
-export interface StackOffsetInput extends CardMinHeightInput {
-  /** The card's rendered height, zero where the story stacks and hides it. */
-  cardHeight: number;
-}
-
-export interface HeldCardHeightRefs {
-  gridRef: RefObject<HTMLDivElement | null>;
-  summaryRef: RefObject<HTMLDivElement | null>;
-  cardRef: RefObject<HTMLDivElement | null>;
-  stackRef: RefObject<HTMLDivElement | null>;
-}
-
 /** A Split segment as the page names it: a concern, or the Unattributed remainder. */
 export interface ConcernSegment {
   key: string;
   /** Absent for the remainder, which takes the neutral mark. */
   concern?: Concern;
   name: string;
+  percentLabel: string;
   share: ConcernShare;
 }

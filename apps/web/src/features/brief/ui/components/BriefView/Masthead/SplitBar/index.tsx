@@ -42,11 +42,11 @@ export function SplitBar({ shares }: SplitBarProps) {
         aria-label={t("brief.masthead.splitLabel")}
         className={styles["legend"]}
       >
-        {segments.map(({ key, concern, name, share }) => (
+        {segments.map(({ key, concern, name, percentLabel }) => (
           <li className={styles["item"]} data-concern={concern} key={key}>
             <span aria-hidden="true" className={styles["dot"]} />
             {name}
-            <b className={styles["percent"]}>{share.percent}%</b>
+            <b className={styles["percent"]}>{percentLabel}%</b>
           </li>
         ))}
       </ul>

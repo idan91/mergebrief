@@ -23,6 +23,23 @@
     }
   }
 
+  @container (width >= 48rem) {
+    .card {
+      flex-direction: row;
+
+      > section {
+        min-inline-size: 0;
+        flex: 1;
+        overflow-wrap: anywhere;
+
+        & + section {
+          border-block-start: 0;
+          border-inline-start: 1px solid var(--color-line);
+        }
+      }
+    }
+  }
+
   .section {
     color: var(--color-text-2);
     font-size: var(--font-size-2);
@@ -39,24 +56,36 @@
 
   .counts {
     justify-content: space-between;
+
+    .label {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2-5);
+    }
   }
 
-  .open svg {
+  .completion {
+    display: grid;
+    flex: none;
+    inline-size: 16px;
+    color: var(--color-positive);
+  }
+
+  .section[data-complete="true"] {
+    --review-fill: var(--color-positive);
+  }
+
+  .open[data-active="true"] svg {
     color: var(--color-warning);
   }
 
   .section[data-own-draft="true"] {
+    --review-fill: var(--color-text-3);
+
     color: var(--color-text-3);
 
-    .label,
-    .open svg {
+    .label {
       color: inherit;
-    }
-
-    .fill {
-      background: var(--color-text-3);
-
-      @include mixins.forced-fill;
     }
   }
 
@@ -76,10 +105,12 @@
     display: block;
     block-size: 100%;
     border-radius: inherit;
-    background: var(--color-text-soft);
+    background: var(--review-fill, var(--color-text-soft));
 
     @media (prefers-reduced-motion: no-preference) {
-      transition: transform var(--motion-slow) var(--ease-in-out);
+      transition:
+        transform var(--motion-slow) var(--ease-in-out),
+        background-color var(--motion-base) var(--ease-out);
     }
 
     @include mixins.forced-fill;
