@@ -200,7 +200,7 @@
     --ring-room: #{functions.to-rem(5px)};
 
     // ── Type scale ───────────────────────────────────────────────────────
-    // Seven steps, 11/13/15/18/20/24/26. Step 2 is what a person reads as a
+    // Eight steps, 11/13/15/18/20/22/24/26. Step 2 is what a person reads as a
     // sentence; roles never earn a token at an equal value. Expressed as rem via
     // to-rem() so the scale follows the reader's browser font-size preference
     // (WCAG 1.4.4); the px arguments are the design values, exact at the 16px
@@ -209,7 +209,8 @@
     --font-size-2: #{functions.to-rem(13px)}; // sentences, control labels, code
     --font-size-3: #{functions.to-rem(15px)}; // subheads, section titles
     --font-size-4: #{functions.to-rem(18px)}; // Panel title
-    --font-size-5: #{functions.to-rem(20px)}; // page titles, Group title
+    --font-size-5: #{functions.to-rem(20px)}; // page titles, focus panel title
+    --font-size-group-title: #{functions.to-rem(22px)};
     --font-size-6: #{functions.to-rem(24px)}; // the brief header's PR title
     --font-size-7: #{functions.to-rem(26px)}; // the one line that owns a screen: Home's personal line and what replaces it
 
@@ -235,6 +236,7 @@
     --line-height-control: 1;
     --line-height-display: 1.1;
     --line-height-heading: 1.2;
+    --line-height-group-title: 1.25;
     --line-height-compact: 1.35;
     --line-height-body: 1.5;
     --line-height-reading: 1.7;

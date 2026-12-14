@@ -95,7 +95,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 
 - `--font-sans` (IBM Plex Sans) everywhere. `--font-mono` (IBM Plex Mono) only under the Code Only Rule. Hierarchy comes from size, weight and the step from Text 1 to Text 2, never a second typeface.
 - Both are self-hosted through `@fontsource`, loaded in `styles/app.scss` at 400, 500 and 600. Use no other weight.
-- Seven sizes, stated in rem so they follow the reader's browser font size:
+- Eight sizes, stated in rem so they follow the reader's browser font size:
 
 | Token           | Size | For                                                                             |
 | --------------- | ---- | ------------------------------------------------------------------------------- |
@@ -103,13 +103,14 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 | `--font-size-2` | 13px | Sentences in the interface, control labels and code.                            |
 | `--font-size-3` | 15px | Row titles, section titles and reading prose.                                   |
 | `--font-size-4` | 18px | Section and panel titles at weight 600, and the lead line.                                                 |
-| `--font-size-5` | 20px | Group titles, and the Header lockup.                                   |
+| `--font-size-5` | 20px | Focus panel titles and the Header lockup. |
+| `--font-size-group-title` | 22px | Change group card titles at weight 600. |
 | `--font-size-6` | 24px | The Brief header's pull request title.                                          |
 | `--font-size-7` | 26px | Page titles at weight 600. Use `--font-size-6` for a compact title. |
 
-- Line height reads a `--line-height-*` step: control 1, display 1.1, heading 1.2, compact 1.35, body 1.5, reading 1.7. A row whose height other code counts sets a fixed line box with `functions.to-rem()`.
+- Line height reads a `--line-height-*` step: control 1, display 1.1, heading 1.2, group-title 1.25, compact 1.35, body 1.5, reading 1.7. A row whose height other code counts sets a fixed line box with `functions.to-rem()`.
 - `--font-size-root` is the body's 14 to 15px clamp, the only fluid value. It is not a step; a component names a step.
-- Intent check uses 16px for the claim and 15px for the evidence. Group titles stay at 20px in both reading modes.
+- Intent check uses 16px for the claim and 15px for the evidence. Change group cards use `--line-height-group-title` and −0.02em letter spacing. The focus panel keeps its 20px heading.
 - A text field includes `mixins.touch-field-text`, which sets 16px on a coarse pointer so the browser does not zoom into the field.
 - **The No Shouting Rule.** No all-caps labels and no small caps. `text-transform` is not used.
 - **The Code Only Rule.** Mono is for code and what identifies code: inline code, code blocks, diffs and their line numbers, file paths, commit hashes, branch names, model ids and key caps. Counts and positions set in the sans with `font-variant-numeric: tabular-nums`.

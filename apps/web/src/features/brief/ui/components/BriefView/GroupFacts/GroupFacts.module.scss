@@ -24,6 +24,10 @@
       margin-block-start: 0;
       min-inline-size: 0;
       overflow-wrap: anywhere;
+      font-size: var(--font-size-group-title);
+      line-height: var(--line-height-group-title);
+      letter-spacing: -0.02em;
+      text-wrap: pretty;
     }
 
     &[data-variant="panel"]:focus {

@@ -39,7 +39,12 @@ test("renders the fixture brief and its Product diff with no faults", async ({
 
   // Story sections: one heading per change group, in the brief's order.
   for (const title of FIXTURE_GROUP_TITLES) {
-    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    const heading = page.getByRole("heading", { level: 2, name: title });
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveCSS("font-size", "22px");
+    await expect(heading).toHaveCSS("font-weight", "600");
+    await expect(heading).toHaveCSS("line-height", "27.5px");
+    await expect(heading).toHaveCSS("letter-spacing", "-0.44px");
   }
 
   // Two chunk cards per change group. The first one leads the page.
