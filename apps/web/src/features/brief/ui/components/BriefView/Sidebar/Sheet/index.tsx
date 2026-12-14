@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { BottomSheet } from "@web/components/BottomSheet";
 import { RegionBoundary } from "@web/components/RegionBoundary";
 import { Tabs } from "@web/components/Tabs";
+import { TabsVariants } from "@web/components/Tabs/types";
 import type { RevisionTimelinePlan } from "../../../../../model/types";
 import type { GroupView } from "../../../../../model/utils/view-model";
 import { SIDEBAR_PANEL_ID } from "../consts";
@@ -63,7 +64,11 @@ export function Sheet({
       label={t("brief.sidebar.ariaLabel")}
       testId="sidebar-sheet"
     >
-      <Tabs value={tab} onValueChange={handleSelectTab}>
+      <Tabs
+        variant={TabsVariants.SEGMENTED}
+        value={tab}
+        onValueChange={handleSelectTab}
+      >
         <Tabs.List label={t("brief.sidebar.tabs.ariaLabel")}>
           <Tabs.Tab value={SidebarTabs.THIS_PR}>
             {t("brief.sidebar.tabs.thisPr")}

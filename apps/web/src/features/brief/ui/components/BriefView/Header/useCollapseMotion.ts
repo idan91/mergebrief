@@ -50,7 +50,6 @@ function playSlide(element: Element, offset: CollapsePoint): Animation {
   );
 }
 
-/** `translate`, not `transform`: the progress bar's own transform is its fill. */
 function playProgressSlide(progressBar: Element, offsetY: number): Animation {
   return progressBar.animate(
     [{ translate: `0 ${String(offsetY)}px` }, { translate: "none" }],

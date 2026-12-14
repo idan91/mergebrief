@@ -16,9 +16,18 @@ $story-group-gap: 18px;
 $chunk-card-gap: 12px;
 $story-diff-reserve: $story-diff-floor + $story-diff-headroom;
 
+// Anchor to the collapsed rail. The available width already follows the
+// animated column padding, while --sidebar-w jumps straight to its target.
+@mixin brief-insets {
+  --brief-extra: max(0px, 100% - var(--brief-max));
+  --brief-room: calc(100vw - var(--sidebar-w-collapsed) - var(--brief-max));
+  --brief-rest: calc(var(--brief-room) / 2 - var(--main-gutter));
+  --brief-start: clamp(0px, var(--brief-rest), var(--brief-extra));
+  --brief-end: calc(var(--brief-extra) - var(--brief-start));
+}
+
 // The story group's two tracks: the diff column, then the card track the
-// splitter writes as --story-card-track. The masthead reads the same
-// tracks so its card lines up with every group's card.
+// splitter writes as --story-card-track.
 @function story-columns() {
   @return minmax(0, 1fr)
     clamp(

@@ -42,6 +42,7 @@ import { MarkReadyCta } from "../MarkReadyCta";
 import type { OwnDraftHeaderProps } from "../types";
 import { SubmitReviewCta } from "../SubmitReviewCta";
 import { ComparisonControls } from "../ComparisonControls";
+import { FlagLabel } from "../FlagLabel";
 import { deriveStatFigures, findCountedRemainder } from "../stats";
 import styles from "./Header.module.scss";
 
@@ -230,6 +231,7 @@ export function Header({
   }, [ownDraft]);
 
   const titleOut = largeTitleOut ? "" : undefined;
+  const complete = progress === 100;
   const progressStyle: ProgressBarStyle = {
     "--progress-scale": `${progress / 100}`,
   };
@@ -377,7 +379,7 @@ export function Header({
               <b>{statFigures.chunks}</b>
             </div>
             <div className={`stat ${styles["stat"]}`}>
-              {t("brief.header.flags")}
+              <FlagLabel totals={totals} />
               <b>{statFigures.flags}</b>
             </div>
           </div>
@@ -388,7 +390,13 @@ export function Header({
         className={styles["progressBar"]}
         ref={motion.progressBarRef}
         style={progressStyle}
-      />
+      >
+        {complete ? (
+          <span className={styles["progressEnd"]}>
+            <Icon name={IconNames.CHECK} size={IconSizes.SM} />
+          </span>
+        ) : null}
+      </div>
     </header>
   );
 }

@@ -44,6 +44,35 @@ function renderInSession(
 }
 
 describe("ThisPr", () => {
+  it.each([0, 24, 25])(
+    "shows the correct viewed segments for %i chunks",
+    (count) => {
+      const firstChunk = first.chunks[0]!;
+      const chunks = Array.from({ length: count }, (_, index) => ({
+        ...firstChunk,
+        id: index === 0 ? firstChunk.id : String(index),
+      }));
+      const { container } = renderInSession(
+        <ThisPr
+          activeGroupId={null}
+          groups={[{ ...first, chunks }]}
+          jumpToGroup={() => {}}
+        />,
+        model,
+        { ...emptySessionPayload(), readMarks: [firstChunk.id] },
+      );
+      const viewed = container.querySelectorAll('[data-viewed="true"]');
+      expect(viewed).toHaveLength(count ? 1 : 0);
+      const remaining = viewed[0]?.nextElementSibling;
+      const growth =
+        remaining instanceof HTMLElement ? remaining.style.flexGrow : "";
+      expect(viewed[0]?.parentElement?.childElementCount ?? 0).toBe(
+        count === 25 ? 2 : count,
+      );
+      expect(growth).toBe(count === 25 ? "24" : "");
+    },
+  );
+
   it("lists every group as a numbered row", () => {
     renderInSession(
       <ThisPr

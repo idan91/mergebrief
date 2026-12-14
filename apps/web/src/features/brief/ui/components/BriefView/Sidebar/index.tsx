@@ -6,6 +6,7 @@ import type { DiffView } from "@web/components/DiffRows/types";
 import { flipDiffView } from "@web/components/DiffRows/utils";
 import { IconButton } from "@web/components/IconButton";
 import { Tabs } from "@web/components/Tabs";
+import { TabsVariants } from "@web/components/Tabs/types";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import { isFocusLost } from "@web/utils/main-content";
 import {
@@ -279,7 +280,7 @@ export function Sidebar({
           <IconButton
             aria-controls={SIDEBAR_PANEL_ID}
             aria-expanded={expanded}
-            callout="left"
+            callout={expanded ? "bottom-end" : "left"}
             label={chevronLabel}
             ref={chevronRef}
             size="md"
@@ -333,7 +334,11 @@ export function Sidebar({
         id={SIDEBAR_PANEL_ID}
       >
         {state.panelShown ? (
-          <Tabs value={shownTab} onValueChange={selectTab}>
+          <Tabs
+            variant={TabsVariants.SEGMENTED}
+            value={shownTab}
+            onValueChange={selectTab}
+          >
             <Tabs.List
               className={styles["tabList"]}
               label={t("brief.sidebar.tabs.ariaLabel")}

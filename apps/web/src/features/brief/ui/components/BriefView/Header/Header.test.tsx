@@ -511,10 +511,24 @@ describe("state badge", () => {
 });
 
 describe("Header menu and stats", () => {
+  it("leaves the progress bar unmarked until every item is reviewed", async () => {
+    await renderHeader({ progress: 99.9 });
+    const bar = document.querySelector('header [style*="--progress-scale"]');
+    expect(bar?.childElementCount).toBe(0);
+  });
+
+  it("marks the end of a completed progress bar with a check", async () => {
+    await renderHeader({ progress: 100 });
+    const bar = document.querySelector('header [style*="--progress-scale"]');
+    expect(bar?.querySelector('[data-icon="check"]')).toBeTruthy();
+  });
+
   it("shows progress facts on the comparison row with core-lines LOC", async () => {
     await renderHeader();
     expect(screen.getByText("Chunks").textContent).toContain("1/2");
-    expect(screen.getByText("Flags").textContent).toContain("0/1");
+    expect(screen.getByText("Flags").parentElement?.textContent).toContain(
+      "0/1",
+    );
     // The LOC cell is the core-lines disclosure trigger - a real button.
     const loc = screen.getByTestId("core-lines-disclosure");
     expect(loc.textContent).toContain("Core lines");
@@ -539,9 +553,9 @@ describe("Header menu and stats", () => {
     const jumpToGroup = vi.fn();
     await renderHeader({ jumpToGroup, model });
     const stat = screen.getByTestId("unattributed-disclosure");
-    expect(stat.textContent).toContain("Unattributed");
-    expect(stat.textContent).toContain("+4");
-    expect(stat.textContent).toContain("−2");
+    expect(stat?.textContent).toContain("Unattributed");
+    expect(stat?.textContent).toContain("+4");
+    expect(stat?.textContent).toContain("−2");
     fireEvent.click(stat);
     expect(screen.getByText("Unattributed remainder")).toBeTruthy();
     expect(
@@ -739,10 +753,10 @@ describe("Header own-draft state", () => {
 
   it("shows a count-only flags stat in own-draft", async () => {
     await renderHeader({ ownDraft: { markReady: vi.fn(), pending: false } });
-    const stat = screen.getByText("Flags");
+    const stat = screen.getByText("Flags").parentElement;
     // No resolved/total fraction - it would sit at a permanent 0/N.
-    expect(stat.textContent).toBe("Flags1");
-    expect(stat.textContent).not.toContain("/");
+    expect(stat?.textContent).toBe("Flags1");
+    expect(stat?.textContent).not.toContain("/");
   });
 });
 

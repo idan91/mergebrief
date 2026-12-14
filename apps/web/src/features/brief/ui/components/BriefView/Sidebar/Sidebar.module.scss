@@ -98,9 +98,10 @@
 
   // The panel's share of the head row: match the measured toolbar when present.
   .tabList {
-    --tab-pad-block: var(--space-1);
-
-    block-size: max(var(--chrome-row-h), var(--toolbar-h, 0px));
+    margin-block-start: var(--space-2-5);
+    min-block-size: calc(
+      max(var(--chrome-row-h), var(--toolbar-h, 0px)) - var(--space-4)
+    );
   }
 
   .failure {

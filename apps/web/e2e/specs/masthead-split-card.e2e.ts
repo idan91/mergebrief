@@ -155,3 +155,39 @@ test("the comparison tip fits the viewport and closes on Escape", async ({
   await page.keyboard.press("Escape");
   await expect(tip).toBeHidden();
 });
+
+test("the toolbar moves without overshoot in both sidebar directions", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 2560, height: VIEWPORT_HEIGHT });
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  for (const name of ["Expand sidebar", "Collapse sidebar"]) {
+    const toggle = page.getByRole("button", { name });
+    const samples = await toggle.evaluate(async (button) => {
+      const overview = document.querySelector('[data-testid="masthead"]')!;
+      const control = document.querySelector(
+        '[data-testid="reading-toolbar"] > :first-child',
+      )!;
+      const positions: number[][] = [];
+      for (let frame = 0; frame < 30; frame++) {
+        positions.push([
+          overview.getBoundingClientRect().left,
+          control.getBoundingClientRect().left,
+        ]);
+        if (frame === 0 && button instanceof HTMLButtonElement) {
+          button.click();
+        }
+        await new Promise(requestAnimationFrame);
+      }
+      return positions;
+    });
+    const sign = name === "Expand sidebar" ? -1 : 1;
+    expect(samples.every(([left]) => left === samples[0]![0])).toBe(true);
+    const points = samples.map((sample) => sign * sample[1]!);
+    expect(Math.min(...points)).toBeGreaterThanOrEqual(
+      points[0]! - EDGE_TOLERANCE_PX,
+    );
+    expect(points.at(-1)!).toBeGreaterThan(points[0]!);
+  }
+});

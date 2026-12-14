@@ -41,6 +41,10 @@ export function GroupLines({
       ? 0
       : (groupThreadCounts?.get(calloutGroup.id) ?? 0);
 
+  const groupLabel = calloutGroup
+    ? t("brief.toc.groupLabel", { index: calloutGroup.index + 1 })
+    : undefined;
+
   return (
     <nav aria-label={t("brief.toc.ariaLabel")} className={styles["lines"]}>
       {groups.map((group) => {
@@ -84,7 +88,6 @@ export function GroupLines({
         // line's close never clears the next line's callout.
         <Callout
           anchor={callout.anchor}
-          compact
           fit
           key={callout.groupId}
           placement="left"
@@ -95,6 +98,7 @@ export function GroupLines({
           }
         >
           <Callout.Eyebrow>
+            {groupLabel} ·{" "}
             {calloutGroup.kind === GroupViewKinds.ATTRIBUTED
               ? getCategoryLabel(t, calloutGroup.group.dominantCategory)
               : t("brief.unattributed.label")}

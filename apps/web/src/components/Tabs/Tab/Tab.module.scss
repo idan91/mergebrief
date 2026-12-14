@@ -19,6 +19,27 @@
       outline-offset: -3px;
     }
 
+    &[data-variant="segmented"] {
+      @include mixins.inset-choice;
+
+      flex: 1 1 0;
+      min-inline-size: 0;
+      min-block-size: functions.to-rem(30px);
+      overflow-wrap: anywhere;
+
+      &[aria-selected="true"] {
+        @include mixins.selected-choice;
+      }
+
+      @media (pointer: coarse) {
+        min-block-size: functions.to-rem(44px);
+      }
+
+      @media (prefers-reduced-motion: reduce), (forced-colors: active) {
+        transition: none;
+      }
+    }
+
     &[data-variant="underline"] {
       border-block-end: 2px solid transparent;
       background: transparent;
