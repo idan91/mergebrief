@@ -10,7 +10,6 @@ import { fileURLToPath } from "node:url";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { LANDSCAPE_HEIGHT_PX } from "@web/hooks/useMobileViewport";
 import {
   compileStylesheet,
   parseCompiledRules,
@@ -358,35 +357,18 @@ const BODY_STYLESHEET = join(TEST_DIRECTORY, "ReceiptBody.module.scss");
 const BODY_RULES = parseCompiledRules(compileStylesheet(BODY_STYLESHEET));
 const VIEW_STYLESHEET = join(TEST_DIRECTORY, "..", "SubmitModal.module.scss");
 const VIEW_RULES = parseCompiledRules(compileStylesheet(VIEW_STYLESHEET));
-const TALL_TOUCH_MEDIA = `(pointer: coarse) and (height > ${String(LANDSCAPE_HEIGHT_PX)}px)`;
 
 describe("ReceiptBody scrolling", () => {
-  it("hands a scroll past the section panel to the body with a fine pointer", () => {
+  it("grows the active section inside the scrolling body on every pointer", () => {
     const panel = readDeclarations(BODY_RULES, ".stack .panel");
-    const shortPanel = readDeclarations(
-      BODY_RULES,
-      ".stack .panel",
-      SHORT_SCREEN_MEDIA,
-    );
     const body = readDeclarations(VIEW_RULES, ".receiptBody");
-
-    expect(panel.get("overflow-y")).toBe("auto");
-    expect(panel.has("overscroll-behavior")).toBe(false);
-    expect(shortPanel.has("overscroll-behavior")).toBe(false);
+    expect(panel.has("block-size")).toBe(false);
+    expect(panel.get("overflow")).toBe("visible");
+    expect(body.get("overflow-y")).toBe("auto");
     expect(body.get("overscroll-behavior")).toBe("contain");
   });
 
-  it("stops a scroll at the panel's end with a coarse pointer when tall", () => {
-    const touchPanel = readDeclarations(
-      BODY_RULES,
-      ".stack .panel",
-      TALL_TOUCH_MEDIA,
-    );
-
-    expect(touchPanel.get("overscroll-behavior")).toBe("contain");
-  });
-
-  it("hands a drag past the body on to the box when short", () => {
+  it("scrolls the dialog as one unit on short screens", () => {
     const body = readDeclarations(
       VIEW_RULES,
       ".receiptBody",
@@ -397,8 +379,8 @@ describe("ReceiptBody scrolling", () => {
       ".submitBox[data-variant=receipt]",
       SHORT_SCREEN_MEDIA,
     );
-
-    expect(body.get("overscroll-behavior")).toBe("auto");
+    expect(body.get("overflow-y")).toBe("visible");
+    expect(box.get("display")).toBe("block");
     expect(box.get("overscroll-behavior")).toBe("contain");
   });
 });

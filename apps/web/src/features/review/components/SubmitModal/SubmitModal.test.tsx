@@ -339,6 +339,25 @@ describe("SubmitModal views", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
+  it("keeps the draft after a failed send for one explicit retry", () => {
+    const { submit, rerender } = renderModal();
+    const field = screen.getByRole("textbox", { name: /review comment/i });
+    const draft = "Restore focus after closing the dialog.";
+    fireEvent.change(field, { target: { value: draft } });
+    fireEvent.click(submitButton());
+    rerender({ submitPending: true });
+    fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
+    expect(submit).toHaveBeenCalledTimes(1);
+    rerender({ submitError: "Unable to send the review." });
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Unable to send the review.",
+    );
+    expect(field).toHaveProperty("value", draft);
+    expect(submit).toHaveBeenCalledTimes(1);
+    fireEvent.click(submitButton());
+    expect(submit).toHaveBeenCalledTimes(2);
+  });
+
   it("hides the blocked reason again after a close and reopen", () => {
     const { rerender } = renderModal({ blockedReasonWith: blockedWhenEmpty });
     fireEvent.click(submitButton());
@@ -552,8 +571,8 @@ describe("SubmitModal advisory view", () => {
   it("scrolls the advisory list alone, its header and actions outside", () => {
     renderModal({ unresolvedItems: items });
     const dialog = screen.getByRole("dialog", { name: /before you submit/i });
-    const list = [...dialog.children].find(
-      (child) => child.className === modalStyles["unresolvedList"],
+    const list = [...dialog.children].find((child) =>
+      child.classList.contains(modalStyles["unresolvedList"] ?? ""),
     );
     const row = screen.getByRole("button", { name: /open risk/i });
     const heading = screen.getByRole("heading", { name: /before you submit/i });
