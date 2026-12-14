@@ -241,12 +241,13 @@ export function useComparisonOverlay(
   });
   const sinceReviewMarks = planSinceMarks.data ?? null;
 
+  const deltaSkipped = planLastReview?.deltaSkipped === true;
   const comparisonSource: ComparisonSource = useMemo(
     () =>
       activeCompare === CompareParams.LAST_REVIEW
-        ? { kind: "last-review", delta }
+        ? { kind: "last-review", delta, deltaSkipped }
         : { kind: "previous-brief", brief, narrative },
-    [activeCompare, brief, delta, narrative],
+    [activeCompare, brief, delta, deltaSkipped, narrative],
   );
 
   const comparison: ComparisonOverlayState = useMemo(() => {
@@ -287,7 +288,7 @@ export function useComparisonOverlay(
     skipReason,
     narrativeUnchanged,
     delta,
-    deltaSkipped: planLastReview?.deltaSkipped === true,
+    deltaSkipped,
     deltaUnchanged: planLastReview?.deltaUnchanged === true,
     activeRawSpanDiff,
     deltaSpanStatus,

@@ -25,10 +25,17 @@ export function useRailHover() {
     if (!railHover) {
       return;
     }
+    // Tabbing back can deliver the previous focus scroll after the preview opens.
+    const { scrollX, scrollY } = window;
     const close = (event: Event) => {
-      if (!isInsideCallout(event.target)) {
-        setRailHover(null);
+      const queuedDocumentScroll =
+        event.target === document &&
+        window.scrollX === scrollX &&
+        window.scrollY === scrollY;
+      if (queuedDocumentScroll || isInsideCallout(event.target)) {
+        return;
       }
+      setRailHover(null);
     };
     window.addEventListener("scroll", close, { capture: true, passive: true });
     return () => window.removeEventListener("scroll", close, { capture: true });

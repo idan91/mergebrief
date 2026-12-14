@@ -28,7 +28,6 @@ import { prefersReducedMotion } from "../../utils/motion";
 import { POPOVER_ENTER_EASING, POPOVER_ENTER_MS } from "../Popover/consts";
 import { deriveTransformOrigin } from "../Popover/utils";
 import styles from "./Callout.module.scss";
-import { CalloutSurfaces, type CalloutSurface } from "./types";
 import { useContentTabStop } from "./useContentTabStop";
 import { areCalloutsWarm, holdCalloutsWarm } from "./utils";
 
@@ -43,8 +42,6 @@ export interface CalloutProps {
   compact?: boolean;
   /** The content owns its padding and width: a list whose rows run to the edge. */
   flush?: boolean;
-  /** Raised card by default; `ground` sits lower with a stronger edge. */
-  surface?: CalloutSurface;
   /**
    * The panel holds a control (not just a description). Drops `role="tooltip"`
    * and lets Tab reach the portaled content; the parent owns return-focus.
@@ -93,7 +90,6 @@ function CalloutRoot({
   fit = false,
   compact = false,
   flush = false,
-  surface = CalloutSurfaces.RAISED,
   interactive = false,
   onClose,
   children,
@@ -107,7 +103,6 @@ function CalloutRoot({
         flush={flush}
         interactive={interactive}
         placement={placement}
-        surface={surface}
         onClose={onClose}
       >
         {children}
@@ -122,7 +117,6 @@ function CalloutNode({
   fit,
   compact,
   flush,
-  surface,
   interactive,
   onClose,
   children,
@@ -211,7 +205,6 @@ function CalloutNode({
       data-compact={compact ? "" : undefined}
       data-fit={fit ? "" : undefined}
       data-flush={flush ? "" : undefined}
-      data-surface={surface}
       ref={refs.setFloating}
       role={interactive ? undefined : "tooltip"}
       style={floatingStyle}
@@ -224,7 +217,12 @@ function CalloutNode({
         stroke="currentColor"
         strokeWidth={1}
       />
-      <span className={styles["content"]} ref={setContentEl}>
+      <span
+        className={styles["content"]}
+        ref={setContentEl}
+        data-callout-content=""
+        data-testid="callout-content"
+      >
         {children}
       </span>
     </span>

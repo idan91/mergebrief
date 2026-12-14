@@ -279,6 +279,22 @@ describe("useComparisonOverlay delta rows on the database path", () => {
     expect(result.current.deltaSpanStatus).toBe(DeltaSpanStatuses.ABSENT);
   });
 
+  it("keeps the size limit with the last review markers", async () => {
+    const plan: BriefComparisonPlan = {
+      lastReview: {
+        marks: stubQuery("marks", () => Promise.resolve(MARKS)),
+        deltaSkipped: true,
+      },
+    };
+    const { result } = renderOverlay(plan, "last-review", "full");
+    await waitFor(() => expect(result.current.comparison.available).toBe(true));
+    expect(result.current.comparison.source).toEqual({
+      kind: "last-review",
+      delta: null,
+      deltaSkipped: true,
+    });
+  });
+
   it("never fetches the span in Full scope, which shows no delta rows", async () => {
     const spanFn = vi.fn(async () => SPAN_DIFF);
     const { result } = renderOverlay(stubPlan(spanFn), "last-review", "full");

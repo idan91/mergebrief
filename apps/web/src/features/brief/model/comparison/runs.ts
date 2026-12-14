@@ -84,7 +84,7 @@ export type ComparisonSource =
       brief: Brief;
       narrative: RevisionNarrative | null;
     }
-  | { kind: "last-review"; delta: Brief | null };
+  | { kind: "last-review"; delta: Brief | null; deltaSkipped?: boolean };
 
 function lineInRanges(line: number | undefined, ranges: LineRange[]): boolean {
   return (

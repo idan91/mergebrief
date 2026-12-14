@@ -957,8 +957,8 @@
       "changesSummaryTooLargeLead": "The change since your last review was too large to summarize.",
       "changesSummaryTooLargeBody": "Changed lines are highlighted.",
       "noRevisionSummaryLead": "No revision summary.",
-      "noRevisionSummaryTooLarge": "The change from the previous brief was too large to summarize incrementally. The highlighted lines in Full brief still show what changed.",
-      "noRevisionSummaryDisabled": "The change from the previous brief was not summarized (disabled by config). The highlighted lines in Full brief still show what changed.",
+      "noRevisionSummaryTooLarge": "This revision was too large to summarize. The highlighted lines in Full brief still show what changed.",
+      "noRevisionSummaryDisabled": "Revision summaries are turned off. The highlighted lines in Full brief still show what changed.",
       "unchangedSincePreviousLead": "No change since the previous brief.",
       "unchangedSincePreviousBody": "The push only rebased, merged the base branch in, or rewrote history. The pull request's own changes are the same.",
       "unchangedSinceReviewLead": "No change since your last review.",
@@ -984,8 +984,7 @@
       "colContent": "Content",
       "colContentOld": "Removed content",
       "colContentNew": "Added content",
-      "summarySkipped": "Summary skipped: {{reason}}.",
-      "summaryUnavailable": "Summary unavailable for this span.",
+      "summaryUnavailable": "No summary is available for this change.",
       "rawToggle": "Raw diff",
       "rawLoading": "Loading the raw diff…",
       "rawIdentical": "No raw changes in this span: the compared revisions have identical content.",
@@ -997,7 +996,7 @@
       "noMatchingRaw": "The brief loaded, but no raw diff matches this chunk.",
       "caption": "Diff for {{file}}",
       "calloutIn": "In: {{group}}",
-      "spanSummaryUnavailable": "Span summary unavailable. Showing group context.",
+      "spanSummaryUnavailable": "Showing context from the full brief.",
       "copyLineLink": "Copy link to line {{line}}",
       "copyLinesLink": "Copy link to lines {{start}} to {{end}}",
       "revRemoved": "Removed",
@@ -1044,8 +1043,8 @@
         "fileNotInBrief": "No chunk of this brief touches this file, so a comment here has nowhere to land.",
         "close": "Close"
       },
-      "skipReasonSpanTooLarge": "span too large",
-      "skipReasonDisabledByConfig": "disabled by config"
+      "skipReasonSpanTooLarge": "This revision was too large to summarize.",
+      "skipReasonDisabledByConfig": "Revision summaries are turned off."
     },
     "summarySection": {
       "showChangelog": "Show changelog",

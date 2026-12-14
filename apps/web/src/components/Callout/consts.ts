@@ -24,3 +24,7 @@ export const FLOATING_PORTAL_SELECTOR = "[data-floating-ui-portal]";
  * this; focus landing on one has not left the callout.
  */
 export const FOCUS_GUARD_ATTRIBUTE = "data-floating-ui-focus-guard";
+
+/** The scrollable region containing a trigger’s accessible description. */
+export const CALLOUT_CONTENT_SELECTOR = "[data-callout-content]";
+export const FALLBACK_LINE_HEIGHT_PX = 20;

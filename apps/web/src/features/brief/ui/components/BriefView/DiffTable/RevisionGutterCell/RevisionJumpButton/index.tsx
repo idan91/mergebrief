@@ -1,3 +1,4 @@
+import { scrollDescribedCallout } from "@web/components/Callout/utils";
 import type { RailTarget } from "../../types";
 
 import {
@@ -40,6 +41,7 @@ export function RevisionJumpButton({
       tabIndex={tabIndex}
       aria-label={label}
       aria-describedby={descriptionId}
+      onKeyDown={scrollDescribedCallout}
       onMouseEnter={(event) => onRailEnter(target, event.currentTarget)}
       onFocus={(event) => onRailEnter(target, event.currentTarget)}
       onClick={(event) => {

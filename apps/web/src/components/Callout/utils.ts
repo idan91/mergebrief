@@ -1,5 +1,8 @@
+import type { KeyboardEvent } from "react";
 import {
   CALLOUT_ROOT_SELECTOR,
+  CALLOUT_CONTENT_SELECTOR,
+  FALLBACK_LINE_HEIGHT_PX,
   CALLOUT_WARM_MS,
   PARKED_TABINDEX_ATTRIBUTE,
 } from "./consts";
@@ -97,4 +100,49 @@ export function observeContentSize(
     resizes.disconnect();
     mutations.disconnect();
   };
+}
+
+export function deriveScrollDistance(
+  key: string,
+  line: number,
+  height: number,
+): number | undefined {
+  const page = Math.max(line, height - line);
+  switch (key) {
+    case "ArrowDown":
+      return line;
+    case "ArrowUp":
+      return -line;
+    case "PageDown":
+      return page;
+    case "PageUp":
+      return -page;
+    default:
+      return undefined;
+  }
+}
+
+export function scrollDescribedCallout(event: KeyboardEvent<HTMLElement>) {
+  if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) {
+    return;
+  }
+  const id = event.currentTarget.getAttribute("aria-describedby");
+  if (!id) {
+    return;
+  }
+  const description = document.getElementById(id);
+  const content = description?.closest<HTMLElement>(CALLOUT_CONTENT_SELECTOR);
+  if (!content || content.scrollHeight <= content.clientHeight) {
+    return;
+  }
+  const line =
+    Number.parseFloat(getComputedStyle(content).lineHeight) ||
+    FALLBACK_LINE_HEIGHT_PX;
+  const distance = deriveScrollDistance(event.key, line, content.clientHeight);
+  if (distance === undefined) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  content.scrollBy({ top: distance });
 }

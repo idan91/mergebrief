@@ -1,5 +1,8 @@
-import { formatDisplayPath } from "brief-core/hidden-chars";
-import { useMobileViewport } from "@web/hooks/useMobileViewport";
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconSizes } from "@web/components/Icon/types";
+import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
+import { InlineCodeText } from "@web/components/InlineCodeText";
+import { splitFilePath } from "../../utils";
 import type { RailTarget } from "../types";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -73,55 +76,74 @@ export function ComparisonCallout({
   skipReason,
 }: ComparisonCalloutProps) {
   const { t } = useTranslation();
-  const mobile = useMobileViewport();
-  const placement = mobile ? "bottom-start" : "right-start";
-  const path = formatDisplayPath(run.file);
+  const { basename } = splitFilePath(run.file);
   const callout = bindComparisonCallout(run, chunk, source);
-  const eyebrow = t(deriveEyebrowKey(run.kind, source.kind));
+  const eyebrowKey = deriveEyebrowKey(run.kind, source.kind);
   const groupName = resolveCalloutGroup(t, callout);
+  const summary = callout.available ? callout.summary : undefined;
+  const change = (
+    <span className={styles["change"]}>
+      <span
+        aria-hidden="true"
+        className={styles["sign"]}
+        data-kind={run.kind}
+      />
+      <span>{t(eyebrowKey)}</span>
+    </span>
+  );
+
+  if (!summary) {
+    let detail = t("brief.diff.summaryUnavailable");
+    if (groupName) {
+      detail = t("brief.diff.calloutIn", { group: groupName });
+    } else if (source.kind === "last-review" && source.deltaSkipped) {
+      detail = t("brief.changes.changesSummaryTooLargeLead");
+    } else if (source.kind === "previous-brief" && skipReason) {
+      detail = t(SKIP_REASON_KEYS[skipReason]);
+    }
+    return (
+      <Callout
+        anchor={anchor}
+        onClose={onClose}
+        placement="bottom-start"
+        compact
+        fit
+      >
+        <span id={descriptionId}>
+          <Callout.Title>{change}</Callout.Title>
+          <Callout.Body>{detail}</Callout.Body>
+        </span>
+      </Callout>
+    );
+  }
+
   return (
-    <Callout anchor={anchor} onClose={onClose} placement={placement}>
-      <span id={descriptionId}>
-        <Callout.Eyebrow>{eyebrow}</Callout.Eyebrow>
-        {callout.available ? (
-          <>
-            {/* The summary cap is warn-only upstream, so the clamp here is what
-              keeps a non-compliant model from exploding the callout. */}
-            {callout.summary && (
-              <Callout.Title clamp={4}>{callout.summary}</Callout.Title>
-            )}
-            {groupName ? (
-              <Callout.Context>
-                {t("brief.diff.calloutIn", { group: groupName })}
-              </Callout.Context>
-            ) : null}
-            {callout.degraded && (
-              <Callout.Context>
-                <span className={styles["unavailable"]}>
-                  {t("brief.diff.spanSummaryUnavailable")}
-                </span>
-              </Callout.Context>
-            )}
-          </>
-        ) : (
-          <Callout.Body>
-            <span className={styles["unavailable"]}>
-              {skipReason
-                ? t("brief.diff.summarySkipped", {
-                    reason: t(SKIP_REASON_KEYS[skipReason]),
-                  })
-                : t("brief.diff.summaryUnavailable")}
+    <Callout anchor={anchor} onClose={onClose} placement="bottom-start">
+      <span className={styles["revision"]} id={descriptionId}>
+        <span className={styles["header"]}>
+          {change}
+          <bdi dir="ltr" className={styles["location"]}>
+            {basename}
+            {target ? <> · {target.location}</> : null}
+          </bdi>
+        </span>
+        <span className={styles["summary"]}>
+          <InlineCodeText text={summary} />
+        </span>
+        {callout.degraded ? (
+          <Callout.Body>{t("brief.diff.spanSummaryUnavailable")}</Callout.Body>
+        ) : null}
+        {groupName ? (
+          <span className={styles["group"]}>
+            <Icon name={IconNames.ARROW_ELBOW_DOWN_RIGHT} size={IconSizes.MD} />
+            <ScreenReaderOnly>
+              {t("brief.diff.calloutIn", { group: groupName })}
+            </ScreenReaderOnly>
+            <span aria-hidden="true">
+              <InlineCodeText text={groupName} />
             </span>
-          </Callout.Body>
-        )}
-        {target && (
-          <Callout.Context>
-            <span className={styles["source"]}>
-              {path} · {target.location}
-            </span>
-            <code className={styles["source"]}>{target.line.content}</code>
-          </Callout.Context>
-        )}
+          </span>
+        ) : null}
       </span>
     </Callout>
   );

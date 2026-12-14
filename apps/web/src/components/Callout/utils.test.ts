@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   crossesFocusBoundary,
+  deriveScrollDistance,
   isInsideCallout,
   setContentTabStop,
 } from "./utils";
@@ -78,4 +79,14 @@ describe("crossesFocusBoundary", () => {
     expect(crossesFrom(null)).toBe(true);
     expect(crossesFrom(inner)).toBe(false);
   });
+});
+
+it.each([
+  ["ArrowDown", 20],
+  ["ArrowUp", -20],
+  ["PageDown", 80],
+  ["PageUp", -80],
+  ["Enter", undefined],
+] as const)("maps %s to the preview scroll distance", (key, distance) => {
+  expect(deriveScrollDistance(key, 20, 100)).toBe(distance);
 });
