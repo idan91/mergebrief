@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { BeforeSources, type ProductChange } from "brief-core/types";
-import { InlineCodeText } from "../../../InlineCodeText";
+import { InlineCodeText } from "@web/components/InlineCodeText";
 import styles from "./BeforeText.module.scss";
 
 export interface BeforeTextProps {

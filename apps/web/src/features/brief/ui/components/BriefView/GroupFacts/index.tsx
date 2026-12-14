@@ -7,7 +7,7 @@ import {
   isAttributedGroupView,
   type GroupView,
 } from "../../../../model/utils/view-model";
-import { InlineCodeText } from "../InlineCodeText";
+import { InlineCodeText } from "@web/components/InlineCodeText";
 import { CategoryFacts } from "./CategoryFacts";
 import type { GroupFactsSurface } from "./types";
 import { resolveGroupSummary } from "./utils";

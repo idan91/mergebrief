@@ -191,3 +191,44 @@ test("the toolbar moves without overshoot in both sidebar directions", async ({
     expect(points.at(-1)!).toBeGreaterThan(points[0]!);
   }
 });
+
+for (const width of [390, 1350]) {
+  test(`the Intent legend fits a short viewport at ${String(width)}px`, async ({
+    page,
+  }) => {
+    const height = 550;
+    await page.setViewportSize({ width, height });
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const folds = page.getByTestId("masthead-folds");
+    await folds.getByRole("button", { name: /Intent check/ }).click();
+    const trigger = folds.getByRole("button", { name: "What these mean" });
+    await trigger.click();
+    const legend = page.locator('[aria-label="What each bucket means"]');
+    await expect(legend).toBeVisible();
+    if (width === 390) {
+      await expect(legend).toHaveAttribute("data-sheet", "");
+    } else {
+      await expect(legend).not.toHaveAttribute("data-sheet", "");
+      await expect
+        .poll(() =>
+          legend.evaluate((el) =>
+            parseFloat(el.style.getPropertyValue("--popover-available-height")),
+          ),
+        )
+        .toBeGreaterThan(0);
+    }
+    await expect(async () => {
+      const box = await readBox(legend);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(getBottom(box)).toBeLessThanOrEqual(height + EDGE_TOLERANCE_PX);
+    }).toPass();
+    await legend.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    const last = legend.locator("section > :last-child");
+    await expect(last).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(legend).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+}

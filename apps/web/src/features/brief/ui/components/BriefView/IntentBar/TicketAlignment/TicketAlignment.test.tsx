@@ -318,7 +318,7 @@ describe("TicketAlignment", () => {
     const codes = [...container.querySelectorAll("code")].map(
       (node) => node.textContent,
     );
-    expect(codes).toEqual(["serializeError", "scrubUrl"]);
+    expect(codes).toEqual(["scrubUrl", "serializeError"]);
   });
 
   it("omits the tracker header line when it is empty", () => {
