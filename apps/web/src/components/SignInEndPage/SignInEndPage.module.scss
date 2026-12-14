@@ -5,5 +5,16 @@
     flex: 1;
 
     @include mixins.state-screen;
+
+    h1 {
+      margin-block-end: 0;
+      font-size: var(--font-size-6);
+      line-height: var(--line-height-heading);
+    }
+
+    p {
+      margin-block-end: 0;
+      font-size: var(--font-size-3);
+    }
   }
 }

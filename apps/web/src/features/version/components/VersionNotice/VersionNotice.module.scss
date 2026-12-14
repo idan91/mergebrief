@@ -1,8 +1,11 @@
+@use "functions";
 @use "mixins";
 
 @layer components {
   .notice {
     @include mixins.page-band;
+
+    background: var(--color-chrome);
 
     &[data-tone="warning"] {
       border-block-start-color: color-mix(
@@ -22,6 +25,14 @@
     @include mixins.page-band-row;
   }
 
+  .message {
+    display: flex;
+    flex: 1 1 functions.to-rem(280px);
+    gap: var(--space-3);
+    align-items: baseline;
+    min-inline-size: 0;
+  }
+
   .mark {
     flex: none;
     color: var(--color-warning);
@@ -29,6 +40,8 @@
 
   .text {
     @include mixins.page-band-text;
+
+    text-wrap: pretty;
   }
 
   .lead {
@@ -51,6 +64,8 @@
 
   .link {
     @include mixins.page-band-link;
+
+    min-block-size: functions.to-rem(24px);
   }
 
   .linkIcon {

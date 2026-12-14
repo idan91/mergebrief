@@ -48,26 +48,30 @@ export function VersionNotice({ surface }: VersionNoticeProps) {
       role="status"
     >
       <div className={styles["inner"]}>
-        {notice.security ? (
-          <Icon
-            className={styles["mark"]}
-            name={IconNames.WARNING}
-            size={IconSizes.LG}
-          />
-        ) : null}
-        <p className={styles["text"]}>
-          <strong className={styles["lead"]}>
-            <Trans
-              components={[version]}
-              i18nKey={leadKey}
-              values={{ latest: notice.latest }}
+        <div className={styles["message"]}>
+          {notice.security ? (
+            <Icon
+              className={styles["mark"]}
+              name={IconNames.WARNING}
+              size={IconSizes.LG}
             />
-          </strong>{" "}
-          <span>
-            {t("shell.versionNotice.running", { current: notice.current })}
-            {notice.breaking ? <> {t("shell.versionNotice.breaking")}</> : null}
-          </span>
-        </p>
+          ) : null}
+          <p className={styles["text"]}>
+            <strong className={styles["lead"]}>
+              <Trans
+                components={[version]}
+                i18nKey={leadKey}
+                values={{ latest: notice.latest }}
+              />
+            </strong>{" "}
+            <span>
+              {t("shell.versionNotice.running", { current: notice.current })}
+              {notice.breaking ? (
+                <> {t("shell.versionNotice.breaking")}</>
+              ) : null}
+            </span>
+          </p>
+        </div>
         <div className={styles["actions"]}>
           {notice.releaseNotesUrl === undefined ? null : (
             <AccessibleLink

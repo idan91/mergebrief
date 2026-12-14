@@ -1,7 +1,11 @@
 @layer components {
   .failed {
-    margin: 0;
-    color: var(--color-negative);
+    margin-block: 0 var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-negative-tint-faint);
+    color: var(--color-dialog-danger);
     font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
   }
 }

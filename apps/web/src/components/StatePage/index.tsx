@@ -25,7 +25,7 @@ export function StatePage({
       <Header end={headerEnd} />
       <main className={styles["main"]} id="main-content" tabIndex={-1}>
         <EmptyBlock
-          action={<div className={styles["action"]}>{action}</div>}
+          action={action}
           detail={detail}
           heading={<h1>{heading}</h1>}
         />
