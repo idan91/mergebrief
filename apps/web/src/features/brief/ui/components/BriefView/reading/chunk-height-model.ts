@@ -57,11 +57,11 @@ export const CARD_BORDERS_PX = 2;
 /** A phone code cell's padding: the 16px sign hangs in a 24px start, then 8px at the end. */
 export const PHONE_CODE_PADDING_PX = 32;
 
-/** A phone unified row's 14px rail and 34px number column. */
-export const PHONE_UNIFIED_NUMBERS_PX = 48;
+/** A phone unified row's 24px rail and 34px number column. */
+export const PHONE_UNIFIED_NUMBERS_PX = 58;
 
-/** The split table's two 14px rails and two 42px number columns: its fixed layout reads the cols, not the phone cell width. */
-export const SPLIT_NUMBERS_PX = 112;
+/** The split table's two 24px rails and two 42px number columns: its fixed layout reads the cols, not the phone cell width. */
+export const SPLIT_NUMBERS_PX = 132;
 
 /** The page as the phone layout lays it out. */
 export interface PhoneLayout {

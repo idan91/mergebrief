@@ -683,7 +683,7 @@ describe("DiffTable revision rail callout", () => {
       },
     });
     const [first, second] = view.container.querySelectorAll(
-      'tbody td[data-rev="added"]',
+      'tbody td[data-rev="added"] button',
     );
     if (!first || !second) {
       throw new Error("expected two rail cells");

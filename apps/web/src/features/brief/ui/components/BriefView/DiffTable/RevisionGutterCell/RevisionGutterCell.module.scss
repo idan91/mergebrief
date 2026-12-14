@@ -39,10 +39,12 @@
 
     position: absolute;
     inset-block: 0;
-    inset-inline-start: var(--diff-rail-inset);
+    inset-inline-start: calc((100% - var(--diff-rail-w)) / 2);
     inline-size: var(--diff-rail-w);
     background: var(--color-accent);
     pointer-events: none;
+
+    @include mixins.forced-fill;
 
     &[data-start] {
       border-start-start-radius: var(--radius-sm);
@@ -58,24 +60,15 @@
   .railButton {
     position: absolute;
 
-    // The 24px hit box overhangs the gutter; `z-index` keeps it above the
-    // number cells that follow it and are positioned, a phone's deleted-line
-    // number included, so the overhang is hit-testable. At the edge the
-    // viewport clips the start side, so the box hangs off the end side only.
-    z-index: functions.get-z-index("raised");
+    // Reserve the whole target in the gutter so the adjacent line stays selectable.
     inset-block: 0;
-    inset-inline-start: 0;
-    inline-size: functions.to-rem(24px);
+    inset-inline-end: 0;
+    inline-size: var(--diff-gutter-w);
+    min-block-size: functions.to-rem(24px);
     padding: 0;
     border: 0;
     background: transparent;
     cursor: pointer;
-
-    [data-placement="seam"] > & {
-      inset-inline-start: calc(
-        (var(--diff-gutter-w) - functions.to-rem(24px)) / 2
-      );
-    }
 
     &:focus-visible ~ .rail {
       background: var(--rail-active-fill);

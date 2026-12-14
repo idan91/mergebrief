@@ -7,7 +7,7 @@
 
 // Track the code row and text cell modules: the rail, cell padding, sign
 // slot and split number cell the fill repeats past the drawn rows.
-$rail: functions.to-rem(14px);
+$rail: var(--diff-gutter-w);
 $cell-pad: functions.to-rem(14px);
 $sign: functions.to-rem(16px);
 $split-number: functions.to-rem(42px);
@@ -89,16 +89,16 @@ $fill-widths: 62, 48, 74, 36, 58, 81, 44, 69, 27, 53, 77, 40;
   .skeleton[data-view="unified"] .fill {
     background: fill-layers(
       (
-        $rail + $cell-pad,
-        calc(#{$rail + $cell-pad} + var(--skeleton-number-width))
+        calc($rail + $cell-pad),
+        calc($rail + $cell-pad + var(--skeleton-number-width))
       ),
-      calc(#{$rail + $cell-pad + $sign} + var(--skeleton-number-width) * 2)
+      calc($rail + $cell-pad + $sign + var(--skeleton-number-width) * 2)
     );
 
     @include mixins.for-phone {
       background: fill-layers(
-        ($rail + $cell-pad),
-        calc(#{$rail + $cell-pad + $sign} + var(--diff-unified-number-w))
+        calc($rail + $cell-pad),
+        calc($rail + $cell-pad + $sign + var(--diff-unified-number-w))
       );
     }
   }
@@ -116,8 +116,8 @@ $fill-widths: 62, 48, 74, 36, 58, 81, 44, 69, 27, 53, 77, 40;
       inset-block: 0;
       inline-size: 50%;
       background: fill-layers(
-        ($rail + $cell-pad),
-        $rail + $split-number + $cell-pad + $sign
+        calc($rail + $cell-pad),
+        calc($rail + $split-number + $cell-pad + $sign)
       );
       content: "";
     }

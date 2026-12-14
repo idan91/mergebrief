@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
+import type { OpenChangeReason } from "@floating-ui/react";
 import { isInsideCallout } from "@web/components/Callout/utils";
-import type { ComparisonRun } from "../../../../model/comparison/runs";
+import type { RailTarget } from "./types";
 
-export interface RailHover {
-  run: ComparisonRun;
+export interface RailHover extends RailTarget {
   el: HTMLElement;
   key: number;
 }
@@ -18,6 +18,7 @@ export interface RailHover {
  */
 export function useRailHover() {
   const [railHover, setRailHover] = useState<RailHover | null>(null);
+  const descriptionId = useId();
   const railHoverSeq = useRef(0);
 
   useEffect(() => {
@@ -33,12 +34,20 @@ export function useRailHover() {
     return () => window.removeEventListener("scroll", close, { capture: true });
   }, [railHover]);
 
-  const handleRailEnter = (run: ComparisonRun, el: HTMLElement) => {
+  const handleRailEnter = (target: RailTarget, el: HTMLElement) => {
     railHoverSeq.current += 1;
-    setRailHover({ run, el, key: railHoverSeq.current });
+    const next = { ...target, el, key: railHoverSeq.current };
+    setRailHover((current) => (current?.el === el ? current : next));
   };
-  const handleRailLeave = (el: HTMLElement) =>
+  const handleRailLeave = (el: HTMLElement, reason?: OpenChangeReason) => {
+    // A tap can emit a synthetic mouseleave immediately after focusing the trigger.
+    const pointerLeft = reason === "hover" || reason === "safe-polygon";
+    const focused = document.activeElement === el;
+    if (pointerLeft && focused) {
+      return;
+    }
     setRailHover((current) => (current?.el === el ? null : current));
+  };
 
-  return { railHover, handleRailEnter, handleRailLeave };
+  return { railHover, descriptionId, handleRailEnter, handleRailLeave };
 }

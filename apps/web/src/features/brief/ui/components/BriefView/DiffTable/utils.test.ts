@@ -333,7 +333,7 @@ describe("deriveSideRail", () => {
     };
   }
 
-  it("paints a run touching old lines on the edge, never the seam", () => {
+  it("exposes both sides of a replacement with one jump on the edge", () => {
     const left = stubView(oldRun, { start: true });
     const right = stubView(oldRun, { end: true });
     expect(
@@ -344,7 +344,7 @@ describe("deriveSideRail", () => {
         hasSeam: true,
         touchesOld,
       }),
-    ).toEqual({ run: oldRun, isStart: true, isEnd: true });
+    ).toEqual({ run: oldRun, isJump: true, isStart: true, isEnd: true });
     expect(
       deriveSideRail({
         side: RailSides.SEAM,
@@ -353,10 +353,10 @@ describe("deriveSideRail", () => {
         hasSeam: true,
         touchesOld,
       }),
-    ).toEqual({ run: undefined, isStart: false, isEnd: false });
+    ).toEqual({ run: oldRun, isJump: false, isStart: true, isEnd: true });
   });
 
-  it("paints a new-only run on the seam, capped on the right side", () => {
+  it("exposes an addition from either gutter and jumps to the seam", () => {
     const left = stubView(undefined);
     const right = stubView(newRun, { start: true, end: true });
     expect(
@@ -367,7 +367,7 @@ describe("deriveSideRail", () => {
         hasSeam: true,
         touchesOld,
       }),
-    ).toEqual({ run: newRun, isStart: true, isEnd: true });
+    ).toEqual({ run: newRun, isJump: true, isStart: true, isEnd: true });
     expect(
       deriveSideRail({
         side: RailSides.EDGE,
@@ -376,7 +376,7 @@ describe("deriveSideRail", () => {
         hasSeam: true,
         touchesOld,
       }),
-    ).toEqual({ run: undefined, isStart: false, isEnd: false });
+    ).toEqual({ run: newRun, isJump: false, isStart: true, isEnd: true });
   });
 
   it("gives the edge the old-touching run when a pair straddles two runs", () => {
@@ -385,12 +385,12 @@ describe("deriveSideRail", () => {
     expect(
       deriveSideRail({
         side: RailSides.EDGE,
-        own: right,
-        other: left,
+        own: left,
+        other: right,
         hasSeam: true,
         touchesOld,
       }),
-    ).toEqual({ run: oldRun, isStart: false, isEnd: true });
+    ).toEqual({ run: oldRun, isJump: false, isStart: false, isEnd: true });
     expect(
       deriveSideRail({
         side: RailSides.SEAM,
@@ -399,7 +399,27 @@ describe("deriveSideRail", () => {
         hasSeam: true,
         touchesOld,
       }),
-    ).toEqual({ run: newRun, isStart: true, isEnd: false });
+    ).toEqual({ run: newRun, isJump: true, isStart: true, isEnd: false });
+  });
+
+  it("keeps both jump targets when two runs start on the same pair", () => {
+    const left = stubView(oldRun, { start: true });
+    const right = stubView(newRun, { start: true });
+    const shared = { hasSeam: true, touchesOld: () => true };
+    const edge = deriveSideRail({
+      ...shared,
+      side: RailSides.EDGE,
+      own: left,
+      other: right,
+    });
+    const seam = deriveSideRail({
+      ...shared,
+      side: RailSides.SEAM,
+      own: right,
+      other: left,
+    });
+    expect(edge.isJump).toBe(true);
+    expect(seam.isJump).toBe(true);
   });
 
   it("paints nothing where neither side has a run", () => {
@@ -411,7 +431,7 @@ describe("deriveSideRail", () => {
         hasSeam: true,
         touchesOld,
       }),
-    ).toEqual({ run: undefined, isStart: false, isEnd: false });
+    ).toEqual({ run: undefined, isJump: false, isStart: false, isEnd: false });
   });
 
   it("paints every run on the edge when the view has no seam", () => {
@@ -423,7 +443,7 @@ describe("deriveSideRail", () => {
         hasSeam: false,
         touchesOld,
       }),
-    ).toEqual({ run: newRun, isStart: true, isEnd: false });
+    ).toEqual({ run: newRun, isJump: true, isStart: true, isEnd: false });
   });
 });
 

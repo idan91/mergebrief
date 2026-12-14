@@ -274,9 +274,12 @@ describe("DiffTable markup", () => {
     const pair = container.querySelector('tbody[data-view="split"]');
 
     expect(pair?.querySelectorAll("[data-jump-target]")).toHaveLength(1);
+    const triggers = pair?.querySelectorAll("[data-gutter] button");
+    expect(triggers?.[0]?.getAttribute("aria-label")).toContain("Old line 10");
+    expect(triggers?.[1]?.getAttribute("aria-label")).toContain("New line 10");
   });
 
-  it("paints a deletion's run on the edge and an added-only run on the seam", () => {
+  it("keeps one jump per run when the added side extends past its partner", () => {
     const chunk = makeChunk();
     chunk.diff = [
       { kind: "hunk", content: "@@ -9,2 +9,3 @@" },
@@ -321,15 +324,20 @@ describe("DiffTable markup", () => {
     const seam = container.querySelectorAll(
       'tbody td[data-gutter][data-placement="seam"][data-rev]',
     );
-    expect(edge).toHaveLength(1);
-    expect(seam).toHaveLength(1);
+    expect(edge).toHaveLength(2);
+    expect(seam).toHaveLength(2);
+    expect(container.querySelectorAll("[data-jump-target]")).toHaveLength(2);
+    for (const cell of [edge[1], seam[1]]) {
+      const trigger = cell?.querySelector("button");
+      expect(trigger?.getAttribute("aria-label")).toContain("New line 11");
+    }
     expect(edge[0]?.querySelector("[data-jump-target]")).not.toBeNull();
-    expect(seam[0]?.querySelector("[data-jump-target]")).not.toBeNull();
+    expect(seam[1]?.querySelector("[data-jump-target]")).not.toBeNull();
     expect(
       edge[0]?.closest("tr")?.querySelector('td[data-line-old="10"]'),
     ).not.toBeNull();
     expect(
-      seam[0]?.closest("tr")?.querySelector('td[data-line-new="11"]'),
+      seam[1]?.closest("tr")?.querySelector('td[data-line-new="11"]'),
     ).not.toBeNull();
   });
 });

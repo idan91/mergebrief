@@ -3,9 +3,8 @@
 @use "mixins";
 @use "skeleton";
 
-// Track `DiffRows` and `SplitRows`: a 14px rail, 14px cell padding and a
+// Track `DiffRows` and `SplitRows`: the shared gutter, 14px cell padding and a
 // 42px split number cell.
-$rail: functions.to-rem(14px);
 $cell-pad: functions.to-rem(14px);
 $split-number: functions.to-rem(42px);
 
@@ -14,8 +13,7 @@ $split-number: functions.to-rem(42px);
   grid-template-columns:
     var(--skeleton-number-width) var(--skeleton-number-width)
     minmax(0, 1fr);
-  /* stylelint-disable-next-line declaration-property-value-allowed-list -- $rail tracks the 14px rail DiffRows and SplitRows draw */
-  padding-inline-start: var(--skeleton-rail, #{$rail});
+  padding-inline-start: var(--skeleton-rail, var(--diff-gutter-w));
 
   @include mixins.for-phone {
     grid-template-columns: 0 var(--diff-unified-number-w) minmax(0, 1fr);
@@ -63,8 +61,8 @@ $split-number: functions.to-rem(42px);
 
     &[data-view="split"] {
       grid-template-columns:
-        var(--skeleton-rail, #{$rail}) $split-number minmax(0, 1fr)
-        var(--skeleton-rail, #{$rail}) $split-number minmax(0, 1fr);
+        var(--skeleton-rail, var(--diff-gutter-w)) $split-number minmax(0, 1fr)
+        var(--skeleton-rail, var(--diff-gutter-w)) $split-number minmax(0, 1fr);
       background: linear-gradient(
           var(--skeleton-divider),
           var(--skeleton-divider)

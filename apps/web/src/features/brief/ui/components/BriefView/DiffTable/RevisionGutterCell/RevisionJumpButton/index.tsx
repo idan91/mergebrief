@@ -1,48 +1,52 @@
-import { useTranslation } from "react-i18next";
+import type { RailTarget } from "../../types";
 
 import {
   comparisonRunKey,
   REVISION_JUMP_ATTR,
-  type ComparisonRun,
 } from "../../../../../../model/comparison/runs";
 
 export interface RevisionJumpButtonProps {
-  run: ComparisonRun;
+  target: RailTarget;
+  descriptionId: string | undefined;
+  label: string;
+  isStart: boolean;
+  isJump: boolean;
   /** The gutter's own class: its focus ring lights the sibling rail. */
   className: string | undefined;
-  onRailEnter: (run: ComparisonRun, el: HTMLElement) => void;
+  onRailEnter: (target: RailTarget, el: HTMLElement) => void;
   onRailLeave: (el: HTMLElement) => void;
 }
 
-/**
- * The labelled control at the start of a revision run. Its own component
- * so the label's translation subscription exists per run, not per row.
- */
+/** Continuation rows are tappable without adding a Tab stop per line. */
 export function RevisionJumpButton({
-  run,
+  target,
+  label,
+  descriptionId,
+  isStart,
+  isJump,
   className,
   onRailEnter,
   onRailLeave,
 }: RevisionJumpButtonProps) {
-  const { t } = useTranslation();
-  const count = run.rowIndexes.length;
-  const railKey =
-    run.kind === "removed" ? "brief.diff.railRemoved" : "brief.diff.railNew";
+  const jumpKey = isJump ? comparisonRunKey(target.run) : undefined;
+  const tabIndex = isStart ? undefined : -1;
 
   return (
     // oxlint-disable-next-line house/no-raw-button -- invisible gutter overlay: the hit area is not the visual element
     <button
       className={className}
-      {...{ [REVISION_JUMP_ATTR]: comparisonRunKey(run) }}
+      {...{ [REVISION_JUMP_ATTR]: jumpKey }}
       type="button"
-      aria-label={t(railKey, { count })}
-      onFocus={(e) => onRailEnter(run, e.currentTarget)}
-      onBlur={(e) => onRailLeave(e.currentTarget)}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.currentTarget.blur();
-        }
+      tabIndex={tabIndex}
+      aria-label={label}
+      aria-describedby={descriptionId}
+      onMouseEnter={(event) => onRailEnter(target, event.currentTarget)}
+      onFocus={(event) => onRailEnter(target, event.currentTarget)}
+      onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        onRailEnter(target, event.currentTarget);
       }}
+      onBlur={(event) => onRailLeave(event.currentTarget)}
     />
   );
 }

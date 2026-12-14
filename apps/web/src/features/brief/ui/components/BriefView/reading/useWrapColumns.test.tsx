@@ -68,7 +68,7 @@ describe("useWrapColumns", () => {
     setViewportWidth(768);
     const { result } = renderHook(() => useWrapColumns());
 
-    expect(result.current).toEqual({ unified: 75, split: 31 });
+    expect(result.current).toEqual({ unified: 74, split: 30 });
   });
 
   it("follows a rotation from upright to sideways", () => {

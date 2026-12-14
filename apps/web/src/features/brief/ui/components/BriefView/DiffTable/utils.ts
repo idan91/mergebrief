@@ -83,7 +83,12 @@ export function buildPairPartners(
   return partners;
 }
 
-const NO_RAIL: RailView = { run: undefined, isStart: false, isEnd: false };
+const NO_RAIL: RailView = {
+  isJump: false,
+  run: undefined,
+  isStart: false,
+  isEnd: false,
+};
 
 /** The runs holding a deleted base row: they speak for the old side. */
 export function collectOldSideRuns(
@@ -103,28 +108,10 @@ export function collectOldSideRuns(
   return oldSide;
 }
 
-/**
- * The rail a gutter paints for a pair. With a seam, a run that touches old
- * lines belongs to the edge, capped wherever either side starts or ends it;
- * a new-only run belongs to the seam, capped on the new side. A pair whose
- * two cells sit in different runs gives the edge the old-touching one.
- * Without a seam the one gutter takes every run.
- */
+/** Both gutters can inspect a change. Only the original side owns its jump. */
 export function deriveSideRail(input: SideRailInput): RailView {
   const { side, own, other, hasSeam, touchesOld } = input;
-  if (side === RailSides.SEAM) {
-    const run = own?.revRun;
-    if (own === undefined || run === undefined || touchesOld(run)) {
-      return NO_RAIL;
-    }
-    return { run, isStart: own.isRevStart, isEnd: own.isRevEnd };
-  }
-  const candidates = [own?.revRun, other?.revRun];
-  const run = hasSeam
-    ? candidates.find(
-        (candidate) => candidate !== undefined && touchesOld(candidate),
-      )
-    : (own?.revRun ?? other?.revRun);
+  const run = own?.revRun ?? other?.revRun;
   if (run === undefined) {
     return NO_RAIL;
   }
@@ -134,7 +121,13 @@ export function deriveSideRail(input: SideRailInput): RailView {
   const isStart = (ownIn && own.isRevStart) || (otherIn && other.isRevStart);
   const isEnd = (ownIn && own.isRevEnd) || (otherIn && other.isRevEnd);
 
-  return { run, isStart, isEnd };
+  const jumpSide =
+    hasSeam && !touchesOld(run) ? RailSides.SEAM : RailSides.EDGE;
+  const differentRuns =
+    own?.revRun !== undefined && other?.revRun !== undefined && !otherIn;
+  const ownsJump = differentRuns || side === jumpSide;
+  const isJump = isStart && ownsJump;
+  return { run, isStart, isEnd, isJump };
 }
 
 export function spanForPlacement(
