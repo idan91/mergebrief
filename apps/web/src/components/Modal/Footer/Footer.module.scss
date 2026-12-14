@@ -1,15 +1,13 @@
-@use "functions";
-
 @layer components {
   // Pinned to the box's scrollport, which runs to the box's own edge: the
   // negative end margin and padding reach across the box's bottom padding.
   .footer {
-    position: sticky;
-    inset-block-end: functions.to-rem(-24px);
+    position: var(--modal-footer-position);
+    inset-block-end: calc(-1 * var(--modal-inset));
     z-index: 1;
     flex: none;
-    margin-block: var(--space-5) calc(-1 * var(--space-6));
-    padding-block: var(--space-4) var(--space-6);
+    margin-block: var(--modal-footer-gap) calc(-1 * var(--modal-inset));
+    padding-block: var(--modal-footer-padding) var(--modal-inset);
     background: var(--color-dialog);
   }
 

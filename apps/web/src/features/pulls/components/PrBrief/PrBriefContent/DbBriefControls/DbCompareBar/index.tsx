@@ -19,6 +19,7 @@ import {
 } from "@web/features/brief/model";
 import {
   SegmentedControl,
+  SegmentedDensities,
   type SegmentedOption,
 } from "@web/components/SegmentedControl";
 import styles from "./DbCompareBar.module.scss";
@@ -93,6 +94,7 @@ export function DbCompareBar({
   return (
     <nav aria-label={t("pulls.compare.navLabel")} className={styles["bar"]}>
       <SegmentedControl
+        density={SegmentedDensities.ROOMY}
         legend={t("pulls.compare.viewLegend")}
         name="db-brief-view"
         onChange={(view) => {
@@ -102,6 +104,7 @@ export function DbCompareBar({
         value={compareState.view ?? "full"}
       />
       <SegmentedControl
+        density={SegmentedDensities.ROOMY}
         legend={t("pulls.compare.compareLegend")}
         name="db-brief-compare"
         onChange={(compare) => {

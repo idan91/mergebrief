@@ -66,6 +66,13 @@
 }
 
 @mixin inset-choice {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      background-color var(--motion-tab) var(--ease-out),
+      color var(--motion-tab) var(--ease-out),
+      box-shadow var(--motion-tab) var(--ease-out);
+  }
+
   border-radius: var(--radius-choice);
   background: transparent;
   color: var(--color-text-2);

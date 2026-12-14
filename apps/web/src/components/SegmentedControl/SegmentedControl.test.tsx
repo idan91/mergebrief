@@ -104,10 +104,21 @@ describe("SegmentedControl", () => {
     ]);
     const unavailable = screen.getByRole("radio", { name: "Changes Only" });
     const wrapper = unavailable.parentElement;
+    const available = screen.getByRole("radio", { name: "Full brief" });
+    fireEvent.focus(available);
+    expect(available.parentElement?.hasAttribute("data-tip-open")).toBe(false);
+    fireEvent.blur(available);
+    fireEvent.focus(unavailable);
+    expect(wrapper?.getAttribute("data-tip-open")).toBe("true");
+    fireEvent.mouseEnter(available);
+    expect(wrapper?.getAttribute("data-tip-open")).toBe("true");
     fireEvent.keyDown(unavailable, { key: "Escape" });
     expect(wrapper?.getAttribute("data-tip-dismissed")).toBe("true");
     fireEvent.blur(unavailable);
     expect(wrapper?.getAttribute("data-tip-dismissed")).toBeNull();
+    expect(wrapper?.getAttribute("data-tip-open")).toBeNull();
+    fireEvent.focus(unavailable);
+    expect(wrapper?.getAttribute("data-tip-open")).toBe("true");
   });
 
   it("opens the reason from the mouse events a touch tap sends", () => {

@@ -109,6 +109,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 
 - Line height reads a `--line-height-*` step: control 1, display 1.1, heading 1.2, compact 1.35, body 1.5, reading 1.7. A row whose height other code counts sets a fixed line box with `functions.to-rem()`.
 - `--font-size-root` is the body's 14 to 15px clamp, the only fluid value. It is not a step; a component names a step.
+- Intent check uses 16px for the claim and 15px for the evidence. Group titles stay at 20px in both reading modes.
 - A text field includes `mixins.touch-field-text`, which sets 16px on a coarse pointer so the browser does not zoom into the field.
 - **The No Shouting Rule.** No all-caps labels and no small caps. `text-transform` is not used.
 - **The Code Only Rule.** Mono is for code and what identifies code: inline code, code blocks, diffs and their line numbers, file paths, commit hashes, branch names, model ids and key caps. Counts and positions set in the sans with `font-variant-numeric: tabular-nums`.
@@ -147,13 +148,15 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 
 - `Button` variants: `primary`, `secondary` (the default), `quiet`, `danger`, `ghost` and `ghost-danger`. Sizes: `md` and `sm`.
 - Corner `--radius-md`. Secondary is transparent with a `--color-line-strong` border.
+- Ghost danger uses negative text. Hover uses `--color-negative-hover` on `--color-negative-tint-faint` so it stays legible on selected rows.
 - Danger is outline only: `--color-negative` text and edge, `--color-negative-tint-medium` under the pointer. In dialogs use `--color-dialog-danger` and `--color-dialog-danger-edge` for the enabled action only. Keep Cancel neutral and Submit primary.
 - Ghost and `IconButton` have no edge or fill, in Text 2. Hover lifts the ghost to Surface 3 and the icon to Surface 2 with Text 1.
 - Press: `Button`, `IconButton` and the filter trigger scale to 0.97 over `--motion-fast` on the entrance curve. Rows and toolbar buttons step their background instead. Hover changes colour, never a control's position.
 - Disabled buttons keep a subdued fill and muted text. Keep the focus ring at full strength on `aria-disabled` controls and preserve any explanation on attempted activation.
 - Off, for words and key caps that name something unavailable right now: the words step down to `--color-text-3` and the cap lies flat (`Kbd`'s `inactive`). Never opacity, which takes the words under the contrast they hold everywhere else.
 - `Checkbox`: one size, an 18px box with a 1px `--color-control-edge` edge and `--radius-xs` on Well. Checked or mixed, it takes an accent edge, Surface 3 and an accent tick or dash 2px thick. A caller's `className` lands on its label.
-- Sidebar and receipt tabs underline the current section. Editing modes and segmented choices use a recessed track and an inset selection. Keep the focus ring independent of selection and the vertical rail unboxed.
+- Receipt tabs underline the current section. Sidebar tabs, editing modes and segmented choices use a recessed track and an inset selection. Keep the focus ring independent of selection and the vertical rail unboxed. Use the same 8px track, 2px inset, 1px edge and 5px inner corners for all densities. Pointer changes use `--motion-tab` (160ms). Keyboard focus and reduced motion give immediate feedback.
+- Read-through uses Text 3 for the resting title. Keep the status and Submit at full contrast.
 - The reading toolbar rests on the page ground with quiet actions and a neutral filled Start read-through button. Pin it on opaque chrome with a single divider.
 
 ### Lists and rows
@@ -161,7 +164,8 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - Container: Surface 1, a 1px `--color-line` edge, `--radius-lg`, and `--color-line` dividers between rows.
 - A row is 56px tall at least, with two lines: the title at `--font-size-3`, weight 500, on a 20px line; the second line at `--font-size-2` in Text 2 on an 18px line.
 - A row that holds one line is 40px tall: a file's header in a diff list, where the path, the counts and the fold control share that line.
-- **Exception: the Inbox row under 760px.** The title takes up to two lines, a held reason takes up to two lines of its own under the second line, and the states and actions share a line below. Every slot truncates past its budget, so rows of the same content keep one height.
+- **Inbox rows at 760px and above** use a 16px title at weight 500 on a 22px line, a 4px gap to the metadata and 12px of padding above and below. The row measures 68px plus the divider between rows.
+- **Inbox rows under 760px** keep 8px of padding above and below. The 15px title takes up to two 20px lines, a held reason takes up to two lines of its own under the metadata, and the states and actions share a line below. Every slot truncates past its budget, so rows of the same content keep one height.
 - The title is Text 1 when the row needs the reviewer and Text Soft otherwise.
 - Hover is Surface 2 and press is Surface 3. The keyboard cursor is Surface 3 plus a 1px inset ring in `--color-cursor-ring`, and never animates.
 - On first load, rows fade up 6px with a 30ms stagger, capped at twelve rows.
@@ -174,24 +178,24 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 
 ### Filters and pager
 
-- Filter trigger: 28px tall, `--radius-md`, a `--color-line-strong` border, Surface 2 under the pointer. A changed filter takes `--color-accent-tint-subtle`, `--color-accent-edge` and an accent value.
+- Filter trigger: 30px tall, `--radius-md`, a `--color-line-strong` border, Surface 2 under the pointer. A changed filter takes `--color-accent-tint-subtle`, `--color-accent-edge` and an accent value.
 - `ToolbarButton` wears the same edge and corner. Active takes the accent tint; a mixed state adds a dashed edge, so it never rests on colour alone.
 - **The pager.** Numbered 30px squares: 30px tall and 30px wide at least, a `--color-line-strong` border and `--radius-md`. The current page takes `--color-accent-tint-medium`, `--color-accent-edge` and accent text.
 
 ### Floating surfaces
 
-- Menus, popovers and callouts: Surface 3, a `--color-line-strong` border, `--radius-lg` and `--shadow-float`. Build them on `Popover`, `Menu`, `Dropdown` or `Callout`.
+- Menus, popovers and interactive callouts use Surface 3. Descriptive callouts use Surface 2 with a matching arrow. Both use a `--color-line-strong` border, `--radius-lg` and `--shadow-float`. Build them on `Popover`, `Menu`, `Dropdown` or `Callout`.
 - A list too long to hand over whole takes `Dropdown.Search` in the panel: a search field that stays put over rows its source answers a page at a time, in a panel 320px wide. The row the arrows are on takes the pointer's fill and the cursor ring.
 - A dropdown that picks a form value opens from `Dropdown.FieldTrigger`, drawn as a field: the chosen row's mark and label, a caret at the end, the field's own height and border.
 - A compact callout is the tooltip: `--radius-chip` and `--shadow-tooltip`. It opens after a 350ms pointer rest, or at once on keyboard focus. Within 600ms of one leaving, the next opens with no delay and no entrance.
-- Dialog (`Modal`): Dialog fill, a `--color-dialog-edge` border, `--radius-lg`, `--shadow-float`, 24px padding, 460px wide (560px for the wide box), over the scrim.
+- Dialog (`Modal`): Dialog fill, a `--color-dialog-edge` border, `--radius-lg`, `--shadow-float`, 24px padding, 460px wide (560px for the wide box, 680px for the review editor), over the scrim.
 - Bottom sheet: `mixins.bottom-sheet-chrome`. Dialog fill under a `--color-dialog-edge` top edge, `--radius-lg` top corners, `--shadow-sheet`, half the viewport tall.
 - Toast: Surface 3, a `--color-line-strong` border, `--radius-md`, `--shadow-sheet`, `--font-size-2` at weight 500, 560px wide at most. It hides with opacity so its live region stays in the accessibility tree.
-- URL box: 44px tall, Surface 2, `--radius-lg`, an inset `--color-control-edge` ring plus `--shadow-lift`. Focused, it takes Surface 3 and `--shadow-lift-focus`.
+- URL box: 44px tall, Surface 2, 14px corners (the button’s 8px radius plus its 6px inset), an inset `--color-control-edge` ring plus `--shadow-lift`. When the input has focus it takes Surface 3 and `--shadow-lift-focus`. The submit button has its own focus ring.
 
 ## Motion
 
-- Durations: `--motion-fast` 120ms (hover, colour, press, leaving), `--motion-base` 180ms (entering) and `--motion-slow` 320ms (a sheet rising, the first-load rise). Single-purpose durations: `--motion-slide` 260ms, `--motion-spin` 700ms, `--motion-read`, `--motion-flash` and `--motion-sweep` 1.4s.
+- Durations: `--motion-fast` 120ms (hover, colour, press, leaving), `--motion-tab` 160ms (inset selections), `--motion-base` 180ms (entering) and `--motion-slow` 320ms (a sheet rising, the first-load rise). Single-purpose durations: `--motion-slide` 260ms, `--motion-spin` 700ms, `--motion-read`, `--motion-flash` and `--motion-sweep` 1.4s.
 - **The entrance curve** is `--ease-out`, `cubic-bezier(0.23, 1, 0.32, 1)`: for anything entering and for a press. JavaScript that cannot read the token copies this value.
 - On-screen movement takes `--ease-in-out`, `cubic-bezier(0.77, 0, 0.175, 1)`. `--ease-drawer` belongs to the focus panel's slide alone.
 - What enters takes 180ms and leaves over 120ms: dialogs and the toast do both. A popover enters with opacity and scale from 0.97, a dialog from 0.98.
