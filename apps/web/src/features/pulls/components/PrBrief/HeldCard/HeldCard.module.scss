@@ -40,7 +40,8 @@
     padding: var(--space-6);
     background: var(--color-card-sunken);
 
-    &:last-child {
+    &:last-child,
+    &:has(+ :empty) {
       --head-radius: #{functions.inner-radius(var(--radius-lg), 1px)};
 
       border-end-start-radius: var(--head-radius);
