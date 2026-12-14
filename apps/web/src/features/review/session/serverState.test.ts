@@ -408,6 +408,7 @@ describe("sessionInitialState with a newer vocabulary", () => {
     });
 
     const items = deriveUnresolvedItems(appI18n.t, {
+      chunkIds: [],
       chunks: [],
       remainderChunks: [],
       flags: [firstFlag],

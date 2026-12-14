@@ -34,7 +34,7 @@ export function useFlagSurface(flags: RiskFlag[]) {
   const actions = useReviewSessionActions();
   const { announce, setDismissTarget, setEvidenceTarget, toggleRiskGroup } =
     useReviewActions();
-  const { flagsReadOnly } = useReviewPosture();
+  const { flagsReadOnly, flagsReadOnlyReason } = useReviewPosture();
 
   const flagIds = useMemo(() => flags.map((flag) => flag.id), [flags]);
   const selectedRiskFlags = useReviewFlow(
@@ -55,6 +55,7 @@ export function useFlagSurface(flags: RiskFlag[]) {
   return {
     dispositions,
     flagsReadOnly,
+    flagsReadOnlyReason,
     selectedFlagSet,
     reopenFlag,
     setDismissTarget,

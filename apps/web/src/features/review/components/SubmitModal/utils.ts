@@ -1,3 +1,4 @@
+import type { FocusEvent } from "react";
 import type { TFunction } from "i18next";
 import type { TranslationKey } from "i18n";
 
@@ -155,4 +156,11 @@ export function deriveSubmitGate({
     verdictRefusal: blockedReason ?? staleWarning,
     receiptRefusal: receiptBlockedReason ?? receiptStaleWarning,
   };
+}
+
+export function revealFocusedEditor(event: FocusEvent<HTMLElement>) {
+  const field = event.target;
+  if (field instanceof HTMLTextAreaElement) {
+    field.scrollIntoView({ block: "nearest" });
+  }
 }

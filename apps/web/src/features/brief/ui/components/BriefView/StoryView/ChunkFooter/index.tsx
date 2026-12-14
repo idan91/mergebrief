@@ -68,20 +68,13 @@ export function ChunkFooter({
       data-testid="chunk-footer"
       role="group"
     >
-      <StepButton
-        disabled={!previous}
-        label={previousLabel}
-        shortcut="K"
-        variant={ButtonVariants.QUIET}
-        onClick={stepBack}
-      />
-      <div className={styles["end"]}>
+      <div className={styles["steps"]}>
         <StepButton
-          disabled={marksDisabled}
-          label={viewedLabel}
-          shortcut="V"
-          variant={ButtonVariants.SECONDARY}
-          onClick={toggleViewed}
+          disabled={!previous}
+          label={previousLabel}
+          shortcut="K"
+          variant={ButtonVariants.QUIET}
+          onClick={stepBack}
         />
         <StepButton
           disabled={!next}
@@ -89,6 +82,15 @@ export function ChunkFooter({
           shortcut="J"
           variant={ButtonVariants.SECONDARY}
           onClick={stepOn}
+        />
+      </div>
+      <div className={styles["mark"]}>
+        <StepButton
+          disabled={marksDisabled}
+          label={viewedLabel}
+          shortcut="V"
+          variant={ButtonVariants.SECONDARY}
+          onClick={toggleViewed}
         />
       </div>
     </div>

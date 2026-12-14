@@ -53,6 +53,7 @@ export function useAttributedGroupCardFacade({
     isReclassified,
     dispositions: flagSurface.dispositions,
     flagsReadOnly: flagSurface.flagsReadOnly,
+    flagsReadOnlyReason: flagSurface.flagsReadOnlyReason,
     selectedFlagSet: flagSurface.selectedFlagSet,
     reopenFlag: flagSurface.reopenFlag,
     chooseDominant,

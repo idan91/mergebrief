@@ -187,7 +187,10 @@ describe("RiskSurface chooser", () => {
   it("notes twist starts closed and reveals labeled notes", () => {
     renderSurface(briefFixture);
     expect(screen.queryByText(/Comment says the param is optional/)).toBeNull();
-    const twist = screen.getByRole("button", { name: "Risk notes" });
+    const twist = screen.getByRole("button", {
+      name: "Risk notes for src/leak.ts",
+    });
+    expect(twist.textContent).toBe("Notes");
     expect(twist.getAttribute("aria-expanded")).toBe("false");
     const caret = twist.querySelector('[data-icon="caret-down"]');
     expect(caret?.getAttribute("data-rotation")).toBe("270");
@@ -355,9 +358,11 @@ describe("RiskSurface chooser", () => {
     ).toBeNull();
   });
 
-  it("own-draft strips controls and keeps the list readable", () => {
+  it("own-draft disables selection and keeps the list readable", () => {
     renderSurface(briefFixture, { flagsReadOnly: true });
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    for (const box of screen.getAllByRole("checkbox")) {
+      expect(box).toHaveProperty("disabled", true);
+    }
     expect(
       screen.queryByRole("button", { name: "Address selected" }),
     ).toBeNull();

@@ -40,6 +40,7 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
     isReclassified,
     dispositions,
     flagsReadOnly,
+    flagsReadOnlyReason,
     selectedFlagSet,
     reopenFlag,
     chooseDominant,
@@ -116,6 +117,7 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
       <RiskSurface
         dispositions={dispositions}
         flagsReadOnly={flagsReadOnly}
+        flagsReadOnlyReason={flagsReadOnlyReason}
         followsReader
         group={group}
         groupFlags={groupFlags}

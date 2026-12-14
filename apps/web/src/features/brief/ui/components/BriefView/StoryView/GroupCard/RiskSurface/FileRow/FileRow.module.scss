@@ -5,22 +5,29 @@
   .file {
     position: relative;
     display: grid;
-    grid-template-columns: functions.to-rem(26px) minmax(0, 1fr);
-    gap: var(--space-2);
+    grid-template-columns: functions.to-rem(26px) minmax(0, 1fr) auto;
+    gap: var(--space-2-5) var(--space-3);
     min-inline-size: 0;
-    align-items: start;
+    align-items: center;
+    padding: var(--space-3-5) var(--space-2);
 
-    &[data-state="current"]::before {
-      position: absolute;
-      inset-block-start: functions.to-rem(5px);
-      inset-inline-start: functions.to-rem(-12px);
-      inline-size: 2px;
-      block-size: functions.to-rem(17px);
-      border-radius: var(--radius-xs);
-      background: var(--color-text-1);
-      content: "";
+    & + .file {
+      border-block-start: 1px solid var(--color-line);
+    }
 
-      @include mixins.forced-fill(Highlight);
+    &[data-state="current"],
+    &[data-selected] {
+      border-radius: var(--radius-md);
+    }
+
+    &[data-state="current"] {
+      background: color-mix(in srgb, var(--color-text-1) 4%, transparent);
+
+      @include mixins.forced-current;
+    }
+
+    &[data-selected] {
+      background: var(--color-accent-tint-subtle);
     }
   }
 
@@ -36,6 +43,7 @@
   .check {
     display: grid;
     grid-column: 1;
+    grid-row: 1;
     inline-size: functions.to-rem(26px);
     block-size: functions.to-rem(26px);
     place-items: center;
@@ -46,56 +54,37 @@
     display: grid;
     grid-column: 2;
     min-inline-size: 0;
-    overflow: clip visible;
+    grid-row: 1;
   }
 
   .notesToggle {
-    position: relative;
-    display: grid;
-    grid-column: 1;
-    inline-size: functions.to-rem(26px);
+    @include mixins.focus-visible;
+
+    display: inline-flex;
+    align-items: center;
+    grid-column: 3;
+    grid-row: 1;
+    gap: var(--space-2);
     min-block-size: functions.to-rem(26px);
-    place-items: center;
-    padding: 0;
-    overflow: visible;
+    padding: var(--space-1) var(--space-2);
     border: 0;
+    border-radius: var(--radius-chip);
     background: transparent;
-    color: var(--color-text-3);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
     cursor: pointer;
 
-    &::before {
-      position: absolute;
-      inset: 0;
-      content: "";
-    }
-
     &[aria-expanded="true"] {
-      color: var(--color-text-2);
+      background: var(--color-surface-3);
+      color: var(--color-text-1);
     }
 
     @include mixins.hover {
       &:hover {
-        color: var(--color-text-2);
+        background: var(--color-surface-3);
+        color: var(--color-text-1);
       }
     }
-
-    &:focus-visible {
-      outline: none;
-    }
-
-    &:focus-visible::before {
-      border-radius: var(--radius-xs);
-      outline: 2px solid var(--color-focus-ring);
-      outline-offset: 1px;
-    }
-  }
-
-  .twistSlot {
-    grid-column: 1;
-  }
-
-  .twist {
-    display: block;
   }
 
   .path {
@@ -108,7 +97,7 @@
 
     strong {
       color: var(--color-text-1);
-      font-weight: 500;
+      font-weight: 600;
     }
 
     color: var(--color-text-3);
@@ -129,13 +118,9 @@
     }
   }
 
-  .chipsRow {
-    display: contents;
-  }
-
   .chips {
     display: flex;
-    grid-column: 2;
+    grid-column: 2 / -1;
     flex-wrap: wrap;
     gap: var(--space-2-5);
     min-inline-size: 0;
@@ -153,7 +138,7 @@
 
   .notes {
     display: grid;
-    grid-column: 2;
+    grid-column: 2 / -1;
     gap: var(--space-2-5);
     margin: var(--space-2) 0 0;
     padding: 0;

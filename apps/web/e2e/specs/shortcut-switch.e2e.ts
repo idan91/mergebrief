@@ -25,6 +25,23 @@ test("single-key shortcuts turn off and back on from the shortcuts dialog", asyn
   await expect(dialog).toBeHidden();
   await expect(page).not.toHaveURL(/focus=true/);
 
+  await page
+    .getByRole("button", { name: /read-through/i })
+    .first()
+    .click();
+  const footer = page.getByTestId("chunk-footer");
+  await expect(footer).toBeVisible();
+  await expect(footer.locator("[aria-keyshortcuts], kbd")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Next chunk/ }).click();
+  const previous = footer.getByRole("button", { name: /^Previous/ });
+  await previous.focus();
+  await page.keyboard.press("Tab");
+  await expect(footer.getByRole("button", { name: /^Next/ })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(footer.getByRole("button", { name: /^Mark/ })).toBeFocused();
+  await page.getByRole("button", { name: /Exit focus mode/ }).click();
+  await expect(footer).toBeHidden();
+  await expect(page).not.toHaveURL(/focus=true/);
   await page.reload();
   // The key that usually shows the page answers is off, so only the bound
   // listener is waited for.

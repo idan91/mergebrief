@@ -7,13 +7,31 @@
   .sectionHead {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
     margin-block-end: var(--space-3);
   }
 
+  .reason {
+    font-size: var(--font-size-2);
+    color: var(--color-text-2);
+    margin: 0 0 var(--space-4);
+  }
+
   .heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+
+    svg {
+      color: var(--color-text-2);
+    }
+
+    &[data-active="true"] svg {
+      color: var(--color-warning);
+    }
+
     margin: 0;
     color: var(--color-text-1);
     font-size: var(--font-size-3);
@@ -43,7 +61,6 @@
 
   .list {
     display: grid;
-    gap: var(--space-4);
     margin: 0;
     padding: 0;
     list-style: none;

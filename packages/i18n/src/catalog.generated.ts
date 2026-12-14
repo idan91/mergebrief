@@ -206,6 +206,7 @@ export type Catalog = typeof en & {
       filesCount_other: "{{count}} files";
       flagsCount_one: "{{count}} flag";
       flagsCount_other: "{{count}} flags";
+      notesToggle: "Risk notes for {{file}}";
       resolved_one: "{{count}} resolved";
       resolved_other: "{{count}} resolved";
       selectFile: "Select flags on {{file}}";
@@ -352,6 +353,9 @@ export type Catalog = typeof en & {
       evidenceChunkReviewed_inline: "reviewed related chunk {{file}}";
       evidenceManualWithNote: "Manually verified: {{note}}";
       evidenceManualWithNote_inline: "manually verified: {{note}}";
+    };
+    submit: (typeof en)["review"]["submit"] & {
+      chunkLocation: "{{path}} · Chunk {{number}}";
     };
     comment: (typeof en)["review"]["comment"] & {
       anchorCross: "{{start}} → {{end}}";

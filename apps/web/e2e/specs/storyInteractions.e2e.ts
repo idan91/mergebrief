@@ -222,6 +222,63 @@ test("the chunk strip follows the scroll and lands its jumps under the stack", a
   await expect(marks.nth(1)).toHaveAttribute("aria-current", "true");
 });
 
+test("chunk shortcuts leave the risk checkbox focused and unchanged", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1350, height: 800 });
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const checkbox = page
+    .getByRole("checkbox", { name: /select flags on/i })
+    .first();
+  await checkbox.focus();
+  const checked = await checkbox.isChecked();
+  for (const key of ["j", "k"]) {
+    await page.keyboard.press(key);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await expect(checkbox).toBeFocused();
+    await expect(checkbox).toBeChecked({ checked });
+  }
+});
+
+test("a chunk jump clears the sticky bars and leaves the old diff", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const first = page.locator("article#c1");
+  await page.keyboard.press("j");
+  const change = first
+    .locator('[data-line-kind="add"], [data-line-kind="del"]')
+    .first();
+  await expect(change).toBeInViewport();
+  await expect
+    .poll(() =>
+      change.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return element.contains(
+          document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          ),
+        );
+      }),
+    )
+    .toBe(true);
+  await first.locator("[data-line-stop]").first().focus();
+  await page.keyboard.press("d");
+  await expect(first.locator("table").first()).toHaveAttribute(
+    "data-view",
+    "split",
+  );
+  await page.keyboard.press("j");
+  const next = page.locator("article#c2");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(next).toBeFocused();
+  await expect(next.getByTestId("chunk-toggle")).toBeInViewport();
+});
+
 test("a diff table is one Tab stop and the arrows step its lines", async ({
   page,
 }) => {
@@ -467,6 +524,17 @@ test("risk actions stay in place when selecting and clearing a file", async ({
   await surface.evaluate((el) =>
     el.scrollIntoView({ block: "center", behavior: "instant" }),
   );
+  const heading = surface.getByRole("heading", { name: "Risk surface" });
+  const files = surface.getByText(/^\d+ files?$/);
+  await expect
+    .poll(async () => {
+      const [titleBox, countBox] = await Promise.all([
+        readBox(heading),
+        readBox(files),
+      ]);
+      return Math.abs(getMiddle(countBox) - getMiddle(titleBox));
+    })
+    .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
   const before = await readBox(name);
   const center = getMiddle(await readBox(label));
   expect(Math.abs(center - getMiddle(before))).toBeLessThanOrEqual(
@@ -474,9 +542,19 @@ test("risk actions stay in place when selecting and clearing a file", async ({
   );
   await expect(address).toBeDisabled();
   await expect(dismiss).toBeDisabled();
+  await expect(clear).toBeDisabled();
   await box.press("Space");
   await expect(address).toBeEnabled();
   await expect(dismiss).toBeEnabled();
+  await expect(clear).toBeEnabled();
+  // The disabled button already has a border. Check the enabled style after it settles.
+  await clear.evaluate(async (button) => {
+    await Promise.all(
+      button.getAnimations().map((animation) => animation.finished),
+    );
+  });
+  await expect(clear).toHaveCSS("border-top-style", "solid");
+  await expect(clear).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
   expect(Math.abs((await readBox(name)).y - before.y)).toBeLessThanOrEqual(
     EDGE_TOLERANCE_PX,
   );
@@ -528,4 +606,55 @@ test("a fitting change-group card pins until its group ends", async ({
       group.scrollIntoView({ block: "start", behavior: "instant" }),
     );
   await expect(card).not.toBeInViewport();
+});
+
+test("the PR view and comparison filters use the full inset track", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1350, height: 900 });
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const filters = page.getByRole("navigation", {
+    name: "Brief view and compare",
+  });
+  const selected = filters.locator("input:checked + label");
+  await expect(selected).toHaveCount(2);
+  for (const label of await selected.all()) {
+    await expect(label).toHaveCSS("height", "30px");
+    await expect(label).toHaveCSS("box-shadow", /inset/);
+    await expect(label).toHaveCSS("padding-inline-start", "10px");
+    await expect(label).toHaveCSS("border-radius", "5px");
+  }
+});
+
+test("narrow read-through keeps both directions above the viewed action", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  await page.keyboard.press("z");
+  const footer = page.getByTestId("chunk-footer");
+  const previous = await readBox(
+    footer.getByRole("button", { name: /^Previous/ }),
+  );
+  const next = await readBox(footer.getByRole("button", { name: /^Next/ }));
+  const mark = await readBox(footer.getByRole("button", { name: /^Mark/ }));
+  expect(previous.y).toBe(next.y);
+  expect(mark.y).toBeGreaterThan(getBottom(next));
+});
+
+test("the review editor clears the actions on a short screen", async ({
+  page,
+}) => {
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.setViewportSize({ width: 667, height: 320 });
+  const editor = page.getByRole("textbox", { name: "Review comment" });
+  const cancel = page.getByRole("button", { name: "Keep reviewing" });
+  await expect(editor).toBeInViewport({ ratio: 0.4 });
+  await editor.focus();
+  await expect(editor).toBeInViewport({ ratio: 1 });
+  const field = await readBox(editor);
+  const action = await readBox(cancel);
+  expect(getBottom(field)).toBeLessThan(action.y);
 });

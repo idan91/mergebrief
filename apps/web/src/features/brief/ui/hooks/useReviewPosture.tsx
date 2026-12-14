@@ -12,6 +12,7 @@ export interface ReviewPosture {
   composerDisabledReason: string | undefined;
   /** Risk flags render as a read-only mirror. */
   flagsReadOnly: boolean;
+  flagsReadOnlyReason?: string | undefined;
   /** Comment ids with a post-now request in flight. */
   postingCommentIds: ReadonlySet<string>;
   /** Why every Post is blocked right now, such as a Submit in flight. */

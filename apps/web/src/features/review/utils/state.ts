@@ -64,6 +64,8 @@ export interface UnknownRiskEvidence {
 export type HeldRiskEvidence = RiskEvidence | UnknownRiskEvidence;
 
 export interface UnresolvedInput {
+  /** Display order can differ from the artifact order used to locate comments. */
+  chunkIds: readonly string[];
   chunks: BriefChunk[];
   /** View-model remainder chunks (`kind`), never selected by role. */
   remainderChunks: BriefChunk[];
@@ -217,15 +219,27 @@ export function deriveUnresolvedItems(
     }
   }
 
+  const fileCounts = new Map<string, number>();
+  for (const chunk of input.chunks) {
+    fileCounts.set(chunk.file, (fileCounts.get(chunk.file) ?? 0) + 1);
+  }
+  const positions = new Map(input.chunkIds.map((id, index) => [id, index + 1]));
   for (const chunk of input.chunks) {
     if (remainderIds.has(chunk.id) || isUnattributedRemainderChunk(chunk)) {
       continue;
     }
     if (chunk.role === Roles.CORE && !input.reviewedChunkIds.has(chunk.id)) {
+      const path = formatDisplayPath(chunk.file);
+      const repeated = (fileCounts.get(chunk.file) ?? 0) > 1;
+      const position = positions.get(chunk.id);
+      const label =
+        repeated && position !== undefined
+          ? t("review.submit.chunkLocation", { path, number: position })
+          : path;
       items.push({
         id: `core:${chunk.id}`,
         kind: UnresolvedItemKinds.UNREVIEWED_CORE,
-        label: formatDisplayPath(chunk.file),
+        label,
         targetId: chunk.id,
       });
     }

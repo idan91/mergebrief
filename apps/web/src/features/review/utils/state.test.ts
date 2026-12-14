@@ -128,6 +128,7 @@ describe("deriveUnresolvedItems", () => {
     expect(
       deriveUnresolvedItems(appI18n.t, {
         chunks: [coreChunk, supportingChunk],
+        chunkIds: [coreChunk.id, supportingChunk.id],
         remainderChunks: [],
         flags: [riskFlag],
         dispositions: { "chunk-a-no-tests-0": { kind: "addressed" } },
@@ -157,10 +158,28 @@ describe("deriveUnresolvedItems", () => {
     ]);
   });
 
+  it("numbers unread chunks in reading order and preserves jump targets", () => {
+    const items = deriveUnresolvedItems(appI18n.t, {
+      chunks: [coreChunk, { ...coreChunk, id: "chunk-b" }],
+      chunkIds: ["chunk-b", coreChunk.id],
+      remainderChunks: [],
+      flags: [],
+      dispositions: {},
+      reviewedChunkIds: new Set(),
+      comments: [],
+    });
+
+    expect(items.map(({ label, targetId }) => [label, targetId])).toEqual([
+      ["src/a.ts · Chunk 2", "chunk-a"],
+      ["src/a.ts · Chunk 1", "chunk-b"],
+    ]);
+  });
+
   it("labels a path with a bidi override by a visible escape", () => {
     const file = "src/\u202Etxt.exe";
     const items = deriveUnresolvedItems(appI18n.t, {
       chunks: [{ ...coreChunk, file }],
+      chunkIds: [coreChunk.id],
       remainderChunks: [],
       flags: [{ ...riskFlag, file }],
       dispositions: {},
@@ -181,6 +200,7 @@ describe("deriveUnresolvedItems", () => {
     expect(
       deriveUnresolvedItems(appI18n.t, {
         chunks: [coreChunk],
+        chunkIds: [coreChunk.id],
         remainderChunks: [],
         flags: [riskFlag],
         dispositions: {
@@ -202,6 +222,7 @@ describe("deriveUnresolvedItems", () => {
     expect(
       deriveUnresolvedItems(appI18n.t, {
         chunks: [coreChunk],
+        chunkIds: [coreChunk.id],
         remainderChunks: [],
         flags: [riskFlag],
         dispositions: {},
@@ -223,6 +244,7 @@ describe("deriveUnresolvedItems", () => {
     expect(
       deriveUnresolvedItems(appI18n.t, {
         chunks: [coreChunk],
+        chunkIds: [coreChunk.id],
         remainderChunks: [remainderChunk],
         flags: [],
         dispositions: {},
@@ -249,6 +271,7 @@ describe("deriveUnresolvedItems", () => {
     expect(
       deriveUnresolvedItems(appI18n.t, {
         chunks: [coreChunk],
+        chunkIds: [coreChunk.id],
         remainderChunks: [remainderChunk],
         flags: [],
         dispositions: {},
@@ -261,6 +284,7 @@ describe("deriveUnresolvedItems", () => {
   it("never labels a remainder chunk as unreviewed-core", () => {
     const items = deriveUnresolvedItems(appI18n.t, {
       chunks: [coreChunk, remainderChunk],
+      chunkIds: [coreChunk.id, remainderChunk.id],
       remainderChunks: [remainderChunk],
       flags: [],
       dispositions: {},

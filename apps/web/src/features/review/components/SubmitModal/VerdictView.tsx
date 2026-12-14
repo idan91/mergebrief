@@ -14,6 +14,7 @@ import { reviewOutcomeLabel } from "../../utils/state";
 import { SubmitButton } from "./SubmitButton";
 import { SubmitStatusLines } from "./SubmitStatusLines";
 import type { SubmitAffordance, SubmitStatus } from "./types";
+import { revealFocusedEditor } from "./utils";
 import styles from "./SubmitModal.module.scss";
 
 const OUTCOMES: readonly ReviewOutcome[] = [
@@ -78,7 +79,7 @@ export function VerdictView({
 
   return (
     <>
-      <div className={styles["verdictBody"]}>
+      <div className={styles["verdictBody"]} onFocus={revealFocusedEditor}>
         <Modal.Header
           close={close}
           detail={t("review.submit.intro")}

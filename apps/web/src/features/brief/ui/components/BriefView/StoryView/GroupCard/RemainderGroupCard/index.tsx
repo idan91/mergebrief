@@ -27,6 +27,7 @@ export function RemainderGroupCard({
     hasFlags,
     dispositions,
     flagsReadOnly,
+    flagsReadOnlyReason,
     selectedFlagSet,
     reopenFlag,
     setDismissTarget,
@@ -70,6 +71,7 @@ export function RemainderGroupCard({
         <RiskSurface
           dispositions={dispositions}
           flagsReadOnly={flagsReadOnly}
+          flagsReadOnlyReason={flagsReadOnlyReason}
           followsReader
           group={group}
           groupFlags={groupFlags}
