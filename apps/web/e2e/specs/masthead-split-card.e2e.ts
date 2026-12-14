@@ -4,8 +4,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { HELD_ATTRIBUTE } from "../../src/features/brief/ui/components/BriefView/Masthead/consts";
-import { FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
-import { EDGE_TOLERANCE_PX, getBottom, readBox } from "../support/geometry";
+import { FIXTURE_ROUTE_REV1, FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
+import {
+  EDGE_TOLERANCE_PX,
+  getBottom,
+  getRight,
+  readBox,
+} from "../support/geometry";
 import { gotoSettledBrief } from "../support/page";
 
 const DESKTOP_WIDTHS = [1280, 1350, 1600] as const;
@@ -127,4 +132,26 @@ test("the reading toolbar blends into the page at rest and pins on scroll", asyn
     window.scrollTo({ top: 0, behavior: "instant" });
   });
   await expect(toolbar).not.toHaveAttribute("data-stuck", /.*/);
+});
+
+test("the comparison tip fits the viewport and closes on Escape", async ({
+  page,
+}) => {
+  const width = 1024;
+  await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV1);
+  const option = page.getByRole("radio", { disabled: true }).first();
+  await option.focus();
+  const id = await option.getAttribute("aria-describedby");
+  const tip = page.locator(`[id="${id}"]`);
+  await expect(tip).toBeVisible();
+  await expect(async () => {
+    const box = await readBox(tip);
+    expect(box.x).toBeGreaterThan(0);
+    expect(getRight(box)).toBeLessThan(width);
+    expect(box.y).toBeGreaterThan(0);
+    expect(getBottom(box)).toBeLessThan(VIEWPORT_HEIGHT);
+  }).toPass();
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
 });

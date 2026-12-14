@@ -1,11 +1,21 @@
 // A one-of-N choice control: native radios in a fieldset, so the browser
 // supplies group semantics, one tab stop, and arrow-key movement. The inputs
 // are visually hidden; the labels carry the chrome.
+import {
+  autoUpdate,
+  flip,
+  offset,
+  shift,
+  useFloating,
+} from "@floating-ui/react";
 import { useId, useState } from "react";
 import type { ValueOf } from "types/utils";
 
 import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import styles from "./SegmentedControl.module.scss";
+
+const TIP_GAP_PX = 6;
+const VIEWPORT_MARGIN_PX = 8;
 
 /** Horizontal weight of the options. */
 export const SegmentedDensities = {
@@ -63,6 +73,17 @@ export function SegmentedControl<T extends string>({
   // focuses, so this is the only path to the reason there.
   const [hoveredTip, setHoveredTip] = useState<T | undefined>(undefined);
 
+  const [focusedTip, setFocusedTip] = useState<T>();
+  const activeTip = hoveredTip ?? focusedTip;
+  const { refs, floatingStyles } = useFloating({
+    whileElementsMounted: autoUpdate,
+    middleware: [
+      offset(TIP_GAP_PX),
+      flip(),
+      shift({ padding: VIEWPORT_MARGIN_PX }),
+    ],
+  });
+
   return (
     <fieldset className={className ?? styles["fieldset"]}>
       {showLegend ? (
@@ -75,16 +96,21 @@ export function SegmentedControl<T extends string>({
           const optionId = `${groupId}-${option.value}`;
           const reasonId = `${optionId}-reason`;
           const unavailable = option.unavailableReason !== undefined;
+          const showTip =
+            unavailable &&
+            activeTip === option.value &&
+            dismissedTip !== option.value;
           return (
             <span
+              ref={showTip ? refs.setReference : undefined}
               className={styles["option"]}
               data-tip-dismissed={
                 dismissedTip === option.value ? "true" : undefined
               }
-              data-tip-open={hoveredTip === option.value ? "true" : undefined}
+              data-tip-open={activeTip === option.value ? "true" : undefined}
               key={option.value}
               onMouseEnter={() => {
-                setHoveredTip(option.value);
+                setHoveredTip(unavailable ? option.value : undefined);
               }}
               onMouseLeave={() => {
                 setHoveredTip(undefined);
@@ -102,7 +128,11 @@ export function SegmentedControl<T extends string>({
                 name={`${name}-${groupId}`}
                 type="radio"
                 value={option.value}
+                onFocus={() =>
+                  setFocusedTip(unavailable ? option.value : undefined)
+                }
                 onBlur={() => {
+                  setFocusedTip(undefined);
                   setDismissedTip(null);
                 }}
                 onChange={() => {
@@ -133,7 +163,13 @@ export function SegmentedControl<T extends string>({
                 )}
               </label>
               {unavailable ? (
-                <span className={styles["tip"]} id={reasonId} role="tooltip">
+                <span
+                  ref={showTip ? refs.setFloating : undefined}
+                  style={showTip ? floatingStyles : undefined}
+                  className={styles["tip"]}
+                  id={reasonId}
+                  role="tooltip"
+                >
                   {option.unavailableReason}
                 </span>
               ) : null}

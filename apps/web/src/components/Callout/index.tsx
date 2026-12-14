@@ -37,7 +37,7 @@ export interface CalloutProps {
   anchor: Element;
   /** floating-ui placement; flip/shift adjust it to the viewport. */
   placement?: Placement;
-  /** Size to content instead of the fixed 320px column. */
+  /** Size to content instead of the reading column. */
   fit?: boolean;
   /** The tooltip tier: a one-line name with a chip's corner and a light shadow, not a card. */
   compact?: boolean;

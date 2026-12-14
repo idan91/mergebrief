@@ -52,7 +52,8 @@
     --color-dialog: oklch(24.4% var(--gray-c) var(--theme-hue));
     --color-dialog-edge: var(--gray-600);
     --color-dialog-detail: oklch(83.6% var(--gray-c) var(--theme-hue));
-    --color-dialog-danger: #ff8c99;
+    --color-negative-hover: #ff8c99;
+    --color-dialog-danger: var(--color-negative-hover);
     --color-dialog-danger-edge: #b75a69;
 
     // ── Text ─────────────────────────────────────────────────────────────
@@ -274,6 +275,7 @@
     // SIDEBAR_SLIDE_IN_MS and SIDEBAR_SLIDE_OUT_MS in
     // BriefView/Sidebar/consts.ts copy slide and base.
     --motion-fast: 120ms;
+    --motion-tab: 160ms;
     --motion-base: 180ms;
     --motion-slow: 320ms;
     --motion-slide: 260ms;
@@ -345,6 +347,11 @@
           2px
         )},
       0 18px 40px -16px color-mix(in srgb, var(--color-accent) 16%, transparent);
+    --modal-inset: var(--space-6);
+    --modal-header-gap: var(--space-4-5);
+    --modal-footer-position: sticky;
+    --modal-footer-gap: var(--space-5);
+    --modal-footer-padding: var(--space-4);
     --opacity-disabled: 0.45;
 
     // --shadow-ring-clear is the transparent end-state of the jump-to flash
@@ -420,6 +427,7 @@
     // A tab's block padding. A list of a fixed height narrows it, so its
     // tabs fill the row instead of sizing it.
     --tab-pad-block: var(--space-4) var(--space-3-5);
+    --brief-max: #{functions.to-rem(2048px)};
     --sidebar-w-collapsed: 3.5rem;
     --sidebar-w-expanded: 26.5rem;
     --sidebar-bar-h: calc(3.25rem + env(safe-area-inset-bottom));

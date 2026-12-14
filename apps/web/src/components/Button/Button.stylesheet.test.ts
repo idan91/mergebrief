@@ -66,7 +66,7 @@ describe("Button stylesheet ghost variants", () => {
     );
 
     expect(rest.get("color")).toBe("var(--color-negative)");
-    expect(hover.get("color")).toBe("var(--color-negative)");
-    expect(hover.get("background")).toBe("var(--color-negative-tint-medium)");
+    expect(hover.get("color")).toBe("var(--color-negative-hover)");
+    expect(hover.get("background")).toBe("var(--color-negative-tint-faint)");
   });
 });

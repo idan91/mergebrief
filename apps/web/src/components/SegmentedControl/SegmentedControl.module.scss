@@ -7,6 +7,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2-5);
+    min-inline-size: 0;
     margin: 0;
     padding: 0;
     border: 0;
@@ -50,9 +51,6 @@
     white-space: nowrap;
     text-align: center;
     cursor: pointer;
-    transition:
-      background var(--motion-fast),
-      color var(--motion-fast);
 
     @include mixins.inset-choice;
 
@@ -63,6 +61,8 @@
 
     &[data-unavailable] {
       @include mixins.unavailable-control;
+
+      background: var(--color-well);
     }
   }
 
@@ -78,38 +78,31 @@
   // The input is `.sr-only` (still focusable), so the ring goes on the label.
   input:focus-visible + .label {
     @include mixins.focus-ring;
+
+    outline-offset: -2px;
+    transition: none;
   }
 
   .group[data-density="roomy"] {
-    padding: calc(var(--space-2-5) / 2);
-    background: var(--color-card-sunken);
-
     .label {
       display: inline-grid;
       place-items: center;
-      min-block-size: functions.to-rem(28px);
+      min-block-size: functions.to-rem(30px);
       padding: var(--space-2) var(--space-3-5);
-      border-radius: var(--radius-sm);
+
+      @media (width <= 1100px) {
+        padding-inline: var(--space-2-5);
+      }
+
+      @media (width <= 420px) {
+        padding-inline: var(--space-2);
+      }
+
       line-height: var(--line-height-compact);
 
       @media (pointer: coarse) {
         min-block-size: functions.to-rem(44px);
       }
-    }
-
-    .label[data-state="active"]:not(:active) {
-      background: color-mix(
-        in srgb,
-        var(--color-text-1) 12%,
-        var(--color-card-sunken)
-      );
-      box-shadow: functions.inset-ring(
-        color-mix(in srgb, var(--color-control-edge) 94%, var(--color-well))
-      );
-    }
-
-    .label[data-unavailable] {
-      background: var(--color-well);
     }
   }
 
@@ -127,26 +120,22 @@
 
   .tip {
     position: absolute;
-    inset-block-start: calc(100% + functions.to-rem(6px));
-    inset-inline-start: 50%;
     z-index: functions.get-z-index("segmented-tip");
     display: none;
     inline-size: max-content;
-    max-inline-size: functions.to-rem(240px);
-    padding: var(--space-2-5) var(--space-3);
+    max-inline-size: min(functions.to-rem(240px), 90vw);
+    padding: var(--space-3) var(--space-4);
     border: 1px solid var(--color-line-strong);
     border-radius: var(--radius-chip);
-    background: var(--color-surface-3);
+    background: var(--color-surface-2);
     box-shadow: var(--shadow-tooltip);
     color: var(--color-text-1);
     font-size: var(--font-size-2);
     font-weight: 500;
     line-height: var(--line-height-compact);
     white-space: normal;
-    transform: translateX(-50%);
   }
 
-  .option:focus-within .tip,
   .option[data-tip-open="true"] .tip {
     display: block;
   }
