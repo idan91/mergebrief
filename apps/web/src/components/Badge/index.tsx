@@ -29,7 +29,7 @@ export interface BadgeProps {
 }
 
 /**
- * A small label on a 12% tint of its colour, in its own case. Domain mapping
+ * A small label in its own case. Domain mapping
  * (a chunk's role, a file's status) lives in wrappers like RoleBadge, not here.
  */
 export function Badge({

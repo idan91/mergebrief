@@ -5,7 +5,7 @@
  */
 :root {
   --mb-hue: 286;
-  --mb-gray-c: 0.01;
+  --mb-gray-c: 0.002;
   --mb-brand: #e91f00;
   --mb-brand-strong: #d81b00;
   --mb-on-brand: #ffffff;
@@ -30,21 +30,23 @@
   --mb-ring-offset: 2px;
   --mb-ring-reach: calc(var(--mb-ring-width) + var(--mb-ring-offset));
 
-  /* The Brief's reading card, by the web token's own mix. */
+  /* Keep the light theme's card mix. */
   --mb-card: color-mix(in oklch, var(--mb-surface-1) 80%, var(--mb-ground));
 }
 
 .dark {
-  --mb-ground: oklch(8% var(--mb-gray-c) var(--mb-hue));
-  --mb-surface-1: oklch(17.9% var(--mb-gray-c) var(--mb-hue));
-  --mb-surface-2: oklch(19.8% var(--mb-gray-c) var(--mb-hue));
-  --mb-surface-elevated: oklch(22.9% var(--mb-gray-c) var(--mb-hue));
-  --mb-line: oklch(24.1% var(--mb-gray-c) var(--mb-hue));
-  --mb-line-strong: oklch(29.2% var(--mb-gray-c) var(--mb-hue));
+  --mb-gray-c: 0;
+  --mb-card: var(--mb-surface-1);
+  --mb-ground: oklch(14% calc(var(--mb-gray-c) / 3) var(--mb-hue));
+  --mb-surface-1: oklch(20% var(--mb-gray-c) var(--mb-hue));
+  --mb-surface-2: oklch(23.2% var(--mb-gray-c) var(--mb-hue));
+  --mb-surface-elevated: oklch(24.7% var(--mb-gray-c) var(--mb-hue));
+  --mb-line: oklch(31.3% var(--mb-gray-c) var(--mb-hue));
+  --mb-line-strong: oklch(38.7% var(--mb-gray-c) var(--mb-hue));
   --mb-text-1: oklch(94.4% calc(var(--mb-gray-c) / 3) var(--mb-hue));
-  --mb-text-soft: oklch(84% var(--mb-gray-c) var(--mb-hue));
-  --mb-text-2: oklch(68.9% var(--mb-gray-c) var(--mb-hue));
-  --mb-text-3: oklch(64.5% var(--mb-gray-c) var(--mb-hue));
+  --mb-text-soft: oklch(88% calc(var(--mb-gray-c) / 3) var(--mb-hue));
+  --mb-text-2: oklch(77.3% calc(var(--mb-gray-c) / 3) var(--mb-hue));
+  --mb-text-3: oklch(72.2% calc(var(--mb-gray-c) / 3) var(--mb-hue));
   --mb-accent: oklch(91% 0 var(--mb-hue));
   --mb-positive: #5fc88f;
   --mb-warning: #d9a45c;
