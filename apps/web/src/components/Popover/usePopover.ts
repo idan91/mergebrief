@@ -3,6 +3,7 @@ import {
   flip,
   offset,
   shift,
+  size,
   useClick,
   useDismiss,
   useFloating,
@@ -175,6 +176,15 @@ export function usePopover({
       offset(offsetPx),
       flip(() => ({ padding: readCollisionPadding() })),
       shift(readShiftOptions),
+      size(() => ({
+        padding: readCollisionPadding(),
+        apply({ availableHeight, elements }) {
+          elements.floating.style.setProperty(
+            "--popover-available-height",
+            `${Math.max(0, availableHeight)}px`,
+          );
+        },
+      })),
     ],
   });
   useLayoutEffect(() => {

@@ -96,10 +96,15 @@ describe("IntentBar", () => {
     expect(
       screen.queryByRole("button", { name: "What these mean" }),
     ).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
-    const legend = screen.getByRole("button", { name: "What these mean" });
     const toggle = screen.getByRole("button", { name: /intent check/i });
-    expect(toggle.contains(legend)).toBe(false);
+    const summary = toggle.textContent;
+    fireEvent.click(toggle);
+    const legend = screen.getByRole("button", { name: "What these mean" });
+    const panel = document.getElementById(
+      toggle.getAttribute("aria-controls") ?? "",
+    );
+    expect(panel?.contains(legend)).toBe(true);
+    expect(toggle.textContent).toBe(summary);
     unmount();
 
     render(<IntentBar intentCheck={BROAD} jumpToGroup={() => {}} />);
@@ -189,7 +194,7 @@ describe("IntentBar", () => {
     expect(link.getAttribute("href")).toBe("https://tracker.example/T-1");
     expect(screen.getByText("Widget endpoint returns the list")).toBeTruthy();
     expect(screen.getByTestId("ticket-alignment-read").textContent).toBe(
-      "Partial",
+      "Partially addressed",
     );
     // The subsection precedes the split's headings and the buckets.
     const body = bodyText();

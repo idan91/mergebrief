@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ProductChange } from "brief-core/types";
 import { GroupJumps } from "../../GroupJumps";
-import { InlineCodeText } from "../../InlineCodeText";
+import { InlineCodeText } from "@web/components/InlineCodeText";
 import { AREA_LABEL_KEYS } from "../consts";
 import { capitalizeCondition, hasOwnConnective, stripWhenLead } from "../utils";
 import { BeforeText } from "./BeforeText";

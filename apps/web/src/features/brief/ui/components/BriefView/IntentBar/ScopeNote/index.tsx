@@ -1,6 +1,6 @@
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
-import { InlineCodeText } from "../../InlineCodeText";
+import { InlineCodeText } from "@web/components/InlineCodeText";
 import styles from "./ScopeNote.module.scss";
 
 export interface ScopeNoteProps {

@@ -728,7 +728,7 @@
       "thisPr": "This PR",
       "read": {
         "aligned": "Aligned",
-        "partial": "Partial",
+        "partial": "Partially addressed",
         "misaligned": "Misaligned"
       },
       "noRead": "No read: the ticket scope is too broad to check against this PR",

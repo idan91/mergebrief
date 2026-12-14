@@ -8,7 +8,7 @@ import {
 } from "brief-core/types";
 import { AccessibleLink } from "@web/components/AccessibleLink";
 import { Badge } from "@web/components/Badge";
-import { InlineCodeText } from "../../InlineCodeText";
+import { InlineCodeText } from "@web/components/InlineCodeText";
 import { isHttpUrl } from "../utils";
 import styles from "./TicketAlignment.module.scss";
 import { deriveTicketFacts, deriveTicketLinkText } from "./utils";
@@ -31,21 +31,11 @@ const NO_READ_KEY = {
   [Specificities.PRECISE]: "brief.intent.noReadPrecise",
 } as const satisfies Record<Specificity, string>;
 
-/** The labelled pair, side by side; a missing read keeps "This PR" as the no-read line. */
+/** The assessment followed by its source; a missing read keeps "This PR" as the no-read line. */
 function AlignmentRows({ alignment, specificity }: AlignmentRowsProps) {
   const { t } = useTranslation();
   return (
     <dl className={styles["rows"]}>
-      {alignment ? (
-        <div className={styles["row"]}>
-          <dt>{t("brief.intent.ticketAsks")}</dt>
-          <dd>
-            <q className={styles["goal"]}>
-              <InlineCodeText text={alignment.goal} />
-            </q>
-          </dd>
-        </div>
-      ) : null}
       <div className={styles["row"]}>
         <dt>{t("brief.intent.thisPr")}</dt>
         {alignment ? (
@@ -69,6 +59,16 @@ function AlignmentRows({ alignment, specificity }: AlignmentRowsProps) {
           </dd>
         )}
       </div>
+      {alignment ? (
+        <div className={styles["row"]}>
+          <dt>{t("brief.intent.ticketAsks")}</dt>
+          <dd>
+            <q className={styles["goal"]}>
+              <InlineCodeText text={alignment.goal} />
+            </q>
+          </dd>
+        </div>
+      ) : null}
     </dl>
   );
 }

@@ -23,7 +23,7 @@ import {
 import { AlarmMark } from "./AlarmMark";
 import styles from "./IntentBar.module.scss";
 import { GroupJumps } from "../GroupJumps";
-import { InlineCodeText } from "../InlineCodeText";
+import { InlineCodeText } from "@web/components/InlineCodeText";
 import { IntentLegend } from "./IntentLegend";
 import { ScopeNote } from "./ScopeNote";
 import { TicketAlignment } from "./TicketAlignment";
@@ -222,7 +222,7 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
           reason: t(UNAVAILABLE_REASON_KEY[specificity]),
         });
 
-    const legend = available ? <IntentLegend /> : undefined;
+    const legend = open && available ? <IntentLegend /> : undefined;
     const showsInference =
       available || alignment !== undefined || scopeNote !== "";
     const ticketUrl = primaryTicket?.url;
@@ -260,10 +260,11 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
         }
         onToggle={() => setOpen((value) => !value)}
       >
-        <div className={styles["context"]}>
-          {scopeNote !== "" ? <ScopeNote note={scopeNote} /> : null}
-          {legend}
-        </div>
+        {scopeNote !== "" ? (
+          <div className={styles["context"]}>
+            <ScopeNote note={scopeNote} />
+          </div>
+        ) : null}
         {primaryTicket ? (
           <TicketAlignment
             alignment={alignment}
@@ -304,9 +305,10 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
           </div>
         ) : null}
         {showsInference ? (
-          <p className={styles["inferenceCaution"]}>
-            {t("brief.inferenceCaution")}
-          </p>
+          <div className={styles["inferenceCaution"]}>
+            {legend}
+            <span>{t("brief.inferenceCaution")}</span>
+          </div>
         ) : null}
       </CollapsibleBar>
     );
