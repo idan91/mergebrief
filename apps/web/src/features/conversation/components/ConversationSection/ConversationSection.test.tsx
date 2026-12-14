@@ -552,6 +552,30 @@ describe("ConversationSection", () => {
     expect(await screen.findByText(/unexpected response/)).toBeDefined();
   });
 
+  it("labels standalone PR comments once without an empty thread list", async () => {
+    const payload: PrConversation = {
+      ...conversation(),
+      reviews: [],
+      threads: [],
+      prComments: [
+        {
+          commentId: 30_001,
+          author: { login: "carol", isBot: false },
+          body: "Thanks for checking.",
+          createdAt: "2026-07-02T09:00:00Z",
+          url: "https://example.test/i/30001",
+        },
+      ],
+    };
+    renderSection({ plan: plan([{ kind: "ready", conversation: payload }]) });
+    await screen.findByText("Thanks for checking.");
+    expect(
+      screen.getByRole("heading", { name: "General comments", level: 3 }),
+    ).toBeDefined();
+    expect(screen.queryByText("Pull-request conversation")).toBeNull();
+    expect(screen.getAllByRole("list")).toHaveLength(1);
+  });
+
   it("shares the ~50-row budget between thread rows and PR-level comments", async () => {
     const base = conversation();
     const manyThreads = Array.from({ length: 50 }, (_, index) => ({

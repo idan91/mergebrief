@@ -18,6 +18,7 @@ export interface DigestGroupViewProps {
   toggleThread: (threadId: number) => void;
   expandedGroups: ReadonlySet<string>;
   toggleGroup: (key: string) => void;
+  showGeneralHeading: boolean;
   shownAll: boolean;
   showAll: (groupId: string) => void;
   jumpToChunk: (
@@ -40,6 +41,7 @@ export function DigestGroupView({
   toggleThread,
   expandedGroups,
   toggleGroup,
+  showGeneralHeading,
   shownAll,
   showAll,
   jumpToChunk,
@@ -56,58 +58,67 @@ export function DigestGroupView({
     : allPrComments.slice(0, prCommentBudget);
   const hiddenPrComments = allPrComments.length - prComments.length;
   return (
-    <section aria-label={group.label} className={styles["group"]}>
-      <h3 className={styles["groupLabel"]}>
-        {group.kind === "chunk" && group.chunkId !== undefined ? (
-          <LinkButton
-            className={styles["groupJump"]}
-            onClick={() => {
-              if (group.chunkId !== undefined) {
-                jumpToChunk(group.chunkId);
-              }
-            }}
-          >
-            {group.label}
-          </LinkButton>
-        ) : (
-          group.label
-        )}
-      </h3>
-      <ul className={rowStyles["rows"]}>
-        {rows.map((row) =>
-          row.kind === "thread" ? (
-            <ThreadRowView
-              composer={composer}
-              expanded={expandedThreads.has(row.thread.rootCommentId)}
-              jumpToChunk={jumpToChunk}
-              key={row.thread.rootCommentId}
-              row={row}
-              toggle={toggleThread}
-            />
-          ) : (
-            <BotGroupRowView
-              composer={composer}
-              expandedGroups={expandedGroups}
-              expandedThreads={expandedThreads}
-              groupId={group.id}
-              jumpToChunk={jumpToChunk}
-              key={`${group.id}:${row.author}`}
-              row={row}
-              toggleGroup={toggleGroup}
-              toggleThread={toggleThread}
-            />
-          ),
-        )}
-      </ul>
+    <section
+      aria-label={
+        rows.length > 0 ? group.label : t("conversation.generalComments")
+      }
+      className={styles["group"]}
+    >
+      {rows.length > 0 ? (
+        <>
+          <h4 className={styles["groupLabel"]}>
+            {group.kind === "chunk" && group.chunkId !== undefined ? (
+              <LinkButton
+                className={styles["groupJump"]}
+                onClick={() => {
+                  if (group.chunkId !== undefined) {
+                    jumpToChunk(group.chunkId);
+                  }
+                }}
+              >
+                {group.label}
+              </LinkButton>
+            ) : (
+              group.label
+            )}
+          </h4>
+          <ul className={rowStyles["rows"]}>
+            {rows.map((row) =>
+              row.kind === "thread" ? (
+                <ThreadRowView
+                  composer={composer}
+                  expanded={expandedThreads.has(row.thread.rootCommentId)}
+                  jumpToChunk={jumpToChunk}
+                  key={row.thread.rootCommentId}
+                  row={row}
+                  toggle={toggleThread}
+                />
+              ) : (
+                <BotGroupRowView
+                  composer={composer}
+                  expandedGroups={expandedGroups}
+                  expandedThreads={expandedThreads}
+                  groupId={group.id}
+                  jumpToChunk={jumpToChunk}
+                  key={`${group.id}:${row.author}`}
+                  row={row}
+                  toggleGroup={toggleGroup}
+                  toggleThread={toggleThread}
+                />
+              ),
+            )}
+          </ul>
+        </>
+      ) : null}
       {hidden > 0 ? (
         <Button variant="quiet" onClick={() => showAll(group.id)}>
           {t("conversation.showMore", { count: hidden })}
         </Button>
       ) : null}
-      {prComments.length > 0 ? (
-        <h4 className={styles["groupLabel"]}>
+      {showGeneralHeading && prComments.length > 0 ? (
+        <h3 className={styles["groupLabel"]}>
           {t("conversation.generalComments")}
-        </h4>
+        </h3>
       ) : null}
       {prComments.length > 0 ? (
         <ul className={rowStyles["rows"]}>

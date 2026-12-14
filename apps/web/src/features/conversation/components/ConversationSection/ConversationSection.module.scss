@@ -10,11 +10,11 @@
   .body {
     @include mixins.single-column-grid;
 
-    gap: var(--space-4-5);
+    gap: var(--space-3);
   }
 
   .label {
-    margin: var(--space-3) 0 0;
+    margin: 0;
     font-size: var(--font-size-3);
   }
 
@@ -25,6 +25,7 @@
     justify-content: flex-end;
     gap: var(--space-4);
 
+    > .label,
     > p {
       flex: 1 1 18ch;
     }

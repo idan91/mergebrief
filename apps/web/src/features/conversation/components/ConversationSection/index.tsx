@@ -75,6 +75,11 @@ export function ConversationSection(props: ConversationSectionProps) {
     );
   const empty =
     conversation !== undefined && digest.length === 0 && verdicts.length === 0;
+  const hasReviews = verdicts.length > 0;
+  const hasThreads = Boolean(facade.filtered?.threads.length);
+  const discussionHeading = hasThreads
+    ? t("conversation.fileThreads")
+    : t("conversation.generalComments");
   const refreshAction = open ? (
     <Button
       disabled={query.isFetching}
@@ -115,34 +120,38 @@ export function ConversationSection(props: ConversationSectionProps) {
                   : t("conversation.noneYet")}
               </p>
             ) : null}
+            {conversation !== undefined && !empty ? (
+              <h3 className={styles["label"]}>
+                {hasReviews ? t("conversation.reviews") : discussionHeading}
+              </h3>
+            ) : null}
+            {query.isPending ? (
+              <p className={rowStyles["note"]} role="status">
+                {t("conversation.loading")}
+              </p>
+            ) : null}
+            {query.isError ? (
+              <p className={rowStyles["error"]} role="alert">
+                {t("conversation.readFailed")}
+              </p>
+            ) : null}
+            {query.data?.kind === "unauthorized" ? (
+              <p className={rowStyles["error"]} role="alert">
+                {t("conversation.unauthorized")}
+              </p>
+            ) : null}
+            {query.data?.kind === "not-found" ? (
+              <p className={rowStyles["error"]} role="alert">
+                {t("conversation.notFound")}
+              </p>
+            ) : null}
+            {query.data?.kind === "unavailable" ? (
+              <p className={rowStyles["error"]} role="alert">
+                {t("conversation.unavailable")}
+              </p>
+            ) : null}
             {refreshAction}
           </div>
-          {query.isPending ? (
-            <p className={rowStyles["note"]} role="status">
-              {t("conversation.loading")}
-            </p>
-          ) : null}
-          {query.isError ? (
-            <p className={rowStyles["error"]} role="alert">
-              {t("conversation.readFailed")}
-            </p>
-          ) : null}
-          {query.data?.kind === "unauthorized" ? (
-            <p className={rowStyles["error"]} role="alert">
-              {t("conversation.unauthorized")}
-            </p>
-          ) : null}
-          {query.data?.kind === "not-found" ? (
-            <p className={rowStyles["error"]} role="alert">
-              {t("conversation.notFound")}
-            </p>
-          ) : null}
-          {query.data?.kind === "unavailable" ? (
-            <p className={rowStyles["error"]} role="alert">
-              {t("conversation.unavailable")}
-            </p>
-          ) : null}
-
           {conversation !== undefined ? (
             <RegionBoundary
               heading={<h3>{t("conversation.renderFailed")}</h3>}
@@ -154,7 +163,7 @@ export function ConversationSection(props: ConversationSectionProps) {
                 threads={facade.filtered?.threads}
                 onThread={facade.landOnThread}
               />
-              {facade.filtered?.threads.length ? (
+              {hasReviews && hasThreads ? (
                 <h3 className={styles["label"]}>
                   {t("conversation.fileThreads")}
                 </h3>
@@ -168,6 +177,7 @@ export function ConversationSection(props: ConversationSectionProps) {
                   group={group}
                   jumpToChunk={jumpToChunk}
                   key={group.id}
+                  showGeneralHeading={hasReviews || hasThreads}
                   showAll={disclosure.showAll}
                   shownAll={disclosure.shownAllGroups.has(group.id)}
                   toggleGroup={disclosure.toggleGroup}

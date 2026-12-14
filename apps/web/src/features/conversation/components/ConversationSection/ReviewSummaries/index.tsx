@@ -34,52 +34,49 @@ export function ReviewSummaries({
   const locale = renderedLocale(i18n.resolvedLanguage);
   const linked = groupReviewThreads(threads ?? []);
   return (
-    <section className={styles["reviews"]}>
-      <h3>{t("conversation.reviews")}</h3>
-      <ul
-        aria-label={t("conversation.ariaLabelVerdicts")}
-        className={styles["verdicts"]}
-      >
-        {reviews.map((review) => (
-          <li className={styles["verdict"]} key={review.reviewId}>
-            <span className={rowStyles["author"]}>
-              @{review.author.login}
-              {review.author.isBot ? (
-                <span className={rowStyles["botTag"]}>
-                  {t("conversation.botTag")}
-                </span>
-              ) : null}
-            </span>
-            {review.state === UnknownValues.UNKNOWN ? null : (
-              <span
-                className={rowStyles["chip"]}
-                data-state={VERDICT_STATE_ATTRIBUTES[review.state]}
-              >
-                {t(VERDICT_LABEL_KEYS[review.state])}
-              </span>
-            )}
-            {review.submittedAt === undefined ? null : (
-              <time dateTime={review.submittedAt}>
-                {formatDate(review.submittedAt, locale)}
-              </time>
-            )}
-            {review.body.trim() !== "" ? (
-              <span className={styles["body"]}>
-                <MentionText text={review.body} />
+    <ul
+      aria-label={t("conversation.ariaLabelVerdicts")}
+      className={styles["verdicts"]}
+    >
+      {reviews.map((review) => (
+        <li className={styles["verdict"]} key={review.reviewId}>
+          <span className={rowStyles["author"]}>
+            @{review.author.login}
+            {review.author.isBot ? (
+              <span className={rowStyles["botTag"]}>
+                {t("conversation.botTag")}
               </span>
             ) : null}
-            {linked.get(review.reviewId)?.map((thread) => (
-              <LinkButton
-                key={thread.rootCommentId}
-                className={styles["link"]}
-                onClick={() => onThread(thread.rootCommentId)}
-              >
-                <bdi>{getThreadLocation(thread)}</bdi>
-              </LinkButton>
-            ))}
-          </li>
-        ))}
-      </ul>
-    </section>
+          </span>
+          {review.state === UnknownValues.UNKNOWN ? null : (
+            <span
+              className={rowStyles["chip"]}
+              data-state={VERDICT_STATE_ATTRIBUTES[review.state]}
+            >
+              {t(VERDICT_LABEL_KEYS[review.state])}
+            </span>
+          )}
+          {review.submittedAt === undefined ? null : (
+            <time dateTime={review.submittedAt}>
+              {formatDate(review.submittedAt, locale)}
+            </time>
+          )}
+          {review.body.trim() !== "" ? (
+            <span className={styles["body"]}>
+              <MentionText text={review.body} />
+            </span>
+          ) : null}
+          {linked.get(review.reviewId)?.map((thread) => (
+            <LinkButton
+              key={thread.rootCommentId}
+              className={styles["link"]}
+              onClick={() => onThread(thread.rootCommentId)}
+            >
+              <bdi>{getThreadLocation(thread)}</bdi>
+            </LinkButton>
+          ))}
+        </li>
+      ))}
+    </ul>
   );
 }
