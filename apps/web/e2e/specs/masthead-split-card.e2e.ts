@@ -1,23 +1,17 @@
 // The Split card fills the masthead beside the summary: it starts on the
 // masthead's top edge, ends on the fold stack's bottom edge, and keeps its
-// height while a fold is open. Each share draws its bar under its own label.
+// height while a fold is open.
 import { expect, test, type Page } from "@playwright/test";
 
 import { HELD_ATTRIBUTE } from "../../src/features/brief/ui/components/BriefView/Masthead/consts";
 import { FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
-import {
-  EDGE_TOLERANCE_PX,
-  getBottom,
-  getRight,
-  readBox,
-} from "../support/geometry";
+import { EDGE_TOLERANCE_PX, getBottom, readBox } from "../support/geometry";
 import { gotoSettledBrief } from "../support/page";
 
 const DESKTOP_WIDTHS = [1280, 1350, 1600] as const;
 const VIEWPORT_HEIGHT = 950;
-/** The card's bottom padding plus its 1px edge. */
-const LAST_ROW_TO_CARD_BOTTOM_PX = 25;
-const BAR_HEIGHT_PX = 6;
+/** The last section reaches the card border. */
+const LAST_ROW_TO_CARD_BOTTOM_PX = 1;
 
 function getMasthead(page: Page) {
   const masthead = page.getByTestId("masthead");
@@ -25,7 +19,7 @@ function getMasthead(page: Page) {
     masthead,
     card: page.getByTestId("stats-card"),
     stack: masthead.locator(":scope > :last-child"),
-    rows: page.getByTestId("split-rows").locator("li"),
+    rows: page.getByTestId("stats-card").locator("section").last(),
   };
 }
 
@@ -61,26 +55,30 @@ for (const width of DESKTOP_WIDTHS) {
   });
 }
 
-test("each share draws a row-wide bar under its name and percentage", async ({
+test("each disclosure opens and closes under the same pointer", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1350, height: VIEWPORT_HEIGHT });
   await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
-  const { rows } = getMasthead(page);
-  await expect(rows.first()).toBeVisible();
-
-  for (const row of await rows.all()) {
-    const rowBox = await readBox(row);
-    const percentBox = await readBox(row.getByText(/^\d+%$/));
-    const barBox = await readBox(row.locator(':scope > [aria-hidden="true"]'));
-
-    expect(barBox.y).toBeGreaterThanOrEqual(getBottom(percentBox));
-    expect(Math.abs(barBox.width - rowBox.width)).toBeLessThanOrEqual(
-      EDGE_TOLERANCE_PX,
-    );
-    expect(barBox.height).toBe(BAR_HEIGHT_PX);
-    const percentRightGap = Math.abs(getRight(percentBox) - getRight(rowBox));
-    expect(percentRightGap).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  const headings = page
+    .getByTestId("masthead-folds")
+    .getByRole("heading", { level: 2 });
+  for (const name of [
+    /Product diff/,
+    /Intent check/,
+    /Conversation/,
+    /Original description/,
+  ]) {
+    const toggle = headings.getByRole("button", { name });
+    await toggle.scrollIntoViewIfNeeded();
+    const box = await readBox(toggle);
+    const click = () =>
+      page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expectCardAligned(page);
   }
 });
 

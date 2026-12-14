@@ -1,6 +1,8 @@
 import { Trans, useTranslation } from "react-i18next";
 import { useState } from "react";
 
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
 import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import { Markdown } from "@web/components/Markdown";
@@ -41,7 +43,12 @@ export function OriginalDescription({ description }: OriginalDescriptionProps) {
       headingLevel={BarHeadingLevels.H2}
       open={open}
       summary={meta}
-      title={t("brief.masthead.originalDescription")}
+      title={
+        <>
+          <Icon name={IconNames.QUOTES} size={IconSizes.LG} />
+          {t("brief.masthead.originalDescription")}
+        </>
+      }
       onToggle={() => setOpen((current) => !current)}
     >
       {open ? <Markdown content={content} renderHtml renderMentions /> : null}

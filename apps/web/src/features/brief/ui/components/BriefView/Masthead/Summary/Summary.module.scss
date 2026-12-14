@@ -36,4 +36,13 @@
     font-weight: 600;
     line-height: var(--line-height-heading);
   }
+
+  .prose[data-lede="true"] {
+    max-inline-size: 74ch;
+  }
+
+  .changelog {
+    margin-block-start: var(--space-3);
+    margin-inline-start: calc(-1 * var(--space-3));
+  }
 }

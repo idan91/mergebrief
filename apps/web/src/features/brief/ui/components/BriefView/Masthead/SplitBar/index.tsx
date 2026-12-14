@@ -10,7 +10,7 @@ export interface SplitBarProps {
   shares: readonly ConcernShare[];
 }
 
-/** The concern Split as one segmented meter with a legend, for layouts with no card column. */
+/** The concern Split as one segmented meter with a legend. */
 export function SplitBar({ shares }: SplitBarProps) {
   const { t } = useTranslation();
   if (!hasConcernSplit(shares)) {

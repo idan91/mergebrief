@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import { UnknownValues } from "@web/utils/open-enum/types";
 import { isFilterActive } from "../../utils/filter";
 import { Button } from "@web/components/Button";
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
 import { MentionText } from "@web/components/Markdown/MentionText";
 import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
@@ -92,18 +94,23 @@ export function ConversationSection(props: ConversationSectionProps) {
 
   return (
     <CollapsibleBar
-      actions={refreshAction}
       data-conversation-section=""
       headingLevel={BarHeadingLevels.H2}
       open={open}
       summary={summary}
-      title={t("conversation.heading")}
+      title={
+        <>
+          <Icon name={IconNames.CHAT_TEXT} size={IconSizes.LG} />
+          {t("conversation.heading")}
+        </>
+      }
       toggleClassName={styles["headingToggle"]}
       toggleId="conversation-heading"
       onToggle={onToggle}
     >
       {open ? (
         <div className={styles["body"]}>
+          {refreshAction}
           {query.isPending ? (
             <p className={rowStyles["note"]} role="status">
               {t("conversation.loading")}

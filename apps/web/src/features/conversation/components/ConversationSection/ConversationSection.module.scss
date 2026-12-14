@@ -28,4 +28,8 @@
     gap: var(--space-3);
     font-size: var(--font-size-2);
   }
+
+  .body > button {
+    justify-self: end;
+  }
 }

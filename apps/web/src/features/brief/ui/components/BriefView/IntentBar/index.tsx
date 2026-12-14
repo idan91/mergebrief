@@ -11,6 +11,8 @@ import {
 import { AccessibleLink } from "@web/components/AccessibleLink";
 import { Chip } from "@web/components/Chip";
 import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
 import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import {
@@ -273,15 +275,20 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
 
     return (
       <CollapsibleBar
-        actions={legend}
         data-intent-bar=""
         headingLevel={BarHeadingLevels.H2}
         id={INTENT_BAR_ID}
         open={open}
         summary={summary}
-        title={t("brief.intent.title")}
+        title={
+          <>
+            <Icon name={IconNames.LIST_CHECKS} size={IconSizes.LG} />
+            {t("brief.intent.title")}
+          </>
+        }
         onToggle={() => setOpen((value) => !value)}
       >
+        {legend}
         {scopeNote !== "" ? <ScopeNote note={scopeNote} /> : null}
         {primaryTicket ? (
           <TicketAlignment

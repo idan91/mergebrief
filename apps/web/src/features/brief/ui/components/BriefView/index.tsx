@@ -409,12 +409,14 @@ function BriefViewContent(props: BriefViewProps) {
 
                       {regions.summary ? (
                         <Masthead
+                          totals={session.totals}
+                          ownDraft={ownDraftActive}
                           brief={brief}
                           model={model}
                           repoConfig={repoConfig}
                         >
-                          {intentBar}
                           {productDiffBar}
+                          {intentBar}
                           {conversationSection}
                         </Masthead>
                       ) : null}

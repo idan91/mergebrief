@@ -27,6 +27,7 @@ export const IconNames = {
   DOTS_THREE: "dots-three",
   EYE_SLASH: "eye-slash",
   FILM_STRIP: "film-strip",
+  FLAG: "flag",
   GEAR: "gear",
   GITHUB_LOGO: "github-logo",
   GITHUB_MARK: "github-mark",

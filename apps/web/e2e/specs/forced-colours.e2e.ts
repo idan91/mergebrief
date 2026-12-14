@@ -212,11 +212,17 @@ test("a phone hides the old link number's digits and the new number", async ({
 test("the Split bars keep their fill and their track", async ({ page }) => {
   await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
   const colors = await readSystemColors(page);
-  const row = page.getByTestId("split-rows").getByRole("listitem").first();
-  const track = row.locator(":scope > span[aria-hidden]").last();
+  const track = page
+    .getByTestId("stats-card")
+    .getByTestId("split-bar")
+    .locator("span[aria-hidden]")
+    .first();
   await expect(track).toBeVisible();
-
-  expect.soft(await readFill(track.locator("i"))).toBe(colors.canvasText);
+  const segments = track.locator("i");
+  await expect(segments.first()).toBeVisible();
+  for (const segment of await segments.all()) {
+    expect.soft(await readFill(segment)).toBe(colors.canvasText);
+  }
   expect.soft(await readStyle(track, "outline-style")).toBe("solid");
   expect.soft(await readStyle(track, "outline-color")).toBe(colors.canvasText);
 });

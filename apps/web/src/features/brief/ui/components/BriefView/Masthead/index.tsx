@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { BarGroup } from "@web/components/CollapsibleBar/BarGroup";
 import { MediaLightboxScope } from "@web/components/Markdown/context";
+import type { ProgressTotals } from "@web/features/brief/ui/utils/progress";
 import type { Brief } from "../../../../model/types";
 import type { RepoConfigContext } from "../../../../model/utils/repo-config";
 import type { BriefViewModel } from "../../../../model/utils/view-model";
@@ -16,10 +17,12 @@ import { computeConcernShares, hasConcernSplit } from "./utils";
 import styles from "./Masthead.module.scss";
 
 export interface MastheadProps {
+  totals: ProgressTotals;
+  ownDraft: boolean;
   brief: Brief;
   model: BriefViewModel;
   repoConfig?: RepoConfigContext | null | undefined;
-  /** The fold rows after Original description, in reading order. */
+  /** The fold rows before Original description, in reading order. */
   children: ReactNode;
 }
 
@@ -32,6 +35,8 @@ export interface MastheadProps {
  * one group of fact rows instead.
  */
 export function Masthead({
+  totals,
+  ownDraft,
   brief,
   model,
   repoConfig,
@@ -48,6 +53,8 @@ export function Masthead({
         <Summary brief={brief} gallery={gallery} />
       </div>
       <StatsCard
+        totals={totals}
+        ownDraft={ownDraft}
         brief={brief}
         className={styles["card"]}
         model={model}
@@ -66,11 +73,11 @@ export function Masthead({
             </div>
           ) : null}
         </BarGroup>
-        <BarGroup testId="masthead-folds">
+        <BarGroup className={styles["folds"]} testId="masthead-folds">
+          {children}
           <MediaLightboxScope value={gallery.lightbox}>
             <OriginalDescription description={brief.pr.description} />
           </MediaLightboxScope>
-          {children}
         </BarGroup>
       </div>
     </div>
