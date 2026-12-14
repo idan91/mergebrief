@@ -8,9 +8,8 @@ import {
   type IntentCheck,
   type IntentItem,
 } from "brief-core/types";
-import { AccessibleLink } from "@web/components/AccessibleLink";
+import { Badge, BadgeColors } from "@web/components/Badge";
 import { Chip } from "@web/components/Chip";
-import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
@@ -19,12 +18,10 @@ import {
   CLAMP_THRESHOLD,
   CLAMP_VISIBLE,
   INTENT_BAR_ID,
-  INTENT_COUNTS,
   UNAVAILABLE_REASON_KEY,
 } from "./consts";
 import { AlarmMark } from "./AlarmMark";
 import styles from "./IntentBar.module.scss";
-import { IntentCount } from "./IntentCount";
 import { GroupJumps } from "../GroupJumps";
 import { InlineCodeText } from "../InlineCodeText";
 import { IntentLegend } from "./IntentLegend";
@@ -32,7 +29,7 @@ import { ScopeNote } from "./ScopeNote";
 import { TicketAlignment } from "./TicketAlignment";
 import {
   isHttpUrl,
-  listNonZeroIntentCounts,
+  countIntentItems,
   partitionIntentCheck,
   type IntentBucketSpec,
 } from "./utils";
@@ -62,39 +59,6 @@ export interface IntentItemRowProps {
   ticketUrl?: string | undefined;
 }
 
-interface IntentSourceProps {
-  item: IntentItem;
-  linked: boolean;
-  sourceLabel: string;
-}
-
-/** Where the quote came from: a link, or "PR description" when there is no URL. */
-function IntentSource({ item, linked, sourceLabel }: IntentSourceProps) {
-  const { t } = useTranslation();
-
-  if (linked) {
-    return (
-      <span className={styles["source"]}>
-        <AccessibleLink
-          className={styles["sourceLink"]}
-          href={item.sourceUrl}
-          target="_blank"
-        >
-          {sourceLabel}
-        </AccessibleLink>
-      </span>
-    );
-  }
-  if (item.sourceUrl === "" && item.quote !== "") {
-    return (
-      <span className={styles["source"]}>
-        {t("brief.intent.prDescription")}
-      </span>
-    );
-  }
-  return null;
-}
-
 function IntentItemRow({
   item,
   jumpToGroup,
@@ -107,6 +71,8 @@ function IntentItemRow({
   const sourceLabel = fromTicket
     ? t("brief.intent.ticket")
     : t("brief.intent.source");
+  const fromDescription = item.sourceUrl === "" && item.quote !== "";
+  const sourceHref = linked ? item.sourceUrl : undefined;
   return (
     <li className={styles["item"]}>
       <span className={styles["itemBody"]}>
@@ -121,11 +87,13 @@ function IntentItemRow({
                 <InlineCodeText text={item.quote} />
               </q>
             ) : null}
-            <IntentSource
-              item={item}
-              linked={linked}
-              sourceLabel={sourceLabel}
-            />
+            {linked || fromDescription ? (
+              <Badge className={styles["source"]} href={sourceHref}>
+                {fromDescription
+                  ? t("brief.intent.prDescription")
+                  : sourceLabel}
+              </Badge>
+            ) : null}
           </span>
         ) : null}
       </span>
@@ -203,7 +171,6 @@ function IntentBucket({
 const NO_GROUP_TITLES: Readonly<Record<string, string>> = {};
 
 /**
- * Keep the neutral bucket counts visible and the body initially collapsed.
  * Never auto-expand from model inference, which could anchor the reviewer.
  * Broad and absent intent sources show one quiet unavailability line.
  */
@@ -222,25 +189,31 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
     const { specificity, scopeNote, primaryTicket, alignment } = intentCheck;
     const available = specificity === Specificities.PRECISE;
 
-    const statedCounts = listNonZeroIntentCounts(intentCheck, INTENT_COUNTS);
+    const partition = partitionIntentCheck(intentCheck);
+    const checkedCount = countIntentItems(partition.checksOut);
+    const pendingCount = countIntentItems(partition.needsALook);
+    const noFindings = checkedCount === 0 && pendingCount === 0;
     const ticketReadAgrees =
       alignment === undefined || alignment.read === AlignmentReads.ALIGNED;
     const ticketUnread = primaryTicket?.status === PrimaryTicketStatuses.UNREAD;
-    const nothingToReport =
-      statedCounts.length === 0 && ticketReadAgrees && !ticketUnread;
+    const nothingToReport = noFindings && ticketReadAgrees && !ticketUnread;
     const counts = nothingToReport ? (
       <span className={styles["nothingFound"]}>
         {t("brief.intent.nothingFound")}
       </span>
     ) : (
       <span className={styles["counts"]}>
-        {statedCounts.map(({ field, labelKey }) => (
-          <IntentCount
-            count={intentCheck[field].length}
-            key={field}
-            labelKey={labelKey}
-          />
-        ))}
+        {checkedCount > 0 ? (
+          <Badge color={BadgeColors.POSITIVE}>
+            <Icon name={IconNames.CHECK} size={IconSizes.SM} />
+            {t("brief.intent.checkedCount", { count: checkedCount })}
+          </Badge>
+        ) : null}
+        {pendingCount > 0 ? (
+          <Badge color={BadgeColors.AMBER}>
+            {t("brief.intent.pendingCount", { count: pendingCount })}
+          </Badge>
+        ) : null}
       </span>
     );
     const summary = available
@@ -252,7 +225,6 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
     const legend = available ? <IntentLegend /> : undefined;
     const showsInference =
       available || alignment !== undefined || scopeNote !== "";
-    const partition = partitionIntentCheck(intentCheck);
     const ticketUrl = primaryTicket?.url;
     const checksOut = partition.checksOut.map((bucket) => (
       <IntentBucket
@@ -288,8 +260,10 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
         }
         onToggle={() => setOpen((value) => !value)}
       >
-        {legend}
-        {scopeNote !== "" ? <ScopeNote note={scopeNote} /> : null}
+        <div className={styles["context"]}>
+          {scopeNote !== "" ? <ScopeNote note={scopeNote} /> : null}
+          {legend}
+        </div>
         {primaryTicket ? (
           <TicketAlignment
             alignment={alignment}
@@ -300,9 +274,11 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
         {available ? (
           <div className={styles["split"]}>
             <div className={styles["splitCol"]}>
-              <ScreenReaderOnly as="h3">
+              <h3 className={styles["category"]} data-state="checked">
+                <Icon name={IconNames.CHECK_CIRCLE} />
                 {t("brief.intent.splitChecksOut")}
-              </ScreenReaderOnly>
+                <span aria-hidden="true">{checkedCount}</span>
+              </h3>
               {checksOut.length > 0 ? (
                 checksOut
               ) : (
@@ -312,9 +288,11 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
               )}
             </div>
             <div className={styles["splitCol"]}>
-              <ScreenReaderOnly as="h3">
+              <h3 className={styles["category"]} data-state="pending">
+                <Icon name={IconNames.MAGNIFYING_GLASS} />
                 {t("brief.intent.splitNeedsALook")}
-              </ScreenReaderOnly>
+                <span aria-hidden="true">{pendingCount}</span>
+              </h3>
               {needsALook.length > 0 ? (
                 needsALook
               ) : (

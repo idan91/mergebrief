@@ -134,20 +134,12 @@ describe("IntentBar", () => {
     },
   );
 
-  it("states only the non-zero counts in the always-visible header", () => {
+  it("summarizes the two open categories in the collapsed header", () => {
     render(<IntentBar intentCheck={PRECISE} jumpToGroup={() => {}} />);
-    // The count digit renders in its own weighted element, so the pair is
-    // asserted on the toggle's full text rather than one text node.
     const toggle = screen.getByRole("button", { name: /intent check/i });
-    for (const pair of [
-      "1 accomplished",
-      "1 stated but missing",
-      "1 done but unstated",
-    ]) {
-      expect(toggle.textContent).toContain(pair);
-    }
-    expect(toggle.textContent).not.toContain("masked fixes");
-    expect(toggle.textContent).not.toContain("deviations");
+    expect(toggle.textContent).toContain("1 checks out");
+    expect(toggle.textContent).toContain("2 need a look");
+    expect(toggle.textContent).not.toContain("accomplished");
     // Provenance, not a bucket count: the Ticket alignment card lives in the
     // panel preamble, never the bar.
     expect(toggle.textContent).not.toContain("Ticket alignment");
@@ -242,7 +234,7 @@ describe("IntentBar", () => {
   it("renders broad sources as the quiet bar with a line and no buckets", () => {
     render(<IntentBar intentCheck={BROAD} jumpToGroup={() => {}} />);
     expect(screen.getByText(/intent check unavailable/i)).toBeTruthy();
-    expect(screen.queryByText("1 accomplished")).toBeNull();
+    expect(screen.queryByText("1 checks out")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
     // Body keeps the preamble (scope note + the card with its no-read row),
     // no buckets.
@@ -271,7 +263,7 @@ describe("IntentBar", () => {
     expect(screen.getByText(/no stated intent was available/i)).toBeTruthy();
   });
 
-  it("trails the quote with its source as plain meta, never a chip", () => {
+  it("links ticket evidence and labels PR description quotes in place", () => {
     const mixedSources: IntentCheck = {
       ...PRECISE,
       accomplished: [
@@ -299,12 +291,12 @@ describe("IntentBar", () => {
     expect(linked?.closest("li")?.textContent).toContain(
       "keep the widget cache",
     );
-    expect(linked?.closest("[data-color]")).toBeNull();
+    expect(linked?.getAttribute("href")).toBe(PRIMARY.url);
     const described = screen.getByText("PR description");
     expect(described.closest("li")?.textContent).toContain(
       "a quote from the PR body",
     );
-    expect(described.closest("[data-color]")).toBeNull();
+    expect(described.closest("a")).toBeNull();
   });
 
   it("titles the go-to button with its group's own title when provided", () => {
@@ -696,6 +688,12 @@ describe("IntentBar alarm buckets", () => {
     expect(
       screen.getByRole("heading", { level: 3, name: "Needs a look" }),
     ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Checks out" }).textContent,
+    ).toContain("1");
+    expect(
+      screen.getByRole("heading", { name: "Needs a look" }).textContent,
+    ).toContain("4");
     const bucketHeads = screen
       .getAllByRole("heading", { level: 4 })
       .map((node) => node.textContent);
@@ -708,7 +706,7 @@ describe("IntentBar alarm buckets", () => {
     ]);
   });
 
-  it("hides the split heads from sight and shows every bucket head", () => {
+  it("shows the split heads and every bucket head", () => {
     render(<IntentBar intentCheck={WITH_ALARMS} jumpToGroup={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
 
@@ -721,7 +719,7 @@ describe("IntentBar alarm buckets", () => {
     const hiddenBucketHeads = screen
       .getAllByRole("heading", { level: 4 })
       .filter((node) => node.closest(".sr-only") !== null);
-    expect(hiddenSplitHeads).toHaveLength(2);
+    expect(hiddenSplitHeads).toHaveLength(0);
     expect(hiddenBucketHeads).toEqual([]);
   });
 
@@ -841,29 +839,27 @@ describe("IntentBar alarm buckets", () => {
     expect(screen.getAllByText(/AI-inferred tension/i)).toHaveLength(1);
   });
 
-  it("counts both halves of deviations in the header, the count is no alarm", () => {
+  it("counts acknowledged deviations with the items that check out", () => {
     const mixed: IntentCheck = {
       ...PRECISE,
       deviations: [item("ack", true), item("unack")],
     };
     render(<IntentBar intentCheck={mixed} jumpToGroup={() => {}} />);
-    expect(
-      screen.getByRole("button", { name: /intent check/i }).textContent,
-    ).toContain("2 deviations");
+    const header = screen.getByRole("button", { name: /intent check/i });
+    expect(header.textContent).toContain("2 check out");
+    expect(header.textContent).toContain("3 need a look");
   });
 
-  it("singularizes the deviations count", () => {
-    render(
-      <IntentBar
-        intentCheck={{ ...PRECISE, deviations: [item("only one")] }}
-        jumpToGroup={() => {}}
-      />,
-    );
-    const header = screen.getByRole("button", {
-      name: /intent check/i,
-    }).textContent;
-    expect(header).toContain("1 deviation");
-    expect(header).not.toContain("1 deviations");
+  it("omits zero totals and singularizes a single pending item", () => {
+    const single: IntentCheck = {
+      ...PRECISE,
+      accomplished: [],
+      doneButUnstated: [],
+    };
+    render(<IntentBar intentCheck={single} jumpToGroup={() => {}} />);
+    const header = screen.getByRole("button", { name: /intent check/i });
+    expect(header.textContent).toContain("1 needs a look");
+    expect(header.textContent).not.toContain("check out");
   });
 
   it("renders no alarm residue when the alarm buckets are empty", () => {
@@ -876,15 +872,6 @@ describe("IntentBar alarm buckets", () => {
     expect(html).not.toContain("AI-inferred tension");
     expect(html).not.toContain("Masked fixes");
     expect(html).not.toContain("Deviations acknowledged");
-    // The header counts stay neutral: same class, no color, no ordering.
-    const counts = [...container.querySelectorAll("span")].filter((node) =>
-      /^\d+ (accomplished|masked fix(?:es)?|deviations|stated but missing|done but unstated)$/.test(
-        (node.textContent ?? "").replace(/\s+/g, " ").trim(),
-      ),
-    );
-    expect(counts).toHaveLength(3);
-    const classes = new Set(counts.map((node) => node.className));
-    expect(classes.size).toBe(1);
   });
 
   it("keeps the alarm buckets out of broad/none sources entirely", () => {

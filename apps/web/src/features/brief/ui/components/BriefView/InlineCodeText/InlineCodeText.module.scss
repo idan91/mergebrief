@@ -1,5 +1,12 @@
 @layer components {
   .code {
+    display: inline-block;
+    box-sizing: border-box;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    vertical-align: bottom;
+    white-space: pre;
+    overflow-wrap: normal;
     padding-inline: var(--space-2);
     border-radius: var(--radius-sm);
     background: var(--color-surface-3);

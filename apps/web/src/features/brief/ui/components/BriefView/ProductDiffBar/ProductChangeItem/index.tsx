@@ -16,8 +16,7 @@ export interface ProductChangeItemProps {
 
 /**
  * One Product change in one frame: its condition as the heading band, led by
- * "When" unless it opens with a connective of its own, over a strip split in
- * two, Before beside After, which stack on a phone.
+ * "When" unless it opens with a connective of its own, over stacked outcomes.
  */
 export function ProductChangeItem({
   change,
@@ -60,9 +59,6 @@ export function ProductChangeItem({
         <div className={styles["after"]}>
           <dt className={styles["label"]}>{t("brief.productDiff.after")}</dt>
           <dd className={styles["text"]}>
-            <span aria-hidden="true" className={styles["arrow"]}>
-              →
-            </span>
             <InlineCodeText text={change.after} />
           </dd>
         </div>
