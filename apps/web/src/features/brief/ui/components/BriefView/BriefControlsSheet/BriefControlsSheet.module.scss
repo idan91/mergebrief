@@ -5,18 +5,30 @@
   .body {
     @include mixins.single-column-grid;
 
-    gap: var(--space-5);
+    gap: var(--space-4);
+    min-block-size: 0;
+    overscroll-behavior: contain;
     overflow-y: auto;
     /* stylelint-disable-next-line declaration-property-value-allowed-list -- the sheet body's foot room, 4px from 16 and 24 */
     padding-block: var(--space-2) functions.to-rem(20px);
     padding-inline: var(--space-5);
   }
 
+  .stats,
+  .actions {
+    min-inline-size: 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-well);
+    padding-inline: var(--space-4);
+  }
+
   .account {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-block-size: functions.to-rem(32px);
+    min-block-size: functions.to-rem(44px);
+    border-block-end: 1px solid var(--color-line);
   }
 
   .accountLabel {
@@ -35,13 +47,17 @@
     margin: 0;
   }
 
+  .stat:last-child {
+    border-block-end: 0;
+  }
+
   .stat {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-4);
     align-items: center;
     justify-content: space-between;
-    min-block-size: functions.to-rem(36px);
+    min-block-size: functions.to-rem(40px);
     padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-line);
     color: var(--color-text-2);
@@ -62,7 +78,13 @@
 
   .actions {
     display: grid;
-    gap: var(--space-3);
+    padding-block: var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .actionRow + .actionRow {
+    border-block-start: 1px solid var(--color-line);
+    padding-block-start: var(--space-2);
   }
 
   .actionRow {
