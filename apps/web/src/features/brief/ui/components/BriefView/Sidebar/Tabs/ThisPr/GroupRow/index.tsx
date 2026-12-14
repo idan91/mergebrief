@@ -18,6 +18,9 @@ import type { JumpFromSidebar } from "../../../types";
 import { getChunkCountsLabel } from "./utils";
 import styles from "./GroupRow.module.scss";
 
+// Above this count the gaps alone can consume the available track.
+const MAX_SEGMENTS = 24;
+
 export interface GroupRowProps {
   group: GroupView;
   activeGroupId: string | null;
@@ -41,6 +44,13 @@ export function GroupRow({
     reviewedChunks.has(chunk.id),
   ).length;
   const total = group.chunks.length;
+  const unviewed = total - viewed;
+  const segments =
+    total <= MAX_SEGMENTS
+      ? group.chunks.map((chunk) => (
+          <span key={chunk.id} data-viewed={reviewedChunks.has(chunk.id)} />
+        ))
+      : undefined;
   const flagCount = group.chunks.reduce(
     (sum, chunk) => sum + chunk.riskSurface.length,
     0,
@@ -97,8 +107,16 @@ export function GroupRow({
             {t("brief.group.flagsCount", { count: flagCount })}
           </span>
         ) : null}
-        {total > 0 ? (
-          <progress aria-hidden="true" max={total} value={viewed} />
+        {segments && total > 0 ? (
+          <span className={styles["segments"]} aria-hidden="true">
+            {segments}
+          </span>
+        ) : null}
+        {!segments ? (
+          <span className={styles["segments"]} aria-hidden="true">
+            <span data-viewed="true" style={{ flex: viewed }} />
+            <span style={{ flex: unviewed }} />
+          </span>
         ) : null}
         {t("brief.mobile.viewedSummary", { viewed, total })}
       </span>

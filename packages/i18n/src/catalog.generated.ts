@@ -305,6 +305,7 @@ export type Catalog = typeof en & {
       count_other: "{{count}} chunks";
     };
     toc: (typeof en)["brief"]["toc"] & {
+      groupLabel: "Group {{index}}";
       srThreads_one: ", {{count}} thread";
       srThreads_other: ", {{count}} threads";
       threadCount_one: "{{count}} thread";

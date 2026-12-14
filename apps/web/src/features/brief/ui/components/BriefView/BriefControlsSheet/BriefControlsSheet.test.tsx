@@ -97,9 +97,9 @@ describe("BriefControlsSheet", () => {
     expect(within(dialog).getByText("Chunks").nextSibling?.textContent).toBe(
       "1/6",
     );
-    expect(within(dialog).getByText("Flags").nextSibling?.textContent).toBe(
-      "1/3",
-    );
+    expect(
+      within(dialog).getByText("Flags").closest("dt")?.nextSibling?.textContent,
+    ).toBe("1/3");
     expect(dialog.contains(document.activeElement)).toBe(true);
   });
 
@@ -280,13 +280,17 @@ const remainderBrief: Brief = {
 function readHeaderStat(label: string): string | null {
   const header = screen.getByRole("banner");
   return (
-    within(header).getByText(label).querySelector("b")?.textContent ?? null
+    within(header).getByText(label).closest(".stat")?.querySelector("b")
+      ?.textContent ?? null
   );
 }
 
 function readSheetStat(label: string): string | null {
   const sheet = screen.getByRole("dialog");
-  return within(sheet).getByText(label).nextSibling?.textContent ?? null;
+  return (
+    within(sheet).getByText(label).closest("dt")?.nextSibling?.textContent ??
+    null
+  );
 }
 
 describe("BriefControlsSheet stats match the header", () => {

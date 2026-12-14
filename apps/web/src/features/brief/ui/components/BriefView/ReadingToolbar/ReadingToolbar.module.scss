@@ -1,5 +1,6 @@
 @use "functions";
 @use "mixins";
+@use "layout";
 
 @layer components {
   // Sticky below the header; the component publishes its measured height as
@@ -7,6 +8,8 @@
   // fixed height; NO overflow: hidden, since a fixed-height box with overflow
   // hidden clips its own anchored panels.
   .toolbar {
+    @include layout.brief-insets;
+
     position: sticky;
     inset-block-start: calc(var(--top-bar-h) + var(--reanchor-banner-h, 0px));
     z-index: functions.get-z-index("reading-toolbar");
@@ -17,6 +20,7 @@
     min-block-size: functions.to-rem(48px);
     margin-block-end: var(--space-4);
     padding-block: var(--space-2-5);
+    padding-inline: var(--brief-start) var(--brief-end);
     border: 1px solid transparent;
     background: var(--color-ground);
 

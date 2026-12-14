@@ -35,13 +35,13 @@ function readRules(path: string): CompiledRule[] {
 }
 
 describe("ReadingToolbar stylesheet", () => {
-  it("shares one row height with the Sidebar's head", () => {
+  it("centres the sidebar tabs and lets their labels wrap", () => {
     const tabList = readDeclarations(sidebarRules, ".tabList");
     const railHead = readDeclarations(sidebarRules, ".head");
 
     expect(resting.get("min-block-size")).toBe("3rem");
-    expect(tabList.get("block-size")).toBe(
-      "max(var(--chrome-row-h), var(--toolbar-h, 0px))",
+    expect(tabList.get("min-block-size")).toBe(
+      "calc(max(var(--chrome-row-h), var(--toolbar-h, 0px)) - var(--space-4))",
     );
     expect(railHead.get("block-size")).toBe(
       "max(var(--chrome-row-h), var(--toolbar-h, 0px))",

@@ -17,6 +17,7 @@ import { ComparisonControls } from "../ComparisonControls";
 import { MarkReadyCta } from "../MarkReadyCta";
 import { SubmitReviewCta } from "../SubmitReviewCta";
 import type { OwnDraftHeaderProps } from "../types";
+import { FlagLabel } from "../FlagLabel";
 import { deriveStatFigures, findCountedRemainder } from "../stats";
 import { Provenance } from "../Provenance";
 import type { ReadingToolbarProps } from "../ReadingToolbar";
@@ -154,7 +155,9 @@ export function BriefControlsSheet({
             <dd>{statFigures.chunks}</dd>
           </div>
           <div className={styles["stat"]}>
-            <dt>{t("brief.header.flags")}</dt>
+            <dt>
+              <FlagLabel totals={totals} />
+            </dt>
             <dd>{statFigures.flags}</dd>
           </div>
           <div className={styles["stat"]}>

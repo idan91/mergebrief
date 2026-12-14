@@ -72,7 +72,10 @@ describe("GroupLines", () => {
     fireEvent.pointerEnter(
       screen.getByRole("button", { name: `${firstName}, 2 threads` }),
     );
-    expect(screen.getByRole("tooltip").textContent).toContain("2 threads");
+    const tooltip = screen.getByRole("tooltip");
+    expect(tooltip.textContent).toContain("Group 1 · ");
+    expect(tooltip.textContent).toContain("2 threads");
+    expect(tooltip.hasAttribute("data-compact")).toBe(false);
   });
 
   it("names the group in a callout on hover and drops it on blur", () => {

@@ -1255,6 +1255,7 @@
       "count_other": "{{count}} chunks"
     },
     "toc": {
+      "groupLabel": "Group {{index}}",
       "ariaLabel": "Change groups",
       "srThreads_one": ", {{count}} thread",
       "srThreads_other": ", {{count}} threads",
