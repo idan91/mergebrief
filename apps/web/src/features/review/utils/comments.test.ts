@@ -10,7 +10,7 @@ import {
 
 import {
   buildSuggestionDiffRows,
-  commentAnchorLabel,
+  commentLineRange,
   resolveJumpChunkId,
   createCommentAnchor,
   createFileCommentAnchor,
@@ -237,25 +237,10 @@ describe("postCommentBlockedReason", () => {
   });
 });
 
-describe("commentAnchorLabel", () => {
-  it("shows a bidi override in the file as a visible escape", () => {
+describe("commentLineRange", () => {
+  it("shows the selected range without repeating the file", () => {
     expect(
-      commentAnchorLabel(t, {
-        kind: CommentAnchorKinds.LINE,
-        chunkId: "c1",
-        file: "src/\u202Etxt.exe",
-        side: DiffSides.NEW,
-        startLine: 4,
-        endLine: 4,
-        rowIds: [],
-        selectedText: "",
-      }),
-    ).toBe("src/[U+202E]txt.exe · +4");
-  });
-
-  it("includes the file and selected line range", () => {
-    expect(
-      commentAnchorLabel(t, {
+      commentLineRange(t, {
         kind: CommentAnchorKinds.LINE,
         chunkId: "c1",
         file: "src/a.ts",
@@ -265,9 +250,9 @@ describe("commentAnchorLabel", () => {
         rowIds: [],
         selectedText: "",
       }),
-    ).toBe("src/a.ts · +11-13");
+    ).toBe("+11-13");
     expect(
-      commentAnchorLabel(t, {
+      commentLineRange(t, {
         kind: CommentAnchorKinds.LINE,
         chunkId: "c1",
         file: "src/a.ts",
@@ -277,18 +262,12 @@ describe("commentAnchorLabel", () => {
         rowIds: [],
         selectedText: "",
       }),
-    ).toBe("src/a.ts · -7");
-  });
-
-  it("labels a file anchor as a comment on the file", () => {
-    expect(commentAnchorLabel(t, createFileCommentAnchor("src/a.ts"))).toBe(
-      "Add comment on file",
-    );
+    ).toBe("-7");
   });
 
   it("spells both signs on a range that crosses sides", () => {
     expect(
-      commentAnchorLabel(t, {
+      commentLineRange(t, {
         kind: CommentAnchorKinds.LINE,
         chunkId: "c1",
         file: "src/a.ts",
@@ -299,9 +278,9 @@ describe("commentAnchorLabel", () => {
         rowIds: [],
         selectedText: "",
       }),
-    ).toBe("src/a.ts · -10 → +12");
+    ).toBe("-10 → +12");
     expect(
-      commentAnchorLabel(t, {
+      commentLineRange(t, {
         kind: CommentAnchorKinds.LINE,
         chunkId: "c1",
         file: "src/a.ts",
@@ -312,7 +291,7 @@ describe("commentAnchorLabel", () => {
         rowIds: [],
         selectedText: "",
       }),
-    ).toBe("src/a.ts · +10 → -20");
+    ).toBe("+10 → -20");
   });
 });
 

@@ -49,6 +49,8 @@ export interface MarkdownTextareaProps {
   labelClassName?: string | undefined;
   placeholder?: string | undefined;
   autoFocus?: boolean;
+  /** Give writing and previewing longer comments the same extra space. */
+  roomy?: boolean;
   readOnly?: boolean;
   ariaBusy?: boolean;
   ariaInvalid?: boolean;
@@ -153,6 +155,7 @@ export function MarkdownTextarea({
   labelClassName,
   placeholder,
   autoFocus = false,
+  roomy = false,
   readOnly = false,
   ariaBusy = false,
   ariaInvalid = false,
@@ -342,6 +345,7 @@ export function MarkdownTextarea({
       // composite-widget shortcut scope, not a keyboard-only interaction.
       aria-label={t("shell.ariaLabelMarkdownEditor")}
       className={styles["markdownTextarea"]}
+      data-roomy={roomy || undefined}
       data-testid="markdown-textarea"
       role="group"
       onKeyDown={onRootKeyDown}

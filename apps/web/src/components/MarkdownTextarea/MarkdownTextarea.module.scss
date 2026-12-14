@@ -5,6 +5,13 @@
   .markdownTextarea {
     display: block;
     min-inline-size: 0;
+
+    --editor-min-height: #{functions.to-rem(96px)};
+
+    &[data-roomy] {
+      --editor-min-height: #{functions.to-rem(128px)};
+      --editor-font-size: var(--font-size-3);
+    }
   }
 
   // No class weight, so a caller's `labelClassName` wins.
@@ -94,7 +101,7 @@
   .markdownTextarea .textarea {
     display: block;
     inline-size: 100%;
-    min-block-size: functions.to-rem(96px);
+    min-block-size: var(--editor-min-height);
     max-block-size: functions.to-rem(400px);
     padding-block: var(--space-4);
     padding-inline: var(--space-4);
@@ -107,7 +114,7 @@
     // Comments are text-first: the body composes in the UI sans; code stays
     // mono inside fences and the suggestion diff card.
     font-family: var(--font-sans);
-    font-size: var(--font-size-2);
+    font-size: var(--editor-font-size, var(--font-size-2));
     line-height: var(--line-height-body);
 
     // Autogrow with typing (Chromium; a fixed min elsewhere), capped so a
@@ -150,7 +157,7 @@
   .previewPanel {
     min-inline-size: 0;
     overflow-wrap: anywhere;
-    min-block-size: functions.to-rem(96px);
+    min-block-size: var(--editor-min-height);
     padding-block: var(--space-4);
     padding-inline: var(--space-4);
 

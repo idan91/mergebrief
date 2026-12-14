@@ -88,6 +88,38 @@ function renderThread(status: ReviewComment["status"]) {
 }
 
 describe("CommentThread", () => {
+  it("shows the draft line and distinguishes the destructive action", () => {
+    renderThread(DraftCommentStatuses.DRAFT);
+    expect(screen.getByText("+3")).toBeTruthy();
+    expect(screen.getByText(/src\/a\.ts/).classList.contains("sr-only")).toBe(
+      true,
+    );
+    for (const name of ["Edit", "Collapse"]) {
+      expect(screen.getByRole("button", { name }).dataset["variant"]).toBe(
+        ButtonVariants.SECONDARY,
+      );
+    }
+    expect(
+      screen.getByRole("button", { name: "Delete" }).dataset["variant"],
+    ).toBe(ButtonVariants.DANGER);
+  });
+
+  it("keeps hidden characters in the accessible filename escaped", () => {
+    const draft = comment(DraftCommentStatuses.DRAFT);
+    render(
+      <CommentThread
+        comment={{
+          ...draft,
+          anchor: { ...draft.anchor, file: "src/\u202Etxt.exe" },
+        }}
+        deleteComment={vi.fn()}
+        toggle={vi.fn()}
+        update={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("src/[U+202E]txt.exe ·")).toBeTruthy();
+  });
+
   it("moves focus into the editor when Edit opens it", () => {
     renderThread(DraftCommentStatuses.DRAFT);
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));

@@ -1,12 +1,9 @@
-import type { TFunction } from "i18next";
-import { DiffLineKinds } from "types";
 import type { DiffLine } from "@web/utils/diffTokens/types";
 import type { RailSide, RailView, RailTarget } from "../types";
 import styles from "./RevisionGutterCell.module.scss";
 import { RevisionJumpButton } from "./RevisionJumpButton";
 
 export interface RevisionGutterCellProps {
-  t: TFunction;
   descriptionId: string | undefined;
   rail: RailView;
   line: DiffLine | undefined;
@@ -21,7 +18,6 @@ export interface RevisionGutterCellProps {
 export function RevisionGutterCell({
   rail,
   descriptionId,
-  t,
   line,
   onRailEnter,
   onRailLeave,
@@ -41,15 +37,6 @@ export function RevisionGutterCell({
       />
     );
   }
-  const removed = line.kind === DiffLineKinds.DEL;
-  const side = t(removed ? "brief.diff.colOld" : "brief.diff.colNew");
-  const number = removed ? line.oldLine : line.newLine;
-  const location = number === undefined ? side : `${side} ${String(number)}`;
-  const target = { run, location, line, placement };
-  const railKey =
-    run.kind === "removed" ? "brief.diff.railRemoved" : "brief.diff.railNew";
-  const label = t(railKey, { count: run.rowIndexes.length });
-  const accessibleName = `${label} ${location}`;
   return (
     <td
       className={styles["gutter"]}
@@ -62,9 +49,10 @@ export function RevisionGutterCell({
         className={styles["railButton"]}
         onRailEnter={onRailEnter}
         onRailLeave={onRailLeave}
-        target={target}
+        run={run}
+        line={line}
+        placement={placement}
         descriptionId={descriptionId}
-        label={accessibleName}
         isStart={isStart}
         isJump={isJump}
       />

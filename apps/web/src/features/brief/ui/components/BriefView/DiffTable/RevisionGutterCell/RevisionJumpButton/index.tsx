@@ -1,4 +1,6 @@
 import { scrollDescribedCallout } from "@web/components/Callout/utils";
+import { useTranslation } from "react-i18next";
+import { DiffLineKinds } from "types";
 import type { RailTarget } from "../../types";
 
 import {
@@ -7,9 +9,10 @@ import {
 } from "../../../../../../model/comparison/runs";
 
 export interface RevisionJumpButtonProps {
-  target: RailTarget;
+  run: RailTarget["run"];
+  line: RailTarget["line"];
+  placement: RailTarget["placement"];
   descriptionId: string | undefined;
-  label: string;
   isStart: boolean;
   isJump: boolean;
   /** The gutter's own class: its focus ring lights the sibling rail. */
@@ -20,8 +23,9 @@ export interface RevisionJumpButtonProps {
 
 /** Continuation rows are tappable without adding a Tab stop per line. */
 export function RevisionJumpButton({
-  target,
-  label,
+  run,
+  line,
+  placement,
   descriptionId,
   isStart,
   isJump,
@@ -29,7 +33,17 @@ export function RevisionJumpButton({
   onRailEnter,
   onRailLeave,
 }: RevisionJumpButtonProps) {
-  const jumpKey = isJump ? comparisonRunKey(target.run) : undefined;
+  const { t } = useTranslation();
+  const removed = line.kind === DiffLineKinds.DEL;
+  const side = t(removed ? "brief.diff.colOld" : "brief.diff.colNew");
+  const number = removed ? line.oldLine : line.newLine;
+  const location = number === undefined ? side : `${side} ${String(number)}`;
+  const target = { run, location, line, placement };
+  const railKey =
+    run.kind === "removed" ? "brief.diff.railRemoved" : "brief.diff.railNew";
+  const label = t(railKey, { count: run.rowIndexes.length });
+  const accessibleName = `${label} ${location}`;
+  const jumpKey = isJump ? comparisonRunKey(run) : undefined;
   const tabIndex = isStart ? undefined : -1;
 
   return (
@@ -39,7 +53,7 @@ export function RevisionJumpButton({
       {...{ [REVISION_JUMP_ATTR]: jumpKey }}
       type="button"
       tabIndex={tabIndex}
-      aria-label={label}
+      aria-label={accessibleName}
       aria-describedby={descriptionId}
       onKeyDown={scrollDescribedCallout}
       onMouseEnter={(event) => onRailEnter(target, event.currentTarget)}
