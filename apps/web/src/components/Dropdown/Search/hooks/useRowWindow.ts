@@ -8,6 +8,7 @@ import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import {
   GROUP_HEADER_ESTIMATE_PX,
   OPTION_ESTIMATE_PX,
+  ROW_GAP_PX,
   ROW_OVERSCAN,
 } from "../consts";
 import { SearchRowKinds, type SearchListRow } from "../types";
@@ -32,6 +33,7 @@ export function useRowWindow<Row>(
         ? GROUP_HEADER_ESTIMATE_PX
         : OPTION_ESTIMATE_PX,
     overscan: ROW_OVERSCAN,
+    gap: ROW_GAP_PX,
     rangeExtractor(range: Range) {
       const mounted = defaultRangeExtractor(range);
       if (activeIndex === undefined || mounted.includes(activeIndex)) {

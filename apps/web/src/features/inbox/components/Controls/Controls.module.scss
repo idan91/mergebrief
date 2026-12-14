@@ -3,23 +3,18 @@
 
 @layer components {
   .controls {
-    display: flex;
-    flex: 1;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    align-items: center;
-    justify-content: space-between;
-    min-inline-size: 0;
+    display: contents;
   }
 
   .search {
-    flex: 0 0 functions.to-rem(210px);
+    flex: 1 1 functions.to-rem(140px);
+    max-inline-size: functions.to-rem(360px);
     min-inline-size: functions.to-rem(140px);
   }
 
   .filters {
     display: flex;
-    flex: 1 1 auto;
+    flex: 1 0 100%;
     min-inline-size: 0;
     flex-wrap: wrap;
     gap: var(--space-3);
@@ -38,7 +33,6 @@
   }
 
   .clear {
-    margin-inline-start: auto;
     font-size: var(--font-size-2);
   }
 
@@ -52,22 +46,38 @@
     }
   }
 
-  @include mixins.for-breakpoint("small-mobile", "<") {
-    .controls {
+  .newBrief {
+    flex: none;
+    max-inline-size: 100%;
+  }
+
+  @container (width < 17rem) {
+    .controls .search {
       flex-basis: 100%;
-      justify-content: flex-start;
     }
 
-    .search {
-      flex: 0 1 100%;
+    .controls .newBrief {
+      margin-inline-start: 0;
     }
   }
 
-  @media (width < 520px) {
+  @include mixins.for-breakpoint("small-mobile", "<") {
+    .controls,
+    .filters,
     .end {
-      flex-basis: 100%;
-      column-gap: var(--space-2-5);
-      justify-content: flex-start;
+      display: contents;
+    }
+
+    .newBrief {
+      grid-row: 1;
+      grid-column: 3;
+      margin-inline-start: auto;
+    }
+
+    .search {
+      grid-column: 1 / -1;
+      max-inline-size: none;
+      min-inline-size: 0;
     }
   }
 }

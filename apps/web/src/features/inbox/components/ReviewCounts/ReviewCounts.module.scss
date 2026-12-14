@@ -2,15 +2,15 @@
 @use "mixins";
 
 @layer components {
-  .counts {
+  .bar {
     --counts-pad: var(--space-2-5);
     --count-radius: #{functions.inner-radius(
         var(--radius-lg),
         calc(1px + var(--counts-pad))
       )};
 
-    display: grid;
-    grid-template-columns: repeat(4, auto);
+    display: flex;
+    align-items: center;
     gap: var(--counts-pad);
     padding: var(--counts-pad);
     border: 1px solid var(--color-line);
@@ -18,15 +18,48 @@
     background: var(--color-card);
   }
 
+  .counts {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: var(--counts-pad);
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .bar .info {
+    position: relative;
+    border-radius: max(var(--radius-sm), var(--count-radius));
+
+    &::before {
+      position: absolute;
+      inset-block: 15%;
+      inset-inline-start: calc(var(--counts-pad) / -2 - 1px);
+      border-inline-start: 1px solid var(--color-line);
+      content: "";
+    }
+
+    span {
+      display: grid;
+      place-items: center;
+      inline-size: functions.to-rem(16px);
+      block-size: functions.to-rem(16px);
+      border: 1px solid currentcolor;
+      border-radius: var(--radius-circle);
+      font-size: var(--font-size-1);
+      font-weight: 600;
+      line-height: var(--line-height-control);
+    }
+  }
+
   .counts .count {
     position: relative;
-    gap: var(--space-3);
-    padding: var(--space-2-5) var(--space-4);
+    gap: var(--space-2-5);
+    padding: var(--space-2-5);
     border: 0;
-    border-radius: var(--count-radius);
+    border-radius: max(var(--radius-sm), var(--count-radius));
     color: var(--color-text-1);
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
 
     &:not([aria-pressed="true"], :focus-visible)
       + .count:not([aria-pressed="true"], :focus-visible)::before {
@@ -47,6 +80,7 @@
     }
 
     strong {
+      white-space: nowrap;
       font-size: var(--font-size-3);
       font-variant-numeric: tabular-nums;
       font-weight: 600;
@@ -65,16 +99,17 @@
   }
 
   @media (pointer: coarse) {
+    .bar .info {
+      min-inline-size: functions.to-rem(44px);
+      min-block-size: functions.to-rem(44px);
+    }
+
     .counts .count {
       min-block-size: functions.to-rem(44px);
     }
   }
 
-  @include mixins.for-breakpoint("small-mobile", "<") {
-    .counts {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-
+  @container (width < 33rem) {
     .counts .count {
       flex-direction: column;
       gap: var(--space-2);
@@ -86,8 +121,41 @@
     }
   }
 
-  @media (width <= 495px) {
+  @container (width <= 31rem) {
     .label svg {
+      display: none;
+    }
+  }
+
+  @container (width < 22rem) {
+    .counts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .counts .count {
+      border-radius: var(--radius-md);
+      flex-direction: row;
+      justify-content: space-between;
+      padding-inline: var(--space-2);
+      min-block-size: functions.to-rem(44px);
+
+      &:nth-child(odd)::before {
+        display: none;
+      }
+    }
+  }
+
+  @container (width < 17rem) {
+    .bar .info {
+      min-inline-size: 44px;
+      inline-size: functions.to-rem(24px);
+    }
+
+    .counts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .counts .count::before {
       display: none;
     }
   }

@@ -40,6 +40,12 @@
     @include mixins.focus-visible;
   }
 
+  @media (pointer: coarse) {
+    .filter {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+
   .name {
     color: var(--color-text-soft);
   }
@@ -56,6 +62,30 @@
   @media (prefers-reduced-motion: reduce) {
     .filter:active {
       transform: none;
+    }
+  }
+
+  @include mixins.for-breakpoint("small-mobile", "<") {
+    .filter {
+      align-self: stretch;
+      justify-content: center;
+      min-inline-size: min-content;
+
+      .name,
+      .caret {
+        flex: none;
+      }
+
+      .value {
+        overflow-wrap: normal;
+      }
+    }
+  }
+
+  @media (width < 22rem) {
+    .filter {
+      padding-inline: var(--space-2);
+      column-gap: var(--space-1);
     }
   }
 }

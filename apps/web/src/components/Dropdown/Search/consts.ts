@@ -11,6 +11,9 @@ export const GROUP_HEADER_ESTIMATE_PX = 30;
 /** Rows mounted past each edge of the list's window. */
 export const ROW_OVERSCAN = 1;
 
+/** The gap between absolutely positioned options, matching the ordinary list at default text size. */
+export const ROW_GAP_PX = 4;
+
 /** The widths the loading rows' bars cycle through, so they read as lines of text. */
 export const LOADING_BAR_WIDTHS = [
   "62%",

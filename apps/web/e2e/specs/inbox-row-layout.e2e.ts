@@ -92,8 +92,60 @@ test("a desktop row keeps its actions beside its title", async ({ page }) => {
   }
 });
 
+const COUNT_SCOPE = "Counts exclude drafts, closed and archived PRs.";
+const COUNT_HELP = "Which pull requests count?";
+
+test("review counts stay centered while their explanation opens", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await gotoInbox(page);
+  const counts = page.getByRole("group", { name: "Review", exact: true });
+  const heading = page.getByRole("heading", { level: 1 });
+  const info = page.getByRole("button", { name: COUNT_HELP });
+  const tip = page.getByRole("tooltip");
+  await expect(counts).toHaveAccessibleDescription(COUNT_SCOPE);
+  await expect(info).toHaveAccessibleDescription(COUNT_SCOPE);
+  await expect(counts.getByRole("button")).toHaveCount(4);
+  await expect(tip).toBeHidden();
+  const before = await readBox(counts);
+  expect(
+    Math.abs(getMiddle(await readBox(heading)) - getMiddle(before)),
+  ).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  await info.hover();
+  await expect(tip).toHaveText(COUNT_SCOPE);
+  expect(await readBox(counts)).toEqual(before);
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
+  await counts.getByRole("button").last().press("Tab");
+  await expect(info).toBeFocused();
+  await expect(tip).toHaveText(COUNT_SCOPE);
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
+  await expect(info).toBeFocused();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test.describe("touch", () => {
   test.use({ hasTouch: true, viewport: PHONE });
+
+  test("a tap explains the counts without filtering the Inbox", async ({
+    page,
+  }) => {
+    await gotoInbox(page);
+    const info = page.getByRole("button", { name: COUNT_HELP });
+    const tip = page.getByRole("tooltip");
+    await info.tap();
+    await expect(tip).toHaveText(COUNT_SCOPE);
+    await expect(tip).toBeInViewport({ ratio: 1 });
+    await info.tap();
+    await expect(tip).toBeHidden();
+    await info.tap();
+    await expect(tip).toBeVisible();
+    await page.getByRole("heading", { level: 1 }).tap();
+    await expect(tip).toBeHidden();
+    await expect(page).toHaveURL(/\/$/);
+  });
 
   test("a tap names a review mark without opening or selecting the row", async ({
     page,

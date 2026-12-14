@@ -120,6 +120,27 @@ describe("useInboxSearchState", () => {
     });
   });
 
+  it("clears the filter row without losing search, Held or the view", () => {
+    const keep = parseInboxSearch({
+      generation: "held",
+      layout: "mixed",
+      sort: "generated",
+      q: "front-door",
+    });
+    const shown = parseInboxSearch({
+      ...keep,
+      page: 2,
+      repo: "424242",
+      review: "new",
+    });
+    const { result } = renderHook(() => useInboxSearchState(shown, 60, 25));
+
+    result.current.clearFacets();
+
+    expect(readWrite(0, shown)).toEqual(keep);
+    expect(result.current.searchTextOverride.count).toBe(0);
+  });
+
   it("clear goes back to the sort alone", () => {
     const { result } = renderHook(() =>
       useInboxSearchState(

@@ -27,7 +27,9 @@ describe("EmptyInbox", () => {
       }),
     ).toBeTruthy();
     expect(screen.getByText(/hidden by default/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Clear search and filters" }),
+    );
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
@@ -49,7 +51,9 @@ describe("EmptyInbox", () => {
     expect(
       screen.getByRole("heading", { name: "No open pull requests" }),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Clear search and filters" }),
+    ).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: "Show merged and closed" }),
     );

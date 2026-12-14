@@ -82,7 +82,7 @@ test("filtered to nothing explains the default status and clears", async ({
   await expectNoSeriousAxeViolations(page, testInfo, "home-filtered");
 
   await clickUntilLanded(
-    page.getByRole("button", { name: "Clear filters" }),
+    page.getByRole("button", { name: "Clear search and filters" }),
     () => expect(page).toHaveURL(/\/$/, { timeout: LANDING_TIMEOUT_MS }),
   );
   await expect(page.getByTestId("inbox-row").first()).toBeVisible();

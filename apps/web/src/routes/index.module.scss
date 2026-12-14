@@ -14,6 +14,11 @@
     padding-inline: var(--page-gutter);
   }
 
+  .counts {
+    container-type: inline-size;
+    min-inline-size: 0;
+  }
+
   .lead {
     display: grid;
     gap: var(--space-5);
@@ -25,13 +30,16 @@
     gap: var(--space-4-5);
   }
 
-  @media (width > 980px) {
+  @media (width > 61.25rem) {
     .home {
       padding-block-start: var(--space-8);
     }
 
     .overview:has(.counts) {
-      grid-template-columns: minmax(0, 1fr) fit-content(56%);
+      grid-template-columns: minmax(0, 1fr) minmax(
+          0,
+          min(56%, #{functions.to-rem(544px)})
+        );
       column-gap: calc(var(--space-7) + var(--space-3));
       align-items: center;
     }

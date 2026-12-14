@@ -312,7 +312,10 @@ function SignedInHome({
       emptiness={emptiness}
       page={page}
       search={search}
-      onClear={state.clear}
+      onClear={() => {
+        state.clear();
+        searchFieldRef.current?.focus();
+      }}
       onSearchMissAction={() => searchFieldRef.current?.focus()}
       onWrite={state.write}
     />
@@ -362,7 +365,7 @@ function SignedInHome({
                 searchTextOverride={state.searchTextOverride}
                 searchText={state.choices.searchText}
                 total={page.total}
-                onClear={state.clear}
+                onClear={state.clearFacets}
                 onDropPendingSearch={state.dropPendingSearchText}
                 searchFieldRef={searchFieldRef}
                 onSearch={writeSearchText}

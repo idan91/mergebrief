@@ -1,5 +1,12 @@
+@use "mixins";
+
 @layer components {
   .slot {
     display: contents;
+
+    @include mixins.for-breakpoint("small-mobile", "<") {
+      display: flex;
+      grid-column: 1 / -1;
+    }
   }
 }

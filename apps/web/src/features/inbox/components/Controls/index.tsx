@@ -1,7 +1,11 @@
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
-import { LinkButton } from "@web/components/LinkButton";
+import { Button } from "@web/components/Button";
+import { Icon } from "@web/components/Icon";
+import { IconNames } from "@web/components/Icon/types";
+import { useMobileWidth } from "@web/hooks/useMobileViewport";
+import { useNarrowViewport } from "@web/hooks/useNarrowViewport";
 import type { SearchTextOverride } from "../../types";
 import { UrlBox } from "../UrlBox";
 import { CollapsedFilters } from "./CollapsedFilters";
@@ -12,7 +16,6 @@ import { MoreFilters } from "./MoreFilters";
 import { SortMenu } from "./SortMenu";
 import { SearchField } from "./SearchField";
 import { HeldViewOptions, type FilterView, type HeldViewChoice } from "./types";
-import { useNarrowViewport } from "./useNarrowViewport";
 
 export interface ControlsProps {
   canGenerate?: boolean;
@@ -38,12 +41,6 @@ export interface ControlsProps {
   onClear: () => void;
 }
 
-/**
- * The row above the list: the search field, the Held view, the common
- * filters and More filters, then Clear beside View and Sort. Under 760px the
- * search field takes its own line and every filter collapses behind one
- * button below it, beside the Held view.
- */
 export function Controls({
   canGenerate = false,
   filters,
@@ -62,12 +59,19 @@ export function Controls({
 }: ControlsProps) {
   const { t } = useTranslation();
   const narrow = useNarrowViewport();
+  const compactSort = useMobileWidth();
   const shownFilters = filters.filter((filter) => filter.underMore !== true);
   const moreFilters = filters.filter((filter) => filter.underMore === true);
   // The search field and the Held view sit outside the collapsed sheet.
   const searching = searchText === "" ? 0 : 1;
   const heldOnly = heldView.value === HeldViewOptions.HELD ? 1 : 0;
   const collapsedCount = changedCount - searching - heldOnly;
+
+  const newBrief = canGenerate ? (
+    <div className={styles["newBrief"]}>
+      <UrlBox toolbar />
+    </div>
+  ) : null;
 
   return (
     <div
@@ -85,29 +89,41 @@ export function Controls({
           onSearch={onSearch}
         />
       </div>
-      <div className={styles["filters"]}>
-        <HeldView heldView={heldView} />
-        {narrow ? (
-          <CollapsedFilters changedCount={collapsedCount} filters={filters} />
-        ) : (
-          <>
-            {shownFilters.map((filter) => (
-              <Filter filter={filter} key={filter.id} />
-            ))}
-            <MoreFilters filters={moreFilters} />
-          </>
-        )}
-        {changedCount === 0 ? null : (
-          <LinkButton className={styles["clear"]} onClick={onClear}>
-            {t("home.filters.clear")}
-          </LinkButton>
-        )}
-      </div>
+      <HeldView heldView={heldView} />
+      {narrow ? (
+        <CollapsedFilters
+          changedCount={collapsedCount}
+          filters={filters}
+          onClear={collapsedCount === 0 ? undefined : onClear}
+        />
+      ) : null}
       <div className={styles["end"]}>
         <Filter filter={layout} placement="bottom-end" />
-        <SortMenu direction={direction} sort={sort} />
-        {canGenerate ? <UrlBox toolbar /> : null}
+        <SortMenu compact={compactSort} direction={direction} sort={sort} />
+        {newBrief}
       </div>
+      {!narrow ? (
+        <div className={styles["filters"]}>
+          {shownFilters.map((filter) => (
+            <Filter filter={filter} key={filter.id} />
+          ))}
+          <MoreFilters filters={moreFilters} />
+          {collapsedCount > 0 ? (
+            <Button
+              size="sm"
+              variant="quiet"
+              className={styles["clear"]}
+              onClick={() => {
+                searchFieldRef?.current?.focus({ preventScroll: true });
+                onClear();
+              }}
+            >
+              <Icon name={IconNames.X} />
+              {t("home.filters.clear")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
