@@ -1,22 +1,33 @@
-// The Split card fills the masthead beside the summary: it starts on the
-// masthead's top edge, ends on the fold stack's bottom edge, and keeps its
-// height while a fold is open.
 import { expect, test, type Page } from "@playwright/test";
 
-import { HELD_ATTRIBUTE } from "../../src/features/brief/ui/components/BriefView/Masthead/consts";
-import { FIXTURE_ROUTE_REV1, FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
+import type { StoredBrief } from "brief-core/artifact";
+
+import {
+  FIXTURE_PR_PATH,
+  FIXTURE_ROUTE_REV1,
+  FIXTURE_ROUTE_REV2,
+} from "../fixtures/ids";
 import {
   EDGE_TOLERANCE_PX,
   getBottom,
   getRight,
   readBox,
 } from "../support/geometry";
-import { gotoSettledBrief } from "../support/page";
+import { gotoSettledBrief, waitForFirstLoad } from "../support/page";
 
-const DESKTOP_WIDTHS = [1280, 1350, 1600] as const;
+import { SIDEBAR_SLIDE_IN_MS } from "../../src/features/brief/ui/components/BriefView/Sidebar/consts";
+const MOTION_VIEWPORT = 2560;
+const MOTION_SAMPLE_MS = SIDEBAR_SLIDE_IN_MS * 2;
+const LAPTOP_WIDTHS = [1280, 1350] as const;
+const DESKTOP_WIDTHS = [...LAPTOP_WIDTHS, 1600, 3440] as const;
+const MASTHEAD_MAX_WIDTH = 2048;
+const MIN_CHANGELOG_GAP = 12;
+const WIDE_VIEWPORT = 3440;
+const SIDEBAR_VIEWPORT = 1660;
 const VIEWPORT_HEIGHT = 950;
 /** The last section reaches the card border. */
 const LAST_ROW_TO_CARD_BOTTOM_PX = 1;
+const MIN_IMAGE_TARGET_PX = 24;
 
 function getMasthead(page: Page) {
   const masthead = page.getByTestId("masthead");
@@ -28,30 +39,43 @@ function getMasthead(page: Page) {
   };
 }
 
-async function expectCardAligned(page: Page): Promise<void> {
+async function expectCardAligned(page: Page, beside = true): Promise<void> {
   const { masthead, card, stack } = getMasthead(page);
   await expect(async () => {
     const cardBox = await readBox(card);
     const gridBox = await readBox(masthead);
     const stackBox = await readBox(stack);
-    const topGap = Math.abs(cardBox.y - gridBox.y);
-    const bottomGap = Math.abs(getBottom(cardBox) - getBottom(stackBox));
-    expect(topGap).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
-    expect(bottomGap).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+    expect(cardBox.y).toBeGreaterThanOrEqual(gridBox.y);
+    if (beside) {
+      expect(getRight(stackBox)).toBeLessThan(cardBox.x);
+      expect(Math.abs(cardBox.y - gridBox.y)).toBeLessThanOrEqual(
+        EDGE_TOLERANCE_PX,
+      );
+      return;
+    }
+    expect(getBottom(cardBox)).toBeLessThanOrEqual(stackBox.y);
+    expect(Math.abs(stackBox.width - gridBox.width)).toBeLessThanOrEqual(
+      EDGE_TOLERANCE_PX,
+    );
   }).toPass();
 }
 
-for (const width of DESKTOP_WIDTHS) {
-  test(`the card spans the masthead with its bottom inset at ${String(width)}px`, async ({
+for (const width of LAPTOP_WIDTHS) {
+  test(`the card sits beside the overview at ${String(width)}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
     await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
-    const { card, rows } = getMasthead(page);
+    const { card, rows, stack } = getMasthead(page);
 
     await expectCardAligned(page);
 
     const cardBox = await readBox(card);
+    const stackBox = await readBox(stack);
+    expect(getRight(stackBox)).toBeLessThan(cardBox.x);
+    expect(
+      Math.abs(getBottom(cardBox) - getBottom(stackBox)),
+    ).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
     const lastRowBox = await readBox(rows.last());
     const inset = getBottom(cardBox) - getBottom(lastRowBox);
     expect(Math.abs(inset - LAST_ROW_TO_CARD_BOTTOM_PX)).toBeLessThanOrEqual(
@@ -59,6 +83,355 @@ for (const width of DESKTOP_WIDTHS) {
     );
   });
 }
+
+test("full review progress stops at the sidebar edge", async ({ page }) => {
+  await page.setViewportSize({
+    width: SIDEBAR_VIEWPORT,
+    height: VIEWPORT_HEIGHT,
+  });
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const selector = 'header [style*="--progress-scale"]';
+  const progress = page.locator(selector);
+  const sidebar = page.getByTestId("sidebar");
+  await page.addStyleTag({
+    content: `${selector} { --progress-scale: 1 !important; }`,
+  });
+  await expect
+    .poll(() =>
+      progress.evaluate((track) => {
+        const fill = getComputedStyle(track, "::before");
+        return new DOMMatrixReadOnly(fill.transform).a;
+      }),
+    )
+    .toBe(1);
+
+  async function expectAligned(): Promise<void> {
+    await expect(async () => {
+      const bar = await readBox(progress);
+      const panel = await readBox(sidebar);
+      expect(Math.abs(getRight(bar) - panel.x)).toBeLessThanOrEqual(
+        EDGE_TOLERANCE_PX,
+      );
+    }).toPass();
+  }
+
+  await expectAligned();
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await expect(page.getByRole("tab", { name: "This PR" })).toBeVisible();
+  await expectAligned();
+  await page.setViewportSize({
+    width: LAPTOP_WIDTHS[0],
+    height: VIEWPORT_HEIGHT,
+  });
+  await expectAligned();
+});
+
+test("the overview and toolbar move together in both sidebar directions", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({
+    width: MOTION_VIEWPORT,
+    height: VIEWPORT_HEIGHT,
+  });
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  for (const name of ["Expand sidebar", "Collapse sidebar"]) {
+    const toggle = page.getByRole("button", { name });
+    const samples = await toggle.evaluate(async (button, duration) => {
+      const overview = document.querySelector('[data-testid="masthead"]')!;
+      const control = document.querySelector(
+        '[data-testid="reading-toolbar"] > :first-child',
+      )!;
+      const positions: number[][] = [];
+      const start = performance.now();
+      do {
+        positions.push([
+          overview.getBoundingClientRect().left,
+          control.getBoundingClientRect().left,
+        ]);
+        if (positions.length === 1 && button instanceof HTMLButtonElement) {
+          button.click();
+        }
+        await new Promise(requestAnimationFrame);
+      } while (performance.now() - start < duration);
+      return positions;
+    }, MOTION_SAMPLE_MS);
+    const initialGap = samples[0]![1]! - samples[0]![0]!;
+    for (const [overview, toolbar] of samples) {
+      const gap = toolbar! - overview!;
+      expect(Math.abs(gap - initialGap)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+    }
+    const sign = name === "Expand sidebar" ? -1 : 1;
+    for (const column of [0, 1]) {
+      const points = samples.map((sample) => sign * sample[column]!);
+      expect(Math.min(...points)).toBeGreaterThanOrEqual(
+        points[0]! - EDGE_TOLERANCE_PX,
+      );
+      expect(points.at(-1)!).toBeGreaterThan(points[0]!);
+    }
+  }
+});
+
+test("wide screens keep the overview beside the card and let the diff grow", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDE_VIEWPORT, height: VIEWPORT_HEIGHT });
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const { masthead, card, stack } = getMasthead(page);
+  const gridBox = await readBox(masthead);
+  const cardBox = await readBox(card);
+  const stackBox = await readBox(stack);
+  expect(gridBox.width).toBe(MASTHEAD_MAX_WIDTH);
+  expect(getRight(stackBox)).toBeLessThan(cardBox.x);
+  expect(
+    Math.abs(getBottom(stackBox) - getBottom(cardBox)),
+  ).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  expect(Math.abs(cardBox.y - gridBox.y)).toBeLessThanOrEqual(
+    EDGE_TOLERANCE_PX,
+  );
+  expect(
+    (await readBox(page.getByTestId("brief-chunk").first())).width,
+  ).toBeGreaterThan(gridBox.width);
+  await page.locator("#conversation-heading").click();
+  await expect
+    .poll(async () => (await readBox(card)).height)
+    .toBe(cardBox.height);
+
+  await page.setViewportSize({
+    width: SIDEBAR_VIEWPORT,
+    height: VIEWPORT_HEIGHT,
+  });
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await expectCardAligned(page);
+  const tabs = page.getByRole("tablist", { name: "Sidebar tabs" });
+  const current = tabs.getByRole("tab", { name: "This PR" });
+  const revisions = tabs.getByRole("tab", { name: "Revisions" });
+  expect(
+    Math.abs((await readBox(current)).width - (await readBox(revisions)).width),
+  ).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  await current.press("ArrowRight");
+  await expect(revisions).toBeFocused();
+  await expect(revisions).toHaveAttribute("aria-selected", "true");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(revisions).toHaveCSS("transition-duration", "0s");
+  // With larger text the same viewport has too little room for both columns.
+  await page.addStyleTag({ content: "html { font-size: 125% !important; }" });
+  await expectCardAligned(page, false);
+});
+
+test("each view keeps its closed card height through an open disclosure", async ({
+  page,
+}) => {
+  // Below the width cap, switching views also changes the space for the sidebar.
+  await page.setViewportSize({
+    width: SIDEBAR_VIEWPORT,
+    height: VIEWPORT_HEIGHT,
+  });
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const { card, masthead } = getMasthead(page);
+  const full = page.getByRole("radio", { name: "Full brief", exact: true });
+  const changes = page.getByRole("radio", {
+    name: "Changes only",
+    exact: true,
+  });
+  const fullHeight = (await readBox(card)).height;
+  await changes.press("Space");
+  await expect(changes).toBeChecked();
+  await expect(page.getByTestId("reading-toolbar")).toBeHidden();
+  const changesHeight = (await readBox(card)).height;
+  await full.press("Space");
+  await expect(full).toBeChecked();
+
+  await masthead.getByRole("button", { name: "Show changelog" }).click();
+  await changes.press("Space");
+  await expect(changes).toBeChecked();
+  await expect
+    .poll(async () => Math.abs((await readBox(card)).height - changesHeight))
+    .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  await full.press("Space");
+  await expect(full).toBeChecked();
+  await expect
+    .poll(async () => Math.abs((await readBox(card)).height - fullHeight))
+    .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  await masthead.getByRole("button", { name: "Hide changelog" }).click();
+  for (const name of [
+    /Product diff/,
+    /Intent check/,
+    /Conversation/,
+    /Original description/,
+  ]) {
+    const toggle = masthead
+      .getByRole("heading", { level: 2 })
+      .getByRole("button", { name });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await changes.press("Space");
+    await expect(changes).toBeChecked();
+    await expect
+      .poll(async () => Math.abs((await readBox(card)).height - changesHeight))
+      .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+    await full.press("Space");
+    await expect(full).toBeChecked();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect
+      .poll(async () => Math.abs((await readBox(card)).height - fullHeight))
+      .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+    await toggle.click();
+  }
+});
+
+test("a short overview holds the fold headers and spaces the changelog", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDE_VIEWPORT, height: VIEWPORT_HEIGHT });
+  await page.goto("/");
+  await waitForFirstLoad(page);
+  await page.route(`**/api${FIXTURE_PR_PATH}/brief?*`, async (route) => {
+    const response = await route.fetch();
+    const brief: StoredBrief = await response.json();
+    const summary =
+      "Rename one property.\n\n## Changelog\n\n- Renamed the property";
+    await route.fulfill({ response, json: { ...brief, summary } });
+  });
+  await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
+  const { masthead, card } = getMasthead(page);
+  const intent = masthead.getByRole("button", { name: /Intent check/ });
+  await expect(intent).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const closed = await readBox(intent);
+  const label = await intent.innerText();
+  const stats = await readBox(card);
+  await intent.click();
+  await expect(intent).toHaveAttribute("aria-expanded", "true");
+  await expect(intent).toHaveText(label, { useInnerText: true });
+  expect(Math.abs((await readBox(intent)).y - closed.y)).toBeLessThanOrEqual(
+    EDGE_TOLERANCE_PX,
+  );
+  await intent.click();
+  await masthead.getByRole("button", { name: "Show changelog" }).click();
+  const toggle = await readBox(
+    masthead.getByRole("button", { name: "Hide changelog" }),
+  );
+  const heading = await readBox(
+    masthead.getByRole("heading", { name: "Changelog" }),
+  );
+  expect(heading.y - getBottom(toggle)).toBeGreaterThanOrEqual(
+    MIN_CHANGELOG_GAP,
+  );
+  expect(
+    Math.abs((await readBox(card)).height - stats.height),
+  ).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+});
+
+test("a single image stays inside Overview without moving the stats column", async ({
+  page,
+}) => {
+  const imageUrl = "https://github.com/acme/widgets/raw/main/overview.png";
+  await page.setViewportSize({
+    width: DESKTOP_WIDTHS[0],
+    height: VIEWPORT_HEIGHT,
+  });
+  // Enter through the Inbox so the browser reads the brief after hydration.
+  await page.goto("/");
+  await waitForFirstLoad(page);
+  await page.route(imageUrl, (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="3840"></svg>',
+    }),
+  );
+  await page.route(`**/api${FIXTURE_PR_PATH}/brief?*`, async (route) => {
+    const response = await route.fetch();
+    const brief: StoredBrief = await response.json();
+    const pr = { ...brief.pr, description: `![Overview image](${imageUrl})` };
+    const summaryMedia = { shown: [{ key: imageUrl, position: "after-lede" }] };
+    await route.fulfill({ response, json: { ...brief, pr, summaryMedia } });
+  });
+  await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
+  const image = page
+    .getByTestId("brief-summary")
+    .getByRole("img", { name: "Overview image" });
+  await expect(image).toBeVisible();
+  await expect(image).toHaveCSS("object-fit", "contain");
+  const { card, masthead, stack } = getMasthead(page);
+  for (const width of DESKTOP_WIDTHS) {
+    await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+    await expect(async () => {
+      const picture = await readBox(image);
+      const stats = await readBox(card);
+      const frame = await readBox(image.locator(".."));
+      const ratio = await image.evaluate(
+        (node: HTMLImageElement) => node.naturalWidth / node.naturalHeight,
+      );
+      const border = await image.evaluate(
+        (node: HTMLImageElement) => node.offsetWidth - node.clientWidth,
+      );
+      expect(
+        Math.abs(picture.width - border - (picture.height - border) * ratio),
+      ).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+      expect(frame.width).toBeGreaterThanOrEqual(MIN_IMAGE_TARGET_PX);
+      const grid = await readBox(masthead);
+      const folds = await readBox(stack);
+      expect(Math.abs(getRight(grid) - getRight(stats))).toBeLessThanOrEqual(
+        EDGE_TOLERANCE_PX,
+      );
+      expect(getBottom(frame)).toBeLessThan(folds.y);
+      expect(Math.abs(getRight(frame) - getRight(folds))).toBeLessThanOrEqual(
+        EDGE_TOLERANCE_PX,
+      );
+
+      expect(getRight(frame)).toBeLessThan(stats.x);
+      expect(getRight(folds)).toBeLessThan(stats.x);
+      expect(Math.abs(stats.y - grid.y)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+      expect(Math.abs(getBottom(folds) - getBottom(stats))).toBeLessThanOrEqual(
+        EDGE_TOLERANCE_PX,
+      );
+    }).toPass();
+  }
+});
+
+test("every open panel spans its header and only adjacent findings get rules", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDE_VIEWPORT, height: VIEWPORT_HEIGHT });
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const folds = page.getByTestId("masthead-folds");
+  for (const name of [
+    /Product diff/,
+    /Intent check/,
+    /Conversation/,
+    /Original description/,
+  ]) {
+    const toggle = folds
+      .getByRole("heading", { level: 2 })
+      .getByRole("button", { name });
+    await toggle.click();
+    const panelId = await toggle.getAttribute("aria-controls");
+    const panel = folds.locator(`[id="${panelId}"]`);
+    await expect(panel).toBeVisible();
+    const head = await readBox(toggle);
+    const body = await readBox(panel);
+    expect(Math.abs(body.width - head.width)).toBeLessThanOrEqual(
+      EDGE_TOLERANCE_PX,
+    );
+    expect(Math.abs(body.x - head.x)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+    await toggle.click();
+  }
+
+  await folds.getByRole("button", { name: /Intent check/ }).click();
+  const findings = folds.locator("[data-intent-bar] h4 + ul");
+  await expect(findings.locator(":scope > li + li").first()).toBeVisible();
+  for (const list of await findings.all()) {
+    await expect(list).toHaveCSS("border-top-width", "0px");
+    await expect(list).toHaveCSS("border-bottom-width", "0px");
+    const rows = list.getByRole("listitem");
+    await expect(rows.first()).toHaveCSS("border-top-width", "0px");
+    await expect(rows.last()).toHaveCSS("border-bottom-width", "0px");
+    for (const row of await list.locator(":scope > li + li").all()) {
+      await expect(row).toHaveCSS("border-top-width", "1px");
+    }
+  }
+});
 
 test("each disclosure opens and closes under the same pointer", async ({
   page,
@@ -87,24 +460,24 @@ test("each disclosure opens and closes under the same pointer", async ({
   }
 });
 
-test("an open fold holds the card's height and closing it realigns", async ({
+test("the card keeps its natural height as a fold opens and closes", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1350, height: VIEWPORT_HEIGHT });
   await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
-  const { masthead, card } = getMasthead(page);
+  const { card } = getMasthead(page);
   await expectCardAligned(page);
   const restingHeight = (await readBox(card)).height;
   const fold = page.locator("#conversation-heading");
 
   await fold.click();
-  await expect(masthead).toHaveAttribute(HELD_ATTRIBUTE, /.*/);
+
   await expect
     .poll(async () => Math.abs((await readBox(card)).height - restingHeight))
     .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
 
   await fold.click();
-  await expect(masthead).not.toHaveAttribute(HELD_ATTRIBUTE, /.*/);
+
   await expectCardAligned(page);
 });
 
@@ -156,42 +529,6 @@ test("the comparison tip fits the viewport and closes on Escape", async ({
   await expect(tip).toBeHidden();
 });
 
-test("the toolbar moves without overshoot in both sidebar directions", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.setViewportSize({ width: 2560, height: VIEWPORT_HEIGHT });
-  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
-  for (const name of ["Expand sidebar", "Collapse sidebar"]) {
-    const toggle = page.getByRole("button", { name });
-    const samples = await toggle.evaluate(async (button) => {
-      const overview = document.querySelector('[data-testid="masthead"]')!;
-      const control = document.querySelector(
-        '[data-testid="reading-toolbar"] > :first-child',
-      )!;
-      const positions: number[][] = [];
-      for (let frame = 0; frame < 30; frame++) {
-        positions.push([
-          overview.getBoundingClientRect().left,
-          control.getBoundingClientRect().left,
-        ]);
-        if (frame === 0 && button instanceof HTMLButtonElement) {
-          button.click();
-        }
-        await new Promise(requestAnimationFrame);
-      }
-      return positions;
-    });
-    const sign = name === "Expand sidebar" ? -1 : 1;
-    expect(samples.every(([left]) => left === samples[0]![0])).toBe(true);
-    const points = samples.map((sample) => sign * sample[1]!);
-    expect(Math.min(...points)).toBeGreaterThanOrEqual(
-      points[0]! - EDGE_TOLERANCE_PX,
-    );
-    expect(points.at(-1)!).toBeGreaterThan(points[0]!);
-  }
-});
-
 for (const width of [390, 1350]) {
   test(`the Intent legend fits a short viewport at ${String(width)}px`, async ({
     page,
@@ -232,3 +569,32 @@ for (const width of [390, 1350]) {
     await expect(trigger).toBeFocused();
   });
 }
+
+test("the card stays aligned when two open folds resize", async ({ page }) => {
+  await page.setViewportSize({ width: 1350, height: VIEWPORT_HEIGHT });
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const { card, stack } = getMasthead(page);
+  await expectCardAligned(page);
+  const height = (await readBox(card)).height;
+  const intent = stack.getByRole("button", { name: /Intent check/ });
+  const product = stack.getByRole("button", { name: /Product diff/ });
+  await product.click();
+  await intent.click();
+  await expect(product).toHaveAttribute("aria-expanded", "true");
+  const legend = stack.getByRole("button", { name: "What these mean" });
+  await expect(legend).toBeVisible();
+  const before = (await readBox(stack)).height;
+  await legend.evaluate((el) => {
+    el.style.marginBlockEnd = "300px";
+  });
+  await expect
+    .poll(async () => (await readBox(stack)).height)
+    .toBeGreaterThan(before + 250);
+  await expect
+    .poll(async () => Math.abs((await readBox(card)).height - height))
+    .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  await intent.click();
+  await expect
+    .poll(async () => Math.abs((await readBox(card)).height - height))
+    .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+});

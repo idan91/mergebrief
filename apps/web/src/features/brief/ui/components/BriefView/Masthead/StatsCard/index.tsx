@@ -1,16 +1,17 @@
-import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import clsx from "clsx";
 
+import { Icon } from "@web/components/Icon";
+import { IconNames } from "@web/components/Icon/types";
 import type { ProgressTotals } from "@web/features/brief/ui/utils/progress";
 import type { Brief } from "../../../../../model/types";
 import type { RepoConfigContext } from "../../../../../model/utils/repo-config";
 import type { BriefViewModel } from "../../../../../model/utils/view-model";
 import { Provenance } from "../../Provenance";
+import { deriveBriefProgress } from "../../utils";
+import { COMPLETE_PERCENT } from "../consts";
 import { CoverageLine } from "../CoverageLine";
 import type { ConcernShare } from "../types";
-import { Icon } from "@web/components/Icon";
-import { IconNames } from "@web/components/Icon/types";
 import { SplitBar } from "../SplitBar";
 import styles from "./StatsCard.module.scss";
 
@@ -22,7 +23,6 @@ export interface StatsCardProps {
   repoConfig?: RepoConfigContext | null | undefined;
   shares: readonly ConcernShare[];
   className?: string | undefined;
-  ref?: Ref<HTMLDivElement> | undefined;
 }
 
 /** The masthead's card: concern Split, review progress and generation details. */
@@ -34,10 +34,18 @@ export function StatsCard({
   repoConfig,
   shares,
   className,
-  ref,
 }: StatsCardProps) {
   const { t } = useTranslation();
   const openFlags = totals.flagTotal - totals.flagsResolved;
+  const hasActionableFlags = !ownDraft && openFlags > 0;
+  // The meter tracks viewed chunks. Completion also requires resolving flags.
+  const complete =
+    !ownDraft &&
+    deriveBriefProgress({
+      ownDraftActive: ownDraft,
+      totals,
+      flagCount: totals.flagTotal,
+    }) === COMPLETE_PERCENT;
   const progressLabel = ownDraft
     ? t("brief.masthead.optionalReviewProgress")
     : t("brief.masthead.reviewProgress");
@@ -47,11 +55,22 @@ export function StatsCard({
   const cardClassName = clsx(styles["card"], className);
 
   return (
-    <div className={cardClassName} data-testid="stats-card" ref={ref}>
+    <div className={cardClassName} data-testid="stats-card">
       <SplitBar shares={shares} />
-      <section className={styles["section"]} data-own-draft={ownDraft}>
+      <section
+        className={styles["section"]}
+        data-own-draft={ownDraft}
+        data-complete={complete}
+      >
         <div className={styles["counts"]}>
-          <h2 className={styles["label"]}>{progressLabel}</h2>
+          <h2 className={styles["label"]}>
+            {progressLabel}
+            {ownDraft ? null : (
+              <span className={styles["completion"]}>
+                {complete ? <Icon name={IconNames.CHECK} /> : null}
+              </span>
+            )}
+          </h2>
           {t("brief.mobile.viewedSummary", {
             viewed: totals.reviewed,
             total: totals.chunkTotal,
@@ -63,7 +82,7 @@ export function StatsCard({
           </span>
         ) : null}
         <div className={styles["counts"]}>
-          <span className={styles["open"]}>
+          <span className={styles["open"]} data-active={hasActionableFlags}>
             <Icon name={IconNames.FLAG} />
             {t("brief.masthead.openFlags", { count: openFlags })}
           </span>

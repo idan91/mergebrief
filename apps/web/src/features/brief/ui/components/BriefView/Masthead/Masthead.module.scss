@@ -4,61 +4,29 @@
 
 @layer components {
   .grid {
-    --masthead-card-min: auto;
-    --masthead-stack-offset: 0px;
+    @include layout.brief-insets;
 
     display: grid;
-    grid-template:
-      "summary card" auto
-      "stack card" 1fr
-      / layout.story-columns();
-    gap: var(--space-6) functions.to-rem(layout.$story-group-gap);
+    container: masthead / inline-size;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    row-gap: var(--space-6);
+    margin-inline: var(--brief-start) var(--brief-end);
     margin-block-end: var(--space-5);
-
-    @include layout.when-story-stacks {
-      grid-template:
-        "summary"
-        "stack"
-        / minmax(0, 1fr);
-    }
-  }
-
-  .summary {
-    min-inline-size: 0;
-    grid-area: summary;
-    align-self: start;
   }
 
   .card {
-    grid-area: card;
-
     @include layout.when-story-stacks {
       display: none;
     }
-  }
-
-  .grid[data-held] .card {
-    min-block-size: var(--masthead-card-min);
-    align-self: start;
   }
 
   .stack {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+    grid-column: 1;
     min-inline-size: 0;
-    grid-area: stack;
-    align-self: end;
-  }
-
-  // The hook marks the grid held only while a fold is open; at rest the
-  // stretched card and the end-aligned stack are flush with no measurement.
-  .grid[data-held] .stack {
-    margin-block-start: var(--masthead-stack-offset);
-
-    @include layout.when-story-stacks {
-      margin-block-start: 0;
-    }
   }
 
   .facts {
@@ -84,6 +52,7 @@
   }
 
   .folds > section {
+    --bar-icon: 16px;
     --bar-title-inset: var(--space-5);
 
     > [data-bar-panel]:not([hidden]) {
@@ -101,14 +70,14 @@
 
     > div:first-child > h2 > button[aria-expanded] {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: auto functions.to-rem(185px) minmax(0, 1fr);
       min-block-size: functions.to-rem(44px);
       padding-inline: var(--space-5);
       outline-offset: calc(-1 * var(--space-2));
       overflow-wrap: anywhere;
 
       > svg {
-        grid-column: 3;
+        grid-column: 1;
         grid-row: 1;
       }
 
@@ -117,7 +86,7 @@
         align-items: center;
         gap: var(--space-4);
         grid-row: 1;
-        grid-column: 1;
+        grid-column: 2;
 
         svg {
           flex: none;
@@ -126,23 +95,21 @@
       }
 
       > span + span {
-        grid-column: 2;
+        grid-column: 3;
         grid-row: 1;
-        text-align: end;
+        justify-self: start;
+        min-inline-size: 0;
+        text-align: start;
       }
 
       @include mixins.for-phone {
-        grid-template-columns: minmax(0, 1fr) auto;
-
-        > svg {
-          grid-column: 2;
-        }
+        grid-template-columns: auto minmax(0, 1fr);
 
         > span + span {
-          grid-column: 1;
+          grid-column: 2;
           grid-row: 2;
           text-align: start;
-          padding-inline-start: calc(var(--space-5) + var(--space-4));
+          padding-inline-start: calc(var(--bar-icon) + var(--space-4));
         }
       }
     }

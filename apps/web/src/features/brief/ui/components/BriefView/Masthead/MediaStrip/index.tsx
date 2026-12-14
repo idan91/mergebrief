@@ -10,19 +10,24 @@ import styles from "./MediaStrip.module.scss";
 
 export interface MediaStripProps {
   gallery: MediaGallery;
+  hideTiles?: boolean;
 }
 
 /**
  * A thumbnail for every Media item in the description, each opening the
  * lightbox at its place; nothing when the description has none.
  */
-export function MediaStrip({ gallery }: MediaStripProps) {
+export function MediaStrip({ gallery, hideTiles }: MediaStripProps) {
   const { t, i18n } = useTranslation();
   const headingId = useId();
   const { entries, lightbox } = gallery;
 
   if (entries.length === 0) {
     return null;
+  }
+
+  if (hideTiles) {
+    return <MediaLightbox gallery={gallery} />;
   }
 
   const locale = renderedLocale(i18n.resolvedLanguage);

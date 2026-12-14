@@ -1,17 +1,9 @@
 // @vitest-environment jsdom
 import type { ConcernRollup } from "brief-core/types";
 import type { TFunction } from "i18next";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import {
-  computeCardMinHeight,
-  computeConcernShares,
-  computeStackOffset,
-  labelConcernShares,
-  writeCardMinHeight,
-  writeStackOffset,
-} from "./utils";
-
+import { computeConcernShares, labelConcernShares } from "./utils";
 const rollup: ConcernRollup[] = [
   { concern: "implementation", added: 412, deleted: 118 },
   { concern: "test", added: 186, deleted: 22 },
@@ -65,12 +57,12 @@ describe("computeConcernShares", () => {
     expect(thirds.reduce((sum, share) => sum + share.percent, 0)).toBe(100);
   });
 
-  it("survives an all-zero rollup without NaN", () => {
+  it("omits all concerns with no changed lines", () => {
     const shares = computeConcernShares([
       { concern: "implementation", added: 0, deleted: 0 },
       { concern: "test", added: 0, deleted: 0 },
     ]);
-    expect(shares.map((share) => share.percent)).toEqual([0, 0]);
+    expect(shares).toEqual([]);
   });
 
   it("appends a last remainder segment and apportions over the whole diff", () => {
@@ -97,83 +89,19 @@ describe("computeConcernShares", () => {
   });
 });
 
-describe("computeCardMinHeight", () => {
-  it("ends the card with the summary when the stack is empty", () => {
-    expect(
-      computeCardMinHeight({
-        summaryHeight: 300,
-        rowGap: 24,
-        collapsedStackHeight: 0,
-      }),
-    ).toBe(300);
-  });
-
-  it("adds the row gap and the closed stack to the summary", () => {
-    expect(
-      computeCardMinHeight({
-        summaryHeight: 300,
-        rowGap: 24,
-        collapsedStackHeight: 104,
-      }),
-    ).toBe(428);
-  });
-});
-
-describe("writeCardMinHeight", () => {
-  it("writes the height in pixels", () => {
-    const grid = document.createElement("div");
-
-    writeCardMinHeight(grid, 428);
-
-    expect(grid.style.getPropertyValue("--masthead-card-min")).toBe("428px");
-  });
-
-  it("skips the write when the height did not change", () => {
-    const grid = document.createElement("div");
-    writeCardMinHeight(grid, 428);
-    const setProperty = vi.spyOn(grid.style, "setProperty");
-
-    writeCardMinHeight(grid, 428);
-
-    expect(setProperty).not.toHaveBeenCalled();
-  });
-});
-
-describe("computeStackOffset", () => {
-  const resting = { summaryHeight: 60, rowGap: 24, collapsedStackHeight: 244 };
-
-  it("is what the card runs past the summary, gap and closed stack", () => {
-    expect(computeStackOffset({ ...resting, cardHeight: 410 })).toBe(82);
-  });
-
-  it("is zero for a card no taller than the resting column", () => {
-    expect(computeStackOffset({ ...resting, cardHeight: 328 })).toBe(0);
-    expect(computeStackOffset({ ...resting, cardHeight: 0 })).toBe(0);
-  });
-
-  it("is zero for an empty stack", () => {
-    const tallCard = { summaryHeight: 60, rowGap: 24, cardHeight: 410 };
-
-    expect(computeStackOffset({ ...tallCard, collapsedStackHeight: 0 })).toBe(
-      0,
-    );
-  });
-});
-
-describe("writeStackOffset", () => {
-  it("writes the offset in pixels and skips an unchanged one", () => {
-    const grid = document.createElement("div");
-
-    writeStackOffset(grid, 82);
-    expect(grid.style.getPropertyValue("--masthead-stack-offset")).toBe("82px");
-
-    const setProperty = vi.spyOn(grid.style, "setProperty");
-    writeStackOffset(grid, 82);
-    expect(setProperty).not.toHaveBeenCalled();
-  });
-});
-
 describe("labelConcernShares", () => {
+  it("keeps a nonempty share below one percent distinct from zero", () => {
+    const shares = computeConcernShares([
+      { concern: "implementation", added: 999, deleted: 0 },
+      { concern: "test", added: 1, deleted: 0 },
+    ]);
+    const translate = ((key: string) => key) as TFunction;
+    const segments = labelConcernShares(translate, shares);
+    expect(segments.map((segment) => segment.percentLabel)).toEqual([
+      "100",
+      "<1",
+    ]);
+  });
   it("names concerns by their vocabulary and the remainder unattributed", () => {
     const shares = computeConcernShares(
       [{ concern: "doc", added: 5, deleted: 5 }],

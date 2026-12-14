@@ -23,13 +23,13 @@ export function SplitSection({ shares }: SplitSectionProps) {
     <section className={panelStyles["section"]} data-testid="details-split">
       <h2 className={panelStyles["heading"]}>{t("brief.masthead.split")}</h2>
       <dl className={panelStyles["facts"]}>
-        {segments.map(({ key, name, share }) => (
+        {segments.map(({ key, name, share, percentLabel }) => (
           <div className={styles["row"]} key={key}>
             <dt>{name}</dt>
             <dd>
               <LocSign count={share.added} sign={LocSigns.ADD} />{" "}
               <LocSign count={share.deleted} sign={LocSigns.DEL} />{" "}
-              <span className={styles["percent"]}>{share.percent}%</span>
+              <span className={styles["percent"]}>{percentLabel}%</span>
             </dd>
           </div>
         ))}
