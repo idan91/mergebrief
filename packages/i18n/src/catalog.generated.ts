@@ -225,7 +225,6 @@ export type Catalog = typeof en & {
       linesNotShown_other: "{{count}} lines not shown";
     };
     diff: (typeof en)["brief"]["diff"] & {
-      summarySkipped: "Summary skipped: {{reason}}.";
       caption: "Diff for {{file}}";
       calloutIn: "In: {{group}}";
       copyLineLink: "Copy link to line {{line}}";

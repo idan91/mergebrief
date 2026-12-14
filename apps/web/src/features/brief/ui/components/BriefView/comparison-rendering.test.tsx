@@ -185,10 +185,61 @@ describe("Full Brief comparison overlay", () => {
     const title = screen.getByText(
       "Adds the validate(a) guard on the shared path.",
     );
-    // Display-side length guard: the span summary clamps at 4 lines, data
-    // untouched, presentation only.
-    expect(title.getAttribute("data-clamp")).toBe("");
-    expect(title.style.webkitLineClamp).toBe("4");
+    expect(title.hasAttribute("data-clamp")).toBe(false);
+    expect(screen.getByText("a.ts")).toBeTruthy();
+    expect(screen.getByText("Tighten validation")).toBeTruthy();
+  });
+
+  it.each([
+    ["span too large", "This revision was too large to summarize."],
+    ["disabled by config", "Revision summaries are turned off."],
+    [null, "No summary is available for this change."],
+  ] as const)(
+    "explains a missing summary without repeating the line for %s",
+    (skipReason, message) => {
+      const run = buildChunkComparisonView(chunkA, previousBriefMarks).runs[0]!;
+      render(
+        <ComparisonCallout
+          anchor={document.body}
+          onClose={() => {}}
+          run={run}
+          target={{
+            run,
+            line: chunkA.diff![2]!,
+            location: "New line 11",
+            placement: undefined,
+          }}
+          chunk={chunkA}
+          source={{ kind: "previous-brief", brief: fullBrief, narrative: null }}
+          skipReason={skipReason}
+        />,
+      );
+      const tip = screen.getByRole("tooltip");
+      expect(tip.hasAttribute("data-compact")).toBe(true);
+      expect(tip.textContent).toContain("New this revision");
+      expect(tip.textContent).toContain(message);
+      expect(tip.textContent).not.toContain("validate(a);");
+      expect(tip.querySelector("code")).toBeNull();
+    },
+  );
+
+  it("explains an oversized comparison since the last review", () => {
+    const run = buildChunkComparisonView(chunkA, checkpointMarks).runs[0]!;
+    render(
+      <ComparisonCallout
+        anchor={document.body}
+        onClose={() => {}}
+        run={run}
+        chunk={chunkA}
+        source={{ kind: "last-review", delta: null, deltaSkipped: true }}
+        skipReason={null}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "The change since your last review was too large to summarize.",
+      ),
+    ).toBeTruthy();
   });
 
   it("shows a note and the chunk's group when the narrative misses the span", () => {
@@ -220,9 +271,11 @@ describe("Full Brief comparison overlay", () => {
     expect(screen.getByText("Core chunk.")).toBeTruthy();
     expect(screen.getByText("In: Tighten validation")).toBeTruthy();
     expect(
-      screen.getByText("Span summary unavailable. Showing group context."),
+      screen.getByText("Showing context from the full brief."),
     ).toBeTruthy();
-    expect(screen.queryByText("Summary unavailable for this span.")).toBeNull();
+    expect(
+      screen.queryByText("No summary is available for this change."),
+    ).toBeNull();
   });
 
   it("Your last review uses checkpoint marks and Delta callouts", () => {
@@ -230,7 +283,14 @@ describe("Full Brief comparison overlay", () => {
     const run = view.runs[0];
     expect(run).toBeDefined();
 
-    const source: ComparisonSource = { kind: "last-review", delta };
+    const withCode = {
+      ...delta.chunks[0]!,
+      summary: "Adds the `validate(a)` guard.",
+    };
+    const source: ComparisonSource = {
+      kind: "last-review",
+      delta: { ...delta, chunks: [withCode] },
+    };
     render(
       <ComparisonCallout
         anchor={document.body}
@@ -243,7 +303,7 @@ describe("Full Brief comparison overlay", () => {
     );
     expect(screen.getByText("New since your last review")).toBeTruthy();
     expect(screen.getByText("In: Guarded shared path")).toBeTruthy();
-    expect(screen.getByText("Delta chunk: adds the guard.")).toBeTruthy();
+    expect(screen.getByText("validate(a)").tagName).toBe("CODE");
   });
 });
 

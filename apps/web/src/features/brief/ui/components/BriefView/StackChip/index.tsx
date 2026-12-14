@@ -1,5 +1,4 @@
 import { Callout } from "@web/components/Callout";
-import { CalloutSurfaces } from "@web/components/Callout/types";
 import { Chip } from "@web/components/Chip";
 import { StackPanel, type StackPanelProps } from "./StackPanel";
 import { useStackChipFacade } from "./useStackChipFacade";
@@ -54,13 +53,7 @@ export function StackChip({
         {visibleLabel}
       </Chip>
       {open && triggerEl ? (
-        <Callout
-          anchor={triggerEl}
-          flush
-          interactive
-          onClose={close}
-          surface={CalloutSurfaces.GROUND}
-        >
+        <Callout anchor={triggerEl} flush interactive onClose={close}>
           <span
             aria-label={panelAriaLabel}
             className={styles["panel"]}

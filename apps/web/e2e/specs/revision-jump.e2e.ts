@@ -2,16 +2,21 @@
 // thread was anchored on and lands on the thread's row in the Conversation
 // section. The GitHub stub serves the two outdated threads on the fixture PR.
 import { expect, type Page, test } from "@playwright/test";
+import type {
+  RevisionNarrative,
+  RevisionNarrativeSkipped,
+} from "brief-core/types";
 
 import {
   FIXTURE_BRIEFED_ANCHOR_THREAD_ID,
+  FIXTURE_PR_PATH,
   FIXTURE_REV1_HEAD,
   FIXTURE_ROUTE_REV1,
   FIXTURE_ROUTE_REV2,
   FIXTURE_UNBRIEFED_ANCHOR_THREAD_ID,
   FIXTURE_UNBRIEFED_SHA,
 } from "../fixtures/ids";
-import { gotoSettledBrief } from "../support/page";
+import { gotoSettledBrief, waitForSettledDiffs } from "../support/page";
 
 const SHORT_SHA = 7;
 const REV1_GROUP_TITLE =
@@ -133,8 +138,101 @@ const COMPARED_SPLIT = `${FIXTURE_ROUTE_REV2}&view=full&compare=previous-brief&d
 const MINIMUM_TARGET_PX = 24;
 const MAX_CALLOUT_GAP_PX = 20;
 
+test("keyboard scrolling reaches the end of a short revision preview", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await gotoSettledBrief(
+    page,
+    `${FIXTURE_ROUTE_REV2}&view=full&compare=previous-brief`,
+  );
+  // Bring the group with a long generated summary into the virtualized list.
+  await page
+    .locator("#g4-section-card")
+    .evaluate((group) => group.scrollIntoView());
+  await waitForSettledDiffs(page);
+  const marker = page.getByRole("button", {
+    name: /New this revision.*New line 37$/,
+  });
+  await marker.evaluate((element) =>
+    element.scrollIntoView({ block: "center" }),
+  );
+  await waitForSettledDiffs(page);
+  await marker.hover({ trial: true });
+  await marker.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(marker).toBeFocused();
+  const preview = page.getByRole("tooltip").getByTestId("callout-content");
+  await expect(preview).toContainText("Adds a flagsById lookup Map");
+  const end = await preview.evaluate(
+    (element) => element.scrollHeight - element.clientHeight,
+  );
+  expect(end).toBeGreaterThan(0);
+  await marker.press("ArrowDown");
+  await expect
+    .poll(() => preview.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  await marker.press("ArrowUp");
+  await expect.poll(() => preview.evaluate((el) => el.scrollTop)).toBe(0);
+  await marker.press("PageDown");
+  await expect
+    .poll(() => preview.evaluate((element) => element.scrollTop))
+    .toBe(end);
+  await expect(marker).toBeFocused();
+  await marker.press("PageUp");
+  await expect
+    .poll(() => preview.evaluate((element) => element.scrollTop))
+    .toBe(0);
+});
+
 test.describe("revision callouts", () => {
   test.use({ hasTouch: true, contextOptions: { reducedMotion: "reduce" } });
+
+  test("a skipped summary keeps the jump and omits the line preview", async ({
+    page,
+  }) => {
+    await page.route(`**/api${FIXTURE_PR_PATH}/narrative?*`, async (route) => {
+      const response = await route.fetch();
+      const {
+        pr,
+        prevHeadSha,
+        headSha,
+        prevIndex,
+        headIndex,
+      }: RevisionNarrative = await response.json();
+      const skipped: RevisionNarrativeSkipped = {
+        artifactKind: "revisionNarrativeSkipped",
+        pr,
+        prevHeadSha,
+        headSha,
+        prevIndex,
+        headIndex,
+        skipped: "span too large",
+      };
+      await route.fulfill({ response, json: skipped });
+    });
+    await gotoSettledBrief(page, COMPARED_SPLIT);
+    const marker = page.locator("#c4 [data-jump-target]").first();
+    await marker.evaluate((element) =>
+      element.scrollIntoView({ block: "center" }),
+    );
+    await waitForSettledDiffs(page);
+    await marker.hover({ trial: true });
+    await marker.focus();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toHaveAttribute("data-compact", "");
+    await expect(tip).toContainText("New this revision");
+    await expect(tip).toContainText(
+      "This revision was too large to summarize.",
+    );
+    await expect(tip.locator("code")).toHaveCount(0);
+    await expect(marker).toHaveAccessibleDescription(/too large to summarize/);
+    await page.keyboard.press("Escape");
+    await expect(tip).toBeHidden();
+    await expect(marker).toBeFocused();
+  });
 
   test("both split gutters expose the paired revision change", async ({
     page,
@@ -145,12 +243,19 @@ test.describe("revision callouts", () => {
     );
     const buttons = row.locator("[data-gutter]").getByRole("button");
     await expect(buttons).toHaveCount(2);
+    // The first scroll mounts offscreen groups. Their measured heights
+    // can move this row, and any scroll dismisses a revision preview.
+    await row.evaluate((target) =>
+      target.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    await waitForSettledDiffs(page);
     const preview = page.getByRole("tooltip");
     const sides = [
       { trigger: buttons.first(), location: "Old line 360" },
       { trigger: buttons.last(), location: "New line 539" },
     ];
     for (const { trigger, location } of sides) {
+      await trigger.hover({ trial: true });
       await trigger.hover();
       await expect(preview).toContainText(location);
       await expect(preview).toBeInViewport({ ratio: 1 });
@@ -161,7 +266,12 @@ test.describe("revision callouts", () => {
       }
       expect(anchor.width).toBeGreaterThanOrEqual(MINIMUM_TARGET_PX);
       expect(anchor.height).toBeGreaterThanOrEqual(MINIMUM_TARGET_PX);
-      const gap = panel.x - anchor.x - anchor.width;
+      // The preview flips above its trigger when there is less room below.
+      const gap =
+        panel.y < anchor.y
+          ? anchor.y - panel.y - panel.height
+          : panel.y - anchor.y - anchor.height;
+      expect(panel.x).toBeCloseTo(anchor.x, 0);
       expect(gap).toBeGreaterThanOrEqual(0);
       expect(gap).toBeLessThan(MAX_CALLOUT_GAP_PX);
       await page.mouse.move(0, 0);
@@ -189,7 +299,12 @@ test.describe("revision callouts", () => {
     await expect(triggers).toHaveCount(2);
     await triggers.last().tap();
     const preview = page.getByRole("tooltip");
-    await expect(preview).toContainText("Old line 481");
+    await expect(triggers.last()).toHaveAccessibleName(/Old line 481/);
+    await expect(preview).toContainText("Removed this revision");
+    await expect(preview).toContainText(
+      "Front-door accessibility and brand metadata fixes",
+    );
+    await expect(preview.locator("code")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await page.keyboard.press("d");
     await expect(chunk.locator("table")).toHaveAttribute(

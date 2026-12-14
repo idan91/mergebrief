@@ -73,18 +73,6 @@
   }
 }
 
-.callout[data-surface="ground"] {
-  // Chrome snaps a 1.5px border to 1px; the half pixel rides a ring under the float.
-  --callout-ground-ring: #{functions.ring(var(--color-line-strong), 0.5px)};
-
-  background: var(--color-focus-ground);
-  box-shadow: var(--callout-ground-ring), var(--shadow-float);
-
-  .arrow {
-    fill: var(--color-focus-ground);
-  }
-}
-
 // The hairline is the stroke prop's currentColor: a presentation attribute
 // cannot read a custom property.
 .arrow {
