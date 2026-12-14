@@ -1,5 +1,7 @@
 @layer components {
   .composer {
+    flex: 1 0 100%;
+    min-inline-size: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     border-block-start: 1px solid var(--color-line);
@@ -9,6 +11,7 @@
   }
 
   .actions {
+    min-inline-size: 0;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;

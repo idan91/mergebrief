@@ -68,7 +68,6 @@
     font-size: var(--font-size-1);
     letter-spacing: 0.02em;
 
-    // An open thread needs the reviewer, so it wears the accent.
     &[data-state="open"] {
       border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
       color: var(--color-accent);
@@ -181,11 +180,15 @@
   }
 
   .origin {
+    &[data-continuation] {
+      padding-block-start: var(--space-1);
+    }
+
     display: flex;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: var(--space-3);
-    padding-block-start: var(--space-4);
+    gap: var(--space-1) var(--space-3);
+    padding-block-start: var(--space-3);
     color: var(--color-text-2);
     font-size: var(--font-size-2);
     overflow-wrap: anywhere;
@@ -194,5 +197,106 @@
       font-family: var(--font-mono);
       color: var(--color-text-soft);
     }
+  }
+
+  .thread {
+    @include mixins.single-column-grid;
+
+    gap: var(--space-2);
+  }
+
+  .thread[data-thread-layout="discussion"] {
+    gap: 0;
+
+    .threadToggle[data-density] {
+      align-items: center;
+      padding-inline: var(--space-3-5);
+      border: 0;
+      background: transparent;
+
+      @include mixins.hover {
+        &:hover {
+          background: var(--color-surface-2);
+        }
+      }
+    }
+
+    .threadToggle .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2-5);
+      border: 0;
+      padding: 0;
+      font-size: var(--font-size-2);
+
+      &::before {
+        inline-size: 6px;
+        block-size: 6px;
+        border-radius: var(--radius-circle);
+        background: currentcolor;
+        content: "";
+      }
+
+      &[data-state="open"] {
+        color: var(--color-warning);
+      }
+    }
+
+    .rowLine {
+      color: var(--color-text-soft);
+      font-size: var(--font-size-3);
+    }
+
+    .rowAuthor {
+      flex-shrink: 1;
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .threadToggle[data-density="slim"] .caret {
+      margin-inline-start: auto;
+    }
+
+    .caret {
+      flex: none;
+      color: var(--color-text-2);
+    }
+
+    &[data-expanded] {
+      border: 1px solid var(--color-line-strong);
+      border-radius: var(--radius-lg);
+      background: var(--color-card-sunken);
+
+      .threadToggle[aria-expanded="true"] {
+        padding-inline: var(--space-5);
+        background: var(--color-surface-2);
+        border-block-end: 1px solid var(--color-line);
+
+        --thread-radius: #{functions.inner-radius(var(--radius-lg), 1px)};
+
+        border-radius: var(--thread-radius) var(--thread-radius) 0 0;
+      }
+    }
+
+    .detail {
+      padding: 0 var(--space-5) var(--space-5);
+      gap: 0;
+    }
+
+    .replies {
+      margin: 0;
+      padding: 0;
+      gap: 0;
+      border: 0;
+      border-block-start: 1px solid var(--color-line);
+    }
+  }
+
+  .threadActions {
+    display: flex;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    align-items: center;
+    flex-wrap: wrap;
   }
 }

@@ -191,7 +191,7 @@ export function ThreadDetail({
       {thread.hasMoreComments ? (
         <p className={rowStyles["note"]}>{t("conversation.longerThread")}</p>
       ) : null}
-      <div className={rowStyles["detailActions"]}>
+      <div className={rowStyles["threadActions"]}>
         {showJump ? (
           <Button variant="quiet" onClick={jumpToPlacedThread}>
             {t("conversation.jumpToComment")}
@@ -204,35 +204,35 @@ export function ThreadDetail({
             {t("conversation.viewOnGithub")}
           </Button>
         ) : null}
+        {readOnly ? (
+          <>
+            <p className={rowStyles["note"]}>{composer.readOnlyReason}</p>
+            {resolveAction === null ? null : (
+              <div className={rowStyles["detailActions"]}>{resolveAction}</div>
+            )}
+          </>
+        ) : (
+          <ReplyComposer
+            leadingAction={resolveAction}
+            mentionSource={mentionSource}
+            quote={quote}
+            onPosted={composer.onPosted}
+            post={composer.post}
+            // The combo closes an open thread. Never offered on a resolved one
+            // (Unresolve is that thread's action) nor without the capability.
+            resolveAfterPost={
+              resolution.available && !thread.isResolved
+                ? resolution.resolveAfterReply
+                : undefined
+            }
+            // Focus destination when the combo button retires mid-flow: the
+            // standalone control is mounted for the whole combo (both outcomes
+            // leave it on screen), and on a partial it IS the retry path.
+            focusResolveAction={focusResolveAction}
+            threadId={thread.rootCommentId}
+          />
+        )}
       </div>
-      {readOnly ? (
-        <>
-          <p className={rowStyles["note"]}>{composer.readOnlyReason}</p>
-          {resolveAction === null ? null : (
-            <div className={rowStyles["detailActions"]}>{resolveAction}</div>
-          )}
-        </>
-      ) : (
-        <ReplyComposer
-          leadingAction={resolveAction}
-          mentionSource={mentionSource}
-          quote={quote}
-          onPosted={composer.onPosted}
-          post={composer.post}
-          // The combo closes an open thread. Never offered on a resolved one
-          // (Unresolve is that thread's action) nor without the capability.
-          resolveAfterPost={
-            resolution.available && !thread.isResolved
-              ? resolution.resolveAfterReply
-              : undefined
-          }
-          // Focus destination when the combo button retires mid-flow: the
-          // standalone control is mounted for the whole combo (both outcomes
-          // leave it on screen), and on a partial it IS the retry path.
-          focusResolveAction={focusResolveAction}
-          threadId={thread.rootCommentId}
-        />
-      )}
       {resolution.error === null ? null : (
         <p className={rowStyles["error"]} id={resolveErrorId} role="alert">
           {resolution.error}

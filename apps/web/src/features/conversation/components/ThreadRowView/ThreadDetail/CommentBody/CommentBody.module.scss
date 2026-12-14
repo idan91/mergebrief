@@ -27,6 +27,11 @@
     }
   }
 
+  [data-thread-layout="discussion"] .body {
+    padding: 0;
+    font-size: var(--font-size-3);
+  }
+
   .toggle {
     justify-self: start;
     margin-block-end: var(--space-3);

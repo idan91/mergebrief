@@ -83,9 +83,11 @@ export function DigestGroupView({
             )}
           </h4>
           <ul className={rowStyles["rows"]}>
-            {rows.map((row) =>
-              row.kind === "thread" ? (
+            {rows.map((row, index) => {
+              const previous = rows[index - 1];
+              return row.kind === "thread" ? (
                 <ThreadRowView
+                  previous={previous}
                   composer={composer}
                   expanded={expandedThreads.has(row.thread.rootCommentId)}
                   jumpToChunk={jumpToChunk}
@@ -105,8 +107,8 @@ export function DigestGroupView({
                   toggleGroup={toggleGroup}
                   toggleThread={toggleThread}
                 />
-              ),
-            )}
+              );
+            })}
           </ul>
         </>
       ) : null}

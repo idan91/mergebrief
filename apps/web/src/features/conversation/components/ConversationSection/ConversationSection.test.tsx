@@ -291,6 +291,9 @@ describe("ConversationSection", () => {
     const human = data.threads[0]!;
     const opening = human.comments[0]!;
     const linked = { ...human, comments: [{ ...opening, reviewId: 500 }] };
+    const reviews = [
+      { ...data.reviews[0]!, body: "Please check `validate()`." },
+    ];
     const orphan = {
       ...human,
       rootCommentId: 9003,
@@ -301,14 +304,29 @@ describe("ConversationSection", () => {
     };
     renderSection({
       plan: plan([
-        { kind: "ready", conversation: { ...data, threads: [linked, orphan] } },
+        {
+          kind: "ready",
+          conversation: { ...data, reviews, threads: [linked, orphan] },
+        },
       ]),
     });
     const review = await screen.findByRole("list", { name: "Review verdicts" });
+    const code = within(review).getByText("validate()");
+    expect(code.tagName).toBe("CODE");
     const links = within(review).getAllByRole("button");
     expect(links).toHaveLength(1);
     expect(links[0]?.textContent).toBe("src/a.ts:10");
-    expect(screen.getByText("No linked review")).toBeTruthy();
+    const origin = screen.getByText(/^Review by @/).parentElement;
+    expect(origin?.querySelector("bdi")?.className).toBe("sr-only");
+    expect(origin?.textContent).toContain("Line 10");
+    const unlinked = screen.getByText("No linked review");
+    expect(unlinked.parentElement?.hasAttribute("data-continuation")).toBe(
+      true,
+    );
+    expect(unlinked.parentElement?.textContent).toContain("Line 10");
+    expect(unlinked.parentElement?.querySelector("bdi")?.className).toBe(
+      "sr-only",
+    );
     const toggle = screen.getByRole("button", {
       name: /This null check looks inverted/,
     });
@@ -322,7 +340,7 @@ describe("ConversationSection", () => {
     const data = conversation();
     const reviews = data.reviews.map((review) => ({
       ...review,
-      body: "needs work, ask @bob",
+      body: "needs work, ask @bob about `@decorator` and `run()`",
     }));
     renderSection({
       plan: plan([{ kind: "ready", conversation: { ...data, reviews } }]),
@@ -333,6 +351,23 @@ describe("ConversationSection", () => {
       .getAllByTestId("mention")
       .map((node) => node.textContent);
     expect(marked).toEqual(["@bob"]);
+    expect(screen.getByText("@decorator").tagName).toBe("CODE");
+    expect(screen.getByText("run()").tagName).toBe("CODE");
+  });
+
+  it.each([
+    "```ts\nconst value = `hello`;\n```",
+    "Use ``a`b`` here",
+    "~~~ts\n`hi`\n~~~",
+  ])("preserves review source with complex delimiters %s", async (body) => {
+    const data = conversation();
+    const reviews = data.reviews.map((review) => ({ ...review, body }));
+    renderSection({
+      plan: plan([{ kind: "ready", conversation: { ...data, reviews } }]),
+    });
+    const list = await screen.findByRole("list", { name: "Review verdicts" });
+    expect(list.textContent).toContain(body);
+    expect(list.querySelector("code")).toBeNull();
   });
 
   it("renders a review of an unknown state without a verdict chip", async () => {
@@ -459,6 +494,33 @@ describe("ConversationSection", () => {
           .getAttribute("aria-expanded"),
       ).toBe("false"),
     );
+  });
+
+  it("starts file labels afresh for unplaced threads and bot groups", async () => {
+    const data = conversation();
+    const paths = ["src/b.ts", "src/b.ts", "src/c.ts"];
+    const threads = data.threads.flatMap((thread) =>
+      paths.map((path, index) => ({
+        ...thread,
+        path,
+        rootCommentId: thread.rootCommentId * 10 + index,
+      })),
+    );
+    renderSection({
+      plan: plan([{ kind: "ready", conversation: { ...data, threads } }]),
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /checkbot.*3 threads/ }),
+    );
+    const labels = screen.getAllByText(/src\/[bc]\.ts/, { selector: "bdi" });
+    expect(labels.map((label) => label.classList.contains("sr-only"))).toEqual([
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+    ]);
   });
 
   it("aggregates bot threads into one disclosure per bot author", async () => {

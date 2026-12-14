@@ -34,6 +34,23 @@ describe("MentionText", () => {
     expect(marked).toEqual(["@dan"]);
   });
 
+  it.each([
+    "~~~ts\n@Override\n~~~",
+    "```ts\nconst label = `hi`;\n@Override\n```",
+  ])(
+    "keeps decorators inside %s literal and formats the surrounding review",
+    (example) => {
+      const text = "Ask @cara about `run()`\n" + example + "\nThen `test()`";
+      const { container } = render(<MentionText text={text} inlineCode />);
+      expect(container.textContent).toContain(example);
+      expect(
+        screen.getAllByTestId("mention").map((node) => node.textContent),
+      ).toEqual(["@cara"]);
+      expect(screen.getByText("run()").tagName).toBe("CODE");
+      expect(screen.getByText("test()").tagName).toBe("CODE");
+    },
+  );
+
   it("links a mention GitHub shows the viewer", () => {
     render(
       <MentionTargetsScope value={RESOLVED_CARA}>

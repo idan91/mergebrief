@@ -1,4 +1,6 @@
 import { UnknownValues } from "@web/utils/open-enum/types";
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { MentionText } from "@web/components/Markdown/MentionText";
 import { VERDICT_LABEL_KEYS } from "../../../utils/chips";
 import { ReviewVerdictStates, type ReviewVerdictState } from "types";
@@ -40,41 +42,49 @@ export function ReviewSummaries({
     >
       {reviews.map((review) => (
         <li className={styles["verdict"]} key={review.reviewId}>
-          <span className={rowStyles["author"]}>
-            @{review.author.login}
-            {review.author.isBot ? (
-              <span className={rowStyles["botTag"]}>
-                {t("conversation.botTag")}
+          <div className={styles["byline"]}>
+            <span className={rowStyles["author"]}>
+              @{review.author.login}
+              {review.author.isBot ? (
+                <span className={rowStyles["botTag"]}>
+                  {t("conversation.botTag")}
+                </span>
+              ) : null}
+            </span>
+            {review.state === UnknownValues.UNKNOWN ? null : (
+              <span
+                className={rowStyles["chip"]}
+                data-state={VERDICT_STATE_ATTRIBUTES[review.state]}
+              >
+                {t(VERDICT_LABEL_KEYS[review.state])}
+              </span>
+            )}
+            {review.submittedAt === undefined ? null : (
+              <time dateTime={review.submittedAt}>
+                {formatDate(review.submittedAt, locale)}
+              </time>
+            )}
+          </div>
+          <div className={styles["summary"]}>
+            {review.body.trim() !== "" ? (
+              <span className={styles["body"]}>
+                <MentionText text={review.body} inlineCode />
               </span>
             ) : null}
-          </span>
-          {review.state === UnknownValues.UNKNOWN ? null : (
-            <span
-              className={rowStyles["chip"]}
-              data-state={VERDICT_STATE_ATTRIBUTES[review.state]}
-            >
-              {t(VERDICT_LABEL_KEYS[review.state])}
-            </span>
-          )}
-          {review.submittedAt === undefined ? null : (
-            <time dateTime={review.submittedAt}>
-              {formatDate(review.submittedAt, locale)}
-            </time>
-          )}
-          {review.body.trim() !== "" ? (
-            <span className={styles["body"]}>
-              <MentionText text={review.body} />
-            </span>
-          ) : null}
-          {linked.get(review.reviewId)?.map((thread) => (
-            <LinkButton
-              key={thread.rootCommentId}
-              className={styles["link"]}
-              onClick={() => onThread(thread.rootCommentId)}
-            >
-              <bdi>{getThreadLocation(thread)}</bdi>
-            </LinkButton>
-          ))}
+            {linked.get(review.reviewId)?.map((thread) => (
+              <LinkButton
+                key={thread.rootCommentId}
+                className={styles["link"]}
+                onClick={() => onThread(thread.rootCommentId)}
+              >
+                <bdi>{getThreadLocation(thread)}</bdi>
+                <Icon
+                  name={IconNames.ARROW_ELBOW_DOWN_RIGHT}
+                  size={IconSizes.SM}
+                />
+              </LinkButton>
+            ))}
+          </div>
         </li>
       ))}
     </ul>

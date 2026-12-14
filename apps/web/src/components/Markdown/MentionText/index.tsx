@@ -1,26 +1,23 @@
-import { Mention } from "../Mention";
-import { findSourceMentions, splitMentionText } from "../mentions";
+import { Prose } from "./Prose";
+import { splitFencedBlocks } from "./utils";
 
 export interface MentionTextProps {
   /** Markdown source a person wrote, shown as written rather than rendered. */
   text: string;
+  inlineCode?: boolean;
 }
 
 /** Unrendered markdown with its mentions marked where the renderer would mark them. */
-export function MentionText({ text }: MentionTextProps) {
-  const parts = splitMentionText(text, findSourceMentions(text));
-  const marked = parts.map((part) =>
-    part.mention === undefined ? (
-      part.text
+export function MentionText({ text, inlineCode = false }: MentionTextProps) {
+  if (!inlineCode) {
+    return <Prose text={text} />;
+  }
+  const blocks = splitFencedBlocks(text);
+  return blocks.map((block) =>
+    block.fenced ? (
+      block.text
     ) : (
-      <Mention
-        key={part.mention.start}
-        kind={part.mention.kind}
-        target={part.mention.target}
-      >
-        {part.text}
-      </Mention>
+      <Prose key={block.start} text={block.text} inlineCode />
     ),
   );
-  return marked;
 }

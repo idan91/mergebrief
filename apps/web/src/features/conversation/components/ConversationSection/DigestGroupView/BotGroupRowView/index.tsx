@@ -60,16 +60,20 @@ export function BotGroupRowView({
       </RowButton>
       {expanded ? (
         <ul className={rowStyles["nested"]}>
-          {row.threads.map((threadRow) => (
-            <ThreadRowView
-              composer={composer}
-              expanded={expandedThreads.has(threadRow.thread.rootCommentId)}
-              jumpToChunk={jumpToChunk}
-              key={threadRow.thread.rootCommentId}
-              row={threadRow}
-              toggle={toggleThread}
-            />
-          ))}
+          {row.threads.map((threadRow, index) => {
+            const previous = row.threads[index - 1];
+            return (
+              <ThreadRowView
+                previous={previous}
+                composer={composer}
+                expanded={expandedThreads.has(threadRow.thread.rootCommentId)}
+                jumpToChunk={jumpToChunk}
+                key={threadRow.thread.rootCommentId}
+                row={threadRow}
+                toggle={toggleThread}
+              />
+            );
+          })}
         </ul>
       ) : null}
     </li>

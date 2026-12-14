@@ -22,7 +22,6 @@ export interface ThreadCommentProps {
   quote?: (() => void) | undefined;
 }
 
-/** One comment of a thread as a card: a header band over its body. */
 export function ThreadComment({
   comment,
   filePath,
@@ -51,7 +50,7 @@ export function ThreadComment({
             src={comment.author.avatarUrl}
           />
         )}
-        <span className={rowStyles["author"]}>
+        <span className={styles["author"]}>
           @{comment.author.login}
           {comment.author.isBot ? (
             <span className={rowStyles["botTag"]}>

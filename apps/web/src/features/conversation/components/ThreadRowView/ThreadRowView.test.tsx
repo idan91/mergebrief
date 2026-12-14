@@ -181,13 +181,17 @@ describe("ThreadRowView, host element", () => {
   it("renders a list item by default", () => {
     renderRow(threadRow());
     const button = screen.getByTestId("thread-row");
-    expect(button.parentElement?.tagName).toBe("LI");
+    expect(button.closest("[data-conversation-section-thread]")?.tagName).toBe(
+      "LI",
+    );
   });
 
   it("renders a block where the host is not a list", () => {
     const { toggle } = renderRow(threadRow(), true, ThreadRowElements.BLOCK);
     const button = screen.getByTestId("thread-row");
-    expect(button.parentElement?.tagName).toBe("DIV");
+    expect(button.closest("[data-conversation-section-thread]")?.tagName).toBe(
+      "DIV",
+    );
     expect(button.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(button);
     expect(toggle).toHaveBeenCalledWith(9001);
