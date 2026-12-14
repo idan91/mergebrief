@@ -82,11 +82,15 @@ export function ConversationSection(props: ConversationSectionProps) {
     : t("conversation.generalComments");
   const refreshAction = open ? (
     <Button
+      className={styles["refresh"]}
       disabled={query.isFetching}
       loading={query.isFetching}
       variant="quiet"
       onClick={facade.refresh}
     >
+      {query.isFetching ? null : (
+        <Icon name={IconNames.ARROWS_CLOCKWISE} size={IconSizes.MD} />
+      )}
       {query.isFetching
         ? t("conversation.refreshing")
         : t("conversation.refresh")}

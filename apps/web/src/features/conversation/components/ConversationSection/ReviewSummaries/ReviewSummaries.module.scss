@@ -2,6 +2,7 @@
 
 @layer components {
   .verdicts {
+    container-type: inline-size;
     min-inline-size: 0;
     background: var(--color-well);
     border: 1px solid var(--color-line);
@@ -13,10 +14,13 @@
   }
 
   .verdict {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3) var(--space-5);
+
+    @container (min-width: #{functions.to-rem(544px)}) {
+      grid-template-columns: minmax(0, 22%) minmax(0, 1fr);
+    }
 
     + .verdict {
       border-block-start: 1px solid var(--color-line);
@@ -27,12 +31,26 @@
     overflow-wrap: anywhere;
 
     time {
-      margin-inline-start: auto;
       color: var(--color-text-2);
     }
   }
 
+  .byline,
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .byline > span {
+    max-inline-size: 100%;
+  }
+
   .body {
+    min-inline-size: 0;
     flex-basis: 100%;
     white-space: pre-wrap;
     color: var(--color-text-soft);
@@ -40,6 +58,10 @@
   }
 
   .link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    max-inline-size: 100%;
     min-block-size: functions.to-rem(28px);
     font-family: var(--font-mono);
     overflow-wrap: anywhere;

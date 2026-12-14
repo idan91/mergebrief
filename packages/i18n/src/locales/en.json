@@ -1593,6 +1593,7 @@
     "unavailable": "GitHub or the MergeBrief server is unreachable, so the conversation could not be loaded. Refresh to retry.",
     "ariaLabelVerdicts": "Review verdicts",
     "reviews": "PR reviews",
+    "threadLine": "Line {{line}}",
     "noLinkedReview": "No linked review",
     "linkedReview": "Review by @{{login}}",
     "generalComments": "General comments",
