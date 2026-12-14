@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
@@ -61,7 +61,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("measures initially open folds once and releases both observers", () => {
+it("measures initially open folds once and releases all observed elements", () => {
   const observed = new Map<Element, () => void>();
   class Observer extends ResizeObserver {
     private readonly callback: ResizeObserverCallback;
@@ -71,13 +71,14 @@ it("measures initially open folds once and releases both observers", () => {
     }
     override observe(target: Element) {
       observed.set(target, () => this.callback([], this));
-      this.target = target;
+      this.targets.add(target);
     }
-    private target?: Element;
+    private readonly targets = new Set<Element>();
     override disconnect() {
-      if (this.target) {
-        observed.delete(this.target);
+      for (const target of this.targets) {
+        observed.delete(target);
       }
+      this.targets.clear();
     }
   }
   vi.stubGlobal("ResizeObserver", Observer);
@@ -87,6 +88,13 @@ it("measures initially open folds once and releases both observers", () => {
   const { rerender, unmount } = render(overview(summary));
   const grid = screen.getByTestId("masthead");
   const stack = screen.getByTestId("masthead-folds").parentElement!;
+  const card = within(screen.getByTestId("stats-card"));
+  expect(observed.has(card.getByTestId("split-bar"))).toBe(true);
+  expect(
+    observed.has(
+      card.getByRole("list", { name: "Attention split by concern" }),
+    ),
+  ).toBe(true);
   const measure = observed.get(stack)!;
   measure();
   expect(grid.style.getPropertyValue(PANEL_HEIGHT_PROPERTY)).toBe("120px");
