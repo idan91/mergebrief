@@ -4,6 +4,7 @@
 @layer components {
   .markdownTextarea {
     display: block;
+    min-inline-size: 0;
   }
 
   // No class weight, so a caller's `labelClassName` wins.
@@ -18,7 +19,7 @@
   .field {
     border: 1px solid var(--color-control-edge);
     border-radius: var(--radius-md);
-    background: var(--color-surface-2);
+    background: var(--color-well);
     transition:
       border-color var(--motion-fast) var(--ease-out),
       box-shadow var(--motion-fast) var(--ease-out);
@@ -45,43 +46,40 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-    padding-block: var(--space-2) 0;
-    padding-inline: var(--space-2);
+    padding: var(--space-3);
+    border-block-end: 1px solid var(--color-line);
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+    background: var(--color-surface-1);
   }
 
   .tabs {
+    @include mixins.inset-track;
+
     display: flex;
-    gap: var(--space-1);
+    flex-wrap: wrap;
 
     button {
-      min-block-size: functions.to-rem(24px);
+      @include mixins.inset-choice;
+      @include mixins.focus-visible;
+
+      min-block-size: functions.to-rem(28px);
       padding-block: var(--space-1);
-      padding-inline: var(--space-3);
+      padding-inline: var(--space-4);
       border: 0;
-      border-radius: var(--radius-sm);
-      background: transparent;
-      color: var(--color-text-3);
       cursor: pointer;
       font-size: var(--font-size-2);
       font-weight: 500;
 
-      @include mixins.hover {
-        &:hover {
-          color: var(--color-text-2);
-        }
-      }
-
       &[data-state="active"] {
-        color: var(--color-text-1);
-
+        @include mixins.selected-choice;
         @include mixins.forced-selected;
       }
-
-      @include mixins.focus-visible;
     }
   }
 
   .toolbar {
+    min-inline-size: 0;
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-1);
@@ -98,7 +96,7 @@
     inline-size: 100%;
     min-block-size: functions.to-rem(96px);
     max-block-size: functions.to-rem(400px);
-    padding-block: var(--space-3);
+    padding-block: var(--space-4);
     padding-inline: var(--space-4);
     border: 0;
     border-radius: 0;
@@ -150,8 +148,10 @@
   }
 
   .previewPanel {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     min-block-size: functions.to-rem(96px);
-    padding-block: var(--space-3);
+    padding-block: var(--space-4);
     padding-inline: var(--space-4);
 
     &[hidden] {

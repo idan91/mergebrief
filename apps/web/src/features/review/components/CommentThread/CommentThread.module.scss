@@ -28,7 +28,8 @@
     // where the head has room to wrap but not to become a column.
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: var(--space-5);
+    gap: var(--space-2) var(--space-4);
+    overflow-wrap: anywhere;
     padding-block: var(--space-3-5);
     padding-inline: var(--space-4);
     border-block-end: 1px solid var(--color-line);
@@ -41,6 +42,7 @@
   }
 
   .deleteConfirm {
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     gap: var(--space-3);
@@ -51,6 +53,7 @@
   }
 
   .body {
+    overflow-wrap: anywhere;
     padding: var(--space-4);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
@@ -75,6 +78,7 @@
   .actions,
   .threadActions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
     padding-block: var(--space-3-5) var(--space-4);
@@ -88,6 +92,7 @@
   /* Draft card footer: secondary text actions on the left, the Post
      CTA anchored bottom-right. */
   .footer {
+    flex-wrap: wrap;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
@@ -104,15 +109,16 @@
      the Small step; rest underline is the shared affordance. */
   .threadActions {
     padding-block-start: 0;
-    color: var(--color-text-3);
+    color: var(--color-text-2);
     font-size: var(--font-size-2);
   }
 
   /* The recoverable why-not for a blocked Post. */
   .postBlocked {
+    overflow-wrap: anywhere;
     margin-block: 0 var(--space-2);
     margin-inline: var(--space-4);
-    color: var(--color-text-3);
+    color: var(--color-text-2);
     font-size: var(--font-size-2);
   }
 
