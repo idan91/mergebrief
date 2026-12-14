@@ -36,6 +36,11 @@ export function HostSettings({ rows }: HostSettingsProps) {
             i18nKey="instance.host.note"
           />
         </p>
+        <details className={styles["details"]}>
+          <summary>{t("instance.host.how")}</summary>
+          <p className={styles["note"]}>{t("instance.host.restart")}</p>
+          <p className={styles["note"]}>{t("instance.host.recreate")}</p>
+        </details>
       </div>
       <table aria-labelledby={headingId} className={styles["rows"]}>
         <thead>

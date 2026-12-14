@@ -9,6 +9,7 @@ import { ConfigRefused } from "./ConfigRefused";
 import { FailingBadge } from "./FailingBadge";
 import { LeftoverNotice } from "./LeftoverNotice";
 import { PassphraseDialog } from "./PassphraseDialog";
+import { SectionPicker } from "./SectionPicker";
 import { SectionBody } from "./SectionBody";
 import { SignInDialog } from "./SignInDialog";
 import { SpendSection } from "./SpendSection";
@@ -27,6 +28,9 @@ export function InstancePanel({
   const { t } = useTranslation();
   const {
     entries,
+    narrow,
+    hydrated,
+    attachSelector,
     generatorProviders,
     revision,
     refreshConfig,
@@ -78,27 +82,46 @@ export function InstancePanel({
         value={shown}
         onValueChange={selectSection}
       >
-        <Tabs.List
-          className={styles["sections"]}
-          label={t("instance.sections.label")}
+        <div
+          className={styles["selector"]}
+          key={narrow ? "picker" : "tabs"}
+          ref={attachSelector}
+          data-hydrating={!hydrated || undefined}
         >
-          {INSTANCE_SECTIONS.map((entry) => (
-            <Tabs.Tab
-              key={entry.id}
-              badge={
-                entry.id === InstanceSectionIds.CONNECTIONS
-                  ? connectionsBadge
-                  : undefined
-              }
-              value={entry.id}
+          {narrow || !hydrated ? (
+            <div className={styles["pickerSlot"]}>
+              <SectionPicker
+                section={shown}
+                failingCount={failingCount}
+                onChange={selectSection}
+              />
+            </div>
+          ) : null}
+          {!narrow ? (
+            <Tabs.List
+              className={styles["sections"]}
+              label={t("instance.sections.label")}
             >
-              <Icon name={entry.icon} />
-              {t(entry.labelKey)}
-            </Tabs.Tab>
-          ))}
-        </Tabs.List>
+              {INSTANCE_SECTIONS.map((entry) => (
+                <Tabs.Tab
+                  key={entry.id}
+                  badge={
+                    entry.id === InstanceSectionIds.CONNECTIONS
+                      ? connectionsBadge
+                      : undefined
+                  }
+                  value={entry.id}
+                >
+                  <Icon name={entry.icon} />
+                  {t(entry.labelKey)}
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          ) : null}
+        </div>
         {INSTANCE_SECTIONS.map((entry) => (
           <Tabs.Panel
+            regionLabel={narrow ? t(entry.labelKey) : undefined}
             className={styles["panel"]}
             key={entry.id}
             value={entry.id}

@@ -1758,7 +1758,10 @@
       "setting": "Setting",
       "value": "Value",
       "source": "Source",
-      "note": "MergeBrief reads these from <0/> or the environment when it starts. To change one, edit it on the host. A change to the file applies once the API and the worker restart. A change to the environment applies only once their containers are recreated, since a restart keeps the old value."
+      "note": "Read at startup from <0/> or the environment.",
+      "how": "How changes take effect",
+      "restart": "After editing the file, restart the API and worker.",
+      "recreate": "After changing environment variables, recreate both containers. Restarting keeps the old values."
     },
     "livesIn": {
       "file": "Config file",
@@ -1768,16 +1771,17 @@
     },
     "leftovers": {
       "label": "Leftover settings",
-      "lead_one": "{{count}} line in the config file is no longer read",
-      "lead_other": "{{count}} lines in the config file are no longer read",
-      "body": "MergeBrief copied them into its database, and this page is where they change now. Remove them from <0/> before the next minor release, which will not start while they are there.",
+      "upgrade": "The next minor release will not start with obsolete lines in the config file.",
+      "lead_one": "Remove {{count}} obsolete config line",
+      "lead_other": "Remove {{count}} obsolete config lines",
+      "body": "Remove the listed keys from <0/>. Their values were copied to the database and can be edited here.",
       "variablesLead_one": "{{count}} environment variable is no longer read",
       "variablesLead_other": "{{count}} environment variables are no longer read",
-      "variablesBody": "MergeBrief reads each key or token from a Connection now, never from these variables, and the Connections sub-tab is where one is saved or changed. Remove each variable from the host's environment.",
-      "mixedLead": "{{total}} leftover settings are no longer read",
-      "mixedBody": "MergeBrief keeps them in its database now, and this page is where they change. Remove the lines from <0/> before the next minor release, which will not start while they are there, and the variables from the host's environment.",
-      "show": "Show them",
-      "hide": "Hide them"
+      "variablesBody": "Remove the listed variables from the host environment. Manage keys and tokens in Connections.",
+      "mixedLead": "Remove {{total}} obsolete settings",
+      "mixedBody": "Remove the listed lines from <0/> and variables from the host environment. Manage the saved values here.",
+      "show": "Show details",
+      "hide": "Hide details"
     },
     "value": {
       "on": "On",
@@ -2512,13 +2516,15 @@
         "keyPrefix": "Key prefix",
         "databaseId": "Database ID",
         "projectKeys": "Project keys",
-        "issuesRepo": "Issues repository"
+        "issuesRepo": "Issues repository",
+        "issueSource": "Where to read GitHub Issues",
+        "sharedRepository": "Shared repository"
       },
       "hint": {
         "keyPrefix": "The letters a ticket key starts with, such as ACME in ACME-12.",
         "databaseId": "The 32 characters at the end of the database's link, before any question mark.",
         "projectKeys": "The Jira projects whose tickets a brief reads, such as WEB, OPS.",
-        "issuesRepo": "Where the issues live, as owner/repo. Leave it empty to read each pull request's own repository."
+        "issuesRepo": "Enter the shared repository as owner/repo."
       },
       "problem": {
         "keyPrefix": "Start with a letter, then up to 19 letters, digits or underscores.",

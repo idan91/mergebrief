@@ -3,6 +3,7 @@
 
 @layer components {
   .advanced {
+    grid-template-columns: minmax(0, 1fr);
     display: grid;
   }
 
@@ -18,13 +19,23 @@
     }
   }
 
-  .toggle {
-    color: var(--color-text-1);
+  .bar .toggle {
+    white-space: normal;
+    text-align: start;
+    overflow-wrap: anywhere;
+
+    svg {
+      flex: none;
+    }
+
+    inline-size: 100%;
+    justify-content: space-between;
+    background: var(--color-surface-2);
+    color: var(--color-text-2);
     font-weight: 500;
     font-size: var(--font-size-3);
     line-height: var(--line-height-body);
 
-    @include mixins.hit-area;
     @include mixins.focus-visible;
 
     @media (pointer: coarse) {

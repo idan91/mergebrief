@@ -51,16 +51,9 @@ export function LeftoverNotice({ lines, variables }: LeftoverNoticeProps) {
       className={styles["notice"]}
     >
       <p className={styles["lead"]}>{readLead()}</p>
-      <p className={styles["body"]}>
-        <Trans
-          components={[
-            <code key="file" className={styles["code"]}>
-              {CONFIG_FILE}
-            </code>,
-          ]}
-          i18nKey={LEFTOVER_BODY_KEYS[kind]}
-        />
-      </p>
+      {lines.length > 0 ? (
+        <p className={styles["body"]}>{t("instance.leftovers.upgrade")}</p>
+      ) : null}
       <Button
         aria-controls={listsId}
         aria-expanded={open}
@@ -73,6 +66,16 @@ export function LeftoverNotice({ lines, variables }: LeftoverNoticeProps) {
         {toggleLabel}
       </Button>
       <div className={styles["lists"]} hidden={!open} id={listsId}>
+        <p className={styles["body"]}>
+          <Trans
+            components={[
+              <code key="file" className={styles["code"]}>
+                {CONFIG_FILE}
+              </code>,
+            ]}
+            i18nKey={LEFTOVER_BODY_KEYS[kind]}
+          />
+        </p>
         {lines.length > 0 ? (
           <div className={styles["group"]}>
             <p className={styles["groupLabel"]} id={linesLabelId}>

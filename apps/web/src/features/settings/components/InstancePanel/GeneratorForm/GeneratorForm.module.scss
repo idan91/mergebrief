@@ -3,6 +3,7 @@
 
 @layer components {
   .card {
+    grid-template-columns: minmax(0, 1fr);
     display: grid;
     gap: var(--space-4);
     padding: var(--space-5);
@@ -22,6 +23,12 @@
     }
 
     @include mixins.for-phone {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @container (width < 32rem) {
+    .fields {
       grid-template-columns: minmax(0, 1fr);
     }
   }

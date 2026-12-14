@@ -3,6 +3,8 @@
 
 @layer components {
   .card {
+    grid-template-columns: minmax(0, 1fr);
+
     --condition-inset: var(--space-5);
 
     @include mixins.for-phone {
@@ -18,6 +20,7 @@
   }
 
   .frame {
+    grid-template-columns: minmax(0, 1fr);
     display: grid;
     gap: var(--space-5);
     min-inline-size: 0;
@@ -27,6 +30,7 @@
   }
 
   .switches {
+    min-inline-size: 0;
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-4) var(--space-6);
@@ -39,6 +43,10 @@
   }
 
   .mode {
+    > div {
+      flex-wrap: wrap;
+    }
+
     display: grid;
     gap: var(--space-2);
     min-inline-size: 0;

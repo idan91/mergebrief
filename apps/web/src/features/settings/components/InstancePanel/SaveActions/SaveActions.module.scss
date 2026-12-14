@@ -1,5 +1,4 @@
 @use "functions";
-@use "mixins";
 
 @layer components {
   // At the end of the line, under a control that sits there too.
@@ -9,10 +8,6 @@
     row-gap: var(--space-3);
     align-items: center;
     justify-content: flex-end;
-
-    @include mixins.for-phone {
-      justify-content: flex-start;
-    }
   }
 
   // A card's note takes the room the buttons leave, and the line over them

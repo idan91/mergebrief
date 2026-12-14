@@ -18,6 +18,12 @@
     font-size: var(--font-size-3);
   }
 
+  .who > [data-size] {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
   .name {
     min-inline-size: 0;
     color: var(--color-text-2);

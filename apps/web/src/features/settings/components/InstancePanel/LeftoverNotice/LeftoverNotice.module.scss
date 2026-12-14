@@ -70,4 +70,10 @@
     list-style: none;
     overflow-wrap: anywhere;
   }
+
+  .lists > .body {
+    flex-basis: 100%;
+    max-inline-size: 72ch;
+    overflow-wrap: anywhere;
+  }
 }

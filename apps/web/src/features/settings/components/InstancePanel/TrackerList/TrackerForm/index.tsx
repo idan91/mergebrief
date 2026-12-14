@@ -1,6 +1,8 @@
 import { useId } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { IconName } from "@web/components/Icon/types";
+import { SegmentedControl } from "@web/components/SegmentedControl";
 import type { ListNotice } from "../../allowed-lists/types";
 import { ConnectionField } from "../../ConnectionList/ConnectionForm/ConnectionField";
 import { ConnectionFieldInputs } from "../../ConnectionList/ConnectionForm/ConnectionField/types";
@@ -39,12 +41,14 @@ export function TrackerForm({
   problem,
   ...options
 }: TrackerFormProps) {
+  const { t } = useTranslation();
   const titleId = useId();
   const form = useTrackerFormFacade(options);
   const titled = titleMark !== undefined;
 
   return (
     <form
+      ref={form.formRef}
       aria-label={titled ? undefined : label}
       aria-labelledby={titled ? titleId : undefined}
       className={styles["form"]}
@@ -60,6 +64,17 @@ export function TrackerForm({
           {label}
         </p>
       ) : undefined}
+      {form.github ? (
+        <SegmentedControl
+          name="issue-source"
+          legend={t("instance.trackers.field.issueSource")}
+          showLegend
+          value={form.source}
+          options={form.sourceOptions}
+          onChange={form.chooseSource}
+          className={styles["source"]}
+        />
+      ) : null}
       {form.fields.map((field) => (
         <ConnectionField
           key={field.field}
