@@ -35,7 +35,7 @@ describe("InboxRow on a phone", () => {
     const titleText = readDeclarations(rules, ".titleText", PHONE_MEDIA);
 
     expect(title.get("block-size")).toBe("auto");
-    expect(title.get("max-block-size")).toBe("2.5rem");
+    expect(title.get("max-block-size")).toBe("2lh");
     expect(titleText.get("-webkit-line-clamp")).toBe("2");
     expect(titleText.get("white-space")).toBe("normal");
   });

@@ -128,6 +128,21 @@ export function useInboxSearchState(
     },
     /** Stepped by every Clear and every navigation onto Home that is not a write here. */
     searchTextOverride,
+    clearFacets: () => {
+      void navigate({
+        to: HOME_PATH,
+        replace: true,
+        resetScroll: false,
+        search: (previous: InboxSearch) => {
+          const current = parseInboxSearch({ ...previous });
+          return parseInboxSearch({
+            ...clearInboxFilters(current),
+            q: current.q,
+            generation: current.generation,
+          });
+        },
+      });
+    },
     clear: () => {
       setSearchTextOverride((previous) => stepOverride(previous, ""));
       void navigate({

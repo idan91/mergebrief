@@ -162,9 +162,9 @@ describe("Controls", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: /Filters/ }).textContent).toBe(
-      "Filters 1 changed",
-    );
+    expect(
+      screen.getByRole("button", { name: "Filters 1 changed" }),
+    ).toBeTruthy();
   });
 
   it("the Held view is a named radio group with its count, on one tab stop", async () => {
@@ -268,8 +268,8 @@ describe("Controls", () => {
     );
 
     expect(screen.getByRole("group", { name: "Show" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Filters/ }).textContent).toBe(
-      "Filters 1 changed",
-    );
+    expect(
+      screen.getByRole("button", { name: "Filters 1 changed" }),
+    ).toBeTruthy();
   });
 });

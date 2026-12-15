@@ -12,6 +12,7 @@ export interface DropdownPanelProps {
   label?: string | undefined;
   className?: string | undefined;
   sheet?: false | undefined;
+  sheetActions?: ReactNode;
   children: ReactNode;
 }
 
@@ -21,6 +22,7 @@ export interface DropdownSheetContentProps {
   className?: string | undefined;
   /** Rises on a BottomSheet, for a list too long to float on a phone. */
   sheet: true;
+  sheetActions?: ReactNode;
   children: ReactNode;
 }
 
@@ -37,6 +39,7 @@ export function DropdownContent({
   label,
   className,
   sheet,
+  sheetActions,
   children,
 }: DropdownContentProps) {
   const dropdown = useDropdownContext();
@@ -53,6 +56,7 @@ export function DropdownContent({
   if (sheet) {
     return (
       <DropdownSheet
+        actions={sheetActions}
         className={className}
         label={label}
         searchable={searchable}

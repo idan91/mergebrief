@@ -22,6 +22,11 @@
     font-size: var(--font-size-2);
     text-align: start;
 
+    // Search positions its rows absolutely and accounts for the gap in its virtualizer.
+    & + &:not([data-index]) {
+      margin-block-start: var(--space-2);
+    }
+
     &[aria-selected="true"],
     &[aria-checked="true"] {
       background: var(--color-well);

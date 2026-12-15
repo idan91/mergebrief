@@ -13,6 +13,7 @@ export interface DropdownSheetProps {
   className?: string | undefined;
   /** A search part is inside: the BottomSheet is then the one dialog. */
   searchable?: boolean | undefined;
+  actions?: ReactNode;
   children: ReactNode;
 }
 
@@ -24,6 +25,7 @@ export interface DropdownSheetProps {
 export function DropdownSheet({
   label,
   className,
+  actions,
   searchable = false,
   children,
 }: DropdownSheetProps) {
@@ -56,6 +58,7 @@ export function DropdownSheet({
         >
           {children}
         </div>
+        {actions}
       </BottomSheet>
     </div>
   );

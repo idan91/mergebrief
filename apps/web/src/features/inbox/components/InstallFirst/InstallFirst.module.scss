@@ -3,12 +3,23 @@
 @layer components {
   .paths {
     display: grid;
-    gap: var(--space-6);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
     justify-items: start;
+    max-inline-size: functions.to-rem(640px);
+    padding: calc(var(--space-5) + var(--space-2));
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-card);
+
+    @media (width <= 495px) {
+      padding: var(--space-4);
+    }
   }
 
   .install {
     display: inline-flex;
+    max-inline-size: 100%;
     gap: var(--space-3);
     align-items: center;
     min-block-size: functions.to-rem(44px);
@@ -16,6 +27,7 @@
 
   .paste {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
     inline-size: 100%;
   }

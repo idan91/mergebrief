@@ -18,7 +18,7 @@ function readServerNarrow(): boolean {
   return false;
 }
 
-/** Under 760px the filters collapse behind one button; wide during SSR. */
+/** Below the small mobile breakpoint, with a wide layout during SSR. */
 export function useNarrowViewport(): boolean {
   return useSyncExternalStore(subscribe, readNarrow, readServerNarrow);
 }

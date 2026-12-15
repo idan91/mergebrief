@@ -4,7 +4,12 @@
 import { expect, test } from "@playwright/test";
 
 import { collectPageFaults } from "../support/console";
-import { EDGE_TOLERANCE_PX, getMiddle, readBox } from "../support/geometry";
+import {
+  EDGE_TOLERANCE_PX,
+  getBottom,
+  getMiddle,
+  readBox,
+} from "../support/geometry";
 import { waitForFirstLoad } from "../support/page";
 
 const SEARCH_READS = "**/api/inbox?*q=*";
@@ -91,19 +96,49 @@ test("review counts follow the menu and history and preserve other filters", asy
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("choosing Updated keeps the desktop Inbox toolbar on one line", async ({
+test("separates filter choices and rounds counts at large text sizes", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await waitForFirstLoad(page);
+  await page.getByRole("button", { name: "Status", exact: true }).click();
+  const open = page.getByRole("option", { name: "Open", exact: true });
+  const draft = page.getByRole("option", { name: "Draft", exact: true });
+  await draft.click();
+  await expect(draft).toHaveAttribute("aria-selected", "false");
+  await draft.click();
+  await expect(open).toHaveAttribute("aria-selected", "true");
+  await expect(draft).toHaveAttribute("aria-selected", "true");
+  expect(
+    (await readBox(draft)).y - getBottom(await readBox(open)),
+  ).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.addStyleTag({ content: "html {font-size: 200% !important}" });
+  const updated = page.getByRole("button", { name: /^Updated [0-9]/ });
+  await updated.click();
+  await expect(updated).toHaveAttribute("aria-pressed", "true");
+  await expect(updated).toHaveCSS("border-top-left-radius", "8px");
+});
+
+test("Updated keeps actions above filters and Clear refocuses search", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
   await waitForFirstLoad(page);
   const updated = page.getByRole("button", { name: "Updated 1", exact: true });
+  const newBrief = page.getByRole("button", { name: "New brief", exact: true });
+  const resting = await readBox(newBrief);
   await updated.press("Space");
   await expect(updated).toHaveAttribute("aria-pressed", "true");
   const middle = getMiddle(
     await readBox(page.getByRole("button", { name: "Status", exact: true })),
   );
-  for (const name of ["More filters", "New brief"]) {
+  const action = await readBox(newBrief);
+  expect(Math.abs(action.y - resting.y)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  expect(action.y + action.height).toBeLessThan(middle);
+  for (const name of ["More filters", "Clear filters"]) {
     const control = await readBox(
       page.getByRole("button", { name, exact: true }),
     );
@@ -111,4 +146,11 @@ test("choosing Updated keeps the desktop Inbox toolbar on one line", async ({
       EDGE_TOLERANCE_PX,
     );
   }
+  await page
+    .getByRole("button", { name: "Clear filters", exact: true })
+    .press("Enter");
+  await expect(updated).toHaveAttribute("aria-pressed", "false");
+  await expect(
+    page.getByLabel("Search briefs by title or number"),
+  ).toBeFocused();
 });

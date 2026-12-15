@@ -60,7 +60,9 @@ describe("MissingRows", () => {
   it("without search text shows the filtered state and its Clear", () => {
     const mounted = mountMissingRows({ review: "new" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Clear search and filters" }),
+    );
 
     expect(mounted.onClear).toHaveBeenCalledTimes(1);
     expect(mounted.onSearchMissAction).not.toHaveBeenCalled();

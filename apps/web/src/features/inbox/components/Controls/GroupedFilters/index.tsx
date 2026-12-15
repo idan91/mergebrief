@@ -12,6 +12,7 @@ export interface GroupedFiltersProps {
   label: string;
   state: FilterState;
   sheet?: boolean;
+  sheetActions?: ReactNode;
   placement?: DropdownProps["placement"];
   /** What the trigger shows. */
   children: ReactNode;
@@ -23,6 +24,7 @@ export function GroupedFilters({
   label,
   state,
   sheet,
+  sheetActions,
   placement,
   children,
 }: GroupedFiltersProps) {
@@ -45,7 +47,7 @@ export function GroupedFilters({
           {children}
         </button>
       </Dropdown.Trigger>
-      <Dropdown.Content label={label} sheet={sheet}>
+      <Dropdown.Content label={label} sheet={sheet} sheetActions={sheetActions}>
         {filters.map((filter) => (
           <Dropdown.Group key={filter.id} label={filter.name}>
             <FilterRows filter={filter} scoped />

@@ -45,7 +45,6 @@ export function UrlBox({
       <form
         className={styles["form"]}
         data-state={state}
-        data-toolbar={toolbar || undefined}
         onSubmit={(event) => {
           facade.submit(event);
         }}

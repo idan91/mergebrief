@@ -23,14 +23,14 @@
     border-radius: calc(var(--radius-md) + var(--space-2-5));
     outline: 1px solid transparent;
     outline-offset: -1px;
-    background: var(--color-chrome);
+    background: var(--color-surface-2);
     box-shadow: var(--url-box-shadow-rest);
     color: var(--color-text-2);
     transition:
       background var(--motion-base) ease,
       box-shadow var(--motion-base) ease;
 
-    &:focus-within {
+    &:has(.input:focus) {
       background: var(--color-surface-3);
       box-shadow: var(--url-box-shadow-focus);
 
@@ -42,10 +42,6 @@
       .icon {
         color: var(--color-accent);
       }
-    }
-
-    &[data-toolbar] {
-      background: var(--color-well);
     }
 
     &:has(.input:not(:placeholder-shown)) {

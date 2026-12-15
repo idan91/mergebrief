@@ -3,6 +3,8 @@
 
 @layer components {
   .inbox {
+    container-type: inline-size;
+    grid-template-columns: minmax(0, 1fr);
     display: grid;
     gap: var(--space-4);
   }
@@ -11,8 +13,30 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-4);
-    align-items: flex-start;
+    align-items: center;
     min-inline-size: 0;
+
+    @include mixins.for-breakpoint("small-mobile", "<") {
+      display: grid;
+      grid-template-columns: repeat(3, auto);
+      reading-flow: grid-rows;
+      align-items: center;
+      gap: var(--space-3);
+      justify-content: space-between;
+    }
+  }
+
+  @container (width < 17rem) {
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    .heading {
+      flex-basis: 100%;
+      overflow-wrap: anywhere;
+    }
   }
 
   .heading {
@@ -25,6 +49,11 @@
     font-weight: 600;
     line-height: var(--line-height-heading);
     letter-spacing: -0.015em;
+
+    @include mixins.for-breakpoint("small-mobile", "<") {
+      grid-column: 1 / 3;
+      grid-row: 1;
+    }
   }
 
   .lists {

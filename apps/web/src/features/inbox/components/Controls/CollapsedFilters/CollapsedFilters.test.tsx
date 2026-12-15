@@ -29,6 +29,25 @@ function makeFilter(overrides: Partial<FilterView> = {}): FilterView {
 }
 
 describe("CollapsedFilters", () => {
+  it("keeps the clear action inside the sheet and outside its listbox", async () => {
+    const clear = vi.fn();
+    render(
+      <CollapsedFilters
+        changedCount={1}
+        filters={[makeFilter()]}
+        onClear={clear}
+      />,
+    );
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: /Filters/ })),
+    );
+    const action = screen.getByRole("button", { name: "Clear filters" });
+    expect(screen.getByRole("dialog").contains(action)).toBe(true);
+    expect(screen.getByRole("listbox").contains(action)).toBe(false);
+    fireEvent.click(action);
+    expect(clear).toHaveBeenCalledOnce();
+  });
+
   it("names the changed count on its trigger and groups every filter", async () => {
     render(
       <CollapsedFilters

@@ -7,6 +7,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { FIXTURE_PR_TITLE } from "../fixtures/ids";
 import { INBOX_BEHIND_ROW, INBOX_ROWS } from "../fixtures/inbox";
 import { collectPageFaults } from "../support/console";
+import { readBox, getMiddle, EDGE_TOLERANCE_PX } from "../support/geometry";
 import { waitForFirstLoad } from "../support/page";
 
 const [fresh, changed, inProgress, reviewed, yours] = INBOX_ROWS;
@@ -146,10 +147,17 @@ test("the controls never scroll the page sideways at 320px", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto("/?review=new&layout=mixed");
+  await page.goto("/?review=new&layout=mixed&direction=asc");
   await waitForFirstLoad(page);
-  await expect(page.getByRole("button", { name: "Clear" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "View Mixed" })).toBeVisible();
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  await expect(filters).toBeVisible();
+  const view = page.getByRole("button", { name: "View Mixed" });
+  const sort = page.getByRole("button", { name: "Sort Updated, oldest first" });
+  await expect(view).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const filterBox = await readBox(filters);
+  expect((await readBox(view)).y).toBeCloseTo(filterBox.y, 0);
+  expect((await readBox(sort)).y).toBeCloseTo(filterBox.y, 0);
 
   const overflow = await page.evaluate(
     () =>
@@ -157,6 +165,54 @@ test("the controls never scroll the page sideways at 320px", async ({
       document.documentElement.clientWidth,
   );
   expect(overflow).toBe(0);
+  await filters.click();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await expect(
+    sheet.getByRole("button", { name: "Clear filters" }),
+  ).toBeVisible();
+});
+
+test("mobile search leaves a single action row under the heading", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/");
+  await waitForFirstLoad(page);
+  await page.evaluate(() => document.fonts.ready);
+  const title = await readBox(
+    page.getByRole("heading", { name: "Briefs", exact: true }),
+  );
+  const create = await readBox(page.getByRole("button", { name: "New brief" }));
+  expect(Math.abs(getMiddle(title) - getMiddle(create))).toBeLessThanOrEqual(
+    EDGE_TOLERANCE_PX,
+  );
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  const sort = page.getByRole("button", { name: "Sort Updated" });
+  const view = page.getByRole("button", { name: "View", exact: true });
+  await page.getByRole("button", { name: /^Updated [0-9]/ }).click();
+  await expect(filters).toHaveAccessibleName(/1 changed/);
+  const filterBox = await readBox(filters);
+  expect((await readBox(sort)).y).toBeCloseTo(filterBox.y, 0);
+  expect((await readBox(view)).y).toBeCloseTo(filterBox.y, 0);
+  await page.setViewportSize({ width: 320, height: 800 });
+  const counts = page
+    .getByRole("group", { name: "Review", exact: true })
+    .getByRole("button");
+  const [first, second, third, fourth] = await Promise.all([
+    readBox(counts.nth(0)),
+    readBox(counts.nth(1)),
+    readBox(counts.nth(2)),
+    readBox(counts.nth(3)),
+  ]);
+  expect(first.y).toBe(second.y);
+  expect(third.y).toBe(fourth.y);
+  expect(third.y).toBeGreaterThan(first.y);
+  await filters.click();
+  await page
+    .getByRole("button", { name: "Clear filters", exact: true })
+    .click();
+  await expect(filters).toHaveAccessibleName("Filters");
+  await page.keyboard.press("Escape");
 });
 
 test("the keyboard cursor carries focus, so Tab goes on from its row", async ({

@@ -26,6 +26,7 @@ import type {
 import {
   END_WATCH_AHEAD_MARGIN,
   END_WATCH_EDGE_MARGIN,
+  ROW_GAP_PX,
   SEARCH_DEBOUNCE_MS,
 } from "./consts";
 
@@ -39,8 +40,10 @@ type FruitPage = DropdownSearchPage<Fruit>;
 type FetchFruitPage = FetchDropdownSearchPage<Fruit>;
 
 const STONE_COUNT = 4;
-const VIEWPORT_PX = 300;
 const ROW_PX = 36;
+const ROW_STEP_PX = ROW_PX + ROW_GAP_PX;
+// The first page mounts with the final row in overscan.
+const VIEWPORT_PX = (DROPDOWN_SEARCH_PAGE_SIZE - 1) * ROW_STEP_PX;
 
 function makeFruits(count: number): Fruit[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -509,7 +512,7 @@ describe("Dropdown.Search: typing", () => {
       held[0]?.answer(cutPage(fruits, { text: "", cursor: undefined }));
     });
     await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
-    await scrollList(2 * ROW_PX);
+    await scrollList(2 * ROW_STEP_PX);
     expect(intersectionObservers.at(-1)?.rootMargin).toBe(
       END_WATCH_AHEAD_MARGIN,
     );
@@ -843,7 +846,7 @@ describe("Dropdown.Search: pages and groups", () => {
       END_WATCH_EDGE_MARGIN,
     );
 
-    await scrollList(2 * ROW_PX);
+    await scrollList(2 * ROW_STEP_PX);
     expect(intersectionObservers.at(-1)?.rootMargin).toBe(
       END_WATCH_AHEAD_MARGIN,
     );
@@ -866,7 +869,7 @@ describe("Dropdown.Search: pages and groups", () => {
     await openSearch();
     await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
 
-    await settleListAt(ROW_PX);
+    await settleListAt(ROW_STEP_PX);
     expect(intersectionObservers.at(-1)?.rootMargin).toBe(
       END_WATCH_EDGE_MARGIN,
     );
@@ -879,7 +882,7 @@ describe("Dropdown.Search: pages and groups", () => {
     await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
 
     await press(input, "ArrowDown");
-    await settleListAt(ROW_PX);
+    await settleListAt(ROW_STEP_PX);
     expect(intersectionObservers.at(-1)?.rootMargin).toBe(
       END_WATCH_AHEAD_MARGIN,
     );

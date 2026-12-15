@@ -180,6 +180,7 @@ export function SelectionHeader({
     <div
       className={styles["header"]}
       data-selecting={selecting}
+      data-paged={beyondPage || undefined}
       data-testid="selection-header"
     >
       <span className={styles["lead"]}>

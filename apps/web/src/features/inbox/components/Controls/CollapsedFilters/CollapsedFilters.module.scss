@@ -1,0 +1,15 @@
+@use "functions";
+
+@layer components {
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    padding: var(--space-2) var(--space-4)
+      max(var(--space-2), env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+
+    > button {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+}
