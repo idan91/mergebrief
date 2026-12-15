@@ -7,8 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useId } from "react";
 import { DraftCommentStatuses } from "types";
 
-import { Button } from "@web/components/Button";
-import { LinkButton } from "@web/components/LinkButton";
+import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { MarkdownTextarea } from "@web/components/MarkdownTextarea";
 import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import { useMentionSuggestions } from "@web/features/conversation/hooks";
@@ -18,7 +17,7 @@ import {
   isFileCommentAnchor,
   type ReviewComment,
 } from "../../utils/comments";
-import { commentLocation } from "../../utils/state";
+import { CommentLineLocation } from "../CommentLineLocation";
 import { useReviewActions } from "../../session";
 import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import { MarkdownPreview } from "../MarkdownPreview";
@@ -127,9 +126,6 @@ export function CommentThread({
   const editErrorId = useId();
   const editErrorShown = editError !== undefined;
   const postDescribed = postingReason ?? postBlocked;
-  const locationLabel = isFileCommentAnchor(comment.anchor)
-    ? t("review.comment.commentOnFile")
-    : commentLocation(comment);
   const editSuggestionSeed = isFileCommentAnchor(comment.anchor)
     ? undefined
     : comment.anchor.selectedText;
@@ -147,14 +143,14 @@ export function CommentThread({
   if (comment.collapsed) {
     return (
       <div className={styles["thread"]} data-state="collapsed">
-        <LinkButton
+        <Button
+          size={ButtonSizes.SM}
           aria-expanded={false}
-          className={styles["collapsedToggle"]}
           onClick={() => toggle(comment.id)}
         >
           {collapsedLabel}
           {collapsedWhere}
-        </LinkButton>
+        </Button>
       </div>
     );
   }
@@ -163,9 +159,11 @@ export function CommentThread({
     <div className={styles["thread"]}>
       <div className={styles["head"]}>
         <span>{headLabel}</span>
-        <span className={styles["location"]} data-anchor={comment.anchor.kind}>
-          {locationLabel}
-        </span>
+        {isFileCommentAnchor(comment.anchor) ? (
+          <span>{t("review.comment.commentOnFile")}</span>
+        ) : (
+          <CommentLineLocation anchor={comment.anchor} />
+        )}
       </div>
       {/* An open editor dies with the draft: if a submit lands while the
           textarea is up, the posted record renders read-only regardless. */}
@@ -173,6 +171,7 @@ export function CommentThread({
         <div className={styles["editor"]} ref={thread.editorRef}>
           <MarkdownTextarea
             autoFocus
+            roomy
             label={t("review.comment.editLabel")}
             mentionSuggestions={mentions.mentionSuggestions}
             onMentionQueryChange={mentions.onMentionQueryChange}
@@ -231,31 +230,35 @@ export function CommentThread({
       <div className={styles["footer"]} data-thread-footer="">
         <div className={styles["threadActions"]}>
           {readOnly ? null : (
-            <LinkButton
+            <Button
+              size={ButtonSizes.SM}
               disabled={posting}
               ref={thread.editTriggerRef}
               onClick={thread.openEditor}
             >
               {t("review.comment.edit")}
-            </LinkButton>
+            </Button>
           )}
-          <LinkButton
+          <Button
+            size={ButtonSizes.SM}
             onClick={() => {
               thread.dropDeleteConfirm();
               toggle(comment.id);
             }}
           >
             {t("review.comment.collapse")}
-          </LinkButton>
+          </Button>
           {readOnly ? null : (
-            <LinkButton
+            <Button
+              size={ButtonSizes.SM}
+              variant={ButtonVariants.DANGER}
               aria-disabled={editorOpen || undefined}
               disabled={posting}
               ref={thread.deleteTriggerRef}
               onClick={thread.requestDelete}
             >
               {t("review.comment.delete")}
-            </LinkButton>
+            </Button>
           )}
         </div>
         {/* Inline two-step confirm: the page toast is a text-only live
@@ -263,18 +266,21 @@ export function CommentThread({
         {thread.confirmDeleteOpen ? (
           <div className={styles["deleteConfirm"]} role="alert">
             <span>{t("review.comment.deleteConfirm")}</span>
-            <Button onClick={thread.keepDraft}>
-              {t("review.comment.keep")}
-            </Button>
-            <Button
-              disabled={posting}
-              onClick={() => {
-                thread.dropDeleteConfirm();
-                deleteComment(comment.id);
-              }}
-            >
-              {t("review.comment.deleteDraft")}
-            </Button>
+            <div className={styles["threadActions"]}>
+              <Button onClick={thread.keepDraft}>
+                {t("review.comment.keep")}
+              </Button>
+              <Button
+                variant={ButtonVariants.DANGER}
+                disabled={posting}
+                onClick={() => {
+                  thread.dropDeleteConfirm();
+                  deleteComment(comment.id);
+                }}
+              >
+                {t("review.comment.deleteDraft")}
+              </Button>
+            </div>
           </div>
         ) : null}
         {/* Post-now: own-draft state only. A submitted comment is already on

@@ -1,5 +1,4 @@
 import { type DiffLine } from "@web/utils/diffTokens/types";
-import { formatDisplayPath } from "brief-core/hidden-chars";
 import { RequestBounds } from "contract";
 import type { TFunction } from "i18next";
 
@@ -321,27 +320,21 @@ function getSignForSide(side: DiffSide): string {
   return side === DiffSides.NEW ? "+" : "-";
 }
 
-export function commentAnchorLabel(
+export function commentLineRange(
   t: TFunction,
-  anchor: CommentAnchor,
+  anchor: LineCommentAnchor,
 ): string {
-  if (isFileCommentAnchor(anchor)) {
-    return t("review.comment.addCommentOnFile");
-  }
   const sign = getSignForSide(anchor.side);
   if (anchor.startSide !== undefined && anchor.startSide !== anchor.side) {
     // Each endpoint carries its own sign; bare numbers would lie about sides.
-    const range = t("review.comment.anchorCross", {
+    return t("review.comment.anchorCross", {
       start: `${getSignForSide(anchor.startSide)}${anchor.startLine}`,
       end: `${sign}${anchor.endLine}`,
     });
-    return `${formatDisplayPath(anchor.file)} · ${range}`;
   }
-  const range =
-    anchor.startLine === anchor.endLine
-      ? `${sign}${anchor.startLine}`
-      : `${sign}${anchor.startLine}-${anchor.endLine}`;
-  return `${formatDisplayPath(anchor.file)} · ${range}`;
+  return anchor.startLine === anchor.endLine
+    ? `${sign}${anchor.startLine}`
+    : `${sign}${anchor.startLine}-${anchor.endLine}`;
 }
 
 function lineForSide(

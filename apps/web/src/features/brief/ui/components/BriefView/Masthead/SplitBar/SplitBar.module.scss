@@ -43,6 +43,15 @@
     color: var(--color-text-1);
     font-size: var(--font-size-2);
     list-style: none;
+
+    &[data-vertical] {
+      flex-flow: column nowrap;
+      row-gap: inherit;
+
+      .percent {
+        margin-inline-start: auto;
+      }
+    }
   }
 
   .item {

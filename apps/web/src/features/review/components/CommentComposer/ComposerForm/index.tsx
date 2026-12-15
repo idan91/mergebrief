@@ -11,12 +11,12 @@ import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import { useMentionSuggestions } from "@web/features/conversation/hooks";
 import { isInsideMenuOrDialog } from "@web/utils/overlay-target";
 import {
-  commentAnchorLabel,
   countAnchorLines,
   isFileCommentAnchor,
   reviewCommentSubmitLabel,
 } from "../../../utils/comments";
 import { useReviewActions, useReviewSession } from "../../../session";
+import { CommentLineLocation } from "../../CommentLineLocation";
 import { MarkdownPreview } from "../../MarkdownPreview";
 import type { CommentComposerProps } from "..";
 import type { UnsavedCommentKey } from "../unsaved-text-storage";
@@ -94,15 +94,18 @@ export function ComposerForm({
   return (
     <div className={styles["composer"]}>
       <div className={styles["meta"]}>
-        <span className={styles["location"]} data-anchor={anchor.kind}>
-          {commentAnchorLabel(t, anchor)}
-        </span>
+        {isFileCommentAnchor(anchor) ? (
+          <span>{t("review.comment.addCommentOnFile")}</span>
+        ) : (
+          <CommentLineLocation anchor={anchor} />
+        )}
         {lineCount !== undefined ? <span>{lineCount}</span> : null}
       </div>
       <MarkdownTextarea
         ariaBusy={saving}
         ariaInvalid={composer.error !== ""}
         autoFocus
+        roomy
         describedBy={composer.error !== "" ? errorId : undefined}
         label={t("review.comment.composerLabel")}
         mentionSuggestions={mentions.mentionSuggestions}

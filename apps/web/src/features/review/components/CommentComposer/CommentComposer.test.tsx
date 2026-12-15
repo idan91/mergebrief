@@ -202,6 +202,10 @@ describe("CommentComposer actions", () => {
 describe("CommentComposer line count", () => {
   it("counts the rows of an anchor the table gave row ids", () => {
     renderComposer([]);
+    expect(screen.getByText("+11")).toBeTruthy();
+    expect(screen.getByText("src/a.ts ·").classList.contains("sr-only")).toBe(
+      true,
+    );
     expect(screen.getByText("1 line")).toBeTruthy();
   });
 
@@ -221,6 +225,7 @@ describe("CommentComposer line count", () => {
         </ReviewFlowProvider>
       </ReviewSessionProvider>,
     );
+    expect(screen.getByText("+2-4")).toBeTruthy();
     expect(screen.getByText("3 lines")).toBeTruthy();
   });
 });

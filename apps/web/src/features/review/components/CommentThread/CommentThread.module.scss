@@ -1,6 +1,5 @@
 @layer components {
   .thread {
-    container-type: inline-size;
     overflow: hidden;
     margin-block: var(--space-3) var(--space-2);
     border: 1px solid var(--color-line-strong);
@@ -15,30 +14,17 @@
     }
   }
 
-  /* The collapsed one-liner on LinkButton's grammar. */
-  .collapsedToggle {
-    color: var(--color-text-2);
-    font-size: var(--font-size-2);
-  }
-
   .head {
     display: flex;
-
-    // The band between the container query's 360px stack and full width,
-    // where the head has room to wrap but not to become a column.
     flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-2) var(--space-4);
     overflow-wrap: anywhere;
-    padding-block: var(--space-3-5);
-    padding-inline: var(--space-4);
+    padding: var(--space-4) var(--space-5);
     border-block-end: 1px solid var(--color-line);
     color: var(--color-text-soft);
     font-size: var(--font-size-2);
-  }
-
-  .location[data-anchor="line"] {
-    font-family: var(--font-mono);
   }
 
   .deleteConfirm {
@@ -46,28 +32,22 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding-block: 0 var(--space-3-5);
-    padding-inline: var(--space-4);
+    flex-basis: 100%;
     color: var(--color-text-1);
     font-size: var(--font-size-2);
   }
 
   .body {
     overflow-wrap: anywhere;
-    padding: var(--space-4);
+    padding: var(--space-5);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
-    margin: var(--space-4);
+    margin: var(--space-5);
     background: var(--color-card-sunken);
   }
 
   .editor {
-    padding-block-start: var(--space-3-5);
-    padding-inline: var(--space-4);
-
-    .actions {
-      padding-inline: 0;
-    }
+    padding: var(--space-5);
 
     .postBlocked {
       margin-block-start: var(--space-3);
@@ -76,58 +56,33 @@
   }
 
   .actions,
-  .threadActions {
+  .threadActions,
+  .footer {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
-    padding-block: var(--space-3-5) var(--space-4);
-    padding-inline: var(--space-4);
   }
 
   .actions {
     justify-content: flex-end;
+    margin-block-start: var(--space-5);
   }
 
-  /* Draft card footer: secondary text actions on the left, the Post
-     CTA anchored bottom-right. */
   .footer {
-    flex-wrap: wrap;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
     gap: var(--space-4);
+    padding: 0 var(--space-5) var(--space-5);
   }
 
   .postCta {
-    flex-shrink: 0;
-    padding-block: 0 var(--space-4);
-    padding-inline-end: var(--space-4);
+    margin-inline-start: auto;
   }
 
-  /* Secondary text actions on LinkButton's grammar: the run stays faint at
-     the Small step; rest underline is the shared affordance. */
-  .threadActions {
-    padding-block-start: 0;
-    color: var(--color-text-2);
-    font-size: var(--font-size-2);
-  }
-
-  /* The recoverable why-not for a blocked Post. */
   .postBlocked {
     overflow-wrap: anywhere;
-    margin-block: 0 var(--space-2);
-    margin-inline: var(--space-4);
+    margin-block: 0 var(--space-4);
+    margin-inline: var(--space-5);
     color: var(--color-text-2);
     font-size: var(--font-size-2);
-  }
-
-  // Half a split diff at 1440 leaves a card near 345px; the head stacks so the
-  // author and the actions stop fighting for one line.
-  @container (max-width: 360px) {
-    .head {
-      flex-direction: column;
-      align-items: flex-start;
-    }
   }
 }

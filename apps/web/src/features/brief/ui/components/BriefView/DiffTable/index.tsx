@@ -211,7 +211,6 @@ export function DiffTable(props: DiffTableProps) {
       <RevisionGutterCell
         rail={rail}
         line={line}
-        t={t}
         descriptionId={descriptionId}
         onRailEnter={table.handleRailEnter}
         onRailLeave={table.handleRailLeave}

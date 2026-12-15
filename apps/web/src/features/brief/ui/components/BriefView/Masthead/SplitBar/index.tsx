@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ConcernShare } from "../types";
@@ -8,10 +9,12 @@ import styles from "./SplitBar.module.scss";
 
 export interface SplitBarProps {
   shares: readonly ConcernShare[];
+  legendRef?: Ref<HTMLUListElement>;
+  vertical?: boolean;
 }
 
 /** The concern Split as one segmented meter with a legend. */
-export function SplitBar({ shares }: SplitBarProps) {
+export function SplitBar({ shares, legendRef, vertical }: SplitBarProps) {
   const { t } = useTranslation();
   if (!hasConcernSplit(shares)) {
     return null;
@@ -39,6 +42,8 @@ export function SplitBar({ shares }: SplitBarProps) {
   return (
     <FactBar aside={meter} testId="split-bar" title={t("brief.masthead.split")}>
       <ul
+        ref={legendRef}
+        data-vertical={vertical || undefined}
         aria-label={t("brief.masthead.splitLabel")}
         className={styles["legend"]}
       >
