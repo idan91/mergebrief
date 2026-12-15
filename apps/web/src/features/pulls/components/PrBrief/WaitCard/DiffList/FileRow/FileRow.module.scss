@@ -92,7 +92,7 @@
   .folder {
     overflow: hidden;
     flex: 0 1 auto;
-    color: var(--color-text-3);
+    color: var(--color-text-2);
     text-overflow: ellipsis;
   }
 
@@ -100,12 +100,9 @@
     overflow: hidden;
     flex: 0 0 auto;
     max-inline-size: 100%;
-    color: var(--color-text-soft);
+    color: var(--color-text-1);
+    font-weight: 600;
     text-overflow: ellipsis;
-
-    .file[data-state="open"] & {
-      color: var(--color-text-1);
-    }
   }
 
   .status {

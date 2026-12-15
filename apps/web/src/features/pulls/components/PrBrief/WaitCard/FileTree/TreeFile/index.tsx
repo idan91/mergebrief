@@ -43,7 +43,7 @@ export const TreeFile = memo(function TreeFile({
 
   return (
     <li ref={releaseRef}>
-      {/* oxlint-disable-next-line house/no-raw-button -- a dense 28px one-line tree row indented by depth; RowButton's full shape is a 44px bordered card that wraps and its slim shape carries an edge bar */}
+      {/* oxlint-disable-next-line house/no-raw-button -- a dense one-line tree row indented by depth; RowButton's full shape is a 44px bordered card that wraps and its slim shape carries an edge bar */}
       <button
         aria-current={ariaCurrent}
         className={treeStyles["row"]}
