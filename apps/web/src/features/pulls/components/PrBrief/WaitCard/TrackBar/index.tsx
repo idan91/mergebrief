@@ -3,11 +3,11 @@ import { useTranslation } from "react-i18next";
 
 import { MarkLoader } from "@web/components/MarkLoader";
 import { MarkLoaderTones } from "@web/components/MarkLoader/types";
+import { useHydrated } from "@web/hooks/useHydrated";
 import { useStuckAttributes } from "@web/hooks/useStuckAttributes";
 import { renderedLocale } from "@web/i18n/locale";
 import { PhaseTrack } from "../PhaseTrack";
 import type { PhaseTrackInput } from "../PhaseTrack/types";
-import { useHydrated } from "./useHydrated";
 import { selectWaitProgress } from "../utils";
 import styles from "./TrackBar.module.scss";
 

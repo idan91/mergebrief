@@ -4,6 +4,7 @@
 @layer components {
   .root {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: calc(var(--space-7) + var(--space-2));
 
     @include mixins.for-phone {

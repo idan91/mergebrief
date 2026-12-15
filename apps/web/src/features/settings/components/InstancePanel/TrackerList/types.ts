@@ -25,6 +25,8 @@ export interface TrackerDraft {
   readonly issuesRepo: string;
 }
 
+export const IssueSources = { LOCAL: "local", SHARED: "shared" } as const;
+export type IssueSource = ValueOf<typeof IssueSources>;
 export const TrackerFields = {
   KEY_PREFIX: "keyPrefix",
   DATABASE_ID: "databaseId",

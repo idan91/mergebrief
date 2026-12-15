@@ -1,11 +1,16 @@
 import type { TrackerForm } from "contract";
 import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
-import type { TicketTracker } from "types";
+import { TicketTrackers, type TicketTracker } from "types";
 
 import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import { FIELD_COPY, KIND_FIELDS } from "../consts";
-import type { TrackerDraft, TrackerField } from "../types";
+import {
+  type IssueSource,
+  IssueSources,
+  type TrackerDraft,
+  type TrackerField,
+} from "../types";
 import {
   checkTrackerDraft,
   isDirtyTrackerDraft,
@@ -51,7 +56,26 @@ export function useTrackerFormFacade({
 }: TrackerFormOptions) {
   const { t } = useTranslation();
   const [base] = useState<TrackerDraft>(() => toTrackerDraft(saved));
-  const [draft, setDraft] = useState<TrackerDraft>(base);
+  const [typedDraft, setDraft] = useState<TrackerDraft>(base);
+  const github = base.kind === TicketTrackers.GITHUB;
+  const [shared, setShared] = useState(base.issuesRepo !== "");
+  // Switching back to the local repository must omit the override on save,
+  // but preserve it if the operator returns to the shared option.
+  const draft =
+    github && !shared ? { ...typedDraft, issuesRepo: "" } : typedDraft;
+  const source = shared ? IssueSources.SHARED : IssueSources.LOCAL;
+  const needsRepository = github && shared && draft.issuesRepo.trim() === "";
+  const sourceOptions = [
+    {
+      value: IssueSources.LOCAL,
+      label: t("instance.trackers.line.ownRepository"),
+    },
+    {
+      value: IssueSources.SHARED,
+      label: t("instance.trackers.field.sharedRepository"),
+    },
+  ];
+  const formRef = useRef<HTMLFormElement>(null);
   const firstFieldRef = useRef<HTMLInputElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   const dirty = isDirtyTrackerDraft(draft, base);
@@ -62,7 +86,9 @@ export function useTrackerFormFacade({
   useUnsavedComposerText(guardId, dirty);
 
   useEffect(() => {
-    firstFieldRef.current?.focus();
+    const selected =
+      formRef.current?.querySelector<HTMLInputElement>("input:checked");
+    (selected ?? firstFieldRef.current)?.focus();
   }, []);
 
   const fields: readonly TrackerFieldView[] = KIND_FIELDS[draft.kind].map(
@@ -85,8 +111,12 @@ export function useTrackerFormFacade({
     setDraft((current) => ({ ...current, [field]: text }));
   }
 
+  function chooseSource(value: IssueSource): void {
+    setShared(value === IssueSources.SHARED);
+  }
+
   function submit(): void {
-    if (!changed || !checked.ok) {
+    if (!changed || needsRepository || !checked.ok) {
       return;
     }
     onSave(checked.value, saveRef.current ?? undefined, guardId);
@@ -98,11 +128,16 @@ export function useTrackerFormFacade({
   }
 
   return {
-    fields,
+    formRef,
+    fields: github && !shared ? [] : fields,
+    github,
+    source,
+    sourceOptions,
+    chooseSource,
     dirty,
     /** The draft would save a change: an edit that differs, or a new tracker. */
     changed,
-    savable: checked.ok,
+    savable: checked.ok && !needsRepository,
     saveRef,
     editField,
     submit,

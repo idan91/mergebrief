@@ -268,8 +268,14 @@ describe("InstancePanel", () => {
       "Set on the host",
     );
     expect(host.textContent).toContain(
-      "MergeBrief reads these from mergebrief.config.yaml or the environment when it starts. To change one, edit it on the host. A change to the file applies once the API and the worker restart. A change to the environment applies only once their containers are recreated, since a restart keeps the old value.",
+      "Read at startup from mergebrief.config.yaml or the environment.",
     );
+    const how = within(host).getByText("How changes take effect");
+    expect(how.closest("details")?.open).toBe(false);
+    fireEvent.click(how);
+    expect(how.closest("details")?.open).toBe(true);
+    expect(host.textContent).toContain("restart the API and worker");
+    expect(host.textContent).toContain("recreate both containers");
     const table = within(host).getByRole("table", { name: "Set on the host" });
     const columns = within(table).getAllByRole("columnheader");
     expect(columns.map((column) => column.textContent)).toEqual([
@@ -540,11 +546,9 @@ describe("the leftover settings band", () => {
     const band = await screen.findByRole("region", {
       name: "Leftover settings",
     });
+    expect(band.textContent).toContain("Remove 1 obsolete config line");
     expect(band.textContent).toContain(
-      "1 line in the config file is no longer read",
-    );
-    expect(band.textContent).toContain(
-      "MergeBrief copied them into its database, and this page is where they change now. Remove them from mergebrief.config.yaml before the next minor release, which will not start while they are there.",
+      "Remove the listed keys from mergebrief.config.yaml. Their values were copied to the database and can be edited here.",
     );
     expect(within(band).getByText("mergebrief.config.yaml").tagName).toBe(
       "CODE",
@@ -558,9 +562,7 @@ describe("the leftover settings band", () => {
     const band = await screen.findByRole("region", {
       name: "Leftover settings",
     });
-    expect(band.textContent).toContain(
-      "2 lines in the config file are no longer read",
-    );
+    expect(band.textContent).toContain("Remove 2 obsolete config lines");
   });
 
   it("shows the lines behind a disclosure and hides them again", async () => {
@@ -569,17 +571,25 @@ describe("the leftover settings band", () => {
     const band = await screen.findByRole("region", {
       name: "Leftover settings",
     });
-    const show = within(band).getByRole("button", { name: "Show them" });
+    const show = within(band).getByRole("button", { name: "Show details" });
     const lines = document.getElementById(
       show.getAttribute("aria-controls") ?? "",
     );
     expect(show.getAttribute("aria-expanded")).toBe("false");
     expect(lines?.hidden).toBe(true);
+    expect(
+      within(band)
+        .getByText(/next minor release/)
+        .closest("[hidden]"),
+    ).toBeNull();
+    expect(
+      within(band).getByText("mergebrief.config.yaml").closest("[hidden]"),
+    ).toBe(lines);
 
     fireEvent.click(show);
 
     expect(show.getAttribute("aria-expanded")).toBe("true");
-    expect(show.textContent).toBe("Hide them");
+    expect(show.textContent).toBe("Hide details");
     expect(lines?.hidden).toBe(false);
     const shown = within(band)
       .getAllByRole("listitem")
@@ -589,7 +599,7 @@ describe("the leftover settings band", () => {
       ["allowed.accounts", "CODE"],
     ]);
 
-    fireEvent.click(within(band).getByRole("button", { name: "Hide them" }));
+    fireEvent.click(within(band).getByRole("button", { name: "Hide details" }));
 
     expect(lines?.hidden).toBe(true);
   });
@@ -605,10 +615,10 @@ describe("the leftover settings band", () => {
       "1 environment variable is no longer read",
     );
     expect(band.textContent).toContain(
-      "MergeBrief reads each key or token from a Connection now, never from these variables, and the Connections sub-tab is where one is saved or changed. Remove each variable from the host's environment.",
+      "Remove the listed variables from the host environment. Manage keys and tokens in Connections.",
     );
     expect(band.textContent).not.toContain("will not start");
-    fireEvent.click(within(band).getByRole("button", { name: "Show them" }));
+    fireEvent.click(within(band).getByRole("button", { name: "Show details" }));
     const named = within(band).getByRole("list", { name: "Environment" });
     expect(within(named).getByText("ACME_ANTHROPIC_KEY").tagName).toBe("CODE");
     expect(
@@ -628,13 +638,11 @@ describe("the leftover settings band", () => {
     const band = await screen.findByRole("region", {
       name: "Leftover settings",
     });
+    expect(band.textContent).toContain("Remove 2 obsolete settings");
     expect(band.textContent).toContain(
-      "2 leftover settings are no longer read",
+      "Remove the listed lines from mergebrief.config.yaml and variables from the host environment. Manage the saved values here.",
     );
-    expect(band.textContent).toContain(
-      "Remove the lines from mergebrief.config.yaml before the next minor release, which will not start while they are there, and the variables from the host's environment.",
-    );
-    fireEvent.click(within(band).getByRole("button", { name: "Show them" }));
+    fireEvent.click(within(band).getByRole("button", { name: "Show details" }));
     const lines = within(band).getByRole("list", { name: "Config file" });
     const variables = within(band).getByRole("list", { name: "Environment" });
     expect(lines.textContent).toBe("allowed.users");

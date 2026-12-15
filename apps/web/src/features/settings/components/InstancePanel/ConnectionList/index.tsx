@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { InstanceConfigKey } from "types";
 
@@ -52,7 +52,6 @@ export function ConnectionList({
   children,
 }: ConnectionListProps) {
   const { t } = useTranslation();
-  const headingId = useId();
   const list = useConnectionListFacade({ entries, saver, shown });
   const { trackers } = list;
   const itemActions: ServiceItemActions = {
@@ -102,9 +101,9 @@ export function ConnectionList({
   );
 
   return (
-    <section aria-labelledby={headingId} className={styles["root"]}>
+    <section className={styles["root"]}>
       <div className={styles["intro"]}>
-        <h2 className={styles["heading"]} id={headingId}>
+        <h2 className={styles["heading"]}>
           <Icon name={IconNames.LINK} />
           {t("instance.groups.connections")}
         </h2>

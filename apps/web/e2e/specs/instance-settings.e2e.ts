@@ -37,6 +37,99 @@ function recordSettingsWrites(page: Page): string[] {
   return writes;
 }
 
+test("the selected settings section keeps focus across the picker breakpoint", async ({
+  page,
+}) => {
+  const tabs = { width: 760, height: 760 };
+  await page.setViewportSize(tabs);
+  await page.goto("/settings?tab=instance&section=overview");
+  await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
+  const connections = page.getByRole("tab", { name: "Connections" });
+  await connections.focus();
+  await connections.press("Enter");
+  await expect(connections).toHaveAttribute("aria-selected", "true");
+  await page.setViewportSize({ width: 759, height: tabs.height });
+  const picker = page.getByRole("button", {
+    name: /Instance sections Connections/,
+  });
+  await expect(picker).toBeFocused();
+  await expect(
+    page.getByRole("region", { name: "Connections", exact: true }),
+  ).toHaveCount(1);
+  await picker.press("Enter");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.setViewportSize(tabs);
+  await expect(connections).toBeFocused();
+});
+
+test("a blurred selector leaves focus and scroll alone on resize", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 760, height: 540 });
+  await page.goto("/settings?tab=instance&section=connections");
+  await expect(
+    page.getByRole("button", { name: "Set up GitHub Issues" }),
+  ).toBeVisible();
+  const tab = page.getByRole("tab", { name: "Connections" });
+  await tab.focus();
+  await tab.blur();
+  await page.evaluate(() => window.scrollTo(0, 800));
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(500);
+  await page.setViewportSize({ width: 759, height: 540 });
+  const picker = page.getByRole("button", {
+    name: /Instance sections Connections/,
+  });
+  await expect(picker).toBeVisible();
+  await expect(picker).not.toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+});
+
+test("a phone gets the section picker before hydration", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/*.js", (route) => route.abort());
+  await page.goto("/settings?tab=instance&section=connections");
+  await expect(
+    page.getByRole("button", { name: /Instance sections Connections/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("tablist", { name: "Instance sections" }),
+  ).toBeHidden();
+});
+
+test("repository choices and focus fit a narrow setup form", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/settings?tab=instance&section=connections");
+  const local = page.getByRole("radio", {
+    name: "Each pull request's own repository",
+  });
+  await clickUntilLanded(
+    page.getByRole("button", { name: "Set up GitHub Issues" }),
+    async () => {
+      await expect(local).toBeVisible({ timeout: CLICK_ANSWER_MS });
+    },
+  );
+  const shared = page.getByRole("radio", { name: "Shared repository" });
+  await local.press("ArrowRight");
+  await expect(shared).toBeChecked();
+  const choices = page.locator('input[name^="issue-source-"] + label');
+  await expect(choices).toHaveCount(2);
+  for (const choice of await choices.all()) {
+    await expect(choice).toBeInViewport({ ratio: 1 });
+    await expect(choice).toHaveCSS("border-radius", "5px");
+  }
+  await expect(
+    page.locator('input[name^="issue-source-"]:focus + label'),
+  ).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Tab");
+  const field = page.getByRole("textbox", { name: "Issues repository" });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveCSS("border-radius", "8px");
+});
+
 test("an Operator sets up, changes and removes the GitHub Issues tracker", async ({
   page,
 }) => {
@@ -47,13 +140,19 @@ test("an Operator sets up, changes and removes the GitHub Issues tracker", async
   const setUp = page.getByRole("button", { name: "Set up GitHub Issues" });
   const manage = page.getByRole("button", { name: "Manage GitHub Issues" });
   const edit = page.getByRole("button", { name: "Edit GitHub Issues" });
+  const local = row.getByRole("radio", {
+    name: "Each pull request's own repository",
+  });
+  const shared = row.getByRole("radio", { name: "Shared repository" });
   const repository = row.getByRole("textbox");
   const save = trackers.getByRole("button", { name: "Save", exact: true });
 
   await clickUntilLanded(setUp, async () => {
-    await expect(repository).toBeVisible({ timeout: CLICK_ANSWER_MS });
+    await expect(local).toBeVisible({ timeout: CLICK_ANSWER_MS });
   });
-  await expect(repository).toBeFocused();
+  await expect(local).toBeChecked();
+  await expect(local).toBeFocused();
+  await expect(repository).toBeHidden();
   await save.click();
   await expect(edit).toBeFocused();
   await expect(row).toContainText(
@@ -66,8 +165,11 @@ test("an Operator sets up, changes and removes the GitHub Issues tracker", async
     await expect(edit).toBeVisible({ timeout: CLICK_ANSWER_MS });
   });
   await edit.click();
-  await expect(repository).toBeFocused();
-  await page.keyboard.type(REPOSITORY);
+  await expect(local).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(shared).toBeChecked();
+  await expect(save).toBeDisabled();
+  await repository.fill(REPOSITORY);
   await save.click();
   await expect(row).toContainText(`Reads issues from ${REPOSITORY}.`);
   await expect(edit).toBeFocused();
@@ -158,6 +260,12 @@ test("a focused daily cap draft survives folding the Instance rail", async ({
   await expect(cap).toHaveValue("123");
   await expect(page).toHaveURL(address);
 
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(
+    page.getByRole("button", { name: "Instance sections Overview" }),
+  ).toBeVisible();
+  await expect(cap).toBeFocused();
+  await expect(cap).toHaveValue("123");
   await page.setViewportSize(wide);
   await expect(sections).toHaveAttribute("aria-orientation", "vertical");
   await expect(cap).toBeFocused();
@@ -172,4 +280,22 @@ test("a focused daily cap draft survives folding the Instance rail", async ({
   await page.keyboard.press("ArrowLeft");
   await expect(page).toHaveURL(address);
   await expect(cap).toHaveValue("123");
+});
+
+test("the narrow section picker follows deep links and returns focus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/settings?tab=instance&section=data");
+  const picker = page.getByRole("button", { name: "Instance sections Data" });
+  await expect(picker).toBeInViewport({ ratio: 1 });
+  await picker.click();
+  await page.getByRole("option", { name: "Access" }).click();
+  await expect(page).toHaveURL(/section=access/);
+  await expect(
+    page.getByRole("button", { name: "Instance sections Access" }),
+  ).toBeFocused();
+  await expect(
+    page.getByRole("region", { name: "Access", exact: true }),
+  ).toBeVisible();
 });

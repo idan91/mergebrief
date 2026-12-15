@@ -1068,9 +1068,33 @@ describe("each tracker service's layout", () => {
       name: "Set up GitHub Issues",
     });
     expect(setUp.getAttribute("aria-expanded")).toBe("true");
+    const own = within(form).getByRole("radio", {
+      name: "Each pull request's own repository",
+    });
+    expect(own).toHaveProperty("checked", true);
+    expect(within(form).queryByRole("textbox")).toBeNull();
+    fireEvent.click(
+      within(form).getByRole("radio", { name: "Shared repository" }),
+    );
     expect(
       within(form).getByRole("textbox", { name: "Issues repository" }),
     ).toHaveProperty("value", "");
+    expect(
+      within(form)
+        .getByRole("button", { name: "Save" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    const repository = within(form).getByRole("textbox");
+    fireEvent.change(repository, { target: { value: "acme/issues" } });
+    fireEvent.click(own);
+    fireEvent.click(
+      within(form).getByRole("radio", { name: "Shared repository" }),
+    );
+    expect(within(form).getByRole("textbox")).toHaveProperty(
+      "value",
+      "acme/issues",
+    );
+    fireEvent.click(own);
     clickSave();
 
     await screen.findByText("GitHub Issues tracker added.");

@@ -413,11 +413,11 @@ export type Catalog = typeof en & {
       failing_other: "{{count}} failing";
     };
     leftovers: (typeof en)["instance"]["leftovers"] & {
-      lead_one: "{{count}} line in the config file is no longer read";
-      lead_other: "{{count}} lines in the config file are no longer read";
+      lead_one: "Remove {{count}} obsolete config line";
+      lead_other: "Remove {{count}} obsolete config lines";
       variablesLead_one: "{{count}} environment variable is no longer read";
       variablesLead_other: "{{count}} environment variables are no longer read";
-      mixedLead: "{{total}} leftover settings are no longer read";
+      mixedLead: "Remove {{total}} obsolete settings";
     };
     signIn: (typeof en)["instance"]["signIn"] & {
       detail: "Saving a setting needs a GitHub sign-in from the last {{minutes}} minutes. You signed in {{age}}.";

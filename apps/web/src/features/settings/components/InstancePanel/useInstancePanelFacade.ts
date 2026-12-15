@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+
+import { useHydrated } from "@web/hooks/useHydrated";
+import { useNarrowViewport } from "@web/hooks/useNarrowViewport";
 
 import { useFailingProviders } from "../../hooks/useFailingProviders";
 import { buildInstanceConfigQueryOptions } from "../../queries";
@@ -59,7 +62,35 @@ export function useInstancePanelFacade(active: boolean) {
     return answer.isSuccess;
   }
 
+  const narrow = useNarrowViewport();
+  const hydrated = useHydrated();
+  const hadFocus = useRef(false);
+  // Ref cleanup runs before the keyed selector is removed, while its actual
+  // focus is still observable. A previous blur to the document never counts.
+  const attachSelector = useCallback((selector: HTMLDivElement | null) => {
+    if (!selector) {
+      return;
+    }
+    if (hadFocus.current) {
+      const target = selector.querySelector<HTMLButtonElement>(
+        'button[aria-selected="true"], button[aria-haspopup]',
+      );
+      target?.focus({ preventScroll: true });
+    }
+    return () => {
+      const trigger = selector.querySelector('button[aria-expanded="true"]');
+      const panelId = trigger?.getAttribute("aria-controls");
+      const panel = panelId ? document.getElementById(panelId) : undefined;
+      const focused = document.activeElement;
+      hadFocus.current =
+        selector.contains(focused) || panel?.contains(focused) === true;
+    };
+  }, []);
+
   return {
+    narrow,
+    hydrated,
+    attachSelector,
     entries,
     /** The Instance settings revision the read is at; absent until it is read. */
     revision: config.data?.revision,

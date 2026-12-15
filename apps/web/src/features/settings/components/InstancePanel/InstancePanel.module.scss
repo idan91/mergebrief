@@ -45,6 +45,8 @@
   }
 
   .panel {
+    container-type: inline-size;
+    overflow-wrap: anywhere;
     grid-area: 1 / 2 / -1;
     min-inline-size: 0;
   }
@@ -54,12 +56,32 @@
   }
 
   .section {
+    grid-template-columns: minmax(0, 1fr);
     display: grid;
     gap: var(--space-5);
     min-inline-size: 0;
 
     @include mixins.for-breakpoint("mobile", "<=") {
       padding-block-start: var(--section-gap-narrow);
+    }
+  }
+
+  .selector,
+  .pickerSlot {
+    display: contents;
+  }
+
+  .selector[data-hydrating] {
+    @include mixins.for-breakpoint("small-mobile", "<") {
+      .sections[role="tablist"] {
+        display: none;
+      }
+    }
+
+    @include mixins.for-breakpoint("small-mobile", ">=") {
+      .pickerSlot {
+        display: none;
+      }
     }
   }
 }

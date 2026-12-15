@@ -4,7 +4,7 @@
 @layer components {
   .list {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-4);
     min-inline-size: 0;
     margin: 0;
     padding: 0;
@@ -12,7 +12,7 @@
 
     // The alert stays in the tree while empty, so it takes no gap.
     > .problem:empty {
-      margin-block-start: calc(-1 * var(--space-2));
+      margin-block-start: calc(-1 * var(--space-4));
     }
   }
 
@@ -48,7 +48,7 @@
 
   .rows {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-4);
     margin: 0;
     padding: 0;
     list-style: none;

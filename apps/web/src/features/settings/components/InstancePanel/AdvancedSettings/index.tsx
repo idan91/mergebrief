@@ -1,7 +1,9 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
-import { LinkButton } from "@web/components/LinkButton";
+import { Button } from "@web/components/Button";
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconRotations } from "@web/components/Icon/types";
 import { ConfigRow } from "../ConfigRow";
 import { KnobNumberRow } from "./KnobNumberRow";
 import { KnobSwitchRow } from "./KnobSwitchRow";
@@ -33,17 +35,20 @@ function AdvancedRowView({ row, busy }: AdvancedRowViewProps) {
   );
 }
 
-/** The advanced rows, opened in place by a link that says how many it opens. */
+/** The advanced rows, opened in place by a button that says how many it opens. */
 export function AdvancedSettings(props: AdvancedSettingsProps) {
   const { t } = useTranslation();
   const regionId = useId();
   const noteId = useId();
   const advanced = useAdvancedSettingsFacade(props);
+  const rotation = advanced.expanded ? IconRotations.HALF : IconRotations.NONE;
 
   return (
     <div className={styles["advanced"]}>
       <div className={styles["bar"]}>
-        <LinkButton
+        <Button
+          variant="ghost"
+          size="sm"
           aria-controls={advanced.expanded ? regionId : undefined}
           aria-describedby={advanced.held ? noteId : undefined}
           aria-expanded={advanced.expanded}
@@ -54,7 +59,8 @@ export function AdvancedSettings(props: AdvancedSettingsProps) {
           {advanced.expanded
             ? t("instance.knobs.advanced.hide")
             : t("instance.knobs.advanced.show", { count: advanced.count })}
-        </LinkButton>
+          <Icon name={IconNames.CARET_DOWN} rotation={rotation} />
+        </Button>
         {advanced.held ? (
           <p className={styles["note"]} id={noteId}>
             {t("instance.knobs.advanced.held")}
