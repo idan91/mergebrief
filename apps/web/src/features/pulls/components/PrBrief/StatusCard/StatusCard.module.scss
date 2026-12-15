@@ -9,6 +9,7 @@
     overflow-wrap: anywhere;
 
     > div {
+      min-inline-size: 0;
       padding: clamp(var(--space-5), 4vw, var(--section-gap-narrow));
 
       h1 {

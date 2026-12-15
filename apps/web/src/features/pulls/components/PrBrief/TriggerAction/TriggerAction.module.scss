@@ -1,6 +1,9 @@
+$compact-action-width: 320px;
+
 @layer components {
   .action {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     margin-block-start: var(--space-3);
 
@@ -11,6 +14,13 @@
 
   .buttons {
     display: inline-flex;
+    max-inline-size: 100%;
+
+    .run[data-variant] {
+      min-inline-size: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
 
     &[data-state="split"] .run[data-variant] {
       border-start-end-radius: 0;
@@ -27,6 +37,12 @@
 
     &:empty {
       margin-block-start: 0;
+    }
+  }
+
+  @media (width < $compact-action-width) {
+    .buttons .run[data-variant] {
+      padding-inline: var(--space-2);
     }
   }
 }

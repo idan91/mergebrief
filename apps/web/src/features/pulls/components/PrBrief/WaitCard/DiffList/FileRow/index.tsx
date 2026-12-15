@@ -94,7 +94,9 @@ export const FileRow = memo(function FileRow({
         </span>
         <span className={styles["path"]}>
           <span className={styles["folder"]}>{folderLabel}</span>
-          <span className={styles["name"]}>{name}</span>
+          <span className={styles["name"]}>
+            <bdi dir="ltr">{name}</bdi>
+          </span>
         </span>
         <span className={styles["status"]}>
           {file.status === undefined ? null : (

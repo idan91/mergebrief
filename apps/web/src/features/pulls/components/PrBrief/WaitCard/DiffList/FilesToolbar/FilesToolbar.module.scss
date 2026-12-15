@@ -15,6 +15,7 @@
   }
 
   .filter {
+    min-inline-size: 0;
     display: none;
 
     @include mixins.for-phone {
@@ -23,8 +24,6 @@
     }
   }
 
-  // A basis of nothing: the facts take what the controls leave, so a long
-  // root shortens instead of pushing the controls onto a row of their own.
   .facts {
     display: flex;
     flex: 1 1 0;
@@ -87,5 +86,16 @@
     font-family: var(--font-mono);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  @container (width < #{functions.to-rem(448px)}) {
+    .pendingFacts,
+    .facts {
+      flex-basis: 100%;
+    }
+
+    .facts {
+      flex-wrap: wrap;
+    }
   }
 }

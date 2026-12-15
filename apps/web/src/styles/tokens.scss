@@ -1,4 +1,5 @@
 @use "functions";
+@use "layout";
 @use "mixins";
 
 // Global design tokens (CSS custom properties — runtime cascade, not module-scoped).
@@ -470,6 +471,12 @@
     --bottom-sheet-offset: 0px;
 
     color-scheme: dark light;
+  }
+
+  @media (width < layout.$two-line-file-width) {
+    :root {
+      --wait-file-row-h: #{functions.to-rem(64px)};
+    }
   }
 
   @include mixins.for-phone {

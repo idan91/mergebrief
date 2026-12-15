@@ -27,6 +27,21 @@ function readSegmentCounts(track: HTMLElement): number[] {
 }
 
 describe("PhaseTrack", () => {
+  it.each([
+    ["pending", undefined, "Waiting"],
+    ["running", undefined, "Generating"],
+    ["running", "unknown", "Generating"],
+  ] as const)(
+    "provides a compact label for %s with phase %s",
+    (status, phase, label) => {
+      const track = mountTrack({ status, phase, parts: undefined });
+      expect(within(track).getByText(label).getAttribute("aria-hidden")).toBe(
+        "true",
+      );
+      expect(track.querySelector('[data-state="active"]')).toBeNull();
+    },
+  );
+
   it("is an ordered list named for the generation's progress", () => {
     const track = mountTrack({
       status: "running",
@@ -34,6 +49,7 @@ describe("PhaseTrack", () => {
       parts: undefined,
     });
 
+    expect(within(track).queryByText("Generating")).toBeNull();
     expect(track.tagName).toBe("OL");
     expect(within(track).getAllByRole("listitem")).toHaveLength(4);
   });

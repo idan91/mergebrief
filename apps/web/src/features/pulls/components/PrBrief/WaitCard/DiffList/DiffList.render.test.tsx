@@ -45,6 +45,14 @@ afterEach(() => {
 });
 
 describe("DiffList rendering", () => {
+  it("isolates filenames from the truncation direction", () => {
+    const names = [".gitignore", "__init__.py", "001_init.sql", "[slug].tsx"];
+    renderList(names);
+    for (const name of names) {
+      expect(screen.getByText(name).closest("bdi")?.dir).toBe("ltr");
+    }
+  });
+
   it("re-renders only the file whose row was toggled", () => {
     renderList(["src/a.ts", "src/b.ts", "src/c.ts"]);
     const before = new Map(rendersByPath);

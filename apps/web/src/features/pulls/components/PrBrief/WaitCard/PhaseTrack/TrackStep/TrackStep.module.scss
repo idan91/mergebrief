@@ -1,5 +1,6 @@
 @use "sass:math";
 @use "mixins";
+@use "functions";
 
 $sweep-band: 0.45;
 
@@ -79,6 +80,7 @@ $sweep-band: 0.45;
     }
   }
 
+  .compactStatus,
   .label {
     display: flex;
     gap: var(--space-2);
@@ -96,6 +98,36 @@ $sweep-band: 0.45;
     [data-state="active"] > & {
       color: var(--color-text-1);
       font-weight: 500;
+    }
+  }
+
+  .compactStatus {
+    display: none;
+  }
+
+  @container (width < #{functions.to-rem(240px)}) {
+    .step {
+      min-inline-size: 0;
+      position: static;
+    }
+
+    .rail {
+      gap: calc(var(--space-1) / 2);
+    }
+
+    .step:not([data-state="active"]) .label {
+      visibility: hidden;
+      overflow: hidden;
+    }
+
+    .compactStatus,
+    .step[data-state="active"] .label {
+      display: flex;
+      max-inline-size: 100%;
+      overflow: hidden;
+      position: absolute;
+      inset-block-start: var(--space-4);
+      inset-inline-start: 0;
     }
   }
 }

@@ -9,10 +9,11 @@ import styles from "./TrackStep.module.scss";
 
 export interface TrackStepProps {
   step: PhaseStep;
+  compactStatus: string | undefined;
 }
 
 /** One phase: its rail of segments and its label, read aloud with its state. */
-export function TrackStep({ step }: TrackStepProps) {
+export function TrackStep({ step, compactStatus }: TrackStepProps) {
   const { t } = useTranslation();
   const label = t(STEP_LABEL_KEYS[step.phase]);
   const stateWord = t(STEP_STATE_KEYS[step.state]);
@@ -41,6 +42,11 @@ export function TrackStep({ step }: TrackStepProps) {
         ) : null}
         {label}
       </span>
+      {compactStatus === undefined ? null : (
+        <span aria-hidden="true" className={styles["compactStatus"]}>
+          {compactStatus}
+        </span>
+      )}
       <ScreenReaderOnly>{spoken}</ScreenReaderOnly>
     </li>
   );

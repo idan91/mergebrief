@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
+import { GenerationStatuses } from "types/generations";
 
 import styles from "./PhaseTrack.module.scss";
 import { TrackStep } from "./TrackStep";
-import type { PhaseTrackInput } from "./types";
+import { StepStates, type PhaseTrackInput } from "./types";
 import { deriveTrackSteps } from "./utils";
 
 export interface PhaseTrackProps {
@@ -19,6 +20,12 @@ export interface PhaseTrackProps {
 export function PhaseTrack({ status, phase, parts }: PhaseTrackProps) {
   const { t } = useTranslation();
   const steps = deriveTrackSteps({ status, phase, parts });
+  const hasActiveStep = steps.some((step) => step.state === StepStates.ACTIVE);
+  const fallbackKey =
+    status === GenerationStatuses.PENDING
+      ? "pulls.wait.track.waiting"
+      : "pulls.wait.track.generating";
+  const compactStatus = hasActiveStep ? undefined : t(fallbackKey);
 
   return (
     <ol
@@ -27,9 +34,12 @@ export function PhaseTrack({ status, phase, parts }: PhaseTrackProps) {
       // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- WebKit drops list semantics under list-style: none without it
       role="list"
     >
-      {steps.map((step) => (
-        <TrackStep key={step.phase} step={step} />
-      ))}
+      {steps.map((step, index) => {
+        const statusLabel = index === 0 ? compactStatus : undefined;
+        return (
+          <TrackStep key={step.phase} step={step} compactStatus={statusLabel} />
+        );
+      })}
     </ol>
   );
 }
