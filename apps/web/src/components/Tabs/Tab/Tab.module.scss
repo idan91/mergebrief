@@ -86,6 +86,16 @@
       border-radius: var(--radius-md);
       text-align: start;
 
+      @include mixins.for-breakpoint("mobile", ">") {
+        &:has(> .badge) {
+          column-gap: var(--space-3);
+        }
+
+        > .badge {
+          margin-inline-start: 0;
+        }
+      }
+
       @include mixins.for-breakpoint("mobile", "<=") {
         block-size: auto;
         padding-block: var(--space-3);

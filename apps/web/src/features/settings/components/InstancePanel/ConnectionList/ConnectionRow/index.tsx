@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { Trans } from "react-i18next";
 
-import { Badge } from "@web/components/Badge";
+import { Badge, BadgeColors } from "@web/components/Badge";
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconSizes } from "@web/components/Icon/types";
 import type { ConnectionRowView } from "../../connections/types";
 import { ProviderMark } from "../../ProviderMark";
 import styles from "./ConnectionRow.module.scss";
@@ -18,6 +20,14 @@ export interface ConnectionRowProps {
 export function ConnectionRow({ view, action, children }: ConnectionRowProps) {
   const detailTone = view.refused ? "refused" : undefined;
   const actions = action === undefined ? "none" : undefined;
+
+  const statusIcon =
+    view.badgeColor === BadgeColors.POSITIVE
+      ? IconNames.CHECK_CIRCLE
+      : IconNames.CIRCLE_DASHED;
+  const showStatusIcon =
+    view.badgeColor === BadgeColors.POSITIVE ||
+    view.badgeColor === BadgeColors.NEUTRAL;
 
   return (
     <li className={styles["item"]}>
@@ -49,11 +59,16 @@ export function ConnectionRow({ view, action, children }: ConnectionRowProps) {
           </p>
         </div>
         {view.badge === undefined ? (
-          <span />
+          <span className={styles["status"]} />
         ) : (
-          <Badge className={styles["badge"]} color={view.badgeColor}>
-            {view.badge}
-          </Badge>
+          <div className={styles["status"]}>
+            <Badge className={styles["badge"]} color={view.badgeColor}>
+              {showStatusIcon ? (
+                <Icon name={statusIcon} size={IconSizes.MD} />
+              ) : undefined}
+              <span>{view.badge}</span>
+            </Badge>
+          </div>
         )}
         <div className={styles["action"]}>{action}</div>
       </div>

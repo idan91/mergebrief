@@ -5,6 +5,8 @@ import type { InstanceConfigKey } from "types";
 import { Button, ButtonSizes } from "@web/components/Button";
 import { FailureBlock } from "@web/components/FailureBlock";
 import { FailureBlockScales } from "@web/components/FailureBlock/types";
+import { Icon } from "@web/components/Icon";
+import { IconNames } from "@web/components/Icon/types";
 import { Toast } from "@web/components/Toast";
 import type { InstanceConfigEntry } from "../../../types";
 import {
@@ -103,6 +105,7 @@ export function ConnectionList({
     <section aria-labelledby={headingId} className={styles["root"]}>
       <div className={styles["intro"]}>
         <h2 className={styles["heading"]} id={headingId}>
+          <Icon name={IconNames.LINK} />
           {t("instance.groups.connections")}
         </h2>
         <p className={styles["lead"]}>{t("instance.connections.lead")}</p>

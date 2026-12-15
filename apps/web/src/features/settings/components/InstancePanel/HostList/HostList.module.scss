@@ -42,6 +42,10 @@
     color: var(--color-negative);
   }
 
+  .rows:empty {
+    display: none;
+  }
+
   .rows {
     display: grid;
     gap: var(--space-2);
@@ -52,7 +56,7 @@
 
   .row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) fit-content(40%);
     gap: var(--space-3);
     align-items: center;
   }
@@ -63,7 +67,7 @@
     padding-inline: var(--space-4);
     border: 1px solid var(--color-control-edge);
     border-radius: var(--radius-md);
-    background: var(--color-ground);
+    background: var(--color-well);
     color: var(--color-text-1);
     font-family: var(--font-mono);
     font-size: var(--font-size-2);
@@ -82,6 +86,9 @@
 
   .action {
     justify-self: start;
+    min-block-size: functions.to-rem(32px);
+    overflow-wrap: anywhere;
+    white-space: normal;
 
     @media (pointer: coarse) {
       min-block-size: functions.to-rem(44px);

@@ -1,4 +1,5 @@
 import { Button, ButtonSizes } from "@web/components/Button";
+import { ConnectionActions } from "../../connections/types";
 import type { ServiceItemActions } from "../types";
 import type { ServiceItem } from "../useConnectionListFacade";
 
@@ -16,6 +17,7 @@ export function CredentialAction({ item, actions }: CredentialActionProps) {
       aria-controls={formId}
       aria-expanded={open}
       aria-label={view.actionName}
+      data-filled={view.action === ConnectionActions.CONNECT ? "" : undefined}
       disabled={writeOut}
       ref={(action) => {
         actions.onRegisterAction(view.type, action);

@@ -9,6 +9,7 @@ import { clickUntilLanded } from "../support/page";
 const SETTINGS_API_PREFIX = "/api/instance-settings/";
 const REPOSITORY = "octo/hello";
 const MALFORMED_KEY = "not-a-key";
+const TOUCH_TARGET_HEIGHT = 44;
 /** How long one click waits for its effect before it is sent again. */
 const CLICK_ANSWER_MS = 500;
 
@@ -108,26 +109,34 @@ test("a cancelled removal on Access sends nothing and returns focus", async ({
   expect(writes).toEqual([]);
 });
 
-test("a malformed provider key is refused before any request is sent", async ({
-  page,
-}) => {
-  const writes = recordSettingsWrites(page);
-  await page.goto("/settings?tab=instance&section=connections");
-  const connect = page.getByRole("button", { name: "Connect Anthropic" });
-  const row = page.locator("li", { hasText: "Anthropic" }).first();
-  const key = row.getByLabel("Key", { exact: true });
+test.describe("Connections on touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  await clickUntilLanded(connect, async () => {
-    await expect(key).toBeVisible({ timeout: CLICK_ANSWER_MS });
+  test("a malformed provider key is refused before any request is sent", async ({
+    page,
+  }) => {
+    const writes = recordSettingsWrites(page);
+    await page.goto("/settings?tab=instance&section=connections");
+    const connect = page.getByRole("button", { name: "Connect Anthropic" });
+    const row = page.locator("li", { hasText: "Anthropic" }).first();
+    const key = row.getByLabel("Key", { exact: true });
+
+    await expect(connect).toBeVisible();
+    const target = await connect.boundingBox();
+    expect(target?.height).toBeGreaterThanOrEqual(TOUCH_TARGET_HEIGHT);
+
+    await clickUntilLanded(connect, async () => {
+      await expect(key).toBeVisible({ timeout: CLICK_ANSWER_MS });
+    });
+    await expect(key).toBeFocused();
+    await page.keyboard.type(MALFORMED_KEY);
+    await page.keyboard.press("Enter");
+    await expect(key).toBeVisible();
+    await expect(key).toHaveAttribute("aria-invalid", "true");
+    await row.getByRole("button", { name: "Cancel" }).click();
+    await expect(connect).toBeFocused();
+    expect(writes).toEqual([]);
   });
-  await expect(key).toBeFocused();
-  await page.keyboard.type(MALFORMED_KEY);
-  await page.keyboard.press("Enter");
-  await expect(key).toBeVisible();
-  await expect(key).toHaveAttribute("aria-invalid", "true");
-  await row.getByRole("button", { name: "Cancel" }).click();
-  await expect(connect).toBeFocused();
-  expect(writes).toEqual([]);
 });
 
 test("a focused daily cap draft survives folding the Instance rail", async ({

@@ -1,9 +1,14 @@
 @use "mixins";
+@use "../layout";
 
 @layer components {
   .root {
     display: grid;
-    gap: var(--space-7);
+    gap: calc(var(--space-7) + var(--space-2));
+
+    @include mixins.for-phone {
+      gap: calc(var(--space-6) + 2 * var(--space-2));
+    }
   }
 
   .intro {
@@ -12,7 +17,7 @@
   }
 
   .heading {
-    @include mixins.settings-section-heading;
+    @include layout.section-heading;
   }
 
   .lead,
