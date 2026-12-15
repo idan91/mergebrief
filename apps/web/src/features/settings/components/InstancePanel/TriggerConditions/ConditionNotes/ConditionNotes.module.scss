@@ -11,16 +11,14 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-3);
-    align-items: baseline;
+    align-items: start;
     color: var(--color-text-2);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
     text-wrap: pretty;
 
     > svg {
-      flex: none;
-      align-self: start;
-      margin-block-start: var(--space-1);
+      block-size: 1lh;
       color: var(--color-text-3);
     }
   }

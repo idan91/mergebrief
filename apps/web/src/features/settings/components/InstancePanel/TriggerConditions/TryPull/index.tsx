@@ -1,8 +1,9 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { RepoConfigPaths } from "repo-config/consts";
 
 import { Button, ButtonSizes } from "@web/components/Button";
+import { Icon } from "@web/components/Icon";
+import { IconNames } from "@web/components/Icon/types";
 import { PullList } from "./PullList";
 import type { PullButtonView, TrialReport } from "./types";
 import styles from "./TryPull.module.scss";
@@ -70,6 +71,7 @@ export function TryPull({
   } else if (pulls !== undefined && pulls.length === 0) {
     body = (
       <p className={styles["none"]}>
+        <Icon name={IconNames.GIT_PULL_REQUEST} />
         {t("instance.triggerConditions.try.none")}
       </p>
     );
@@ -91,9 +93,7 @@ export function TryPull({
         {t("instance.triggerConditions.try.heading")}
       </h3>
       <p className={styles["lead"]}>
-        {t("instance.triggerConditions.try.lead", {
-          path: RepoConfigPaths.SETTINGS,
-        })}
+        {t("instance.triggerConditions.try.lead")}
       </p>
       {body}
       {blocked === undefined ? null : (

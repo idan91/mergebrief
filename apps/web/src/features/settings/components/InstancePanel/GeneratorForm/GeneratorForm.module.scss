@@ -26,7 +26,6 @@
     }
   }
 
-  // A grid lays the floated legend out as a row over the options.
   .effort {
     display: grid;
     align-content: start;
@@ -41,9 +40,14 @@
       justify-self: start;
     }
 
+    > div {
+      flex-wrap: wrap;
+    }
+
     > legend {
+      padding: 0;
       color: var(--color-text-soft);
-      font-size: var(--font-size-2);
+      font-size: var(--font-size-3);
       font-weight: 500;
       line-height: var(--line-height-compact);
     }

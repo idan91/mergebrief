@@ -1948,9 +1948,9 @@
         "conditions": "When conditions pass",
         "everyPush": "Every push",
         "onlyOnGenerate": "Only on Generate",
-        "everyPushNote": "No condition is in force. Every push to a pull request is briefed, up to the daily cap.",
-        "onlyOnGenerateNote": "Nothing is briefed by itself. A pull request is briefed only when someone presses Generate on it.",
-        "rowsKept": "The conditions you set stay on this page until you save, and saving removes them. Setting a row switches conditions back on."
+        "everyPushNote": "Every push generates a brief up to the daily cap.",
+        "onlyOnGenerateNote": "Briefs run only when you select Generate.",
+        "rowsKept": "Saving clears these conditions. Set a condition to use it again."
       },
       "placement": {
         "off": "Off",
@@ -2077,9 +2077,9 @@
       },
       "try": {
         "heading": "Try a pull request",
-        "lead": "Check these conditions against a pull request pushed recently. Nothing is saved and nothing is briefed. What its repository sets in its own {{path}} is not counted.",
+        "lead": "Test without saving or generating a brief. Repository overrides are ignored.",
         "loading": "Reading the pull requests pushed recently",
-        "none": "No pull request to try yet. Once a push reaches MergeBrief, its pull request shows here.",
+        "none": "No recent pull requests. Push to an open PR to see it here.",
         "pullsFailed": "The pull requests pushed recently could not be read.",
         "pull": "#{{number}}",
         "pullIn": "{{repo}} #{{number}}",

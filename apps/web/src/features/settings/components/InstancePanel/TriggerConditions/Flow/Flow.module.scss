@@ -7,7 +7,7 @@
     --flow-stub: #{functions.to-rem(16px)};
     --flow-rail: 1.5px;
     --flow-fork-edge: #{functions.to-rem(48px)};
-    --flow-rail-ink: var(--color-line-strong);
+    --flow-rail-ink: var(--color-control-edge);
 
     display: grid;
     gap: var(--space-6);
@@ -17,7 +17,7 @@
     overflow-x: auto;
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
-    background: var(--color-surface-1);
+    background: var(--color-ground);
 
     @include mixins.focus-visible;
 
