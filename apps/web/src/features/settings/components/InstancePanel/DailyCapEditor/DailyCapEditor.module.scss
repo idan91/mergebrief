@@ -4,6 +4,7 @@
   .controls {
     display: flex;
     flex-direction: column;
+    min-inline-size: 0;
     gap: var(--space-3);
     align-items: flex-end;
 

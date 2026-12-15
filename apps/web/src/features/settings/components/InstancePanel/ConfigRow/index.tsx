@@ -19,7 +19,6 @@ const LOCATION_LABELS: Readonly<Record<KeyLocation, TranslationKey>> = {
 export interface ConfigRowProps {
   configKey: InstanceConfigKey;
   entry: InstanceConfigEntry;
-  /** A line in a list, or one figure in a row of them. */
   layout?: ConfigRowLayout;
 }
 
@@ -36,15 +35,25 @@ export function ConfigRow({
       ? undefined
       : LOCATION_LABELS[entry.livesIn];
 
+  const label = t(KEY_LABELS[configKey]);
+  const value = <ConfigValueText configKey={configKey} value={entry.value} />;
+  const location = locationLabel === undefined ? undefined : t(locationLabel);
+
+  if (layout === ConfigRowLayouts.TABLE) {
+    return (
+      <tr>
+        <th scope="row">{label}</th>
+        <td>{value}</td>
+        <td>{location}</td>
+      </tr>
+    );
+  }
+
   return (
     <div className={styles["row"]} data-layout={layout}>
-      <dt className={styles["label"]}>{t(KEY_LABELS[configKey])}</dt>
-      <dd className={styles["value"]}>
-        <ConfigValueText configKey={configKey} value={entry.value} />
-      </dd>
-      <dd className={styles["where"]}>
-        {locationLabel === undefined ? undefined : t(locationLabel)}
-      </dd>
+      <dt className={styles["label"]}>{label}</dt>
+      <dd className={styles["value"]}>{value}</dd>
+      <dd className={styles["where"]}>{location}</dd>
     </div>
   );
 }

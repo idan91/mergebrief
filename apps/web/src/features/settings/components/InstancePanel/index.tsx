@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 
+import { Icon } from "@web/components/Icon";
+import { TabsVariants } from "@web/components/Tabs/types";
 import { Tabs } from "@web/components/Tabs";
 import { InstanceSectionIds, type SettingsPanelProps } from "../../types";
 import { isInstanceSectionId } from "../../utils";
@@ -63,12 +65,19 @@ export function InstancePanel({
   return (
     <>
       {hasLeftovers ? (
-        <LeftoverNotice
-          lines={leftovers.lines}
-          variables={leftovers.variables}
-        />
+        <div className={styles["notice"]}>
+          <LeftoverNotice
+            lines={leftovers.lines}
+            variables={leftovers.variables}
+          />
+        </div>
       ) : undefined}
-      <Tabs value={shown} onValueChange={selectSection}>
+      <Tabs
+        className={styles["navigation"]}
+        variant={TabsVariants.RAIL}
+        value={shown}
+        onValueChange={selectSection}
+      >
         <Tabs.List
           className={styles["sections"]}
           label={t("instance.sections.label")}
@@ -83,12 +92,17 @@ export function InstancePanel({
               }
               value={entry.id}
             >
+              <Icon name={entry.icon} />
               {t(entry.labelKey)}
             </Tabs.Tab>
           ))}
         </Tabs.List>
         {INSTANCE_SECTIONS.map((entry) => (
-          <Tabs.Panel key={entry.id} value={entry.id}>
+          <Tabs.Panel
+            className={styles["panel"]}
+            key={entry.id}
+            value={entry.id}
+          >
             <div className={styles["section"]}>
               {entry.id === spendSectionId ? (
                 <SpendSection active={active} />

@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { InstanceConfigKey } from "types";
 
+import { Icon } from "@web/components/Icon";
 import type { InstanceConfigEntry } from "../../../types";
 import { AdvancedSettings } from "../AdvancedSettings";
 import type { SettingSaver } from "../setting-save/types";
@@ -55,6 +56,7 @@ export function ConfigGroup({
     >
       {group.headingKey === undefined ? undefined : (
         <h2 className={styles["heading"]} id={headingId}>
+          {group.icon === undefined ? undefined : <Icon name={group.icon} />}
           {t(group.headingKey)}
         </h2>
       )}

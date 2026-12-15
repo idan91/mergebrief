@@ -1,8 +1,11 @@
 import { useId } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
+import { Icon } from "@web/components/Icon";
+import { IconNames } from "@web/components/Icon/types";
 import { CONFIG_FILE } from "@web/utils/instance-config";
 import { ConfigRow } from "../ConfigRow";
+import { ConfigRowLayouts } from "../ConfigRow/types";
 import type { PresentKey } from "../types";
 import styles from "./HostSettings.module.scss";
 
@@ -20,6 +23,7 @@ export function HostSettings({ rows }: HostSettingsProps) {
     <section aria-labelledby={headingId} className={styles["root"]}>
       <div className={styles["intro"]}>
         <h2 className={styles["heading"]} id={headingId}>
+          <Icon name={IconNames.TERMINAL} />
           {t("instance.host.heading")}
         </h2>
         <p className={styles["note"]}>
@@ -33,11 +37,25 @@ export function HostSettings({ rows }: HostSettingsProps) {
           />
         </p>
       </div>
-      <dl className={styles["rows"]}>
-        {rows.map(({ configKey, entry }) => (
-          <ConfigRow key={configKey} configKey={configKey} entry={entry} />
-        ))}
-      </dl>
+      <table aria-labelledby={headingId} className={styles["rows"]}>
+        <thead>
+          <tr>
+            <th scope="col">{t("instance.host.setting")}</th>
+            <th scope="col">{t("instance.host.value")}</th>
+            <th scope="col">{t("instance.host.source")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ configKey, entry }) => (
+            <ConfigRow
+              key={configKey}
+              configKey={configKey}
+              entry={entry}
+              layout={ConfigRowLayouts.TABLE}
+            />
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }

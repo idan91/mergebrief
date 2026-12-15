@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
-import { useMobileViewport } from "@web/hooks/useMobileViewport";
+import { useMobileWidth } from "@web/hooks/useMobileViewport";
 import { useTabsContext } from "../context";
 import { TabsVariants } from "../types";
 import { deriveTabId, resolveRevealDistance } from "../utils";
@@ -16,9 +16,9 @@ export interface TabsListProps {
 /** The row of tabs; a row that scrolls sideways keeps the selected tab wholly in view, whatever selected it. */
 export function TabsList({ label, children, className }: TabsListProps) {
   const { variant, value, baseId } = useTabsContext();
-  const mobile = useMobileViewport();
+  const mobileWidth = useMobileWidth();
   const listRef = useRef<HTMLDivElement>(null);
-  const railStands = variant === TabsVariants.RAIL && !mobile;
+  const railStands = variant === TabsVariants.RAIL && !mobileWidth;
   const orientation = railStands ? "vertical" : "horizontal";
   const selectedTabId = deriveTabId(baseId, value);
 

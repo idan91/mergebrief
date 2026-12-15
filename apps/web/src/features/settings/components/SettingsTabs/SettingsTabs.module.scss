@@ -1,41 +1,74 @@
+@use "functions";
 @use "mixins";
 
-// The Tabs primitive's own rail rules match at two classes' weight, so each
-// rule here carries one more attribute than the rule it replaces: equal
-// weight would leave the winner to stylesheet load order.
 @layer components {
-  @include mixins.for-phone {
-    .shell[data-variant="rail"]:has(> .switcher) {
+  .shell[data-variant="rail"]:has(> .switcher) {
+    column-gap: var(--space-7);
+
+    @include mixins.for-breakpoint("mobile", "<=") {
       row-gap: var(--space-4);
     }
+  }
 
-    .switcher[role="tablist"][data-variant="rail"] {
+  .switcher[role="tablist"][data-variant="rail"] {
+    position: static;
+
+    > [role="tab"] {
+      block-size: auto;
+      min-block-size: functions.to-rem(34px);
+      padding-block: var(--space-3);
+      overflow-wrap: anywhere;
+
+      svg {
+        flex: none;
+      }
+    }
+
+    @include mixins.for-breakpoint("mobile", "<=") {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--space-2);
       padding: var(--space-2);
-      border: 1px solid var(--color-line);
       border-radius: var(--radius-lg);
       background: var(--color-surface-1);
 
-      > [role="tab"][data-variant="rail"] {
+      > [role="tab"] {
         justify-content: center;
         gap: var(--space-3);
-        padding: var(--space-3);
-        border: 1px solid transparent;
+        padding-inline: var(--space-3);
         border-radius: var(--radius-md);
-        font-size: var(--font-size-2);
 
         svg {
           display: block;
-          flex: none;
+        }
+      }
+    }
+  }
+
+  // The Instance tabpanel spans both columns so its own tablist can sit
+  // directly under the switcher, even when translated labels wrap.
+  .shell:has(> .switcher[aria-orientation="vertical"]):has(
+      > [role="tabpanel"]:not([hidden]) > [data-variant="rail"]
+    ) {
+    @include mixins.for-breakpoint("mobile", ">") {
+      grid-template-rows: min-content min-content 1fr;
+
+      > .switcher {
+        z-index: 1;
+        grid-area: 1 / 1;
+        padding-block-end: var(--space-5);
+
+        > [aria-selected="true"] {
+          background: transparent;
+          box-shadow: none;
+          font-weight: 600;
         }
       }
 
-      > [role="tab"][data-variant="rail"][aria-selected="true"] {
-        border-color: var(--color-accent-edge);
-        background: var(--color-surface-3);
-        color: var(--color-text-1);
+      > [role="tabpanel"]:not([hidden]) {
+        display: grid;
+        grid-area: 1 / 1 / -1 / -1;
+        grid-template: subgrid / subgrid;
       }
     }
   }

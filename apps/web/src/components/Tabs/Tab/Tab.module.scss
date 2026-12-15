@@ -86,7 +86,7 @@
       border-radius: var(--radius-md);
       text-align: start;
 
-      @include mixins.for-phone {
+      @include mixins.for-breakpoint("mobile", "<=") {
         block-size: auto;
         padding-block: var(--space-3);
         border-radius: var(--radius-choice);

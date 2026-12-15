@@ -30,7 +30,7 @@
       background: transparent;
       border: 0;
 
-      @include mixins.for-phone {
+      @include mixins.for-breakpoint("mobile", "<=") {
         position: static;
         flex-direction: row;
 

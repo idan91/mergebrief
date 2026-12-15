@@ -1,20 +1,35 @@
+@use "mixins";
+
 @layer components {
   .track {
     display: flex;
     block-size: 8px;
     overflow: hidden;
-    border-radius: var(--radius-pill);
-    background: var(--color-surface-3);
+    border-radius: var(--radius-xs);
+    background: var(--color-line-strong);
+    mask-image: repeating-linear-gradient(
+      to right,
+      currentcolor 0 calc(4% - 3px),
+      transparent calc(4% - 3px) 4%
+    );
+
+    @include mixins.forced-colors {
+      forced-color-adjust: none;
+      background: GrayText;
+    }
   }
 
   .fill {
     min-inline-size: 8px;
-    border-radius: var(--radius-pill);
-    background: var(--color-accent);
+    background: var(--color-text-1);
 
     [data-level="near"] > &,
     [data-level="capped"] > & {
       background: var(--color-warning);
+    }
+
+    [data-level] > & {
+      @include mixins.forced-fill(Highlight);
     }
   }
 }

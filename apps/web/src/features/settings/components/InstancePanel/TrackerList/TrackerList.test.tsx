@@ -288,10 +288,11 @@ describe("the trackers on Connections", () => {
     expect(
       within(list).queryByText("Issues in sibling repositories"),
     ).toBeNull();
-    const label = within(host).getByText("Issues in sibling repositories");
-    const row = label.closest("div");
-    expect(row?.textContent).toContain("Config file");
-    expect(row?.querySelector("button, input")).toBeNull();
+    const row = within(host).getByRole("row", {
+      name: /Issues in sibling repositories/,
+    });
+    expect(within(row).getByRole("cell", { name: "Config file" })).toBeTruthy();
+    expect(row.querySelector("button, input")).toBeNull();
   });
 
   it("holds Save in view and off until the new tracker is typed", async () => {

@@ -183,7 +183,7 @@ function mountPanel(options: MountOptions = {}) {
 }
 
 async function findRow(label: string): Promise<HTMLElement> {
-  const term = await screen.findByText(label, { selector: "dt" });
+  const term = await screen.findByText(label, { selector: "th[scope=row]" });
   const row = term.parentElement;
   if (row === null) {
     throw new Error(`no row holds ${label}`);
@@ -270,7 +270,16 @@ describe("InstancePanel", () => {
     expect(host.textContent).toContain(
       "MergeBrief reads these from mergebrief.config.yaml or the environment when it starts. To change one, edit it on the host. A change to the file applies once the API and the worker restart. A change to the environment applies only once their containers are recreated, since a restart keeps the old value.",
     );
-    expect(within(host).getByText("Operators")).toBeTruthy();
+    const table = within(host).getByRole("table", { name: "Set on the host" });
+    const columns = within(table).getAllByRole("columnheader");
+    expect(columns.map((column) => column.textContent)).toEqual([
+      "Setting",
+      "Value",
+      "Source",
+    ]);
+    expect(
+      within(table).getByRole("rowheader", { name: "Operators" }),
+    ).toBeTruthy();
     expect(within(host).queryByRole("button")).toBeNull();
     expect(within(host).queryByRole("textbox")).toBeNull();
     expect(host.parentElement?.lastElementChild).toBe(host);
@@ -309,7 +318,9 @@ describe("InstancePanel", () => {
 
     const model = await screen.findByRole("textbox", { name: "Model" });
     expect(model.getAttribute("placeholder")).toBe("Provider's default");
-    expect(screen.queryByText("Command", { selector: "dt" })).toBeNull();
+    expect(
+      screen.queryByText("Command", { selector: "th[scope=row]" }),
+    ).toBeNull();
   });
 
   it("lists a list of ids on one line", async () => {

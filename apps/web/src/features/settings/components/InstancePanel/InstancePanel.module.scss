@@ -1,36 +1,65 @@
+@use "functions";
 @use "mixins";
 
 @layer components {
-  .sections {
-    @include mixins.scrolling-tab-list;
+  .navigation[data-variant="rail"] {
+    display: contents;
+  }
 
-    &[role="tablist"] {
-      gap: var(--space-3);
-      padding-inline: 0;
-    }
+  .sections[role="tablist"][data-variant="rail"] {
+    position: static;
 
     > [role="tab"] {
-      padding-inline: var(--space-3);
+      block-size: auto;
+      min-block-size: functions.to-rem(34px);
+      padding-block: var(--space-3);
+      overflow-wrap: anywhere;
+
+      svg {
+        flex: none;
+      }
     }
 
-    @include mixins.for-phone {
-      &[role="tablist"] {
-        justify-content: space-between;
-        gap: 0;
-      }
+    &[aria-orientation="vertical"] {
+      grid-area: 2 / 1 / -1;
+      padding-block-start: var(--space-3-5);
+      border-block-start: 1px solid var(--color-line);
+      border-radius: 0;
+    }
+
+    &[aria-orientation="horizontal"] {
+      @include mixins.scrolling-tab-list;
+
+      align-self: stretch;
 
       > [role="tab"] {
+        flex-grow: 1;
+        justify-content: center;
         padding-inline: var(--space-2);
       }
     }
   }
 
-  // The gap is the one between today's count and the cap row that sets it:
-  // the groups under them keep their own, wider one.
+  .notice {
+    grid-area: 1 / 2 / 3;
+  }
+
+  .panel {
+    grid-area: 1 / 2 / -1;
+    min-inline-size: 0;
+  }
+
+  .notice + .navigation > .panel {
+    grid-row-start: 3;
+  }
+
   .section {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-5);
     min-inline-size: 0;
-    padding-block-start: var(--space-6);
+
+    @include mixins.for-breakpoint("mobile", "<=") {
+      padding-block-start: var(--section-gap-narrow);
+    }
   }
 }
