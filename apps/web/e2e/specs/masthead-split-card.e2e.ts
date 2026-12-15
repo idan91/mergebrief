@@ -1,6 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-
 import type { StoredBrief } from "brief-core/artifact";
+
+import {
+  MEDIA_CONCERNS,
+  MEDIA_DESCRIPTION,
+  MEDIA_SOURCE,
+  MEDIA_SUMMARY,
+} from "../fixtures/inbox";
 
 import {
   FIXTURE_PR_PATH,
@@ -371,8 +377,7 @@ test("the split list uses spare height and releases it with the media strip", as
   await page.setViewportSize({ width: WIDE_VIEWPORT, height: VIEWPORT_HEIGHT });
   await page.goto("/");
   await waitForFirstLoad(page);
-  const source = "https://github.com/acme/widgets/raw/main";
-  await page.route(`${source}/*.png`, (route) =>
+  await page.route(`${MEDIA_SOURCE}/*.png`, (route) =>
     route.fulfill({
       contentType: "image/svg+xml",
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"></svg>',
@@ -381,18 +386,15 @@ test("the split list uses spare height and releases it with the media strip", as
   await page.route(`**/api${FIXTURE_PR_PATH}/brief?*`, async (route) => {
     const response = await route.fetch();
     const brief: StoredBrief = await response.json();
-    const description = `![Before](${source}/before.png)\n\n![After](${source}/after.png)`;
-    const pr = { ...brief.pr, description };
-    const concernView = [
-      { concern: "implementation", added: 74, deleted: 0 },
-      { concern: "test", added: 23, deleted: 0 },
-      { concern: "generated", added: 3, deleted: 0 },
-    ];
-    const summary =
-      "The review now shows product changes and intent findings in separate sections. Reviewers can compare the previous behaviour with the new behaviour and inspect the evidence for each claim. The first screenshot shows the previous section headings. The second shows how each finding now sits next to its evidence. Both examples use the same pull request.";
+    const pr = { ...brief.pr, description: MEDIA_DESCRIPTION };
     await route.fulfill({
       response,
-      json: { ...brief, pr, summary, concernView },
+      json: {
+        ...brief,
+        pr,
+        summary: MEDIA_SUMMARY,
+        concernView: MEDIA_CONCERNS,
+      },
     });
   });
   // Sample the first layout before a later React render can correct it.
