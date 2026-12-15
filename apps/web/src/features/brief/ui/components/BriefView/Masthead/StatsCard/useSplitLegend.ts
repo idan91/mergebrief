@@ -1,10 +1,16 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import type { ConcernShare } from "../types";
 import { hasConcernSplit } from "../utils";
 import { fitsSplitList } from "./utils";
 
-export function useSplitLegend(shares: readonly ConcernShare[]) {
+interface SplitLegend {
+  cardRef: RefObject<HTMLDivElement | null>;
+  legendRef: RefObject<HTMLUListElement | null>;
+  vertical: boolean;
+}
+
+export function useSplitLegend(shares: readonly ConcernShare[]): SplitLegend {
   const itemCount = hasConcernSplit(shares) ? shares.length : 0;
   const cardRef = useRef<HTMLDivElement>(null);
   const legendRef = useRef<HTMLUListElement>(null);
@@ -18,7 +24,7 @@ export function useSplitLegend(shares: readonly ConcernShare[]) {
       return;
     }
 
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       const column = getComputedStyle(card).flexDirection === "column";
       if (!column || !split.clientHeight) {
         setVertical(false);
@@ -38,7 +44,11 @@ export function useSplitLegend(shares: readonly ConcernShare[]) {
       setVertical((current) =>
         fitsSplitList(box.height, below, sectionCount, items, gap, current),
       );
-    });
+    };
+
+    // A state update from the first observer delivery can miss the first paint.
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(split);
     observer.observe(legend);
     return () => observer.disconnect();

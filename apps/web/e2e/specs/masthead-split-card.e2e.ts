@@ -395,11 +395,32 @@ test("the split list uses spare height and releases it with the media strip", as
       json: { ...brief, pr, summary, concernView },
     });
   });
+  // Sample the first layout before a later React render can correct it.
+  const firstLayout = await page.evaluateHandle(() => {
+    const direction = new Promise<string>((resolve) => {
+      const mount = new MutationObserver(() => {
+        const legend = document.querySelector('[data-testid="stats-card"] ul');
+        if (!legend) {
+          return;
+        }
+        mount.disconnect();
+        requestAnimationFrame(() =>
+          resolve(getComputedStyle(legend).flexDirection),
+        );
+      });
+      mount.observe(document.body, { childList: true, subtree: true });
+    });
+    return { direction };
+  });
   await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
   const { card, stack } = getMasthead(page);
   const strip = page.getByTestId("media-strip");
   const legend = card.getByRole("list", { name: "Attention split by concern" });
   await expect(strip).toBeVisible();
+  expect(await firstLayout.evaluate((layout) => layout.direction)).toBe(
+    "column",
+  );
+  await firstLayout.dispose();
   await page.evaluate(() => document.fonts.ready);
   await expect(legend).toHaveCSS("flex-direction", "column");
   const tall = await readBox(card);
