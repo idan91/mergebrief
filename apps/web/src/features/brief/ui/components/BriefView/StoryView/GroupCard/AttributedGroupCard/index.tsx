@@ -70,7 +70,7 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
 
   return (
     <article
-      className={`${styles["card"]} reveal`}
+      className={styles["card"]}
       id={id}
       ref={cardRef}
       data-fits={fits ? "" : undefined}

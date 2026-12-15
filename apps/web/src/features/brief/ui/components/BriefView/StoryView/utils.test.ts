@@ -12,8 +12,28 @@ import {
   derivePhoneWrapColumns,
 } from "../reading/chunk-height-model";
 import type { BriefChunk } from "../../../../model/types";
-import { stubLazyDiff } from "../../../../test-utils/fixtures";
-import { countStoryChunkRows, estimateStoryChunkHeight } from "./utils";
+import { createFileRowsCache } from "../../../../model/file-rows/cache";
+import { buildBriefViewModel } from "../../../../model/utils/view-model";
+import { briefFixture, stubLazyDiff } from "../../../../test-utils/fixtures";
+import {
+  countInitialGroups,
+  countStoryChunkRows,
+  estimateStoryChunkHeight,
+} from "./utils";
+
+describe("countInitialGroups", () => {
+  it("shares the first screen across groups until a long list fills it", () => {
+    const first = buildBriefViewModel(briefFixture).groups[0]!;
+    const small = { ...first, chunks: first.chunks.slice(0, 1) };
+    const large = {
+      ...first,
+      chunks: Array.from({ length: 25 }, () => first.chunks[0]!),
+    };
+    expect(countInitialGroups([small, small])).toBe(2);
+    expect(countInitialGroups([small, large, small])).toBe(2);
+    expect(countInitialGroups([large, large])).toBe(1);
+  });
+});
 
 const TWO_SIDED = {
   addedRanges: [{ start: 10, end: 21 }],
@@ -40,8 +60,7 @@ describe("estimateStoryChunkHeight", () => {
     const height = estimateStoryChunkHeight({
       chunk: ADDED_ONLY,
       groupView: DiffViews.SPLIT,
-      counts: MID_WIDTH_COUNTS,
-      rows: NO_EXPANDED,
+      rows: { ...NO_EXPANDED, counts: MID_WIDTH_COUNTS },
       open: true,
       metrics: DESKTOP_CARD_METRICS,
       wrapColumns: DESKTOP_WRAP_COLUMNS,
@@ -70,8 +89,7 @@ describe("estimateStoryChunkHeight", () => {
     const height = estimateStoryChunkHeight({
       chunk: TWO_SIDED,
       groupView: DiffViews.SPLIT,
-      counts: MID_WIDTH_COUNTS,
-      rows: NO_EXPANDED,
+      rows: { ...NO_EXPANDED, counts: MID_WIDTH_COUNTS },
       open: true,
       metrics: DESKTOP_CARD_METRICS,
       wrapColumns: DESKTOP_WRAP_COLUMNS,
@@ -94,8 +112,7 @@ describe("estimateStoryChunkHeight", () => {
     const input = {
       chunk: TWO_SIDED,
       groupView: DiffViews.UNIFIED,
-      counts: MID_WIDTH_COUNTS,
-      rows,
+      rows: { ...rows, counts: MID_WIDTH_COUNTS },
       large: false,
       metrics: DESKTOP_CARD_METRICS,
       wrapColumns: DESKTOP_WRAP_COLUMNS,
@@ -120,8 +137,7 @@ describe("estimateStoryChunkHeight", () => {
     const input = {
       chunk: TWO_SIDED,
       groupView: DiffViews.UNIFIED,
-      counts: MID_WIDTH_COUNTS,
-      rows: NO_EXPANDED,
+      rows: { ...NO_EXPANDED, counts: MID_WIDTH_COUNTS },
       open: true,
       large: false,
       metrics: DESKTOP_CARD_METRICS,
@@ -153,7 +169,6 @@ describe("estimateStoryChunkHeight", () => {
     const height = estimateStoryChunkHeight({
       chunk: ADDED_ONLY,
       groupView: DiffViews.SPLIT,
-      counts: undefined,
       rows: { diff: 7, expanded: 0 },
       open: true,
       metrics: DESKTOP_CARD_METRICS,
@@ -200,23 +215,46 @@ describe("countStoryChunkRows", () => {
       diffView: DiffViews.UNIFIED,
       expandedEdges: new Map(),
       fileRows: undefined,
-      storedCounts: {
-        chunks: new Map([["c1", MID_WIDTH_COUNTS]]),
-        files: new Map(),
+      layout: {
+        codePending: false,
+        counts: {
+          chunks: new Map([["c1", MID_WIDTH_COUNTS]]),
+          files: new Map(),
+        },
       },
     });
 
-    expect(rows).toEqual([NO_EXPANDED]);
+    expect(rows).toEqual([{ ...NO_EXPANDED, counts: MID_WIDTH_COUNTS }]);
     expect(reads()).toBe(0);
   });
 
-  it("counts a card's sliced rows when no counts were stored", () => {
+  it("keeps the range estimate without reading the lazy patch", () => {
+    const { entry: chunk, reads } = stubLazyDiff(makeStoryChunk("c1"));
+    const input = {
+      chunks: [chunk],
+      diffView: DiffViews.UNIFIED,
+      expandedEdges: new Map(),
+      fileRows: createFileRowsCache(new Map([[chunk.file, "patch"]])),
+      layout: { codePending: false, counts: undefined },
+    };
+    const pending = countStoryChunkRows({
+      ...input,
+      fileRows: undefined,
+      layout: { codePending: true, counts: undefined },
+    });
+    const landed = countStoryChunkRows(input);
+    expect(landed).toEqual(pending);
+    expect(landed[0]?.counts?.rows).toBeGreaterThan(0);
+    expect(reads()).toBe(0);
+  });
+
+  it("counts the local card's sliced rows without a layout provider", () => {
     const rows = countStoryChunkRows({
       chunks: [makeStoryChunk("c1")],
       diffView: DiffViews.UNIFIED,
       expandedEdges: new Map(),
       fileRows: undefined,
-      storedCounts: undefined,
+      layout: undefined,
     });
 
     expect(rows).toEqual([{ diff: 3, expanded: 0 }]);
@@ -231,13 +269,16 @@ describe("countStoryChunkRows", () => {
       diffView: DiffViews.UNIFIED,
       expandedEdges: new Map([["c1:3:down", { range, ranges: [range] }]]),
       fileRows: undefined,
-      storedCounts: {
-        chunks: new Map([["c1", MID_WIDTH_COUNTS]]),
-        files: new Map(),
+      layout: {
+        codePending: false,
+        counts: {
+          chunks: new Map([["c1", MID_WIDTH_COUNTS]]),
+          files: new Map(),
+        },
       },
     });
 
-    expect(rows).toEqual([{ diff: 6, expanded: 3 }]);
+    expect(rows).toEqual([{ diff: 6, expanded: 3, counts: MID_WIDTH_COUNTS }]);
     expect(reads()).toBeGreaterThan(0);
   });
 });

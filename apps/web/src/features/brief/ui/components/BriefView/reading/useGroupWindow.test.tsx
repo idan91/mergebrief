@@ -11,7 +11,11 @@ import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { intersectionObservers } from "@web/test/setup";
-import { useGroupWindow, type GroupWindowOptions } from "./useGroupWindow";
+import {
+  SSR_VIEWPORT_RECT,
+  useGroupWindow,
+  type GroupWindowOptions,
+} from "./useGroupWindow";
 import { refuseScrollCompensation } from "./window-layout";
 
 /** The live virtualizer, read through to see the compensation rule it holds. */
@@ -187,27 +191,27 @@ describe("useGroupWindow", () => {
     expect(current().totalSize).toBe(KEYS.length * 600);
   });
 
-  it("reads the viewport top as the server does while it hydrates", async () => {
-    const tops: number[] = [];
+  it("reads the viewport bottom as the server does while it hydrates", async () => {
+    const bottoms: number[] = [];
 
     await hydrateReload(RESTORED_SCROLL_Y, (groupWindow) =>
-      tops.push(groupWindow.viewportTop),
+      bottoms.push(groupWindow.viewportBottom),
     );
 
-    expect(tops[0]).toBe(0);
-    expect(tops.at(-1)).toBe(RESTORED_SCROLL_Y);
+    expect(bottoms[0]).toBe(SSR_VIEWPORT_RECT.height);
+    expect(bottoms.at(-1)).toBe(RESTORED_SCROLL_Y + window.innerHeight);
   });
 
   it("hydrates the server's window after a reload deep in the list", async () => {
     const onRecoverableError = vi.fn();
     const windows: number[][] = [];
-    const tops: number[] = [];
+    const bottoms: number[] = [];
 
     await hydrateReload(
       DEEP_RESTORED_SCROLL_Y,
       (groupWindow) => {
         windows.push(groupWindow.items.map((item) => item.index));
-        tops.push(groupWindow.viewportTop);
+        bottoms.push(groupWindow.viewportBottom);
       },
       onRecoverableError,
     );
@@ -222,7 +226,7 @@ describe("useGroupWindow", () => {
     expect(window.scrollTo).not.toHaveBeenCalled();
     expect(windows[0]).toEqual(SERVER_WINDOW);
     expect(restored).not.toContain(0);
-    expect(tops.at(-1)).toBe(DEEP_RESTORED_SCROLL_Y);
+    expect(bottoms.at(-1)).toBe(DEEP_RESTORED_SCROLL_Y + window.innerHeight);
   });
 
   it("scrolls the page to a jump's target once hydration ends", async () => {
@@ -311,6 +315,23 @@ describe("useGroupWindow", () => {
     });
     expect(current().active).toBe(true);
     expect(current().items[1]?.start).toBe(999);
+  });
+
+  it("reserves a distant group until it approaches", () => {
+    const options = {
+      chunkKeys: KEYS,
+      estimateChunk: () => CARD_ESTIMATE,
+      initiallyNear: false,
+    };
+    const markup = renderToString(
+      <Harness options={options} onWindow={() => undefined} />,
+    );
+    expect(markup).not.toContain("data-index");
+    const { current } = renderHarness(options);
+    expect(current().items).toHaveLength(0);
+    expect(current().totalSize).toBe(KEYS.length * CARD_ESTIMATE);
+    act(() => reportIntersection(intersectionObservers[0], true));
+    expect(current().items.length).toBeGreaterThan(0);
   });
 
   it("renders no cards while the observer reports the group far away", () => {

@@ -1,5 +1,38 @@
 import type { CSSProperties } from "react";
-import type { VirtualItem } from "@tanstack/react-virtual";
+import {
+  defaultRangeExtractor,
+  type Range,
+  type VirtualItem,
+} from "@tanstack/react-virtual";
+
+/** Stop overscan once we have covered the same two screens on either side
+ * as the group observer. A single large card can already fill that space. */
+export function listNearbyIndexes(
+  range: Range,
+  estimateChunk: (index: number) => number,
+  margin: number,
+): number[] {
+  let start = range.startIndex;
+  let end = range.endIndex;
+  const first = Math.max(0, start - range.overscan);
+  const last = Math.min(range.count - 1, end + range.overscan);
+  let above = 0;
+  let below = 0;
+  while (start > first && above <= margin) {
+    start -= 1;
+    above += estimateChunk(start);
+  }
+  while (end < last && below <= margin) {
+    end += 1;
+    below += estimateChunk(end);
+  }
+  return defaultRangeExtractor({
+    ...range,
+    startIndex: start,
+    endIndex: end,
+    overscan: 0,
+  });
+}
 
 export interface FirstPaintCardStyle extends CSSProperties {
   "--diff-first-paint-visibility": "visible";
@@ -21,10 +54,8 @@ export const WINDOW_LIST_STYLE: CSSProperties = { inlineSize: "100%" };
 export const WINDOW_CARD_STYLE: CSSProperties = { display: "flow-root" };
 
 /**
- * A card mounting with its top above the viewport paints its diff table in
- * full for its first frame, so it reaches its real height before the reader
- * scrolls up onto it. A card below grows away from the reader and keeps the
- * cheaper placeholder.
+ * Only cards below the viewport can safely use the cheaper placeholder.
+ * A visible table would otherwise briefly paint at its skipped height.
  */
 export const FIRST_PAINT_CARD_STYLE: FirstPaintCardStyle = {
   ...WINDOW_CARD_STYLE,
@@ -37,7 +68,7 @@ export interface WindowSlot {
   gapBefore: number;
   /** The one track that stands in for the gap and the card when the card is missing. */
   missingTrack: number;
-  /** First paint in full for a card starting above the viewport, whose growth moves what the reader sees. */
+  /** First paint in full for a card in or above the viewport, whose growth moves what the reader sees. */
   style: CSSProperties;
 }
 
@@ -57,18 +88,18 @@ export function deriveWindowSlots(
   items: readonly VirtualItem[],
   scrollMargin: number,
   totalSize: number,
-  viewportTop: number,
+  viewportBottom: number,
 ): WindowSlots {
   const slots: WindowSlot[] = [];
   let edge = scrollMargin;
   for (const item of items) {
     const gapBefore = Math.max(item.start - edge, 0);
-    const startsAboveViewport = item.start < viewportTop;
+    const startsBeforeBottom = item.start < viewportBottom;
     slots.push({
       item,
       gapBefore,
       missingTrack: gapBefore + item.size,
-      style: startsAboveViewport ? FIRST_PAINT_CARD_STYLE : WINDOW_CARD_STYLE,
+      style: startsBeforeBottom ? FIRST_PAINT_CARD_STYLE : WINDOW_CARD_STYLE,
     });
     edge = Math.max(edge, item.end);
   }

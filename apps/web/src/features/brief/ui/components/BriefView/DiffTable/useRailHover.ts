@@ -27,6 +27,8 @@ export function useRailHover() {
     }
     // Tabbing back can deliver the previous focus scroll after the preview opens.
     const { scrollX, scrollY } = window;
+    const { el } = railHover;
+    const initialTop = el.getBoundingClientRect().top;
     const close = (event: Event) => {
       const queuedDocumentScroll =
         event.target === document &&
@@ -34,6 +36,18 @@ export function useRailHover() {
         window.scrollY === scrollY;
       if (queuedDocumentScroll || isInsideCallout(event.target)) {
         return;
+      }
+      // Scroll anchoring can round a fractional height change above a
+      // focused marker to a pixel of document scroll without moving it.
+      const anchored =
+        event.target === document &&
+        document.activeElement === el &&
+        window.scrollX === scrollX;
+      if (anchored) {
+        const top = el.getBoundingClientRect().top;
+        if (Math.round(top) === Math.round(initialTop)) {
+          return;
+        }
       }
       setRailHover(null);
     };

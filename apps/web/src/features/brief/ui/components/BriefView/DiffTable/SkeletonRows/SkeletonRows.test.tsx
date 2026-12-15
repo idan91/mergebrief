@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DiffViews } from "@web/components/DiffRows/types";
 import { DESKTOP_WRAP_COLUMNS } from "../../reading/chunk-height-model";
 import { SkeletonRows } from ".";
-import { MAX_SKELETON_ROWS } from "./consts";
 
 afterEach(cleanup);
 
@@ -174,6 +173,27 @@ describe("SkeletonRows", () => {
     expect(shine.children[0]?.children).toHaveLength(12);
   });
 
+  it("keeps the lanes around a long neutral run with one fill on each layer", () => {
+    const counts = { ...NO_ROW_RUNS, hunkRows: 1, rows: 61 };
+    render(
+      <SkeletonRows
+        counts={counts}
+        view={DiffViews.UNIFIED}
+        wrapColumns={DESKTOP_WRAP_COLUMNS}
+      />,
+    );
+
+    const rows = readRows();
+    expect(rows).toHaveLength(3);
+    expect(rows[0]?.getAttribute("data-variant")).toBe("hunk");
+    expect(rows[1]?.getAttribute("style")).toContain(
+      "var(--diff-line-box) * 60",
+    );
+    expect(rows[2]?.getAttribute("data-variant")).toBe("expand");
+    const track = screen.getByTestId("skeleton-shine").firstElementChild;
+    expect(track?.children).toHaveLength(3);
+  });
+
   it("fills a capped card's well past its rows, on the shine too", () => {
     const counts = { ...NO_ROW_RUNS, rows: 5000 };
     render(
@@ -186,8 +206,7 @@ describe("SkeletonRows", () => {
 
     const rows = screen.getByTestId("skeleton-rows").children[1];
     const track = screen.getByTestId("skeleton-shine").children[0];
-    expect(rows?.children.length).toBeLessThanOrEqual(MAX_SKELETON_ROWS + 1);
-    expect(rows?.children.length).toBeGreaterThan(MAX_SKELETON_ROWS - 10);
+    expect(rows?.children).toHaveLength(3);
     expect(rows?.lastElementChild?.getAttribute("data-testid")).toBe(
       "skeleton-fill",
     );

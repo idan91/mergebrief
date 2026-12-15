@@ -43,13 +43,48 @@
     color: var(--color-text-1);
     font-size: var(--font-size-2);
     list-style: none;
+  }
 
-    &[data-vertical] {
-      flex-flow: column nowrap;
-      row-gap: inherit;
+  // The inline copy sets the grid minimum. The queried list cannot feed
+  // its own height back into the card when it changes direction.
+  .slot {
+    display: grid;
+    flex: auto;
+  }
 
-      .percent {
-        margin-inline-start: auto;
+  .slot > .legend,
+  .space {
+    grid-area: 1 / 1;
+  }
+
+  .slot > .legend {
+    visibility: hidden;
+    align-self: start;
+  }
+
+  .space {
+    display: grid;
+    align-items: center;
+    font-size: var(--font-size-2);
+  }
+
+  @container (width < 48rem) {
+    .space {
+      container: split-legend / size;
+    }
+  }
+
+  // Six concerns plus the remainder. Each item takes one line, with space-4
+  // between items. Container conditions cannot read custom properties.
+  @for $count from 2 through 7 {
+    @container split-legend (height >= calc(#{$count} * 1lh + #{functions.to-rem(($count - 1) * 12px)})) {
+      .legend:has(> :nth-child(#{$count}):last-child) {
+        flex-flow: column nowrap;
+        row-gap: var(--space-4);
+
+        .percent {
+          margin-inline-start: auto;
+        }
       }
     }
   }

@@ -7,6 +7,7 @@ import type {
 export const SkeletonRowTypes = {
   CODE: "code",
   LANE: "lane",
+  FILL: "fill",
 } as const;
 
 /** A code row the plan draws. */
@@ -23,6 +24,12 @@ export interface PlannedLane extends SkeletonDiffLane {
 }
 
 export type PlannedRow = PlannedCodeRow | PlannedLane;
+
+export interface PlannedFill {
+  type: typeof SkeletonRowTypes.FILL;
+  key: number;
+  span: number;
+}
 
 export interface SkeletonPlan {
   rows: PlannedRow[];

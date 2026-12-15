@@ -25,9 +25,10 @@ const FILE_COUNTS = { ...COUNTS, rows: 9, splitRows: 8, rowRuns: "h1c8" };
 const RANGE_COUNTS = {
   rows: 6,
   hunkRows: 1,
-  expandRows: 0,
+  expandRows: 1,
   splitRows: 6,
-  lineWidths: { counts: [5, 0, 0, 0, 0, 0, 0, 0, 0], overflowColumns: 0 },
+  lineWidths: { counts: [3, 2, 0, 0, 0, 0, 0, 0, 0], overflowColumns: 0 },
+  splitLineWidths: { counts: [5, 0, 0, 0, 0, 0, 0, 0, 0], overflowColumns: 0 },
 };
 
 function makeChunk(id: string, file: string, changeGroupId = "g1"): BriefChunk {
@@ -125,10 +126,14 @@ describe("readReservedCounts", () => {
     ).toEqual({
       rows: 10,
       hunkRows: 1,
-      expandRows: 0,
+      expandRows: 1,
       splitRows: 8,
       lineWidths: {
-        counts: [9, 0, 0, 0, 0, 0, 0, 0, 0],
+        counts: [5, 4, 0, 0, 0, 0, 0, 0, 0],
+        overflowColumns: 0,
+      },
+      splitLineWidths: {
+        counts: [7, 0, 0, 0, 0, 0, 0, 0, 0],
         overflowColumns: 0,
       },
     });
@@ -148,6 +153,10 @@ describe("readReservedCounts", () => {
       hunkRows: 0,
       expandRows: 0,
       splitRows: 0,
+      splitLineWidths: {
+        counts: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        overflowColumns: 0,
+      },
       lineWidths: {
         counts: [0, 0, 0, 0, 0, 0, 0, 0, 0],
         overflowColumns: 0,

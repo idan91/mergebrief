@@ -39,7 +39,7 @@ describe("ReadingToolbar stylesheet", () => {
     const tabList = readDeclarations(sidebarRules, ".tabList");
     const railHead = readDeclarations(sidebarRules, ".head");
 
-    expect(resting.get("min-block-size")).toBe("3rem");
+    expect(resting.get("min-block-size")).toBe("var(--chrome-row-h)");
     expect(tabList.get("min-block-size")).toBe(
       "calc(max(var(--chrome-row-h), var(--toolbar-h, 0px)) - var(--space-4))",
     );

@@ -1,4 +1,3 @@
-import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ConcernShare } from "../types";
@@ -9,12 +8,11 @@ import styles from "./SplitBar.module.scss";
 
 export interface SplitBarProps {
   shares: readonly ConcernShare[];
-  legendRef?: Ref<HTMLUListElement>;
-  vertical?: boolean;
+  adaptive?: boolean;
 }
 
 /** The concern Split as one segmented meter with a legend. */
-export function SplitBar({ shares, legendRef, vertical }: SplitBarProps) {
+export function SplitBar({ shares, adaptive }: SplitBarProps) {
   const { t } = useTranslation();
   if (!hasConcernSplit(shares)) {
     return null;
@@ -39,22 +37,34 @@ export function SplitBar({ shares, legendRef, vertical }: SplitBarProps) {
     </span>
   );
 
+  const items = segments.map(({ key, concern, name, percentLabel }) => (
+    <li className={styles["item"]} data-concern={concern} key={key}>
+      <span aria-hidden="true" className={styles["dot"]} />
+      {name}
+      <b className={styles["percent"]}>{percentLabel}%</b>
+    </li>
+  ));
+  const legend = (
+    <ul
+      aria-label={t("brief.masthead.splitLabel")}
+      className={styles["legend"]}
+    >
+      {items}
+    </ul>
+  );
+
   return (
     <FactBar aside={meter} testId="split-bar" title={t("brief.masthead.split")}>
-      <ul
-        ref={legendRef}
-        data-vertical={vertical || undefined}
-        aria-label={t("brief.masthead.splitLabel")}
-        className={styles["legend"]}
-      >
-        {segments.map(({ key, concern, name, percentLabel }) => (
-          <li className={styles["item"]} data-concern={concern} key={key}>
-            <span aria-hidden="true" className={styles["dot"]} />
-            {name}
-            <b className={styles["percent"]}>{percentLabel}%</b>
-          </li>
-        ))}
-      </ul>
+      {adaptive ? (
+        <div className={styles["slot"]}>
+          <div className={styles["space"]}>{legend}</div>
+          <ul aria-hidden="true" className={styles["legend"]}>
+            {items}
+          </ul>
+        </div>
+      ) : (
+        legend
+      )}
     </FactBar>
   );
 }

@@ -63,10 +63,10 @@ afterEach(() => {
 });
 
 describe("useLargeTitleOut", () => {
-  it("hands the title to the bar when no block is mounted", () => {
-    render(<Probe withBlock={false} />);
+  it("keeps the logo until the first intersection after the ref attaches", () => {
+    render(<Probe withBlock />);
 
-    expect(readTitleOut()).toBe("out");
+    expect(readTitleOut()).toBe("in");
   });
 
   it("keeps the title in the block while it shows below the bar", () => {
@@ -95,13 +95,13 @@ describe("useLargeTitleOut", () => {
 
   it("follows the block when it unmounts and mounts again", () => {
     const { rerender } = render(<Probe withBlock />);
-    scrollBlockTo(BAR_HEIGHT + 120, 100);
-
-    rerender(<Probe withBlock={false} />);
+    scrollBlockTo(BAR_HEIGHT - 4, 100);
     expect(readTitleOut()).toBe("out");
 
+    rerender(<Probe withBlock={false} />);
+    expect(readTitleOut()).toBe("in");
+
     rerender(<Probe withBlock />);
-    scrollBlockTo(BAR_HEIGHT + 120, 100);
     expect(readTitleOut()).toBe("in");
   });
 });

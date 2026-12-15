@@ -47,7 +47,7 @@ export function RemainderGroupCard({
 
   return (
     <article
-      className={`${styles["card"]} reveal`}
+      className={styles["card"]}
       id={id}
       ref={cardRef}
       data-fits={fits ? "" : undefined}

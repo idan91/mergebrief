@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import {
+  buildDbBriefContextQueryOptions,
   buildDbBriefLayoutQueryOptions,
   buildDbBriefQueryOptions,
   buildSessionQueryOptions,
@@ -11,8 +12,8 @@ import type { Span } from "./briefRouteState";
 const PREFETCHED_SESSION_FRESH_MS = 30_000;
 
 /**
- * How long a finished brief waits for its session and card sizes. The Brief
- * renders without either, so a slow one never keeps a read brief off screen.
+ * Limit the wait for optional supporting data on a freshly generated Brief
+ * and for repository policy on navigation.
  */
 export const SUPPORTING_READS_CAP_MS = 2_000;
 
@@ -55,14 +56,19 @@ export interface BriefReadsTarget {
 }
 
 /**
- * Starts the reads a Brief shows beside its brief: its session and its stored
- * card sizes. Never rejects, and the Brief renders without either.
+ * Load policy alongside the session and card sizes so risk badges and
+ * generation details already carry their source on the first paint.
  */
 export async function prefetchSupportingReads(
   queryClient: QueryClient,
   { repoId, prNumber, span }: BriefReadsTarget,
 ): Promise<void> {
+  const context = queryClient.prefetchQuery({
+    ...buildDbBriefContextQueryOptions(repoId, prNumber, span.base, span.head),
+    retry: false,
+  });
   await Promise.all([
+    settleWithin(context, SUPPORTING_READS_CAP_MS),
     prefetchSession(queryClient, repoId, prNumber, span),
     prefetchBriefLayout(queryClient, repoId, prNumber, span),
   ]);

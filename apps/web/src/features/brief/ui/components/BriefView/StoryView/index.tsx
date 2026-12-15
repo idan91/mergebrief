@@ -35,10 +35,7 @@ import { ChunkCard } from "./ChunkCard";
 import { ChunkFooter, type ChunkFooterWiring } from "./ChunkFooter";
 import { GroupCard } from "./GroupCard";
 import { StorySplitter } from "./StorySplitter";
-import {
-  readCardCounts,
-  useChunkLayout,
-} from "../../../../model/chunk-layout/useChunkLayout";
+import { useChunkLayout } from "../../../../model/chunk-layout/useChunkLayout";
 import { useExpansion } from "../../../../model/expansion/useExpansion";
 import { useFileRows } from "../../../../model/file-rows/useFileRows";
 import {
@@ -63,6 +60,7 @@ import {
 } from "../utils";
 import styles from "./StoryView.module.scss";
 import {
+  countInitialGroups,
   countStoryChunkRows,
   estimateStoryChunkHeight,
   NO_STORY_ROWS,
@@ -142,13 +140,15 @@ export function StoryView(props: StoryViewProps) {
   const githubHead = useGithubHead(props.brief);
   const { t } = useTranslation();
   const { briefKey } = useTokenPlan();
+  const initialGroups = countInitialGroups(props.model.groups);
 
   return (
     <div
       className={styles["storyView"]}
       data-zen={props.focusMode ? "on" : undefined}
     >
-      {props.model.groups.map((group) => {
+      {props.model.groups.map((group, index) => {
+        const initiallyNear = index < initialGroups;
         const isActiveFocusGroup =
           props.focusMode && group.id === activeFocusGroupId;
         const groupView = resolveGroupDiffView(diffView, group.chunks);
@@ -159,7 +159,7 @@ export function StoryView(props: StoryViewProps) {
           : undefined;
         return (
           <section
-            className={`${styles["group"]} reveal`}
+            className={styles["group"]}
             id={sectionId}
             key={group.id}
             data-active-group={isActiveFocusGroup ? "" : undefined}
@@ -249,6 +249,7 @@ export function StoryView(props: StoryViewProps) {
               </div>
             ) : (
               <WindowedChunkList
+                initiallyNear={initiallyNear}
                 diffView={groupView}
                 attachWrapper={splitWidth.attachWrapper}
                 addressedReviewComments={addressedReviewComments}
@@ -279,6 +280,7 @@ function useGithubHead(brief: Brief): GithubHeadRef {
 }
 
 interface WindowedChunkListProps {
+  initiallyNear: boolean;
   group: BriefViewModel["groups"][number];
   view: StoryViewProps;
   githubHead: GithubHeadRef;
@@ -319,6 +321,7 @@ function collectPinnedChunkKeys(
  * Register jumps so anchors can reach chunks that have not mounted yet.
  */
 function WindowedChunkList({
+  initiallyNear,
   group,
   view,
   githubHead,
@@ -354,10 +357,9 @@ function WindowedChunkList({
   // Counted once per group: the virtualizer asks for every unmeasured card
   // on each measurement pass. The stored counts size a card before its code
   // lands and after: the sliced rows alone would drop the tall-row and wrap
-  // allowances the reservation carried. Without them a pending card reserves
-  // what its skeleton draws.
+  // allowances the reservation carried. Without them the virtualizer keeps
+  // the skeleton's estimate until the card itself measures.
   const layout = useChunkLayout();
-  const storedCounts = layout?.counts;
   const rowCounts = useMemo(
     () =>
       countStoryChunkRows({
@@ -365,9 +367,9 @@ function WindowedChunkList({
         diffView,
         expandedEdges,
         fileRows: fileRowsCache,
-        storedCounts,
+        layout,
       }),
-    [group.chunks, diffView, expandedEdges, fileRowsCache, storedCounts],
+    [group.chunks, diffView, expandedEdges, fileRowsCache, layout],
   );
   const shape = useViewportShape();
   const metrics = resolveChunkCardMetrics(shape);
@@ -381,7 +383,6 @@ function WindowedChunkList({
       return estimateStoryChunkHeight({
         chunk,
         groupView: diffView,
-        counts: readCardCounts(layout, chunk),
         rows: rowCounts[index] ?? NO_STORY_ROWS,
         open: openChunks.has(chunk.id),
         large: isLargeChunk(chunk),
@@ -389,18 +390,15 @@ function WindowedChunkList({
         wrapColumns,
       });
     },
-    [
-      group.chunks,
-      openChunks,
-      rowCounts,
-      layout,
-      diffView,
-      metrics,
-      wrapColumns,
-    ],
+    [group.chunks, openChunks, rowCounts, diffView, metrics, wrapColumns],
   );
 
-  const window = useGroupWindow({ chunkKeys, estimateChunk, pinnedKeys });
+  const window = useGroupWindow({
+    chunkKeys,
+    estimateChunk,
+    pinnedKeys,
+    initiallyNear,
+  });
   const { scrollToKey, holdScrollCompensation } = window;
 
   const registry = useChunkWindows();

@@ -10,7 +10,7 @@ import {
   type WrapColumns,
 } from "../../reading/chunk-height-model";
 import { MIN_LINE_DIGITS } from "./consts";
-import { planSkeletonRows } from "./row-plan";
+import { compactSkeletonRows, planSkeletonRows } from "./row-plan";
 import styles from "./SkeletonRows.module.scss";
 import { SkeletonRowTypes } from "./types";
 
@@ -49,18 +49,25 @@ export function SkeletonRows({
     "--skeleton-block-size": `${String(reservedHeight)}px`,
     "--skeleton-digits": Math.max(digits, MIN_LINE_DIGITS),
   };
-  const rows = plan.rows.map((row) =>
-    row.type === SkeletonRowTypes.LANE ? (
-      <Skeleton.DiffLane key={row.key} lane={row} />
-    ) : (
+  const rows = compactSkeletonRows(plan).map((row) => {
+    if (row.type === SkeletonRowTypes.LANE) {
+      return <Skeleton.DiffLane key={row.key} lane={row} />;
+    }
+    if (row.type === SkeletonRowTypes.FILL) {
+      const runStyle = {
+        blockSize: `calc(var(--diff-line-box) * ${String(row.span)})`,
+      };
+      return <div className={styles["fill"]} key={row.key} style={runStyle} />;
+    }
+    return (
       <Skeleton.DiffRow
         columns={columns}
         key={row.key}
         row={row}
         split={split}
       />
-    ),
-  );
+    );
+  });
   const fill = plan.filled ? (
     <div className={styles["fill"]} data-testid="skeleton-fill" />
   ) : null;

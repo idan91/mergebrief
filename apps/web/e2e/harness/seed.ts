@@ -23,6 +23,7 @@ import {
   isReviewerId,
   type AppDatabase,
   type BriefRowId,
+  type BriefWriteInput,
   type PullRequestLifecycle,
   type PullRequestRowId,
   type RepoId,
@@ -37,6 +38,7 @@ import {
   INBOX_BEHIND_ROW,
   INBOX_INSTALLATIONS,
   INBOX_ROWS,
+  MEDIA_PR_NUMBER,
   InboxSeedStates,
   type InboxFixtureRow,
 } from "../fixtures/inbox";
@@ -55,7 +57,7 @@ import {
   FIXTURE_DIR,
   type StateViewer,
 } from "./env";
-import { buildSeedBrief, SEED_ORIGIN } from "./seed-brief";
+import { buildSeedBrief, MEDIA_REPO_CONFIG, SEED_ORIGIN } from "./seed-brief";
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -101,7 +103,7 @@ async function writeBrief(
     headIndex,
     commitCount: SEED_COMMIT_COUNT,
   });
-  const written = await createArtifactStore(handle, ctx).briefs.write({
+  let input: BriefWriteInput = {
     ...SEED_ORIGIN,
     pullRequestId: pullRequest.id,
     baseSha: SEED_BASE_SHA,
@@ -111,7 +113,11 @@ async function writeBrief(
     body: JSON.stringify(body),
     bodyVersion: STORED_BODY_VERSION,
     usedGroupIds: body.changeGroups.map((group) => group.id),
-  });
+  };
+  if (pullRequest.prNumber === MEDIA_PR_NUMBER) {
+    input = { ...input, repoConfig: JSON.stringify(MEDIA_REPO_CONFIG) };
+  }
+  const written = await createArtifactStore(handle, ctx).briefs.write(input);
   if (!isBriefRowId(written.id)) {
     throw new Error("bad brief id");
   }

@@ -1,3 +1,5 @@
+import { Concerns } from "brief-core/types";
+
 // The seeded Inbox: two installations the viewer reaches, their rows in
 // every review state the fold sorts by, one draft, one of the viewer's own, plus the
 // committed fixture brief as the viewer's URL row. The seed writes these
@@ -67,6 +69,18 @@ export interface InboxFixtureRow {
   readonly createdDaysAgo: number;
 }
 
+export const MEDIA_CONCERNS = [
+  { concern: Concerns.IMPLEMENTATION, added: 74, deleted: 0 },
+  { concern: Concerns.TEST, added: 23, deleted: 0 },
+  { concern: Concerns.GENERATED, added: 3, deleted: 0 },
+];
+export const MEDIA_PR_NUMBER = 102;
+export const MEDIA_REPO_ID = 424243;
+export const MEDIA_SOURCE = "https://github.com/acme/widgets/raw/main";
+export const MEDIA_DESCRIPTION = `![Before](${MEDIA_SOURCE}/before.png)\n\n![After](${MEDIA_SOURCE}/after.png)`;
+export const MEDIA_SUMMARY =
+  "The review now shows product changes and intent findings in separate sections. Reviewers can compare the previous behaviour with the new behaviour and inspect the evidence for each claim. The first screenshot shows the previous section headings. The second shows how each finding now sits next to its evidence. Both examples use the same pull request.";
+
 export const INBOX_ROWS: readonly InboxFixtureRow[] = [
   {
     installationId: 7001,
@@ -79,8 +93,8 @@ export const INBOX_ROWS: readonly InboxFixtureRow[] = [
   },
   {
     installationId: 7001,
-    repoId: 424243,
-    prNumber: 102,
+    repoId: MEDIA_REPO_ID,
+    prNumber: MEDIA_PR_NUMBER,
     title: "Move invoice rounding into the `ledger` package",
     state: InboxSeedStates.UPDATED,
     updatedMinutesAgo: 95,

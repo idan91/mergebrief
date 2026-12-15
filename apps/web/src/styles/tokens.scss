@@ -395,7 +395,11 @@
     // Tracks COLLAPSE_TIMING in BriefView/Header/useCollapseMotion.ts.
     --header-collapse-ease: var(--motion-base) var(--ease-out);
     --header-identity-min: #{functions.to-rem(52px)};
-    --header-comparison-min: #{functions.to-rem(44px)};
+
+    // Comparison controls, row padding and the top border before measurement.
+    --header-comparison-min: calc(
+      #{functions.to-rem(36px)} + 2 * var(--space-2-5) + 1px
+    );
 
     // The identity row's action controls share one box in both header states.
     --header-control-h: #{functions.to-rem(32px)};
@@ -427,7 +431,7 @@
 
     // One row of Brief chrome: the stuck reading toolbar and the Sidebar's
     // head beside it share this height, so their bottom lines meet.
-    --chrome-row-h: #{functions.to-rem(42px)};
+    --chrome-row-h: #{functions.to-rem(48px)};
 
     // A tab's block padding. A list of a fixed height narrows it, so its
     // tabs fill the row instead of sizing it.

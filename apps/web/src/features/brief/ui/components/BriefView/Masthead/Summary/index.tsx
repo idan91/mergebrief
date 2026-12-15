@@ -1,7 +1,6 @@
 import { MediaKinds } from "brief-core/media";
 import { splitBriefSummary } from "brief-core/sanitized-markdown";
 import { SummaryMediaPositions } from "brief-core/types";
-import clsx from "clsx";
 import { LocalBriefKinds } from "contract";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -61,7 +60,7 @@ export function Summary({ brief, gallery, children }: SummaryProps) {
 
   return (
     <section className={styles["summary"]} data-testid="brief-summary">
-      <div className={clsx(styles["intro"], "reveal")}>
+      <div className={styles["intro"]}>
         <div className={styles["overview"]} data-image={imageLayout}>
           {delta ? (
             <div className={styles["eyebrow"]}>
@@ -117,7 +116,7 @@ export function Summary({ brief, gallery, children }: SummaryProps) {
         {delta ? <DeltaContext brief={brief} /> : null}
         <MediaStrip gallery={gallery} hideTiles={onlyImage} />
       </div>
-      <div ref={detailsRef} className={clsx(styles["details"], "reveal")}>
+      <div ref={detailsRef} className={styles["details"]}>
         {children}
       </div>
     </section>

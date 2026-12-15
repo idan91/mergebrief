@@ -135,11 +135,11 @@ const BEFORE_AND_AFTER: SummaryMedia = {
 };
 
 describe("Summary", () => {
-  it("animates both visible panels independently of the grid wrapper", () => {
+  it("keeps both panels stationary from the first frame", () => {
     render(<StubbedSummary brief={briefFixture} />);
     const summary = screen.getByTestId("brief-summary");
     expect(summary.classList.contains("reveal")).toBe(false);
-    expect(summary.querySelectorAll(":scope > .reveal")).toHaveLength(2);
+    expect(summary.querySelectorAll(":scope > .reveal")).toHaveLength(0);
   });
 
   afterEach(() => {

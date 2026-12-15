@@ -87,7 +87,8 @@
     }
   }
 
-  .path {
+  // Keep the path above LinkButton's defaults in either stylesheet order.
+  .identity > .path {
     display: inline-block;
     max-inline-size: 100%;
     min-inline-size: 0;

@@ -9,9 +9,10 @@ import {
   INBOX_BEHIND_ROW,
   INBOX_INSTALLATIONS,
   INBOX_ROWS,
+  MEDIA_PR_NUMBER,
 } from "../fixtures/inbox";
 import { E2E_REPO_SLUG } from "./env";
-import { buildSeedBrief } from "./seed-brief";
+import { buildSeedBrief, MEDIA_ATTRIBUTES } from "./seed-brief";
 
 const FIXTURE_BRIEFS_DIR = fileURLToPath(
   new URL("../fixtures/briefs", import.meta.url),
@@ -19,8 +20,11 @@ const FIXTURE_BRIEFS_DIR = fileURLToPath(
 const SEED_HEAD_INDEX = 2;
 const SEED_COMMIT_COUNT = 2;
 
-function listWriteIssues(body: unknown): readonly ArtifactIssue[] {
-  const checked = checkBriefForWrite(body, []);
+function listWriteIssues(
+  body: unknown,
+  customNames: readonly string[] = [],
+): readonly ArtifactIssue[] {
+  const checked = checkBriefForWrite(body, customNames);
   return checked.ok ? [] : checked.error;
 }
 
@@ -77,7 +81,9 @@ describe("e2e seed briefs", () => {
         headIndex: SEED_HEAD_INDEX,
         commitCount: SEED_COMMIT_COUNT,
       });
-      expect(listWriteIssues(body)).toEqual([]);
+      const customNames =
+        pullRequest.prNumber === MEDIA_PR_NUMBER ? MEDIA_ATTRIBUTES : [];
+      expect(listWriteIssues(body, customNames)).toEqual([]);
     }
   });
 });

@@ -16,7 +16,7 @@ export function WindowedCards({ window, buildCard }: WindowedCardsProps) {
     window.items,
     window.scrollMargin,
     window.totalSize,
-    window.viewportTop,
+    window.viewportBottom,
   );
 
   return (

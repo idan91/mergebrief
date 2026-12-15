@@ -13,7 +13,6 @@ import { COMPLETE_PERCENT } from "../consts";
 import { CoverageLine } from "../CoverageLine";
 import type { ConcernShare } from "../types";
 import { SplitBar } from "../SplitBar";
-import { useSplitLegend } from "./useSplitLegend";
 import styles from "./StatsCard.module.scss";
 
 export interface StatsCardProps {
@@ -37,7 +36,6 @@ export function StatsCard({
   className,
 }: StatsCardProps) {
   const { t } = useTranslation();
-  const { cardRef, legendRef, vertical } = useSplitLegend(shares);
   const openFlags = totals.flagTotal - totals.flagsResolved;
   const hasActionableFlags = !ownDraft && openFlags > 0;
   // The meter tracks viewed chunks. Completion also requires resolving flags.
@@ -57,8 +55,8 @@ export function StatsCard({
   const cardClassName = clsx(styles["card"], className);
 
   return (
-    <div ref={cardRef} className={cardClassName} data-testid="stats-card">
-      <SplitBar shares={shares} legendRef={legendRef} vertical={vertical} />
+    <div className={cardClassName} data-testid="stats-card">
+      <SplitBar shares={shares} adaptive />
       <section
         className={styles["section"]}
         data-own-draft={ownDraft}
