@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   useCallback,
   useEffect,
@@ -7,8 +7,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Button, ButtonVariants } from "@web/components/Button";
 import { Icon } from "@web/components/Icon";
-import { IconNames } from "@web/components/Icon/types";
+import { IconNames, IconRotations } from "@web/components/Icon/types";
 import { Toast } from "@web/components/Toast";
 import type { ToastAction } from "@web/components/Toast/types";
 import { useToast } from "@web/components/Toast/useToast";
@@ -85,6 +86,7 @@ export function InboxList({
 }: InboxListProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { history } = useRouter();
   const queryClient = useQueryClient();
   const firstLoad = useFirstLoad();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -98,9 +100,16 @@ export function InboxList({
   const ordered = [...above, ...below];
   const selection = useInboxSelection(ordered, pageKey);
   const rowKeys = ordered.map(readRowKey);
+  const showFold = below.length > 0;
+  const [collapsed, setCollapsed] = useState(false);
+  const fold = collapsed
+    ? { firstHidden: above.length, reveal: () => setCollapsed(false) }
+    : undefined;
+  const caret = collapsed ? IconRotations.THREE_QUARTERS : IconRotations.NONE;
   const cursor = useInboxCursor(
     rowKeys,
     listsRef,
+    history,
     (index) => {
       const item = ordered[index];
       if (item === undefined) {
@@ -117,10 +126,10 @@ export function InboxList({
         handleSelect(item, !selection.isSelected(item));
       }
     },
+    fold,
   );
   const [allMatching, setAllMatching] = useState(false);
   const [collecting, setCollecting] = useState(false);
-  // Touch has no hover to reveal a box, so the Select button enters this.
   const [selectMode, setSelectMode] = useState(false);
   // A matching read answers for the scope it started in: any change to the
   // scope moves the generation, and a read from an older one is dropped.
@@ -130,6 +139,7 @@ export function InboxList({
   const [scopedPageKey, setScopedPageKey] = useState(pageKey);
   if (scopedPageKey !== pageKey) {
     setScopedPageKey(pageKey);
+    setCollapsed(false);
     setAllMatching(false);
     setSelectMode(false);
   }
@@ -152,7 +162,9 @@ export function InboxList({
     [setSelected],
   );
   const now = new Date();
-  const showFold = above.length > 0 && below.length > 0;
+  if (collapsed && !showFold) {
+    setCollapsed(false);
+  }
 
   // Keyed on key moves: a re-read that shifts or removes the row never
   // scrolls, and moves focus only to give back what it dropped.
@@ -455,13 +467,27 @@ export function InboxList({
           </ol>
         )}
         {showFold ? (
-          <p className={styles["fold"]} id="inbox-fold">
-            {t("home.inbox.fold")}
-          </p>
+          <Button
+            className={styles["fold"]}
+            id="inbox-fold"
+            aria-controls="inbox-lower"
+            aria-expanded={!collapsed}
+            variant={ButtonVariants.GHOST}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              setCollapsed(!collapsed);
+            }}
+          >
+            <span>{t("home.inbox.fold")}</span>
+            <span className={styles["count"]}>{below.length}</span>
+            <Icon name={IconNames.CARET_DOWN} rotation={caret} />
+          </Button>
         ) : null}
-        {below.length === 0 ? null : (
+        {showFold ? (
           <ol
-            aria-labelledby={showFold ? "inbox-fold" : undefined}
+            aria-labelledby="inbox-fold"
+            id="inbox-lower"
+            hidden={collapsed}
             className={styles["list"]}
           >
             {below.map((item, index) => (
@@ -492,7 +518,7 @@ export function InboxList({
               />
             ))}
           </ol>
-        )}
+        ) : null}
       </div>
       <DeleteModal
         busy={deletion.busy}

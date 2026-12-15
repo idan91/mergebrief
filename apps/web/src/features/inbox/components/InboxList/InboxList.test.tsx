@@ -399,6 +399,47 @@ describe("InboxList", () => {
     expect(rows[2]?.getAttribute("data-needs-you")).toBe("false");
   });
 
+  it("keeps folded ticks and reveals a hidden keyboard destination", async () => {
+    await renderInRouter(
+      <InboxList
+        items={[
+          makeItem({
+            prNumber: 1,
+            title: "First",
+            reviewState: InboxReviewStates.NEW,
+          }),
+          makeItem({
+            prNumber: 2,
+            title: "Second",
+            reviewState: InboxReviewStates.REVIEWED,
+          }),
+        ]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.FOLDED}
+      />,
+    );
+    const toggle = screen.getByRole("button", {
+      name: /Not waiting on you.*1/,
+    });
+    const box = screen.getByRole("checkbox", { name: "Select Second" });
+    fireEvent.click(box);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(
+      screen.queryByRole("checkbox", { name: "Select Second" }),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "Archive 1" })).toBeTruthy();
+
+    const first = screen.getByRole("link", { name: /First/ });
+    await act(async () => first.focus());
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(
+      screen.getByRole("link", { name: /Second/ }),
+    );
+    expect(readSelectionStatus()).toBe("1 selected");
+  });
+
   it("the first-load stagger is keyed on the wrapper holding both cards", async () => {
     await renderInRouter(
       <InboxList
@@ -578,7 +619,11 @@ describe("InboxList", () => {
     const link = within(row).getByRole("link", {
       name: /^In progress\. Open\. Added from a URL\./,
     });
-    expect(link.querySelector("[data-review]")).not.toBeNull();
+    const mark = within(row).getByRole("button", { name: "In progress" });
+    expect(link.contains(mark)).toBe(false);
+    fireEvent.click(mark);
+    expect(screen.getByRole("tooltip").textContent).toBe("In progress");
+    expect(readSelectionStatus()).toBe("Nothing selected");
     expect(within(row).getByText("Place in a stack: 2 of 4")).toBeTruthy();
     expect(
       within(row).getByText("GitHub no longer shows this pull request to you"),

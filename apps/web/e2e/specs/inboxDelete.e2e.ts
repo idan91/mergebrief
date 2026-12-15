@@ -45,6 +45,7 @@ test("an admin deletes a row behind a confirm; a non-admin row has no Delete", a
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   await expect(more).toBeFocused();
+  await expect(target.getByRole("checkbox")).not.toBeChecked();
   await expect(target).toHaveCount(1);
 
   await more.click();

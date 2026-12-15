@@ -55,12 +55,19 @@ describe("SelectionHeader", () => {
     expect(screen.getByText("Showing 12 of 37 briefs")).toBeTruthy();
   });
 
-  it("says nothing is selected at zero and offers only the way out", () => {
-    renderHeader();
+  it("keeps both bulk actions disabled until a row is selected", () => {
+    const { onArchive, onDelete } = renderHeader();
     expect(screen.getByText("Nothing selected")).toBeTruthy();
+    for (const name of ["Archive", "Delete"]) {
+      const action = screen.getByRole("button", { name });
+      expect(action.getAttribute("aria-disabled")).toBe("true");
+      fireEvent.click(action);
+    }
+    expect(onArchive).not.toHaveBeenCalled();
+    expect(onDelete).not.toHaveBeenCalled();
     expect(
-      screen.getAllByRole("button").map((button) => button.textContent),
-    ).toEqual(["Clear selection"]);
+      screen.getByRole("button", { name: "Clear selection" }),
+    ).toBeTruthy();
     expect(
       screen
         .getByRole("checkbox", { name: "Select all on this page" })

@@ -39,6 +39,8 @@ test("ticked rows archive together, and Delete counts the deletable ones", async
   const rows = page.getByTestId("inbox-row");
   const bar = page.getByTestId("selection-header");
   await waitForFirstLoad(page);
+  await expect(bar.getByRole("button", { name: "Archive" })).toBeDisabled();
+  await expect(bar.getByRole("button", { name: "Delete" })).toBeDisabled();
 
   // The input is visually replaced by a drawn box: a click lands on its label.
   await rows.filter({ hasText: firstArchive.title }).locator("label").click();
@@ -69,12 +71,17 @@ test("ticked rows archive together, and Delete counts the deletable ones", async
   await expect(bar.getByText("3 selected")).toBeVisible();
   await rows.nth(beyond).locator("label").click();
   await expect(bar.getByText("2 selected")).toBeVisible();
+  const fold = page.getByRole("button", { name: /Not waiting on you/ });
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await expect(bar.getByText("2 selected")).toBeVisible();
   await page.getByRole("button", { name: "Archive 2" }).click();
 
   await expect(rows.filter({ hasText: firstArchive.title })).toHaveCount(0);
   await expect(rows.filter({ hasText: secondArchive.title })).toHaveCount(0);
   await expect(bar.getByText("2 selected")).toBeHidden();
 
+  await fold.click();
   await rows.filter({ hasText: deleteRow.title }).locator("label").click();
   await rows.filter({ hasText: nonAdminRow.title }).locator("label").click();
   await expect(page.getByText("1 cannot be deleted")).toBeVisible();

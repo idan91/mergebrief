@@ -4,6 +4,8 @@ import { InboxArchivedFilters, type InboxArchivedFilter } from "types/inbox";
 
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { Checkbox } from "@web/components/Checkbox";
+import { Icon } from "@web/components/Icon";
+import { IconNames } from "@web/components/Icon/types";
 import { LinkButton } from "@web/components/LinkButton";
 import styles from "./SelectionHeader.module.scss";
 
@@ -25,7 +27,7 @@ export interface SelectionHeaderProps {
   archived: InboxArchivedFilter;
   /** A bulk action is running: every action holds. */
   busy: boolean;
-  /** Rows are being picked: the bulk actions and the page checkbox show, and on touch the row boxes do. */
+  /** Rows are being picked, so the bar offers Clear. */
   selecting: boolean;
   /** The Select button that opened the bar has just hidden: the page checkbox takes the focus. */
   takeFocus?: boolean;
@@ -156,13 +158,22 @@ export function SelectionHeader({
     );
   }
 
-  const archiveLabel =
+  const archiveCount =
     archived === InboxArchivedFilters.ONLY
       ? t("home.inbox.select.unarchive", { count: actionCount })
       : t("home.inbox.select.archive", { count: actionCount });
-  const deleteLabel = allMatching
+  const deleteCount = allMatching
     ? t("home.inbox.select.deleteMatching")
     : t("home.inbox.select.delete", { count: deletableCount });
+  const archiveAction =
+    archived === InboxArchivedFilters.ONLY
+      ? t("home.inbox.actions.unarchive")
+      : t("home.inbox.actions.archive");
+  const archiveLabel = hasSelection ? archiveCount : archiveAction;
+  const deleteLabel = hasSelection
+    ? deleteCount
+    : t("home.inbox.actions.delete");
+  const archiveHeld = busy || !hasSelection;
   const deleteHeld = busy || (!allMatching && deletableCount === 0);
 
   return (
@@ -184,34 +195,17 @@ export function SelectionHeader({
       </span>
       <p className={styles["middle"]}>{middle}</p>
       <div className={styles["actions"]}>
-        {hasSelection ? (
-          <>
-            <Button
-              disabled={busy}
-              size={ButtonSizes.SM}
-              variant={ButtonVariants.GHOST}
-              onClick={onArchive}
-            >
-              {archiveLabel}
-            </Button>
-            <Button
-              disabled={deleteHeld}
-              size={ButtonSizes.SM}
-              variant={ButtonVariants.GHOST_DANGER}
-              onClick={onDelete}
-            >
-              {deleteLabel}
-            </Button>
-          </>
-        ) : null}
         {selecting ? (
           <Button
+            aria-label={t("home.inbox.select.clear")}
+            className={styles["clear"]}
             disabled={busy}
             size={ButtonSizes.SM}
             variant={ButtonVariants.GHOST}
             onClick={onClear}
           >
-            {t("home.inbox.select.clear")}
+            <Icon name={IconNames.X} />
+            <span>{t("home.inbox.select.clear")}</span>
           </Button>
         ) : (
           <span className={styles["selectStart"]}>
@@ -224,6 +218,24 @@ export function SelectionHeader({
             </Button>
           </span>
         )}
+        <Button
+          className={styles["archive"]}
+          disabled={archiveHeld}
+          size={ButtonSizes.SM}
+          variant={ButtonVariants.GHOST}
+          onClick={onArchive}
+        >
+          {archiveLabel}
+        </Button>
+        <Button
+          className={styles["delete"]}
+          disabled={deleteHeld}
+          size={ButtonSizes.SM}
+          variant={ButtonVariants.GHOST_DANGER}
+          onClick={onDelete}
+        >
+          {deleteLabel}
+        </Button>
       </div>
     </div>
   );

@@ -47,6 +47,8 @@ test("Archive hides a row until Unarchive, behind More filters", async ({
   await expect(rows).toHaveCount(1);
   await expect(target).toHaveCount(1);
 
+  const bar = page.getByTestId("selection-header");
+  await expect(bar.getByRole("button", { name: "Unarchive" })).toBeDisabled();
   await target.hover();
   const archivedMore = target.getByRole("button", { name: "More actions" });
   await archivedMore.click();
