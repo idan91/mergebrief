@@ -744,18 +744,18 @@ export type Catalog = typeof en & {
     };
     retention: (typeof en)["instance"]["retention"] & {
       pullRequests: (typeof en)["instance"]["retention"]["pullRequests"] & {
-        erases_one: "The next nightly purge erases every pull request closed more than {{count}} day ago, with its briefs.";
-        erases_other: "The next nightly purge erases every pull request closed more than {{count}} days ago, with its briefs.";
+        erases_one: "The next nightly purge permanently deletes local records and briefs for PRs closed over {{count}} day ago.";
+        erases_other: "The next nightly purge permanently deletes local records and briefs for PRs closed over {{count}} days ago.";
       };
       audit: (typeof en)["instance"]["retention"]["audit"] & {
-        erases_one: "The next nightly purge erases every audit row older than {{count}} day.";
-        erases_other: "The next nightly purge erases every audit row older than {{count}} days.";
+        erases_one: "The next nightly purge permanently deletes audit entries older than {{count}} day.";
+        erases_other: "The next nightly purge permanently deletes audit entries older than {{count}} days.";
       };
       days_one: "{{count}} day";
       days_other: "{{count}} days";
       summary: "{{setting}} from {{from}} to {{to}}";
       confirm: (typeof en)["instance"]["retention"]["confirm"] & {
-        heading: "Shortening to {{window}} erases data for good";
+        heading: "Shorten to {{window}}?";
         prompt: "Type <0>{{phrase}}</0> to confirm";
         action: "Shorten to {{window}}";
       };

@@ -4,7 +4,8 @@
 @layer components {
   .created {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-5);
+    min-inline-size: 0;
     padding: var(--space-5);
     border: 1px solid var(--color-line-strong);
     border-radius: var(--radius-lg);
@@ -12,7 +13,9 @@
   }
 
   .heading {
+    margin: 0;
     font-size: var(--font-size-3);
+    line-height: var(--line-height-body);
     font-weight: 600;
   }
 
@@ -25,7 +28,7 @@
     padding-inline: var(--space-4) var(--space-2);
     border: 1px solid var(--color-line-strong);
     border-radius: var(--radius-md);
-    background: var(--color-ground);
+    background: var(--color-well);
   }
 
   .value {
@@ -38,8 +41,16 @@
 
   .disclaimer {
     max-inline-size: 70ch;
+    margin: 0;
+    line-height: var(--line-height-body);
     color: var(--color-text-2);
     font-size: var(--font-size-2);
+  }
+
+  @media (pointer: coarse) {
+    .created button {
+      min-block-size: functions.to-rem(44px);
+    }
   }
 
   .done {

@@ -8,14 +8,10 @@
     display: grid;
     gap: var(--space-3);
     margin-block-start: var(--space-3);
-    padding: var(--space-4) var(--space-5);
+    padding: var(--space-4);
     border: 1px solid var(--color-negative);
     border-radius: var(--radius-lg);
     background: var(--color-negative-tint-faint);
-
-    @include mixins.for-phone {
-      padding: var(--space-4);
-    }
   }
 
   .heading {
@@ -28,7 +24,7 @@
 
   .body {
     display: grid;
-    gap: var(--space-1);
+    gap: var(--space-2);
   }
 
   .line,
@@ -40,7 +36,7 @@
   }
 
   .line {
-    color: var(--color-text-2);
+    color: var(--color-text-soft);
   }
 
   .problem {
@@ -63,11 +59,18 @@
     flex-wrap: wrap;
     gap: var(--space-3);
     align-items: center;
+    justify-content: flex-end;
+  }
+
+  .actions button {
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
   }
 
   .field {
-    flex: 1 1 functions.to-rem(208px);
-    max-inline-size: functions.to-rem(288px);
+    flex-basis: 100%;
+    min-inline-size: 0;
     block-size: functions.to-rem(38px);
     padding-inline: var(--space-4);
     border: 1px solid var(--color-control-edge);
@@ -81,11 +84,6 @@
 
     @media (pointer: coarse) {
       block-size: functions.to-rem(44px);
-    }
-
-    @include mixins.for-phone {
-      flex-basis: 100%;
-      max-inline-size: none;
     }
   }
 }
