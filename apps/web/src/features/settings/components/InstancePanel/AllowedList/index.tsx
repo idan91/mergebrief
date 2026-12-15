@@ -2,6 +2,8 @@ import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
+import { Icon } from "@web/components/Icon";
+import type { IconName } from "@web/components/Icon/types";
 import { Skeleton } from "@web/components/Skeleton";
 import type { EntryRow, ListNotice } from "../allowed-lists/types";
 import { RemovalDialog } from "../RemovalDialog";
@@ -13,6 +15,7 @@ import styles from "./AllowedList.module.scss";
 
 export interface AllowedListProps {
   heading: string;
+  icon: IconName;
   /** What the list does, under the heading. */
   description?: string | undefined;
   /** Said while the list is read. */
@@ -44,6 +47,7 @@ export interface AllowedListProps {
 /** One `allowed` list as a section: its heading, its rows with a Remove each, and what the last save did. */
 export function AllowedList({
   heading,
+  icon,
   description,
   loadingLabel,
   emptyText,
@@ -74,6 +78,7 @@ export function AllowedList({
       data-add={addPlacement}
     >
       <h2 className={styles["heading"]} id={headingId}>
+        <Icon name={icon} />
         {heading}
       </h2>
       {description === undefined ? undefined : (

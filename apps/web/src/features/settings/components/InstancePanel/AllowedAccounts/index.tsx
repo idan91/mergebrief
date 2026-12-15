@@ -2,6 +2,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@web/components/Button";
+import { IconNames } from "@web/components/Icon/types";
 import { AllowedList } from "../AllowedList";
 import { AddPlacements } from "../AllowedList/types";
 import type { SettingSaver } from "../setting-save/types";
@@ -33,6 +34,7 @@ export function AllowedAccounts({ shown, saver }: AllowedAccountsProps) {
       emptyText={t("instance.accounts.empty")}
       failed={accounts.failed}
       heading={t("instance.key.allowedAccounts")}
+      icon={IconNames.USERS}
       loadingLabel={t("instance.accounts.loading")}
       removalProblem={accounts.removalProblem}
       retrying={accounts.retrying}

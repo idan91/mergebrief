@@ -49,7 +49,11 @@
     margin-block-start: var(--space-2);
   }
 
-  .action {
+  .action[data-variant] {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+
     @media (pointer: coarse) {
       min-block-size: functions.to-rem(44px);
     }

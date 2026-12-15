@@ -306,7 +306,7 @@ describe("the people who may sign in", () => {
     mountAccess();
     const region = await findPeople();
 
-    await lookUp(region, " octocat ");
+    await lookUp(region, " @octocat ");
 
     expect(server.sent.at(-1)?.url).toBe(`${LOOKUP_PATH}?login=octocat`);
     expect(region.textContent).toContain("Mona Lisa");

@@ -1,5 +1,6 @@
 @use "functions";
 @use "mixins";
+@use "../layout";
 
 @layer components {
   .root {
@@ -30,6 +31,15 @@
         margin-block-end: var(--space-4);
       }
 
+      .saved:not(:empty),
+      .problem {
+        margin: 0;
+        padding: var(--space-3) var(--space-5);
+        border-inline: 1px solid var(--color-line);
+        background: var(--color-surface-1);
+        overflow-wrap: anywhere;
+      }
+
       :is(.list, .empty, .failed) {
         border-block-end: 0;
         border-end-start-radius: 0;
@@ -39,13 +49,13 @@
   }
 
   .heading {
-    @include mixins.settings-section-heading;
+    @include layout.section-heading;
   }
 
   .note {
     max-inline-size: 72ch;
     margin: 0;
-    color: var(--color-text-soft);
+    color: var(--color-text-2);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
     text-wrap: pretty;
