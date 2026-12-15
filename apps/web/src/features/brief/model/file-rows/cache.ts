@@ -15,6 +15,8 @@ import type { BriefViewModel } from "../utils/view-model";
  */
 export interface FileRowsCache {
   isEmpty: boolean;
+  /** Membership without parsing the patch. */
+  hasFile(path: string): boolean;
   getFileRows(path: string): DiffLine[] | undefined;
   /**
    * The chunk with its rows sliced from its file on first read, the same
@@ -141,6 +143,7 @@ export function createFileRowsCache(
 
   return {
     isEmpty: patches.size === 0,
+    hasFile: (path) => patches.has(path),
     getFileRows,
     attachChunkRows: createRowsAttacher<BriefChunk>(patches, getFileRows),
     attachEntryRows: createRowsAttacher<UnattributedFile>(patches, getFileRows),

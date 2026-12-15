@@ -4,10 +4,11 @@ import {
 } from "brief-core/chunk-layout";
 import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
 import type { DiffLine } from "@web/utils/diffTokens/types";
+import type { GroupView } from "../../../../model/utils/view-model";
 import type { BriefChunk } from "../../../../model/types";
 import {
-  readStoredCounts,
-  type StoredChunkCounts,
+  readCardCounts,
+  type ChunkLayoutState,
 } from "../../../../model/chunk-layout/useChunkLayout";
 import {
   countExpandedRows,
@@ -24,7 +25,25 @@ import {
 } from "../reading/chunk-height-model";
 import { resolveChunkView } from "../utils";
 
+// Before list offsets exist, every virtualizer thinks its group starts at zero.
+// Even collapsed, this many cards fill a tall desktop below the masthead.
+const INITIAL_CARD_COUNT = 24;
+
+export function countInitialGroups(groups: readonly GroupView[]): number {
+  let cards = 0;
+  let count = 0;
+  for (const group of groups) {
+    if (cards >= INITIAL_CARD_COUNT) {
+      break;
+    }
+    cards += group.chunks.length;
+    count += 1;
+  }
+  return count;
+}
+
 export interface StoryChunkRowCounts {
+  counts?: ChunkLayoutCounts | undefined;
   /** Rows the card's own view paints, expanded rows included. */
   diff: number;
   expanded: number;
@@ -35,28 +54,27 @@ export interface StoryChunkRowsInput {
   diffView: DiffView;
   expandedEdges: ReadonlyMap<string, EdgeExpansion>;
   fileRows: FileRowsCache | undefined;
-  storedCounts: StoredChunkCounts | undefined;
+  layout: ChunkLayoutState | undefined;
 }
 
 export const NO_STORY_ROWS: StoryChunkRowCounts = { diff: 0, expanded: 0 };
 const NO_DIFF: DiffLine[] = [];
 
 /**
- * Each card's painted rows, expanded ones charged at the same row height. A
- * card's rows are sliced on first read, so one sized from stored counts with
- * no expanded edge is never read here: reading it would slice every card in
- * the group at once.
+ * Unexpanded cards use their stored counts or range estimates. Only the
+ * local path, an unavailable patch or expanded context needs the rows here.
  */
 export function countStoryChunkRows(
   input: StoryChunkRowsInput,
 ): StoryChunkRowCounts[] {
-  const { diffView, expandedEdges, fileRows, storedCounts } = input;
+  const { diffView, expandedEdges, fileRows, layout } = input;
   return input.chunks.map((chunk) => {
-    const stored = readStoredCounts(storedCounts, chunk);
-    const sizedFromStore =
-      stored !== undefined && !hasExpandedEdge(expandedEdges, chunk.id);
-    if (sizedFromStore) {
-      return NO_STORY_ROWS;
+    const hasPatch = layout !== undefined && fileRows?.hasFile(chunk.file);
+    const counts = readCardCounts(layout, chunk, hasPatch);
+    const useReservation =
+      counts !== undefined && !hasExpandedEdge(expandedEdges, chunk.id);
+    if (useReservation) {
+      return { ...NO_STORY_ROWS, counts };
     }
 
     const withRows = fileRows?.attachChunkRows(chunk) ?? chunk;
@@ -70,7 +88,7 @@ export function countStoryChunkRows(
       chunkView,
     );
     const diffRows = countDiffRows(base, chunkView) + expanded;
-    return { diff: diffRows, expanded };
+    return { diff: diffRows, expanded, counts };
   });
 }
 
@@ -78,7 +96,6 @@ export interface StoryChunkHeightInput {
   chunk: Pick<BriefChunk, "addedRanges" | "removedRanges">;
   /** The group's view; the card draws its own resolved from it. */
   groupView: DiffView;
-  counts: ChunkLayoutCounts | undefined;
   rows: StoryChunkRowCounts;
   open: boolean;
   large: boolean;
@@ -98,7 +115,8 @@ export function countDiffRows(
  * table draw: a one-sided card in a split group draws unified.
  */
 export function estimateStoryChunkHeight(input: StoryChunkHeightInput): number {
-  const { counts, rows, open, large, metrics, wrapColumns } = input;
+  const { rows, open, large, metrics, wrapColumns } = input;
+  const { counts } = rows;
   if (counts === undefined) {
     return estimateChunkCardHeight({
       diffRowCount: rows.diff,

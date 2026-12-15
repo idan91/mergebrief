@@ -17,27 +17,27 @@ export interface NearGroup {
 }
 
 /**
- * Whether a group's list sits within two viewports of the screen. The first
- * render is near on the server and the client alike; only the observer,
- * after hydration, turns a far group off. A hidden pane reports every group
- * far, so the observer lives only while the pane is active and is rebuilt on
- * each unhide, whose first entry gives the true state; `liveActive` drops an
- * entry delivered after the pane hid.
+ * Server and client share an estimate until the first observation. A hidden
+ * pane reports every group far, so only the active pane observes its lists.
+ * `liveActive` drops an entry delivered after the pane hid.
  */
 export function useNearGroup(
   listEl: HTMLElement | null,
+  initiallyNear: boolean,
   active: boolean,
   liveActive: { readonly current: { readonly active: boolean } },
 ): NearGroup {
-  const [near, setNear] = useState(true);
+  const [near, setNear] = useState(initiallyNear);
   const [jumpKey, setJumpKey] = useState<string | undefined>(undefined);
   const jumpLanded = useRef(false);
   const intersecting = useRef(false);
 
   useEffect(() => {
-    const canObserve =
-      listEl !== null && active && typeof IntersectionObserver !== "undefined";
-    if (!canObserve) {
+    if (typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    if (!listEl || !active) {
       return;
     }
     const observer = new IntersectionObserver(

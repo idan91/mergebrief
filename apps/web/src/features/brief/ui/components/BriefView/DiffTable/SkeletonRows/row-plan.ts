@@ -22,7 +22,43 @@ import {
   type PlanContext,
   type RowKinds,
 } from "./row-shape";
-import { SkeletonRowTypes, type SkeletonPlan, type PlannedRow } from "./types";
+import {
+  SkeletonRowTypes,
+  type SkeletonPlan,
+  type PlannedRow,
+  type PlannedFill,
+} from "./types";
+
+// One cycle of the repeating bars in SkeletonRows.module.scss.
+const FILL_CYCLE_LINES = 12;
+
+/** Long neutral runs have no change markers. One fill preserves their height
+ * and lane positions without hydrating a tree of cells twice for the shine. */
+export function compactSkeletonRows(
+  plan: SkeletonPlan,
+): (PlannedRow | PlannedFill)[] {
+  if (
+    plan.ink !== SkeletonInks.NEUTRAL ||
+    plan.rows.length < FILL_CYCLE_LINES
+  ) {
+    return plan.rows;
+  }
+
+  const rows: (PlannedRow | PlannedFill)[] = [];
+  for (const row of plan.rows) {
+    if (row.type === SkeletonRowTypes.LANE) {
+      rows.push(row);
+      continue;
+    }
+    const previous = rows.at(-1);
+    if (previous?.type === SkeletonRowTypes.FILL) {
+      previous.span += row.span;
+    } else {
+      rows.push({ type: SkeletonRowTypes.FILL, key: row.key, span: row.span });
+    }
+  }
+  return rows;
+}
 
 interface PlanState {
   rows: PlannedRow[];

@@ -8,7 +8,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
-  defaultRangeExtractor,
   useWindowVirtualizer,
   windowScroll,
   type Range,
@@ -17,6 +16,7 @@ import {
 
 import { useNearGroup } from "./useNearGroup";
 import {
+  listNearbyIndexes,
   refuseScrollCompensation,
   resolveRestingCompensation,
 } from "./window-layout";
@@ -32,6 +32,7 @@ export const SSR_VIEWPORT_RECT = {
 const SSR_SCROLL_OFFSET = 0;
 
 const DEFAULT_OVERSCAN = 4;
+const OVERSCAN_MARGIN = SSR_VIEWPORT_RECT.height * 2;
 
 /**
  * The attribute every windowed card wrapper carries. The NAME is fixed by
@@ -52,6 +53,7 @@ export interface GroupWindowOptions {
    */
   pinnedKeys?: ReadonlySet<string> | undefined;
   overscan?: number | undefined;
+  initiallyNear?: boolean;
 }
 
 export interface GroupWindow {
@@ -68,8 +70,8 @@ export interface GroupWindow {
    * card's position within the list is `item.start - scrollMargin`.
    */
   scrollMargin: number;
-  /** The viewport's top as the window last read it, in document offset. */
-  viewportTop: number;
+  /** The visible lower edge in document coordinates. */
+  viewportBottom: number;
   /** False while a `[hidden]` ancestor keeps this list unmeasurable. */
   active: boolean;
   /** Index of a chunk key in this group, -1 when absent. */
@@ -133,7 +135,7 @@ export function useGroupWindow(options: GroupWindowOptions): GroupWindow {
   const [active, setActive] = useState(true);
   const [scrollMargin, setScrollMargin] = useState(0);
   // The server reads the viewport at 0, so hydration does too, for the
-  // window as for `viewportTop`: a reload restores the scroll before React
+  // window as for `viewportBottom`: a reload restores the scroll before React
   // hydrates, and a window read off it would not be the one in the HTML.
   // The restored position arrives with the render after it.
   const hydrating = useSyncExternalStore(
@@ -225,12 +227,19 @@ export function useGroupWindow(options: GroupWindowOptions): GroupWindow {
   // A group far from the viewport renders no cards: its list keeps its
   // height from the estimates, so the page's length holds, and the cards
   // mount again two viewports before the reader reaches them.
-  const { near, jumpKey, pinJump } = useNearGroup(listEl, active, live);
+  const { near, jumpKey, pinJump } = useNearGroup(
+    listEl,
+    options.initiallyNear ?? true,
+    active,
+    live,
+  );
 
   const rangeExtractor = useCallback(
     (range: Range) => {
       const rendersRange = near || !active;
-      const base = rendersRange ? defaultRangeExtractor(range) : [];
+      const base = rendersRange
+        ? listNearbyIndexes(range, estimateChunk, OVERSCAN_MARGIN)
+        : [];
       const keepsNoPin =
         (!pinnedKeys || pinnedKeys.size === 0) && jumpKey === undefined;
       if (keepsNoPin) {
@@ -245,7 +254,7 @@ export function useGroupWindow(options: GroupWindowOptions): GroupWindow {
       }
       return [...merged].toSorted((a, b) => a - b);
     },
-    [keyIndex, pinnedKeys, jumpKey, near, active],
+    [keyIndex, pinnedKeys, jumpKey, near, active, estimateChunk],
   );
 
   // On mount the virtualizer scrolls the page to the offset it holds. Held
@@ -347,13 +356,19 @@ export function useGroupWindow(options: GroupWindowOptions): GroupWindow {
     [virtualizer],
   );
 
+  const viewportHeight =
+    virtualizer.scrollRect?.height ?? SSR_VIEWPORT_RECT.height;
+  const viewportBottom = hydrating
+    ? SSR_VIEWPORT_RECT.height
+    : (virtualizer.scrollOffset ?? 0) + viewportHeight;
+
   return {
     listRef: setListEl,
     measureElement,
     items,
     totalSize,
     scrollMargin,
-    viewportTop: hydrating ? 0 : (virtualizer.scrollOffset ?? 0),
+    viewportBottom,
     active,
     indexOfKey,
     scrollToKey,

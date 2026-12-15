@@ -26,7 +26,7 @@ function makeItem(index: number): VirtualItem {
 
 function stubWindow(
   indexes: readonly number[],
-  viewportTop: number,
+  viewportBottom: number,
 ): GroupWindow {
   return {
     listRef: vi.fn(),
@@ -34,7 +34,7 @@ function stubWindow(
     items: indexes.map(makeItem),
     totalSize: 10 * CARD_PX,
     scrollMargin: LIST_TOP,
-    viewportTop,
+    viewportBottom,
     active: true,
     indexOfKey: () => -1,
     scrollToKey: () => false,
@@ -83,9 +83,9 @@ describe("WindowedCards", () => {
     expect(readSpacers(container)).toEqual(["800px", "400px", "2000px"]);
   });
 
-  it("paints only the cards starting above the viewport in full", () => {
-    const viewportTop = LIST_TOP + 5 * CARD_PX + CARD_PX / 2;
-    const window = stubWindow([4, 5, 6], viewportTop);
+  it("paints cards in and above the viewport in full", () => {
+    const viewportBottom = LIST_TOP + 5 * CARD_PX + CARD_PX / 2;
+    const window = stubWindow([4, 5, 6], viewportBottom);
     const { container } = render(
       <WindowedCards window={window} buildCard={buildCard} />,
     );

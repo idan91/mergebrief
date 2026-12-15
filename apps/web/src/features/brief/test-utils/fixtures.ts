@@ -161,6 +161,7 @@ export function stubFileRowsCache(
 ): FileRowsCache {
   return {
     isEmpty,
+    hasFile: (path) => getFileRows(path) !== undefined,
     getFileRows,
     attachChunkRows: (chunk) => chunk,
     attachEntryRows: (entry) => entry,

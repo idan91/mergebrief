@@ -91,24 +91,29 @@ export function readReservedCounts(
   if (layout === undefined || !layout.codePending) {
     return undefined;
   }
-  return readStoredCounts(layout.counts, chunk) ?? estimateRangeCounts(chunk);
+  return readCardCounts(layout, chunk);
 }
 
-/** What a card is sized from: its stored counts, else its pending reservation. */
+/** An unmeasured card keeps its reservation once its patch is available.
+ * Reading that patch for its exact size would parse every offscreen file. */
 export function readCardCounts(
   layout: ChunkLayoutState | undefined,
   chunk: BriefChunk,
+  hasPatch = false,
 ): ChunkLayoutCounts | undefined {
-  const cardCounts =
-    readStoredCounts(layout?.counts, chunk) ??
-    readReservedCounts(layout, chunk);
-  return cardCounts;
+  const stored = readStoredCounts(layout?.counts, chunk);
+  if (stored !== undefined || layout === undefined) {
+    return stored;
+  }
+  return layout.codePending || hasPatch
+    ? estimateRangeCounts(chunk)
+    : undefined;
 }
 
 /**
- * The slice a chunk's ranges imply, a lower bound: one hunk per range on the
+ * The slice a chunk's ranges imply, an estimate: one hunk per range on the
  * busier side, its header and context around the changed lines, a deletion
- * paired with an addition in the split view, and no line long enough to wrap.
+ * paired with an addition in the split view.
  */
 function estimateRangeCounts(chunk: BriefChunk): ChunkLayoutCounts {
   const changedRows = chunk.loc.added + chunk.loc.deleted;
@@ -123,13 +128,23 @@ function estimateRangeCounts(chunk: BriefChunk): ChunkLayoutCounts {
     { length: LINE_WIDTH_BUCKET_EDGES.length + 1 },
     () => 0,
   );
-  widthCounts[0] = codeRows;
+  // With no widths, straddle the first bucket boundary (40 columns).
+  // A phone fits roughly that much code. A desktop split half fits both
+  // sides of that estimate, so keep its paired rows in the first bucket.
+  const widerRows = Math.floor(codeRows / 2);
+  widthCounts[0] = codeRows - widerRows;
+  widthCounts[1] = widerRows;
+  const pairedRows = Math.min(chunk.loc.added, chunk.loc.deleted);
+  const splitWidths = Array.from({ length: widthCounts.length }, () => 0);
+  splitWidths[0] = codeRows - pairedRows;
 
   return {
     rows,
     hunkRows,
-    expandRows: 0,
-    splitRows: rows - Math.min(chunk.loc.added, chunk.loc.deleted),
+    // A modified file ends with a separate expand lane below its last line.
+    expandRows: changedRows > 0 ? 1 : 0,
+    splitRows: rows - pairedRows,
+    splitLineWidths: { counts: splitWidths, overflowColumns: 0 },
     lineWidths: { counts: widthCounts, overflowColumns: 0 },
   };
 }

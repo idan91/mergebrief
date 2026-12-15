@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   deriveWindowSlots,
+  listNearbyIndexes,
   FIRST_PAINT_CARD_STYLE,
   WINDOW_CARD_STYLE,
   refuseScrollCompensation,
@@ -21,6 +22,21 @@ function makeItem(index: number, start: number, size: number): VirtualItem {
     lane: 0,
   };
 }
+
+describe("listNearbyIndexes", () => {
+  const range = { startIndex: 4, endIndex: 5, count: 12, overscan: 4 };
+
+  it("keeps one tall neighbour per side when each covers the margin", () => {
+    expect(listNearbyIndexes(range, () => 2400, 1800)).toEqual([3, 4, 5, 6]);
+  });
+
+  it("bounds short neighbours by the overscan count and list edges", () => {
+    const first = { ...range, startIndex: 0, endIndex: 1 };
+    expect(listNearbyIndexes(first, () => 100, 1800)).toEqual([
+      0, 1, 2, 3, 4, 5,
+    ]);
+  });
+});
 
 describe("deriveWindowSlots", () => {
   it("leads with the track from the list's start to the first card", () => {
@@ -68,7 +84,7 @@ describe("deriveWindowSlots", () => {
     expect(trailing).toBe(5000);
   });
 
-  it("paints cards starting above the viewport in full, spanning ones too", () => {
+  it("paints through the card crossing the bottom of the viewport", () => {
     const items = [
       makeItem(0, LIST_TOP, 300),
       makeItem(1, LIST_TOP + 300, 300),

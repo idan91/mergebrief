@@ -463,9 +463,9 @@ describe("DiffTable before the code lands", () => {
 
     const skeleton = screen.getByTestId("skeleton-rows");
     expect(skeleton.getAttribute("aria-busy")).toBe("true");
-    expect(skeleton.children[1]?.children).toHaveLength(6);
+    expect(skeleton.children[1]?.children).toHaveLength(7);
     expect(skeleton.style.getPropertyValue("--skeleton-block-size")).toBe(
-      `${String(6 * DIFF_ROW_HEIGHT_PX + TALL_ROW_EXTRA_PX)}px`,
+      `${String(7 * DIFF_ROW_HEIGHT_PX + 2 * TALL_ROW_EXTRA_PX)}px`,
     );
     expect(view.container.textContent).not.toContain("Diff unavailable");
     expect(view.container.textContent).not.toContain("no raw diff matches");

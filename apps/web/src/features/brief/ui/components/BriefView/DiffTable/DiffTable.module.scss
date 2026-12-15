@@ -39,6 +39,9 @@
   }
 
   .viewport {
+    // Keep the same paint and layout containment when first paint hands
+    // back to auto, or Chromium reports the table moving from the origin.
+    contain: content;
     content-visibility: auto;
 
     // `auto` remembers real painted size; the estimate only tames first-paint scroll jump
@@ -58,9 +61,8 @@
     container-type: inline-size;
   }
 
-  // A windowed card mounting with its top above the viewport sets visible
-  // (reading/window-layout.ts): it reaches its real height there, where
-  // scroll anchoring absorbs it, and `auto` keeps that size once skipped.
+  // Windowed cards in or above the viewport paint at their actual height
+  // before `auto` can substitute the offscreen estimate for a frame.
   .viewport[data-first-paint] {
     content-visibility: var(--diff-first-paint-visibility, auto);
   }
