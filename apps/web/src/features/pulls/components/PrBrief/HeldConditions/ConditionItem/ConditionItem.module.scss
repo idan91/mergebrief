@@ -27,6 +27,15 @@
     justify-self: end;
   }
 
+  [data-variant="panel"] .item {
+    align-items: baseline;
+    font-size: var(--font-size-3);
+  }
+
+  [data-variant="panel"] .owner[data-variant] {
+    background: var(--color-surface-3);
+  }
+
   @include mixins.for-breakpoint("small-mobile", "<") {
     .item {
       grid-template-columns: minmax(0, 1fr);

@@ -19,4 +19,12 @@
       border-block-start: 1px solid var(--color-line);
     }
   }
+
+  [data-variant="panel"] .group {
+    font-size: var(--font-size-3);
+  }
+
+  [data-variant="panel"] .members {
+    border-inline-start-color: var(--color-line-strong);
+  }
 }

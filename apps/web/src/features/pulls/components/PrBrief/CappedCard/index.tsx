@@ -3,9 +3,9 @@
 // Presentational; the announcement lives in the body's live region.
 import { useTranslation } from "react-i18next";
 import type { GenerationUnitsParams } from "types/generations";
-import { EmptyBlock } from "@web/components/EmptyBlock";
 import type { PrSummary } from "../../../types";
 import { buildCappedCardDetail, buildCappedLabel } from "../capped-head";
+import { StatusCard } from "../StatusCard";
 
 export interface CappedCardProps {
   /** When the skip was recorded (the projection row's `updatedAt`). */
@@ -30,11 +30,11 @@ export function CappedCard({
   });
   const heading = buildCappedLabel(t, { cappedAt, units });
   return (
-    <section aria-labelledby="capped-heading" data-testid="brief-capped-card">
-      <EmptyBlock
-        detail={detail}
-        heading={<h1 id="capped-heading">{heading}</h1>}
-      />
-    </section>
+    <StatusCard
+      detail={detail}
+      heading={heading}
+      headingId="capped-heading"
+      testId="brief-capped-card"
+    />
   );
 }

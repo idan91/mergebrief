@@ -1,11 +1,11 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@web/components/Button";
 import { isSignedOutError } from "@web/data/apiFetch";
-import { EmptyBlock } from "@web/components/EmptyBlock";
 import { SignInPage } from "@web/components/SignInPage";
 import { SIGN_IN_PATH } from "@web/data/sign-in";
 import { prBriefErrorDetail } from "@web/features/brief/model";
 import { prBriefErrorNeedsSignIn } from "./utils";
+import { StatusCard } from "../StatusCard";
 
 export interface PrBriefErrorProps {
   error: unknown;
@@ -37,20 +37,13 @@ export function PrBriefError({ error, returnTo }: PrBriefErrorProps) {
 
   return (
     <main className="main" id="main-content" tabIndex={-1}>
-      <section
-        aria-labelledby="pr-brief-error-heading"
-        data-testid="pr-brief-error"
-      >
-        <EmptyBlock
-          action={action}
-          detail={detail}
-          heading={
-            <h1 id="pr-brief-error-heading">
-              {t("pulls.errorBoundary.heading")}
-            </h1>
-          }
-        />
-      </section>
+      <StatusCard
+        action={action}
+        detail={detail}
+        heading={t("pulls.errorBoundary.heading")}
+        headingId="pr-brief-error-heading"
+        testId="pr-brief-error"
+      />
     </main>
   );
 }

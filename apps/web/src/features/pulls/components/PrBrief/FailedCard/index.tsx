@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { EmptyBlock } from "@web/components/EmptyBlock";
 import type { GenerationFailureCode, PrState } from "types";
 import type { UnknownValue } from "@web/utils/open-enum/types";
 
 import { TriggerAction } from "../TriggerAction";
 import { useFailedCardFacade } from "./useFailedCardFacade";
+import { StatusCard } from "../StatusCard";
 
 export interface FailedCardProps {
   /** Absent when the wire sent none or one this bundle doesn't know. */
@@ -28,21 +28,20 @@ export function FailedCard(props: FailedCardProps) {
     useFailedCardFacade(props);
 
   return (
-    <section aria-labelledby="failed-heading">
-      <EmptyBlock
-        action={
-          <TriggerAction
-            actionLabel={t("pulls.failed.regenerate.action")}
-            announcement={announcement}
-            pending={pending}
-            pendingLabel={t("pulls.failed.regenerate.pending")}
-            onTrigger={onRegenerate}
-          />
-        }
-        detail={detail}
-        heading={<h1 id="failed-heading">{t("pulls.failed.heading")}</h1>}
-        note={note}
-      />
-    </section>
+    <StatusCard
+      action={
+        <TriggerAction
+          actionLabel={t("pulls.failed.regenerate.action")}
+          announcement={announcement}
+          pending={pending}
+          pendingLabel={t("pulls.failed.regenerate.pending")}
+          onTrigger={onRegenerate}
+        />
+      }
+      detail={detail}
+      heading={t("pulls.failed.heading")}
+      headingId="failed-heading"
+      note={note}
+    />
   );
 }
