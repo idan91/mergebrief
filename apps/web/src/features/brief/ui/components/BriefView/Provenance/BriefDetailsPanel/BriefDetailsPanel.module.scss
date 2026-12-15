@@ -10,14 +10,8 @@
     align-items: center;
   }
 
-  // The attribute is carried so this beats IconButton's own sm sizing rule,
-  // which is equally specific.
-  .trigger[data-size="sm"] {
-    inline-size: var(--header-meta-control-h);
-    block-size: var(--header-meta-control-h);
-  }
-
-  .trigger {
+  // IconButton's base and size rules can arrive after this module during hydration.
+  .hoverArea > .trigger {
     --trigger-open-edge: color-mix(
       in srgb,
       var(--color-line-strong) 60%,
@@ -29,6 +23,11 @@
     font-size: var(--font-size-1);
     line-height: var(--line-height-control);
     vertical-align: middle;
+
+    &[data-size="sm"] {
+      inline-size: var(--header-meta-control-h);
+      block-size: var(--header-meta-control-h);
+    }
 
     /* :hover doubled in so the open affordance survives the hover-open. */
     &[aria-expanded="true"] {

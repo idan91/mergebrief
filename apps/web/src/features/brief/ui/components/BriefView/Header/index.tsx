@@ -230,7 +230,7 @@ export function Header({
     wasOwnDraft.current = isOwnDraftNow;
   }, [ownDraft]);
 
-  const titleOut = largeTitleOut ? "" : undefined;
+  const titleOut = focusMode || largeTitleOut ? "" : undefined;
   const complete = progress === 100;
   const progressStyle: ProgressBarStyle = {
     "--progress-scale": `${progress / 100}`,

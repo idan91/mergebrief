@@ -1,3 +1,4 @@
+import titleFont from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2?url";
 import type { QueryClient } from "@tanstack/react-query";
 import type { LinkHTMLAttributes } from "react";
 import {
@@ -353,7 +354,14 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
       href: loaderData.diffPreloadPath,
       crossOrigin: "use-credentials",
     };
-    return { meta, links: [preloadLink] };
+    const titlePreload: LinkHTMLAttributes<HTMLLinkElement> = {
+      rel: "preload",
+      as: "font",
+      type: "font/woff2",
+      href: titleFont,
+      crossOrigin: "anonymous",
+    };
+    return { meta, links: [preloadLink, titlePreload] };
   },
   component: PrBriefRoute,
   errorComponent: PrBriefErrorRoute,

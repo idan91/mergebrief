@@ -3,9 +3,8 @@ import { useEffect, useState } from "react";
 /**
  * Whether the page's large title block has scrolled fully under the bar,
  * whose height margins the observer. A block the layout hides has no box
- * and never counts as out; no block at all, as in focus mode, always does,
- * so the bar holds the title. Re-observes when the bar height or the block
- * changes.
+ * and never counts as out. The ref is also null until the first commit,
+ * before the observer has a chance to report the initial position.
  */
 export function useLargeTitleOut(
   barHeight: number,
@@ -15,7 +14,7 @@ export function useLargeTitleOut(
 
   useEffect(() => {
     if (block === null) {
-      setOut(true);
+      setOut(false);
       return;
     }
     const observer = new IntersectionObserver(

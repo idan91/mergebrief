@@ -33,6 +33,8 @@ import { routeTree } from "../../routeTree.gen";
 import type { ReviewSessionPayload } from "../review/session";
 import { emptySessionPayload } from "../review/session";
 import {
+  buildDbBriefContextQueryOptions,
+  buildDbBriefLayoutQueryOptions,
   buildDbBriefQueryOptions,
   buildPrDiffQueryOptions,
   buildPrMetaQueryOptions,
@@ -119,8 +121,18 @@ async function renderRoute() {
     buildPrDiffQueryOptions(REPO_ID, PR_NUMBER, SPAN.base, SPAN.head).queryKey,
     "",
   );
-  // The loader also prefetches the version notice; cached so the one
-  // scripted Response below is read by the session alone.
+  // Cache the other supporting reads so only the session consumes the
+  // scripted response, regardless of which prefetch starts first.
+  queryClient.setQueryData(
+    buildDbBriefContextQueryOptions(REPO_ID, PR_NUMBER, SPAN.base, SPAN.head)
+      .queryKey,
+    null,
+  );
+  queryClient.setQueryData(
+    buildDbBriefLayoutQueryOptions(REPO_ID, PR_NUMBER, SPAN.base, SPAN.head)
+      .queryKey,
+    {},
+  );
   queryClient.setQueryData(buildVersionQueryOptions().queryKey, {
     kind: VersionStates.UNKNOWN,
   });

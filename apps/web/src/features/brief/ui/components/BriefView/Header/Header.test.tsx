@@ -170,6 +170,9 @@ describe("Header identity row", () => {
 
   it("marks itself in focus mode so its styles can quiet it", async () => {
     await renderHeader({ focusMode: true });
+    expect(
+      document.querySelector("header")?.hasAttribute("data-title-out"),
+    ).toBe(true);
     expect(document.querySelector("header")?.hasAttribute("data-focus")).toBe(
       true,
     );

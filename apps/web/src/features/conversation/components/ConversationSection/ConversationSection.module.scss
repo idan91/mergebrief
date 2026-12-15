@@ -5,6 +5,14 @@
     // The WHOLE pinned stack, not just the header: landing on the header's
     // height alone leaves the target under the toolbar beneath it.
     scroll-margin-block-start: var(--sticky-stack-h);
+
+    @include mixins.for-phone {
+      // The thread totals arrive after the heading, on their own grid row.
+      grid-template-rows: auto minmax(
+          calc(var(--font-size-2) * var(--line-height-body)),
+          auto
+        );
+    }
   }
 
   .body {

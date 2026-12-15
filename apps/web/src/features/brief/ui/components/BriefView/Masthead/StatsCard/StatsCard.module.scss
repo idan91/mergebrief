@@ -23,6 +23,12 @@
     }
   }
 
+  @container (width < 48rem) {
+    .card > section:first-child:not(.section) {
+      flex-grow: 4;
+    }
+  }
+
   @container (width >= 48rem) {
     .card {
       flex-direction: row;

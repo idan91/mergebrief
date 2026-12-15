@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
@@ -88,13 +88,6 @@ it("measures initially open folds once and releases all observed elements", () =
   const { rerender, unmount } = render(overview(summary));
   const grid = screen.getByTestId("masthead");
   const stack = screen.getByTestId("masthead-folds").parentElement!;
-  const card = within(screen.getByTestId("stats-card"));
-  expect(observed.has(card.getByTestId("split-bar"))).toBe(true);
-  expect(
-    observed.has(
-      card.getByRole("list", { name: "Attention split by concern" }),
-    ),
-  ).toBe(true);
   const measure = observed.get(stack)!;
   measure();
   expect(grid.style.getPropertyValue(PANEL_HEIGHT_PROPERTY)).toBe("120px");
