@@ -374,6 +374,20 @@ test("a short overview holds the fold headers and spaces the changelog", async (
 test("the split list uses spare height and releases it with the media strip", async ({
   page,
 }) => {
+  await checkSplitList(page, MEDIA_SUMMARY);
+});
+
+test("the split list fits on first paint with a three-line summary", async ({
+  page,
+}) => {
+  // Hard breaks reproduce the shorter layout even when the fallback font changes.
+  await checkSplitList(
+    page,
+    "Review the changes.  \nCompare both screenshots.  \nCheck the evidence.",
+  );
+});
+
+async function checkSplitList(page: Page, summary: string): Promise<void> {
   await page.setViewportSize({ width: WIDE_VIEWPORT, height: VIEWPORT_HEIGHT });
   await page.goto("/");
   await waitForFirstLoad(page);
@@ -392,7 +406,7 @@ test("the split list uses spare height and releases it with the media strip", as
       json: {
         ...brief,
         pr,
-        summary: MEDIA_SUMMARY,
+        summary,
         concernView: MEDIA_CONCERNS,
       },
     });
@@ -452,7 +466,7 @@ test("the split list uses spare height and releases it with the media strip", as
   await strip.evaluate((element) => element.removeAttribute("hidden"));
   await expect(legend).toHaveCSS("flex-direction", "column");
   await expect.poll(async () => (await readBox(card)).height).toBe(tall.height);
-});
+}
 
 test("a single image stays inside Overview without moving the stats column", async ({
   page,

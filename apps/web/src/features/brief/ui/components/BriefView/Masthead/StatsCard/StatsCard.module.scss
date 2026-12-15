@@ -25,7 +25,9 @@
 
   @container (width < 48rem) {
     .card > section:first-child:not(.section) {
-      flex-grow: 4;
+      // Four concerns need 114px when the Overview wraps to three lines.
+      // Give Split four fifths of the spare height alongside the other two rows.
+      flex-grow: 8;
     }
   }
 
