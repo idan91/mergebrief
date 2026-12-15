@@ -42,5 +42,13 @@
     font-size: var(--font-size-3);
     line-height: var(--line-height-body);
     text-wrap: pretty;
+
+    &[data-variant="card"] {
+      --group-summary-gap: #{functions.to-rem(13px)};
+      --group-summary-leading: 1.55;
+
+      margin-block-start: var(--group-summary-gap);
+      line-height: var(--group-summary-leading);
+    }
   }
 }

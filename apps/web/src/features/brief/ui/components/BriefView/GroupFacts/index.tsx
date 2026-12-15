@@ -72,7 +72,7 @@ export function GroupFacts({
         </div>
       )}
       {titleMeta}
-      <p className={styles["summary"]}>
+      <p className={styles["summary"]} data-variant={surface}>
         <InlineCodeText text={summary} />
       </p>
       {showCategories ? (

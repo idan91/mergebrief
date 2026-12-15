@@ -23,6 +23,7 @@ const DESKTOP_WIDTHS = [...LAPTOP_WIDTHS, 1600, 3440] as const;
 const MASTHEAD_MAX_WIDTH = 2048;
 const MIN_CHANGELOG_GAP = 12;
 const WIDE_VIEWPORT = 3440;
+const PHONE_VIEWPORT = 390;
 const SIDEBAR_VIEWPORT = 1660;
 const VIEWPORT_HEIGHT = 950;
 /** The last section reaches the card border. */
@@ -172,6 +173,35 @@ test("the overview and toolbar move together in both sidebar directions", async 
   }
 });
 
+test("the Overview uses its reading width on desktop and fits a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDE_VIEWPORT, height: VIEWPORT_HEIGHT });
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const summary = page.getByTestId("brief-summary");
+  const title = summary.getByRole("heading", { name: "Overview" });
+  const body = summary.getByText(/^A fixture brief for the browser suite/);
+  await expect(title).toHaveCSS("font-size", "21px");
+  await expect(title).toHaveCSS("letter-spacing", "-0.42px");
+  await expect(body).toHaveCSS("font-size", "16px");
+  await page.evaluate(() => document.fonts.ready);
+  const measure = await body.evaluate((paragraph) => {
+    const ruler = document.createElement("span");
+    ruler.style.cssText = "position: absolute; inline-size: 90ch";
+    paragraph.append(ruler);
+    const width = ruler.getBoundingClientRect().width;
+    ruler.remove();
+    return width;
+  });
+  expect((await readBox(body)).width).toBeCloseTo(measure);
+  await page.setViewportSize({
+    width: PHONE_VIEWPORT,
+    height: VIEWPORT_HEIGHT,
+  });
+  await expect(body).toHaveCSS("font-size", "16px");
+  expect(getRight(await readBox(body))).toBeLessThanOrEqual(PHONE_VIEWPORT);
+});
+
 test("wide screens keep the overview beside the card and let the diff grow", async ({
   page,
 }) => {
@@ -296,6 +326,14 @@ test("a short overview holds the fold headers and spaces the changelog", async (
   await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
   const { masthead, card } = getMasthead(page);
   const intent = masthead.getByRole("button", { name: /Intent check/ });
+  await expect(masthead.getByRole("heading", { name: "Overview" })).toHaveCSS(
+    "font-size",
+    "21px",
+  );
+  await expect(masthead.getByText("Rename one property.")).toHaveCSS(
+    "font-size",
+    "16px",
+  );
   await expect(intent).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const closed = await readBox(intent);
@@ -309,6 +347,10 @@ test("a short overview holds the fold headers and spaces the changelog", async (
   );
   await intent.click();
   await masthead.getByRole("button", { name: "Show changelog" }).click();
+  await expect(masthead.getByText("Renamed the property")).toHaveCSS(
+    "font-size",
+    "15px",
+  );
   const toggle = await readBox(
     masthead.getByRole("button", { name: "Hide changelog" }),
   );
@@ -347,7 +389,7 @@ test("the split list uses spare height and releases it with the media strip", as
       { concern: "generated", added: 3, deleted: 0 },
     ];
     const summary =
-      "The review now shows product changes and intent findings in separate sections. Reviewers can compare the previous behaviour with the new behaviour and inspect the evidence for each claim. The screenshots show both layouts.";
+      "The review now shows product changes and intent findings in separate sections. Reviewers can compare the previous behaviour with the new behaviour and inspect the evidence for each claim. The first screenshot shows the previous section headings. The second shows how each finding now sits next to its evidence. Both examples use the same pull request.";
     await route.fulfill({
       response,
       json: { ...brief, pr, summary, concernView },
@@ -454,6 +496,15 @@ test("a single image stays inside Overview without moving the stats column", asy
       );
     }).toPass();
   }
+  await page.setViewportSize({
+    width: PHONE_VIEWPORT,
+    height: VIEWPORT_HEIGHT,
+  });
+  await expect(image).toBeVisible();
+  expect(getRight(await readBox(image))).toBeLessThanOrEqual(PHONE_VIEWPORT);
+  expect(getBottom(await readBox(image))).toBeLessThan(
+    (await readBox(stack)).y,
+  );
 });
 
 test("every open panel spans its header and only adjacent findings get rules", async ({

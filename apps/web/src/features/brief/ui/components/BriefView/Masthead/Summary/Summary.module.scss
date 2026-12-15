@@ -14,31 +14,44 @@
     font-weight: 500;
   }
 
-  .heading {
-    margin-block: 0 var(--space-3);
-    color: var(--color-text-1);
-    font-size: var(--font-size-5);
-    font-weight: 600;
-    line-height: var(--line-height-heading);
+  .overview {
+    --overview-measure: 90ch;
+
+    font-size: var(--font-size-overview-body);
   }
 
   .prose {
     min-inline-size: 0;
-    max-inline-size: 74ch;
     text-wrap: pretty;
   }
 
-  .prose[data-lede="true"] > :first-child > p:first-child {
-    color: var(--color-text-1);
+  .prose[data-lede="true"] {
+    max-inline-size: var(--overview-measure);
+
+    > :first-child {
+      font-size: inherit;
+
+      > p:first-child {
+        color: var(--color-text-1);
+      }
+    }
   }
 
   // Out-ranks Markdown's own heading scale, which sizes a demoted `##` as a
   // sub-heading; here Overview and Changelog are the page's section headings.
+  .heading,
   .summary .prose :is(h3, h4) {
     color: var(--color-text-1);
     font-size: var(--font-size-5);
     font-weight: 600;
     line-height: var(--line-height-heading);
+  }
+
+  .heading,
+  .overview .prose :is(h3, h4):first-child {
+    margin-block: 0 var(--space-3-5);
+    font-size: var(--font-size-overview-title);
+    letter-spacing: -0.02em;
   }
 
   .intro,
@@ -88,7 +101,9 @@
   @container (width >= 37rem) {
     .overview[data-image] {
       display: grid;
-      grid-template-columns: minmax(0, min(60%, 74ch)) minmax(0, 1fr);
+      grid-template-columns:
+        minmax(0, min(60%, var(--overview-measure)))
+        minmax(0, 1fr);
       grid-template-rows: auto auto 1fr;
       column-gap: var(--space-6);
       align-items: start;
@@ -113,6 +128,7 @@
 
   .prose[data-changelog] {
     display: flow-root;
+    max-inline-size: 74ch;
     padding-block-start: var(--space-4);
   }
 }
