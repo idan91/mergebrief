@@ -9,6 +9,10 @@ import {
 import { Icon } from "@web/components/Icon";
 import { IconNames } from "@web/components/Icon/types";
 import { Kbd, KbdSizes } from "@web/components/Kbd";
+import { Popover } from "@web/components/Popover";
+import { PopoverFocusTargets } from "@web/components/Popover/types";
+import { Toast } from "@web/components/Toast";
+import { NewBrief } from "./NewBrief";
 import styles from "./UrlBox.module.scss";
 import { UrlBoxStates } from "./types";
 import { useUrlBoxFacade } from "./useUrlBoxFacade";
@@ -16,6 +20,8 @@ import { useUrlBoxFacade } from "./useUrlBoxFacade";
 export interface UrlBoxProps {
   /** Secondary where another action is the view's one primary. */
   generateVariant?: ButtonVariant;
+  /** Keep the form state alive while its toolbar panel is closed. */
+  toolbar?: boolean;
 }
 
 /**
@@ -26,6 +32,7 @@ export interface UrlBoxProps {
  */
 export function UrlBox({
   generateVariant = ButtonVariants.PRIMARY,
+  toolbar = false,
 }: UrlBoxProps) {
   const { t } = useTranslation();
   const facade = useUrlBoxFacade();
@@ -33,11 +40,12 @@ export function UrlBox({
   const refused = facade.error !== null;
   const state = facade.submitting ? UrlBoxStates.PROGRESS : UrlBoxStates.IDLE;
 
-  return (
+  const form = (
     <div className={styles["box"]}>
       <form
         className={styles["form"]}
         data-state={state}
+        data-toolbar={toolbar || undefined}
         onSubmit={(event) => {
           facade.submit(event);
         }}
@@ -60,9 +68,11 @@ export function UrlBox({
         <span aria-live="polite" className={styles["progress"]} role="status">
           {facade.submitting ? t("home.urlBox.reading") : null}
         </span>
-        <span aria-hidden="true" className={styles["hint"]}>
-          <Kbd size={KbdSizes.SM}>U</Kbd>
-        </span>
+        {toolbar ? null : (
+          <span aria-hidden="true" className={styles["hint"]}>
+            <Kbd size={KbdSizes.SM}>U</Kbd>
+          </span>
+        )}
         <Button
           className={styles["submit"]}
           disabled={facade.submitting}
@@ -78,5 +88,22 @@ export function UrlBox({
         </p>
       )}
     </div>
+  );
+
+  if (!toolbar) {
+    return form;
+  }
+  return (
+    <>
+      <Popover focusOnOpen={PopoverFocusTargets.CONTENT} placement="bottom-end">
+        <NewBrief triggerRef={facade.triggerRef}>{form}</NewBrief>
+      </Popover>
+      <Toast
+        message={facade.toast.message}
+        shown={facade.toast.shown}
+        onHold={facade.toast.hold}
+        onRelease={facade.toast.release}
+      />
+    </>
   );
 }

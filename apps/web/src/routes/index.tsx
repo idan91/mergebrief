@@ -32,6 +32,7 @@ import {
   NoInstallationLine,
   Pager,
   PersonalLine,
+  ReviewCounts,
   UrlBox,
   useControlsFacade,
   useInboxSearchState,
@@ -296,18 +297,15 @@ function SignedInHome({
   );
   const noInstallation = page.reachableInstallations.length === 0;
   const installUrl = page.installUrl;
-  const firstRun =
-    noInstallation &&
-    installUrl !== undefined &&
-    emptiness === InboxEmptinesses.EMPTY;
+  const empty = emptiness === InboxEmptinesses.EMPTY;
+  const firstRun = noInstallation && installUrl !== undefined && empty;
   const pageKey = JSON.stringify(search);
 
   function writeSearchText(text: string): void {
     // A text the URL already holds is no change, so the page stays put.
     state.write((live) => (live.searchText === text ? {} : { q: text }));
   }
-  const rowsMissing =
-    emptiness !== InboxEmptinesses.ROWS && emptiness !== InboxEmptinesses.EMPTY;
+  const rowsMissing = emptiness !== InboxEmptinesses.ROWS && !empty;
   const list = rowsMissing ? (
     <MissingRows
       choices={state.choices}
@@ -323,29 +321,38 @@ function SignedInHome({
   return (
     <>
       <div className={styles["lead"]}>
-        <PersonalLine
-          counts={page.counts}
-          empty={emptiness === InboxEmptinesses.EMPTY}
-        />
-        {firstRun ? (
-          <InstallFirst canGenerate={canGenerate} installUrl={installUrl} />
-        ) : (
-          <>
-            {canGenerate ? <UrlBox /> : null}
-            {noInstallation ? (
-              <NoInstallationLine installUrl={installUrl} />
-            ) : null}
-          </>
-        )}
+        <div className={styles["overview"]}>
+          <PersonalLine counts={page.counts} empty={empty} />
+          {empty ? null : (
+            <div className={styles["counts"]}>
+              <ReviewCounts
+                counts={page.counts}
+                reviews={state.choices.reviews}
+                onChoose={state.chooseReview}
+              />
+            </div>
+          )}
+          {firstRun ? (
+            <InstallFirst canGenerate={canGenerate} installUrl={installUrl} />
+          ) : (
+            <>
+              {canGenerate && empty ? <UrlBox /> : null}
+              {noInstallation ? (
+                <NoInstallationLine installUrl={installUrl} />
+              ) : null}
+            </>
+          )}
+        </div>
         <FailedReadLine code={failedRead} onRetry={onRetry} />
       </div>
-      {emptiness === InboxEmptinesses.EMPTY ? (
+      {empty ? (
         <GhostMark className={styles["emptyInbox"]} />
       ) : (
         <div className={styles["inbox"]}>
           <InboxList
             controls={
               <Controls
+                canGenerate={canGenerate}
                 changedCount={changedCount}
                 heldView={controls.heldView}
                 filters={controls.filters}

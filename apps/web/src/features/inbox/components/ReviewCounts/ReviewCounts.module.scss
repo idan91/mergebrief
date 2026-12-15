@@ -1,0 +1,94 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .counts {
+    --counts-pad: var(--space-2-5);
+    --count-radius: #{functions.inner-radius(
+        var(--radius-lg),
+        calc(1px + var(--counts-pad))
+      )};
+
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: var(--counts-pad);
+    padding: var(--counts-pad);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-card);
+  }
+
+  .counts .count {
+    position: relative;
+    gap: var(--space-3);
+    padding: var(--space-2-5) var(--space-4);
+    border: 0;
+    border-radius: var(--count-radius);
+    color: var(--color-text-1);
+    white-space: normal;
+    overflow-wrap: anywhere;
+
+    &:not([aria-pressed="true"], :focus-visible)
+      + .count:not([aria-pressed="true"], :focus-visible)::before {
+      position: absolute;
+      inset-block: 15%;
+      inset-inline-start: calc(var(--counts-pad) / -2);
+      border-inline-start: 1px solid var(--color-line);
+      content: "";
+    }
+
+    &[aria-pressed="true"] {
+      @include mixins.selected-choice;
+      @include mixins.forced-selected;
+
+      .label {
+        color: inherit;
+      }
+    }
+
+    strong {
+      font-size: var(--font-size-3);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      line-height: var(--line-height-heading);
+    }
+  }
+
+  .label {
+    display: flex;
+    gap: var(--space-2-5);
+    align-items: center;
+    color: var(--color-text-2);
+    min-inline-size: 0;
+    font-weight: 500;
+    line-height: var(--line-height-compact);
+  }
+
+  @media (pointer: coarse) {
+    .counts .count {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+
+  @include mixins.for-breakpoint("small-mobile", "<") {
+    .counts {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .counts .count {
+      flex-direction: column;
+      gap: var(--space-2);
+      padding-inline: 0;
+
+      strong {
+        font-size: var(--font-size-4);
+      }
+    }
+  }
+
+  @media (width <= 495px) {
+    .label svg {
+      display: none;
+    }
+  }
+}

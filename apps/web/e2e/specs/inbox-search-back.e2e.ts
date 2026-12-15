@@ -4,6 +4,7 @@
 import { expect, test } from "@playwright/test";
 
 import { collectPageFaults } from "../support/console";
+import { EDGE_TOLERANCE_PX, getMiddle, readBox } from "../support/geometry";
 import { waitForFirstLoad } from "../support/page";
 
 const SEARCH_READS = "**/api/inbox?*q=*";
@@ -53,4 +54,61 @@ test("Back onto an older search puts that search in the field", async ({
   await expect(field).toHaveValue("ledger");
 
   expect(faults).toEqual([]);
+});
+
+test("review counts follow the menu and history and preserve other filters", async ({
+  page,
+}) => {
+  await page.goto("/?q=ledger&author=others&sort=created");
+  await waitForFirstLoad(page);
+  const updated = page.getByRole("button", { name: "Updated 1", exact: true });
+  const fresh = page.getByRole("button", { name: "New 3", exact: true });
+  await updated.press("Space");
+  await expect(updated).toHaveAttribute("aria-pressed", "true");
+  await expect(updated).toBeFocused();
+  await page.getByRole("button", { name: /^Review / }).click();
+  await page.getByRole("option", { name: "New", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(fresh).toHaveAttribute("aria-pressed", "true");
+  await expect(updated).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("link", { name: "MergeBrief", exact: true }).click();
+  await expect(updated).toHaveAttribute("aria-pressed", "false");
+  await page.goBack();
+  await expect(fresh).toHaveAttribute("aria-pressed", "true");
+  await updated.click();
+  await expect(fresh).toHaveAttribute("aria-pressed", "false");
+  await expect(updated).toHaveAttribute("aria-pressed", "true");
+  await updated.click();
+  await expect(updated).toHaveAttribute("aria-pressed", "false");
+  const params = new URL(page.url()).searchParams;
+  expect(Object.fromEntries(params)).toEqual({
+    q: "ledger",
+    author: "others",
+    sort: "created",
+  });
+  await page.goForward();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("choosing Updated keeps the desktop Inbox toolbar on one line", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await waitForFirstLoad(page);
+  const updated = page.getByRole("button", { name: "Updated 1", exact: true });
+  await updated.press("Space");
+  await expect(updated).toHaveAttribute("aria-pressed", "true");
+  const middle = getMiddle(
+    await readBox(page.getByRole("button", { name: "Status", exact: true })),
+  );
+  for (const name of ["More filters", "New brief"]) {
+    const control = await readBox(
+      page.getByRole("button", { name, exact: true }),
+    );
+    expect(Math.abs(getMiddle(control) - middle)).toBeLessThanOrEqual(
+      EDGE_TOLERANCE_PX,
+    );
+  }
 });

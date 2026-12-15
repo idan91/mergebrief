@@ -247,7 +247,8 @@ test("the inbox cursor row and the URL box show where the keyboard is", async ({
 
   await test.step("the URL box shows keyboard focus", async () => {
     const field = page.getByRole("textbox", { name: "Pull request URL" });
-    await field.focus();
+    await page.keyboard.press("u");
+    await expect(field).toBeFocused();
     const box = page.locator("form").filter({ has: field });
 
     expect.soft(await readStyle(box, "outline-width")).toBe("2px");

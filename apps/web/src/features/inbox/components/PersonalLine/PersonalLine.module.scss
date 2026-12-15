@@ -18,13 +18,13 @@
   .detail {
     max-inline-size: 62ch;
     color: var(--color-text-2);
-    font-size: var(--font-size-4);
+    font-size: var(--font-size-3);
     line-height: var(--line-height-body);
   }
 
   @include mixins.for-breakpoint("small-mobile", "<") {
     .heading {
-      font-size: var(--font-size-6);
+      font-size: var(--font-size-5);
     }
   }
 }

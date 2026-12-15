@@ -7,6 +7,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Icon } from "@web/components/Icon";
+import { IconNames } from "@web/components/Icon/types";
 import { Toast } from "@web/components/Toast";
 import type { ToastAction } from "@web/components/Toast/types";
 import { useToast } from "@web/components/Toast/useToast";
@@ -379,6 +381,7 @@ export function InboxList({
           ref={headingRef}
           tabIndex={-1}
         >
+          <Icon name={IconNames.GIT_PULL_REQUEST} />
           {t("home.inbox.heading")}
         </h2>
         <Toast

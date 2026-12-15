@@ -5,6 +5,7 @@
   .controls {
     display: flex;
     flex: 1;
+    flex-wrap: wrap;
     gap: var(--space-3);
     align-items: center;
     justify-content: space-between;
@@ -12,13 +13,14 @@
   }
 
   .search {
-    flex: 0 1 functions.to-rem(220px);
+    flex: 0 0 functions.to-rem(210px);
     min-inline-size: functions.to-rem(140px);
   }
 
   .filters {
     display: flex;
     flex: 1 1 auto;
+    min-inline-size: 0;
     flex-wrap: wrap;
     gap: var(--space-3);
     align-items: center;
@@ -32,27 +34,40 @@
     gap: var(--space-3);
     align-items: center;
     justify-content: flex-end;
+    margin-inline-start: auto;
   }
 
   .clear {
+    margin-inline-start: auto;
     font-size: var(--font-size-2);
+  }
+
+  // Keep the filter and action groups intact when a selection adds Clear.
+  @include mixins.for-breakpoint("small-mobile", ">=") {
+    .filters,
+    .end {
+      flex-shrink: 0;
+      max-inline-size: 100%;
+      column-gap: var(--space-2-5);
+    }
   }
 
   @include mixins.for-breakpoint("small-mobile", "<") {
     .controls {
       flex-basis: 100%;
-      flex-wrap: wrap;
       justify-content: flex-start;
     }
 
     .search {
-      flex-basis: 100%;
+      flex: 0 1 100%;
     }
   }
 
-  @media (width < 400px) {
-    .controls {
-      flex-wrap: wrap;
+  @media (width < 520px) {
+    .end {
+      flex-basis: 100%;
+      column-gap: var(--space-2-5);
+      justify-content: flex-start;
     }
   }
 }

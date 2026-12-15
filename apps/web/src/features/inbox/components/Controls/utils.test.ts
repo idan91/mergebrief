@@ -48,6 +48,22 @@ describe("describeFilterValue", () => {
     );
   });
 
+  it("uses a short trigger label without shortening the menu choice", () => {
+    const filter = makeFilter({
+      changed: true,
+      chosen: ["updated"],
+      options: [
+        {
+          value: "updated",
+          label: "Updated since your review",
+          triggerLabel: "Updated",
+        },
+      ],
+    });
+
+    expect(describeFilterValue(filter)).toBe("Updated");
+  });
+
   it("prints the All row's trigger word while it is ticked", () => {
     const all = {
       label: "All review states",

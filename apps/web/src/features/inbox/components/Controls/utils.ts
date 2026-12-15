@@ -17,10 +17,10 @@ export function describeFilterValue(filter: FilterView): string | undefined {
   if (filter.all?.checked === true) {
     return filter.all.triggerLabel;
   }
-  const labels = filter.chosen.map(
-    (value) =>
-      filter.options.find((option) => option.value === value)?.label ?? value,
-  );
+  const labels = filter.chosen.map((value) => {
+    const choice = filter.options.find((option) => option.value === value);
+    return choice?.triggerLabel ?? choice?.label ?? value;
+  });
   const namedUpTo = filter.namedUpTo ?? NAMED_UP_TO;
   if (labels.length > namedUpTo) {
     return String(labels.length);

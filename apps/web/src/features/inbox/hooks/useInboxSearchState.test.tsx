@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
+import { InboxReviewStates } from "types/inbox";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { parseInboxSearch } from "../search";
@@ -60,6 +61,18 @@ function readWrite(index: number, live: InboxSearch): unknown {
 }
 
 describe("useInboxSearchState", () => {
+  it("a count resets paging and clears only a sole matching review", () => {
+    const { result } = renderHook(() => useInboxSearchState({}, 70, 25));
+    const choose = result.current.chooseReview;
+    choose(InboxReviewStates.NEW);
+    const filters = { q: "ledger", sort: "created" } as const;
+    const previous = { ...filters, page: 2, review: "new,updated" };
+    expect(readWrite(0, previous)).toEqual({ ...filters, review: "new" });
+
+    choose(InboxReviewStates.NEW);
+    expect(readWrite(1, { ...filters, review: "new" })).toEqual(filters);
+  });
+
   it("replaces a page past the end with the last page, once", () => {
     const { rerender } = renderHook(
       ({ page }: { page: number }) =>

@@ -2869,6 +2869,7 @@
       "inProgress": "In progress",
       "reviewed": "Reviewed",
       "updated": "Updated since your review",
+      "updatedShort": "Updated",
       "yours": "Yours",
       "yoursTip": "Yours: you opened this pull request"
     },
@@ -2962,6 +2963,8 @@
       }
     },
     "urlBox": {
+      "newBrief": "New brief",
+      "heading": "Generate a brief",
       "ariaLabel": "Pull request URL",
       "placeholder": "Paste a pull request URL",
       "generate": "Generate brief",

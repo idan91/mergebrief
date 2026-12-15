@@ -1,5 +1,6 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import type { InboxReviewState } from "types/inbox";
 
 import {
   clearInboxFilters,
@@ -105,6 +106,12 @@ export function useInboxSearchState(
   return {
     choices,
     write,
+    chooseReview: (review: InboxReviewState) => {
+      write(({ reviews }) => {
+        const soleChoice = reviews.length === 1 && reviews[0] === review;
+        return { review: soleChoice ? undefined : review };
+      });
+    },
     /**
      * Put the search text back to the one on screen. The search still
      * loading is dropped and the loader cancels its read; a filter change

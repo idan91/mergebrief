@@ -3,6 +3,7 @@ import { RequestBounds } from "contract";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useToast } from "@web/components/Toast/useToast";
 import { generateBriefViaApi } from "../../../brief/queries";
 import { briefErrorDetail } from "../../../brief/model";
 import { useFocusOnKey } from "../../hooks/useFocusOnKey";
@@ -13,17 +14,26 @@ const FOCUS_KEY = "u";
 export function useUrlBoxFacade() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [url, setUrl] = useState("");
   // Pending until the brief page has replaced this one, or the refusal shows.
   const [submitting, startSubmit] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  useFocusOnKey(FOCUS_KEY, inputRef);
+  useFocusOnKey(FOCUS_KEY, () => {
+    const trigger = triggerRef.current;
+    if (trigger?.ariaExpanded === "false") {
+      trigger.click();
+      return;
+    }
+    inputRef.current?.focus();
+  });
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    if (url.trim() === "") {
+    if (submitting || url.trim() === "") {
       return;
     }
     if (url.length > RequestBounds.GENERATE_URL_LENGTH) {
@@ -44,11 +54,25 @@ export function useUrlBoxFacade() {
           },
         });
       } catch (caught) {
-        setError(briefErrorDetail(t, caught));
-        inputRef.current?.focus();
+        const detail = briefErrorDetail(t, caught);
+        setError(detail);
+        if (triggerRef.current?.ariaExpanded === "false") {
+          toast.show(detail);
+        } else {
+          inputRef.current?.focus();
+        }
       }
     });
   }
 
-  return { inputRef, url, setUrl, submitting, error, submit };
+  return {
+    inputRef,
+    triggerRef,
+    toast,
+    url,
+    setUrl,
+    submitting,
+    error,
+    submit,
+  };
 }

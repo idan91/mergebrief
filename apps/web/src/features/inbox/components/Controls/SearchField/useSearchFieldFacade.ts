@@ -52,7 +52,10 @@ export function useSearchFieldFacade(
     setHeld(state);
   }
 
-  useFocusOnKey(SEARCH_FOCUS_KEY, inputRef, true);
+  useFocusOnKey(SEARCH_FOCUS_KEY, () => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  });
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
 

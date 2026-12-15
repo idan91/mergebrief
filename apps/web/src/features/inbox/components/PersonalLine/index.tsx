@@ -73,10 +73,12 @@ export function PersonalLine({ counts, empty = false }: PersonalLineProps) {
   const { t } = useTranslation();
   const copy = shapePersonalCopy(t, counts, empty);
 
+  const detailClass = empty ? styles["detail"] : "sr-only";
+
   return (
     <div className={styles["personal"]}>
       <h1 className={styles["heading"]}>{copy.heading}</h1>
-      <p className={styles["detail"]}>{copy.detail}</p>
+      <p className={detailClass}>{copy.detail}</p>
     </div>
   );
 }

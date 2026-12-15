@@ -1,5 +1,4 @@
 @use "functions";
-@use "mixins";
 
 @layer components {
   .page {
@@ -8,15 +7,39 @@
 
   .home {
     display: grid;
-    gap: var(--space-8);
+    gap: var(--space-6);
+    grid-template-columns: minmax(0, 1fr);
     /* stylelint-disable-next-line declaration-property-value-allowed-list -- Home's foot room, 76px past the largest step */
-    padding-block: var(--space-8) functions.to-rem(140px);
+    padding-block: var(--space-6) functions.to-rem(140px);
     padding-inline: var(--page-gutter);
   }
 
   .lead {
     display: grid;
     gap: var(--space-5);
+  }
+
+  .overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4-5);
+  }
+
+  @media (width > 980px) {
+    .home {
+      padding-block-start: var(--space-8);
+    }
+
+    .overview:has(.counts) {
+      grid-template-columns: minmax(0, 1fr) fit-content(56%);
+      column-gap: calc(var(--space-7) + var(--space-3));
+      align-items: center;
+    }
+
+    .counts {
+      grid-column: 2;
+      grid-row: 1;
+    }
   }
 
   .afterFailure {
@@ -31,12 +54,5 @@
   .emptyInbox {
     justify-self: center;
     margin-block-start: var(--space-8);
-  }
-
-  @include mixins.for-breakpoint("small-mobile", "<") {
-    .home {
-      gap: var(--space-7);
-      padding-block-start: var(--space-6);
-    }
   }
 }

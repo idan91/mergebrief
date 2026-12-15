@@ -241,6 +241,7 @@ export type InboxSearchChange = {
 export interface FilterOption<Value extends string = string> {
   readonly value: Value;
   readonly label: string;
+  readonly triggerLabel?: string;
 }
 
 export const RowWriteResultKinds = {
