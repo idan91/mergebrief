@@ -2,7 +2,7 @@ import { useLayoutEffect, useState, type RefObject } from "react";
 
 import type { GroupView } from "../../../../model/utils/view-model";
 import { deriveGroupHeadingId } from "../utils";
-import { findPassedHeading } from "./utils";
+import { findPinnedGroupIndex } from "./utils";
 
 export function usePinnedGroup(
   frame: RefObject<HTMLDivElement | null>,
@@ -21,8 +21,8 @@ export function usePinnedGroup(
       return document.getElementById(id);
     });
     const update = () => {
-      const line = element.getBoundingClientRect().bottom;
-      setIndex(findPassedHeading(headings, line));
+      const viewport = element.getBoundingClientRect();
+      setIndex(findPinnedGroupIndex(headings, viewport));
     };
 
     update();

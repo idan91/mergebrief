@@ -415,7 +415,15 @@ test.describe("an upright phone", () => {
 
     const first = groups.first();
     const second = groups.nth(1);
+    const nextHeading = second.getByRole("heading", { level: 2 }).first();
     for (const group of [first, second, first]) {
+      if (group === second) {
+        await nextHeading.evaluate((element) =>
+          element.scrollIntoView({ block: "center", behavior: "instant" }),
+        );
+        await expect(nextHeading).toBeInViewport();
+        await expect(pinned).toBeHidden();
+      }
       const heading = group.getByRole("heading", { level: 2 }).first();
       const title = await heading.innerText();
       await heading.evaluate((element) => {
@@ -433,7 +441,7 @@ test.describe("an upright phone", () => {
     const total = await groups.count();
     await expect(pinned).toContainText(`1/${String(total)}`);
 
-    const chunk = page.locator("article#c2");
+    const chunk = first.getByTestId("brief-chunk").first();
     await chunk.evaluate((element) => {
       const top = element.getBoundingClientRect().top;
       window.scrollBy({ top, behavior: "instant" });

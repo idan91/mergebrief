@@ -7,17 +7,12 @@
   }
 
   .frame {
+    // The row cannot move its own threshold when it joins the stack.
     position: fixed;
-    inset-block-start: 0;
+    inset-block-start: calc(var(--sticky-stack-h) - var(--pinned-group-h, 0px));
+    inset-block-end: var(--sidebar-reserve-bottom);
     inset-inline: 0;
     z-index: functions.get-z-index("sticky-group-title");
-    display: flex;
-    align-items: flex-end;
-
-    // Keep the crossing line fixed when the row joins the measured stack.
-    block-size: calc(
-      var(--sticky-stack-h) - var(--pinned-group-h, 0px) + var(--group-title-h)
-    );
     pointer-events: none;
   }
 
