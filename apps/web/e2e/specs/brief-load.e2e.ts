@@ -12,7 +12,7 @@ import {
   MEDIA_REPO_ID,
   MEDIA_SOURCE,
 } from "../fixtures/inbox";
-import { EDGE_TOLERANCE_PX } from "../support/geometry";
+import { EDGE_TOLERANCE_PX, getBottom, readBox } from "../support/geometry";
 import {
   waitForFirstLoad,
   waitForShortcutsBound,
@@ -63,6 +63,40 @@ for (const path of [MEDIA_ROUTE, FIXTURE_ROUTE_REV2]) {
     releaseScripts();
     await waitForShortcutsBound(page);
     await expect(legend).toHaveCSS("flex-direction", "row");
+  });
+}
+
+for (const name of ["Filter threads", "Risk attributes"]) {
+  test(`${name} stays at the bottom of scrolled Brief controls`, async ({
+    page,
+  }) => {
+    const risk = name === "Risk attributes";
+    await page.setViewportSize(PHONE);
+    await page.route(`${MEDIA_SOURCE}/*.png`, (route) => route.abort());
+    await page.goto(risk ? MEDIA_ROUTE : FIXTURE_ROUTE_REV2);
+    await waitForShortcutsBound(page);
+    await page
+      .getByRole("button", { name: "Brief controls", exact: true })
+      .click();
+
+    const sheet = page.getByTestId("brief-controls-sheet");
+    const trigger = risk
+      ? sheet.getByRole("button", { name })
+      : sheet
+          .getByText(name, { exact: true })
+          .locator("..")
+          .getByRole("button");
+    await trigger.click();
+
+    const panel = sheet.locator("[data-sheet]");
+    await expect(panel).toBeVisible();
+    const bottom = getBottom(await readBox(sheet));
+    await expect
+      .poll(async () => {
+        const edge = getBottom(await readBox(panel));
+        return Math.abs(edge - bottom);
+      })
+      .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
   });
 }
 

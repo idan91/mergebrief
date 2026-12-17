@@ -5,7 +5,6 @@
   .body {
     @include mixins.single-column-grid;
 
-    container-type: inline-size;
     gap: var(--space-4);
     min-block-size: 0;
     overscroll-behavior: contain;
@@ -17,16 +16,18 @@
 
   .stats,
   .actions {
+    // A query container on the scroller can trap the fixed filter and risk sheets.
+    --badge-room: #{functions.to-rem(272px)};
+
     min-inline-size: 0;
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
     background: var(--color-well);
-    padding-inline: var(--space-4);
-
-    // Keep room for the model and effort when monospace glyphs round up.
-    @container (width < 19rem) {
-      padding-inline: var(--space-3);
-    }
+    padding-inline: clamp(
+      var(--space-3),
+      (100% - var(--badge-room)) / 2,
+      var(--space-4)
+    );
   }
 
   .account {
