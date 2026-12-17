@@ -482,7 +482,7 @@ async function openWithGeneration(
   await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
 }
 
-test("the narrow phone badge keeps the model selectable and legible beside the provider", async ({
+test("a narrow phone badge keeps the model readable and selectable", async ({
   page,
 }) => {
   const model = "gpt-5.3-codex";
