@@ -447,6 +447,7 @@ function BriefViewContent(props: BriefViewProps) {
                       />
                       {regions.stickyGroupTitle ? (
                         <StickyGroupTitle
+                          key={briefId}
                           groups={model.groups}
                           jumpToGroupHeading={session.jumpToGroupHeading}
                         />

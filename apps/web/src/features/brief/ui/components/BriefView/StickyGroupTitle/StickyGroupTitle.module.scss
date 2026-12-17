@@ -1,64 +1,18 @@
 @use "functions";
-@use "mixins";
 
 @layer components {
-  :root {
-    --group-title-h: #{functions.to-rem(34px)};
-  }
-
   .frame {
     // The row cannot move its own threshold when it joins the stack.
+    --group-title-top: calc(var(--sticky-stack-h) - var(--pinned-group-h, 0px));
+
     position: fixed;
-    inset-block-start: calc(var(--sticky-stack-h) - var(--pinned-group-h, 0px));
-    block-size: var(--group-title-h);
+    inset-block-start: var(--group-title-top);
+    block-size: functions.to-rem(34px);
+    max-block-size: calc(
+      100dvh - var(--group-title-top) - var(--sidebar-reserve-bottom)
+    );
     inset-inline: 0;
     z-index: functions.get-z-index("sticky-group-title");
     pointer-events: none;
-  }
-
-  .frame > .row[data-variant] {
-    flex-wrap: nowrap;
-    min-height: 0;
-    padding-block: 0;
-    align-items: center;
-    gap: var(--space-3-5);
-    inline-size: 100%;
-    block-size: 100%;
-    padding-inline: max(var(--page-gutter), env(safe-area-inset-left))
-      max(var(--page-gutter), env(safe-area-inset-right));
-    border-block-end: 1px solid var(--color-line);
-    background: var(--color-card);
-    color: var(--color-text-1);
-    pointer-events: auto;
-
-    @include mixins.hover {
-      &:hover {
-        border-radius: 0;
-        background: var(--color-surface-2);
-      }
-    }
-
-    &:active {
-      background: var(--color-surface-3);
-    }
-
-    &:focus-visible {
-      @include mixins.focus-ring;
-
-      border-radius: 0;
-      outline-offset: -3px;
-    }
-  }
-
-  .title {
-    flex: 1;
-    overflow: hidden;
-    font-size: var(--font-size-3);
-    font-weight: 600;
-    line-height: var(--line-height-heading);
-    text-align: start;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    letter-spacing: -0.02em;
   }
 }

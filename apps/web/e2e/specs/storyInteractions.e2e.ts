@@ -471,6 +471,48 @@ test.describe("an upright phone", () => {
     await expect(pinned).toBeHidden();
   });
 
+  test("group details expand in place and reset at the next group", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const groups = page.getByTestId("story-group");
+    const first = groups.first();
+    const summary = await first.getByRole("paragraph").first().innerText();
+    const chunk = first.getByTestId("brief-chunk").first();
+    await chunk.evaluate((element) => {
+      const top = element.getBoundingClientRect().top;
+      window.scrollBy({ top, behavior: "instant" });
+    });
+    const toggle = page.getByRole("button", { name: "Change-group details" });
+    const pinned = page.getByTestId("sticky-group-title");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const before = await page.evaluate(() => window.scrollY);
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const detailsId = await toggle.getAttribute("aria-controls");
+    const details = page.locator(`[id="${detailsId}"]`);
+    await expect(details).toHaveText(summary);
+    const fullTitle = await readBox(pinned);
+    expect(fullTitle.height).toBeGreaterThan(PINNED_TITLE_HEIGHT_PX);
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+    await toggle.tap();
+    await expect(details).toBeHidden();
+    await toggle.press("Enter");
+    await expect(details).toBeVisible();
+    await toggle.press("Escape");
+    await expect(toggle).toBeFocused();
+    await expect(details).toBeHidden();
+
+    await toggle.tap();
+    const next = groups.nth(1).getByRole("heading", { level: 2 }).first();
+    await next.evaluate((element) => {
+      const top = element.getBoundingClientRect().bottom;
+      window.scrollBy({ top, behavior: "instant" });
+    });
+    await expect(pinned).toContainText(await next.innerText());
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
   test("a line stepped to under the card head clears it with its ring", async ({
     page,
   }) => {

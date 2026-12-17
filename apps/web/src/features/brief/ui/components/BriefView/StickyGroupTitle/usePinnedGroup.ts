@@ -41,18 +41,5 @@ export function usePinnedGroup(
     };
   }, [frame, groups, phone]);
 
-  const group = groups[index];
-  const pinned = phone && group !== undefined;
-  useLayoutEffect(() => {
-    if (!pinned) {
-      return;
-    }
-    const root = document.documentElement.style;
-    root.setProperty("--pinned-group-h", "var(--group-title-h)");
-    return () => {
-      root.removeProperty("--pinned-group-h");
-    };
-  }, [pinned]);
-
-  return group;
+  return groups[index];
 }
