@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { ChangeGroupCategory } from "types";
+import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { GroupPosition } from "../../../GroupPosition";
 import type { GroupView } from "../../../../../../model/utils/view-model";
 import { GroupFacts } from "../../../GroupFacts";
@@ -35,7 +36,20 @@ export function GroupCardHead({
   const showsMeta = hasLineTotal(group) || sinceMarker !== undefined;
   const position = <GroupPosition group={group} total={total} card />;
   const meta = showsMeta ? (
-    <div className={styles["meta"]}>
+    <div
+      className={styles["meta"]}
+      onFocusCapture={(event) => {
+        const phone = window.matchMedia(MOBILE_QUERY).matches;
+        const keyboard = event.target.matches(":focus-visible");
+        if (phone && keyboard) {
+          event.currentTarget.scrollIntoView({
+            block: "nearest",
+            inline: "nearest",
+            behavior: "instant",
+          });
+        }
+      }}
+    >
       <GroupLineTotal className={styles["lines"]} group={group} />
       {sinceMarker}
     </div>

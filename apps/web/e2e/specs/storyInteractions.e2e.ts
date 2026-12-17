@@ -519,8 +519,15 @@ test.describe("an upright phone", () => {
     });
     await expect(pinned).toBeVisible();
     await page.keyboard.press("Tab");
-    await expect(groups.nth(1).locator(":focus")).toBeVisible();
+    const focused = groups.nth(1).locator(":focus");
+    await expect(focused).toBeVisible();
+    const control = await readBox(focused);
+    expect(control.y).toBeGreaterThanOrEqual(getBottom(row));
 
+    await next.evaluate((element) => {
+      const top = element.getBoundingClientRect().bottom;
+      window.scrollBy({ top, behavior: "instant" });
+    });
     await pinned.focus();
     await next.evaluate(
       (element, middle) => {
