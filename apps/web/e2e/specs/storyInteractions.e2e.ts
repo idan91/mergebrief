@@ -490,6 +490,49 @@ test.describe("an upright phone", () => {
     await expect(next).toBeFocused();
   });
 
+  test("Tab follows the next heading across the gap between pins", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const groups = page.getByTestId("story-group");
+    const last = groups.first().getByTestId("brief-chunk").last();
+    const next = groups.nth(1).getByRole("heading", { level: 2 }).first();
+    const pinned = page.getByTestId("sticky-group-title");
+    await next.evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    await pinned.focus();
+    const row = await readBox(pinned);
+    await last.evaluate(
+      (element, middle) => {
+        const top = element.getBoundingClientRect().bottom - middle;
+        window.scrollBy({ top, behavior: "instant" });
+      },
+      row.y + row.height / 2,
+    );
+    await expect(pinned).toBeHidden();
+    await expect(next).toBeFocused();
+
+    await next.evaluate((element) => {
+      const top = element.getBoundingClientRect().bottom;
+      window.scrollBy({ top, behavior: "instant" });
+    });
+    await expect(pinned).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(groups.nth(1).locator(":focus")).toBeVisible();
+
+    await pinned.focus();
+    await next.evaluate(
+      (element, middle) => {
+        const top = element.getBoundingClientRect().bottom - middle;
+        window.scrollBy({ top, behavior: "instant" });
+      },
+      row.y + row.height / 2,
+    );
+    await expect(pinned).toBeHidden();
+    await expect(next).toBeFocused();
+  });
+
   test("group details expand in place and reset at the next group", async ({
     page,
   }) => {

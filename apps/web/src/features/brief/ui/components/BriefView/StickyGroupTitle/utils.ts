@@ -14,10 +14,15 @@ function findGroupEnd(anchors: GroupAnchors) {
   return last;
 }
 
-export function findPinnedGroupIndex(
+interface PinnedGroup {
+  index: number | undefined;
+  focusTarget: HTMLElement | undefined;
+}
+
+export function readPinnedGroup(
   anchors: readonly GroupAnchors[],
   row: DOMRect,
-): number {
+): PinnedGroup {
   let start = 0;
   let end = anchors.length;
   while (start < end) {
@@ -34,11 +39,13 @@ export function findPinnedGroupIndex(
 
   const index = start - 1;
   const group = anchors[index];
-  if (!group) {
-    return -1;
-  }
-  const last = findGroupEnd(group);
+  const last = group && findGroupEnd(group);
   const visible = last && last.getBoundingClientRect().bottom > row.bottom;
-  const pinned = visible ? index : -1;
-  return pinned;
+  if (visible) {
+    return { index, focusTarget: group?.heading };
+  }
+
+  // Between groups the first heading still below the pin is the same in both directions.
+  const focusTarget = anchors[start]?.heading ?? last;
+  return { index: undefined, focusTarget };
 }

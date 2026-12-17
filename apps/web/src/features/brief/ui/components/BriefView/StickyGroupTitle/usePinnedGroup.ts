@@ -1,15 +1,16 @@
-import { useLayoutEffect, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import type { GroupView } from "../../../../model/utils/view-model";
 import { deriveGroupHeadingId, deriveGroupSectionId } from "../utils";
-import { findPinnedGroupIndex } from "./utils";
+import { readPinnedGroup } from "./utils";
 
 export function usePinnedGroup(
   frame: RefObject<HTMLDivElement | null>,
   groups: readonly GroupView[],
   phone: boolean,
 ): GroupView | undefined {
-  const [index, setIndex] = useState(-1);
+  const [index, setIndex] = useState<number>();
+  const pinnedId = useRef<string | undefined>(undefined);
 
   useLayoutEffect(() => {
     const element = frame.current;
@@ -26,17 +27,17 @@ export function usePinnedGroup(
         lastChunkId: group.chunks.at(-1)?.id,
       };
     });
-    let previous = -1;
+
     const update = () => {
       const row = element.getBoundingClientRect();
-      const next = findPinnedGroupIndex(anchors, row);
+      const { index: next, focusTarget } = readPinnedGroup(anchors, row);
+      const nextId = next === undefined ? undefined : groups[next]?.id;
       const transfer =
-        previous !== next && element.contains(document.activeElement);
+        pinnedId.current !== nextId && element.contains(document.activeElement);
       if (transfer) {
-        const heading = anchors[next]?.heading ?? anchors[previous]?.heading;
-        heading?.focus({ preventScroll: true });
+        focusTarget?.focus({ preventScroll: true });
       }
-      previous = next;
+      pinnedId.current = nextId;
       setIndex(next);
     };
 
@@ -51,5 +52,6 @@ export function usePinnedGroup(
     };
   }, [frame, groups, phone]);
 
-  return groups[index];
+  const group = index === undefined ? undefined : groups[index];
+  return group;
 }

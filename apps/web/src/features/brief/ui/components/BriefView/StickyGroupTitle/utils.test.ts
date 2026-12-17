@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
-import { findPinnedGroupIndex } from "./utils";
+import { readPinnedGroup } from "./utils";
 
 function makeAnchor(bottom: number) {
   const anchor = document.createElement("div");
@@ -13,7 +13,7 @@ function makeRow(top: number) {
   return new DOMRect(0, top, 1, 34);
 }
 
-describe("findPinnedGroupIndex", () => {
+describe("readPinnedGroup", () => {
   const anchors = [
     { heading: makeAnchor(100), section: makeAnchor(512), lastChunkId: "last" },
     {
@@ -28,19 +28,35 @@ describe("findPinnedGroupIndex", () => {
     last.id = "last";
     document.body.append(last);
     try {
-      expect(findPinnedGroupIndex(anchors, makeRow(465))).toBe(0);
-      expect(findPinnedGroupIndex(anchors, makeRow(466))).toBe(-1);
+      expect(readPinnedGroup(anchors, makeRow(465)).index).toBe(0);
+      expect(readPinnedGroup(anchors, makeRow(466)).index).toBeUndefined();
     } finally {
       last.remove();
     }
   });
 
+  it("hands focus to the upcoming heading and ends at the last card", () => {
+    expect(readPinnedGroup(anchors, makeRow(99)).focusTarget).toBe(
+      anchors[0]?.heading,
+    );
+    expect(readPinnedGroup(anchors, makeRow(525)).focusTarget).toBe(
+      anchors[1]?.heading,
+    );
+    expect(readPinnedGroup(anchors, makeRow(600)).focusTarget).toBe(
+      anchors[1]?.heading,
+    );
+    expect(readPinnedGroup(anchors, makeRow(1200)).focusTarget).toBe(
+      anchors[1]?.section,
+    );
+    expect(readPinnedGroup([], makeRow(0)).focusTarget).toBeUndefined();
+  });
+
   it("waits for the new heading to clear and follows reverse jumps", () => {
-    expect(findPinnedGroupIndex(anchors, makeRow(599))).toBe(-1);
-    expect(findPinnedGroupIndex(anchors, makeRow(600))).toBe(1);
-    expect(findPinnedGroupIndex(anchors, makeRow(525))).toBe(-1);
-    expect(findPinnedGroupIndex(anchors, makeRow(100))).toBe(0);
-    expect(findPinnedGroupIndex(anchors, makeRow(99))).toBe(-1);
-    expect(findPinnedGroupIndex([], makeRow(0))).toBe(-1);
+    expect(readPinnedGroup(anchors, makeRow(599)).index).toBeUndefined();
+    expect(readPinnedGroup(anchors, makeRow(600)).index).toBe(1);
+    expect(readPinnedGroup(anchors, makeRow(525)).index).toBeUndefined();
+    expect(readPinnedGroup(anchors, makeRow(100)).index).toBe(0);
+    expect(readPinnedGroup(anchors, makeRow(99)).index).toBeUndefined();
+    expect(readPinnedGroup([], makeRow(0)).index).toBeUndefined();
   });
 });
