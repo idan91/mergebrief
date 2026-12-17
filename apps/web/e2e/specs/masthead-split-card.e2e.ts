@@ -501,6 +501,27 @@ test("a long model keeps its suffix, effort and API origin visible", async ({
   );
   await details.press("Enter");
   await expect(page.getByText(model, { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({
+    width: PHONE_VIEWPORT,
+    height: VIEWPORT_HEIGHT,
+  });
+  await page
+    .getByRole("button", { name: "Brief controls", exact: true })
+    .click();
+  const sheet = page.getByTestId("brief-controls-sheet");
+  const facts = sheet.locator("dl");
+  await expect(facts).toBeVisible();
+  expect(
+    await facts.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true);
+  const phoneDetails = sheet.locator("[data-brief-details-trigger]");
+  expect(getRight(await readBox(phoneDetails))).toBeLessThanOrEqual(
+    PHONE_VIEWPORT,
+  );
+  await phoneDetails.press("Enter");
+  await expect(page.getByText(model, { exact: true })).toBeVisible();
 });
 
 test("a single image stays inside Overview without moving the stats column", async ({

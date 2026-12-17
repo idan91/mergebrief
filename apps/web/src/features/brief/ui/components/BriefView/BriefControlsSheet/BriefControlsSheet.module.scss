@@ -43,7 +43,8 @@
   }
 
   .stats {
-    display: grid;
+    @include mixins.single-column-grid;
+
     margin: 0;
   }
 
