@@ -1,4 +1,5 @@
 @use "functions";
+@use "mixins";
 
 @layer components {
   .markCell {
@@ -11,6 +12,12 @@
   .mark {
     inline-size: calc(var(--header-meta-control-h) * 2 / 3);
     block-size: calc(var(--header-meta-control-h) * 2 / 3);
+  }
+
+  @include mixins.for-phone {
+    .markCell:has(.markName) .mark {
+      display: none;
+    }
   }
 
   .markName {

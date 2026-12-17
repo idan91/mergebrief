@@ -8,6 +8,8 @@ import type { Brief } from "../../../../model/types";
 import type { RepoConfigContext } from "../../../../model/utils/repo-config";
 import type { BriefViewModel } from "../../../../model/utils/view-model";
 import { GeneratedBar } from "./GeneratedBar";
+import { MediaStrip } from "./MediaStrip";
+import { deriveSummaryLayout } from "./Summary/utils";
 import { useMediaGallery } from "./MediaStrip/useMediaGallery";
 import { OriginalDescription } from "./OriginalDescription";
 import { SplitBar } from "./SplitBar";
@@ -17,6 +19,7 @@ import { computeConcernShares, hasConcernSplit } from "./utils";
 import styles from "./Masthead.module.scss";
 
 export interface MastheadProps {
+  hasToolbar: boolean;
   totals: ProgressTotals;
   ownDraft: boolean;
   brief: Brief;
@@ -27,6 +30,7 @@ export interface MastheadProps {
 }
 
 export function Masthead({
+  hasToolbar,
   totals,
   ownDraft,
   brief,
@@ -36,22 +40,36 @@ export function Masthead({
 }: MastheadProps) {
   const { gridRef, stackRef } = useOpenPanelReserve();
   const gallery = useMediaGallery(brief);
+  const layout = deriveSummaryLayout(brief, gallery.entries);
+  const hideTiles = layout.singleImage && gallery.entries.length === 1;
   const shares = computeConcernShares(brief.concernView, model.unattributed);
   const showSplit = hasConcernSplit(shares);
 
+  const statsCard = (
+    <StatsCard
+      totals={totals}
+      ownDraft={ownDraft}
+      brief={brief}
+      className={styles["card"]}
+      model={model}
+      repoConfig={repoConfig}
+      shares={shares}
+    />
+  );
+
   return (
-    <div ref={gridRef} className={styles["grid"]} data-testid="masthead">
-      <Summary brief={brief} gallery={gallery}>
-        <StatsCard
-          totals={totals}
-          ownDraft={ownDraft}
-          brief={brief}
-          className={styles["card"]}
-          model={model}
-          repoConfig={repoConfig}
-          shares={shares}
-        />
-      </Summary>
+    <div
+      ref={gridRef}
+      className={styles["grid"]}
+      data-testid="masthead"
+      data-toolbar={hasToolbar}
+    >
+      <Summary
+        brief={brief}
+        gallery={gallery}
+        statsCard={statsCard}
+        layout={layout}
+      />
       <div ref={stackRef} className={styles["stack"]}>
         <BarGroup className={styles["facts"]} testId="masthead-facts">
           <div className={styles["generatedRow"]}>
@@ -70,6 +88,11 @@ export function Masthead({
           </MediaLightboxScope>
         </BarGroup>
       </div>
+      <MediaStrip
+        className={styles["gallery"]}
+        gallery={gallery}
+        hideTiles={hideTiles}
+      />
     </div>
   );
 }

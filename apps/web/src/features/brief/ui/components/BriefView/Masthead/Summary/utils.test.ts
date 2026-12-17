@@ -1,9 +1,14 @@
 import { MediaKinds, type MediaKey } from "brief-core/media";
 import { SummaryMediaPositions } from "brief-core/types";
+import { LocalBriefKinds } from "contract";
 import { describe, expect, it } from "vitest";
 
 import type { StripEntry } from "../MediaStrip/types";
-import { placeSummaryMedia, startsWithHeading } from "./utils";
+import {
+  deriveSummaryLayout,
+  placeSummaryMedia,
+  startsWithHeading,
+} from "./utils";
 
 const FIRST = "https://github.com/user-attachments/assets/first" as MediaKey;
 const SECOND = "https://github.com/user-attachments/assets/second" as MediaKey;
@@ -94,5 +99,19 @@ describe("startsWithHeading", () => {
     ["seven hashes", "####### Not a heading"],
   ])("finds no heading in %s", (_case, markdown) => {
     expect(startsWithHeading(markdown)).toBe(false);
+  });
+});
+
+describe("deriveSummaryLayout", () => {
+  it("recognizes one featured image regardless of the gallery size", () => {
+    const summaryMedia = {
+      shown: [{ key: FIRST, position: SummaryMediaPositions.AFTER_LEDE }],
+    };
+    const brief = { artifactKind: LocalBriefKinds.BRIEF, summaryMedia };
+    const solo = deriveSummaryLayout(brief, [makeEntry(FIRST)]);
+    const multiple = deriveSummaryLayout(brief, ENTRIES);
+
+    expect(solo.singleImage).toBe(true);
+    expect(multiple.singleImage).toBe(true);
   });
 });

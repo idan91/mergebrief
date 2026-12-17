@@ -410,6 +410,7 @@ function BriefViewContent(props: BriefViewProps) {
 
                       {regions.summary ? (
                         <Masthead
+                          hasToolbar={regions.toolbar}
                           totals={session.totals}
                           ownDraft={ownDraftActive}
                           brief={brief}

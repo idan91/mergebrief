@@ -1,13 +1,15 @@
-import type { MediaKey } from "brief-core/media";
+import { MediaKinds, type MediaKey } from "brief-core/media";
 import {
   SummaryMediaPositions,
   type SummaryMedia,
   type SummaryMediaPosition,
 } from "brief-core/types";
+import { LocalBriefKinds } from "contract";
 import type { Mutable } from "types/utils";
 
+import type { Brief } from "../../../../../model/types";
 import type { StripEntry } from "../MediaStrip/types";
-import type { PlacedSummaryMedia } from "./types";
+import type { PlacedSummaryMedia, SummaryLayout } from "./types";
 
 function readShownAt(
   summaryMedia: SummaryMedia,
@@ -64,4 +66,21 @@ const LEADING_HEADING = /^\s*#{1,6}[ \t]/;
  */
 export function startsWithHeading(markdown: string): boolean {
   return LEADING_HEADING.test(markdown);
+}
+
+export function deriveSummaryLayout(
+  brief: Pick<Brief, "artifactKind" | "summaryMedia">,
+  entries: readonly StripEntry[],
+): SummaryLayout {
+  const delta = brief.artifactKind === LocalBriefKinds.DELTA;
+  const placed = placeSummaryMedia(
+    delta ? undefined : brief.summaryMedia,
+    entries,
+  );
+
+  const firstItem = placed.beforeLede[0] ?? placed.afterLede[0];
+  const shownCount = placed.beforeLede.length + placed.afterLede.length;
+  const singleImage = shownCount === 1 && firstItem?.kind === MediaKinds.IMAGE;
+
+  return { placed, singleImage, delta };
 }

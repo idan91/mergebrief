@@ -12,7 +12,7 @@ import {
   MEDIA_REPO_ID,
   MEDIA_SOURCE,
 } from "../fixtures/inbox";
-import { EDGE_TOLERANCE_PX } from "../support/geometry";
+import { EDGE_TOLERANCE_PX, getBottom, readBox } from "../support/geometry";
 import {
   waitForFirstLoad,
   waitForShortcutsBound,
@@ -37,11 +37,8 @@ async function holdResponses(page: Page, pattern: RegExp) {
   return release;
 }
 
-for (const [path, direction] of [
-  [MEDIA_ROUTE, "column"],
-  [FIXTURE_ROUTE_REV2, "row"],
-] as const) {
-  test(`direct navigation paints the ${direction} legend before fonts and hydration`, async ({
+for (const path of [MEDIA_ROUTE, FIXTURE_ROUTE_REV2]) {
+  test(`direct navigation to ${path} paints the inline legend before fonts and hydration`, async ({
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
@@ -59,13 +56,47 @@ for (const [path, direction] of [
     const first = await legend.evaluate(
       (list) => getComputedStyle(list).flexDirection,
     );
-    expect(first).toBe(direction);
+    expect(first).toBe("row");
     releaseFonts();
     await page.evaluate(() => document.fonts.ready);
-    await expect(legend).toHaveCSS("flex-direction", direction);
+    await expect(legend).toHaveCSS("flex-direction", "row");
     releaseScripts();
     await waitForShortcutsBound(page);
-    await expect(legend).toHaveCSS("flex-direction", direction);
+    await expect(legend).toHaveCSS("flex-direction", "row");
+  });
+}
+
+for (const name of ["Filter threads", "Risk attributes"]) {
+  test(`${name} stays at the bottom of scrolled Brief controls`, async ({
+    page,
+  }) => {
+    const risk = name === "Risk attributes";
+    await page.setViewportSize(PHONE);
+    await page.route(`${MEDIA_SOURCE}/*.png`, (route) => route.abort());
+    await page.goto(risk ? MEDIA_ROUTE : FIXTURE_ROUTE_REV2);
+    await waitForShortcutsBound(page);
+    await page
+      .getByRole("button", { name: "Brief controls", exact: true })
+      .click();
+
+    const sheet = page.getByTestId("brief-controls-sheet");
+    const trigger = risk
+      ? sheet.getByRole("button", { name })
+      : sheet
+          .getByText(name, { exact: true })
+          .locator("..")
+          .getByRole("button");
+    await trigger.click();
+
+    const panel = sheet.locator("[data-sheet]");
+    await expect(panel).toBeVisible();
+    const bottom = getBottom(await readBox(sheet));
+    await expect
+      .poll(async () => {
+        const edge = getBottom(await readBox(panel));
+        return Math.abs(edge - bottom);
+      })
+      .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
   });
 }
 
@@ -83,6 +114,10 @@ test("keeps the details button and risk row stable through hydration", async ({
   const path = surface.getByRole("button", { name: "README.md" });
   const badge = surface.locator("[data-source]").first();
   await expect(details).toBeVisible();
+  const toolbar = page.getByTestId("reading-toolbar");
+  await expect(
+    toolbar.getByRole("button", { name: /Risk attributes/ }),
+  ).toBeVisible();
   await expect(path).toBeVisible();
   await expect(badge).toHaveAttribute("data-source", "repo-policy");
   await expect(badge).toHaveCSS("border-top-style", "dashed");

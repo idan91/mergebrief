@@ -1,7 +1,5 @@
-import { MediaKinds } from "brief-core/media";
 import { splitBriefSummary } from "brief-core/sanitized-markdown";
 import { SummaryMediaPositions } from "brief-core/types";
-import { LocalBriefKinds } from "contract";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -11,34 +9,25 @@ import { IconNames, IconRotations } from "@web/components/Icon/types";
 import { Markdown } from "@web/components/Markdown";
 import type { Brief } from "../../../../../model/types";
 import { DeltaContext } from "../../DeltaContext";
-import { MediaStrip } from "../MediaStrip";
+import type { SummaryLayout } from "./types";
 import type { MediaGallery } from "../MediaStrip/types";
 import { useChangelogReserve } from "./useChangelogReserve";
 import { MediaPointer } from "./MediaPointer";
 import { ShownMedia } from "./ShownMedia";
-import { placeSummaryMedia, startsWithHeading } from "./utils";
+import { startsWithHeading } from "./utils";
 import styles from "./Summary.module.scss";
 
 export interface SummaryProps {
   brief: Brief;
-  children?: ReactNode;
+  statsCard?: ReactNode;
+  layout: SummaryLayout;
   /** The brief's one media gallery; the masthead shares it with the description. */
   gallery: MediaGallery;
 }
 
-/**
- * The brief's summary with its Summary Media around the lede, then
- * the description's Media. An Overview heading leads unless the summary opens
- * with its own; a Delta summary shows no Summary Media and names itself
- * above the lede instead.
- */
-export function Summary({ brief, gallery, children }: SummaryProps) {
+export function Summary({ brief, gallery, statsCard, layout }: SummaryProps) {
   const { t } = useTranslation();
-  const delta = brief.artifactKind === LocalBriefKinds.DELTA;
-  const placed = placeSummaryMedia(
-    delta ? undefined : brief.summaryMedia,
-    gallery.entries,
-  );
+  const { placed, singleImage, delta } = layout;
   const [expanded, setExpanded] = useState(false);
 
   const { detailsRef, changelogRef } = useChangelogReserve(
@@ -49,11 +38,7 @@ export function Summary({ brief, gallery, children }: SummaryProps) {
     () => splitBriefSummary(brief.summary),
     [brief.summary],
   );
-  const firstItem = placed.beforeLede[0] ?? placed.afterLede[0];
-  const shownCount = placed.beforeLede.length + placed.afterLede.length;
-  const singleImage = shownCount === 1 && firstItem?.kind === MediaKinds.IMAGE;
   const imageLayout = singleImage || undefined;
-  const onlyImage = singleImage && gallery.entries.length === 1;
   const rotation = expanded ? IconRotations.HALF : IconRotations.NONE;
   const openMedia = gallery.lightbox.openMedia;
   const showsHeading = !delta && !startsWithHeading(brief.summary);
@@ -114,10 +99,9 @@ export function Summary({ brief, gallery, children }: SummaryProps) {
           <MediaPointer pointer={placed.pointer} onOpen={openMedia} />
         )}
         {delta ? <DeltaContext brief={brief} /> : null}
-        <MediaStrip gallery={gallery} hideTiles={onlyImage} />
       </div>
       <div ref={detailsRef} className={styles["details"]}>
-        {children}
+        {statsCard}
       </div>
     </section>
   );

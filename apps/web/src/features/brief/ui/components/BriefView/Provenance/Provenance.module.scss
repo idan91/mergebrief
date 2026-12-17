@@ -1,6 +1,8 @@
 @layer components {
   .provenance {
     display: inline-flex;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);

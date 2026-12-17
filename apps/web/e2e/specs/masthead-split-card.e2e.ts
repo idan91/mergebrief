@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { Provider } from "types/generator-config";
 import type { StoredBrief } from "brief-core/artifact";
 
 import {
@@ -41,7 +42,7 @@ function getMasthead(page: Page) {
   return {
     masthead,
     card: page.getByTestId("stats-card"),
-    stack: masthead.locator(":scope > :last-child"),
+    stack: masthead.getByTestId("masthead-folds").locator(".."),
     rows: page.getByTestId("stats-card").locator("section").last(),
   };
 }
@@ -371,10 +372,43 @@ test("a short overview holds the fold headers and spaces the changelog", async (
   ).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
 });
 
-test("the split list uses spare height and releases it with the media strip", async ({
+test("the gallery keeps its gap without a toolbar in Changes only", async ({
   page,
 }) => {
   await checkSplitList(page, MEDIA_SUMMARY);
+  const strip = page.getByTestId("media-strip");
+  const { masthead } = getMasthead(page);
+  const changes = page.getByRole("radio", {
+    name: "Changes only",
+    exact: true,
+  });
+  await changes.press("Space");
+  await expect(changes).toBeChecked();
+  await expect(page.getByTestId("reading-toolbar")).toBeHidden();
+  await expect(strip).toHaveCSS("border-bottom-width", "0px");
+  await expect(masthead).toHaveCSS("margin-bottom", "16px");
+  await page
+    .getByRole("radio", { name: "Full brief", exact: true })
+    .press("Space");
+  await expect(strip).toHaveCSS("border-bottom-width", "1px");
+  await expect(masthead).toHaveCSS("margin-bottom", "0px");
+});
+
+test("the gallery spans both columns without stretching the Split", async ({
+  page,
+}) => {
+  await checkSplitList(page, MEDIA_SUMMARY);
+  await page.setViewportSize({
+    width: PHONE_VIEWPORT,
+    height: VIEWPORT_HEIGHT,
+  });
+  const strip = page.getByTestId("media-strip");
+  await expect(strip).toHaveCSS("border-bottom-width", "0px");
+  const { stack } = getMasthead(page);
+  const folds = await readBox(stack);
+  const gallery = await readBox(strip);
+  expect(gallery.y).toBeGreaterThan(getBottom(folds));
+  expect(getRight(gallery)).toBeLessThanOrEqual(PHONE_VIEWPORT);
 });
 
 test("the split list fits on first paint with a three-line summary", async ({
@@ -411,62 +445,163 @@ async function checkSplitList(page: Page, summary: string): Promise<void> {
       },
     });
   });
-  // Sample the first layout before a later React render can correct it.
-  const firstLayout = await page.evaluateHandle(() => {
-    const direction = new Promise<string>((resolve) => {
-      const mount = new MutationObserver(() => {
-        const legend = document.querySelector('[data-testid="stats-card"] ul');
-        if (!legend) {
-          return;
-        }
-        mount.disconnect();
-        requestAnimationFrame(() =>
-          resolve(getComputedStyle(legend).flexDirection),
-        );
-      });
-      mount.observe(document.body, { childList: true, subtree: true });
-    });
-    return { direction };
-  });
   await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
-  const { card, stack } = getMasthead(page);
+  const { card, stack, masthead } = getMasthead(page);
   const strip = page.getByTestId("media-strip");
   const legend = card.getByRole("list", { name: "Attention split by concern" });
   await expect(strip).toBeVisible();
-  expect(await firstLayout.evaluate((layout) => layout.direction)).toBe(
-    "column",
-  );
-  await firstLayout.dispose();
   await page.evaluate(() => document.fonts.ready);
-  await expect(legend).toHaveCSS("flex-direction", "column");
-  const tall = await readBox(card);
-  expect(
-    Math.abs(getBottom(tall) - getBottom(await readBox(stack))),
-  ).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
-  const percentages = legend.locator("b");
-  const first = await readBox(percentages.first());
-  const last = await readBox(percentages.last());
-  expect(last.y).toBeGreaterThan(getBottom(first));
-  expect(Math.abs(getRight(last) - getRight(first))).toBeLessThanOrEqual(
+  await expect(legend).toHaveCSS("flex-direction", "row");
+  await expect(legend).toHaveCSS("flex-wrap", "wrap");
+  await expect(strip).toHaveCSS("border-bottom-width", "1px");
+  const stats = await readBox(card);
+  const folds = await readBox(stack);
+  const gallery = await readBox(strip);
+  const grid = await readBox(masthead);
+  const alignment = getBottom(stats) - getBottom(folds);
+  expect(Math.abs(alignment)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  expect(gallery.y).toBeGreaterThan(getBottom(stats));
+  expect(Math.abs(gallery.width - grid.width)).toBeLessThanOrEqual(
     EDGE_TOLERANCE_PX,
   );
+  expect(Math.abs(gallery.x - grid.x)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  const toolbar = page.getByTestId("reading-toolbar");
+  const toolbarBox = await readBox(toolbar);
+  const dividerGap = toolbarBox.y - getBottom(gallery);
+  expect(Math.abs(dividerGap)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  const tile = strip.getByRole("button").first();
+  await tile.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tile).toBeFocused();
 
   await strip.evaluate((element) => element.setAttribute("hidden", ""));
-  await expect(legend).toHaveCSS("flex-direction", "row");
-  const short = await readBox(card);
-  expect(short.height).toBeLessThan(tall.height);
-  await page
+  expect((await readBox(card)).height).toBe(stats.height);
+  await strip.evaluate((element) => element.removeAttribute("hidden"));
+  await stack
     .getByRole("button", { name: /Intent check/ })
     .first()
     .click();
   await expect(legend).toHaveCSS("flex-direction", "row");
   await expect
     .poll(async () => (await readBox(card)).height)
-    .toBe(short.height);
-  await strip.evaluate((element) => element.removeAttribute("hidden"));
-  await expect(legend).toHaveCSS("flex-direction", "column");
-  await expect.poll(async () => (await readBox(card)).height).toBe(tall.height);
+    .toBe(stats.height);
 }
+
+async function openWithGeneration(
+  page: Page,
+  provider: Provider,
+  model: string,
+): Promise<void> {
+  await page.goto("/");
+  await waitForFirstLoad(page);
+  await page.route(`**/api${FIXTURE_PR_PATH}/brief?*`, async (route) => {
+    const response = await route.fetch();
+    const brief: StoredBrief = await response.json();
+    const generation = { provider, model, effort: "medium" };
+    await route.fulfill({ response, json: { ...brief, generation } });
+  });
+  await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
+}
+
+test("a narrow phone badge keeps the model readable and selectable", async ({
+  page,
+}) => {
+  const model = "gpt-5.3-codex";
+  const narrowPhone = 320;
+  await page.setViewportSize({ width: narrowPhone, height: VIEWPORT_HEIGHT });
+  await openWithGeneration(page, "codex", model);
+  await page
+    .getByRole("button", { name: "Brief controls", exact: true })
+    .click();
+  const sheet = page.getByTestId("brief-controls-sheet");
+  const badge = sheet.locator("[data-provider-badge]");
+  await expect(badge).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const selected = await badge.evaluate((element) => {
+    const selection = window.getSelection();
+    selection?.selectAllChildren(element);
+    const text = selection?.toString();
+    selection?.removeAllRanges();
+    return text;
+  });
+  expect.soft(selected).toContain(model);
+  const prefix = badge.getByText("gpt-", { exact: true });
+  const readClipping = () =>
+    prefix.evaluate((element) => element.scrollWidth > element.clientWidth);
+  expect.soft(await readClipping()).toBe(false);
+  // Exercise wider glyphs even on platforms where the default font fits.
+  await badge.evaluate((element) => {
+    element.style.setProperty("--font-size-1", "var(--font-size-2)");
+  });
+  expect.soft(await readClipping()).toBe(false);
+  await expect(badge.getByText("codex", { exact: true })).toBeVisible();
+  await expect(badge).toContainText("medium");
+  await expect(badge).toContainText("CLI");
+  const trigger = sheet.locator("[data-brief-details-trigger]");
+  const bounds = await readBox(trigger);
+  expect(getRight(bounds)).toBeLessThanOrEqual(narrowPhone);
+});
+
+test("a long model keeps its suffix, effort and API origin visible", async ({
+  page,
+}) => {
+  const model =
+    "anthropic/claude-opus-extended-context-with-a-long-deployment-name-20261217";
+  await page.setViewportSize({
+    width: LAPTOP_WIDTHS[0],
+    height: VIEWPORT_HEIGHT,
+  });
+  await openWithGeneration(page, "anthropic", model);
+  const { card, masthead } = getMasthead(page);
+  const badge = card.locator("[data-provider-badge]");
+  const details = card.locator("[data-brief-details-trigger]");
+  await expect(badge).toContainText(model);
+  await page.evaluate(() => document.fonts.ready);
+  const prefix = badge.getByText(/^anthropic\//);
+  expect(
+    await prefix.evaluate((node) => node.scrollWidth > node.clientWidth),
+  ).toBe(true);
+  const badgeBox = await readBox(badge);
+  for (const label of [/20261217$/, /medium$/, /^API$/]) {
+    const part = badge.getByText(label);
+    await expect(part).toBeVisible();
+    const partBox = await readBox(part);
+    expect(getRight(partBox)).toBeLessThanOrEqual(getRight(badgeBox));
+  }
+  const trigger = await readBox(details);
+  const right = getRight(await readBox(masthead));
+  const cardBox = await readBox(card);
+  expect(getRight(cardBox)).toBeLessThanOrEqual(right + EDGE_TOLERANCE_PX);
+  expect(getRight(trigger)).toBeLessThanOrEqual(right);
+  expect(Math.abs(trigger.y - badgeBox.y)).toBeLessThanOrEqual(
+    EDGE_TOLERANCE_PX,
+  );
+  await details.press("Enter");
+  await expect(page.getByText(model, { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({
+    width: PHONE_VIEWPORT,
+    height: VIEWPORT_HEIGHT,
+  });
+  await page
+    .getByRole("button", { name: "Brief controls", exact: true })
+    .click();
+  const sheet = page.getByTestId("brief-controls-sheet");
+  const facts = sheet.locator("dl");
+  await expect(facts).toBeVisible();
+  expect(
+    await facts.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true);
+  const phoneDetails = sheet.locator("[data-brief-details-trigger]");
+  const phoneBox = await readBox(phoneDetails);
+  expect(getRight(phoneBox)).toBeLessThanOrEqual(PHONE_VIEWPORT);
+  // Wait for the sheet to finish sliding in before opening its anchored callout.
+  await phoneDetails.scrollIntoViewIfNeeded();
+  await phoneDetails.press("Enter");
+  await expect(page.getByText(model, { exact: true })).toBeVisible();
+});
 
 test("a single image stays inside Overview without moving the stats column", async ({
   page,
@@ -498,6 +633,7 @@ test("a single image stays inside Overview without moving the stats column", asy
     .getByRole("img", { name: "Overview image" });
   await expect(image).toBeVisible();
   await expect(image).toHaveCSS("object-fit", "contain");
+  await expect(page.getByTestId("media-strip")).toHaveCount(0);
   const { card, masthead, stack } = getMasthead(page);
   for (const width of DESKTOP_WIDTHS) {
     await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });

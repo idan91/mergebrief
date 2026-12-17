@@ -72,6 +72,7 @@ function renderMasthead(
     >
       <VideoAssetsScope value={videoAssets}>
         <Masthead
+          hasToolbar
           ownDraft={false}
           totals={{
             reviewed: 0,

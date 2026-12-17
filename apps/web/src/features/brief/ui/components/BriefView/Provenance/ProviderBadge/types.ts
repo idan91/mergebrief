@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { ValueOf } from "types/utils";
 
 import type { IconName } from "@web/components/Icon/types";
@@ -14,3 +15,14 @@ export const ProviderGenerationTypes = {
 } as const;
 
 export type ProviderGenerationType = ValueOf<typeof ProviderGenerationTypes>;
+
+interface ModelPrefixStyle extends CSSProperties {
+  "--reserved-characters": number;
+}
+
+export interface ModelLabel {
+  prefix: string;
+  suffix: string;
+  effort: string;
+  prefixStyle: ModelPrefixStyle;
+}
