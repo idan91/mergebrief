@@ -542,6 +542,26 @@ test.describe("an upright phone", () => {
     await expect(next).toBeFocused();
   });
 
+  test("Tab reveals the next group control above the phone bar", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const group = page.getByTestId("story-group").nth(1);
+    const heading = group.getByRole("heading", { level: 2 }).first();
+    const trigger = group.getByTestId("core-lines-disclosure").first();
+    const bar = await readBox(page.getByTestId("phone-bar"));
+    await trigger.evaluate((element) => {
+      const top = element.getBoundingClientRect().top - window.innerHeight;
+      window.scrollBy({ top, behavior: "instant" });
+    });
+    await heading.evaluate((element) => element.focus({ preventScroll: true }));
+    await page.keyboard.press("Tab");
+
+    await expect(trigger).toBeFocused();
+    const control = await readBox(trigger);
+    expect(getBottom(control)).toBeLessThan(bar.y);
+  });
+
   test("group details expand in place and reset at the next group", async ({
     page,
   }) => {
