@@ -455,6 +455,54 @@ async function checkSplitList(page: Page, summary: string): Promise<void> {
     .toBe(stats.height);
 }
 
+test("a long model keeps its suffix, effort and API origin visible", async ({
+  page,
+}) => {
+  const model =
+    "anthropic/claude-opus-extended-context-with-a-long-deployment-name-20261217";
+  await page.setViewportSize({
+    width: LAPTOP_WIDTHS[0],
+    height: VIEWPORT_HEIGHT,
+  });
+  await page.goto("/");
+  await waitForFirstLoad(page);
+  await page.route(`**/api${FIXTURE_PR_PATH}/brief?*`, async (route) => {
+    const response = await route.fetch();
+    const brief: StoredBrief = await response.json();
+    const generation = { provider: "anthropic", model, effort: "medium" };
+    await route.fulfill({ response, json: { ...brief, generation } });
+  });
+  await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
+  const { card, masthead } = getMasthead(page);
+  const badge = card.locator("[data-provider-badge]");
+  const details = card.locator("[data-brief-details-trigger]");
+  await expect(badge).toContainText(model);
+  await page.evaluate(() => document.fonts.ready);
+  const prefix = badge.getByText(/^anthropic\//);
+  expect(
+    await prefix.evaluate((node) => node.scrollWidth > node.clientWidth),
+  ).toBe(true);
+  const badgeBox = await readBox(badge);
+  for (const label of [/20261217$/, /medium$/, /^API$/]) {
+    const part = badge.getByText(label);
+    await expect(part).toBeVisible();
+    expect(getRight(await readBox(part))).toBeLessThanOrEqual(
+      getRight(badgeBox),
+    );
+  }
+  const trigger = await readBox(details);
+  const right = getRight(await readBox(masthead));
+  expect(getRight(await readBox(card))).toBeLessThanOrEqual(
+    right + EDGE_TOLERANCE_PX,
+  );
+  expect(getRight(trigger)).toBeLessThanOrEqual(right);
+  expect(Math.abs(trigger.y - badgeBox.y)).toBeLessThanOrEqual(
+    EDGE_TOLERANCE_PX,
+  );
+  await details.press("Enter");
+  await expect(page.getByText(model, { exact: true })).toBeVisible();
+});
+
 test("a single image stays inside Overview without moving the stats column", async ({
   page,
 }) => {

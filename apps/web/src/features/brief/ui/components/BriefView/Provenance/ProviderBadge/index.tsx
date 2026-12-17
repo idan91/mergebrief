@@ -43,15 +43,17 @@ export interface ProviderBadgeProps {
   generation: Brief["generation"];
 }
 
-/**
- * Neutral mark cell → mono model cell (full model id + effort; origin never
- * abbreviates identity) → textual API/CLI end tag. Fixed 18px height riding
- * INSIDE the meta-height line box; non-interactive origin chrome.
- */
+/** Keep a trailing -YYYYMMDD version visible alongside effort. */
+const MODEL_SUFFIX_LENGTH = 9;
+
 export function ProviderBadge({ generation }: ProviderBadgeProps) {
   if (!generation) {
     return null;
   }
+  const model = Array.from(generation.model);
+  const prefix = model.slice(0, -MODEL_SUFFIX_LENGTH).join("");
+  const suffix = model.slice(-MODEL_SUFFIX_LENGTH).join("");
+  const effort = generation.effort ? ` · ${generation.effort}` : "";
   const providerSlug = generation.provider;
   // Own-property reads only: the slug comes from artifact data, and a plain
   // index read would resolve inherited Object members ("toString").
@@ -69,8 +71,9 @@ export function ProviderBadge({ generation }: ProviderBadgeProps) {
         providerSlug={providerSlug}
       />
       <span className={styles["modelCell"]}>
-        {generation.model}
-        {generation.effort ? ` · ${generation.effort}` : ""}
+        <span className={styles["prefix"]}>{prefix}</span>
+        <span className={styles["suffix"]}>{suffix}</span>
+        {effort ? <span className={styles["effort"]}>{effort}</span> : null}
       </span>
       {classTag !== undefined ? (
         <span className={styles["classTag"]}>
