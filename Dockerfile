@@ -15,7 +15,7 @@
 # checks the HOST's binary, and none of the scripts matter at runtime. An
 # alpine (musl) base is part of that contract: a glibc NODE_IMAGE would boot
 # without the bindings.
-ARG NODE_IMAGE=node:26.13.1-alpine
+ARG NODE_IMAGE=node:26.15.1-alpine
 
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS workspace
 
