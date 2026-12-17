@@ -14,3 +14,10 @@ export const ProviderGenerationTypes = {
 } as const;
 
 export type ProviderGenerationType = ValueOf<typeof ProviderGenerationTypes>;
+
+export interface ModelLabel {
+  prefix: string;
+  suffix: string;
+  effort: string;
+  prefixStyle: { maxInlineSize: string };
+}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { Provider } from "types/generator-config";
 import type { StoredBrief } from "brief-core/artifact";
 
 import {
@@ -375,6 +376,17 @@ test("the gallery spans both columns without stretching the Split", async ({
   page,
 }) => {
   await checkSplitList(page, MEDIA_SUMMARY);
+  await page.setViewportSize({
+    width: PHONE_VIEWPORT,
+    height: VIEWPORT_HEIGHT,
+  });
+  const strip = page.getByTestId("media-strip");
+  await expect(strip).toHaveCSS("border-bottom-width", "0px");
+  const { stack } = getMasthead(page);
+  const folds = await readBox(stack);
+  const gallery = await readBox(strip);
+  expect(gallery.y).toBeGreaterThan(getBottom(folds));
+  expect(getRight(gallery)).toBeLessThanOrEqual(PHONE_VIEWPORT);
 });
 
 test("the split list fits on first paint with a three-line summary", async ({
@@ -424,18 +436,17 @@ async function checkSplitList(page: Page, summary: string): Promise<void> {
   const folds = await readBox(stack);
   const gallery = await readBox(strip);
   const grid = await readBox(masthead);
-  expect(Math.abs(getBottom(stats) - getBottom(folds))).toBeLessThanOrEqual(
-    EDGE_TOLERANCE_PX,
-  );
+  const alignment = getBottom(stats) - getBottom(folds);
+  expect(Math.abs(alignment)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
   expect(gallery.y).toBeGreaterThan(getBottom(stats));
   expect(Math.abs(gallery.width - grid.width)).toBeLessThanOrEqual(
     EDGE_TOLERANCE_PX,
   );
   expect(Math.abs(gallery.x - grid.x)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
   const toolbar = page.getByTestId("reading-toolbar");
-  expect((await readBox(toolbar)).y).toBeGreaterThanOrEqual(
-    getBottom(gallery) - EDGE_TOLERANCE_PX,
-  );
+  const toolbarBox = await readBox(toolbar);
+  const dividerGap = toolbarBox.y - getBottom(gallery);
+  expect(Math.abs(dividerGap)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
   const tile = strip.getByRole("button").first();
   await tile.click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -455,6 +466,56 @@ async function checkSplitList(page: Page, summary: string): Promise<void> {
     .toBe(stats.height);
 }
 
+async function openWithGeneration(
+  page: Page,
+  provider: Provider,
+  model: string,
+): Promise<void> {
+  await page.goto("/");
+  await waitForFirstLoad(page);
+  await page.route(`**/api${FIXTURE_PR_PATH}/brief?*`, async (route) => {
+    const response = await route.fetch();
+    const brief: StoredBrief = await response.json();
+    const generation = { provider, model, effort: "medium" };
+    await route.fulfill({ response, json: { ...brief, generation } });
+  });
+  await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
+}
+
+test("the narrow phone badge keeps the model selectable and legible beside the provider", async ({
+  page,
+}) => {
+  const model = "gpt-5.3-codex";
+  const narrowPhone = 320;
+  await page.setViewportSize({ width: narrowPhone, height: VIEWPORT_HEIGHT });
+  await openWithGeneration(page, "codex", model);
+  await page
+    .getByRole("button", { name: "Brief controls", exact: true })
+    .click();
+  const sheet = page.getByTestId("brief-controls-sheet");
+  const badge = sheet.locator("[data-provider-badge]");
+  await expect(badge).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const selected = await badge.evaluate((element) => {
+    const selection = window.getSelection();
+    selection?.selectAllChildren(element);
+    const text = selection?.toString();
+    selection?.removeAllRanges();
+    return text;
+  });
+  expect.soft(selected).toContain(model);
+  const prefix = badge.getByText("gpt-", { exact: true });
+  const clipped = await prefix.evaluate(
+    (element) => element.scrollWidth > element.clientWidth,
+  );
+  expect.soft(clipped).toBe(false);
+  await expect(badge).toContainText("medium");
+  await expect(badge).toContainText("CLI");
+  const trigger = sheet.locator("[data-brief-details-trigger]");
+  const bounds = await readBox(trigger);
+  expect(getRight(bounds)).toBeLessThanOrEqual(narrowPhone);
+});
+
 test("a long model keeps its suffix, effort and API origin visible", async ({
   page,
 }) => {
@@ -464,15 +525,7 @@ test("a long model keeps its suffix, effort and API origin visible", async ({
     width: LAPTOP_WIDTHS[0],
     height: VIEWPORT_HEIGHT,
   });
-  await page.goto("/");
-  await waitForFirstLoad(page);
-  await page.route(`**/api${FIXTURE_PR_PATH}/brief?*`, async (route) => {
-    const response = await route.fetch();
-    const brief: StoredBrief = await response.json();
-    const generation = { provider: "anthropic", model, effort: "medium" };
-    await route.fulfill({ response, json: { ...brief, generation } });
-  });
-  await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
+  await openWithGeneration(page, "anthropic", model);
   const { card, masthead } = getMasthead(page);
   const badge = card.locator("[data-provider-badge]");
   const details = card.locator("[data-brief-details-trigger]");
@@ -486,15 +539,13 @@ test("a long model keeps its suffix, effort and API origin visible", async ({
   for (const label of [/20261217$/, /medium$/, /^API$/]) {
     const part = badge.getByText(label);
     await expect(part).toBeVisible();
-    expect(getRight(await readBox(part))).toBeLessThanOrEqual(
-      getRight(badgeBox),
-    );
+    const partBox = await readBox(part);
+    expect(getRight(partBox)).toBeLessThanOrEqual(getRight(badgeBox));
   }
   const trigger = await readBox(details);
   const right = getRight(await readBox(masthead));
-  expect(getRight(await readBox(card))).toBeLessThanOrEqual(
-    right + EDGE_TOLERANCE_PX,
-  );
+  const cardBox = await readBox(card);
+  expect(getRight(cardBox)).toBeLessThanOrEqual(right + EDGE_TOLERANCE_PX);
   expect(getRight(trigger)).toBeLessThanOrEqual(right);
   expect(Math.abs(trigger.y - badgeBox.y)).toBeLessThanOrEqual(
     EDGE_TOLERANCE_PX,
@@ -517,9 +568,8 @@ test("a long model keeps its suffix, effort and API origin visible", async ({
     await facts.evaluate((node) => node.scrollWidth <= node.clientWidth),
   ).toBe(true);
   const phoneDetails = sheet.locator("[data-brief-details-trigger]");
-  expect(getRight(await readBox(phoneDetails))).toBeLessThanOrEqual(
-    PHONE_VIEWPORT,
-  );
+  const phoneBox = await readBox(phoneDetails);
+  expect(getRight(phoneBox)).toBeLessThanOrEqual(PHONE_VIEWPORT);
   await phoneDetails.press("Enter");
   await expect(page.getByText(model, { exact: true })).toBeVisible();
 });

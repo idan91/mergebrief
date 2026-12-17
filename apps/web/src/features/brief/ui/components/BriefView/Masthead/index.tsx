@@ -8,6 +8,8 @@ import type { Brief } from "../../../../model/types";
 import type { RepoConfigContext } from "../../../../model/utils/repo-config";
 import type { BriefViewModel } from "../../../../model/utils/view-model";
 import { GeneratedBar } from "./GeneratedBar";
+import { MediaStrip } from "./MediaStrip";
+import { deriveSummaryLayout } from "./Summary/utils";
 import { useMediaGallery } from "./MediaStrip/useMediaGallery";
 import { OriginalDescription } from "./OriginalDescription";
 import { SplitBar } from "./SplitBar";
@@ -36,6 +38,7 @@ export function Masthead({
 }: MastheadProps) {
   const { gridRef, stackRef } = useOpenPanelReserve();
   const gallery = useMediaGallery(brief);
+  const layout = deriveSummaryLayout(brief, gallery.entries);
   const shares = computeConcernShares(brief.concernView, model.unattributed);
   const showSplit = hasConcernSplit(shares);
 
@@ -53,30 +56,35 @@ export function Masthead({
 
   return (
     <div ref={gridRef} className={styles["grid"]} data-testid="masthead">
-      <Summary brief={brief} gallery={gallery} statsCard={statsCard}>
-        <div ref={stackRef} className={styles["stack"]}>
-          <BarGroup className={styles["facts"]} testId="masthead-facts">
-            <div className={styles["generatedRow"]}>
-              <GeneratedBar
-                brief={brief}
-                model={model}
-                repoConfig={repoConfig}
-              />
+      <Summary
+        brief={brief}
+        gallery={gallery}
+        statsCard={statsCard}
+        layout={layout}
+      />
+      <div ref={stackRef} className={styles["stack"]}>
+        <BarGroup className={styles["facts"]} testId="masthead-facts">
+          <div className={styles["generatedRow"]}>
+            <GeneratedBar brief={brief} model={model} repoConfig={repoConfig} />
+          </div>
+          {showSplit ? (
+            <div className={styles["splitRow"]}>
+              <SplitBar shares={shares} />
             </div>
-            {showSplit ? (
-              <div className={styles["splitRow"]}>
-                <SplitBar shares={shares} />
-              </div>
-            ) : null}
-          </BarGroup>
-          <BarGroup className={styles["folds"]} testId="masthead-folds">
-            {children}
-            <MediaLightboxScope value={gallery.lightbox}>
-              <OriginalDescription description={brief.pr.description} />
-            </MediaLightboxScope>
-          </BarGroup>
-        </div>
-      </Summary>
+          ) : null}
+        </BarGroup>
+        <BarGroup className={styles["folds"]} testId="masthead-folds">
+          {children}
+          <MediaLightboxScope value={gallery.lightbox}>
+            <OriginalDescription description={brief.pr.description} />
+          </MediaLightboxScope>
+        </BarGroup>
+      </div>
+      <MediaStrip
+        className={styles["gallery"]}
+        gallery={gallery}
+        hideTiles={layout.hideTiles}
+      />
     </div>
   );
 }

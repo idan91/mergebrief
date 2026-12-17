@@ -32,6 +32,8 @@ import {
 } from "@web/test/attachments";
 import type { Brief } from "../../../../../model/types";
 import { briefFixture } from "../../../../../test-utils/fixtures";
+import { MediaStrip } from "../MediaStrip";
+import { deriveSummaryLayout } from "./utils";
 import { useMediaGallery } from "../MediaStrip/useMediaGallery";
 import { Summary } from ".";
 
@@ -42,7 +44,13 @@ interface StubbedSummaryProps {
 /** The masthead's wiring: one gallery, handed to the summary. */
 function StubbedSummary({ brief }: StubbedSummaryProps) {
   const gallery = useMediaGallery(brief);
-  return <Summary brief={brief} gallery={gallery} />;
+  const layout = deriveSummaryLayout(brief, gallery.entries);
+  return (
+    <>
+      <Summary brief={brief} gallery={gallery} layout={layout} />
+      <MediaStrip gallery={gallery} hideTiles={layout.hideTiles} />
+    </>
+  );
 }
 
 const mermaid = vi.hoisted(() => ({

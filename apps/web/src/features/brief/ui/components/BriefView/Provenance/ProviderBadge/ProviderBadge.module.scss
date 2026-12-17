@@ -1,3 +1,5 @@
+@use "functions";
+
 @layer components {
   .badge {
     display: inline-flex;
@@ -5,8 +7,14 @@
     min-inline-size: 0;
     align-items: stretch;
 
-    // Reserve the details trigger and the gap even for an unbounded model ID.
-    max-inline-size: calc(100% - var(--header-meta-control-h) - var(--space-3));
+    // Below 256px the Codex mark, CLI tag and effort leave less than five characters. Wrap the details trigger first.
+    max-inline-size: min(
+      100%,
+      max(
+        functions.to-rem(256px),
+        calc(100% - var(--header-meta-control-h) - var(--space-3))
+      )
+    );
     block-size: var(--header-meta-control-h);
     border: 1px solid var(--color-line-strong);
     border-radius: var(--radius-sm);
@@ -16,7 +24,7 @@
   }
 
   .modelCell {
-    display: flex;
+    white-space: pre;
     overflow: hidden;
     min-inline-size: 0;
     padding-inline: var(--space-2-5);
@@ -28,18 +36,10 @@
   }
 
   .prefix {
-    min-inline-size: 0;
+    display: inline-block;
+    vertical-align: top;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  .suffix,
-  .effort {
-    flex: none;
-  }
-
-  .effort {
-    white-space: pre;
   }
 
   .classTag {

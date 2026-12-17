@@ -14,3 +14,10 @@ export interface PlacedSummaryMedia {
   readonly afterLede: readonly StripEntry[];
   readonly pointer?: SummaryMediaPointer;
 }
+
+export interface SummaryLayout {
+  placed: PlacedSummaryMedia;
+  singleImage: boolean;
+  hideTiles: boolean;
+  delta: boolean;
+}
