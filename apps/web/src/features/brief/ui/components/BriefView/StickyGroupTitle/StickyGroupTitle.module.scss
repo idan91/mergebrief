@@ -1,13 +1,21 @@
 @use "functions";
 
 @layer components {
+  :root:has(.frame) {
+    --pinned-group-size: #{functions.to-rem(34px)};
+  }
+
+  :root:has(.frame[data-pinned]) {
+    --pinned-group-h: var(--pinned-group-size);
+  }
+
   .frame {
     // The row cannot move its own threshold when it joins the stack.
     --group-title-top: calc(var(--sticky-stack-h) - var(--pinned-group-h, 0px));
 
     position: fixed;
     inset-block-start: var(--group-title-top);
-    block-size: functions.to-rem(34px);
+    block-size: var(--pinned-group-size);
     max-block-size: calc(
       100dvh - var(--group-title-top) - var(--sidebar-reserve-bottom)
     );

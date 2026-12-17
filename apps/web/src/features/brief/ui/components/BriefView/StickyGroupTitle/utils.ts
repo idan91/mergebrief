@@ -10,7 +10,8 @@ function findGroupEnd(anchors: GroupAnchors) {
   if (lastChunkId === undefined) {
     return section;
   }
-  return document.getElementById(lastChunkId) ?? section;
+  const last = document.getElementById(lastChunkId) ?? section;
+  return last;
 }
 
 export function findPinnedGroupIndex(
@@ -23,7 +24,8 @@ export function findPinnedGroupIndex(
     const middle = Math.floor((start + end) / 2);
     const heading = anchors[middle]?.heading;
     const bounds = heading?.getBoundingClientRect();
-    if (bounds && bounds.bottom <= row.top) {
+    const passed = bounds && bounds.bottom <= row.top;
+    if (passed) {
       start = middle + 1;
     } else {
       end = middle;
@@ -37,5 +39,6 @@ export function findPinnedGroupIndex(
   }
   const last = findGroupEnd(group);
   const visible = last && last.getBoundingClientRect().bottom > row.bottom;
-  return visible ? index : -1;
+  const pinned = visible ? index : -1;
+  return pinned;
 }

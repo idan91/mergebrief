@@ -27,6 +27,19 @@ describe("the gap a scroll to target reads", () => {
     expect(chunk.scrollGap).toBe(-44);
   });
 
+  it("plans for the destination row before a smooth jump starts", () => {
+    stubGaps("40px", "40px");
+    root.style.setProperty("--pinned-group-size", "34px");
+    const chunk = readScrollState(undefined, ScrollTargetKinds.CHUNK);
+    expect(chunk.stackHeight).toBe(78);
+
+    root.style.setProperty("--sticky-stack-h", "78px");
+    root.style.setProperty("--pinned-group-h", "34px");
+    const group = readScrollState(undefined, ScrollTargetKinds.GROUP);
+    expect(group.stackHeight).toBe(44);
+    expect(readUnderStackTop()).toBe(118);
+  });
+
   it("puts the reading line where a chunk head is placed", () => {
     stubGaps("40px", "-44px");
 

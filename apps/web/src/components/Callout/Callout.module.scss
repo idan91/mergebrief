@@ -55,19 +55,8 @@
 }
 
 .callout[data-flush] {
-  --callout-edge: color-mix(
-    in srgb,
-    var(--color-text-1) 20%,
-    var(--color-line-strong)
-  );
-
   width: max-content;
   max-width: none;
-  border-color: var(--callout-edge);
-
-  .arrow {
-    color: var(--callout-edge);
-  }
 
   .content {
     display: flex;

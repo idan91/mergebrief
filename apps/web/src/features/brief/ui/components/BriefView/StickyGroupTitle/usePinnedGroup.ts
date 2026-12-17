@@ -13,7 +13,8 @@ export function usePinnedGroup(
 
   useLayoutEffect(() => {
     const element = frame.current;
-    if (!phone || !element) {
+    const inactive = !phone || !element;
+    if (inactive) {
       return;
     }
     const anchors = groups.map((group) => {
@@ -25,9 +26,18 @@ export function usePinnedGroup(
         lastChunkId: group.chunks.at(-1)?.id,
       };
     });
+    let previous = -1;
     const update = () => {
       const row = element.getBoundingClientRect();
-      setIndex(findPinnedGroupIndex(anchors, row));
+      const next = findPinnedGroupIndex(anchors, row);
+      const transfer =
+        previous !== next && element.contains(document.activeElement);
+      if (transfer) {
+        const heading = anchors[next]?.heading ?? anchors[previous]?.heading;
+        heading?.focus({ preventScroll: true });
+      }
+      previous = next;
+      setIndex(next);
     };
 
     update();

@@ -22,10 +22,14 @@
     padding-inline-end: env(safe-area-inset-right);
   }
 
-  .controls > .row[data-variant] {
+  .row {
+    display: flex;
+    min-inline-size: 0;
+    min-block-size: var(--pinned-group-size);
+    border: 0;
+    background: none;
+    cursor: pointer;
     flex: 1;
-    flex-wrap: nowrap;
-    min-height: 0;
     padding-block: 0;
     align-items: center;
     gap: var(--space-3);
@@ -51,10 +55,9 @@
     }
   }
 
-  .controls > .toggle[data-size] {
+  .toggle {
     align-self: flex-start;
-    inline-size: functions.to-rem(44px);
-    border-radius: var(--radius-md);
+    min-inline-size: functions.to-rem(44px);
 
     &:focus-visible {
       outline-offset: -3px;
@@ -73,7 +76,7 @@
     letter-spacing: -0.02em;
   }
 
-  .panel[data-expanded] .row[data-variant] {
+  .panel[data-expanded] .row {
     align-items: flex-start;
     max-block-size: 45dvh;
     overflow-y: auto;

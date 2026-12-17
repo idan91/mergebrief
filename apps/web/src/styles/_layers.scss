@@ -20,6 +20,21 @@
   initial-value: 0px;
 }
 
+// Jump destinations need both the row's resting size and the space it occupies now.
+@property --pinned-group-size {
+  syntax: "<length>";
+  inherits: true;
+  /* stylelint-disable-next-line length-zero-no-unit -- registered lengths require a unit */
+  initial-value: 0px;
+}
+
+@property --pinned-group-h {
+  syntax: "<length>";
+  inherits: true;
+  /* stylelint-disable-next-line length-zero-no-unit -- registered lengths require a unit */
+  initial-value: 0px;
+}
+
 /** Air between a placed chunk head and the pinned stack, registered so the
  * scroll engine reads a number whatever unit tokens.scss sets it in. */
 @property --chunk-scroll-gap {

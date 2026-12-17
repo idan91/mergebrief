@@ -322,8 +322,8 @@ const LINE_STEPS = 4;
 const COVERED_INSET_PX = 4;
 /** How far above the bottom bar the start line ends, so the next line starts under it. */
 const ABOVE_BAR_PX = 2;
-/** An upright phone, where a card's pinned head is its two-line phone height. */
 const PINNED_TITLE_HEIGHT_PX = 34;
+/** An upright phone, where a card's pinned head is its two-line phone height. */
 const UPRIGHT_PHONE_VIEWPORT = { width: 390, height: 844 };
 /** Wide enough for the page, narrow enough that the sidebar is the bottom bar. */
 const BOTTOM_BAR_VIEWPORT = { width: 1000, height: 800 };
@@ -471,6 +471,25 @@ test.describe("an upright phone", () => {
     await expect(pinned).toBeHidden();
   });
 
+  test("the pinned controls hand focus to the next group on scroll", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const groups = page.getByTestId("story-group");
+    const chunk = groups.first().getByTestId("brief-chunk").first();
+    await chunk.evaluate((element) =>
+      element.scrollIntoView({ behavior: "instant" }),
+    );
+    const pinned = page.getByTestId("sticky-group-title");
+    await pinned.focus();
+    const next = groups.nth(1).getByRole("heading", { level: 2 }).first();
+    await next.evaluate((element) => {
+      const top = element.getBoundingClientRect().bottom;
+      window.scrollBy({ top, behavior: "instant" });
+    });
+    await expect(next).toBeFocused();
+  });
+
   test("group details expand in place and reset at the next group", async ({
     page,
   }) => {
@@ -487,11 +506,24 @@ test.describe("an upright phone", () => {
     const pinned = page.getByTestId("sticky-group-title");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     const before = await page.evaluate(() => window.scrollY);
+    const root = page.locator("html");
+    const stack = await root.evaluate((element) =>
+      getComputedStyle(element).getPropertyValue("--sticky-stack-h"),
+    );
     await toggle.tap();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     const detailsId = await toggle.getAttribute("aria-controls");
     const details = page.locator(`[id="${detailsId}"]`);
     await expect(details).toHaveText(summary);
+    await expect(root).toHaveCSS("--sticky-stack-h", stack);
+    await details.evaluate((element) => {
+      element.tabIndex = 0;
+      element.focus();
+    });
+    await page.keyboard.press("Escape");
+    await expect(toggle).toBeFocused();
+    await expect(details).toBeHidden();
+    await toggle.tap();
     const fullTitle = await readBox(pinned);
     expect(fullTitle.height).toBeGreaterThan(PINNED_TITLE_HEIGHT_PX);
     expect(await page.evaluate(() => window.scrollY)).toBe(before);

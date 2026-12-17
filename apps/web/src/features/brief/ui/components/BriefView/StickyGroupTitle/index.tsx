@@ -18,12 +18,13 @@ export function StickyGroupTitle({
   const phone = useMobileViewport();
   const frame = useRef<HTMLDivElement>(null);
   const group = usePinnedGroup(frame, groups, phone);
+  const pinned = group ? "" : undefined;
   if (!phone) {
     return null;
   }
 
   return (
-    <div className={styles["frame"]} ref={frame}>
+    <div className={styles["frame"]} ref={frame} data-pinned={pinned}>
       {group && (
         <StickyGroupDetails
           key={group.id}

@@ -1,16 +1,14 @@
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconRotations } from "@web/components/Icon/types";
 import { IconButton, IconButtonSizes } from "@web/components/IconButton";
 import { InlineCodeText } from "@web/components/InlineCodeText";
-import { RowButton, RowButtonVariants } from "@web/components/RowButton";
 import { resolveGroupName } from "../../../../../model/utils/resolve-group-name";
 import type { GroupView } from "../../../../../model/utils/view-model";
 import { resolveGroupSummary } from "../../GroupFacts/utils";
 import { GroupPosition } from "../../GroupPosition";
-import { usePinnedHeight } from "./usePinnedHeight";
 import styles from "./StickyGroupDetails.module.scss";
 
 export interface StickyGroupDetailsProps {
@@ -29,15 +27,32 @@ export function StickyGroupDetails({
   const panel = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const summaryId = useId();
-  usePinnedHeight(panel);
+  useEffect(() => {
+    if (!expanded) {
+      return;
+    }
+    const closeOutside = (event: Event) => {
+      const inside =
+        event.target instanceof Node && panel.current?.contains(event.target);
+      if (!inside) {
+        setExpanded(false);
+      }
+    };
+    document.addEventListener("pointerdown", closeOutside, true);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside, true);
+      document.removeEventListener("focusin", closeOutside);
+    };
+  }, [expanded]);
 
   const title = resolveGroupName(t, group);
   const summary = resolveGroupSummary(t, group);
   const jumpLabel = t("brief.jumpToGroupTitled", {
-    groupId: group.index + 1,
+    groupId: group.id,
     title,
   });
-  const detailsLabel = t("brief.focusPanel.detailsLabel");
+  const detailsLabel = t("brief.group.detailsLabel");
   const rotation = expanded ? IconRotations.HALF : IconRotations.NONE;
   const controlledId = expanded ? summaryId : undefined;
   const expandedAttr = expanded ? "" : undefined;
@@ -46,7 +61,8 @@ export function StickyGroupDetails({
     jumpToGroupHeading(group.id);
   };
   const handleKey = (event: KeyboardEvent) => {
-    if (expanded && event.key === "Escape") {
+    const dismiss = expanded && event.key === "Escape";
+    if (dismiss) {
       event.stopPropagation();
       setExpanded(false);
       toggle.current?.focus({ preventScroll: true });
@@ -57,22 +73,23 @@ export function StickyGroupDetails({
     <div
       className={styles["panel"]}
       role="group"
+      onKeyDownCapture={handleKey}
       aria-label={title}
       ref={panel}
       data-expanded={expandedAttr}
     >
       <div className={styles["controls"]}>
-        <RowButton
-          variant={RowButtonVariants.ITEM}
+        {/* oxlint-disable-next-line house/no-raw-button -- the title itself scrolls when expanded and shares the pinned row with a separate disclosure */}
+        <button
+          type="button"
           className={styles["row"]}
           aria-label={jumpLabel}
           data-testid="sticky-group-title"
-          onKeyDown={handleKey}
           onClick={jump}
         >
           <span className={styles["title"]}>{title}</span>
           <GroupPosition group={group} total={total} />
-        </RowButton>
+        </button>
         <IconButton
           className={styles["toggle"]}
           label={detailsLabel}
@@ -80,7 +97,6 @@ export function StickyGroupDetails({
           aria-expanded={expanded}
           aria-controls={controlledId}
           ref={toggle}
-          onKeyDown={handleKey}
           onClick={() => setExpanded(!expanded)}
         >
           <Icon name={IconNames.CARET_DOWN} rotation={rotation} />
