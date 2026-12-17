@@ -14,6 +14,7 @@ export interface VisibleRegions {
   /** Summary + IntentBar (capped): one flag for both. */
   summary: boolean;
   toolbar: boolean;
+  stickyGroupTitle: boolean;
   /** Renders in the summary's masthead, so it is never true without summary. */
   conversation: boolean;
   sidebar: boolean;
@@ -34,6 +35,7 @@ export function deriveVisibleRegions(modes: ReadingModes): VisibleRegions {
     return {
       summary: false,
       toolbar: false,
+      stickyGroupTitle: false,
       conversation: false,
       sidebar: false,
       carryOver: false,
@@ -45,6 +47,7 @@ export function deriveVisibleRegions(modes: ReadingModes): VisibleRegions {
     return {
       summary: true,
       toolbar: false,
+      stickyGroupTitle: false,
       conversation: false,
       sidebar: false,
       carryOver: true,
@@ -55,6 +58,7 @@ export function deriveVisibleRegions(modes: ReadingModes): VisibleRegions {
   return {
     summary: true,
     toolbar: true,
+    stickyGroupTitle: true,
     conversation: true,
     sidebar: true,
     carryOver: true,

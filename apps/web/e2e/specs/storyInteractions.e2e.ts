@@ -323,6 +323,7 @@ const COVERED_INSET_PX = 4;
 /** How far above the bottom bar the start line ends, so the next line starts under it. */
 const ABOVE_BAR_PX = 2;
 /** An upright phone, where a card's pinned head is its two-line phone height. */
+const PINNED_TITLE_HEIGHT_PX = 34;
 const UPRIGHT_PHONE_VIEWPORT = { width: 390, height: 844 };
 /** Wide enough for the page, narrow enough that the sidebar is the bottom bar. */
 const BOTTOM_BAR_VIEWPORT = { width: 1000, height: 800 };
@@ -402,6 +403,55 @@ test.describe("an upright phone", () => {
     viewport: UPRIGHT_PHONE_VIEWPORT,
     hasTouch: true,
     isMobile: true,
+  });
+
+  test("the pinned title follows the group and returns focus to its heading", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const groups = page.getByTestId("story-group");
+    const pinned = page.getByTestId("sticky-group-title");
+    await expect(pinned).toBeHidden();
+
+    const first = groups.first();
+    const second = groups.nth(1);
+    for (const group of [first, second, first]) {
+      const heading = group.getByRole("heading", { level: 2 }).first();
+      const title = await heading.innerText();
+      await heading.evaluate((element) => {
+        const top = element.getBoundingClientRect().bottom;
+        window.scrollBy({ top, behavior: "instant" });
+      });
+      await expect(pinned).toContainText(title);
+    }
+
+    const header = await readBox(page.getByRole("banner").first());
+    const row = await readBox(pinned);
+    const gap = Math.abs(row.y - getBottom(header));
+    expect(gap).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+    expect(row.height).toBe(PINNED_TITLE_HEIGHT_PX);
+    const total = await groups.count();
+    await expect(pinned).toContainText(`1/${String(total)}`);
+
+    const chunk = page.locator("article#c2");
+    await chunk.evaluate((element) => {
+      const top = element.getBoundingClientRect().top;
+      window.scrollBy({ top, behavior: "instant" });
+    });
+    const fileHead = chunk.locator(":scope > :first-child");
+    await expect
+      .poll(async () => {
+        const head = await readBox(fileHead);
+        const offset = head.y - getBottom(row);
+        return Math.abs(offset);
+      })
+      .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+
+    await pinned.tap();
+    await expect(
+      first.getByRole("heading", { level: 2 }).first(),
+    ).toBeFocused();
+    await expect(pinned).toBeHidden();
   });
 
   test("a line stepped to under the card head clears it with its ring", async ({

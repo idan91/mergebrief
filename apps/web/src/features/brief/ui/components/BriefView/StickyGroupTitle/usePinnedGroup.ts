@@ -1,0 +1,53 @@
+import { useLayoutEffect, useState, type RefObject } from "react";
+
+import type { GroupView } from "../../../../model/utils/view-model";
+import { deriveGroupHeadingId } from "../utils";
+import { findPassedHeading } from "./utils";
+
+export function usePinnedGroup(
+  frame: RefObject<HTMLDivElement | null>,
+  groups: readonly GroupView[],
+  phone: boolean,
+): GroupView | undefined {
+  const [index, setIndex] = useState(-1);
+
+  useLayoutEffect(() => {
+    const element = frame.current;
+    if (!phone || !element) {
+      return;
+    }
+    const headings = groups.map((group) => {
+      const id = deriveGroupHeadingId(group.id);
+      return document.getElementById(id);
+    });
+    const update = () => {
+      const line = element.getBoundingClientRect().bottom;
+      setIndex(findPassedHeading(headings, line));
+    };
+
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    observer.observe(document.body);
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", update);
+    };
+  }, [frame, groups, phone]);
+
+  const group = groups[index];
+  const pinned = phone && group !== undefined;
+  useLayoutEffect(() => {
+    if (!pinned) {
+      return;
+    }
+    const root = document.documentElement.style;
+    root.setProperty("--pinned-group-h", "var(--group-title-h)");
+    return () => {
+      root.removeProperty("--pinned-group-h");
+    };
+  }, [pinned]);
+
+  return group;
+}

@@ -12,6 +12,7 @@ describe("deriveVisibleRegions", () => {
     expect(regions).toEqual({
       summary: true,
       toolbar: true,
+      stickyGroupTitle: true,
       conversation: true,
       sidebar: true,
       phoneBar: true,
@@ -25,6 +26,7 @@ describe("deriveVisibleRegions", () => {
     expect(regions).toEqual({
       summary: true,
       toolbar: false,
+      stickyGroupTitle: false,
       conversation: false,
       sidebar: false,
       phoneBar: true,
@@ -38,6 +40,7 @@ describe("deriveVisibleRegions", () => {
     expect(regions).toEqual({
       summary: false,
       toolbar: false,
+      stickyGroupTitle: false,
       conversation: false,
       sidebar: false,
       phoneBar: false,
@@ -51,6 +54,7 @@ describe("deriveVisibleRegions", () => {
     expect(regions).toEqual({
       summary: false,
       toolbar: false,
+      stickyGroupTitle: false,
       conversation: false,
       sidebar: false,
       phoneBar: false,
