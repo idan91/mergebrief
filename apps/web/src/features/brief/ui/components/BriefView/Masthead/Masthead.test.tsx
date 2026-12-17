@@ -252,6 +252,20 @@ describe("Masthead media", () => {
     expect(screen.getByText("Delta brief")).toBeTruthy();
   });
 
+  it("keeps the gallery when only one of several images is featured", () => {
+    renderMasthead(
+      makeBrief(LEDE, {
+        shown: [{ key: AFTER, position: SummaryMediaPositions.AFTER_LEDE }],
+      }),
+    );
+
+    expectInDocumentOrder([
+      screen.getByRole("button", { name: "Enlarge After" }),
+      screen.getByTestId("masthead-folds"),
+      screen.getByTestId("media-strip"),
+    ]);
+  });
+
   it("opens a single image after the lede without a duplicate tile", () => {
     renderMasthead(
       makeBrief(
