@@ -8,7 +8,7 @@
 
     display: grid;
     container: masthead / inline-size;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: 1fr auto;
     row-gap: var(--space-6);
     margin-inline: var(--brief-start) var(--brief-end);

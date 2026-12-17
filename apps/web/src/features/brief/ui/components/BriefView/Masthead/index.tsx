@@ -39,37 +39,44 @@ export function Masthead({
   const shares = computeConcernShares(brief.concernView, model.unattributed);
   const showSplit = hasConcernSplit(shares);
 
+  const statsCard = (
+    <StatsCard
+      totals={totals}
+      ownDraft={ownDraft}
+      brief={brief}
+      className={styles["card"]}
+      model={model}
+      repoConfig={repoConfig}
+      shares={shares}
+    />
+  );
+
   return (
     <div ref={gridRef} className={styles["grid"]} data-testid="masthead">
-      <Summary brief={brief} gallery={gallery}>
-        <StatsCard
-          totals={totals}
-          ownDraft={ownDraft}
-          brief={brief}
-          className={styles["card"]}
-          model={model}
-          repoConfig={repoConfig}
-          shares={shares}
-        />
-      </Summary>
-      <div ref={stackRef} className={styles["stack"]}>
-        <BarGroup className={styles["facts"]} testId="masthead-facts">
-          <div className={styles["generatedRow"]}>
-            <GeneratedBar brief={brief} model={model} repoConfig={repoConfig} />
-          </div>
-          {showSplit ? (
-            <div className={styles["splitRow"]}>
-              <SplitBar shares={shares} />
+      <Summary brief={brief} gallery={gallery} statsCard={statsCard}>
+        <div ref={stackRef} className={styles["stack"]}>
+          <BarGroup className={styles["facts"]} testId="masthead-facts">
+            <div className={styles["generatedRow"]}>
+              <GeneratedBar
+                brief={brief}
+                model={model}
+                repoConfig={repoConfig}
+              />
             </div>
-          ) : null}
-        </BarGroup>
-        <BarGroup className={styles["folds"]} testId="masthead-folds">
-          {children}
-          <MediaLightboxScope value={gallery.lightbox}>
-            <OriginalDescription description={brief.pr.description} />
-          </MediaLightboxScope>
-        </BarGroup>
-      </div>
+            {showSplit ? (
+              <div className={styles["splitRow"]}>
+                <SplitBar shares={shares} />
+              </div>
+            ) : null}
+          </BarGroup>
+          <BarGroup className={styles["folds"]} testId="masthead-folds">
+            {children}
+            <MediaLightboxScope value={gallery.lightbox}>
+              <OriginalDescription description={brief.pr.description} />
+            </MediaLightboxScope>
+          </BarGroup>
+        </div>
+      </Summary>
     </div>
   );
 }

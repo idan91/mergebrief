@@ -8,11 +8,10 @@ import styles from "./SplitBar.module.scss";
 
 export interface SplitBarProps {
   shares: readonly ConcernShare[];
-  adaptive?: boolean;
 }
 
 /** The concern Split as one segmented meter with a legend. */
-export function SplitBar({ shares, adaptive }: SplitBarProps) {
+export function SplitBar({ shares }: SplitBarProps) {
   const { t } = useTranslation();
   if (!hasConcernSplit(shares)) {
     return null;
@@ -55,16 +54,7 @@ export function SplitBar({ shares, adaptive }: SplitBarProps) {
 
   return (
     <FactBar aside={meter} testId="split-bar" title={t("brief.masthead.split")}>
-      {adaptive ? (
-        <div className={styles["slot"]}>
-          <div className={styles["space"]}>{legend}</div>
-          <ul aria-hidden="true" className={styles["legend"]}>
-            {items}
-          </ul>
-        </div>
-      ) : (
-        legend
-      )}
+      {legend}
     </FactBar>
   );
 }

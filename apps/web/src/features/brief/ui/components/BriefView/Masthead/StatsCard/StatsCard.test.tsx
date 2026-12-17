@@ -101,9 +101,8 @@ describe("StatsCard", () => {
   it("lists the Split in vocabulary order with the remainder last", () => {
     renderCard(TWO_CONCERNS);
 
-    const rows = within(screen.getByTestId("split-bar")).getAllByRole(
-      "listitem",
-    );
+    const split = within(screen.getByTestId("split-bar"));
+    const rows = split.getAllByRole("listitem");
     expect(rows.map((row) => row.getAttribute("data-concern"))).toEqual([
       "implementation",
       "test",
@@ -116,9 +115,9 @@ describe("StatsCard", () => {
   it("gives each Split row its name and share without line counts", () => {
     renderCard(TWO_CONCERNS);
 
-    const rows = within(screen.getByTestId("split-bar")).getAllByRole(
-      "listitem",
-    );
+    const split = within(screen.getByTestId("split-bar"));
+    expect(split.getAllByRole("list", { hidden: true })).toHaveLength(1);
+    const rows = split.getAllByRole("listitem");
     expect(rows[0]?.textContent).toBe("Implementation50%");
     expect(rows[1]?.textContent).toBe("Test30%");
   });

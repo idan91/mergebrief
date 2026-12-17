@@ -37,11 +37,8 @@ async function holdResponses(page: Page, pattern: RegExp) {
   return release;
 }
 
-for (const [path, direction] of [
-  [MEDIA_ROUTE, "column"],
-  [FIXTURE_ROUTE_REV2, "row"],
-] as const) {
-  test(`direct navigation paints the ${direction} legend before fonts and hydration`, async ({
+for (const path of [MEDIA_ROUTE, FIXTURE_ROUTE_REV2]) {
+  test(`direct navigation to ${path} paints the inline legend before fonts and hydration`, async ({
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
@@ -59,13 +56,13 @@ for (const [path, direction] of [
     const first = await legend.evaluate(
       (list) => getComputedStyle(list).flexDirection,
     );
-    expect(first).toBe(direction);
+    expect(first).toBe("row");
     releaseFonts();
     await page.evaluate(() => document.fonts.ready);
-    await expect(legend).toHaveCSS("flex-direction", direction);
+    await expect(legend).toHaveCSS("flex-direction", "row");
     releaseScripts();
     await waitForShortcutsBound(page);
-    await expect(legend).toHaveCSS("flex-direction", direction);
+    await expect(legend).toHaveCSS("flex-direction", "row");
   });
 }
 
@@ -83,6 +80,10 @@ test("keeps the details button and risk row stable through hydration", async ({
   const path = surface.getByRole("button", { name: "README.md" });
   const badge = surface.locator("[data-source]").first();
   await expect(details).toBeVisible();
+  const toolbar = page.getByTestId("reading-toolbar");
+  await expect(
+    toolbar.getByRole("button", { name: /Risk attributes/ }),
+  ).toBeVisible();
   await expect(path).toBeVisible();
   await expect(badge).toHaveAttribute("data-source", "repo-policy");
   await expect(badge).toHaveCSS("border-top-style", "dashed");

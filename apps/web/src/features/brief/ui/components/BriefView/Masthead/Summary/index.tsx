@@ -21,6 +21,7 @@ import styles from "./Summary.module.scss";
 
 export interface SummaryProps {
   brief: Brief;
+  statsCard?: ReactNode;
   children?: ReactNode;
   /** The brief's one media gallery; the masthead shares it with the description. */
   gallery: MediaGallery;
@@ -32,7 +33,7 @@ export interface SummaryProps {
  * with its own; a Delta summary shows no Summary Media and names itself
  * above the lede instead.
  */
-export function Summary({ brief, gallery, children }: SummaryProps) {
+export function Summary({ brief, gallery, statsCard, children }: SummaryProps) {
   const { t } = useTranslation();
   const delta = brief.artifactKind === LocalBriefKinds.DELTA;
   const placed = placeSummaryMedia(
@@ -59,66 +60,69 @@ export function Summary({ brief, gallery, children }: SummaryProps) {
   const showsHeading = !delta && !startsWithHeading(brief.summary);
 
   return (
-    <section className={styles["summary"]} data-testid="brief-summary">
-      <div className={styles["intro"]}>
-        <div className={styles["overview"]} data-image={imageLayout}>
-          {delta ? (
-            <div className={styles["eyebrow"]}>
-              {t("brief.summarySection.eyebrowDelta")}
+    <>
+      <section className={styles["summary"]} data-testid="brief-summary">
+        <div className={styles["intro"]}>
+          <div className={styles["overview"]} data-image={imageLayout}>
+            {delta ? (
+              <div className={styles["eyebrow"]}>
+                {t("brief.summarySection.eyebrowDelta")}
+              </div>
+            ) : null}
+            {showsHeading ? (
+              <h2 className={styles["heading"]}>
+                {t("brief.summarySection.heading")}
+              </h2>
+            ) : null}
+
+            <ShownMedia
+              className={styles["preview"]}
+              entries={placed.beforeLede}
+              position={SummaryMediaPositions.BEFORE_LEDE}
+              onOpen={openMedia}
+            />
+            <div className={styles["prose"]} data-lede="true">
+              <Markdown content={prose.lede} />
+            </div>
+            <ShownMedia
+              className={styles["preview"]}
+              entries={placed.afterLede}
+              position={SummaryMediaPositions.AFTER_LEDE}
+              onOpen={openMedia}
+            />
+            <div className={styles["extra"]}>
+              {prose.changelog === undefined ? null : (
+                <Button
+                  aria-expanded={expanded}
+                  variant="ghost"
+                  size="sm"
+                  className={styles["changelog"]}
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  {expanded
+                    ? t("brief.summarySection.hideChangelog")
+                    : t("brief.summarySection.showChangelog")}
+                  <Icon name={IconNames.CARET_DOWN} rotation={rotation} />
+                </Button>
+              )}
+            </div>
+          </div>
+          {expanded && prose.changelog !== undefined ? (
+            <div ref={changelogRef} className={styles["prose"]} data-changelog>
+              <Markdown content={prose.changelog} />
             </div>
           ) : null}
-          {showsHeading ? (
-            <h2 className={styles["heading"]}>
-              {t("brief.summarySection.heading")}
-            </h2>
-          ) : null}
-
-          <ShownMedia
-            className={styles["preview"]}
-            entries={placed.beforeLede}
-            position={SummaryMediaPositions.BEFORE_LEDE}
-            onOpen={openMedia}
-          />
-          <div className={styles["prose"]} data-lede="true">
-            <Markdown content={prose.lede} />
-          </div>
-          <ShownMedia
-            className={styles["preview"]}
-            entries={placed.afterLede}
-            position={SummaryMediaPositions.AFTER_LEDE}
-            onOpen={openMedia}
-          />
-          <div className={styles["extra"]}>
-            {prose.changelog === undefined ? null : (
-              <Button
-                aria-expanded={expanded}
-                variant="ghost"
-                size="sm"
-                className={styles["changelog"]}
-                onClick={() => setExpanded(!expanded)}
-              >
-                {expanded
-                  ? t("brief.summarySection.hideChangelog")
-                  : t("brief.summarySection.showChangelog")}
-                <Icon name={IconNames.CARET_DOWN} rotation={rotation} />
-              </Button>
-            )}
-          </div>
+          {placed.pointer === undefined ? null : (
+            <MediaPointer pointer={placed.pointer} onOpen={openMedia} />
+          )}
+          {delta ? <DeltaContext brief={brief} /> : null}
         </div>
-        {expanded && prose.changelog !== undefined ? (
-          <div ref={changelogRef} className={styles["prose"]} data-changelog>
-            <Markdown content={prose.changelog} />
-          </div>
-        ) : null}
-        {placed.pointer === undefined ? null : (
-          <MediaPointer pointer={placed.pointer} onOpen={openMedia} />
-        )}
-        {delta ? <DeltaContext brief={brief} /> : null}
-        <MediaStrip gallery={gallery} hideTiles={onlyImage} />
-      </div>
-      <div ref={detailsRef} className={styles["details"]}>
-        {children}
-      </div>
-    </section>
+        <div ref={detailsRef} className={styles["details"]}>
+          {statsCard}
+        </div>
+      </section>
+      {children}
+      <MediaStrip gallery={gallery} hideTiles={onlyImage} />
+    </>
   );
 }

@@ -56,7 +56,7 @@ export function StatsCard({
 
   return (
     <div className={cardClassName} data-testid="stats-card">
-      <SplitBar shares={shares} adaptive />
+      <SplitBar shares={shares} />
       <section
         className={styles["section"]}
         data-own-draft={ownDraft}

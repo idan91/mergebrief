@@ -41,7 +41,7 @@ function getMasthead(page: Page) {
   return {
     masthead,
     card: page.getByTestId("stats-card"),
-    stack: masthead.locator(":scope > :last-child"),
+    stack: masthead.getByTestId("masthead-folds").locator(".."),
     rows: page.getByTestId("stats-card").locator("section").last(),
   };
 }
@@ -371,7 +371,7 @@ test("a short overview holds the fold headers and spaces the changelog", async (
   ).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
 });
 
-test("the split list uses spare height and releases it with the media strip", async ({
+test("the gallery spans both columns without stretching the Split", async ({
   page,
 }) => {
   await checkSplitList(page, MEDIA_SUMMARY);
@@ -411,61 +411,48 @@ async function checkSplitList(page: Page, summary: string): Promise<void> {
       },
     });
   });
-  // Sample the first layout before a later React render can correct it.
-  const firstLayout = await page.evaluateHandle(() => {
-    const direction = new Promise<string>((resolve) => {
-      const mount = new MutationObserver(() => {
-        const legend = document.querySelector('[data-testid="stats-card"] ul');
-        if (!legend) {
-          return;
-        }
-        mount.disconnect();
-        requestAnimationFrame(() =>
-          resolve(getComputedStyle(legend).flexDirection),
-        );
-      });
-      mount.observe(document.body, { childList: true, subtree: true });
-    });
-    return { direction };
-  });
   await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
-  const { card, stack } = getMasthead(page);
+  const { card, stack, masthead } = getMasthead(page);
   const strip = page.getByTestId("media-strip");
   const legend = card.getByRole("list", { name: "Attention split by concern" });
   await expect(strip).toBeVisible();
-  expect(await firstLayout.evaluate((layout) => layout.direction)).toBe(
-    "column",
-  );
-  await firstLayout.dispose();
   await page.evaluate(() => document.fonts.ready);
-  await expect(legend).toHaveCSS("flex-direction", "column");
-  const tall = await readBox(card);
-  expect(
-    Math.abs(getBottom(tall) - getBottom(await readBox(stack))),
-  ).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
-  const percentages = legend.locator("b");
-  const first = await readBox(percentages.first());
-  const last = await readBox(percentages.last());
-  expect(last.y).toBeGreaterThan(getBottom(first));
-  expect(Math.abs(getRight(last) - getRight(first))).toBeLessThanOrEqual(
+  await expect(legend).toHaveCSS("flex-direction", "row");
+  await expect(legend).toHaveCSS("flex-wrap", "wrap");
+  await expect(strip).toHaveCSS("border-bottom-width", "1px");
+  const stats = await readBox(card);
+  const folds = await readBox(stack);
+  const gallery = await readBox(strip);
+  const grid = await readBox(masthead);
+  expect(Math.abs(getBottom(stats) - getBottom(folds))).toBeLessThanOrEqual(
     EDGE_TOLERANCE_PX,
   );
+  expect(gallery.y).toBeGreaterThan(getBottom(stats));
+  expect(Math.abs(gallery.width - grid.width)).toBeLessThanOrEqual(
+    EDGE_TOLERANCE_PX,
+  );
+  expect(Math.abs(gallery.x - grid.x)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  const toolbar = page.getByTestId("reading-toolbar");
+  expect((await readBox(toolbar)).y).toBeGreaterThanOrEqual(
+    getBottom(gallery) - EDGE_TOLERANCE_PX,
+  );
+  const tile = strip.getByRole("button").first();
+  await tile.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tile).toBeFocused();
 
   await strip.evaluate((element) => element.setAttribute("hidden", ""));
-  await expect(legend).toHaveCSS("flex-direction", "row");
-  const short = await readBox(card);
-  expect(short.height).toBeLessThan(tall.height);
-  await page
+  expect((await readBox(card)).height).toBe(stats.height);
+  await strip.evaluate((element) => element.removeAttribute("hidden"));
+  await stack
     .getByRole("button", { name: /Intent check/ })
     .first()
     .click();
   await expect(legend).toHaveCSS("flex-direction", "row");
   await expect
     .poll(async () => (await readBox(card)).height)
-    .toBe(short.height);
-  await strip.evaluate((element) => element.removeAttribute("hidden"));
-  await expect(legend).toHaveCSS("flex-direction", "column");
-  await expect.poll(async () => (await readBox(card)).height).toBe(tall.height);
+    .toBe(stats.height);
 }
 
 test("a single image stays inside Overview without moving the stats column", async ({
