@@ -1,0 +1,22 @@
+@use "functions";
+
+@layer components {
+  :root:has(.frame) {
+    --pinned-group-size: #{functions.to-rem(34px)};
+  }
+
+  .frame {
+    // The row cannot move its own threshold when it joins the stack.
+    --group-title-top: calc(var(--sticky-stack-h) - var(--pinned-group-h, 0px));
+
+    position: fixed;
+    inset-block-start: var(--group-title-top);
+    block-size: var(--pinned-group-size);
+    max-block-size: calc(
+      100dvh - var(--group-title-top) - var(--sidebar-reserve-bottom)
+    );
+    inset-inline: 0;
+    z-index: functions.get-z-index("sticky-group-title");
+    pointer-events: none;
+  }
+}

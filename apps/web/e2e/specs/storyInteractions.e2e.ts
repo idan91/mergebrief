@@ -322,6 +322,7 @@ const LINE_STEPS = 4;
 const COVERED_INSET_PX = 4;
 /** How far above the bottom bar the start line ends, so the next line starts under it. */
 const ABOVE_BAR_PX = 2;
+const PINNED_TITLE_HEIGHT_PX = 34;
 /** An upright phone, where a card's pinned head is its two-line phone height. */
 const UPRIGHT_PHONE_VIEWPORT = { width: 390, height: 844 };
 /** Wide enough for the page, narrow enough that the sidebar is the bottom bar. */
@@ -402,6 +403,216 @@ test.describe("an upright phone", () => {
     viewport: UPRIGHT_PHONE_VIEWPORT,
     hasTouch: true,
     isMobile: true,
+  });
+
+  test("the pinned title follows the group and returns focus to its heading", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const groups = page.getByTestId("story-group");
+    const pinned = page.getByTestId("sticky-group-title");
+    await expect(pinned).toBeHidden();
+
+    const first = groups.first();
+    const second = groups.nth(1);
+    const nextHeading = second.getByRole("heading", { level: 2 }).first();
+    for (const group of [first, second, first]) {
+      if (group === second) {
+        const last = first.getByTestId("brief-chunk").last();
+        await nextHeading.evaluate((element) =>
+          element.scrollIntoView({ block: "center", behavior: "instant" }),
+        );
+        await expect(nextHeading).toBeInViewport();
+        await expect(last).toBeInViewport();
+        await expect(pinned).toBeVisible();
+
+        await last.evaluate((element) => {
+          const top = element.getBoundingClientRect().bottom;
+          window.scrollBy({ top, behavior: "instant" });
+        });
+        await expect(nextHeading).toBeInViewport();
+        await expect(pinned).toBeHidden();
+      }
+      const heading = group.getByRole("heading", { level: 2 }).first();
+      const title = await heading.innerText();
+      await heading.evaluate((element) => {
+        const top = element.getBoundingClientRect().bottom;
+        window.scrollBy({ top, behavior: "instant" });
+      });
+      await expect(pinned).toContainText(title);
+    }
+
+    const header = await readBox(page.getByRole("banner").first());
+    const row = await readBox(pinned);
+    const gap = Math.abs(row.y - getBottom(header));
+    expect(gap).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+    expect(row.height).toBe(PINNED_TITLE_HEIGHT_PX);
+    const total = await groups.count();
+    await expect(pinned).toContainText(`1/${String(total)}`);
+
+    const chunk = first.getByTestId("brief-chunk").first();
+    await chunk.evaluate((element) => {
+      const top = element.getBoundingClientRect().top;
+      window.scrollBy({ top, behavior: "instant" });
+    });
+    const fileHead = chunk.locator(":scope > :first-child");
+    await expect
+      .poll(async () => {
+        const head = await readBox(fileHead);
+        const offset = head.y - getBottom(row);
+        return Math.abs(offset);
+      })
+      .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+
+    await expect(fileHead).toHaveAttribute("data-stuck", "");
+
+    await pinned.tap();
+    await expect(
+      first.getByRole("heading", { level: 2 }).first(),
+    ).toBeFocused();
+    await expect(pinned).toBeHidden();
+  });
+
+  test("the pinned controls hand focus to the next group on scroll", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const groups = page.getByTestId("story-group");
+    const chunk = groups.first().getByTestId("brief-chunk").first();
+    await chunk.evaluate((element) =>
+      element.scrollIntoView({ behavior: "instant" }),
+    );
+    const pinned = page.getByTestId("sticky-group-title");
+    await pinned.focus();
+    const next = groups.nth(1).getByRole("heading", { level: 2 }).first();
+    await next.evaluate((element) => {
+      const top = element.getBoundingClientRect().bottom;
+      window.scrollBy({ top, behavior: "instant" });
+    });
+    await expect(next).toBeFocused();
+  });
+
+  test("Tab follows the next heading across the gap between pins", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const groups = page.getByTestId("story-group");
+    const last = groups.first().getByTestId("brief-chunk").last();
+    const next = groups.nth(1).getByRole("heading", { level: 2 }).first();
+    const pinned = page.getByTestId("sticky-group-title");
+    await next.evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    await pinned.focus();
+    const row = await readBox(pinned);
+    await last.evaluate(
+      (element, middle) => {
+        const top = element.getBoundingClientRect().bottom - middle;
+        window.scrollBy({ top, behavior: "instant" });
+      },
+      row.y + row.height / 2,
+    );
+    await expect(pinned).toBeHidden();
+    await expect(next).toBeFocused();
+
+    await next.evaluate((element) => {
+      const top = element.getBoundingClientRect().bottom;
+      window.scrollBy({ top, behavior: "instant" });
+    });
+    await expect(pinned).toBeVisible();
+    await page.keyboard.press("Tab");
+    const focused = groups.nth(1).locator(":focus");
+    await expect(focused).toBeVisible();
+    const control = await readBox(focused);
+    expect(control.y).toBeGreaterThanOrEqual(getBottom(row));
+
+    await next.evaluate((element) => {
+      const top = element.getBoundingClientRect().bottom;
+      window.scrollBy({ top, behavior: "instant" });
+    });
+    await pinned.focus();
+    await next.evaluate(
+      (element, middle) => {
+        const top = element.getBoundingClientRect().bottom - middle;
+        window.scrollBy({ top, behavior: "instant" });
+      },
+      row.y + row.height / 2,
+    );
+    await expect(pinned).toBeHidden();
+    await expect(next).toBeFocused();
+  });
+
+  test("Tab reveals the next group control above the phone bar", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const group = page.getByTestId("story-group").nth(1);
+    const heading = group.getByRole("heading", { level: 2 }).first();
+    const trigger = group.getByTestId("core-lines-disclosure").first();
+    const bar = await readBox(page.getByTestId("phone-bar"));
+    await trigger.evaluate((element) => {
+      const top = element.getBoundingClientRect().top - window.innerHeight;
+      window.scrollBy({ top, behavior: "instant" });
+    });
+    await heading.evaluate((element) => element.focus({ preventScroll: true }));
+    await page.keyboard.press("Tab");
+
+    await expect(trigger).toBeFocused();
+    const control = await readBox(trigger);
+    expect(getBottom(control)).toBeLessThan(bar.y);
+  });
+
+  test("group details expand in place and reset at the next group", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const groups = page.getByTestId("story-group");
+    const first = groups.first();
+    const summary = await first.getByRole("paragraph").first().innerText();
+    const chunk = first.getByTestId("brief-chunk").first();
+    await chunk.evaluate((element) => {
+      const top = element.getBoundingClientRect().top;
+      window.scrollBy({ top, behavior: "instant" });
+    });
+    const toggle = page.getByRole("button", { name: "Change-group details" });
+    const pinned = page.getByTestId("sticky-group-title");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const before = await page.evaluate(() => window.scrollY);
+    const root = page.locator("html");
+    const stack = await root.evaluate((element) =>
+      getComputedStyle(element).getPropertyValue("--sticky-stack-h"),
+    );
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const detailsId = await toggle.getAttribute("aria-controls");
+    const details = page.locator(`[id="${detailsId}"]`);
+    await expect(details).toHaveText(summary);
+    await expect(root).toHaveCSS("--sticky-stack-h", stack);
+    await toggle.press("Tab");
+    await expect(details).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(toggle).toBeFocused();
+    await expect(details).toBeHidden();
+    await toggle.tap();
+    const fullTitle = await readBox(pinned);
+    expect(fullTitle.height).toBeGreaterThan(PINNED_TITLE_HEIGHT_PX);
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+    await toggle.tap();
+    await expect(details).toBeHidden();
+    await toggle.press("Enter");
+    await expect(details).toBeVisible();
+    await toggle.press("Escape");
+    await expect(toggle).toBeFocused();
+    await expect(details).toBeHidden();
+
+    await toggle.tap();
+    const next = groups.nth(1).getByRole("heading", { level: 2 }).first();
+    await next.evaluate((element) => {
+      const top = element.getBoundingClientRect().bottom;
+      window.scrollBy({ top, behavior: "instant" });
+    });
+    await expect(pinned).toContainText(await next.innerText());
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 
   test("a line stepped to under the card head clears it with its ring", async ({

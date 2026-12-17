@@ -615,7 +615,7 @@
       "stackedWith": "Stacked with",
       "stackDisclosureAria": "Pull requests in this stack",
       "stackMember": "#{{number}} {{title}}",
-      "stackMemberBranch": "#{{number}} · {{branch}}",
+      "stackMemberBranch": "#{{number}} · <0/>",
       "stackMemberDetail": "{{member}}, {{detail}}",
       "stackBase": "Base",
       "stackChanged": "Stack changed since this brief was generated",
@@ -818,6 +818,7 @@
     "group": {
       "ariaLabelGroupRiskSurface": "Risk surface of {{title}}",
       "noGroupFlags": "No risk-surface attributes on this group.",
+      "detailsLabel": "Change-group details",
       "groupOf": "Group {{index}} of {{total}}",
       "position": "{{index}}/{{total}}",
       "dominantKind": "Dominant:",
@@ -1240,7 +1241,6 @@
     },
     "focusPanel": {
       "ariaLabel": "Focused change-group context",
-      "detailsLabel": "Change-group details",
       "hide": "Hide context (S)",
       "show": "{{label}}: show context (S)",
       "groupLabel": "Group {{index}}",

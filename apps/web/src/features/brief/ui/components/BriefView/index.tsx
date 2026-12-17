@@ -45,6 +45,7 @@ import { NoticeSurfaces, VersionNotice } from "@web/features/version";
 import { ConnectionNotice } from "@web/features/settings";
 import { BRIEF_SHORTCUT_SECTIONS } from "./consts";
 import { Sidebar } from "./Sidebar";
+import { StickyGroupTitle } from "./StickyGroupTitle";
 import { StoryView } from "./StoryView";
 import { CONTENT_START_ATTR, deriveChunkSizes } from "./utils";
 import { buildLineOwnersByFile } from "../../../model/utils/line-owner";
@@ -444,6 +445,13 @@ function BriefViewContent(props: BriefViewProps) {
                         aria-hidden="true"
                         {...{ [CONTENT_START_ATTR]: "" }}
                       />
+                      {regions.stickyGroupTitle ? (
+                        <StickyGroupTitle
+                          key={briefId}
+                          groups={model.groups}
+                          jumpToGroupHeading={session.jumpToGroupHeading}
+                        />
+                      ) : null}
                       <ChunkWindowProvider registry={chunkWindowsRef.current}>
                         {changesPaneMounted ? (
                           <div hidden={!inChangesScope || undefined}>

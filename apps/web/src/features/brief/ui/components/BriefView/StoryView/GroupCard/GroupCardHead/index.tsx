@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 
 import type { ChangeGroupCategory } from "types";
-import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
+
+import { GroupPosition } from "../../../GroupPosition";
 import type { GroupView } from "../../../../../../model/utils/view-model";
 import { GroupFacts } from "../../../GroupFacts";
 import { GroupLineTotal } from "../../../GroupFacts/GroupLineTotal";
 import { GroupFactsSurfaces } from "../../../GroupFacts/types";
 import { hasLineTotal } from "../../../GroupFacts/utils";
+import { revealGroupMeta } from "./utils";
 import styles from "./GroupCardHead.module.scss";
 
 export interface GroupCardHeadProps {
@@ -33,17 +34,10 @@ export function GroupCardHead({
   isReclassified = false,
   children,
 }: GroupCardHeadProps) {
-  const { t } = useTranslation();
-  const ordinal = { index: group.index + 1, total };
   const showsMeta = hasLineTotal(group) || sinceMarker !== undefined;
-  const position = (
-    <span className={styles["position"]}>
-      <span aria-hidden="true">{t("brief.group.position", ordinal)}</span>
-      <ScreenReaderOnly>{t("brief.group.groupOf", ordinal)}</ScreenReaderOnly>
-    </span>
-  );
+  const position = <GroupPosition group={group} total={total} card />;
   const meta = showsMeta ? (
-    <div className={styles["meta"]}>
+    <div className={styles["meta"]} onFocusCapture={revealGroupMeta}>
       <GroupLineTotal className={styles["lines"]} group={group} />
       {sinceMarker}
     </div>

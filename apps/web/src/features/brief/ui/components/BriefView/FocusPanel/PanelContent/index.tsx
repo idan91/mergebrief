@@ -63,7 +63,7 @@ export function PanelContent({
         />
       </div>
       <div
-        aria-label={t("brief.focusPanel.detailsLabel")}
+        aria-label={t("brief.group.detailsLabel")}
         className={styles["body"]}
         role="region"
         tabIndex={0}

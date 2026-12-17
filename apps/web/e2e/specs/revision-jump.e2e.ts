@@ -141,6 +141,16 @@ const MAX_CALLOUT_GAP_PX = 20;
 test("keyboard scrolling reaches the end of a short revision preview", async ({
   page,
 }) => {
+  // The pinned title changes how much room the preview gets above the marker.
+  await page.route(`**/api${FIXTURE_PR_PATH}/narrative?*`, async (route) => {
+    const response = await route.fetch();
+    const narrative: RevisionNarrative = await response.json();
+    const chunks = narrative.chunks.map((chunk) => ({
+      ...chunk,
+      summary: `${chunk.summary} The lookup also exposes individual flags alongside the grouped results so a reviewer can reopen each flag from a line or group.`,
+    }));
+    await route.fulfill({ response, json: { ...narrative, chunks } });
+  });
   await page.setViewportSize({ width: 667, height: 320 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await gotoSettledBrief(

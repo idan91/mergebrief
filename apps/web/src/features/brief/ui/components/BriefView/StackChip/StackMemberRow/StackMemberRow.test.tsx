@@ -70,7 +70,8 @@ describe("StackMemberRow", () => {
   it("names the branch after the number when the live read knows it", async () => {
     const member = { ...MEMBER, headRef: "feature/middle" };
     await renderRow({ member, position: 4, current: false }, "42");
-    expect(screen.getByText("#13 · feature/middle")).toBeTruthy();
+    const branch = screen.getByText("feature/middle");
+    expect(branch.parentElement?.textContent).toBe("#13 · feature/middle");
     expect(
       screen.getByRole("link", { name: "#13 Middle, feature/middle" }),
     ).toBeTruthy();

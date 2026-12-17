@@ -178,6 +178,7 @@ describe("hard-fail catalog gates", () => {
       "brief.diff.siblingSpanGroup_one": 1,
       "brief.diff.siblingSpanGroup_other": 1,
       "brief.group.splitIntent": 1,
+      "brief.header.stackMemberBranch": 1,
       "brief.masthead.coverage_one": 2,
       "brief.masthead.coverage_other": 2,
       "brief.masthead.descriptionWords_one": 1,

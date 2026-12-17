@@ -8,8 +8,11 @@
   :root {
     // Only the Brief page pins a stack; elsewhere the registered 0px stands.
     &:has(.readingColumn) {
+      --reading-bars-h: calc(
+        var(--toolbar-h, 0px) + var(--pinned-group-h, 0px)
+      );
       --sticky-stack-h: calc(
-        var(--top-bar-h) + var(--banner-stack-h) + var(--toolbar-h, 0px)
+        var(--top-bar-h) + var(--banner-stack-h) + var(--reading-bars-h)
       );
     }
 

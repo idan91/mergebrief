@@ -5,6 +5,8 @@ import {
   STICKY_STACK_HEIGHT_VAR,
 } from "@web/utils/css-vars";
 import {
+  PINNED_GROUP_HEIGHT_VAR,
+  PINNED_GROUP_SIZE_VAR,
   CHUNK_HEAD_GAP_VAR,
   CHUNK_SCROLL_GAP_VAR,
   deriveGroupHeadingId,
@@ -198,6 +200,21 @@ function readMountedTarget(
   return { top, bottom, hidden: element.closest("[hidden]") !== null };
 }
 
+function readDestinationStackHeight(kind: ScrollTargetKind): number {
+  const current = readNumericCssVar(STICKY_STACK_HEIGHT_VAR);
+  const underHeading =
+    kind === ScrollTargetKinds.GROUP || kind === ScrollTargetKinds.SECTION;
+  const atChunk = kind === ScrollTargetKinds.CHUNK;
+  if (!underHeading && !atChunk) {
+    return current;
+  }
+
+  const pinned = readNumericCssVar(PINNED_GROUP_HEIGHT_VAR);
+  const destination = atChunk ? readNumericCssVar(PINNED_GROUP_SIZE_VAR) : 0;
+  const height = current - pinned + destination;
+  return height;
+}
+
 export function readScrollState(
   element: HTMLElement | undefined,
   targetKind: ScrollTargetKind,
@@ -210,7 +227,7 @@ export function readScrollState(
     target: readMountedTarget(element),
     scrollY: window.scrollY,
     viewportHeight: window.innerHeight,
-    stackHeight: readNumericCssVar(STICKY_STACK_HEIGHT_VAR),
+    stackHeight: readDestinationStackHeight(targetKind),
     scrollGap: readNumericCssVar(gapVar, CHUNK_SCROLL_GAP_PX),
   };
 }
