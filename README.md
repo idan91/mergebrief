@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://demo.mergebrief.com">
-    <img src="./docs/media/delta-view.webp" width="100%" alt="Recording of the delta view: choosing Your last review as the comparison marks the lines added or removed since that review, and the change stepper jumps from one change to the next." />
+    <img src="./docs/media/delta-view.webp" width="100%" alt="Recording of a brief: the overview and the first Change-group with its diff and Risk Surface, then Changes only switches to the Delta Brief, which lists only what changed since the previous brief." />
   </a>
 </p>
 
