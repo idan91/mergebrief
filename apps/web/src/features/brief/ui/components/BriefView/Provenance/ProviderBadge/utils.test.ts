@@ -17,6 +17,6 @@ describe("deriveModelLabel", () => {
   it("reserves the version and the effort together", () => {
     const label = deriveModelLabel("model-20261217", "medium");
     expect(label.effort).toBe(" · medium");
-    expect(label.prefixStyle.maxInlineSize).toBe("calc(100% - 18ch)");
+    expect(label.prefixStyle["--reserved-characters"]).toBe(18);
   });
 });

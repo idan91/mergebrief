@@ -505,10 +505,15 @@ test("a narrow phone badge keeps the model readable and selectable", async ({
   });
   expect.soft(selected).toContain(model);
   const prefix = badge.getByText("gpt-", { exact: true });
-  const clipped = await prefix.evaluate(
-    (element) => element.scrollWidth > element.clientWidth,
-  );
-  expect.soft(clipped).toBe(false);
+  const readClipping = () =>
+    prefix.evaluate((element) => element.scrollWidth > element.clientWidth);
+  expect.soft(await readClipping()).toBe(false);
+  // Exercise wider glyphs even on platforms where the default font fits.
+  await badge.evaluate((element) => {
+    element.style.setProperty("--font-size-1", "var(--font-size-2)");
+  });
+  expect.soft(await readClipping()).toBe(false);
+  await expect(badge.getByText("codex", { exact: true })).toBeVisible();
   await expect(badge).toContainText("medium");
   await expect(badge).toContainText("CLI");
   const trigger = sheet.locator("[data-brief-details-trigger]");
@@ -604,6 +609,7 @@ test("a single image stays inside Overview without moving the stats column", asy
     .getByRole("img", { name: "Overview image" });
   await expect(image).toBeVisible();
   await expect(image).toHaveCSS("object-fit", "contain");
+  await expect(page.getByTestId("media-strip")).toHaveCount(0);
   const { card, masthead, stack } = getMasthead(page);
   for (const width of DESKTOP_WIDTHS) {
     await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });

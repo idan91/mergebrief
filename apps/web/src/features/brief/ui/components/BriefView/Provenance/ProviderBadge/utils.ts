@@ -12,6 +12,6 @@ export function deriveModelLabel(
   const suffix = tail.join("");
   const effort = effortName ? ` · ${effortName}` : "";
   const reserved = tail.length + effort.length;
-  const prefixStyle = { maxInlineSize: `calc(100% - ${String(reserved)}ch)` };
+  const prefixStyle = { "--reserved-characters": reserved };
   return { prefix, suffix, effort, prefixStyle };
 }

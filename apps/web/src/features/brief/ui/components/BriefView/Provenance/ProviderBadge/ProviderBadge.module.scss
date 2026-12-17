@@ -1,4 +1,5 @@
 @use "functions";
+@use "mixins";
 
 @layer components {
   .badge {
@@ -7,11 +8,11 @@
     min-inline-size: 0;
     align-items: stretch;
 
-    // Below 256px the Codex mark, CLI tag and effort leave less than five characters. Wrap the details trigger first.
+    // At 256px wider font metrics clip the Codex prefix before the details trigger wraps.
     max-inline-size: min(
       100%,
       max(
-        functions.to-rem(256px),
+        functions.to-rem(272px),
         calc(100% - var(--header-meta-control-h) - var(--space-3))
       )
     );
@@ -33,10 +34,16 @@
     font-family: var(--font-mono);
     font-size: var(--font-size-1);
     line-height: calc(var(--header-meta-control-h) - 2px);
+
+    @include mixins.for-phone {
+      padding-inline: var(--space-2);
+    }
   }
 
   .prefix {
+    // The monospace suffix and effort stay in the same selectable text run.
     display: inline-block;
+    max-inline-size: calc(100% - var(--reserved-characters) * 1ch);
     vertical-align: top;
     overflow: hidden;
     text-overflow: ellipsis;

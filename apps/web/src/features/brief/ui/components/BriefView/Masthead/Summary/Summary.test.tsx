@@ -32,26 +32,9 @@ import {
 } from "@web/test/attachments";
 import type { Brief } from "../../../../../model/types";
 import { briefFixture } from "../../../../../test-utils/fixtures";
-import { MediaStrip } from "../MediaStrip";
-import { deriveSummaryLayout } from "./utils";
-import { useMediaGallery } from "../MediaStrip/useMediaGallery";
-import { Summary } from ".";
-
-interface StubbedSummaryProps {
-  brief: Brief;
-}
-
-/** The masthead's wiring: one gallery, handed to the summary. */
-function StubbedSummary({ brief }: StubbedSummaryProps) {
-  const gallery = useMediaGallery(brief);
-  const layout = deriveSummaryLayout(brief, gallery.entries);
-  return (
-    <>
-      <Summary brief={brief} gallery={gallery} layout={layout} />
-      <MediaStrip gallery={gallery} hideTiles={layout.hideTiles} />
-    </>
-  );
-}
+import { summarizeProgress } from "@web/features/brief/ui/utils/progress";
+import { buildBriefViewModel } from "../../../../../model/utils/view-model";
+import { Masthead } from "..";
 
 const mermaid = vi.hoisted(() => ({
   initialize: vi.fn(),
@@ -108,6 +91,8 @@ function makeBrief(
 }
 
 function renderSummary(brief: Brief) {
+  const model = buildBriefViewModel(brief);
+  const totals = summarizeProgress(model, new Set(), {});
   return render(
     <AttachmentScopeProvider
       installed
@@ -116,7 +101,9 @@ function renderSummary(brief: Brief) {
       repoSlug={briefFixture.pr.repo}
     >
       <VideoAssetsScope value={NO_VIDEO_ASSETS}>
-        <StubbedSummary brief={brief} />
+        <Masthead brief={brief} model={model} totals={totals} ownDraft={false}>
+          {null}
+        </Masthead>
       </VideoAssetsScope>
     </AttachmentScopeProvider>,
   );
@@ -144,7 +131,7 @@ const BEFORE_AND_AFTER: SummaryMedia = {
 
 describe("Summary", () => {
   it("keeps both panels stationary from the first frame", () => {
-    render(<StubbedSummary brief={briefFixture} />);
+    renderSummary(briefFixture);
     const summary = screen.getByTestId("brief-summary");
     expect(summary.classList.contains("reveal")).toBe(false);
     expect(summary.querySelectorAll(":scope > .reveal")).toHaveLength(0);
@@ -160,7 +147,7 @@ describe("Summary", () => {
       ...briefFixture,
       summary: 'Returns Result<T>. <img alt="Summary image" src="x.png" />',
     };
-    render(<StubbedSummary brief={withHtml} />);
+    renderSummary(withHtml);
 
     expect(screen.queryByRole("img", { name: "Summary image" })).toBeNull();
     expect(screen.getByTestId("brief-summary").textContent).toContain(
@@ -223,6 +210,7 @@ describe("Summary", () => {
       screen.getByRole("button", { name: "Enlarge After" }),
       screen.getByRole("heading", { name: "Changelog" }),
       readPointer(),
+      screen.getByTestId("masthead-folds"),
       screen.getByTestId("media-strip"),
     ]);
   });
@@ -234,6 +222,7 @@ describe("Summary", () => {
       screen.getByText(LEDE),
       screen.getByRole("button", { name: "Enlarge After" }),
       readPointer(),
+      screen.getByTestId("masthead-folds"),
       screen.getByTestId("media-strip"),
     ]);
   });
@@ -435,7 +424,7 @@ describe("Summary heading", () => {
   it("shows the overview and discloses the changelog on request", () => {
     renderSummary(makeBrief(WITH_CHANGELOG, undefined, "No media here."));
 
-    const headings = screen.getAllByRole("heading");
+    const headings = screen.getAllByRole("heading", { name: "Overview" });
     expect(headings.map((heading) => heading.textContent)).toEqual([
       "Overview",
     ]);
