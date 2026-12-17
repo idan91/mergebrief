@@ -418,9 +418,18 @@ test.describe("an upright phone", () => {
     const nextHeading = second.getByRole("heading", { level: 2 }).first();
     for (const group of [first, second, first]) {
       if (group === second) {
+        const last = first.getByTestId("brief-chunk").last();
         await nextHeading.evaluate((element) =>
           element.scrollIntoView({ block: "center", behavior: "instant" }),
         );
+        await expect(nextHeading).toBeInViewport();
+        await expect(last).toBeInViewport();
+        await expect(pinned).toBeVisible();
+
+        await last.evaluate((element) => {
+          const top = element.getBoundingClientRect().bottom;
+          window.scrollBy({ top, behavior: "instant" });
+        });
         await expect(nextHeading).toBeInViewport();
         await expect(pinned).toBeHidden();
       }

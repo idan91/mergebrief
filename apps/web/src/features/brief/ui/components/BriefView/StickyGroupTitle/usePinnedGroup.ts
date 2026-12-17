@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, type RefObject } from "react";
 
 import type { GroupView } from "../../../../model/utils/view-model";
-import { deriveGroupHeadingId } from "../utils";
+import { deriveGroupHeadingId, deriveGroupSectionId } from "../utils";
 import { findPinnedGroupIndex } from "./utils";
 
 export function usePinnedGroup(
@@ -16,13 +16,18 @@ export function usePinnedGroup(
     if (!phone || !element) {
       return;
     }
-    const headings = groups.map((group) => {
-      const id = deriveGroupHeadingId(group.id);
-      return document.getElementById(id);
+    const anchors = groups.map((group) => {
+      const headingId = deriveGroupHeadingId(group.id);
+      const sectionId = deriveGroupSectionId(group.id);
+      return {
+        heading: document.getElementById(headingId) ?? undefined,
+        section: document.getElementById(sectionId) ?? undefined,
+        lastChunkId: group.chunks.at(-1)?.id,
+      };
     });
     const update = () => {
-      const viewport = element.getBoundingClientRect();
-      setIndex(findPinnedGroupIndex(headings, viewport));
+      const row = element.getBoundingClientRect();
+      setIndex(findPinnedGroupIndex(anchors, row));
     };
 
     update();

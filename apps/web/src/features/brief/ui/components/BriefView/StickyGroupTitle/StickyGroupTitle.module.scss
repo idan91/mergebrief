@@ -10,7 +10,7 @@
     // The row cannot move its own threshold when it joins the stack.
     position: fixed;
     inset-block-start: calc(var(--sticky-stack-h) - var(--pinned-group-h, 0px));
-    inset-block-end: var(--sidebar-reserve-bottom);
+    block-size: var(--group-title-h);
     inset-inline: 0;
     z-index: functions.get-z-index("sticky-group-title");
     pointer-events: none;
@@ -23,7 +23,7 @@
     align-items: center;
     gap: var(--space-3-5);
     inline-size: 100%;
-    block-size: var(--group-title-h);
+    block-size: 100%;
     padding-inline: max(var(--page-gutter), env(safe-area-inset-left))
       max(var(--page-gutter), env(safe-area-inset-right));
     border-block-end: 1px solid var(--color-line);
