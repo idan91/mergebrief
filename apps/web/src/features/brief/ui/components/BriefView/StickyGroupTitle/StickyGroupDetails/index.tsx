@@ -103,9 +103,15 @@ export function StickyGroupDetails({
         </IconButton>
       </div>
       {expanded && (
-        <p className={styles["summary"]} id={summaryId}>
+        <div
+          role="region"
+          aria-label={detailsLabel}
+          tabIndex={0}
+          className={styles["summary"]}
+          id={summaryId}
+        >
           <InlineCodeText text={summary} />
-        </p>
+        </div>
       )}
     </div>
   );

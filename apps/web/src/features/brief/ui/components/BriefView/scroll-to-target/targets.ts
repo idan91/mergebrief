@@ -5,6 +5,8 @@ import {
   STICKY_STACK_HEIGHT_VAR,
 } from "@web/utils/css-vars";
 import {
+  PINNED_GROUP_HEIGHT_VAR,
+  PINNED_GROUP_SIZE_VAR,
   CHUNK_HEAD_GAP_VAR,
   CHUNK_SCROLL_GAP_VAR,
   deriveGroupHeadingId,
@@ -207,8 +209,8 @@ function readDestinationStackHeight(kind: ScrollTargetKind): number {
     return current;
   }
 
-  const pinned = readNumericCssVar("--pinned-group-h");
-  const destination = atChunk ? readNumericCssVar("--pinned-group-size") : 0;
+  const pinned = readNumericCssVar(PINNED_GROUP_HEIGHT_VAR);
+  const destination = atChunk ? readNumericCssVar(PINNED_GROUP_SIZE_VAR) : 0;
   const height = current - pinned + destination;
   return height;
 }

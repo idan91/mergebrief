@@ -543,6 +543,9 @@ export function resolveRiskEvidence(
   return { kind };
 }
 
+export const PINNED_GROUP_HEIGHT_VAR = "--pinned-group-h";
+export const PINNED_GROUP_SIZE_VAR = "--pinned-group-size";
+
 /** Air between an under-stack target and the stack; tokens set it. */
 export const CHUNK_SCROLL_GAP_VAR = "--chunk-scroll-gap";
 

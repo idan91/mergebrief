@@ -5,10 +5,6 @@
     --pinned-group-size: #{functions.to-rem(34px)};
   }
 
-  :root:has(.frame[data-pinned]) {
-    --pinned-group-h: var(--pinned-group-size);
-  }
-
   .frame {
     // The row cannot move its own threshold when it joins the stack.
     --group-title-top: calc(var(--sticky-stack-h) - var(--pinned-group-h, 0px));

@@ -101,5 +101,11 @@
     font-size: var(--font-size-3);
     line-height: var(--line-height-body);
     overflow-wrap: anywhere;
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+
+      outline-offset: -3px;
+    }
   }
 }

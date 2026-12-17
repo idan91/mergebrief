@@ -464,6 +464,8 @@ test.describe("an upright phone", () => {
       })
       .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
 
+    await expect(fileHead).toHaveAttribute("data-stuck", "");
+
     await pinned.tap();
     await expect(
       first.getByRole("heading", { level: 2 }).first(),
@@ -566,10 +568,8 @@ test.describe("an upright phone", () => {
     const details = page.locator(`[id="${detailsId}"]`);
     await expect(details).toHaveText(summary);
     await expect(root).toHaveCSS("--sticky-stack-h", stack);
-    await details.evaluate((element) => {
-      element.tabIndex = 0;
-      element.focus();
-    });
+    await toggle.press("Tab");
+    await expect(details).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(toggle).toBeFocused();
     await expect(details).toBeHidden();

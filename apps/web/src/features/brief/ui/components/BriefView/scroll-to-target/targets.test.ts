@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 
+import { PINNED_GROUP_HEIGHT_VAR, PINNED_GROUP_SIZE_VAR } from "../utils";
 import { readScrollState, readUnderStackTop } from "./targets";
 import { ScrollTargetKinds } from "./types";
 
@@ -29,12 +30,12 @@ describe("the gap a scroll to target reads", () => {
 
   it("plans for the destination row before a smooth jump starts", () => {
     stubGaps("40px", "40px");
-    root.style.setProperty("--pinned-group-size", "34px");
+    root.style.setProperty(PINNED_GROUP_SIZE_VAR, "34px");
     const chunk = readScrollState(undefined, ScrollTargetKinds.CHUNK);
     expect(chunk.stackHeight).toBe(78);
 
     root.style.setProperty("--sticky-stack-h", "78px");
-    root.style.setProperty("--pinned-group-h", "34px");
+    root.style.setProperty(PINNED_GROUP_HEIGHT_VAR, "34px");
     const group = readScrollState(undefined, ScrollTargetKinds.GROUP);
     expect(group.stackHeight).toBe(44);
     expect(readUnderStackTop()).toBe(118);
