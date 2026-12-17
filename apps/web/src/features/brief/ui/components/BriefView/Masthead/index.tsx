@@ -19,6 +19,7 @@ import { computeConcernShares, hasConcernSplit } from "./utils";
 import styles from "./Masthead.module.scss";
 
 export interface MastheadProps {
+  hasToolbar: boolean;
   totals: ProgressTotals;
   ownDraft: boolean;
   brief: Brief;
@@ -29,6 +30,7 @@ export interface MastheadProps {
 }
 
 export function Masthead({
+  hasToolbar,
   totals,
   ownDraft,
   brief,
@@ -39,6 +41,7 @@ export function Masthead({
   const { gridRef, stackRef } = useOpenPanelReserve();
   const gallery = useMediaGallery(brief);
   const layout = deriveSummaryLayout(brief, gallery.entries);
+  const hideTiles = layout.singleImage && gallery.entries.length === 1;
   const shares = computeConcernShares(brief.concernView, model.unattributed);
   const showSplit = hasConcernSplit(shares);
 
@@ -55,7 +58,12 @@ export function Masthead({
   );
 
   return (
-    <div ref={gridRef} className={styles["grid"]} data-testid="masthead">
+    <div
+      ref={gridRef}
+      className={styles["grid"]}
+      data-testid="masthead"
+      data-toolbar={hasToolbar}
+    >
       <Summary
         brief={brief}
         gallery={gallery}
@@ -83,7 +91,7 @@ export function Masthead({
       <MediaStrip
         className={styles["gallery"]}
         gallery={gallery}
-        hideTiles={layout.hideTiles}
+        hideTiles={hideTiles}
       />
     </div>
   );

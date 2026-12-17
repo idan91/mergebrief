@@ -372,6 +372,28 @@ test("a short overview holds the fold headers and spaces the changelog", async (
   ).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
 });
 
+test("the gallery keeps its gap without a toolbar in Changes only", async ({
+  page,
+}) => {
+  await checkSplitList(page, MEDIA_SUMMARY);
+  const strip = page.getByTestId("media-strip");
+  const { masthead } = getMasthead(page);
+  const changes = page.getByRole("radio", {
+    name: "Changes only",
+    exact: true,
+  });
+  await changes.press("Space");
+  await expect(changes).toBeChecked();
+  await expect(page.getByTestId("reading-toolbar")).toBeHidden();
+  await expect(strip).toHaveCSS("border-bottom-width", "0px");
+  await expect(masthead).toHaveCSS("margin-bottom", "16px");
+  await page
+    .getByRole("radio", { name: "Full brief", exact: true })
+    .press("Space");
+  await expect(strip).toHaveCSS("border-bottom-width", "1px");
+  await expect(masthead).toHaveCSS("margin-bottom", "0px");
+});
+
 test("the gallery spans both columns without stretching the Split", async ({
   page,
 }) => {

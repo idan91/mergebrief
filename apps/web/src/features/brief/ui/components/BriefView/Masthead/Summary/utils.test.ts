@@ -103,15 +103,15 @@ describe("startsWithHeading", () => {
 });
 
 describe("deriveSummaryLayout", () => {
-  it("hides tiles only when the one featured image is the whole gallery", () => {
+  it("recognizes one featured image regardless of the gallery size", () => {
     const summaryMedia = {
       shown: [{ key: FIRST, position: SummaryMediaPositions.AFTER_LEDE }],
     };
     const brief = { artifactKind: LocalBriefKinds.BRIEF, summaryMedia };
     const solo = deriveSummaryLayout(brief, [makeEntry(FIRST)]);
     const multiple = deriveSummaryLayout(brief, ENTRIES);
-    expect(solo.hideTiles).toBe(true);
-    expect(multiple.hideTiles).toBe(false);
+
+    expect(solo.singleImage).toBe(true);
     expect(multiple.singleImage).toBe(true);
   });
 });

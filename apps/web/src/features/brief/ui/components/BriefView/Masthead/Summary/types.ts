@@ -18,6 +18,5 @@ export interface PlacedSummaryMedia {
 export interface SummaryLayout {
   placed: PlacedSummaryMedia;
   singleImage: boolean;
-  hideTiles: boolean;
   delta: boolean;
 }

@@ -3,6 +3,10 @@
 @use "layout";
 
 @layer components {
+  .gallery {
+    grid-column: 1 / -1;
+  }
+
   .grid {
     @include layout.brief-insets;
 
@@ -14,18 +18,17 @@
     margin-inline: var(--brief-start) var(--brief-end);
     margin-block-end: var(--space-5);
 
-    &:has(> .gallery) {
+    &[data-toolbar="true"]:has(> .gallery) {
       margin-block-end: 0;
-    }
-  }
 
-  .gallery {
-    grid-column: 1 / -1;
-    padding-block-end: var(--space-5);
-    border-block-end: 1px solid var(--color-line);
+      > .gallery {
+        padding-block-end: var(--space-5);
+        border-block-end: 1px solid var(--color-line);
 
-    @include mixins.for-phone {
-      border-block-end: 0;
+        @include mixins.for-phone {
+          border-block-end: 0;
+        }
+      }
     }
   }
 

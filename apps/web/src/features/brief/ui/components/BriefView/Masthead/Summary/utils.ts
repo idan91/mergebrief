@@ -77,9 +77,10 @@ export function deriveSummaryLayout(
     delta ? undefined : brief.summaryMedia,
     entries,
   );
+
   const firstItem = placed.beforeLede[0] ?? placed.afterLede[0];
   const shownCount = placed.beforeLede.length + placed.afterLede.length;
   const singleImage = shownCount === 1 && firstItem?.kind === MediaKinds.IMAGE;
-  const hideTiles = singleImage && entries.length === 1;
-  return { placed, singleImage, hideTiles, delta };
+
+  return { placed, singleImage, delta };
 }
