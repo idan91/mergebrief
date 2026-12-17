@@ -5,6 +5,7 @@
   .body {
     @include mixins.single-column-grid;
 
+    container-type: inline-size;
     gap: var(--space-4);
     min-block-size: 0;
     overscroll-behavior: contain;
@@ -21,6 +22,11 @@
     border-radius: var(--radius-md);
     background: var(--color-well);
     padding-inline: var(--space-4);
+
+    // Keep room for the model and effort when monospace glyphs round up.
+    @container (width < 19rem) {
+      padding-inline: var(--space-3);
+    }
   }
 
   .account {

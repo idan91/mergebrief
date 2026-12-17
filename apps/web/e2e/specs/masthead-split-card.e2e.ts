@@ -597,6 +597,8 @@ test("a long model keeps its suffix, effort and API origin visible", async ({
   const phoneDetails = sheet.locator("[data-brief-details-trigger]");
   const phoneBox = await readBox(phoneDetails);
   expect(getRight(phoneBox)).toBeLessThanOrEqual(PHONE_VIEWPORT);
+  // Wait for the sheet to finish sliding in before opening its anchored callout.
+  await phoneDetails.scrollIntoViewIfNeeded();
   await phoneDetails.press("Enter");
   await expect(page.getByText(model, { exact: true })).toBeVisible();
 });
