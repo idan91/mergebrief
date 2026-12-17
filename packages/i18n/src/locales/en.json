@@ -615,7 +615,7 @@
       "stackedWith": "Stacked with",
       "stackDisclosureAria": "Pull requests in this stack",
       "stackMember": "#{{number}} {{title}}",
-      "stackMemberBranch": "#{{number}} · {{branch}}",
+      "stackMemberBranch": "#{{number}} · <0/>",
       "stackMemberDetail": "{{member}}, {{detail}}",
       "stackBase": "Base",
       "stackChanged": "Stack changed since this brief was generated",

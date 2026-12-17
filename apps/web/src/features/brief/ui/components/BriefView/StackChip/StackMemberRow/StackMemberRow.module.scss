@@ -39,7 +39,7 @@
     }
 
     &[aria-current] {
-      background: var(--color-surface-3);
+      background: var(--color-accent-tint-subtle);
       box-shadow: var(--stack-current-edge);
       cursor: default;
       transition: box-shadow var(--motion-base) var(--ease-out);
@@ -78,20 +78,24 @@
     min-inline-size: 0;
   }
 
-  .title {
+  .title,
+  .branch {
     overflow: hidden;
-    font-size: var(--font-size-3);
-    line-height: var(--line-height-compact);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  .title {
+    font-size: var(--font-size-3);
+    line-height: var(--line-height-compact);
+  }
+
   .meta {
-    overflow: hidden;
-    color: var(--color-text-3);
+    display: flex;
+    gap: var(--space-2);
+    color: var(--color-text-2);
     font-family: var(--font-mono);
     font-size: var(--font-size-1);
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
@@ -99,7 +103,7 @@
     display: grid;
     grid-column: 3;
     place-items: center;
-    color: var(--color-text-3);
+    color: var(--color-text-soft);
 
     &[data-state="open"] {
       color: var(--color-positive);

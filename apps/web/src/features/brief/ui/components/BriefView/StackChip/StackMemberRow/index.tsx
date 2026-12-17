@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
 
 import { AccessibleLink } from "@web/components/AccessibleLink";
@@ -30,20 +30,27 @@ export function StackMemberRow({ row, repoSlug, repoId }: StackMemberRowProps) {
   const { member } = row;
   const label = resolveStackMemberLabel(t, member);
   const positionText = row.position === undefined ? "" : String(row.position);
-  const metaText =
-    member.headRef === undefined
-      ? `#${String(member.number)}`
-      : t("brief.header.stackMemberBranch", {
-          number: member.number,
-          branch: member.headRef,
-        });
+  const meta =
+    member.headRef === undefined ? (
+      `#${String(member.number)}`
+    ) : (
+      <Trans
+        components={[
+          <span className={styles["branch"]} key="branch">
+            {member.headRef}
+          </span>,
+        ]}
+        i18nKey="brief.header.stackMemberBranch"
+        values={{ number: member.number }}
+      />
+    );
   const stateVariant = resolveMemberStateVariant(member.state);
   const content = (
     <>
       <span className={styles["position"]}>{positionText}</span>
       <span className={styles["text"]}>
         <span className={styles["title"]}>{member.title}</span>
-        <span className={styles["meta"]}>{metaText}</span>
+        <span className={styles["meta"]}>{meta}</span>
       </span>
       {stateVariant === undefined ? null : (
         <span className={styles["state"]} data-state={stateVariant}>
