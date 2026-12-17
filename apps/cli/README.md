@@ -14,7 +14,7 @@ below). Pinning is supported but never required for compatibility.
 
 ## Quickstart
 
-1. **Install** on Node 24 or 26 and later. Humans:
+1. **Install** on Node 24 or 26.15.1 and later. Humans:
 
    ```sh
    npm i -g mergebrief

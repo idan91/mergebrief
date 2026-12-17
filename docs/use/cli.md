@@ -14,7 +14,7 @@ mergebrief pr
 
 ## Install
 
-The CLI needs Node 24, or 26 and later.
+The CLI needs Node 24 or 26.15.1 and later.
 
 ```sh
 npm i -g mergebrief
