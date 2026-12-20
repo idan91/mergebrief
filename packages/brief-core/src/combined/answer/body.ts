@@ -7,7 +7,7 @@ const MIN_COLUMNS = 2;
 const HEADING = /^(?:#+\s*)?([0-9]+)[.)]\s+(.+)$/u;
 const WORD_CHARACTER = /[\p{L}\p{N}_]/u;
 const DISALLOWED =
-  /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]|<\/?[a-z!]|\]\s*[([]|\]:|\b(?:[a-z][a-z\d+.-]*:\/\/|www\.|javascript:|data:|mailto:)|^```/iu;
+  /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]|<\/?[a-z!]|\]\s*[([]|\]:|:\/\/|\b(?:www\.|javascript:|data:|mailto:)|^```/iu;
 export type OutcomeBody = Pick<
   CombinedOutcome,
   "id" | "title" | "explanation" | "table"

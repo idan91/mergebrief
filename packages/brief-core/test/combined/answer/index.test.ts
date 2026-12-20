@@ -150,3 +150,10 @@ it("rejects excessive answers even below the word count", () => {
   const repeated = RESPONSE + "\n1 | related | code | new | 1-2".repeat(512);
   expect(parseCombinedAnswer(repeated).ok).toBe(false);
 });
+
+it("accepts dotted names but refuses a URL following a long name", () => {
+  const name = "a.".repeat(16_000);
+  expect(parseCombinedAnswer(RESPONSE.replace("Readers", name)).ok).toBe(true);
+  const url = name + "scheme://bad.invalid";
+  expect(parseCombinedAnswer(RESPONSE.replace("Readers", url)).ok).toBe(false);
+});
