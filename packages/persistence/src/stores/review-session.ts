@@ -736,6 +736,8 @@ function throwIfPreviousChanged(
 export function createReviewSessionRepository(
   db: AppDrizzle,
   scope: RowScope,
+  // Only the attempt transaction that holds both session locks can reuse its evaluation.
+  lockedPreview?: { key: ReviewSessionKey; view: ReviewSessionView },
 ): ReviewSessionRepository {
   /** The current Brief's own contribution to an evaluation. */
   async function readBriefCarrySlice(
@@ -1662,7 +1664,14 @@ export function createReviewSessionRepository(
     if (previous === undefined) {
       return { ok: true, value: created };
     }
-    if (sessionFacts === undefined) {
+    const reuse =
+      lockedPreview?.key === key &&
+      lockedPreview.view.carriedFrom?.sessionId === previous.id &&
+      lockedPreview.view.session === undefined;
+    let carried: CarriedWork;
+    if (reuse) {
+      carried = lockedPreview.view.carried;
+    } else if (sessionFacts === undefined) {
       // The probe lost a race, a concurrent first write on an older Brief
       // created this session. Failing is deliberate: carry-over cannot be
       // re-evaluated inside the open transaction, and skipping it writes
@@ -1670,9 +1679,9 @@ export function createReviewSessionRepository(
       throw new Error(
         "previous review_session appeared before the first write",
       );
+    } else {
+      carried = await evaluatePending(tx, facts, previous, sessionFacts);
     }
-
-    const carried = await evaluatePending(tx, facts, previous, sessionFacts);
     const carry = {
       key,
       destination: created.id,
@@ -1733,7 +1742,7 @@ export function createReviewSessionRepository(
     key: ReviewSessionKey,
   ): Promise<PendingFactsRead> {
     const nothingPending = { ok: true, value: undefined } as const;
-    if ((await findSession(key)) !== undefined) {
+    if (lockedPreview?.key === key || (await findSession(key)) !== undefined) {
       return nothingPending;
     }
     const facts = await readBriefCarrySlice(db, key.briefId);

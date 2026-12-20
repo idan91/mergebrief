@@ -104,7 +104,7 @@ export function createReviewAttempts(
       scope.matchesWorld(reviewSession.installationId),
       eq(reviewSession.reviewerId, key.reviewerId),
     );
-    await tx
+    const [locked] = await tx
       .select({ id: reviewSession.id })
       .from(reviewSession)
       .innerJoin(brief, eq(reviewSession.briefId, brief.id))
@@ -128,7 +128,11 @@ export function createReviewAttempts(
       .from(reviewSession)
       .where(and(session, eq(reviewSession.briefId, key.briefId)))
       .for("update");
-    return createReviewSessionRepository(tx, scope).preview(key);
+    const view = await createReviewSessionRepository(tx, scope).preview(key);
+    if (view.ok && view.value.carriedFrom?.sessionId !== locked?.id) {
+      return STALE;
+    }
+    return view;
   }
 
   function held(key: ReviewAttemptKey, claim: string) {
@@ -402,10 +406,10 @@ export function createReviewAttempts(
             .where(predicate);
           return STALE;
         }
-        const claimed = await createReviewSessionRepository(
-          tx,
-          scope,
-        ).claimDrafts(key, { draftIds: row.draftIds });
+        const claimed = await createReviewSessionRepository(tx, scope, {
+          key,
+          view: view.value,
+        }).claimDrafts(key, { draftIds: row.draftIds });
         if (!claimed.ok) {
           return claimed;
         }
