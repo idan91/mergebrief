@@ -447,6 +447,12 @@ export type Catalog = typeof en & {
       failing_one: "{{count}} failing";
       failing_other: "{{count}} failing";
     };
+    combined: (typeof en)["instance"]["combined"] & {
+      route: "OpenAI · {{model}} · medium effort";
+      range: "Enter a whole number from {{min}} to {{max}}.";
+      repositories: "Repositories ({{total}})";
+      repo: "Repository {{id}}";
+    };
     leftovers: (typeof en)["instance"]["leftovers"] & {
       lead_one: "Remove {{count}} obsolete config line";
       lead_other: "Remove {{count}} obsolete config lines";

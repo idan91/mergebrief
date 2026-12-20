@@ -27,6 +27,7 @@ import {
   allowedAccountCandidatesSchema,
   allowedListsSchema,
   allowedPersonSchema,
+  combinedReadingSchema,
   connectionsSchema,
   instanceConfigSchema,
   providerModelsSchema,
@@ -37,6 +38,7 @@ import {
   triggerConditionsViewSchema,
 } from "./schemas";
 import type {
+  CombinedReading,
   ConnectionsReadout,
   InstanceConfigReadout,
   ProviderModelsPage,
@@ -360,6 +362,24 @@ export function buildTrackersQueryOptions() {
   return queryOptions({
     queryKey: ["instance-settings", "trackers"],
     queryFn: readTrackers,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+}
+
+function readCombinedPolicy(): Promise<CombinedReading> {
+  return request(
+    ProductQueryIds.READ_COMBINED_POLICY,
+    { params: {} },
+    combinedReadingSchema,
+  );
+}
+
+export function buildCombinedPolicyQueryOptions() {
+  return queryOptions({
+    queryKey: ["instance-settings", "combined-policy"],
+    queryFn: readCombinedPolicy,
+    retry: false,
     staleTime: 0,
     refetchOnWindowFocus: true,
   });

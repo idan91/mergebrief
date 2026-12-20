@@ -34,6 +34,7 @@ import {
   allowedEntryRemovedSchema,
   allowedListsSchema,
   allowedPersonSchema,
+  type combinedReadingSchema,
   connectionSchema,
   connectionsSchema,
   dailyCapSavedSchema,
@@ -50,6 +51,7 @@ import {
   triggerConditionsViewSchema,
 } from "./schemas";
 import type {
+  CombinedReading,
   ConnectionEntry,
   ConnectionsReadout,
   GeneratorSavedReceipt,
@@ -703,6 +705,10 @@ describe("the tracker save answers", () => {
 });
 
 const PINS = {
+  combinedMatchesReading: true satisfies Equals<
+    z.output<typeof combinedReadingSchema>,
+    CombinedReading
+  >,
   triggerConditionPullsMatchWire: true satisfies Equals<
     z.output<typeof triggerConditionPullsSchema>,
     TriggerConditionsPullsView
