@@ -133,6 +133,18 @@ A brief with no Product diff prints `{}`, exit 0: one generated before the
 section existed, or one whose Product diff call failed or wrote no change
 that could be kept. `--revision <n>` names the brief, as on `groups`.
 
+### `combined show|history|evidence <n>`
+
+Use `shared-span <n> --json` to find the stored Brief's `baseSha` and
+`headSha`. Pass both as `--base <sha> --head <sha>` on every command.
+These commands never read the private review session. With `--json` each
+response passes through verbatim.
+
+| Command | Response |
+| --- | --- |
+| `show` | `state`, `canRequest` and, when available, a `result` with its ID, span and answer |
+| `history` | Saved `results` for the span |
+| `evidence --result <id>` | `resultId` and the `answer` with supporting passages and gaps |
 ### `diff <n>`
 
 The raw unified diff of the latest revision, `--revision <n>`, or
@@ -494,6 +506,7 @@ Commands:
   shared-span <number>                        the latest stored Brief span without private review history
   groups [options] <number>                   the PR's brief: change groups (default: the latest revision)
   product-diff [options] <number>             the brief's Product diff: behaviour before and after the PR (default: the latest revision)
+  combined                                    read a shared Combined answer for one Brief
   conversation <number>                       the PR's review conversation
   diff [options] <number>                     the PR's unified diff (its raw text IS the machine format)
   reply [options] <commentId>                 reply to a review comment (the viewer's own voice)
@@ -657,6 +670,61 @@ Arguments:
 Options:
   --revision <n>  a brief revision by number (`pr <n> --json` lists them)
   -h, --help      display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief combined show`
+
+```
+Usage: mergebrief combined show [options] <number>
+
+show the current answer
+
+Arguments:
+  number        PR number
+
+Options:
+  --base <sha>  brief base SHA (required)
+  --head <sha>  brief head SHA (required)
+  -h, --help    display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief combined history`
+
+```
+Usage: mergebrief combined history [options] <number>
+
+list saved results
+
+Arguments:
+  number        PR number
+
+Options:
+  --base <sha>  brief base SHA (required)
+  --head <sha>  brief head SHA (required)
+  -h, --help    display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief combined evidence`
+
+```
+Usage: mergebrief combined evidence [options] <number>
+
+read the passages supporting a saved result
+
+Arguments:
+  number         PR number
+
+Options:
+  --base <sha>   brief base SHA (required)
+  --head <sha>   brief head SHA (required)
+  --result <id>  result ID from show or history
+  -h, --help     display help for command
 
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```

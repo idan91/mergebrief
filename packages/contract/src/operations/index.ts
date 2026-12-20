@@ -52,6 +52,24 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/repos/:repoId/pulls/:prNumber/conversation",
   },
+  [ProductQueryIds.READ_COMBINED]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/combined",
+  },
+  [ProductQueryIds.READ_COMBINED_HISTORY]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/combined/history",
+  },
+  [ProductQueryIds.READ_COMBINED_EVIDENCE]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/combined/:resultId/evidence",
+  },
   [ProductQueryIds.READ_SHARED_SPAN]: {
     kind: OperationKinds.QUERY,
     classification: AccessLevels.READ,

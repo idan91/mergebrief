@@ -10,6 +10,8 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../product-operations/product-router";
+import { combinedRoutes } from "./combined";
+import type { CombinedRouteDeps } from "./combined/types";
 import { commentWriteRoutes } from "./comments";
 import { conversationRoute, type ConversationRoutes } from "./conversation";
 import { archivePullRoutes } from "./archive";
@@ -32,7 +34,10 @@ import { reviewSubmitRoute } from "./review";
 import { sessionRoutes } from "./session";
 
 export function prRoutes(
-  deps: InstallationBindingDeps & AttachmentsRouteDeps & ReadsRouteDeps,
+  deps: InstallationBindingDeps &
+    AttachmentsRouteDeps &
+    ReadsRouteDeps &
+    CombinedRouteDeps,
   instanceAccess: InstanceAccessCheck,
 ): ProductRouter<PullRequestEnv> {
   const app = productRouter<PullRequestEnv>();
@@ -50,6 +55,7 @@ export function prRoutes(
   app.route("/", readsRoutes(deps));
   app.route("/", deletePullRoute(deps));
   app.route("/", archivePullRoutes(deps));
+  app.route("/combined", combinedRoutes(deps));
   app.route("/session", sessionRoutes(deps));
   app.route("/", reviewSubmitRoute(deps, evictConversation));
   app.route("/ready", markReadyRoute(deps));

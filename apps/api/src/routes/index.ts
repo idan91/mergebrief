@@ -47,6 +47,7 @@ import { instanceConfigRoute } from "./instance-config";
 import { providerModelsRoute } from "./provider-models";
 import { spendRoute } from "./spend";
 import { createInstallationResolver } from "./installation-resolver";
+import type { CombinedRouteDeps } from "./repos/pr/combined/types";
 import { reposRoutes } from "./repos";
 import { jiraLinkHostsRoute } from "./jira-link-hosts";
 import { linkFetchRoute } from "./link-fetch";
@@ -69,7 +70,7 @@ export interface ApiRoutesEnv {
   readonly Variables: RequestLogVariables & VersionHeaderVariables;
 }
 
-export interface AppDeps {
+export interface AppDeps extends CombinedRouteDeps {
   readonly handle: AppDatabase;
   readonly webhookSecret: string;
   /** Routes reach the per-request child via `c.get("logger")`, never a global. */

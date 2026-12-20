@@ -1,4 +1,5 @@
-import type { CombinedAnswer, CombinedAttemptState } from "types/combined";
+import type { ValueOf } from "types/utils";
+import type { CombinedAnswer } from "types/combined";
 
 export interface CombinedSource {
   readonly kind: string;
@@ -8,7 +9,8 @@ export interface CombinedSource {
   readonly limitation?: string;
 }
 
-export interface CombinedResult {
+export interface CombinedResultSummary {
+  readonly current: boolean;
   readonly id: string;
   readonly baseSha: string;
   readonly headSha: string;
@@ -24,17 +26,16 @@ export interface CombinedResult {
   readonly effort: string;
   readonly generatedAt: string;
   readonly sources: readonly CombinedSource[];
+}
+
+export interface CombinedResult extends CombinedResultSummary {
   readonly answer: CombinedAnswer;
 }
 
-export interface CombinedResponse {
-  readonly enabled: boolean;
-  readonly canRequest: boolean;
-  readonly current?: CombinedResult;
-  readonly attempt?: {
-    readonly id: string;
-    readonly state: CombinedAttemptState;
-    readonly startedAt: string;
-  };
-  readonly limitation?: string;
-}
+export const CombinedViewStates = {
+  DISABLED: "disabled",
+  ORDINARY_ONLY: "ordinary-only",
+  CURRENT: "current",
+  HISTORICAL: "historical",
+} as const;
+export type CombinedViewState = ValueOf<typeof CombinedViewStates>;
