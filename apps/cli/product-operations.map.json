@@ -455,6 +455,9 @@
       "owner": "maintainer"
     }
   },
+  "preview-review": {
+    "command": "mergebrief submit <number> --preview"
+  },
   "submit-review": {
     "command": "mergebrief submit <number>"
   },

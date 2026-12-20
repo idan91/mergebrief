@@ -1,30 +1,19 @@
 import {
-  EXPECTED_VIEWER_HEADER,
   type ClearReviewPlanResponse,
   type ReadReviewPlansResponse,
   type SetReviewPlanResponse,
 } from "contract";
-import type { Context, Handler } from "hono";
+import type { Handler } from "hono";
 import { HttpStatuses } from "types/http";
 import type { PullRequestEnv } from "../../../../access/types";
-import { BadRequest, NotFound } from "../../../../shared-errors/api-error";
+import { BadRequest } from "../../../../shared-errors/api-error";
 import { AuthChannels, type AuthRouteDeps } from "../../../auth/session/types";
+import { checkReviewer, resolveSessionWrite } from "./logic/write-seam";
 import { throwSessionWriteFailure } from "./logic/wire-failures";
-import { resolveSessionWrite } from "./logic/write-seam";
+
 import { clearPlanSchema, setPlanSchema, planIdSchema } from "./schemas";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
-
-function checkReviewer(c: Context<PullRequestEnv>): void {
-  const { session } = c.get("pullRequestAccess");
-  const expected = c.req.header(EXPECTED_VIEWER_HEADER);
-  if (
-    session.channel === AuthChannels.COOKIE &&
-    expected !== String(session.reviewerId)
-  ) {
-    throw new NotFound();
-  }
-}
 
 export function readPlans(deps: AuthRouteDeps): Handler<PullRequestEnv> {
   return async (c) => {

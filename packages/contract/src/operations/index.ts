@@ -256,6 +256,12 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/local-briefs/:briefId/revision-narrative",
   },
+  [ProductActionIds.PREVIEW_REVIEW]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.POST,
+    path: "/api/repos/:repoId/pulls/:prNumber/review/preview",
+  },
   [ProductActionIds.SUBMIT_REVIEW]: {
     kind: OperationKinds.ACTION,
     classification: AccessLevels.EXTERNAL_WRITE,

@@ -259,6 +259,7 @@ const EXPECTED_POLICY = {
     "browserSessionOnly",
     "requiresOperator",
   ],
+  [ProductActionIds.PREVIEW_REVIEW]: ["requiresStoredPullRequest"],
   [ProductActionIds.SUBMIT_REVIEW]: ["requiresStoredPullRequest"],
   [ProductActionIds.UNARCHIVE_PULL]: ["requiresStoredPullRequest"],
   [ProductActionIds.TURN_ON_GENERATE_EVERY_PUSH]: [
