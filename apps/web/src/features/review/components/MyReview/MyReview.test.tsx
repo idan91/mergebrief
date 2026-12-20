@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { makeCombinedResult } from "@web/features/brief/test-utils/fixtures";
 import type { Equals } from "types/utils";
 import type {
   ReadReviewPlansResponse,
@@ -21,7 +20,10 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
-import { mountBriefView } from "@web/features/brief/test-utils";
+import {
+  makeCombinedResult,
+  mountBriefView,
+} from "@web/features/brief/test-utils";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { createSessionWrites } from "../../session";
@@ -376,7 +378,7 @@ it("saves the chosen outcome and changes it by version", async () => {
         ...saved,
         original,
         lastVerified: original,
-        wording: "Refresh",
+        wording: undefined,
         choice: "enough-for-now",
       };
       return Response.json({ plans: writes.length ? [plan] : [] });
@@ -391,7 +393,7 @@ it("saves the chosen outcome and changes it by version", async () => {
         ...saved,
         id: url.slice(path.length + 1, -span.length),
         version: writes.length,
-        wording: "Refresh",
+        wording: undefined,
         choice: body.choice,
         original,
         lastVerified: original,
@@ -412,15 +414,12 @@ it("saves the chosen outcome and changes it by version", async () => {
   await waitFor(() =>
     expect(revisit.getAttribute("aria-pressed")).toBe("true"),
   );
-  expect(writes).toEqual([
-    { target: original.target, choice: "revisit", wording: "Refresh" },
-  ]);
+  expect(writes).toEqual([{ target: original.target, choice: "revisit" }]);
   fireEvent.click(card.getByRole("button", { name: "Enough for now" }));
   await waitFor(() =>
     expect(writes[1]).toEqual({
       expectedVersion: 1,
       choice: "enough-for-now",
-      wording: "Refresh",
     }),
   );
   fireEvent.click(screen.getByRole("button", { name: /My review/ }));

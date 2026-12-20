@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { RequestBounds } from "contract";
 import {
   ReviewPlanChoices,
   ReviewPlanTargetKinds,
@@ -18,15 +17,9 @@ export interface OutcomePlanProps {
   scope: PlanScope;
   resultId: string;
   outcomeId: string;
-  title: string;
 }
 
-export function OutcomePlan({
-  scope,
-  resultId,
-  outcomeId,
-  title,
-}: OutcomePlanProps) {
+export function OutcomePlan({ scope, resultId, outcomeId }: OutcomePlanProps) {
   const { t } = useTranslation();
   const query = useQuery(buildReviewPlansQueryOptions(scope));
   const { pending, failed, save } = usePlanWrite(scope);
@@ -63,8 +56,7 @@ export function OutcomePlan({
       return;
     }
     const target = { kind: ReviewPlanTargetKinds.OUTCOME, id };
-    const wording = title.slice(0, RequestBounds.REVIEW_PLAN_WORDING);
-    void save(failed?.id ?? crypto.randomUUID(), { choice, target, wording });
+    void save(failed?.id ?? crypto.randomUUID(), { choice, target });
   }
   return (
     <div

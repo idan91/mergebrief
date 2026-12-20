@@ -19,7 +19,7 @@ export interface CombinedExplanationProps {
   result: CombinedResult;
   summary?: string;
   onDisplay?: (value: DisplayedExplanation | undefined) => void;
-  renderPlan?: (id: string, title: string) => ReactNode;
+  renderPlan?: (id: string) => ReactNode;
   renderWarnings?: (id: string) => ReactNode;
   onOpen?: (passage: CombinedPassage) => boolean;
   hasDraft?: (passage: CombinedPassage) => boolean;
@@ -111,7 +111,7 @@ export function CombinedExplanation({
           expanded={snippets.expanded.has(outcome.id)}
           onToggle={() => snippets.toggle(outcome.id)}
           hasDraft={hasDraft}
-          planActions={renderPlan?.(outcome.id, outcome.title)}
+          planActions={renderPlan?.(outcome.id)}
           warnings={renderWarnings?.(outcome.id)}
           onOpenCode={(passage) => onOpen?.(passage) ?? false}
         />

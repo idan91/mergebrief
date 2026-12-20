@@ -2,6 +2,7 @@ export {
   briefFixture,
   briefSummaryFixture,
   makeChunk,
+  makeCombinedResult,
   makeComparisonState,
   makeRowRefs,
   stubFileRowsCache,

@@ -640,6 +640,19 @@ it("records the selected outcome's exact passage references and gaps", async () 
   );
 });
 
+it("retains the decision without generated text after display is disabled", async () => {
+  const { putPlan, app, headers, target } = await openCombined();
+  await enableCombined(harness.handle);
+  const id = await seedResult(harness, target);
+  expect((await putPlan(`${id}:1`)).status).toBe(200);
+  await enableCombined(harness.handle, false);
+  const response = await app.request(PLANS + SPAN, { headers });
+  const result = await response.json();
+  expect(result).toMatchObject({ plans: [{ choice: "revisit" }] });
+  expect(JSON.stringify(result)).not.toContain(outcome.title);
+  expect(JSON.stringify(result)).not.toContain(outcome.explanation);
+});
+
 it("prevents duplicate plans for one outcome across two tabs", async () => {
   const { putPlan, target, headers } = await openCombined();
   await enableCombined(harness.handle);

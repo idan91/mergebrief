@@ -454,7 +454,7 @@ function BriefViewContent(props: BriefViewProps) {
                               result={result}
                               summary={brief.summary}
                               onDisplay={setDisplayed}
-                              renderPlan={(outcomeId, title) =>
+                              renderPlan={(outcomeId) =>
                                 planTarget &&
                                 result.current &&
                                 !writesDisabled &&
@@ -468,7 +468,6 @@ function BriefViewContent(props: BriefViewProps) {
                                     scope={combinedScope}
                                     resultId={result.id}
                                     outcomeId={outcomeId}
-                                    title={title}
                                   />
                                 ) : null
                               }
