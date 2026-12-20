@@ -59,8 +59,17 @@ export interface RelatedResultsProps extends RelatedCodeProps {
 
 export function RelatedResults({ scope, result, term }: RelatedResultsProps) {
   const { t } = useTranslation();
-  const query = useQuery(buildRelatedQueryOptions(scope, result));
+  const query = useQuery({
+    ...buildRelatedQueryOptions(scope, result),
+    enabled: term !== "",
+  });
   const [active, setActive] = useState<string>();
+  if (term === "") {
+    if (active !== undefined) {
+      setActive(undefined);
+    }
+    return null;
+  }
   if (query.isPending) {
     return <p role="status">{t("combined.related.loading")}</p>;
   }

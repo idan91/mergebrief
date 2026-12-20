@@ -111,6 +111,8 @@ it("discloses the recipient and CLI limits on a priced subscription", async () =
   const description = document.getElementById(
     button.getAttribute("aria-describedby") ?? "",
   );
+  expect(description?.textContent).toContain("Estimated reservation");
+  expect(description?.textContent).toContain("any configured daily limits");
   expect(description?.textContent).toContain("Claude Code");
   expect(description?.textContent).toContain("sonnet[1m]");
   expect(description?.textContent).toContain("high");

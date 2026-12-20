@@ -226,21 +226,17 @@ function BriefViewContent(props: BriefViewProps) {
       ? displayed
       : undefined;
   const selectedResult = linked?.result;
-  const inventory = useMemo(() => {
-    const index = deriveInventory(
-      t,
-      model,
-      reading.inventoryDiff,
-      selectedResult,
-    );
-    if (!selectedResult?.current || !combinedScope) {
-      return index;
-    }
-    return {
-      ...index,
-      related: { scope: combinedScope, result: selectedResult },
-    };
-  }, [t, model, reading.inventoryDiff, selectedResult, combinedScope]);
+  const inventory = useMemo(
+    () => deriveInventory(t, model, reading.inventoryDiff, selectedResult),
+    [t, model, reading.inventoryDiff, selectedResult],
+  );
+  const sidebarInventory =
+    selectedResult?.current && combinedScope
+      ? {
+          ...inventory,
+          related: { scope: combinedScope, result: selectedResult },
+        }
+      : inventory;
   const firstChunk = session.readingOrderedChunks[0];
   const openReview = firstChunk
     ? () => jumpToChunkFromSidebar(firstChunk.id, true)
@@ -294,6 +290,7 @@ function BriefViewContent(props: BriefViewProps) {
   const myReview =
     planTarget !== undefined ? (
       <MyReview
+        revisionPending={props.address.revisionPending}
         outsideGroups={overlay.outsideGroups}
         displayedResult={selectedResult}
         key={briefId}
@@ -698,7 +695,7 @@ function BriefViewContent(props: BriefViewProps) {
                     </main>
                     {regions.sidebar ? (
                       <Sidebar
-                        inventory={inventory}
+                        inventory={sidebarInventory}
                         key={`sidebar-${briefId}`}
                         band={band}
                         groupThreadCounts={conversationWiring.groupThreadCounts}

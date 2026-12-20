@@ -17,6 +17,15 @@
       letter-spacing: -0.025em;
       line-height: var(--line-height-group-title);
       text-wrap: balance;
+
+      code {
+        font-size: var(--font-size-group-title);
+        vertical-align: baseline;
+
+        @include mixins.for-phone {
+          font-size: var(--font-size-5);
+        }
+      }
     }
 
     details {

@@ -23,6 +23,7 @@ export interface MyReviewProps {
   groups: Brief["changeGroups"];
   outsideGroups?: ReadonlySet<string> | undefined;
   readOnly: boolean;
+  revisionPending?: boolean;
   jumpToGroup: (id: string) => void;
 }
 export function MyReview({
@@ -31,6 +32,7 @@ export function MyReview({
   groups,
   outsideGroups,
   readOnly,
+  revisionPending = false,
   jumpToGroup,
 }: MyReviewProps) {
   const { t } = useTranslation();
@@ -40,7 +42,8 @@ export function MyReview({
   const outsideId = useId();
   const viewerId = useViewerId();
   const [openFor, setOpenFor] = useState<string>();
-  const open = viewerId !== undefined && openFor === viewerId;
+  const open =
+    !revisionPending && viewerId !== undefined && openFor === viewerId;
   if (openFor !== undefined && !open) {
     setOpenFor(undefined);
   }
@@ -174,6 +177,7 @@ export function MyReview({
         size={ButtonSizes.SM}
         variant={ButtonVariants.GHOST}
         aria-label={title}
+        disabled={revisionPending}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={(event) => {

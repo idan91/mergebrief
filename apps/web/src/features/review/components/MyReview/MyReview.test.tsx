@@ -720,3 +720,21 @@ it("keeps Product diff on ordinary briefs without an explanation", async () => {
     await screen.findByRole("button", { name: /Product diff/ }),
   ).toBeTruthy();
 });
+
+it("closes private work while leaving the active revision", async () => {
+  const { review, view } = await openReview(() =>
+    Response.json({ plans: [saved] }),
+  );
+  await review.findByRole("button", { name: "New question" });
+  view.rerender({ revisionPending: true });
+  expect(
+    screen.getByRole("dialog", { name: "My review" }).closest("[inert]"),
+  ).toBeTruthy();
+  const opener = screen.getByRole("button", { name: "My review" });
+  expect(opener.getAttribute("aria-disabled") === "true").toBe(true);
+  fireEvent.click(opener);
+  expect(opener.getAttribute("aria-expanded")).toBe("false");
+  view.rerender({ revisionPending: false });
+  expect(opener.getAttribute("aria-disabled") === "true").toBe(false);
+  expect(opener.getAttribute("aria-expanded")).toBe("false");
+});

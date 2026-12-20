@@ -43,9 +43,9 @@
       "unspecified": "The configured provider receives the full comparison. This estimate doesn’t identify the provider or model.",
       "subscription": "One command runs with a timeout. The CLI controls effort and internal retries. Token usage may vary.",
       "usage": "Estimate · {{input}} input tokens · {{output}} output tokens including reasoning",
-      "price": "Cost reserved · {{amount}} in the configured currency",
+      "price": "Estimated reservation · {{amount}} in the configured currency",
       "unknown": "Subscription price unknown. Usage limits still apply.",
-      "risk": "Everyone with access to this PR can read the explanation. A new run counts against the daily limit and may incur a charge even if it fails. No fallback model or provider is used.",
+      "risk": "Everyone with access to this PR can read the explanation. A new run counts toward any configured daily limits and may incur a charge even if it fails. No fallback model or provider is used.",
       "queued": "Queued",
       "refresh": "Refresh estimate",
       "verify": "Check for explanation"

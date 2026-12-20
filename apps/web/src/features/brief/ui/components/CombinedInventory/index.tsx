@@ -105,9 +105,9 @@ export function CombinedInventory({
           jumpToGroup={jumpToGroup}
           searching={searching}
         />
-        {searching && inventory.related ? (
-          <section aria-label={t("combined.related.title")}>
-            <h3>{t("combined.related.title")}</h3>
+        {inventory.related ? (
+          <section hidden={!searching} aria-label={t("combined.related.title")}>
+            {searching ? <h3>{t("combined.related.title")}</h3> : null}
             <RelatedResults
               key={inventory.related.result.id}
               scope={inventory.related.scope}

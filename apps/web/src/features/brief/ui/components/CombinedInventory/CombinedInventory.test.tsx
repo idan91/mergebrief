@@ -418,6 +418,8 @@ it("finds unchanged callers separately without searching GitHub per key", async 
     expect(screen.queryByText(/changed file/)).toBeNull();
     searchFor("different");
     expect(caller.isConnected).toBe(false);
+    searchFor("");
+    expect(screen.queryByText("Related code")).toBeNull();
     searchFor("poll_ms");
     expect(screen.getByRole("button", { name: /src\/Brief.tsx/ })).toBeTruthy();
     expect(fetch).toHaveBeenCalledOnce();
