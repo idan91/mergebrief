@@ -144,7 +144,7 @@ Chunk-specific factual evidence for why a **Risk Surface** attribute fired on th
 _Avoid_: description (ambiguous with the catalog implication), reason (collides with Dismissal)
 
 **Disposition**:
-A reviewer's recorded decision on a **Flag**: *addressed*, backed by **Evidence**, or *dismissed*, with a reason. Anchored to the flagged code region (file, attribute, region@SHA), never to a brief-local id, so it survives regeneration and carries onto the next **Review Session** with a **Carry-over status**. The **Receipt** shows it as it stands at **Submit**; nothing freezes it, so the reviewer can still change it afterwards and a later Submit shows the change.
+A reviewer's recorded decision on a **Flag**: *addressed*, backed by **Evidence**, or *dismissed*, with a reason. Anchored to the flagged code region (file, attribute, region@SHA), never to a brief-local id, so it survives regeneration and carries onto the next **Review Session** with a **Carry-over status**. A later change affects the next preview. It leaves confirmed reviews intact.
 _Avoid_: resolution (informal), flag status, decision (bare)
 
 **Evidence**:
@@ -152,7 +152,7 @@ What an addressed **Disposition** points at: a linked draft **Comment**, a revie
 _Avoid_: proof, justification (a **Dismissal** carries a reason instead)
 
 **Dismissal**:
-The *dismissed* value of a **Disposition**: a reviewer's recorded decision **not** to act on a Flag, accompanied by a reason. Dismissals appear on the **Receipt** with the reason verbatim. (The other value is *addressed*.)
+A reviewer's decision to dismiss a **Flag**. The reason stays in the private **Review Session**. Only the aggregate count can appear in the published review.
 _Avoid_: ignore, skip, override
 
 **Uncertain**:
@@ -160,15 +160,15 @@ The model's explicit mark on a **Change-group** when its confidence in the **Dom
 _Avoid_: low confidence (informal only), unknown, maybe
 
 **Receipt**:
-The scoped tool-verification content: mechanical claims (chunks read, flags addressed, dismissed and open, comments), the **Dispositions** as they stand at **Submit**, and the **Generation origin** of the analysis. A view of the Dispositions, not a copy kept apart from them. Never an "approval". Shown in the submit flow; its counts ride on the **Signature line**.
+A summary of review activity on one revision. The reviewer can choose to share counts of chunks read, flags addressed, dismissed and open, and comments. Sharing starts off on every **Submit**. Private plans, individual decisions and reasons stay private. Counts describe activity and imply no approval.
 _Avoid_: AI approval, stamp, attestation
 
 **Generation origin**:
-Which provider, model and effort produced a **Brief** or **Delta Brief**, recorded on the artifact and shown on the **Receipt** and as an understated header label, so the reader knows what generated the analysis and never mistakes it for a verdict.
+Which provider, model and effort produced a **Brief** or **Delta Brief**, recorded on the artifact and shown as an understated header label, so the reader knows what generated the analysis and never mistakes it for a verdict.
 _Avoid_: model tag, attribution, watermark, AI signature (collides with Signature line)
 
 **Signature line**:
-The one line MergeBrief appends to the GitHub review body: "Reviewed with MergeBrief" followed by the **Receipt**'s mechanical counts (chunks read, risks addressed, dismissed, open, inline comments), fenced off from the reviewer's own words by a rule. The only tool footprint on the GitHub review, which otherwise reads as a normal human review; it links nowhere.
+The line “Submitted with MergeBrief” appended to the GitHub review body, separated from the reviewer’s words by a rule. It carries **Receipt** counts only when the reviewer includes them in the confirmed preview.
 _Avoid_: tool signature (informal), banner, badge
 
 **Analysis Layer**:
@@ -176,7 +176,7 @@ The reviewer-agnostic core: Change-groups, Categorization, Risk Surface, the Con
 _Avoid_: engine, backend, core (informal)
 
 **Engagement Layer**:
-The human-reviewer workflow built on the **Analysis Layer**: no AI-authored text, the private **Review Session**, human-written **Comments**, **Approval** plus **Receipt**.
+The human-reviewer workflow built on the **Analysis Layer**: no AI-authored text, the private **Review Session**, human-written **Comments**, **Approval** and optional **Receipt** counts.
 _Avoid_: UI layer, frontend, workflow (informal)
 
 **Review Session**:
@@ -424,7 +424,7 @@ The reviewer's human judgment ("approve / request changes / comment") submitted 
 _Avoid_: AI approval, double approval, sign-off (when referring to the tool)
 
 **Submit**:
-A reviewer finalizing their review on GitHub (the **Approval** plus any **Comments**). The only event that advances the reviewer's **Checkpoint**; the review body carries the **Signature line** with the **Receipt**'s counts as the **Dispositions** stand at that moment, and mere viewing never does any of this. Each **Comment** it carries reaches GitHub once.
+A reviewer previews the exact GitHub review, including its verdict, words, comment destinations and **Signature line**, then confirms that preview. The matching GitHub submission event advances the reviewer's **Checkpoint**. Confirmed reviews retain their original revision, text, chosen counts and GitHub review ID. An uncertain delivery stays reserved until reconciled.
 _Avoid_: send, post, finish (informal)
 
 **Instance config**:
@@ -639,15 +639,15 @@ _Avoid_: banner (the skin, not the concept), update prompt, nag (that is the CLI
 - **Revision changes** and a **Revision narrative** both span the shared **Previous Brief** → current-head revision; the former marks lines mechanically, while the latter explains those marked changes.
 - Each (PR × Reviewer) pairing has one private **Review Session** per **Brief**; the first write to a newer Brief's session materializes it from the last, stamping each **Disposition** with a **Carry-over status** and listing what it could not place on the **Attention list**.
 - A **Comment** belongs to a reviewer and ships to the PR. It is a **Line comment** or a **File comment**; a **Chunk** does not own it.
-- A reviewer records a **Disposition** on a **Flag**: **addressed** (with **Evidence**) or **dismissed** (with reason). The **Receipt** shows the Dispositions as they stand at **Submit**. A Flag may carry a **Risk note**.
-- On submit, the review lands natively on GitHub (comments plus approve, request changes or comment) authored by the reviewer; the **Signature line** carries the **Receipt**'s counts. The review otherwise reads as a normal human review.
+- A reviewer records a **Disposition** on a **Flag**: **addressed** (with **Evidence**) or **dismissed** (with reason). The reviewer may share aggregate **Receipt** counts at **Submit**. A Flag may carry a **Risk note**.
+- On submit, the review lands natively on GitHub (comments plus approve, request changes or comment) authored by the reviewer. The **Signature line** carries the **Receipt** counts only by choice. The review otherwise reads as a normal human review.
 - A **Brief**'s **Trigger** (compute) is independent of its **Entry** (human reach): compute fires on every push, drafts included, unless a **Trigger condition** holds it (**Held**), and on a PR whose author is not a **Trusted author** once it has its **Trigger approval**; the **Entry** comment posts on drafts too unless the **Repo config** opts out, and then waits for ready.
 - The **Analysis Layer** is reviewer-agnostic; a human reviewer consumes it through the **Engagement Layer**.
 
 ## Example dialogue
 
 > **PM:** "When the reviewer dismisses a **Flag**, does the **Author** see the agent's original reasoning?"
-> **Eng:** "No. Only the **Dismissal** and the reviewer's stated reason show on the **Receipt**; the receipt is the public surface and the **Review Session** is the private one."
+> **Eng:** "No. The reason stays in the private **Review Session**. The reviewer can choose to share the number of dismissed flags."
 
 > **PM:** "What if the **AI** is wrong about the **Category** for a group?"
 > **Eng:** "The reviewer records a **Reclassification** in one click on the **Change-group card**. The Brief keeps its generated Category; the override lives on the Review Session."
