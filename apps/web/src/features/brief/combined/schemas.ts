@@ -154,6 +154,10 @@ export const estimateSchema = z
     z.object({ available: z.literal(false), reason: reference }),
     z.object({
       available: z.literal(true),
+      route: z
+        .object({ provider: reference, model: reference, effort: reference })
+        .readonly()
+        .exactOptional(),
       quoteId: z.string().regex(/^[0-9a-f]{64}$/),
       expiresAt: timestamp,
       inputTokens: line,

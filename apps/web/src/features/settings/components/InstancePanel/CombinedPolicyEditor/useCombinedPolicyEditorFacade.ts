@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  isSubscriptionProvider,
   combinedPolicySchema,
   decideCombinedEffect,
 } from "brief-core/combined-policy";
@@ -12,6 +13,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { describeChoice, readEffectiveEffort } from "../GeneratorForm/utils";
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import {
@@ -37,6 +39,7 @@ import type { PolicyDraft } from "./types";
 export function useCombinedPolicyEditorFacade({
   shown,
   saver,
+  generator,
 }: CombinedPolicyEditorProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -51,7 +54,20 @@ export function useCombinedPolicyEditorFacade({
   const guardId = useId();
   const { edit, outcome } = state;
   const base = edit?.base ?? query.data;
-  const draft = edit?.draft ?? query.data?.value ?? DISABLED_POLICY;
+  const initial: PolicyDraft = {
+    ...DISABLED_POLICY,
+    route: {
+      provider: generator?.provider,
+      model: generator?.model ?? "",
+      effort: readEffectiveEffort(generator?.effort),
+    },
+  };
+  const draft = edit?.draft ?? query.data?.value ?? initial;
+  const { provider, model } = draft.route;
+  const subscription =
+    provider !== undefined && isSubscriptionProvider(provider);
+  const modelValid =
+    combinedPolicySchema.shape.route.shape.model.safeParse(model).success;
   const parsed = useMemo(() => combinedPolicySchema.safeParse(draft), [draft]);
   const dirty = edit !== undefined;
   const saved = outcome?.kind === RowOutcomeKinds.SAVED;
@@ -62,24 +78,38 @@ export function useCombinedPolicyEditorFacade({
   }, [saved]);
   const stale = base?.revision !== query.data?.revision;
   const pending = repoId !== "";
+  const requestsEnabled = draft.display && (draft.initial || draft.updates);
+  const needsConsent =
+    subscription && requestsEnabled && !draft.allowUnpricedSubscription;
   const savable =
-    !pending && parsed.success && !stale && !query.isError && !sending;
+    !needsConsent &&
+    !pending &&
+    parsed.success &&
+    !stale &&
+    !query.isError &&
+    !sending;
   useUnsavedComposerText(guardId, dirty || pending);
 
-  const change = useCallback(
-    (next: PolicyDraft) => {
-      if (!base || sending) {
-        return;
-      }
-      const valid = combinedPolicySchema.safeParse(next);
-      const original = base.value ?? DISABLED_POLICY;
-      const reverted =
-        valid.success &&
-        JSON.stringify(valid.data) === JSON.stringify(original);
-      setState(reverted ? CLEAN_ROW : editDraft(edit, next, base));
-    },
-    [base, sending, edit],
-  );
+  function change(next: PolicyDraft) {
+    if (!base || sending) {
+      return;
+    }
+    const original = base.value ?? initial;
+    const reverted = JSON.stringify(next) === JSON.stringify(original);
+    setState(reverted ? CLEAN_ROW : editDraft(edit, next, base));
+  }
+
+  function changeRoute(route: PolicyDraft["route"]) {
+    change({
+      ...draft,
+      route,
+      initial: false,
+      updates: false,
+      tariff: undefined,
+      allowUnpricedSubscription: false,
+    });
+  }
+
   const editor = useCommittedRef({ draft, change });
   const changeRepositories = useCallback(
     (repositories: PolicyDraft["repositories"]) =>
@@ -100,10 +130,11 @@ export function useCombinedPolicyEditorFacade({
     }
     const value = parsed.data;
     setState(clearOutcome);
+    const recipient = describeChoice(t, value.route);
     saver.submit({
       guardId,
       opener: saveRef.current ?? undefined,
-      summary: t("instance.combined.summary"),
+      summary: t("instance.combined.summary", { recipient }),
       effect: decideCombinedEffect(base.value, value),
       send: async (passphrase) => {
         setSending(true);
@@ -143,7 +174,10 @@ export function useCombinedPolicyEditorFacade({
   }
   let problem =
     outcome?.kind === RowOutcomeKinds.PROBLEM ? outcome.notice.key : undefined;
-  if (!parsed.success) {
+  if (needsConsent) {
+    problem = "instance.combined.needsConsent";
+  }
+  if (dirty && !parsed.success) {
     problem = "instance.combined.invalid";
   }
   if (pending) {
@@ -154,6 +188,10 @@ export function useCombinedPolicyEditorFacade({
   }
   return {
     draft,
+    subscription,
+    api: provider !== undefined && !subscription,
+    changeRoute,
+    invalidModel: dirty && !modelValid,
     change,
     dirty: dirty || pending,
     repoId,

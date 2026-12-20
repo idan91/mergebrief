@@ -1,25 +1,22 @@
 import type { CombinedPolicy } from "brief-core/combined-policy";
-import { CombinedModels } from "types/combined";
-import { Providers, Efforts } from "types/generator-config";
+import { Providers } from "types/generator-config";
 
 const ZERO = { runs: 0, tokens: 0, micros: 0 };
-export const DISABLED_POLICY: CombinedPolicy = {
+export const PROVIDER_OPTIONS = Object.values(Providers).map((provider) => ({
+  provider,
+}));
+export const DISABLED_POLICY: Omit<CombinedPolicy, "route"> = {
   display: false,
   initial: false,
   updates: false,
-  route: {
-    provider: Providers.OPENAI,
-    model: CombinedModels.ASTRA,
-    effort: Efforts.MEDIUM,
-  },
   limits: {
-    inputTokens: 6000,
-    outputTokens: 4000,
-    totalTokens: 10000,
-    timeoutMs: 15000,
+    inputTokens: 128_000,
+    outputTokens: 16_000,
+    totalTokens: 144_000,
+    timeoutMs: 300_000,
   },
-  answerTokens: 2000,
-  reasoningTokens: 2000,
+  answerTokens: 8_000,
+  reasoningTokens: 8_000,
   allowUnpricedSubscription: false,
   daily: {
     instance: ZERO,

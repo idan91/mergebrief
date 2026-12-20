@@ -50,6 +50,8 @@ export function describeRefusal(
       return t("combined.reason.total");
     case "budget":
       return t("combined.reason.budget");
+    case "subscription-unavailable":
+      return t("combined.reason.subscription");
     case "price-unknown":
       return t("combined.reason.price");
     default:

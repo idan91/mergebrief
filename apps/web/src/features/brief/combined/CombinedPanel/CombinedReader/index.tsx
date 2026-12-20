@@ -63,9 +63,11 @@ export function CombinedReader(props: CombinedReaderProps) {
               {paused ? <p>{t("combined.status.paused")}</p> : null}
               {quoted ? (
                 <>
+                  <p>{request.recipient}</p>
                   <p>
                     {request.usage} {request.price}
                   </p>
+                  {request.limitation ? <p>{request.limitation}</p> : null}
                   <p>{t("combined.request.risk")}</p>
                 </>
               ) : null}

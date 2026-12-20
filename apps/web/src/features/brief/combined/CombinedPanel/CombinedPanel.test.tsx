@@ -94,6 +94,72 @@ async function activate(label: string) {
   return button;
 }
 
+it("discloses the recipient and CLI limits on a priced subscription", async () => {
+  const route = {
+    provider: "claude-code",
+    model: "sonnet[1m]",
+    effort: "high",
+  };
+  const { fetch } = mountPanel(
+    Response.json(ordinary),
+    Response.json({ ...quote, route }),
+  );
+  await activate("Check cost and limits");
+  const button = await screen.findByRole("button", {
+    name: "Request explanation",
+  });
+  const description = document.getElementById(
+    button.getAttribute("aria-describedby") ?? "",
+  );
+  expect(description?.textContent).toContain("Claude Code");
+  expect(description?.textContent).toContain("sonnet[1m]");
+  expect(description?.textContent).toContain("high");
+  expect(description?.textContent).toMatch(
+    /one command.*internal retries.*token usage may vary/i,
+  );
+  expect(description?.textContent).not.toContain("Up to");
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("identifies a direct provider and model without CLI warnings", async () => {
+  const route = {
+    provider: "openrouter",
+    model: "vendor/model:free",
+    effort: "low",
+  };
+  mountPanel(Response.json(ordinary), Response.json({ ...quote, route }));
+  await activate("Check cost and limits");
+  await screen.findByText(
+    /OpenRouter receives the full comparison.*vendor\/model:free.*low/,
+  );
+  expect(screen.queryByText(/internal retries/i)).toBeNull();
+  expect(screen.queryByText(/OpenAI/)).toBeNull();
+});
+
+it("shows a newer provider and effort as supplied by the estimate", async () => {
+  const route = {
+    provider: "future-provider",
+    model: "model:1",
+    effort: "max",
+  };
+  mountPanel(Response.json(ordinary), Response.json({ ...quote, route }));
+  await activate("Check cost and limits");
+  const recipient = await screen.findByText(/future-provider receives/);
+  expect(recipient.textContent).toContain("model:1 with max effort");
+});
+
+it("explains a refused subscription without offering confirmation", async () => {
+  mountPanel(
+    Response.json(ordinary),
+    Response.json({ available: false, reason: "subscription-unavailable" }),
+  );
+  await activate("Check cost and limits");
+  await screen.findByText(/subscription is unavailable/i);
+  expect(
+    screen.queryByRole("button", { name: "Request explanation" }),
+  ).toBeNull();
+});
+
 it("confirms the estimate once on double activation", async () => {
   const { fetch } = mountPanel(
     Response.json(ordinary),
@@ -230,6 +296,7 @@ it("rechecks expired quotes and makes an unknown price explicit", async () => {
   expect(screen.queryByText("Request explanation")).toBeNull();
   await activate("Check cost and limits");
   await screen.findByText(/Subscription price unknown/);
+  expect(screen.getByText(/doesn’t identify the provider/)).toBeDefined();
   expect(fetch).toHaveBeenCalledTimes(3);
 });
 

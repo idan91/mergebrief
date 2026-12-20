@@ -37,6 +37,33 @@ it("starts with display and requests off for an unset policy", async () => {
   expect(listSaves(server, COMBINED_PATH)).toEqual([]);
 });
 
+it("prefills the current generator without subscription consent", async () => {
+  const server = stubSettingsServer();
+  server.generator = {
+    provider: "claude-code",
+    model: "sonnet[1m]",
+    effort: "high",
+  };
+  server.combined = () => Response.json({ revision: "0", value: null });
+  mountInstance(InstanceSectionIds.GENERATION);
+  const form = await findPolicy();
+  expect(
+    form.getByRole("button", { name: "Provider Claude Code" }),
+  ).toBeDefined();
+  expect(form.getByLabelText<HTMLInputElement>("Model").value).toBe(
+    "sonnet[1m]",
+  );
+  expect(
+    form.getByRole<HTMLInputElement>("radio", { name: "High" }).checked,
+  ).toBe(true);
+  expect(
+    form.getByRole<HTMLInputElement>("checkbox", {
+      name: "Allow subscription requests",
+    }).checked,
+  ).toBe(false);
+  expect(listSaves(server, COMBINED_PATH)).toEqual([]);
+});
+
 const caps = { runs: 2, tokens: 10000, micros: 500 };
 const policy = {
   display: true,
@@ -76,6 +103,95 @@ async function mountPolicy(value: object, passphrase = true) {
   const form = await findPolicy();
   return { form, server };
 }
+
+it("clears prices and permissions before saving a different route", async () => {
+  const { tariff: _tariff, ...withoutPrice } = policy;
+  const value = {
+    ...withoutPrice,
+    route: {
+      provider: "codex",
+      model: "vendor/test:release+1@stable",
+      effort: "low",
+    },
+    allowUnpricedSubscription: true,
+  };
+  const { form, server } = await mountPolicy(value, false);
+  fireEvent.click(form.getByText("Request limits and pricing"));
+  const prices = form.getByRole<HTMLInputElement>("checkbox", {
+    name: "Set token prices",
+  });
+  const initial = form.getByRole<HTMLInputElement>("checkbox", {
+    name: "Allow initial requests",
+  });
+  const updates = form.getByRole<HTMLInputElement>("checkbox", {
+    name: "Allow update requests",
+  });
+  fireEvent.click(updates);
+  fireEvent.click(form.getByRole("button", { name: "Provider OpenAI" }));
+  const options = await screen.findByRole("listbox");
+  expect(
+    within(options)
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual([
+    "Anthropic",
+    "Claude Code",
+    "Codex",
+    "Cursor",
+    "OpenAI",
+    "OpenRouter",
+  ]);
+  fireEvent.click(within(options).getByRole("option", { name: "Codex" }));
+  const model = form.getByLabelText<HTMLInputElement>("Model");
+  expect(model.value).toBe("");
+  expect(prices.checked).toBe(false);
+  expect(initial.checked).toBe(false);
+  expect(updates.checked).toBe(false);
+  const allow = form.getByRole<HTMLInputElement>("checkbox", {
+    name: "Allow subscription requests",
+  });
+  fireEvent.click(allow);
+  fireEvent.change(model, { target: { value: "-flag" } });
+  expect(model.getAttribute("aria-invalid")).toBe("true");
+  expect(allow.checked).toBe(false);
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  expect(listSaves(server, COMBINED_PATH)).toEqual([]);
+  fireEvent.change(model, { target: { value: value.route.model } });
+  fireEvent.click(allow);
+  fireEvent.click(form.getByRole("radio", { name: "Low" }));
+  expect(allow.checked).toBe(false);
+  fireEvent.click(allow);
+  fireEvent.click(initial);
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  await form.findByText("Saved");
+  expect(listSaves(server, COMBINED_PATH)[0]?.body).toEqual({
+    value,
+    readRevision: "9",
+  });
+});
+
+it("requires consent even for priced subscriptions", async () => {
+  const server = stubSettingsServer();
+  const route = { provider: "cursor", model: "auto", effort: "medium" };
+  const value = { ...policy, route, initial: false };
+  server.combined = () => Response.json({ value, revision: "9" });
+  mountInstance(InstanceSectionIds.GENERATION);
+  const form = await findPolicy();
+  fireEvent.click(
+    form.getByRole("checkbox", { name: "Allow initial requests" }),
+  );
+  const save = form.getByRole("button", { name: "Save" });
+  expect(save.getAttribute("aria-disabled")).toBe("true");
+  expect(
+    form
+      .getByText(/Allow subscription requests or turn off/)
+      .getAttribute("role"),
+  ).toBe("alert");
+  fireEvent.click(
+    form.getByRole("checkbox", { name: "Allow subscription requests" }),
+  );
+  expect(save.getAttribute("aria-disabled")).not.toBe("true");
+});
 
 it("sends the passphrase only in the header when enabling updates", async () => {
   const value = { ...policy, updates: true };
