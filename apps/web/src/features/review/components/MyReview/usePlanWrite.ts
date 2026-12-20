@@ -17,7 +17,10 @@ export function usePlanWrite(scope: PlanScope) {
   const { queryKey } = buildReviewPlansQueryOptions(scope);
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState<{ id: string; copy: TranslationKey }>();
+  const [failed, setFailed] = useState<{
+    id: string | undefined;
+    copy: TranslationKey;
+  }>();
   const resetFailure = () => setFailed(undefined);
 
   async function reload() {
@@ -34,8 +37,8 @@ export function usePlanWrite(scope: PlanScope) {
       const recovered = state.data?.plans.find(
         (plan) => plan.id === failed?.id,
       );
-      // A reload can beat a write whose response was lost. Keep its id for a safe retry.
-      if (recovered) {
+      // Only an interrupted create needs its original id if the reload beats the write.
+      if (recovered || failed?.id === undefined) {
         resetFailure();
       }
       return recovered;
@@ -45,6 +48,7 @@ export function usePlanWrite(scope: PlanScope) {
 
   async function apply(
     id: string,
+    creating: boolean,
     write: () => Promise<
       SessionWriteResult<PrivatePlan | ClearReviewPlanResponse>
     >,
@@ -60,7 +64,7 @@ export function usePlanWrite(scope: PlanScope) {
       busy.current = false;
       setPending(false);
       const failure = result.failure;
-      setFailed({ id, copy: failure.copy });
+      setFailed({ id: creating ? id : undefined, copy: failure.copy });
       if (failure.copy === "review.plans.unavailable") {
         void client.resetQueries({ queryKey });
       }
@@ -102,10 +106,10 @@ export function usePlanWrite(scope: PlanScope) {
     return true;
   }
   function save(id: string, body: SetReviewPlanBody) {
-    return apply(id, () => setReviewPlan(scope, id, body));
+    return apply(id, "target" in body, () => setReviewPlan(scope, id, body));
   }
   function clear(plan: PrivatePlan) {
-    return apply(plan.id, () =>
+    return apply(plan.id, false, () =>
       clearReviewPlan(scope, plan.id, { expectedVersion: plan.version }),
     );
   }

@@ -651,3 +651,57 @@ it("saves the chosen outcome and changes it by version", async () => {
     card.getByRole("heading", { name: "Refresh" }),
   );
 });
+
+it("creates a fresh plan after a clear loses its reply", async () => {
+  const client = createViewerClient();
+  const result = makeCombinedResult(target, "2026-12-20T12:00:00.000Z");
+  const original = { ...placement, target: { kind: "outcome", id: "15:1" } };
+  const plan = { ...saved, original, lastVerified: original };
+  let cleared = false;
+  const creates: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url.includes("/combined?")) {
+      return Response.json({
+        state: "current",
+        enabled: true,
+        canRequest: false,
+        result,
+      });
+    }
+    if (!url.startsWith(path)) {
+      return new Response(null, { status: 404 });
+    }
+    if (init.method === "GET") {
+      return Response.json({ plans: cleared ? [] : [plan] });
+    }
+    if (init.method === "DELETE") {
+      cleared = true;
+      throw new Error("Lost clear response");
+    }
+    const id = url.slice(path.length + 1, -span.length);
+    creates.push(id);
+    return Response.json({ plan: { ...plan, id } });
+  });
+  await mountBriefView(
+    {
+      repoId: target.repoId,
+      combinedScope: { ...target, viewerId: "reader" },
+      writes: createSessionWrites(target),
+    },
+    { queryClient: client },
+  );
+  const card = within(await screen.findByRole("article", { name: "Refresh" }));
+  fireEvent.click(
+    await card.findByRole("button", { name: "More plan actions" }),
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Clear plan" }));
+  fireEvent.click(await card.findByRole("button", { name: "Reload plans" }));
+  const revisit = await card.findByRole("button", {
+    name: "Revisit",
+    pressed: false,
+  });
+  await waitFor(() => expect(revisit.hasAttribute("disabled")).toBe(false));
+  fireEvent.click(revisit);
+  await waitFor(() => expect(creates).toHaveLength(1));
+  expect(creates[0]).not.toBe(plan.id);
+});
