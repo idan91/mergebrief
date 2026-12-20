@@ -3,7 +3,10 @@
 // below stays env-INJECTED. A misconfigured API must fail LOUDLY at boot
 // rather than serve a half-wired surface.
 import { serve, type ServerType } from "@hono/node-server";
-import { listRunnableProviders } from "generators/generator-settings";
+import {
+  listRunnableProviders,
+  readProviderRouting,
+} from "generators/generator-settings";
 import {
   applyDefaultConfigPath,
   RUNTIME_MARKER_VAR,
@@ -134,6 +137,9 @@ async function main(): Promise<void> {
   });
   const app = createApp({
     combinedRoute: {
+      providerRouting: readProviderRouting(
+        boot.instanceConfig.config.generator,
+      ),
       providers: listRunnableProviders(env[RUNTIME_MARKER_VAR]),
     },
     handle,

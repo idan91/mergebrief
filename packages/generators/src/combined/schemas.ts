@@ -1,5 +1,9 @@
 import { z } from "zod/v4";
-import { effortSchema, modelIdSchema } from "../config/generator-config";
+import {
+  effortSchema,
+  modelIdSchema,
+  combinedProviderRoutingSchema,
+} from "../config/generator-config";
 import { ProviderConnectionTypes } from "types/connections";
 import { GeneratorKnobLimits, Providers } from "types/generator-config";
 import type { CombinedUsage } from "./types";
@@ -214,6 +218,7 @@ export const AttemptSchema = z.object({
   route: z
     .object({
       provider: z.enum(ProviderConnectionTypes),
+      providerRouting: combinedProviderRoutingSchema.optional(),
       model: modelIdSchema.regex(/^[!-~]+$/),
       effort: effortSchema,
     })

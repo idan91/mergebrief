@@ -18,7 +18,10 @@ import {
   COMBINED_PROMPT,
   COMBINED_PROMPT_SHA256,
 } from "brief-core/combined-answer";
-import type { CombinedPacket } from "brief-core/combined-packet";
+import {
+  selectCombinedWireRoute,
+  type CombinedPacket,
+} from "brief-core/combined-packet";
 import {
   CombinedStops,
   type CombinedSettlement,
@@ -139,7 +142,11 @@ async function runAttempt(
       maxOutputTokens,
       timeoutMs,
     };
-    const selected = route ? { ...request, route } : request;
+    const wire = route && selectCombinedWireRoute(route, deps.providerRouting);
+    if (route && !wire) {
+      return failure;
+    }
+    const selected = wire ? { ...request, route: wire } : request;
     const response = await send(
       deps.signal ? { ...selected, signal: deps.signal } : selected,
     );

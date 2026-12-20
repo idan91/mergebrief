@@ -1,3 +1,4 @@
+import { combinedProviderRoutingSchema } from "../config/generator-config";
 import { CombinedModels } from "types/combined";
 import {
   Efforts,
@@ -44,6 +45,7 @@ export interface CombinedRoute {
   readonly provider: Provider;
   readonly model: string;
   readonly effort: Effort;
+  readonly providerRouting?: Readonly<Record<string, unknown>> | undefined;
 }
 
 // Only standard-context rates are covered by the single tariff in the policy.
@@ -68,6 +70,15 @@ export const OPENAI_COMBINED_ROUTE = {
   framingTokens: 0,
   enforcesInputLimit: true,
 } as const;
+
+export function acceptsCombinedRouting(
+  routing: CombinedRoute["providerRouting"],
+): boolean {
+  return (
+    routing === undefined ||
+    combinedProviderRoutingSchema.safeParse(routing).success
+  );
+}
 
 export function matchesCombinedOrigin(
   provider: Provider,
@@ -132,6 +143,7 @@ export function renderCombinedBody(
       transforms: [],
       plugins: [],
       provider: {
+        ...route.providerRouting,
         data_collection: "deny",
         require_parameters: true,
         allow_fallbacks: false,

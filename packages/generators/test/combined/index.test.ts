@@ -679,3 +679,49 @@ it("does not send an OpenRouter body that exceeds its allowance", async () => {
   });
   expect(deps.fetch).not.toHaveBeenCalled();
 });
+
+it("measures and sends restricted OpenRouter requests", async () => {
+  const deps = stubTransport({
+    ...routerResponse,
+    usage: { prompt_tokens: 100, completion_tokens: 200 },
+  });
+  deps.connection = { ...connection, host: "https://openrouter.ai" };
+  const providerRouting = {
+    zdr: true,
+    only: ["allowed"],
+    data_collection: "allow",
+    require_parameters: false,
+    allow_fallbacks: true,
+  };
+  const route = { ...openRouter, providerRouting };
+  const body = renderCombinedBody(packet, maxOutputTokens, route);
+  expect(JSON.parse(body).provider).toEqual({
+    zdr: true,
+    only: ["allowed"],
+    data_collection: "deny",
+    require_parameters: true,
+    allow_fallbacks: false,
+  });
+  const inputTokens = Buffer.byteLength(body);
+  const attempt = { ...request, route, inputTokens };
+  expect(
+    await checkCombinedInput(
+      { ...attempt, inputTokens: inputTokens - 1 },
+      deps,
+    ),
+  ).toBe(false);
+  expect(await checkCombinedInput(attempt, deps)).toBe(true);
+  expect((await sendCombinedAttempt(attempt, deps)).ok).toBe(true);
+  expect(deps.fetch.mock.calls[0]?.[1]?.body).toBe(body);
+});
+
+it("rejects unknown OpenRouter restrictions before sending any comparison", async () => {
+  const deps = stubTransport(routerResponse);
+  deps.connection = { ...connection, host: "https://openrouter.ai" };
+  const route = { ...openRouter, providerRouting: { unknown: true } };
+  expect(await checkCombinedInput({ ...request, route }, deps)).toBe(false);
+  expect((await sendCombinedAttempt({ ...request, route }, deps)).ok).toBe(
+    false,
+  );
+  expect(deps.fetch).not.toHaveBeenCalled();
+});

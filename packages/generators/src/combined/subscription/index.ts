@@ -35,6 +35,9 @@ import { failAttempt } from "../utils";
 import { evaluateSubscriptionRun } from "./response";
 import { SubscriptionAttemptSchema } from "./schemas";
 
+export { verifyCombinedSubscription } from "./preflight";
+
+const GRACE_DIVISOR = 10;
 interface SubscriptionOptions {
   config: GeneratorConfig;
   env: Record<string, string | undefined>;
@@ -81,7 +84,15 @@ export async function sendCombinedSubscription(
     const timeouts = cursor
       ? resolveCursorTimeouts(config.timeouts)
       : resolveHarnessTimeouts(config.timeouts);
-    timeouts.hardMs = Math.min(timeouts.hardMs, request.timeoutMs);
+    // Reserve at most a tenth of the quote for escalating an ignored interrupt.
+    timeouts.killGraceMs = Math.min(
+      timeouts.killGraceMs,
+      Math.floor(request.timeoutMs / GRACE_DIVISOR),
+    );
+    timeouts.hardMs = Math.min(
+      timeouts.hardMs,
+      request.timeoutMs - timeouts.killGraceMs,
+    );
     const args: HarnessRunArgs = {
       ...buildInvocation(route, config.command, request.maxOutputTokens, env),
       stdin: request.packet,

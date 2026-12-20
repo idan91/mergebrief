@@ -15,7 +15,7 @@ export {
   type EffectiveCombinedPolicy,
 } from "./types";
 export { isSubscriptionProvider } from "./subscription";
-export { resolveCombinedTransport } from "./transport";
+export { resolveCombinedTransport, isLegacyCombinedRoute } from "./transport";
 export { quoteCombined } from "./quote";
 
 function lower(value: number, override: number | undefined) {

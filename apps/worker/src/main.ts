@@ -2,7 +2,10 @@
 // This is the ONE place env is read and real dependencies are wired, the
 // library modules stay env-INJECTED. A misconfigured worker must fail LOUDLY
 // at boot, never limp into draining jobs it cannot complete.
-import { listRunnableProviders } from "generators/generator-settings";
+import {
+  listRunnableProviders,
+  readProviderRouting,
+} from "generators/generator-settings";
 import {
   createBuiltInContextProviders,
   JiraTransports,
@@ -369,7 +372,10 @@ async function main(): Promise<void> {
     // the failure events read.
     taskList: buildTaskList({
       consumeCombined: createCombinedConsumer({
-        route: { providers: listRunnableProviders(env[RUNTIME_MARKER_VAR]) },
+        route: {
+          providerRouting: readProviderRouting(config.value.generator),
+          providers: listRunnableProviders(env[RUNTIME_MARKER_VAR]),
+        },
         subscription: { file: config.value.generator, env },
         handle,
         connections,

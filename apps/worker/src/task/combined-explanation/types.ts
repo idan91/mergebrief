@@ -40,6 +40,7 @@ export interface CombinedExplanationDeps {
   ): Promise<Result<CombinedConnection, unknown>>;
   /** Single attempt only, with no transport retries. */
   readonly fetch: typeof fetch;
+  readonly providerRouting?: Readonly<Record<string, unknown>> | undefined;
   /** Read with the original grant, enforcing the byte ceiling and signal before buffering. */
   readFile(
     id: string,

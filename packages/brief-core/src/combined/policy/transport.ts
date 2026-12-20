@@ -2,6 +2,17 @@ import { isSubscriptionProvider } from "./subscription";
 import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
 import type { CombinedRequest, EffectiveCombinedPolicy } from "./types";
 
+export function isLegacyCombinedRoute(
+  route: EffectiveCombinedPolicy["route"],
+): boolean {
+  const measured = OPENAI_COMBINED_ROUTE.transport;
+  return (
+    route.provider === measured.provider &&
+    route.model === measured.model &&
+    route.effort === measured.effort
+  );
+}
+
 export function resolveCombinedTransport(
   policy: EffectiveCombinedPolicy,
 ): CombinedRequest["transport"] {

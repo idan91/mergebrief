@@ -9,6 +9,7 @@ import type {
 } from "../combined-request/types";
 
 export interface CombinedRoute {
+  readonly providerRouting?: Readonly<Record<string, unknown>> | undefined;
   readonly providers: readonly Provider[];
 }
 

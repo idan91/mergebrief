@@ -1,3 +1,4 @@
+import { readProviderRouting } from "generators/generator-settings";
 import type { GeneratorConfig } from "generators";
 import { Providers } from "types/generator-config";
 import { randomBytes } from "node:crypto";
@@ -56,7 +57,6 @@ import {
 } from "../generate/helpers";
 import { policy, pull } from "./consts";
 
-const routes = { providers: Object.values(Providers) };
 const logger = new GraphileLogger(() => () => undefined);
 const reviewerId = makeReviewerId(42n);
 const { baseSha, headSha, repoId } = pull;
@@ -138,11 +138,12 @@ async function seedAccess(
   const keyProvider = createEnvKeyProvider({
     [keyRef]: randomBytes(32).toString("base64"),
   });
-  if (!local) {
+  const routed = local?.provider === Providers.OPENROUTER;
+  if (!local || routed) {
     await seedConnection(handle, {
-      type: ConnectionTypes.OPENAI,
+      type: routed ? ConnectionTypes.OPENROUTER : ConnectionTypes.OPENAI,
       state: ConnectionStates.ACTIVE,
-      host: connection.host,
+      host: routed ? "https://openrouter.ai" : connection.host,
       secret: connection.apiKey,
       lastCheckAt: new Date(),
       keyProvider,
@@ -210,9 +211,14 @@ async function seedJourney(
         effort: policy.route.effort,
       }
     : policy.route;
-  const settings = local
-    ? { ...unpriced, route, allowUnpricedSubscription: true }
-    : policy;
+  const routes = {
+    providers: Object.values(Providers),
+    providerRouting: readProviderRouting(local),
+  };
+  const settings =
+    local && local.provider !== Providers.OPENROUTER
+      ? { ...unpriced, route, allowUnpricedSubscription: true }
+      : { ...policy, route };
   await setTestSettingValue(handle, COMBINED_SETTING_KEY, settings);
   const target = await seedTarget(handle);
   const { caller, connections } = await seedAccess(handle, local);
@@ -226,8 +232,12 @@ async function seedJourney(
     consumerAvailable: true,
   });
   const history = createCombinedHistory(handle, ctx);
-  async function request() {
-    const result = await requests.request({ ...target, ...caller, inputs });
+  async function request(queued = inputs) {
+    const result = await requests.request({
+      ...target,
+      ...caller,
+      inputs: queued,
+    });
     if (!result.ok) {
       throw new Error(result.error);
     }

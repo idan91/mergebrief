@@ -1,3 +1,5 @@
+import { selectCombinedWireRoute } from "brief-core/combined-packet";
+import { verifyCombinedSubscription } from "generators/combined-subscription";
 import {
   checkCombinedInput,
   CombinedDispatches,
@@ -9,7 +11,7 @@ import {
 } from "generators/generator-settings";
 import { collectGuardSecrets } from "../../run-settings/utils";
 import type { Provider } from "types/generator-config";
-import type { GeneratorConfig } from "generators";
+
 import {
   isSubscriptionProvider,
   type CombinedRequest,
@@ -130,7 +132,9 @@ function bindAttempt(
   const { handle, route } = options;
   const { inputs, prNumber, repoId } = request;
   let transport: CombinedRequest["transport"] | undefined;
-  let local: GeneratorConfig | undefined;
+  let local: Awaited<
+    ReturnType<NonNullable<CombinedExplanationDeps["openSubscription"]>>
+  >;
   let reader: CombinedReader | undefined;
   let measurementId: string | undefined;
   async function checkAccess() {
@@ -151,6 +155,7 @@ function bindAttempt(
 
   return {
     signal,
+    providerRouting: route?.providerRouting,
     fetch: options.fetch,
     readQueued: async () => inputs,
     async reprepare() {
@@ -203,7 +208,22 @@ function bindAttempt(
         ) {
           return refused;
         }
-        local = block.value;
+        const { env } = options.subscription;
+        if (
+          !(await verifyCombinedSubscription(block.value, env)) ||
+          signal?.aborted
+        ) {
+          return refused;
+        }
+        const credentials = await options.connections.read();
+        if (credentials.unopenable.length) {
+          return refused;
+        }
+        local = {
+          config: block.value,
+          env,
+          secrets: collectGuardSecrets(options.secrets ?? [], credentials),
+        };
       } else {
         if (!quoted.connectionId) {
           return refused;
@@ -222,12 +242,16 @@ function bindAttempt(
           return refused;
         }
         const { inputTokens, maxOutputTokens, timeoutMs } = quoted;
+        const wire = selectCombinedWireRoute(selected, route.providerRouting);
+        if (!wire) {
+          return refused;
+        }
         const count = {
           packet,
           inputTokens,
           maxOutputTokens,
           timeoutMs,
-          route: selected,
+          route: wire,
         };
         const measured = await checkCombinedInput(
           signal ? { ...count, signal } : count,
@@ -252,20 +276,7 @@ function bindAttempt(
     validating: (_id, runId) => markCombinedValidating(handle, request, runId),
     openConnection: (_id, connectionId) =>
       openConnection(options, connectionId, inputs.route?.provider),
-    async openSubscription() {
-      if (!options.subscription || !local) {
-        return undefined;
-      }
-      const reading = await options.connections.read();
-      if (reading.unopenable.length) {
-        return undefined;
-      }
-      return {
-        config: local,
-        env: options.subscription.env,
-        secrets: collectGuardSecrets(options.secrets ?? [], reading),
-      };
-    },
+    openSubscription: async () => local,
     async readFile(_id, file) {
       const { path, ref, maxBytes } = file;
       if (!reader || file.signal.aborted) {

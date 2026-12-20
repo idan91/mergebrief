@@ -1,8 +1,10 @@
 import { isSubscriptionProvider } from "../policy/subscription";
-import type { Provider } from "types/generator-config";
+import { Providers, type Provider } from "types/generator-config";
 import type { CombinedPolicy } from "../policy/types";
 import {
   matchesCombinedOrigin,
+  acceptsCombinedRouting,
+  type CombinedRoute,
   renderCombinedBody,
 } from "generators/combined-body";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -24,6 +26,22 @@ export type {
 } from "./types";
 export { PacketFailures } from "./types";
 
+export function selectCombinedWireRoute(
+  route: CombinedPolicy["route"],
+  providerRouting: CombinedRoute["providerRouting"],
+): CombinedRoute | undefined {
+  if (
+    route.provider !== Providers.OPENROUTER ||
+    providerRouting === undefined
+  ) {
+    return route;
+  }
+  if (!acceptsCombinedRouting(providerRouting)) {
+    return undefined;
+  }
+  return { ...route, providerRouting };
+}
+
 export function matchesCombinedHost(provider: Provider, host: string): boolean {
   return matchesCombinedOrigin(provider, host);
 }
@@ -33,7 +51,7 @@ export function matchesCombinedHost(provider: Provider, host: string): boolean {
 export function createWireMeter(
   maxOutputTokens: number,
   route: Pick<CombinedInputMeter, "enforcesInputLimit" | "framingTokens">,
-  selection?: CombinedPolicy["route"],
+  selection?: CombinedRoute,
 ): CombinedInputMeter {
   return {
     enforcesInputLimit: route.enforcesInputLimit,

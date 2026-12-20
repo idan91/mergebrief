@@ -7,6 +7,7 @@ import {
 import {
   buildCombinedPacket,
   createWireMeter,
+  selectCombinedWireRoute,
   matchesCombinedHost,
 } from "brief-core/combined-packet";
 import {
@@ -178,6 +179,13 @@ export async function prepareCombined(
       error: subscription ? "subscription-unavailable" : "unavailable",
     };
   }
+  const selection = selectCombinedWireRoute(
+    policy.route,
+    route.providerRouting,
+  );
+  if (!selection) {
+    return UNAVAILABLE;
+  }
   const rows = subscription ? [] : await createConnectionStore(handle).list();
   const connection = rows.find(
     (row) =>
@@ -196,13 +204,14 @@ export async function prepareCombined(
   if (!comparison) {
     return UNAVAILABLE;
   }
+  const framingTokens = subscription ? SUBSCRIPTION_FRAMING_ALLOWANCE : 0;
   const meter = createWireMeter(
     policy.answerTokens + policy.reasoningTokens,
     {
       enforcesInputLimit: true,
-      framingTokens: subscription ? SUBSCRIPTION_FRAMING_ALLOWANCE : 0,
+      framingTokens,
     },
-    policy.route,
+    selection,
   );
   // The frozen comparison uses neutral metadata. Neither private work nor discussion enters the prompt.
   const built = buildCombinedPacket(
@@ -230,6 +239,14 @@ export async function prepareCombined(
     return quote;
   }
   const { totalTokens: _total, ...budget } = quote.value;
+  // Preserve the serialized route of existing requests across a rolling upgrade.
+  const wire = {
+    transport,
+    framingTokens,
+    enforcesInputLimit: true,
+    providerRouting: selection.providerRouting,
+  };
+  const configuration = JSON.stringify({ policy, route: wire });
   const inputs: CombinedInputs = {
     ...deps,
     ...budget,
@@ -238,7 +255,7 @@ export async function prepareCombined(
     headSha: packet.headSha,
     mergeBaseSha: packet.mergeBaseSha,
     packetDigest: packet.digest,
-    configurationDigest: hash("sha256", JSON.stringify({ policy, transport })),
+    configurationDigest: hash("sha256", configuration),
     promptDigest: COMBINED_PROMPT_SHA256,
     filterDigest: COMBINED_FILTER_SHA256,
     settingsRevision: String(reading.revision),

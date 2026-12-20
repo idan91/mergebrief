@@ -1,7 +1,8 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readTestPostgresUrl } from "persistence/testing";
+import { createEnvKeyProvider } from "persistence";
+import { readTestPostgresUrl, seedConnection } from "persistence/testing";
 import { expect, it, onTestFinished } from "vitest";
 import { ANSWER } from "../combined-explanation/helpers";
 import { openJourney } from "./helpers";
@@ -27,6 +28,8 @@ it.skipIf(!url)(
       usage: { input_tokens: 400, output_tokens: 100 },
     };
     const script = `#!${process.execPath}
+if (process.argv[2] === "--version") {console.log("2.1.307");process.exit(0)}
+if (process.argv[2] === "auth") {console.log(JSON.stringify({authMethod:"claude.ai"}));process.exit(0)}
 const fs=require("node:fs");
 const input=fs.readFileSync(0,"utf8");
 if (!input.includes('export const name = "after";')) process.exit(1);
@@ -57,5 +60,52 @@ console.log(${JSON.stringify(JSON.stringify(envelope))});
       ok: true,
       value: { disposition: "reused" },
     });
+  },
+);
+
+it.skipIf(!url).each([
+  ["old version", "0.1.0", "Logged in using ChatGPT"],
+  ["unknown login", "0.163.0", "unknown"],
+  ["API billing", "0.163.0", "Logged in using an API key"],
+  ["unreadable Connection", "0.163.0", "Logged in using ChatGPT"],
+])(
+  "refuses %s before reserving or giving Codex the comparison",
+  async (reason, version, login) => {
+    const root = await mkdtemp(join(tmpdir(), "combined-probe-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const command = join(root, "codex");
+    const log = join(root, "launch");
+    await writeFile(
+      command,
+      `#!${process.execPath}
+if(process.argv[2]==="--version") console.log(${JSON.stringify(version)});
+else if(process.argv[2]==="login") console.log(${JSON.stringify(login)});
+else require("node:fs").writeFileSync(${JSON.stringify(log)},"launched");
+`,
+      { mode: 0o700 },
+    );
+    const journey = await openJourney(url, {
+      provider: "codex",
+      model: "gpt-6.3-astra",
+      command,
+    });
+    if (reason === "unreadable Connection") {
+      await seedConnection(journey.handle, {
+        type: "openai",
+        state: "active",
+        host: "https://api.openai.com",
+        secret: "synthetic",
+        lastCheckAt: new Date(),
+        keyProvider: createEnvKeyProvider({
+          OTHER: Buffer.alloc(32).toString("base64"),
+        }),
+        keyRef: "OTHER",
+      });
+    }
+    const before = await journey.readMeter();
+    const { id } = await journey.request();
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.readMeter()).toEqual(before);
+    await expect(readFile(log)).rejects.toMatchObject({ code: "ENOENT" });
   },
 );

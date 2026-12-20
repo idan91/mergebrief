@@ -464,3 +464,31 @@ it("discards private CLI errors without retrying", async () => {
     expectEmptyRemovedCwds(shim.log, "combined-", [".cursor"]),
   ).toHaveLength(1);
 });
+
+it("bounds forced shutdown when a CLI ignores interrupts", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "combined-stalled-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const command = join(dir, "slow");
+  writeFileSync(
+    command,
+    `#!${process.execPath}
+process.on("SIGINT", () => {});
+process.stdin.resume();
+setInterval(() => {}, 1000);`,
+    { mode: 0o700 },
+  );
+  const started = performance.now();
+  const result = await sendCombinedSubscription(
+    { ...request, route: codex, timeoutMs: 1000 },
+    {
+      config: { ...codex, command, timeouts: { killGraceMs: 2000 } },
+      env: {},
+      isOutputSafe: () => true,
+    },
+  );
+  expect(result).toMatchObject({
+    ok: false,
+    error: { reason: "timeout", dispatch: "uncertain" },
+  });
+  expect(performance.now() - started).toBeLessThan(1500);
+});
