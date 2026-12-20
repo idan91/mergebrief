@@ -1,6 +1,8 @@
+import { isSubscriptionProvider } from "brief-core/combined-policy";
 import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { AccessLevels } from "types/access-levels";
-import { ConnectionStates, ConnectionTypes } from "types/connections";
+import type { Provider } from "types/generator-config";
+import { ConnectionStates } from "types/connections";
 import { internal, type AppDatabase, type Tx } from "../../db/handle";
 import { apiToken } from "../../schema/api-token";
 import { githubGrant } from "../../schema/github-grant";
@@ -11,9 +13,13 @@ import type { StoredCombinedRequest } from "../combined-request/types";
 
 export async function hasActiveConnection(
   tx: Tx,
-  id: string,
+  id: string | undefined,
+  provider: Provider,
 ): Promise<boolean> {
-  if (!isConnectionId(id)) {
+  if (isSubscriptionProvider(provider)) {
+    return id === undefined;
+  }
+  if (!id || !isConnectionId(id)) {
     return false;
   }
   const [row] = await tx
@@ -23,7 +29,7 @@ export async function hasActiveConnection(
       and(
         eq(connection.id, id),
         eq(connection.state, ConnectionStates.ACTIVE),
-        eq(connection.type, ConnectionTypes.OPENAI),
+        eq(connection.type, provider),
       ),
     )
     .for("share");

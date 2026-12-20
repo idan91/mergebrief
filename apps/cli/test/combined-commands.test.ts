@@ -119,6 +119,22 @@ describe("Combined for people", () => {
     );
   });
 
+  it("identifies the recipient and subscription limits before confirmation", async () => {
+    const quote = await runDisplay("estimate", "/estimate", {
+      available: true,
+      quoteId: QUOTE,
+      inputTokens: 765,
+      maxOutputTokens: 900,
+      route: {
+        provider: "claude-code",
+        model: "claude-opus-5-5",
+        effort: "high",
+      },
+    });
+    expect(quote.out).toContain("claude-code / claude-opus-5-5 / high");
+    expect(quote.out).toContain("internal retries");
+    expect(quote.out).not.toContain("max output");
+  });
   it("reports the attempt, elapsed time and safe reason without polling", async () => {
     const requested = await runDisplay(
       "request",

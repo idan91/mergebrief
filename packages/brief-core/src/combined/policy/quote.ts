@@ -1,3 +1,4 @@
+import { isSubscriptionProvider } from "./subscription";
 import { SCOPES, TOKENS_PER_RATE } from "./consts";
 import { combinedRequestSchema } from "./schemas";
 import {
@@ -55,9 +56,18 @@ export function quoteCombined(
   if (!(update ? policy.updates : policy.initial)) {
     return { ok: false, error: CombinedRefusals.DISABLED };
   }
+  const { route } = policy;
+  if (
+    transport.provider !== route.provider ||
+    transport.model !== route.model ||
+    transport.effort !== route.effort ||
+    transport.subscription !== isSubscriptionProvider(route.provider)
+  ) {
+    return { ok: false, error: CombinedRefusals.UNAVAILABLE };
+  }
   if (
     !transport.singleAttempt ||
-    !transport.inclusiveOutput ||
+    (!transport.inclusiveOutput && !transport.subscription) ||
     !transport.hardDeadline
   ) {
     return { ok: false, error: CombinedRefusals.UNAVAILABLE };
@@ -75,10 +85,7 @@ export function quoteCombined(
   if (totalTokens > Math.min(limits.totalTokens, ceiling.totalTokens)) {
     return { ok: false, error: CombinedRefusals.TOTAL_LIMIT };
   }
-  if (
-    !tariff &&
-    !(policy.allowUnpricedSubscription && transport.subscription)
-  ) {
+  if (transport.subscription ? !policy.allowUnpricedSubscription : !tariff) {
     return { ok: false, error: CombinedRefusals.PRICE_UNKNOWN };
   }
   const reservedMicros = tariff

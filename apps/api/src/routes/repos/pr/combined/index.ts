@@ -155,7 +155,7 @@ export function createCombinedContext(
     handle: deps.handle,
     combined:
       deps.combined ??
-      (deps.combinedRoute?.enforcesInputLimit
+      (deps.combinedRoute
         ? createCombinedServices(deps.handle, deps.combinedRoute)
         : undefined),
     settings: createInstanceSettingsReader(store),

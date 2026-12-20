@@ -1,4 +1,10 @@
-import { COMBINED_ORIGIN, renderCombinedBody } from "generators/combined-body";
+import { isSubscriptionProvider } from "../policy/subscription";
+import type { Provider } from "types/generator-config";
+import type { CombinedPolicy } from "../policy/types";
+import {
+  matchesCombinedOrigin,
+  renderCombinedBody,
+} from "generators/combined-body";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { readSourceMap } from "./comparison";
@@ -18,8 +24,8 @@ export type {
 } from "./types";
 export { PacketFailures } from "./types";
 
-export function matchesCombinedHost(host: string): boolean {
-  return host === COMBINED_ORIGIN;
+export function matchesCombinedHost(provider: Provider, host: string): boolean {
+  return matchesCombinedOrigin(provider, host);
 }
 
 /** One token per UTF-8 byte is a conservative bound for a byte-level tokenizer.
@@ -27,12 +33,16 @@ export function matchesCombinedHost(host: string): boolean {
 export function createWireMeter(
   maxOutputTokens: number,
   route: Pick<CombinedInputMeter, "enforcesInputLimit" | "framingTokens">,
+  selection?: CombinedPolicy["route"],
 ): CombinedInputMeter {
   return {
     enforcesInputLimit: route.enforcesInputLimit,
     framingTokens: route.framingTokens,
     measurePacket(packet) {
-      const wire = renderCombinedBody(packet, maxOutputTokens);
+      if (selection && isSubscriptionProvider(selection.provider)) {
+        return utf8ToBytes(packet).byteLength;
+      }
+      const wire = renderCombinedBody(packet, maxOutputTokens, selection);
       return utf8ToBytes(wire).byteLength;
     },
   };

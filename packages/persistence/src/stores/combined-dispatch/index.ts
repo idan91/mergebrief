@@ -134,7 +134,15 @@ async function lockAuthorizedRequest(
     return undefined;
   }
   const policy = await lockPolicy(tx, request);
-  if (!policy || !(await hasActiveConnection(tx, inputs.connectionId))) {
+  if (
+    !policy ||
+    (inputs.route && !isDeepStrictEqual(policy.route, inputs.route))
+  ) {
+    return undefined;
+  }
+  if (
+    !(await hasActiveConnection(tx, inputs.connectionId, policy.route.provider))
+  ) {
     return undefined;
   }
   const sourceIds = await checkRequest(tx, scope, request);
@@ -202,7 +210,11 @@ export async function dispatchCombined(
     if (day.at >= request.expiresAt) {
       return undefined;
     }
-    const meter = await measureCombined(tx, request, day);
+    const meter = await measureCombined(
+      tx,
+      { ...request, provider: policy.route.provider },
+      day,
+    );
     const quote = quoteCombined(policy, {
       meter,
       transport,

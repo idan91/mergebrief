@@ -145,6 +145,12 @@ export async function buildResult(
     promptDigest,
     filterDigest,
   } = request.inputs;
+  // Attempts written before route selection only supported Astra medium.
+  const route = request.inputs.route ?? {
+    provider: Providers.OPENAI,
+    model: CombinedModels.ASTRA,
+    effort: Efforts.MEDIUM,
+  };
   const result = StoredResultSchema.safeParse({
     mergeBaseSha,
     briefDigest,
@@ -152,9 +158,7 @@ export async function buildResult(
     configurationDigest,
     promptDigest,
     filterDigest,
-    provider: Providers.OPENAI,
-    model: CombinedModels.ASTRA,
-    effort: Efforts.MEDIUM,
+    ...route,
     sources,
     answer,
   });

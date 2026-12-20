@@ -247,6 +247,27 @@ describe("the daily cap and the draft wait", () => {
       expect(refused.status).toBe(400);
       expect(await readRevision()).toBe("0");
     });
+    it("guards a new recipient even if every budget stays the same", async () => {
+      const app = buildGuardedApp();
+      const cookie = await signInOperator();
+      const original = await save(app, path, {
+        cookie,
+        body: { value, readRevision: "0" },
+        passphrase: PASSPHRASE,
+      });
+      expect(original.status).toBe(200);
+      const route = {
+        ...value.route,
+        provider: "anthropic",
+        model: "claude-opus-5-5",
+      };
+      const body = { value: { ...value, route }, readRevision: "1" };
+      const refused = await save(app, path, { cookie, body });
+      expect(await readCode(refused)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
+      );
+      expect(await readStored("combined-policy")).toEqual(value);
+    });
     it("guards enabling, permits disabling and rejects stale changes", async () => {
       const app = buildGuardedApp();
       const cookie = await signInOperator();

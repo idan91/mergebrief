@@ -1,3 +1,4 @@
+import type { sendCombinedSubscription } from "generators/combined-subscription";
 import type { CombinedAnswer } from "types/combined";
 import type { CombinedSource } from "brief-core/combined-evidence";
 import type {
@@ -27,6 +28,12 @@ export interface CombinedExplanationDeps {
     packet: string,
   ): Promise<Result<{ readonly runId: string }, unknown>>;
   validating(id: string, runId: string): Promise<boolean>;
+  openSubscription?(): Promise<
+    | (Omit<Parameters<typeof sendCombinedSubscription>[1], "isOutputSafe"> & {
+        secrets: readonly OutputSecret[];
+      })
+    | undefined
+  >;
   openConnection(
     id: string,
     connectionId: string,

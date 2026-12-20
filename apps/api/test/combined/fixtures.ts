@@ -50,14 +50,27 @@ const policy = {
 export async function enableCombined(
   handle: AppDatabase,
   display = true,
+  subscription = false,
 ): Promise<void> {
   const store = createInstanceSettingsStore(handle);
+  const { tariff: _tariff, ...unpriced } = policy;
+  const settings = subscription
+    ? {
+        ...unpriced,
+        route: {
+          provider: "claude-code",
+          model: "claude-opus-5-5",
+          effort: "medium",
+        },
+        allowUnpricedSubscription: true,
+      }
+    : policy;
   const saved = await store.save({
     change: {
       kind: SettingChangeKinds.SET_VALUE,
       key: COMBINED_SETTING_KEY,
       value: {
-        ...policy,
+        ...settings,
         repositories: [{ repoId: String(REPO_ID), display }],
       },
     },

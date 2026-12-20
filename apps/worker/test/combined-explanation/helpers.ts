@@ -58,7 +58,7 @@ function buildPacket() {
 }
 
 export const packet = buildPacket();
-export const inputs: CombinedInputs = {
+export const inputs = {
   baseSha: packet.baseSha,
   headSha: packet.headSha,
   mergeBaseSha: packet.mergeBaseSha,
@@ -75,7 +75,7 @@ export const inputs: CombinedInputs = {
   timeoutMs: 2000,
   update: false,
   sources: [{ kind: ObservationKinds.REQUEST, reference: "pr", version: "2" }],
-};
+} satisfies CombinedInputs;
 
 export const connection = {
   id: inputs.connectionId,

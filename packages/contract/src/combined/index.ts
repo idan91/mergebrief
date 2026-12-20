@@ -43,6 +43,11 @@ export type CombinedEstimateResponse =
       readonly inputTokens: number;
       readonly maxOutputTokens: number;
       readonly reservedMicros?: number;
+      readonly route?: {
+        readonly provider: string;
+        readonly model: string;
+        readonly effort: string;
+      };
     };
 
 export interface CombinedAttemptResponse {

@@ -31,7 +31,12 @@ import {
 } from "./helpers";
 
 const shared = registerSharedPglite();
-const target = { repoId: GATE_REPO_ID, prNumber: 7, reviewerId: GATE_REVIEWER };
+const target = {
+  provider: "openai" as const,
+  repoId: GATE_REPO_ID,
+  prNumber: 7,
+  reviewerId: GATE_REVIEWER,
+};
 const none = { runs: 0, tokens: 0, micros: 0 };
 
 it("holds a reservation after project data is gone until UTC midnight", async () => {
@@ -57,6 +62,12 @@ it("holds a reservation after project data is gone until UTC midnight", async ()
   });
   expect(other.pullRequest).toEqual(none);
   expect(other.repository).toEqual(total);
+  const unrelated = await readCombinedMeter(shared.handle, {
+    ...target,
+    provider: "claude-code",
+  });
+  expect(unrelated.provider).toEqual(none);
+  expect(unrelated.instance).toEqual(total);
   await shared.harness.raw(
     "update generation_attempt set started_at = started_at - interval '1 day'",
   );

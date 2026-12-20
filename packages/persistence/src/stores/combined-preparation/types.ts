@@ -1,3 +1,4 @@
+import type { Provider } from "types/generator-config";
 import type { CombinedPacket } from "brief-core/combined-packet";
 import type { CombinedRequest } from "brief-core/combined-policy";
 import type { Result } from "types/utils";
@@ -8,9 +9,7 @@ import type {
 } from "../combined-request/types";
 
 export interface CombinedRoute {
-  readonly transport: CombinedRequest["transport"];
-  readonly framingTokens: number;
-  readonly enforcesInputLimit: boolean;
+  readonly providers: readonly Provider[];
 }
 
 export interface PreparationTarget extends Pick<
@@ -46,6 +45,7 @@ export interface ComparisonReader {
   fetchMergeBase(refs: Refs): Promise<Result<string, unknown>>;
 }
 export interface PreparedCombined {
+  readonly transport: CombinedRequest["transport"];
   readonly inputs: CombinedInputs;
   readonly packet: CombinedPacket;
 }

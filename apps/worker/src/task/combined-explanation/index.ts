@@ -1,3 +1,5 @@
+import { isSubscriptionProvider } from "brief-core/combined-policy";
+import { sendCombinedSubscription } from "generators/combined-subscription";
 import type { CombinedInputs } from "persistence";
 import { readEvidence } from "./read-evidence";
 import {
@@ -121,15 +123,12 @@ async function runAttempt(
     reason: CombinedFailureReasons.UNAVAILABLE,
   };
   try {
-    const opened = await deps.openConnection(id, inputs.connectionId);
-    if (!opened.ok || opened.value.id !== inputs.connectionId) {
+    const delivery = await openDelivery(id, inputs, deps);
+    if (!delivery) {
       return failure;
     }
-    const connection = opened.value;
-    const keySecrets = buildOutputSecrets("OpenAI", connection.apiKey);
-    const secrets = [...connection.secrets, ...keySecrets];
-    const { inputTokens, maxOutputTokens, timeoutMs } = inputs;
-
+    const { secrets, send } = delivery;
+    const { inputTokens, maxOutputTokens, timeoutMs, route } = inputs;
     failure = {
       dispatch: CombinedDispatches.UNCERTAIN,
       reason: CombinedFailureReasons.TRANSPORT,
@@ -140,13 +139,9 @@ async function runAttempt(
       maxOutputTokens,
       timeoutMs,
     };
-    const response = await sendCombinedAttempt(
-      deps.signal ? { ...request, signal: deps.signal } : request,
-      {
-        connection,
-        fetch: deps.fetch,
-        isOutputSafe: (text) => findOutputSecret(text, secrets) === undefined,
-      },
+    const selected = route ? { ...request, route } : request;
+    const response = await send(
+      deps.signal ? { ...selected, signal: deps.signal } : selected,
     );
     if (!response.ok) {
       return response.error;
@@ -183,4 +178,51 @@ async function runAttempt(
   } catch {
     return failure;
   }
+}
+
+type Attempt = Parameters<typeof sendCombinedAttempt>[0];
+
+async function openDelivery(
+  id: string,
+  inputs: CombinedInputs,
+  deps: CombinedExplanationDeps,
+) {
+  if (inputs.route && isSubscriptionProvider(inputs.route.provider)) {
+    const local = await deps.openSubscription?.();
+    if (!local || inputs.connectionId !== undefined) {
+      return undefined;
+    }
+    const { secrets, env, config } = local;
+    const isOutputSafe = (text: string) =>
+      findOutputSecret(text, secrets) === undefined;
+    return {
+      secrets,
+      send: (request: Attempt) =>
+        sendCombinedSubscription(request, { env, config, isOutputSafe }),
+    };
+  }
+  if (!inputs.connectionId) {
+    return undefined;
+  }
+  const opened = await deps.openConnection(id, inputs.connectionId);
+  if (!opened.ok || opened.value.id !== inputs.connectionId) {
+    return undefined;
+  }
+  const connection = opened.value;
+  const keySecrets = buildOutputSecrets(
+    inputs.route?.provider ?? "OpenAI",
+    connection.apiKey,
+  );
+  const secrets = [...connection.secrets, ...keySecrets];
+  const isOutputSafe = (text: string) =>
+    findOutputSecret(text, secrets) === undefined;
+  return {
+    secrets,
+    send: (request: Attempt) =>
+      sendCombinedAttempt(request, {
+        connection,
+        fetch: deps.fetch,
+        isOutputSafe,
+      }),
+  };
 }

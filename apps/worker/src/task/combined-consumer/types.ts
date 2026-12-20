@@ -1,3 +1,4 @@
+import type { GeneratorConfig } from "generators";
 import type { RepoReader } from "github";
 import type {
   AppDatabase,
@@ -17,7 +18,10 @@ export type CombinedReader = Pick<
 
 export interface ConsumerOptions {
   readonly handle: AppDatabase;
-  /** Only supplied by a deployment that can enforce the route bounds without retries. */
+  readonly subscription?: {
+    readonly file: GeneratorConfig;
+    readonly env: Record<string, string | undefined>;
+  };
   readonly route?: CombinedRoute;
   readonly authorize: (
     request: StoredCombinedRequest,

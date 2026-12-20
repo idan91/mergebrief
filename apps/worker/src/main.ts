@@ -2,7 +2,7 @@
 // This is the ONE place env is read and real dependencies are wired, the
 // library modules stay env-INJECTED. A misconfigured worker must fail LOUDLY
 // at boot, never limp into draining jobs it cannot complete.
-import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
+import { listRunnableProviders } from "generators/generator-settings";
 import {
   createBuiltInContextProviders,
   JiraTransports,
@@ -369,7 +369,8 @@ async function main(): Promise<void> {
     // the failure events read.
     taskList: buildTaskList({
       consumeCombined: createCombinedConsumer({
-        route: OPENAI_COMBINED_ROUTE,
+        route: { providers: listRunnableProviders(env[RUNTIME_MARKER_VAR]) },
+        subscription: { file: config.value.generator, env },
         handle,
         connections,
         fetch,
