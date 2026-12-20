@@ -152,3 +152,44 @@ setTimeout(() => console.log(response), step === ${JSON.stringify(step)} ? 1500 
     expect(journey.fetch).not.toHaveBeenCalled();
   },
 );
+
+it.skipIf(!url).each(["codex", "cursor"] as const)(
+  "warns about the selected %s version and remaining tools",
+  async (provider) => {
+    const root = await mkdtemp(join(tmpdir(), "combined-warnings-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const command = join(root, provider);
+    await writeFile(
+      command,
+      `#!${process.execPath}
+switch(process.argv[2]) {
+  case "--version": console.log("2099.1.1 private-version-text");break;
+  case "login": console.log("Logged in using ChatGPT private-login-text");break;
+  case "about": console.log(JSON.stringify({userEmail:"private-login-text"}));break;
+  default: process.exit(1);
+}
+`,
+      { mode: 0o700 },
+    );
+    const journey = await openJourney(url, {
+      provider,
+      command,
+      model: "gpt-6.3-astra",
+    });
+    const { id } = await journey.request();
+    expect(await journey.drain()).toEqual([id]);
+    const lines = journey.readLogs();
+    expect(lines).toEqual([
+      expect.objectContaining({
+        level: "warn",
+        msg: expect.stringContaining("2099.1.1 is newer"),
+      }),
+      expect.objectContaining({
+        level: "warn",
+        evt: "generator.tool-access",
+        provider,
+      }),
+    ]);
+    expect(JSON.stringify(lines)).not.toContain("private-");
+  },
+);

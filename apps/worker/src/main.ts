@@ -376,7 +376,7 @@ async function main(): Promise<void> {
           providerRouting: readProviderRouting(config.value.generator),
           providers: listRunnableProviders(env[RUNTIME_MARKER_VAR]),
         },
-        subscription: { file: config.value.generator, env },
+        subscription: { file: config.value.generator, env, logger },
         handle,
         connections,
         fetch,

@@ -1,3 +1,4 @@
+import type { Logger } from "../../contract/generator";
 import { Providers } from "types/generator-config";
 import {
   CLAUDE_CLI_ENV,
@@ -65,6 +66,7 @@ function selectProbe(config: GeneratorConfig) {
 export async function verifyCombinedSubscription(
   config: GeneratorConfig,
   env: Record<string, string | undefined>,
+  log: Logger,
   signal?: AbortSignal,
 ): Promise<boolean> {
   if (signal?.aborted) {
@@ -80,6 +82,7 @@ export async function verifyCombinedSubscription(
     const result = await probeHarnessCli({
       ...probe,
       env,
+      log,
       signal,
       interpretVersionOutput: (stdout) => checkCliVersion(stdout, policy, true),
       interpretAuthOutput(stdout, stderr) {

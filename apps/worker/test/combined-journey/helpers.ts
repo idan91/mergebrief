@@ -252,12 +252,14 @@ async function seedJourney(
   const authorize = vi.fn(
     async (): Promise<typeof reader | undefined> => reader,
   );
+  const warnings = captureLogger();
   const makeConsumer = () =>
     createCombinedConsumer({
       handle,
       route: routes,
       subscription: {
         file: local ?? policy.route,
+        logger: warnings.logger,
         env: { PATH: "/usr/bin:/bin" },
       },
       authorize,
@@ -267,6 +269,7 @@ async function seedJourney(
   return {
     handle,
     request,
+    readLogs: warnings.readLines,
     authorize,
     inputs,
     addDiscussion: () =>

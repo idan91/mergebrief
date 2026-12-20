@@ -1,3 +1,4 @@
+import type { Logger } from "logging";
 import type { GeneratorConfig } from "generators";
 import type { RepoReader } from "github";
 import type {
@@ -20,6 +21,7 @@ export interface ConsumerOptions {
   readonly handle: AppDatabase;
   readonly subscription?: {
     readonly file: GeneratorConfig;
+    readonly logger: Pick<Logger, "warn">;
     readonly env: Record<string, string | undefined>;
   };
   readonly route?: CombinedRoute;

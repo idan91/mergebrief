@@ -1,3 +1,4 @@
+import { buildToolAccessWarning } from "../../tool-access";
 import { selectCombinedWireRoute } from "brief-core/combined-packet";
 import { verifyCombinedSubscription } from "generators/combined-subscription";
 import {
@@ -208,12 +209,19 @@ function bindAttempt(
         ) {
           return refused;
         }
-        const { env } = options.subscription;
-        if (
-          !(await verifyCombinedSubscription(block.value, env, signal)) ||
-          signal?.aborted
-        ) {
+        const { env, logger } = options.subscription;
+        const verified = await verifyCombinedSubscription(
+          block.value,
+          env,
+          (message) => logger.warn(message),
+          signal,
+        );
+        if (!verified || signal?.aborted) {
           return refused;
+        }
+        const toolAccess = buildToolAccessWarning(block.value.provider);
+        if (toolAccess) {
+          logger.warn(toolAccess.message, toolAccess.fields);
         }
         const credentials = await options.connections.read();
         if (credentials.unopenable.length) {
