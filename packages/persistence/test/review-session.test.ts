@@ -9,10 +9,11 @@ import {
   DiffSides,
   DraftCommentStatuses,
 } from "types/comments";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ClaimStates,
   createArtifactStore,
+  createReviewAttempts,
   createTenantRepository,
   deriveClaimState,
   PUBLISH_CLAIM_LEASE_MS,
@@ -1308,5 +1309,104 @@ describe("reviewSessions tenancy containment", () => {
     expect(a.installationId).toBe(TENANT_A);
     expect(b.installationId).toBe(TENANT_B);
     expect(a.reviewOutcome).toBe(ReviewOutcomes.COMMENT);
+  });
+});
+
+describe("review attempts", () => {
+  it("refuses a superseded preview and an expired preview", async () => {
+    const briefId = await seedBrief(shared.handle, CTX_A);
+    const key = { briefId, reviewerId: REVIEWER, account: "reviewer" };
+    const attempts = createReviewAttempts(shared.handle, CTX_A);
+    const createPreview = () =>
+      attempts.preview(key, () => ({
+        ok: true,
+        value: {
+          outcome: ReviewOutcomes.APPROVE,
+          body: "Submitted with MergeBrief",
+        },
+      }));
+    const original = await createPreview();
+    const latest = await createPreview();
+    if (!original.ok || !latest.ok) {
+      throw new Error("preview refused");
+    }
+    const replaced = await attempts.claim(key, original.value.previewId);
+    expect(replaced.ok).toBe(false);
+    const later = Date.now() + 11 * 60 * 1000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+    try {
+      const stale = await attempts.claim(key, latest.value.previewId);
+      expect(stale.ok).toBe(false);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("keeps a dispatched review reserved through legacy claim release", async () => {
+    const briefId = await seedBrief(shared.handle, CTX_A);
+    const key = { briefId, reviewerId: REVIEWER, account: "reviewer" };
+    const sessions = createTenantRepository(
+      shared.handle,
+      CTX_A,
+    ).reviewSessions;
+    await sessions.addDraft(key, {
+      anchor: LINE_ANCHOR,
+      body: "still pending",
+    });
+    const attempts = createReviewAttempts(shared.handle, CTX_A);
+    const preview = await attempts.preview(key, () => ({
+      ok: true,
+      value: {
+        outcome: ReviewOutcomes.COMMENT,
+        body: "Submitted with MergeBrief",
+      },
+    }));
+    if (!preview.ok) {
+      throw new Error("preview refused");
+    }
+    const result = await attempts.claim(key, preview.value.previewId);
+    if (!result.ok || !("claim" in result.value)) {
+      throw new Error("claim refused");
+    }
+    const { claim } = result.value.claim;
+    await attempts.pending(key, claim, { reviewId: 88n, reviewNodeId: "node" });
+    await attempts.dispatch(key, claim, {
+      body: "Submitted with MergeBrief",
+      comments: "[]",
+    });
+    expect(await sessions.releaseClaim(key, { claim })).toMatchObject({
+      ok: false,
+      error: { code: "draft-publish-in-doubt" },
+    });
+    expect(await attempts.shared(briefId)).toEqual([]);
+  });
+
+  it("reserves an empty preview once and only opens a session on claim", async () => {
+    const briefId = await seedBrief(shared.handle, CTX_A);
+    const key = { briefId, reviewerId: REVIEWER, account: "reviewer" };
+    const attempts = createReviewAttempts(shared.handle, CTX_A);
+    const preview = await attempts.preview(key, () => ({
+      ok: true,
+      value: {
+        outcome: ReviewOutcomes.APPROVE,
+        body: "Submitted with MergeBrief",
+      },
+    }));
+    if (!preview.ok) {
+      throw new Error("preview failed");
+    }
+    expect(
+      await createTenantRepository(shared.handle, CTX_A).reviewSessions.get(
+        key,
+      ),
+    ).toBeUndefined();
+    const first = await attempts.claim(key, preview.value.previewId);
+    expect(first).toMatchObject({ ok: true, value: { claim: { drafts: [] } } });
+    const second = await createReviewAttempts(shared.handle, CTX_A).claim(
+      key,
+      preview.value.previewId,
+    );
+    expect(second).toMatchObject({ ok: true, value: { status: "claimed" } });
+    expect(second).not.toHaveProperty("value.claim");
   });
 });

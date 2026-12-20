@@ -291,3 +291,12 @@ export interface FileDraftAnchor extends DraftAnchorBase {
 }
 
 export type DraftAnchor = LineDraftAnchor | FileDraftAnchor;
+
+export const ReviewAttemptStatuses = {
+  PREVIEW: "preview",
+  CLAIMED: "claimed",
+  DISPATCHED: "dispatched",
+  CONFIRMED: "confirmed",
+  REJECTED: "rejected",
+} as const;
+export type ReviewAttemptStatus = ValueOf<typeof ReviewAttemptStatuses>;
