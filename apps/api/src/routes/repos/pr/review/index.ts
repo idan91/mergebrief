@@ -144,6 +144,9 @@ export function reviewSubmitRoute(
       }
       checkReviewer(c);
       const { access, key, span, attempts } = await resolveTarget(deps, c);
+      if (!deps.reviewDispatchEnabled) {
+        throw new Conflict(ApiErrorCodes.REVIEW_DISPATCH_DISABLED);
+      }
       const result = await submitReview(c.get("logger"), access, {
         key,
         span,
@@ -201,9 +204,11 @@ export function reviewSubmitRoute(
     "/reviews/shared",
     async (c) => {
       const { key, attempts, span, access } = await resolveTarget(deps, c);
-      const fresh = await access.github.fetchRepositoryById(access.repoId);
-      if (!fresh.ok) {
-        throw resolveGitHubDenialError(fresh.error, DenialPostures.COLLAPSE);
+      if (!c.get("viewerRepoVerified")) {
+        const fresh = await access.github.fetchRepositoryById(access.repoId);
+        if (!fresh.ok) {
+          throw resolveGitHubDenialError(fresh.error, DenialPostures.COLLAPSE);
+        }
       }
       const shared = await attempts.shared(key.briefId);
       const reviews = shared.flatMap((row) => {

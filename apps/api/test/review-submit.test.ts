@@ -515,6 +515,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   /** An app whose reviewer repo clients answer `overrides` first. */
   function buildOverriddenApp(overrides: RepoClientOverrides): ApiApp {
     return createApp({
+      reviewDispatchEnabled: true,
       logger: testLogger(),
       handle: harness.handle,
       webhookSecret: SECRET,
@@ -529,6 +530,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     handle: AppDatabase = harness.handle,
   ): ApiApp {
     return createApp({
+      reviewDispatchEnabled: true,
       logger: capture.logger,
       handle,
       webhookSecret: SECRET,
@@ -541,6 +543,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     kp = createKeyProvider();
     fake = makeFakeGitHub(REVIEWER);
     app = createApp({
+      reviewDispatchEnabled: true,
       logger: testLogger(),
       handle: harness.handle,
       webhookSecret: SECRET,
@@ -580,6 +583,41 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     );
     return String(rows[0]?.["id"]);
   }
+
+  it("checks shared history access once per request even after revocation", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeGitHub(fake);
+    await seedPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedSessionDrafts(harness.handle, []);
+    const read = () =>
+      app.request(HISTORY_PATH, {
+        headers: { cookie: `__Host-mergebrief_session=${cookie}` },
+      });
+    expect((await read()).status).toBe(200);
+    expect(countCalls(fake, "fetchRepositoryById")).toBe(1);
+    fake.failOn("fetchRepositoryById", FakeFailures.FORBIDDEN);
+    expect((await read()).status).toBe(404);
+    expect(countCalls(fake, "fetchRepositoryById")).toBe(2);
+  });
+
+  it("keeps confirmation disabled on an unguarded deployment", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeGitHub(fake);
+    await seedPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedSessionDrafts(harness.handle, []);
+    const disabled = createApp({
+      logger: testLogger(),
+      handle: harness.handle,
+      webhookSecret: SECRET,
+      auth: buildFakeAuthDeps(kp, fake),
+      ...buildFakeInstallationDeps(fake),
+    });
+    const response = await postSubmit(disabled, cookie, makeValidBody());
+    expect(response.status).toBe(409);
+    expect(countCalls(fake, "createPullRequestReview")).toBe(0);
+  });
 
   it("rejects a preview from another signed-in tab before reading drafts", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
@@ -1460,6 +1498,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     await seedPullRequest(harness.handle, OWNER);
     await seedSessionDrafts(harness.handle, undefined, OWNER);
     const operatorApp = createApp({
+      reviewDispatchEnabled: true,
       logger: testLogger(),
       handle: harness.handle,
       webhookSecret: SECRET,

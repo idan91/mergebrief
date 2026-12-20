@@ -71,6 +71,7 @@ export const ApiErrorCodes = {
   MODEL_REFRESH_TOO_SOON: "model-refresh-too-soon",
   GENERATOR_MODEL_INVALID: "generator-model-invalid",
   MODEL_NOT_LISTED: "model-not-listed",
+  REVIEW_DISPATCH_DISABLED: "review-dispatch-disabled",
   CLI_PROVIDERS_UNAVAILABLE: "cli-providers-unavailable",
   DETAIL_CONCURRENCY_INVALID: "detail-concurrency-invalid",
   HUGE_SPAN_RATIO_INVALID: "huge-span-ratio-invalid",
@@ -182,6 +183,7 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.MODEL_REFRESH_TOO_SOON]: HttpStatuses.TOO_MANY_REQUESTS,
   [ApiErrorCodes.GENERATOR_MODEL_INVALID]: HttpStatuses.BAD_REQUEST,
   [ApiErrorCodes.MODEL_NOT_LISTED]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.REVIEW_DISPATCH_DISABLED]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.DETAIL_CONCURRENCY_INVALID]: HttpStatuses.BAD_REQUEST,
   [ApiErrorCodes.HUGE_SPAN_RATIO_INVALID]: HttpStatuses.BAD_REQUEST,
@@ -297,6 +299,8 @@ export const ApiErrorEnglishByCode = {
     "this provider does not take that model id",
   [ApiErrorCodes.MODEL_NOT_LISTED]:
     "this model is not in the provider's stored list",
+  [ApiErrorCodes.REVIEW_DISPATCH_DISABLED]:
+    "publishing reviews is disabled on this instance",
   [ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE]:
     "this instance runs the shipped image, which has no cli providers",
   [ApiErrorCodes.DETAIL_CONCURRENCY_INVALID]: "detail concurrency invalid",
