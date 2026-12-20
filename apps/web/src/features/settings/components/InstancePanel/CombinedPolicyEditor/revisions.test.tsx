@@ -8,6 +8,7 @@ import {
   countReads,
   holdConfigReads,
   mountInstance,
+  refuse,
   stubSettingsServer,
 } from "../value-save/test-utils";
 
@@ -40,7 +41,10 @@ it("blocks a stale inherited model until the newer generator arrives", async () 
   const form = await findForm();
   try {
     expect(countReads(server, CONFIG_PATH)).toBe(2);
-    fireEvent.click(form.getByRole("checkbox", { name: "Show saved answers" }));
+    expect(
+      form.getByLabelText("GitHub repository ID").matches(":disabled"),
+    ).toBe(true);
+    expect(form.getByText("Loading explanation settings…")).toBeDefined();
     expect(
       form
         .getByRole<HTMLButtonElement>("button", { name: "Save" })
@@ -54,7 +58,37 @@ it("blocks a stale inherited model until the newer generator arrives", async () 
   );
 });
 
-it("shares an in-flight policy read when reopening Generation", async () => {
+it.each(["8", "9"])(
+  "resumes editing after a pending read returns revision %s",
+  async (revision) => {
+    const server = stubSettingsServer();
+    server.revision = 8;
+    server.combined = () => Response.json({ revision: "8", value: null });
+    const panel = mountInstance(InstanceSectionIds.GENERATION);
+    const input = (await findForm()).getByLabelText<HTMLInputElement>(
+      "GitHub repository ID",
+    );
+    fireEvent.change(input, { target: { value: "101" } });
+    panel.showSection(InstanceSectionIds.OVERVIEW);
+    server.revision = 9;
+    await panel.rereadConfig();
+    let release: ((response: Response) => void) | undefined;
+    const hold = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    server.combined = () => hold;
+    panel.showSection(InstanceSectionIds.GENERATION);
+    await findForm();
+    expect(input.matches(":disabled")).toBe(true);
+    server.combined = () => Response.json({ revision: "9", value: null });
+    release?.(Response.json({ revision, value: null }));
+    await waitFor(() => expect(input.matches(":disabled")).toBe(false));
+    expect(input.value).toBe("101");
+    expect(countReads(server, COMBINED_PATH)).toBe(revision === "9" ? 2 : 3);
+  },
+);
+
+it("does not repeat a denied refresh over a cached policy", async () => {
   const server = stubSettingsServer();
   server.revision = 8;
   server.combined = () => Response.json({ revision: "8", value: null });
@@ -63,13 +97,8 @@ it("shares an in-flight policy read when reopening Generation", async () => {
   panel.showSection(InstanceSectionIds.OVERVIEW);
   server.revision = 9;
   await panel.rereadConfig();
-  let release: ((response: Response) => void) | undefined;
-  const hold = new Promise<Response>((resolve) => {
-    release = resolve;
-  });
-  server.combined = () => hold;
+  server.combined = () => refuse("operator-only", 403);
   panel.showSection(InstanceSectionIds.GENERATION);
-  await findForm();
-  release?.(Response.json({ revision: "9", value: null }));
+  await screen.findByText(/Explanation settings are unavailable/);
   expect(countReads(server, COMBINED_PATH)).toBe(2);
 });

@@ -126,12 +126,13 @@ async function mountPolicy(value: object, passphrase = true) {
   const server = stubSettingsServer();
   server.revision = 9;
   server.passphraseOn = passphrase;
-  server.combined = ({ method }) =>
-    Response.json(
-      method === "GET"
-        ? { value: policy, revision: "9" }
-        : { value, revision: "10" },
-    );
+  server.combined = ({ method }) => {
+    if (method === "GET") {
+      return Response.json({ value: policy, revision: "9" });
+    }
+    server.revision = 10;
+    return Response.json({ value, revision: "10" });
+  };
   mountInstance(InstanceSectionIds.GENERATION);
   const form = await findPolicy();
   return { form, server };
@@ -379,6 +380,7 @@ it("keeps a stale draft until Cancel loads the newer policy", async () => {
     name: "Show saved answers",
   });
   fireEvent.click(display);
+  server.revision = 12;
   server.combined = ({ method }) =>
     method === "PUT"
       ? refuse("setting-changed-since-read", 409)
@@ -452,12 +454,13 @@ it("saves a repository limit on a shared unpriced subscription", async () => {
     model: "sonnet",
     effort: "high",
   };
-  server.combined = ({ method }) =>
-    Response.json(
-      method === "GET"
-        ? { value: null, revision: "9" }
-        : { value: policy, revision: "10" },
-    );
+  server.combined = ({ method }) => {
+    if (method === "GET") {
+      return Response.json({ value: null, revision: "9" });
+    }
+    server.revision = 10;
+    return Response.json({ value: policy, revision: "10" });
+  };
   mountInstance(InstanceSectionIds.GENERATION);
   const form = await findPolicy();
   fireEvent.change(form.getByLabelText("GitHub repository ID"), {

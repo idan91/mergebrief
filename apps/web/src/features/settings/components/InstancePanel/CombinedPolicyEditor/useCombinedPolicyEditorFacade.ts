@@ -75,14 +75,14 @@ export function useCombinedPolicyEditorFacade({
     combinedPolicySchema.shape.route.shape.model.safeParse(model).success;
   const parsed = useMemo(() => combinedPolicySchema.safeParse(draft), [draft]);
   const dirty = edit !== undefined;
-  const saved = outcome?.kind === RowOutcomeKinds.SAVED;
+  const policyRevision = query.data?.revision;
+  const unsynced = policyRevision !== undefined && policyRevision !== revision;
+  const saved = outcome?.kind === RowOutcomeKinds.SAVED && !unsynced;
   useEffect(() => {
     if (saved) {
       displayRef.current?.focus();
     }
   }, [saved]);
-  const policyRevision = query.data?.revision;
-  const unsynced = policyRevision !== undefined && policyRevision !== revision;
   useEffect(() => {
     if (!shown || policyRevision === undefined || policyRevision === revision) {
       return;
@@ -93,15 +93,23 @@ export function useCombinedPolicyEditorFacade({
       ? buildCombinedPolicyQueryOptions()
       : buildInstanceConfigQueryOptions();
     const filters = { queryKey, exact: true };
-    const pendingRead = client.isFetching(filters) > 0;
+    const previous = client.getQueryState(queryKey);
+    const pendingRead = previous?.fetchStatus === "fetching";
     let active = true;
     async function sync() {
       await client.refetchQueries(filters, { cancelRefetch: false });
       if (!active || !pendingRead) {
         return;
       }
-      const result = client.getQueryData(queryKey);
-      if (result && BigInt(result.revision) < BigInt(target)) {
+      // Failed and cancelled reads can leave the old data in the cache.
+      const result = client.getQueryState(queryKey);
+      if (
+        result?.status !== "success" ||
+        result.dataUpdateCount === previous?.dataUpdateCount
+      ) {
+        return;
+      }
+      if (result.data && BigInt(result.data.revision) < BigInt(target)) {
         await client.refetchQueries(filters, { cancelRefetch: false });
       }
     }
@@ -277,7 +285,8 @@ export function useCombinedPolicyEditorFacade({
     displayRef,
     saved: saved && !pending,
     sending,
-    problem,
+    problem: unsynced ? undefined : problem,
+    syncing: unsynced,
     unset: query.data?.value === undefined,
     failed: query.isError,
     loading: !query.data,

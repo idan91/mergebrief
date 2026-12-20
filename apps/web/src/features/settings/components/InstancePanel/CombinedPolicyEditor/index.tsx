@@ -68,7 +68,14 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
           form.submit();
         }}
       >
-        <div className={styles["group"]} inert={form.sending}>
+        {form.syncing ? (
+          <p role="status">{t("instance.combined.loading")}</p>
+        ) : null}
+        <fieldset
+          className={styles["group"]}
+          disabled={form.syncing}
+          inert={form.sending || form.syncing}
+        >
           <p>
             {form.unset
               ? t("instance.combined.unsaved")
@@ -204,7 +211,7 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
             onType={form.setRepoId}
             onEdit={form.changeRepositories}
           />
-        </div>
+        </fieldset>
         {problem ? <p role="alert">{t(problem)}</p> : undefined}
         <SaveActions
           busy={props.saver.busy}
