@@ -4,7 +4,7 @@ import type { ParsedCombinedAnswer } from "./types";
 const MIN_OUTCOMES = 2;
 const MAX_OUTCOMES = 4;
 const MIN_COLUMNS = 2;
-const HEADING = /^(?:#+\s*)?([0-9]+)[.)]\s+(.+)$/u;
+const HEADING = /^(?:#+\s*)?([0-9]+)[.)]\s+(\S.*)$/u;
 const WORD_CHARACTER = /[\p{L}\p{N}_]/u;
 const DISALLOWED =
   /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]|<\/?[a-z!]|\]\s*[([]|\]:|:\/\/|\b(?:www\.|javascript:|data:|mailto:)|^```/iu;
@@ -72,6 +72,9 @@ interface AnswerBody extends Pick<ParsedCombinedAnswer, "lead"> {
 }
 
 export function readBody(lines: string[]): AnswerBody | undefined {
+  if (lines.some((line) => DISALLOWED.test(line))) {
+    return undefined;
+  }
   const start = lines.findIndex((line) => HEADING.test(line));
   if (start <= 0) {
     return undefined;
@@ -79,8 +82,7 @@ export function readBody(lines: string[]): AnswerBody | undefined {
   const lead = lines.slice(0, start).join("\n");
   const content = lines.slice(start);
   const invalidLead = !WORD_CHARACTER.test(lead) || lead.includes("|");
-  const unsafe = lines.some((line) => DISALLOWED.test(line));
-  if (invalidLead || unsafe) {
+  if (invalidLead) {
     return undefined;
   }
 

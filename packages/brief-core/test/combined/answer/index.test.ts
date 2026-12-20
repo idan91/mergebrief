@@ -87,6 +87,7 @@ it.each([
   ["broken table", "| :--- | ---: |", "| --- |"],
   ["truncated table", "| Yes | 9 |", "| Yes |"],
   ["extra prose after table", "| Yes | 9 |", "| Yes | 9 |\nMore."],
+  ["broken heading", "1. **Saved", "1." + " ".repeat(20_000) + "a\rb"],
   ["hidden control", "Readers", "\u202eReaders"],
   ["external link", "Readers", "[Readers](https://example.com)"],
   ["active markup", "Saved position", "<script>test()</script>"],
