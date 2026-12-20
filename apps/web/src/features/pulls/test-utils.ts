@@ -28,7 +28,7 @@ export interface HeldRead {
 }
 
 export function holdRead(): HeldRead {
-  let answer: (response: Response) => void = () => undefined;
+  let answer!: HeldRead["answer"];
   const reply = new Promise<Response>((resolve) => {
     answer = resolve;
   });
