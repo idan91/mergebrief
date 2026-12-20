@@ -25,6 +25,7 @@ import { buildBriefViewModel } from "@web/features/brief/model";
 import {
   briefFixture,
   makeCombinedResult,
+  makeProductDiff,
   mountBriefView,
 } from "@web/features/brief/test-utils";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
@@ -35,7 +36,6 @@ import {
   ReviewSessionProvider,
   useCreateReviewFlowStore,
 } from "../../session";
-import { makeProductDiff } from "@web/features/brief/test-utils/fixtures";
 import { MyReview } from ".";
 
 const target = { repoId: "42", prNumber: 7, base: "base", head: "head" };

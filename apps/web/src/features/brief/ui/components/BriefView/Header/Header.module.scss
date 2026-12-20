@@ -474,9 +474,7 @@
     }
 
     .header:has(.review) [data-landscape-row] {
-      padding-inline-end: calc(
-        env(safe-area-inset-right) + functions.to-rem(44px)
-      );
+      padding-inline-end: calc(env(safe-area-inset-right) + var(--top-bar-h));
     }
   }
 }

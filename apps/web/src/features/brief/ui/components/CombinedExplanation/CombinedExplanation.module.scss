@@ -8,7 +8,11 @@
 
     h2 {
       max-inline-size: 64ch;
-      font-size: clamp(var(--font-size-6), 2.5cqw, functions.to-rem(29px));
+
+      // Scale the explanation lead with its column while keeping it above outcome headings.
+      --lead-size: clamp(var(--font-size-6), 2.5cqw, #{functions.to-rem(29px)});
+
+      font-size: var(--lead-size);
       font-weight: 600;
       letter-spacing: -0.025em;
       line-height: var(--line-height-group-title);
@@ -82,15 +86,16 @@
     block-size: functions.to-rem(18px);
     border: 1px solid var(--color-control-edge);
     border-radius: var(--radius-lg);
-    padding-inline: functions.to-rem(2px);
+    padding-inline: var(--space-1);
     background: var(--color-surface-2);
 
     &::before {
       content: "";
       inline-size: functions.to-rem(12px);
       block-size: functions.to-rem(12px);
-      border-radius: 50%;
-      background: currentColor;
+      border-radius: var(--radius-circle);
+      background: currentcolor;
+
       @include mixins.forced-fill;
     }
   }
