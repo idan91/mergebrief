@@ -31,6 +31,7 @@ import {
 import { wireIdSchema } from "../../../wire-bounds";
 import { resolveFreshRepositoryError } from "../../logic/fresh-repository";
 import { checkReviewer } from "../session/logic/write-seam";
+import { findRelatedCode } from "./callers";
 import { estimateCombined } from "./estimate-combined";
 import { readAttempt, readResults, shapeCombined } from "./read-combined";
 import { requestCombined, shapeAttempt } from "./request-combined";
@@ -204,7 +205,15 @@ export function combinedRoutes(
         throw new NotFound();
       }
       const { id, ...details } = result;
-      const response: CombinedEvidenceResponse = { resultId: id, ...details };
+      const includeRelated = c.req.query("related") === "1";
+      const related = includeRelated
+        ? { relatedCode: await findRelatedCode(access, result) }
+        : {};
+      const response: CombinedEvidenceResponse = {
+        resultId: id,
+        ...details,
+        ...related,
+      };
       return c.json(response, HttpStatuses.OK, NO_STORE);
     },
   );

@@ -366,3 +366,43 @@ it("never uses the previous answer to confirm an uncertain update", async () => 
   expect(screen.getByText("Polling changes.")).toBeTruthy();
   expect(fetch).toHaveBeenCalledTimes(4);
 });
+
+it("reads unchanged callers and the exact range only on demand", async () => {
+  const use = { ref: scope.head, path: "src/Brief.tsx", from: 5, to: 5 };
+  const before = { ...use, ref: scope.base, path: "src/time.ts", value: 30000 };
+  const after = { ...before, ref: scope.head, value: 10000 };
+  const callers = [{ symbol: "POLL_MS", before, after, use }];
+  const relatedCode = { callers, gaps: ["truncated"] };
+  const { fetch } = mountPanel(
+    Response.json(current),
+    Response.json({ ...result, resultId: result.id, relatedCode }),
+    Response.json({ ...use, lines: ["run(POLL_MS);"], totalLines: 5 }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Related code" }));
+  const jump = await screen.findByRole("button", { name: /src\/Brief.tsx/ });
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch.mock.calls[1]?.[0]).toBe(
+    path + "/15/evidence" + span + "&related=1",
+  );
+  expect(screen.getByText(/Only part of the repository/)).toBeTruthy();
+  fireEvent.click(jump);
+  expect(await screen.findByText("run(POLL_MS);")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it("withholds caller ranges returned for another revision", async () => {
+  const use = { ref: scope.base, path: "old.ts", from: 1, to: 1 };
+  const value = { ...use, value: 1 };
+  const relatedCode = {
+    callers: [{ symbol: "POLL", before: value, after: value, use }],
+    gaps: [],
+  };
+  const { fetch } = mountPanel(
+    Response.json(current),
+    Response.json({ ...result, resultId: result.id, relatedCode }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Related code" }));
+  expect(await screen.findByText("Related code is unavailable.")).toBeTruthy();
+  expect(screen.queryByText(/old.ts/)).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
