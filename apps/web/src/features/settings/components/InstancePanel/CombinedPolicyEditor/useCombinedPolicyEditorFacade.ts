@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  generatorRoute,
   isSubscriptionProvider,
   combinedPolicySchema,
   decideCombinedEffect,
@@ -40,6 +41,7 @@ export function useCombinedPolicyEditorFacade({
   shown,
   saver,
   generator,
+  revision,
 }: CombinedPolicyEditorProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -54,9 +56,11 @@ export function useCombinedPolicyEditorFacade({
   const guardId = useId();
   const { edit, outcome } = state;
   const base = edit?.base ?? query.data;
+  const inherited = generatorRoute(generator);
   const initial: PolicyDraft = {
     ...DISABLED_POLICY,
-    route: {
+    useGenerator: true,
+    route: inherited ?? {
       provider: generator?.provider,
       model: generator?.model ?? "",
       effort: readEffectiveEffort(generator?.effort),
@@ -76,12 +80,20 @@ export function useCombinedPolicyEditorFacade({
       displayRef.current?.focus();
     }
   }, [saved]);
-  const stale = base?.revision !== query.data?.revision;
+  const behind = query.data && BigInt(query.data.revision) < BigInt(revision);
+  const { refetch } = query;
+  useEffect(() => {
+    if (shown && behind) {
+      void refetch();
+    }
+  }, [shown, behind, revision, refetch]);
+  const stale = base?.revision !== query.data?.revision || Boolean(behind);
   const pending = repoId !== "";
   const requestsEnabled = draft.display && (draft.initial || draft.updates);
   const needsConsent =
     subscription && requestsEnabled && !draft.allowUnpricedSubscription;
   const savable =
+    (!draft.useGenerator || inherited !== undefined) &&
     !needsConsent &&
     !pending &&
     parsed.success &&
@@ -99,15 +111,35 @@ export function useCombinedPolicyEditorFacade({
     setState(reverted ? CLEAN_ROW : editDraft(edit, next, base));
   }
 
-  function changeRoute(route: PolicyDraft["route"]) {
-    change({
+  function followGenerator(checked: boolean) {
+    const route = checked ? initial.route : draft.route;
+    const same =
+      route.provider === draft.route.provider &&
+      route.model === draft.route.model &&
+      route.effort === draft.route.effort;
+    if (same) {
+      change({ ...draft, useGenerator: checked });
+      return;
+    }
+    changeRoute(route, checked);
+  }
+
+  function changeRoute(
+    route: PolicyDraft["route"],
+    useGenerator = draft.useGenerator,
+  ) {
+    const next: PolicyDraft = {
       ...draft,
       route,
       initial: false,
       updates: false,
       tariff: undefined,
       allowUnpricedSubscription: false,
-    });
+    };
+    if (useGenerator !== undefined) {
+      next.useGenerator = useGenerator;
+    }
+    change(next);
   }
 
   const editor = useCommittedRef({ draft, change });
@@ -191,7 +223,9 @@ export function useCombinedPolicyEditorFacade({
     subscription,
     api: provider !== undefined && !subscription,
     changeRoute,
-    invalidModel: dirty && !modelValid,
+    followGenerator,
+    hasGenerator: inherited !== undefined,
+    invalidModel: !draft.useGenerator && dirty && !modelValid,
     change,
     dirty: dirty || pending,
     repoId,

@@ -1,5 +1,7 @@
 import {
   combinedPolicySchema,
+  resolveCombinedPolicy,
+  readGeneratorRoute,
   decideCombinedEffect,
   COMBINED_SETTING_KEY,
   type CombinedPolicy,
@@ -14,7 +16,8 @@ import type { CurrentReading, RouteContext } from "./types";
 
 function storedPolicy(reading: CurrentReading) {
   const raw = reading.settings.get(COMBINED_SETTING_KEY);
-  return combinedPolicySchema.safeParse(raw).data;
+  const value = combinedPolicySchema.safeParse(raw).data;
+  return value && resolveCombinedPolicy(value, reading.settings);
 }
 
 function describeAccess(value: CombinedPolicy | undefined) {
@@ -59,6 +62,12 @@ export function createSaveCombinedPolicyHandler(
     const current = await readCurrentReading(route.store);
     const previous = storedPolicy(current);
     const next = parsed.data;
+    if (next.useGenerator && body.readRevision >= current.revision) {
+      const expected = readGeneratorRoute(current.settings);
+      if (JSON.stringify(next.route) !== JSON.stringify(expected)) {
+        throw new BadRequest();
+      }
+    }
     const saved = await saveValue(
       c,
       route,

@@ -87,7 +87,9 @@ A Combined explanation is an optional shared reading of one stored Brief. A push
 
 ### What leaves the instance
 
-An unset policy starts with the current Brief generator selected and all requests off. Choose the provider, model and requested effort in **Settings → Instance → Generation → Combined**. The saved selection is independent of later changes to the ordinary generator. Changing the selection in the form clears the old prices, subscription consent and request permissions.
+New settings start with **Use the same provider and model** checked. The high-level explanation follows the saved Brief generator, including its effort. Uncheck the box to choose a separate provider, model or effort. Earlier saved choices stay separate until you check the box.
+
+Changing a priced model pauses requests until you enter its prices and allow requests again. A switch between unpriced subscriptions keeps the subscription permission. A change between subscription and API billing requires fresh approval. A quote always names the recipient before confirmation.
 
 Opening a Brief or checking cost sends nothing to the model provider. A quote identifies the recipient of the complete numbered comparison and frozen instructions. After confirmation the worker rechecks access, the revision and the Operator limits. It reserves one Started run for generation. MergeBrief never switches to a different provider or model, shortens the comparison or retries the generation.
 
@@ -98,11 +100,11 @@ The worker claims each API preflight once and rechecks access after counting. A 
 
 ### Set limits before permitting requests
 
-1. As an Operator, open **Settings → Instance → Generation → Combined**. An absent policy starts with display and requests off. List permitted repository IDs. Repository limits can tighten instance limits. Remove a repository to withdraw access through that policy.
+1. As an Operator, open **Settings → Instance → Generation → High-level explanation**. An absent policy starts with display and requests off. List permitted repository IDs. Repository limits can tighten instance limits. Remove a repository to withdraw access through that policy.
 2. Start with **Show saved answers** only. **Allow initial requests** and **Allow update requests** are separate. Updates still require a deliberate request. Turning off display blocks both kinds of request. Saving uses the current Instance settings revision and the host passphrase when required. Reload after a conflict.
 3. Set per-request input, output, total token and timeout ceilings. Reserve space for both the answer and reasoning. Reported output already includes reasoning. The complete comparison and request must fit. An incomplete or oversized comparison cannot be shortened to fit.
-4. Enter input and output prices in millionths of a currency unit per million tokens. Use the same currency for the cost budgets. All API routes require both prices. A subscription requires explicit permission even when prices are supplied.
-5. Check runs, tokens and cost for the instance, each repository, each caller, each pull request and each provider per UTC day. A zero allowance blocks that resource. Leave room for ordinary generation. A displayed estimate does not reserve capacity.
+4. Enter input and output prices per million tokens in ordinary currency units. Use the same currency for the cost budgets. All API routes require both prices. A subscription requires explicit permission even when prices are supplied.
+5. Under **Daily budgets**, enter runs, tokens and cost for the whole instance. Enter daily cost in ordinary currency units. For example, enter `2.50` for two and a half units. **Apply to all five budgets** copies those values once. Open **Advanced limits** to set separate caps per repository, caller, pull request or provider. All five apply, and a zero blocks requests. Limits reset at midnight UTC. Leave room for ordinary generation. A displayed estimate does not reserve capacity.
 
 The API binds a quote to the requester, credential, revision and prepared inputs for five minutes. Restarting an API process or routing the confirmation to a different process can invalidate the quote. Refresh the estimate and check it again. Concurrent matching requests can join one attempt or reuse a permitted result. A running attempt reserves capacity before the generation request. A timeout can cost money even if no answer appears.
 

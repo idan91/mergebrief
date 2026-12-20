@@ -7,7 +7,7 @@ import {
   type ProviderConnectionType,
 } from "types/connections";
 import type { Result } from "types/utils";
-import { DEFAULT_ANTHROPIC_MODEL } from "../adapters/anthropic";
+import { DEFAULT_ANTHROPIC_MODEL } from "../config/generator-config";
 import { GeneratorError, GeneratorErrorKinds } from "../contract/errors";
 import { createAnthropicModelSource } from "./logic/anthropic";
 import { createOpenAiModelSource } from "./logic/openai";

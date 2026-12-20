@@ -1,4 +1,5 @@
 import { SaveEffects, type SaveEffect } from "types/instance-settings";
+import { resolveCombinedPolicy } from "./generator";
 import { SCOPES } from "./consts";
 import { combinedPolicySchema } from "./schemas";
 import type {
@@ -6,7 +7,16 @@ import type {
   CombinedLimits,
   EffectiveCombinedPolicy,
 } from "./types";
-export { COMBINED_SETTING_KEY, MAX_REPOSITORIES } from "./consts";
+export {
+  generatorRoute,
+  readGeneratorRoute,
+  resolveCombinedPolicy,
+} from "./generator";
+export {
+  COMBINED_SETTING_KEYS,
+  COMBINED_SETTING_KEY,
+  MAX_REPOSITORIES,
+} from "./consts";
 export { combinedPolicySchema } from "./schemas";
 export {
   type CombinedPolicy,
@@ -38,6 +48,7 @@ function restrictLimits(
 export function readCombinedPolicy(
   raw: unknown,
   repoId: string,
+  settings?: ReadonlyMap<string, unknown>,
 ): EffectiveCombinedPolicy | undefined {
   const parsed = combinedPolicySchema.safeParse(raw);
   if (!parsed.success) {
@@ -47,7 +58,13 @@ export function readCombinedPolicy(
   if (repo === undefined) {
     return undefined;
   }
-  return restrictPolicy(parsed.data, repo);
+  if (parsed.data.useGenerator && !settings) {
+    return undefined;
+  }
+  const policy = settings
+    ? resolveCombinedPolicy(parsed.data, settings)
+    : parsed.data;
+  return restrictPolicy(policy, repo);
 }
 
 type RepositoryPolicy = CombinedPolicy["repositories"][number];
@@ -95,6 +112,9 @@ function widens(
   }
   if (!next.initial && !next.updates) {
     return false;
+  }
+  if (next.useGenerator && !previous.useGenerator) {
+    return true;
   }
   if (JSON.stringify(previous.route) !== JSON.stringify(next.route)) {
     return true;

@@ -492,3 +492,26 @@ setInterval(() => {}, 1000);`,
   });
   expect(performance.now() - started).toBeLessThan(1500);
 });
+
+it.each([codex, cursor])(
+  "leaves the inherited $provider default to the CLI",
+  async (provider) => {
+    const shim = makeShim(provider.provider);
+    const route = { ...provider, model: provider.provider + "-default" };
+    const result = await sendCombinedSubscription(
+      { ...request, route },
+      {
+        config: { ...route, command: shim.command },
+        env: shim.env,
+        isOutputSafe: shim.isOutputSafe,
+      },
+    );
+    expect(result.ok).toBe(true);
+    const [call] = expectEmptyRemovedCwds(
+      shim.log,
+      "combined-",
+      provider.provider === Providers.CURSOR ? [".cursor"] : [],
+    );
+    expect(call?.argv).not.toContain("--model");
+  },
+);

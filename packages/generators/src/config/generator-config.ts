@@ -20,6 +20,10 @@ export const HARNESS_PROVIDERS: ReadonlySet<Provider> = new Set([
   Providers.CURSOR,
 ]);
 
+export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
+export const CODEX_DEFAULT_MODEL_TOKEN = "codex-default";
+export const CURSOR_DEFAULT_MODEL_TOKEN = "cursor-default";
+
 export const DEFAULT_ANTHROPIC_KEY_ENV = "ANTHROPIC_API_KEY";
 
 /**

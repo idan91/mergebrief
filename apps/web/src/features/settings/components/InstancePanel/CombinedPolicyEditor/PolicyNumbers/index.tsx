@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { GeneratorKnobLimits } from "types/generator-config";
+import { BudgetInput } from "../BudgetInput";
 import { NumberField } from "../../NumberField";
 import { NumberKeypads } from "../../NumberField/types";
 import type { LIMITS, RESERVES, PRICES, USAGE } from "../consts";
@@ -42,6 +43,38 @@ export function PolicyNumbers<Values, Key extends Field & keyof Values>({
             ? GeneratorKnobLimits.MAX_TIMEOUT_MS
             : Number.MAX_SAFE_INTEGER;
         const value = values[field];
+        const currency =
+          field === "micros" ||
+          field === "inputMicrosPerMillion" ||
+          field === "outputMicrosPerMillion";
+        if (currency) {
+          const fieldLabel =
+            field === "micros"
+              ? t("instance.combined.budgets.cost")
+              : t(`instance.combined.${field}`);
+          const amount =
+            typeof value === "string" || typeof value === "number"
+              ? value
+              : undefined;
+          return (
+            <div key={field} className={styles["field"]}>
+              <label htmlFor={id}>{fieldLabel}</label>
+              <BudgetInput
+                id={id}
+                currency
+                amount={amount}
+                positive={minimum > 0}
+                optional={optional}
+                onEdit={(next) =>
+                  onEdit({
+                    ...values,
+                    [field]: optional && next === "" ? undefined : next,
+                  })
+                }
+              />
+            </div>
+          );
+        }
         const problem =
           typeof value === "string"
             ? t("instance.combined.range", { min: minimum, max })

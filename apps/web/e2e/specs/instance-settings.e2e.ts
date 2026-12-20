@@ -301,16 +301,33 @@ test("the narrow section picker follows deep links and returns focus", async ({
   ).toBeVisible();
 });
 
-for (const width of [390, 1380]) {
+for (const width of [320, 390, 1380]) {
   test(`Combined previews a subscription without saving at ${width}px`, async ({
     page,
   }, testInfo) => {
     const writes = recordSettingsWrites(page);
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/settings?tab=instance&section=generation");
-    const form = page.getByRole("form", { name: "Combined", exact: true });
+    const form = page.getByRole("form", {
+      name: "High-level explanation",
+      exact: true,
+    });
     const picker = form.getByRole("button", { name: /^Provider/ });
     await expect(picker).toBeVisible();
+    const follow = form.getByRole("checkbox", {
+      name: "Use the same provider and model",
+    });
+    await expect(follow).toBeChecked();
+    await expect(picker).toBeDisabled();
+    await expect(form.getByLabel("Model", { exact: true })).toBeDisabled();
+    await page.setViewportSize({ width, height: 2600 });
+    await form.screenshot({
+      path: testInfo.outputPath(`inherit-${width}.png`),
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await follow.press("Space");
+    await expect(follow).not.toBeChecked();
+    await expect(picker).toBeEnabled();
     await picker.scrollIntoViewIfNeeded();
     await picker.click();
     const providers = page.getByRole("listbox");
@@ -326,12 +343,27 @@ for (const width of [390, 1380]) {
       form.getByRole("checkbox", { name: "Allow initial requests" }),
     ).not.toBeChecked();
     await expect(picker).toHaveAccessibleName("Provider Claude Code");
+    const whole = form.getByRole("group", { name: "Whole instance" });
+    await whole.getByLabel("Runs", { exact: true }).fill("5");
+    await whole.getByLabel("Tokens", { exact: true }).fill("700000");
+    await whole.getByLabel("Cost", { exact: true }).fill("2.50");
+    await form
+      .getByRole("button", { name: "Apply to all five budgets" })
+      .click();
+    await expect(form.getByText("All five budgets match.")).toBeVisible();
+    await form.getByRole("button", { name: "Advanced limits" }).click();
+    const reviewer = form.getByRole("group", { name: "Each caller" });
+    await expect(reviewer.getByLabel("Cost", { exact: true })).toHaveValue(
+      "2.5",
+    );
+    await reviewer.getByLabel("Runs", { exact: true }).fill("2");
     await expectNoSeriousAxeViolations(page, testInfo, "subscription", {
       include: 'form[aria-labelledby]:has(input[value="claude-opus-5-5"])',
     });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
+    await page.setViewportSize({ width, height: 2600 });
     await form.screenshot({
       path: testInfo.outputPath(`combined-picker-${width}.png`),
     });

@@ -1,3 +1,4 @@
+import { CURSOR_DEFAULT_MODEL_TOKEN } from "../config/generator-config";
 import type { Effort } from "types/generator-config";
 import { z } from "zod/v4";
 import type { Result } from "types/utils";
@@ -46,8 +47,6 @@ import { joinUserText } from "./utils";
 // Bare print mode writes files; plan mode in a cwd holding only the deny-all
 // config is the lockdown.
 // The stream stays silent until exit, so inactivity defaults to the hard limit.
-
-const CURSOR_DEFAULT_MODEL_TOKEN = "cursor-default";
 
 /**
  * The transport's answer-shape contract, stitched at the END of every

@@ -9,6 +9,22 @@
     min-inline-size: 0;
   }
 
+  .route {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    &:disabled {
+      opacity: 0.72;
+      transition: none;
+
+      :is(button, input, label) {
+        cursor: default;
+      }
+    }
+  }
+
   .heading {
     @include layout.section-heading;
   }

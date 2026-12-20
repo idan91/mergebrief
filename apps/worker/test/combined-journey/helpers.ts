@@ -1,4 +1,7 @@
-import { readProviderRouting } from "generators/generator-settings";
+import {
+  GENERATOR_SETTING_KEY,
+  readProviderRouting,
+} from "generators/generator-settings";
 import type { GeneratorConfig } from "generators";
 import { Providers } from "types/generator-config";
 import { randomBytes } from "node:crypto";
@@ -202,6 +205,7 @@ async function seedJourney(
   handle: AppDatabase,
   connectionString: string,
   local?: GeneratorConfig & { model: string },
+  follow = false,
 ) {
   const { tariff: _tariff, ...unpriced } = policy;
   const route = local
@@ -219,7 +223,17 @@ async function seedJourney(
     local && local.provider !== Providers.OPENROUTER
       ? { ...unpriced, route, allowUnpricedSubscription: true }
       : { ...policy, route };
-  await setTestSettingValue(handle, COMBINED_SETTING_KEY, settings);
+  if (follow) {
+    await setTestSettingValue(handle, GENERATOR_SETTING_KEY, route);
+  }
+  const saved = follow
+    ? {
+        ...settings,
+        useGenerator: true,
+        route: { ...route, model: "previous-model" },
+      }
+    : settings;
+  await setTestSettingValue(handle, COMBINED_SETTING_KEY, saved);
   const target = await seedTarget(handle);
   const { caller, connections } = await seedAccess(handle, local);
   const reader = makeReader();
@@ -306,6 +320,7 @@ type Journey = Awaited<ReturnType<typeof seedJourney>>;
 export async function openJourney(
   url: string | undefined,
   local?: GeneratorConfig & { model: string },
+  follow = false,
 ): Promise<Journey> {
   if (!url) {
     throw new Error("Missing test Postgres URL");
@@ -323,5 +338,5 @@ export async function openJourney(
   }
   const handle = createDb(database.url);
   onTestFinished(() => closeDb(handle));
-  return seedJourney(handle, database.url, local);
+  return seedJourney(handle, database.url, local, follow);
 }

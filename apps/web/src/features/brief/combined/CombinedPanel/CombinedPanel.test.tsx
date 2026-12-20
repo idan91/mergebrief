@@ -487,10 +487,12 @@ it("explains disabled generation only to the operator", async () => {
     Response.json({ state: "disabled", enabled: false, canRequest: false }),
   );
   await waitFor(() => expect(client.isFetching()).toBe(0));
-  expect(screen.queryByText(/Combined is off/)).toBeNull();
+  expect(screen.queryByText(/High-level explanations are off/)).toBeNull();
   asOperator();
   expect(
-    await screen.findByText(/Combined is off for this repository/),
+    await screen.findByText(
+      /High-level explanations are off for this repository/,
+    ),
   ).toBeTruthy();
   expect(fetch).toHaveBeenCalledOnce();
 });

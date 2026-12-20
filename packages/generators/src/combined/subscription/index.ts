@@ -9,6 +9,8 @@ import { buildCodexConfigArgs, CODEX_CLI_ENV } from "../../adapters/codex";
 import { CLAUDE_CLI_ENV } from "../../adapters/claudeCode";
 import { readClaudeOutputCeiling } from "../../adapters/utils";
 import {
+  CODEX_DEFAULT_MODEL_TOKEN,
+  CURSOR_DEFAULT_MODEL_TOKEN,
   DEFAULT_CLAUDE_COMMAND,
   DEFAULT_CODEX_COMMAND,
   DEFAULT_CURSOR_COMMAND,
@@ -152,8 +154,9 @@ function buildInvocation(
         ...buildCodexConfigArgs(env),
         "-c",
         `model_reasoning_effort=${route.effort}`,
-        "--model",
-        route.model,
+        ...(route.model === CODEX_DEFAULT_MODEL_TOKEN
+          ? []
+          : ["--model", route.model]),
       ],
     };
   }
@@ -168,8 +171,9 @@ function buildInvocation(
         "--mode",
         "plan",
         "--trust",
-        "--model",
-        route.model,
+        ...(route.model === CURSOR_DEFAULT_MODEL_TOKEN
+          ? []
+          : ["--model", route.model]),
       ],
     };
   }

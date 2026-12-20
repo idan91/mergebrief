@@ -160,6 +160,7 @@ export async function prepareCombined(
   const policy = readCombinedPolicy(
     reading.settings.get(COMBINED_SETTING_KEY),
     String(target.repoId),
+    reading.settings,
   );
   if (!policy?.display) {
     return { ok: false, error: "disabled" };

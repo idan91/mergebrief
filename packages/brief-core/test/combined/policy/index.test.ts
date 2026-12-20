@@ -335,3 +335,40 @@ describe("permitted generator routes", () => {
     },
   );
 });
+
+it("follows a saved generator without reusing prices for a new model", () => {
+  const inherited = { ...policy, useGenerator: true };
+  const generator = { ...route, model: "different", effort: "high" };
+  const settings = new Map([["generator", generator]]);
+  expect(readCombinedPolicy(inherited, "42", settings)).toMatchObject({
+    route: generator,
+    initial: false,
+    display: true,
+  });
+  expect(readCombinedPolicy(inherited, "42", settings)?.tariff).toBeUndefined();
+  expect(readCombinedPolicy(policy, "42", settings)?.route).toEqual(route);
+});
+
+it("follows changes to a subscription and keeps the approved limits", () => {
+  const { tariff: _tariff, ...unpriced } = policy;
+  const inherited = {
+    ...unpriced,
+    useGenerator: true,
+    allowUnpricedSubscription: true,
+    route: { ...route, provider: "claude-code" },
+  };
+  const generator = {
+    provider: "codex",
+    model: "gpt-6.3-astra",
+    effort: "high",
+  };
+  const settings = new Map([["generator", generator]]);
+  expect(readCombinedPolicy(inherited, "42", settings)).toMatchObject({
+    route: generator,
+    initial: true,
+    daily: policy.daily,
+  });
+  expect(
+    readCombinedPolicy(inherited, "42", new Map([["generator", {}]])),
+  ).toMatchObject({ display: true, initial: false });
+});

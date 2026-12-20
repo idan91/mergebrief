@@ -16,13 +16,16 @@ afterEach(() => {
 });
 
 async function findPolicy() {
-  const form = await screen.findByRole("form", { name: "Combined" });
+  const form = await screen.findByRole("form", {
+    name: "High-level explanation",
+  });
   return within(form);
 }
 
 it("starts with display and requests off for an unset policy", async () => {
   const server = stubSettingsServer();
-  server.combined = () => Response.json({ revision: "0", value: null });
+  server.revision = 9;
+  server.combined = () => Response.json({ revision: "9", value: null });
   mountInstance(InstanceSectionIds.GENERATION);
   const form = await findPolicy();
   for (const name of [
@@ -39,17 +42,33 @@ it("starts with display and requests off for an unset policy", async () => {
 
 it("prefills the current generator without subscription consent", async () => {
   const server = stubSettingsServer();
+  server.revision = 9;
   server.generator = {
     provider: "claude-code",
     model: "sonnet[1m]",
     effort: "high",
   };
-  server.combined = () => Response.json({ revision: "0", value: null });
+  server.combined = () => Response.json({ revision: "9", value: null });
   mountInstance(InstanceSectionIds.GENERATION);
   const form = await findPolicy();
   expect(
     form.getByRole("button", { name: "Provider Claude Code" }),
   ).toBeDefined();
+  const follow = form.getByRole<HTMLInputElement>("checkbox", {
+    name: "Use the same provider and model",
+  });
+  expect(follow.checked).toBe(true);
+  const model = form.getByLabelText<HTMLInputElement>("Model");
+  expect(model.matches(":disabled")).toBe(true);
+  expect(
+    form
+      .getByRole("button", { name: "Provider Claude Code" })
+      .matches(":disabled"),
+  ).toBe(true);
+  fireEvent.click(follow);
+  expect(model.matches(":disabled")).toBe(false);
+  fireEvent.change(model, { target: { value: "another" } });
+  fireEvent.click(follow);
   expect(form.getByLabelText<HTMLInputElement>("Model").value).toBe(
     "sonnet[1m]",
   );
@@ -92,6 +111,7 @@ const policy = {
 
 async function mountPolicy(value: object, passphrase = true) {
   const server = stubSettingsServer();
+  server.revision = 9;
   server.passphraseOn = passphrase;
   server.combined = ({ method }) =>
     Response.json(
@@ -172,6 +192,7 @@ it("clears prices and permissions before saving a different route", async () => 
 
 it("requires consent even for priced subscriptions", async () => {
   const server = stubSettingsServer();
+  server.revision = 9;
   const route = { provider: "cursor", model: "auto", effort: "medium" };
   const value = { ...policy, route, initial: false };
   server.combined = () => Response.json({ value, revision: "9" });
@@ -238,7 +259,7 @@ it("blocks invalid limits and narrows budgets without a passphrase", async () =>
   fireEvent.click(save);
   expect(listSaves(server, COMBINED_PATH)).toEqual([]);
   fireEvent.change(input, { target: { value: "4000" } });
-  fireEvent.click(form.getByText("Daily budgets"));
+  expect(form.getByRole("heading", { name: "Daily budgets" })).toBeDefined();
   const instance = form.getByRole("group", { name: "Whole instance" });
   fireEvent.change(within(instance).getByLabelText("Runs"), {
     target: { value: "0" },
@@ -262,7 +283,7 @@ it("preserves other repositories when adding an ID and local limits", async () =
         repoId,
         updates: false,
         limits: { inputTokens: 3000 },
-        daily: { runs: 1 },
+        daily: { runs: 1, micros: 1250000 },
       },
     ],
   };
@@ -284,6 +305,7 @@ it("preserves other repositories when adding an ID and local limits", async () =
     target: { value: "3000" },
   });
   fireEvent.change(row.getByLabelText("Runs"), { target: { value: "1" } });
+  fireEvent.change(row.getByLabelText("Cost"), { target: { value: "1.25" } });
   fireEvent.click(form.getByRole("button", { name: "Save" }));
   await form.findByText("Saved");
   expect(listSaves(server, COMBINED_PATH)[0]?.body).toEqual({
@@ -340,14 +362,17 @@ it.each([404, 403, 200])(
   "withholds the editor on an unusable %s reply",
   async (status) => {
     const server = stubSettingsServer();
+    server.revision = 9;
     server.combined = () =>
       Response.json(
         { revision: "1", value: { display: true }, error: "private detail" },
         { status },
       );
     mountInstance(InstanceSectionIds.GENERATION);
-    await screen.findByText(/Combined settings are unavailable/);
-    expect(screen.queryByRole("form", { name: "Combined" })).toBeNull();
+    await screen.findByText(/Explanation settings are unavailable/);
+    expect(
+      screen.queryByRole("form", { name: "High-level explanation" }),
+    ).toBeNull();
     expect(screen.queryByText(/private detail/)).toBeNull();
   },
 );
@@ -358,4 +383,47 @@ it("never confirms a malformed save receipt", async () => {
   fireEvent.click(form.getByRole("button", { name: "Save" }));
   await form.findByText(/could not confirm this was saved/);
   expect(form.queryByText("Saved")).toBeNull();
+});
+
+it("uses currency units for token prices and daily costs", async () => {
+  const value = {
+    ...policy,
+    tariff: { ...policy.tariff, inputMicrosPerMillion: 2250000 },
+  };
+  const { form, server } = await mountPolicy(value, false);
+  fireEvent.click(form.getByText("Request limits and pricing"));
+  const price = form.getByLabelText<HTMLInputElement>("Input price");
+  expect(price.value).toBe("0.01");
+  fireEvent.change(price, { target: { value: "2.25" } });
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  await form.findByText("Saved");
+  expect(listSaves(server, COMBINED_PATH)[0]?.body).toEqual({
+    value,
+    readRevision: "9",
+  });
+});
+
+it("persists the generator link for a new policy", async () => {
+  const server = stubSettingsServer();
+  server.revision = 9;
+  server.passphraseOn = false;
+  server.generator = {
+    provider: "claude-code",
+    model: "sonnet",
+    effort: "high",
+  };
+  server.combined = ({ method }) =>
+    Response.json(
+      method === "GET"
+        ? { value: null, revision: "9" }
+        : { value: policy, revision: "10" },
+    );
+  mountInstance(InstanceSectionIds.GENERATION);
+  const form = await findPolicy();
+  fireEvent.click(form.getByRole("checkbox", { name: "Show saved answers" }));
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  await form.findByText("Saved");
+  expect(listSaves(server, COMBINED_PATH)[0]?.body).toMatchObject({
+    value: { useGenerator: true, route: server.generator },
+  });
 });

@@ -247,6 +247,28 @@ describe("the daily cap and the draft wait", () => {
       expect(refused.status).toBe(400);
       expect(await readRevision()).toBe("0");
     });
+    it("refuses a stale inherited model and keeps explicit routes", async () => {
+      const app = buildApp();
+      const cookie = await signInOperator();
+      const stale = await save(app, path, {
+        cookie,
+        body: { value: { ...value, useGenerator: true }, readRevision: "0" },
+      });
+      expect(stale.status).toBe(400);
+      expect(await readRevision()).toBe("0");
+      const route = {
+        provider: "anthropic",
+        model: "claude-opus-5-5",
+        effort: "medium",
+      };
+      const next = { ...value, useGenerator: true, route };
+      const response = await save(app, path, {
+        cookie,
+        body: { value: next, readRevision: "0" },
+      });
+      expect(response.status).toBe(200);
+      expect(await readStored("combined-policy")).toEqual(next);
+    });
     it("guards a new recipient even if every budget stays the same", async () => {
       const app = buildGuardedApp();
       const cookie = await signInOperator();
