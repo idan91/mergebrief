@@ -342,6 +342,10 @@ for (const width of [320, 390, 1440]) {
     await expect(
       dialog.getByRole("button", { name: "New question" }),
     ).toBeVisible();
+    await page.keyboard.press("Shift+Tab");
+    await expect(
+      dialog.getByRole("button", { name: "New question" }),
+    ).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(review).toBeFocused();
     expect(estimates).toBe(1);

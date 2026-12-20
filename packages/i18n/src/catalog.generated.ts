@@ -21,7 +21,7 @@ export type Catalog = typeof en & {
     request: (typeof en)["combined"]["request"] & {
       recipient: "{{provider}} receives the full comparison for {{model}} with {{effort}} effort.";
       usage: "Estimate · {{input}} input tokens · {{output}} output tokens including reasoning";
-      price: "Cost reserved · {{amount}} in the configured currency";
+      price: "Estimated reservation · {{amount}} in the configured currency";
     };
     status: (typeof en)["combined"]["status"] & {
       elapsed: "{{state}} · {{seconds}} s elapsed";

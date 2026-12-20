@@ -388,6 +388,9 @@ it("finds unchanged callers separately without searching GitHub per key", async 
     .fn<typeof globalThis.fetch>()
     .mockResolvedValueOnce(
       Response.json({ ...result, resultId: result.id, relatedCode }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ ...use, lines: ["run(POLL_MS);"], totalLines: 5 }),
     );
   vi.stubGlobal("fetch", fetch);
   try {
@@ -416,13 +419,21 @@ it("finds unchanged callers separately without searching GitHub per key", async 
     expect(screen.getByText("Related code")).toBeTruthy();
     expect(screen.getByText(/30000.*10000/)).toBeTruthy();
     expect(screen.queryByText(/changed file/)).toBeNull();
+    fireEvent.click(caller);
+    await screen.findByText("run(POLL_MS);");
     searchFor("different");
     expect(caller.isConnected).toBe(false);
+    searchFor("poll_ms");
+    expect(
+      screen
+        .getByRole("button", { name: /src\/Brief.tsx/ })
+        .getAttribute("aria-expanded"),
+    ).toBe("false");
     searchFor("");
     expect(screen.queryByText("Related code")).toBeNull();
     searchFor("poll_ms");
     expect(screen.getByRole("button", { name: /src\/Brief.tsx/ })).toBeTruthy();
-    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledTimes(2);
   } finally {
     vi.unstubAllGlobals();
   }

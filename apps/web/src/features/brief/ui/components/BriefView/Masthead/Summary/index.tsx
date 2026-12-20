@@ -100,9 +100,11 @@ export function Summary({ brief, gallery, statsCard, layout }: SummaryProps) {
         )}
         {delta ? <DeltaContext brief={brief} /> : null}
       </div>
-      <div ref={detailsRef} className={styles["details"]}>
-        {statsCard}
-      </div>
+      {statsCard ? (
+        <div ref={detailsRef} className={styles["details"]}>
+          {statsCard}
+        </div>
+      ) : null}
     </section>
   );
 }

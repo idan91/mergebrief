@@ -531,6 +531,7 @@ it("groups progress, generation and context under Code review", () => {
   expect(screen.getByRole("heading", { name: "Code review" })).toBeTruthy();
   const panel = screen.getByTestId("masthead-folds");
   expect(within(panel).getByTestId("stats-card")).toBeTruthy();
+  expect(screen.getByTestId("brief-summary").children).toHaveLength(1);
   expect(within(panel).getByText("One intent")).toBeTruthy();
   expect(screen.getByText("Brief overview").closest("details")?.open).toBe(
     false,

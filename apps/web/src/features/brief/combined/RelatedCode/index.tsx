@@ -83,6 +83,9 @@ export function RelatedResults({ scope, result, term }: RelatedResultsProps) {
         ),
       )
     : query.data.callers;
+  if (active !== undefined && !callers.some(({ use }) => use.path === active)) {
+    setActive(undefined);
+  }
   return (
     <div className={styles["related"]}>
       {callers.map(({ symbol, before, after, use }) => {
