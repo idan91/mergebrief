@@ -1,11 +1,11 @@
 // GET /api/repos/:repoId/pulls/:prNumber/conversation, fetched live from
-// GitHub: 60s positive TTL, `no-store`, nothing persisted, no REST fallback
+// GitHub: 60s positive TTL, `no-store`, bounded published observations on an Installation, no REST fallback
 // tier. This module OWNS the conversation cache: the returned
 // `evictConversation` hook is how every conversation write drops the PR's
 // entry on success.
 import { ProductQueryIds } from "contract";
 import type { Handler } from "hono";
-import type { RepoId, ScopeContext } from "persistence";
+import type { AppDatabase, RepoId, ScopeContext } from "persistence";
 import { HttpStatuses } from "types/http";
 import type {
   InstallationBindingDeps,
@@ -51,7 +51,7 @@ function createReadConversationHandler(
 }
 
 export function conversationRoute(
-  deps: InstallationBindingDeps,
+  deps: InstallationBindingDeps & { readonly handle: AppDatabase },
 ): ConversationRoutes {
   const app = productRouter<PullRequestEnv>();
   const cache = createTtlCache<string>(CONVERSATION_CACHE_MAX_ENTRIES);
@@ -66,7 +66,11 @@ export function conversationRoute(
       requiresStoredPullRequest: true,
     },
     "/",
-    createReadConversationHandler({ bindInstallationGitHub, cache }),
+    createReadConversationHandler({
+      handle: deps.handle,
+      bindInstallationGitHub,
+      cache,
+    }),
   );
 
   return {
