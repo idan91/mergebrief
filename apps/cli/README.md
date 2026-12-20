@@ -133,7 +133,7 @@ A brief with no Product diff prints `{}`, exit 0: one generated before the
 section existed, or one whose Product diff call failed or wrote no change
 that could be kept. `--revision <n>` names the brief, as on `groups`.
 
-### `combined show|history|evidence|estimate|status <n>`
+### `combined show|history|evidence|estimate|status|request <n>`
 
 Use `shared-span <n> --json` to find the stored Brief's `baseSha` and
 `headSha`. Pass both as `--base <sha> --head <sha>` on every command.
@@ -146,7 +146,14 @@ response passes through verbatim.
 | `history` | Saved `results` for the span |
 | `evidence --result <id>` | `resultId` and the `answer` with supporting passages and gaps |
 | `estimate` | `available` and a reason or a quote with its expiry and limits |
+| `request --quote <id>` | Attempt `id` and `state` |
 | `status --attempt <id>` | Attempt `id`, `state` and any elapsed time or reason |
+
+Only `request` requires `external-write` and can start billable work. Check
+`canRequest` and review the estimate first. Use the exact 64-character
+lowercase hex `quoteId` for that span. To check progress, use `status` with
+the returned attempt ID. Result and attempt IDs are positive decimal strings.
+All five reads require `read` access and never start or retry generation.
 
 ### `diff <n>`
 
@@ -509,7 +516,7 @@ Commands:
   shared-span <number>                        the latest stored Brief span without private review history
   groups [options] <number>                   the PR's brief: change groups (default: the latest revision)
   product-diff [options] <number>             the brief's Product diff: behaviour before and after the PR (default: the latest revision)
-  combined                                    read a shared Combined answer for one Brief
+  combined                                    read or request a shared Combined answer for one Brief
   conversation <number>                       the PR's review conversation
   diff [options] <number>                     the PR's unified diff (its raw text IS the machine format)
   reply [options] <commentId>                 reply to a review comment (the viewer's own voice)
@@ -765,6 +772,25 @@ Options:
   --head <sha>    brief head SHA (required)
   --attempt <id>  attempt ID from request
   -h, --help      display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief combined request`
+
+```
+Usage: mergebrief combined request [options] <number>
+
+request a Combined answer (external write, may incur cost)
+
+Arguments:
+  number        PR number
+
+Options:
+  --base <sha>  brief base SHA (required)
+  --head <sha>  brief head SHA (required)
+  --quote <id>  quote ID from estimate
+  -h, --help    display help for command
 
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```

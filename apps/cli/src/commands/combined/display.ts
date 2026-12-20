@@ -1,5 +1,5 @@
 import { formatDisplayPath } from "brief-core/hidden-chars";
-import { ProductQueryIds } from "contract";
+import { ProductActionIds, ProductQueryIds } from "contract";
 import { z } from "zod/v4";
 import { buildSkewError } from "../../utils";
 
@@ -43,13 +43,14 @@ const attempt = z
   .object({
     id: text,
     state: text,
+    disposition: text.optional(),
     elapsedMs: z.number().optional(),
     reason: text.optional(),
   })
-  .transform(({ id, state, elapsedMs, reason }) => {
+  .transform(({ id, state, elapsedMs, reason, disposition }) => {
     const elapsed =
       elapsedMs === undefined ? undefined : `${elapsedMs} ms elapsed`;
-    return [`Attempt ${id}`, state, elapsed, reason]
+    return [`Attempt ${id}`, disposition, state, elapsed, reason]
       .filter(Boolean)
       .join(" · ");
   });
@@ -148,6 +149,7 @@ const displays = {
   [ProductQueryIds.READ_COMBINED_EVIDENCE]: evidence,
   [ProductQueryIds.ESTIMATE_COMBINED]: estimate.transform(formatEstimate),
   [ProductQueryIds.READ_COMBINED_REQUEST]: attempt,
+  [ProductActionIds.REQUEST_COMBINED]: attempt,
 };
 
 export type CombinedOperationId = keyof typeof displays;

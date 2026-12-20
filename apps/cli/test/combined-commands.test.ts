@@ -21,11 +21,13 @@ describe("combined", () => {
     ["evidence", ["--result", MAX_ID], `/${MAX_ID}/evidence`],
     ["estimate", [], "/estimate"],
     ["status", ["--attempt", "42"], "/requests/42"],
+    ["request", ["--quote", QUOTE], "/requests"],
   ] as const)(
     "relays %s verbatim with only the named operation after repo lookup",
     async (command, flags, suffix) => {
+      const write = command === "request";
       const route = {
-        method: "GET",
+        method: write ? "POST" : "GET",
         path: ROOT + suffix + SPAN,
         body: '{ "future": true, "state": "new" }',
       };
@@ -37,7 +39,11 @@ describe("combined", () => {
       expect(run.code).toBe(ExitCodes.OK);
       expect(run.out).toBe(route.body);
       expect(run.err).toEqual([]);
-      expectRelayedRequest(run, route, undefined);
+      expectRelayedRequest(
+        run,
+        route,
+        write ? `{"quoteId":"${QUOTE}"}` : undefined,
+      );
     },
   );
 
@@ -58,6 +64,13 @@ describe("combined", () => {
     [["evidence", "7", ...SPAN_FLAGS, "--result", "01"], "--result"],
     [["evidence", "7", ...SPAN_FLAGS, "--result", "2.5"], "--result"],
     [["evidence", "7", ...SPAN_FLAGS, "--result", "9".repeat(20)], "--result"],
+    [["request", "7", ...SPAN_FLAGS], "--quote"],
+    [
+      ["request", "7", ...SPAN_FLAGS, "--quote", QUOTE.toUpperCase()],
+      "--quote",
+    ],
+    [["request", "7", ...SPAN_FLAGS, "--quote", QUOTE.slice(1)], "--quote"],
+    [["request", "7", ...SPAN_FLAGS, "--quote", "g".repeat(64)], "--quote"],
   ] as const)(
     "refuses invalid arguments before transport in case %#",
     async (args, flag) => {
@@ -74,7 +87,7 @@ function runDisplay(
   ...flags: string[]
 ) {
   const route = {
-    method: "GET",
+    method: command === "request" ? "POST" : "GET",
     path: ROOT + suffix + SPAN,
     body: JSON.stringify(response),
   };
@@ -107,6 +120,14 @@ describe("Combined for people", () => {
   });
 
   it("reports the attempt, elapsed time and safe reason without polling", async () => {
+    const requested = await runDisplay(
+      "request",
+      "/requests",
+      { id: "42", state: "joined" },
+      "--quote",
+      QUOTE,
+    );
+    expect(requested.out).toBe("Attempt 42 · joined\n");
     const status = await runDisplay(
       "status",
       "/requests/42",

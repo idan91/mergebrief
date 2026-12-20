@@ -1,28 +1,45 @@
 import {
+  ApiErrorCodes,
+  ProductActionIds,
   ProductQueryIds,
   type CombinedEvidenceResponse,
   type CombinedHistoryResponse,
 } from "contract";
-import type { Context } from "hono";
+import type { Context, Handler } from "hono";
 import {
   createInstanceSettingsReader,
   createInstanceSettingsStore,
 } from "persistence";
 import { HttpStatuses } from "types/http";
-import type { PullRequestEnv } from "../../../../access/types";
+import {
+  throwInstanceAccessFailure,
+  type InstanceAccessCheck,
+} from "../../../../access/instance-access";
+import type { AccessFooting, PullRequestEnv } from "../../../../access/types";
+import { stampAuditTarget } from "../../../../product-operations/audit";
 import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
-import { BadRequest, NotFound } from "../../../../shared-errors/api-error";
+import {
+  BadRequest,
+  Conflict,
+  Forbidden,
+  NotFound,
+} from "../../../../shared-errors/api-error";
 import { wireIdSchema } from "../../../wire-bounds";
+import { resolveFreshRepositoryError } from "../../logic/fresh-repository";
 import { estimateCombined } from "./estimate-combined";
 import { readAttempt, readResults, shapeCombined } from "./read-combined";
-import { shapeAttempt } from "./request-combined";
+import { requestCombined, shapeAttempt } from "./request-combined";
 import { createCombinedServices } from "./services";
 import { resolveCombined } from "./resolve-combined";
-import { combinedQuerySchema } from "./schemas";
-import type { CombinedContext, CombinedRouteDeps } from "./types";
+import { combinedQuerySchema, requestCombinedSchema } from "./schemas";
+import type {
+  CombinedContext,
+  CombinedRouteDeps,
+  RequestFailure,
+} from "./types";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 const POLICY = {
@@ -59,8 +76,71 @@ async function requireReading(
   return { access, reading, span };
 }
 
+function throwRequestFailure(
+  failure: RequestFailure,
+  footing: AccessFooting,
+): never {
+  switch (failure) {
+    case "stale":
+      throw new Conflict(ApiErrorCodes.PR_CHANGED_SINCE_READ);
+    case "disabled":
+      throw new Forbidden();
+    case "denied":
+      throw new NotFound();
+    case "invalid":
+      throw new BadRequest();
+    default:
+      throw resolveFreshRepositoryError(failure.error, footing);
+  }
+}
+
+function createRequestHandler(
+  ctx: CombinedContext,
+  instanceAccess: InstanceAccessCheck,
+): Handler<PullRequestEnv> {
+  return async (c) => {
+    const raw: unknown = await c.req.json().catch(() => undefined);
+    const parsed = requestCombinedSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new BadRequest();
+    }
+
+    const { access, reading, span } = await requireReading(c, ctx);
+    stampAuditTarget(c, "pull_request", reading.target.pullRequestId);
+    if (!reading.current) {
+      throw new Conflict(ApiErrorCodes.PR_CHANGED_SINCE_READ);
+    }
+    if (!reading.canRequest || !ctx.combined) {
+      throw new Forbidden();
+    }
+
+    const allowed = await instanceAccess.check(access);
+    if (!allowed.ok) {
+      throwInstanceAccessFailure(allowed.error);
+    }
+
+    const submitted = await requestCombined(
+      ctx.combined,
+      access,
+      reading,
+      span,
+      parsed.data.quoteId,
+    );
+    if (!submitted.ok) {
+      throwRequestFailure(submitted.error, access.footing);
+    }
+
+    const response = {
+      ...shapeAttempt(submitted.value),
+      disposition: submitted.value.disposition,
+    };
+    return c.json(response, HttpStatuses.OK, NO_STORE);
+  };
+}
+
 export function combinedRoutes(
   deps: CombinedRouteDeps,
+  instanceAccess: InstanceAccessCheck,
 ): ProductRouter<PullRequestEnv> {
   const app = productRouter<PullRequestEnv>();
   const store = createInstanceSettingsStore(deps.handle);
@@ -140,5 +220,10 @@ export function combinedRoutes(
     },
   );
 
+  app.action(
+    { ...POLICY, id: ProductActionIds.REQUEST_COMBINED },
+    "/requests",
+    createRequestHandler(ctx, instanceAccess),
+  );
   return app;
 }

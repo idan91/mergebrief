@@ -1,6 +1,7 @@
 import type { Command } from "commander";
 import {
   ALLOWED_ID_PATTERN,
+  ProductActionIds,
   ProductOperations,
   ProductQueryIds,
 } from "contract";
@@ -13,6 +14,7 @@ import { formatCombined, type CombinedOperationId } from "./display";
 
 const MAX_ROW_ID = 9_223_372_036_854_775_807n;
 const MAX_PR_NUMBER = 2_147_483_647;
+const QUOTE_ID = /^[0-9a-f]{64}$/;
 
 function parseCombinedPrNumber(raw: string): number {
   const number = parsePrNumber(raw);
@@ -38,13 +40,23 @@ function createIdParser(flag: string) {
   };
 }
 
+function parseQuote(raw: string): string {
+  if (!QUOTE_ID.test(raw)) {
+    throw new CliError(
+      ExitCodes.USAGE,
+      "--quote requires 64 lowercase hexadecimal digits",
+    );
+  }
+  return raw;
+}
+
 export function registerCombinedCommands(
   program: Command,
   context: CommandContext,
 ): void {
   const combined = program
     .command("combined")
-    .description("read a shared Combined answer for one Brief");
+    .description("read or request a shared Combined answer for one Brief");
 
   function addCommand(
     name: string,
@@ -74,7 +86,11 @@ export function registerCombinedCommands(
           path = buildRequestPath(id, params, span);
         }
 
-        const response = await client.request({ method, path });
+        const body =
+          id === ProductActionIds.REQUEST_COMBINED
+            ? { quoteId: command.opts<{ quote: string }>().quote }
+            : undefined;
+        const response = await client.request({ method, path, body });
         const output = io.json
           ? response.bodyText
           : formatCombined(id, response.bodyText);
@@ -112,4 +128,9 @@ export function registerCombinedCommands(
     "attempt ID from request",
     createIdParser("--attempt"),
   );
+  addCommand(
+    "request",
+    "request a Combined answer (external write, may incur cost)",
+    ProductActionIds.REQUEST_COMBINED,
+  ).requiredOption("--quote <id>", "quote ID from estimate", parseQuote);
 }

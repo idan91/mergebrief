@@ -2,7 +2,10 @@ import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
 import { and, desc, eq, exists, inArray, or } from "drizzle-orm";
 import type { Mutable } from "types/utils";
-import { CombinedAttemptStates } from "types/combined";
+import {
+  CombinedAttemptStates,
+  CombinedRequestDispositions,
+} from "types/combined";
 import {
   internal,
   type AppDatabase,
@@ -23,7 +26,6 @@ import {
   StoredRequestSchema,
 } from "./schemas";
 import {
-  CombinedRequestDispositions,
   CombinedRequestErrors,
   type CombinedStatus,
   type CombinedQueueOptions,

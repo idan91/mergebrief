@@ -4,13 +4,30 @@ import type {
   CombinedRoute,
   AppDatabase,
   BriefRow,
+  createCombinedRequests,
   HistoryTarget,
   InstanceSettingsReader,
   ObservationIdentity,
 } from "persistence";
+import type { Result } from "types/utils";
 import type { PullRequestAccess } from "../../../../access/types";
 import type { BriefQuery } from "../reads/schemas";
+import type { FreshRepositoryFailure } from "../../logic/fresh-repository";
+
+type Requests = ReturnType<typeof createCombinedRequests>;
+type Submission = Awaited<ReturnType<Requests["request"]>>;
+type SubmissionFailure = Extract<Submission, { ok: false }>["error"];
+export type RequestFailure = SubmissionFailure | FreshRepositoryFailure;
+type Receipt = Extract<Submission, { ok: true }>["value"];
+export type RequestResult = Result<Receipt, RequestFailure>;
+
 export interface CombinedServices {
+  submit(
+    access: PullRequestAccess,
+    target: HistoryTarget,
+    span: BriefQuery,
+    quoteId: string,
+  ): Promise<Submission>;
   quote(
     access: PullRequestAccess,
     target: HistoryTarget,

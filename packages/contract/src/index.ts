@@ -350,6 +350,7 @@ export {
   type CombinedViewState,
   type CombinedEstimateResponse,
   type CombinedAttemptResponse,
+  type RequestCombinedBody,
   type CombinedSource,
   type CombinedResultSummary,
   type CombinedHistoryResponse,

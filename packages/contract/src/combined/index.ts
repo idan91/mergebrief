@@ -1,4 +1,7 @@
-import type { CombinedAttemptState } from "types/combined";
+import type {
+  CombinedAttemptState,
+  CombinedRequestDisposition,
+} from "types/combined";
 import type {
   CombinedResult,
   CombinedResultSummary,
@@ -44,6 +47,11 @@ export interface CombinedAttemptResponse {
   readonly id: string;
   readonly state: CombinedAttemptState;
   readonly startedAt: string;
+  readonly disposition?: CombinedRequestDisposition;
   readonly elapsedMs?: number;
   readonly reason?: string;
+}
+
+export interface RequestCombinedBody {
+  readonly quoteId: string;
 }

@@ -31,6 +31,7 @@ const COMMANDS: readonly HelpArgv[] = [
   ["combined", "evidence", "--help"],
   ["combined", "estimate", "--help"],
   ["combined", "status", "--help"],
+  ["combined", "request", "--help"],
   ["conversation", "--help"],
   ["diff", "--help"],
   ["delta", "--help"],
