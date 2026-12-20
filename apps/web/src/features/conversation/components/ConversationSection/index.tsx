@@ -118,7 +118,10 @@ export function ConversationSection(props: ConversationSectionProps) {
       {visited ? (
         <div className={styles["body"]}>
           {plan.sharedReviews ? (
-            <SharedReviewHistory plan={plan.sharedReviews} />
+            <SharedReviewHistory
+              plan={plan.sharedReviews}
+              conversationOpen={open}
+            />
           ) : null}
           <div className={styles["actions"]}>
             {empty ? (

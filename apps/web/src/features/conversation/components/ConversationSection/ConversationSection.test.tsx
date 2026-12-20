@@ -277,8 +277,18 @@ function renderSection(
       view.rerender(ui(null));
     });
   };
+  const closeSection = () => view.rerender(ui({ ...props, open: false }));
   const openSection = () => view.rerender(ui({ ...props, open: true }));
-  return { client, props, view, announce, tap, unmountSection, openSection };
+  return {
+    client,
+    props,
+    view,
+    announce,
+    tap,
+    unmountSection,
+    openSection,
+    closeSection,
+  };
 }
 
 function ready(): ConversationResult {
@@ -286,6 +296,29 @@ function ready(): ConversationResult {
 }
 
 describe("ConversationSection", () => {
+  it("suspends shared history while Conversation is closed and resumes on reopen", async () => {
+    const queryFn = vi.fn().mockResolvedValue({ reviews: [] });
+    const queryKey = ["history"];
+    const { client, closeSection, openSection } = renderSection({
+      plan: {
+        ...plan([ready()]),
+        sharedReviews: { queryOptions: { queryKey, queryFn } },
+      },
+    });
+    expect(queryFn).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reviews shared through MergeBrief" }),
+    );
+    expect(await screen.findByText(/No shared reviews/)).toBeTruthy();
+    closeSection();
+    await act(async () => {
+      await client.invalidateQueries({ queryKey });
+    });
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    openSection();
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+  });
+
   it("hides cached history when a refresh denies access", async () => {
     const queryFn = vi
       .fn()

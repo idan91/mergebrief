@@ -7,14 +7,21 @@ import type { SharedReviewsPlan } from "../types";
 import styles from "./SharedReviewHistory.module.scss";
 
 export interface SharedReviewHistoryProps {
+  conversationOpen: boolean;
   plan: SharedReviewsPlan;
 }
 
-export function SharedReviewHistory({ plan }: SharedReviewHistoryProps) {
+export function SharedReviewHistory({
+  plan,
+  conversationOpen,
+}: SharedReviewHistoryProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const id = useId();
-  const query = useQuery({ ...plan.queryOptions, enabled: open });
+  const query = useQuery({
+    ...plan.queryOptions,
+    enabled: conversationOpen && open,
+  });
   const reviews = query.data?.reviews.map((review) => ({
     review,
     href: plan.url
