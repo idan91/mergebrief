@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import {
+  ReviewPlanTargetKinds,
   ReviewPlanStatuses,
   type ReviewPlan,
   type ReviewPlanRevision,
@@ -136,31 +137,44 @@ export async function readPlans(
       return capable;
     }
   }
-  const matches =
-    carry && rows.some((row) => row.body !== null)
-      ? await verifyQuestions(tx, scope, carry.chain)
-      : [];
+  const active = new Map<string, ReviewPlan>();
   for (const row of rows) {
     if (row.bodyVersion !== BODY_VERSION) {
       return refusePlan();
     }
+    if (row.body === null) {
+      continue;
+    }
+    const plan = parsePlan(row);
+    if (!plan.ok) {
+      return plan;
+    }
+    active.set(row.planId, plan.value);
+  }
+  if (!carry) {
+    return { ok: true, value: [...active.values()] };
+  }
+  const needsHistory = Array.from(active.values()).some(
+    ({ lastVerified }) =>
+      lastVerified.target.kind === ReviewPlanTargetKinds.QUESTION &&
+      lastVerified.evidence.length > 0 &&
+      lastVerified.revision.headIndex === carry.chain.start,
+  );
+  const matches = needsHistory
+    ? await verifyQuestions(tx, scope, carry.chain)
+    : [];
+  for (const row of rows) {
     let body = row.body;
-    if (body !== null) {
-      const plan = parsePlan(row);
-      if (!plan.ok) {
-        return plan;
-      }
-      const placed =
-        carry === undefined
-          ? plan.value
-          : carryPlan(plan.value, carry.chain, matches);
+    const plan = active.get(row.planId);
+    if (plan) {
+      const placed = carryPlan(plan, carry.chain, matches);
       plans.push(placed);
-      if (carry?.destination !== undefined) {
+      if (carry.destination !== undefined) {
         const { id: _id, version: _version, ...data } = placed;
         body = JSON.stringify(data);
       }
     }
-    if (carry?.destination !== undefined) {
+    if (carry.destination !== undefined) {
       copies.push({
         installationId: scope.installationId,
         reviewSessionId: carry.destination,
