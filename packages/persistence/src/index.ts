@@ -586,6 +586,7 @@ export { GrantSealedColumns } from "./auth/types";
 export type { GrantSealBinding, GrantSealedColumn } from "./auth/types";
 export type {
   CombinedInputs,
+  CombinedStatus,
   StoredCombinedRequest,
 } from "./stores/combined-request/types";
 export { canReadCombinedJob } from "./stores/combined-dispatch/access";

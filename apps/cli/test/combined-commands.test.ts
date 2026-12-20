@@ -11,6 +11,7 @@ import { PULL_PATH } from "./harness/revisions";
 
 const ROOT = `${PULL_PATH}/combined`;
 const SPAN = `?base=${BASE_SHA}&head=${HEAD_SHA}`;
+const QUOTE = "ac".repeat(32);
 const MAX_ID = "9223372036854775807";
 
 describe("combined", () => {
@@ -18,6 +19,8 @@ describe("combined", () => {
     ["show", [], ""],
     ["history", [], "/history"],
     ["evidence", ["--result", MAX_ID], `/${MAX_ID}/evidence`],
+    ["estimate", [], "/estimate"],
+    ["status", ["--attempt", "42"], "/requests/42"],
   ] as const)(
     "relays %s verbatim with only the named operation after repo lookup",
     async (command, flags, suffix) => {
@@ -41,8 +44,16 @@ describe("combined", () => {
   it.each([
     [["show", "7"], "--base"],
     [["history", "7", "--base", BASE_SHA], "--head"],
+    [["estimate", "7", "--base", " ", "--head", HEAD_SHA], "--base"],
     [["show", "7", "--base", BASE_SHA, "--head", ""], "--head"],
     [["show", "0", ...SPAN_FLAGS], "PR number"],
+    [["estimate", "2147483648", ...SPAN_FLAGS], "PR number"],
+    [["status", "7", ...SPAN_FLAGS], "--attempt"],
+    [["status", "7", ...SPAN_FLAGS, "--attempt", "0"], "--attempt"],
+    [
+      ["status", "7", ...SPAN_FLAGS, "--attempt", "9223372036854775808"],
+      "--attempt",
+    ],
     [["evidence", "7", ...SPAN_FLAGS], "--result"],
     [["evidence", "7", ...SPAN_FLAGS, "--result", "01"], "--result"],
     [["evidence", "7", ...SPAN_FLAGS, "--result", "2.5"], "--result"],
@@ -73,6 +84,47 @@ function runDisplay(
 }
 
 describe("Combined for people", () => {
+  it("reports unavailable estimates and shows available limits even at zero", async () => {
+    const unavailable = await runDisplay("estimate", "/estimate", {
+      available: false,
+      reason: "disabled",
+    });
+    expect(unavailable.out).toBe("Estimate unavailable · disabled\n");
+    const quote = await runDisplay("estimate", "/estimate", {
+      available: true,
+      quoteId: QUOTE,
+      expiresAt: "2026-12-20T14:00:00Z",
+      inputTokens: 89,
+      maxOutputTokens: 400,
+      reservedMicros: 0,
+    });
+    expect(quote.out).toContain(
+      `Quote ${QUOTE} · expires 2026-12-20T14:00:00Z`,
+    );
+    expect(quote.out).toContain(
+      "89 input tokens · 400 max output tokens · 0 micros reserved",
+    );
+  });
+
+  it("reports the attempt, elapsed time and safe reason without polling", async () => {
+    const status = await runDisplay(
+      "status",
+      "/requests/42",
+      {
+        id: "42",
+        state: "uncertain",
+        elapsedMs: 0,
+        reason: "late\n\u001b[2J",
+      },
+      "--attempt",
+      "42",
+    );
+    expect(status.out).toBe(
+      "Attempt 42 · uncertain · 0 ms elapsed · late[U+000A][U+001B][2J\n",
+    );
+    expect(status.requests).toHaveLength(2);
+  });
+
   const answer = {
     lead: "Review\u001b[0m",
     outcomes: [

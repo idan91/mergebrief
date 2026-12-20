@@ -133,7 +133,7 @@ A brief with no Product diff prints `{}`, exit 0: one generated before the
 section existed, or one whose Product diff call failed or wrote no change
 that could be kept. `--revision <n>` names the brief, as on `groups`.
 
-### `combined show|history|evidence <n>`
+### `combined show|history|evidence|estimate|status <n>`
 
 Use `shared-span <n> --json` to find the stored Brief's `baseSha` and
 `headSha`. Pass both as `--base <sha> --head <sha>` on every command.
@@ -145,6 +145,9 @@ response passes through verbatim.
 | `show` | `state`, `canRequest` and, when available, a `result` with its ID, span and answer |
 | `history` | Saved `results` for the span |
 | `evidence --result <id>` | `resultId` and the `answer` with supporting passages and gaps |
+| `estimate` | `available` and a reason or a quote with its expiry and limits |
+| `status --attempt <id>` | Attempt `id`, `state` and any elapsed time or reason |
+
 ### `diff <n>`
 
 The raw unified diff of the latest revision, `--revision <n>`, or
@@ -725,6 +728,43 @@ Options:
   --head <sha>   brief head SHA (required)
   --result <id>  result ID from show or history
   -h, --help     display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief combined estimate`
+
+```
+Usage: mergebrief combined estimate [options] <number>
+
+check limits and get a quote without starting a request
+
+Arguments:
+  number        PR number
+
+Options:
+  --base <sha>  brief base SHA (required)
+  --head <sha>  brief head SHA (required)
+  -h, --help    display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief combined status`
+
+```
+Usage: mergebrief combined status [options] <number>
+
+check an attempt
+
+Arguments:
+  number          PR number
+
+Options:
+  --base <sha>    brief base SHA (required)
+  --head <sha>    brief head SHA (required)
+  --attempt <id>  attempt ID from request
+  -h, --help      display help for command
 
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```

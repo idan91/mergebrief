@@ -1,5 +1,7 @@
 import type { EffectiveCombinedPolicy } from "brief-core/combined-policy";
+import type { CombinedEstimateResponse } from "contract";
 import type {
+  CombinedRoute,
   AppDatabase,
   BriefRow,
   HistoryTarget,
@@ -7,7 +9,13 @@ import type {
   ObservationIdentity,
 } from "persistence";
 import type { PullRequestAccess } from "../../../../access/types";
+import type { BriefQuery } from "../reads/schemas";
 export interface CombinedServices {
+  quote(
+    access: PullRequestAccess,
+    target: HistoryTarget,
+    span: BriefQuery,
+  ): Promise<CombinedEstimateResponse>;
   canReadDiscussion?(
     access: PullRequestAccess,
     target: HistoryTarget,
@@ -17,6 +25,7 @@ export interface CombinedServices {
 
 export interface CombinedRouteDeps {
   readonly handle: AppDatabase;
+  readonly combinedRoute?: CombinedRoute | undefined;
   readonly combined?: CombinedServices | undefined;
 }
 

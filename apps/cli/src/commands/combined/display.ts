@@ -5,6 +5,55 @@ import { buildSkewError } from "../../utils";
 
 const text = z.string().transform(formatDisplayPath);
 
+const estimate = z.object({
+  available: z.boolean(),
+  reason: text.optional(),
+  quoteId: text.optional(),
+  expiresAt: text.optional(),
+  inputTokens: z.number().optional(),
+  maxOutputTokens: z.number().optional(),
+  reservedMicros: z.number().optional(),
+});
+
+function formatEstimate(view: z.infer<typeof estimate>): string {
+  if (!view.available) {
+    return ["Estimate unavailable", view.reason].filter(Boolean).join(" · ");
+  }
+
+  const details = [
+    view.quoteId ? `Quote ${view.quoteId}` : "Estimate available",
+  ];
+  if (view.expiresAt) {
+    details.push(`expires ${view.expiresAt}`);
+  }
+  const limits = [];
+  if (view.inputTokens !== undefined) {
+    limits.push(`${view.inputTokens} input tokens`);
+  }
+  if (view.maxOutputTokens !== undefined) {
+    limits.push(`${view.maxOutputTokens} max output tokens`);
+  }
+  if (view.reservedMicros !== undefined) {
+    limits.push(`${view.reservedMicros} micros reserved`);
+  }
+  return [details.join(" · "), limits.join(" · ")].filter(Boolean).join("\n");
+}
+
+const attempt = z
+  .object({
+    id: text,
+    state: text,
+    elapsedMs: z.number().optional(),
+    reason: text.optional(),
+  })
+  .transform(({ id, state, elapsedMs, reason }) => {
+    const elapsed =
+      elapsedMs === undefined ? undefined : `${elapsedMs} ms elapsed`;
+    return [`Attempt ${id}`, state, elapsed, reason]
+      .filter(Boolean)
+      .join(" · ");
+  });
+
 const passage = z
   .object({
     kind: text,
@@ -97,6 +146,8 @@ const displays = {
   [ProductQueryIds.READ_COMBINED]: show,
   [ProductQueryIds.READ_COMBINED_HISTORY]: history,
   [ProductQueryIds.READ_COMBINED_EVIDENCE]: evidence,
+  [ProductQueryIds.ESTIMATE_COMBINED]: estimate.transform(formatEstimate),
+  [ProductQueryIds.READ_COMBINED_REQUEST]: attempt,
 };
 
 export type CombinedOperationId = keyof typeof displays;

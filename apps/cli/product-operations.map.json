@@ -206,6 +206,12 @@
   "read-combined-evidence": {
     "command": "mergebrief combined evidence <number> --result <id> --base <sha> --head <sha>"
   },
+  "estimate-combined": {
+    "command": "mergebrief combined estimate <number> --base <sha> --head <sha>"
+  },
+  "read-combined-request": {
+    "command": "mergebrief combined status <number> --attempt <id> --base <sha> --head <sha>"
+  },
   "read-combined-policy": {
     "webOnly": {
       "reason": "Combined policy is managed from the Operator settings in a browser session",

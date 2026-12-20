@@ -16,7 +16,10 @@ import {
 } from "../../../../product-operations/product-router";
 import { BadRequest, NotFound } from "../../../../shared-errors/api-error";
 import { wireIdSchema } from "../../../wire-bounds";
-import { readResults, shapeCombined } from "./read-combined";
+import { estimateCombined } from "./estimate-combined";
+import { readAttempt, readResults, shapeCombined } from "./read-combined";
+import { shapeAttempt } from "./request-combined";
+import { createCombinedServices } from "./services";
 import { resolveCombined } from "./resolve-combined";
 import { combinedQuerySchema } from "./schemas";
 import type { CombinedContext, CombinedRouteDeps } from "./types";
@@ -63,7 +66,11 @@ export function combinedRoutes(
   const store = createInstanceSettingsStore(deps.handle);
   const ctx: CombinedContext = {
     handle: deps.handle,
-    combined: deps.combined,
+    combined:
+      deps.combined ??
+      (deps.combinedRoute?.enforcesInputLimit
+        ? createCombinedServices(deps.handle, deps.combinedRoute)
+        : undefined),
     settings: createInstanceSettingsReader(store),
   };
 
@@ -104,6 +111,31 @@ export function combinedRoutes(
       }
       const { id, ...details } = result;
       const response: CombinedEvidenceResponse = { resultId: id, ...details };
+      return c.json(response, HttpStatuses.OK, NO_STORE);
+    },
+  );
+
+  app.query(
+    { ...POLICY, id: ProductQueryIds.ESTIMATE_COMBINED },
+    "/estimate",
+    async (c) => {
+      const { access, reading, span } = await requireReading(c, ctx);
+      const response = await estimateCombined(ctx, access, reading, span);
+      return c.json(response, HttpStatuses.OK, NO_STORE);
+    },
+  );
+
+  app.query(
+    { ...POLICY, id: ProductQueryIds.READ_COMBINED_REQUEST },
+    "/requests/:id",
+    async (c) => {
+      const id = parseId(c.req.param("id"));
+      const { access, reading } = await requireReading(c, ctx);
+      const attempt = await readAttempt(ctx, access, reading, id);
+      if (!attempt) {
+        throw new NotFound();
+      }
+      const response = shapeAttempt(attempt);
       return c.json(response, HttpStatuses.OK, NO_STORE);
     },
   );
