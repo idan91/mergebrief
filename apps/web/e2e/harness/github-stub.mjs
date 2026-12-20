@@ -48,6 +48,20 @@ function recordReviewWrite(payload) {
 }
 
 function answerReviewRequest(pathname, input, init) {
+  if (
+    pathname === `/app/installations/${REVIEW.installationId}/access_tokens` &&
+    init?.method === "POST"
+  ) {
+    return jsonResponse(
+      {
+        token: "synthetic-review-installation",
+        expires_at: new Date(Date.now() + DAY_MS).toISOString(),
+        permissions: { pull_requests: "read" },
+        repository_selection: "all",
+      },
+      201,
+    );
+  }
   if (pathname === REVIEW_PATH) {
     const pull = buildFixturePull(
       REVIEW.number,

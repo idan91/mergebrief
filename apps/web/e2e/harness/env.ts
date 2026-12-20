@@ -268,6 +268,7 @@ export function buildApiServerEnv(): Record<string, string> {
     MERGEBRIEF_E2E_FIXTURES: FIXTURE_DIR,
     MERGEBRIEF_E2E_REVIEW: JSON.stringify({
       repo: REVIEW_REPO,
+      installationId: REVIEW_PULL.installationId,
       number: REVIEW_PULL.prNumber,
       title: REVIEW_PULL.title,
       reviewerToken: E2E_OPERATOR.token,

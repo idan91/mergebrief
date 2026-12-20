@@ -148,6 +148,7 @@ export async function expectHistoryAfterPush(page: Page): Promise<void> {
       review,
     );
   }
+  await expect(page.getByText(/No conversation yet/)).toBeVisible();
   await expect(page.getByText(PRIVATE_WORDS)).toHaveCount(0);
   expectReviewWrites(WITHOUT_COUNTS, WITH_COUNTS);
 }
