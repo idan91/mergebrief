@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import { buildCombinedQueryOptions } from "../../brief/combined/queries";
+import { buildCombinedQueryOptions } from "../../brief";
 import { buildViewerQueryOptions } from "../../account/queries";
 import { ViewerStates } from "../../account/types";
 import {
@@ -57,7 +57,6 @@ async function prefetchSession(
   void queryClient.prefetchQuery({
     ...buildCombinedQueryOptions(scope),
     gcTime: PREFETCHED_SESSION_FRESH_MS,
-    staleTime: PREFETCHED_SESSION_FRESH_MS,
   });
   return session;
 }

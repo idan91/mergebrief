@@ -1,5 +1,5 @@
 import type { CombinedAttemptResponse, CombinedResponse } from "contract";
-import type { SessionWriteTarget } from "@web/features/review/session/writes";
+import type { SessionWriteTarget } from "@web/features/review/session";
 import type { UnknownValue } from "@web/utils/open-enum/types";
 
 export interface CombinedScope extends SessionWriteTarget {

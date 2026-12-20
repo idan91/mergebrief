@@ -99,6 +99,7 @@ beforeEach(() => {
   frames = [];
   layoutObservers = [];
   vi.stubGlobal("ResizeObserver", RecordingResizeObserver);
+  vi.stubGlobal("scrollY", 300);
   vi.stubGlobal("scrollBy", scrollBy);
   vi.stubGlobal(
     "requestAnimationFrame",
@@ -116,6 +117,15 @@ afterEach(() => {
 });
 
 describe("useHeldCardPosition", () => {
+  it("keeps the overview in view when the first card moves on entry", () => {
+    vi.stubGlobal("scrollY", 0);
+    const card = mountCard(500);
+    const view = render(<Harness codePending={true} />);
+    card.moveTo(600);
+    view.rerender(<Harness codePending={false} />);
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
   it("scrolls by the on-screen card's drift when the code lands", () => {
     const { moveTo } = mountCard(120);
     const view = render(<Harness codePending={true} />);

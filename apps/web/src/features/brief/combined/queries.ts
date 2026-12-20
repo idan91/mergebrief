@@ -12,6 +12,7 @@ import {
 } from "./schemas";
 import type { CombinedScope, CombinedView } from "./types";
 
+const ENTRY_FRESH_MS = 15_000;
 const READ_TIMEOUT_MS = 15_000;
 
 function buildRead(scope: CombinedScope, signal: AbortSignal) {
@@ -28,6 +29,9 @@ function buildRead(scope: CombinedScope, signal: AbortSignal) {
 export function buildCombinedQueryOptions(scope: CombinedScope) {
   return queryOptions({
     queryKey: [ProductQueryIds.READ_COMBINED, scope],
+    staleTime: ENTRY_FRESH_MS,
+    retryOnMount: false,
+    refetchOnWindowFocus: "always",
     gcTime: 0,
     retry: false,
     queryFn: ({ signal }): Promise<CombinedView> => {
