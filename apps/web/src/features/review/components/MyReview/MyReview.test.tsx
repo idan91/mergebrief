@@ -1,0 +1,286 @@
+// @vitest-environment jsdom
+import type { Equals } from "types/utils";
+import type {
+  ReadReviewPlansResponse,
+  SetReviewPlanResponse,
+  ClearReviewPlanResponse,
+} from "contract";
+import type { z } from "zod/v4";
+import type { PrivatePlan } from "./types";
+import type {
+  planSchema,
+  plansSchema,
+  setPlanSchema,
+  clearPlanSchema,
+} from "./schemas";
+import type { ReadsWireFields } from "@web/test/wire-fields";
+import { QueryClient } from "@tanstack/react-query";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { buildViewerQueryOptions } from "@web/features/account/queries";
+import { ViewerStates, type ViewerState } from "@web/features/account/types";
+import { mountBriefView } from "@web/features/brief/test-utils";
+import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
+import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
+import { createSessionWrites } from "../../session";
+
+const target = { repoId: "42", prNumber: 7, base: "base", head: "head" };
+const path = "/api/repos/42/pulls/7/session/plans";
+const span = "?base=base&head=head";
+const revision = { baseSha: "base", headSha: "head", headIndex: 2 };
+const placement = {
+  revision,
+  target: { kind: "question", id: "g1" },
+  evidence: ["src/list.ts:23"],
+  assumptions: ["Polling enabled"],
+};
+const saved = {
+  id: "first",
+  version: 3,
+  original: placement,
+  lastVerified: placement,
+  decidedAtRevision: revision,
+  choice: "revisit",
+  wording: "Failed refreshes",
+  status: "original",
+};
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  resetMediaQueries();
+});
+
+async function openReview(
+  answer: (url: string, init: RequestInit) => Response,
+) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const viewer: ViewerState = {
+    kind: ViewerStates.SIGNED_IN,
+    id: "reader",
+    avatarUrl: "",
+    operator: false,
+  };
+  client.setQueryData(buildViewerQueryOptions().queryKey, viewer);
+  const request = vi.fn(answer);
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) =>
+    url.startsWith(path)
+      ? request(url, init)
+      : new Response(null, { status: 404 }),
+  );
+  const view = await mountBriefView(
+    { writes: createSessionWrites(target) },
+    { queryClient: client },
+  );
+  const toggle = screen.getByRole("button", { name: /My review/ });
+  expect(request).not.toHaveBeenCalled();
+  fireEvent.click(toggle);
+  const review = within(screen.getByRole("region", { name: "My review" }));
+  return { review, request, view };
+}
+
+it.each([true, false])(
+  "keeps two questions independent with phone layout set to %s",
+  async (phone) => {
+    setMediaQueryMatches(MOBILE_QUERY, phone);
+    const { review, request } = await openReview((url, init) => {
+      if (init.method === "GET") {
+        return Response.json({ plans: [saved] });
+      }
+      const id = url.slice(path.length + 1, -span.length);
+      return Response.json({
+        plan: {
+          ...saved,
+          id,
+          version: 1,
+          choice: "enough-for-now",
+          wording: "Keyboard selection",
+        },
+      });
+    });
+    const question = await review.findByRole("textbox", {
+      name: "Question (optional)",
+    });
+    fireEvent.change(review.getByRole("combobox"), { target: { value: "g1" } });
+    fireEvent.change(question, { target: { value: "Keyboard selection" } });
+    const add = review.getByRole("group", { name: "New plan" });
+    fireEvent.click(
+      within(add).getByRole("button", { name: "Enough for now" }),
+    );
+    await review.findByText("Keyboard selection");
+    expect(review.getByText("Failed refreshes")).toBeTruthy();
+    expect(request.mock.calls[0]?.[0]).toBe(path + span);
+    const [url, init] = request.mock.calls[1]!;
+    expect(url).toMatch(
+      /^\/api\/repos\/42\/pulls\/7\/session\/plans\/[a-f0-9-]{36}\?base=base&head=head$/,
+    );
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body as string)).toEqual({
+      target: { kind: "question", id: "g1" },
+      choice: "enough-for-now",
+      wording: "Keyboard selection",
+    });
+  },
+);
+
+it("changes and clears only the selected question at its saved version", async () => {
+  const second = {
+    ...saved,
+    id: "other",
+    wording: "Keyboard selection",
+    choice: "enough-for-now",
+  };
+  const { review, request } = await openReview((url, init) => {
+    if (init.method === "GET") {
+      return Response.json({ plans: [saved, second] });
+    }
+    if (init.method === "DELETE") {
+      return Response.json({ version: 5 });
+    }
+    return Response.json({
+      plan: { ...saved, choice: "enough-for-now", version: 4 },
+    });
+  });
+  const item = await review.findByRole("group", { name: "Failed refreshes" });
+  const row = within(item);
+  expect(
+    row.getByRole("button", { name: "Revisit", pressed: true }),
+  ).toBeTruthy();
+  fireEvent.click(row.getByRole("button", { name: "Enough for now" }));
+  await row.findByRole("button", { name: "Enough for now", pressed: true });
+  const clear = row.getByRole("button", { name: "Clear plan" });
+  clear.focus();
+  fireEvent.click(clear);
+  await waitFor(() =>
+    expect(review.queryByText("Failed refreshes")).toBeNull(),
+  );
+  expect(review.getByText("Keyboard selection")).toBeTruthy();
+  expect(document.activeElement).toBe(
+    review.getByRole("button", { name: /My review/ }),
+  );
+  expect(
+    request.mock.calls
+      .slice(1)
+      .map(([url, init]) => [
+        url,
+        init.method,
+        JSON.parse(init.body as string),
+      ]),
+  ).toEqual([
+    [
+      path + "/first" + span,
+      "PUT",
+      {
+        expectedVersion: 3,
+        choice: "enough-for-now",
+        wording: "Failed refreshes",
+      },
+    ],
+    [path + "/first" + span, "DELETE", { expectedVersion: 4 }],
+  ]);
+});
+
+it("freezes writes across the brief after a revision conflict", async () => {
+  const { review } = await openReview((_url, init) =>
+    init.method === "GET"
+      ? Response.json({ plans: [saved] })
+      : Response.json(
+          { code: "pr-changed-since-read", error: "Conflict" },
+          { status: 409 },
+        ),
+  );
+  fireEvent.click(await review.findByRole("button", { name: "Clear plan" }));
+  await waitFor(() =>
+    expect(review.queryByRole("group", { name: "New plan" })).toBeNull(),
+  );
+  expect(review.getByText("Failed refreshes")).toBeTruthy();
+  expect(review.queryByRole("button", { name: "Clear plan" })).toBeNull();
+});
+
+it("drops private data and closes the panel when the viewer changes", async () => {
+  const { review, view, request } = await openReview(() =>
+    Response.json({ plans: [saved] }),
+  );
+  await review.findByText("Failed refreshes");
+  const viewer: ViewerState = {
+    kind: ViewerStates.SIGNED_IN,
+    id: "other",
+    avatarUrl: "",
+    operator: false,
+  };
+  view.queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
+  await waitFor(() =>
+    expect(screen.queryByText("Failed refreshes")).toBeNull(),
+  );
+  expect(
+    screen.getByRole("button", { name: /My review/, expanded: false }),
+  ).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("drops previously saved text when the server revokes access", async () => {
+  let allowed = true;
+  const { review } = await openReview(() =>
+    allowed
+      ? Response.json({ plans: [saved] })
+      : new Response(null, { status: 403 }),
+  );
+  const clear = await review.findByRole("button", { name: "Clear plan" });
+  allowed = false;
+  fireEvent.click(clear);
+  await review.findByText(/Your plans are unavailable/);
+  expect(review.queryByText("Failed refreshes")).toBeNull();
+});
+
+it("keeps ordinary review available without the plans endpoint", async () => {
+  const { review } = await openReview(
+    () => new Response(null, { status: 404 }),
+  );
+  await review.findByText(/Your plans are unavailable/);
+  expect(review.queryByRole("textbox")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: /Start read-through/ }),
+  ).toBeTruthy();
+});
+
+it("recovers an interrupted save without creating a second plan", async () => {
+  let id: string | undefined;
+  const { review, request } = await openReview((url, init) => {
+    if (init.method === "GET") {
+      const plans = id === undefined ? [] : [{ ...saved, id }];
+      return Response.json({ plans });
+    }
+    id = url.slice(path.length + 1, -span.length);
+    throw new Error("Connection closed");
+  });
+  const question = await review.findByRole("textbox");
+  expect(question.getAttribute("maxlength")).toBe("2000");
+  fireEvent.change(review.getByRole("combobox"), { target: { value: "g1" } });
+  fireEvent.change(question, { target: { value: "Failed refreshes" } });
+  fireEvent.click(review.getByRole("button", { name: "Revisit" }));
+  await review.findByText(/Couldn’t confirm/);
+  expect(review.getByDisplayValue("Failed refreshes")).toBeTruthy();
+  fireEvent.click(review.getByRole("button", { name: "Reload plans" }));
+  await review.findByRole("group", { name: "Failed refreshes" });
+  expect(review.queryByDisplayValue("Failed refreshes")).toBeNull();
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+const PINS = {
+  plan: true satisfies Equals<z.output<typeof planSchema>, PrivatePlan>,
+  read: true satisfies ReadsWireFields<
+    z.output<typeof plansSchema>,
+    ReadReviewPlansResponse
+  >,
+  set: true satisfies ReadsWireFields<
+    z.output<typeof setPlanSchema>,
+    SetReviewPlanResponse
+  >,
+  clear: true satisfies Equals<
+    z.output<typeof clearPlanSchema>,
+    ClearReviewPlanResponse
+  >,
+};
+void PINS;

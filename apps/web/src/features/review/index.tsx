@@ -30,3 +30,4 @@ export {
 } from "./components/EvidenceModal";
 export type { DismissTarget, EvidenceTarget } from "./utils/state";
 export { SubmitModal, type SubmitModalProps } from "./components/SubmitModal";
+export { MyReview } from "./components/MyReview";

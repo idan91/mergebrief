@@ -1,0 +1,12 @@
+@layer components {
+  .item {
+    display: grid;
+    gap: var(--space-3);
+
+    &::after {
+      content: "";
+      border-block-end: 1px solid var(--color-line);
+      margin-block-start: var(--space-2);
+    }
+  }
+}
