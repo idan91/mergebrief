@@ -51,7 +51,7 @@ export function prRoutes(
   app.route("/", deletePullRoute(deps));
   app.route("/", archivePullRoutes(deps));
   app.route("/session", sessionRoutes(deps));
-  app.route("/review", reviewSubmitRoute(deps, evictConversation));
+  app.route("/", reviewSubmitRoute(deps, evictConversation));
   app.route("/ready", markReadyRoute(deps));
   app.route("/regenerate", regenerateRoute(deps, instanceAccess));
   app.route(

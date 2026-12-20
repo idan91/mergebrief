@@ -11,7 +11,12 @@ import {
   type ReviewEvent,
   type SubmitPullRequestReviewInput,
 } from "github";
-import type { Mutable, Result } from "types/utils";
+import {
+  ReviewOutcomes,
+  ReviewVerdictStates,
+  type ReviewOutcome,
+  type Mutable,
+} from "types";
 import type {
   CommentPin,
   PendingReviewHeldFailure,
@@ -26,61 +31,19 @@ export function isPendingReviewHeld(
   return "kind" in error && error.kind === "pending-review-held";
 }
 
-/**
- * Delete the viewer's pending review a previous request left behind, and
- * only that: one carrying comments is the viewer's own unsent work, on
- * GitHub or from a submit that died mid-way, and comes back as held. A
- * missing one is nothing to clear; a failure to find, count or delete comes
- * back whole.
- */
-async function clearStalePendingReview(
-  repo: ReviewerRepoClient,
-  prNumber: number,
-): Promise<Result<void, GitHubCallFailure | PendingReviewHeldFailure>> {
-  const stale = await repo.findPendingPullRequestReview(prNumber);
-  if (!stale.ok) {
-    return stale;
-  }
-  const found = stale.value;
-  if (found === undefined) {
-    return { ok: true, value: undefined };
-  }
-
-  const counted = await repo.countPendingReviewComments(found.reviewNodeId);
-  if (!counted.ok) {
-    return counted;
-  }
-  if (counted.value > 0) {
-    return {
-      ok: false,
-      error: { kind: "pending-review-held", commentCount: counted.value },
-    };
-  }
-
-  return repo.deletePendingPullRequestReview({
-    prNumber,
-    reviewId: found.reviewId,
-  });
-}
-
-/** Open the pending review, clearing a stale one and retrying once. */
+/** Ownership of an unrelated pending review is never consent to delete it. */
 export async function openPendingReview(
   repo: ReviewerRepoClient,
   pin: CommentPin,
 ): Promise<PendingReviewResult> {
-  const first = await repo.createPullRequestReview(pin);
+  const pending = await repo.createPullRequestReview(pin);
   if (
-    first.ok ||
-    first.error.code !== GitHubApiErrorCodes.PENDING_REVIEW_EXISTS
+    !pending.ok &&
+    pending.error.code === GitHubApiErrorCodes.PENDING_REVIEW_EXISTS
   ) {
-    return first;
+    return { ok: false, error: { kind: "pending-review-held" } };
   }
-
-  const cleared = await clearStalePendingReview(repo, pin.prNumber);
-  if (!cleared.ok) {
-    return cleared;
-  }
-  return repo.createPullRequestReview(pin);
+  return pending;
 }
 
 export function createThreadPoster(repo: ReviewerRepoClient): PostThread {
@@ -103,29 +66,39 @@ export async function submitPendingReview(
   return repo.submitPullRequestReview(submission);
 }
 
-/**
- * A submit whose acknowledgement was lost may still have published the
- * review; the review this request created being listed in a non-pending
- * state is the proof. Reporting that as a retryable failure would post the
- * whole review a second time. A review missing from the list was deleted;
- * a list that cannot be read leaves the answer unknown.
- */
-export async function readSubmitLanded(
-  repo: ReviewerRepoClient,
-  prNumber: number,
-  pending: PendingReview,
-): GitHubCall<boolean> {
-  return repo.hasPullRequestReviewPublished({
-    prNumber,
-    reviewId: pending.reviewId,
-  });
+const SUBMITTED_STATE = {
+  [ReviewOutcomes.COMMENT]: ReviewVerdictStates.COMMENTED,
+  [ReviewOutcomes.APPROVE]: ReviewVerdictStates.APPROVED,
+  [ReviewOutcomes.REQUEST_CHANGES]: ReviewVerdictStates.CHANGES_REQUESTED,
+};
+
+interface ExpectedReview extends CommentPin {
+  readonly reviewerId: bigint;
+  readonly reviewId: bigint;
+  readonly outcome: ReviewOutcome;
+  readonly body: string;
 }
 
-/**
- * Best effort: a pending review that outlives a failed submit makes the next
- * create 422, which the next request clears itself. Logged, never surfaced:
- * a throw included, so it never replaces the failure that called it.
- */
+export async function readSubmitLanded(
+  repo: ReviewerRepoClient,
+  expected: ExpectedReview,
+): Promise<boolean> {
+  const listed = await repo.listReviewsByAuthor({
+    prNumber: expected.prNumber,
+    authorId: expected.reviewerId,
+  });
+  if (!listed.ok) {
+    return false;
+  }
+  return listed.value.some(
+    (review) =>
+      review.reviewId === expected.reviewId &&
+      review.commitId === expected.commitId &&
+      review.state === SUBMITTED_STATE[expected.outcome] &&
+      review.body === expected.body,
+  );
+}
+
 export async function discardPendingReview(
   deps: PublishDeps,
   prNumber: number,

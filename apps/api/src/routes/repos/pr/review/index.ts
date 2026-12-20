@@ -1,40 +1,44 @@
-// POST /api/repos/:repoId/pulls/:prNumber/review submits ONE grouped formal
-// review with the VIEWER's token, carrying the drafts the session holds and
-// pinned to the head of the Brief the request names. Deliberately NOT here:
-// the checkpoint write. The `pull_request_review` webhook, including the
-// echo of this very submit, is the ONLY checkpoint writer.
 import {
+  ApiErrorCodes,
   ProductActionIds,
-  type PreviewReviewResponse,
+  ProductQueryIds,
+  type ReviewAttemptResponse,
+  type SharedReviewsResponse,
   type SubmitReviewResponse,
+  type PreviewReviewResponse,
 } from "contract";
-import type { Context, Handler } from "hono";
+import type { Context } from "hono";
 import { createReviewAttempts, type ReviewAttemptKey } from "persistence";
-import { HttpStatuses, ReviewOutcomes } from "types";
-import { FailureKinds } from "../../../../shared-errors/failures";
+import { HttpStatuses, ReviewOutcomes, type Mutable } from "types";
 import type { PullRequestEnv } from "../../../../access/types";
 import { stampAuditTarget } from "../../../../product-operations/audit";
 import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
-import { BadRequest, NotFound } from "../../../../shared-errors/api-error";
+import {
+  BadRequest,
+  Conflict,
+  NotFound,
+} from "../../../../shared-errors/api-error";
+import { resolveGitHubDenialError } from "../../../../shared-errors/github-denial";
+import { DenialPostures } from "../../../../shared-errors/github-denial/types";
+import { FailureKinds } from "../../../../shared-errors/failures";
 import type { AuthRouteDeps } from "../../../auth/session/types";
 import { commitShaSchema } from "../../../wire-bounds";
-import { projectReview } from "./logic/projection";
 import { findSessionTarget } from "../session/logic/brief-target";
-import {
-  parseSpanQuery,
-  checkReviewer,
-  resolveSessionWrite,
-} from "../session/logic/write-seam";
+import { parseSpanQuery, checkReviewer } from "../session/logic/write-seam";
+import { projectReview } from "./logic/projection";
 import { throwSubmitFailure } from "./logic/wire-failures";
-import { submitBodySchema } from "./schemas";
 import { submitReview } from "./submit-review";
+import {
+  sharedCommentsSchema,
+  confirmBodySchema,
+  submitBodySchema,
+} from "./schemas";
 import type { EvictConversation } from "./types";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
-
 const POLICY = {
   browserSessionOnly: false,
   requiresOperator: false,
@@ -44,7 +48,6 @@ const POLICY = {
 } as const;
 
 async function resolveTarget(deps: AuthRouteDeps, c: Context<PullRequestEnv>) {
-  checkReviewer(c);
   const access = c.get("pullRequestAccess");
   const span = parseSpanQuery(c);
   if (
@@ -72,76 +75,32 @@ async function resolveTarget(deps: AuthRouteDeps, c: Context<PullRequestEnv>) {
   };
 }
 
-function createSubmitReviewHandler(
-  deps: AuthRouteDeps,
-  evictConversation: EvictConversation,
-): Handler<PullRequestEnv> {
-  return async (c) => {
-    const json: unknown = await c.req.json().catch(() => undefined);
-    const parsed = submitBodySchema.safeParse(json);
-    if (!parsed.success) {
-      throw new BadRequest();
-    }
-    const session = await resolveSessionWrite(deps, c);
-    const commitId = commitShaSchema.safeParse(session.head);
-    if (!commitId.success) {
-      throw new BadRequest();
-    }
-
-    const access = c.get("pullRequestAccess");
-    const submitted = await submitReview(c.get("logger"), access, {
-      session,
-      outcome: parsed.data.outcome,
-      body: parsed.data.body,
-      commitId: commitId.data,
-    });
-    if (!submitted.ok) {
-      throwSubmitFailure(submitted.error, access.footing);
-    }
-
-    // The review is live on GitHub: nothing past this line may reach the
-    // error path, which would invite a retry that posts it twice.
-    stampAuditTarget(c, "pull_request", access.row.id);
-    evictConversation(access.rowScope, access.repoId, access.prNumber);
-    const { reviewId, commentsFolded, commentsTotal } = submitted.value;
-    // `commentsDegraded` stays one release for the CLI receipt; the counts
-    // are what the web copy reads.
-    const body: SubmitReviewResponse = {
-      reviewId: Number(reviewId),
-      commentsDegraded: commentsFolded > 0,
-      commentsFolded,
-      commentsTotal,
-    };
-    return c.json(body, HttpStatuses.CREATED, NO_STORE);
-  };
-}
-
 export function reviewSubmitRoute(
   deps: AuthRouteDeps,
   evictConversation: EvictConversation,
 ): ProductRouter<PullRequestEnv> {
   const app = productRouter<PullRequestEnv>();
   app.action(
-    {
-      id: ProductActionIds.SUBMIT_REVIEW,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
+    { ...POLICY, id: ProductActionIds.SUBMIT_REVIEW },
+    "/review",
+    (c) => {
+      c.header(
+        "Link",
+        '<review/preview>; rel="successor-version"; title="Update your client to preview and confirm this review"',
+      );
+      throw new Conflict(ApiErrorCodes.PR_CHANGED_SINCE_READ);
     },
-    "/",
-    createSubmitReviewHandler(deps, evictConversation),
   );
   app.action(
     { ...POLICY, id: ProductActionIds.PREVIEW_REVIEW },
-    "/preview",
+    "/review/preview",
     async (c) => {
       const json: unknown = await c.req.json().catch(() => undefined);
       const parsed = submitBodySchema.safeParse(json);
       if (!parsed.success) {
         throw new BadRequest();
       }
+      checkReviewer(c);
       const { access, key, span, attempts } = await resolveTarget(deps, c);
       const self =
         access.row.authorLogin?.toLowerCase() === key.account.toLowerCase();
@@ -172,6 +131,102 @@ export function reviewSubmitRoute(
         ...content,
       };
       return c.json(body, HttpStatuses.OK, NO_STORE);
+    },
+  );
+  app.action(
+    { ...POLICY, id: ProductActionIds.CONFIRM_REVIEW },
+    "/review/confirm",
+    async (c) => {
+      const json: unknown = await c.req.json().catch(() => undefined);
+      const parsed = confirmBodySchema.safeParse(json);
+      if (!parsed.success) {
+        throw new BadRequest();
+      }
+      checkReviewer(c);
+      const { access, key, span, attempts } = await resolveTarget(deps, c);
+      const result = await submitReview(c.get("logger"), access, {
+        key,
+        span,
+        attempts,
+        previewId: parsed.data.previewId,
+      });
+      if (!result.ok) {
+        throwSubmitFailure(result.error, access.footing);
+      }
+      stampAuditTarget(c, "pull_request", access.row.id);
+      evictConversation(access.rowScope, access.repoId, access.prNumber);
+      const { reviewId, commentsTotal, commentsFolded } = result.value;
+      const body: SubmitReviewResponse = {
+        reviewId: Number(reviewId),
+        commentsFolded,
+        commentsTotal,
+        commentsDegraded: commentsFolded > 0,
+      };
+      return c.json(body, HttpStatuses.CREATED, NO_STORE);
+    },
+  );
+  app.query(
+    { ...POLICY, id: ProductQueryIds.READ_REVIEW_ATTEMPT },
+    "/review/attempts/:id",
+    async (c) => {
+      const parsed = confirmBodySchema.safeParse({
+        previewId: c.req.param("id"),
+      });
+      if (!parsed.success) {
+        throw new BadRequest();
+      }
+      checkReviewer(c);
+      const { key, attempts } = await resolveTarget(deps, c);
+      const { previewId } = parsed.data;
+      const progress = await attempts.progress(key, previewId);
+      if (!progress) {
+        throw new NotFound();
+      }
+      const { confirmed, requiresNewPreview, deliveryUncertain, reviewId } =
+        progress;
+      const response: Mutable<ReviewAttemptResponse> = {
+        previewId,
+        confirmed,
+        requiresNewPreview,
+        deliveryUncertain,
+      };
+      if (reviewId !== null) {
+        response.reviewId = Number(reviewId);
+      }
+      return c.json(response, HttpStatuses.OK, NO_STORE);
+    },
+  );
+  app.query(
+    { ...POLICY, id: ProductQueryIds.READ_SHARED_REVIEWS },
+    "/reviews/shared",
+    async (c) => {
+      const { key, attempts, span, access } = await resolveTarget(deps, c);
+      const fresh = await access.github.fetchRepositoryById(access.repoId);
+      if (!fresh.ok) {
+        throw resolveGitHubDenialError(fresh.error, DenialPostures.COLLAPSE);
+      }
+      const shared = await attempts.shared(key.briefId);
+      const reviews = shared.flatMap((row) => {
+        if (row.reviewId === null || row.comments === null) {
+          return [];
+        }
+        const parsed = sharedCommentsSchema.safeParse(JSON.parse(row.comments));
+        if (!parsed.success) {
+          return [];
+        }
+        return [
+          {
+            account: row.account,
+            head: span.head,
+            outcome: row.outcome,
+            body: row.body,
+            comments: parsed.data,
+            reviewId: Number(row.reviewId),
+          },
+        ];
+      });
+      const response: SharedReviewsResponse = { reviews };
+      return c.json(response, HttpStatuses.OK, NO_STORE);
     },
   );
   return app;

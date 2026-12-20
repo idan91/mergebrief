@@ -1,8 +1,13 @@
-import type { RepoId, ScopeContext } from "persistence";
-import type { ReviewOutcome } from "types/reviews";
+import type {
+  RepoId,
+  ScopeContext,
+  ReviewAttempts,
+  ReviewAttemptKey,
+} from "persistence";
+
 import type { Result } from "types/utils";
 import type { PublishedReview, ReviewPublishFailure } from "../publish/types";
-import type { ResolvedSessionWrite } from "../session/logic/session-writes";
+import type { BriefSpan } from "../session/schemas";
 import type { SessionWriteFailure } from "../session/types";
 
 export type EvictConversation = (
@@ -29,15 +34,14 @@ export type SubmitReviewFailure =
   | SessionWriteFailure
   | DraftAnchorOrphanedFailure
   | SubmitInvalidFailure
+  | { readonly kind: "review-stale" }
   | ReviewPublishFailure;
 
 export type SubmitReviewResult = Result<PublishedReview, SubmitReviewFailure>;
 
 export interface SubmitReviewRequest {
-  /** Bound to the Brief the request names; it answers before GitHub does. */
-  readonly session: ResolvedSessionWrite;
-  readonly outcome: ReviewOutcome;
-  readonly body: string | undefined;
-  /** The named Brief's head, the commit every thread pins to. */
-  readonly commitId: string;
+  readonly attempts: ReviewAttempts;
+  readonly key: ReviewAttemptKey;
+  readonly span: BriefSpan;
+  readonly previewId: string;
 }

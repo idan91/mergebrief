@@ -84,31 +84,35 @@ export function publishComment(
   });
 }
 
-/**
- * The submit mutation failed: the review published anyway (its listing says
- * so), or it did not and its pending review goes, or the listing could not
- * be read and nobody knows. A credential that never decrypted sent nothing.
- */
 async function checkFailedSubmit(
   deps: PublishDeps,
-  prNumber: number,
+  input: ReviewPublishInput,
   pending: PendingReview,
+  body: string,
   error: GitHubCallFailure,
 ): Promise<Result<void, ReviewPublishFailure>> {
-  if (error.code === CredentialFailureCodes.CREDENTIAL_UNREADABLE) {
-    await discardPendingReview(deps, prNumber, pending);
+  const refused =
+    error.code === CredentialFailureCodes.CREDENTIAL_UNREADABLE ||
+    error.status === HttpStatuses.BAD_REQUEST ||
+    error.status === HttpStatuses.UNAUTHORIZED ||
+    error.status === HttpStatuses.FORBIDDEN ||
+    error.status === HttpStatuses.NOT_FOUND ||
+    error.status === HttpStatuses.UNPROCESSABLE_CONTENT;
+  if (refused) {
+    await discardPendingReview(deps, input.pin.prNumber, pending);
     return shapeMutationDenied(error);
   }
-  const landed = await readSubmitLanded(deps.repo, prNumber, pending);
-  if (landed.ok && landed.value) {
+  const landed = await readSubmitLanded(deps.repo, {
+    ...input.pin,
+    reviewId: pending.reviewId,
+    reviewerId: input.reviewerId,
+    outcome: input.outcome,
+    body,
+  });
+  if (landed) {
     return { ok: true, value: undefined };
   }
-
-  await discardPendingReview(deps, prNumber, pending);
-  if (!landed.ok) {
-    return { ok: false, error: { kind: "submit-unconfirmed" } };
-  }
-  return shapeMutationDenied(error);
+  return { ok: false, error: { kind: "submit-unconfirmed" } };
 }
 
 function shapeThreadsFailure(
@@ -133,10 +137,8 @@ function isPublishFault(error: ReviewPublishFailure): boolean {
 
 /**
  * Post the held drafts as one review on the viewer's retry-off creates. A
- * thread GitHub rejects is folded into the body. Any failure after the
- * pending review exists deletes it before returning, so the client's retry
- * starts clean; a throw does too until the submit is sent, and never after,
- * because a sent submit may have published the review.
+ * thread GitHub rejects is folded into the body. An ambiguous submission
+ * keeps both the pending review and its durable reservation.
  */
 export function publishReview(
   deps: PublishDeps,
@@ -161,6 +163,10 @@ async function attachThreads(
   comments: readonly PublishComment[],
 ): Promise<Result<PreparedSubmit, ReviewPublishFailure>> {
   const { prNumber } = input.pin;
+  if (!(await input.recordPending(pending))) {
+    await discardPendingReview(deps, prNumber, pending);
+    return { ok: false, error: { kind: "publish-expired" } };
+  }
   const threads = await postReviewThreads(
     createThreadPoster(deps.repo),
     pending.reviewNodeId,
@@ -175,6 +181,16 @@ async function attachThreads(
   const { rejected } = threads.value;
   const body = foldCommentsIntoBody(input.body, rejected, comments.length);
   if (hasWriteDeadlinePassed(input.writeDeadline)) {
+    await discardPendingReview(deps, prNumber, pending);
+    return { ok: false, error: { kind: "publish-expired" } };
+  }
+  const landed = input.drafts.filter((_draft, index) => {
+    const comment = comments[index];
+    return comment !== undefined && threads.value.landed.includes(comment);
+  });
+  const recorded =
+    body !== undefined && (await input.recordDispatch(body, landed));
+  if (!recorded || hasWriteDeadlinePassed(input.writeDeadline)) {
     await discardPendingReview(deps, prNumber, pending);
     return { ok: false, error: { kind: "publish-expired" } };
   }
@@ -229,8 +245,9 @@ async function postReview(
   if (!submitted.ok) {
     const checked = await checkFailedSubmit(
       deps,
-      input.pin.prNumber,
+      input,
       pending.value,
+      prepared.value.body,
       submitted.error,
     );
     if (!checked.ok) {

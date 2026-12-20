@@ -40,6 +40,8 @@ export const ProductQueryIds = {
   READ_NARRATIVE: "read-narrative",
   READ_DIFF: "read-diff",
   READ_REVIEW_PLANS: "read-review-plans",
+  READ_REVIEW_ATTEMPT: "read-review-attempt",
+  READ_SHARED_REVIEWS: "read-shared-reviews",
   READ_REVIEW_SESSION: "read-review-session",
   READ_CAPABILITIES: "read-capabilities",
   READ_FILE_RANGE: "read-file-range",
@@ -57,6 +59,7 @@ export type ProductQueryId = ValueOf<typeof ProductQueryIds>;
 
 export const ProductActionIds = {
   PREVIEW_REVIEW: "preview-review",
+  CONFIRM_REVIEW: "confirm-review",
   SUBMIT_REVIEW: "submit-review",
   MARK_READY: "mark-ready",
   REGENERATE_BRIEF: "regenerate-brief",
