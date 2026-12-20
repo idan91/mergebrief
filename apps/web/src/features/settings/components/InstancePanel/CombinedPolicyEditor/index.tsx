@@ -181,9 +181,7 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
           <Checkbox
             describedBy={budgetHintId}
             checked={shared}
-            onChange={(useSharedBudget) =>
-              change({ ...draft, useSharedBudget })
-            }
+            onChange={form.changeBudget}
           >
             {t("instance.combined.budgets.shared")}
           </Checkbox>
@@ -193,6 +191,7 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
           </p>
           {shared ? null : (
             <DailyBudgets
+              legacy={draft.useSharedBudget === undefined}
               daily={draft.daily}
               onChange={(daily) => change({ ...draft, daily })}
               unpriced={unpriced}

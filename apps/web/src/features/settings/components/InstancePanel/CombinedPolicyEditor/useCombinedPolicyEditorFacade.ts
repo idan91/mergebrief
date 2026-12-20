@@ -73,16 +73,7 @@ export function useCombinedPolicyEditorFacade({
     provider !== undefined && isSubscriptionProvider(provider);
   const modelValid =
     combinedPolicySchema.shape.route.shape.model.safeParse(model).success;
-  const parsed = useMemo(() => {
-    const unpriced = subscription && !draft.tariff;
-    if (unpriced && draft.useSharedBudget === undefined) {
-      return combinedPolicySchema.safeParse({
-        ...draft,
-        useSharedBudget: false,
-      });
-    }
-    return combinedPolicySchema.safeParse(draft);
-  }, [draft, subscription]);
+  const parsed = useMemo(() => combinedPolicySchema.safeParse(draft), [draft]);
   const dirty = edit !== undefined;
   const saved = outcome?.kind === RowOutcomeKinds.SAVED;
   useEffect(() => {
@@ -142,6 +133,20 @@ export function useCombinedPolicyEditorFacade({
     const next = restoreHiddenLimits(input, original);
     const reverted = JSON.stringify(next) === JSON.stringify(original);
     setState(reverted ? CLEAN_ROW : editDraft(edit, next, base));
+  }
+
+  function changeBudget(useSharedBudget: boolean) {
+    // Undoing a switch must preserve the older subscription cost check.
+    if (
+      !useSharedBudget &&
+      base?.value &&
+      base.value.useSharedBudget === undefined
+    ) {
+      const { useSharedBudget: _mode, ...originalMode } = draft;
+      change(originalMode);
+      return;
+    }
+    change({ ...draft, useSharedBudget });
   }
 
   function followGenerator(checked: boolean) {
@@ -256,6 +261,7 @@ export function useCombinedPolicyEditorFacade({
     subscription,
     api: provider !== undefined && !subscription,
     changeRoute,
+    changeBudget,
     followGenerator,
     hasGenerator: inherited !== undefined,
     invalidModel: !draft.useGenerator && dirty && !modelValid,

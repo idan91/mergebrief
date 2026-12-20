@@ -19,14 +19,23 @@ export interface DailyBudgetsProps {
   daily: PolicyDraft["daily"];
   onChange: (daily: PolicyDraft["daily"]) => void;
   unpriced: boolean;
+  legacy?: boolean;
 }
 
-export function DailyBudgets({ daily, onChange, unpriced }: DailyBudgetsProps) {
+export function DailyBudgets({
+  daily,
+  onChange,
+  unpriced,
+  legacy,
+}: DailyBudgetsProps) {
   const { t, i18n } = useTranslation();
   const panelId = useId();
   const [expanded, setExpanded] = useState(false);
   const rotation = expanded ? IconRotations.HALF : IconRotations.NONE;
   const { instance } = daily;
+  const subscriptionHint = legacy
+    ? t("instance.combined.budgets.legacy")
+    : t("instance.combined.budgets.unpriced");
   const fields = unpriced ? UNPRICED_USAGE : USAGE;
   const invalid = fields.some((field) => typeof instance[field] === "string");
   const same = SCOPES.every((scope) =>
@@ -74,9 +83,7 @@ export function DailyBudgets({ daily, onChange, unpriced }: DailyBudgetsProps) {
         <h3>{t("instance.combined.daily")}</h3>
         <p>{t("instance.combined.budgets.rules")}</p>
         <p>
-          {unpriced
-            ? t("instance.combined.budgets.unpriced")
-            : t("instance.combined.budgets.priced")}
+          {unpriced ? subscriptionHint : t("instance.combined.budgets.priced")}
         </p>
       </div>
       <BudgetRow

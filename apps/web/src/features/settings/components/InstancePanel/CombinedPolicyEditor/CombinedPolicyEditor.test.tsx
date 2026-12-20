@@ -141,7 +141,6 @@ it("clears prices and permissions before saving a different route", async () => 
   const { tariff: _tariff, ...withoutPrice } = policy;
   const value = {
     ...withoutPrice,
-    useSharedBudget: false,
     route: {
       provider: "codex",
       model: "vendor/test:release+1@stable",
@@ -482,3 +481,49 @@ it("saves a repository limit on a shared unpriced subscription", async () => {
     },
   });
 });
+
+it.each(["unchanged", "toggled back", "shared"])(
+  "saves the correct cost check when the budget is %s",
+  async (mode) => {
+    const { tariff: _tariff, ...unpriced } = policy;
+    const legacy = {
+      ...unpriced,
+      route: { provider: "claude-code", model: "sonnet", effort: "medium" },
+      allowUnpricedSubscription: true,
+      repositories: [{ repoId: "101", daily: { micros: 0 } }],
+    };
+    const server = stubSettingsServer();
+    server.revision = 9;
+    server.passphraseOn = false;
+    server.combined = () => Response.json({ value: legacy, revision: "9" });
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findPolicy();
+    const shared = form.getByRole("checkbox", {
+      name: "Use the shared generation budget",
+    });
+    if (mode !== "unchanged") {
+      fireEvent.click(shared);
+    }
+    if (mode === "toggled back") {
+      fireEvent.click(shared);
+    }
+    expect(form.queryByLabelText("Cost")).toBeNull();
+    expect(
+      Boolean(form.queryByText(/Your saved cost limits still apply/)),
+    ).toBe(mode !== "shared");
+    fireEvent.click(form.getByText("Request limits and pricing"));
+    fireEvent.change(form.getByLabelText("Timeout (ms)"), {
+      target: { value: "12000" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await form.findByText("Saved");
+    const value = {
+      ...legacy,
+      limits: { ...legacy.limits, timeoutMs: 12000 },
+    };
+    expect(listSaves(server, COMBINED_PATH)[0]?.body).toEqual({
+      value: mode === "shared" ? { ...value, useSharedBudget: true } : value,
+      readRevision: "9",
+    });
+  },
+);

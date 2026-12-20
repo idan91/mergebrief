@@ -2000,6 +2000,7 @@
         "sharedHint": "Uncheck to set tighter limits for explanations. The shared daily cap still applies.",
         "rules": "Set limits for explanations across the instance, then copy them to all five budgets or adjust each one below. A zero in any budget blocks requests. Limits reset at 00:00 UTC.",
         "priced": "Each run counts input and reserved output tokens. Enter a cost like 2.50 in the currency of your token prices.",
+        "legacy": "Your saved cost limits still apply. To stop checking costs for this subscription, select the shared generation budget and save.",
         "unpriced": "For unpriced subscriptions, only runs and tokens count toward these limits.",
         "advanced": "Advanced limits",
         "checkAdvanced": "Check advanced limits before saving.",
