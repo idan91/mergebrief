@@ -80,7 +80,7 @@ export function CombinedInventory({
         {inventory.complete ? null : <p>{t("brief.inventory.partial")}</p>}
         {showFiles ? (
           <InventoryDisclosure
-            key={term}
+            key={String(searching)}
             label={t("brief.inventory.files", { count: files.length })}
             searching={searching}
             renderRows={() => (
@@ -97,7 +97,6 @@ export function CombinedInventory({
           />
         ) : null}
         <InventoryLinks
-          key={term + "-groups"}
           groups={links}
           jumpToGroup={jumpToGroup}
           searching={searching}

@@ -51,6 +51,10 @@ it("finds the last of 170 files without an explanation", () => {
     />,
   );
   expect(screen.getByText("170 changed files")).toBeTruthy();
+  searchFor("ic");
+  const shared = screen.getByText("icons/165.png");
+  searchFor("ico");
+  expect(screen.getByText("icons/165.png")).toBe(shared);
   const search = searchFor("CATALOG.test");
   expect(screen.getByText("i18n/test/catalog.test.ts")).toBeTruthy();
   expect(screen.getByRole("status").textContent).toBe("1 result");

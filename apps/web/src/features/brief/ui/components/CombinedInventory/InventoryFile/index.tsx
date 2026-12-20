@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { RowButton, RowButtonVariants } from "@web/components/RowButton";
 import type { JumpChunkFromSidebar } from "../../BriefView/Sidebar/types";
@@ -10,7 +11,10 @@ export interface InventoryFileProps {
   jumpToChunk: JumpChunkFromSidebar;
 }
 
-export function InventoryFile({ file, jumpToChunk }: InventoryFileProps) {
+export const InventoryFile = memo(function InventoryFile({
+  file,
+  jumpToChunk,
+}: InventoryFileProps) {
   const { t } = useTranslation();
   const uses =
     file.useCount > 1
@@ -44,4 +48,4 @@ export function InventoryFile({ file, jumpToChunk }: InventoryFileProps) {
       ))}
     </li>
   );
-}
+});
