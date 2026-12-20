@@ -1,0 +1,101 @@
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
+import { readSourceMap } from "./comparison";
+import { fitsPacketLimits, isSafeInput } from "./safety";
+import {
+  PacketFailures,
+  type CombinedInputMeter,
+  type CombinedPacketInput,
+  type CombinedPacketResult,
+} from "./types";
+
+export type {
+  CombinedInputMeter,
+  CombinedPacket,
+  CombinedPacketInput,
+  PacketSourceRow,
+} from "./types";
+export { PacketFailures } from "./types";
+
+function digestText(text: string): string {
+  const hash = sha256(utf8ToBytes(text));
+  return bytesToHex(hash);
+}
+
+function measureInput(
+  packet: string,
+  meter: CombinedInputMeter,
+): number | undefined {
+  try {
+    const { framingTokens } = meter;
+    const valid = Number.isSafeInteger(framingTokens) && framingTokens >= 0;
+    if (!valid) {
+      return undefined;
+    }
+    const tokens = meter.measurePacket(packet);
+    if (tokens === undefined || tokens <= 0) {
+      return undefined;
+    }
+    if (!Number.isSafeInteger(tokens)) {
+      return undefined;
+    }
+    const total = framingTokens + tokens;
+    return Number.isSafeInteger(total) ? total : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Supply the independent digest from the frozen reader, never from the request. */
+export function buildCombinedPacket(
+  input: CombinedPacketInput,
+  frozenPromptDigest: string,
+  meter: CombinedInputMeter | undefined,
+): CombinedPacketResult {
+  if (meter?.enforcesInputLimit !== true) {
+    return { ok: false, error: PacketFailures.UNMEASURABLE };
+  }
+  const { prompt, title, description, diff } = input;
+  const hasText = [prompt, title, description, diff].every(
+    (text) => typeof text === "string",
+  );
+  if (!hasText) {
+    return { ok: false, error: PacketFailures.UNSAFE_INPUT };
+  }
+  if (!fitsPacketLimits(input)) {
+    return { ok: false, error: PacketFailures.TOO_LARGE };
+  }
+  if (digestText(prompt) !== frozenPromptDigest) {
+    return { ok: false, error: PacketFailures.PROMPT_MISMATCH };
+  }
+  if (!isSafeInput(input)) {
+    return { ok: false, error: PacketFailures.UNSAFE_INPUT };
+  }
+  const { baseSha, mergeBaseSha, headSha } = input;
+  const patch = diff.slice(0, -1);
+  const sourceMap = readSourceMap(input);
+  if (!sourceMap) {
+    return { ok: false, error: PacketFailures.INVALID_COMPARISON };
+  }
+  const numbered = patch
+    .split("\n")
+    .map((line, index) => `${index + 1} ${line}\n`);
+  const packet = `${prompt}\nTitle: ${title}\nDescription: ${description}\n\n${numbered.join("")}`;
+  const inputTokens = measureInput(packet, meter);
+  if (inputTokens === undefined) {
+    return { ok: false, error: PacketFailures.UNMEASURABLE };
+  }
+
+  return {
+    ok: true,
+    value: {
+      baseSha,
+      mergeBaseSha,
+      headSha,
+      sourceMap,
+      packet,
+      digest: digestText(packet),
+      inputTokens,
+    },
+  };
+}
