@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import {
   buildCombinedPolicyQueryOptions,
@@ -79,10 +80,11 @@ export function useCombinedPolicyEditorFacade({
     },
     [base, sending, edit],
   );
+  const editor = useCommittedRef({ draft, change });
   const changeRepositories = useCallback(
     (repositories: PolicyDraft["repositories"]) =>
-      change({ ...draft, repositories }),
-    [draft, change],
+      editor.current.change({ ...editor.current.draft, repositories }),
+    [editor],
   );
 
   function cancel() {

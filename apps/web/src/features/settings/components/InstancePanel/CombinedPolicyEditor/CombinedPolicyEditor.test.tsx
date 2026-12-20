@@ -176,6 +176,25 @@ it("preserves other repositories when adding an ID and local limits", async () =
   });
 });
 
+it("preserves an instance limit when adding a repository", async () => {
+  const { form, server } = await mountPolicy(policy, false);
+  fireEvent.change(form.getByLabelText("Input tokens"), {
+    target: { value: "5500" },
+  });
+  fireEvent.change(form.getByLabelText("GitHub repository ID"), {
+    target: { value: "102" },
+  });
+  fireEvent.click(form.getByRole("button", { name: "Add repository" }));
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  await form.findByText("Saved");
+  expect(listSaves(server, COMBINED_PATH)[0]?.body).toMatchObject({
+    value: {
+      limits: { inputTokens: 5500 },
+      repositories: [...policy.repositories, { repoId: "102" }],
+    },
+  });
+});
+
 it("keeps a stale draft until Cancel loads the newer policy", async () => {
   const { form, server } = await mountPolicy(policy);
   const display = form.getByRole<HTMLInputElement>("checkbox", {
