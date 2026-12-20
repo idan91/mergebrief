@@ -124,14 +124,13 @@ async function readBlobContent(
 ): Promise<Result<string, GitHubApiError>> {
   let body: unknown;
   try {
+    const params = { owner: input.owner, repo: input.repo, file_sha: sha };
+    const scoped = input.signal
+      ? { ...params, request: { signal: input.signal, retries: 0 } }
+      : params;
     const response = await octokit.request(
       "GET /repos/{owner}/{repo}/git/blobs/{file_sha}",
-      {
-        owner: input.owner,
-        repo: input.repo,
-        file_sha: sha,
-        request: input.signal ? { signal: input.signal, retries: 0 } : {},
-      },
+      scoped,
     );
     body = response.data;
   } catch (error) {
