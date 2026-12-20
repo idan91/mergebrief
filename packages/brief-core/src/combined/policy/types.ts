@@ -6,7 +6,6 @@ export type CombinedPolicy = z.infer<typeof combinedPolicySchema>;
 export type CombinedRequest = z.infer<typeof combinedRequestSchema>;
 export type CombinedMeter = CombinedRequest["meter"];
 export type CombinedLimits = CombinedPolicy["limits"];
-export type CombinedUsage = CombinedMeter["instance"];
 export type CombinedTariff = NonNullable<CombinedPolicy["tariff"]>;
 
 export const CombinedRefusals = {
