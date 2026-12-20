@@ -270,6 +270,7 @@ export function usePrBriefPlans(
           prNumber,
           spanBase,
           spanHead,
+          viewerId,
         ),
         url: buildGithubPullUrl(repoSlug, prNumber),
       },
@@ -310,6 +311,7 @@ export function usePrBriefPlans(
     spanBase,
     spanHead,
     viewerCanResolve,
+    viewerId,
     repoSlug,
   ]);
 

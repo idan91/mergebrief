@@ -164,12 +164,14 @@ export function buildSharedReviewsQueryOptions(
   prNumber: number,
   base: string,
   head: string,
+  viewerId: string | undefined,
 ) {
   const queryKey: QueryKey = [
     ...buildConversationQueryKey(repoId, prNumber),
     ProductQueryIds.READ_SHARED_REVIEWS,
     base,
     head,
+    viewerId,
   ];
   return queryOptions({
     queryKey,

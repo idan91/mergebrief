@@ -45,7 +45,16 @@ function emptyConversation(): unknown {
 }
 
 it("reads only public review fields for the selected span", async () => {
-  const options = buildSharedReviewsQueryOptions("42", 7, "base", "head");
+  const options = buildSharedReviewsQueryOptions(
+    "42",
+    7,
+    "base",
+    "head",
+    "alice",
+  );
+  expect(options.queryKey).not.toEqual(
+    buildSharedReviewsQueryOptions("42", 7, "base", "head", "bob").queryKey,
+  );
   const shared = {
     reviewId: 5,
     account: "sam",

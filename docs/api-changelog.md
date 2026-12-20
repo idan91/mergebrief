@@ -24,6 +24,8 @@ deprecation note here, removal only at a major.
 
 - `shared-span` returns the base, head and index of the latest stored Brief. It omits personal comparisons. `groups` also accepts an explicit base and head.
 - `plan list`, `plan set` and `plan clear` work on individual private review plans. Changes name an explicit Brief, and updating or clearing an item requires its current version. A conflict returns 409 and leaves the plan intact.
+- `submit --preview` shows the exact review and returns a short-lived ID. Counts are opt-in with `--include-receipt`. Publish with `submit --confirm <id>`. The legacy single-step request returns 409 so older clients cannot bypass confirmation.
+- `reviews <number>` returns confirmed reviews on the selected revision. With `--attempt <id>` it reads the signed-in reviewer's own delivery status without sending anything.
 
 ## dev (2026-12-11)
 
