@@ -187,9 +187,13 @@ class SessionOperationRefusal extends Error {
 type Reader = Tx | AppDrizzle;
 
 /** What an operation does once its session is open and locked. */
-type SessionStep<Value> = (
+interface OpenSession {
+  readonly session: ReviewSessionRow;
+  readonly facts: BriefFacts;
+}
+type SessionStep<Value, Opened = ReviewSessionRow> = (
   tx: Tx,
-  session: ReviewSessionRow,
+  session: Opened,
 ) => Promise<SessionOperationResult<Value>>;
 
 export type ReviewSessionRow = typeof reviewSession.$inferSelect;
@@ -1831,13 +1835,17 @@ export function createReviewSessionRepository(
     tx: Tx,
     key: ReviewSessionKey,
     sessionFacts: BriefSessionFacts | undefined,
-  ): Promise<SessionOperationResult<ReviewSessionRow>> {
+  ): Promise<SessionOperationResult<OpenSession>> {
     const facts = await readBriefCarrySliceInScope(tx, key.briefId);
     const existing = await lockSession(tx, key);
-    if (existing === undefined) {
-      return materializeSession(tx, key, facts, sessionFacts);
+    const opened =
+      existing === undefined
+        ? await materializeSession(tx, key, facts, sessionFacts)
+        : await refuseIfFrozen(tx, facts, key.reviewerId, existing);
+    if (!opened.ok) {
+      return opened;
     }
-    return refuseIfFrozen(tx, facts, key.reviewerId, existing);
+    return { ok: true, value: { session: opened.value, facts } };
   }
 
   /** As `openForWrite`, but a session that does not exist stays absent. */
@@ -1883,9 +1891,9 @@ export function createReviewSessionRepository(
    * One transaction: the session opened, then `operation`. Its refusal rolls
    * the transaction back, a materialization included.
    */
-  async function runInSessionTransaction<Value>(
-    open: (tx: Tx) => Promise<SessionOperationResult<ReviewSessionRow>>,
-    operation: SessionStep<Value>,
+  async function runInSessionTransaction<Value, Opened>(
+    open: (tx: Tx) => Promise<SessionOperationResult<Opened>>,
+    operation: SessionStep<Value, Opened>,
   ): Promise<SessionOperationResult<Value>> {
     try {
       return await db.transaction(async (tx) => {
@@ -1910,7 +1918,11 @@ export function createReviewSessionRepository(
   /** One session write: the session locked and judged, then `operation`. */
   async function runSessionOperation<Value>(
     key: ReviewSessionKey,
-    operation: SessionStep<Value>,
+    operation: (
+      tx: Tx,
+      session: ReviewSessionRow,
+      facts: BriefFacts,
+    ) => Promise<SessionOperationResult<Value>>,
   ): Promise<SessionOperationResult<Value>> {
     // Read before the transaction opens: the outer handle deadlocks inside it.
     const pending = await readPendingFacts(key);
@@ -1919,7 +1931,7 @@ export function createReviewSessionRepository(
     }
     return runInSessionTransaction(
       (tx) => openForWrite(tx, key, pending.value),
-      operation,
+      (tx, { session, facts }) => operation(tx, session, facts),
     );
   }
 
@@ -2182,9 +2194,8 @@ export function createReviewSessionRepository(
       if (!capable.ok) {
         return capable;
       }
-      return runSessionOperation(key, async (tx, session) => {
-        const { baseSha, headSha, headIndex } =
-          await readBriefCarrySliceInScope(tx, key.briefId);
+      return runSessionOperation(key, (tx, session, facts) => {
+        const { baseSha, headSha, headIndex } = facts;
         return setPlan(
           tx,
           scope,
