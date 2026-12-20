@@ -103,13 +103,18 @@ export async function markCombinedValidating(
   });
 }
 
-function matchStage({ runId, state }: CombinedCompletion) {
+function matchStage(
+  { runId, state }: CombinedCompletion,
+  measurementId?: string,
+) {
   if (runId === undefined) {
     if (state !== CombinedAttemptStates.FAILED) {
       return undefined;
     }
     return and(
-      isNull(combinedAttempt.runId),
+      measurementId === undefined
+        ? isNull(combinedAttempt.runId)
+        : eq(combinedAttempt.runId, measurementId),
       eq(combinedAttempt.state, CombinedAttemptStates.WAITING),
     );
   }
@@ -172,8 +177,9 @@ export async function finishCombined(
   handle: AppDatabase,
   request: StoredCombinedRequest,
   outcome: CombinedCompletion,
+  measurementId?: string,
 ): Promise<CombinedAttemptState | undefined> {
-  const stage = matchStage(outcome);
+  const stage = matchStage(outcome, measurementId);
   if (!stage) {
     return undefined;
   }
@@ -198,6 +204,7 @@ export async function finishCombined(
       .update(combinedAttempt)
       .set({
         state,
+        runId: outcome.runId ?? null,
         failure,
         completedAt: sql`clock_timestamp()`,
         ...readUsage(outcome),

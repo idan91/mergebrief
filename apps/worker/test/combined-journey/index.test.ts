@@ -182,3 +182,41 @@ it.skipIf(!url)(
     expect(await readAnswers()).toEqual([]);
   },
 );
+
+it.skipIf(!url)(
+  "rechecks GitHub access after the count before sending",
+  async () => {
+    const { request, drain, fetch, authorize, readMeter } =
+      await openJourney(url);
+    const { id } = await request();
+    fetch.mockImplementationOnce(async () => {
+      authorize.mockResolvedValue(undefined);
+      return Response.json({
+        object: "response.input_tokens",
+        input_tokens: 700,
+      });
+    });
+    expect(await drain()).toEqual([id]);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect((await readMeter()).instance.runs).toBe(0);
+  },
+);
+
+it.skipIf(!url)(
+  "ignores duplicate deliveries during the provider count",
+  async () => {
+    const { request, drain, fetch, replay, readAnswers } =
+      await openJourney(url);
+    const { id } = await request();
+    fetch.mockImplementationOnce(async () => {
+      await replay(id);
+      return Response.json({
+        object: "response.input_tokens",
+        input_tokens: 700,
+      });
+    });
+    expect(await drain()).toEqual([id]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(await readAnswers()).toHaveLength(1);
+  },
+);

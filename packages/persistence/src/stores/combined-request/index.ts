@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
-import { and, desc, eq, exists, inArray, or } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, or, sql, isNull } from "drizzle-orm";
 import type { Mutable } from "types/utils";
 import {
   CombinedAttemptStates,
@@ -205,6 +205,35 @@ async function findEquivalent(
     )
     .orderBy(desc(combinedAttempt.id))
     .limit(1);
+  if (row?.state === CombinedAttemptStates.WAITING) {
+    // A worker can exit during the count. Only a fresh confirmed request may
+    // replace expired work, and never after a generation was dispatched.
+    const queued = await readAttempt(tx, scope, row.id);
+    if (!queued) {
+      return row;
+    }
+    const [expired] = await tx
+      .update(combinedAttempt)
+      .set({
+        state: CombinedAttemptStates.FAILED,
+        runId: null,
+        failure: CombinedCompletionReasons.STALE,
+        completedAt: sql`clock_timestamp()`,
+      })
+      .where(
+        and(
+          scoped,
+          eq(combinedAttempt.id, row.id),
+          eq(combinedAttempt.state, CombinedAttemptStates.WAITING),
+          isNull(combinedAttempt.dispatchedAt),
+          sql`clock_timestamp() >= ${queued.expiresAt.toISOString()}::timestamptz`,
+        ),
+      )
+      .returning({ id: combinedAttempt.id });
+    if (expired) {
+      return undefined;
+    }
+  }
   return row;
 }
 

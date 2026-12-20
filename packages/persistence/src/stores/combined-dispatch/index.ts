@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { readAttempt } from "../combined-request";
 import {
@@ -43,7 +44,11 @@ async function lockPolicy(tx: Tx, request: StoredCombinedRequest) {
   return readCombinedPolicy(JSON.parse(setting.value), String(request.repoId));
 }
 
-function waiting(scope: RowScope, request: StoredCombinedRequest) {
+function waiting(
+  scope: RowScope,
+  request: StoredCombinedRequest,
+  measurementId?: string,
+) {
   return and(
     scope.matchesChild(
       combinedAttempt.installationId,
@@ -55,7 +60,9 @@ function waiting(scope: RowScope, request: StoredCombinedRequest) {
     eq(combinedAttempt.reviewerId, request.reviewerId),
     eq(combinedAttempt.requestKey, request.requestKey),
     eq(combinedAttempt.state, CombinedAttemptStates.WAITING),
-    isNull(combinedAttempt.runId),
+    measurementId === undefined
+      ? isNull(combinedAttempt.runId)
+      : eq(combinedAttempt.runId, measurementId),
   );
 }
 
@@ -64,6 +71,7 @@ async function reserve(
   request: StoredCombinedRequest,
   day: ChargeDay,
   transport: Transport,
+  measurementId?: string,
 ) {
   const { inputs, pullRequestId, repoId, prNumber, reviewerId } = request;
   const scope = resolveScope(request.ctx);
@@ -106,7 +114,7 @@ async function reserve(
       dispatchedAt: day.at,
       reservedMicros,
     })
-    .where(waiting(scope, request))
+    .where(waiting(scope, request, measurementId))
     .returning({ id: combinedAttempt.id });
   if (!claimed) {
     throw new Error("Combined reservation lost");
@@ -114,7 +122,11 @@ async function reserve(
   return runId;
 }
 
-async function lockAuthorizedRequest(tx: Tx, request: StoredCombinedRequest) {
+async function lockAuthorizedRequest(
+  tx: Tx,
+  request: StoredCombinedRequest,
+  measurementId?: string,
+) {
   const scope = resolveScope(request.ctx);
   const { inputs } = request;
   // Match logout and token revocation: lock the caller before its grant.
@@ -132,7 +144,7 @@ async function lockAuthorizedRequest(tx: Tx, request: StoredCombinedRequest) {
   const [row] = await tx
     .select({ id: combinedAttempt.id })
     .from(combinedAttempt)
-    .where(waiting(scope, request))
+    .where(waiting(scope, request, measurementId))
     .for("update");
   if (!row) {
     return undefined;
@@ -144,18 +156,27 @@ async function lockAuthorizedRequest(tx: Tx, request: StoredCombinedRequest) {
   return policy;
 }
 
-/** Release all locks before the provider count. Dispatch repeats these checks afterwards. */
-export async function canMeasureCombined(
+/** While waiting, run_id fences the count only. Reservation replaces it with the charged run id. */
+export async function claimCombinedMeasurement(
   handle: AppDatabase,
   request: StoredCombinedRequest,
-): Promise<boolean> {
+): Promise<string | undefined> {
+  const scope = resolveScope(request.ctx);
   return internal(handle).transaction(async (tx) => {
     const policy = await lockAuthorizedRequest(tx, request);
     if (!policy?.display) {
-      return false;
+      return undefined;
     }
     const allowed = request.inputs.update ? policy.updates : policy.initial;
-    return allowed && stillAuthorized(tx, request);
+    if (!allowed || !(await stillAuthorized(tx, request))) {
+      return undefined;
+    }
+    const [claimed] = await tx
+      .update(combinedAttempt)
+      .set({ runId: randomUUID() })
+      .where(waiting(scope, request))
+      .returning({ id: combinedAttempt.runId });
+    return claimed?.id ?? undefined;
   });
 }
 
@@ -164,10 +185,11 @@ export async function dispatchCombined(
   handle: AppDatabase,
   request: StoredCombinedRequest,
   transport: Transport,
+  measurementId?: string,
 ): Promise<string | undefined> {
   const { inputs } = request;
   return internal(handle).transaction(async (tx) => {
-    const policy = await lockAuthorizedRequest(tx, request);
+    const policy = await lockAuthorizedRequest(tx, request, measurementId);
     if (!policy) {
       return undefined;
     }
@@ -195,6 +217,6 @@ export async function dispatchCombined(
     ) {
       return undefined;
     }
-    return reserve(tx, request, day, transport);
+    return reserve(tx, request, day, transport, measurementId);
   });
 }

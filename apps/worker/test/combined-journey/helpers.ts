@@ -222,17 +222,21 @@ async function seedJourney(handle: AppDatabase, connectionString: string) {
       ? Response.json({ object: "response.input_tokens", input_tokens: 700 })
       : makeResponse(),
   );
+  const authorize = vi.fn(
+    async (): Promise<typeof reader | undefined> => reader,
+  );
   const makeConsumer = () =>
     createCombinedConsumer({
       handle,
       route: OPENAI_COMBINED_ROUTE,
-      authorize: async () => reader,
+      authorize,
       connections,
       fetch,
     });
   return {
     handle,
     request,
+    authorize,
     inputs,
     addDiscussion: () =>
       history.observeDiscussion(

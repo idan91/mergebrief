@@ -597,7 +597,7 @@ export {
   readCombinedJob,
 } from "./stores/combined-request";
 export {
-  canMeasureCombined,
+  claimCombinedMeasurement,
   dispatchCombined,
 } from "./stores/combined-dispatch";
 export { readCombinedMeter } from "./stores/combined-dispatch/meter";
