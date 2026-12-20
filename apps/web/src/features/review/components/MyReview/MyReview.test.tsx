@@ -98,7 +98,7 @@ async function openReview(
   return { review, request, view };
 }
 
-it("keeps the unsaved question without rereading outcome plans across scope changes", async () => {
+it("keeps the draft and outcome plan reads stable across scopes", async () => {
   const client = createViewerClient();
   const result = makeCombinedResult(target, "2026-12-20T12:00:00.000Z");
   const request = vi.fn(() => Response.json({ plans: [] }));
