@@ -60,7 +60,7 @@ async function processAttempt(id: string, deps: CombinedExplanationDeps) {
     return deps.stop(id, prepared.error);
   }
 
-  const dispatch = await deps.dispatch(id, queued);
+  const dispatch = await deps.dispatch(id, queued, prepared.value.packet);
   if (!dispatch.ok) {
     return deps.stop(id, CombinedStops.UNAVAILABLE);
   }

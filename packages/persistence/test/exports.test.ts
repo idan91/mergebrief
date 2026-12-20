@@ -59,6 +59,7 @@ const ROOT_EXPORTS = [
   "TriggerOnDemandOutcomes",
   "UncoveredWorks",
   "auditRetentionSchema",
+  "canMeasureCombined",
   "canReadCombinedJob",
   "closeDb",
   "compareSemver",

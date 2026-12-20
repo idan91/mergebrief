@@ -596,7 +596,10 @@ export {
   createCombinedRequests,
   readCombinedJob,
 } from "./stores/combined-request";
-export { dispatchCombined } from "./stores/combined-dispatch";
+export {
+  canMeasureCombined,
+  dispatchCombined,
+} from "./stores/combined-dispatch";
 export { readCombinedMeter } from "./stores/combined-dispatch/meter";
 export {
   finishCombined,

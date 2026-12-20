@@ -89,3 +89,8 @@ export const ConnectionSchema = z.object({
   host: z.literal(COMBINED_ORIGIN),
   apiKey: z.string().regex(/^[!-~]+$/),
 });
+
+export const InputCountSchema = z.object({
+  object: z.literal("response.input_tokens"),
+  input_tokens: z.int().positive(),
+});

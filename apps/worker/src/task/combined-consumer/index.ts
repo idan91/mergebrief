@@ -1,10 +1,12 @@
 import {
+  checkCombinedInput,
   CombinedDispatches,
   CombinedFailureReasons,
 } from "generators/combined";
 import { RepoFileKinds } from "github";
 import {
   canReadCombinedJob,
+  canMeasureCombined,
   CombinedCompletionReasons,
   createCombinedRequests,
   dispatchCombined,
@@ -146,8 +148,21 @@ function bindAttempt(
         live.value.state === PrStates.OPEN;
       return { ok: true, value: { current } };
     },
-    async dispatch() {
+    async dispatch(_id, quoted, packet) {
       if (!route) {
+        return refused;
+      }
+      const opened = await openConnection(options, quoted.connectionId);
+      if (!opened.ok || !(await canMeasureCombined(handle, request))) {
+        return refused;
+      }
+      const { inputTokens, maxOutputTokens, timeoutMs } = quoted;
+      const count = { packet, inputTokens, maxOutputTokens, timeoutMs };
+      const measured = await checkCombinedInput(
+        signal ? { ...count, signal } : count,
+        { connection: opened.value, fetch: options.fetch },
+      );
+      if (!measured || signal?.aborted) {
         return refused;
       }
       const runId = await dispatchCombined(handle, request, route.transport);

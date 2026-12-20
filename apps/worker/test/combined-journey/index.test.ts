@@ -1,8 +1,11 @@
+import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
 import { dispatchCombined, readCombinedJob } from "persistence";
-import { readTestPostgresUrl } from "persistence/testing";
+import { COMBINED_SETTING_KEY } from "brief-core/combined-policy";
+import { policy } from "./consts";
+import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
 import { CombinedAttemptStates } from "types/combined";
 import { expect, it } from "vitest";
-import { route } from "./consts";
+
 import { openJourney } from "./helpers";
 
 const url = readTestPostgresUrl(process.env);
@@ -11,7 +14,9 @@ function expectCombinedBody(body: unknown, inputTokens: number) {
   if (typeof body !== "string") {
     throw new Error("Missing Combined request body");
   }
-  expect(inputTokens).toBe(Buffer.byteLength(body) + route.framingTokens);
+  expect(inputTokens).toBe(
+    Buffer.byteLength(body) + OPENAI_COMBINED_ROUTE.framingTokens,
+  );
   const sent: unknown = JSON.parse(body);
   expect(sent).toMatchObject({
     input: expect.stringContaining(
@@ -41,8 +46,12 @@ it.skipIf(!url)(
     expect((await readMeter()).instance.runs).toBe(0);
 
     expect(await drain()).toEqual([id]);
-    expect(fetch).toHaveBeenCalledTimes(1);
-    const init = fetch.mock.calls[0]?.[1];
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      "https://api.openai.com/v1/responses/input_tokens",
+      "https://api.openai.com/v1/responses",
+    ]);
+    const init = fetch.mock.calls[1]?.[1];
     expect(init?.method).toBe("POST");
     expectCombinedBody(init?.body, inputs.inputTokens);
 
@@ -85,7 +94,7 @@ it.skipIf(!url)(
     expect(await drain()).toEqual([]);
     expect(await readAnswers()).toEqual(answers);
     expect(await readMeter()).toEqual(charged);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
   },
 );
 
@@ -99,7 +108,11 @@ it.skipIf(!url)(
     if (!waiting) {
       throw new Error("Missing waiting attempt");
     }
-    const runId = await dispatchCombined(handle, waiting, route.transport);
+    const runId = await dispatchCombined(
+      handle,
+      waiting,
+      OPENAI_COMBINED_ROUTE.transport,
+    );
     expect(runId).toBeTypeOf("string");
     const reserved = await readMeter();
     expect(reserved.instance.runs).toBe(1);
@@ -120,7 +133,52 @@ it.skipIf(!url)(
     const { id } = await request();
     await addDiscussion();
     expect(await drain()).toEqual([id]);
-    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledTimes(2);
     expect(await readAnswers()).toHaveLength(1);
+  },
+);
+
+it.skipIf(!url)(
+  "refuses an excessive provider input count before charging or generating",
+  async () => {
+    const { request, drain, fetch, readMeter, inputs, readAnswers } =
+      await openJourney(url);
+    fetch.mockResolvedValueOnce(
+      Response.json({
+        object: "response.input_tokens",
+        input_tokens: inputs.inputTokens + 1,
+      }),
+    );
+    const { id } = await request();
+    expect(await drain()).toEqual([id]);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch.mock.calls[0]?.[0]).toBe(
+      "https://api.openai.com/v1/responses/input_tokens",
+    );
+    expect((await readMeter()).instance.runs).toBe(0);
+    expect(await readAnswers()).toEqual([]);
+  },
+);
+
+it.skipIf(!url)(
+  "rechecks the waiting attempt after counting and before reserving",
+  async () => {
+    const { request, drain, fetch, readMeter, handle, readAnswers } =
+      await openJourney(url);
+    const { id } = await request();
+    fetch.mockImplementationOnce(async () => {
+      await setTestSettingValue(handle, COMBINED_SETTING_KEY, {
+        ...policy,
+        display: false,
+      });
+      return Response.json({
+        object: "response.input_tokens",
+        input_tokens: 700,
+      });
+    });
+    expect(await drain()).toEqual([id]);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect((await readMeter()).instance.runs).toBe(0);
+    expect(await readAnswers()).toEqual([]);
   },
 );

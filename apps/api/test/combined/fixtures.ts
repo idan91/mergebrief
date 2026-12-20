@@ -47,19 +47,6 @@ const policy = {
   },
 };
 
-export const verifiedRoute = {
-  transport: {
-    ...policy.route,
-    limits: policy.limits,
-    singleAttempt: true,
-    inclusiveOutput: true,
-    hardDeadline: true,
-    subscription: false,
-  },
-  framingTokens: 10,
-  enforcesInputLimit: true,
-} as const;
-
 export async function enableCombined(
   handle: AppDatabase,
   display = true,

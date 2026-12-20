@@ -81,7 +81,7 @@ it("leaves a refused reservation without credentials or a provider call", async 
 
   await runCombinedExplanation(ID, deps);
 
-  expect(deps.dispatch).toHaveBeenCalledWith(ID, inputs);
+  expect(deps.dispatch).toHaveBeenCalledWith(ID, inputs, packet.packet);
   expect(deps.stop).toHaveBeenCalledWith(ID, "unavailable");
   expect(deps.openConnection).not.toHaveBeenCalled();
   expect(deps.fetch).not.toHaveBeenCalled();

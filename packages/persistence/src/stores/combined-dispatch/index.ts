@@ -114,37 +114,61 @@ async function reserve(
   return runId;
 }
 
+async function lockAuthorizedRequest(tx: Tx, request: StoredCombinedRequest) {
+  const scope = resolveScope(request.ctx);
+  const { inputs } = request;
+  // Match logout and token revocation: lock the caller before its grant.
+  if (!(await hasActiveCaller(tx, request))) {
+    return undefined;
+  }
+  const policy = await lockPolicy(tx, request);
+  if (!policy || !(await hasActiveConnection(tx, inputs.connectionId))) {
+    return undefined;
+  }
+  const sourceIds = await checkRequest(tx, scope, request);
+  if (!isDeepStrictEqual(sourceIds, request.sourceIds)) {
+    return undefined;
+  }
+  const [row] = await tx
+    .select({ id: combinedAttempt.id })
+    .from(combinedAttempt)
+    .where(waiting(scope, request))
+    .for("update");
+  if (!row) {
+    return undefined;
+  }
+  const stored = await readAttempt(tx, scope, row.id);
+  if (!isDeepStrictEqual(stored, request)) {
+    return undefined;
+  }
+  return policy;
+}
+
+/** Release all locks before the provider count. Dispatch repeats these checks afterwards. */
+export async function canMeasureCombined(
+  handle: AppDatabase,
+  request: StoredCombinedRequest,
+): Promise<boolean> {
+  return internal(handle).transaction(async (tx) => {
+    const policy = await lockAuthorizedRequest(tx, request);
+    if (!policy?.display) {
+      return false;
+    }
+    const allowed = request.inputs.update ? policy.updates : policy.initial;
+    return allowed && stillAuthorized(tx, request);
+  });
+}
+
 /** Only the caller receiving the committed run id may send one request. */
 export async function dispatchCombined(
   handle: AppDatabase,
   request: StoredCombinedRequest,
   transport: Transport,
 ): Promise<string | undefined> {
-  const scope = resolveScope(request.ctx);
   const { inputs } = request;
   return internal(handle).transaction(async (tx) => {
-    // Match logout and token revocation: lock the caller before its grant.
-    if (!(await hasActiveCaller(tx, request))) {
-      return undefined;
-    }
-    const policy = await lockPolicy(tx, request);
-    if (!policy || !(await hasActiveConnection(tx, inputs.connectionId))) {
-      return undefined;
-    }
-    const sourceIds = await checkRequest(tx, scope, request);
-    if (!isDeepStrictEqual(sourceIds, request.sourceIds)) {
-      return undefined;
-    }
-    const [row] = await tx
-      .select({ id: combinedAttempt.id })
-      .from(combinedAttempt)
-      .where(waiting(scope, request))
-      .for("update");
-    if (!row) {
-      return undefined;
-    }
-    const stored = await readAttempt(tx, scope, row.id);
-    if (!isDeepStrictEqual(stored, request)) {
+    const policy = await lockAuthorizedRequest(tx, request);
+    if (!policy) {
       return undefined;
     }
     // Do not block unrelated generation while waiting for a grant refresh.

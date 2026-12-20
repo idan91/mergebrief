@@ -1,7 +1,4 @@
-import type {
-  CombinedPolicy,
-  CombinedRequest,
-} from "brief-core/combined-policy";
+import type { CombinedPolicy } from "brief-core/combined-policy";
 import { CombinedModels } from "types/combined";
 import { Efforts, Providers } from "types/generator-config";
 import { HEAD_1, makePullRequestInfo } from "../generate/helpers";
@@ -24,20 +21,6 @@ const limits = {
   totalTokens: 110_000,
   timeoutMs: 30_000,
 };
-const transport: CombinedRequest["transport"] = {
-  ...model,
-  limits,
-  singleAttempt: true,
-  inclusiveOutput: true,
-  hardDeadline: true,
-  subscription: false,
-};
-export const route = {
-  transport,
-  framingTokens: 10,
-  enforcesInputLimit: true,
-} as const;
-
 const allowance = { runs: 10, tokens: 1_000_000, micros: 1_000_000 };
 export const policy = {
   display: true,

@@ -1,8 +1,8 @@
+import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
 import {
   baseSha,
   headSha,
   outcome,
-  verifiedRoute,
   pushRevision,
   seedAttempt,
   seedRevision,
@@ -45,7 +45,7 @@ const SPAN = `?base=${baseSha}&head=${headSha}`;
 
 async function openCombined(
   combined?: CombinedServices,
-  combinedRoute?: typeof verifiedRoute,
+  combinedRoute?: typeof OPENAI_COMBINED_ROUTE,
 ) {
   const { handle } = harness;
   const provider = createKeyProvider();
@@ -200,7 +200,7 @@ it("keeps a pushed revision in history with its exact evidence", async () => {
 });
 
 async function openVerified() {
-  const opened = await openCombined(undefined, verifiedRoute);
+  const opened = await openCombined(undefined, OPENAI_COMBINED_ROUTE);
   const { fake, provider } = opened;
   await enableCombined(harness.handle);
   await seedConnection(harness.handle, {
