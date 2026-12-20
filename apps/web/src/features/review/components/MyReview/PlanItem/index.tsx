@@ -6,6 +6,7 @@ import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { UnknownValues } from "@web/utils/open-enum/types";
 import type { PlanScope, PrivatePlan } from "../../../session/plans/types";
 import { usePlanWrite } from "../usePlanWrite";
+import { PlanDetails } from "./PlanDetails";
 import shared from "../MyReview.module.scss";
 import styles from "./PlanItem.module.scss";
 
@@ -14,9 +15,18 @@ export interface PlanItemProps {
   scope: PlanScope;
   readOnly: boolean;
   toggleId: string;
+  titles: ReadonlyMap<string, string>;
+  jumpToGroup: (id: string) => void;
 }
 
-export function PlanItem({ plan, scope, readOnly, toggleId }: PlanItemProps) {
+export function PlanItem({
+  plan,
+  scope,
+  readOnly,
+  toggleId,
+  titles,
+  jumpToGroup,
+}: PlanItemProps) {
   const { t } = useTranslation();
   const { save, clear, pending, failed } = usePlanWrite(scope);
   const revisit = plan.choice === ReviewPlanChoices.REVISIT;
@@ -64,6 +74,12 @@ export function PlanItem({ plan, scope, readOnly, toggleId }: PlanItemProps) {
       {historical ? (
         <span>{t("review.plans.earlier", { index: decidedAt.headIndex })}</span>
       ) : null}
+      <PlanDetails
+        plan={plan}
+        scope={scope}
+        titles={titles}
+        jumpToGroup={jumpToGroup}
+      />
       {unsupported ? (
         <span>{t("review.plans.unknown")}</span>
       ) : (

@@ -18,8 +18,14 @@ export interface MyReviewProps {
   target: SessionWriteTarget;
   groups: Brief["changeGroups"];
   readOnly: boolean;
+  jumpToGroup: (id: string) => void;
 }
-export function MyReview({ target, groups, readOnly }: MyReviewProps) {
+export function MyReview({
+  target,
+  groups,
+  readOnly,
+  jumpToGroup,
+}: MyReviewProps) {
   const { t } = useTranslation();
   const toggleId = useId();
   const viewerId = useViewerId();
@@ -37,6 +43,12 @@ export function MyReview({ target, groups, readOnly }: MyReviewProps) {
     return null;
   }
 
+  const titles = new Map<string, string>();
+  if (open) {
+    for (const group of groups) {
+      titles.set(group.id, group.title);
+    }
+  }
   return (
     <CollapsibleBar
       toggleId={toggleId}
@@ -65,6 +77,8 @@ export function MyReview({ target, groups, readOnly }: MyReviewProps) {
               <PlanItem
                 key={plan.id}
                 plan={plan}
+                jumpToGroup={jumpToGroup}
+                titles={titles}
                 scope={scope}
                 readOnly={readOnly}
                 toggleId={toggleId}

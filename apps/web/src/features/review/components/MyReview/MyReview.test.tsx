@@ -187,6 +187,60 @@ it("changes and clears only the selected question at its saved version", async (
   ]);
 });
 
+it("keeps earlier decisions and unverified questions on their revision", async () => {
+  const earlier = {
+    baseSha: "prior-base",
+    headSha: "prior-head",
+    headIndex: 1,
+  };
+  const original = {
+    ...placement,
+    revision: earlier,
+    assumptions: ["Polling disabled"],
+  };
+  const changed = {
+    ...saved,
+    original,
+    decidedAtRevision: earlier,
+    status: "premise-changed",
+    choice: "enough-for-now",
+  };
+  const held = {
+    ...changed,
+    id: "held",
+    wording: "Check timeout",
+    choice: "revisit",
+    status: "provisional",
+    lastVerified: original,
+  };
+  const { review } = await openReview(() =>
+    Response.json({ plans: [changed, held] }),
+  );
+  const changedRow = within(
+    await review.findByRole("group", { name: "Failed refreshes" }),
+  );
+  expect(changedRow.getByText("Conditions changed")).toBeTruthy();
+  expect(changedRow.getByText(/Polling disabled/)).toBeTruthy();
+  expect(changedRow.getByText(/Polling enabled/)).toBeTruthy();
+  expect(changedRow.getByText(/Enough for now on revision 1/)).toBeTruthy();
+  expect(
+    changedRow.getByRole("button", { name: "Enough for now", pressed: false }),
+  ).toBeTruthy();
+  expect(
+    changedRow.getByRole("button", { name: /Fix the cross-param leak/ }),
+  ).toBeTruthy();
+  const heldRow = within(review.getByRole("group", { name: "Check timeout" }));
+  expect(heldRow.getByText(/No verified match/)).toBeTruthy();
+  expect(heldRow.getByText(/src\/list.ts:23/)).toBeTruthy();
+  expect(heldRow.getByText(/prior-head/)).toBeTruthy();
+  expect(
+    heldRow.queryByRole("button", { name: /Fix the cross-param leak/ }),
+  ).toBeNull();
+  expect(
+    heldRow.getByRole("button", { name: "Revisit", pressed: true }),
+  ).toBeTruthy();
+});
+
 it("freezes writes across the brief after a revision conflict", async () => {
   const { review } = await openReview((_url, init) =>
     init.method === "GET"

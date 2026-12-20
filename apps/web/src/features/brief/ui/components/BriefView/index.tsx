@@ -427,6 +427,9 @@ function BriefViewContent(props: BriefViewProps) {
                               groups={brief.changeGroups}
                               target={planTarget}
                               readOnly={writesDisabled}
+                              jumpToGroup={(groupId) =>
+                                queueJumpFromChanges(groupId, true)
+                              }
                             />
                           ) : null}
                         </Masthead>

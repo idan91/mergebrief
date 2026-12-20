@@ -1,0 +1,16 @@
+@layer components {
+  .details {
+    display: grid;
+    gap: var(--space-2);
+    color: var(--color-text-2);
+
+    strong {
+      color: var(--color-warning);
+    }
+
+    button {
+      justify-self: start;
+      text-align: start;
+    }
+  }
+}
