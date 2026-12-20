@@ -179,10 +179,11 @@ no record, or the latest if you have no work anywhere. Your line numbers came
 from that revision, and carry-over moves the work to a newer one later. When a
 newer one exists it says so on stderr; run `session <n>` to move.
 
-`submit` with no span flags is public and pins one commit, so it refuses (exit 5)
+`submit` with no span flags pins one commit and refuses (exit 5)
 when a newer revision exists, when the head has no brief yet, when GitHub reports
 commits no brief covers, when the head was pushed back to an older brief, or when
-nothing shows you read the PR. `--revision <n>` posts on that revision on purpose. MergeBrief re-reads GitHub's head at most every five minutes, so `submit` cannot see a newer push that no webhook has reported yet; the review pins the revision you are on, not GitHub's head.
+nothing shows you read the PR. Confirmation checks the current GitHub base and
+head before publication. If the PR changed, review the new revision and preview again.
 
 `--revision <n>` and `--base/--head` name the brief outright and skip this. A lone
 `--base` or `--head` is exit 2.
@@ -362,15 +363,31 @@ The PR's review conversation, verbatim (threads, reviews, PR comments).
 Reply in your own voice: `--body <text>` or `--body-file -` (stdin).
 Receipt verbatim: `{"commentId":990011}`.
 
+### `reviews <n>`
+
+Read confirmed reviews from the selected revision. Use `--revision <n>` for
+earlier reviews. To check a private delivery without sending anything, pass
+`--attempt <previewId>` with the original revision. If delivery is uncertain,
+keep that ID and check GitHub before taking any further action.
+
 ### `submit <n>`
 
-Submit a review of the brief span you name; the comments are the drafts
-the server holds for it (`draft create` adds them). Payload via `-F <file>` /
-`-F -` (stdin), or the
-convenience flags (`--outcome comment|approve|request-changes`, `--body`);
-the two forms are mutually exclusive. It picks its brief as
-[a write does](#writes-and-revisions), and with no span flags it refuses unless
-you are on the newest code. Receipt verbatim:
+Preview the server-held drafts and your words on the [selected revision](#writes-and-revisions).
+Use either `--outcome comment|approve|request-changes` and `--body`, or JSON
+from `-F <file>` or `-F -` for stdin. Only `--include-receipt` or an explicit
+`"includeReceipt": true` in JSON shares aggregate counts for this review.
+
+```sh
+mergebrief submit 7 --preview --outcome comment --body "Checked the retry path" --json
+mergebrief submit 7 --confirm "$PREVIEW_ID" --json
+mergebrief reviews 7 --attempt "$PREVIEW_ID" --json
+```
+
+Check the account, commit, outcome, text, comments and fallback in the preview.
+Use the returned `previewId` as `PREVIEW_ID`. Confirmation accepts no new words,
+counts or draft choices. After ten minutes or a change to the review, preview
+again. If the response is lost, check the original attempt before retrying
+that same confirmation. A confirmed review returns the following receipt.
 
 ```json
 {"reviewId":990012,"commentsDegraded":false,"commentsFolded":0,"commentsTotal":2}
@@ -480,7 +497,8 @@ Commands:
   conversation <number>                       the PR's review conversation
   diff [options] <number>                     the PR's unified diff (its raw text IS the machine format)
   reply [options] <commentId>                 reply to a review comment (the viewer's own voice)
-  submit [options] <number>                   submit a review of the brief you are on (its saved drafts go with it)
+  reviews [options] <number>                  read reviews shared on GitHub through MergeBrief for a brief revision
+  submit [options] <number>                   preview a review with its saved drafts, then confirm the preview to publish
   session [options] <number>                  your review session on a brief (default: the latest revision)
   marks [options] <number>                    comparison marks (coordinates only) for a baseline..head span
   narrative [options] <number>                the revision narrative for a prevHead..head hop
@@ -1208,18 +1226,41 @@ Options:
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
+### `mergebrief reviews`
+
+```
+Usage: mergebrief reviews [options] <number>
+
+read reviews shared on GitHub through MergeBrief for a brief revision
+
+Arguments:
+  number          PR number
+
+Options:
+  --attempt <id>  check private delivery status without submitting
+  --revision <n>  a brief revision by number (`pr <n> --json` lists them)
+  --base <sha>    span base (with --head)
+  --head <sha>    span head (with --base)
+  -h, --help      display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
 ### `mergebrief submit`
 
 ```
 Usage: mergebrief submit [options] <number>
 
-submit a review of the brief you are on (its saved drafts go with it)
+preview a review with its saved drafts, then confirm the preview to publish
 
 Arguments:
   number                PR number
 
 Options:
   -F, --payload <path>  full JSON payload from a file, or "-" for stdin
+  --preview             preview without publishing to GitHub
+  --confirm <id>        publish exactly the review returned by --preview
+  --include-receipt     share aggregate counts in this preview
   --file <path>         the same as --payload
   --outcome <outcome>   comment | approve | request-changes (flag form)
   --body <text>         review body (flag form)

@@ -34,8 +34,8 @@ private session writes. Only perform a specific action the user selected.
 A request to investigate grants shared reads only. A request to resume
 grants private reads only. Never infer a write from either request.
 Use the instruction's own wording and preserve unknown attribution.
- Seven commands leave the session:
-`submit`, `reply`, `thread resolve`, `thread unresolve`, `ready`,
+Seven commands leave the session. They are
+`submit --confirm`, `reply`, `thread resolve`, `thread unresolve`, `ready`,
 `generate`, and `draft attach`, which pushes the file to the repository's
 `mergebrief/attachments` branch while the draft itself stays private.
 Before each one, restate the user instruction that authorizes it and check
@@ -127,7 +127,7 @@ Never suggest a bare `auth login`: it writes over the default profile.
    - Context and resume use `--require read-brief-context read-review-session`.
    - Drafting uses `--require create-draft-comment update-draft-comment`.
    - Progress and judgments use `--require mark-chunk-read reclassify-group set-review-outcome`.
-   - Discussion and publication use `--require read-conversation reply-to-comment resolve-thread unresolve-thread submit-review`.
+   - Discussion and publication use `--require read-conversation reply-to-comment resolve-thread unresolve-thread preview-review confirm-review read-review-attempt read-shared-reviews`.
 
    `generate-brief` requires separate approval. Send stdout, the whole operation catalog, to
    `/dev/null` and branch on the exit code. Exit 0 means proceed. Exit 1
@@ -174,8 +174,12 @@ Never suggest a bare `auth login`: it writes over the default profile.
    or re-anchoring a held draft is human-only: the server refuses a token.
 7. Record only explicitly requested session judgments. `mergebrief reclassify` when a group's category
    is wrong. `mergebrief outcome <n> <comment|approve|request-changes>` for
-   where the review is heading. Outcome is intent; `submit` is the separate
-   publishing act.
+   where the review is heading. A requested `submit <n> --preview` stores a
+   private preview. Keep counts off unless the user explicitly requests them.
+   Show the exact account, revision, words, destinations and fallback. Only
+   `submit <n> --confirm <previewId>` publishes. Require authority for that
+   exact review. Check uncertain delivery using `reviews <n> --attempt <previewId>`
+   on the same revision. Never start a replacement send while delivery is unknown.
 8. `mergebrief conversation <n> --json` for existing threads. Reply and
    resolve are external writes; the authority rule above governs them.
 9. Open risk flags are the `riskSurface` of each chunk in `groups`; the

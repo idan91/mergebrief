@@ -54,6 +54,7 @@ const COMMANDS: readonly HelpArgv[] = [
   ["collaborators", "--help"],
   ["capabilities", "--help"],
   ["reply", "--help"],
+  ["reviews", "--help"],
   ["submit", "--help"],
 ];
 

@@ -1,16 +1,20 @@
 // Submit publishes server-held comments pinned to the reviewed base/head span.
-// Only span shape is checked here; server validation failures map to exit 5.
 // Pass receipts through verbatim so callers need not parse stderr to recover.
 import {
   ProductActionIds,
+  ProductQueryIds,
   ProductOperations,
+  type ConfirmReviewBody,
   type GenerateBriefBody,
   type ReplyToCommentBody,
 } from "contract";
 import { ReviewOutcomes } from "types/reviews";
 import { CliError, ExitCodes } from "../../exit";
 import type { ApiClient } from "../../client";
-import type { BriefSpan, CommandIo } from "../../types";
+import { readPayload } from "../inputs";
+import type { SpanFlags } from "../span/types";
+import { previewBodySchema } from "./schemas";
+import type { BriefSpan, CommandIo, CliDeps } from "../../types";
 import { buildRequestPath } from "../request-path";
 import { isRecord } from "../../utils";
 
@@ -132,47 +136,76 @@ export async function runGenerate(
 // submit
 // ---------------------------------------------------------------------------
 
-export interface SubmitInput {
-  /** Parsed `-F` payload, if one was given. */
-  readonly payload?: unknown;
-  /** The raw flag: the server validates it, so an unknown value relays its 400. */
-  readonly outcome?: string | undefined;
-  readonly body?: string | undefined;
+export interface SubmitOptions extends SpanFlags {
+  readonly preview?: boolean;
+  readonly confirm?: string;
+  readonly includeReceipt?: boolean;
+  readonly payload?: string;
+  readonly file?: string;
+  readonly outcome?: string;
+  readonly body?: string;
 }
 
-/** The submit body the convenience flags build when no `-F` payload is given. */
-interface SubmitFlagPayload {
-  outcome: string;
-  body?: string;
-}
-
-/**
- * Assemble the submit payload. `-F` (file/stdin) and the convenience flags
- * are mutually exclusive, a defined precedence beats a silent merge. The
- * payload carries the outcome and the review body; the comments are the
- * drafts the server holds, so there is nothing here to send them in.
- */
-export function buildSubmitPayload(input: SubmitInput): unknown {
-  const hasFlags = input.outcome !== undefined || input.body !== undefined;
-  if (input.payload !== undefined && hasFlags) {
+export async function readSubmitRequest(
+  deps: CliDeps,
+  options: SubmitOptions,
+): Promise<SubmitRequest> {
+  const { payload, file, confirm, preview, outcome, body, includeReceipt } =
+    options;
+  if (payload !== undefined && file !== undefined) {
     throw new CliError(
       ExitCodes.USAGE,
-      "-F and the convenience flags (--outcome/--body) are mutually exclusive",
+      "--payload and --file name the same input: pass one",
     );
   }
-  if (input.payload !== undefined) {
-    return input.payload;
+  const source = payload ?? file;
+  const flags =
+    outcome !== undefined || body !== undefined || includeReceipt !== undefined;
+  const confirming = confirm !== undefined;
+  if (Boolean(preview) === confirming) {
+    throw new CliError(
+      ExitCodes.USAGE,
+      "pass either --preview or --confirm <id>",
+    );
   }
-
-  const payload: SubmitFlagPayload = {
-    outcome: input.outcome ?? ReviewOutcomes.COMMENT,
-  };
-
-  if (input.body !== undefined) {
-    payload.body = input.body;
+  if (confirm !== undefined) {
+    const invalid = flags || source !== undefined || !confirm.trim();
+    if (invalid) {
+      throw new CliError(
+        ExitCodes.USAGE,
+        "--confirm requires a preview id and no review inputs",
+      );
+    }
+    return {
+      operation: ProductActionIds.CONFIRM_REVIEW,
+      body: { previewId: confirm },
+    };
   }
-
-  return payload;
+  if (source === undefined) {
+    return {
+      operation: ProductActionIds.PREVIEW_REVIEW,
+      body: {
+        outcome: outcome ?? ReviewOutcomes.COMMENT,
+        body,
+        includeReceipt,
+      },
+    };
+  }
+  if (flags) {
+    throw new CliError(
+      ExitCodes.USAGE,
+      "-F and the convenience flags are mutually exclusive",
+    );
+  }
+  const raw = await readPayload(deps, source);
+  const parsed = previewBodySchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new CliError(
+      ExitCodes.USAGE,
+      "the preview payload needs an outcome and accepts only optional body text and a boolean includeReceipt",
+    );
+  }
+  return { operation: ProductActionIds.PREVIEW_REVIEW, body: parsed.data };
 }
 
 /**
@@ -199,29 +232,39 @@ function describeFoldWarning(bodyText: string): string | undefined {
   return `WARNING: ${folded} of ${total} comments were folded into the review body because GitHub rejected their anchors`;
 }
 
-/**
- * POST the review; the receipt ({reviewId, commentsFolded, commentsTotal})
- * is passthrough. Takes the ALREADY-BUILT payload (`buildSubmitPayload`),
- * the caller builds it before any network work so usage errors (exit 2) fire
- * before target resolution can fail with exit 4.
- */
+export type SubmitRequest =
+  | { operation: typeof ProductActionIds.PREVIEW_REVIEW; body: unknown }
+  | {
+      operation: typeof ProductActionIds.CONFIRM_REVIEW;
+      body: ConfirmReviewBody;
+    };
+
 export async function runSubmit(
   client: ApiClient,
   repoId: string,
   prNumber: number,
   span: BriefSpan,
-  payload: unknown,
+  { operation, body }: SubmitRequest,
   io: CommandIo,
 ): Promise<void> {
   const response = await client.request({
-    method: ProductOperations[ProductActionIds.SUBMIT_REVIEW].method,
+    method: ProductOperations[operation].method,
     path: buildRequestPath(
-      ProductActionIds.SUBMIT_REVIEW,
+      operation,
       { repoId, prNumber },
       { base: span.base, head: span.head },
     ),
-    body: payload,
+    body,
   });
+
+  if (operation === ProductActionIds.PREVIEW_REVIEW) {
+    io.stdout(
+      io.json
+        ? response.bodyText
+        : `review preview (not submitted): ${response.bodyText}\n`,
+    );
+    return;
+  }
 
   // The fold warns on stderr in both output modes: stdout carries the
   // receipt verbatim, and stderr is free on an exit-0 run.
@@ -235,4 +278,32 @@ export async function runSubmit(
     return;
   }
   io.stdout(`review submitted (receipt: ${response.bodyText})\n`);
+}
+
+export async function runSharedReviews(
+  client: ApiClient,
+  repoId: string,
+  prNumber: number,
+  span: BriefSpan,
+  io: CommandIo,
+  attempt?: string,
+): Promise<void> {
+  const query = { base: span.base, head: span.head };
+  const path =
+    attempt === undefined
+      ? buildRequestPath(
+          ProductQueryIds.READ_SHARED_REVIEWS,
+          { repoId, prNumber },
+          query,
+        )
+      : buildRequestPath(
+          ProductQueryIds.READ_REVIEW_ATTEMPT,
+          { repoId, prNumber, id: attempt },
+          query,
+        );
+  const response = await client.request({
+    method: ProductOperations[ProductQueryIds.READ_SHARED_REVIEWS].method,
+    path,
+  });
+  io.stdout(io.json ? response.bodyText : `${response.bodyText}\n`);
 }
