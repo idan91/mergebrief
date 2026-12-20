@@ -152,6 +152,17 @@ describe("listReviewsByAuthor", () => {
     };
   }
 
+  it("returns the reviewed commit for an exact recovery check", async () => {
+    const paginate = vi
+      .fn()
+      .mockResolvedValue([makeReviewEntry({ commit_id: "reviewed-head" })]);
+    const result = await listReviewsByAuthor(mockOctokit({ paginate }), INPUT);
+    expect(result).toMatchObject({
+      ok: true,
+      value: [{ reviewId: 12n, commitId: "reviewed-head" }],
+    });
+  });
+
   it("ignores another user's review and one with no user", async () => {
     const paginate = vi
       .fn()

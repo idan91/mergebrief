@@ -66,6 +66,9 @@ function shapeAuthoredReview(review: FakeReview): AuthoredReview {
     state: review.state,
     body: review.body,
   };
+  if (review.commitId !== undefined) {
+    authored.commitId = review.commitId;
+  }
   if (review.submittedAt !== undefined) {
     authored.submittedAt = review.submittedAt;
   }
@@ -189,6 +192,7 @@ function buildReviewerCreates(
   world: FakeWorld,
   repo: RepositoryRef,
   run: FakeRunner,
+  reviewerId: bigint | undefined,
 ): ReviewerCreates {
   return {
     createPullRequestReview(review) {
@@ -206,13 +210,18 @@ function buildReviewerCreates(
           }
           const reviewId = world.claimId("REVIEW");
           const reviewNodeId = `PRR_${reviewId}`;
-          pull.reviews.push({
+          const pending: Mutable<FakeReview> = {
             reviewId,
             reviewNodeId,
             state: PullRequestReviewStates.PENDING,
+            commitId: review.commitId,
             body: "",
             commentCount: 0,
-          });
+          };
+          if (reviewerId !== undefined) {
+            pending.authorId = reviewerId;
+          }
+          pull.reviews.push(pending);
           return answerOk({ reviewId, reviewNodeId });
         },
       });
@@ -368,6 +377,7 @@ function buildReviewerConvergingWrites(
 }
 
 export interface ReviewerRepoRunners {
+  readonly reviewerId: bigint | undefined;
   /** Reads with the operator fallback, when the binding has one. */
   readonly read: FakeRunner;
   readonly own: FakeRunner;
@@ -382,7 +392,7 @@ export function buildReviewerRepoClient(
   return {
     ...buildRepoReader(world, repo, runners.read),
     ...buildReviewerReads(world, repo, runners.own),
-    ...buildReviewerCreates(world, repo, runners.own),
+    ...buildReviewerCreates(world, repo, runners.own, runners.reviewerId),
     ...buildReviewerConvergingWrites(world, repo, runners.own),
     ...buildReviewerMentionReads(world, repo, runners.own),
   };

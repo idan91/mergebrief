@@ -243,8 +243,19 @@ export {
 } from "./operations/types";
 export type { PullMetaView } from "./pull-meta";
 export type { ListReposResponse, RepoView } from "./repos";
-export type { SubmitReviewBody, SubmitReviewResponse } from "./review";
 export { EXPECTED_VIEWER_HEADER } from "./session";
+export type {
+  PreviewReviewBody,
+  PreviewReviewResponse,
+  ConfirmReviewBody,
+  ReviewAttemptResponse,
+  SharedReviewsResponse,
+  SharedReview,
+  ReviewProjection,
+  ReviewDestination,
+  SubmitReviewBody,
+  SubmitReviewResponse,
+} from "./review";
 export type {
   AddressRiskBody,
   CarriedFromPayload,

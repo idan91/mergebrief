@@ -319,6 +319,7 @@ const REVIEWER_READ_CASES: readonly ContractCase<ReviewerRepoClient>[] = [
         reviewId: 78n,
         state: "COMMENTED",
         body: "Looks fine",
+        commitId: HEAD_SHA,
         submittedAt: UPDATED_AT,
       },
     ],

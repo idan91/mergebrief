@@ -111,6 +111,7 @@ export interface AuthoredReview {
   readonly state: PullRequestReviewState;
   readonly body: string;
   readonly submittedAt?: Date;
+  readonly commitId?: string;
 }
 
 const authoredReviewListSchema = z.array(
@@ -119,6 +120,7 @@ const authoredReviewListSchema = z.array(
     state: z.enum(PullRequestReviewStates),
     body: z.string().nullish(),
     user: z.object({ id: z.number().refine(Number.isSafeInteger) }).nullish(),
+    commit_id: z.string().nullish(),
     submitted_at: z.iso.datetime({ offset: true }).nullish(),
   }),
 );
@@ -131,6 +133,9 @@ function shapeAuthoredReview(entry: AuthoredReviewEntry): AuthoredReview {
     state: entry.state,
     body: entry.body ?? "",
   };
+  if (typeof entry.commit_id === "string") {
+    review.commitId = entry.commit_id;
+  }
   if (typeof entry.submitted_at === "string") {
     review.submittedAt = new Date(entry.submitted_at);
   }
