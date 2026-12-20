@@ -197,6 +197,12 @@
   "read-generation-claims": {
     "command": "mergebrief generation <number>"
   },
+  "read-combined-policy": {
+    "webOnly": {
+      "reason": "Combined policy is managed from the Operator settings in a browser session",
+      "owner": "maintainer"
+    }
+  },
   "read-instance-config": {
     "webOnly": {
       "reason": "The Operator's Instance tab; on the host the Operator reads the config file itself, and the CLI has no settings surface",
@@ -353,6 +359,12 @@
   "set-audit-retention": {
     "webOnly": {
       "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
+      "owner": "maintainer"
+    }
+  },
+  "set-combined-policy": {
+    "webOnly": {
+      "reason": "Combined policy is managed from the Operator settings in a browser session",
       "owner": "maintainer"
     }
   },

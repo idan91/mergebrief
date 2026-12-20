@@ -38,7 +38,7 @@ export interface RouteContext {
 }
 
 export interface ParsedBody {
-  readonly value: unknown;
+  readonly value: SettingValue;
   readonly readRevision: bigint;
 }
 

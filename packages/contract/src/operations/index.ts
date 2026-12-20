@@ -76,6 +76,12 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/spend",
   },
+  [ProductQueryIds.READ_COMBINED_POLICY]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/instance-settings/combined-policy",
+  },
   [ProductQueryIds.READ_INSTANCE_CONFIG]: {
     kind: OperationKinds.QUERY,
     classification: AccessLevels.READ,
@@ -501,6 +507,12 @@ export const ProductOperations = {
     classification: AccessLevels.PRIVATE_WRITE,
     method: HttpMethods.DELETE,
     path: "/api/instance-settings/allowed/accounts/:entryId",
+  },
+  [ProductActionIds.SET_COMBINED_POLICY]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/instance-settings/combined-policy",
   },
   [ProductActionIds.SET_DAILY_CAP]: {
     kind: OperationKinds.ACTION,
