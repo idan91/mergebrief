@@ -558,8 +558,9 @@ test.describe("an upright phone", () => {
     await page.keyboard.press("Tab");
 
     await expect(trigger).toBeFocused();
-    const control = await readBox(trigger);
-    expect(getBottom(control)).toBeLessThan(bar.y);
+    await expect
+      .poll(async () => getBottom(await readBox(trigger)))
+      .toBeLessThan(bar.y);
   });
 
   test("group details expand in place and reset at the next group", async ({
