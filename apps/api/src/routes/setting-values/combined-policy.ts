@@ -6,6 +6,7 @@ import {
 } from "brief-core/combined-policy";
 import type { Handler } from "hono";
 import { HttpStatuses } from "types/http";
+import type { AuthzEnv } from "../../access/types";
 import { BadRequest } from "../../shared-errors/api-error";
 import { NO_STORE } from "./consts";
 import { readBody, readCurrentReading, saveValue } from "./save-value";
