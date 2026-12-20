@@ -1,5 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
+import { buildViewerQueryOptions } from "../../account/queries";
+import { ViewerStates } from "../../account/types";
 import {
   buildDbBriefContextQueryOptions,
   buildDbBriefLayoutQueryOptions,
@@ -17,18 +19,30 @@ const PREFETCHED_SESSION_FRESH_MS = 30_000;
  */
 export const SUPPORTING_READS_CAP_MS = 2_000;
 
-function prefetchSession(
+async function prefetchSession(
   queryClient: QueryClient,
   repoId: string,
   prNumber: number,
   span: Span,
 ): Promise<void> {
+  const viewer = await queryClient
+    .ensureQueryData({ ...buildViewerQueryOptions(), retry: false })
+    .catch(() => undefined);
+  if (viewer?.kind !== ViewerStates.SIGNED_IN || viewer.id === undefined) {
+    return;
+  }
   // The descriptor is stale-immediately so a window-focus refetch picks up a
   // CLI write; the LOADER wants the opposite. Without this override every
   // same-route search write (a filter chip, a View/Compare toggle) would block
   // the router on a session round-trip and dim the screen behind it.
   return queryClient.prefetchQuery({
-    ...buildSessionQueryOptions(repoId, prNumber, span.base, span.head),
+    ...buildSessionQueryOptions(
+      repoId,
+      prNumber,
+      span.base,
+      span.head,
+      viewer.id,
+    ),
     staleTime: PREFETCHED_SESSION_FRESH_MS,
   });
 }

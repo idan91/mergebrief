@@ -193,7 +193,8 @@ it("clears unsent words when a second account opens the same revision", async ()
     return screen.getByLabelText(REVIEW_COMMENT_LABEL);
   }
   fireEvent.change(open(), { target: { value: "Only Alice should see this" } });
-  queryClient.setQueryData(key, { ...first, id: "bob" });
+  const second: ViewerState = { ...first, id: "bob" };
+  queryClient.setQueryData(key, second);
   await waitFor(() =>
     expect(screen.queryByDisplayValue("Only Alice should see this")).toBeNull(),
   );

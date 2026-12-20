@@ -85,6 +85,7 @@ async function runLoader({
   const viewer: ViewerState = {
     kind: ViewerStates.SIGNED_IN,
     login: "octocat",
+    id: "42",
     avatarUrl: "https://avatars.example/octocat.png",
     operator,
   };

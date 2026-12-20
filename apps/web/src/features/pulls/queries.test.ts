@@ -161,7 +161,13 @@ function runBrief(): Promise<unknown> {
 }
 
 function runSession(): Promise<unknown> {
-  const options = buildSessionQueryOptions("424242", 7, "base-1", "head-1");
+  const options = buildSessionQueryOptions(
+    "424242",
+    7,
+    "base-1",
+    "head-1",
+    "42",
+  );
   const queryFn = options.queryFn;
   if (typeof queryFn !== "function") {
     throw new Error("expected a queryFn");
@@ -590,7 +596,7 @@ describe("buildPrDiffQueryOptions", () => {
 });
 
 describe("createSessionReads", () => {
-  const span = ["424242", 7, "base-1", "head-1"] as const;
+  const span = ["424242", 7, "base-1", "head-1", "42"] as const;
   let stopObserving: (() => void) | undefined;
 
   afterEach(() => {
@@ -634,9 +640,21 @@ describe("createSessionReads", () => {
     reads.subscribe(listener);
 
     await client.fetchQuery(
-      buildSessionQueryOptions("424242", 7, "base-1", "head-2"),
+      buildSessionQueryOptions("424242", 7, "base-1", "head-2", "42"),
     );
 
+    expect(events).toEqual([]);
+    client.clear();
+  });
+
+  it("ignores another viewer's reads of the same revision", async () => {
+    resolveBodyText(emptySessionPayload());
+    const client = new QueryClient();
+    const { events, listener } = makeListener();
+    createSessionReads(client, ...span).subscribe(listener);
+    await client.fetchQuery(
+      buildSessionQueryOptions("424242", 7, "base-1", "head-1", "84"),
+    );
     expect(events).toEqual([]);
     client.clear();
   });
@@ -682,7 +700,7 @@ describe("createSessionReads", () => {
     const unsubscribes = heads.map((head) =>
       new QueryObserver(
         client,
-        buildSessionQueryOptions("424242", 7, "base-1", head),
+        buildSessionQueryOptions("424242", 7, "base-1", head, "42"),
       ).subscribe(() => undefined),
     );
     stopObserving = () => {

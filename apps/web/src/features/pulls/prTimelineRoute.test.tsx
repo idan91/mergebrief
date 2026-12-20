@@ -37,6 +37,8 @@ import {
   buildPrMetaQueryOptions,
   buildSessionQueryOptions,
 } from "./queries";
+import { buildViewerQueryOptions } from "../account/queries";
+import { ViewerStates, type ViewerState } from "../account/types";
 import { emptySessionPayload } from "@web/features/review/session";
 import type { PrSummary, RevisionSummary } from "./types";
 
@@ -108,6 +110,13 @@ async function renderTimeline(
     buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,
     metaValue,
   );
+  const viewer: ViewerState = {
+    kind: ViewerStates.SIGNED_IN,
+    id: "42",
+    avatarUrl: "",
+    operator: false,
+  };
+  queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
   seedExtra?.(queryClient);
   // Seed a brief + diff per revision in the meta, whatever the fixture.
   for (const rev of metaValue.revisions ?? []) {
@@ -122,8 +131,13 @@ async function renderTimeline(
       "",
     );
     queryClient.setQueryData(
-      buildSessionQueryOptions(REPO_ID, PR_NUMBER, rev.baseSha, rev.headSha)
-        .queryKey,
+      buildSessionQueryOptions(
+        REPO_ID,
+        PR_NUMBER,
+        rev.baseSha,
+        rev.headSha,
+        "42",
+      ).queryKey,
       emptySessionPayload(),
     );
   }
