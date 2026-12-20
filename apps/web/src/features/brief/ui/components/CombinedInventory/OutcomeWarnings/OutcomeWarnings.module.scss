@@ -1,0 +1,12 @@
+@layer components {
+  .warnings {
+    display: grid;
+    border-block-start: 1px solid var(--color-line);
+    overflow-wrap: anywhere;
+
+    bdi {
+      color: var(--color-text-2);
+      font-family: var(--font-mono);
+    }
+  }
+}

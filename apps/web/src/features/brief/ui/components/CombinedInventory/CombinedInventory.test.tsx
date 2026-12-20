@@ -1,8 +1,18 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
+import { MediaKinds, type MediaKey } from "brief-core/media";
+import { SummaryMediaPositions } from "brief-core/types";
 import { BottomSheet } from "@web/components/BottomSheet";
-import { DiffSides, PassageKinds, type CombinedPassage } from "types";
-import { ReviewSessionProvider } from "@web/features/review/session";
+import {
+  DiffSides,
+  DispositionDecisions,
+  PassageKinds,
+  type CombinedPassage,
+} from "types";
+import {
+  ReviewSessionProvider,
+  emptySessionPayload,
+} from "@web/features/review/session";
 import { splitUnifiedDiffByFile } from "brief-core/chunk-layout";
 import { expect, it, vi } from "vitest";
 
@@ -11,6 +21,9 @@ import { briefFixture, makeChunk } from "../../../test-utils/fixtures";
 import { buildBriefViewModel } from "../../../model/utils/view-model";
 import { CombinedInventory } from ".";
 import { InventoryLinks } from "./InventoryLinks";
+import { InventoryMedia } from "./InventoryMedia";
+import { OutcomeWarnings } from "./OutcomeWarnings";
+import type { Inventory } from "./types";
 import { deriveInventory } from "./utils";
 
 function searchFor(value: string) {
@@ -132,6 +145,89 @@ const current = {
   },
 };
 
+it("links a flag once on its old side and keeps other groups searchable", () => {
+  const changeGroups = [
+    ...briefFixture.changeGroups,
+    {
+      ...briefFixture.changeGroups[0]!,
+      id: "copy",
+      title: "Edit hint",
+      summary: "Shorten the placeholder",
+    },
+  ];
+  const chunks = [
+    {
+      ...makeChunk(),
+      id: "old",
+      removedRanges: [{ start: 20, end: 21 }],
+      riskSurface: ["no-tests"],
+    },
+    {
+      ...makeChunk(),
+      id: "new",
+      changeGroupId: "copy",
+      addedRanges: [{ start: 20, end: 21 }],
+      riskSurface: ["touches-auth"],
+    },
+  ];
+  const model = buildBriefViewModel({ ...briefFixture, changeGroups, chunks });
+  const patches = splitUnifiedDiffByFile(
+    "diff --git a/legacy.ts b/src/a.ts\nrename from legacy.ts\nrename to src/a.ts\n@@ -20,2 +20,2 @@",
+  );
+  const inventory = deriveInventory(
+    appI18n.t,
+    model,
+    { patches, complete: true },
+    current,
+  );
+  const jump = vi.fn();
+  const groupJump = vi.fn();
+  const session = {
+    ...emptySessionPayload(),
+    dispositions: [
+      {
+        filePath: "src/a.ts",
+        attribute: "no-tests",
+        regionStart: 20,
+        regionEnd: 21,
+        decision: DispositionDecisions.DISMISSED,
+        reason: "Covered",
+      },
+    ],
+  };
+  const renderReader = (shown: Inventory) => (
+    <ReviewSessionProvider briefId="test" model={model} session={session}>
+      <OutcomeWarnings inventory={shown} outcomeId="input" jumpToChunk={jump} />
+      <CombinedInventory
+        inventory={shown}
+        jumpToGroup={groupJump}
+        jumpToChunk={jump}
+      />
+    </ReviewSessionProvider>
+  );
+  const { rerender } = render(renderReader(inventory));
+  expect(screen.queryByText(/Touches auth/)).toBeNull();
+  const flag = screen.getByRole("button", { name: /No tests.*Dismissed/ });
+  fireEvent.click(flag);
+  expect(jump).toHaveBeenCalledWith("old", expect.anything());
+  searchFor("placeholder");
+  expect(screen.getByText("Additional changes")).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole("button", { name: /Edit hint.*Shorten the placeholder/ }),
+  );
+  expect(groupJump).toHaveBeenCalledWith("copy", expect.anything());
+
+  searchFor("legacy.ts");
+  expect(screen.getByText("Renamed from legacy.ts")).toBeTruthy();
+  const ordinary = deriveInventory(appI18n.t, model);
+  rerender(renderReader(ordinary));
+  expect(screen.getByRole("status").textContent).toBe("0 results");
+  expect(screen.queryByText(/Dismissed/)).toBeNull();
+  searchFor("Edit hint");
+  expect(screen.getByRole("button", { name: "Edit hint" })).toBeTruthy();
+  expect(screen.queryByText("Additional changes")).toBeNull();
+});
+
 it("keeps a flag-only file in the final group and phone search", () => {
   const model = buildBriefViewModel({
     ...briefFixture,
@@ -198,6 +294,42 @@ it("keeps a flag-only file in the final group and phone search", () => {
   expect(close).not.toHaveBeenCalled();
   fireEvent.keyDown(search, { key: "Escape" });
   expect(close).toHaveBeenCalledOnce();
+});
+
+it("drops a description link when the gallery loses access", () => {
+  const key = "https://github.com/user-attachments/assets/first" as MediaKey;
+  const entry = {
+    kind: MediaKinds.IMAGE,
+    key,
+    source: key,
+    caption: "Before editing",
+  };
+  const brief = {
+    ...briefFixture,
+    summaryMedia: {
+      shown: [{ key, position: SummaryMediaPositions.AFTER_LEDE }],
+    },
+  };
+  const openMedia = vi.fn();
+  const gallery = {
+    entries: [entry],
+    lightbox: { hasMedia: () => true, openMedia },
+  };
+  const { rerender } = render(
+    <InventoryMedia gallery={gallery} brief={brief} />,
+  );
+  const link = screen.getByRole("button", { name: /Before editing/ });
+  expect(screen.getByText(/PR description · Revision 1/)).toBeTruthy();
+  fireEvent.click(link);
+  expect(openMedia).toHaveBeenCalledWith(key, link);
+  const revoked = {
+    ...gallery,
+    lightbox: { hasMedia: () => false, openMedia },
+  };
+  rerender(<InventoryMedia gallery={revoked} brief={brief} />);
+  expect(screen.queryByText(/Before editing/)).toBeNull();
+  rerender(<InventoryMedia gallery={gallery} brief={briefFixture} />);
+  expect(screen.queryByRole("button")).toBeNull();
 });
 
 it("keeps a copied binary file reachable by keyboard in the sheet", () => {
