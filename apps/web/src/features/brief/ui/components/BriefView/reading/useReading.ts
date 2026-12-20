@@ -24,15 +24,20 @@ export function useReading({
   const chunkWindowsRef = useRef(createChunkWindowRegistry());
   const readingPosition = useCreateReadingPositionStore(briefId);
   const expansion = useCreateExpansionStore(briefId);
+  const compareViewFull = overlay.compareState.view === "full";
+  const initialFocusMode =
+    compareViewFull &&
+    address.searchParams.focus === true &&
+    model.chunkToGroup.size > 0;
   const viewStore = useCreateBriefViewStore(briefId, {
     model,
-    initialFocusMode: address.searchParams.focus === true,
+    initialFocusMode,
   });
   const session = useReadingSession({
     brief,
     briefId,
     fileRows,
-    compareViewFull: overlay.compareState.view === "full",
+    compareViewFull,
     model,
     ownDraftActive,
     repoConfig,
@@ -58,10 +63,10 @@ export function useReading({
         chunkId,
         "smooth",
         ScrollPlacements.UNDER_STACK,
-        ScrollHistories.NONE,
+        compareViewFull ? ScrollHistories.NONE : ScrollHistories.PUSH,
         focus,
       ),
-    [sessionJumpToChunk],
+    [compareViewFull, sessionJumpToChunk],
   );
   // Hunk-edge expansion reads the file at the head sha through the pull's
   // API route; the local path has no route, so its edges stay folded.

@@ -1,7 +1,9 @@
 import type { CombinedResult } from "contract";
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { ReviewPlanStatuses, ReviewPlanTargetKinds } from "types/reviews";
+import { UnknownValues } from "@web/utils/open-enum/types";
 import { Button } from "@web/components/Button";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
 import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
@@ -19,25 +21,28 @@ export interface MyReviewProps {
   target: SessionWriteTarget;
   displayedResult?: CombinedResult | undefined;
   groups: Brief["changeGroups"];
+  outsideGroups?: ReadonlySet<string> | undefined;
   readOnly: boolean;
   jumpToGroup: (id: string) => void;
 }
 export function MyReview({
-  target,
+  target: sessionTarget,
   displayedResult,
   groups,
+  outsideGroups,
   readOnly,
   jumpToGroup,
 }: MyReviewProps) {
   const { t } = useTranslation();
   const toggleId = useId();
+  const outsideId = useId();
   const viewerId = useViewerId();
   const [openFor, setOpenFor] = useState<string>();
   const open = viewerId !== undefined && openFor === viewerId;
   if (openFor !== undefined && !open) {
     setOpenFor(undefined);
   }
-  const scope = { ...target, viewerId: open ? viewerId : "" };
+  const scope = { ...sessionTarget, viewerId: open ? viewerId : "" };
   const query = useQuery({
     ...buildReviewPlansQueryOptions(scope),
     enabled: open,
@@ -46,13 +51,16 @@ export function MyReview({
     return null;
   }
 
-  const titles = new Map<string, string>();
-  const outcomeTitles = new Map<string, string>();
-  if (open) {
+  const plans: ReactNode[] = [];
+  const outside: ReactNode[] = [];
+  const ready = open && query.isSuccess;
+  if (ready) {
+    const titles = new Map<string, string>();
+    const outcomeTitles = new Map<string, string>();
     if (
       displayedResult?.current &&
-      displayedResult.baseSha === target.base &&
-      displayedResult.headSha === target.head
+      displayedResult.baseSha === scope.base &&
+      displayedResult.headSha === scope.head
     ) {
       for (const outcome of displayedResult.answer.outcomes) {
         outcomeTitles.set(`${displayedResult.id}:${outcome.id}`, outcome.title);
@@ -60,6 +68,39 @@ export function MyReview({
     }
     for (const group of groups) {
       titles.set(group.id, group.title);
+    }
+
+    for (const plan of query.data.plans) {
+      const { original, lastVerified, status } = plan;
+      const { revision, target } = lastVerified;
+      const current =
+        scope.base === revision.baseSha && scope.head === revision.headSha;
+      const placed =
+        status !== ReviewPlanStatuses.PROVISIONAL &&
+        status !== UnknownValues.UNKNOWN;
+      const question =
+        target.kind === ReviewPlanTargetKinds.QUESTION &&
+        original.target.kind === ReviewPlanTargetKinds.QUESTION;
+      const outcome =
+        target.kind === ReviewPlanTargetKinds.OUTCOME &&
+        original.target.kind === ReviewPlanTargetKinds.OUTCOME;
+      const labels = outcome ? outcomeTitles : titles;
+      const match = placed && (outcome || question) && current;
+      const title = match ? labels.get(target.id) : undefined;
+      const separate =
+        question && title !== undefined && outsideGroups?.has(target.id);
+      const rows = separate ? outside : plans;
+      rows.push(
+        <PlanItem
+          key={plan.id}
+          plan={plan}
+          jumpToGroup={jumpToGroup}
+          title={title}
+          scope={scope}
+          readOnly={readOnly}
+          toggleId={toggleId}
+        />,
+      );
     }
   }
   return (
@@ -83,21 +124,16 @@ export function MyReview({
         {query.isError ? (
           <span role="alert">{t("review.plans.unavailable")}</span>
         ) : null}
-        {open && query.isSuccess ? (
+        {ready ? (
           <>
             <p>{t("review.plans.note")}</p>
-            {query.data.plans.map((plan) => (
-              <PlanItem
-                key={plan.id}
-                plan={plan}
-                jumpToGroup={jumpToGroup}
-                outcomeTitles={outcomeTitles}
-                titles={titles}
-                scope={scope}
-                readOnly={readOnly}
-                toggleId={toggleId}
-              />
-            ))}
+            {plans}
+            {outside.length === 0 ? null : (
+              <section aria-labelledby={outsideId} className={styles["plans"]}>
+                <h3 id={outsideId}>{t("review.plans.outside")}</h3>
+                {outside}
+              </section>
+            )}
             {!readOnly ? (
               <PlanForm
                 plans={query.data.plans}

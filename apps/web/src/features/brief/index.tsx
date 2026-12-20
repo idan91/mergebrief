@@ -122,7 +122,12 @@ export function BriefPage({
     fileRows,
     revisions,
   });
-  const address = buildFileAddress({ port, searchParams, revisionPending });
+  const address = buildFileAddress({
+    port,
+    searchParams,
+    revisionPending,
+    comparisonPlan,
+  });
   // A file-backed Brief has no `brief` row, no installation and no reviewer,
   // so it supplies no review, and the screen reads rather than writes.
   return (

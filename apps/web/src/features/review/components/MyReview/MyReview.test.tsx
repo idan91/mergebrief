@@ -20,13 +20,22 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
+import { renderInRouter } from "@web/test/router";
+import { buildBriefViewModel } from "@web/features/brief/model";
 import {
+  briefFixture,
   makeCombinedResult,
   mountBriefView,
 } from "@web/features/brief/test-utils";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
-import { createSessionWrites } from "../../session";
+import {
+  createSessionWrites,
+  ReviewFlowProvider,
+  ReviewSessionProvider,
+  useCreateReviewFlowStore,
+} from "../../session";
+import { MyReview } from ".";
 
 const target = { repoId: "42", prNumber: 7, base: "base", head: "head" };
 const path = "/api/repos/42/pulls/7/session/plans";
@@ -54,9 +63,7 @@ afterEach(() => {
   resetMediaQueries();
 });
 
-async function openReview(
-  answer: (url: string, init: RequestInit) => Response,
-) {
+function createViewerClient() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -67,6 +74,13 @@ async function openReview(
     operator: false,
   };
   client.setQueryData(buildViewerQueryOptions().queryKey, viewer);
+  return client;
+}
+
+async function openReview(
+  answer: (url: string, init: RequestInit) => Response,
+) {
+  const client = createViewerClient();
   const request = vi.fn(answer);
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) =>
     url.startsWith(path)
@@ -83,6 +97,50 @@ async function openReview(
   const review = within(screen.getByRole("region", { name: "My review" }));
   return { review, request, view };
 }
+
+it("separates current questions outside the comparison from unplaced plans", async () => {
+  const jump = vi.fn();
+  const held = {
+    ...saved,
+    id: "held",
+    wording: "Check timeout",
+    status: "provisional",
+  };
+  vi.stubGlobal("fetch", async () => Response.json({ plans: [saved, held] }));
+
+  function ChangesReview() {
+    const store = useCreateReviewFlowStore("changes");
+    return (
+      <ReviewFlowProvider store={store}>
+        <MyReview
+          target={target}
+          readOnly
+          groups={briefFixture.changeGroups}
+          outsideGroups={new Set(["g1"])}
+          jumpToGroup={jump}
+        />
+      </ReviewFlowProvider>
+    );
+  }
+  const model = buildBriefViewModel(briefFixture);
+  await renderInRouter(
+    <ReviewSessionProvider briefId="changes" model={model}>
+      <ChangesReview />
+    </ReviewSessionProvider>,
+    createViewerClient(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /My review/ }));
+  const outside = await screen.findByRole("region", {
+    name: "Outside this comparison",
+  });
+  expect(within(outside).getByText("Failed refreshes")).toBeTruthy();
+  expect(within(outside).queryByText("Check timeout")).toBeNull();
+  expect(screen.getByText("Check timeout")).toBeTruthy();
+  fireEvent.click(
+    within(outside).getByRole("button", { name: /Fix the cross-param leak/ }),
+  );
+  expect(jump).toHaveBeenCalledWith("g1");
+});
 
 it.each([true, false])(
   "keeps two questions independent with phone layout set to %s",

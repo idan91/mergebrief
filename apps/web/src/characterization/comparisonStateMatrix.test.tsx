@@ -12,6 +12,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -29,6 +30,12 @@ import type {
   ComparisonMarks,
 } from "../features/brief/model";
 import { routeTree } from "../routeTree.gen";
+import {
+  LANDSCAPE_PHONE_QUERY,
+  MOBILE_QUERY,
+} from "@web/hooks/useMobileViewport";
+import { TABLET_BREAKPOINT_PX } from "@web/hooks/useViewportBoundary";
+import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { listRevisionRows, openRevisionsTab } from "../test/revisions";
 
 const SIGNED_IN_VIEWER: ViewerState = {
@@ -334,6 +341,7 @@ describe("comparison state matrix characterization", () => {
   afterEach(() => {
     cleanup();
     window.localStorage.clear();
+    resetMediaQueries();
   });
 
   it("a Revisions pick keeps View and Compare and drops the line link", async () => {
@@ -384,6 +392,43 @@ describe("comparison state matrix characterization", () => {
       }),
     );
     expect(router.history.length).toBe(1);
+  });
+
+  it("explains a missing Checkpoint without switching to Previous brief", async () => {
+    await renderAt(
+      "/briefs/head-brief-2?view=changes&compare=last-review",
+      async (client) => {
+        const previousBrief = headSummary.comparisons!.previousBrief!;
+        const head = { ...headSummary, comparisons: { previousBrief } };
+        client.setQueryData(buildLocalBriefsQueryOptions().queryKey, [
+          head,
+          prevSummary,
+        ]);
+      },
+    );
+
+    expect(
+      await screen.findByRole("radio", { name: "Full brief", checked: true }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("radio", { name: "Off", checked: true }),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByText("Comparison with your last review is unavailable")
+        .getAttribute("role"),
+    ).toBe("status");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Changes only" }));
+    expect(
+      await screen.findByRole("radio", {
+        name: "Previous brief",
+        checked: true,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText("Comparison with your last review is unavailable"),
+    ).toBeNull();
   });
 
   it("renders the full Brief unchanged at compare=off when one is available", async () => {
@@ -442,6 +487,85 @@ describe("comparison state matrix characterization", () => {
     );
   });
 
+  it("requires Show in Full brief before entering Focus at the changed Chunk", async () => {
+    const { router } = await renderAt(
+      "/briefs/head-brief-2?view=changes&focus=true&diff=split",
+    );
+    const show = await screen.findByRole("button", {
+      name: /Show in Full brief, src\/a.ts/,
+    });
+    expect(screen.queryByTestId("focus-indicator")).toBeNull();
+    fireEvent.keyDown(window, { key: "z" });
+    expect(screen.queryByTestId("focus-indicator")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Start read-through/ }),
+    ).toBeNull();
+
+    fireEvent.click(show);
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({
+        view: "full",
+        compare: "last-review",
+        diff: "split",
+      }),
+    );
+    fireEvent.keyDown(window, { key: "z" });
+    expect(await screen.findByTestId("focus-indicator")).toBeTruthy();
+    expect(document.querySelector("article[data-current]")?.id).toBe(
+      "chunk-head-a",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Exit focus mode/ }));
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe("chunk-head-a"),
+    );
+  });
+
+  it("keeps the desktop Sidebar choice across compact Changes navigation", async () => {
+    await renderAt("/briefs/head-brief-2?view=full");
+    await openRevisionsTab();
+    fireEvent.click(screen.getByRole("radio", { name: "Changes only" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Expand sidebar" }),
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "This PR" }));
+    const panel = screen.getByRole("tabpanel", { name: "This PR" });
+    fireEvent.click(
+      within(panel).getByRole("button", { name: /Tighten validation/ }),
+    );
+
+    expect(
+      await screen.findByRole("radio", { name: "Full brief", checked: true }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("tab", { name: "Revisions", selected: true }),
+    ).toBeTruthy();
+  });
+
+  it.each(["phone-bar", "landscape-row"])(
+    "opens Changes navigation from the %s and closes on a jump",
+    async (bar) => {
+      setMediaQueryMatches(MOBILE_QUERY, true);
+      setMediaQueryMatches(LANDSCAPE_PHONE_QUERY, bar === "landscape-row");
+      setMediaQueryMatches(`(width <= ${TABLET_BREAKPOINT_PX}px)`, true);
+      await renderAt("/briefs/head-brief-2?view=changes");
+      const controls = await screen.findByTestId(bar);
+      expect(screen.queryByTestId("sidebar-sheet")).toBeNull();
+      fireEvent.click(
+        within(controls).getByRole("button", { name: /Changes only/ }),
+      );
+      const sheet = await screen.findByTestId("sidebar-sheet");
+      expect(
+        within(sheet).getByRole("tab", { name: "Revisions" }),
+      ).toBeTruthy();
+      fireEvent.click(within(sheet).getByRole("button", { name: /a.ts/ }));
+
+      expect(screen.queryByTestId("sidebar-sheet")).toBeNull();
+      await waitFor(() =>
+        expect(document.activeElement?.id).toBe("chunk-head-a"),
+      );
+    },
+  );
+
   it("slices the local Delta's rows from its own diffs sidecar", async () => {
     await renderAt("/briefs/head-brief-2?view=changes&compare=last-review");
 
@@ -475,7 +599,9 @@ describe("comparison state matrix characterization", () => {
         .getAttribute("aria-disabled"),
     ).toBe("true");
 
-    fireEvent.click(screen.getByRole("radio", { name: "Changes only" }));
+    const changes = screen.getByRole("radio", { name: "Changes only" });
+    expect(changes.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(changes);
 
     // Changes+off has no product meaning and there's nothing to fall back to,
     // normalization keeps the page on Full Brief.
@@ -489,7 +615,7 @@ describe("comparison state matrix characterization", () => {
 
   it("choosing Changes only writes view=changes into the route search", async () => {
     const { router } = await renderAt(
-      "/briefs/head-brief-2?view=full&compare=previous-brief",
+      "/briefs/head-brief-2?view=full&compare=previous-brief&diff=split",
     );
     await waitFor(() =>
       expect(
@@ -503,6 +629,7 @@ describe("comparison state matrix characterization", () => {
       expect(router.state.location.search).toMatchObject({
         view: "changes",
         compare: "previous-brief",
+        diff: "split",
       }),
     );
   });
@@ -526,6 +653,12 @@ describe("comparison state matrix characterization", () => {
     await waitFor(() =>
       expect(screen.getByText("Changes summary unavailable.")).toBeTruthy(),
     );
+    expect(
+      screen.getByRole("radio", { name: "Your last review", checked: true }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("radio", { name: "Changes only", checked: true }),
+    ).toBeTruthy();
   });
 
   it("redirects an old Delta URL to its head Brief in changes, last-review", async () => {

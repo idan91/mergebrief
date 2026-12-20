@@ -1,5 +1,5 @@
 import { useViewerId } from "@web/features/account";
-import { memo, useMemo, useState } from "react";
+import { Activity, memo, useMemo, useState } from "react";
 
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
 import { ExpansionProvider } from "../../../model/expansion/useExpansion";
@@ -277,6 +277,18 @@ function BriefViewContent(props: BriefViewProps) {
         />
       </RegionBoundary>
     ) : null;
+  const myReview =
+    planTarget !== undefined ? (
+      <MyReview
+        outsideGroups={overlay.outsideGroups}
+        displayedResult={selectedResult}
+        key={briefId}
+        groups={brief.changeGroups}
+        target={planTarget}
+        readOnly={writesDisabled}
+        jumpToGroup={(groupId) => queueJumpFromChanges(groupId, true)}
+      />
+    ) : null;
   const readThroughAvailable =
     overlay.compareState.view === "full" && session.chunkIds.length > 0;
   const toolbarFilter =
@@ -292,6 +304,7 @@ function BriefViewContent(props: BriefViewProps) {
         }
       : undefined;
   const toolbarControls = {
+    focusChunk: readThroughAvailable ? session.toggleFocusMode : undefined,
     filter: toolbarFilter,
     rail: attributeRail,
     jumpToGroup: session.jumpToGroup,
@@ -443,7 +456,7 @@ function BriefViewContent(props: BriefViewProps) {
                         />
                       ) : null}
 
-                      {regions.summary && combinedScope ? (
+                      {regions.overview && combinedScope ? (
                         <CombinedPanel
                           readOnly={pr?.combinedReadOnly === true}
                           announce={announce}
@@ -523,45 +536,43 @@ function BriefViewContent(props: BriefViewProps) {
                           )}
                         />
                       ) : null}
-                      {regions.summary ? (
-                        <Masthead
-                          linkSummaryMedia={linked?.repeats === true}
-                          hasToolbar={regions.toolbar}
-                          totals={session.totals}
-                          ownDraft={ownDraftActive}
-                          brief={brief}
-                          model={model}
-                          repoConfig={repoConfig}
+                      {storyPaneMounted ? (
+                        <Activity
+                          mode={regions.overview ? "visible" : "hidden"}
                         >
-                          {productDiffBar}
-                          {intentBar}
-                          {conversationSection}
-                          {planTarget !== undefined ? (
-                            <MyReview
-                              displayedResult={selectedResult}
-                              key={briefId}
-                              groups={brief.changeGroups}
-                              target={planTarget}
-                              readOnly={writesDisabled}
-                              jumpToGroup={(groupId) =>
-                                queueJumpFromChanges(groupId, true)
+                          <Masthead
+                            linkSummaryMedia={linked?.repeats === true}
+                            hasToolbar={regions.toolbar}
+                            totals={session.totals}
+                            ownDraft={ownDraftActive}
+                            brief={brief}
+                            model={model}
+                            repoConfig={repoConfig}
+                          >
+                            {productDiffBar}
+                            {intentBar}
+                            {conversationSection}
+                            {regions.overview ? myReview : null}
+                            <InventoryLinks
+                              groups={inventory.overview}
+                              jumpToGroup={(groupId, event) =>
+                                queueJumpFromChanges(
+                                  groupId,
+                                  event.detail === 0,
+                                )
                               }
                             />
-                          ) : null}
-                          <InventoryLinks
-                            groups={inventory.overview}
-                            jumpToGroup={(groupId, event) =>
-                              queueJumpFromChanges(groupId, event.detail === 0)
-                            }
-                          />
-                        </Masthead>
+                          </Masthead>
+                        </Activity>
                       ) : null}
+                      {regions.summary && !regions.overview ? myReview : null}
 
                       {regions.toolbar ? (
                         <ReadingToolbar
                           key={`toolbar-${briefId}`}
                           comparison={overlay.comparison}
                           revisionNav={revisionNav}
+                          focusChunk={toolbarControls.focusChunk}
                           startReadThrough={toolbarControls.startReadThrough}
                           filter={toolbarControls.filter}
                           jumpToGroup={toolbarControls.jumpToGroup}

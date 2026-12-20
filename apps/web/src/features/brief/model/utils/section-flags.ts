@@ -51,3 +51,32 @@ export function resolveSectionFlags(
 
   return flags.filter((flag) => touched.has(flag.chunkId));
 }
+
+/** A removal on the span cannot prove that a PR-base deletion is outside it. */
+export function deriveOutsideGroups(
+  chunks: readonly BriefChunk[],
+  files: readonly SectionRegion[],
+): ReadonlySet<string> {
+  const regions = new Map<string, SectionRegion[]>();
+  for (const region of files) {
+    const matches = regions.get(region.file) ?? [];
+    matches.push(region);
+    regions.set(region.file, matches);
+  }
+  const outside = new Set(chunks.map((chunk) => chunk.changeGroupId));
+  for (const chunk of chunks) {
+    const matches = regions.get(chunk.file);
+    if (matches === undefined) {
+      continue;
+    }
+    const touched = matches.some((region) => {
+      const ambiguousRemoval =
+        chunk.removedRanges.length > 0 && region.removedRanges.length > 0;
+      return ambiguousRemoval || isChunkInRegion(chunk, region);
+    });
+    if (touched) {
+      outside.delete(chunk.changeGroupId);
+    }
+  }
+  return outside;
+}

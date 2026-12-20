@@ -15,8 +15,7 @@ export interface PlanItemProps {
   scope: PlanScope;
   readOnly: boolean;
   toggleId: string;
-  outcomeTitles: ReadonlyMap<string, string>;
-  titles: ReadonlyMap<string, string>;
+  title: string | undefined;
   jumpToGroup: (id: string) => void;
 }
 
@@ -25,8 +24,7 @@ export function PlanItem({
   scope,
   readOnly,
   toggleId,
-  outcomeTitles,
-  titles,
+  title,
   jumpToGroup,
 }: PlanItemProps) {
   const { t } = useTranslation();
@@ -76,13 +74,7 @@ export function PlanItem({
       {historical ? (
         <span>{t("review.plans.earlier", { index: decidedAt.headIndex })}</span>
       ) : null}
-      <PlanDetails
-        plan={plan}
-        scope={scope}
-        outcomeTitles={outcomeTitles}
-        titles={titles}
-        jumpToGroup={jumpToGroup}
-      />
+      <PlanDetails plan={plan} title={title} jumpToGroup={jumpToGroup} />
       {unsupported ? (
         <span>{t("review.plans.unknown")}</span>
       ) : (

@@ -11,7 +11,7 @@ import type {
 } from "brief-core/types";
 import {
   resolveBriefSearch,
-  type BriefSearch,
+  type ResolvedBriefSearch,
   type BriefSearchParams,
   type CompareOptionFlags,
 } from "../../../../model/comparison/compare-state";
@@ -23,6 +23,7 @@ import {
 import type { ComparisonSource } from "../../../../model/comparison/runs";
 import type { ComparisonOverlayState } from "../../../../model/comparison/comparison-overlay";
 import type { ComparisonQuery } from "../../../../model/comparison/comparison-query";
+import { deriveOutsideGroups } from "../../../../model/utils/section-flags";
 import { attachSpanDiffs } from "../../../../model/utils/diff-slicing";
 import {
   attachChunkListRows,
@@ -60,11 +61,12 @@ export interface UseComparisonOverlayValue {
   /** Which Compare baselines the header controls may offer. */
   availability: CompareOptionFlags;
   /** Resolved, normalized View/Compare state for the selected point. */
-  compareState: BriefSearch;
+  compareState: ResolvedBriefSearch;
   /** The active Compare baseline (`compareState.compare`, named for reach). */
   activeCompare: CompareParam;
   /** The overlay state machine the story view paints from. */
   comparison: ComparisonOverlayState;
+  outsideGroups: ReadonlySet<string> | undefined;
   /** Active baseline's mechanical marks, or null. */
   marks: ComparisonMarks | null;
   /** The Previous-Brief revision narrative, or null (failed or skipped). */
@@ -139,6 +141,11 @@ export function useComparisonOverlay(
     activePlanSlot?.marks ?? disabledComparisonQuery<ComparisonMarks>("marks");
   const planMarks = useQuery({ ...planMarksOptions, enabled: planActive });
   const marks = planMarks.data ?? null;
+  const outsideGroups = useMemo(() => {
+    const current =
+      compareState.view === "changes" && marks?.headSha === brief.pr.sha;
+    return current ? deriveOutsideGroups(brief.chunks, marks.files) : undefined;
+  }, [brief.chunks, brief.pr.sha, compareState.view, marks]);
   const planNarrativeOptions =
     planPrevious?.narrative ??
     disabledComparisonQuery<StoredRevisionNarrative>("narrative");
@@ -283,6 +290,7 @@ export function useComparisonOverlay(
     compareState,
     activeCompare,
     comparison,
+    outsideGroups,
     marks,
     narrative,
     skipReason,
