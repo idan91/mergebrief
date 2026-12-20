@@ -482,11 +482,11 @@ it("keeps ordinary review available without the plans endpoint", async () => {
   ).toBeTruthy();
 });
 
-async function interruptSave() {
+async function interruptSave(commit = true) {
   let id: string | undefined;
   const { review, request } = await openReview((url, init) => {
     if (init.method === "GET") {
-      const plans = id === undefined ? [] : [{ ...saved, id }];
+      const plans = id === undefined || !commit ? [] : [{ ...saved, id }];
       return Response.json({ plans });
     }
     id = url.slice(path.length + 1, -span.length);
@@ -522,6 +522,17 @@ it("keeps a draft edited after an interrupted save", async () => {
   await review.findByRole("group", { name: "Failed refreshes" });
   expect(review.getByDisplayValue("Failed refreshes")).toBe(question);
   expect(review.queryByRole("button", { name: "Reload plans" })).toBeNull();
+});
+
+it("reuses the question id when reload beats an interrupted write", async () => {
+  const { review, request } = await interruptSave(false);
+  fireEvent.click(review.getByRole("button", { name: "Reload plans" }));
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+  const revisit = review.getByRole("button", { name: "Revisit" });
+  await waitFor(() => expect(revisit.hasAttribute("disabled")).toBe(false));
+  fireEvent.click(revisit);
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(4));
+  expect(request.mock.calls[3]?.[0]).toBe(request.mock.calls[1]?.[0]);
 });
 
 const PINS = {

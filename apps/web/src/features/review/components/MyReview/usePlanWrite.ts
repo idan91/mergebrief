@@ -31,8 +31,14 @@ export function usePlanWrite(scope: PlanScope) {
     setPending(false);
     const state = client.getQueryState(queryKey);
     if (state?.status === "success") {
-      resetFailure();
-      return state.data?.plans.find((plan) => plan.id === failed?.id);
+      const recovered = state.data?.plans.find(
+        (plan) => plan.id === failed?.id,
+      );
+      // A reload can beat a write whose response was lost. Keep its id for a safe retry.
+      if (recovered) {
+        resetFailure();
+      }
+      return recovered;
     }
     return undefined;
   }
