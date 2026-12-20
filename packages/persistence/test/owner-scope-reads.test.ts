@@ -50,6 +50,17 @@ const HEAD = "b".repeat(40);
 const OTHER_HEAD = "c".repeat(40);
 const LATER_HEAD = "d".repeat(40);
 
+const PLAN = {
+  id: "selection",
+  choice: "revisit",
+  original: {
+    revision: { baseSha: BASE, headSha: HEAD, headIndex: 1 },
+    target: { kind: "outcome", id: "keyboard" },
+    evidence: ["selection-handler"],
+    assumptions: [],
+  },
+} as const;
+
 const CHUNK_ID = "c1";
 const GROUP_ID = "g1";
 const LEASE_MS = 60_000;
@@ -160,6 +171,7 @@ async function seedOwnerWork(reviewerId: ReviewerId = OWNER_A) {
     await sessions.addDraft(key, { anchor: LINE_ANCHOR, body: "a's draft" }),
   );
   const seeded = [
+    await sessions.setPlan(key, PLAN),
     await sessions.setChunkRead(key, { chunkId: CHUNK_ID, read: true }),
     await sessions.reclassifyGroup(key, {
       changeGroupId: GROUP_ID,
@@ -174,7 +186,13 @@ async function seedOwnerWork(reviewerId: ReviewerId = OWNER_A) {
     ]),
     await sessions.recordReplyReview(key, 91n),
   ];
-  expect(seeded.map((written) => written.ok)).toEqual([true, true, true, true]);
+  expect(seeded.map((written) => written.ok)).toEqual([
+    true,
+    true,
+    true,
+    true,
+    true,
+  ]);
 
   return { briefId, pullRequestId, key, draftId, sessions };
 }
@@ -187,9 +205,12 @@ type ForeignCall = (
 ) => Promise<unknown>;
 
 const REFUSED_CALLS: Record<
-  Exclude<keyof ReviewSessionRepository, "get" | "preview">,
+  Exclude<keyof ReviewSessionRepository, "get" | "preview" | "listPlans">,
   ForeignCall
 > = {
+  setPlan: (sessions, key) => sessions.setPlan(key, PLAN),
+  clearPlan: (sessions, key) =>
+    sessions.clearPlan(key, { id: PLAN.id, expectedVersion: 1 }),
   addDraft: (sessions, key) =>
     sessions.addDraft(key, { anchor: LINE_ANCHOR, body: "b's draft" }),
   editDraft: (sessions, key, draftId) =>
@@ -230,6 +251,7 @@ describe("another owner calling with the owner's session key", () => {
     const other = openSessions(CTX_B);
 
     expect(await other.get(key)).toBeUndefined();
+    expect(await other.listPlans(key)).toEqual({ ok: true, value: [] });
     const preview = await other.preview(key);
     expect(preview).toMatchObject({
       ok: true,

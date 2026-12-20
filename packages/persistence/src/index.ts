@@ -297,6 +297,11 @@ export type {
   LiveReadStore,
 } from "./stores/live-read";
 
+export type {
+  SetReviewPlanInput,
+  ClearReviewPlanInput,
+} from "./stores/review-plan/types";
+
 // The Review Session surface. The factory itself is NOT exported; it is
 // reachable only as `createTenantRepository(...).reviewSessions`, so a caller cannot hold
 // one without a ctx.

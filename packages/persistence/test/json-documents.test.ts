@@ -241,6 +241,10 @@ describe("JSON document columns", () => {
         definition: "CHECK ((value IS JSON))",
       },
       {
+        name: "review_plan_body_check",
+        definition: "CHECK ((body IS JSON OBJECT))",
+      },
+      {
         name: "revision_narrative_body_check",
         definition: "CHECK ((body IS JSON OBJECT))",
       },

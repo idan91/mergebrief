@@ -24,3 +24,63 @@ export const ChangeGroupCategories = {
   SCHEMA_CHANGE: "schema-change", // data-model / migration change
 } as const;
 export type ChangeGroupCategory = ValueOf<typeof ChangeGroupCategories>;
+
+export const ReviewPlanChoices = {
+  REVISIT: "revisit",
+  ENOUGH_FOR_NOW: "enough-for-now",
+} as const;
+export type ReviewPlanChoice = ValueOf<typeof ReviewPlanChoices>;
+
+export const ReviewPlanTargetKinds = {
+  OUTCOME: "outcome",
+  QUESTION: "question",
+} as const;
+export type ReviewPlanTargetKind = ValueOf<typeof ReviewPlanTargetKinds>;
+
+export interface ReviewPlanRevision {
+  readonly baseSha: string;
+  readonly headSha: string;
+  readonly headIndex: number;
+}
+
+export interface ReviewPlanTarget {
+  readonly kind: ReviewPlanTargetKind;
+  readonly id: string;
+}
+
+export interface ReviewPlanPlacement {
+  readonly revision: ReviewPlanRevision;
+  readonly target: ReviewPlanTarget;
+  /** Exact source references, never source excerpts. */
+  readonly evidence: readonly string[];
+  readonly assumptions: readonly string[];
+}
+
+export interface ReviewPlanAttribution {
+  readonly checker?: string;
+  readonly decisionMaker?: string;
+  readonly recorder?: string;
+}
+
+export interface ReviewPlanDecision {
+  readonly choice: ReviewPlanChoice;
+  readonly wording?: string;
+  readonly attribution?: ReviewPlanAttribution;
+}
+
+export const ReviewPlanStatuses = {
+  ORIGINAL: "original",
+  PROVISIONAL: "provisional",
+  VERIFIED: "verified",
+  PREMISE_CHANGED: "premise-changed",
+} as const;
+export type ReviewPlanStatus = ValueOf<typeof ReviewPlanStatuses>;
+
+export interface ReviewPlan extends ReviewPlanDecision {
+  readonly status: ReviewPlanStatus;
+  readonly lastVerified: ReviewPlanPlacement;
+  readonly id: string;
+  readonly version: number;
+  readonly original: ReviewPlanPlacement;
+  readonly decidedAtRevision: ReviewPlanRevision;
+}
