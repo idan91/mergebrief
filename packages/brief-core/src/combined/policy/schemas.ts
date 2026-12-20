@@ -4,7 +4,8 @@ import {
   Providers,
 } from "types/generator-config";
 import { z } from "zod/v4";
-import { COMBINED_MODEL, MAX_REPOSITORIES } from "./consts";
+import { CombinedModels } from "types/combined";
+import { MAX_REPOSITORIES } from "./consts";
 
 const count = z.int().nonnegative();
 const positive = z.int().positive();
@@ -16,7 +17,7 @@ const limits = z.strictObject({
 });
 const route = z.strictObject({
   provider: z.literal(Providers.OPENAI),
-  model: z.literal(COMBINED_MODEL),
+  model: z.literal(CombinedModels.ASTRA),
   effort: z.literal(Efforts.MEDIUM),
 });
 const tariff = z.strictObject({
