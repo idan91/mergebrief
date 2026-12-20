@@ -1,6 +1,12 @@
 import type { Inventory } from "../../CombinedInventory/types";
 import { useTranslation } from "react-i18next";
-import { useEffect, useRef, type FocusEvent, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type FocusEvent,
+  type KeyboardEvent,
+} from "react";
 
 import { DiffViewSwitch } from "@web/components/DiffRows/DiffViewSwitch";
 import type { DiffView } from "@web/components/DiffRows/types";
@@ -153,6 +159,10 @@ export function Sidebar({
     jumpToGroupHeading(groupId);
   };
 
+  const jumpInventoryChunk = useCallback<JumpChunkFromSidebar>(
+    (id, event) => jumpToChunk?.(id, event.detail === 0),
+    [jumpToChunk],
+  );
   const jumpChunkFromSheet: JumpChunkFromSidebar = (chunkId, event) => {
     state.collapse();
     const byKeyboard = event.detail === 0;
@@ -365,9 +375,7 @@ export function Sidebar({
               >
                 <ThisPr
                   inventory={inventory}
-                  jumpToInventoryChunk={(id, event) =>
-                    jumpToChunk?.(id, event.detail === 0)
-                  }
+                  jumpToInventoryChunk={jumpInventoryChunk}
                   activeGroupId={activeGroupId}
                   groupThreadCounts={groupThreadCounts}
                   groups={groups}
