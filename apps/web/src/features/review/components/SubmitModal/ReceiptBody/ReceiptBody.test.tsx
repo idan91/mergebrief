@@ -122,6 +122,7 @@ describe("ReceiptBody", () => {
     renderBody({
       readMarks: [{ id: "chunk-a", location: "src/leak.ts:10-13" }],
     });
+    expect(screen.queryByText("src/leak.ts:10-13")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Read marks" }));
     expect(findPanel(/Read marks/).textContent).toContain("src/leak.ts:10-13");
   });

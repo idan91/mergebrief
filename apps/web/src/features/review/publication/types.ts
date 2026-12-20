@@ -1,8 +1,4 @@
-import type {
-  PreviewReviewBody,
-  PreviewReviewResponse,
-  SharedReviewsResponse,
-} from "contract";
+import type { PreviewReviewBody, PreviewReviewResponse } from "contract";
 import type {
   SubmitReviewResult,
   SubmitReviewResultKinds,
@@ -36,12 +32,4 @@ export interface ReviewPublicationData extends Omit<
 > {
   readonly outcome: ReviewOutcome | UnknownValue;
   readonly comments: readonly PublishedComment[];
-}
-
-export interface SharedReview
-  extends
-    ReviewPublicationData,
-    Pick<SharedReviewsResponse["reviews"][number], "reviewId"> {}
-export interface SharedReviews {
-  readonly reviews: readonly SharedReview[];
 }

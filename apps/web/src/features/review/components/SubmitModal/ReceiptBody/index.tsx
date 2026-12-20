@@ -93,6 +93,7 @@ export function ReceiptBody({ receipt, outcome, rawLines }: ReceiptBodyProps) {
           {receipt.readMarks.length === 0 ? (
             <p className={styles["empty"]}>{t("review.summary.none")}</p>
           ) : (
+            section === ReceiptSections.READ_MARKS &&
             receipt.readMarks.map((mark) => (
               <p className={styles["itemRow"]} key={mark.id}>
                 <code>

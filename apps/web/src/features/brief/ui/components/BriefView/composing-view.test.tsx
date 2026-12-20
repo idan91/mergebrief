@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { QueryClient } from "@tanstack/react-query";
+import { buildViewerQueryOptions } from "@web/features/account/queries";
+import { ViewerStates, type ViewerState } from "@web/features/account/types";
 import type { ConversationCommentView } from "contract";
 import {
   cleanup,
@@ -162,6 +165,41 @@ function stubSubmitReview() {
     }),
   );
 }
+
+it("clears unsent words when a second account opens the same revision", async () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const key = buildViewerQueryOptions().queryKey;
+  const first: ViewerState = {
+    kind: ViewerStates.SIGNED_IN,
+    id: "alice",
+    avatarUrl: "",
+    operator: false,
+  };
+  queryClient.setQueryData(key, first);
+  const previewReview = vi.fn();
+  await mountBriefView(
+    {
+      session: buildSessionPayload("comment"),
+      submitReview: stubSubmitReview(),
+      previewReview,
+    },
+    { queryClient },
+  );
+  function open() {
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    fireEvent.click(screen.getByRole("button", { name: CONTINUE_TO_VERDICT }));
+    return screen.getByLabelText(REVIEW_COMMENT_LABEL);
+  }
+  fireEvent.change(open(), { target: { value: "Only Alice should see this" } });
+  queryClient.setQueryData(key, { ...first, id: "bob" });
+  await waitFor(() =>
+    expect(screen.queryByDisplayValue("Only Alice should see this")).toBeNull(),
+  );
+  expect(open()).toHaveProperty("value", "");
+  expect(previewReview).not.toHaveBeenCalled();
+});
 
 async function openSubmitModal(
   reviewOutcome: ReviewSessionPayload["reviewOutcome"],

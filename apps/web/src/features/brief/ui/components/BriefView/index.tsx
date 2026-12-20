@@ -76,6 +76,7 @@ export function BriefView({
   review,
   conversation,
 }: BriefViewProps) {
+  const viewerId = useViewerId();
   // Restored drafts resolve their lines against the rows; the screen keeps
   // the stable model, so a landed diff re-renders only the cards.
   const sessionModel = useMemo(
@@ -84,6 +85,7 @@ export function BriefView({
   );
   return (
     <ReviewSessionProvider
+      key={viewerId}
       briefId={reading.briefId}
       model={sessionModel}
       reads={review?.sessionReads}
@@ -102,7 +104,6 @@ export function BriefView({
 }
 
 function BriefViewContent(props: BriefViewProps) {
-  const viewerId = useViewerId();
   const { reading, pr, conversation } = props;
   const { brief, briefId, model, fileRows, repoConfig, chunkLayout } = reading;
   const {
@@ -595,7 +596,7 @@ function BriefViewContent(props: BriefViewProps) {
                     {ownDraftActive ? null : (
                       <>
                         <SubmitModal
-                          key={`${briefId}:${viewerId}`}
+                          key={briefId}
                           previewReview={props.review?.previewReview}
                           receipt={session.receipt}
                           open={submitOpen}
