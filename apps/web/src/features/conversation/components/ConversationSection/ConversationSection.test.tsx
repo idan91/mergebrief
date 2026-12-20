@@ -296,7 +296,7 @@ function ready(): ConversationResult {
 }
 
 describe("ConversationSection", () => {
-  it("suspends shared history while Conversation is closed and resumes on reopen", async () => {
+  it("pauses shared history until Conversation reopens", async () => {
     const queryFn = vi.fn().mockResolvedValue({ reviews: [] });
     const queryKey = ["history"];
     const { client, closeSection, openSection } = renderSection({
