@@ -35,7 +35,10 @@ const EXPECTED_OP_IDS = [
   "reply-to-comment",
   "resolve-thread",
   "unresolve-thread",
-  "submit-review",
+  "preview-review",
+  "confirm-review",
+  "read-review-attempt",
+  "read-shared-reviews",
 ] as const;
 
 // Named in prose but deliberately outside the preflight ring.
