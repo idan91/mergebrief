@@ -491,7 +491,8 @@ module.exports = {
       to: {
         reachable: true,
         path: GENERATION_GRAPH,
-        pathNot: "^packages/brief-core/src/generation/((untrusted-text|fences)\\.ts$|redaction/)",
+        pathNot:
+          "^packages/brief-core/src/generation/((untrusted-text|fences)\\.ts$|redaction/)",
       },
     },
     {
