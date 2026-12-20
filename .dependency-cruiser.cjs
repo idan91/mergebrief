@@ -81,7 +81,7 @@ const COMBINED_PACKET = "^packages/brief-core/src/combined/packet/";
 const LEAF_SUBPATH_FILES = [
   COMBINED_PACKET,
   "^packages/brief-core/src/(types|path-matching|hidden-chars)\\.ts$",
-  "^packages/brief-core/src/(pr-stack|artifact|combined/policy|diff/chunk-layout|diff/pr-span|media|media-address|sanitized-markdown)/",
+  "^packages/brief-core/src/(pr-stack|artifact|combined/(policy|answer)|diff/chunk-layout|diff/pr-span|media|media-address|sanitized-markdown)/",
   "^packages/brief-core/src/(github/pr-url|diff/remap)\\.ts$",
   "^packages/generators/src/combined/body\\.ts$",
   "^packages/generators/src/contract/generation\\.ts$",
