@@ -6,7 +6,7 @@ import type {
   CombinedLimits,
   EffectiveCombinedPolicy,
 } from "./types";
-export { COMBINED_SETTING_KEY } from "./consts";
+export { COMBINED_SETTING_KEY, MAX_REPOSITORIES } from "./consts";
 export { combinedPolicySchema } from "./schemas";
 export {
   type CombinedPolicy,

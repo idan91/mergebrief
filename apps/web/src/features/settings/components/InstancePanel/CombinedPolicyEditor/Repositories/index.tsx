@@ -1,5 +1,8 @@
-import { combinedPolicySchema } from "brief-core/combined-policy";
-import { useId, useRef, useState } from "react";
+import {
+  combinedPolicySchema,
+  MAX_REPOSITORIES,
+} from "brief-core/combined-policy";
+import { useMemo, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@web/components/Button";
 import { Checkbox } from "@web/components/Checkbox";
@@ -26,52 +29,18 @@ export function Repositories({
   const input = useRef<HTMLInputElement>(null);
   const hint = useId();
   const [expanded, setExpanded] = useState<string>();
-  const ids = rows.map((row) => ({ repoId: row.repoId }));
+  const ids = useMemo(() => new Set(rows.map((row) => row.repoId)), [rows]);
   const valid =
     repoId !== "" &&
-    combinedPolicySchema.shape.repositories.safeParse([...ids, { repoId }])
-      .success;
+    rows.length < MAX_REPOSITORIES &&
+    !ids.has(repoId) &&
+    combinedPolicySchema.shape.repositories.element.shape.repoId.safeParse(
+      repoId,
+    ).success;
   const problem = repoId !== "" && !valid;
-  function add() {
-    if (valid) {
-      onEdit([...rows, { repoId }]);
-      onType("");
-      input.current?.focus();
-    }
-  }
-  return (
-    <div className={styles["list"]}>
-      <h3 aria-live="polite">
-        {t("instance.combined.repositories", { total: rows.length })}
-      </h3>
-      <p>{t("instance.combined.repositoryHint")}</p>
-      <div className={styles["entry"]}>
-        <label>
-          {t("instance.combined.repoId")}
-          <input
-            ref={input}
-            inputMode="numeric"
-            autoComplete="off"
-            aria-invalid={problem}
-            aria-describedby={hint}
-            value={repoId}
-            onChange={(event) => onType(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                add();
-              }
-            }}
-          />
-        </label>
-        <Button disabled={!valid} onClick={add}>
-          {t("instance.combined.add")}
-        </Button>
-      </div>
-      <span id={hint} role="alert">
-        {problem ? t("instance.combined.badId") : undefined}
-      </span>
-      {rows.map((row) => {
+  const items = useMemo(
+    () =>
+      rows.map((row) => {
         const name = t("instance.combined.repo", { id: row.repoId });
         function edit(next: Repository) {
           onEdit(rows.map((item) => (item === row ? next : item)));
@@ -127,7 +96,49 @@ export function Repositories({
             ) : undefined}
           </details>
         );
-      })}
+      }),
+    [rows, expanded, hint, onEdit, t],
+  );
+  function add() {
+    if (valid) {
+      onEdit([...rows, { repoId }]);
+      onType("");
+      input.current?.focus();
+    }
+  }
+  return (
+    <div className={styles["list"]}>
+      <h3 aria-live="polite">
+        {t("instance.combined.repositories", { total: rows.length })}
+      </h3>
+      <p>{t("instance.combined.repositoryHint")}</p>
+      <div className={styles["entry"]}>
+        <label>
+          {t("instance.combined.repoId")}
+          <input
+            ref={input}
+            inputMode="numeric"
+            autoComplete="off"
+            aria-invalid={problem}
+            aria-describedby={hint}
+            value={repoId}
+            onChange={(event) => onType(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                add();
+              }
+            }}
+          />
+        </label>
+        <Button disabled={!valid} onClick={add}>
+          {t("instance.combined.add")}
+        </Button>
+      </div>
+      <span id={hint} role="alert">
+        {problem ? t("instance.combined.badId") : undefined}
+      </span>
+      {items}
     </div>
   );
 }

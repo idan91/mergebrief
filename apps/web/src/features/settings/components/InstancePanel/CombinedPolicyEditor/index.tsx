@@ -132,7 +132,7 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
             rows={draft.repositories}
             repoId={form.repoId}
             onType={form.setRepoId}
-            onEdit={(repositories) => change({ ...draft, repositories })}
+            onEdit={form.changeRepositories}
           />
         </div>
         {problem ? <p role="alert">{t(problem)}</p> : undefined}

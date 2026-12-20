@@ -3,7 +3,14 @@ import {
   combinedPolicySchema,
   decideCombinedEffect,
 } from "brief-core/combined-policy";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useMemo,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import {
@@ -44,7 +51,7 @@ export function useCombinedPolicyEditorFacade({
   const { edit, outcome } = state;
   const base = edit?.base ?? query.data;
   const draft = edit?.draft ?? query.data?.value ?? DISABLED_POLICY;
-  const parsed = combinedPolicySchema.safeParse(draft);
+  const parsed = useMemo(() => combinedPolicySchema.safeParse(draft), [draft]);
   const dirty = edit !== undefined;
   const saved = outcome?.kind === RowOutcomeKinds.SAVED;
   useEffect(() => {
@@ -58,16 +65,25 @@ export function useCombinedPolicyEditorFacade({
     !pending && parsed.success && !stale && !query.isError && !sending;
   useUnsavedComposerText(guardId, dirty || pending);
 
-  function change(next: PolicyDraft) {
-    if (!base || sending) {
-      return;
-    }
-    const valid = combinedPolicySchema.safeParse(next);
-    const original = base.value ?? DISABLED_POLICY;
-    const reverted =
-      valid.success && JSON.stringify(valid.data) === JSON.stringify(original);
-    setState(reverted ? CLEAN_ROW : editDraft(edit, next, base));
-  }
+  const change = useCallback(
+    (next: PolicyDraft) => {
+      if (!base || sending) {
+        return;
+      }
+      const valid = combinedPolicySchema.safeParse(next);
+      const original = base.value ?? DISABLED_POLICY;
+      const reverted =
+        valid.success &&
+        JSON.stringify(valid.data) === JSON.stringify(original);
+      setState(reverted ? CLEAN_ROW : editDraft(edit, next, base));
+    },
+    [base, sending, edit],
+  );
+  const changeRepositories = useCallback(
+    (repositories: PolicyDraft["repositories"]) =>
+      change({ ...draft, repositories }),
+    [draft, change],
+  );
 
   function cancel() {
     setRepoId("");
@@ -139,6 +155,7 @@ export function useCombinedPolicyEditorFacade({
     change,
     dirty: dirty || pending,
     repoId,
+    changeRepositories,
     setRepoId,
     savable,
     cancel,
