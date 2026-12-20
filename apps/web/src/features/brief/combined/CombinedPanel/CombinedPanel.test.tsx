@@ -28,11 +28,16 @@ function mountPanel(...responses: Response[]) {
   vi.stubGlobal("fetch", fetch);
   const client = new QueryClient();
   const announce = vi.fn();
-  function showPanel(viewerId = scope.viewerId, resultId?: string) {
+  function showPanel(
+    viewerId = scope.viewerId,
+    resultId?: string,
+    operator = false,
+  ) {
     const target = { ...scope, viewerId };
     return (
       <QueryClientProvider client={client}>
         <CombinedPanel
+          operator={operator}
           scope={target}
           resultId={resultId}
           announce={announce}
@@ -49,6 +54,7 @@ function mountPanel(...responses: Response[]) {
     fetch,
     client,
     announce,
+    asOperator: () => view.rerender(showPanel(scope.viewerId, undefined, true)),
     change: (viewer: string, id?: string) =>
       view.rerender(showPanel(viewer, id)),
   };
@@ -407,4 +413,17 @@ it("withholds caller ranges returned for another revision", async () => {
   expect(await screen.findByText("Related code is unavailable.")).toBeTruthy();
   expect(screen.queryByText(/old.ts/)).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("explains disabled generation only to the operator", async () => {
+  const { client, fetch, asOperator } = mountPanel(
+    Response.json({ state: "disabled", enabled: false, canRequest: false }),
+  );
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  expect(screen.queryByText(/Combined is off/)).toBeNull();
+  asOperator();
+  expect(
+    await screen.findByText(/Combined is off for this repository/),
+  ).toBeTruthy();
+  expect(fetch).toHaveBeenCalledOnce();
 });

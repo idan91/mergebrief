@@ -15,7 +15,7 @@ export type Catalog = typeof en & {
       source: "{{reference}} · version {{version}} · observed {{date}}";
     };
     request: (typeof en)["combined"]["request"] & {
-      usage: "{{input}} input tokens, up to {{output}} output tokens including reasoning.";
+      usage: "Up to {{input}} input tokens and {{output}} output tokens including reasoning.";
       price: "Up to {{amount}} micros reserved.";
     };
     status: (typeof en)["combined"]["status"] & {
@@ -400,6 +400,7 @@ export type Catalog = typeof en & {
   };
   review: (typeof en)["review"] & {
     plans: (typeof en)["review"]["plans"] & {
+      revision: "Revision {{index}}";
       original: "Originally on revision {{index}} ({{base}} → {{head}}), {{target}}";
       earlier: "Enough for now on revision {{index}}";
       before: "Original conditions · {{conditions}}";

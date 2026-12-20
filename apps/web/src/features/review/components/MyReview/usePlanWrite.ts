@@ -20,6 +20,23 @@ export function usePlanWrite(scope: PlanScope) {
   const [failed, setFailed] = useState<{ id: string; copy: TranslationKey }>();
   const resetFailure = () => setFailed(undefined);
 
+  async function reload() {
+    if (busy.current) {
+      return undefined;
+    }
+    busy.current = true;
+    setPending(true);
+    await client.refetchQueries({ queryKey });
+    busy.current = false;
+    setPending(false);
+    const state = client.getQueryState(queryKey);
+    if (state?.status === "success") {
+      resetFailure();
+      return state.data?.plans.find((plan) => plan.id === failed?.id);
+    }
+    return undefined;
+  }
+
   async function apply(
     id: string,
     write: () => Promise<
@@ -86,5 +103,5 @@ export function usePlanWrite(scope: PlanScope) {
       clearReviewPlan(scope, plan.id, { expectedVersion: plan.version }),
     );
   }
-  return { pending, failed, resetFailure, save, clear };
+  return { pending, failed, resetFailure, save, clear, reload };
 }
