@@ -2,7 +2,7 @@
 // NODE_OPTIONS --import). Everything the suite needs from api.github.com is
 // served from the committed fixtures; anything else answers 404 so a new
 // GitHub dependency fails loudly instead of hitting the network.
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,13 +35,60 @@ const BETWEEN_HEADS_DIFFS = new Map([
   ],
 ]);
 const realFetch = globalThis.fetch;
+const REVIEW = JSON.parse(process.env.MERGEBRIEF_E2E_REVIEW);
+const REVIEW_PATH = `/repos/${REVIEW.repo.slug}/pulls/${REVIEW.number}`;
+const FIRST_REVIEW_ID = 91001;
+const reviewWrites = [];
+let nextReviewId = FIRST_REVIEW_ID;
+writeFileSync(REVIEW.writes, "[]");
 
-function buildFixturePull(number) {
+function recordReviewWrite(payload) {
+  reviewWrites.push(payload);
+  writeFileSync(REVIEW.writes, JSON.stringify(reviewWrites));
+}
+
+function answerReviewRequest(pathname, input, init) {
+  if (pathname === REVIEW_PATH) {
+    const pull = buildFixturePull(
+      REVIEW.number,
+      REVIEW.repo.id,
+      REVIEW.repo.slug,
+    );
+    pull.user.login = REVIEW.author;
+    pull.title = REVIEW.title;
+    pull.head.sha = readFileSync(REVIEW.headPath, "utf8");
+    return jsonResponse(pull);
+  }
+  const create =
+    pathname === `${REVIEW_PATH}/reviews` && init?.method === "POST";
+  const submit =
+    pathname === "/graphql" &&
+    init?.body?.includes("mutation SubmitPullRequestReview");
+  if (!create && !submit) {
+    return undefined;
+  }
+  if (readToken(input, init) !== REVIEW.reviewerToken) {
+    return jsonResponse({ message: "Unexpected reviewer" }, 403);
+  }
+  if (create) {
+    recordReviewWrite(JSON.parse(init.body));
+    const id = nextReviewId++;
+    return jsonResponse({ id, node_id: `review-${id}` }, 201);
+  }
+  const { variables } = JSON.parse(init.body);
+  recordReviewWrite(variables);
+  const pullRequestReview = { id: variables.input.pullRequestReviewId };
+  return jsonResponse({
+    data: { submitPullRequestReview: { pullRequestReview } },
+  });
+}
+
+function buildFixturePull(number, id = Number(REPO_ID), slug = REPO_SLUG) {
   const repo = {
-    id: Number(REPO_ID),
-    name: REPO_SLUG.split("/")[1],
-    full_name: REPO_SLUG,
-    owner: { login: REPO_SLUG.split("/")[0] },
+    id,
+    name: slug.split("/")[1],
+    full_name: slug,
+    owner: { login: slug.split("/")[0] },
   };
   return {
     number,
@@ -51,7 +98,7 @@ function buildFixturePull(number) {
     labels: [],
     title: "feat: front-door accessibility and keyboard navigation",
     body: "",
-    html_url: `https://github.com/${REPO_SLUG}/pull/${number}`,
+    html_url: `https://github.com/${slug}/pull/${number}`,
     commits: 2,
     user: { login: "e2e-author" },
     closed_at: null,
@@ -291,6 +338,10 @@ globalThis.fetch = async (input, init) => {
     return realFetch(input, init);
   }
   const { pathname } = new URL(url);
+  const review = answerReviewRequest(pathname, input, init);
+  if (review) {
+    return review;
+  }
   const isWalk =
     pathname === "/user/installations" ||
     /^\/user\/installations\/\d+\/repositories$/.test(pathname);

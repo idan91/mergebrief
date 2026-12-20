@@ -7,6 +7,7 @@ import { queryOptions, type QueryKey } from "@tanstack/react-query";
 import { MentionQueryKeys, ProductQueryIds } from "contract";
 import { HttpStatuses } from "types/http";
 
+import { sharedReviewsSchema } from "../review/publication";
 import { ApiError } from "../../data/apiFetch";
 import { request } from "../../data/request";
 import {
@@ -155,5 +156,30 @@ export function buildMentionSuggestionsQueryOptions(
     queryFn: () => searchMentionSuggestions(repoId, lowered),
     staleTime: MENTION_SEARCH_STALE_MS,
     retry: false,
+  });
+}
+
+export function buildSharedReviewsQueryOptions(
+  repoId: string,
+  prNumber: number,
+  base: string,
+  head: string,
+) {
+  const queryKey: QueryKey = [
+    ...buildConversationQueryKey(repoId, prNumber),
+    ProductQueryIds.READ_SHARED_REVIEWS,
+    base,
+    head,
+  ];
+  return queryOptions({
+    queryKey,
+    queryFn: () =>
+      request(
+        ProductQueryIds.READ_SHARED_REVIEWS,
+        { params: { repoId, prNumber }, query: { base, head } },
+        sharedReviewsSchema,
+      ),
+    retry: false,
+    gcTime: 0,
   });
 }

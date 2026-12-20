@@ -20,7 +20,11 @@ import type {
   ThreadRevisionJump,
 } from "@web/features/conversation";
 import { useViewerId } from "@web/features/account";
-import { buildConversationQueryOptions } from "../../conversation/queries";
+import { buildGithubPullUrl } from "@web/utils/github-pull-url";
+import {
+  buildConversationQueryOptions,
+  buildSharedReviewsQueryOptions,
+} from "../../conversation/queries";
 import { postConversationReply } from "../../conversation/reply";
 import { setThreadResolution } from "../../conversation/resolve";
 import type { Span } from "../utils/briefRouteState";
@@ -256,9 +260,19 @@ export function usePrBriefPlans(
   // revision on purpose: a thread belongs to the PR, not to the rendered head.
   const viewerCanResolve = meta.viewerCanResolve;
 
+  const repoSlug = meta.repoSlug;
   const conversationPlan = useMemo<ConversationPlan>(() => {
     const plan: Mutable<ConversationPlan> = {
       queryOptions: buildConversationQueryOptions(repoId, prNumber),
+      sharedReviews: {
+        queryOptions: buildSharedReviewsQueryOptions(
+          repoId,
+          prNumber,
+          spanBase,
+          spanHead,
+        ),
+        url: buildGithubPullUrl(repoSlug, prNumber),
+      },
       mentionRepoId: repoId,
       postReply: (rootCommentId: number, body: string) =>
         postConversationReply(
@@ -296,6 +310,7 @@ export function usePrBriefPlans(
     spanBase,
     spanHead,
     viewerCanResolve,
+    repoSlug,
   ]);
 
   return {
