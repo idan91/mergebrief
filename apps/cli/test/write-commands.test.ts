@@ -261,7 +261,7 @@ describe("write commands over the real api app", () => {
     expect(code).toBe(ExitCodes.OK);
   }
 
-  it("submit -F reads stdin and passes the receipt through verbatim", async () => {
+  it("rejects a legacy submit before sending its stdin review to GitHub", async () => {
     await seedPr();
     await login();
     const payload = JSON.stringify({ outcome: "comment", body: "looks fine" });
@@ -269,14 +269,9 @@ describe("write commands over the real api app", () => {
       ["submit", "7", "-F", "-", ...SPAN, "--json"],
       payload,
     );
-    expect(result.err).toEqual([]);
-    expect(result.code).toBe(ExitCodes.OK);
-    expect(JSON.parse(result.out)).toEqual({
-      reviewId: 987001,
-      commentsDegraded: false,
-      commentsFolded: 0,
-      commentsTotal: 0,
-    });
+    expect(result.code).toBe(ExitCodes.SERVER_REJECTED);
+    expect(result.out).toBe("");
+    expect(result.err).toEqual([expect.stringContaining("HTTP 409")]);
   });
 
   it("reply --body posts under the comment; receipt is verbatim", async () => {

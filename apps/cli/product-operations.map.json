@@ -474,10 +474,7 @@
     }
   },
   "submit-review": {
-    "webOnly": {
-      "reason": "Compatibility refusal for cached Submit forms. New clients use preview and confirm.",
-      "owner": "maintainer"
-    }
+    "command": "mergebrief submit <number>"
   },
   "try-trigger-conditions": {
     "webOnly": {
