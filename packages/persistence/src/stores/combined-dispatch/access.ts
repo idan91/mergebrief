@@ -3,9 +3,10 @@ import { AccessLevels } from "types/access-levels";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
 import type { Tx } from "../../db/handle";
 import { apiToken } from "../../schema/api-token";
+import { githubGrant } from "../../schema/github-grant";
 import { authSession } from "../../schema/auth-session";
 import { connection } from "../../schema/connection";
-import { isConnectionId } from "../../types";
+import { AuditChannels, isConnectionId, isApiTokenRowId } from "../../types";
 import type { StoredCombinedRequest } from "../combined-request/types";
 
 export async function hasActiveConnection(
@@ -33,28 +34,33 @@ export async function hasActiveCaller(
   tx: Tx,
   request: StoredCombinedRequest,
 ): Promise<boolean> {
-  const { grantId, reviewerId } = request;
+  const { grantId, reviewerId, credential } = request;
   const now = sql`clock_timestamp()`;
-  const [session] = await tx
-    .select({ id: authSession.grantId })
-    .from(authSession)
-    .where(
-      and(
-        eq(authSession.grantId, grantId),
-        eq(authSession.reviewerId, reviewerId),
-        gt(authSession.expiresAt, now),
-      ),
-    )
-    .limit(1)
-    .for("share");
-  if (session) {
-    return true;
+  if (credential.channel === AuditChannels.COOKIE) {
+    const [session] = await tx
+      .select({ id: authSession.grantId })
+      .from(authSession)
+      .where(
+        and(
+          eq(authSession.id, credential.id),
+          eq(authSession.grantId, grantId),
+          eq(authSession.reviewerId, reviewerId),
+          gt(authSession.expiresAt, now),
+        ),
+      )
+      .limit(1)
+      .for("share");
+    return Boolean(session);
+  }
+  if (!isApiTokenRowId(credential.id)) {
+    return false;
   }
   const [token] = await tx
     .select({ id: apiToken.grantId })
     .from(apiToken)
     .where(
       and(
+        eq(apiToken.id, credential.id),
         eq(apiToken.grantId, grantId),
         eq(apiToken.userId, reviewerId),
         eq(apiToken.scope, AccessLevels.EXTERNAL_WRITE),
@@ -65,4 +71,21 @@ export async function hasActiveCaller(
     .limit(1)
     .for("share");
   return Boolean(token);
+}
+
+/** Expiry can pass while the eligible request waits for the cap lock. */
+export async function stillAuthorized(
+  tx: Tx,
+  request: StoredCombinedRequest,
+): Promise<boolean> {
+  const [grant] = await tx
+    .select({ id: githubGrant.id })
+    .from(githubGrant)
+    .where(
+      and(
+        eq(githubGrant.id, request.grantId),
+        gt(githubGrant.refreshExpiresAt, sql`clock_timestamp()`),
+      ),
+    );
+  return Boolean(grant) && hasActiveCaller(tx, request);
 }

@@ -87,6 +87,7 @@ export async function readAttempt(
     ctx: scope.ctx,
     repoSlug: row.repoSlug ?? undefined,
     grantId,
+    credential: parsed.data.credential,
     expiresAt: new Date(expiresAt),
     inputs,
   };
@@ -257,6 +258,10 @@ async function enqueueRequest(
         version: INPUT_VERSION,
         inputs,
         grantId: String(grantId),
+        credential: {
+          channel: request.credential.channel,
+          id: String(request.credential.id),
+        },
         expiresAt: expiresAt.toISOString(),
       }),
     })

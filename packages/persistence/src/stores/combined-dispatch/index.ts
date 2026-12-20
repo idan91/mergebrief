@@ -18,7 +18,11 @@ import { checkRequest } from "../combined-request/eligibility";
 import type { StoredCombinedRequest } from "../combined-request/types";
 import { chargeRow, lockInstanceCap } from "../generation";
 import { resolveScope, type RowScope } from "../scope";
-import { hasActiveCaller, hasActiveConnection } from "./access";
+import {
+  hasActiveCaller,
+  hasActiveConnection,
+  stillAuthorized,
+} from "./access";
 import { measureCombined, readChargeDay, type ChargeDay } from "./meter";
 
 type Transport = CombinedRequest["transport"];
@@ -119,7 +123,10 @@ export async function dispatchCombined(
   const scope = resolveScope(request.ctx);
   const { inputs } = request;
   return internal(handle).transaction(async (tx) => {
-    await lockInstanceCap(tx);
+    // Match logout and token revocation: lock the caller before its grant.
+    if (!(await hasActiveCaller(tx, request))) {
+      return undefined;
+    }
     const policy = await lockPolicy(tx, request);
     if (!policy || !(await hasActiveConnection(tx, inputs.connectionId))) {
       return undefined;
@@ -136,10 +143,12 @@ export async function dispatchCombined(
       return undefined;
     }
     const stored = await readAttempt(tx, scope, row.id);
-    if (
-      !isDeepStrictEqual(stored, request) ||
-      !(await hasActiveCaller(tx, request))
-    ) {
+    if (!isDeepStrictEqual(stored, request)) {
+      return undefined;
+    }
+    // Do not block unrelated generation while waiting for a grant refresh.
+    await lockInstanceCap(tx);
+    if (!(await stillAuthorized(tx, request))) {
       return undefined;
     }
     const day = await readChargeDay(tx);

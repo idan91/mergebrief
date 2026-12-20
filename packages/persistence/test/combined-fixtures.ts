@@ -88,6 +88,7 @@ export async function seedCombinedRequest(
     ...target,
     reviewerId,
     grantId: grant.id,
+    credential: { channel: "cookie", id: 1n } as const,
     inputs,
     expiresAt: future,
   };

@@ -18,6 +18,7 @@ import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { readCombinedMeter } from "../src/stores/combined-dispatch/meter";
 import {
+  waitMs,
   registerOwnPostgres,
   makeBriefTarget,
   GATE_CTX,
@@ -102,11 +103,14 @@ const policy = {
   repositories: [{ repoId: String(GATE_REPO_ID) }],
 };
 
-async function prepareDispatch(handle: AppDatabase = shared.handle) {
+async function prepareDispatch(
+  handle: AppDatabase = shared.handle,
+  bearer = false,
+) {
   const db = internal(handle);
   const { request, requests } = await seedCombinedRequest(handle);
   const { inputs, grantId, reviewerId, pullRequestId } = request;
-  await createSessionAuth(handle).createSession({
+  const session = await createSessionAuth(handle).createSession({
     sessionTokenHash: "a".repeat(64),
     reviewerId,
     reviewerLogin: "reviewer",
@@ -126,9 +130,17 @@ async function prepareDispatch(handle: AppDatabase = shared.handle) {
   await db.execute(
     sql`insert into connection(id,type,host,state,sealed_secret,key_ref,last_four) values (${inputs.connectionId},'openai','api.openai.com','active','dummy','local','test')`,
   );
+  const credential = bearer
+    ? ({ channel: "bearer", id: 1n } as const)
+    : ({ channel: "cookie", id: session.id } as const);
+  if (bearer) {
+    await db.execute(
+      sql`insert into api_token(id,token_hash,user_id,name,scope,grant_id) overriding system value values(1,'stub',${reviewerId},'test','external-write',${grantId})`,
+    );
+  }
   const [receipt, joined] = await Promise.all([
-    requests.request(request),
-    requests.request(request),
+    requests.request({ ...request, credential }),
+    requests.request({ ...request, credential }),
   ]);
   if (!joined.ok) {
     throw new Error(joined.error);
@@ -223,3 +235,54 @@ it.skipIf(!url)(
     }
   },
 );
+
+it("refuses a revoked token even when its grant has an active session", async () => {
+  const { row } = await prepareDispatch(shared.handle, true);
+  await shared.harness.raw("update api_token set revoked_at=clock_timestamp()");
+  expect(await dispatchCombined(shared.handle, row, transport)).toBeUndefined();
+});
+
+it("accepts the original active external-write token", async () => {
+  const { row } = await prepareDispatch(shared.handle, true);
+  await shared.harness.raw("delete from auth_session");
+  expect(await dispatchCombined(shared.handle, row, transport)).toBeTypeOf(
+    "string",
+  );
+});
+
+function checkRevocationRace(bearer: boolean) {
+  const isolated = registerOwnPostgres(url);
+  const channel = bearer ? "token revocation" : "logout";
+  it.skipIf(!url)(
+    `does not lock a grant ahead of ${channel} on Postgres`,
+    async () => {
+      const handle = createDb(isolated.url);
+      try {
+        await installGraphileStub(handle);
+        const { row } = await prepareDispatch(handle, bearer);
+        let delivery: Promise<string | undefined> | undefined;
+        await internal(handle).transaction(async (tx) => {
+          const revoke = bearer
+            ? sql`update api_token set revoked_at=clock_timestamp()`
+            : sql`delete from auth_session`;
+          await tx.execute(revoke);
+          delivery = dispatchCombined(handle, row, transport);
+          // Give the competing transaction time to reach the held credential.
+          await waitMs(100);
+          await tx.execute(
+            sql`select id from github_grant where id=${row.grantId} for update nowait`,
+          );
+        });
+        expect(await delivery).toBeUndefined();
+        expect((await readCombinedMeter(handle, target)).instance).toEqual(
+          none,
+        );
+      } finally {
+        await closeDb(handle);
+      }
+    },
+  );
+}
+
+checkRevocationRace(false);
+checkRevocationRace(true);
