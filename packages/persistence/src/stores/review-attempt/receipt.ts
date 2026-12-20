@@ -16,10 +16,16 @@ export function countReceipt(
   facts: BriefSessionFacts,
 ): ReviewState["receipt"] {
   const work = view.session ?? view.carried;
-  const decisions = Map.groupBy<string, DispositionRow | CarriedDisposition>(
-    work.dispositions,
-    getFlagKey,
-  );
+  const decisions = new Map<string, (DispositionRow | CarriedDisposition)[]>();
+  for (const decision of work.dispositions) {
+    const key = getFlagKey(decision);
+    const matching = decisions.get(key);
+    if (matching) {
+      matching.push(decision);
+    } else {
+      decisions.set(key, [decision]);
+    }
+  }
   let addressed = 0;
   let dismissed = 0;
   for (const flag of facts.flags) {
