@@ -111,3 +111,16 @@ it.skipIf(!url)(
     expect(await readMeter()).toEqual(reserved);
   },
 );
+
+it.skipIf(!url)(
+  "keeps the original request reachable after 100 newer discussions",
+  async () => {
+    const { request, addDiscussion, drain, fetch, readAnswers } =
+      await openJourney(url);
+    const { id } = await request();
+    await addDiscussion();
+    expect(await drain()).toEqual([id]);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(await readAnswers()).toHaveLength(1);
+  },
+);

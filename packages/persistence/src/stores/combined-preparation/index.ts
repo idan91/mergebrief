@@ -19,10 +19,9 @@ import { ConnectionStates, ConnectionTypes } from "types/connections";
 import { PrStates } from "types/pull-requests";
 import type { Result } from "types/utils";
 import { internal, type AppDatabase } from "../../db/handle";
-import { combinedResult } from "../../schema/combined";
+import { combinedObservation, combinedResult } from "../../schema/combined";
 import { createArtifactStore } from "../artifact-store";
 import { readCombinedMeter } from "../combined-dispatch/meter";
-import { createCombinedHistory } from "../combined-history";
 import { ObservationKinds } from "../combined-history/types";
 import { describeRequest } from "../combined-history/observations";
 import { createConnectionStore } from "../connections";
@@ -114,19 +113,31 @@ async function readDependencies(
   if (row?.id !== briefId) {
     return undefined;
   }
-  const history = createCombinedHistory(handle, ctx);
-  const observations = await history.observations(
-    target,
-    async (source) => source.kind === ObservationKinds.REQUEST,
-  );
   const expected = describeRequest(row.body);
-  const request = observations.find(
-    (item) => item.version === expected?.sourceVersion,
-  );
-  if (!request) {
+  if (!expected) {
     return undefined;
   }
-  const { kind, reference, version } = request;
+  const scope = resolveScope(ctx);
+  const [stored] = await internal(handle)
+    .select({ id: combinedObservation.id })
+    .from(combinedObservation)
+    .where(
+      and(
+        scope.matchesChild(
+          combinedObservation.installationId,
+          combinedObservation.pullRequestId,
+        ),
+        eq(combinedObservation.briefId, briefId),
+        eq(combinedObservation.pullRequestId, pullRequestId),
+        eq(combinedObservation.sourceKey, expected.sourceKey),
+        eq(combinedObservation.sourceVersion, expected.sourceVersion),
+      ),
+    );
+  if (!stored) {
+    return undefined;
+  }
+  const kind = ObservationKinds.REQUEST;
+  const { sourceKey: reference, sourceVersion: version } = expected;
   return {
     briefDigest: hash("sha256", row.body),
     sources: [{ kind, reference, version }],
