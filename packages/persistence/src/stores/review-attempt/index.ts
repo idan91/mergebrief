@@ -124,7 +124,9 @@ export function createReviewAttempts(
       .limit(1)
       .for("update", { of: reviewSession });
     const [artifact] = await tx
-      .select({ id: brief.id, ...(includeReceipt ? { body: brief.body } : {}) })
+      .select(
+        includeReceipt ? { id: brief.id, body: brief.body } : { id: brief.id },
+      )
       .from(brief)
       .where(
         and(
@@ -139,7 +141,7 @@ export function createReviewAttempts(
       .where(and(session, eq(reviewSession.briefId, key.briefId)))
       .for("update");
     const parsed =
-      artifact?.body === undefined
+      !artifact || !("body" in artifact) || typeof artifact.body !== "string"
         ? undefined
         : readBriefSessionFacts(artifact.body);
     const facts = parsed?.ok ? parsed.value : undefined;
