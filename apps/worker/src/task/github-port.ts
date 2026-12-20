@@ -8,6 +8,7 @@ import {
   bindInstallationGitHub,
   bindOperatorGitHub,
   bindReviewerGitHub,
+  verifyRepositoryInstallation,
   GitHubApiErrorCodes,
   OperatorTokenReads,
   RenewalFailureCodes,
@@ -411,12 +412,13 @@ function openOperatorSource(
 
 /** Combined always uses the initiating reviewer's grant. No operator fallback. */
 export async function openCombinedReader(
+  app: AppClient,
   auth: UrlBoxAuthDeps,
   request: StoredCombinedRequest,
   verifyInstallation: boolean,
   log: Logger,
 ): Promise<RepoReader | undefined> {
-  const { grantId, repoSlug: slug, repoId, ctx } = request;
+  const { grantId, repoSlug: slug, ctx } = request;
   const repo = slug && splitRepoSlug(slug);
   if (!repo) {
     return undefined;
@@ -427,10 +429,12 @@ export async function openCombinedReader(
     if (!("installationId" in ctx)) {
       return undefined;
     }
-    const installed = await viewer.listInstallationRepositories(
+    const installed = await verifyRepositoryInstallation(
+      app,
+      repo,
       ctx.installationId,
     );
-    if (!installed.ok || !installed.value.has(repoId)) {
+    if (!installed.ok || !installed.value) {
       return undefined;
     }
   }
