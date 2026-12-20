@@ -170,6 +170,30 @@ function viewedCheckboxes(): HTMLInputElement[] {
 }
 
 describe("the session read in the route loader", () => {
+  it("keeps private marks when the optional Combined read fails", async () => {
+    const pending = holdRead();
+    const prefix = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/combined`;
+    fetchMock.mockImplementation(async (input) =>
+      typeof input === "string" && input.startsWith(prefix)
+        ? pending.reply
+        : Response.json(workedSession()),
+    );
+    const client = await renderRoute();
+    expect(viewedCheckboxes()[0]?.checked).toBe(true);
+    const reads = fetchMock.mock.calls.filter(
+      ([input]) => typeof input === "string" && input.startsWith(prefix),
+    );
+    expect(reads.map(([input]) => input)).toEqual([
+      `${prefix}?base=${SPAN.base}&head=${SPAN.head}`,
+    ]);
+    await act(async () => {
+      pending.answer(new Response(null, { status: 404 }));
+    });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.getByText("the draft I already wrote")).toBeTruthy();
+    expect(viewedCheckboxes()[0]?.disabled).toBe(false);
+  });
+
   it("first paint already carries the session, with no unmarked flash", async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify(workedSession()), { status: 200 }),

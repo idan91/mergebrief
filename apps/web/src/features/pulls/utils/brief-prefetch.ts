@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 
+import { buildCombinedQueryOptions } from "../../brief/combined/queries";
 import { buildViewerQueryOptions } from "../../account/queries";
 import { ViewerStates } from "../../account/types";
 import {
@@ -35,7 +36,7 @@ async function prefetchSession(
   // CLI write; the LOADER wants the opposite. Without this override every
   // same-route search write (a filter chip, a View/Compare toggle) would block
   // the router on a session round-trip and dim the screen behind it.
-  return queryClient.prefetchQuery({
+  const session = queryClient.prefetchQuery({
     ...buildSessionQueryOptions(
       repoId,
       prNumber,
@@ -45,6 +46,20 @@ async function prefetchSession(
     ),
     staleTime: PREFETCHED_SESSION_FRESH_MS,
   });
+  // Start the optional read after the session and never extend the route wait.
+  const scope = {
+    repoId,
+    prNumber,
+    base: span.base,
+    head: span.head,
+    viewerId: viewer.id,
+  };
+  void queryClient.prefetchQuery({
+    ...buildCombinedQueryOptions(scope),
+    gcTime: PREFETCHED_SESSION_FRESH_MS,
+    staleTime: PREFETCHED_SESSION_FRESH_MS,
+  });
+  return session;
 }
 
 /**

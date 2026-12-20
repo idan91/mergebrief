@@ -3,6 +3,19 @@
     "opensInNewTab": " (opens in a new tab)",
     "nameSeparator": ","
   },
+  "combined": {
+    "reason": { "denied": "You no longer have access to this explanation." },
+    "history": {
+      "saved": "Saved explanations",
+      "entry": "Revision {{revision}} · #{{id}}",
+      "original": "Historical explanation for revision {{revision}} ({{base}} to {{head}}).",
+      "loading": "Loading saved explanation…",
+      "missing": "This saved explanation is unavailable.",
+      "empty": "No saved explanations are available for this revision.",
+      "new": "A new explanation is available.",
+      "current": "Show current explanation"
+    }
+  },
   "entryComment": {
     "capped": {
       "heading": "No brief for {{shortSha}}: this instance reached its daily generation cap.",

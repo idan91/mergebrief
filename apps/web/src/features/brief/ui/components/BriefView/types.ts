@@ -1,3 +1,4 @@
+import type { CombinedScope } from "../../../combined/types";
 import type { PreviewReviewResponse } from "contract";
 import type { PreviewReviewAction } from "@web/features/review/publication";
 import type { LineRange } from "brief-core/types";
@@ -247,6 +248,7 @@ export interface BriefAddress extends Omit<BriefAddressPort, "navigateSearch"> {
 
 /** Present only where the Brief belongs to a live pull request. */
 export interface PullRequestContext {
+  combinedScope?: CombinedScope | undefined;
   livePrState: LivePrState;
   /** The PR author's GitHub login; absent when GitHub sent no user. */
   authorLogin?: string | undefined;

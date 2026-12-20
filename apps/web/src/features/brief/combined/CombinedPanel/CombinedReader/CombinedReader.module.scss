@@ -1,0 +1,30 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .history {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    overflow-wrap: anywhere;
+
+    button {
+      white-space: normal;
+      touch-action: manipulation;
+      min-block-size: functions.to-rem(32px);
+
+      @include mixins.for-phone {
+        min-block-size: functions.to-rem(44px);
+      }
+
+      @media (pointer: coarse) {
+        min-block-size: functions.to-rem(44px);
+      }
+
+      &[aria-pressed="true"] {
+        text-decoration: underline;
+      }
+    }
+  }
+}
