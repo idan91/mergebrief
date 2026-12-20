@@ -447,6 +447,7 @@
       "draft-publish-in-doubt": "We could not confirm this comment reached GitHub. Check the pull request on GitHub; if it is there, delete the draft.",
       "attachment-limit-reached": "You have attached as many images as this server allows for now. Try again in a few minutes.",
       "pending-review-held": "You have an unsubmitted review open on GitHub for this pull request. Submit or discard it there, then try again.",
+      "review-dispatch-disabled": "Publishing reviews is disabled on this instance. Your drafts are still private.",
       "pr-changed-since-read": "This pull request changed since it was read. Reload to get the latest revision, then try again.",
       "pr-rewritten-since-read": "This pull request was rewritten since it was read. Reload to get the latest revision, then try again.",
       "generation-running": "A brief is already generating for this push. It shows here when it finishes.",

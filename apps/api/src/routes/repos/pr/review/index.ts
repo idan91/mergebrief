@@ -204,7 +204,11 @@ export function reviewSubmitRoute(
     "/reviews/shared",
     async (c) => {
       const { key, attempts, span, access } = await resolveTarget(deps, c);
-      if (!c.get("viewerRepoVerified")) {
+      const verified = c.get("viewerRepoVerified");
+      if (verified === false) {
+        throw new NotFound();
+      }
+      if (verified === undefined) {
         const fresh = await access.github.fetchRepositoryById(access.repoId);
         if (!fresh.ok) {
           throw resolveGitHubDenialError(fresh.error, DenialPostures.COLLAPSE);

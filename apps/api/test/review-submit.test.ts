@@ -1489,6 +1489,29 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(await readDraftStatuses(harness)).toEqual(["draft", "draft"]);
   });
 
+  it("reuses the viewer denial when an operator grant opens the PR", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID, viewerStatus: 404 });
+    arrangeGitHub(fake);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedPullRequest(harness.handle, OWNER);
+    await seedSessionDrafts(harness.handle, undefined, OWNER);
+    const operatorApp = createApp({
+      reviewDispatchEnabled: true,
+      logger: testLogger(),
+      handle: harness.handle,
+      webhookSecret: SECRET,
+      auth: buildFakeAuthDeps(kp, fake),
+      ...buildFakeInstallationDeps(fake),
+      operatorToken: buildOperatorToken(OPERATOR_PAT),
+    });
+
+    const history = await operatorApp.request(HISTORY_PATH, {
+      headers: { cookie: `__Host-mergebrief_session=${cookie}` },
+    });
+    expect(history.status).toBe(404);
+    expect(listCallsPastGate(fake, OPERATOR_GATE_CALLS)).toEqual([]);
+  });
+
   it("refuses a submit behind an operator pass with no-repo-write-access", async () => {
     // The reader sees the brief on the operator's pass; a write on the
     // operator's token would misattribute their review, so it never runs.
