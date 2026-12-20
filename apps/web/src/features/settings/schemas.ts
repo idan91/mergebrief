@@ -21,6 +21,22 @@ import { buildOpenEnumSchema } from "@web/utils/open-enum";
 import { UnknownValues } from "@web/utils/open-enum/types";
 import { isRecord } from "@web/utils/typeGuards";
 
+export const listReposSchema = z
+  .object({
+    repos: z
+      .array(
+        z
+          .object({
+            repoId:
+              combinedPolicySchema.shape.repositories.element.shape.repoId,
+            fullName: z.string().min(1),
+          })
+          .readonly(),
+      )
+      .readonly(),
+  })
+  .readonly();
+
 export const spendViewSchema = z
   .object({
     startedRuns: z.number(),

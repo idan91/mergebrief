@@ -231,6 +231,8 @@ async function seedJourney(
         ...settings,
         useGenerator: true,
         useSharedBudget: true,
+        allRepositories: true,
+        repositories: [],
         daily: {
           ...settings.daily,
           instance: { runs: 0, tokens: 0, micros: 0 },

@@ -421,3 +421,47 @@ describe("shared daily generation budget", () => {
     expect(decide({ ...custom, tariff: policy.tariff }, input).ok).toBe(false);
   });
 });
+
+describe("repository scope", () => {
+  const all = { ...policy, allRepositories: true, repositories: [] };
+  const hidden = { ...all, repositories: [{ repoId: "42", display: false }] };
+  const limited = {
+    ...all,
+    repositories: [{ repoId: "42", daily: { runs: 0 } }],
+  };
+
+  it("only includes unlisted repositories after explicit opt-in", () => {
+    expect(decide(all).ok).toBe(true);
+    expect(readCombinedPolicy(policy, "999")).toBeUndefined();
+    expect(
+      readCombinedPolicy({ ...all, allRepositories: false }, "999"),
+    ).toBeUndefined();
+    expect(readCombinedPolicy(all, "999")?.initial).toBe(true);
+    expect(readCombinedPolicy(all, "invalid")).toBeUndefined();
+    expect(
+      readCombinedPolicy({ ...all, allRepositories: "yes" }, "42"),
+    ).toBeUndefined();
+  });
+
+  it("enforces exceptions and instance permissions for all repositories", () => {
+    expect(decide(hidden)).toEqual({ ok: false, error: "disabled" });
+    expect(decide(limited)).toEqual({ ok: false, error: "budget" });
+    expect(decide({ ...all, initial: false }).ok).toBe(false);
+    expect(readCombinedPolicy(hidden, "101")?.display).toBe(true);
+  });
+
+  it("requires approval to cover more repositories or lift an exception", () => {
+    expect(decideCombinedEffect(policy, all)).toBe("loosening");
+    expect(decideCombinedEffect(all, policy)).toBe("tightening");
+    expect(decideCombinedEffect(hidden, all)).toBe("loosening");
+    expect(decideCombinedEffect(limited, all)).toBe("loosening");
+    expect(decideCombinedEffect(all, hidden)).toBe("tightening");
+    expect(decideCombinedEffect(hidden, policy)).toBe("loosening");
+    expect(
+      decideCombinedEffect(all, {
+        ...all,
+        limits: { ...limits, timeoutMs: 9000 },
+      }),
+    ).toBe("loosening");
+  });
+});

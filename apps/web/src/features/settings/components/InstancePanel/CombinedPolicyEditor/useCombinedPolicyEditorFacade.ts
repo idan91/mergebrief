@@ -20,6 +20,7 @@ import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import {
   buildCombinedPolicyQueryOptions,
   buildInstanceConfigQueryOptions,
+  buildReposQueryOptions,
 } from "../../../queries";
 import type { CombinedReading } from "../../../types";
 import { setCombinedPolicy } from "../../../writes";
@@ -48,10 +49,11 @@ export function useCombinedPolicyEditorFacade({
   const client = useQueryClient();
   const options = buildCombinedPolicyQueryOptions();
   const query = useQuery({ ...options, enabled: shown });
+  const repos = useQuery({ ...buildReposQueryOptions(), enabled: shown });
   const [state, setState] =
     useState<RowState<PolicyDraft, CombinedReading["value"]>>(CLEAN_ROW);
   const [sending, setSending] = useState(false);
-  const [repoId, setRepoId] = useState("");
+  const [searchText, setSearchText] = useState("");
   const displayRef = useRef<HTMLInputElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   const guardId = useId();
@@ -119,7 +121,7 @@ export function useCombinedPolicyEditorFacade({
     };
   }, [shown, client, policyRevision, revision]);
   const stale = base?.revision !== policyRevision || unsynced;
-  const pending = repoId !== "";
+  const pending = searchText !== "";
   const requestsEnabled = draft.display && (draft.initial || draft.updates);
   const needsConsent =
     subscription && requestsEnabled && !draft.allowUnpricedSubscription;
@@ -155,6 +157,15 @@ export function useCombinedPolicyEditorFacade({
       return;
     }
     change({ ...draft, useSharedBudget });
+  }
+
+  function changeScope(allRepositories: boolean) {
+    if (!allRepositories && base?.value?.allRepositories === undefined) {
+      const { allRepositories: _scope, ...listed } = draft;
+      change(listed);
+      return;
+    }
+    change({ ...draft, allRepositories });
   }
 
   function followGenerator(checked: boolean) {
@@ -196,7 +207,7 @@ export function useCombinedPolicyEditorFacade({
   );
 
   function cancel() {
-    setRepoId("");
+    setSearchText("");
     setState(CLEAN_ROW);
     displayRef.current?.focus();
   }
@@ -209,10 +220,13 @@ export function useCombinedPolicyEditorFacade({
     const value = parsed.data;
     setState(clearOutcome);
     const recipient = describeChoice(t, value.route);
+    const summary = value.allRepositories
+      ? t("instance.combined.summaryAll", { recipient })
+      : t("instance.combined.summary", { recipient });
     saver.submit({
       guardId,
       opener: saveRef.current ?? undefined,
-      summary: t("instance.combined.summary", { recipient }),
+      summary,
       effect: decideCombinedEffect(base.value, value),
       send: async (passphrase) => {
         setSending(true);
@@ -270,14 +284,19 @@ export function useCombinedPolicyEditorFacade({
     api: provider !== undefined && !subscription,
     changeRoute,
     changeBudget,
+    changeScope,
     followGenerator,
     hasGenerator: inherited !== undefined,
     invalidModel: !draft.useGenerator && dirty && !modelValid,
     change,
     dirty: dirty || pending,
-    repoId,
+    searchText,
+    repos: repos.isSuccess ? repos.data.repos : undefined,
+    loadingRepos: repos.isPending || (repos.isError && repos.isFetching),
+    failedRepos: repos.isError,
+    retryRepos: repos.refetch,
     changeRepositories,
-    setRepoId,
+    setSearchText,
     savable,
     cancel,
     submit,

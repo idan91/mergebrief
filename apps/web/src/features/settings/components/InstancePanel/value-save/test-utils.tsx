@@ -17,6 +17,7 @@ import { InstancePanel } from "..";
 
 const MINUTE_MS = 60_000;
 const OPERATOR_ID = "4012345";
+export const REPOS_PATH = "/api/repos";
 export const COMBINED_PATH = "/api/instance-settings/combined-policy";
 export const CONFIG_PATH = "/api/instance-config";
 export const DAILY_CAP_PATH = "/api/instance-settings/daily-cap";
@@ -45,6 +46,7 @@ export interface SentRequest {
 }
 
 export interface StubSettingsServer {
+  repos?: () => Response | Promise<Response>;
   combined?: (request: SentRequest) => Response | Promise<Response>;
   cap: number | "unlimited";
   /** Seconds, or `null` for no wait, as the wire says it. */
@@ -575,6 +577,18 @@ function route(
   request: SentRequest,
 ): Response | Promise<Response> {
   const saving = request.method === "PUT";
+  if (request.path === REPOS_PATH && request.method === "GET") {
+    return (
+      server.repos?.() ??
+      Response.json({
+        repos: [
+          { repoId: "101", fullName: "acme/api" },
+          { repoId: "102", fullName: "acme/billing" },
+          { repoId: "998877665544332211", fullName: "acme/payments" },
+        ],
+      })
+    );
+  }
   if (request.path === COMBINED_PATH && server.combined) {
     return server.combined(request);
   }

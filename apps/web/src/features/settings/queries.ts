@@ -15,6 +15,7 @@ import {
   type AllowedAccountCandidatesView,
   type AllowedListsView,
   type AllowedPersonView,
+  type ListReposResponse,
   type SpendView,
   type TrackersView,
   type TriggerConditionsPullsView,
@@ -30,6 +31,7 @@ import {
   combinedReadingSchema,
   connectionsSchema,
   instanceConfigSchema,
+  listReposSchema,
   providerModelsSchema,
   spendViewSchema,
   trackersViewSchema,
@@ -362,6 +364,20 @@ export function buildTrackersQueryOptions() {
   return queryOptions({
     queryKey: ["instance-settings", "trackers"],
     queryFn: readTrackers,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+}
+
+function listRepos(): Promise<ListReposResponse> {
+  return request(ProductQueryIds.LIST_REPOS, { params: {} }, listReposSchema);
+}
+
+export function buildReposQueryOptions() {
+  return queryOptions({
+    queryKey: ["instance-settings", "repos"],
+    queryFn: listRepos,
+    retry: false,
     staleTime: 0,
     refetchOnWindowFocus: true,
   });

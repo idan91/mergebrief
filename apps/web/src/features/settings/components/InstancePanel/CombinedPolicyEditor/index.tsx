@@ -39,6 +39,7 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
   const form = useCombinedPolicyEditorFacade(props);
   const { draft, change, changeRoute, problem, subscription } = form;
   const { route } = draft;
+  const allRepositories = draft.allRepositories === true;
   const shared = draft.useSharedBudget === true;
   const unpriced = subscription && !draft.tariff;
   function chooseProvider(value: string) {
@@ -206,9 +207,15 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
           )}
           <Repositories
             rows={draft.repositories}
+            allRepositories={allRepositories}
+            onScope={form.changeScope}
             unpriced={unpriced}
-            repoId={form.repoId}
-            onType={form.setRepoId}
+            repos={form.repos}
+            loading={form.loadingRepos}
+            failed={form.failedRepos}
+            onRetry={form.retryRepos}
+            text={form.searchText}
+            onType={form.setSearchText}
             onEdit={form.changeRepositories}
           />
         </fieldset>
