@@ -373,6 +373,7 @@ it("saves stable IDs and local limits when selecting repositories by name", asyn
   fireEvent.change(input, { target: { value: "acme" } });
   expect(form.queryByRole("option", { name: "acme/api" })).toBeNull();
   expect(form.getAllByRole("option")).toHaveLength(2);
+  expect(form.queryByRole("alert")).toBeNull();
   fireEvent.change(input, { target: { value: "pay" } });
   const name = "acme/payments";
   fireEvent.click(form.getByRole("option", { name }));
