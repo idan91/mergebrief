@@ -1,0 +1,202 @@
+import {
+  CombinedDispatches,
+  CombinedFailureReasons,
+} from "generators/combined";
+import { RepoFileKinds } from "github";
+import {
+  canReadCombinedJob,
+  CombinedCompletionReasons,
+  createCombinedRequests,
+  dispatchCombined,
+  finishCombined,
+  markCombinedValidating,
+  ObservationKinds,
+  prepareCombined,
+  readCombinedJob,
+  type CombinedCompletion,
+  type StoredCombinedRequest,
+} from "persistence";
+import { CombinedAttemptStates } from "types/combined";
+import { ConnectionStates, ConnectionTypes } from "types/connections";
+import { PrStates } from "types/pull-requests";
+import type { ConsumeCombined } from "../combined";
+import { runCombinedExplanation } from "../combined-explanation";
+import {
+  CombinedStops,
+  type CombinedSettlement,
+  type CombinedExplanationDeps,
+} from "../combined-explanation/types";
+import { buildOutputSecrets } from "../generate/logic/output-secret";
+import type { CombinedReader, ConsumerOptions } from "./types";
+
+const refused = {
+  ok: false,
+  error: CombinedCompletionReasons.UNAVAILABLE,
+} as const;
+
+function completion(
+  runId: string,
+  outcome: CombinedSettlement,
+): CombinedCompletion {
+  const stamp = outcome.usage ? { runId, usage: outcome.usage } : { runId };
+  if ("answer" in outcome) {
+    return {
+      ...stamp,
+      state: CombinedAttemptStates.COMPLETED,
+      answer: outcome.answer,
+    };
+  }
+  const reason =
+    outcome.reason === CombinedFailureReasons.TIMEOUT
+      ? CombinedCompletionReasons.TIMEOUT
+      : CombinedCompletionReasons.PROVIDER;
+  const state =
+    outcome.dispatch === CombinedDispatches.UNCERTAIN
+      ? CombinedAttemptStates.UNCERTAIN
+      : CombinedAttemptStates.FAILED;
+  return { ...stamp, state, reason };
+}
+
+async function openConnection(options: ConsumerOptions, id: string) {
+  const { opened, unopenable } = await options.connections.read();
+  const active = opened.find(
+    (row) =>
+      row.id === id &&
+      row.type === ConnectionTypes.OPENAI &&
+      row.state === ConnectionStates.ACTIVE,
+  );
+  if (!active || unopenable.length) {
+    return refused;
+  }
+  const secrets = opened.flatMap((row) =>
+    buildOutputSecrets(row.type, row.secret),
+  );
+  secrets.push(...(options.secrets ?? []));
+  return {
+    ok: true,
+    value: {
+      id,
+      verified: true,
+      apiKey: active.secret,
+      host: active.host,
+      secrets,
+    },
+  } as const;
+}
+
+async function readAccess(
+  options: ConsumerOptions,
+  request: StoredCombinedRequest,
+) {
+  const { handle } = options;
+  if (!(await canReadCombinedJob(handle, request))) {
+    return undefined;
+  }
+  const requests = createCombinedRequests(handle, request.ctx);
+  const status = await requests.status(
+    request,
+    request.id,
+    async (source) => source.kind === ObservationKinds.REQUEST,
+  );
+  if (!status) {
+    return undefined;
+  }
+  return options.authorize(request);
+}
+
+function bindAttempt(
+  options: ConsumerOptions,
+  request: StoredCombinedRequest,
+  signal?: AbortSignal,
+): CombinedExplanationDeps {
+  const { handle, route } = options;
+  const { inputs, prNumber, repoId } = request;
+  let reader: CombinedReader | undefined;
+  return {
+    signal,
+    fetch: options.fetch,
+    readQueued: async () => inputs,
+    async reprepare() {
+      if (!route) {
+        return refused;
+      }
+      reader = await readAccess(options, request);
+      if (!reader) {
+        return refused;
+      }
+      const target = {
+        ...request,
+        baseSha: inputs.baseSha,
+        headSha: inputs.headSha,
+      };
+      return prepareCombined(handle, target, reader, route);
+    },
+    async checkAccess() {
+      reader = await readAccess(options, request);
+      if (!reader) {
+        return refused;
+      }
+      const live = await reader.fetchPullRequest(prNumber);
+      if (!live.ok || live.value.repoId !== repoId) {
+        return refused;
+      }
+      const current =
+        live.value.baseSha === inputs.baseSha &&
+        live.value.headSha === inputs.headSha &&
+        live.value.state === PrStates.OPEN;
+      return { ok: true, value: { current } };
+    },
+    async dispatch() {
+      if (!route) {
+        return refused;
+      }
+      const runId = await dispatchCombined(handle, request, route.transport);
+      return runId ? { ok: true, value: { runId } } : refused;
+    },
+    validating: (_id, runId) => markCombinedValidating(handle, request, runId),
+    openConnection: (_id, connectionId) =>
+      openConnection(options, connectionId),
+    async readFile(_id, file) {
+      const { path, ref, maxBytes } = file;
+      if (!reader || file.signal.aborted) {
+        return refused;
+      }
+      const result = await reader.fetchRepoFile({ path, ref, maxBytes });
+      if (!result.ok || file.signal.aborted) {
+        return refused;
+      }
+      const value =
+        result.value.kind === RepoFileKinds.FILE
+          ? result.value.content
+          : undefined;
+      return { ok: true, value };
+    },
+    async settle(_id, runId, outcome) {
+      await finishCombined(handle, request, completion(runId, outcome));
+    },
+    async stop(_id, reason) {
+      const failure =
+        reason === CombinedStops.SUPERSEDED
+          ? CombinedCompletionReasons.STALE
+          : CombinedCompletionReasons.UNAVAILABLE;
+      await finishCombined(handle, request, {
+        state: CombinedAttemptStates.FAILED,
+        reason: failure,
+      });
+    },
+  };
+}
+
+export function createCombinedConsumer(
+  options: ConsumerOptions,
+): ConsumeCombined {
+  return async (id, signal) => {
+    const request = await readCombinedJob(options.handle, id);
+    if (request) {
+      await runCombinedExplanation(
+        String(id),
+        bindAttempt(options, request, signal),
+      );
+    }
+  };
+}

@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
 import { Efforts, GeneratorKnobLimits } from "types/generator-config";
-import { DEFAULT_OPENAI_BASE_URL } from "../config/consts";
+import { COMBINED_ORIGIN } from "./body";
 import type { CombinedUsage } from "./types";
 import { CombinedModels } from "types/combined";
 
@@ -86,6 +86,6 @@ export const AttemptSchema = z.object({
 
 export const ConnectionSchema = z.object({
   verified: z.literal(true),
-  host: z.literal(new URL(DEFAULT_OPENAI_BASE_URL).origin),
+  host: z.literal(COMBINED_ORIGIN),
   apiKey: z.string().regex(/^[!-~]+$/),
 });

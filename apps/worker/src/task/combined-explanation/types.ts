@@ -37,7 +37,7 @@ export interface CombinedExplanationDeps {
     id: string,
     file: CombinedFile,
   ): Promise<Result<string | undefined, unknown>>;
-  readonly signal?: AbortSignal;
+  readonly signal?: AbortSignal | undefined;
   /** Fence by run and original revision. Recheck access on write. Never promote historical results.
    * Keep uncertain reservations until reconciled. Absent usage is unknown. */
   settle(id: string, runId: string, outcome: CombinedSettlement): Promise<void>;

@@ -408,6 +408,22 @@ function openOperatorSource(
   };
 }
 
+/** Combined always uses the initiating reviewer's grant. No operator fallback. */
+export async function openCombinedReader(
+  auth: UrlBoxAuthDeps,
+  grantId: GrantRowId,
+  slug: string | undefined,
+  log: Logger,
+): Promise<RepoReader | undefined> {
+  const repo = slug && splitRepoSlug(slug);
+  if (!repo) {
+    return undefined;
+  }
+  const token = await readViewerToken(auth, grantId);
+  const viewer = bindReviewerGitHub(createViewerCredential(token), { log });
+  return viewer.forRepo(repo);
+}
+
 async function openUrlBoxSource(
   binders: GitHubBinders,
   urlBox: UrlBoxAuthDeps,

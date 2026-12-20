@@ -35,11 +35,8 @@ function shapeObservation(
   return { sourceKey: reference, sourceVersion, body: JSON.stringify(body) };
 }
 
-export async function captureBriefRequest(
-  tx: Tx,
-  row: BriefRow,
-): Promise<void> {
-  const request = RequestSchema.safeParse(JSON.parse(row.body));
+export function describeRequest(body: string) {
+  const request = RequestSchema.safeParse(JSON.parse(body));
   if (!request.success) {
     return;
   }
@@ -49,7 +46,17 @@ export async function captureBriefRequest(
     text: title + "\n" + description,
     limited: false,
   };
-  const content = shapeObservation(source, ObservationKinds.REQUEST);
+  return shapeObservation(source, ObservationKinds.REQUEST);
+}
+
+export async function captureBriefRequest(
+  tx: Tx,
+  row: BriefRow,
+): Promise<void> {
+  const content = describeRequest(row.body);
+  if (!content) {
+    return;
+  }
   await tx
     .insert(combinedObservation)
     .values({

@@ -52,6 +52,7 @@ import { createSettingsTriggerConditions } from "./trigger-conditions";
 import { takeBootReading } from "./boot-reading";
 import { createRunSettingsSource } from "./run-settings";
 import {
+  openCombinedReader,
   createAppGitHubBinders,
   createGitHubPort,
   type UrlBoxAuthDeps,
@@ -62,6 +63,7 @@ import {
   createSyncEntryTask,
   type GenerateTaskDeps,
 } from "./task/generate";
+import { createCombinedConsumer } from "./task/combined-consumer";
 import { createCheckConnectionTask } from "./task/check-connection";
 import { RunPools } from "./task/generate/types";
 import { createReconcileWebhookDeliveriesTask } from "./task/reconcile-webhook-deliveries";
@@ -235,17 +237,18 @@ async function main(): Promise<void> {
     }),
   };
   const settingsReader = createInstanceSettingsReader(settingsStore);
+  const connections = createConnectionSource({
+    store: connectionStore,
+    keyProvider,
+    fileGenerator: config.value.generator,
+    requestCheck: requestConnectionCheck,
+    log: logger,
+  });
   const runSettings = createRunSettingsSource({
     reader: settingsReader,
     fileGenerator: config.value.generator,
     buildGenerator,
-    connections: createConnectionSource({
-      store: connectionStore,
-      keyProvider,
-      fileGenerator: config.value.generator,
-      requestCheck: requestConnectionCheck,
-      log: logger,
-    }),
+    connections,
     envSecrets,
     log: logger,
   });
@@ -331,7 +334,7 @@ async function main(): Promise<void> {
     migrateCommand: resolveMigrateCommand(env[RUNTIME_MARKER_VAR]),
     afterMigrations: async () => {
       await seedInstanceSettings(handle, config.value, logger);
-      const connections = await prepareConnections({
+      const preparedConnections = await prepareConnections({
         connections: connectionStore,
         settings: settingsStore,
         env,
@@ -342,9 +345,9 @@ async function main(): Promise<void> {
         fileKeys: config.value.fileKeys,
         log: logger,
       });
-      if (!connections.ok) {
+      if (!preparedConnections.ok) {
         exitOnConfigError(
-          `worker composition: ${connections.error.issues.join("; ")}`,
+          `worker composition: ${preparedConnections.error.issues.join("; ")}`,
         );
       }
       await takeBootReading(runSettings, logger);
@@ -364,6 +367,21 @@ async function main(): Promise<void> {
     // kill grace into a stuck job lock. helpers.job carries the attempt counts
     // the failure events read.
     taskList: buildTaskList({
+      // No live route attests an input ceiling and retry-free transport yet.
+      // A waiting job from a differently configured release must decline safely.
+      consumeCombined: createCombinedConsumer({
+        handle,
+        connections,
+        fetch,
+        secrets: envSecrets,
+        authorize: (request) =>
+          openCombinedReader(
+            urlBoxDeps,
+            request.grantId,
+            request.repoSlug,
+            logger,
+          ),
+      }),
       generate: (payload, helpers) => generate(payload, helpers),
       recoverGeneration: (payload, helpers) =>
         recoverGeneration(payload, helpers),

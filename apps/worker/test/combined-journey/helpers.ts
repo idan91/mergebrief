@@ -1,0 +1,266 @@
+import { randomBytes } from "node:crypto";
+import { STORED_BODY_VERSION } from "brief-core/artifact";
+import { COMBINED_SETTING_KEY } from "brief-core/combined-policy";
+import { makeFakeGitHub } from "github/testing";
+import {
+  Logger as GraphileLogger,
+  runMigrations,
+  runOnce,
+} from "graphile-worker";
+import {
+  type AppDatabase,
+  AuditChannels,
+  closeDb,
+  createArtifactStore,
+  createCombinedHistory,
+  createCombinedRequests,
+  createConnectionStore,
+  createDb,
+  createEnvKeyProvider,
+  createGenerationProjection,
+  createSessionAuth,
+  createTenantRepository,
+  ensureAppSchema,
+  GenerationKinds,
+  prepareCombined,
+  readCombinedMeter,
+} from "persistence";
+import {
+  createFreshPostgresDatabase,
+  seedConnection,
+  seedGrant,
+  setTestSettingValue,
+} from "persistence/testing";
+import { PrStates } from "types";
+import { ConnectionStates, ConnectionTypes } from "types/connections";
+import { QueueTasks } from "types/jobs";
+import { expect, onTestFinished, vi } from "vitest";
+import { createConnectionSource } from "../../src/connections";
+import {
+  createCombinedTask,
+  type ConsumeCombined,
+} from "../../src/task/combined";
+import { createCombinedConsumer } from "../../src/task/combined-consumer";
+import { connection, makeResponse } from "../combined-explanation/helpers";
+import {
+  buildRepoFile,
+  captureLogger,
+  ctx,
+  FORK_POINT,
+  makeReviewerId,
+  PR_REF,
+  REPO,
+  VIEWER_TOKEN,
+} from "../generate/helpers";
+import { policy, pull, route } from "./consts";
+
+const logger = new GraphileLogger(() => () => undefined);
+const reviewerId = makeReviewerId(42n);
+const { baseSha, headSha, repoId } = pull;
+const { prNumber } = PR_REF;
+
+function makeReader() {
+  const github = makeFakeGitHub();
+  const path = "public-name.ts";
+  const before = 'export const name = "before";';
+  const after = 'export const name = "after";';
+  const diff = `diff --git a/${path} b/${path}
+index 1111111..2222222 100644
+--- a/${path}
++++ b/${path}
+@@ -1,2 +1,2 @@
+-${before}
++${after}
+ keep();
+`;
+  github.addPullRequest(PR_REF, { info: pull });
+  github.addCompare(
+    REPO,
+    { base: baseSha, head: headSha },
+    { diff, mergeBase: FORK_POINT },
+  );
+  const oldFile = buildRepoFile(`${before}\nkeep();\n`, "1".repeat(40));
+  const newFile = buildRepoFile(`${after}\nkeep();\n`, "2".repeat(40));
+  github.addRepoFile(REPO, { path, ref: FORK_POINT }, oldFile);
+  github.addRepoFile(REPO, { path, ref: headSha }, newFile);
+  return github.bindInstallationGitHub(ctx.installationId).forRepo(REPO);
+}
+
+async function seedTarget(handle: AppDatabase) {
+  const repo = createTenantRepository(handle, ctx);
+  const { id: pullRequestId } = await repo.pullRequests.upsert({
+    repoId,
+    repoSlug: pull.repoFullName,
+    prNumber,
+    state: PrStates.OPEN,
+    baseSha,
+    liveRead: { readAt: new Date(), headSha },
+  });
+  const store = createArtifactStore(handle, ctx);
+  const { id: briefId } = await store.briefs.write({
+    pullRequestId,
+    baseSha,
+    headSha,
+    body: JSON.stringify({ pr: { title: pull.title, description: pull.body } }),
+    headIndex: 1,
+    commitCount: pull.commitCount,
+    ...policy.route,
+    bodyVersion: STORED_BODY_VERSION,
+    usedGroupIds: [],
+  });
+  const projection = createGenerationProjection(handle, ctx);
+  await projection.upsertPending({
+    pullRequestId,
+    kind: GenerationKinds.BRIEF,
+    headSha,
+    baselineSha: null,
+  });
+  return {
+    ctx,
+    pullRequestId,
+    briefId,
+    repoId,
+    prNumber,
+    reviewerId,
+    baseSha,
+    headSha,
+  };
+}
+
+async function seedAccess(handle: AppDatabase) {
+  const keyRef = "SETTINGS_KEY_V1";
+  const keyProvider = createEnvKeyProvider({
+    [keyRef]: randomBytes(32).toString("base64"),
+  });
+  await seedConnection(handle, {
+    type: ConnectionTypes.OPENAI,
+    state: ConnectionStates.ACTIVE,
+    host: connection.host,
+    secret: connection.apiKey,
+    lastCheckAt: new Date(),
+    keyProvider,
+    keyRef,
+  });
+  const connections = createConnectionSource({
+    store: createConnectionStore(handle),
+    keyProvider,
+    fileGenerator: policy.route,
+    log: captureLogger().logger,
+  });
+  const grant = await seedGrant(handle, {
+    userId: reviewerId,
+    accessToken: VIEWER_TOKEN,
+    refreshToken: "synthetic-refresh-token",
+    keyProvider,
+    keyRef,
+  });
+  const expiresAt = new Date("2099-01-01T00:00:00Z");
+  const session = await createSessionAuth(handle).createSession({
+    sessionTokenHash: "a".repeat(64),
+    reviewerId,
+    reviewerLogin: "reviewer",
+    grantId: grant.id,
+    expiresAt,
+  });
+  const credential = { channel: AuditChannels.COOKIE, id: session.id } as const;
+  return {
+    connections,
+    caller: { reviewerId, grantId: grant.id, credential, expiresAt },
+  };
+}
+
+async function drainQueue(connectionString: string, consume: ConsumeCombined) {
+  const delivered: bigint[] = [];
+  const task = createCombinedTask(async (id) => {
+    await consume(id);
+    delivered.push(id);
+  });
+  const claim = vi.fn(task);
+  await runOnce({
+    connectionString,
+    logger,
+    taskList: { [QueueTasks.COMBINED]: claim },
+  });
+  // Graphile records task failures without rejecting runOnce.
+  expect(claim).toHaveBeenCalledTimes(delivered.length);
+  for (const [, { job }] of claim.mock.calls) {
+    expect(job.max_attempts).toBe(1);
+  }
+  return delivered;
+}
+
+async function seedJourney(handle: AppDatabase, connectionString: string) {
+  await setTestSettingValue(handle, COMBINED_SETTING_KEY, policy);
+  const target = await seedTarget(handle);
+  const { caller, connections } = await seedAccess(handle);
+  const reader = makeReader();
+  const prepared = await prepareCombined(handle, target, reader, route);
+  if (!prepared.ok) {
+    throw new Error(prepared.error);
+  }
+  const { inputs } = prepared.value;
+  const requests = createCombinedRequests(handle, ctx, {
+    consumerAvailable: true,
+  });
+  const history = createCombinedHistory(handle, ctx);
+  async function request() {
+    const result = await requests.request({ ...target, ...caller, inputs });
+    if (!result.ok) {
+      throw new Error(result.error);
+    }
+    return result.value;
+  }
+
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => makeResponse());
+  const makeConsumer = () =>
+    createCombinedConsumer({
+      handle,
+      route,
+      authorize: async () => reader,
+      connections,
+      fetch,
+    });
+  return {
+    handle,
+    request,
+    inputs,
+    async requestFresh() {
+      const fresh = await prepareCombined(handle, target, reader, route);
+      if (!fresh.ok) {
+        return fresh;
+      }
+      return requests.request({
+        ...target,
+        ...caller,
+        inputs: fresh.value.inputs,
+      });
+    },
+    drain: () => drainQueue(connectionString, makeConsumer()),
+    fetch,
+    replay: (id: bigint) => makeConsumer()(id),
+    readMeter: () => readCombinedMeter(handle, target),
+    readAnswers: () => history.results(target, async () => true),
+  };
+}
+
+type Journey = Awaited<ReturnType<typeof seedJourney>>;
+
+export async function openJourney(url: string | undefined): Promise<Journey> {
+  if (!url) {
+    throw new Error("Missing test Postgres URL");
+  }
+  const database = await createFreshPostgresDatabase(url);
+  onTestFinished(() => database.drop());
+  const ensured = await ensureAppSchema(database.url, {
+    autoMigrate: true,
+    migrateQueue: async (connectionString) => {
+      await runMigrations({ connectionString, logger });
+    },
+  });
+  if (!ensured.ok) {
+    throw new Error(ensured.error.message);
+  }
+  const handle = createDb(database.url);
+  onTestFinished(() => closeDb(handle));
+  return seedJourney(handle, database.url);
+}

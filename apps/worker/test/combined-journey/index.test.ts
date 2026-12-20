@@ -1,0 +1,113 @@
+import { dispatchCombined, readCombinedJob } from "persistence";
+import { readTestPostgresUrl } from "persistence/testing";
+import { CombinedAttemptStates } from "types/combined";
+import { expect, it } from "vitest";
+import { route } from "./consts";
+import { openJourney } from "./helpers";
+
+const url = readTestPostgresUrl(process.env);
+
+function expectCombinedBody(body: unknown, inputTokens: number) {
+  if (typeof body !== "string") {
+    throw new Error("Missing Combined request body");
+  }
+  expect(inputTokens).toBe(Buffer.byteLength(body) + route.framingTokens);
+  const sent: unknown = JSON.parse(body);
+  expect(sent).toMatchObject({
+    input: expect.stringContaining(
+      "Title: Maintenance update\nDescription: Updates the project.",
+    ),
+  });
+}
+
+it.skipIf(!url)(
+  "joins concurrent requests and reuses the answer after one Graphile delivery",
+  async () => {
+    const {
+      request,
+      requestFresh,
+      readMeter,
+      drain,
+      fetch,
+      readAnswers,
+      replay,
+      inputs,
+    } = await openJourney(url);
+    const receipts = await Promise.all([request(), request(), request()]);
+    const { id } = receipts[0];
+    expect(receipts.map((receipt) => receipt.id)).toEqual([id, id, id]);
+    const dispositions = receipts.map((receipt) => receipt.disposition);
+    expect(dispositions.toSorted()).toEqual(["joined", "joined", "queued"]);
+    expect((await readMeter()).instance.runs).toBe(0);
+
+    expect(await drain()).toEqual([id]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const init = fetch.mock.calls[0]?.[1];
+    expect(init?.method).toBe("POST");
+    expectCombinedBody(init?.body, inputs.inputTokens);
+
+    const answers = await readAnswers();
+    expect(answers).toMatchObject([
+      {
+        packetDigest: inputs.packetDigest,
+        answer: {
+          lead: "The exported name changes.",
+          outcomes: [
+            {
+              first: {
+                ref: inputs.headSha,
+                lines: ['export const name = "after";'],
+              },
+            },
+            {
+              first: {
+                ref: inputs.mergeBaseSha,
+                lines: ['export const name = "before";'],
+              },
+            },
+          ],
+        },
+      },
+    ]);
+    const charged = await readMeter();
+    expect(charged.instance.runs).toBe(1);
+
+    await replay(id);
+    expect(await request()).toMatchObject({
+      id,
+      disposition: "reused",
+      state: CombinedAttemptStates.COMPLETED,
+    });
+    expect(await requestFresh()).toMatchObject({
+      ok: true,
+      value: { id, disposition: "reused" },
+    });
+    expect(await drain()).toEqual([]);
+    expect(await readAnswers()).toEqual(answers);
+    expect(await readMeter()).toEqual(charged);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  },
+);
+
+it.skipIf(!url)(
+  "retains one charge and sends nothing when a worker restarts after dispatch but before the POST",
+  async () => {
+    const { handle, request, drain, readMeter, fetch, readAnswers } =
+      await openJourney(url);
+    const { id } = await request();
+    const waiting = await readCombinedJob(handle, id);
+    if (!waiting) {
+      throw new Error("Missing waiting attempt");
+    }
+    const runId = await dispatchCombined(handle, waiting, route.transport);
+    expect(runId).toBeTypeOf("string");
+    const reserved = await readMeter();
+    expect(reserved.instance.runs).toBe(1);
+
+    expect(await drain()).toEqual([id]);
+    expect(await request()).toMatchObject({ id, disposition: "joined" });
+    expect(await readAnswers()).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await readMeter()).toEqual(reserved);
+  },
+);

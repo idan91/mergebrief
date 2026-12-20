@@ -32,6 +32,8 @@ import {
 
 function deriveRequestKey(scope: RowScope, request: CombinedRequestInput) {
   const { pullRequestId, briefId, inputs } = request;
+  // Initial and update permissions gate spending, not the identity of the answer.
+  const { update: _update, ...dependencies } = inputs;
   const sources = inputs.sources.map((source) => JSON.stringify(source));
   const identity = JSON.stringify({
     version: INPUT_VERSION,
@@ -39,7 +41,7 @@ function deriveRequestKey(scope: RowScope, request: CombinedRequestInput) {
     ownerUserId: String(scope.ownerUserId),
     pullRequestId: String(pullRequestId),
     briefId: String(briefId),
-    inputs: { ...inputs, sources: sources.toSorted() },
+    inputs: { ...dependencies, sources: sources.toSorted() },
   });
   return createHash("sha256").update(identity).digest("hex");
 }

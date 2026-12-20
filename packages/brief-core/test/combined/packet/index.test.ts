@@ -1,8 +1,10 @@
+import { renderCombinedBody } from "generators/combined-body";
 import { describe, expect, it, vi } from "vitest";
 import { FAKE_SECRETS } from "../../secret-fixtures";
 import { SecretKinds } from "../../../src/generation/redaction/types";
 import {
   buildCombinedPacket,
+  createWireMeter,
   PacketFailures,
   type CombinedPacketInput,
   type CombinedPacket,
@@ -356,4 +358,21 @@ index 3456789..0000000
     const result = buildCombinedPacket(missing, PROMPT_DIGEST, meter);
     expect(result).toEqual({ ok: false, error: PacketFailures.UNSAFE_INPUT });
   });
+});
+
+it("counts the rendered request including escaping and provider framing", () => {
+  const bounds = createWireMeter(900, {
+    enforcesInputLimit: true,
+    framingTokens: 21,
+  });
+  const result = buildCombinedPacket(
+    { ...input, title: 'Update "Á"' },
+    PROMPT_DIGEST,
+    bounds,
+  );
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+  const wire = renderCombinedBody(result.value.packet, 900);
+  expect(result.value.inputTokens).toBe(Buffer.byteLength(wire) + 21);
 });

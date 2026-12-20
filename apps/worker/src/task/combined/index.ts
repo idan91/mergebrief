@@ -1,10 +1,13 @@
 import type { Task } from "graphile-worker";
 import { CombinedJobSchema } from "./schemas";
 
-export type ConsumeCombined = (attemptId: bigint) => Promise<void>;
+export type ConsumeCombined = (
+  attemptId: bigint,
+  signal?: AbortSignal,
+) => Promise<void>;
 
 export function createCombinedTask(consume?: ConsumeCombined): Task {
-  return async (payload) => {
+  return async (payload, helpers) => {
     const parsed = CombinedJobSchema.safeParse(payload);
     if (!parsed.success) {
       return;
@@ -15,7 +18,11 @@ export function createCombinedTask(consume?: ConsumeCombined): Task {
       throw new Error("Combined consumer disabled");
     }
     try {
-      await consume(parsed.data.attempt_id);
+      if (helpers?.abortSignal) {
+        await consume(parsed.data.attempt_id, helpers.abortSignal);
+      } else {
+        await consume(parsed.data.attempt_id);
+      }
     } catch {
       // Graphile persists thrown messages on failed jobs.
       throw new Error("Combined consumer failed");

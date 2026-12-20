@@ -1,5 +1,8 @@
+import { DEFAULT_OPENAI_BASE_URL } from "../config/consts";
 import { CombinedModels } from "types/combined";
 import { Efforts } from "types/generator-config";
+
+export const COMBINED_ORIGIN = new URL(DEFAULT_OPENAI_BASE_URL).origin;
 
 /** The packet already includes the frozen instructions, metadata and every numbered row. */
 export function renderCombinedBody(
