@@ -22,6 +22,9 @@ deprecation note here, removal only at a major.
 
 ## dev (2026-12-20)
 
+- `combined show`, `history`, `evidence`, `estimate` and `status` read a selected base and head. Check the returned state before using a result. Historical answers keep their original source versions. A missing caller index leaves a gap in related code.
+- `combined request` requires `external-write` and the estimate's unexpired `quoteId`. A changed input, account, credential or API process can invalidate it. Concurrent matching requests can share an attempt. Use the returned ID for status.
+- A new private plan can now name a stored outcome using `--outcome <resultId>:<outcomeId>`. The server verifies the selection and binds it to its original evidence.
 - Operators can read and save Combined request and display policy through browser-only `GET` and `PUT /api/instance-settings/combined-policy`. An absent policy enables no repository. Saves use the Instance settings revision and passphrase guard.
 - `shared-span` returns the base, head and index of the latest stored Brief. It omits personal comparisons. `groups` also accepts an explicit base and head.
 - `plan list`, `plan set` and `plan clear` work on individual private review plans. Changes name an explicit Brief, and updating or clearing an item requires its current version. A conflict returns 409 and leaves the plan intact.

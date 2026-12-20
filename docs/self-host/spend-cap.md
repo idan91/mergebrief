@@ -80,3 +80,27 @@ Two extra model calls ride on a run without counting, but your provider bills th
 - **Product diff.** A brief written in one call is followed by one more that writes its Product diff, reading the diff a second time: expect roughly the brief call's input tokens again and a small answer. If it fails, the brief ships without it and carries a `product-diff-failed` warning. A pull request briefed in parts makes no such call.
 
 The count is exact across slots and worker processes: every start takes one instance-wide lock, so several slots cannot start past the cap together.
+
+## Combined explanations
+
+A Combined explanation is an optional shared reading of one stored Brief. A push, a page view and an estimate do not start a run. Ordinary Brief generation can continue with Combined disabled.
+
+**Availability in this build.** The API and worker have no production route configured for Combined. The integration requires a verified OpenAI Connection, a bound on request framing and an enforceable input limit for the frozen model. An ordinary generator key or a policy save alone cannot enable it. Keep new requests off until both processes support the same verified route and the [upgrade checks](./upgrade.md#roll-out-combined-in-stages) pass.
+
+### Set limits before permitting requests
+
+1. As an Operator, open **Settings → Instance → Generation → Combined**. An absent policy starts with display and requests off. List permitted repository IDs. Repository limits can tighten instance limits. Remove a repository to withdraw access through that policy.
+2. Start with **Show saved answers** only. **Allow initial requests** and **Allow update requests** are separate. Updates still require a deliberate request. Turning off display blocks both kinds of request. Saving uses the current Instance settings revision and the host passphrase when required. Reload after a conflict.
+3. Set per-request input, output, total token and timeout ceilings. Reserve space for both the answer and reasoning. Reported output already includes reasoning. The complete comparison and request must fit. An incomplete or oversized comparison cannot be shortened to fit.
+4. Enter input and output prices in millionths of a currency unit per million tokens. Use the same currency for the cost budgets. An explicitly allowed unpriced subscription has unknown cost. Keep that option off if you require a known price.
+5. Check runs, tokens and cost for the instance, each repository, each caller, each pull request and each provider per UTC day. A zero allowance blocks that resource. Leave room for ordinary generation. A displayed estimate does not reserve capacity.
+
+The API binds a quote to the requester, credential, revision and prepared inputs for five minutes. Restarting an API process or routing the confirmation to a different process can invalidate the quote. Refresh the estimate and check it again. Concurrent matching requests can join one attempt or reuse a permitted result. A running attempt reserves capacity before contacting the provider. A timeout can cost money even if no answer appears.
+
+### Observe and stop
+
+Record the attempt ID, revision, timestamps, state, refusal category, measured usage and known cost. Compare queued, dispatched and completed counts with the reservation ledger and the provider's records. Record missing usage as unknown. Do not copy prompts, answers, source excerpts, private review work, review bodies or credentials into logs or incident reports.
+
+Stop new requests for unexpected spend, repeat delivery or lost authorization. Disable display as well for wrong or forbidden evidence. Preserve the affected IDs and outstanding reservations. Use [status and history](../use/cli.md#read-a-shared-explanation) with an authorized account. Reconcile uncertain work against the original provider record before any further attempt. A restarted worker must never resend an uncertain request.
+
+Display controls do not erase stored records. Pull request and Brief deletion can remove associated observations, attempts and results. Review retention and backups before a purge, protect unresolved delivery records and verify that deleted answers cannot be read or reused. A later upgrade must not reconstruct deleted evidence.

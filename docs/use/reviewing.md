@@ -8,7 +8,7 @@ The usual path:
 2. Read the brief group by group, and tick **Viewed** on each chunk you read ([Read a brief](#read-a-brief)).
 3. Address or dismiss each flag in the group's **Risk surface** list ([Act on risk flags](#act-on-risk-flags)).
 4. Leave draft comments on the diff ([Comment](#comment)).
-5. Click **Submit**, choose **Comment**, **Approve** or **Request changes**, and click **Submit review** ([Submit your review](#submit-your-review)).
+5. Click **Submit**, choose **Comment**, **Approve** or **Request changes**, check **Preview review**, then click **Submit review** ([Submit your review](#submit-your-review)).
 
 A few actions write to GitHub at once instead of waiting for submit, and this page says so where they come up: replying to a thread, resolving one, attaching an image, and the actions on your own draft pull request. Words in bold are the labels you see on screen. The [glossary](../glossary.md) defines the product's terms.
 
@@ -80,6 +80,23 @@ MergeBrief reads the pull request with your own GitHub access and opens its page
 
 Open a row to read its brief. The page has a header, a summary, the change groups with their chunks, and a sidebar.
 
+### Check a Combined explanation
+
+When an Operator has enabled display and an explanation is available, **Full brief** opens with the consequences of the change. Check the revision and **Sources and limits** before relying on an outcome. A citation shows where the words came from. Read the surrounding branch, defaults and overrides to check the prediction. For example, a higher configured quota may prevent a limit from applying.
+
+1. Open **Snippet** on one outcome or **Show snippets** for all featured outcomes. Check the file, side and line numbers. An old-side passage describes the earlier code. A gap means some evidence could not be verified.
+2. Use **View code** for the selected passage. Use Back to return to the open snippet. **Code review** takes you to the ordinary review. Reading a snippet leaves the chunk's viewed mark alone.
+3. Search **This PR** for a path or group, including changes outside the featured outcomes. Check **Additional changes** and **Unattributed**. A partial file list limits the search. **Related code** can find unchanged callers of a changed numeric export through direct TypeScript imports. Missing results leave other callers possible. Check the revision of any linked Media before treating it as current.
+4. Open **Saved explanations** to inspect an earlier result. Keep its revision in mind after a push. An unavailable, failed or hidden explanation leaves the ordinary brief usable.
+
+If requests are available, use **Check cost and limits**. Check the quoted maximum and confirm **Request explanation** or **Request update** only if you intend to start a shared, potentially billable attempt. Reading, reopening and checking status never start a request. Continue reviewing while it runs, then choose **Open explanation**. If the result is uncertain, check the original attempt before taking further action. [Operators control availability](../self-host/spend-cap.md#combined-explanations).
+
+### Keep a private plan
+
+Choose **Revisit** or **Enough for now** on an outcome. For your own question, open **My review**, choose a group, write the question and choose a plan. Different questions can have different answers. Change a choice or use **Clear plan** on the individual item. If another tab changed it first, reload and check the saved choice.
+
+After a push, compare the original question and evidence with the new revision. Check provisional matches and changed assumptions yourself. Work outside the comparison stays in **My review**. If display is switched off, a private choice can remain without the generated title. A plan neither marks code viewed nor resolves a Flag or discussion. Submit keeps it private.
+
 ### Read the header
 
 The header names the pull request, its state, its author and its branches. Below it:
@@ -130,7 +147,7 @@ Viewed marks are yours alone. They count toward "chunks read" on your review, an
 
 Focus mode shows one group's chunks at a time on a wide column. The summary, toolbar, conversation and sidebar are hidden.
 
-1. Press `Z`, or click **Start read-through**.
+1. Use **Focus mode** to start at the selected chunk or **Start read-through** to begin at the first one. From **Changes only**, choose **Show in Full brief** first.
 2. Move with `J` and `K` by chunk, and `Shift`+`J` and `Shift`+`K` by group.
 3. Press `S` to show or hide the group's context: its concern, role and the active chunk's risks.
 4. Press `Esc` to close the context, then `Esc` again to leave. Or click **Exit focus mode (Esc)** on the **Focus** pill.
@@ -237,7 +254,9 @@ The header has two controls:
 
 A brief opens on **Full brief** with **Off**. With a comparison on in **Full brief**, changed lines are highlighted and a group card says how many of its files changed. In **Changes only**, click **Show in Full brief** to see a change in context.
 
-**Your last review** needs a submitted review: until then it is unavailable, and so is **Changes only** when there is no previous brief either. Only submitting a review moves the point it compares with. Reading does not.
+If a summary is missing, read the comparison directly. When you enter **Changes only** without choosing a comparison, MergeBrief prefers **Your last review**, then **Previous brief**.
+
+Once MergeBrief receives the submitted review from GitHub, **Your last review** can use its commit. If neither baseline exists, stay in **Full brief**. Reading or previewing a review leaves the checkpoint unchanged.
 
 ### Step through the changes
 
@@ -274,9 +293,11 @@ When GitHub has commits the brief you are reading does not cover, a **Newer comm
 1. Click **Submit** in the header.
 2. If anything is unresolved, **Before you submit** lists it. Click an item to jump to it, or click **Continue**. It is advice: you can submit with open items.
 3. Choose the outcome: **Comment**, **Approve** or **Request changes**. Write a review comment if you want one.
-4. Click **Preview receipt** to check what goes out, or **Submit review** to post it.
+4. Leave **Include Receipt on GitHub** off to keep counts private. Turn it on for this review only if you want to share them.
+5. Choose **Preview review**. Check the account, pull request, commit, outcome, text, comments and fallback body. A comment GitHub cannot anchor can appear in the body with its path.
+6. Choose **Submit review** to send the preview to GitHub. If the review changes or the ten-minute preview expires, preview again.
 
-The review posts to GitHub under your account, with your drafts as its inline comments. You see "Review posted to GitHub under your account."
+An Operator can allow previews while sending is disabled. Preview alone never posts anything or moves **Your last review**. If delivery is uncertain, check GitHub and the [original attempt](./cli.md#check-a-delivery) before doing anything else. Keep your drafts and avoid a second submission.
 
 GitHub does not let you approve or request changes on your own pull request. On your own, choose **Comment**.
 
@@ -297,13 +318,13 @@ The list groups what is still open:
 
 **Verification receipt** shows your review as it stands: chunks read, flags addressed, dismissed and open, and your comments. It is **Not an approval**. Its tabs are **Signature**, **Open risks**, **Comments** and **Raw**.
 
-The receipt itself stays in MergeBrief. Its counts go on one signature line under your review comment on GitHub, like this:
+The Receipt stays in MergeBrief. By default the signature just says “Submitted with MergeBrief”. If you opt in to sharing counts, the preview shows the signature that will appear on GitHub.
 
 ```text
-Reviewed with MergeBrief: 12/14 chunks read · 3 risks addressed · 1 dismissed · 0 open · 2 inline comments
+Submitted with MergeBrief: 12/14 chunks read · 3 flags addressed · 1 dismissed · 0 open · 2 comments
 ```
 
-The verdict and the words are yours. The signature line only states counts.
+Under **Reviews shared through MergeBrief**, the author can revisit confirmed reviews on the original revision, including the text, comments, any counts shared at the time and the GitHub link. A later push leaves that history intact. Drafts, unconfirmed previews, plan wording and private explanations for flag decisions stay out of it.
 
 ### Submit against an older revision
 

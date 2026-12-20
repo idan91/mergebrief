@@ -174,11 +174,19 @@ The whole walkthrough, posting the review to GitHub included, needs an `external
 
    Leave out `--start` and `--end` for a comment on the whole file. Add `--side old` to comment on deleted lines.
 
-9. **Submit the review to GitHub.** Your drafts post with it, as you. This needs an `external-write` token.
+9. **Preview, then submit.** Preview needs at least `private-write`. Sending to GitHub needs `external-write`. Use the same account and revision for both steps.
 
    ```sh
-   mergebrief submit 7 --outcome comment --body "One question inline."
+   mergebrief submit 7 --preview --outcome comment --body "One question inline." --json
    ```
+
+   Check the account, target commit, text, inline comments and fallback. The signature omits counts unless you add `--include-receipt` to this preview. Copy its `previewId` into `PREVIEW_ID`. Only confirm if the exact preview is approved.
+
+   ```sh
+   mergebrief submit 7 --confirm "$PREVIEW_ID"
+   ```
+
+   A successful confirmation prints a receipt.
 
    ```text
    review submitted (receipt: {"reviewId":990012,"commentsDegraded":false,"commentsFolded":0,"commentsTotal":1})
@@ -186,7 +194,7 @@ The whole walkthrough, posting the review to GitHub included, needs an `external
 
    **Check:** the review appears on the pull request on GitHub. `commentsFolded` above 0 means GitHub refused to anchor that many comments and they went into the review body instead; the review did post, so do not submit again.
 
-   `outcome approve` and `request-changes` work the same way. GitHub refuses both on your own pull request; `comment` always works.
+   `--outcome approve` and `--outcome request-changes` work the same way. GitHub refuses both on your own pull request; `comment` always works.
 
 10. **Come back after new pushes.** `delta` shows what changed since your last submitted review:
 
@@ -208,6 +216,40 @@ The whole walkthrough, posting the review to GitHub included, needs an `external
 `delta-not-generated` and `span-too-large` still leave the brief for the new head: read it with `mergebrief groups 7`.
 
 To put an image in a comment, `mergebrief draft attach 7 screenshot.png` uploads a PNG, JPEG, GIF or WebP file to the repository's `mergebrief/attachments` branch and prints its URL; `--draft <id>` also appends it to that draft. It needs an `external-write` token ([attachments.md](../self-host/attachments.md)).
+
+### Check a delivery
+
+Use the original preview ID and revision to check your own delivery. The second command reads confirmed reviews for that revision.
+
+```sh
+mergebrief reviews 7 --revision 2 --attempt "$PREVIEW_ID" --json
+mergebrief reviews 7 --revision 2 --json
+```
+
+If a preview expired after ten minutes or your drafts changed before confirmation, prepare a new preview. If a confirmation might already have reached GitHub, keep the ID, check the attempt and compare it with GitHub. Leave an uncertain attempt for reconciliation. A timeout alone cannot tell you whether it posted.
+
+### Read a shared explanation
+
+Start with `mergebrief shared-span 7 --json`. Use its `baseSha` and `headSha` for `BASE` and `HEAD`. Keep them together, even across a push. Use a saved result's `id` for `RESULT`.
+
+```sh
+mergebrief combined show 7 --base "$BASE" --head "$HEAD" --json
+mergebrief combined history 7 --base "$BASE" --head "$HEAD" --json
+mergebrief combined evidence 7 --base "$BASE" --head "$HEAD" --result "$RESULT" --json
+```
+
+An unavailable explanation leaves `groups` and `diff` usable. If `canRequest` is true, `combined estimate` with the same number and span returns the applicable limits or a refusal. Only with explicit approval for a potentially billable attempt, run `combined request` with the same arguments and `--quote <quoteId>`. Use `combined status` with that span and `--attempt <id>` to check progress. Reading the result, history, evidence, estimate or status never starts a run.
+
+### Resume private work
+
+Use this path for your own review or when explicitly asked to resume private work. Read `plan list` first. A new plan needs a unique UUID and either `--question <groupId>` or `--outcome <resultId>:<outcomeId>` from the current answer. Use `--wording` for your own text. The following commands illustrate changing an existing choice.
+
+```sh
+mergebrief plan list 7 --base "$BASE" --head "$HEAD" --json
+mergebrief plan set 7 "$PLAN_ID" --base "$BASE" --head "$HEAD" --choice revisit --expected-version "$VERSION"
+```
+
+Use `enough-for-now` for the other choice. To remove an item, use `plan clear` with its ID, span and current `--expected-version`. A conflict leaves the other tab's work intact. Re-read before deciding how to proceed.
 
 ### Which revision a command reads
 
@@ -365,10 +407,12 @@ esac
 Before an agent drives a workflow, it can check that this server and this CLI both support every operation it needs. Exit 6 means stop:
 
 ```sh
-mergebrief capabilities --require read-brief create-draft-comment submit-review
+mergebrief capabilities --require read-brief create-draft-comment preview-review confirm-review
 ```
 
 ### Coding agents
+
+For a shared investigation, use `shared-span`, shared code and explanation reads. Keep private sessions, plans, drafts, personal comparisons and review attempts out of that workflow. Ask for explicit instructions before reading private work. Permission to read leaves changes, paid requests and publishing as separate decisions.
 
 The agent guide ships as the `mergebrief` skill: the review workflow, what the agent may do on its own, and the wire contract. Install it into your agent with skills.sh:
 
@@ -458,6 +502,10 @@ The scope column is the smallest token scope the command needs. Per-command JSON
 | `repos` | Repositories your token can see, cached per profile; `--refresh` re-reads them | `read` |
 | `pr [number]` | Your Inbox, or one pull request's state, revisions and generation | `read` |
 | `generation <number>` | The head's generation: status, attempts and the stored failure | `read` |
+| `shared-span <number>` | The latest stored Brief span without personal review history | `read` |
+| `combined show`, `history`, `evidence`, `estimate`, `status` | Read a shared explanation or check an attempt on a specific span | `read` |
+| `plan list` | Read private plans on a specific span | `read` |
+| `reviews <number>` | Read confirmed history or check your own `--attempt` | `read` |
 | `session <number>` | Your review session on a brief | `read` |
 | `groups <number>` | The brief: change groups, chunks and risk attributes | `read` |
 | `product-diff <number>` | The brief's Product diff alone; `{}` when the brief has none | `read` |
@@ -474,7 +522,10 @@ The scope column is the smallest token scope the command needs. Per-command JSON
 | `reclassify <number> <groupId>` | Override a group's category in your session | `private-write` |
 | `outcome <number> <outcome>` | Set the review outcome `submit` will post | `private-write` |
 | `generate <url>` | Generate a brief for a pasted pull request | `private-write` |
-| `submit <number>` | Post your review and its drafts to GitHub | `external-write` |
+| `plan set`, `plan clear` | Create, change or clear one private choice | `private-write` |
+| `submit <number> --preview` | Prepare an exact review without posting it | `private-write` |
+| `submit <number> --confirm <id>` | Post the approved review and its drafts to GitHub | `external-write` |
+| `combined request` | Request a potentially billable explanation | `external-write` |
 | `reply <commentId> --pr <number>` | Reply to a review comment as you | `external-write` |
 | `thread resolve`, `thread unresolve` | Resolve or reopen a review thread | `external-write` |
 | `ready <number>` | Mark a draft pull request ready for review | `external-write` |
