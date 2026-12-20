@@ -1,2 +1,6 @@
-export { previewReviewSchema } from "./schemas";
-export type { PreviewReviewAction, PreviewResult } from "./types";
+export { previewReviewSchema, sharedReviewsSchema } from "./schemas";
+export type {
+  PreviewReviewAction,
+  PreviewResult,
+  SharedReviews,
+} from "./types";
