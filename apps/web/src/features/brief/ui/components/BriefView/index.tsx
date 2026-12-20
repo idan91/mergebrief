@@ -217,6 +217,7 @@ function BriefViewContent(props: BriefViewProps) {
   );
   const [displayed, setDisplayed] = useState<DisplayedExplanation>();
   const linked =
+    regions.overview &&
     displayed &&
     combinedScope &&
     displayed.result.headSha === combinedScope.head &&
@@ -456,87 +457,92 @@ function BriefViewContent(props: BriefViewProps) {
                         />
                       ) : null}
 
-                      {regions.overview && combinedScope ? (
-                        <CombinedPanel
-                          readOnly={pr?.combinedReadOnly === true}
-                          announce={announce}
-                          scope={combinedScope}
-                          renderResult={(result) => (
-                            <CombinedExplanation
-                              key={result.id}
-                              result={result}
-                              summary={brief.summary}
-                              onDisplay={setDisplayed}
-                              renderPlan={(outcomeId) =>
-                                planTarget &&
-                                result.current &&
-                                !writesDisabled &&
-                                !pr?.combinedReadOnly &&
-                                planTarget.repoId === combinedScope.repoId &&
-                                planTarget.prNumber ===
-                                  combinedScope.prNumber &&
-                                planTarget.base === result.baseSha &&
-                                planTarget.head === result.headSha ? (
-                                  <OutcomePlan
-                                    scope={combinedScope}
-                                    resultId={result.id}
-                                    outcomeId={outcomeId}
-                                  />
-                                ) : null
-                              }
-                              renderWarnings={(id) =>
-                                result === selectedResult ? (
-                                  <OutcomeWarnings
-                                    inventory={inventory}
-                                    outcomeId={id}
-                                    jumpToChunk={(chunkId, event) =>
-                                      jumpToChunkFromSidebar(
-                                        chunkId,
-                                        event.detail === 0,
-                                      )
-                                    }
-                                  />
-                                ) : null
-                              }
-                              onOpen={(passage) => {
-                                const target = resolvePassage(
-                                  session.readingOrderedChunks,
-                                  combinedScope,
-                                  result,
-                                  passage,
-                                );
-                                return (
-                                  target !== undefined && openPassage(target)
-                                );
-                              }}
-                              hasDraft={(passage) => {
-                                if (
-                                  !session.reviewComments.length ||
-                                  !props.review?.session
-                                ) {
-                                  return false;
+                      {storyPaneMounted && combinedScope ? (
+                        <div hidden={!regions.overview}>
+                          <CombinedPanel
+                            readOnly={pr?.combinedReadOnly === true}
+                            announce={announce}
+                            scope={combinedScope}
+                            renderResult={(result) => (
+                              <CombinedExplanation
+                                key={result.id}
+                                result={result}
+                                summary={brief.summary}
+                                onDisplay={setDisplayed}
+                                renderPlan={(outcomeId) =>
+                                  planTarget &&
+                                  result.current &&
+                                  !writesDisabled &&
+                                  !pr?.combinedReadOnly &&
+                                  planTarget.repoId === combinedScope.repoId &&
+                                  planTarget.prNumber ===
+                                    combinedScope.prNumber &&
+                                  planTarget.base === result.baseSha &&
+                                  planTarget.head === result.headSha ? (
+                                    <OutcomePlan
+                                      scope={combinedScope}
+                                      resultId={result.id}
+                                      outcomeId={outcomeId}
+                                    />
+                                  ) : null
                                 }
-                                const target = resolvePassage(
-                                  session.readingOrderedChunks,
-                                  combinedScope,
-                                  result,
-                                  passage,
-                                );
-                                return (
-                                  target !== undefined &&
-                                  hasPassageDraft(
-                                    session.reviewComments,
+                                renderWarnings={(id) =>
+                                  result === selectedResult ? (
+                                    <OutcomeWarnings
+                                      inventory={inventory}
+                                      outcomeId={id}
+                                      jumpToChunk={(chunkId, event) =>
+                                        jumpToChunkFromSidebar(
+                                          chunkId,
+                                          event.detail === 0,
+                                        )
+                                      }
+                                    />
+                                  ) : null
+                                }
+                                onOpen={(passage) => {
+                                  const target = resolvePassage(
+                                    session.readingOrderedChunks,
+                                    combinedScope,
+                                    result,
                                     passage,
-                                    target,
-                                  )
-                                );
-                              }}
-                              onReview={openReview}
-                            />
-                          )}
-                        />
+                                  );
+                                  return (
+                                    target !== undefined && openPassage(target)
+                                  );
+                                }}
+                                hasDraft={(passage) => {
+                                  if (
+                                    !session.reviewComments.length ||
+                                    !props.review?.session
+                                  ) {
+                                    return false;
+                                  }
+                                  const target = resolvePassage(
+                                    session.readingOrderedChunks,
+                                    combinedScope,
+                                    result,
+                                    passage,
+                                  );
+                                  return (
+                                    target !== undefined &&
+                                    hasPassageDraft(
+                                      session.reviewComments,
+                                      passage,
+                                      target,
+                                    )
+                                  );
+                                }}
+                                onReview={openReview}
+                              />
+                            )}
+                          />
+                        </div>
                       ) : null}
-                      {storyPaneMounted ? (
+                      {myReview ? (
+                        <div hidden={!regions.summary}>{myReview}</div>
+                      ) : null}
+                      {storyPaneMounted && regions.summary ? (
                         <Activity
                           mode={regions.overview ? "visible" : "hidden"}
                         >
@@ -563,9 +569,6 @@ function BriefViewContent(props: BriefViewProps) {
                             />
                           </Masthead>
                         </Activity>
-                      ) : null}
-                      {myReview ? (
-                        <div hidden={!regions.summary}>{myReview}</div>
                       ) : null}
 
                       {regions.toolbar ? (

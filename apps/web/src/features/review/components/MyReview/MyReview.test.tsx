@@ -98,11 +98,40 @@ async function openReview(
   return { review, request, view };
 }
 
-it("keeps the unsaved question and one plan read across scope changes", async () => {
-  const { review, request, view } = await openReview(() =>
-    Response.json({ plans: [] }),
+it("keeps the unsaved question without rereading outcome plans across scope changes", async () => {
+  const client = createViewerClient();
+  const result = makeCombinedResult(target, "2026-12-20T12:00:00.000Z");
+  const request = vi.fn(() => Response.json({ plans: [] }));
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.includes("/combined?")) {
+      return Response.json({
+        state: "current",
+        enabled: true,
+        canRequest: false,
+        result,
+      });
+    }
+    return url.startsWith(path)
+      ? request()
+      : new Response(null, { status: 404 });
+  });
+  const view = await mountBriefView(
+    {
+      repoId: target.repoId,
+      combinedScope: { ...target, viewerId: "reader" },
+      writes: createSessionWrites(target),
+    },
+    { queryClient: client },
   );
+  const card = within(await screen.findByRole("article", { name: "Refresh" }));
+  await card.findByRole("button", { name: "Revisit" });
+  fireEvent.click(screen.getByRole("button", { name: /My review/ }));
+  const review = within(screen.getByRole("region", { name: "My review" }));
   const field = await review.findByRole("textbox");
+  await waitFor(() =>
+    expect(client.isFetching({ queryKey: ["review-plans"] })).toBe(0),
+  );
+  const reads = request.mock.calls.length;
   const wording = "What happens after a timeout?";
   fireEvent.change(field, { target: { value: wording } });
   const marks = {
@@ -126,7 +155,11 @@ it("keeps the unsaved question and one plan read across scope changes", async ()
   view.rerender({ searchParams: { view: "full" } });
   expect(screen.getByTestId("reading-toolbar")).toBeTruthy();
   expect(screen.getByDisplayValue(wording)).toBe(field);
-  expect(request).toHaveBeenCalledTimes(1);
+  await screen.findByRole("article", { name: "Refresh" });
+  await waitFor(() =>
+    expect(client.isFetching({ queryKey: ["review-plans"] })).toBe(0),
+  );
+  expect(request).toHaveBeenCalledTimes(reads);
 });
 
 it("separates current questions outside the comparison from unplaced plans", async () => {
