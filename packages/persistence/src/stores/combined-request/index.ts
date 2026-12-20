@@ -49,7 +49,7 @@ const statusColumns = {
   startedAt: combinedAttempt.createdAt,
 };
 
-async function readAttempt(
+export async function readAttempt(
   db: AppDrizzle,
   scope: RowScope,
   id: bigint,

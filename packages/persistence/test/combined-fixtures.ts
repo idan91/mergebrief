@@ -1,0 +1,96 @@
+import { createHash, randomUUID } from "node:crypto";
+import { STORED_BODY_VERSION } from "brief-core/artifact";
+import { PrStates } from "types/pull-requests";
+
+import {
+  createArtifactStore,
+  createCombinedHistory,
+  type AppDatabase,
+  createTenantRepository,
+  type ScopeContext,
+} from "../src";
+import { createCombinedRequests } from "../src/stores/combined-request";
+
+import {
+  GATE_CTX,
+  GATE_HEAD_SHA,
+  GATE_REPO_ID,
+  GATE_REVIEWER,
+  makeGrant,
+} from "./helpers";
+
+const enabled = { consumerAvailable: true };
+const baseSha = "a".repeat(40);
+const headSha = GATE_HEAD_SHA;
+const body = '{"pr":{"title":"Request","description":"Keep rows"}}';
+const future = new Date("2099-01-01T00:00:00Z");
+
+export async function seedCombinedRequest(
+  handle: AppDatabase,
+  ctx: ScopeContext = GATE_CTX,
+) {
+  const repo = createTenantRepository(handle, ctx);
+  const pr = {
+    repoId: GATE_REPO_ID,
+    repoSlug: "org/repo",
+    prNumber: 7,
+    state: PrStates.OPEN,
+    baseSha,
+    liveRead: { readAt: new Date(), headSha },
+  };
+  const { id: pullRequestId } = await repo.pullRequests.upsert(pr);
+  const store = createArtifactStore(handle, ctx);
+  const artifact = {
+    pullRequestId,
+    baseSha,
+    headSha,
+    body,
+    headIndex: 1,
+    commitCount: 1,
+    provider: "anthropic",
+    model: "opus",
+    effort: "high",
+    bodyVersion: STORED_BODY_VERSION,
+    usedGroupIds: [],
+  };
+  const { id: briefId } = await store.briefs.write(artifact);
+  const target = { pullRequestId, briefId };
+  const history = createCombinedHistory(handle, ctx);
+  await history.observeDiscussion(artifact, [
+    { reference: "review:7", text: "Note", limited: false },
+  ]);
+  const observations = await history.observations(target, async () => true);
+  const inputs = {
+    baseSha,
+    headSha,
+    mergeBaseSha: baseSha,
+    briefDigest: createHash("sha256").update(body).digest("hex"),
+    packetDigest: "1".repeat(64),
+    configurationDigest: "2".repeat(64),
+    promptDigest: "3".repeat(64),
+    filterDigest: "4".repeat(64),
+    settingsRevision: "4",
+    connectionId: randomUUID(),
+    inputTokens: 100,
+    maxOutputTokens: 200,
+    timeoutMs: 5000,
+    reservedMicros: 9,
+    update: false,
+    sources: observations.map(({ kind, reference, version }) => ({
+      kind,
+      reference,
+      version,
+    })),
+  };
+  const reviewerId = GATE_REVIEWER;
+  const grant = await makeGrant(handle, reviewerId, future);
+  const request = {
+    ...target,
+    reviewerId,
+    grantId: grant.id,
+    inputs,
+    expiresAt: future,
+  };
+  const requests = createCombinedRequests(handle, ctx, enabled);
+  return { request, requests, target, repo, pr, store, artifact, history };
+}

@@ -1,0 +1,166 @@
+import { isDeepStrictEqual } from "node:util";
+import { readAttempt } from "../combined-request";
+import {
+  COMBINED_SETTING_KEY,
+  quoteCombined,
+  readCombinedPolicy,
+  type CombinedRequest,
+} from "brief-core/combined-policy";
+import { and, eq, isNull } from "drizzle-orm";
+import { CombinedAttemptStates } from "types/combined";
+import { internal, type AppDatabase, type Tx } from "../../db/handle";
+import { combinedAttempt } from "../../schema/combined";
+import { generationAttempt } from "../../schema/generation-attempt";
+import { instanceRevision } from "../../schema/instance-revision";
+import { instanceSetting } from "../../schema/instance-setting";
+import { ChargeOutcomes, GenerationKinds } from "../../types";
+import { checkRequest } from "../combined-request/eligibility";
+import type { StoredCombinedRequest } from "../combined-request/types";
+import { chargeRow, lockInstanceCap } from "../generation";
+import { resolveScope, type RowScope } from "../scope";
+import { hasActiveCaller, hasActiveConnection } from "./access";
+import { measureCombined, readChargeDay, type ChargeDay } from "./meter";
+
+type Transport = CombinedRequest["transport"];
+
+async function lockPolicy(tx: Tx, request: StoredCombinedRequest) {
+  const [revision] = await tx.select().from(instanceRevision).for("share");
+  if (revision?.revision.toString() !== request.inputs.settingsRevision) {
+    return undefined;
+  }
+  const [setting] = await tx
+    .select({ value: instanceSetting.value })
+    .from(instanceSetting)
+    .where(eq(instanceSetting.key, COMBINED_SETTING_KEY))
+    .for("share");
+  if (!setting?.value) {
+    return undefined;
+  }
+  return readCombinedPolicy(JSON.parse(setting.value), String(request.repoId));
+}
+
+function waiting(scope: RowScope, request: StoredCombinedRequest) {
+  return and(
+    scope.matchesChild(
+      combinedAttempt.installationId,
+      combinedAttempt.pullRequestId,
+    ),
+    eq(combinedAttempt.id, request.id),
+    eq(combinedAttempt.pullRequestId, request.pullRequestId),
+    eq(combinedAttempt.briefId, request.briefId),
+    eq(combinedAttempt.reviewerId, request.reviewerId),
+    eq(combinedAttempt.requestKey, request.requestKey),
+    eq(combinedAttempt.state, CombinedAttemptStates.WAITING),
+    isNull(combinedAttempt.runId),
+  );
+}
+
+async function reserve(
+  tx: Tx,
+  request: StoredCombinedRequest,
+  day: ChargeDay,
+  transport: Transport,
+) {
+  const { inputs, pullRequestId, repoId, prNumber, reviewerId } = request;
+  const scope = resolveScope(request.ctx);
+  const target = {
+    pullRequestId,
+    headSha: inputs.headSha,
+    baselineSha: null,
+    kind: GenerationKinds.BRIEF,
+  } as const;
+  const charge = await chargeRow(tx, scope, {
+    from: day.from,
+    to: day.to,
+    target,
+    settingsRevision: BigInt(inputs.settingsRevision),
+    runModel: transport,
+  });
+  if (!charge.ok || charge.value.kind !== ChargeOutcomes.CHARGED) {
+    return undefined;
+  }
+  const { runId } = charge.value;
+  const reservedMicros =
+    inputs.reservedMicros === undefined ? null : BigInt(inputs.reservedMicros);
+  await tx
+    .update(generationAttempt)
+    .set({
+      startedAt: day.at,
+      recordedAt: day.at,
+      combinedRepoId: repoId,
+      combinedPrNumber: prNumber,
+      combinedReviewerId: reviewerId,
+      combinedTokens: BigInt(inputs.inputTokens + inputs.maxOutputTokens),
+      combinedMicros: reservedMicros,
+    })
+    .where(eq(generationAttempt.runId, runId));
+  const [claimed] = await tx
+    .update(combinedAttempt)
+    .set({
+      state: CombinedAttemptStates.DISPATCHING,
+      runId,
+      dispatchedAt: day.at,
+      reservedMicros,
+    })
+    .where(waiting(scope, request))
+    .returning({ id: combinedAttempt.id });
+  if (!claimed) {
+    throw new Error("Combined reservation lost");
+  }
+  return runId;
+}
+
+/** Only the caller receiving the committed run id may send one request. */
+export async function dispatchCombined(
+  handle: AppDatabase,
+  request: StoredCombinedRequest,
+  transport: Transport,
+): Promise<string | undefined> {
+  const scope = resolveScope(request.ctx);
+  const { inputs } = request;
+  return internal(handle).transaction(async (tx) => {
+    await lockInstanceCap(tx);
+    const policy = await lockPolicy(tx, request);
+    if (!policy || !(await hasActiveConnection(tx, inputs.connectionId))) {
+      return undefined;
+    }
+    if (await checkRequest(tx, scope, request)) {
+      return undefined;
+    }
+    const [row] = await tx
+      .select({ id: combinedAttempt.id })
+      .from(combinedAttempt)
+      .where(waiting(scope, request))
+      .for("update");
+    if (!row) {
+      return undefined;
+    }
+    const stored = await readAttempt(tx, scope, row.id);
+    if (
+      !isDeepStrictEqual(stored, request) ||
+      !(await hasActiveCaller(tx, request))
+    ) {
+      return undefined;
+    }
+    const day = await readChargeDay(tx);
+    if (day.at >= request.expiresAt) {
+      return undefined;
+    }
+    const meter = await measureCombined(tx, request, day);
+    const quote = quoteCombined(policy, {
+      meter,
+      transport,
+      inputTokens: inputs.inputTokens,
+      update: inputs.update,
+    });
+    if (
+      !quote.ok ||
+      quote.value.reservedMicros !== inputs.reservedMicros ||
+      quote.value.timeoutMs !== inputs.timeoutMs ||
+      quote.value.maxOutputTokens !== inputs.maxOutputTokens
+    ) {
+      return undefined;
+    }
+    return reserve(tx, request, day, transport);
+  });
+}
