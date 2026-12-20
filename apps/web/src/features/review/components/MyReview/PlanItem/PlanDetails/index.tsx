@@ -8,6 +8,7 @@ import styles from "./PlanDetails.module.scss";
 export interface PlanDetailsProps {
   plan: PrivatePlan;
   scope: PlanScope;
+  outcomeTitles: ReadonlyMap<string, string>;
   titles: ReadonlyMap<string, string>;
   jumpToGroup: (id: string) => void;
 }
@@ -15,6 +16,7 @@ export interface PlanDetailsProps {
 export function PlanDetails({
   plan,
   scope,
+  outcomeTitles,
   titles,
   jumpToGroup,
 }: PlanDetailsProps) {
@@ -29,8 +31,21 @@ export function PlanDetails({
   const question =
     target.kind === ReviewPlanTargetKinds.QUESTION &&
     original.target.kind === ReviewPlanTargetKinds.QUESTION;
+  const outcome =
+    target.kind === ReviewPlanTargetKinds.OUTCOME &&
+    original.target.kind === ReviewPlanTargetKinds.OUTCOME;
+  const labels = outcome ? outcomeTitles : titles;
   const title =
-    placed && question && current ? titles.get(target.id) : undefined;
+    placed && (outcome || question) && current
+      ? labels.get(target.id)
+      : undefined;
+  function jump() {
+    if (outcome) {
+      document.getElementById(`combined-outcome-${target.id}`)?.focus();
+      return;
+    }
+    jumpToGroup(target.id);
+  }
   const source = t("review.plans.original", {
     index: original.revision.headIndex,
     base: original.revision.baseSha,
@@ -49,10 +64,7 @@ export function PlanDetails({
       {title === undefined ? (
         <strong>{t("review.plans.unplaced")}</strong>
       ) : (
-        <Button
-          variant={ButtonVariants.QUIET}
-          onClick={() => jumpToGroup(target.id)}
-        >
+        <Button variant={ButtonVariants.QUIET} onClick={jump}>
           {title}
         </Button>
       )}

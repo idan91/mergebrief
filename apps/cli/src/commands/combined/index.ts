@@ -1,18 +1,13 @@
 import type { Command } from "commander";
-import {
-  ALLOWED_ID_PATTERN,
-  ProductActionIds,
-  ProductOperations,
-  ProductQueryIds,
-} from "contract";
+import { ProductActionIds, ProductOperations, ProductQueryIds } from "contract";
 import { CliError, ExitCodes } from "../../exit";
 import type { BriefSpan, CommandContext } from "../../types";
 import { addPinnedSpan } from "../options";
 import { buildRequestPath } from "../request-path";
 import { parsePrNumber, resolveRepoTarget } from "../target";
 import { formatCombined, type CombinedOperationId } from "./display";
+import { isCombinedId, MAX_ROW_ID } from "./ids";
 
-const MAX_ROW_ID = 9_223_372_036_854_775_807n;
 const MAX_PR_NUMBER = 2_147_483_647;
 const QUOTE_ID = /^[0-9a-f]{64}$/;
 
@@ -29,8 +24,7 @@ function parseCombinedPrNumber(raw: string): number {
 
 function createIdParser(flag: string) {
   return (raw: string): string => {
-    const valid = ALLOWED_ID_PATTERN.test(raw) && BigInt(raw) <= MAX_ROW_ID;
-    if (!valid) {
+    if (!isCombinedId(raw)) {
       throw new CliError(
         ExitCodes.USAGE,
         `${flag} requires a positive decimal ID up to ${MAX_ROW_ID}`,

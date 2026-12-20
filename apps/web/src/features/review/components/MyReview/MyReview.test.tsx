@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { makeCombinedResult } from "@web/features/brief/test-utils/fixtures";
 import type { Equals } from "types/utils";
 import type {
   ReadReviewPlansResponse,
@@ -343,3 +344,95 @@ const PINS = {
   >,
 };
 void PINS;
+
+it("saves the chosen outcome and changes it by version", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const viewer: ViewerState = {
+    kind: ViewerStates.SIGNED_IN,
+    id: "reader",
+    avatarUrl: "",
+    operator: false,
+  };
+  client.setQueryData(buildViewerQueryOptions().queryKey, viewer);
+  const result = makeCombinedResult(target, "2026-12-20T12:00:00.000Z");
+  const original = { ...placement, target: { kind: "outcome", id: "15:1" } };
+  const writes: unknown[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url.includes("/combined?")) {
+      return Response.json({
+        state: "current",
+        enabled: true,
+        canRequest: false,
+        result,
+      });
+    }
+    if (!url.startsWith(path)) {
+      return new Response(null, { status: 404 });
+    }
+    if (init.method === "GET") {
+      const plan = {
+        ...saved,
+        original,
+        lastVerified: original,
+        wording: "Refresh",
+        choice: "enough-for-now",
+      };
+      return Response.json({ plans: writes.length ? [plan] : [] });
+    }
+    if (typeof init.body !== "string") {
+      throw new Error("Missing plan body");
+    }
+    const body = JSON.parse(init.body);
+    writes.push(body);
+    return Response.json({
+      plan: {
+        ...saved,
+        id: url.slice(path.length + 1, -span.length),
+        version: writes.length,
+        wording: "Refresh",
+        choice: body.choice,
+        original,
+        lastVerified: original,
+      },
+    });
+  });
+  await mountBriefView(
+    {
+      repoId: target.repoId,
+      combinedScope: { ...target, viewerId: "reader" },
+      writes: createSessionWrites(target),
+    },
+    { queryClient: client },
+  );
+  const card = within(await screen.findByRole("article", { name: "Refresh" }));
+  const revisit = await card.findByRole("button", { name: "Revisit" });
+  fireEvent.click(revisit);
+  await waitFor(() =>
+    expect(revisit.getAttribute("aria-pressed")).toBe("true"),
+  );
+  expect(writes).toEqual([
+    { target: original.target, choice: "revisit", wording: "Refresh" },
+  ]);
+  fireEvent.click(card.getByRole("button", { name: "Enough for now" }));
+  await waitFor(() =>
+    expect(writes[1]).toEqual({
+      expectedVersion: 1,
+      choice: "enough-for-now",
+      wording: "Refresh",
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /My review/ }));
+  const review = within(screen.getByRole("region", { name: "My review" }));
+  await review.findByText("Originally on revision 2 (base → head), 15:1");
+  await waitFor(() =>
+    expect(client.isFetching({ queryKey: ["review-plans"] })).toBe(0),
+  );
+  const button = review.getByRole("button", { name: "Refresh" });
+  button.focus();
+  fireEvent.click(button);
+  expect(document.activeElement).toBe(
+    card.getByRole("heading", { name: "Refresh" }),
+  );
+});

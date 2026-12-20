@@ -10,6 +10,7 @@ import { OutcomeExample } from "./OutcomeExample";
 import styles from "./CombinedOutcome.module.scss";
 
 export interface CombinedOutcomeViewProps {
+  headingId?: string;
   outcome: CombinedOutcome;
   expanded: boolean;
   onToggle: () => void;
@@ -23,6 +24,7 @@ export interface CombinedOutcomeViewProps {
 }
 
 export function CombinedOutcomeView({
+  headingId,
   outcome,
   expanded,
   onToggle,
@@ -34,7 +36,8 @@ export function CombinedOutcomeView({
   diagram,
 }: CombinedOutcomeViewProps) {
   const { t } = useTranslation();
-  const heading = useId();
+  const fallback = useId();
+  const heading = headingId ?? fallback;
   const evidenceKey = `${outcome.first.ref}:${outcome.id}`;
   const supplementary = examples ?? [];
   const comparisons = outcome.table

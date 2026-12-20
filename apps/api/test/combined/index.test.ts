@@ -1,6 +1,7 @@
 import {
   baseSha,
   headSha,
+  outcome,
   verifiedRoute,
   pushRevision,
   seedAttempt,
@@ -10,7 +11,7 @@ import {
 } from "./fixtures";
 import { seedConnection } from "persistence/testing";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
-import { EXPECTED_VIEWER_HEADER } from "contract";
+import { EXPECTED_VIEWER_HEADER, type SetReviewPlanResponse } from "contract";
 import { makeFakeGitHub } from "github/testing";
 import { expect, it, vi } from "vitest";
 import type { CombinedServices } from "../../src/routes/repos/pr/combined/types";
@@ -36,7 +37,10 @@ import { AccessLevels } from "types/access-levels";
 import { seedApiToken, seedSignIn } from "../sign-in";
 
 const harness = registerSharedPglite();
-const ROOT = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/combined`;
+const PULL = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}`;
+const ROOT = `${PULL}/combined`;
+const PLANS = `${PULL}/session/plans`;
+const PLAN_ID = "e051cd60-f0ca-438d-b120-2bc5aa76f712";
 const SPAN = `?base=${baseSha}&head=${headSha}`;
 
 async function openCombined(
@@ -77,7 +81,28 @@ async function openCombined(
       body: JSON.stringify(body),
     });
   }
-  return { fake, get, post, app, headers, target, provider, grantId };
+  function putPlan(
+    id: string,
+    extra = {},
+    span = SPAN,
+    auth: Record<string, string> = headers,
+    planId = PLAN_ID,
+  ) {
+    return app.request(`${PLANS}/${planId}${span}`, {
+      method: "PUT",
+      headers: {
+        ...auth,
+        ...SAME_ORIGIN_HEADERS,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        choice: "revisit",
+        target: { kind: "outcome", id },
+        ...extra,
+      }),
+    });
+  }
+  return { fake, get, post, putPlan, app, headers, target, provider, grantId };
 }
 
 it("refuses Combined access after the cookie changes accounts", async () => {
@@ -496,13 +521,15 @@ it("rejects duplicate revision selectors and blank refs", async () => {
 });
 
 it("keeps a replaced Brief on the same span historical", async () => {
-  const { get, target } = await openCombined();
+  const { putPlan, get, target } = await openCombined();
   await enableCombined(harness.handle);
   const id = await seedResult(harness, target);
   await seedRevision(
     harness.handle,
     '{"pr":{"title":"Retry","description":"When online"}}',
   );
+  const plan = await putPlan(`${id}:1`);
+  expect(plan.status).toBe(404);
   const response = await get();
   expect(await response.json()).toEqual({
     state: "historical",
@@ -517,12 +544,14 @@ it("keeps a replaced Brief on the same span historical", async () => {
 
 it("honours a repository disabling display on the next read", async () => {
   const services = stubServices();
-  const { get, post, target } = await openCombined(services);
+  const { putPlan, get, post, target } = await openCombined(services);
   await enableCombined(harness.handle);
   const id = await seedResult(harness, target);
   const evidence = `/${id}/evidence`;
   expect((await get(evidence)).status).toBe(200);
   await enableCombined(harness.handle, false);
+  const plan = await putPlan(`${id}:1`);
+  expect(plan.status).toBe(404);
   const show = await get();
   expect(await show.json()).toEqual({
     state: "disabled",
@@ -537,12 +566,14 @@ it("honours a repository disabling display on the next read", async () => {
 });
 
 it("never substitutes a result or attempt from a different Brief", async () => {
-  const { get, target, grantId } = await openCombined();
+  const { putPlan, get, target, grantId } = await openCombined();
   await enableCombined(harness.handle);
   const id = await seedResult(harness, target);
   const attempt = await seedAttempt(harness.handle, target, grantId);
   await seedBrief(harness.handle, 2);
   const other = "?base=base&head=head-2";
+  const plan = await putPlan(`${id}:1`, {}, other);
+  expect(plan.status).toBe(404);
   const history = await get("/history", other);
   expect(await history.json()).toEqual({ results: [] });
   expect((await get(`/${id}/evidence`, other)).status).toBe(404);
@@ -556,4 +587,199 @@ it("requires a signed-in reviewer even with a known result ID", async () => {
   const response = await app.request(`${ROOT}/${id}/evidence${SPAN}`);
   expect(response.status).toBe(401);
   expect(response.headers.get("cache-control")).toBe("no-store");
+});
+
+it("records the selected outcome's exact passage references and gaps", async () => {
+  const { putPlan, app, headers, target } = await openCombined();
+  await enableCombined(harness.handle);
+  const previous = {
+    ...outcome.first,
+    path: "old:worker.ts",
+    ref: baseSha,
+    side: "old" as const,
+    startId: 2,
+    endId: 3,
+    endLine: 5,
+    lines: ["before();", "stop();"],
+  };
+  const selected = {
+    ...outcome,
+    id: "2",
+    related: [previous],
+    gaps: ["invalid-related"],
+  };
+  const id = await seedResult(harness, target, false, [outcome, selected]);
+  const response = await putPlan(`${id}:2`, { wording: "Check retry" });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const original = {
+    revision: { baseSha, headSha, headIndex: 1 },
+    target: { kind: "outcome", id: `${id}:2` },
+    evidence: [
+      `passage:["${headSha}","worker.ts","new",0,7,7,4,4]`,
+      `passage:["${baseSha}","old:worker.ts","old",0,2,3,4,5]`,
+    ],
+    assumptions: ["invalid-related"],
+  };
+  const saved = (await response.json()) as SetReviewPlanResponse;
+  expect(saved).toMatchObject({
+    plan: {
+      id: PLAN_ID,
+      choice: "revisit",
+      wording: "Check retry",
+      status: "original",
+      version: 1,
+      original,
+      lastVerified: original,
+    },
+  });
+  const list = await app.request(PLANS + SPAN, { headers });
+  expect(await list.json()).toEqual({ plans: [saved.plan] });
+  expect(JSON.stringify(saved)).not.toMatch(
+    /retry\(\)|before\(\)|stop\(\)|It retries/,
+  );
+});
+
+it("prevents duplicate plans for one outcome across two tabs", async () => {
+  const { putPlan, target, headers } = await openCombined();
+  await enableCombined(harness.handle);
+  const id = await seedResult(harness, target);
+  const key = `${id}:1`;
+  const other = "a719a9ad-e11d-4c7f-856b-dcec008bb002";
+  const responses = await Promise.all([
+    putPlan(key),
+    putPlan(key, {}, SPAN, headers, other),
+  ]);
+  expect(
+    responses.map((response) => response.status).toSorted((a, b) => a - b),
+  ).toEqual([200, 409]);
+});
+
+it("refuses a related passage pinned to the wrong revision", async () => {
+  const { putPlan, target } = await openCombined();
+  await enableCombined(harness.handle);
+  const related = [{ ...outcome.first, side: "old" as const }];
+  const id = await seedResult(harness, target, false, [
+    { ...outcome, related },
+  ]);
+  const response = await putPlan(`${id}:1`);
+  expect(response.status).toBe(409);
+});
+
+it("refuses ambiguous selectors and forged placement or attribution", async () => {
+  const { putPlan, target } = await openCombined();
+  await enableCombined(harness.handle);
+  const id = await seedResult(harness, target);
+  for (const invalid of [
+    "0:1",
+    "1:0",
+    "01:1",
+    "1:02",
+    "1:1:1",
+    "1",
+    "2:-1",
+    "9223372036854775808:1",
+  ]) {
+    expect((await putPlan(invalid)).status).toBe(400);
+  }
+  const key = `${id}:1`;
+  for (const claim of [
+    { original: { evidence: ["made up"] } },
+    { target: { kind: "outcome", id: key, assumptions: [] } },
+    { authorizedResultId: id },
+    { attribution: { recorder: "someone" } },
+    { expectedVersion: 1 },
+  ]) {
+    expect((await putPlan(key, claim)).status).toBe(400);
+  }
+  const duplicate = await putPlan(key, {}, SPAN + "&head=other");
+  expect(duplicate.status).toBe(400);
+});
+
+it("refuses missing, ambiguous and superseded outcomes", async () => {
+  const { putPlan, app, headers, target } = await openCombined();
+  await enableCombined(harness.handle);
+  expect((await putPlan("1:1")).status).toBe(404);
+  const id = await seedResult(harness, target);
+  expect((await putPlan(`${id}:2`)).status).toBe(409);
+  const next = await seedResult(harness, target, false, [outcome, outcome]);
+  expect((await putPlan(`${id}:1`)).status).toBe(404);
+  expect((await putPlan(`${next}:1`)).status).toBe(409);
+  const list = await app.request(PLANS + SPAN, { headers });
+  expect(await list.json()).toEqual({ plans: [] });
+});
+
+it("rechecks token access without falling back to an older result", async () => {
+  const canReadDiscussion = vi
+    .fn<NonNullable<CombinedServices["canReadDiscussion"]>>()
+    .mockResolvedValue(true);
+  const { get, putPlan, target, provider } = await openCombined({
+    ...stubServices(),
+    canReadDiscussion,
+  });
+  await enableCombined(harness.handle);
+  const old = await seedResult(harness, target);
+  const id = await seedResult(harness, target, true);
+  expect(await (await get()).json()).toMatchObject({ result: { id } });
+  const token = await seedApiToken(
+    harness.handle,
+    provider,
+    AccessLevels.PRIVATE_WRITE,
+  );
+  const auth = { authorization: `Bearer ${token}` };
+  canReadDiscussion.mockResolvedValue(false);
+  const denied = await putPlan(`${id}:1`, {}, SPAN, auth);
+  expect(denied.status).toBe(404);
+  expect(denied.headers.get("cache-control")).toBe("no-store");
+  const fallback = await putPlan(`${old}:1`, {}, SPAN, auth);
+  expect(fallback.status).toBe(409);
+  canReadDiscussion.mockResolvedValue(true);
+  const allowed = await putPlan(`${id}:1`, {}, SPAN, auth);
+  expect(allowed.status).toBe(200);
+  expect(await allowed.json()).not.toHaveProperty(
+    "plan.attribution.decisionMaker",
+  );
+});
+
+it("refuses a result when the head moves during the source check", async () => {
+  const { putPlan, target } = await openCombined({
+    ...stubServices(),
+    async canReadDiscussion() {
+      await pushRevision(harness.handle);
+      return true;
+    },
+  });
+  await enableCombined(harness.handle);
+  const id = await seedResult(harness, target, true);
+  const raced = await putPlan(`${id}:1`);
+  expect(raced.status).toBe(409);
+  const historical = await putPlan(`${id}:1`);
+  expect(historical.status).toBe(404);
+});
+
+it("keeps an outcome provisional when a group reuses the target ID", async () => {
+  const { putPlan, app, headers, target } = await openCombined();
+  await enableCombined(harness.handle);
+  const id = await seedResult(harness, target);
+  const key = `${id}:1`;
+  const created = await putPlan(key, { choice: "enough-for-now" });
+  expect(created.status).toBe(200);
+  const body = JSON.stringify({
+    changeGroups: [{ id: key }],
+    chunks: [{ id: "retry", file: "worker.ts", changeGroupId: key }],
+  });
+  await seedBrief(harness.handle, 2, body, ["retry"]);
+  const list = await app.request(PLANS + "?base=base&head=head-2", { headers });
+  expect(await list.json()).toMatchObject({
+    plans: [
+      {
+        status: "provisional",
+        choice: "enough-for-now",
+        lastVerified: {
+          revision: { baseSha, headSha, headIndex: 1 },
+          target: { kind: "outcome", id: key },
+        },
+      },
+    ],
+  });
 });

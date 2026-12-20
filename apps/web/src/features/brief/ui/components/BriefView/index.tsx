@@ -14,7 +14,7 @@ import { useHeldCardPosition } from "./reading/useHeldCardPosition";
 import { ReviewPostureProvider } from "../../hooks/useReviewPosture";
 import { ConversationSection } from "@web/features/conversation";
 import { RegionBoundary } from "@web/components/RegionBoundary";
-import { MyReview, SubmitModal } from "@web/features/review";
+import { MyReview, SubmitModal, OutcomePlan } from "@web/features/review";
 import {
   ReviewFlowProvider,
   ReviewSessionProvider,
@@ -454,6 +454,24 @@ function BriefViewContent(props: BriefViewProps) {
                               result={result}
                               summary={brief.summary}
                               onDisplay={setDisplayed}
+                              renderPlan={(outcomeId, title) =>
+                                planTarget &&
+                                result.current &&
+                                !writesDisabled &&
+                                !pr?.combinedReadOnly &&
+                                planTarget.repoId === combinedScope.repoId &&
+                                planTarget.prNumber ===
+                                  combinedScope.prNumber &&
+                                planTarget.base === result.baseSha &&
+                                planTarget.head === result.headSha ? (
+                                  <OutcomePlan
+                                    scope={combinedScope}
+                                    resultId={result.id}
+                                    outcomeId={outcomeId}
+                                    title={title}
+                                  />
+                                ) : null
+                              }
                               renderWarnings={(id) =>
                                 result === selectedResult ? (
                                   <OutcomeWarnings
@@ -521,6 +539,7 @@ function BriefViewContent(props: BriefViewProps) {
                           {conversationSection}
                           {planTarget !== undefined ? (
                             <MyReview
+                              displayedResult={selectedResult}
                               key={briefId}
                               groups={brief.changeGroups}
                               target={planTarget}

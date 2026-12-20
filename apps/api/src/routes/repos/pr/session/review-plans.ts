@@ -3,11 +3,16 @@ import {
   type ReadReviewPlansResponse,
   type SetReviewPlanResponse,
 } from "contract";
-import type { Handler } from "hono";
+import type { Context, Handler } from "hono";
+import { ReviewPlanTargetKinds } from "types/reviews";
 import { HttpStatuses } from "types/http";
 import type { PullRequestEnv } from "../../../../access/types";
-import { BadRequest } from "../../../../shared-errors/api-error";
+import { BadRequest, NotFound } from "../../../../shared-errors/api-error";
 import { AuthChannels, type AuthRouteDeps } from "../../../auth/session/types";
+import { readResults } from "../combined/read-combined";
+import { resolveCombined } from "../combined/resolve-combined";
+import { combinedQuerySchema } from "../combined/schemas";
+import type { CombinedContext } from "../combined/types";
 import { checkReviewer, resolveSessionWrite } from "./logic/write-seam";
 import { throwSessionWriteFailure } from "./logic/wire-failures";
 
@@ -28,7 +33,32 @@ export function readPlans(deps: AuthRouteDeps): Handler<PullRequestEnv> {
   };
 }
 
-export function setPlan(deps: AuthRouteDeps): Handler<PullRequestEnv> {
+async function authorizeOutcome(
+  c: Context<PullRequestEnv>,
+  ctx: CombinedContext,
+  id: string,
+) {
+  const span = combinedQuerySchema.safeParse(c.req.queries());
+  if (!span.success) {
+    throw new BadRequest();
+  }
+  const access = c.get("pullRequestAccess");
+  const reading = await resolveCombined(ctx, access, span.data);
+  if (!reading?.current) {
+    throw new NotFound();
+  }
+  const [result] = await readResults(ctx, access, reading);
+  const [resultId] = id.split(":");
+  if (!result?.current || result.id !== resultId) {
+    throw new NotFound();
+  }
+  return { authorizedResultId: result.id };
+}
+
+export function setPlan(
+  deps: AuthRouteDeps,
+  combined: CombinedContext,
+): Handler<PullRequestEnv> {
   return async (c) => {
     checkReviewer(c);
     const id = planIdSchema.safeParse(c.req.param("id"));
@@ -46,7 +76,15 @@ export function setPlan(deps: AuthRouteDeps): Handler<PullRequestEnv> {
       login && session.channel === AuthChannels.COOKIE
         ? { ...recorded, decisionMaker: login }
         : recorded;
+    const selected = input.data;
+    const outcome =
+      "target" in selected &&
+      selected.target.kind === ReviewPlanTargetKinds.OUTCOME;
+    const authorization = outcome
+      ? await authorizeOutcome(c, combined, selected.target.id)
+      : {};
     const result = await work.setPlan({
+      ...authorization,
       id: id.data,
       ...input.data,
       attribution,

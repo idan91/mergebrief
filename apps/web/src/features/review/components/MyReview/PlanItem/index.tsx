@@ -15,6 +15,7 @@ export interface PlanItemProps {
   scope: PlanScope;
   readOnly: boolean;
   toggleId: string;
+  outcomeTitles: ReadonlyMap<string, string>;
   titles: ReadonlyMap<string, string>;
   jumpToGroup: (id: string) => void;
 }
@@ -24,6 +25,7 @@ export function PlanItem({
   scope,
   readOnly,
   toggleId,
+  outcomeTitles,
   titles,
   jumpToGroup,
 }: PlanItemProps) {
@@ -77,6 +79,7 @@ export function PlanItem({
       <PlanDetails
         plan={plan}
         scope={scope}
+        outcomeTitles={outcomeTitles}
         titles={titles}
         jumpToGroup={jumpToGroup}
       />

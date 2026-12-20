@@ -2,6 +2,7 @@ import { RequestBounds, type SetReviewPlanBody } from "contract";
 import { ReviewPlanChoices, ReviewPlanTargetKinds } from "types/reviews";
 import { z } from "zod/v4";
 import { CliError, ExitCodes } from "../../exit";
+import { isCombinedId } from "../combined/ids";
 
 const MAX_QUESTION_ID_LENGTH = 256;
 
@@ -28,6 +29,21 @@ export const parseQuestion = createParser(
   z.string().max(MAX_QUESTION_ID_LENGTH).regex(/\S/),
   `--question must name a change group (up to ${MAX_QUESTION_ID_LENGTH} characters)`,
 );
+
+const combinedId = z.string().refine(isCombinedId);
+const outcomeIds = z.tuple([combinedId, combinedId]);
+
+export function parseOutcome(raw: string, previous?: string): string {
+  const ids = outcomeIds.safeParse(raw.split(":"));
+  if (previous !== undefined || !ids.success) {
+    throw new CliError(
+      ExitCodes.USAGE,
+      "pass one --outcome <resultId>:<outcomeId> with positive decimal IDs",
+    );
+  }
+  return raw;
+}
+
 export const parseWording = createParser(
   z.string().trim().min(1).max(RequestBounds.REVIEW_PLAN_WORDING),
   `--wording accepts up to ${RequestBounds.REVIEW_PLAN_WORDING} characters`,
@@ -43,23 +59,33 @@ export interface SetPlanOptions extends Pick<
   "choice" | "wording"
 > {
   readonly question?: string;
+  readonly outcome?: string;
   readonly expectedVersion?: number;
 }
 
 export function buildSetPlanBody(options: SetPlanOptions): SetReviewPlanBody {
-  const { choice, wording, question, expectedVersion } = options;
+  const { choice, wording, question, outcome, expectedVersion } = options;
   const decision = wording === undefined ? { choice } : { choice, wording };
-  if (question !== undefined && expectedVersion === undefined) {
+  const creating = expectedVersion === undefined;
+  const hasQuestion = question !== undefined;
+  const hasOutcome = outcome !== undefined;
+  if (creating && hasQuestion && !hasOutcome) {
     return {
       ...decision,
       target: { kind: ReviewPlanTargetKinds.QUESTION, id: question },
     };
   }
-  if (expectedVersion !== undefined && question === undefined) {
+  if (creating && hasOutcome && !hasQuestion) {
+    return {
+      ...decision,
+      target: { kind: ReviewPlanTargetKinds.OUTCOME, id: outcome },
+    };
+  }
+  if (!creating && !hasQuestion && !hasOutcome) {
     return { ...decision, expectedVersion };
   }
   throw new CliError(
     ExitCodes.USAGE,
-    "pass either --question to create or --expected-version to update",
+    "pass exactly one of --question, --outcome or --expected-version",
   );
 }

@@ -147,13 +147,11 @@ function createRequestHandler(
   };
 }
 
-export function combinedRoutes(
+export function createCombinedContext(
   deps: CombinedRouteDeps,
-  instanceAccess: InstanceAccessCheck,
-): ProductRouter<PullRequestEnv> {
-  const app = productRouter<PullRequestEnv>();
+): CombinedContext {
   const store = createInstanceSettingsStore(deps.handle);
-  const ctx: CombinedContext = {
+  return {
     handle: deps.handle,
     combined:
       deps.combined ??
@@ -162,7 +160,13 @@ export function combinedRoutes(
         : undefined),
     settings: createInstanceSettingsReader(store),
   };
+}
 
+export function combinedRoutes(
+  ctx: CombinedContext,
+  instanceAccess: InstanceAccessCheck,
+): ProductRouter<PullRequestEnv> {
+  const app = productRouter<PullRequestEnv>();
   app.query(
     { ...POLICY, id: ProductQueryIds.READ_COMBINED },
     "/",

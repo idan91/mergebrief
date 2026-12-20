@@ -71,6 +71,26 @@ describe("plan", () => {
     );
   });
 
+  it("creates a plan for the exact saved outcome without losing ID precision", async () => {
+    const route = {
+      method: "PUT",
+      path: PLAN_PATH,
+      body: '{"plan":{"version":1}}',
+    };
+    const run = await runCliOffline(
+      [...SET_PLAN, ...CHOICE, "--outcome", "9007199254740993:2", "--json"],
+      { routes: [OFFLINE_REPOS_ROUTE, route] },
+    );
+
+    expect(run.code).toBe(ExitCodes.OK);
+    expect(run.out).toBe(route.body);
+    expectRelayedRequest(
+      run,
+      route,
+      '{"choice":"revisit","target":{"kind":"outcome","id":"9007199254740993:2"}}',
+    );
+  });
+
   it("updates only the selected version without sending a new target", async () => {
     const route = {
       method: "PUT",
@@ -119,6 +139,15 @@ describe("plan", () => {
     [[...SET_PLAN, "--question", "refresh"], "--choice"],
     [[...SET_PLAN, "--choice", "approve", "--question", "refresh"], "--choice"],
     [create, "--question"],
+    [[...create, "--outcome", "2:1", "--outcome", "2:2"], "--outcome"],
+    [[...create, "--outcome", "2:1", ...QUESTION], "--outcome"],
+    [[...create, "--outcome", "2:1", ...VERSION], "--outcome"],
+    [[...create, "--outcome", "0:1"], "--outcome"],
+    [[...create, "--outcome", "2:01"], "--outcome"],
+    [[...create, "--outcome", "2:0"], "--outcome"],
+    [[...create, "--outcome", "2:3:4"], "--outcome"],
+    [[...create, "--outcome", "2"], "--outcome"],
+    [[...create, "--outcome", "9223372036854775808:1"], "--outcome"],
     [[...create, ...QUESTION, ...VERSION], "--question"],
     [[...create, "--question", ""], "--question"],
     [[...create, "--question", "q".repeat(257)], "--question"],

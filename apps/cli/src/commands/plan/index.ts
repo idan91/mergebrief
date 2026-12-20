@@ -15,6 +15,7 @@ import {
   parseChoice,
   parseExpectedVersion,
   parsePlanId,
+  parseOutcome,
   parseQuestion,
   parseWording,
   PLAN_CHOICES,
@@ -52,7 +53,7 @@ function registerPlanSet(plan: Command, context: CommandContext): void {
   const set = plan
     .command("set")
     .description(
-      "record a private choice with either --question or --expected-version",
+      "record a private choice with --question, --outcome or --expected-version",
     )
     .argument("<number>", "PR number")
     .argument("<id>", "stable plan UUID", parsePlanId)
@@ -61,6 +62,11 @@ function registerPlanSet(plan: Command, context: CommandContext): void {
       "--question <groupId>",
       "create for this change group",
       parseQuestion,
+    )
+    .option(
+      "--outcome <resultId>:<outcomeId>",
+      "create for this saved Combined outcome",
+      parseOutcome,
     )
     .option(
       "--expected-version <n>",

@@ -43,5 +43,6 @@ interface ExistingReviewPlan extends ClearReviewPlanInput {
   readonly original?: never;
 }
 
-export type SetReviewPlanInput = ReviewPlanDecision &
-  (NewReviewPlan | SelectedReviewPlan | ExistingReviewPlan);
+export type SetReviewPlanInput = ReviewPlanDecision & {
+  readonly authorizedResultId?: string;
+} & (NewReviewPlan | SelectedReviewPlan | ExistingReviewPlan);

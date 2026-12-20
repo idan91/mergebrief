@@ -1,3 +1,4 @@
+import type { CombinedResult } from "contract";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,12 +17,14 @@ import { buildReviewPlansQueryOptions } from "../../session/plans/queries";
 
 export interface MyReviewProps {
   target: SessionWriteTarget;
+  displayedResult?: CombinedResult | undefined;
   groups: Brief["changeGroups"];
   readOnly: boolean;
   jumpToGroup: (id: string) => void;
 }
 export function MyReview({
   target,
+  displayedResult,
   groups,
   readOnly,
   jumpToGroup,
@@ -44,7 +47,17 @@ export function MyReview({
   }
 
   const titles = new Map<string, string>();
+  const outcomeTitles = new Map<string, string>();
   if (open) {
+    if (
+      displayedResult?.current &&
+      displayedResult.baseSha === target.base &&
+      displayedResult.headSha === target.head
+    ) {
+      for (const outcome of displayedResult.answer.outcomes) {
+        outcomeTitles.set(`${displayedResult.id}:${outcome.id}`, outcome.title);
+      }
+    }
     for (const group of groups) {
       titles.set(group.id, group.title);
     }
@@ -78,6 +91,7 @@ export function MyReview({
                 key={plan.id}
                 plan={plan}
                 jumpToGroup={jumpToGroup}
+                outcomeTitles={outcomeTitles}
                 titles={titles}
                 scope={scope}
                 readOnly={readOnly}
