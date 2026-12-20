@@ -247,3 +247,30 @@ describe("fetchCheckedCompareDiff", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
+
+it.each(["request", "backoff"])(
+  "stops a cancelled compare during %s",
+  async (stage) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const controller = new AbortController();
+      const fetchImpl =
+        stage === "request" ? stubHangingFetch() : stubFetch(answerStatus(500));
+      const pending = fetchCheckedCompareDiff(makeOctokit(fetchImpl), {
+        ...SPAN,
+        signal: controller.signal,
+        deadlineMs: 10000,
+      });
+      await vi.advanceTimersByTimeAsync(10);
+      expect(fetchImpl).toHaveBeenCalledOnce();
+      controller.abort();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(ALL_BACKOFF_MS);
+      expect((await pending).ok).toBe(false);
+      expect(fetchImpl).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

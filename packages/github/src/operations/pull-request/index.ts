@@ -44,11 +44,13 @@ export type {
 export async function fetchPullRequest(
   octokit: Octokit,
   ref: PullRequestRef,
+  signal?: AbortSignal,
 ): Promise<Result<PullRequestInfo, GitHubApiError>> {
   try {
     const response = await octokit.rest.pulls.get({
       owner: ref.owner,
       repo: ref.repo,
+      request: signal ? { signal, retries: 0 } : {},
       pull_number: ref.prNumber,
     });
     const data = response.data;
@@ -328,6 +330,7 @@ export async function fetchMergeBase(
       owner: ref.owner,
       repo: ref.repo,
       basehead: `${ref.base}...${ref.head}`,
+      request: ref.signal ? { signal: ref.signal, retries: 0 } : {},
       per_page: 1,
     });
     body = response.data;

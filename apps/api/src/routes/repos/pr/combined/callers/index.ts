@@ -52,7 +52,9 @@ export async function findRelatedCode(
   ) {
     return UNAVAILABLE;
   }
-  const tree = await access.github.forRepo(repo).fetchRepoTree(result.headSha);
+  const tree = await access.github
+    .forRepo(repo)
+    .fetchRepoTree(result.headSha, signal);
   if (!tree.ok) {
     return UNAVAILABLE;
   }
@@ -83,7 +85,7 @@ export async function readRelatedCode(
   }
 
   const reader = access.github.forRepo(repo);
-  const current = await reader.fetchPullRequest(access.prNumber);
+  const current = await reader.fetchPullRequest(access.prNumber, signal);
   if (signal.aborted || !current.ok) {
     return UNAVAILABLE;
   }
@@ -95,7 +97,7 @@ export async function readRelatedCode(
   if (!matches) {
     return { callers: [], gaps: [CallerGaps.UNVERIFIED] };
   }
-  const span = { base: baseSha, head: headSha };
+  const span = { base: baseSha, head: headSha, signal };
   const merge = await reader.fetchMergeBase(span);
   const remaining = deadline - Date.now();
   if (
@@ -135,6 +137,7 @@ export async function readRelatedCode(
     const result = await reader.fetchRepoFile({
       ref,
       path,
+      signal,
       maxBytes: MAX_CALLER_BYTES,
     });
     if (

@@ -240,7 +240,10 @@ export interface ReviewerRunners {
  */
 export interface RepoReader {
   /** Operator fallback: only for `operatorReads.prNumber`. */
-  fetchPullRequest(prNumber: number): GitHubCall<PullRequestInfo>;
+  fetchPullRequest(
+    prNumber: number,
+    signal?: AbortSignal,
+  ): GitHubCall<PullRequestInfo>;
   /** Operator fallback: only for `operatorReads.prNumber`. */
   fetchPullRequestFiles(prNumber: number): GitHubCall<PullRequestFile[]>;
   /** Operator fallback: only for `operatorReads.prNumber`. */
@@ -269,7 +272,7 @@ export interface RepoReader {
  */
 export interface ReviewerRepoClient extends RepoReader {
   /** Regular file paths at a full commit SHA, on the reviewer's token only. */
-  fetchRepoTree(ref: string): GitHubCall<RepoTree>;
+  fetchRepoTree(ref: string, signal?: AbortSignal): GitHubCall<RepoTree>;
   /**
    * The list names every pull request in the repository, so it never reads
    * on the operator token.
