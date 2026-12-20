@@ -1,4 +1,5 @@
 import type { CombinedResult } from "contract";
+import type { CombinedScope } from "../../../combined/types";
 import type { BriefChunk } from "../../../model/types";
 import type { GroupView, RiskFlag } from "../../../model/utils/view-model";
 
@@ -28,6 +29,7 @@ export interface InventoryGroup {
 }
 
 export interface Inventory {
+  related?: { scope: CombinedScope; result: CombinedResult };
   files: InventoryFile[];
   groups: InventoryGroup[];
   overview: InventoryGroup[];

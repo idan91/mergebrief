@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { formatCost, parseCost, parseCount } from "./utils";
+import { formatCost } from "@web/utils/format-cost";
+import { parseCost, parseCount } from "./utils";
 
 it.each([
   ["0", 0],

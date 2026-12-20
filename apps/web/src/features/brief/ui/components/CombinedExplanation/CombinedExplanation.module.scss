@@ -1,18 +1,22 @@
 @use "mixins";
+@use "functions";
 
 @layer components {
   .explanation {
     overflow-wrap: anywhere;
+    container-type: inline-size;
 
     h2 {
       max-inline-size: 64ch;
-      font-size: var(--font-size-overview-title);
+      font-size: clamp(var(--font-size-6), 2.5cqw, functions.to-rem(29px));
+      font-weight: 600;
+      letter-spacing: -0.025em;
       line-height: var(--line-height-group-title);
       text-wrap: balance;
     }
 
     details {
-      margin-block-end: var(--space-3);
+      min-inline-size: 0;
       color: var(--color-text-soft);
       font-size: var(--font-size-2);
       line-height: var(--line-height-body);
@@ -36,13 +40,64 @@
     }
   }
 
-  .toolbar {
+  .toolbar,
+  .meta {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-4);
     align-items: center;
-    margin-block-start: var(--space-3);
-    color: var(--color-text-soft);
+    color: var(--color-text-2);
     font-size: var(--font-size-2);
+    margin-block-end: var(--space-4);
+  }
+
+  .meta {
+    margin-block-start: var(--space-3);
+
+    &:has(details[open]) {
+      align-items: baseline;
+    }
+  }
+
+  .toolbar button {
+    min-block-size: functions.to-rem(32px);
+    padding-inline: var(--space-2);
+
+    @include mixins.for-phone {
+      min-block-size: functions.to-rem(44px);
+    }
+
+    &[role="switch"] {
+      gap: var(--space-3);
+      margin-inline-start: auto;
+      font-weight: 400;
+    }
+  }
+
+  .track {
+    display: flex;
+    flex: none;
+    align-items: center;
+    inline-size: functions.to-rem(30px);
+    block-size: functions.to-rem(18px);
+    border: 1px solid var(--color-control-edge);
+    border-radius: var(--radius-lg);
+    padding-inline: functions.to-rem(2px);
+    background: var(--color-surface-2);
+
+    &::before {
+      content: "";
+      inline-size: functions.to-rem(12px);
+      block-size: functions.to-rem(12px);
+      border-radius: 50%;
+      background: currentColor;
+      @include mixins.forced-fill;
+    }
+  }
+
+  [aria-checked="true"] > .track {
+    justify-content: flex-end;
+    background: var(--color-text-1);
+    color: var(--color-ground);
   }
 }

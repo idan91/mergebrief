@@ -784,7 +784,7 @@ function readPhoneCss(): string {
     blocks.push(css.slice(open, at - 1));
   }
 
-  return blocks.join("");
+  return "}" + blocks.join("");
 }
 
 /** The declarations of the rule whose whole selector is `selector`. */
@@ -822,13 +822,20 @@ describe("Header terminal slot styling", () => {
 describe("Header on a phone in focus mode", () => {
   it("keeps the terminal CTA beside Back and the title", () => {
     const phoneCss = readPhoneCss();
-    const row = findDeclarations(phoneCss, ".header[data-focus] .identityRow");
+    const row = findDeclarations(phoneCss, ".identityRow");
+    const withReview = findDeclarations(
+      phoneCss,
+      ".header[data-focus] .identityRow:has(.review)",
+    );
     const cta = findDeclarations(
       phoneCss,
       ".header[data-focus] .identityRow>.terminalSlot",
     );
 
     expect(row).toContain("grid-template-columns:auto minmax(0, 1fr) auto");
+    expect(withReview).toContain(
+      "grid-template-columns:auto minmax(0, 1fr) auto auto",
+    );
     expect(cta).toContain("display:inline-flex");
   });
 });

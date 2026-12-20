@@ -1,12 +1,12 @@
 import type { CombinedResult } from "contract";
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ReviewPlanStatuses, ReviewPlanTargetKinds } from "types/reviews";
 import { UnknownValues } from "@web/utils/open-enum/types";
-import { Button, ButtonSizes } from "@web/components/Button";
-import { CollapsibleBar } from "@web/components/CollapsibleBar";
-import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
+import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
+import { Modal } from "@web/components/Modal";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { useViewerId } from "@web/features/account";
@@ -35,6 +35,8 @@ export function MyReview({
 }: MyReviewProps) {
   const { t } = useTranslation();
   const toggleId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [opener, setOpener] = useState<HTMLButtonElement>();
   const outsideId = useId();
   const viewerId = useViewerId();
   const [openFor, setOpenFor] = useState<string>();
@@ -51,6 +53,9 @@ export function MyReview({
     return null;
   }
 
+  function close() {
+    setOpenFor(undefined);
+  }
   const plans: ReactNode[] = [];
   const outside: ReactNode[] = [];
   const ready = open && query.isSuccess;
@@ -94,6 +99,7 @@ export function MyReview({
         <PlanItem
           key={plan.id}
           plan={plan}
+          onLeave={close}
           jumpToGroup={jumpToGroup}
           title={title}
           scope={scope}
@@ -103,20 +109,23 @@ export function MyReview({
       );
     }
   }
-  return (
-    <CollapsibleBar
-      toggleId={toggleId}
-      headingLevel={BarHeadingLevels.H2}
-      title={
-        <span className={styles["title"]}>
-          <Icon name={IconNames.LIST_CHECKS} size={IconSizes.LG} />
-          {t("review.plans.title")}
-        </span>
-      }
-      summary={t("review.plans.private")}
+  const title = t("review.plans.title");
+  const modal = (
+    <Modal
       open={open}
-      onToggle={() => setOpenFor(open ? undefined : viewerId)}
+      instant
+      labelledBy={toggleId}
+      opener={opener}
+      close={close}
+      initialFocus={heading}
     >
+      <Modal.Header
+        id={toggleId}
+        headingRef={heading}
+        title={title}
+        detail={t("review.plans.note")}
+        close={close}
+      />
       <div className={styles["plans"]}>
         {open && query.isPending ? (
           <span role="status">{t("review.plans.loading")}</span>
@@ -126,7 +135,6 @@ export function MyReview({
         ) : null}
         {ready ? (
           <>
-            <p>{t("review.plans.note")}</p>
             {plans}
             {outside.length === 0 ? null : (
               <section aria-labelledby={outsideId} className={styles["plans"]}>
@@ -157,6 +165,26 @@ export function MyReview({
           </Button>
         ) : null}
       </div>
-    </CollapsibleBar>
+    </Modal>
+  );
+  return (
+    <>
+      <Button
+        className={styles["trigger"]}
+        size={ButtonSizes.SM}
+        variant={ButtonVariants.GHOST}
+        aria-label={title}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpenFor(viewerId);
+        }}
+      >
+        <Icon name={IconNames.LIST_CHECKS} size={IconSizes.LG} />
+        <span className={styles["label"]}>{title}</span>
+      </Button>
+      {opener ? createPortal(modal, document.body) : null}
+    </>
   );
 }

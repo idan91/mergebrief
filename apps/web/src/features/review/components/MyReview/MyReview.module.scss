@@ -2,10 +2,23 @@
 @use "mixins";
 
 @layer components {
-  .title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
+  .trigger[aria-haspopup] {
+    flex: none;
+    gap: var(--space-2);
+    min-block-size: var(--header-control-h);
+    white-space: nowrap;
+
+    @include mixins.for-phone {
+      min-inline-size: functions.to-rem(44px);
+      min-block-size: functions.to-rem(43px);
+      padding: 0;
+    }
+  }
+
+  .label {
+    @include mixins.for-phone {
+      display: none;
+    }
   }
 
   .plans {

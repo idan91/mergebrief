@@ -91,11 +91,18 @@ export function useCombinedReaderFacade(props: CombinedReaderProps) {
   const controls = allowed || !!attempt || !!error || !props.view.result;
   const paused = isPaused(attempt);
   const quoted = !!usage && !message;
+  const generating = isWaiting(attempt) && !paused && !statusFailed;
+  const working = pending || request.checking || generating;
+  const intro = props.view.result
+    ? t("combined.request.replace")
+    : t("combined.request.intro");
   return {
     t,
     action,
     message,
     controls,
+    working,
+    intro,
     paused,
     quoted,
     request,

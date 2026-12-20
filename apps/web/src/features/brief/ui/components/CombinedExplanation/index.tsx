@@ -4,7 +4,7 @@ import { useSnippets } from "./useSnippets";
 import type { CombinedResult } from "contract";
 import { useMemo, useLayoutEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@web/components/Button";
+import { Button, ButtonVariants, ButtonSizes } from "@web/components/Button";
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { SHORT_SHA_LENGTH } from "../BriefView/consts";
 import { CombinedOutcomeView } from "../CombinedOutcome";
@@ -53,13 +53,7 @@ export function CombinedExplanation({
       className={styles["explanation"]}
       data-repeats-lede={repeats || undefined}
     >
-      <h2>
-        <InlineCodeText text={answer.lead} />
-      </h2>
       <div className={styles["toolbar"]}>
-        <span>
-          {t("combined.explanation.count", { count: answer.outcomes.length })}
-        </span>
         <span>
           {t("combined.explanation.revision", {
             revision: result.headIndex,
@@ -67,42 +61,62 @@ export function CombinedExplanation({
             head: result.headSha.slice(0, SHORT_SHA_LENGTH),
           })}
         </span>
-        <Button onClick={snippets.toggleAll}>
-          {snippets.all
-            ? t("brief.outcome.hideAll")
-            : t("brief.outcome.showAll")}
-        </Button>
         {onReview ? (
-          <Button onClick={onReview}>{t("combined.explanation.review")}</Button>
+          <Button
+            size={ButtonSizes.SM}
+            variant={ButtonVariants.GHOST}
+            onClick={onReview}
+          >
+            {t("combined.explanation.review")}
+          </Button>
         ) : null}
+        <Button
+          size={ButtonSizes.SM}
+          variant={ButtonVariants.GHOST}
+          role="switch"
+          tabIndex={0}
+          aria-checked={snippets.all}
+          onClick={snippets.toggleAll}
+        >
+          {t("brief.outcome.showAll")}
+          <span aria-hidden="true" className={styles["track"]} />
+        </Button>
       </div>
-      <details>
-        <summary>{t("combined.explanation.sources")}</summary>
-        <p>
-          {t("combined.explanation.generated", {
-            model: result.model,
-            date: result.generatedAt,
-          })}
-        </p>
-        <ul>
-          {result.sources.map((source) => (
-            <li
-              key={JSON.stringify([
-                source.kind,
-                source.reference,
-                source.version,
-              ])}
-            >
-              {t("combined.explanation.source", {
-                reference: source.reference,
-                version: source.version,
-                date: source.observedAt,
-              })}{" "}
-              {source.limitation}
-            </li>
-          ))}
-        </ul>
-      </details>
+      <h2>
+        <InlineCodeText text={answer.lead} />
+      </h2>
+      <div className={styles["meta"]}>
+        <span>
+          {t("combined.explanation.count", { count: answer.outcomes.length })}
+        </span>
+        <details>
+          <summary>{t("combined.explanation.sources")}</summary>
+          <p>
+            {t("combined.explanation.generated", {
+              model: result.model,
+              date: result.generatedAt,
+            })}
+          </p>
+          <ul>
+            {result.sources.map((source) => (
+              <li
+                key={JSON.stringify([
+                  source.kind,
+                  source.reference,
+                  source.version,
+                ])}
+              >
+                {t("combined.explanation.source", {
+                  reference: source.reference,
+                  version: source.version,
+                  date: source.observedAt,
+                })}{" "}
+                {source.limitation}
+              </li>
+            ))}
+          </ul>
+        </details>
+      </div>
       {answer.outcomes.map((outcome) => (
         <CombinedOutcomeView
           key={outcome.id}

@@ -382,6 +382,11 @@
     }
   }
 
+  .review {
+    display: flex;
+    flex: none;
+  }
+
   .account {
     display: contents;
   }
@@ -393,7 +398,7 @@
   @include mixins.for-phone {
     .identityRow {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: center;
       gap: 0;
       block-size: functions.to-rem(43px);
@@ -436,8 +441,8 @@
       display: none;
     }
 
-    .header[data-focus] .identityRow {
-      grid-template-columns: auto minmax(0, 1fr) auto;
+    .header[data-focus] .identityRow:has(.review) {
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
     }
 
     .header[data-focus] .identityRow > .terminalSlot {
@@ -452,8 +457,26 @@
         max(var(--space-5), env(safe-area-inset-right));
     }
 
-    .header:has([data-landscape-row]) .identityRow {
-      display: none;
+    .header:has([data-landscape-row]) {
+      .identityRow {
+        display: contents;
+      }
+
+      .identityRow > :not(.review) {
+        display: none;
+      }
+
+      .review {
+        position: absolute;
+        inset-inline-end: env(safe-area-inset-right);
+        inset-block-start: 0;
+      }
+    }
+
+    .header:has(.review) [data-landscape-row] {
+      padding-inline-end: calc(
+        env(safe-area-inset-right) + functions.to-rem(44px)
+      );
     }
   }
 }

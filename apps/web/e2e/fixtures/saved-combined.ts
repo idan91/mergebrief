@@ -77,6 +77,11 @@ export const TITLE_OUTCOME = {
   id: "1",
   title: "The pull request title becomes a heading",
   explanation: "Heading navigation now reaches the title at level one.",
+  table: [
+    ["Navigation", "Destination"],
+    ["Next heading", "Pull request title"],
+    ["Heading level", "Level 1"],
+  ],
   first: readTitlePassage(),
   related: [],
   gaps: [],

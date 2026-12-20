@@ -2,6 +2,7 @@ import { isSubscriptionProvider } from "brief-core/combined-policy";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { formatCost } from "@web/utils/format-cost";
 import { isProvider, PROVIDER_BRANDS } from "@web/utils/provider-brand";
 import { buildCombinedEstimateQueryOptions } from "../../queries";
 import type { CombinedReaderProps } from ".";
@@ -54,7 +55,9 @@ export function useCombinedQuote({ scope, view }: CombinedReaderProps) {
   const price =
     valid?.reservedMicros === undefined
       ? t("combined.request.unknown")
-      : t("combined.request.price", { amount: valid.reservedMicros });
+      : t("combined.request.price", {
+          amount: formatCost(valid.reservedMicros),
+        });
   const refusal =
     estimate.data?.available === false
       ? describeRefusal(t, estimate.data.reason, !!view.result)

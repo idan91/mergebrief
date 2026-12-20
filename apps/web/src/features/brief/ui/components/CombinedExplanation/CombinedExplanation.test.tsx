@@ -44,7 +44,12 @@ it("keeps eight featured outcomes and reports gaps before expansion", () => {
 it("toggles snippets and recovers when code is unavailable", () => {
   render(<CombinedExplanation result={result} />);
   expect(screen.queryByText("poll();")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Show snippets" }));
+  const all = screen.getByRole("switch", {
+    name: "Show snippets",
+    checked: false,
+  });
+  fireEvent.click(all);
+  expect(all.getAttribute("aria-checked")).toBe("true");
   expect(screen.getByText("poll();")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Hide snippet" }));
   expect(screen.queryByText("poll();")).toBeNull();

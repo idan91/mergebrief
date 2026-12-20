@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NumberField } from "../../NumberField";
 import { NumberKeypads } from "../../NumberField/types";
-import { formatCost, parseCost, parseCount } from "./utils";
+import { formatCost } from "@web/utils/format-cost";
+import { parseCost, parseCount } from "./utils";
 
 interface BudgetInputProps {
   id: string;

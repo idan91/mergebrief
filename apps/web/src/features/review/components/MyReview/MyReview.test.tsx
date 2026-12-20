@@ -35,6 +35,7 @@ import {
   ReviewSessionProvider,
   useCreateReviewFlowStore,
 } from "../../session";
+import { makeProductDiff } from "@web/features/brief/test-utils/fixtures";
 import { MyReview } from ".";
 
 const target = { repoId: "42", prNumber: 7, base: "base", head: "head" };
@@ -92,9 +93,11 @@ async function openReview(
     { queryClient: client },
   );
   const toggle = screen.getByRole("button", { name: /My review/ });
+  expect(toggle.closest("header")).toBeTruthy();
+  expect(screen.queryByText("Private plans")).toBeNull();
   expect(request).not.toHaveBeenCalled();
   fireEvent.click(toggle);
-  const review = within(screen.getByRole("region", { name: "My review" }));
+  const review = within(screen.getByRole("dialog", { name: "My review" }));
   return { review, request, view };
 }
 
@@ -114,8 +117,9 @@ it("shows saved work first and keeps a private draft when folded", async () => {
   fireEvent.click(review.getByRole("button", { name: "Hide question" }));
   expect(document.activeElement).toBe(add);
   expect(review.queryByRole("textbox")).toBeNull();
-  const toggle = review.getByRole("button", { name: /My review/ });
-  fireEvent.click(toggle);
+  const toggle = screen.getByRole("button", { name: "My review" });
+  fireEvent.click(review.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(document.activeElement).toBe(toggle));
   fireEvent.click(toggle);
   fireEvent.click(await review.findByRole("button", { name: "New question" }));
   expect(review.getByRole("textbox")).toBe(review.getByDisplayValue(text));
@@ -140,6 +144,7 @@ it("keeps the draft and outcome plan reads stable across scopes", async () => {
   });
   const view = await mountBriefView(
     {
+      brief: { ...briefFixture, productDiff: makeProductDiff() },
       repoId: target.repoId,
       combinedScope: { ...target, viewerId: "reader" },
       writes: createSessionWrites(target),
@@ -148,8 +153,9 @@ it("keeps the draft and outcome plan reads stable across scopes", async () => {
   );
   const card = within(await screen.findByRole("article", { name: "Refresh" }));
   await card.findByRole("button", { name: "Revisit" });
+  expect(screen.queryByRole("button", { name: /Product diff/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /My review/ }));
-  const review = within(screen.getByRole("region", { name: "My review" }));
+  const review = within(screen.getByRole("dialog", { name: "My review" }));
   fireEvent.click(await review.findByRole("button", { name: "New question" }));
   const field = await review.findByRole("textbox");
   await waitFor(() =>
@@ -326,7 +332,7 @@ it("changes and clears only the selected question at its saved version", async (
   expect(review.getByText("Keyboard selection")).toBeTruthy();
   expect(review.getByDisplayValue(draft)).toBeTruthy();
   expect(document.activeElement).toBe(
-    review.getByRole("button", { name: /My review/ }),
+    review.getByRole("heading", { name: "My review" }),
   );
   expect(
     request.mock.calls
@@ -634,7 +640,7 @@ it("saves the chosen outcome and changes it by version", async () => {
     }),
   );
   fireEvent.click(screen.getByRole("button", { name: /My review/ }));
-  const review = within(screen.getByRole("region", { name: "My review" }));
+  const review = within(screen.getByRole("dialog", { name: "My review" }));
   const item = within(await review.findByRole("group", { name: "Refresh" }));
   const revisionDetails = item.getByText("Revision 2");
   fireEvent.click(revisionDetails);
@@ -704,4 +710,13 @@ it("creates a fresh plan after a clear loses its reply", async () => {
   fireEvent.click(revisit);
   await waitFor(() => expect(creates).toHaveLength(1));
   expect(creates[0]).not.toBe(plan.id);
+});
+
+it("keeps Product diff on ordinary briefs without an explanation", async () => {
+  await mountBriefView({
+    brief: { ...briefFixture, productDiff: makeProductDiff() },
+  });
+  expect(
+    await screen.findByRole("button", { name: /Product diff/ }),
+  ).toBeTruthy();
 });
