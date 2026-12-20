@@ -6,13 +6,13 @@ import type {
   ClearReviewPlanResponse,
 } from "contract";
 import type { z } from "zod/v4";
-import type { PrivatePlan } from "./types";
+import type { PrivatePlan } from "../../session/plans/types";
 import type {
   planSchema,
   plansSchema,
   setPlanSchema,
   clearPlanSchema,
-} from "./schemas";
+} from "../../session/plans/schemas";
 import type { ReadsWireFields } from "@web/test/wire-fields";
 import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -111,6 +111,11 @@ it.each([true, false])(
     );
     await review.findByText("Keyboard selection");
     expect(review.getByText("Failed refreshes")).toBeTruthy();
+    for (const [, init] of request.mock.calls) {
+      expect(new Headers(init.headers).get("mergebrief-expected-viewer")).toBe(
+        "reader",
+      );
+    }
     expect(request.mock.calls[0]?.[0]).toBe(path + span);
     const [url, init] = request.mock.calls[1]!;
     expect(url).toMatch(

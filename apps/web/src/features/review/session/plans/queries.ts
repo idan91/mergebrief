@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { ProductQueryIds } from "contract";
+import { EXPECTED_VIEWER_HEADER, ProductQueryIds } from "contract";
 import { request } from "@web/data/request";
 import { plansSchema } from "./schemas";
 import type { PlanScope } from "./types";
@@ -13,7 +13,12 @@ export function buildReviewPlansQueryOptions(scope: PlanScope) {
     queryFn: ({ signal }) =>
       request(
         ProductQueryIds.READ_REVIEW_PLANS,
-        { params: { repoId, prNumber }, query: { base, head }, signal },
+        {
+          params: { repoId, prNumber },
+          query: { base, head },
+          headers: { [EXPECTED_VIEWER_HEADER]: scope.viewerId },
+          signal,
+        },
         plansSchema,
       ),
   });

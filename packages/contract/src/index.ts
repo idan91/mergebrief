@@ -244,6 +244,7 @@ export {
 export type { PullMetaView } from "./pull-meta";
 export type { ListReposResponse, RepoView } from "./repos";
 export type { SubmitReviewBody, SubmitReviewResponse } from "./review";
+export { EXPECTED_VIEWER_HEADER } from "./session";
 export type {
   AddressRiskBody,
   CarriedFromPayload,

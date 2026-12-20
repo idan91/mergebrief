@@ -12,18 +12,14 @@ import type { SessionWriteTarget } from "../../session/writes";
 import { PlanForm } from "./PlanForm";
 import { PlanItem } from "./PlanItem";
 import styles from "./MyReview.module.scss";
-import { buildReviewPlansQueryOptions } from "./queries";
+import { buildReviewPlansQueryOptions } from "../../session/plans/queries";
 
 export interface MyReviewProps {
   target: SessionWriteTarget;
   groups: Brief["changeGroups"];
   readOnly: boolean;
 }
-export function MyReview({
-  target,
-  groups,
-  readOnly,
-}: MyReviewProps) {
+export function MyReview({ target, groups, readOnly }: MyReviewProps) {
   const { t } = useTranslation();
   const toggleId = useId();
   const viewerId = useViewerId();

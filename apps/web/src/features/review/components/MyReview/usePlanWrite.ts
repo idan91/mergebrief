@@ -5,9 +5,9 @@ import type { ClearReviewPlanResponse, SetReviewPlanBody } from "contract";
 import { useReviewActions, useReviewSessionActions } from "../../session";
 import type { TranslationKey } from "i18n";
 import type { SessionWriteResult } from "../../session/writes";
-import { buildReviewPlansQueryOptions } from "./queries";
-import type { PlanScope, PrivatePlan } from "./types";
-import { setReviewPlan, clearReviewPlan } from "./writes";
+import { buildReviewPlansQueryOptions } from "../../session/plans/queries";
+import type { PlanScope, PrivatePlan } from "../../session/plans/types";
+import { setReviewPlan, clearReviewPlan } from "../../session/plans/writes";
 
 export function usePlanWrite(scope: PlanScope) {
   const { t } = useTranslation();

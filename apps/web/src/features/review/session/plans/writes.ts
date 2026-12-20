@@ -1,4 +1,5 @@
 import {
+  EXPECTED_VIEWER_HEADER,
   ProductActionIds,
   type SetReviewPlanBody,
   type ClearReviewPlanBody,
@@ -11,10 +12,9 @@ import {
   settleSessionWrite,
   type SessionWriteFailure,
   type SessionWriteResult,
-  type SessionWriteTarget,
-} from "../../session/writes";
+} from "../writes";
 import { setPlanSchema, clearPlanSchema } from "./schemas";
-import type { PrivatePlan } from "./types";
+import type { PlanScope, PrivatePlan } from "./types";
 
 function resolvePlanFailure(
   error: unknown,
@@ -35,7 +35,7 @@ function resolvePlanFailure(
 }
 
 export function setReviewPlan(
-  scope: SessionWriteTarget,
+  scope: PlanScope,
   id: string,
   body: SetReviewPlanBody,
 ): Promise<SessionWriteResult<PrivatePlan>> {
@@ -43,7 +43,12 @@ export function setReviewPlan(
   return settleSessionWrite(async () => {
     const response = await request(
       ProductActionIds.SET_REVIEW_PLAN,
-      { params: { repoId, prNumber, id }, query: { base, head }, body },
+      {
+        params: { repoId, prNumber, id },
+        query: { base, head },
+        headers: { [EXPECTED_VIEWER_HEADER]: scope.viewerId },
+        body,
+      },
       setPlanSchema.refine(({ plan }) => plan.id === id),
     );
     return response.plan;
@@ -51,7 +56,7 @@ export function setReviewPlan(
 }
 
 export function clearReviewPlan(
-  scope: SessionWriteTarget,
+  scope: PlanScope,
   id: string,
   body: ClearReviewPlanBody,
 ): Promise<SessionWriteResult<ClearReviewPlanResponse>> {
@@ -60,7 +65,12 @@ export function clearReviewPlan(
     () =>
       request(
         ProductActionIds.CLEAR_REVIEW_PLAN,
-        { params: { repoId, prNumber, id }, query: { base, head }, body },
+        {
+          params: { repoId, prNumber, id },
+          query: { base, head },
+          headers: { [EXPECTED_VIEWER_HEADER]: scope.viewerId },
+          body,
+        },
         clearPlanSchema,
       ),
     resolvePlanFailure,

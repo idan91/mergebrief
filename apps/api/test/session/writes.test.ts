@@ -186,6 +186,7 @@ describe("the Review Session writes", () => {
       method,
       headers: {
         ...SAME_ORIGIN_HEADERS,
+        "MergeBrief-Expected-Viewer": String(REVIEWER),
         Cookie: `__Host-mergebrief_session=${cookie}`,
         "content-type": "application/json",
       },
@@ -208,6 +209,32 @@ describe("the Review Session writes", () => {
     const rows = await harness.raw(`select count(*)::int as n from ${table}`);
     return Number(rows[0]?.["n"] ?? -1);
   }
+
+  it("refuses private plan reads and writes after an account switch", async () => {
+    await seedBrief(harness.handle, 1);
+    const headers = {
+      ...SAME_ORIGIN_HEADERS,
+      Cookie: `__Host-mergebrief_session=${cookie}`,
+      "MergeBrief-Expected-Viewer": String(OTHER_REVIEWER),
+      "content-type": "application/json",
+    };
+    const path = pathFor("/plans", "head-1");
+    const list = await app.request(path, { headers });
+    expect(list.status).toBe(404);
+    const put = await app.request(
+      pathFor("/plans/f05fd505-cbf8-45c8-893f-269e7d48a25d", "head-1"),
+      {
+        headers,
+        method: "PUT",
+        body: JSON.stringify({
+          choice: "revisit",
+          target: { kind: "question", id: "g1" },
+        }),
+      },
+    );
+    expect(put.status).toBe(404);
+    expect(await countRows("review_session")).toBe(0);
+  });
 
   it("edits only a selected plan at its current version", async () => {
     await seedBrief(

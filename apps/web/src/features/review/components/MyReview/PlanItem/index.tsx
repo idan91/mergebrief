@@ -4,7 +4,7 @@ import { Button, ButtonVariants } from "@web/components/Button";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { UnknownValues } from "@web/utils/open-enum/types";
-import type { PlanScope, PrivatePlan } from "../types";
+import type { PlanScope, PrivatePlan } from "../../../session/plans/types";
 import { usePlanWrite } from "../usePlanWrite";
 import shared from "../MyReview.module.scss";
 import styles from "./PlanItem.module.scss";
@@ -16,12 +16,7 @@ export interface PlanItemProps {
   toggleId: string;
 }
 
-export function PlanItem({
-  plan,
-  scope,
-  readOnly,
-  toggleId,
-}: PlanItemProps) {
+export function PlanItem({ plan, scope, readOnly, toggleId }: PlanItemProps) {
   const { t } = useTranslation();
   const { save, clear, pending, failed } = usePlanWrite(scope);
   const revisit = plan.choice === ReviewPlanChoices.REVISIT;

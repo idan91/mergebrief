@@ -8,7 +8,7 @@ import {
 } from "types/reviews";
 import { Button } from "@web/components/Button";
 import type { Brief } from "@web/features/brief/model";
-import type { PlanScope, PrivatePlan } from "../types";
+import type { PlanScope, PrivatePlan } from "../../../session/plans/types";
 import { usePlanWrite } from "../usePlanWrite";
 import shared from "../MyReview.module.scss";
 import styles from "./PlanForm.module.scss";

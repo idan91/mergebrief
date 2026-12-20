@@ -4,7 +4,7 @@ import type {
   ReviewPlanTarget,
 } from "types/reviews";
 import type { UnknownValue } from "@web/utils/open-enum/types";
-import type { SessionWriteTarget } from "../../session/writes";
+import type { SessionWriteTarget } from "../writes";
 
 interface PlanPlacement extends Omit<ReviewPlanPlacement, "target"> {
   readonly target: Omit<ReviewPlanTarget, "kind"> & {
