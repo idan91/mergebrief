@@ -84,13 +84,16 @@ export function useReviewReturn(
           if (router.history.location.state[HISTORY_KEY] !== key) {
             return;
           }
+          if (restoreControl(point, flow)) {
+            return;
+          }
           if (mount && windows.current.scrollToChunk(mount)) {
             mount = undefined;
             frame = requestAnimationFrame(land);
             return;
           }
           remaining -= 1;
-          if (!restoreControl(point, flow) && remaining > 0) {
+          if (remaining > 0) {
             frame = requestAnimationFrame(land);
           }
         };
