@@ -1,7 +1,9 @@
+import type { CombinedRoute } from "./body";
 import type { Result, ValueOf } from "types/utils";
 import type { TokenUsage } from "../contract/generator";
 
 export interface CombinedAttempt {
+  readonly route?: CombinedRoute;
   readonly packet: string;
   /** Trusted upper bound for the exact rendered input, including framing. */
   readonly inputTokens: number;

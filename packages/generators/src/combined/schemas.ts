@@ -1,8 +1,8 @@
 import { z } from "zod/v4";
-import { Efforts, GeneratorKnobLimits } from "types/generator-config";
-import { COMBINED_ORIGIN } from "./body";
+import { effortSchema, modelIdSchema } from "../config/generator-config";
+import { ProviderConnectionTypes } from "types/connections";
+import { GeneratorKnobLimits, Providers } from "types/generator-config";
 import type { CombinedUsage } from "./types";
-import { CombinedModels } from "types/combined";
 
 const TextSchema = z
   .string()
@@ -18,12 +18,12 @@ const MessageSchema = z.object({
   ]),
 });
 
-export const ResponseSchema = z.object({
+const ResponseSchema = z.object({
   status: z.literal("completed"),
   error: z.null().optional(),
   incomplete_details: z.null().optional(),
-  model: z.literal(CombinedModels.ASTRA),
-  reasoning: z.object({ effort: z.literal(Efforts.MEDIUM) }),
+  model: modelIdSchema,
+  reasoning: z.object({ effort: effortSchema }),
   output: z
     .union([
       z.tuple([MessageSchema]),
@@ -69,15 +69,161 @@ const UsageSchema = z
     return usage;
   });
 
-export const TerminalSchema = z.object({
+const TerminalSchema = z.object({
   status: z.literal(["completed", "failed", "incomplete", "cancelled"]),
 });
 
-export const EnvelopeSchema = z.object({
+const EnvelopeSchema = z.object({
   usage: UsageSchema.nullish(),
 });
 
+export const OpenAiSchemas = {
+  terminal: TerminalSchema,
+  envelope: EnvelopeSchema,
+  answer: ResponseSchema.transform(({ model, reasoning, output }) => ({
+    model,
+    effort: reasoning.effort,
+    text: output.content[0].text,
+  })),
+};
+
+const AnthropicTextSchema = z.object({
+  type: z.literal("text"),
+  text: TextSchema,
+});
+const AnthropicUsageSchema = z
+  .object({
+    input_tokens: z.int().nonnegative(),
+    cache_read_input_tokens: z.int().nonnegative().nullish(),
+    cache_creation_input_tokens: z.int().nonnegative().nullish(),
+    output_tokens: z.int().nonnegative(),
+    output_tokens_details: z
+      .object({ thinking_tokens: z.int().nonnegative() })
+      .nullish(),
+  })
+  .transform(
+    (counts): z.input<typeof UsageSchema> => ({
+      input_tokens:
+        counts.input_tokens +
+        (counts.cache_read_input_tokens ?? 0) +
+        (counts.cache_creation_input_tokens ?? 0),
+      output_tokens: counts.output_tokens,
+      output_tokens_details: {
+        reasoning_tokens: counts.output_tokens_details?.thinking_tokens,
+      },
+    }),
+  )
+  .pipe(UsageSchema);
+
+export const AnthropicSchemas = {
+  terminal: z.object({
+    stop_reason: z.literal([
+      "end_turn",
+      "max_tokens",
+      "stop_sequence",
+      "tool_use",
+      "pause_turn",
+      "refusal",
+      "model_context_window_exceeded",
+    ]),
+  }),
+  envelope: z.object({ usage: AnthropicUsageSchema.nullish() }),
+  answer: z
+    .object({
+      model: modelIdSchema,
+      error: z.null().optional(),
+      type: z.literal("message"),
+      role: z.literal("assistant"),
+      stop_reason: z.literal("end_turn"),
+      content: z.union([
+        z.tuple([AnthropicTextSchema]),
+        z.tuple([
+          z.object({ type: z.literal(["thinking", "redacted_thinking"]) }),
+          AnthropicTextSchema,
+        ]),
+      ]),
+    })
+    .transform(({ model, content }) => ({
+      model,
+      text: content.length === 1 ? content[0].text : content[1].text,
+    })),
+};
+
+const OpenRouterUsageSchema = z
+  .object({
+    prompt_tokens: z.int().nonnegative(),
+    completion_tokens: z.int().nonnegative(),
+    total_tokens: z.int().nonnegative().optional(),
+    completion_tokens_details: z
+      .object({ reasoning_tokens: z.int().nonnegative().optional() })
+      .nullish(),
+  })
+  .transform(
+    (counts): z.input<typeof UsageSchema> => ({
+      input_tokens: counts.prompt_tokens,
+      output_tokens: counts.completion_tokens,
+      total_tokens: counts.total_tokens,
+      output_tokens_details: counts.completion_tokens_details,
+    }),
+  )
+  .pipe(UsageSchema);
+
+export const OpenRouterSchemas = {
+  terminal: z.object({
+    choices: z.tuple([
+      z.object({
+        finish_reason: z.literal([
+          "stop",
+          "length",
+          "tool_calls",
+          "content_filter",
+          "error",
+        ]),
+      }),
+    ]),
+  }),
+  envelope: z.object({ usage: OpenRouterUsageSchema.nullish() }),
+  answer: z
+    .object({
+      model: modelIdSchema,
+      error: z.null().optional(),
+      choices: z.tuple([
+        z.object({
+          finish_reason: z.literal("stop"),
+          error: z.null().optional(),
+          message: z.object({
+            role: z.literal("assistant"),
+            content: TextSchema,
+            refusal: z.null().optional(),
+            tool_calls: z.tuple([]).nullish(),
+            function_call: z.null().optional(),
+          }),
+        }),
+      ]),
+    })
+    .transform(({ model, choices }) => ({
+      model,
+      text: choices[0].message.content,
+    })),
+};
+
+const OPENROUTER_ROUTING_MODEL =
+  /^(?:openrouter\/(?:auto|free|fusion)(?::|$)|@)|:online(?::|$)/i;
+
 export const AttemptSchema = z.object({
+  route: z
+    .object({
+      provider: z.enum(ProviderConnectionTypes),
+      model: modelIdSchema.regex(/^[!-~]+$/),
+      effort: effortSchema,
+    })
+    .refine(({ provider, model }) => {
+      const implicitRouting =
+        provider === Providers.OPENROUTER &&
+        OPENROUTER_ROUTING_MODEL.test(model);
+      return !implicitRouting;
+    })
+    .optional(),
   packet: TextSchema,
   inputTokens: z.int().positive(),
   maxOutputTokens: z.int().positive(),
@@ -86,11 +232,14 @@ export const AttemptSchema = z.object({
 
 export const ConnectionSchema = z.object({
   verified: z.literal(true),
-  host: z.literal(COMBINED_ORIGIN),
+  host: z.string(),
   apiKey: z.string().regex(/^[!-~]+$/),
 });
 
-export const InputCountSchema = z.object({
-  object: z.literal("response.input_tokens"),
+export const AnthropicCountSchema = z.object({
+  error: z.null().optional(),
   input_tokens: z.int().positive(),
+});
+export const InputCountSchema = AnthropicCountSchema.extend({
+  object: z.literal("response.input_tokens"),
 });

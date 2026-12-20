@@ -1,14 +1,28 @@
 import { constants } from "node:http2";
 import { NO_REDIRECT_FETCH_OPTIONS } from "../adapters/utils";
-import { DEFAULT_OPENAI_BASE_URL } from "../config/consts";
-import { renderCombinedCount } from "./body";
-import { AttemptSchema, ConnectionSchema, InputCountSchema } from "./schemas";
+import { Providers, type Provider } from "types/generator-config";
+import { buildCombinedHeaders, hasCombinedConnection } from "./utils";
+import {
+  findCombinedEndpoint,
+  OPENAI_COMBINED_ROUTE,
+  renderCombinedBody,
+  renderCombinedCount,
+} from "./body";
+import {
+  AttemptSchema,
+  AnthropicCountSchema,
+  InputCountSchema,
+} from "./schemas";
 import type { CombinedAttempt, CombinedTransport } from "./types";
 
 const MAX_COUNT_BYTES = 4096;
 const MAX_COUNT_MS = 15_000;
 
-async function readCount(response: Response, signal: AbortSignal) {
+async function readCount(
+  response: Response,
+  signal: AbortSignal,
+  provider: Provider,
+) {
   const valid =
     response.status === constants.HTTP_STATUS_OK && !response.redirected;
   if (!valid || !response.body) {
@@ -27,7 +41,9 @@ async function readCount(response: Response, signal: AbortSignal) {
   }
   const decoder = new TextDecoder("utf-8", { fatal: true });
   const body = decoder.decode(bytes.subarray(0, length));
-  const parsed = InputCountSchema.safeParse(JSON.parse(body));
+  const schema =
+    provider === Providers.ANTHROPIC ? AnthropicCountSchema : InputCountSchema;
+  const parsed = schema.safeParse(JSON.parse(body));
   return parsed.data?.input_tokens;
 }
 
@@ -36,9 +52,10 @@ export async function checkCombinedInput(
   request: CombinedAttempt,
   transport: Pick<CombinedTransport, "connection" | "fetch">,
 ): Promise<boolean> {
+  const { provider } = request.route ?? OPENAI_COMBINED_ROUTE.transport;
   const valid =
     AttemptSchema.safeParse(request).success &&
-    ConnectionSchema.safeParse(transport.connection).success;
+    hasCombinedConnection(provider, transport.connection);
   if (!valid || request.signal?.aborted) {
     return false;
   }
@@ -66,20 +83,27 @@ async function measureInput(
   transport: Pick<CombinedTransport, "connection" | "fetch">,
   signal: AbortSignal,
 ) {
-  const response = await transport.fetch(
-    `${DEFAULT_OPENAI_BASE_URL}/responses/input_tokens`,
-    {
-      method: "POST",
-      ...NO_REDIRECT_FETCH_OPTIONS,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${transport.connection.apiKey}`,
-      },
-      body: renderCombinedCount(request.packet),
-      signal,
-    },
-  );
-  const count = await readCount(response, signal);
+  const { provider } = request.route ?? OPENAI_COMBINED_ROUTE.transport;
+  if (provider === Providers.OPENROUTER) {
+    const body = renderCombinedBody(
+      request.packet,
+      request.maxOutputTokens,
+      request.route,
+    );
+    return Buffer.byteLength(body) <= request.inputTokens;
+  }
+  const url = findCombinedEndpoint(provider)?.countUrl;
+  if (!url) {
+    return false;
+  }
+  const response = await transport.fetch(url, {
+    method: "POST",
+    ...NO_REDIRECT_FETCH_OPTIONS,
+    headers: buildCombinedHeaders(provider, transport.connection.apiKey),
+    body: renderCombinedCount(request.packet, request.route),
+    signal,
+  });
+  const count = await readCount(response, signal, provider);
   const fits = count !== undefined && count <= request.inputTokens;
   return fits && !signal.aborted;
 }

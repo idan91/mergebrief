@@ -373,7 +373,7 @@ function buildCodexFilesystemPolicy(
 }
 
 /** The `-c` overrides that hold codex to a read-only, offline, tool-light run. */
-function buildCodexConfigArgs(
+export function buildCodexConfigArgs(
   env: Record<string, string | undefined>,
 ): string[] {
   const overrides = [
