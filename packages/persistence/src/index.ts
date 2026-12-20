@@ -584,6 +584,7 @@ export type {
 // A sealed token opens only under the grant row and column it was sealed for.
 export { GrantSealedColumns } from "./auth/types";
 export type { GrantSealBinding, GrantSealedColumn } from "./auth/types";
+export type { CombinedInputs } from "./stores/combined-request/types";
 export { createCombinedHistory } from "./stores/combined-history";
 export {
   ObservationKinds,
