@@ -28,6 +28,7 @@ import { FocusShortcuts } from "./FocusShortcuts";
 import { LargeTitle } from "./LargeTitle";
 import { DiffTimeoutNotice } from "../DiffTimeoutNotice";
 import { LineLinkNotice } from "./LineLinkNotice";
+import { CombinedExplanation } from "../CombinedExplanation";
 import { CombinedPanel } from "../../../combined/CombinedPanel";
 import { Masthead } from "./Masthead";
 import { IntentBar } from "./IntentBar";
@@ -203,6 +204,10 @@ function BriefViewContent(props: BriefViewProps) {
   const groupTitles = Object.fromEntries(
     brief.changeGroups.map((group) => [group.id, group.title]),
   );
+  const firstChunk = session.readingOrderedChunks[0];
+  const openReview = firstChunk
+    ? () => jumpToChunkFromSidebar(firstChunk.id, true)
+    : undefined;
   const planTarget = props.review?.writes?.planTarget;
   const intentBar = brief.intentCheck ? (
     <IntentBar
@@ -419,7 +424,14 @@ function BriefViewContent(props: BriefViewProps) {
                           readOnly={pr?.combinedReadOnly === true}
                           announce={announce}
                           scope={combinedScope}
-                          renderResult={(result) => <p>{result.answer.lead}</p>}
+                          renderResult={(result) => (
+                            <CombinedExplanation
+                              key={result.id}
+                              result={result}
+                              summary={brief.summary}
+                              onReview={openReview}
+                            />
+                          )}
                         />
                       ) : null}
                       {regions.summary ? (
