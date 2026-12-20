@@ -46,13 +46,15 @@ export function useReviewCommands(
   const markViewedFromShortcut = useViewedShortcut(input);
 
   const { setSubmitOpen } = viewStore.getState().actions;
-  const submitFromModal = () => {
+  const submitFromModal: ReviewCommands["submitFromModal"] = (preview) => {
     if (postingDisabledReason !== undefined) {
       announce(postingDisabledReason);
       return;
     }
     if (liveSubmit) {
-      submitFlow.submit();
+      if (preview) {
+        submitFlow.submit(preview);
+      }
       return;
     }
     setSubmitOpen(false);
@@ -103,7 +105,6 @@ function useSubmitFlow(
     outcome: session.reviewOutcome,
     comments: session.reviewComments,
     unplacedDrafts,
-    receipt: session.receipt,
     getReviewComment,
     consumeReviewComment: flowStore.getState().actions.consumeReviewComment,
     markSubmitted: (ids) => actions.markCommentsSubmitted(ids),

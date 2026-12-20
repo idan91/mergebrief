@@ -196,6 +196,7 @@ export function PrBriefContent({
     lastReviewDisabledReason,
     previousBriefDisabledReason,
     submitAction,
+    previewAction,
     conversationPlan,
     ownDraft,
   } = usePrBriefPlans({ repoId, prNumber, span, meta, timeline, revisionJump });
@@ -321,6 +322,7 @@ export function PrBriefContent({
   // only an absent one closes the screen.
   const review = buildPrReview({
     submitReview: submitAction,
+    previewReview: previewAction,
     readOnly,
     postingDisabled,
     staleHead: staleHead === true,

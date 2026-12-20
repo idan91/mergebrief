@@ -7,14 +7,13 @@ import { RequestBounds } from "contract";
 import { describe, expect, it, vi } from "vitest";
 
 import { type CommentAnchor, type ReviewComment } from "../utils/comments";
-import type { Receipt } from "../utils/receipt";
 import type { SessionDraftComment } from "../session/serverState";
 import {
   createReviewFlowStore,
   type ReviewFlowSessionActions,
   type ReviewFlowStore,
 } from "../session/flow/store";
-import { buildSignatureLine, foldDraftsIntoBody } from "../utils/submit";
+import { foldDraftsIntoBody } from "../utils/submit";
 import type { SubmitReviewResult } from "../utils/types";
 import { useReviewSubmit, type UseReviewSubmitInput } from "./useReviewSubmit";
 import {
@@ -23,16 +22,14 @@ import {
   DraftCommentStatuses,
 } from "types/comments";
 
-const RECEIPT: Receipt = {
-  subject: { repo: "octo/hello", number: 7, sha: "c".repeat(40) },
-  progress: { reviewedChunks: 3, chunkTotal: 4, flagTotal: 2 },
-  counts: { addressed: 1, dismissed: 0, open: 1 },
-  addressed: [],
-  dismissed: [],
-  open: [],
+const PREVIEW = {
+  previewId: "bound",
+  head: "head",
+  outcome: "approve",
+  account: "sam",
+  body: "Submitted with MergeBrief",
   comments: [],
-  reclassifiedCount: 0,
-};
+} as const;
 
 const ANCHOR: CommentAnchor = {
   kind: CommentAnchorKinds.LINE,
@@ -95,7 +92,6 @@ function setup(overrides: Partial<UseReviewSubmitInput> = {}) {
     outcome: "approve",
     comments: [draft("a")],
     unplacedDrafts: [],
-    receipt: RECEIPT,
     getReviewComment: () => "",
     consumeReviewComment,
     markSubmitted,
@@ -136,19 +132,21 @@ describe("useReviewSubmit", () => {
 
   it("blocks a comment submit with no drafts and a reachable reason", () => {
     const { rendered, action } = setup({ outcome: "comment", comments: [] });
-    expect(rendered.result.current.blockedReasonWith("")).toMatch(
+    expect(rendered.result.current.blockedReasonWith("", PREVIEW.body)).toMatch(
       /at least one comment/i,
     );
-    act(() => rendered.result.current.submit());
+    act(() =>
+      rendered.result.current.submit({ ...PREVIEW, outcome: "comment" }),
+    );
     expect(action).not.toHaveBeenCalled();
   });
 
   it("never sends a submit while no outcome is picked", () => {
     const { rendered, input, action } = setup({ outcome: undefined });
-    expect(rendered.result.current.blockedReasonWith("")).toMatch(
+    expect(rendered.result.current.blockedReasonWith("", PREVIEW.body)).toMatch(
       /pick an outcome/i,
     );
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     expect(action).not.toHaveBeenCalled();
 
     rendered.rerender({ ...input, outcome: "approve" });
@@ -158,10 +156,8 @@ describe("useReviewSubmit", () => {
       commentsFolded: 0,
       commentsTotal: 1,
     });
-    act(() => rendered.result.current.submit());
-    expect(action).toHaveBeenCalledWith(
-      expect.objectContaining({ outcome: "approve" }),
-    );
+    act(() => rendered.result.current.submit(PREVIEW));
+    expect(action).toHaveBeenCalledWith({ previewId: "bound" });
   });
 
   it("blocks submit while blocked, then unblocks when it clears", () => {
@@ -170,20 +166,24 @@ describe("useReviewSubmit", () => {
     // both surface the reason AND refuse to run until it clears.
     const reason = "A comment is still posting to GitHub — wait.";
     const { rendered, input, action } = setup({ blockedExternally: reason });
-    expect(rendered.result.current.blockedReasonWith("")).toBe(reason);
-    act(() => rendered.result.current.submit());
+    expect(rendered.result.current.blockedReasonWith("", PREVIEW.body)).toBe(
+      reason,
+    );
+    act(() => rendered.result.current.submit(PREVIEW));
     expect(action).not.toHaveBeenCalled();
 
     // The post settled: the block clears and submit proceeds.
     rendered.rerender({ ...input, blockedExternally: undefined });
-    expect(rendered.result.current.blockedReasonWith("")).toBeUndefined();
+    expect(
+      rendered.result.current.blockedReasonWith("", PREVIEW.body),
+    ).toBeUndefined();
     action.mockResolvedValue({
       kind: "submitted",
       reviewId: 1,
       commentsFolded: 0,
       commentsTotal: 1,
     });
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     expect(action).toHaveBeenCalledTimes(1);
   });
 
@@ -196,13 +196,13 @@ describe("useReviewSubmit", () => {
       commentsTotal: 1,
     });
 
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
 
     expect(writeEvents).toEqual(["start", "flip", "end"]);
   });
 
-  it("submits the signature-line body and flips drafts on success", async () => {
+  it("confirms only the preview id and flips drafts on success", async () => {
     const {
       rendered,
       action,
@@ -219,13 +219,12 @@ describe("useReviewSubmit", () => {
       commentsTotal: 1,
     });
 
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     expect(rendered.result.current.pending).toBe(true);
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
 
     expect(action).toHaveBeenCalledWith({
-      outcome: "approve",
-      body: expect.stringContaining("Reviewed with MergeBrief"),
+      previewId: "bound",
     });
     expect(markSubmitted).toHaveBeenCalledWith(["a"]);
     expect(recordSubmittedReview).toHaveBeenCalledWith(5);
@@ -246,7 +245,7 @@ describe("useReviewSubmit", () => {
       commentsTotal: 2,
     });
 
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
 
     expect(rendered.result.current.note).toMatch(
@@ -263,7 +262,7 @@ describe("useReviewSubmit", () => {
       commentsTotal: 1,
     });
 
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
 
     expect(rendered.result.current.note).toMatch(/^Your comment couldn't/);
@@ -274,7 +273,7 @@ describe("useReviewSubmit", () => {
     const { rendered, action, markSubmitted, closeSubmit } = setup();
     action.mockResolvedValue({ kind: "rewritten" });
 
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
 
     expect(rendered.result.current.error).toMatch(
@@ -289,7 +288,7 @@ describe("useReviewSubmit", () => {
     const { rendered, action, markSubmitted, closeSubmit } = setup();
     action.mockResolvedValue({ kind: "orphaned-draft" });
 
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
 
     // An unhandled kind leaves `error` null and the reviewer with no message
@@ -312,8 +311,8 @@ describe("useReviewSubmit", () => {
         }),
     );
 
-    act(() => rendered.result.current.submit());
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
+    act(() => rendered.result.current.submit(PREVIEW));
     expect(action).toHaveBeenCalledTimes(1);
 
     act(() =>
@@ -335,7 +334,7 @@ describe("useReviewSubmit", () => {
       commentsFolded: 0,
       commentsTotal: 1,
     });
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(resetOutcome).toHaveBeenCalledTimes(1);
   });
@@ -351,7 +350,9 @@ describe("useReviewSubmit", () => {
       commentsFolded: 0,
       commentsTotal: 1,
     });
-    act(() => rendered.result.current.submit());
+    act(() =>
+      rendered.result.current.submit({ ...PREVIEW, outcome: "comment" }),
+    );
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(resetOutcome).not.toHaveBeenCalled();
   });
@@ -359,7 +360,7 @@ describe("useReviewSubmit", () => {
   it("does not spend the verdict on failure", async () => {
     const { rendered, action, resetOutcome } = setup({ outcome: "approve" });
     action.mockResolvedValue({ kind: "rewritten" });
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(resetOutcome).not.toHaveBeenCalled();
   });
@@ -372,7 +373,7 @@ describe("useReviewSubmit", () => {
       commentsFolded: 1,
       commentsTotal: 2,
     });
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(rendered.result.current.note).not.toBeNull();
 
@@ -382,7 +383,7 @@ describe("useReviewSubmit", () => {
       commentsFolded: 0,
       commentsTotal: 1,
     });
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(rendered.result.current.note).toBeNull();
   });
@@ -390,7 +391,7 @@ describe("useReviewSubmit", () => {
   it("announces failures through the page live region", async () => {
     const { rendered, action, announce } = setup();
     action.mockResolvedValue({ kind: "rewritten" });
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(announce).toHaveBeenCalledWith(
       expect.stringMatching(/rewritten since you read it/i),
@@ -401,7 +402,7 @@ describe("useReviewSubmit", () => {
     const { rendered, action } = setup();
     action.mockRejectedValue(new Error("boom"));
 
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
 
     // A throw can land AFTER the POST reached GitHub. The copy must not
@@ -411,27 +412,6 @@ describe("useReviewSubmit", () => {
     );
     expect(rendered.result.current.error).toMatch(/check the pull request/i);
     expect(rendered.result.current.error).not.toContain("boom");
-  });
-
-  it("ships the review comment above the signature, separator-fenced", async () => {
-    const { rendered, action } = setup({
-      getReviewComment: () => "Solid change.",
-    });
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
-    act(() => rendered.result.current.submit());
-    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-    expect(action).toHaveBeenCalledWith(
-      expect.objectContaining({
-        body: expect.stringMatching(
-          /^Solid change\.\n\n---\n\nReviewed with MergeBrief/,
-        ),
-      }),
-    );
   });
 
   it("consumes the review comment with the text captured at click time", async () => {
@@ -444,7 +424,7 @@ describe("useReviewSubmit", () => {
       commentsFolded: 0,
       commentsTotal: 1,
     });
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(consumeReviewComment).toHaveBeenCalledWith("Solid change.");
   });
@@ -454,7 +434,7 @@ describe("useReviewSubmit", () => {
       getReviewComment: () => "Solid change.",
     });
     action.mockResolvedValue({ kind: "rewritten" });
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(consumeReviewComment).not.toHaveBeenCalled();
   });
@@ -480,17 +460,15 @@ describe("useReviewSubmit", () => {
       commentsTotal: 1,
     });
     draftText = "typed after render";
-    act(() => rendered.result.current.submit());
-    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-    expect(action).toHaveBeenCalledWith(
-      expect.objectContaining({
-        body: expect.stringMatching(/^typed after render\n\n---\n\n/),
-      }),
+    act(() =>
+      rendered.result.current.submit({ ...PREVIEW, outcome: "comment" }),
     );
+    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
+    expect(action).toHaveBeenCalledWith({ previewId: "bound" });
   });
 
   it("counts the signature line toward the fold", () => {
-    const signature = buildSignatureLine(RECEIPT, 1);
+    const signature = PREVIEW.body;
     const emptyFold = foldDraftsIntoBody(
       "",
       [makeDraftWithBody("")],
@@ -506,16 +484,16 @@ describe("useReviewSubmit", () => {
       comments: [makeDraftWithBody("x".repeat(signedFill))],
     });
 
-    expect(unsigned.rendered.result.current.blockedReasonWith("")).toMatch(
-      /too large/i,
-    );
     expect(
-      signed.rendered.result.current.blockedReasonWith(""),
+      unsigned.rendered.result.current.blockedReasonWith("", PREVIEW.body),
+    ).toMatch(/too large/i);
+    expect(
+      signed.rendered.result.current.blockedReasonWith("", PREVIEW.body),
     ).toBeUndefined();
   });
 
   it("blocks when only the unplaced draft tips the fold", () => {
-    const signature = buildSignatureLine(RECEIPT, 1);
+    const signature = PREVIEW.body;
     const emptyFold = foldDraftsIntoBody(
       signature,
       [makeDraftWithBody("")],
@@ -539,12 +517,12 @@ describe("useReviewSubmit", () => {
     });
 
     expect(
-      placedOnly.rendered.result.current.blockedReasonWith(""),
+      placedOnly.rendered.result.current.blockedReasonWith("", PREVIEW.body),
     ).toBeUndefined();
-    expect(withUnplaced.rendered.result.current.blockedReasonWith("")).toMatch(
-      /too large/i,
-    );
-    act(() => withUnplaced.rendered.result.current.submit());
+    expect(
+      withUnplaced.rendered.result.current.blockedReasonWith("", PREVIEW.body),
+    ).toMatch(/too large/i);
+    act(() => withUnplaced.rendered.result.current.submit(PREVIEW));
     expect(withUnplaced.action).not.toHaveBeenCalled();
   });
 
@@ -566,31 +544,13 @@ describe("useReviewSubmit", () => {
       commentsTotal: 2,
     });
 
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
 
     expect(action).toHaveBeenCalledWith({
-      outcome: "approve",
-      body: buildSignatureLine(RECEIPT, 2),
+      previewId: "bound",
     });
     expect(markSubmitted).toHaveBeenCalledWith(["a", "held"]);
-  });
-
-  it("previews the same signature line the submit posts", async () => {
-    const { rendered, action } = setup();
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 3,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
-    const preview = rendered.result.current.signatureLine;
-
-    act(() => rendered.result.current.submit());
-    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-
-    expect(preview).toBe(buildSignatureLine(RECEIPT, 1));
-    expect(action).toHaveBeenCalledWith({ outcome: "approve", body: preview });
   });
 
   it("evaluates blockedReasonWith per caller draft", () => {
@@ -600,7 +560,7 @@ describe("useReviewSubmit", () => {
     expect(
       rendered.result.current.blockedReasonWith("typed just now"),
     ).toBeUndefined();
-    expect(rendered.result.current.blockedReasonWith("")).toMatch(
+    expect(rendered.result.current.blockedReasonWith("", PREVIEW.body)).toMatch(
       /at least one comment/i,
     );
   });
@@ -608,7 +568,7 @@ describe("useReviewSubmit", () => {
   it("renders the finish-on-GitHub copy on a held pending review", async () => {
     const { rendered, action, markSubmitted } = setup();
     action.mockResolvedValue({ kind: "pending-review-held" });
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(rendered.result.current.error).toMatch(/unsubmitted review/i);
     expect(markSubmitted).not.toHaveBeenCalled();
@@ -617,7 +577,7 @@ describe("useReviewSubmit", () => {
   it("renders the indeterminate copy when the proxy times out", async () => {
     const { rendered, action } = setup({ outcome: "approve" });
     action.mockResolvedValue({ kind: "indeterminate" });
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(rendered.result.current.error).toMatch(
       /may or may not have posted/i,
@@ -629,7 +589,7 @@ describe("useReviewSubmit", () => {
     async (outcome) => {
       const { rendered, action } = setup({ outcome });
       action.mockResolvedValue({ kind: "upstream" });
-      act(() => rendered.result.current.submit());
+      act(() => rendered.result.current.submit({ ...PREVIEW, outcome }));
       await waitFor(() => expect(rendered.result.current.pending).toBe(false));
 
       expect(rendered.result.current.error).toBe(
@@ -639,14 +599,12 @@ describe("useReviewSubmit", () => {
   );
 
   it.each(["approve", "request-changes"] as const)(
-    "points the author's refused %s at Comment",
-    async (outcome) => {
+    "blocks an author from confirming %s on their own pull request",
+    (outcome) => {
       const { rendered, action } = setup({ outcome, viewerIsAuthor: true });
-      action.mockResolvedValue({ kind: "upstream" });
-      act(() => rendered.result.current.submit());
-      await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-
-      expect(rendered.result.current.error).toMatch(
+      act(() => rendered.result.current.submit({ ...PREVIEW, outcome }));
+      expect(action).not.toHaveBeenCalled();
+      expect(rendered.result.current.blockedReasonWith("")).toMatch(
         /^GitHub does not let an author approve or request changes/,
       );
     },
@@ -658,7 +616,9 @@ describe("useReviewSubmit", () => {
       viewerIsAuthor: true,
     });
     action.mockResolvedValue({ kind: "upstream" });
-    act(() => rendered.result.current.submit());
+    act(() =>
+      rendered.result.current.submit({ ...PREVIEW, outcome: "comment" }),
+    );
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
 
     expect(rendered.result.current.error).toBe(
@@ -670,7 +630,7 @@ describe("useReviewSubmit", () => {
     const { rendered, input, action } = setup();
     action.mockResolvedValue({ kind: "rewritten" });
 
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(rendered.result.current.error).toMatch(/reload/i);
 
@@ -691,7 +651,7 @@ describe("useReviewSubmit", () => {
       }),
     );
 
-    act(() => rendered.result.current.submit());
+    act(() => rendered.result.current.submit(PREVIEW));
     rendered.rerender({
       ...input,
       briefId: "db:1:7:base:next",

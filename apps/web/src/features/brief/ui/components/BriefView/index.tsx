@@ -1,3 +1,4 @@
+import { useViewerId } from "@web/features/account";
 import { memo, useMemo } from "react";
 
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
@@ -101,6 +102,7 @@ export function BriefView({
 }
 
 function BriefViewContent(props: BriefViewProps) {
+  const viewerId = useViewerId();
   const { reading, pr, conversation } = props;
   const { brief, briefId, model, fileRows, repoConfig, chunkLayout } = reading;
   const {
@@ -593,6 +595,8 @@ function BriefViewContent(props: BriefViewProps) {
                     {ownDraftActive ? null : (
                       <>
                         <SubmitModal
+                          key={`${briefId}:${viewerId}`}
+                          previewReview={props.review?.previewReview}
                           receipt={session.receipt}
                           open={submitOpen}
                           close={closeSubmit}
@@ -624,9 +628,6 @@ function BriefViewContent(props: BriefViewProps) {
                               : null
                           }
                           submitNote={liveSubmit ? submitFlow.note : null}
-                          signatureLine={
-                            liveSubmit ? submitFlow.signatureLine : undefined
-                          }
                           staleHead={staleHead}
                           mentionSource={
                             conversationWiring.conversationComposer

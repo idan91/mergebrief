@@ -3,6 +3,7 @@ import type { UnresolvedItemKind } from "../../utils/types";
 
 /** Everything the Submit control needs, including why it is off. */
 export interface SubmitAffordance {
+  preview?: boolean;
   disabled: boolean;
   pending: boolean;
   describedBy: string | undefined;
@@ -18,7 +19,7 @@ export interface SubmitStatus {
 
 /** The modal's in-flow position: verdict is the default, receipt a preview
  * one step away, advisory a conditional first stop with no way back to it. */
-export type SubmitView = "advisory" | "verdict" | "receipt";
+export type SubmitView = "advisory" | "verdict" | "receipt" | "preview";
 
 /** The catalog copy the Submit gate ranks into its reasons. */
 export interface SubmitGateCopy {

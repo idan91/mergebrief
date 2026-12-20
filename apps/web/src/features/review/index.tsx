@@ -29,5 +29,6 @@ export {
   type EvidenceModalProps,
 } from "./components/EvidenceModal";
 export type { DismissTarget, EvidenceTarget } from "./utils/state";
+export { ReviewPublication } from "./components/ReviewPublication";
 export { SubmitModal, type SubmitModalProps } from "./components/SubmitModal";
 export { MyReview } from "./components/MyReview";

@@ -14,15 +14,12 @@ import {
   previousBriefUnavailableReasonTitle,
   type CompareOptionFlags,
 } from "@web/features/brief/model";
-import {
-  buildSubmitPayload,
-  type SubmitDraftInput,
-  type SubmitReviewAction,
-} from "@web/features/review/utils";
+import { type SubmitReviewAction } from "@web/features/review/utils";
 import type {
   ConversationPlan,
   ThreadRevisionJump,
 } from "@web/features/conversation";
+import { useViewerId } from "@web/features/account";
 import { buildConversationQueryOptions } from "../../conversation/queries";
 import { postConversationReply } from "../../conversation/reply";
 import { setThreadResolution } from "../../conversation/resolve";
@@ -44,7 +41,8 @@ import {
   buildPrSpanDiffQueryOptions,
   buildPrMetaQueryOptions,
 } from "../queries";
-import { submitReview } from "../transport/submitReview";
+import type { PreviewReviewAction } from "@web/features/review/publication";
+import { previewReview, submitReview } from "../transport/submitReview";
 import type { PrSummary } from "../types";
 
 export interface UsePrBriefPlansInput {
@@ -74,6 +72,7 @@ export interface UsePrBriefPlansValue {
   /** The same for a previous brief whose span has no marks. */
   previousBriefDisabledReason: string | undefined;
   submitAction: SubmitReviewAction;
+  previewAction: PreviewReviewAction;
   conversationPlan: ConversationPlan;
   /** Own-draft plan: absent on every non-own-draft view. */
   ownDraft: OwnDraftPlanSlice | undefined;
@@ -187,17 +186,28 @@ export function usePrBriefPlans(
 
   // Pin reviews to the viewed span head, never a meta head that advanced while reading.
   // Use primitive SHAs because poll ticks rebuild span objects passed to memoized cards.
+  const viewerId = useViewerId();
   const spanBase = span.base;
   const spanHead = span.head;
+  const previewAction = useCallback<PreviewReviewAction>(
+    (body) =>
+      previewReview(
+        repoId,
+        prNumber,
+        { base: spanBase, head: spanHead, viewerId },
+        body,
+      ),
+    [prNumber, repoId, spanBase, spanHead, viewerId],
+  );
   const submitAction = useCallback<SubmitReviewAction>(
-    (draft: SubmitDraftInput) =>
+    (confirmation) =>
       submitReview(
         repoId,
         prNumber,
-        { base: spanBase, head: spanHead },
-        buildSubmitPayload(draft),
+        { base: spanBase, head: spanHead, viewerId },
+        confirmation,
       ),
-    [prNumber, repoId, spanBase, spanHead],
+    [prNumber, repoId, spanBase, spanHead, viewerId],
   );
 
   // Derive own-draft state from PrView and await invalidation before clearing its UI.
@@ -245,6 +255,7 @@ export function usePrBriefPlans(
   // payload, whose value is an authorship-only fallback. It rides every
   // revision on purpose: a thread belongs to the PR, not to the rendered head.
   const viewerCanResolve = meta.viewerCanResolve;
+
   const conversationPlan = useMemo<ConversationPlan>(() => {
     const plan: Mutable<ConversationPlan> = {
       queryOptions: buildConversationQueryOptions(repoId, prNumber),
@@ -294,6 +305,7 @@ export function usePrBriefPlans(
     lastReviewDisabledReason,
     previousBriefDisabledReason,
     submitAction,
+    previewAction,
     conversationPlan,
     ownDraft,
   };

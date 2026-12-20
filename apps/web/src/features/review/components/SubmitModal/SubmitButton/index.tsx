@@ -11,10 +11,10 @@ export interface SubmitButtonProps {
 export function SubmitButton({ submit }: SubmitButtonProps) {
   const { t } = useTranslation();
   const ariaDisabled = submit.disabled ? true : undefined;
-  const label = submit.pending
-    ? t("review.submit.submitting")
+  const action = submit.preview
+    ? t("review.submit.previewReview")
     : t("review.submit.submitReview");
-
+  const label = submit.pending ? t("review.submit.submitting") : action;
   return (
     <Button
       aria-describedby={submit.describedBy}

@@ -9,6 +9,7 @@ export const SubmitReviewResultKinds = {
   INVALID: "invalid",
   NO_WRITE_ACCESS: "no-write-access",
   GITHUB_PERMISSION: "github-permission",
+  DISABLED: "disabled",
   UPSTREAM: "upstream",
   INDETERMINATE: "indeterminate",
   PENDING_REVIEW_HELD: "pending-review-held",
@@ -41,6 +42,7 @@ export type SubmitReviewResult =
   /** 403, GitHub refused the viewer's review on this pull request; not a retry. */
   | { kind: typeof SubmitReviewResultKinds.GITHUB_PERMISSION }
   /** 502/anything else, GitHub rejected or is unreachable. */
+  | { kind: typeof SubmitReviewResultKinds.DISABLED }
   | { kind: typeof SubmitReviewResultKinds.UPSTREAM }
   /**
    * 504 from the web proxy: its budget ran out while the API was still
