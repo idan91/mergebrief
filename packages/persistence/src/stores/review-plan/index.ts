@@ -15,6 +15,8 @@ import type {
   ReviewSessionKey,
   SessionOperationResult,
 } from "../review-session";
+import { carryPlan } from "./carry-plan";
+import { readQuestionPlacement, verifyQuestions } from "./continuity";
 import { ReviewPlanBodySchema } from "./schemas";
 import {
   ReviewPlanErrorCodes,
@@ -25,6 +27,8 @@ import {
 
 const BODY_VERSION = 1;
 const INITIAL_VERSION = 1;
+// Include cleared IDs. A stale creation must never replace a tombstone.
+const MAX_PLAN_RECORDS = 1024;
 
 function selectPlans(tx: Tx, scope: RowScope, sessionId: ReviewSessionId) {
   const parent = tx
@@ -119,7 +123,11 @@ export async function readPlans(
     .select()
     .from(reviewPlan)
     .where(selectPlans(tx, scope, sessionId))
-    .orderBy(asc(reviewPlan.id));
+    .orderBy(asc(reviewPlan.id))
+    .limit(MAX_PLAN_RECORDS + 1);
+  if (rows.length > MAX_PLAN_RECORDS) {
+    return refusePlan();
+  }
   const plans: ReviewPlan[] = [];
   const copies: (typeof reviewPlan.$inferInsert)[] = [];
   if (rows.length > 0 && carry?.destination !== undefined) {
@@ -128,6 +136,10 @@ export async function readPlans(
       return capable;
     }
   }
+  const matches =
+    carry && rows.some((row) => row.body !== null)
+      ? await verifyQuestions(tx, scope, carry.chain)
+      : [];
   for (const row of rows) {
     if (row.bodyVersion !== BODY_VERSION) {
       return refusePlan();
@@ -141,7 +153,7 @@ export async function readPlans(
       const placed =
         carry === undefined
           ? plan.value
-          : { ...plan.value, status: ReviewPlanStatuses.PROVISIONAL };
+          : carryPlan(plan.value, carry.chain, matches);
       plans.push(placed);
       if (carry?.destination !== undefined) {
         const { id: _id, version: _version, ...data } = placed;
@@ -191,6 +203,7 @@ export async function setPlan(
   scope: RowScope,
   sessionId: ReviewSessionId,
   revision: ReviewPlanRevision,
+  key: ReviewSessionKey,
   input: SetReviewPlanInput,
 ): Promise<SessionOperationResult<ReviewPlan>> {
   const held = await findPlan(tx, scope, sessionId, input);
@@ -198,24 +211,33 @@ export async function setPlan(
     return held;
   }
   const previous = held.value;
+  const original = input.target
+    ? await readQuestionPlacement(tx, scope, key.briefId, input.target)
+    : input.original;
   if (
     previous === undefined &&
-    !isDeepStrictEqual(input.original?.revision, revision)
+    !isDeepStrictEqual(original?.revision, revision)
   ) {
     return refuseConflict();
   }
-  if (previous !== undefined && input.original !== undefined) {
+  if (previous !== undefined && original !== undefined) {
     return refuseConflict();
   }
 
-  const { id, expectedVersion, ...decision } = input;
+  const {
+    id,
+    expectedVersion,
+    target: _target,
+    original: _original,
+    ...decision
+  } = input;
   if (decision.wording === undefined && previous?.wording !== undefined) {
     decision.wording = previous.wording;
   }
   const parsed = ReviewPlanBodySchema.safeParse({
-    original: previous?.original,
+    original: previous?.original ?? original,
     ...decision,
-    lastVerified: previous?.lastVerified ?? input.original,
+    lastVerified: previous?.lastVerified ?? original,
     status: previous?.status ?? ReviewPlanStatuses.ORIGINAL,
     decidedAtRevision: revision,
   });
@@ -230,6 +252,22 @@ export async function setPlan(
     body: JSON.stringify(parsed.data),
   };
   if (previous === undefined) {
+    const owned = selectPlans(tx, scope, sessionId);
+    const [full] = await tx
+      .select({ id: reviewPlan.id })
+      .from(reviewPlan)
+      .where(owned)
+      .offset(MAX_PLAN_RECORDS - 1)
+      .limit(1);
+    if (full) {
+      return {
+        ok: false,
+        error: {
+          code: "session-record-limit-reached",
+          message: "Review plan limit reached",
+        },
+      };
+    }
     await tx.insert(reviewPlan).values({
       installationId: scope.installationId,
       reviewSessionId: sessionId,

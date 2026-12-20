@@ -1671,7 +1671,15 @@ export function createReviewSessionRepository(
     }
 
     const carried = await evaluatePending(tx, facts, previous, sessionFacts);
-    const carry = { key, destination: created.id };
+    const carry = {
+      key,
+      destination: created.id,
+      chain: {
+        pullRequestId: facts.pullRequestId,
+        start: previous.headIndex,
+        end: facts.headIndex,
+      },
+    };
     const plans = await readPlans(tx, scope, previous.id, carry);
     if (!plans.ok) {
       throw new SessionOperationRefusal(plans.error);
@@ -2172,7 +2180,15 @@ export function createReviewSessionRepository(
           if (previous === undefined) {
             return { ok: true, value: [] };
           }
-          const carry = { key, destination: undefined };
+          const carry = {
+            key,
+            destination: undefined,
+            chain: {
+              pullRequestId: facts.pullRequestId,
+              start: previous.headIndex,
+              end: facts.headIndex,
+            },
+          };
           return readPlans(tx, scope, previous.id, carry);
         },
         { isolationLevel: "repeatable read", accessMode: "read only" },
@@ -2201,6 +2217,7 @@ export function createReviewSessionRepository(
           scope,
           session.id,
           { baseSha, headSha, headIndex },
+          key,
           input,
         );
       });

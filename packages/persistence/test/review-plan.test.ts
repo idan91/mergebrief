@@ -1,5 +1,5 @@
 import { STORED_BODY_VERSION } from "brief-core/artifact";
-import { PrStates, ReviewOutcomes } from "types";
+import { PrStates, ReviewOutcomes, ReviewPlanChoices } from "types";
 import { expect, it } from "vitest";
 import {
   createArtifactStore,
@@ -25,7 +25,12 @@ async function makeWorld() {
     state: PrStates.OPEN,
   });
 
-  async function addBrief(headIndex: number) {
+  async function addBrief(
+    headIndex: number,
+    group?: string,
+    condition?: string,
+    carriedChunkIds: string[] = [],
+  ) {
     const store = createArtifactStore(shared.handle, ctx);
     const written = await store.briefs.write({
       pullRequestId: pr.id,
@@ -37,7 +42,17 @@ async function makeWorld() {
       model: "test",
       effort: "high",
       bodyVersion: STORED_BODY_VERSION,
-      body: '{"changeGroups":[],"chunks":[]}',
+      body: JSON.stringify({
+        changeGroups: group ? [{ id: group }] : [],
+        chunks: group
+          ? [{ id: "send", file: "send.ts", changeGroupId: group }]
+          : [],
+        productDiff: {
+          changes: group ? [{ groupIds: [group], when: condition }] : [],
+        },
+      }),
+      anchorState: "anchored",
+      carriedChunkIds,
       usedGroupIds: [],
     });
     return { briefId: written.id, reviewerId };
@@ -207,4 +222,72 @@ it("refuses a copy or claim by an incompatible writer", async () => {
     ok: true,
   });
   expect(await sessions.listPlans(next)).toMatchObject({ value: [reminder] });
+});
+
+it("follows the carried code through a merge and keeps the old condition", async () => {
+  const { first, sessions, addBrief } = await makeWorld();
+  const chosen = {
+    id: "plan",
+    target: original.target,
+    choice: ReviewPlanChoices.ENOUGH_FOR_NOW,
+  };
+  await addBrief(1, "refresh", "Off by default");
+  expect(
+    await sessions.setPlan(first, {
+      ...chosen,
+      target: { ...original.target, id: "other" },
+    }),
+  ).toMatchObject({ ok: false });
+  expect(await sessions.get(first)).toBeUndefined();
+  expect(await sessions.setPlan(first, chosen)).toMatchObject({
+    ok: true,
+    value: {
+      original: { evidence: ["chunk:send"], assumptions: ["Off by default"] },
+    },
+  });
+  const next = await addBrief(2, "export", "On by default", ["send"]);
+  expect(await sessions.listPlans(next)).toMatchObject({
+    value: [
+      {
+        status: "premise-changed",
+        lastVerified: {
+          target: { id: "export" },
+          assumptions: ["On by default"],
+        },
+      },
+    ],
+  });
+  const last = await addBrief(3, "results", "Off by default", ["send"]);
+  expect(await sessions.setOutcome(last, ReviewOutcomes.COMMENT)).toMatchObject(
+    { ok: true },
+  );
+  expect(await sessions.listPlans(last)).toMatchObject({
+    value: [
+      {
+        status: "premise-changed",
+        decidedAtRevision: { headIndex: 1 },
+        original: { target: { id: "refresh" } },
+        lastVerified: { revision: { headIndex: 3 }, target: { id: "results" } },
+      },
+    ],
+  });
+});
+
+it("keeps a single provisional original when the code stops carrying", async () => {
+  const { first, sessions, addBrief } = await makeWorld();
+  await addBrief(1, "refresh", "Off");
+  expect(
+    await sessions.setPlan(first, {
+      id: "item",
+      target: original.target,
+      choice: ReviewPlanChoices.REVISIT,
+    }),
+  ).toMatchObject({ ok: true });
+  await addBrief(2, "refresh", "Off");
+  const next = await addBrief(3, "refresh", "Off", ["send"]);
+  expect(await sessions.listPlans(next)).toMatchObject({
+    value: [
+      { status: "provisional", lastVerified: { revision: { headIndex: 1 } } },
+    ],
+  });
 });
