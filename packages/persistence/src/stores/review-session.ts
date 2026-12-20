@@ -737,7 +737,9 @@ export function createReviewSessionRepository(
   db: AppDrizzle,
   scope: RowScope,
   // Only the attempt transaction that holds both session locks can reuse its evaluation.
-  lockedPreview?: { key: ReviewSessionKey; view: ReviewSessionView },
+  lockedPreview?:
+    | { key: ReviewSessionKey; view: ReviewSessionView }
+    | { key: ReviewSessionKey; facts: BriefSessionFacts },
 ): ReviewSessionRepository {
   /** The current Brief's own contribution to an evaluation. */
   async function readBriefCarrySlice(
@@ -1666,6 +1668,7 @@ export function createReviewSessionRepository(
     }
     const reuse =
       lockedPreview?.key === key &&
+      "view" in lockedPreview &&
       lockedPreview.view.carriedFrom?.sessionId === previous.id &&
       lockedPreview.view.session === undefined;
     let carried: CarriedWork;
@@ -1742,7 +1745,10 @@ export function createReviewSessionRepository(
     key: ReviewSessionKey,
   ): Promise<PendingFactsRead> {
     const nothingPending = { ok: true, value: undefined } as const;
-    if (lockedPreview?.key === key || (await findSession(key)) !== undefined) {
+    if (
+      (lockedPreview?.key === key && "view" in lockedPreview) ||
+      (await findSession(key)) !== undefined
+    ) {
       return nothingPending;
     }
     const facts = await readBriefCarrySlice(db, key.briefId);
@@ -2454,7 +2460,10 @@ export function createReviewSessionRepository(
 
       // Read before the transaction opens; the prior session's rows are read
       // together inside it, since they stay writable until materialization.
-      const sessionFacts = await readSessionFacts(db, key.briefId);
+      const sessionFacts =
+        lockedPreview?.key === key && "facts" in lockedPreview
+          ? ({ ok: true, value: lockedPreview.facts } as const)
+          : await readSessionFacts(db, key.briefId);
       if (!sessionFacts.ok) {
         return sessionFacts;
       }

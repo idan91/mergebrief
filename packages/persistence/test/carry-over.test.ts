@@ -332,13 +332,18 @@ describe("preview, the read-side evaluation creates nothing", () => {
     await seedPreviousComment(world, previous);
     const key = { briefId: current, reviewerId: REVIEWER, account: "reviewer" };
     const attempts = createReviewAttempts(world.handle, CTX);
-    const preview = await attempts.preview(key, ({ drafts }) => ({
-      ok: true,
-      value: { outcome: ReviewOutcomes.COMMENT, body: "Check this", drafts },
-    }));
+    const preview = await attempts.preview(
+      key,
+      ({ receipt }) => ({
+        ok: true,
+        value: { outcome: ReviewOutcomes.COMMENT, body: "Check this", receipt },
+      }),
+      true,
+    );
     if (!preview.ok) {
       throw new Error("preview refused");
     }
+    expect(preview.value.content.receipt).toMatchObject({ chunks: 0, read: 0 });
     expect(await countRows(world.client, "review_session")).toBe(1);
     const claimed = await attempts.claim(key, preview.value.previewId);
     expect(claimed).toMatchObject({

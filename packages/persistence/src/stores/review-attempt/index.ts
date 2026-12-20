@@ -1,3 +1,7 @@
+import {
+  readBriefSessionFacts,
+  type BriefSessionFacts,
+} from "brief-core/artifact";
 import { countReceipt } from "./receipt";
 import { createHash } from "node:crypto";
 import { and, eq, desc, inArray, lt, isNull, isNotNull } from "drizzle-orm";
@@ -44,16 +48,16 @@ function fingerprintSession(view: ReviewSessionView): string {
 
 function readState(
   view: ReviewSessionView,
-  body: string | undefined,
+  facts: BriefSessionFacts | undefined,
 ): ReviewState {
   const work = view.session ?? view.carried;
   const drafts = work.draftComments.filter(
     (draft) => draft.status === DraftCommentStatuses.DRAFT,
   );
-  if (body === undefined) {
+  if (facts === undefined) {
     return { drafts };
   }
-  const receipt = countReceipt(view, body);
+  const receipt = countReceipt(view, facts);
   return receipt ? { drafts, receipt } : { drafts };
 }
 
@@ -99,6 +103,7 @@ export function createReviewAttempts(
     tx: Tx,
     key: ReviewAttemptKey,
     target: Awaited<ReturnType<typeof lockTarget>>,
+    includeReceipt = false,
   ) {
     const session = and(
       scope.matchesWorld(reviewSession.installationId),
@@ -118,21 +123,34 @@ export function createReviewAttempts(
       .orderBy(desc(brief.headIndex))
       .limit(1)
       .for("update", { of: reviewSession });
-    await tx
-      .select({ id: brief.id })
+    const [artifact] = await tx
+      .select({ id: brief.id, ...(includeReceipt ? { body: brief.body } : {}) })
       .from(brief)
-      .where(eq(brief.id, key.briefId))
+      .where(
+        and(
+          scope.matchesChild(brief.installationId, brief.pullRequestId),
+          eq(brief.id, key.briefId),
+        ),
+      )
       .for("update");
     await tx
       .select({ id: reviewSession.id })
       .from(reviewSession)
       .where(and(session, eq(reviewSession.briefId, key.briefId)))
       .for("update");
-    const view = await createReviewSessionRepository(tx, scope).preview(key);
+    const parsed =
+      artifact?.body === undefined
+        ? undefined
+        : readBriefSessionFacts(artifact.body);
+    const facts = parsed?.ok ? parsed.value : undefined;
+    const reuse = facts ? { key, facts } : undefined;
+    const view = await createReviewSessionRepository(tx, scope, reuse).preview(
+      key,
+    );
     if (view.ok && view.value.carriedFrom?.sessionId !== locked?.id) {
       return STALE;
     }
-    return view;
+    return view.ok ? ({ ok: true, value: view.value, facts } as const) : view;
   }
 
   function held(key: ReviewAttemptKey, claim: string) {
@@ -316,24 +334,11 @@ export function createReviewAttempts(
         if (active) {
           return IN_DOUBT;
         }
-        const view = await lockState(tx, key, target);
+        const view = await lockState(tx, key, target, includeReceipt);
         if (!view.ok) {
           return view;
         }
-        let body: string | undefined;
-        if (includeReceipt) {
-          const [artifact] = await tx
-            .select({ body: brief.body })
-            .from(brief)
-            .where(
-              and(
-                scope.matchesChild(brief.installationId, brief.pullRequestId),
-                eq(brief.id, key.briefId),
-              ),
-            );
-          body = artifact?.body;
-        }
-        const state = readState(view.value, body);
+        const state = readState(view.value, view.facts);
         const projected = project(state);
         if (!projected.ok) {
           return projected;

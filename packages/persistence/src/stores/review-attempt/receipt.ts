@@ -1,4 +1,4 @@
-import { readBriefSessionFacts, type FlagKey } from "brief-core/artifact";
+import type { BriefSessionFacts, FlagKey } from "brief-core/artifact";
 import {
   DispositionDecisions,
   DispositionCarryStatuses,
@@ -13,12 +13,8 @@ function getFlagKey(flag: FlagKey): string {
 
 export function countReceipt(
   view: ReviewSessionView,
-  body: string,
+  facts: BriefSessionFacts,
 ): ReviewState["receipt"] {
-  const facts = readBriefSessionFacts(body);
-  if (!facts.ok) {
-    return undefined;
-  }
   const work = view.session ?? view.carried;
   const decisions = Map.groupBy<string, DispositionRow | CarriedDisposition>(
     work.dispositions,
@@ -26,7 +22,7 @@ export function countReceipt(
   );
   let addressed = 0;
   let dismissed = 0;
-  for (const flag of facts.value.flags) {
+  for (const flag of facts.flags) {
     const key = getFlagKey(flag);
     const row = decisions
       .get(key)
@@ -50,7 +46,7 @@ export function countReceipt(
       addressed++;
     }
   }
-  const open = facts.value.flags.length - addressed - dismissed;
-  const chunks = facts.value.markableChunkCount;
+  const open = facts.flags.length - addressed - dismissed;
+  const chunks = facts.markableChunkCount;
   return { read: work.readMarks.length, chunks, addressed, dismissed, open };
 }
