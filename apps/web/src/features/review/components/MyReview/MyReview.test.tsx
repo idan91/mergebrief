@@ -98,6 +98,37 @@ async function openReview(
   return { review, request, view };
 }
 
+it("keeps the unsaved question and one plan read across scope changes", async () => {
+  const { review, request, view } = await openReview(() =>
+    Response.json({ plans: [] }),
+  );
+  const field = await review.findByRole("textbox");
+  const wording = "What happens after a timeout?";
+  fireEvent.change(field, { target: { value: wording } });
+  const marks = {
+    baselineSha: "checkpoint",
+    headSha: briefFixture.pr.sha,
+    baselineLabel: "checkpoint" as const,
+    baselineIndex: 1,
+    files: [],
+  };
+  const comparisonPlan = {
+    lastReview: {
+      marks: {
+        queryKey: ["plan-scope-marks"],
+        queryFn: () => Promise.resolve(marks),
+      },
+    },
+  };
+  view.rerender({ comparisonPlan, searchParams: { view: "changes" } });
+  expect(screen.queryByTestId("reading-toolbar")).toBeNull();
+  expect(screen.getByDisplayValue(wording)).toBe(field);
+  view.rerender({ searchParams: { view: "full" } });
+  expect(screen.getByTestId("reading-toolbar")).toBeTruthy();
+  expect(screen.getByDisplayValue(wording)).toBe(field);
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
 it("separates current questions outside the comparison from unplaced plans", async () => {
   const jump = vi.fn();
   const held = {

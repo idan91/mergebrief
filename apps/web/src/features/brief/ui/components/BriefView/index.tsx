@@ -552,7 +552,6 @@ function BriefViewContent(props: BriefViewProps) {
                             {productDiffBar}
                             {intentBar}
                             {conversationSection}
-                            {regions.overview ? myReview : null}
                             <InventoryLinks
                               groups={inventory.overview}
                               jumpToGroup={(groupId, event) =>
@@ -565,7 +564,9 @@ function BriefViewContent(props: BriefViewProps) {
                           </Masthead>
                         </Activity>
                       ) : null}
-                      {regions.summary && !regions.overview ? myReview : null}
+                      {myReview ? (
+                        <div hidden={!regions.summary}>{myReview}</div>
+                      ) : null}
 
                       {regions.toolbar ? (
                         <ReadingToolbar
