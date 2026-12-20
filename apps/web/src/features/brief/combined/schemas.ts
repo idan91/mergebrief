@@ -148,6 +148,20 @@ export function buildCombinedSchema(scope: CombinedScope) {
     .readonly();
 }
 
+export const estimateSchema = z
+  .discriminatedUnion("available", [
+    z.object({ available: z.literal(false), reason: reference }),
+    z.object({
+      available: z.literal(true),
+      quoteId: z.string().regex(/^[0-9a-f]{64}$/),
+      expiresAt: timestamp,
+      inputTokens: line,
+      maxOutputTokens: line,
+      reservedMicros: z.int().nonnegative().exactOptional(),
+    }),
+  ])
+  .readonly();
+
 export function buildHistorySchema(scope: CombinedScope) {
   const item = summary
     .refine(

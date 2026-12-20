@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CombinedViewStates } from "contract";
 import {
@@ -9,29 +9,37 @@ import {
 import type { CombinedReaderProps } from ".";
 import { lostAccess } from "./utils";
 
-export function useCombinedSelection({
-  scope,
-  resultId,
-  view,
-}: CombinedReaderProps) {
+export function useCombinedSelection(
+  { scope, resultId, view, open }: CombinedReaderProps,
+  denied: boolean,
+  dismiss: () => void,
+  previousId: string | undefined,
+) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const [selection, setSelection] = useState({
     from: resultId,
     id: resultId ?? view.result?.id,
   });
+  const [opening, setOpening] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const token = useRef(0);
   if (selection.from !== resultId) {
     setSelection({ from: resultId, id: resultId ?? view.result?.id });
   }
   const direct = selection.id === view.result?.id;
   const canReadSaved =
     !!resultId || !!view.result || view.state === CombinedViewStates.HISTORICAL;
-  const evidenceId = direct || !canReadSaved ? "" : (selection.id ?? "");
-  const history = useQuery(buildCombinedHistoryQueryOptions(scope, expanded));
+  const evidenceId =
+    direct || denied || !canReadSaved ? "" : (selection.id ?? "");
+  const history = useQuery(
+    buildCombinedHistoryQueryOptions(scope, expanded && !denied),
+  );
   const evidence = useQuery(
     buildCombinedEvidenceQueryOptions(scope, evidenceId),
   );
-  const accessLost = lostAccess(history.error) || lostAccess(evidence.error);
+  const accessLost =
+    denied || lostAccess(history.error) || lostAccess(evidence.error);
   const saved = evidence.isSuccess ? evidence.data : undefined;
   const choice = direct ? view.result : saved;
   const selected = accessLost ? undefined : choice;
@@ -63,7 +71,26 @@ export function useCombinedSelection({
       : undefined;
   const unavailable = !!evidenceId && !selected && !evidence.isFetching;
   function select(id: string) {
+    token.current++;
     setSelection({ from: resultId, id });
+    setMissing(false);
+  }
+  async function openExplanation() {
+    const requested = ++token.current;
+    setOpening(true);
+    const loaded = await open();
+    setOpening(false);
+    if (token.current !== requested) {
+      return;
+    }
+    const fresh = loaded && loaded.id !== previousId;
+    setMissing(!fresh);
+    if (fresh) {
+      dismiss();
+      setSelection((old) =>
+        old.from === resultId ? { from: resultId, id: loaded.id } : old,
+      );
+    }
   }
   return {
     expanded,
@@ -76,6 +103,9 @@ export function useCombinedSelection({
     empty,
     currentAvailable,
     unavailable,
+    openExplanation,
+    opening,
+    missing,
     accessLost,
   };
 }

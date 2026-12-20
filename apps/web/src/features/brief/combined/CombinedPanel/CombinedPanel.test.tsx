@@ -70,6 +70,7 @@ function mountPanel(...responses: Response[]) {
   }
   vi.stubGlobal("fetch", fetch);
   const client = new QueryClient();
+  const announce = vi.fn();
   function showPanel(viewerId = scope.viewerId, resultId?: string) {
     const target = { ...scope, viewerId };
     return (
@@ -77,6 +78,7 @@ function mountPanel(...responses: Response[]) {
         <CombinedPanel
           scope={target}
           resultId={resultId}
+          announce={announce}
           renderResult={(selected) => <p>{selected.answer.lead}</p>}
         />
         <Button>Review code</Button>
@@ -87,6 +89,7 @@ function mountPanel(...responses: Response[]) {
   return {
     fetch,
     client,
+    announce,
     change: (viewer: string, id?: string) =>
       view.rerender(showPanel(viewer, id)),
   };
@@ -109,12 +112,106 @@ it("reads one revision without moving focus from review", async () => {
   );
 });
 
+const quote = {
+  available: true,
+  quoteId: "d".repeat(64),
+  expiresAt: "2099-12-20T12:00:00.000Z",
+  inputTokens: 107,
+  maxOutputTokens: 500,
+  reservedMicros: 260,
+};
+const waiting = { state: "waiting", id: "4", startedAt: now, elapsedMs: 3000 };
+
 async function activate(label: string) {
   const button = await screen.findByRole("button", { name: label });
   button.focus();
   fireEvent.click(button);
   return button;
 }
+
+it("confirms the estimate once on double activation", async () => {
+  const { fetch } = mountPanel(
+    Response.json(ordinary),
+    Response.json(quote),
+    Response.json(waiting),
+  );
+  await activate("Check cost and limits");
+  await screen.findByText(/107 input tokens.*500 output tokens.*260 micros/);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch.mock.calls[1]?.[0]).toBe(path + "/estimate" + span);
+  const submit = await activate("Request explanation");
+  fireEvent.click(submit);
+  await screen.findByText(/Queued/);
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(fetch).toHaveBeenCalledWith(
+    path + "/requests" + span,
+    expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ quoteId: quote.quoteId }),
+    }),
+  );
+});
+
+it("shows elapsed time and waits for a deliberate open", async () => {
+  const done = { ...waiting, state: "completed" };
+  const { fetch } = mountPanel(
+    Response.json(ordinary),
+    Response.json(quote),
+    Response.json(waiting),
+    Response.json(done),
+    Response.json(current),
+  );
+  await activate("Check cost and limits");
+  const submit = await activate("Request explanation");
+  await screen.findByText(/Queued.*3 s/);
+  await screen.findByText("Open explanation", {}, { timeout: 5500 });
+  expect(document.activeElement).toBe(submit);
+  expect(screen.queryByText("Polling changes.")).toBeNull();
+  expect(fetch.mock.calls[3]?.[0]).toBe(path + "/requests/4" + span);
+  await activate("Open explanation");
+  await screen.findByText("Polling changes.");
+  expect(fetch).toHaveBeenCalledTimes(5);
+});
+
+it("keeps the existing answer when updates are disabled", async () => {
+  const { fetch } = mountPanel(
+    Response.json(current),
+    Response.json({ available: false, reason: "disabled" }),
+  );
+  await activate("Check cost and limits");
+  await screen.findByText("Updates are disabled for this pull request.");
+  expect(screen.getByText("Polling changes.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Request update" })).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  [403, "You no longer have access to this explanation."],
+  [
+    409,
+    "This revision has changed. Open the latest brief to request an explanation.",
+  ],
+  [
+    503,
+    "The request may have started. Check for an explanation before trying again.",
+  ],
+] as const)(
+  "announces a %i refusal without replaying the request",
+  async (code, message) => {
+    const { fetch, announce } = mountPanel(
+      Response.json(current),
+      Response.json(quote),
+      Response.json({ code: "hidden-details" }, { status: code }),
+    );
+    await activate("Check cost and limits");
+    await activate("Request update");
+    await screen.findByText(message);
+    expect(announce).toHaveBeenCalledWith(message);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(screen.queryByText("hidden-details")).toBeNull();
+    expect(!!screen.queryByText("Polling changes.")).toBe(code !== 403);
+  },
+);
 
 const historical = { ...ordinary, state: "historical", canRequest: false };
 const { answer, id, ...details } = result;
@@ -139,6 +236,36 @@ it("labels the selected historical evidence with its revision", async () => {
     path + "/history" + span,
     path + "/15/evidence" + span,
   ]);
+});
+
+it("pauses a long wait and checks the same attempt manually", async () => {
+  const slow = { ...waiting, elapsedMs: 120_000 };
+  const { fetch } = mountPanel(
+    Response.json({ ...ordinary, attempt: slow }),
+    Response.json({ ...slow, state: "uncertain" }),
+  );
+  await screen.findByText(/Automatic checks paused/);
+  await activate("Check status");
+  await screen.findByText(/may have incurred a charge/);
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    path + span,
+    path + "/requests/4" + span,
+  ]);
+});
+
+it("rechecks expired quotes and makes an unknown price explicit", async () => {
+  const expired = { ...quote, expiresAt: "2001-01-01T00:00:00Z" };
+  const { fetch } = mountPanel(
+    Response.json(ordinary),
+    Response.json(expired),
+    Response.json({ ...quote, reservedMicros: undefined }),
+  );
+  await activate("Check cost and limits");
+  await screen.findByText(/estimate expired/);
+  expect(screen.queryByText("Request explanation")).toBeNull();
+  await activate("Check cost and limits");
+  await screen.findByText(/Subscription price unknown/);
+  expect(fetch).toHaveBeenCalledTimes(3);
 });
 
 it.each([
@@ -171,7 +298,7 @@ it("drops a cached answer on access loss", async () => {
     expect(screen.queryByText("Polling changes.")).toBeNull(),
   );
   change("21");
-  await waitFor(() => expect(client.isFetching()).toBe(0));
+  await screen.findByText("Check cost and limits");
   expect(screen.queryByText("Polling changes.")).toBeNull();
 });
 
@@ -184,4 +311,101 @@ it("refuses a mismatched result ID on explicit selection", async () => {
   change(scope.viewerId, "25");
   await screen.findByText("This saved explanation is unavailable.");
   expect(screen.queryByText("Polling changes.")).toBeNull();
+});
+
+it("keeps the selected answer until the new one is opened", async () => {
+  const newer = {
+    ...result,
+    id: "30",
+    answer: { ...answer, lead: "Polling restored." },
+  };
+  const { client } = mountPanel(
+    Response.json(current),
+    Response.json({ ...current, result: newer }),
+    Response.json(evidence),
+  );
+  await screen.findByText("Polling changes.");
+  await client.invalidateQueries();
+  await screen.findByText(/Historical explanation/);
+  expect(screen.queryByText("Polling restored.")).toBeNull();
+  await activate("Show current explanation");
+  await screen.findByText("Polling restored.");
+});
+
+it("requires a fresh quote and another confirmation after a failed run", async () => {
+  const failed = { ...waiting, state: "failed" };
+  const { fetch } = mountPanel(
+    Response.json(ordinary),
+    Response.json(quote),
+    Response.json(failed),
+    Response.json(quote),
+  );
+  await activate("Check cost and limits");
+  await activate("Request explanation");
+  await screen.findByText(/Generation failed/);
+  await activate("Check cost and limits");
+  await screen.findByText("Request explanation");
+  const posts = fetch.mock.calls.filter(([, init]) => init?.method === "POST");
+  expect(posts).toHaveLength(1);
+  expect(fetch).toHaveBeenCalledTimes(4);
+});
+
+it("retires the completion prompt once the new result is open", async () => {
+  const { fetch } = mountPanel(
+    Response.json(ordinary),
+    Response.json(quote),
+    Response.json({ ...waiting, state: "completed" }),
+    Response.json(current),
+  );
+  await activate("Check cost and limits");
+  await activate("Request explanation");
+  await activate("Open explanation");
+  await screen.findByText("Polling changes.");
+  expect(screen.queryByText("Open explanation")).toBeNull();
+  expect(screen.queryByText("Request update")).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(4);
+});
+
+it("withholds the answer on access loss during a status check", async () => {
+  const { fetch } = mountPanel(
+    Response.json({ ...current, attempt: waiting }),
+    Response.json({}, { status: 403 }),
+  );
+  await screen.findByText("Polling changes.");
+  await activate("Check status");
+  await screen.findByText(/no longer have access/);
+  expect(screen.queryByText("Polling changes.")).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("recovers a lost status response with the same attempt ID", async () => {
+  const { fetch } = mountPanel(
+    Response.json({ ...ordinary, attempt: waiting }),
+    Response.json({}, { status: 503 }),
+    Response.json({ ...waiting, state: "completed" }),
+  );
+  await activate("Check status");
+  await screen.findByText(/confirm the request status/);
+  await activate("Check status");
+  await screen.findByText("Open explanation");
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    path + span,
+    path + "/requests/4" + span,
+    path + "/requests/4" + span,
+  ]);
+});
+
+it("never uses the previous answer to confirm an uncertain update", async () => {
+  const { fetch } = mountPanel(
+    Response.json(current),
+    Response.json(quote),
+    Response.json({}, { status: 503 }),
+    Response.json(current),
+  );
+  await activate("Check cost and limits");
+  await activate("Request update");
+  await activate("Check for explanation");
+  await screen.findByText(/couldn’t verify a new explanation/i);
+  expect(screen.getByText("Polling changes.")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(4);
 });

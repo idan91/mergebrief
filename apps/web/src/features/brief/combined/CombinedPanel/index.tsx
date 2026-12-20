@@ -11,12 +11,16 @@ import styles from "./CombinedPanel.module.scss";
 export interface CombinedPanelProps {
   scope: CombinedScope;
   resultId?: string | undefined;
+  readOnly?: boolean;
+  announce: (message: string) => void;
   renderResult: (result: CombinedResult) => ReactNode;
 }
 export function CombinedPanel({
   scope,
   renderResult,
+  announce,
   resultId,
+  readOnly = false,
 }: CombinedPanelProps) {
   const { t } = useTranslation();
   const query = useQuery(buildCombinedQueryOptions(scope));
@@ -31,8 +35,9 @@ export function CombinedPanel({
     ) : null;
   }
 
-  if (view.state === CombinedViewStates.ORDINARY_ONLY && !resultId) {
-    return null;
+  async function open() {
+    const refreshed = await query.refetch();
+    return refreshed.isSuccess ? refreshed.data.result : undefined;
   }
   const key = JSON.stringify(scope);
   return (
@@ -41,8 +46,12 @@ export function CombinedPanel({
         key={key}
         view={view}
         scope={scope}
+        announce={announce}
+        open={open}
         renderResult={renderResult}
         resultId={resultId}
+        readOnly={readOnly}
+        refreshing={query.isFetching}
       />
     </div>
   );

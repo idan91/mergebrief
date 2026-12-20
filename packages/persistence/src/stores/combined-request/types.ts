@@ -64,7 +64,7 @@ export interface CombinedRequests {
   read(id: bigint): Promise<StoredCombinedRequest | undefined>;
   status(
     target: HistoryTarget,
-    id: bigint,
+    id: bigint | { briefDigest: string },
     check: CheckSource,
   ): Promise<CombinedStatus | undefined>;
   request(input: CombinedRequestInput): Promise<CombinedRequestResult>;

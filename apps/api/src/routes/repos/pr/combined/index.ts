@@ -167,8 +167,14 @@ export function combinedRoutes(
     "/",
     async (c) => {
       const { access, reading } = await requireReading(c, ctx);
-      const results = await readResults(ctx, access, reading);
-      const response = shapeCombined(reading, results);
+      const [results, attempt] = await Promise.all([
+        readResults(ctx, access, reading),
+        readAttempt(ctx, access, reading),
+      ]);
+      const view = shapeCombined(reading, results);
+      const response = attempt
+        ? { ...view, attempt: shapeAttempt(attempt) }
+        : view;
       return c.json(response, HttpStatuses.OK, NO_STORE);
     },
   );
