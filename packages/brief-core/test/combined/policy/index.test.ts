@@ -95,7 +95,7 @@ describe("Combined policy", () => {
 });
 
 function decide(value: unknown, input: CombinedRequest = request) {
-  return quoteCombined(readCombinedPolicy(value, "42"), input);
+  return quoteCombined(readCombinedPolicy(value, "42", undefined, true), input);
 }
 
 describe("independent request limits", () => {
@@ -436,8 +436,12 @@ describe("repository scope", () => {
     expect(
       readCombinedPolicy({ ...all, allRepositories: false }, "999"),
     ).toBeUndefined();
-    expect(readCombinedPolicy(all, "999")?.initial).toBe(true);
-    expect(readCombinedPolicy(all, "invalid")).toBeUndefined();
+    expect(readCombinedPolicy(all, "999")).toBeUndefined();
+    expect(readCombinedPolicy(limited, "42")).toBeUndefined();
+    expect(readCombinedPolicy(policy, "42")?.display).toBe(true);
+    expect(readCombinedPolicy(all, "999", undefined, false)).toBeUndefined();
+    expect(readCombinedPolicy(all, "999", undefined, true)?.initial).toBe(true);
+    expect(readCombinedPolicy(all, "invalid", undefined, true)).toBeUndefined();
     expect(
       readCombinedPolicy({ ...all, allRepositories: "yes" }, "42"),
     ).toBeUndefined();
@@ -447,12 +451,17 @@ describe("repository scope", () => {
     expect(decide(hidden)).toEqual({ ok: false, error: "disabled" });
     expect(decide(limited)).toEqual({ ok: false, error: "budget" });
     expect(decide({ ...all, initial: false }).ok).toBe(false);
-    expect(readCombinedPolicy(hidden, "101")?.display).toBe(true);
+    expect(readCombinedPolicy(hidden, "101", undefined, true)?.display).toBe(
+      true,
+    );
   });
 
   it("requires approval to cover more repositories or lift an exception", () => {
     expect(decideCombinedEffect(policy, all)).toBe("loosening");
-    expect(decideCombinedEffect(all, policy)).toBe("tightening");
+    expect(decideCombinedEffect(all, { ...policy, repositories: [] })).toBe(
+      "tightening",
+    );
+    expect(decideCombinedEffect(all, policy)).toBe("loosening");
     expect(decideCombinedEffect(hidden, all)).toBe("loosening");
     expect(decideCombinedEffect(limited, all)).toBe("loosening");
     expect(decideCombinedEffect(all, hidden)).toBe("tightening");

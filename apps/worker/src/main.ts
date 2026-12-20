@@ -381,13 +381,8 @@ async function main(): Promise<void> {
         connections,
         fetch,
         secrets: envSecrets,
-        authorize: (request) =>
-          openCombinedReader(
-            urlBoxDeps,
-            request.grantId,
-            request.repoSlug,
-            logger,
-          ),
+        authorize: (request, verifyInstallation) =>
+          openCombinedReader(urlBoxDeps, request, verifyInstallation, logger),
       }),
       generate: (payload, helpers) => generate(payload, helpers),
       recoverGeneration: (payload, helpers) =>

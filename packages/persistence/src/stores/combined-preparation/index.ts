@@ -161,6 +161,7 @@ export async function prepareCombined(
     reading.settings.get(COMBINED_SETTING_KEY),
     String(target.repoId),
     reading.settings,
+    resolveScope(target.ctx).installationId !== null,
   );
   if (!policy?.display) {
     return { ok: false, error: "disabled" };
@@ -265,5 +266,13 @@ export async function prepareCombined(
   if (connection) {
     inputs.connectionId = connection.id;
   }
-  return { ok: true, value: { packet, inputs, transport } };
+  return {
+    ok: true,
+    value: {
+      packet,
+      inputs,
+      transport,
+      verifyInstallation: policy.allRepositories === true,
+    },
+  };
 }

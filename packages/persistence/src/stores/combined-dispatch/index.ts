@@ -49,6 +49,7 @@ async function lockPolicy(tx: Tx, request: StoredCombinedRequest) {
     settings.get(COMBINED_SETTING_KEY),
     String(request.repoId),
     settings,
+    resolveScope(request.ctx).installationId !== null,
   );
 }
 

@@ -18,7 +18,15 @@ export async function resolveCombined(
 ): Promise<CombinedReading | undefined> {
   const { settings } = await ctx.settings.read();
   const raw = settings.get(COMBINED_SETTING_KEY);
-  const policy = readCombinedPolicy(raw, String(access.repoId), settings);
+  const installed =
+    access.installation.kind === "installation" &&
+    access.installation.installationId === access.row.installationId;
+  const policy = readCombinedPolicy(
+    raw,
+    String(access.repoId),
+    settings,
+    installed,
+  );
   const pullRequestId = access.row.id;
   const { briefs } = createArtifactStore(ctx.handle, access.rowScope);
   const brief = await briefs.get(pullRequestId, span.base, span.head);

@@ -270,8 +270,13 @@ async function seedJourney(
       ? Response.json({ object: "response.input_tokens", input_tokens: 700 })
       : makeResponse(),
   );
+  const membership = vi.fn(() => true);
   const authorize = vi.fn(
-    async (): Promise<typeof reader | undefined> => reader,
+    async (
+      _request: unknown,
+      verifyInstallation: boolean,
+    ): Promise<typeof reader | undefined> =>
+      verifyInstallation && !membership() ? undefined : reader,
   );
   const warnings = captureLogger();
   const makeConsumer = () =>
@@ -291,6 +296,7 @@ async function seedJourney(
     handle,
     request,
     readLogs: warnings.readLines,
+    membership,
     authorize,
     inputs,
     addDiscussion: () =>

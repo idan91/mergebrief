@@ -194,3 +194,20 @@ switch(process.argv[2]) {
     expect(JSON.stringify(lines)).not.toContain("private-");
   },
 );
+
+it.skipIf(!url)(
+  "refuses an unlisted repository removed from its installation before generation",
+  async () => {
+    const journey = await openJourney(
+      url,
+      { ...route, command: "/nonexistent" },
+      true,
+    );
+    await journey.request();
+    journey.membership.mockReturnValue(false);
+    await journey.drain();
+    expect(journey.membership).toHaveBeenCalledOnce();
+    expect(journey.fetch).not.toHaveBeenCalled();
+    expect((await journey.readMeter()).instance.runs).toBe(0);
+  },
+);

@@ -49,9 +49,10 @@ export function readCombinedPolicy(
   raw: unknown,
   repoId: string,
   settings?: ReadonlyMap<string, unknown>,
+  installed = false,
 ): EffectiveCombinedPolicy | undefined {
   const parsed = combinedPolicySchema.safeParse(raw);
-  if (!parsed.success) {
+  if (!parsed.success || (parsed.data.allRepositories && !installed)) {
     return undefined;
   }
   const repo = parsed.data.repositories.find((item) => item.repoId === repoId);
@@ -208,6 +209,10 @@ export function decideCombinedEffect(
       continue;
     }
     const prior = current.get(id);
+    // A named repository in a listed-only policy can also cover URL imports.
+    if (previous.allRepositories && !next.allRepositories) {
+      return SaveEffects.LOOSENING;
+    }
     if (!prior && !previous.allRepositories) {
       return SaveEffects.LOOSENING;
     }

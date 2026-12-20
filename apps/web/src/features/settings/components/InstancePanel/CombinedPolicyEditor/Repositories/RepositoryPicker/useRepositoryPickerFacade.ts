@@ -1,5 +1,11 @@
 import type { RepoView } from "contract";
-import { useId, useLayoutEffect, useState, type KeyboardEvent } from "react";
+import {
+  useId,
+  useMemo,
+  useLayoutEffect,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { describeRepositoryMatches, findRepositoryMatches } from "./utils";
@@ -16,7 +22,10 @@ export function useRepositoryPickerFacade(props: RepositoryPickerProps) {
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState<string>();
   const unavailable = full || loading || failed || repos.length === 0;
-  const results = findRepositoryMatches(unavailable ? [] : repos, text);
+  const results = useMemo(
+    () => findRepositoryMatches(unavailable ? [] : repos, text),
+    [unavailable, repos, text],
+  );
   const message = describeRepositoryMatches(
     t,
     props,

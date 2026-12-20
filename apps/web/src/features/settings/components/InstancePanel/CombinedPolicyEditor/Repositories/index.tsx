@@ -54,13 +54,20 @@ export function Repositories({
   const [expanded, setExpanded] = useState<string>();
   const full = rows.length >= MAX_REPOSITORIES;
   const fields = unpriced ? UNPRICED_USAGE : USAGE;
-  const { items, available } = useMemo(() => {
-    const remaining = new Map(repos?.map((repo) => [repo.repoId, repo]));
+  const byId = useMemo(
+    () => new Map(repos?.map((repo) => [repo.repoId, repo])),
+    [repos],
+  );
+  const membership = rows.map((row) => row.repoId).join(",");
+  const available = useMemo(() => {
+    const ids = new Set(membership.split(","));
+    return repos?.filter((repo) => !ids.has(repo.repoId)) ?? [];
+  }, [repos, membership]);
+  const items = useMemo(() => {
     const details = rows.map((row) => {
       const name =
-        remaining.get(row.repoId)?.fullName ??
+        byId.get(row.repoId)?.fullName ??
         t("instance.combined.repo", { id: row.repoId });
-      remaining.delete(row.repoId);
 
       function edit(next: Repository) {
         onEdit(rows.map((item) => (item === row ? next : item)));
@@ -115,8 +122,8 @@ export function Repositories({
         </details>
       );
     });
-    return { items: details, available: [...remaining.values()] };
-  }, [rows, repos, expanded, fields, groupName, onEdit, removeLabel, t]);
+    return details;
+  }, [rows, byId, expanded, fields, groupName, onEdit, removeLabel, t]);
 
   function add({ repoId }: RepoView) {
     const listed = available.some((repo) => repo.repoId === repoId);
