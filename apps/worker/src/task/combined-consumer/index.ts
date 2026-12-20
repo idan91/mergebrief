@@ -210,7 +210,7 @@ function bindAttempt(
         }
         const { env } = options.subscription;
         if (
-          !(await verifyCombinedSubscription(block.value, env)) ||
+          !(await verifyCombinedSubscription(block.value, env, signal)) ||
           signal?.aborted
         ) {
           return refused;

@@ -291,7 +291,7 @@ async function seedJourney(
     },
     drain: () => drainQueue(connectionString, makeConsumer()),
     fetch,
-    replay: (id: bigint) => makeConsumer()(id),
+    replay: (id: bigint, signal?: AbortSignal) => makeConsumer()(id, signal),
     readMeter: () =>
       readCombinedMeter(handle, { ...target, provider: route.provider }),
     readAnswers: () => history.results(target, async () => true),

@@ -65,7 +65,11 @@ function selectProbe(config: GeneratorConfig) {
 export async function verifyCombinedSubscription(
   config: GeneratorConfig,
   env: Record<string, string | undefined>,
+  signal?: AbortSignal,
 ): Promise<boolean> {
+  if (signal?.aborted) {
+    return false;
+  }
   const selected = selectProbe(config);
   if (!selected || env[RUNTIME_MARKER_VAR] === COMPOSE_WORKER_RUNTIME) {
     return false;
@@ -76,6 +80,7 @@ export async function verifyCombinedSubscription(
     const result = await probeHarnessCli({
       ...probe,
       env,
+      signal,
       interpretVersionOutput: (stdout) => checkCliVersion(stdout, policy, true),
       interpretAuthOutput(stdout, stderr) {
         const auth = interpretAuthOutput(stdout, stderr);

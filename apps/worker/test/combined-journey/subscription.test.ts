@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEnvKeyProvider } from "persistence";
 import { readTestPostgresUrl, seedConnection } from "persistence/testing";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { ANSWER } from "../combined-explanation/helpers";
 import { openJourney } from "./helpers";
 
@@ -107,5 +107,48 @@ else require("node:fs").writeFileSync(${JSON.stringify(log)},"launched");
     expect(await journey.drain()).toEqual([id]);
     expect(await journey.readMeter()).toEqual(before);
     await expect(readFile(log)).rejects.toMatchObject({ code: "ENOENT" });
+  },
+);
+
+it.skipIf(!url).each(["--version", "auth"])(
+  "interrupts the %s probe on shutdown without starting another process",
+  async (step) => {
+    const root = await mkdtemp(join(tmpdir(), "combined-cancel-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const command = join(root, "claude");
+    const log = join(root, "starts");
+    await writeFile(
+      command,
+      `#!${process.execPath}
+const fs = require("node:fs");
+const record = value => fs.appendFileSync(${JSON.stringify(log)}, value+"\\n");
+const step = process.argv[2];
+process.once("SIGINT", () => { record("interrupted"); process.exit(0) });
+record(step);
+const response = step === "--version" ? "2.1.307" : JSON.stringify({authMethod:"claude.ai"});
+setTimeout(() => console.log(response), step === ${JSON.stringify(step)} ? 1500 : 0);
+`,
+      { mode: 0o700 },
+    );
+    const journey = await openJourney(url, { ...route, command });
+    const before = await journey.readMeter();
+    const { id } = await journey.request();
+    const controller = new AbortController();
+    const run = journey.replay(id, controller.signal);
+    await vi.waitFor(
+      async () => {
+        expect(await readFile(log, "utf8")).toContain(step);
+      },
+      { timeout: 5000 },
+    );
+    controller.abort();
+    await run;
+    const steps = step === "auth" ? ["--version", "auth"] : ["--version"];
+    expect((await readFile(log, "utf8")).trim().split("\n")).toEqual([
+      ...steps,
+      "interrupted",
+    ]);
+    expect(await journey.readMeter()).toEqual(before);
+    expect(journey.fetch).not.toHaveBeenCalled();
   },
 );
