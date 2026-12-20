@@ -36,7 +36,9 @@ function mountPanel(...responses: Response[]) {
           scope={target}
           resultId={resultId}
           announce={announce}
-          renderResult={(selected) => <p>{selected.answer.lead}</p>}
+          renderResult={(selected) => (
+            <p key={selected.id}>{selected.answer.lead}</p>
+          )}
         />
         <Button>Review code</Button>
       </QueryClientProvider>

@@ -46,7 +46,7 @@ export function CombinedReader(props: CombinedReaderProps) {
       {selected ? props.renderResult(selected) : null}
       {selected?.current ? (
         <RelatedCodePanel
-          key={selected.id}
+          key={`related-${selected.id}`}
           scope={props.scope}
           result={selected}
         />

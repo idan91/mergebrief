@@ -29,6 +29,7 @@ export interface PinnedCallerCandidate extends Pick<
   readonly index?: CallerIndex | undefined;
 }
 
+const LOOKUP_MS = 14_000;
 const UNAVAILABLE: RelatedCode = {
   callers: [],
   gaps: [CallerGaps.UNAVAILABLE],
@@ -37,9 +38,13 @@ const UNAVAILABLE: RelatedCode = {
 export async function findRelatedCode(
   access: PullRequestAccess,
   result: CombinedResult,
+  request: AbortSignal,
 ): Promise<RelatedCode> {
+  const deadline = Date.now() + LOOKUP_MS;
+  const signal = AbortSignal.any([request, AbortSignal.timeout(LOOKUP_MS)]);
   const repo = parseOwnerAndName(access.repoFullName);
   if (
+    signal.aborted ||
     !repo ||
     access.footing !== AccessFootings.REVIEWER ||
     !result.current ||
@@ -51,16 +56,23 @@ export async function findRelatedCode(
   if (!tree.ok) {
     return UNAVAILABLE;
   }
-  return readRelatedCode(access, { ...result, index: tree.value });
+  return readRelatedCode(
+    access,
+    { ...result, index: tree.value },
+    signal,
+    deadline,
+  );
 }
 
 export async function readRelatedCode(
   access: CallerAccess,
   candidate: PinnedCallerCandidate,
+  signal = AbortSignal.timeout(LOOKUP_MS),
+  deadline = Date.now() + LOOKUP_MS,
 ): Promise<RelatedCode> {
   const repo = parseOwnerAndName(access.repoFullName);
   const { baseSha, headSha, mergeBaseSha, index } = candidate;
-  if (!repo || !index) {
+  if (signal.aborted || !repo || !index) {
     return UNAVAILABLE;
   }
   const pinned = [baseSha, headSha, mergeBaseSha].every(
@@ -72,7 +84,7 @@ export async function readRelatedCode(
 
   const reader = access.github.forRepo(repo);
   const current = await reader.fetchPullRequest(access.prNumber);
-  if (!current.ok) {
+  if (signal.aborted || !current.ok) {
     return UNAVAILABLE;
   }
   const info = current.value;
@@ -85,16 +97,22 @@ export async function readRelatedCode(
   }
   const span = { base: baseSha, head: headSha };
   const merge = await reader.fetchMergeBase(span);
-  if (!merge.ok || merge.value !== mergeBaseSha) {
+  const remaining = deadline - Date.now();
+  if (
+    remaining <= 0 ||
+    signal.aborted ||
+    !merge.ok ||
+    merge.value !== mergeBaseSha
+  ) {
     return UNAVAILABLE;
   }
   const expectedFileCount = info.changedFiles;
   const diff = await reader.fetchCheckedCompareDiff({
     ...span,
     expectedFileCount,
-    deadlineMs: DIFF_FETCH_DEADLINE_MS,
+    deadlineMs: Math.min(remaining, DIFF_FETCH_DEADLINE_MS),
   });
-  if (!diff.ok) {
+  if (signal.aborted || !diff.ok) {
     return UNAVAILABLE;
   }
   const input: CombinedPacketInput = {
@@ -111,7 +129,7 @@ export async function readRelatedCode(
     prompt: COMBINED_PROMPT,
   };
   return verifyCallers(input, index, async (ref, path) => {
-    if (!filePathSchema.safeParse(path).success) {
+    if (signal.aborted || !filePathSchema.safeParse(path).success) {
       return undefined;
     }
     const result = await reader.fetchRepoFile({
@@ -119,7 +137,11 @@ export async function readRelatedCode(
       path,
       maxBytes: MAX_CALLER_BYTES,
     });
-    if (!result.ok || result.value.kind !== RepoFileKinds.FILE) {
+    if (
+      signal.aborted ||
+      !result.ok ||
+      result.value.kind !== RepoFileKinds.FILE
+    ) {
       return undefined;
     }
     const { content, blobSha } = result.value;

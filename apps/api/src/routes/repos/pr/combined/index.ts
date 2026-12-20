@@ -207,7 +207,13 @@ export function combinedRoutes(
       const { id, ...details } = result;
       const includeRelated = c.req.query("related") === "1";
       const related = includeRelated
-        ? { relatedCode: await findRelatedCode(access, result) }
+        ? {
+            relatedCode: await findRelatedCode(
+              access,
+              result,
+              c.req.raw.signal,
+            ),
+          }
         : {};
       const response: CombinedEvidenceResponse = {
         resultId: id,

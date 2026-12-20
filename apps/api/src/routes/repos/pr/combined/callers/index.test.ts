@@ -134,3 +134,27 @@ it.each([
     expect(fake.listCalls("fetchRepoFile")).toEqual([]);
   },
 );
+
+it("starts no file reads after cancellation during the diff", async () => {
+  const { access, fake } = arrangeSources();
+  const request = new AbortController();
+  const reader = access.github.forRepo(REPO);
+  const github: typeof access.github = {
+    ...access.github,
+    forRepo: () => ({
+      ...reader,
+      async fetchCheckedCompareDiff(span) {
+        const result = await reader.fetchCheckedCompareDiff(span);
+        request.abort();
+        return result;
+      },
+    }),
+  };
+  const result = await readRelatedCode(
+    { ...access, github },
+    CANDIDATE,
+    request.signal,
+  );
+  expect(result.callers).toHaveLength(0);
+  expect(fake.listCalls("fetchRepoFile")).toEqual([]);
+});
