@@ -3,6 +3,7 @@ import { REPO, requireOperatorToken } from "../helpers";
 import { ContractOutcomes } from "./types";
 
 export const HEAD_SHA = "b".repeat(40);
+export const TREE_SHA = "e".repeat(40);
 export const BASE_SHA = "a".repeat(40);
 export const DIFF = "diff --git a/src/a.ts b/src/a.ts\n";
 export const ATTACHMENT_COMMIT_SHA = `${"0".repeat(39)}1`;

@@ -1,8 +1,9 @@
 import { HttpStatuses } from "types/http";
 import type { Mutable } from "types/utils";
 import type { ReviewerRepoClient } from "../client/types";
-import { GitHubApiErrorCodes } from "../errors";
+import { GitHubApiErrorCodes, unexpectedResponseError } from "../errors";
 import type { RepositoryRef } from "../operations/pull-request/types";
+import { repoTreeInputSchema } from "../operations/repo-tree/schemas";
 import { PullRequestReviewStates } from "../operations/review";
 import type { AuthoredReview } from "../operations/review-pending";
 import { SUBMITTED_STATES } from "./consts";
@@ -90,6 +91,7 @@ function openCommentReview(world: FakeWorld, pull: PullRequestState): bigint {
 
 type ReviewerReads = Pick<
   ReviewerRepoClient,
+  | "fetchRepoTree"
   | "listOpenPullRequests"
   | "findPendingPullRequestReview"
   | "countPendingReviewComments"
@@ -104,6 +106,22 @@ function buildReviewerReads(
   run: FakeRunner,
 ): ReviewerReads {
   return {
+    async fetchRepoTree(ref) {
+      const input = repoTreeInputSchema.safeParse({ ...repo, ref });
+      if (!input.success) {
+        return { ok: false, error: unexpectedResponseError("fetch repo tree") };
+      }
+      return run({
+        operation: "fetchRepoTree",
+        input: input.data,
+        answer: () => {
+          const tree = world.findRepo(repo)?.trees.get(ref);
+          return tree === undefined
+            ? answerNotFound("fetch repo tree")
+            : answerOk(tree);
+        },
+      });
+    },
     listOpenPullRequests() {
       return run({
         operation: "listOpenPullRequests",
