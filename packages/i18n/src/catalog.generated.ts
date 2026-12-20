@@ -363,6 +363,19 @@ export type Catalog = typeof en & {
       changed_one: "{{count}} file changed since {{sha}}";
       changed_other: "{{count}} files changed since {{sha}}";
     };
+    inventory: (typeof en)["brief"]["inventory"] & {
+      description: "PR description · Revision {{index}}";
+      uses_one: "{{count}} use";
+      uses_other: "{{count}} uses";
+      before: "Before {{ranges}}";
+      after: "After {{ranges}}";
+      renamed: "Renamed from {{path}}";
+      copied: "Copied from {{path}}";
+      files_one: "{{count}} changed file";
+      files_other: "{{count}} changed files";
+      matches_one: "{{count}} result";
+      matches_other: "{{count}} results";
+    };
     carryOver: (typeof en)["brief"]["carryOver"] & {
       receipt_one: "Your review carried forward · {{count}} item · {{span}} · {{verdict}}";
       receipt_other: "Your review carried forward · {{count}} items · {{span}} · {{verdict}}";

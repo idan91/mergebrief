@@ -1,3 +1,4 @@
+import type { InventoryDiff } from "../CombinedInventory/types";
 import type { CombinedScope } from "../../../combined/types";
 import type { PreviewReviewResponse } from "contract";
 import type { PreviewReviewAction } from "@web/features/review/publication";
@@ -220,6 +221,7 @@ export interface ScopeExitOptions {
 
 /** What a route has loaded for the reader to read. */
 export interface BriefReadingSource {
+  inventoryDiff?: InventoryDiff | undefined;
   brief: Brief;
   briefId: string;
   /** The diff's rows per file; absent leaves every hunk edge folded. */

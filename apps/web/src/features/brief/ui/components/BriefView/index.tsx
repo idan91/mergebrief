@@ -32,6 +32,8 @@ import {
   resolvePassage,
   hasPassageDraft,
 } from "../CombinedExplanation/passage-target";
+import { InventoryLinks } from "../CombinedInventory/InventoryLinks";
+import { deriveInventory } from "../CombinedInventory/utils";
 import { CombinedExplanation } from "../CombinedExplanation";
 import { CombinedPanel } from "../../../combined/CombinedPanel";
 import { Masthead } from "./Masthead";
@@ -208,6 +210,10 @@ function BriefViewContent(props: BriefViewProps) {
   );
   const groupTitles = Object.fromEntries(
     brief.changeGroups.map((group) => [group.id, group.title]),
+  );
+  const inventory = useMemo(
+    () => deriveInventory(t, model, reading.inventoryDiff),
+    [t, model, reading.inventoryDiff],
   );
   const firstChunk = session.readingOrderedChunks[0];
   const openReview = firstChunk
@@ -495,6 +501,12 @@ function BriefViewContent(props: BriefViewProps) {
                               }
                             />
                           ) : null}
+                          <InventoryLinks
+                            groups={inventory.overview}
+                            jumpToGroup={(groupId, event) =>
+                              queueJumpFromChanges(groupId, event.detail === 0)
+                            }
+                          />
                         </Masthead>
                       ) : null}
 
@@ -606,6 +618,7 @@ function BriefViewContent(props: BriefViewProps) {
                     </main>
                     {regions.sidebar ? (
                       <Sidebar
+                        inventory={inventory}
                         key={`sidebar-${briefId}`}
                         band={band}
                         groupThreadCounts={conversationWiring.groupThreadCounts}

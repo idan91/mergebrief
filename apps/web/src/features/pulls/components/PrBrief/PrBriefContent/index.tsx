@@ -184,12 +184,19 @@ export function PrBriefContent({
   // attaches its own rows through the cache.
   // A failed diff settles as an empty cache, so a line link stops waiting
   // for rows that will not come and lands on its owner's card instead.
+  const inventoryDiff = useMemo(() => {
+    if (diff.isError || diff.isPlaceholderData || diff.data === undefined) {
+      return undefined;
+    }
+    const patches = splitUnifiedDiffByFile(diff.data);
+    return { patches, complete: false };
+  }, [diff.data, diff.isError, diff.isPlaceholderData]);
   const fileRows = useMemo(() => {
-    if (diff.data !== undefined) {
-      return createFileRowsCache(splitUnifiedDiffByFile(diff.data));
+    if (inventoryDiff) {
+      return createFileRowsCache(inventoryDiff.patches);
     }
     return diff.isError ? createFileRowsCache(new Map()) : undefined;
-  }, [diff.data, diff.isError]);
+  }, [inventoryDiff, diff.isError]);
   const diffLanding = useDiffRetryLanding(diff, findMainContent);
   const layoutCounts = useMemo(
     () => buildChunkLayoutCounts(layout.data?.body),
@@ -316,6 +323,7 @@ export function PrBriefContent({
   const reading = useBriefReading({
     brief,
     briefId,
+    inventoryDiff,
     fileRows,
     chunkLayout,
     comparisonPlan,

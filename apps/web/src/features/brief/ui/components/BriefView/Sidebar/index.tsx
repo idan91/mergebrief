@@ -1,3 +1,4 @@
+import type { Inventory } from "../../CombinedInventory/types";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, type FocusEvent, type KeyboardEvent } from "react";
 
@@ -40,6 +41,7 @@ import { RegionBoundary } from "@web/components/RegionBoundary";
 import styles from "./Sidebar.module.scss";
 
 export interface SidebarProps {
+  inventory?: Inventory | undefined;
   groups: GroupView[];
   jumpToGroup: (groupId: string) => void;
   /** The keyboard scroll to target: scrolls to and focuses the group heading. */
@@ -73,6 +75,7 @@ export interface SidebarProps {
  * Rendered after `<main>` so the content comes first in the tab order.
  */
 export function Sidebar({
+  inventory,
   groups,
   jumpToGroup,
   jumpToGroupHeading,
@@ -234,6 +237,7 @@ export function Sidebar({
       >
         {expanded ? (
           <Sheet
+            inventory={inventory}
             activeGroupId={activeGroupId}
             close={collapseToChevron}
             groupThreadCounts={groupThreadCounts}
@@ -360,6 +364,10 @@ export function Sidebar({
                 resetKey={shownTab}
               >
                 <ThisPr
+                  inventory={inventory}
+                  jumpToInventoryChunk={(id, event) =>
+                    jumpToChunk?.(id, event.detail === 0)
+                  }
                   activeGroupId={activeGroupId}
                   groupThreadCounts={groupThreadCounts}
                   groups={groups}
