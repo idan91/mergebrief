@@ -340,22 +340,25 @@ describe("useScrollToTarget", () => {
     });
   });
 
-  it("stops correcting once the reader takes the scroll", () => {
-    mountCard("chunk-a", 9000);
-    const { result } = renderScrollToTarget();
+  it.each(["wheel", "popstate"])(
+    "stops correcting when %s takes the scroll",
+    (event) => {
+      mountCard("chunk-a", 9000);
+      const { result } = renderScrollToTarget();
 
-    act(() => {
-      result.current.scrollToTarget(
-        { kind: ScrollTargetKinds.CHUNK, chunkId: "chunk-a" },
-        SMOOTH,
-      );
-      vi.advanceTimersByTime(1);
-      window.dispatchEvent(new Event("wheel"));
-      vi.advanceTimersByTime(200);
-    });
+      act(() => {
+        result.current.scrollToTarget(
+          { kind: ScrollTargetKinds.CHUNK, chunkId: "chunk-a" },
+          SMOOTH,
+        );
+        vi.advanceTimersByTime(1);
+        window.dispatchEvent(new Event(event));
+        vi.advanceTimersByTime(200);
+      });
 
-    expect(window.scrollBy).not.toHaveBeenCalled();
-  });
+      expect(window.scrollBy).not.toHaveBeenCalled();
+    },
+  );
 
   it("tells listeners when the reader cuts the scroll short", () => {
     mountCard("chunk-a", 9000);

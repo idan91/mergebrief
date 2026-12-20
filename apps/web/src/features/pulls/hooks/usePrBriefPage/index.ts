@@ -1,11 +1,15 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { parseBriefSearchParams } from "@web/features/brief/model";
 import { isDemoBuild } from "@web/utils/demo-build";
 import { buildPrMetaQueryOptions } from "../../queries";
-import { readExplicitSpan, readRevisionRequest } from "../../search";
+import {
+  buildPrSearch,
+  readExplicitSpan,
+  readRevisionRequest,
+} from "../../search";
 import {
   resolveMetaPollMs,
   selectBriefRouteState,
@@ -92,9 +96,30 @@ export function usePrBriefPage({
     () => derivePostingDisabledReason(t, isDemoBuild()),
     [t],
   );
+  const [arrived, setArrived] = useState<number>();
+  const arrival = search.thread !== undefined && arrived !== search.thread;
+  useEffect(() => {
+    setArrived(search.thread);
+    if (!arrival || !(focus || view === "changes" || search.l)) {
+      return;
+    }
+    void navigate({
+      search: (previous) =>
+        buildPrSearch(previous, {
+          view: undefined,
+          focus: undefined,
+          l: undefined,
+        }),
+      replace: true,
+      resetScroll: false,
+    });
+  }, [arrival, focus, view, search.l, search.thread, navigate]);
   const searchParams = useMemo(
-    () => parseBriefSearchParams({ view, compare, diff, focus }),
-    [compare, diff, focus, view],
+    () =>
+      parseBriefSearchParams(
+        arrival ? { compare, diff } : { view, compare, diff, focus },
+      ),
+    [arrival, compare, diff, focus, view],
   );
 
   const filter = useConversationFilterParams(search, navigate);
@@ -111,7 +136,8 @@ export function usePrBriefPage({
     searchParams,
     conversationFilter: filter.conversationFilter,
     onConversationFilterChange: filter.onConversationFilterChange,
-    conversationFocusThreadId: search.thread,
+    conversationFocusThreadId:
+      writes.revisionJump?.returnTo?.threadId ?? search.thread,
     onSelectRevision: writes.selectRevision,
     revisionJump: writes.revisionJump,
     onGoToNewest: posture.newerRevisionSelectable

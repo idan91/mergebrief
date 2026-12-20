@@ -552,7 +552,11 @@ export interface UseAddressSyncInput {
   props: Pick<BriefViewProps, "reading" | "address" | "conversation">;
   readingState: Pick<
     ReadingState,
-    "session" | "readingPosition" | "expansion" | "expansionSource"
+    | "session"
+    | "readingPosition"
+    | "expansion"
+    | "expansionSource"
+    | "chunkWindowsRef"
   >;
   scope: ViewParam;
   flow: Pick<BriefReviewFlowState, "flowStore" | "announce">;

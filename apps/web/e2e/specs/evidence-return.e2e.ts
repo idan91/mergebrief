@@ -1,0 +1,125 @@
+import { test, expect, type Page } from "@playwright/test";
+import {
+  FIXTURE_BASE_SHA,
+  FIXTURE_REV2_HEAD,
+  FIXTURE_ROUTE_REV2,
+} from "../fixtures/ids";
+import { gotoSettledBrief } from "../support/page";
+
+const DESKTOP = { width: 1380, height: 940 };
+const PHONE = { width: 390, height: 844 };
+const NARROW = { width: 320, height: 680 };
+const LANDSCAPE = { width: 844, height: 390 };
+const POSITION_TOLERANCE = 4;
+const TITLE = "Find a flag by its ID";
+
+async function openExplanation(page: Page) {
+  const baseSha = FIXTURE_BASE_SHA,
+    headSha = FIXTURE_REV2_HEAD;
+  const now = "2026-12-20T12:00:00.000Z";
+  const result = {
+    current: true,
+    id: "15",
+    baseSha,
+    headSha,
+    mergeBaseSha: baseSha,
+    headIndex: 2,
+    generatedAt: now,
+    provider: "openai",
+    model: "gpt-6.3-astra",
+    effort: "medium",
+    briefDigest: "b",
+    packetDigest: "p",
+    configurationDigest: "c",
+    promptDigest: "q",
+    filterDigest: "f",
+    sources: [
+      { kind: "request", reference: "request", version: "1", observedAt: now },
+    ],
+    answer: {
+      lead: "Reviewers can look up a risk flag directly by its ID or group.",
+      outcomes: [
+        {
+          id: "1",
+          title: TITLE,
+          explanation:
+            "The Brief view now stores two indexes alongside its list of flags.",
+          first: {
+            path: "apps/web/src/features/brief/viewModel.ts",
+            ref: headSha,
+            side: "new",
+            kind: "code",
+            hunk: 1,
+            startId: 1,
+            endId: 1,
+            startLine: 37,
+            endLine: 37,
+            lines: ["  flagsById: Map<string, RiskFlag>;"],
+          },
+          related: [],
+          gaps: [],
+        },
+      ],
+    },
+  };
+  await page.route("**/combined?*", (route) =>
+    route.fulfill({
+      json: { state: "current", enabled: true, canRequest: false, result },
+    }),
+  );
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  );
+}
+
+for (const viewport of [DESKTOP, PHONE, NARROW, LANDSCAPE]) {
+  test(`Back restores the selected evidence at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openExplanation(page);
+    const card = page.getByRole("article", { name: TITLE });
+    const opener = card.getByRole("button", { name: "View code" });
+    await card.getByRole("button", { name: "Snippet", exact: true }).click();
+    await opener.focus();
+    const top = await opener.evaluate((e) => e.getBoundingClientRect().top);
+    const start = page.url();
+    await opener.press("Enter");
+    await expect(page).toHaveURL(/[?&]l=.*R37/);
+    await expect(
+      page.locator("tr:has(> td[data-line-new='37'])").first(),
+    ).toBeInViewport();
+    await page.goBack();
+    await expect(page).toHaveURL(start);
+    await expect(opener).toBeFocused();
+    await expect(card.getByRole("button", { expanded: true })).toBeVisible();
+    await expect
+      .poll(async () =>
+        Math.abs(
+          top - (await opener.evaluate((e) => e.getBoundingClientRect().top)),
+        ),
+      )
+      .toBeLessThan(POSITION_TOLERANCE);
+    await expect(opener).toBeInViewport();
+  });
+}
+
+test("Back reopens Changes at the invoking control", async ({ page }) => {
+  await gotoSettledBrief(
+    page,
+    FIXTURE_ROUTE_REV2 + "&view=changes&compare=previous-brief",
+  );
+  const opener = page
+    .getByRole("button", { name: /Show in Full brief,/ })
+    .first();
+  await opener.focus();
+  const start = page.url();
+  await opener.press("Enter");
+  await expect(page.getByTestId("reading-toolbar")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(start);
+  await expect(opener).toBeFocused();
+  await expect(opener).toBeInViewport();
+});
