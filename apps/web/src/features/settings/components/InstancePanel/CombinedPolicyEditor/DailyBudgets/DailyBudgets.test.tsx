@@ -119,9 +119,8 @@ it("copies the instance allowance once and leaves later edits independent", () =
 });
 
 it("identifies zero limits even when advanced limits are collapsed", () => {
-  const change = mountBudgets(daily, true);
+  const change = mountBudgets(daily);
   expect(screen.getByText(/00:00 UTC/)).toBeDefined();
-  expect(screen.getByText(/unknown cost/i)).toBeDefined();
   const status = screen.getByRole("status");
   expect(status.textContent).toContain("Each pull request and Each provider");
   const advanced = screen.getByRole("button", { name: "Advanced limits" });
@@ -144,6 +143,27 @@ it("identifies zero limits even when advanced limits are collapsed", () => {
   expect(advanced.getAttribute("aria-expanded")).toBe("false");
   expect(status.textContent).toContain("Each caller");
   expect(status.textContent).not.toContain("Each repository");
+});
+
+it("copies only runs and tokens on an unpriced subscription", () => {
+  const change = mountBudgets(daily, true);
+  fireEvent.click(screen.getByRole("button", { name: "Advanced limits" }));
+  expect(screen.queryByLabelText("Cost")).toBeNull();
+  const apply = screen.getByRole("button", {
+    name: "Apply to all five budgets",
+  });
+  fireEvent.click(apply);
+  expect(change).toHaveBeenLastCalledWith({
+    instance: daily.instance,
+    repository: { ...daily.instance, micros: 1 },
+    caller: { ...daily.instance, micros: 123456 },
+    provider: { ...daily.instance, micros: 0 },
+    pullRequest: { ...daily.instance, micros: 0 },
+  });
+  expect(screen.getByRole("status").textContent).toContain(
+    "All five budgets match.",
+  );
+  expect(apply.getAttribute("aria-disabled")).toBe("true");
 });
 
 it("points back to unfinished advanced limits after closing them", () => {

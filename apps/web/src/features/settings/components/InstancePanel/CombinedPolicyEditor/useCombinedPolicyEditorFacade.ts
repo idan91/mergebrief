@@ -33,6 +33,7 @@ import {
   isStaleRefusal,
   clearOutcome,
 } from "../value-save/utils";
+import { restoreHiddenLimits } from "./utils";
 import { DISABLED_POLICY } from "./consts";
 import type { CombinedPolicyEditorProps } from ".";
 import type { PolicyDraft } from "./types";
@@ -72,7 +73,16 @@ export function useCombinedPolicyEditorFacade({
     provider !== undefined && isSubscriptionProvider(provider);
   const modelValid =
     combinedPolicySchema.shape.route.shape.model.safeParse(model).success;
-  const parsed = useMemo(() => combinedPolicySchema.safeParse(draft), [draft]);
+  const parsed = useMemo(() => {
+    const unpriced = subscription && !draft.tariff;
+    if (unpriced && draft.useSharedBudget === undefined) {
+      return combinedPolicySchema.safeParse({
+        ...draft,
+        useSharedBudget: false,
+      });
+    }
+    return combinedPolicySchema.safeParse(draft);
+  }, [draft, subscription]);
   const dirty = edit !== undefined;
   const saved = outcome?.kind === RowOutcomeKinds.SAVED;
   useEffect(() => {
@@ -80,14 +90,36 @@ export function useCombinedPolicyEditorFacade({
       displayRef.current?.focus();
     }
   }, [saved]);
-  const behind = query.data && BigInt(query.data.revision) < BigInt(revision);
-  const { refetch } = query;
+  const policyRevision = query.data?.revision;
+  const unsynced = policyRevision !== undefined && policyRevision !== revision;
   useEffect(() => {
-    if (shown && behind) {
-      void refetch();
+    if (!shown || policyRevision === undefined || policyRevision === revision) {
+      return;
     }
-  }, [shown, behind, revision, refetch]);
-  const stale = base?.revision !== query.data?.revision || Boolean(behind);
+    const policyBehind = BigInt(policyRevision) < BigInt(revision);
+    const target = policyBehind ? revision : policyRevision;
+    const { queryKey } = policyBehind
+      ? buildCombinedPolicyQueryOptions()
+      : buildInstanceConfigQueryOptions();
+    const filters = { queryKey, exact: true };
+    const pendingRead = client.isFetching(filters) > 0;
+    let active = true;
+    async function sync() {
+      await client.refetchQueries(filters, { cancelRefetch: false });
+      if (!active || !pendingRead) {
+        return;
+      }
+      const result = client.getQueryData(queryKey);
+      if (result && BigInt(result.revision) < BigInt(target)) {
+        await client.refetchQueries(filters, { cancelRefetch: false });
+      }
+    }
+    void sync();
+    return () => {
+      active = false;
+    };
+  }, [shown, client, policyRevision, revision]);
+  const stale = base?.revision !== policyRevision || unsynced;
   const pending = repoId !== "";
   const requestsEnabled = draft.display && (draft.initial || draft.updates);
   const needsConsent =
@@ -102,11 +134,12 @@ export function useCombinedPolicyEditorFacade({
     !sending;
   useUnsavedComposerText(guardId, dirty || pending);
 
-  function change(next: PolicyDraft) {
-    if (!base || sending) {
+  function change(input: PolicyDraft) {
+    if (!base || sending || unsynced) {
       return;
     }
     const original = base.value ?? initial;
+    const next = restoreHiddenLimits(input, original);
     const reverted = JSON.stringify(next) === JSON.stringify(original);
     setState(reverted ? CLEAN_ROW : editDraft(edit, next, base));
   }

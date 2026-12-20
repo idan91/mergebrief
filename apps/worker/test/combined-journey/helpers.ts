@@ -230,6 +230,11 @@ async function seedJourney(
     ? {
         ...settings,
         useGenerator: true,
+        useSharedBudget: true,
+        daily: {
+          ...settings.daily,
+          instance: { runs: 0, tokens: 0, micros: 0 },
+        },
         route: { ...route, model: "previous-model" },
       }
     : settings;

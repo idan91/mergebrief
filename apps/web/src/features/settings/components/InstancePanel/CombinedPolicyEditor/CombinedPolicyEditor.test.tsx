@@ -28,6 +28,19 @@ it("starts with display and requests off for an unset policy", async () => {
   server.combined = () => Response.json({ revision: "9", value: null });
   mountInstance(InstanceSectionIds.GENERATION);
   const form = await findPolicy();
+  const shared = form.getByRole<HTMLInputElement>("checkbox", {
+    name: "Use the shared generation budget",
+  });
+  expect(shared.checked).toBe(true);
+  expect(
+    form.getByText(/Starting a high-level explanation counts as one run/),
+  ).toBeDefined();
+  expect(form.queryByRole("group", { name: "Whole instance" })).toBeNull();
+  shared.focus();
+  fireEvent.click(shared);
+  expect(document.activeElement).toBe(shared);
+  expect(form.getByRole("group", { name: "Whole instance" })).toBeDefined();
+  expect(form.getByText(/The shared daily cap still applies/)).toBeDefined();
   for (const name of [
     "Show saved answers",
     "Allow initial requests",
@@ -128,6 +141,7 @@ it("clears prices and permissions before saving a different route", async () => 
   const { tariff: _tariff, ...withoutPrice } = policy;
   const value = {
     ...withoutPrice,
+    useSharedBudget: false,
     route: {
       provider: "codex",
       model: "vendor/test:release+1@stable",
@@ -147,6 +161,7 @@ it("clears prices and permissions before saving a different route", async () => 
     name: "Allow update requests",
   });
   fireEvent.click(updates);
+  fireEvent.change(form.getByLabelText("Cost"), { target: { value: "-" } });
   fireEvent.click(form.getByRole("button", { name: "Provider OpenAI" }));
   const options = await screen.findByRole("listbox");
   expect(
@@ -165,6 +180,7 @@ it("clears prices and permissions before saving a different route", async () => 
   const model = form.getByLabelText<HTMLInputElement>("Model");
   expect(model.value).toBe("");
   expect(prices.checked).toBe(false);
+  expect(form.queryByLabelText("Cost")).toBeNull();
   expect(initial.checked).toBe(false);
   expect(updates.checked).toBe(false);
   const allow = form.getByRole<HTMLInputElement>("checkbox", {
@@ -271,6 +287,31 @@ it("blocks invalid limits and narrows budgets without a passphrase", async () =>
     readRevision: "9",
   });
   expect(listSaves(server, COMBINED_PATH)[0]?.passphrase).toBeUndefined();
+});
+
+it("restores unfinished daily fields when switching to shared", async () => {
+  const value = {
+    ...policy,
+    useSharedBudget: true,
+    daily: { ...policy.daily, instance: { ...caps, runs: 4 } },
+  };
+  const { form, server } = await mountPolicy(value, false);
+  const shared = form.getByRole<HTMLInputElement>("checkbox", {
+    name: "Use the shared generation budget",
+  });
+  expect(shared.checked).toBe(false);
+  fireEvent.change(form.getByLabelText("Runs"), { target: { value: "4" } });
+  fireEvent.change(form.getByLabelText("Tokens"), { target: { value: "" } });
+  fireEvent.click(shared);
+  expect(form.queryByRole("group", { name: "Whole instance" })).toBeNull();
+  const save = form.getByRole("button", { name: "Save" });
+  expect(save.getAttribute("aria-disabled")).not.toBe("true");
+  fireEvent.click(save);
+  await form.findByText("Saved");
+  expect(listSaves(server, COMBINED_PATH)[0]?.body).toEqual({
+    value,
+    readRevision: "9",
+  });
 });
 
 it("preserves other repositories when adding an ID and local limits", async () => {
@@ -403,7 +444,7 @@ it("uses currency units for token prices and daily costs", async () => {
   });
 });
 
-it("persists the generator link for a new policy", async () => {
+it("saves a repository limit on a shared unpriced subscription", async () => {
   const server = stubSettingsServer();
   server.revision = 9;
   server.passphraseOn = false;
@@ -420,10 +461,24 @@ it("persists the generator link for a new policy", async () => {
     );
   mountInstance(InstanceSectionIds.GENERATION);
   const form = await findPolicy();
+  fireEvent.change(form.getByLabelText("GitHub repository ID"), {
+    target: { value: "101" },
+  });
+  fireEvent.click(form.getByRole("button", { name: "Add repository" }));
+  fireEvent.click(form.getByText("Repository 101"));
+  const row = within(form.getByRole("group", { name: "Repository 101" }));
+  const runs = await row.findByLabelText("Runs");
+  expect(form.queryByLabelText("Cost")).toBeNull();
+  fireEvent.change(runs, { target: { value: "3" } });
   fireEvent.click(form.getByRole("checkbox", { name: "Show saved answers" }));
   fireEvent.click(form.getByRole("button", { name: "Save" }));
   await form.findByText("Saved");
   expect(listSaves(server, COMBINED_PATH)[0]?.body).toMatchObject({
-    value: { useGenerator: true, route: server.generator },
+    value: {
+      useGenerator: true,
+      useSharedBudget: true,
+      route: server.generator,
+      repositories: [{ repoId: "101", daily: { runs: 3 } }],
+    },
   });
 });

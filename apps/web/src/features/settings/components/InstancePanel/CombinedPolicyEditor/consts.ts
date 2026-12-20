@@ -18,6 +18,7 @@ export const DISABLED_POLICY: Omit<CombinedPolicy, "route"> = {
   answerTokens: 8_000,
   reasoningTokens: 8_000,
   allowUnpricedSubscription: false,
+  useSharedBudget: true,
   daily: {
     instance: ZERO,
     repository: ZERO,
@@ -39,7 +40,8 @@ export const PRICES = [
   "inputMicrosPerMillion",
   "outputMicrosPerMillion",
 ] as const;
-export const USAGE = ["runs", "tokens", "micros"] as const;
+export const UNPRICED_USAGE = ["runs", "tokens"] as const;
+export const USAGE = [...UNPRICED_USAGE, "micros"] as const;
 export const SCOPES = [
   "instance",
   "repository",

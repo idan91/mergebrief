@@ -67,11 +67,26 @@ export function readCombinedPolicy(
   return restrictPolicy(policy, repo);
 }
 
+// Only extra explanation limits are optional. Dispatch still charges the instance run cap.
+const NO_EXTRA_LIMIT = {
+  runs: Number.MAX_SAFE_INTEGER,
+  tokens: Number.MAX_SAFE_INTEGER,
+  micros: Number.MAX_SAFE_INTEGER,
+};
+const SHARED_BUDGET = {
+  instance: NO_EXTRA_LIMIT,
+  repository: NO_EXTRA_LIMIT,
+  caller: NO_EXTRA_LIMIT,
+  pullRequest: NO_EXTRA_LIMIT,
+  provider: NO_EXTRA_LIMIT,
+};
+
 type RepositoryPolicy = CombinedPolicy["repositories"][number];
 
 function restrictPolicy(raw: CombinedPolicy, repo: RepositoryPolicy) {
   const { repositories: _repositories, ...policy } = raw;
-  const cap = policy.daily.repository;
+  const daily = policy.useSharedBudget ? SHARED_BUDGET : policy.daily;
+  const cap = daily.repository;
   const repository = {
     runs: lower(cap.runs, repo.daily?.runs),
     tokens: lower(cap.tokens, repo.daily?.tokens),
@@ -83,7 +98,7 @@ function restrictPolicy(raw: CombinedPolicy, repo: RepositoryPolicy) {
     initial: policy.initial && repo.initial !== false,
     updates: policy.updates && repo.updates !== false,
     limits: restrictLimits(policy.limits, repo.limits),
-    daily: { ...policy.daily, repository },
+    daily: { ...daily, repository },
   };
 }
 
@@ -112,6 +127,17 @@ function widens(
   }
   if (!next.initial && !next.updates) {
     return false;
+  }
+  if (
+    previous.useSharedBudget === undefined &&
+    next.useSharedBudget === false &&
+    next.allowUnpricedSubscription &&
+    !next.tariff
+  ) {
+    return true;
+  }
+  if (next.useSharedBudget && !previous.useSharedBudget) {
+    return true;
   }
   if (next.useGenerator && !previous.useGenerator) {
     return true;

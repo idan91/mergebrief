@@ -15,7 +15,11 @@ import {
   createInstanceSettingsStore,
   type KeyProvider,
 } from "persistence";
-import { setTestDailyCap, setTestDraftDebounce } from "persistence/testing";
+import {
+  setTestDailyCap,
+  setTestDraftDebounce,
+  setTestSettingValue,
+} from "persistence/testing";
 import { AccessLevels, InstanceConfigKeys, DailyCaps } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
@@ -268,6 +272,31 @@ describe("the daily cap and the draft wait", () => {
       });
       expect(response.status).toBe(200);
       expect(await readStored("combined-policy")).toEqual(next);
+    });
+    it("rejects a stale inherited selection when only the generator changed", async () => {
+      const app = buildApp();
+      const cookie = await signInOperator();
+      const route = {
+        provider: "anthropic",
+        model: "claude-opus-5-5",
+        effort: "medium",
+      };
+      await setTestSettingValue(harness.handle, "generator", {
+        ...route,
+        model: "other",
+      });
+      const stale = await save(app, path, {
+        cookie,
+        body: {
+          value: { ...value, route, useGenerator: true },
+          readRevision: "0",
+        },
+      });
+      expect(stale.status).toBe(409);
+      expect(await readCode(stale)).toBe(
+        ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
+      );
+      expect(await readStored("combined-policy")).toBeUndefined();
     });
     it("guards a new recipient even if every budget stays the same", async () => {
       const app = buildGuardedApp();

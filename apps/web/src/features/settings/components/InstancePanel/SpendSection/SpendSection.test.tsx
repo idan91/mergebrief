@@ -112,6 +112,11 @@ describe("SpendSection", () => {
     expect(countLine).toBe("37 of 50 runs 13 remaining");
     expect(readResetLine()).toMatch(/^The count resets at .+ UTC, .+\.$/);
     expect(
+      screen.getByText(
+        "Starting a high-level explanation counts as one run toward the same daily cap as briefs. Reusing an answer uses none.",
+      ),
+    ).toBeDefined();
+    expect(
       screen.getByRole("img", { name: "37 of 50 runs started today" }),
     ).toBeTruthy();
   });

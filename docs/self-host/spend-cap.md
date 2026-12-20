@@ -24,7 +24,9 @@ Raising the cap or lifting it needs the host passphrase when the instance sets o
 
 **Check:** [see today's count](#see-todays-count): the line now ends "of its 50 runs today" (Settings) or "of 50 runs started today" (CLI).
 
-There is no per-repository share: one busy repository can use the day's runs for the others. If that bites, raise the number.
+Briefs and high-level explanations draw from the same **Daily runs** total. Starting a new explanation uses one run. Reusing an answer, joining a request in progress or checking an estimate uses no additional runs. If the daily cap is 50 and 40 runs have started, 10 remain across both kinds of generation.
+
+The instance cap reserves no share for any repository. You can set extra limits on explanations to leave room for ordinary Brief generation.
 
 The cap counts runs, not money. It is a ceiling on what you are willing to spend in a day, not an invoice; set a spend limit at your provider too. It is what stands between a burst of webhooks and your model provider bill, since the webhook route has no rate limit of its own.
 
@@ -81,9 +83,9 @@ Two extra model calls ride on a run without counting, but your provider bills th
 
 The count is exact across slots and worker processes: every start takes one instance-wide lock, so several slots cannot start past the cap together.
 
-## Combined explanations
+## High-level explanations
 
-A Combined explanation is an optional shared reading of one stored Brief. A push, a page view and an estimate do not start a run. Ordinary Brief generation can continue with Combined disabled.
+A high-level explanation is an optional shared reading of one stored Brief. A push, a page view and an estimate do not start a run. Ordinary Brief generation can continue with Combined disabled.
 
 ### What leaves the instance
 
@@ -100,11 +102,14 @@ The worker claims each API preflight once and rechecks access after counting. A 
 
 ### Set limits before permitting requests
 
-1. As an Operator, open **Settings → Instance → Generation → High-level explanation**. An absent policy starts with display and requests off. List permitted repository IDs. Repository limits can tighten instance limits. Remove a repository to withdraw access through that policy.
+1. As an Operator, open **Settings → Instance → Generation → High-level explanation**. New settings default to the shared generation budget with display and requests off. List permitted repository IDs. Repository limits can tighten instance limits. Remove a repository to withdraw access through that policy.
 2. Start with **Show saved answers** only. **Allow initial requests** and **Allow update requests** are separate. Updates still require a deliberate request. Turning off display blocks both kinds of request. Saving uses the current Instance settings revision and the host passphrase when required. Reload after a conflict.
 3. Set per-request input, output, total token and timeout ceilings. Reserve space for both the answer and reasoning. Reported output already includes reasoning. The complete comparison and request must fit. An incomplete or oversized comparison cannot be shortened to fit.
 4. Enter input and output prices per million tokens in ordinary currency units. Use the same currency for the cost budgets. All API routes require both prices. A subscription requires explicit permission even when prices are supplied.
-5. Under **Daily budgets**, enter runs, tokens and cost for the whole instance. Enter daily cost in ordinary currency units. For example, enter `2.50` for two and a half units. **Apply to all five budgets** copies those values once. Open **Advanced limits** to set separate caps per repository, caller, pull request or provider. All five apply, and a zero blocks requests. Limits reset at midnight UTC. Leave room for ordinary generation. A displayed estimate does not reserve capacity.
+5. Keep **Use the shared generation budget** checked to use the daily run cap shown on **Overview**. If the instance has no daily cap, this mode adds no daily ceiling. Per-request limits and explicit repository restrictions still apply. The shared cap counts runs only. It does not cap the provider bill.
+6. To limit explanations further, uncheck the shared option. Enter daily runs and tokens for the whole instance, plus cost if prices are set. For an unpriced subscription such as Claude Code there is no cost field. **Apply to all five budgets** copies the values once. Open **Advanced limits** to set separate caps per repository, caller, pull request or provider. A zero in any applicable field blocks requests. These limits reset at midnight UTC and cannot raise the shared cap.
+
+Previously saved explanation budgets stay in effect. Switching to the shared budget keeps your extra limits for later and requires the same authorization as raising a limit when requests are active. Older unpriced subscriptions keep their original cost check until you save the new budget settings.
 
 The API binds a quote to the requester, credential, revision and prepared inputs for five minutes. Restarting an API process or routing the confirmation to a different process can invalidate the quote. Refresh the estimate and check it again. Concurrent matching requests can join one attempt or reuse a permitted result. A running attempt reserves capacity before the generation request. A timeout can cost money even if no answer appears.
 

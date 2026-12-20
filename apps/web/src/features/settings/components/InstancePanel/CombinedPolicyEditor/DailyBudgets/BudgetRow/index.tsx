@@ -1,19 +1,20 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { BudgetInput } from "../../BudgetInput";
-import { USAGE } from "../../consts";
+import type { USAGE } from "../../consts";
 import type { PolicyDraft } from "../../types";
 import styles from "./BudgetRow.module.scss";
 
 type Daily = PolicyDraft["daily"];
 
 export interface BudgetRowProps {
+  fields: readonly (typeof USAGE)[number][];
   scope: keyof Daily;
   limits: Daily["instance"];
   onEdit: (limits: Daily["instance"]) => void;
 }
 
-export function BudgetRow({ scope, limits, onEdit }: BudgetRowProps) {
+export function BudgetRow({ fields, scope, limits, onEdit }: BudgetRowProps) {
   const { t } = useTranslation();
   const id = useId();
   const hintId = useId();
@@ -31,7 +32,7 @@ export function BudgetRow({ scope, limits, onEdit }: BudgetRowProps) {
         <p id={hintId}>{t(`instance.combined.budgets.${scope}`)}</p>
       </div>
       <div className={styles["fields"]}>
-        {USAGE.map((field) => {
+        {fields.map((field) => {
           const fieldId = `${id}-${field}`;
           const currency = field === "micros";
           return (

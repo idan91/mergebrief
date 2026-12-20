@@ -8,7 +8,7 @@ import {
   IconSizes,
 } from "@web/components/Icon/types";
 import { renderedLocale } from "@web/i18n/locale";
-import { SCOPES, USAGE } from "../consts";
+import { SCOPES, UNPRICED_USAGE, USAGE } from "../consts";
 import type { PolicyDraft } from "../types";
 import { BudgetRow } from "./BudgetRow";
 import styles from "./DailyBudgets.module.scss";
@@ -27,18 +27,19 @@ export function DailyBudgets({ daily, onChange, unpriced }: DailyBudgetsProps) {
   const [expanded, setExpanded] = useState(false);
   const rotation = expanded ? IconRotations.HALF : IconRotations.NONE;
   const { instance } = daily;
-  const invalid = USAGE.some((field) => typeof instance[field] === "string");
+  const fields = unpriced ? UNPRICED_USAGE : USAGE;
+  const invalid = fields.some((field) => typeof instance[field] === "string");
   const same = SCOPES.every((scope) =>
-    USAGE.every((field) => daily[scope][field] === instance[field]),
+    fields.every((field) => daily[scope][field] === instance[field]),
   );
   const cannotApply = invalid || same;
   const blocked = SCOPES.filter((scope) =>
-    USAGE.some((field) => daily[scope][field] === 0),
+    fields.some((field) => daily[scope][field] === 0),
   );
   const hiddenProblem =
     !expanded &&
     ADVANCED.some((scope) =>
-      USAGE.some((field) => typeof daily[scope][field] === "string"),
+      fields.some((field) => typeof daily[scope][field] === "string"),
     );
   const warning = blocked.length > 0;
   let status = same
@@ -53,13 +54,17 @@ export function DailyBudgets({ daily, onChange, unpriced }: DailyBudgetsProps) {
     status = t("instance.combined.budgets.blocked", { budgets });
   }
 
+  function copyLimits(scope: keyof PolicyDraft["daily"]) {
+    return unpriced ? { ...instance, micros: daily[scope].micros } : instance;
+  }
+
   function applyToAll() {
     onChange({
       ...daily,
-      repository: instance,
-      caller: instance,
-      pullRequest: instance,
-      provider: instance,
+      repository: copyLimits("repository"),
+      caller: copyLimits("caller"),
+      pullRequest: copyLimits("pullRequest"),
+      provider: copyLimits("provider"),
     });
   }
 
@@ -75,6 +80,7 @@ export function DailyBudgets({ daily, onChange, unpriced }: DailyBudgetsProps) {
         </p>
       </div>
       <BudgetRow
+        fields={fields}
         scope="instance"
         limits={instance}
         onEdit={(limits) => onChange({ ...daily, instance: limits })}
@@ -115,6 +121,7 @@ export function DailyBudgets({ daily, onChange, unpriced }: DailyBudgetsProps) {
           ? ADVANCED.map((scope) => (
               <BudgetRow
                 key={scope}
+                fields={fields}
                 scope={scope}
                 limits={daily[scope]}
                 onEdit={(limits) => onChange({ ...daily, [scope]: limits })}

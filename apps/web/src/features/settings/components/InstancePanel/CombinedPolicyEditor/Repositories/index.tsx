@@ -7,13 +7,14 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@web/components/Button";
 import { Checkbox } from "@web/components/Checkbox";
 import { PolicyNumbers } from "../PolicyNumbers";
-import { LIMITS, PERMISSIONS, USAGE } from "../consts";
+import { LIMITS, PERMISSIONS, UNPRICED_USAGE, USAGE } from "../consts";
 import type { PolicyDraft } from "../types";
 import styles from "./Repositories.module.scss";
 
 type Repository = PolicyDraft["repositories"][number];
 export interface RepositoriesProps {
   rows: Repository[];
+  unpriced: boolean;
   repoId: string;
   onType: (id: string) => void;
   onEdit: (rows: Repository[]) => void;
@@ -21,6 +22,7 @@ export interface RepositoriesProps {
 
 export function Repositories({
   rows,
+  unpriced,
   repoId,
   onType,
   onEdit,
@@ -38,6 +40,7 @@ export function Repositories({
       repoId,
     ).success;
   const problem = repoId !== "" && !valid;
+  const fields = unpriced ? UNPRICED_USAGE : USAGE;
   const items = useMemo(
     () =>
       rows.map((row) => {
@@ -85,7 +88,7 @@ export function Repositories({
                   optional
                   minimum={0}
                   label={t("instance.combined.localDaily")}
-                  fields={USAGE}
+                  fields={fields}
                   values={row.daily ?? {}}
                   onEdit={(daily) => edit({ ...row, daily })}
                 />
@@ -97,7 +100,7 @@ export function Repositories({
           </details>
         );
       }),
-    [rows, expanded, hint, onEdit, t],
+    [rows, expanded, fields, hint, onEdit, t],
   );
   function add() {
     if (valid) {

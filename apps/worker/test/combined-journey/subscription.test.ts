@@ -14,7 +14,7 @@ const route = {
   effort: "medium",
 } as const;
 it.skipIf(!url)(
-  "follows the current Claude Code model for one subscription launch",
+  "shares the Brief budget for one inherited Claude Code launch",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "combined-test-"));
     onTestFinished(() => rm(root, { recursive: true, force: true }));
@@ -60,6 +60,7 @@ console.log(${JSON.stringify(JSON.stringify(envelope))});
       ok: true,
       value: { disposition: "reused" },
     });
+    expect((await journey.readMeter()).instance.runs).toBe(1);
   },
 );
 

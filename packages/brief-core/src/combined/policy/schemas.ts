@@ -45,6 +45,7 @@ export const combinedPolicySchema = z.strictObject({
   updates: z.boolean(),
   limits,
   route,
+  useSharedBudget: z.boolean().exactOptional(),
   useGenerator: z.boolean().exactOptional(),
   answerTokens: positive,
   reasoningTokens: positive,

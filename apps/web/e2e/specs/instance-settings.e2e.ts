@@ -307,6 +307,15 @@ for (const width of [320, 390, 1380]) {
   }, testInfo) => {
     const writes = recordSettingsWrites(page);
     await page.setViewportSize({ width, height: 900 });
+    const explanation =
+      "Starting a high-level explanation counts as one run toward the same daily cap as briefs. Reusing an answer uses none.";
+    await page.goto("/settings?tab=instance&section=overview");
+    const daily = page.getByRole("region", { name: "Daily runs", exact: true });
+    await expect(daily).toContainText(explanation);
+    await daily.screenshot({
+      path: testInfo.outputPath(`overview-${width}.png`),
+    });
+
     await page.goto("/settings?tab=instance&section=generation");
     const form = page.getByRole("form", {
       name: "High-level explanation",
@@ -317,6 +326,16 @@ for (const width of [320, 390, 1380]) {
     const follow = form.getByRole("checkbox", {
       name: "Use the same provider and model",
     });
+    const shared = form.getByRole("checkbox", {
+      name: "Use the shared generation budget",
+    });
+    const whole = form.getByRole("group", { name: "Whole instance" });
+    await expect(shared).toBeChecked();
+    await expect(shared).toHaveAccessibleDescription(
+      explanation +
+        " Uncheck to set tighter limits for explanations. The shared daily cap still applies.",
+    );
+    await expect(whole).toHaveCount(0);
     await expect(follow).toBeChecked();
     await expect(picker).toBeDisabled();
     await expect(form.getByLabel("Model", { exact: true })).toBeDisabled();
@@ -343,19 +362,33 @@ for (const width of [320, 390, 1380]) {
       form.getByRole("checkbox", { name: "Allow initial requests" }),
     ).not.toBeChecked();
     await expect(picker).toHaveAccessibleName("Provider Claude Code");
-    const whole = form.getByRole("group", { name: "Whole instance" });
+    await form.getByLabel("GitHub repository ID").fill("101");
+    await form.getByRole("button", { name: "Add repository" }).click();
+    await form.getByText("Repository 101", { exact: true }).click();
+    const repository = form.getByRole("group", {
+      name: "Repository 101",
+      exact: true,
+    });
+    const runs = repository.getByLabel("Runs", { exact: true });
+    await runs.fill("3");
+    await expect(shared).toBeChecked();
+    await expect(form.getByLabel("Cost", { exact: true })).toHaveCount(0);
+    await shared.press("Space");
+    await expect(shared).toBeFocused();
+    await expect(shared).not.toBeChecked();
     await whole.getByLabel("Runs", { exact: true }).fill("5");
     await whole.getByLabel("Tokens", { exact: true }).fill("700000");
-    await whole.getByLabel("Cost", { exact: true }).fill("2.50");
     await form
       .getByRole("button", { name: "Apply to all five budgets" })
       .click();
     await expect(form.getByText("All five budgets match.")).toBeVisible();
     await form.getByRole("button", { name: "Advanced limits" }).click();
     const reviewer = form.getByRole("group", { name: "Each caller" });
-    await expect(reviewer.getByLabel("Cost", { exact: true })).toHaveValue(
-      "2.5",
+    await expect(reviewer.getByLabel("Tokens", { exact: true })).toHaveValue(
+      "700000",
     );
+    await expect(runs).toHaveValue("3");
+    await expect(form.getByLabel("Cost", { exact: true })).toHaveCount(0);
     await reviewer.getByLabel("Runs", { exact: true }).fill("2");
     await expectNoSeriousAxeViolations(page, testInfo, "subscription", {
       include: 'form[aria-labelledby]:has(input[value="claude-opus-5-5"])',
@@ -363,7 +396,7 @@ for (const width of [320, 390, 1380]) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
-    await page.setViewportSize({ width, height: 2600 });
+    await page.setViewportSize({ width, height: 4200 });
     await form.screenshot({
       path: testInfo.outputPath(`combined-picker-${width}.png`),
     });

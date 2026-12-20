@@ -35,9 +35,12 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
   const modelLabelId = useId();
   const modelHintId = useId();
   const subscriptionHintId = useId();
+  const budgetHintId = useId();
   const form = useCombinedPolicyEditorFacade(props);
   const { draft, change, changeRoute, problem, subscription } = form;
   const { route } = draft;
+  const shared = draft.useSharedBudget === true;
+  const unpriced = subscription && !draft.tariff;
   function chooseProvider(value: string) {
     const changed = isProvider(value) && value !== route.provider;
     if (changed) {
@@ -172,16 +175,32 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
                   onEdit={(tariff) => change({ ...draft, tariff })}
                 />
               ) : undefined}
-              <p>{t("instance.combined.priceHint")}</p>
+              {unpriced ? null : <p>{t("instance.combined.priceHint")}</p>}
             </div>
           </details>
-          <DailyBudgets
-            daily={draft.daily}
-            onChange={(daily) => change({ ...draft, daily })}
-            unpriced={subscription && !draft.tariff}
-          />
+          <Checkbox
+            describedBy={budgetHintId}
+            checked={shared}
+            onChange={(useSharedBudget) =>
+              change({ ...draft, useSharedBudget })
+            }
+          >
+            {t("instance.combined.budgets.shared")}
+          </Checkbox>
+          <p id={budgetHintId}>
+            {t("spend.explanations")}{" "}
+            {t("instance.combined.budgets.sharedHint")}
+          </p>
+          {shared ? null : (
+            <DailyBudgets
+              daily={draft.daily}
+              onChange={(daily) => change({ ...draft, daily })}
+              unpriced={unpriced}
+            />
+          )}
           <Repositories
             rows={draft.repositories}
+            unpriced={unpriced}
             repoId={form.repoId}
             onType={form.setRepoId}
             onEdit={form.changeRepositories}
