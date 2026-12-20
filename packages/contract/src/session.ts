@@ -14,6 +14,9 @@ import type {
   DispositionEvidenceStatus,
   DiffSide,
   DraftCommentStatus,
+  ReviewPlan,
+  ReviewPlanChoice,
+  ReviewPlanTarget,
   ReviewOutcome,
 } from "types";
 import type { AttentionItem } from "./attention";
@@ -175,4 +178,27 @@ export interface SetReviewOutcomeBody {
 /** The outcome as stored, which the server decides, not an echo of the request. */
 export interface SetReviewOutcomeResponse {
   readonly outcome: ReviewOutcome;
+}
+
+export interface ReadReviewPlansResponse {
+  readonly plans: readonly ReviewPlan[];
+}
+
+export interface ClearReviewPlanBody {
+  readonly expectedVersion: number;
+}
+export interface ClearReviewPlanResponse {
+  readonly version: number;
+}
+
+export type SetReviewPlanBody = {
+  readonly choice: ReviewPlanChoice;
+  readonly wording?: string;
+} & (
+  | { readonly target: ReviewPlanTarget; readonly expectedVersion?: never }
+  | { readonly target?: never; readonly expectedVersion: number }
+);
+
+export interface SetReviewPlanResponse {
+  readonly plan: ReviewPlan;
 }

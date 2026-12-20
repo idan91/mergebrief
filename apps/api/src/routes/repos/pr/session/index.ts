@@ -31,6 +31,7 @@ import { throwSessionFailure } from "./logic/wire-failures";
 import { parseSpanQuery } from "./logic/write-seam";
 import { markChunkRead } from "./mark-chunk-read";
 import { markChunkUnread } from "./mark-chunk-unread";
+import { readPlans, setPlan, clearPlan } from "./review-plans";
 import { readReviewSession } from "./read-review-session";
 import { reanchorDraftComment } from "./reanchor-draft-comment";
 import { reclassifyGroup } from "./reclassify-group";
@@ -343,6 +344,18 @@ export function sessionRoutes(
 
   app.query(
     {
+      id: ProductQueryIds.READ_REVIEW_PLANS,
+      browserSessionOnly: false,
+      requiresOperator: false,
+      requiresPushAccess: false,
+      requiresInstallation: false,
+      requiresStoredPullRequest: true,
+    },
+    "/plans",
+    readPlans(deps),
+  );
+  app.query(
+    {
       id: ProductQueryIds.READ_REVIEW_SESSION,
       browserSessionOnly: false,
       requiresOperator: false,
@@ -476,6 +489,30 @@ export function sessionRoutes(
     },
     "/risks/reopen",
     createReopenRiskHandler(deps),
+  );
+  app.action(
+    {
+      id: ProductActionIds.SET_REVIEW_PLAN,
+      browserSessionOnly: false,
+      requiresOperator: false,
+      requiresPushAccess: false,
+      requiresInstallation: false,
+      requiresStoredPullRequest: true,
+    },
+    "/plans/:id",
+    setPlan(deps),
+  );
+  app.action(
+    {
+      id: ProductActionIds.CLEAR_REVIEW_PLAN,
+      browserSessionOnly: false,
+      requiresOperator: false,
+      requiresPushAccess: false,
+      requiresInstallation: false,
+      requiresStoredPullRequest: true,
+    },
+    "/plans/:id",
+    clearPlan(deps),
   );
   app.action(
     {
