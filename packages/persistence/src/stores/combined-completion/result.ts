@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, gt, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { CombinedModels, type CombinedAnswer } from "types/combined";
 import { Efforts, Providers } from "types/generator-config";
 import { DiffSides } from "types/comments";
@@ -7,7 +7,7 @@ import type { Result } from "types/utils";
 import type { Tx } from "../../db/handle";
 import { brief } from "../../schema/brief";
 import { githubGrant } from "../../schema/github-grant";
-import { combinedAttempt, combinedObservation } from "../../schema/combined";
+import { combinedObservation } from "../../schema/combined";
 import {
   ObservationSchema,
   StoredResultSchema,
@@ -72,19 +72,10 @@ async function readSources(
     combinedObservation.installationId,
     combinedObservation.pullRequestId,
   );
-  // Recapture after erasure can recreate the digest. Compare database timestamps at full precision.
-  const started = tx
-    .select({ at: combinedAttempt.createdAt })
-    .from(combinedAttempt)
-    .where(
-      and(
-        scope.matchesChild(
-          combinedAttempt.installationId,
-          combinedAttempt.pullRequestId,
-        ),
-        eq(combinedAttempt.id, request.id),
-      ),
-    );
+  // Transaction timestamps cannot distinguish an erased observation from a later recapture.
+  if (request.sourceIds.length !== inputs.sources.length) {
+    return undefined;
+  }
   const versions = inputs.sources.map((source) => source.version);
   const rows = await tx
     .select({
@@ -100,7 +91,7 @@ async function readSources(
         eq(combinedObservation.pullRequestId, pullRequestId),
         eq(combinedObservation.briefId, briefId),
         inArray(combinedObservation.sourceVersion, versions),
-        lte(combinedObservation.createdAt, started),
+        inArray(combinedObservation.id, request.sourceIds.map(BigInt)),
       ),
     )
     .for("share");

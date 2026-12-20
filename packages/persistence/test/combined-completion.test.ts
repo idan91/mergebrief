@@ -1,8 +1,13 @@
+import { sql } from "drizzle-orm";
+import { internal } from "../src/db/handle";
+import { installGraphileStub, readTestPostgresUrl } from "../src/testing";
 import { createHash, randomUUID } from "node:crypto";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { PrStates } from "types/pull-requests";
 import { expect, it } from "vitest";
 import {
+  createDb,
+  closeDb,
   createArtifactStore,
   createCombinedHistory,
   createSessionAuth,
@@ -19,6 +24,7 @@ import {
   readCombinedJob,
 } from "../src/stores/combined-request";
 import {
+  registerOwnPostgres,
   countQueuedJobs,
   GATE_CTX,
   GATE_HEAD_SHA,
@@ -37,8 +43,10 @@ const baseSha = "a".repeat(40);
 const headSha = GATE_HEAD_SHA;
 const future = new Date("2099-01-01");
 
-async function queueAttempt(ctx: ScopeContext = GATE_CTX) {
-  const { handle } = shared;
+async function queueAttempt(
+  ctx: ScopeContext = GATE_CTX,
+  handle = shared.handle,
+) {
   const repo = createTenantRepository(handle, ctx);
   const pr = {
     repoId: GATE_REPO_ID,
@@ -491,3 +499,43 @@ it("keeps an uncertain dispatch when usage is unrepresentable", async () => {
     },
   ]);
 });
+
+const serverUrl = readTestPostgresUrl(process.env);
+const own = registerOwnPostgres(serverUrl);
+it.skipIf(!serverUrl)(
+  "rejects an identical observation reinserted by a transaction that began before queueing",
+  async () => {
+    const handle = createDb(own.url);
+    try {
+      await installGraphileStub(handle);
+      const db = internal(handle);
+      const request = await db.transaction(async (tx) => {
+        await tx.execute(sql`select now()`);
+        const queued = await queueAttempt(GATE_CTX, handle);
+        await tx.execute(
+          sql`create temporary table captured on commit drop as select * from combined_observation where source_key='comment:1'`,
+        );
+        await queued.history.eraseSource(
+          queued.request.pullRequestId,
+          "comment:1",
+        );
+        await tx.execute(
+          sql`insert into combined_observation (installation_id,pull_request_id,brief_id,source_key,source_version,body) select installation_id,pull_request_id,brief_id,source_key,source_version,body from captured`,
+        );
+        return queued.request;
+      });
+      const runId = randomUUID();
+      await db.execute(
+        sql`update combined_attempt set state='dispatching',run_id=${runId},dispatched_at=clock_timestamp() where id=${request.id}`,
+      );
+      const result = await finishCombined(handle, request, {
+        state: "completed",
+        runId,
+        answer,
+      });
+      expect(result).toBe("failed");
+    } finally {
+      await closeDb(handle);
+    }
+  },
+);

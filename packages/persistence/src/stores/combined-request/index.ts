@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
 import { and, desc, eq, exists, inArray, or } from "drizzle-orm";
 import { CombinedAttemptStates } from "types/combined";
@@ -9,7 +10,7 @@ import {
 } from "../../db/handle";
 import { combinedAttempt, combinedResult } from "../../schema/combined";
 import { pullRequest } from "../../schema/pull-request";
-import { checkRequest, hasSources } from "./eligibility";
+import { checkRequest, readSourceIds } from "./eligibility";
 import { addCombinedJob } from "../queue";
 import { resolveScope, type RowScope } from "../scope";
 import { safeParseScopeContext, type ScopeContext } from "../scope-context";
@@ -87,6 +88,7 @@ export async function readAttempt(
     ctx: scope.ctx,
     repoSlug: row.repoSlug ?? undefined,
     grantId,
+    sourceIds: parsed.data.sourceIds,
     credential: parsed.data.credential,
     expiresAt: new Date(expiresAt),
     inputs,
@@ -204,7 +206,9 @@ export function createCombinedRequests(
       if (!access.every(Boolean)) {
         return undefined;
       }
-      if (!(await hasSources(db, scope, row))) {
+      if (
+        !isDeepStrictEqual(await readSourceIds(db, scope, row), row.sourceIds)
+      ) {
         return undefined;
       }
       return { id, state: row.state, startedAt: row.startedAt };
@@ -232,9 +236,9 @@ async function enqueueRequest(
   const requestKey = deriveRequestKey(scope, request);
   const { pullRequestId, briefId, reviewerId, grantId, expiresAt, inputs } =
     request;
-  const error = await checkRequest(tx, scope, request);
-  if (error) {
-    return { ok: false, error };
+  const sourceIds = await checkRequest(tx, scope, request);
+  if (typeof sourceIds === "string") {
+    return { ok: false, error: sourceIds };
   }
   const existing = await findEquivalent(tx, scope, request, requestKey);
   if (existing) {
@@ -255,6 +259,7 @@ async function enqueueRequest(
       requestKey,
       state: CombinedAttemptStates.WAITING,
       inputs: JSON.stringify({
+        sourceIds,
         version: INPUT_VERSION,
         inputs,
         grantId: String(grantId),

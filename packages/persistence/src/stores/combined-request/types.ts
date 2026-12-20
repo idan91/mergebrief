@@ -62,6 +62,7 @@ export interface StoredCombinedRequest
   readonly repoId: RepoId;
   readonly repoSlug: string | undefined;
   readonly prNumber: number;
+  readonly sourceIds: readonly string[];
   readonly requestKey: string;
 }
 

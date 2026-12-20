@@ -131,7 +131,8 @@ export async function dispatchCombined(
     if (!policy || !(await hasActiveConnection(tx, inputs.connectionId))) {
       return undefined;
     }
-    if (await checkRequest(tx, scope, request)) {
+    const sourceIds = await checkRequest(tx, scope, request);
+    if (!isDeepStrictEqual(sourceIds, request.sourceIds)) {
       return undefined;
     }
     const [row] = await tx

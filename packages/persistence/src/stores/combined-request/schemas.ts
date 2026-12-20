@@ -42,6 +42,10 @@ export const CredentialSchema = z.strictObject({
 });
 export const StoredRequestSchema = z.strictObject({
   version: z.literal(INPUT_VERSION),
+  sourceIds: z
+    .array(z.string().regex(/^[1-9]\d{0,18}$/))
+    .min(1)
+    .max(MAX_SOURCES),
   credential: CredentialSchema,
   inputs: CombinedInputsSchema,
   grantId: z

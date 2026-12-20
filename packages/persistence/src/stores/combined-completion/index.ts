@@ -65,6 +65,7 @@ async function lockAttempt(
   const parsed = StoredRequestSchema.safeParse(JSON.parse(row.inputs));
   const matches =
     parsed.success &&
+    isDeepStrictEqual(parsed.data.sourceIds, request.sourceIds) &&
     isDeepStrictEqual(parsed.data.credential, request.credential) &&
     parsed.data.grantId === request.grantId &&
     parsed.data.expiresAt === request.expiresAt.toISOString() &&

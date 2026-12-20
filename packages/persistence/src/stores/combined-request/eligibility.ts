@@ -44,11 +44,11 @@ async function matchesBrief(
   return matches;
 }
 
-export async function hasSources(
+export async function readSourceIds(
   tx: AppDrizzle,
   scope: RowScope,
   request: CombinedRequestInput,
-): Promise<boolean> {
+): Promise<string[] | undefined> {
   const { pullRequestId, briefId, inputs } = request;
   const scoped = scope.matchesChild(
     combinedObservation.installationId,
@@ -57,6 +57,7 @@ export async function hasSources(
   const versions = inputs.sources.map((source) => source.version);
   const rows = await tx
     .select({
+      id: combinedObservation.id,
       version: combinedObservation.sourceVersion,
       body: combinedObservation.body,
     })
@@ -71,26 +72,33 @@ export async function hasSources(
     )
     .for("share");
 
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
   for (const row of rows) {
     const parsed = ObservationSchema.safeParse(JSON.parse(row.body));
     if (!parsed.success) {
       continue;
     }
     const { kind, reference } = parsed.data;
-    seen.add(JSON.stringify([kind, reference, row.version]));
+    seen.set(JSON.stringify([kind, reference, row.version]), String(row.id));
   }
-  return inputs.sources.every(({ kind, reference, version }) => {
+  const ids: string[] = [];
+  for (const { kind, reference, version } of inputs.sources) {
     const key = JSON.stringify([kind, reference, version]);
-    return seen.delete(key);
-  });
+    const id = seen.get(key);
+    if (!id) {
+      return undefined;
+    }
+    seen.delete(key);
+    ids.push(id);
+  }
+  return ids;
 }
 
 export async function checkRequest(
   tx: Tx,
   scope: RowScope,
   request: CombinedRequestInput,
-): Promise<CombinedRequestError | undefined> {
+): Promise<CombinedRequestError | string[]> {
   const { pullRequestId, reviewerId, grantId, inputs, expiresAt } = request;
   // Serialize producers across reviewers and fence concurrent webhook updates.
   const [parent] = await tx
@@ -130,7 +138,8 @@ export async function checkRequest(
   if (!(await matchesBrief(tx, scope, request))) {
     return CombinedRequestErrors.STALE;
   }
-  if (!(await hasSources(tx, scope, request))) {
+  const ids = await readSourceIds(tx, scope, request);
+  if (!ids) {
     return CombinedRequestErrors.STALE;
   }
 
@@ -150,5 +159,5 @@ export async function checkRequest(
   if (!fresh) {
     return CombinedRequestErrors.STALE;
   }
-  return undefined;
+  return ids;
 }

@@ -166,6 +166,7 @@ it("resolves a job by id and limits status to permitted readers", async () => {
     repoSlug: "org/repo",
     prNumber: 7,
     requestKey: expect.any(String),
+    sourceIds: [expect.any(String), expect.any(String)],
   });
   expect(await readCombinedJob(shared.handle, id)).toEqual(stored);
   const other = createCombinedRequests(shared.handle, {
