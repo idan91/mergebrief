@@ -89,7 +89,7 @@ When an Operator has enabled display and an explanation is available, **Full bri
 3. Search **This PR** for a path or group, including changes outside the featured outcomes. Check **Additional changes** and **Unattributed**. A partial file list limits the search. **Related code** can find unchanged callers of a changed numeric export through direct TypeScript imports. Missing results leave other callers possible. Check the revision of any linked Media before treating it as current.
 4. Open **Saved explanations** to inspect an earlier result. Keep its revision in mind after a push. An unavailable, failed or hidden explanation leaves the ordinary brief usable.
 
-If requests are available, use **Check cost and limits**. Check the quoted maximum and confirm **Request explanation** or **Request update** only if you intend to start a shared, potentially billable attempt. Reading, reopening and checking status never start a request. Continue reviewing while it runs, then choose **Open explanation**. If the result is uncertain, check the original attempt before taking further action. [Operators control availability](../self-host/spend-cap.md#combined-explanations).
+If requests are available, use **Check cost and limits**. Check the quoted maximum and confirm **Request explanation** or **Request update** only if you intend to start a shared, potentially billable attempt. Reading, reopening and checking status never start a request. Continue reviewing while it runs, then choose **Open explanation**. If the result is uncertain, check the original attempt before taking further action. [Operators control availability](../self-host/spend-cap.md#high-level-explanations).
 
 ### Keep a private plan
 
