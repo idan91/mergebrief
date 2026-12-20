@@ -47,9 +47,13 @@ export function PlanItem({ plan, scope, readOnly, toggleId }: PlanItemProps) {
   }
 
   async function remove(button: HTMLButtonElement) {
+    const hadFocus = button === document.activeElement;
     const cleared = await clear(plan);
-    const restore = cleared && button === document.activeElement;
-    if (restore) {
+    // The cache notification may have unmounted the focused button already.
+    const active = document.activeElement;
+    const lostFocus =
+      hadFocus && !button.isConnected && active === document.body;
+    if (cleared && (button === active || lostFocus)) {
       document.getElementById(toggleId)?.focus();
     }
   }
