@@ -1,0 +1,64 @@
+@use "../controls";
+@use "mixins";
+
+@layer components {
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2-5);
+    margin-block-start: var(--space-3-5);
+
+    button {
+      @include controls.action;
+    }
+  }
+
+  .evidence {
+    min-inline-size: 0;
+    font-size: var(--font-size-2);
+
+    p {
+      margin-block: var(--space-3);
+      color: var(--color-text-2);
+    }
+
+    pre {
+      padding: var(--space-3);
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius-md);
+      background: var(--color-well);
+      white-space: pre-wrap;
+      line-height: var(--line-height-reading);
+    }
+
+    code,
+    pre {
+      font-family: var(--font-mono);
+    }
+
+    pre > span {
+      display: grid;
+      grid-template-columns: 5ch minmax(0, 1fr);
+      gap: var(--space-4);
+    }
+
+    span[aria-hidden] {
+      color: var(--color-text-3);
+      text-align: end;
+
+      @include mixins.user-select(none);
+    }
+  }
+
+  .picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-block-start: var(--space-3);
+
+    select {
+      @include controls.picker;
+    }
+  }
+}

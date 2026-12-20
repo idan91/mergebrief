@@ -678,7 +678,33 @@
       "gap_other": "{{count}} related passages are unavailable.",
       "example": "Example · {{condition}}",
       "comparisonFor": "Comparison for {{title}}",
-      "original": "As explained"
+      "original": "As explained",
+      "showAll": "Show snippets",
+      "hideAll": "Hide snippets",
+      "draft": "Private draft on these lines",
+      "missing": "The exact range is unavailable in Code review. The saved snippet is shown here.",
+      "snippet": "Snippet",
+      "hide": "Hide snippet",
+      "evidence": "Evidence",
+      "evidenceFor": "Evidence for {{title}}",
+      "first": "First",
+      "related": "Related",
+      "before": "Before",
+      "after": "After",
+      "choice": "{{role}} · {{position}} of {{total}} · {{description}}",
+      "description": "{{side}} · {{kind}} · {{path}}:{{range}}",
+      "kind": {
+        "code": "Code",
+        "test": "Test",
+        "documentation": "Documentation",
+        "comment": "Comment"
+      },
+      "view": {
+        "code": "View code",
+        "test": "View test",
+        "documentation": "View documentation",
+        "comment": "View comment"
+      }
     },
     "header": {
       "markingReady": "Marking ready…",
