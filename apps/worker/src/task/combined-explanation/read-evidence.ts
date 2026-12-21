@@ -5,6 +5,7 @@ import {
   type PassageRequest,
 } from "brief-core/combined-answer";
 import {
+  EvidenceFailures,
   readCombinedAnswer,
   type CombinedSource,
 } from "brief-core/combined-evidence";
@@ -15,7 +16,7 @@ import {
   type Result,
   type ValueOf,
 } from "types";
-import type { CombinedExplanationDeps } from "./types";
+import type { CombinedExplanationDeps, ValidationFailure } from "./types";
 
 const MAX_FILE_BYTES = 1_048_576;
 const MAX_TOTAL_BYTES = 16_777_216;
@@ -52,7 +53,7 @@ function findFile(packet: CombinedPacket, request: PassageRequest) {
 function listFiles(packet: CombinedPacket, response: string) {
   const parsed = parseCombinedAnswer(response);
   if (!parsed.ok) {
-    return undefined;
+    return parsed;
   }
   const files = new Map<string, Pick<CombinedSource, "ref" | "path">>();
   for (const outcome of parsed.value.outcomes) {
@@ -61,16 +62,18 @@ function listFiles(packet: CombinedPacket, response: string) {
       if (file) {
         files.set(`${file.ref}:${file.path}`, file);
       } else if (request === outcome.first) {
-        return undefined;
+        return { ok: false, error: EvidenceFailures.INVALID_FIRST } as const;
       }
     }
   }
-  return files.size <= MAX_FILES ? files.values() : undefined;
+  return files.size <= MAX_FILES
+    ? ({ ok: true, value: files.values() } as const)
+    : ({ ok: false, error: EvidenceFailures.INVALID_PACKET } as const);
 }
 
 type EvidenceResult = Result<
   CombinedAnswer,
-  ValueOf<typeof CombinedFailureReasons>
+  ValueOf<typeof CombinedFailureReasons> | ValidationFailure
 >;
 
 export async function readEvidence(
@@ -102,21 +105,17 @@ async function validateEvidence(
   deps: CombinedExplanationDeps,
   signal: AbortSignal,
 ): Promise<EvidenceResult> {
-  const invalid = {
-    ok: false,
-    error: CombinedFailureReasons.INVALID_RESPONSE,
-  } as const;
   const unavailable = {
     ok: false,
     error: CombinedFailureReasons.UNAVAILABLE,
   } as const;
   const needed = listFiles(packet, response);
-  if (!needed) {
-    return invalid;
+  if (!needed.ok) {
+    return needed;
   }
   const files: CombinedSource[] = [];
   let remaining = MAX_TOTAL_BYTES;
-  for (const file of needed) {
+  for (const file of needed.value) {
     const maxBytes = Math.min(remaining, MAX_FILE_BYTES);
     if (signal.aborted || maxBytes === 0) {
       return unavailable;
@@ -137,7 +136,7 @@ async function validateEvidence(
     remaining -= bytes;
     files.push({ ...file, text });
   }
-  const result = readCombinedAnswer({
+  return readCombinedAnswer({
     packet: packet.packet,
     packetSha256: packet.digest,
     base: packet.mergeBaseSha,
@@ -145,5 +144,4 @@ async function validateEvidence(
     files,
     response,
   });
-  return result.ok ? result : invalid;
 }

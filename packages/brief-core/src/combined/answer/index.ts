@@ -12,7 +12,11 @@ export {
   COMBINED_FILTER_SHA256,
 } from "./consts";
 
-export type { AnswerFailure, PassageRequest } from "./types";
+export {
+  AnswerFailures,
+  type AnswerFailure,
+  type PassageRequest,
+} from "./types";
 
 const INVALID = { ok: false, error: AnswerFailures.INVALID_ANSWER } as const;
 // A single huge word or a long evidence list can still satisfy the prose limit.
@@ -78,7 +82,7 @@ export function parseCombinedAnswer(response: unknown): AnswerParse {
     .map((line) => line.trim())
     .filter(Boolean);
   const boundary = lines.findIndex((line) =>
-    /^(?:(?:#+\s*)?Evidence|\*\*Evidence\*\*)$/iu.test(line),
+    /^(?:#+\s*)?(?:Evidence:?|\*\*Evidence(?::\*\*|\*\*:?))$/iu.test(line),
   );
   const body = lines.slice(0, boundary);
   const wordCount = countWords(body.join("\n"));

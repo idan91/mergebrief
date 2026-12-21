@@ -283,9 +283,9 @@ async function seedJourney(
     createCombinedConsumer({
       handle,
       route: routes,
+      logger: warnings.logger,
       subscription: {
         file: local ?? policy.route,
-        logger: warnings.logger,
         env: { PATH: "/usr/bin:/bin" },
       },
       authorize,
@@ -296,6 +296,7 @@ async function seedJourney(
     handle,
     request,
     readLogs: warnings.readLines,
+    status: (id: bigint) => requests.status(target, id, async () => true),
     membership,
     authorize,
     inputs,

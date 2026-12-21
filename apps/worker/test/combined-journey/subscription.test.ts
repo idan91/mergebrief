@@ -24,7 +24,9 @@ it.skipIf(!url)(
       type: "result",
       subtype: "success",
       is_error: false,
-      result: ANSWER,
+      result: ANSWER.replace("1. New callers\n", "**1. New callers** ")
+        .replace("2. Prior callers", "## **2. Prior callers**")
+        .replace("## Evidence", "**Evidence:**"),
       usage: { input_tokens: 400, output_tokens: 100 },
     };
     const script = `#!${process.execPath}
@@ -189,6 +191,11 @@ switch(process.argv[2]) {
         level: "warn",
         evt: "generator.tool-access",
         provider,
+      }),
+      expect.objectContaining({
+        level: "warn",
+        reason: "transport",
+        dispatch: "uncertain",
       }),
     ]);
     expect(JSON.stringify(lines)).not.toContain("private-");

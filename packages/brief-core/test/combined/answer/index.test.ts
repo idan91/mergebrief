@@ -158,3 +158,43 @@ it("accepts dotted names but refuses a URL following a long name", () => {
   const url = name + "scheme://bad.invalid";
   expect(parseCombinedAnswer(RESPONSE.replace("Readers", url)).ok).toBe(false);
 });
+
+it.each([
+  ["**1. Saved position**", "## **Evidence:**"],
+  ["### **1. Saved position**", "**Evidence**:"],
+  ["**1.** Saved position", "Evidence:"],
+  ["1. **Saved position**", "**Evidence:**"],
+])("accepts presentation-only Markdown in %s and %s", (title, heading) => {
+  const response = RESPONSE.replace("1. **Saved position**", title).replace(
+    "## Evidence",
+    heading,
+  );
+  expect(parseCombinedAnswer(response)).toEqual(parseCombinedAnswer(RESPONSE));
+});
+
+it.each([
+  "**1. Saved position** Reopening restores the line.",
+  "1. **Saved position** Reopening restores the line.",
+  "**1. Saved position** — Reopening restores the line.",
+])("keeps the first sentence after an inline heading %#", (line) => {
+  const response = RESPONSE.replace(
+    "1. **Saved position**\n   Reopening restores the line.",
+    line,
+  );
+  expect(parseCombinedAnswer(response)).toEqual(parseCombinedAnswer(RESPONSE));
+});
+
+it.each([
+  ["**1. Saved position**", "Evidence: ignored"],
+  ["**1. Saved position**", "**Evidence:"],
+  ["**3. Saved position**", "Evidence:"],
+  ["**1. Saved position** [link](https://bad.invalid)", "Evidence:"],
+  ["**1. Saved position** <img>", "Evidence:"],
+  ["**1. Saved position** " + "extra ".repeat(128), "Evidence:"],
+])("rejects malformed or unsafe inline headings %#", (title, heading) => {
+  const response = RESPONSE.replace("1. **Saved position**", title).replace(
+    "## Evidence",
+    heading,
+  );
+  expect(parseCombinedAnswer(response).ok).toBe(false);
+});

@@ -9,7 +9,12 @@ import {
   type EvidenceContext,
 } from "./types";
 
-export type { CombinedReadInput, CombinedSource } from "./types";
+export {
+  EvidenceFailures,
+  type CombinedReadInput,
+  type CombinedSource,
+  type EvidenceFailure,
+} from "./types";
 
 const MAX_PACKET_CHARS = 8_000_000;
 const MAX_FILE_CHARS = 1_048_576;

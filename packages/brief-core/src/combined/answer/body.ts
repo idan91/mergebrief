@@ -19,6 +19,36 @@ export function countWords(body: string): number {
   return words.length;
 }
 
+// A bold span can enclose the number, the title or both. Only an explicit
+// closing marker separates an inline title from the first sentence.
+function splitHeading(line: string): string[] {
+  const match = /^(?:#+\s*)?(\*\*)?(\d+[.)])(\*\*)?\s+(\S.*)$/u.exec(line);
+  if (!match) {
+    return [line];
+  }
+  const [, opening, number, closing, content = ""] = match;
+  if (closing && !opening) {
+    return [line];
+  }
+  const numbered = opening && !closing;
+  if (!numbered && !content.startsWith("**")) {
+    return closing ? [number + " " + content] : [line];
+  }
+  const rest = numbered ? content : content.slice(2);
+  const end = rest.indexOf("**");
+  if (end < 1) {
+    return [line];
+  }
+  const suffix = rest.slice(end + 2);
+  if (suffix && !/^:?\s/u.test(suffix)) {
+    return [line];
+  }
+  const title = rest.slice(0, end).trim();
+  const heading = number + " " + title;
+  const prose = suffix.replace(/^:?\s+(?:[-–—]\s+)?/u, "");
+  return prose ? [heading, prose] : [heading];
+}
+
 function readTable(rows: string[]) {
   const framed = rows.every((row) => row.startsWith("|") && row.endsWith("|"));
   if (!framed) {
@@ -71,7 +101,11 @@ interface AnswerBody extends Pick<ParsedCombinedAnswer, "lead"> {
   readonly outcomes: OutcomeBody[];
 }
 
-export function readBody(lines: string[]): AnswerBody | undefined {
+export function readBody(raw: string[]): AnswerBody | undefined {
+  if (raw.some((line) => DISALLOWED.test(line))) {
+    return undefined;
+  }
+  const lines = raw.flatMap(splitHeading);
   if (lines.some((line) => DISALLOWED.test(line))) {
     return undefined;
   }

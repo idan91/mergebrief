@@ -1,3 +1,4 @@
+import { ANSWER, makeResponse } from "../combined-explanation/helpers";
 import { hash } from "node:crypto";
 import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
 import { dispatchCombined, finishCombined, readCombinedJob } from "persistence";
@@ -308,5 +309,38 @@ it.skipIf(!url)(
         allow_fallbacks: false,
       },
     });
+  },
+);
+
+it.skipIf(!url).each([
+  ["invalid-answer", "private-answer"],
+  ["invalid-first", ANSWER.replace("new | 7", "new | 2")],
+])(
+  "records a safe %s diagnosis without a repeat dispatch",
+  async (failure, text) => {
+    const journey = await openJourney(url);
+    const { id } = await journey.request();
+    journey.fetch
+      .mockResolvedValueOnce(
+        Response.json({ object: "response.input_tokens", input_tokens: 700 }),
+      )
+      .mockResolvedValueOnce(makeResponse(text));
+    expect(await journey.drain()).toEqual([id]);
+    await journey.replay(id);
+    expect(await journey.status(id)).toMatchObject({
+      state: "failed",
+      reason: "validation",
+    });
+    expect(journey.readLogs()).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        reason: failure,
+        attemptId: String(id),
+      }),
+    );
+    expect(JSON.stringify(journey.readLogs())).not.toContain("private-answer");
+    expect(journey.fetch).toHaveBeenCalledTimes(2);
+    expect(await journey.readAnswers()).toEqual([]);
+    expect((await journey.readMeter()).instance.runs).toBe(1);
   },
 );
