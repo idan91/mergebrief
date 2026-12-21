@@ -363,7 +363,7 @@ for (const width of [320, 390, 1440]) {
       "Unattributed remainder",
     );
     const panel = page.getByRole("region", { name: "High-level explanation" });
-    const overview = page.getByTestId("brief-summary");
+    const overview = page.getByTestId("masthead");
     const left = (element: Locator) =>
       element.evaluate((node) => node.getBoundingClientRect().left);
     expect(await left(panel)).toBeCloseTo(await left(overview), 0);
