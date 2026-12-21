@@ -1,6 +1,7 @@
 import type { CombinedResult } from "contract";
 import { useId } from "react";
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
+import MergeBriefMark from "@web/components/icons/mergebrief-mark.svg?react";
 import { MarkLoader } from "@web/components/MarkLoader";
 import {
   MarkLoaderSizes,
@@ -21,6 +22,8 @@ export function CombinedReader(props: CombinedReaderProps) {
   const {
     t,
     action,
+    heading,
+    showEstimate,
     message,
     selected,
     controls,
@@ -44,6 +47,7 @@ export function CombinedReader(props: CombinedReaderProps) {
   const compact = selected?.current && !message && !quoted && !working;
   const secondary = quoted || working || compact;
   const variant = secondary ? ButtonVariants.GHOST : ButtonVariants.SECONDARY;
+
   if (accessLost) {
     return <p role="status">{t("combined.reason.denied")}</p>;
   }
@@ -97,6 +101,7 @@ export function CombinedReader(props: CombinedReaderProps) {
         {controls ? (
           <section
             className={styles["controls"]}
+            data-failed={request.failed || undefined}
             data-compact={compact || undefined}
             aria-label={t("combined.request.title")}
           >
@@ -108,14 +113,30 @@ export function CombinedReader(props: CombinedReaderProps) {
                   testId="explanation-progress"
                 />
               ) : null}
+              {request.failed ? (
+                <MergeBriefMark
+                  className={styles["mark"]}
+                  aria-hidden="true"
+                  focusable="false"
+                  data-testid="explanation-failure"
+                />
+              ) : null}
               <div className={styles["copy"]}>
-                <h2>{t("combined.request.title")}</h2>
+                <h2 ref={heading} tabIndex={-1}>
+                  {t("combined.request.title")}
+                </h2>
                 <div
                   id={description}
                   role="status"
                   className={styles["details"]}
                 >
-                  {message}
+                  {request.failed ? (
+                    <p>
+                      {message} {t("combined.status.continue")}
+                    </p>
+                  ) : (
+                    message
+                  )}
                   {paused ? <p>{t("combined.status.paused")}</p> : null}
                   {!message && !quoted ? <p>{intro}</p> : null}
                   {quoted ? (
@@ -133,7 +154,7 @@ export function CombinedReader(props: CombinedReaderProps) {
               </div>
             </div>
             <div className={styles["actions"]}>
-              {request.canCheck ? (
+              {showEstimate ? (
                 <Button
                   size={ButtonSizes.SM}
                   variant={variant}

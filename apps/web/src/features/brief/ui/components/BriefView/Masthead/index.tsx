@@ -120,7 +120,6 @@ export function Masthead({
             <InventoryMedia brief={brief} gallery={gallery} />
           ) : null}
           {children}
-          {combined ? null : inventoryLinks}
           <MediaLightboxScope value={gallery.lightbox}>
             <OriginalDescription description={brief.pr.description} />
           </MediaLightboxScope>

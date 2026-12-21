@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { CombinedAttemptStates } from "types/combined";
 import { isPaused, isWaiting } from "../../utils";
@@ -31,6 +32,13 @@ export function useCombinedReaderFacade(props: CombinedReaderProps) {
   );
   const { opening, missing, openExplanation } = selection;
 
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  function reviewEstimate() {
+    heading.current?.focus({ preventScroll: true });
+    request.check();
+  }
+
   function getAction() {
     if (
       statusFailed ||
@@ -51,6 +59,13 @@ export function useCombinedReaderFacade(props: CombinedReaderProps) {
         label,
         activate: openExplanation,
         disabled: opening || props.refreshing,
+      };
+    }
+    if (request.failed && request.canCheck) {
+      return {
+        label: t("combined.request.review"),
+        activate: reviewEstimate,
+        disabled: blocked,
       };
     }
     if (pending || (allowed && usage && !attempt && !error)) {
@@ -99,6 +114,8 @@ export function useCombinedReaderFacade(props: CombinedReaderProps) {
   return {
     t,
     action,
+    heading,
+    showEstimate: request.canCheck && !request.failed,
     message,
     controls,
     working,

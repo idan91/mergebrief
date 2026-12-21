@@ -71,10 +71,11 @@ export function useCombinedRequest(props: CombinedReaderProps) {
   const error = submission.isError
     ? describeRequestError(t, failure)
     : undefined;
+  const failed = attempt?.state === CombinedAttemptStates.FAILED;
   const retryable =
     code === HttpStatuses.BAD_REQUEST ||
     code === HttpStatuses.TOO_MANY_REQUESTS ||
-    attempt?.state === CombinedAttemptStates.FAILED ||
+    failed ||
     attempt?.state === CombinedAttemptStates.LIMITED;
   const uncertain =
     submission.isError && !retryable && code !== HttpStatuses.CONFLICT;
@@ -103,6 +104,7 @@ export function useCombinedRequest(props: CombinedReaderProps) {
     canCheck,
     checkLabel,
     pending: submission.isPending,
+    failed,
     checking: estimate.isFetching,
     statusFailed: status.isError,
     statusPending: status.isFetching,

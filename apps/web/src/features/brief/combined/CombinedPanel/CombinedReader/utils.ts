@@ -11,7 +11,6 @@ const statusKeys = {
   [CombinedAttemptStates.DISPATCHING]: "combined.status.dispatching",
   [CombinedAttemptStates.VALIDATING]: "combined.status.validating",
   [CombinedAttemptStates.COMPLETED]: "combined.status.completed",
-  [CombinedAttemptStates.FAILED]: "combined.status.failed",
   [CombinedAttemptStates.UNCERTAIN]: "combined.status.uncertain",
   [CombinedAttemptStates.SUPERSEDED]: "combined.status.superseded",
   [CombinedAttemptStates.LIMITED]: "combined.status.limited",
@@ -22,6 +21,21 @@ export function describeAttempt(
   t: TFunction,
   attempt: CombinedAttempt,
 ): string {
+  if (attempt.state === CombinedAttemptStates.FAILED) {
+    switch (attempt.reason) {
+      case "validation":
+        return t("combined.status.validation");
+      case "unavailable":
+        return t("combined.status.evidenceUnavailable");
+      case "provider":
+        return t("combined.status.provider");
+      case "timeout":
+        return t("combined.status.timeout");
+      default:
+        return t("combined.status.failed");
+    }
+  }
+
   const state = t(statusKeys[attempt.state]);
   if (!isWaiting(attempt) || attempt.elapsedMs === undefined) {
     return state;
