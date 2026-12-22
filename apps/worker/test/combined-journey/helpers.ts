@@ -5,11 +5,15 @@ import {
 import type { GeneratorConfig } from "generators";
 import { Providers } from "types/generator-config";
 import { randomBytes } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { COMBINED_SETTING_KEY } from "brief-core/combined-policy";
 import { makeFakeGitHub } from "github/testing";
 import {
   Logger as GraphileLogger,
+  makeWorkerUtils,
   runMigrations,
   runOnce,
 } from "graphile-worker";
@@ -201,6 +205,22 @@ async function drainQueue(connectionString: string, consume: ConsumeCombined) {
   return delivered;
 }
 
+/** The reason on the row itself, which the status a caller reads leaves out. */
+async function readStoredFailure(connectionString: string, id: bigint) {
+  const utils = await makeWorkerUtils({ connectionString, logger });
+  try {
+    const { rows } = await utils.withPgClient((client) =>
+      client.query<{ failure: string | null }>(
+        "select failure from combined_attempt where id = $1",
+        [String(id)],
+      ),
+    );
+    return rows[0]?.failure;
+  } finally {
+    await utils.release();
+  }
+}
+
 async function seedJourney(
   handle: AppDatabase,
   connectionString: string,
@@ -279,6 +299,8 @@ async function seedJourney(
       verifyInstallation && !membership() ? undefined : reader,
   );
   const warnings = captureLogger();
+  const failureDir = await mkdtemp(join(tmpdir(), "combined-dumps-"));
+  onTestFinished(() => rm(failureDir, { recursive: true }));
   const makeConsumer = () =>
     createCombinedConsumer({
       handle,
@@ -291,11 +313,14 @@ async function seedJourney(
       authorize,
       connections,
       fetch,
+      failureDir,
     });
   return {
     handle,
+    failureDir,
     request,
     readLogs: warnings.readLines,
+    readFailure: (id: bigint) => readStoredFailure(connectionString, id),
     status: (id: bigint) => requests.status(target, id, async () => true),
     membership,
     authorize,

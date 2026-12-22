@@ -289,7 +289,7 @@ With [tracing](#tracing) on, the same story is two linked traces: the delivery's
 
 ## Read a failed generation's raw output
 
-When a model's answer fails the brief's schema, or is cut off at its output limit, the worker saves it as `<label>-<time>-<n>.failed.json` in `/app/apps/worker/out` inside the worker container, readable by the worker's user only. It is text about the pull request's code, with credential-shaped strings redacted. Copy the folder out to read it; with more than one worker, add `--index 2` and so on for each:
+When a model's answer fails the brief's schema, or is cut off at its output limit, the worker saves it as `<label>-<time>-<n>.failed.json` in `/app/apps/worker/out` inside the worker container, readable by the worker's user only. A high-level explanation whose reply was read and refused is saved the same way, as `combined-<attemptId>-<time>-<n>.failed.json`, unless the reply holds one of the instance's secrets. It is text about the pull request's code, with credential-shaped strings redacted. Copy the folder out to read it; with more than one worker, add `--index 2` and so on for each:
 
 ```sh
 docker compose cp worker:/app/apps/worker/out ./worker-failures
@@ -381,6 +381,7 @@ These `evt` names are a stable contract: a rename, removal or field change gets 
 | `generation.succeeded` | info | worker | `prId`, `headSha`, `prNumber`, `briefId` | No | The run finished; `briefId` is the brief it stored. |
 | `generation.hold` | info | worker | `prId`, `headSha`, `kinds` | No | A trigger condition held the push before any claim; `kinds` lists the unmet condition kinds. It spends nothing and generates once its conditions pass, or on a Generate click. |
 | `artifact.check.fail` | warn | worker | `kind`, `issueCount`, `firstPath`, job bindings | Sustained rate | A generated brief, delta brief or revision narrative failed its stored-shape check and was written anyway. `kind` takes the same values as on `generation.complete`; no body content rides the line ([A brief failed its write check](./troubleshooting.md#a-brief-failed-its-write-check)). |
+| `combined.fail` | warn | worker | `attemptId`, `prId`, `headSha`, `reason`, `dispatch` | Sustained rate | A high-level explanation started its run and ended without an answer. `reason` is the exact one ([below](#high-level-explanation-failures)); the browser and the CLI show a broader one. The line never carries the reply. |
 | `generator.tool-access` | warn | worker | `provider` | No | Once at boot when the generator is `codex` or `cursor`, naming what that CLI can still reach ([generators.md](./generators.md#what-stays-open)). |
 | `generator.plain-http` | warn | worker | `host` | No | Once at boot when `generator.baseUrl` is plain `http://` to a host other than the worker's own, so the API key and the code travel unencrypted. |
 | `update.available` | info; warn when `security` | api | `current`, `latest`, `breaking`, `security`, `releaseNotesUrl` | When `security` is true | Once when `latest` is first newer than the running version, and once at boot while behind. |
@@ -407,6 +408,31 @@ On `api.access`, `decision` is the auth gate's outcome and `status` is what the 
 | `refusal` | The model declined to answer. |
 | `output-cut` | The answer reached its output token cap. |
 | `opaque` | Anything the adapter could not classify. |
+
+### High-level explanation failures
+
+`combined.fail` carries `reason`. These say the reply was refused. The attempt's row (`combined_attempt.failure`) holds the same word, and [the reply is kept](#read-a-failed-generations-raw-output) except where the table says not:
+
+| `reason` | What failed |
+| --- | --- |
+| `no-json` | The reply held no complete JSON answer. |
+| `no-headline` | The answer had no usable headline. |
+| `no-outcomes` | The answer had no outcome with both a title and an explanation. |
+| `no-verified-passage` | No outcome pointed at code that could be checked against the diff. |
+| `reply-too-long` | The reply was over 65,536 characters. |
+| `invalid-packet` | The text sent to the model no longer matched the diff it was built from. |
+| `unstorable-answer`, `wrong-revision` | The database refused the finished answer. This is a bug in MergeBrief, and the reply is not kept. |
+
+These say the run itself failed. No reply is kept, and the row holds the broader `provider`, `timeout` or `unavailable`, except for `denied`:
+
+| `reason` | What failed |
+| --- | --- |
+| `invalid-response` | The provider answered in a shape MergeBrief does not read, or cut the reply off at its output limit. |
+| `limit-exceeded` | The call used more input or output tokens than were reserved for it. |
+| `http`, `transport`, `response-too-large` | The provider refused the call, the connection failed, or the response was too large to read. |
+| `output-secret` | The reply held one of the instance's secrets. |
+| `invalid-request`, `unavailable`, `cancelled`, `timeout` | The call or a check after it could not be made, was stopped, or ran past its time limit. |
+| `denied` | The reader who asked, or the pull request itself, lost access before the answer was saved. |
 
 ### What a trace holds
 

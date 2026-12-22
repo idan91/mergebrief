@@ -2,6 +2,7 @@ import { isSubscriptionProvider } from "brief-core/combined-policy";
 import { sendCombinedSubscription } from "generators/combined-subscription";
 import type { CombinedInputs } from "persistence";
 import { readEvidence } from "./read-evidence";
+import { rejectReply } from "./reject-reply";
 import {
   sendCombinedAttempt,
   CombinedDispatches,
@@ -169,7 +170,8 @@ async function runAttempt(
     }
     const evidence = await readEvidence(id, packet, text, deps, timeoutMs);
     if (!evidence.ok) {
-      return { ...terminal, reason: evidence.error };
+      const reason = rejectReply(id, text, evidence.error, secrets, deps);
+      return { ...terminal, reason };
     }
     const answer = evidence.value;
     if (findOutputSecret(answer, secrets)) {

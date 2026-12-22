@@ -167,5 +167,6 @@ export function makeDeps() {
       }),
     validating: vi.fn().mockResolvedValue(true),
     settle: vi.fn(),
+    keepRejected: vi.fn(),
   } satisfies CombinedExplanationDeps;
 }

@@ -1,5 +1,8 @@
 import { UNVERIFIED, makeResponse } from "../combined-explanation/helpers";
 import { hash } from "node:crypto";
+import { readdir, readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { FAILURE_DUMP_SUFFIX } from "generators";
 import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
 import { dispatchCombined, finishCombined, readCombinedJob } from "persistence";
 import {
@@ -313,11 +316,12 @@ it.skipIf(!url)(
   },
 );
 
+const LEAKED_TOKEN = "Bearer private-answer-token";
 it.skipIf(!url).each([
-  ["no-json", "private-answer"],
+  ["no-json", `private-answer ${LEAKED_TOKEN}`],
   ["no-verified-passage", UNVERIFIED],
 ])(
-  "records a safe %s diagnosis without a repeat dispatch",
+  "keeps a %s reply for diagnosis without a repeat dispatch",
   async (failure, text) => {
     const journey = await openJourney(url);
     const { id } = await journey.request();
@@ -335,11 +339,28 @@ it.skipIf(!url).each([
     expect(journey.readLogs()).toContainEqual(
       expect.objectContaining({
         level: "warn",
+        evt: "combined.fail",
         reason: failure,
         attemptId: String(id),
+        headSha: journey.inputs.headSha,
       }),
     );
     expect(JSON.stringify(journey.readLogs())).not.toContain("private-answer");
+    expect(await journey.readFailure(id)).toBe(failure);
+
+    const dumps = await readdir(journey.failureDir);
+    expect(dumps).toEqual([
+      expect.stringMatching(
+        new RegExp(`^combined-${id}-.*${FAILURE_DUMP_SUFFIX}$`),
+      ),
+    ]);
+    const file = join(journey.failureDir, dumps[0] ?? "");
+    const kept = JSON.parse(await readFile(file, "utf8"));
+    expect(kept).toEqual({
+      error: failure,
+      raw: text.replace(LEAKED_TOKEN, "Bearer (redacted)"),
+    });
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
     expect(journey.fetch).toHaveBeenCalledTimes(2);
     expect(await journey.readAnswers()).toEqual([]);
     expect((await journey.readMeter()).instance.runs).toBe(1);

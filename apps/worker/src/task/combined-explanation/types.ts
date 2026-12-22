@@ -1,10 +1,8 @@
+import type { FailureDump } from "generators";
 import type { sendCombinedSubscription } from "generators/combined-subscription";
 import type { CombinedAnswer } from "types/combined";
 import type { AnswerFailure } from "brief-core/combined-answer";
-import type {
-  EvidenceFailure,
-  CombinedSource,
-} from "brief-core/combined-evidence";
+import type { CombinedSource } from "brief-core/combined-evidence";
 import type {
   sendCombinedAttempt,
   CombinedDispatches,
@@ -54,6 +52,8 @@ export interface CombinedExplanationDeps {
   /** Fence by run and original revision. Recheck access on write. Never promote historical results.
    * Keep uncertain reservations until reconciled. Absent usage is unknown. */
   settle(id: string, runId: string, outcome: CombinedSettlement): Promise<void>;
+  /** Best effort and synchronous. The reply holds no secret the caller was given. */
+  keepRejected(id: string, reply: Pick<FailureDump, "raw" | "error">): void;
   /** Conditionally stop a waiting attempt only. */
   stop(id: string, reason: CombinedStop): Promise<void>;
 }
@@ -89,12 +89,11 @@ interface Completion {
   readonly answer: CombinedAnswer;
 }
 
-export type ValidationFailure = AnswerFailure | EvidenceFailure;
 export type CombinedSettlement =
   | Failure
   | Completion
   | {
       readonly dispatch: typeof CombinedDispatches.TERMINAL;
       readonly usage?: CombinedUsage;
-      readonly reason: ValidationFailure;
+      readonly reason: AnswerFailure;
     };

@@ -2,6 +2,7 @@ import { aborted } from "node:util";
 import { CombinedFailureReasons } from "generators/combined";
 import {
   parseCombinedAnswer,
+  type AnswerFailure,
   type PassageRequest,
 } from "brief-core/combined-answer";
 import {
@@ -15,7 +16,7 @@ import {
   type Result,
   type ValueOf,
 } from "types";
-import type { CombinedExplanationDeps, ValidationFailure } from "./types";
+import type { CombinedExplanationDeps } from "./types";
 
 const MAX_FILE_BYTES = 1_048_576;
 const MAX_TOTAL_BYTES = 16_777_216;
@@ -67,7 +68,7 @@ function listFiles(packet: CombinedPacket, response: string) {
 
 type EvidenceResult = Result<
   CombinedAnswer,
-  ValueOf<typeof CombinedFailureReasons> | ValidationFailure
+  ValueOf<typeof CombinedFailureReasons> | AnswerFailure
 >;
 
 export async function readEvidence(

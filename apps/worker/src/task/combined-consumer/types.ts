@@ -32,4 +32,6 @@ export interface ConsumerOptions {
   readonly connections: Pick<ConnectionSource, "read">;
   readonly fetch: typeof fetch;
   readonly secrets?: readonly OutputSecret[];
+  /** Where a rejected reply is kept for diagnosis; the failure-dump sweep empties it. */
+  readonly failureDir: string;
 }
