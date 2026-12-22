@@ -30,7 +30,6 @@ export const RunFailures = {
   UNAVAILABLE: "unavailable",
   UNCONFIRMED: "unconfirmed",
   LOST: "lost",
-  BLOCKED: "blocked",
   OTHER: "other",
 } as const;
 export type RunFailure = ValueOf<typeof RunFailures>;

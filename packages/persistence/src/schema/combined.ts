@@ -68,7 +68,6 @@ const ACTIVE_STATES = [
   CombinedAttemptStates.WAITING,
   CombinedAttemptStates.DISPATCHING,
   CombinedAttemptStates.VALIDATING,
-  CombinedAttemptStates.UNCERTAIN,
 ];
 
 export const combinedAttempt = pgTable(

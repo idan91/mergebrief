@@ -1,5 +1,6 @@
 import { ProviderConnectionTypes } from "types/connections";
 import { ProductActionIds, ProductQueryIds } from "contract";
+import { CombinedAttemptStates } from "types/combined";
 import { Providers } from "types/generator-config";
 import { z } from "zod/v4";
 import { buildSkewError } from "../../utils";
@@ -58,6 +59,9 @@ function formatEstimate(view: z.infer<typeof estimate>): string {
     .join("\n");
 }
 
+const UNCERTAIN_NOTICE =
+  "The provider may have charged this run. Another request starts a new one.";
+
 const attempt = z
   .object({
     id: displayText,
@@ -69,9 +73,12 @@ const attempt = z
   .transform(({ id, state, elapsedMs, reason, disposition }) => {
     const elapsed =
       elapsedMs === undefined ? undefined : `${elapsedMs} ms elapsed`;
-    return [`Attempt ${id}`, disposition, state, elapsed, reason]
+    const line = [`Attempt ${id}`, disposition, state, elapsed, reason]
       .filter(Boolean)
       .join(" · ");
+    return state === CombinedAttemptStates.UNCERTAIN
+      ? `${line}\n${UNCERTAIN_NOTICE}`
+      : line;
   });
 
 const passage = z

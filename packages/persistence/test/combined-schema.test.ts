@@ -20,8 +20,10 @@ it("allows one active attempt per comparison even without an installation", asyn
   `;
   expect((await shared.db.execute(request)).rows).toHaveLength(1);
   expect((await shared.db.execute(request)).rows).toHaveLength(0);
-  await shared.db.execute(sql`update combined_attempt set state = 'uncertain'`);
+  await shared.db.execute(
+    sql`update combined_attempt set state = 'validating'`,
+  );
   expect((await shared.db.execute(request)).rows).toHaveLength(0);
-  await shared.db.execute(sql`update combined_attempt set state = 'failed'`);
+  await shared.db.execute(sql`update combined_attempt set state = 'uncertain'`);
   expect((await shared.db.execute(request)).rows).toHaveLength(1);
 });

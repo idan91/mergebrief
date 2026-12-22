@@ -46,9 +46,8 @@
       "disabled": "Explanations are turned off for this repository.",
       "denied": "You no longer have access to this explanation.",
       "unavailable": "The explanation couldn’t be made right now.",
-      "unconfirmed": "Couldn’t confirm that it started. Trying again won’t start a second run.",
+      "unconfirmed": "Couldn’t confirm that it started. Trying again picks it up if it’s still going.",
       "lost": "Lost track of this run. Trying again picks it up if it’s still going.",
-      "blocked": "The last run didn’t finish and may have been charged, so another can’t start for this version.",
       "other": "Something went wrong and no explanation was made.",
       "continue": "You can still review the code below."
     }

@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { CombinedAttemptStates } from "types/combined";
 import { startCombined } from "../../mutations";
@@ -16,7 +16,7 @@ export interface CombinedRunInput {
   refresh: () => Promise<unknown>;
 }
 
-/** Starts one run and follows it to its end; the server never starts a second for the same request. */
+/** Starts one run and follows it to its end; the server joins a request to a run still going. */
 export function useCombinedRun({
   scope,
   view,
@@ -24,12 +24,22 @@ export function useCombinedRun({
   refreshing,
   refresh,
 }: CombinedRunInput) {
+  const client = useQueryClient();
   const lock = useRef(false);
   const starter = useMutation({
     networkMode: "always",
     retry: false,
     gcTime: 0,
     mutationFn: () => startCombined(scope),
+    onSuccess: (started) => {
+      if (!("attempt" in started)) {
+        return;
+      }
+      const { attempt: joined } = started;
+      // A joined run is already cached, where `initialData` is ignored.
+      const { queryKey } = buildCombinedStatusQueryOptions(scope, joined);
+      client.setQueryData(queryKey, (cached) => cached && joined);
+    },
     onSettled: async (started) => {
       const accepted = started && "attempt" in started;
       if (!accepted) {

@@ -238,7 +238,7 @@ mergebrief combined history 7 --base "$BASE" --head "$HEAD" --json
 mergebrief combined evidence 7 --base "$BASE" --head "$HEAD" --result "$RESULT" --json
 ```
 
-An unavailable explanation leaves `groups` and `diff` usable. If `canRequest` is true, `combined estimate` with the same number and span returns the applicable limits or a refusal. Only with explicit approval for a potentially billable attempt, run `combined request` with the same arguments and `--quote <quoteId>`. Use `combined status` with that span and `--attempt <id>` to check progress. Reading the result, history, evidence, estimate or status never starts a run.
+An unavailable explanation leaves `groups` and `diff` usable. If `canRequest` is true, `combined estimate` with the same number and span returns the applicable limits or a refusal. Only with explicit approval for a potentially billable attempt, run `combined request` with the same arguments and `--quote <quoteId>`. Use `combined status` with that span and `--attempt <id>` to check progress. An attempt that ends `uncertain` may have reached the provider and been charged, though no complete answer came back. Another `combined request` starts a new one, which needs approval again. Reading the result, history, evidence, estimate or status never starts a run.
 
 ### Resume private work
 

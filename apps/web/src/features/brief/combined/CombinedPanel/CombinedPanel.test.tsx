@@ -37,7 +37,9 @@ function mountPanel(...responses: Response[]) {
     fetch.mockResolvedValueOnce(response);
   }
   vi.stubGlobal("fetch", fetch);
-  const client = new QueryClient();
+  const client = new QueryClient({
+    defaultOptions: { queries: { retryDelay: 1 } },
+  });
   const announce = vi.fn();
   render(
     <QueryClientProvider client={client}>
@@ -174,6 +176,66 @@ it("tells a scrolled-on reader of a failure and starts again", async () => {
   await screen.findByText("Waiting for a free slot…");
   const posts = calls().filter(([method]) => method === "POST");
   expect(posts).toHaveLength(2);
+});
+
+const LOST =
+  "Lost track of this run. Trying again picks it up if it’s still going.";
+const overdue = { ...waiting, state: "validating", elapsedMs: 1_200_000 };
+
+it("starts a new run after one that ended partway", async () => {
+  const uncertain = { ...waiting, state: "uncertain", reason: "provider" };
+  const { calls } = mountPanel(
+    Response.json({ ...ordinary, attempt: uncertain }),
+    Response.json(quote),
+    Response.json({ ...waiting, id: "5", disposition: "queued" }),
+  );
+  await screen.findByText("The AI provider didn’t return an answer.");
+  await press("Try again");
+  await screen.findByText("Waiting for a free slot…");
+  expect(calls().at(-1)).toEqual(["POST", "/requests"]);
+});
+
+it("picks a lost run up again when it is still going", async () => {
+  const outage = () => Response.json({}, { status: 503 });
+  mountPanel(
+    Response.json({ ...ordinary, attempt: waiting }),
+    outage(),
+    outage(),
+    outage(),
+    Response.json(quote),
+    Response.json({ ...waiting, state: "validating", disposition: "joined" }),
+  );
+  await screen.findByText(LOST, {}, POLL_TIMEOUT);
+  await press("Try again");
+  await screen.findByText("Checking it against the code…");
+  expect(screen.queryByText(LOST)).toBeNull();
+});
+
+it("opens the explanation a lost run had finished", async () => {
+  mountPanel(
+    Response.json({ ...ordinary, attempt: overdue }),
+    Response.json(quote),
+    Response.json({ ...waiting, state: "completed", disposition: "reused" }),
+    Response.json(current),
+  );
+  await screen.findByText(LOST);
+  await press("Try again");
+  await screen.findByText("Polling changes.");
+  expect(screen.queryByText(LOST)).toBeNull();
+});
+
+it("says why a lost run could not be asked for again", async () => {
+  mountPanel(
+    Response.json({ ...ordinary, attempt: overdue }),
+    Response.json({ available: false, reason: "subscription-unavailable" }),
+    Response.json({ ...ordinary, attempt: overdue }),
+  );
+  await screen.findByText(LOST);
+  await press("Try again");
+  await screen.findByText(
+    "Explanations need to be set up on this server first.",
+  );
+  expect(screen.queryByText(LOST)).toBeNull();
 });
 
 it("follows the run a lost reply had started", async () => {

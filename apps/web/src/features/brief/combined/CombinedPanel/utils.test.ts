@@ -97,7 +97,7 @@ it("fails a finished run whose explanation is not there", () => {
   });
 });
 
-it("says why an unconfirmed run ended, then that it blocks a new one", () => {
+it("says why an unconfirmed run ended and lets it be tried again", () => {
   const uncertain = {
     ...attempt,
     state: "uncertain",
@@ -107,16 +107,12 @@ it("says why an unconfirmed run ended, then that it blocks a new one", () => {
     phase: "failed",
     failure: "timeout",
   });
-  const joined = { ...uncertain, disposition: "joined" } as const;
-  expect(deriveRun({ ...quiet, attempt: joined })).toEqual({
-    phase: "failed",
-    failure: "blocked",
-  });
+  expect(canRetry("timeout")).toBe(true);
 });
 
 it("offers another try only where it can end differently", () => {
   const final = Object.values(RunFailures).filter(
     (failure) => !canRetry(failure),
   );
-  expect(final.toSorted()).toEqual(["blocked", "denied", "tooLarge"]);
+  expect(final.toSorted()).toEqual(["denied", "tooLarge"]);
 });

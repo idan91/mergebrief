@@ -28,6 +28,7 @@ import { CombinedInputsSchema, INPUT_VERSION } from "./schemas";
 import {
   CombinedRequestErrors,
   type AttributedCombinedRequest,
+  type CombinedCaller,
   type CombinedStatus,
   type CombinedQueueOptions,
   type CombinedRequestDetails,
@@ -154,13 +155,26 @@ export async function readCombinedJob(
   return request;
 }
 
+const RUNNING_STATES = [
+  CombinedAttemptStates.WAITING,
+  CombinedAttemptStates.DISPATCHING,
+  CombinedAttemptStates.VALIDATING,
+];
+
+/** An uncertain run may have been charged, so only a reviewer's own click pays for another. */
+function listJoinable({ origin }: CombinedCaller) {
+  return origin === CombinedOrigins.REVIEWER
+    ? RUNNING_STATES
+    : [...RUNNING_STATES, CombinedAttemptStates.UNCERTAIN];
+}
+
 async function findEquivalent(
   tx: Tx,
   scope: RowScope,
-  request: CombinedRequestDetails,
+  request: AttributedCombinedRequest,
   key: string,
 ) {
-  const { pullRequestId, briefId } = request;
+  const { pullRequestId, briefId, caller } = request;
   const scoped = scope.matchesChild(
     combinedAttempt.installationId,
     combinedAttempt.pullRequestId,
@@ -183,12 +197,7 @@ async function findEquivalent(
     eq(combinedAttempt.state, CombinedAttemptStates.COMPLETED),
     exists(retained),
   );
-  const active = inArray(combinedAttempt.state, [
-    CombinedAttemptStates.WAITING,
-    CombinedAttemptStates.DISPATCHING,
-    CombinedAttemptStates.VALIDATING,
-    CombinedAttemptStates.UNCERTAIN,
-  ]);
+  const joinable = inArray(combinedAttempt.state, listJoinable(caller));
   const [row] = await tx
     .select(statusColumns)
     .from(combinedAttempt)
@@ -198,7 +207,7 @@ async function findEquivalent(
         eq(combinedAttempt.pullRequestId, pullRequestId),
         eq(combinedAttempt.briefId, briefId),
         eq(combinedAttempt.requestKey, key),
-        or(active, reusable),
+        or(joinable, reusable),
       ),
     )
     .orderBy(desc(combinedAttempt.id))
