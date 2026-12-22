@@ -1,4 +1,4 @@
-import type { CombinedAnswer, CombinedPassage, Result, ValueOf } from "types";
+import type { CombinedAnswer, CombinedPassage, Result } from "types";
 import type { AnswerFailure } from "../answer";
 import type { PatchRow } from "../../diff/patch-rows";
 import type { DiffHeaderPaths } from "../../diff/chunk-layout/types";
@@ -18,15 +18,7 @@ export interface CombinedReadInput {
   readonly response: string;
 }
 
-export const EvidenceFailures = {
-  INVALID_PACKET: "invalid-packet",
-  NO_VERIFIED_PASSAGE: "no-verified-passage",
-} as const;
-export type EvidenceFailure = ValueOf<typeof EvidenceFailures>;
-export type CombinedRead = Result<
-  CombinedAnswer,
-  AnswerFailure | EvidenceFailure
->;
+export type CombinedRead = Result<CombinedAnswer, AnswerFailure>;
 
 export interface EvidenceRow extends PatchRow {
   readonly paths: DiffHeaderPaths;
