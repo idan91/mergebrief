@@ -29,6 +29,7 @@ export {
   GenerateEveryPushOutcomes,
   AuditActorTypes,
   AuditChannels,
+  CombinedOrigins,
   AuditOutcomes,
   ClaimStates,
   EntryCommentSwapErrorCodes,
@@ -597,9 +598,18 @@ export {
   readCombinedJob,
 } from "./stores/combined-request";
 export {
+  hasAutomaticCombined,
+  queueAutomaticCombined,
+} from "./stores/combined-automatic";
+export {
+  AutomaticRefusals,
+  type AutomaticCombinedResult,
+} from "./stores/combined-automatic/types";
+export {
   claimCombinedMeasurement,
   dispatchCombined,
 } from "./stores/combined-dispatch";
+export { CombinedDispatchRefusals } from "./stores/combined-dispatch/types";
 export {
   finishCombined,
   markCombinedValidating,

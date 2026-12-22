@@ -48,18 +48,21 @@ export const CredentialSchema = z.strictObject({
     .transform(BigInt)
     .pipe(z.int64()),
 });
-export const StoredRequestSchema = z.strictObject({
+/** Strict, so a stored credential never passes for an automatic request. */
+export const StoredAutomaticSchema = z.strictObject({
   version: z.literal(INPUT_VERSION),
   sourceIds: z
     .array(z.string().regex(/^[1-9]\d{0,18}$/))
     .min(1)
     .max(MAX_SOURCES),
-  credential: CredentialSchema,
   inputs: CombinedInputsSchema,
+  expiresAt: z.iso.datetime(),
+});
+export const StoredReviewerSchema = StoredAutomaticSchema.extend({
+  credential: CredentialSchema,
   grantId: z
     .string()
     .regex(/^[1-9]\d{0,18}$/)
     .transform(BigInt)
     .pipe(z.int64().refine(isGrantRowId)),
-  expiresAt: z.iso.datetime(),
 });

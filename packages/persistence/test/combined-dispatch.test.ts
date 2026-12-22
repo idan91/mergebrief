@@ -42,6 +42,8 @@ const policy = {
   route,
 };
 
+const REFUSED = { ok: false, error: "refused" };
+
 async function countCharges(handle: AppDatabase = shared.handle) {
   return internal(handle).$count(generationAttempt);
 }
@@ -108,17 +110,18 @@ it("charges the last permitted run once across concurrent deliveries", async () 
   const { row } = await prepareDispatch();
   const id = await claimCombinedMeasurement(shared.handle, row);
   expect(id).toBeTypeOf("string");
-  expect(
-    await dispatchCombined(shared.handle, row, randomUUID()),
-  ).toBeUndefined();
+  expect(await dispatchCombined(shared.handle, row, randomUUID())).toEqual(
+    REFUSED,
+  );
   const send = () => dispatchCombined(shared.handle, row, id);
   const results = await Promise.all([send(), send()]);
-  expect(results.filter(Boolean)).toHaveLength(1);
+  const [sent, ...others] = results.filter((result) => result.ok);
+  expect(others).toEqual([]);
   expect(await claimCombinedMeasurement(shared.handle, row)).toBeUndefined();
   expect(await countCharges()).toBe(1);
   expect(
     await shared.harness.raw("select state,run_id from combined_attempt"),
-  ).toEqual([{ state: "dispatching", run_id: results.find(Boolean) }]);
+  ).toEqual([{ state: "dispatching", run_id: sent?.value }]);
 });
 
 it.each([
@@ -134,7 +137,7 @@ it.each([
   const stillEligible = change === "delete from generation";
   const id = await claimCombinedMeasurement(shared.handle, row);
   expect(Boolean(id)).toBe(stillEligible);
-  expect(await dispatchCombined(shared.handle, row, id)).toBeUndefined();
+  expect(await dispatchCombined(shared.handle, row, id)).toEqual(REFUSED);
   expect(await countCharges()).toBe(0);
 });
 
@@ -151,7 +154,7 @@ it.each([
   // The revision stays put, so only the locked policy itself can refuse.
   await shared.harness.raw(replacePolicy(next));
   expect(await claimCombinedMeasurement(shared.handle, row)).toBeUndefined();
-  expect(await dispatchCombined(shared.handle, row)).toBeUndefined();
+  expect(await dispatchCombined(shared.handle, row)).toEqual(REFUSED);
   expect(await countCharges()).toBe(0);
 });
 
@@ -167,7 +170,10 @@ it("sends nothing once the shared daily cap is used", async () => {
     runModel: route,
   });
   expect(await countCharges()).toBe(1);
-  expect(await dispatchCombined(shared.handle, row)).toBeUndefined();
+  expect(await dispatchCombined(shared.handle, row)).toEqual({
+    ok: false,
+    error: "budget",
+  });
   expect(await countCharges()).toBe(1);
 });
 
@@ -177,7 +183,7 @@ it("declines a different set of inputs under an existing request key", async () 
     ...row,
     inputs: { ...row.inputs, packetDigest: "9".repeat(64) },
   };
-  expect(await dispatchCombined(shared.handle, changed)).toBeUndefined();
+  expect(await dispatchCombined(shared.handle, changed)).toEqual(REFUSED);
   expect(await countCharges()).toBe(0);
 });
 
@@ -209,9 +215,9 @@ it.skipIf(!url)(
       }
       const count =
         Number(ordinary.value.kind === "charged") +
-        deliveries.filter(Boolean).length;
+        deliveries.filter(({ ok }) => ok).length;
       expect(count).toBe(1);
-      expect(await dispatchCombined(handle, row)).toBeUndefined();
+      expect(await dispatchCombined(handle, row)).toMatchObject({ ok: false });
     } finally {
       await closeDb(handle);
     }
@@ -221,13 +227,15 @@ it.skipIf(!url)(
 it("refuses a revoked token even when its grant has an active session", async () => {
   const { row } = await prepareDispatch(shared.handle, true);
   await shared.harness.raw("update api_token set revoked_at=clock_timestamp()");
-  expect(await dispatchCombined(shared.handle, row)).toBeUndefined();
+  expect(await dispatchCombined(shared.handle, row)).toEqual(REFUSED);
 });
 
 it("accepts the original active external-write token", async () => {
   const { row } = await prepareDispatch(shared.handle, true);
   await shared.harness.raw("delete from auth_session");
-  expect(await dispatchCombined(shared.handle, row)).toBeTypeOf("string");
+  expect(await dispatchCombined(shared.handle, row)).toMatchObject({
+    ok: true,
+  });
 });
 
 function checkRevocationRace(bearer: boolean) {
@@ -239,8 +247,8 @@ function checkRevocationRace(bearer: boolean) {
       const handle = createDb(isolated.url);
       try {
         await installGraphileStub(handle);
-        const { row } = await prepareDispatch(handle, bearer);
-        let delivery: Promise<string | undefined> | undefined;
+        const { row, request } = await prepareDispatch(handle, bearer);
+        let delivery: ReturnType<typeof dispatchCombined> | undefined;
         await internal(handle).transaction(async (tx) => {
           const revoke = bearer
             ? sql`update api_token set revoked_at=clock_timestamp()`
@@ -250,10 +258,10 @@ function checkRevocationRace(bearer: boolean) {
           // Give the competing transaction time to reach the held credential.
           await waitMs(100);
           await tx.execute(
-            sql`select id from github_grant where id=${row.grantId} for update nowait`,
+            sql`select id from github_grant where id=${request.grantId} for update nowait`,
           );
         });
-        expect(await delivery).toBeUndefined();
+        expect(await delivery).toEqual(REFUSED);
         expect(await countCharges(handle)).toBe(0);
       } finally {
         await closeDb(handle);

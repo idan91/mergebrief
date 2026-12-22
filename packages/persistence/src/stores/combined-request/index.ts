@@ -14,6 +14,7 @@ import {
 } from "../../db/handle";
 import { combinedAttempt, combinedResult } from "../../schema/combined";
 import { pullRequest } from "../../schema/pull-request";
+import { CombinedOrigins } from "../../types";
 import { readPublicReason } from "../combined-completion/reasons";
 import { CombinedCompletionReasons } from "../combined-completion/types";
 import type { HistoryTarget } from "../combined-history/types";
@@ -22,22 +23,20 @@ import { addCombinedJob } from "../queue";
 import { resolveScope, type RowScope } from "../scope";
 import { safeParseScopeContext, type ScopeContext } from "../scope-context";
 import { traceStore } from "../trace-store";
-import {
-  CombinedInputsSchema,
-  INPUT_VERSION,
-  StoredRequestSchema,
-} from "./schemas";
+import { describeStoredRequest, readStoredRequest } from "./caller";
+import { CombinedInputsSchema, INPUT_VERSION } from "./schemas";
 import {
   CombinedRequestErrors,
+  type AttributedCombinedRequest,
   type CombinedStatus,
   type CombinedQueueOptions,
-  type CombinedRequestInput,
+  type CombinedRequestDetails,
   type CombinedRequests,
   type CombinedRequestResult,
   type StoredCombinedRequest,
 } from "./types";
 
-function deriveRequestKey(scope: RowScope, request: CombinedRequestInput) {
+function deriveRequestKey(scope: RowScope, request: CombinedRequestDetails) {
   const { pullRequestId, briefId, inputs } = request;
   const sources = inputs.sources.map((source) => JSON.stringify(source));
   const identity = JSON.stringify({
@@ -79,6 +78,7 @@ export async function readAttempt(
       failure: combinedAttempt.failure,
       completedAt: combinedAttempt.completedAt,
       requestKey: combinedAttempt.requestKey,
+      origin: combinedAttempt.origin,
       reviewerId: combinedAttempt.reviewerId,
       pullRequestId: combinedAttempt.pullRequestId,
       briefId: combinedAttempt.briefId,
@@ -96,22 +96,23 @@ export async function readAttempt(
     return undefined;
   }
 
-  const parsed = StoredRequestSchema.safeParse(JSON.parse(row.inputs));
-  if (!parsed.success) {
+  const stored = readStoredRequest(row);
+  if (!stored) {
     return undefined;
   }
-  const { grantId, expiresAt, inputs } = parsed.data;
-  const { failure, completedAt, ...fields } = row;
+  const {
+    failure,
+    completedAt,
+    origin: _origin,
+    reviewerId: _id,
+    ...fields
+  } = row;
   const reason = readPublicReason(failure);
   const request: Mutable<StoredCombinedRequest> = {
     ...fields,
     ctx: scope.ctx,
     repoSlug: row.repoSlug ?? undefined,
-    grantId,
-    sourceIds: parsed.data.sourceIds,
-    credential: parsed.data.credential,
-    expiresAt: new Date(expiresAt),
-    inputs,
+    ...stored,
   };
   if (completedAt) {
     request.finishedAt = completedAt;
@@ -156,7 +157,7 @@ export async function readCombinedJob(
 async function findEquivalent(
   tx: Tx,
   scope: RowScope,
-  request: CombinedRequestInput,
+  request: CombinedRequestDetails,
   key: string,
 ) {
   const { pullRequestId, briefId } = request;
@@ -291,25 +292,36 @@ export function createCombinedRequests(
       if (!options?.consumerAvailable) {
         return { ok: false, error: CombinedRequestErrors.DISABLED };
       }
-      const parsed = CombinedInputsSchema.safeParse(input.inputs);
-      if (!parsed.success) {
-        return { ok: false, error: CombinedRequestErrors.INVALID };
-      }
-      const request = { ...input, inputs: parsed.data };
+      const { pullRequestId, briefId, inputs, expiresAt } = input;
+      const { reviewerId, grantId, credential } = input;
+      const origin = CombinedOrigins.REVIEWER;
+      const request = {
+        pullRequestId,
+        briefId,
+        expiresAt,
+        inputs,
+        caller: { origin, reviewerId, grantId, credential },
+      };
       return db.transaction((tx) => enqueueRequest(tx, scope, request));
     },
   };
   return traceStore("combinedRequests", requests);
 }
 
-async function enqueueRequest(
+/** Every origin shares the queue, so equal inputs meet in one attempt. */
+export async function enqueueRequest(
   tx: Tx,
   scope: RowScope,
-  request: CombinedRequestInput,
+  unchecked: AttributedCombinedRequest,
 ): Promise<CombinedRequestResult> {
+  // The key hashes the parsed document, whose key order the schema fixes.
+  const parsed = CombinedInputsSchema.safeParse(unchecked.inputs);
+  if (!parsed.success) {
+    return { ok: false, error: CombinedRequestErrors.INVALID };
+  }
+  const request = { ...unchecked, inputs: parsed.data };
   const requestKey = deriveRequestKey(scope, request);
-  const { pullRequestId, briefId, reviewerId, grantId, expiresAt, inputs } =
-    request;
+  const { pullRequestId, briefId } = request;
   const sourceIds = await checkRequest(tx, scope, request);
   if (typeof sourceIds === "string") {
     return { ok: false, error: sourceIds };
@@ -329,20 +341,9 @@ async function enqueueRequest(
       installationId: scope.installationId,
       pullRequestId,
       briefId,
-      reviewerId,
       requestKey,
       state: CombinedAttemptStates.WAITING,
-      inputs: JSON.stringify({
-        sourceIds,
-        version: INPUT_VERSION,
-        inputs,
-        grantId: String(grantId),
-        credential: {
-          channel: request.credential.channel,
-          id: String(request.credential.id),
-        },
-        expiresAt: expiresAt.toISOString(),
-      }),
+      ...describeStoredRequest(request, sourceIds),
     })
     .returning(statusColumns);
   if (!row) {

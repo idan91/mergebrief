@@ -1,6 +1,6 @@
 import { CombinedModes } from "brief-core/combined-policy";
 import { Providers } from "types/generator-config";
-import type { CombinedRoute } from "persistence";
+import { CombinedOrigins, type CombinedRoute } from "persistence";
 import {
   baseSha,
   headSha,
@@ -15,7 +15,7 @@ import {
 import { seedConnection } from "persistence/testing";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
 import { EXPECTED_VIEWER_HEADER, type SetReviewPlanResponse } from "contract";
-import { makeFakeGitHub } from "github/testing";
+import { FakeFailures, makeFakeGitHub } from "github/testing";
 import { expect, it, vi } from "vitest";
 import type { CombinedServices } from "../../src/routes/repos/pr/combined/types";
 import { createApp } from "../../src";
@@ -530,6 +530,79 @@ it("requires external write scope and a strict lowercase quote", async () => {
     expect(response.status).toBe(400);
   }
   expect(services.submit).not.toHaveBeenCalled();
+});
+
+it("accepts no automatic origin over HTTP", async () => {
+  const { get, post, app, headers } = await openVerified();
+  await enableCombined(harness.handle, { mode: CombinedModes.AUTOMATIC });
+  const id = await getEstimate(get);
+  const origin = CombinedOrigins.AUTOMATIC;
+  const forged = [
+    { origin },
+    { caller: { origin } },
+    { quoteId: id, origin },
+    { quoteId: id, caller: { origin } },
+  ];
+  for (const body of forged) {
+    expect((await post(body)).status).toBe(400);
+  }
+  expect((await post({ quoteId: id }, {})).status).toBe(401);
+  expect(await harness.raw("select id from combined_attempt")).toEqual([]);
+
+  const named = await app.request(`${ROOT}/requests${SPAN}&origin=${origin}`, {
+    method: "POST",
+    headers: {
+      ...headers,
+      ...SAME_ORIGIN_HEADERS,
+      "content-type": "application/json",
+      "x-combined-origin": origin,
+    },
+    body: JSON.stringify({ quoteId: id }),
+  });
+  expect(named.status).toBe(200);
+  expect(
+    await harness.raw("select origin,reviewer_id from combined_attempt"),
+  ).toEqual([{ origin: "reviewer", reviewer_id: Number(REVIEWER) }]);
+});
+
+async function openAutomatic() {
+  const opened = await openCombined();
+  await enableCombined(harness.handle, { mode: CombinedModes.AUTOMATIC });
+  const id = await seedAttempt(harness.handle, opened.target, opened.grantId);
+  await harness.raw(
+    `update combined_attempt set origin='automatic', reviewer_id=null,
+      inputs=(inputs::jsonb - 'grantId' - 'credential')::text`,
+  );
+  return { ...opened, id, path: `/requests/${id}` };
+}
+
+it("shows a waiting automatic attempt to a reader", async () => {
+  const { get, id, path } = await openAutomatic();
+  expect(await (await get()).json()).toMatchObject({
+    attempt: { id, state: "waiting" },
+  });
+  expect((await get(path)).status).toBe(200);
+
+  await enableCombined(harness.handle, {
+    mode: CombinedModes.AUTOMATIC,
+    allRepositories: false,
+    repositories: [String(REPO_ID + 1)],
+  });
+  expect((await get(path)).status).toBe(404);
+});
+
+it("hides an automatic attempt from a reviewer without access", async () => {
+  const { app, fake, get, path } = await openAutomatic();
+  fake.failOn("fetchRepositoryById", FakeFailures.NOT_FOUND);
+  expect((await get(path)).status).toBe(404);
+  expect((await get()).status).toBe(404);
+  expect((await app.request(ROOT + path + SPAN)).status).toBe(401);
+});
+
+it("hides an automatic attempt once the session is revoked", async () => {
+  const { get, path } = await openAutomatic();
+  await harness.raw("delete from auth_session");
+  expect((await get(path)).status).toBe(401);
 });
 
 it("stops a request after a push and rejects an expired quote", async () => {

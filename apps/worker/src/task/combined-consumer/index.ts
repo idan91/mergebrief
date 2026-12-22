@@ -21,6 +21,7 @@ import {
   canReadCombinedJob,
   claimCombinedMeasurement,
   CombinedCompletionReasons,
+  CombinedDispatchRefusals,
   createCombinedRequests,
   createInstanceSettingsStore,
   dispatchCombined,
@@ -41,6 +42,7 @@ import {
   CombinedStops,
   type CombinedSettlement,
   type CombinedExplanationDeps,
+  type CombinedStop,
 } from "../combined-explanation/types";
 import type { CombinedReader, ConsumerOptions } from "./types";
 
@@ -68,6 +70,15 @@ function classifyFailure(
     default:
       return CombinedCompletionReasons.PROVIDER;
   }
+}
+
+function classifyStop(reason: CombinedStop, capReached: boolean) {
+  if (capReached) {
+    return CombinedCompletionReasons.BUDGET;
+  }
+  return reason === CombinedStops.SUPERSEDED
+    ? CombinedCompletionReasons.STALE
+    : CombinedCompletionReasons.UNAVAILABLE;
 }
 
 function completion(
@@ -156,6 +167,7 @@ function bindAttempt(
   let reader: CombinedReader | undefined;
   let verifyInstallation = false;
   let measurementId: string | undefined;
+  let capReached = false;
   async function checkAccess() {
     reader = await readAccess(options, request, verifyInstallation);
     if (!reader) {
@@ -289,8 +301,12 @@ function bindAttempt(
         return refused;
       }
       verifyInstallation = false;
-      const runId = await dispatchCombined(handle, request, measurementId);
-      return runId ? { ok: true, value: { runId } } : refused;
+      const sent = await dispatchCombined(handle, request, measurementId);
+      if (sent.ok) {
+        return { ok: true, value: { runId: sent.value } };
+      }
+      capReached = sent.error === CombinedDispatchRefusals.BUDGET;
+      return refused;
     },
     validating: (_id, runId) => markCombinedValidating(handle, request, runId),
     openConnection: (_id, connectionId) =>
@@ -332,11 +348,15 @@ function bindAttempt(
       const label = `combined-${attemptId}`;
       dumpFailure(options.failureDir, { label, ...reply });
     },
-    async stop(_id, reason) {
-      const failure =
-        reason === CombinedStops.SUPERSEDED
-          ? CombinedCompletionReasons.STALE
-          : CombinedCompletionReasons.UNAVAILABLE;
+    async stop(attemptId, reason) {
+      const failure = classifyStop(reason, capReached);
+      if (capReached) {
+        options.logger.warn("explanation not sent, daily cap reached", {
+          evt: "explanation.skip",
+          attemptId,
+          reason: failure,
+        });
+      }
       await finishCombined(
         handle,
         request,

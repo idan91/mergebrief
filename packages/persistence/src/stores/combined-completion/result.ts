@@ -7,12 +7,16 @@ import type { Tx } from "../../db/handle";
 import { brief } from "../../schema/brief";
 import { githubGrant } from "../../schema/github-grant";
 import { combinedObservation } from "../../schema/combined";
+import { CombinedOrigins } from "../../types";
 import {
   ObservationSchema,
   StoredResultSchema,
   type StoredCombinedResult,
 } from "../combined-history/schemas";
-import type { StoredCombinedRequest } from "../combined-request/types";
+import type {
+  CombinedCaller,
+  StoredCombinedRequest,
+} from "../combined-request/types";
 import type { RowScope } from "../scope";
 import {
   CombinedCompletionReasons,
@@ -20,13 +24,11 @@ import {
   type CombinedFailure,
 } from "./types";
 
-// A newer head may exist. Only the original Brief and grant authorise this answer.
-async function canStoreResult(
-  tx: Tx,
-  scope: RowScope,
-  request: StoredCombinedRequest,
-) {
-  const { reviewerId, grantId, pullRequestId, briefId, inputs } = request;
+async function lockGrant(tx: Tx, caller: CombinedCaller) {
+  if (caller.origin === CombinedOrigins.AUTOMATIC) {
+    return true;
+  }
+  const { grantId, reviewerId } = caller;
   const [grant] = await tx
     .select({ id: githubGrant.id })
     .from(githubGrant)
@@ -38,7 +40,17 @@ async function canStoreResult(
       ),
     )
     .for("share");
-  if (!grant) {
+  return Boolean(grant);
+}
+
+// A newer head may exist. Only the original Brief and caller authorise this answer.
+async function canStoreResult(
+  tx: Tx,
+  scope: RowScope,
+  request: StoredCombinedRequest,
+) {
+  const { caller, pullRequestId, briefId, inputs } = request;
+  if (!(await lockGrant(tx, caller))) {
     return false;
   }
   const scoped = scope.matchesChild(brief.installationId, brief.pullRequestId);

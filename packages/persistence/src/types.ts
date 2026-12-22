@@ -265,6 +265,13 @@ export const AuditChannels = {
 } as const;
 export type AuditChannel = ValueOf<typeof AuditChannels>;
 
+/** `combined_attempt.origin`: who asked, a signed-in reviewer or the Operator's policy. */
+export const CombinedOrigins = {
+  REVIEWER: "reviewer",
+  AUTOMATIC: "automatic",
+} as const;
+export type CombinedOrigin = ValueOf<typeof CombinedOrigins>;
+
 /** `audit_log.outcome`: how the audited action ended. */
 export const AuditOutcomes = {
   OK: "ok",

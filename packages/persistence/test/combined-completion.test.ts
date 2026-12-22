@@ -6,6 +6,7 @@ import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { PrStates } from "types/pull-requests";
 import { expect, it } from "vitest";
 import {
+  CombinedOrigins,
   createDb,
   closeDb,
   createArtifactStore,
@@ -87,10 +88,10 @@ async function queueAttempt(
   const requests = createCombinedRequests(handle, ctx, {
     consumerAvailable: true,
   });
-  const queued = await requests.request({
+  const input = {
     ...target,
     reviewerId: GATE_REVIEWER,
-    credential: { channel: "cookie", id: credential.id },
+    credential: { channel: "cookie", id: credential.id } as const,
     grantId: grant.id,
     expiresAt: future,
     inputs: {
@@ -107,7 +108,7 @@ async function queueAttempt(
         provider: "openai",
         model: "gpt-6.3-astra",
         effort: "medium",
-      },
+      } as const,
       connectionId: randomUUID(),
       inputTokens: 100,
       maxOutputTokens: 200,
@@ -118,7 +119,8 @@ async function queueAttempt(
         version,
       })),
     },
-  });
+  };
+  const queued = await requests.request(input);
   if (!queued.ok) {
     throw new Error(queued.error);
   }
@@ -127,6 +129,7 @@ async function queueAttempt(
     throw new Error("Missing queued attempt");
   }
   return {
+    input,
     request,
     requests,
     history,
@@ -140,7 +143,7 @@ async function queueAttempt(
 }
 
 it("ends a waiting attempt once and leaves retries to a fresh request", async () => {
-  const { request, requests } = await queueAttempt();
+  const { input, request, requests } = await queueAttempt();
   const failure = { state: "failed", reason: "stale" } as const;
   expect(await finishCombined(shared.handle, request, failure)).toMatchObject({
     state: "failed",
@@ -149,7 +152,7 @@ it("ends a waiting attempt once and leaves retries to a fresh request", async ()
   expect(await readCombinedJob(shared.handle, request.id)).toBeUndefined();
   expect(await requests.read(request.id)).toMatchObject({ state: "failed" });
   expect(await countQueuedJobs(shared)).toBe(1);
-  expect(await requests.request(request)).toMatchObject({
+  expect(await requests.request(input)).toMatchObject({
     ok: true,
     value: { disposition: "queued" },
   });
@@ -165,7 +168,7 @@ async function dispatchAttempt(ctx?: ScopeContext) {
 }
 
 it("keeps an uncertain dispatch active and refuses redelivery", async () => {
-  const { request, runId, requests } = await dispatchAttempt();
+  const { input, request, runId, requests } = await dispatchAttempt();
   const outcome = { state: "uncertain", reason: "timeout", runId } as const;
   const waiting = { state: "failed", reason: "stale" } as const;
   expect(await finishCombined(shared.handle, request, waiting)).toBeUndefined();
@@ -177,7 +180,7 @@ it("keeps an uncertain dispatch active and refuses redelivery", async () => {
   const failed = { ...waiting, runId };
   expect(await finishCombined(shared.handle, request, failed)).toBeUndefined();
   expect(await readCombinedJob(shared.handle, request.id)).toBeUndefined();
-  expect(await requests.request(request)).toMatchObject({
+  expect(await requests.request(input)).toMatchObject({
     ok: true,
     value: { disposition: "joined", id: request.id, state: "uncertain" },
   });
@@ -355,7 +358,7 @@ it.each([
   "rewritten Brief",
   "unreachable PR",
 ])("withholds the answer and records failure for %s", async (change) => {
-  const { request, requests, history, target, runId, store, artifact } =
+  const { input, request, requests, history, target, runId, store, artifact } =
     await dispatchAttempt();
   switch (change) {
     case "ended session":
@@ -363,7 +366,7 @@ it.each([
       break;
     case "revoked grant":
       await createGrantAuth(shared.handle).retireGrant(
-        request.grantId,
+        input.grantId,
         new Date(),
       );
       break;
@@ -402,21 +405,51 @@ it.each([
   expect(await readCombinedJob(shared.handle, request.id)).toBeUndefined();
 });
 
+it("stores an automatic answer with no session or grant behind it", async () => {
+  const { request, requests, history, target, runId } = await dispatchAttempt();
+  await shared.harness.raw(
+    `update combined_attempt set origin='automatic', reviewer_id=null,
+      inputs=(inputs::jsonb - 'grantId' - 'credential')::text`,
+  );
+  await shared.harness.raw("delete from auth_session");
+  await shared.harness.raw("delete from github_grant");
+  const success = { state: "completed", runId, answer } as const;
+  expect(await finishCombined(shared.handle, request, success)).toBeUndefined();
+
+  const automatic = await requests.read(request.id);
+  if (!automatic) {
+    throw new Error("Missing automatic attempt");
+  }
+  expect(automatic.caller).toEqual({ origin: "automatic" });
+  expect(await finishCombined(shared.handle, automatic, success)).toEqual({
+    state: "completed",
+  });
+  expect(await history.results(target, allow)).toHaveLength(1);
+});
+
 it("rejects a different owner, attempt, request key, grant or inputs", async () => {
-  const { request, runId, history, target } = await dispatchAttempt({
+  const { input, request, runId, history, target } = await dispatchAttempt({
     ownerUserId: GATE_REVIEWER,
   });
   const newGrant = await makeGrant(shared.handle, GATE_REVIEWER, future);
   const success = { state: "completed", runId, answer } as const;
+  const { reviewerId, grantId, credential } = input;
+  const origin = CombinedOrigins.REVIEWER;
+  const caller = { origin, reviewerId, grantId, credential };
+  expect(request.caller).toEqual(caller);
   const attempts = [
     { ...request, ctx: { ownerUserId: makeFixtureReviewer() } },
     { ...request, id: request.id + 1n },
     { ...request, requestKey: "0".repeat(64) },
     {
       ...request,
-      credential: { ...request.credential, id: request.credential.id + 1n },
+      caller: {
+        ...caller,
+        credential: { ...input.credential, id: input.credential.id + 1n },
+      },
     },
-    { ...request, grantId: newGrant.id },
+    { ...request, caller: { ...caller, grantId: newGrant.id } },
+    { ...request, caller: { origin: CombinedOrigins.AUTOMATIC } },
     { ...request, inputs: { ...request.inputs, packetDigest: "0".repeat(64) } },
   ];
   for (const other of attempts) {

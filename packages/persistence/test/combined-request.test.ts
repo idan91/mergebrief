@@ -156,8 +156,11 @@ it("resolves a job by id and limits status to permitted readers", async () => {
   const receipt = requireReceipt(await requests.request(request));
   const { id, startedAt } = receipt;
   const stored = await requests.read(id);
+  const { reviewerId, grantId, credential, ...details } = request;
+  const caller = { origin: "reviewer", reviewerId, grantId, credential };
   expect(stored).toEqual({
-    ...request,
+    ...details,
+    caller,
     ctx,
     id,
     startedAt,

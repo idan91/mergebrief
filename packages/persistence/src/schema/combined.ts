@@ -13,9 +13,15 @@ import {
   CombinedAttemptStates,
   type CombinedAttemptState,
 } from "types/combined";
-import type { BriefRowId, PullRequestRowId, ReviewerId } from "../types";
+import {
+  CombinedOrigins,
+  type BriefRowId,
+  type CombinedOrigin,
+  type PullRequestRowId,
+  type ReviewerId,
+} from "../types";
 import { brief } from "./brief";
-import { isJsonObject, isOneOf } from "./checks";
+import { isJsonObject, isNullOnlyWhere, isOneOf } from "./checks";
 import {
   artifactColumns,
   bodyVersionColumn,
@@ -71,9 +77,13 @@ export const combinedAttempt = pgTable(
     ...revisionColumns(),
     ...stampColumns(),
     requestKey: text("request_key").notNull(),
-    reviewerId: bigint("reviewer_id", { mode: "bigint" })
-      .$type<ReviewerId>()
-      .notNull(),
+    origin: text("origin")
+      .$type<CombinedOrigin>()
+      .notNull()
+      .default(CombinedOrigins.REVIEWER),
+    reviewerId: bigint("reviewer_id", {
+      mode: "bigint",
+    }).$type<ReviewerId>(),
     state: text("state").$type<CombinedAttemptState>().notNull(),
     inputs: jsonDocument("inputs").notNull(),
     runId: uuid("run_id").unique(),
@@ -92,6 +102,18 @@ export const combinedAttempt = pgTable(
     check(
       "combined_attempt_state_check",
       isOneOf(table.state, Object.values(CombinedAttemptStates)),
+    ),
+    check(
+      "combined_attempt_origin_check",
+      isOneOf(table.origin, Object.values(CombinedOrigins)),
+    ),
+    check(
+      "combined_attempt_reviewer_check",
+      isNullOnlyWhere(
+        table.reviewerId,
+        table.origin,
+        CombinedOrigins.AUTOMATIC,
+      ),
     ),
     check("combined_attempt_inputs_check", isJsonObject(table.inputs)),
   ],

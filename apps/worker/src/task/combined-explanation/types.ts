@@ -67,7 +67,7 @@ export const CombinedStops = {
   SUPERSEDED: "superseded",
   UNAVAILABLE: "unavailable",
 } as const;
-type CombinedStop = ValueOf<typeof CombinedStops>;
+export type CombinedStop = ValueOf<typeof CombinedStops>;
 
 type Transport = Parameters<typeof sendCombinedAttempt>[1];
 type CombinedConnection = Transport["connection"] & {

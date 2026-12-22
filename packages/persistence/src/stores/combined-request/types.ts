@@ -1,7 +1,12 @@
 import type { CombinedAttemptState, Result, ValueOf } from "types";
 import type { CombinedRequestDisposition } from "types/combined";
 import type { z } from "zod/v4";
-import type { GrantRowId, RepoId, ReviewerId } from "../../types";
+import type {
+  CombinedOrigins,
+  GrantRowId,
+  RepoId,
+  ReviewerId,
+} from "../../types";
 import type {
   CheckSource,
   HistoryTarget,
@@ -17,12 +22,34 @@ export interface CombinedInputs extends Omit<
   readonly sources: readonly ObservationIdentity[];
 }
 
-export interface CombinedRequestInput extends HistoryTarget {
+interface ReviewerIdentity {
   readonly reviewerId: ReviewerId;
   readonly grantId: GrantRowId;
   readonly credential: z.output<typeof CredentialSchema>;
+}
+
+export interface ReviewerCaller extends ReviewerIdentity {
+  readonly origin: typeof CombinedOrigins.REVIEWER;
+}
+
+/** The Operator's policy authorises it, so it carries no account of its own. */
+export interface AutomaticCaller {
+  readonly origin: typeof CombinedOrigins.AUTOMATIC;
+}
+
+export type CombinedCaller = ReviewerCaller | AutomaticCaller;
+
+export interface CombinedRequestDetails extends HistoryTarget {
   readonly inputs: CombinedInputs;
   readonly expiresAt: Date;
+}
+
+/** What a reviewer's request states. It has no way to name another origin. */
+export interface CombinedRequestInput
+  extends CombinedRequestDetails, ReviewerIdentity {}
+
+export interface AttributedCombinedRequest extends CombinedRequestDetails {
+  readonly caller: CombinedCaller;
 }
 
 export const CombinedRequestErrors = {
@@ -51,7 +78,7 @@ export type CombinedRequestResult = Result<
 >;
 
 export interface StoredCombinedRequest
-  extends CombinedRequestInput, CombinedStatus {
+  extends AttributedCombinedRequest, CombinedStatus {
   readonly ctx: ScopeContext;
   readonly repoId: RepoId;
   readonly repoSlug: string | undefined;
