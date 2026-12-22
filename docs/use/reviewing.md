@@ -82,7 +82,7 @@ Open a row to read its brief. The page has a header, a summary, the change group
 
 ### Check a Combined explanation
 
-When an Operator has enabled display and an explanation is available, **Full brief** opens with the consequences of the change. Check the revision and **Sources and limits** before relying on an outcome. A citation shows where the words came from. Read the surrounding branch, defaults and overrides to check the prediction. For example, a higher configured quota may prevent a limit from applying.
+When an Operator has enabled display and an explanation is available, **Full brief** opens with one headline and up to four outcomes. An outcome can show a small comparison, a list of results or the order of steps beside its text. Its details line counts any outcome left out because its code could not be verified. Check the revision and **Sources and limits** before relying on an outcome. A citation shows where the words came from. Read the surrounding branch, defaults and overrides to check the prediction. For example, a higher configured quota may prevent a limit from applying.
 
 1. Open **Snippet** on one outcome or **Show snippets** for all featured outcomes. Check the file, side and line numbers. An old-side passage describes the earlier code. A gap means some evidence could not be verified.
 2. Use **View code** for the selected passage. Use Back to return to the open snippet. **Code review** takes you to the ordinary review. Reading a snippet leaves the chunk's viewed mark alone.
