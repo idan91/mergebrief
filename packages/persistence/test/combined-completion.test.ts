@@ -227,13 +227,31 @@ it("records inclusive usage on validation failure", async () => {
 });
 
 const answer = {
-  lead: "The worker queues delivery.",
+  headline: "The worker queues delivery.",
+  summary: "Before, it sent at once.",
+  omitted: 1,
   outcomes: [
     {
       id: "1",
       title: "Queue",
       explanation: "Delivery remains unknown.",
+      visual: {
+        kind: "states",
+        caption: "One delivery",
+        states: [
+          {
+            label: "Queued",
+            rows: [{ label: "Delivery", result: "Waiting", tone: "neutral" }],
+            note: "Nothing is sent yet",
+          },
+          {
+            label: "Refused",
+            rows: [{ label: "Delivery", result: "Stopped", tone: "negative" }],
+          },
+        ],
+      },
       first: {
+        label: "Queue call",
         kind: "code",
         path: "worker.ts",
         ref: headSha,
@@ -277,7 +295,10 @@ it("keeps a late answer with its original revision and sources", async () => {
   expect(await finishCombined(shared.handle, request, success)).toBe(
     "completed",
   );
-  const duplicate = { ...success, answer: { ...answer, lead: "Overwritten" } };
+  const duplicate = {
+    ...success,
+    answer: { ...answer, headline: "Overwritten" },
+  };
   expect(
     await finishCombined(shared.handle, request, duplicate),
   ).toBeUndefined();

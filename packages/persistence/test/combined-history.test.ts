@@ -98,7 +98,7 @@ it("does not return a damaged optional result or change the stored Brief", async
  insert into combined_attempt(brief_id,pull_request_id,request_key,reviewer_id,state,inputs)
  values (${target.briefId},${target.pullRequestId},'same',12,'completed','{}') returning id)
  insert into combined_result(brief_id,pull_request_id,attempt_id,body_version,body)
- select ${target.briefId},${target.pullRequestId},id,1,'{"missing":"answer"}' from attempt`);
+ select ${target.briefId},${target.pullRequestId},id,2,'{"missing":"answer"}' from attempt`);
   expect(await history.results(target, async () => true)).toEqual([]);
   expect(
     (await store.briefs.get(input.pullRequestId, "base", "head"))?.body,
@@ -148,13 +148,17 @@ it("withholds the entire result after any input loses permission", async () => {
       source,
       { ...source, kind: "discussion", reference: "comment:5" },
     ],
-    answer: { lead: "A report is queued.", outcomes: [outcome] },
+    answer: {
+      headline: "A report is queued.",
+      summary: "",
+      outcomes: [outcome],
+    },
   };
   await shared.harness.raw(`with attempt as (
  insert into combined_attempt(brief_id,pull_request_id,request_key,reviewer_id,state,inputs)
  values (${target.briefId},${target.pullRequestId},'done',12,'completed','{}') returning id)
  insert into combined_result(brief_id,pull_request_id,attempt_id,body_version,body)
- select ${target.briefId},${target.pullRequestId},id,1,'${JSON.stringify(body)}' from attempt`);
+ select ${target.briefId},${target.pullRequestId},id,2,'${JSON.stringify(body)}' from attempt`);
   expect(
     await history.results(target, async (item) => item.reference === "request"),
   ).toEqual([]);

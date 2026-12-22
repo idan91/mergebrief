@@ -1,4 +1,4 @@
-import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -13,7 +13,6 @@ import {
   ReviewPlanTargetKinds,
 } from "types";
 import { expect, it, onTestFinished, vi } from "vitest";
-import journal from "../drizzle/meta/_journal.json" with { type: "json" };
 import { fromDrizzle } from "../src/db/handle";
 import {
   createArtifactStore,
@@ -30,25 +29,10 @@ import {
   makeFixtureReviewer,
   MIGRATION_REPLAY_TIMEOUT_MS,
 } from "./helpers";
+import { MIGRATIONS, migrateThrough } from "./migrate-through";
 
-const MIGRATIONS = join(import.meta.dirname, "../drizzle");
 const PLAN_WRITER_VERSION = 1;
 const REVISION = { baseSha: "base", headSha: "head", headIndex: 1 };
-
-async function migrateThrough(
-  db: PgliteDatabase,
-  migrationsFolder: string,
-  tag: string,
-) {
-  const last = journal.entries.findIndex((entry) => entry.tag === tag);
-  if (last < 0) {
-    throw new Error(`Unknown migration ${tag}`);
-  }
-  const entries = journal.entries.slice(0, last + 1);
-  const path = join(migrationsFolder, "meta", "_journal.json");
-  await writeFile(path, JSON.stringify({ ...journal, entries }));
-  await migrate(db, { migrationsFolder });
-}
 
 async function seedOrdinaryReview(db: PgliteDatabase) {
   const { ctx, repoId, tenant } = makeFixture();
@@ -105,8 +89,6 @@ async function seedOrdinaryReview(db: PgliteDatabase) {
 async function upgradeOrdinaryReview() {
   const dir = await mkdtemp(join(tmpdir(), "review-upgrade-"));
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  const migrations = join(dir, "drizzle");
-  await cp(MIGRATIONS, migrations, { recursive: true });
   const data = join(dir, "data");
   const client = await PGlite.create(data);
   onTestFinished(async () => {
@@ -115,9 +97,9 @@ async function upgradeOrdinaryReview() {
     }
   });
   const db = drizzle(client);
-  await migrateThrough(db, migrations, "0013_connection_github");
+  await migrateThrough(db, "0013_connection_github");
   const { ctx, key, stored, session, draftId } = await seedOrdinaryReview(db);
-  await migrateThrough(db, migrations, "0015_private_review");
+  await migrateThrough(db, "0015_private_review");
 
   const handle = fromDrizzle(db);
   const { briefs } = createArtifactStore(handle, ctx);

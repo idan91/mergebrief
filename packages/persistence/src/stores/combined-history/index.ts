@@ -15,7 +15,7 @@ import { type CombinedHistory, type Observation } from "./types";
 
 const MAX_OBSERVATIONS = 100;
 
-export const RESULT_VERSION = 1;
+export const RESULT_VERSION = 2;
 const RESULT_LIMIT = 10;
 
 export function createCombinedHistory(
