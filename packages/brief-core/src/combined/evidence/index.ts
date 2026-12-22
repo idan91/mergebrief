@@ -19,6 +19,7 @@ import {
 } from "./types";
 
 export { type CombinedReadInput, type CombinedSource } from "./types";
+export { MAX_CITED_ROWS } from "./passage";
 
 const MAX_PACKET_CHARS = 8_000_000;
 const MAX_FILE_CHARS = 1_048_576;
@@ -56,7 +57,7 @@ function resolveOutcome(
   const keepPassage = (wanted: PassageRequest | undefined, gap: string) => {
     const resolved = wanted && resolvePassage(context, wanted);
     if (resolved) {
-      passages.push(...resolved);
+      passages.push(resolved);
     } else {
       gaps.push(gap);
     }

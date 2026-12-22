@@ -6,6 +6,7 @@ import {
   type PassageRequest,
 } from "brief-core/combined-answer";
 import {
+  MAX_CITED_ROWS,
   readCombinedAnswer,
   type CombinedSource,
 } from "brief-core/combined-evidence";
@@ -20,33 +21,24 @@ import type { CombinedExplanationDeps } from "./types";
 
 const MAX_FILE_BYTES = 1_048_576;
 const MAX_TOTAL_BYTES = 16_777_216;
-const MAX_SPLIT_ROWS = 13;
 
+/** The file a cited range points at. The evidence reader checks the rows themselves. */
 function findFile(packet: CombinedPacket, request: PassageRequest) {
-  const { startId, endId, side } = request;
-  const length = endId - startId + 1;
-  if (length > MAX_SPLIT_ROWS) {
+  const old = request.side === DiffSides.OLD;
+  if (request.endId - request.startId >= MAX_CITED_ROWS) {
     return undefined;
   }
-  const first = packet.sourceMap.get(startId);
-  if (!first) {
-    return undefined;
-  }
-  const old = side === DiffSides.OLD;
-  const path = old ? first.oldPath : first.newPath;
-  for (let id = startId; id <= endId; id++) {
+  for (let id = request.startId; id <= request.endId; id++) {
     const row = packet.sourceMap.get(id);
-    if (!row || row.hunk !== first.hunk) {
+    if (!row?.oldLine && !row?.newLine) {
       return undefined;
     }
-    const matches = old
-      ? row.oldLine && row.oldPath === path
-      : row.newLine && row.newPath === path;
-    if (!matches) {
-      return undefined;
+    const path = old ? row.oldPath : row.newPath;
+    if (path && (old ? row.oldLine : row.newLine)) {
+      return { path, ref: old ? packet.mergeBaseSha : packet.headSha };
     }
   }
-  return { path, ref: old ? packet.mergeBaseSha : packet.headSha };
+  return undefined;
 }
 
 function listFiles(packet: CombinedPacket, response: string) {

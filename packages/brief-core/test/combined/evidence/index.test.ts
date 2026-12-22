@@ -307,6 +307,16 @@ it.each([
   ["page.json", '{"label":"// text"}', 17, 17, "code"],
   ["layout.scss", "// note\n.value { color: red; }", 17, 17, "comment"],
   ["layout.scss", '.value { content: "//text"; }', 17, 17, "code"],
+  ["src/page.ts", "let = ;", 17, 17, "code"],
+  ["layout.scss", "a {", 17, 17, "code"],
+  ["page.json", "{", 17, 17, "code"],
+  ["log.txt", "Hello.", 17, 17, "documentation"],
+  [".env.example", "# Off by default.\nPORT=1", 17, 17, "comment"],
+  [".env.example", "# Off by default.\nPORT=1", 18, 18, "code"],
+  ["app/main.py", "# Check.\nrun(*args)", 17, 18, "code"],
+  ["cmd/main.go", "// Check.\nrun()", 17, 17, "comment"],
+  ["drizzle/1.sql", "-- Check.\nselect 1;", 17, 17, "comment"],
+  ["src/page.mjs", "/*\n value();\n*/", 18, 18, "comment"],
 ])("classifies %s in the full pinned file", (path, text, start, end, kind) => {
   const input = makeAdded(path, text, start, end);
   const result = readCombinedAnswer(input);
@@ -316,14 +326,10 @@ it.each([
 });
 
 it.each([
-  ["src/page.ts", "let = ;"],
   ["page.md", " "],
   ["page.ts", " "],
   ["page.ts", "go();"],
-  ["layout.scss", "a {"],
-  ["page.json", "{"],
-  ["log.txt", "Hello."],
-])("withholds unsupported %s evidence", (path, text) => {
+])("withholds a blank or header row of %s", (path, text) => {
   const start = text === "go();" ? 16 : 17;
   const result = readCombinedAnswer(makeAdded(path, text, start, 17));
   expect(result.ok && result.value.outcomes[0]?.gaps).toEqual([
@@ -331,74 +337,52 @@ it.each([
   ]);
 });
 
-const STATEMENTS = Array.from({ length: 13 }, (_, index) => `save(${index});`);
+const MAX_ROWS = 20;
+const STATEMENTS = Array.from({ length: 80 }, (_, index) => `save(${index});`);
 
-it("splits a first passage at the last complete sibling", () => {
-  const input = makeAdded("src/save.test.ts", STATEMENTS.join("\n"), 17, 29);
-  const first = { ...makeRows("new", 17, 29), label: "Save order" };
-  const response = makeReply([first, NEW_NAME]);
-  const result = readCombinedAnswer({ ...input, response });
+it("shows the leading rows of a range longer than a reader is shown", () => {
+  const input = makeAdded("src/save.ts", STATEMENTS.join("\n"), 17, 50);
+  const result = readCombinedAnswer(input);
   expect(result.ok && result.value.outcomes[0]).toMatchObject({
-    first: {
-      startId: 17,
-      endId: 28,
-      kind: "test",
-      label: "Save order",
-      startLine: 1,
-      endLine: 12,
-      lines: STATEMENTS.slice(0, 12),
-    },
     related: [
       {
-        startId: 29,
-        endId: 29,
-        startLine: 13,
-        endLine: 13,
-        kind: "test",
-        lines: ["save(12);"],
+        startId: 17,
+        endId: 36,
+        startLine: 1,
+        endLine: MAX_ROWS,
+        lines: STATEMENTS.slice(0, MAX_ROWS),
       },
-      { startId: 8 },
     ],
     gaps: [],
   });
 });
 
-it("preserves intervening blanks before a multiline sibling", () => {
-  const lines = [
-    ...STATEMENTS.slice(0, 8),
-    "",
-    "// keep",
-    "save(",
-    "  true",
-    ");",
-  ];
-  const result = readCombinedAnswer(
-    makeAdded("src/save.ts", lines.join("\n"), 17, 29),
-  );
-  expect(result.ok && result.value.outcomes[0]?.related).toMatchObject([
-    { startId: 17, endId: 24, lines: lines.slice(0, 8) },
-    { startId: 25, endId: 29, lines: lines.slice(8) },
-  ]);
-});
-
-it.each([
-  ["single statement", "save(\n" + " true,\n".repeat(11) + ");", 17, 29],
-  [
-    "different blocks",
-    "if (ok) {\n" + STATEMENTS.slice(0, 12).join("\n") + "\n}",
-    17,
-    29,
-  ],
-  ["partial start", "save(\ntrue);\n" + STATEMENTS.slice(1).join("\n"), 18, 30],
-  ["partial end", STATEMENTS.slice(1).join("\n") + "\nsave(\ntrue);", 17, 29],
-  ["longer than thirteen", STATEMENTS.join("\n") + "\nend();", 17, 30],
-])("withholds the entire range for %s", (_reason, text, start, end) => {
-  const result = readCombinedAnswer(makeAdded("src/save.ts", text, start, end));
+it("withholds a range that names most of a file", () => {
+  const input = makeAdded("src/save.ts", STATEMENTS.join("\n"), 17, 90);
+  const result = readCombinedAnswer(input);
   expect(result.ok && result.value.outcomes[0]).toMatchObject({
     related: [],
     gaps: ["invalid-related"],
   });
 });
+
+it.each([
+  ["new", 8, "export const newName = 1;"],
+  ["old", 7, "export const oldName = 1;"],
+])(
+  "reads only the %s side of a range that crosses both",
+  (side, id, content) => {
+    const response = makeReply([makeRows(side, 7, 10)]);
+    const result = readCombinedAnswer(makeInput(PATCH, response));
+    expect(result.ok && result.value.outcomes[0]?.first).toMatchObject({
+      startId: id,
+      endId: 10,
+      startLine: 1,
+      endLine: 3,
+      lines: [content, "keep();", "more();"],
+    });
+  },
+);
 
 it("never cites a newline marker or bridges the next hunk", () => {
   const patch =

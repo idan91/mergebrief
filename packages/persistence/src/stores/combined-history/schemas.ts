@@ -21,7 +21,7 @@ export const ObservationSchema = z.strictObject({
   limited: z.boolean(),
 });
 
-const MAX_PASSAGE_ROWS = 12;
+const MAX_PASSAGE_ROWS = 20;
 // Answers migrated from the Markdown reply had one limit, 150 words in all, so a
 // single text or table may be longer than the reader now keeps.
 const MAX_TEXT_LENGTH = 4_000;
@@ -47,7 +47,7 @@ const Passage = z
   .refine(
     (passage) =>
       passage.endLine - passage.startLine + 1 === passage.lines.length &&
-      passage.endId - passage.startId + 1 === passage.lines.length,
+      passage.endId - passage.startId + 1 >= passage.lines.length,
   );
 const Side = z
   .array(

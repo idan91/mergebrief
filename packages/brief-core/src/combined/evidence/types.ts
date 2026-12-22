@@ -28,17 +28,11 @@ export interface EvidenceContext {
   readonly input: CombinedReadInput;
   /** Rows already cited by the same outcome. */
   readonly used: Set<number>;
-  readonly analyses: Map<CombinedSource, SourceAnalysis | undefined>;
+  readonly analyses: Map<CombinedSource, SourceAnalysis>;
   readonly rows: ReadonlyMap<number, EvidenceRow>;
 }
 
-export interface StatementRange {
-  readonly start: number;
-  readonly end: number;
-}
-
 export interface SourceAnalysis {
-  readonly statements?: readonly StatementRange[][];
   readonly lines: readonly string[];
   readonly syntax: ReadonlySet<number>;
 }
