@@ -1,4 +1,4 @@
-import { ANSWER, makeResponse } from "../combined-explanation/helpers";
+import { UNVERIFIED, makeResponse } from "../combined-explanation/helpers";
 import { hash } from "node:crypto";
 import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
 import { dispatchCombined, finishCombined, readCombinedJob } from "persistence";
@@ -65,7 +65,8 @@ it.skipIf(!url)(
       {
         packetDigest: inputs.packetDigest,
         answer: {
-          lead: "The exported name changes.",
+          headline: "The exported name changes.",
+          summary: "Callers must follow it.",
           outcomes: [
             {
               first: {
@@ -313,8 +314,8 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url).each([
-  ["invalid-answer", "private-answer"],
-  ["invalid-first", ANSWER.replace("new | 7", "new | 2")],
+  ["no-json", "private-answer"],
+  ["no-verified-passage", UNVERIFIED],
 ])(
   "records a safe %s diagnosis without a repeat dispatch",
   async (failure, text) => {

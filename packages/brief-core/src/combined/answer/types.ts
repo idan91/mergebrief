@@ -6,23 +6,33 @@ import type {
   ValueOf,
 } from "types";
 
+/** The rows a reply points at. The reader works out the kind from the code itself. */
 export type PassageRequest = Pick<
   CombinedPassage,
-  "kind" | "side" | "startId" | "endId"
+  "side" | "startId" | "endId" | "label"
 >;
+
+/** `undefined` marks a request the reply made but wrote badly. */
 export interface ParsedOutcome extends Pick<
   CombinedOutcome,
-  "id" | "title" | "explanation" | "table"
+  "title" | "explanation" | "visual"
 > {
-  readonly first: PassageRequest;
+  readonly first: PassageRequest | undefined;
   readonly related: readonly (PassageRequest | undefined)[];
 }
-export interface ParsedCombinedAnswer extends Pick<CombinedAnswer, "lead"> {
-  readonly wordCount: number;
+
+export interface ParsedCombinedAnswer extends Pick<
+  CombinedAnswer,
+  "headline" | "summary"
+> {
   readonly outcomes: readonly ParsedOutcome[];
 }
+
 export const AnswerFailures = {
-  INVALID_ANSWER: "invalid-answer",
+  REPLY_TOO_LONG: "reply-too-long",
+  NO_JSON: "no-json",
+  NO_HEADLINE: "no-headline",
+  NO_OUTCOMES: "no-outcomes",
 } as const;
 export type AnswerFailure = ValueOf<typeof AnswerFailures>;
 export type AnswerParse = Result<ParsedCombinedAnswer, AnswerFailure>;

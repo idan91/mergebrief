@@ -85,17 +85,36 @@ export const connection = {
   secrets: [{ envVar: "OTHER_KEY", value: "synthetic-guard-value" }],
 };
 
-export const ANSWER = `The exported name changes.
-
-1. New callers
-They see the new name.
-2. Prior callers
-They saw the old name.
-
-## Evidence
-1 | first | code | new | 7
-2 | first | code | old | 6
-1 | related | code | new | 8`;
+const NEW_NAME = { kind: "code", side: "new", start: 7, end: 7 };
+const REPLY = {
+  headline: "The exported name changes.",
+  summary: "Callers must follow it.",
+  outcomes: [
+    {
+      title: "New callers",
+      explanation: "They see the new name.",
+      first: NEW_NAME,
+      related: [{ kind: "code", side: "new", start: 8, end: 8 }],
+    },
+    {
+      title: "Prior callers",
+      explanation: "They saw the old name.",
+      first: { kind: "code", side: "old", start: 6, end: 6 },
+    },
+  ],
+};
+export const ANSWER = JSON.stringify(REPLY);
+/** Points at a header row and past the end, so no passage can be verified. */
+export const UNVERIFIED = JSON.stringify({
+  ...REPLY,
+  outcomes: [
+    {
+      ...REPLY.outcomes[0],
+      first: { ...NEW_NAME, start: 2, end: 2 },
+      related: [{ ...NEW_NAME, end: 999_999_999 }],
+    },
+  ],
+});
 export const usage = { inputTokens: 40, outputTokens: 20, reasoningTokens: 5 };
 
 export function makeResponse(text = ANSWER, measured = true) {

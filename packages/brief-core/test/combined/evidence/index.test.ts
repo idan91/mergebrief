@@ -9,16 +9,33 @@ import {
 
 const BASE = "a".repeat(40);
 const HEAD = "b".repeat(40);
-const RESPONSE = `Readers can follow a move.
+interface Rows {
+  readonly side: string;
+  readonly start: number;
+  readonly end: number;
+  readonly label?: string;
+}
 
-1. New name
-The entry moved.
-2. Prior name
-Old imports still work.
+function makeRows(side: string, start: number, end = start): Rows {
+  return { side, start, end };
+}
 
-## Evidence
-1 | first | code | new | 8-8
-2 | first | code | old | 7-7`;
+const NEW_NAME = makeRows("new", 8);
+const OLD_NAME = makeRows("old", 7);
+
+/** A reply with one outcome per `[first, ...related]` list. */
+function makeReply(...outcomes: readonly (readonly unknown[])[]): string {
+  return JSON.stringify({
+    headline: "Readers can follow a move.",
+    summary: "Old imports still work.",
+    outcomes: outcomes.map(([first, ...related], index) => ({
+      title: `Outcome ${index + 1}`,
+      explanation: "The entry moved.",
+      first,
+      related,
+    })),
+  });
+}
 
 const PATCH = `diff --git a/old.ts b/new.ts
 rename from old.ts
@@ -44,7 +61,10 @@ const FILES: readonly CombinedSource[] = [
   },
 ];
 
-function makeInput(patch = PATCH): CombinedReadInput {
+function makeInput(
+  patch = PATCH,
+  response = makeReply([NEW_NAME], [OLD_NAME]),
+): CombinedReadInput {
   const rows = patch.split("\n").map((row, index) => `${index + 1} ${row}`);
   const packet = `${COMBINED_PROMPT}\nTitle: Maintenance update\nDescription: Updates the project.\n\n${rows.join("\n")}\n`;
   const packetSha256 = createHash("sha256").update(packet).digest("hex");
@@ -54,20 +74,27 @@ function makeInput(patch = PATCH): CombinedReadInput {
     base: BASE,
     head: HEAD,
     files: FILES,
-    response: RESPONSE,
+    response,
   };
 }
 
 it("pins both names of a rename and keeps the third context line", () => {
-  const input = makeInput();
-  const response = RESPONSE + "\n1 | related | code | old | 11";
-  const result = readCombinedAnswer({ ...input, response });
+  const label = { label: "New name" };
+  const response = makeReply(
+    [{ ...NEW_NAME, ...label }, makeRows("old", 11)],
+    [OLD_NAME],
+  );
+  const result = readCombinedAnswer(makeInput(PATCH, response));
   expect(result).toMatchObject({
     ok: true,
     value: {
+      headline: "Readers can follow a move.",
+      summary: "Old imports still work.",
       outcomes: [
         {
+          id: "1",
           first: {
+            label: "New name",
             path: "new.ts",
             ref: HEAD,
             side: "new",
@@ -125,7 +152,7 @@ it("rejects a changed packet, wrong digest or mutable ref", () => {
 
 it.each([
   ["row numbering", "5 +++", "6 +++"],
-  ["prompt", "Lead with", "Start with"],
+  ["prompt", "Explain this", "Describe this"],
   ["side path", "+++ b/new.ts", "+++ b/other.ts"],
   ["source marker", " last();", "!last();"],
   ["hunk count", "-1,4", "-1,3"],
@@ -145,52 +172,107 @@ it.each([
 it("requires the exact file at the pinned revision without offset guesses", () => {
   const input = makeInput();
   const files = FILES.map((file) => ({ ...file, text: "\n" + file.text }));
-  for (const change of [
-    { files },
-    { head: BASE },
-    { base: HEAD },
-    { files: [...FILES, ...FILES] },
-  ]) {
-    expect(readCombinedAnswer({ ...input, ...change }).ok).toBe(false);
+  for (const change of [{ files }, { files: [...FILES, ...FILES] }]) {
+    expect(readCombinedAnswer({ ...input, ...change })).toEqual({
+      ok: false,
+      error: "no-verified-passage",
+    });
+  }
+  for (const [change, title] of [
+    [{ head: BASE }, "Outcome 2"],
+    [{ base: HEAD }, "Outcome 1"],
+  ] as const) {
+    const result = readCombinedAnswer({ ...input, ...change });
+    expect(result.ok && result.value).toMatchObject({
+      omitted: 1,
+      outcomes: [{ title }],
+    });
   }
 });
 
 it.each([
-  "1",
-  "5",
-  "6",
-  "7",
-  "7-8",
-  "9-12",
-  "9-10",
-  "11-9",
-  "8",
-  "9-999999999999",
-])("withholds a bad or overlapping related range %s", (range) => {
-  const response =
-    RESPONSE +
-    `\n1 | related | code | old | 9\n1 | related | code | new | ${range}`;
-  const result = readCombinedAnswer({ ...makeInput(), response });
+  [1, 1],
+  [5, 5],
+  [6, 6],
+  [7, 7],
+  [7, 8],
+  [9, 12],
+  [9, 10],
+  [11, 9],
+  [8, 8],
+  [9, 999_999_999_999],
+])("withholds a bad or overlapping related range %s-%s", (start, end) => {
+  const response = makeReply([
+    NEW_NAME,
+    makeRows("old", 9),
+    makeRows("new", start, end),
+  ]);
+  const result = readCombinedAnswer(makeInput(PATCH, response));
   expect(result.ok && result.value.outcomes[0]?.gaps).toEqual([
     "invalid-related",
   ]);
   expect(result.ok && result.value.outcomes[0]?.related).toHaveLength(1);
 });
 
-it("rejects overlapping first passages without promoting a related row", () => {
-  const response =
-    RESPONSE.replace("7-7", "8-8").replace("old", "new") +
-    "\n2 | related | code | old | 9";
-  expect(readCombinedAnswer({ ...makeInput(), response })).toEqual({
+it("lets two outcomes rest on the same rows", () => {
+  const response = makeReply([NEW_NAME], [NEW_NAME]);
+  const result = readCombinedAnswer(makeInput(PATCH, response));
+  const outcomes = result.ok ? result.value.outcomes : [];
+  expect(outcomes.map((outcome) => outcome.first.startId)).toEqual([8, 8]);
+});
+
+it.each([
+  ["unresolvable", makeRows("new", 1)],
+  ["malformed", { side: "right", start: 8, end: 8 }],
+])("puts the next valid passage in place of an %s first", (_reason, first) => {
+  const response = makeReply([first, makeRows("new", 2), OLD_NAME, NEW_NAME]);
+  const result = readCombinedAnswer(makeInput(PATCH, response));
+  expect(result.ok && result.value).toMatchObject({
+    outcomes: [
+      {
+        first: { startId: 7 },
+        related: [{ startId: 8 }],
+        gaps: ["invalid-first", "invalid-related"],
+      },
+    ],
+  });
+  expect(result.ok && result.value).not.toHaveProperty("omitted");
+});
+
+it("counts the outcomes left out and numbers the rest in order", () => {
+  const unverified = makeRows("new", 1);
+  const response = makeReply(
+    [unverified],
+    [NEW_NAME],
+    [unverified, unverified],
+  );
+  const result = readCombinedAnswer(makeInput(PATCH, response));
+  expect(result.ok && result.value).toMatchObject({
+    omitted: 2,
+    outcomes: [{ id: "1", title: "Outcome 2" }],
+  });
+});
+
+it("fails when no outcome has a verified passage", () => {
+  const response = makeReply([makeRows("new", 1)], [makeRows("old", 8)]);
+  expect(readCombinedAnswer(makeInput(PATCH, response))).toEqual({
     ok: false,
-    error: "invalid-first",
+    error: "no-verified-passage",
+  });
+});
+
+it("keeps the reason a reply could not be read", () => {
+  expect(readCombinedAnswer(makeInput(PATCH, "No answer."))).toEqual({
+    ok: false,
+    error: "no-json",
   });
 });
 
 function makeAdded(
   path: string,
   text: string,
-  range: string,
+  start: number,
+  end = start,
 ): CombinedReadInput {
   const lines = text.split("\n");
   const patch =
@@ -204,23 +286,29 @@ ${lines.map((line) => "+" + line).join("\n")}`;
   return {
     ...makeInput(patch),
     files: [...FILES, { ref: HEAD, path, text }],
-    response: RESPONSE + `\n1 | related | documentation | new | ${range}`,
+    response: makeReply([NEW_NAME, makeRows("new", start, end)]),
   };
 }
 
 it.each([
-  ["guide.md", "Do not delete.", "17", "documentation"],
-  ["src/test/page.tsx", "const el = <a/>;", "17", "test"],
-  ["src/tests/file.ts", "/*\n value();\n*/", "18", "comment"],
-  ["src/index.ts", "/* text */ go();", "17", "code"],
-  ["src/index.ts", "const note = `text\n// next\n`;", "18", "code"],
-  ["src/page.e2e.ts", "// check\nrun();", "17-18", "test"],
-  ["src/page.test.ts", "/** Important */\nfunction name() {}", "17", "comment"],
-  ["page.json", '{"label":"// text"}', "17", "code"],
-  ["layout.scss", "// note\n.value { color: red; }", "17", "comment"],
-  ["layout.scss", '.value { content: "//text"; }', "17", "code"],
-])("classifies %s in the full pinned file", (path, text, range, kind) => {
-  const input = makeAdded(path, text, range);
+  ["guide.md", "Do not delete.", 17, 17, "documentation"],
+  ["src/test/page.tsx", "const el = <a/>;", 17, 17, "test"],
+  ["src/tests/file.ts", "/*\n value();\n*/", 18, 18, "comment"],
+  ["src/index.ts", "/* text */ go();", 17, 17, "code"],
+  ["src/index.ts", "const note = `text\n// next\n`;", 18, 18, "code"],
+  ["src/page.e2e.ts", "// check\nrun();", 17, 18, "test"],
+  [
+    "src/page.test.ts",
+    "/** Important */\nfunction name() {}",
+    17,
+    17,
+    "comment",
+  ],
+  ["page.json", '{"label":"// text"}', 17, 17, "code"],
+  ["layout.scss", "// note\n.value { color: red; }", 17, 17, "comment"],
+  ["layout.scss", '.value { content: "//text"; }', 17, 17, "code"],
+])("classifies %s in the full pinned file", (path, text, start, end, kind) => {
+  const input = makeAdded(path, text, start, end);
   const result = readCombinedAnswer(input);
   expect(result.ok && result.value.outcomes[0]?.related).toMatchObject([
     { path, hunk: 2, kind },
@@ -236,8 +324,8 @@ it.each([
   ["page.json", "{"],
   ["log.txt", "Hello."],
 ])("withholds unsupported %s evidence", (path, text) => {
-  const range = text === "go();" ? "16-17" : "17";
-  const result = readCombinedAnswer(makeAdded(path, text, range));
+  const start = text === "go();" ? 16 : 17;
+  const result = readCombinedAnswer(makeAdded(path, text, start, 17));
   expect(result.ok && result.value.outcomes[0]?.gaps).toEqual([
     "invalid-related",
   ]);
@@ -246,15 +334,16 @@ it.each([
 const STATEMENTS = Array.from({ length: 13 }, (_, index) => `save(${index});`);
 
 it("splits a first passage at the last complete sibling", () => {
-  const input = makeAdded("src/save.test.ts", STATEMENTS.join("\n"), "17-29");
-  const response =
-    RESPONSE.replace("8-8", "17-29") + "\n1 | related | code | new | 8";
+  const input = makeAdded("src/save.test.ts", STATEMENTS.join("\n"), 17, 29);
+  const first = { ...makeRows("new", 17, 29), label: "Save order" };
+  const response = makeReply([first, NEW_NAME]);
   const result = readCombinedAnswer({ ...input, response });
   expect(result.ok && result.value.outcomes[0]).toMatchObject({
     first: {
       startId: 17,
       endId: 28,
       kind: "test",
+      label: "Save order",
       startLine: 1,
       endLine: 12,
       lines: STATEMENTS.slice(0, 12),
@@ -284,7 +373,7 @@ it("preserves intervening blanks before a multiline sibling", () => {
     ");",
   ];
   const result = readCombinedAnswer(
-    makeAdded("src/save.ts", lines.join("\n"), "17-29"),
+    makeAdded("src/save.ts", lines.join("\n"), 17, 29),
   );
   expect(result.ok && result.value.outcomes[0]?.related).toMatchObject([
     { startId: 17, endId: 24, lines: lines.slice(0, 8) },
@@ -293,21 +382,18 @@ it("preserves intervening blanks before a multiline sibling", () => {
 });
 
 it.each([
-  ["single statement", "save(\n" + " true,\n".repeat(11) + ");", "17-29"],
+  ["single statement", "save(\n" + " true,\n".repeat(11) + ");", 17, 29],
   [
     "different blocks",
     "if (ok) {\n" + STATEMENTS.slice(0, 12).join("\n") + "\n}",
-    "17-29",
+    17,
+    29,
   ],
-  [
-    "partial start",
-    "save(\ntrue);\n" + STATEMENTS.slice(1).join("\n"),
-    "18-30",
-  ],
-  ["partial end", STATEMENTS.slice(1).join("\n") + "\nsave(\ntrue);", "17-29"],
-  ["longer than thirteen", STATEMENTS.join("\n") + "\nend();", "17-30"],
-])("withholds the entire range for %s", (_reason, text, range) => {
-  const result = readCombinedAnswer(makeAdded("src/save.ts", text, range));
+  ["partial start", "save(\ntrue);\n" + STATEMENTS.slice(1).join("\n"), 18, 30],
+  ["partial end", STATEMENTS.slice(1).join("\n") + "\nsave(\ntrue);", 17, 29],
+  ["longer than thirteen", STATEMENTS.join("\n") + "\nend();", 17, 30],
+])("withholds the entire range for %s", (_reason, text, start, end) => {
+  const result = readCombinedAnswer(makeAdded("src/save.ts", text, start, end));
   expect(result.ok && result.value.outcomes[0]).toMatchObject({
     related: [],
     gaps: ["invalid-related"],
@@ -321,22 +407,16 @@ it("never cites a newline marker or bridges the next hunk", () => {
     ...file,
     text: file.text + "\n" + (file.ref === HEAD ? "done();" : "final();"),
   }));
-  const response =
-    RESPONSE +
-    "\n1 | related | code | new | 12\n1 | related | code | old | 11-14\n1 | related | code | new | 15";
-  const result = readCombinedAnswer({ ...makeInput(patch), response, files });
+  const response = makeReply([
+    NEW_NAME,
+    makeRows("new", 12),
+    makeRows("old", 11, 14),
+    makeRows("new", 15),
+  ]);
+  const result = readCombinedAnswer({ ...makeInput(patch, response), files });
   expect(result.ok && result.value.outcomes[0]).toMatchObject({
     gaps: ["invalid-related", "invalid-related"],
     related: [{ hunk: 2, startLine: 6, endLine: 6, lines: ["done();"] }],
-  });
-});
-
-it("keeps required support when a preceding related request repeats it", () => {
-  const response = RESPONSE + "\n1 | related | code | old | 7";
-  const result = readCombinedAnswer({ ...makeInput(), response });
-  expect(result.ok && result.value.outcomes[0]).toMatchObject({
-    related: [],
-    gaps: ["invalid-related"],
   });
 });
 

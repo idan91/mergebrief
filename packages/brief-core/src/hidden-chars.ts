@@ -23,6 +23,11 @@ function formatCodePoint(char: string): string {
   return `[U+${code.toString(16).toUpperCase().padStart(4, "0")}]`;
 }
 
+/** Drops every character a reader cannot see. For prose nobody looks up by its raw text. */
+export function stripHiddenCharacters(text: string): string {
+  return text.replace(PATH_HIDDEN_CHARS, "");
+}
+
 export function escapeHiddenCharacters(text: string): string {
   return text.replace(HIDDEN_CHARS, formatCodePoint);
 }

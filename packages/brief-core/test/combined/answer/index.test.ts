@@ -1,70 +1,81 @@
 import { createHash } from "node:crypto";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
+  COMBINED_FILTER,
   COMBINED_FILTER_SHA256,
+  COMBINED_LIMITS,
   COMBINED_PROMPT,
   COMBINED_PROMPT_SHA256,
   parseCombinedAnswer,
 } from "../../../src/combined/answer";
 
-it("pins the prompt bytes and filter manifest", () => {
-  const digest = createHash("sha256").update(COMBINED_PROMPT).digest("hex");
-  expect(digest).toBe(COMBINED_PROMPT_SHA256);
-  expect(digest).toBe(
-    "b6810bdd0bc8688900e90cfd1e978c44d805d52f128af85f6b096ce7f740db46",
+function digest(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+it("pins the prompt bytes and the reader version", () => {
+  expect(digest(COMBINED_PROMPT)).toBe(COMBINED_PROMPT_SHA256);
+  expect(digest(COMBINED_FILTER)).toBe(COMBINED_FILTER_SHA256);
+  expect(COMBINED_PROMPT_SHA256).toBe(
+    "f864320f9f69a7d3ea4dba2e969f30f6cf609f0f0632047c2e7282bde2c77d4d",
   );
   expect(COMBINED_FILTER_SHA256).toBe(
-    "72f7d84756c929fef2e2676ddd7b7740957ac0f3fc73e6782f5ed186b2d374c2",
+    "e0eb4fe82a0765affd19a181e79c63d4cf273d6c4152a5e0517a9dcd6fbb04ae",
   );
 });
 
-const RESPONSE = `Readers can keep their place.
+const FIRST = { kind: "code", side: "new", start: 8, end: 9 };
+const OUTCOME = {
+  title: "Saved position",
+  explanation: "Reopening restores the line.",
+  first: FIRST,
+};
+const REPLY = {
+  headline: "Readers keep their place.",
+  summary: "Before, every visit started at the top.",
+  outcomes: [OUTCOME],
+};
 
-1. **Saved position**
-   Reopening restores the line.
+function parse(reply: unknown) {
+  return parseCombinedAnswer(JSON.stringify(reply));
+}
 
-   | Saved | Line |
-   | :--- | ---: |
-   | No | 1 |
-   | Yes | 9 |
+/** The first outcome of a reply whose only outcome carries `change`. */
+function parseOutcome(change: object) {
+  const result = parse({ ...REPLY, outcomes: [{ ...OUTCOME, ...change }] });
+  return result.ok ? result.value.outcomes[0] : undefined;
+}
 
-### 2) Recovery
-Missing files open the list.
+function parseVisual(visual: unknown) {
+  return parseOutcome({ visual })?.visual;
+}
 
-## Evidence
-- 1 | first | test | new | 8-9
-1 | related | documentation | old | 12
-1 | related | code | new | \`6–6\`
-2 | first | code | old | 10-11`;
-
-it("keeps named outcomes, cells and ordered inclusive ranges", () => {
-  const result = parseCombinedAnswer(RESPONSE);
-  expect(result).toEqual({
+it("reads the headline, summary, outcomes and requested rows", () => {
+  const related = [
+    { kind: "documentation", side: "old", start: "12", end: 12 },
+    { side: "new", start: 6, end: 6, label: "Cookie check" },
+  ];
+  const second = { ...OUTCOME, title: "Missing files open the list" };
+  const outcomes = [{ ...OUTCOME, related }, second];
+  expect(parse({ ...REPLY, outcomes })).toEqual({
     ok: true,
     value: {
-      lead: "Readers can keep their place.",
-      wordCount: 25,
+      headline: "Readers keep their place.",
+      summary: "Before, every visit started at the top.",
       outcomes: [
         {
-          id: "1",
           title: "Saved position",
           explanation: "Reopening restores the line.",
-          table: [
-            ["Saved", "Line"],
-            ["No", "1"],
-            ["Yes", "9"],
-          ],
-          first: { kind: "test", side: "new", startId: 8, endId: 9 },
+          first: { side: "new", startId: 8, endId: 9 },
           related: [
-            { kind: "documentation", side: "old", startId: 12, endId: 12 },
-            { kind: "code", side: "new", startId: 6, endId: 6 },
+            { side: "old", startId: 12, endId: 12 },
+            { side: "new", startId: 6, endId: 6, label: "Cookie check" },
           ],
         },
         {
-          id: "2",
-          title: "Recovery",
-          explanation: "Missing files open the list.",
-          first: { kind: "code", side: "old", startId: 10, endId: 11 },
+          title: "Missing files open the list",
+          explanation: "Reopening restores the line.",
+          first: { side: "new", startId: 8, endId: 9 },
           related: [],
         },
       ],
@@ -72,129 +83,246 @@ it("keeps named outcomes, cells and ordered inclusive ranges", () => {
   });
 });
 
-it("counts numbered headings and table cells toward 150 words", () => {
-  const limit = "row ".repeat(125);
-  const atLimit = RESPONSE.replace("Readers", limit + "Readers");
-  expect(parseCombinedAnswer(atLimit).ok).toBe(true);
-  const overLimit = atLimit.replace("Yes", "Yes again");
-  expect(parseCombinedAnswer(overLimit).ok).toBe(false);
+it.each([
+  ["a fence", (json: string) => "```json\n" + json + "\n```"],
+  ["stray prose", (json: string) => `I read {the patch}.\n${json}\nDone.`],
+])("reads a reply wrapped in %s", (_reason, wrap) => {
+  const reply = wrap(JSON.stringify(REPLY));
+  expect(parseCombinedAnswer(reply)).toEqual(parse(REPLY));
 });
 
 it.each([
-  ["no lead", "Readers can keep their place.", ""],
-  ["skipped number", "2) Recovery", "3) Recovery"],
-  ["empty outcome", "Missing files open the list.", ""],
-  ["broken table", "| :--- | ---: |", "| --- |"],
-  ["truncated table", "| Yes | 9 |", "| Yes |"],
-  ["extra prose after table", "| Yes | 9 |", "| Yes | 9 |\nMore."],
-  ["broken heading", "1. **Saved", "1." + " ".repeat(20_000) + "a\rb"],
-  ["hidden control", "Readers", "\u202eReaders"],
-  ["external link", "Readers", "[Readers](https://example.com)"],
-  ["active markup", "Saved position", "<script>test()</script>"],
-  ["tool action", "Readers", "javascript:prompt()"],
-  ["missing first", "1 | first", "1 | related"],
-  ["repeated first", "1 | related", "1 | first"],
-  ["unknown outcome", "1 | related", "3 | related"],
-  ["unknown role", "1 | related", "1 | main"],
-  ["invalid side", "test | new", "test | right"],
-  ["invalid kind", "test | new", "comment | new"],
-  ["incomplete range", "10-11", "10-"],
-  ["invalid decimal", "10-11", "1e3"],
-  ["leading zero", "10-11", "010"],
-  ["unsafe integer", "10-11", "9007199254740992"],
-  ["extra field", "10-11", "10-11 |"],
-  ["trailing output", "10-11", "10-11\nOther"],
-])("rejects %s", (_reason, before, after) => {
-  const result = parseCombinedAnswer(RESPONSE.replace(before, after));
-  expect(result).toEqual({ ok: false, error: "invalid-answer" });
+  ["prose", "Readers keep their place.", "no-json"],
+  ["a cut-off object", JSON.stringify(REPLY).slice(0, -2), "no-json"],
+  ["an unrelated object", '{"error":"refused"}', "no-json"],
+  ["no headline", JSON.stringify({ ...REPLY, headline: " " }), "no-headline"],
+  [
+    "no outcomes",
+    JSON.stringify({ ...REPLY, outcomes: undefined }),
+    "no-outcomes",
+  ],
+  [
+    "only unusable outcomes",
+    JSON.stringify({ ...REPLY, outcomes: [{ title: "Only a title" }, 4] }),
+    "no-outcomes",
+  ],
+  ["too long a reply", " ".repeat(65_537), "reply-too-long"],
+])("names the reason %s fails", (_reason, reply, error) => {
+  expect(parseCombinedAnswer(reply)).toEqual({ ok: false, error });
 });
 
-it("rejects a response cut off during a related range", () => {
-  const cut = RESPONSE + "\n2 | related | test | old | 15-";
-  expect(parseCombinedAnswer(cut).ok).toBe(false);
+it("keeps an answer without its summary", () => {
+  const { summary: _summary, ...reply } = REPLY;
+  const result = parse(reply);
+  expect(result.ok && result.value.summary).toBe("");
 });
 
-it("requires two to four outcomes even when all first links are supplied", () => {
-  const lead = "Reviewers can resume.";
-  const makeResponse = (count: number) => {
-    const ids = Array.from({ length: count }, (_, index) => index + 1);
-    const prose = ids.map((id) => `${id}. Section ${id}\nDetails.`);
-    const rows = ids.map((id) => `${id} | first | code | new | ${id}`);
-    return [lead, ...prose, "Evidence", ...rows].join("\n");
-  };
-  expect(parseCombinedAnswer(makeResponse(1)).ok).toBe(false);
-  expect(parseCombinedAnswer(makeResponse(4)).ok).toBe(true);
-  expect(parseCombinedAnswer(makeResponse(5)).ok).toBe(false);
+it("keeps the usable outcomes and ignores any past the fourth", () => {
+  const titles = ["One", "Two", "Three", "Four", "Five"];
+  const outcomes = titles.map((title) => ({ ...OUTCOME, title }));
+  const result = parse({ ...REPLY, outcomes: [{ title: "Bad" }, ...outcomes] });
+  expect(result.ok && result.value.outcomes.map((item) => item.title)).toEqual([
+    "One",
+    "Two",
+    "Three",
+    "Four",
+  ]);
 });
 
-it("keeps both lines of the lead and accepts a bold Evidence heading", () => {
-  const response = RESPONSE.replace(
-    "place.",
-    "place.\nTheir position persists.",
-  ).replace("## Evidence", "**Evidence**");
-  const result = parseCombinedAnswer(response);
-  expect(result.ok && result.value.lead).toBe(
-    "Readers can keep their place.\nTheir position persists.",
-  );
+it("keeps an outcome whose passages are malformed for the packet check", () => {
+  const related = [FIRST, "8-9", { ...FIRST, side: "right" }];
+  const outcome = parseOutcome({ first: { start: 8 }, related });
+  expect(outcome?.first).toBeUndefined();
+  expect(outcome?.related).toEqual([
+    { side: "new", startId: 8, endId: 9 },
+    undefined,
+    undefined,
+  ]);
 });
 
-it("refuses a missing response at the parsing seam", () => {
-  expect(parseCombinedAnswer(undefined)).toEqual({
-    ok: false,
-    error: "invalid-answer",
+describe("text cleaning", () => {
+  it.each([
+    [
+      "control and bidi characters",
+      "Read\u0000ers\u202e win\u001b[2J",
+      "Readers win[2J",
+    ],
+    [
+      "line separators",
+      "Readers\u2028keep\n\ttheir  place",
+      "Readers keep their place",
+    ],
+    ["invisible characters", "is\u200dAd\u{e0041}min", "isAdmin"],
+    [
+      "a link",
+      "See [the guide](https://example.com/a) now",
+      "See the guide now",
+    ],
+    ["an image", "![Chart](data:image/png;base64,AA) shown", "Chart shown"],
+    ["a hidden link", "[a]\u200b(https://example.com)", "a"],
+    ["half a surrogate pair", "Readers \ud83d win", "Readers \ufffd win"],
+  ])("cleans %s", (_reason, headline, expected) => {
+    const result = parse({ ...REPLY, headline });
+    expect(result.ok && result.value.headline).toBe(expected);
+  });
+
+  it("leaves code, bare addresses and markup as plain text", () => {
+    const explanation =
+      "`handlers[name](event)` still reads data: and <b>https://a.example</b>.";
+    expect(parseOutcome({ explanation })?.explanation).toBe(explanation);
+  });
+
+  it("shortens long text at a word", () => {
+    const title = "word ".repeat(100);
+    const kept = parseOutcome({ title })?.title ?? "";
+    expect(kept.length).toBeLessThanOrEqual(COMBINED_LIMITS.TITLE);
+    expect(kept.endsWith("word…")).toBe(true);
+    const solid = "😀".repeat(100);
+    const cut = parseOutcome({ title: solid })?.title ?? "";
+    expect(cut.isWellFormed()).toBe(true);
+    expect(cut.length).toBeLessThanOrEqual(COMBINED_LIMITS.TITLE);
+  });
+
+  it("cleans every string of a visual and a passage label", () => {
+    const dirty = (text: string) => `\u202e[${text}](https://example.com)\n`;
+    const row = { label: dirty("a"), result: dirty("b"), tone: "positive" };
+    const visuals = [
+      {
+        kind: "comparison",
+        before: [{ text: dirty("a"), change: "removed" }],
+        after: [{ text: dirty("b") }],
+      },
+      { kind: "results", rows: [row, row] },
+      {
+        kind: "states",
+        states: [
+          { label: dirty("a"), rows: [row], note: dirty("b") },
+          { label: dirty("a"), rows: [row] },
+        ],
+      },
+      {
+        kind: "steps",
+        steps: [
+          { label: dirty("a"), detail: dirty("b") },
+          { label: dirty("a") },
+        ],
+      },
+      {
+        kind: "table",
+        columns: [dirty("a"), dirty("b")],
+        rows: [[dirty("a"), dirty("b")]],
+      },
+    ];
+    for (const visual of visuals) {
+      const parsed = parseVisual({ ...visual, caption: dirty("a") });
+      expect(parsed).toBeDefined();
+      expect(JSON.stringify(parsed)).not.toMatch(/\u202e|example|\\n/u);
+    }
+    const outcome = parseOutcome({ first: { ...FIRST, label: dirty("a") } });
+    expect(outcome?.first?.label).toBe("a");
   });
 });
 
-it("rejects excessive answers even below the word count", () => {
-  const padded = RESPONSE.replace("Readers", "a".repeat(65_536));
-  expect(parseCombinedAnswer(padded).ok).toBe(false);
-  const repeated = RESPONSE + "\n1 | related | code | new | 1-2".repeat(512);
-  expect(parseCombinedAnswer(repeated).ok).toBe(false);
-});
+describe("visuals", () => {
+  const caption = "A paid booking";
+  const row = { label: "Two days before", result: "Free", tone: "positive" };
 
-it("accepts dotted names but refuses a URL following a long name", () => {
-  const name = "a.".repeat(16_000);
-  expect(parseCombinedAnswer(RESPONSE.replace("Readers", name)).ok).toBe(true);
-  const url = name + "scheme://bad.invalid";
-  expect(parseCombinedAnswer(RESPONSE.replace("Readers", url)).ok).toBe(false);
-});
+  it("keeps each kind as sent", () => {
+    const visuals = [
+      {
+        kind: "comparison",
+        caption,
+        before: [{ text: "Call the desk", change: "removed" }],
+        after: [{ text: "Edit online", change: "added" }, { text: "Pay" }],
+      },
+      { kind: "results", caption, rows: [row, row] },
+      {
+        kind: "states",
+        caption,
+        states: [
+          { label: "Paid", rows: [row], note: "The price holds" },
+          { label: "Unpaid", rows: [row] },
+        ],
+      },
+      {
+        kind: "steps",
+        caption,
+        steps: [
+          { label: "Choose a date", detail: "The old one is held" },
+          { label: "Confirm", tone: "positive" },
+        ],
+      },
+      {
+        kind: "table",
+        caption,
+        columns: ["Booking", "Fee"],
+        rows: [["Paid", "None"]],
+      },
+    ];
+    for (const visual of visuals) {
+      expect(parseVisual(visual)).toEqual(visual);
+    }
+  });
 
-it.each([
-  ["**1. Saved position**", "## **Evidence:**"],
-  ["### **1. Saved position**", "**Evidence**:"],
-  ["**1.** Saved position", "Evidence:"],
-  ["1. **Saved position**", "**Evidence:**"],
-])("accepts presentation-only Markdown in %s and %s", (title, heading) => {
-  const response = RESPONSE.replace("1. **Saved position**", title).replace(
-    "## Evidence",
-    heading,
-  );
-  expect(parseCombinedAnswer(response)).toEqual(parseCombinedAnswer(RESPONSE));
-});
+  it("reads numbers and drops an unknown tone or change", () => {
+    const rows = [
+      { label: "Status", result: 200, tone: "great" },
+      { ...row, tone: undefined },
+    ];
+    expect(parseVisual({ kind: "results", caption, rows })).toEqual({
+      kind: "results",
+      caption,
+      rows: [
+        { label: "Status", result: "200", tone: "neutral" },
+        { ...row, tone: "neutral" },
+      ],
+    });
+    const steps = [{ label: "Choose", tone: "great", detail: "" }, row];
+    expect(parseVisual({ kind: "steps", caption, steps })).toEqual({
+      kind: "steps",
+      caption,
+      steps: [{ label: "Choose" }, { label: row.label, tone: "positive" }],
+    });
+    const entry = { text: "Pay", change: "moved" };
+    const sides = { before: [entry], after: [entry] };
+    expect(parseVisual({ kind: "comparison", caption, ...sides })).toEqual({
+      kind: "comparison",
+      caption,
+      before: [{ text: "Pay" }],
+      after: [{ text: "Pay" }],
+    });
+  });
 
-it.each([
-  "**1. Saved position** Reopening restores the line.",
-  "1. **Saved position** Reopening restores the line.",
-  "**1. Saved position** — Reopening restores the line.",
-])("keeps the first sentence after an inline heading %#", (line) => {
-  const response = RESPONSE.replace(
-    "1. **Saved position**\n   Reopening restores the line.",
-    line,
-  );
-  expect(parseCombinedAnswer(response)).toEqual(parseCombinedAnswer(RESPONSE));
-});
-
-it.each([
-  ["**1. Saved position**", "Evidence: ignored"],
-  ["**1. Saved position**", "**Evidence:"],
-  ["**3. Saved position**", "Evidence:"],
-  ["**1. Saved position** [link](https://bad.invalid)", "Evidence:"],
-  ["**1. Saved position** <img>", "Evidence:"],
-  ["**1. Saved position** " + "extra ".repeat(128), "Evidence:"],
-])("rejects malformed or unsafe inline headings %#", (title, heading) => {
-  const response = RESPONSE.replace("1. **Saved position**", title).replace(
-    "## Evidence",
-    heading,
-  );
-  expect(parseCombinedAnswer(response).ok).toBe(false);
+  it.each([
+    ["an unknown kind", { kind: "chart", rows: [row, row] }],
+    ["a blank caption", { kind: "results", caption: "", rows: [row, row] }],
+    ["one result", { kind: "results", rows: [row] }],
+    [
+      "a blank result",
+      { kind: "results", rows: [row, { ...row, result: "" }] },
+    ],
+    [
+      "too many results",
+      { kind: "results", rows: Array.from({ length: 9 }, () => row) },
+    ],
+    ["an empty side", { kind: "comparison", before: [], after: [] }],
+    ["one state", { kind: "states", states: [{ label: "Paid", rows: [row] }] }],
+    ["one step", { kind: "steps", steps: [{ label: "Choose" }] }],
+    [
+      "six steps",
+      {
+        kind: "steps",
+        steps: Array.from({ length: 6 }, () => ({ label: "Go" })),
+      },
+    ],
+    ["one column", { kind: "table", columns: ["Fee"], rows: [["None"]] }],
+    [
+      "an uneven table",
+      { kind: "table", columns: ["Booking", "Fee"], rows: [["Paid"]] },
+    ],
+  ])("drops %s and keeps the outcome", (_reason, visual) => {
+    const outcome = parseOutcome({ visual: { caption, ...visual } });
+    expect(outcome?.title).toBe(OUTCOME.title);
+    expect(outcome).not.toHaveProperty("visual");
+  });
 });

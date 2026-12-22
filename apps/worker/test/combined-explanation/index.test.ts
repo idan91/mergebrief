@@ -6,6 +6,7 @@ import {
   connection,
   makeResponse,
   ANSWER,
+  UNVERIFIED,
   usage,
   inputs,
   makeDeps,
@@ -306,8 +307,8 @@ it("retains an uncertain charge on deadline without another send", async () => {
 });
 
 it.each([
-  ["invalid", "invalid-answer"],
-  [ANSWER.replace("new | 7", "new | 7-999999999"), "invalid-first"],
+  ["invalid", "no-json"],
+  [UNVERIFIED, "no-verified-passage"],
 ])("rejects malformed evidence before file reads %#", async (text, reason) => {
   const deps = makeDeps();
   deps.fetch.mockResolvedValue(makeResponse(text));
@@ -318,6 +319,21 @@ it.each([
   expect(deps.settle.mock.calls).toEqual([
     [ID, RUN, { dispatch: "terminal", reason, usage }],
   ]);
+});
+
+it("reads the files of the passages it can locate", async () => {
+  const deps = makeDeps();
+  const reply = ANSWER.replace('"start":7,"end":7', '"start":2,"end":2');
+  deps.fetch.mockResolvedValue(makeResponse(reply));
+
+  await runCombinedExplanation(ID, deps);
+
+  expect(deps.readFile).toHaveBeenCalledTimes(2);
+  expect(deps.settle.mock.calls[0]?.[2]).toMatchObject({
+    answer: {
+      outcomes: [{ first: { startId: 8 }, related: [] }, { id: "2" }],
+    },
+  });
 });
 
 it("bounds a stalled source read and preserves known usage", async () => {
