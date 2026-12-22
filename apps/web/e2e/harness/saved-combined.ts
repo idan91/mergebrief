@@ -59,7 +59,7 @@ export function seedSavedCombined(): string {
     values (:pull, :brief, 'saved-combined', :'reviewer', 'completed', '{}', now())
     returning id as attempt \gset
     insert into combined_result (pull_request_id, brief_id, attempt_id, body_version, body)
-    values (:pull, :brief, :attempt, 1, (:'result'::jsonb || jsonb_build_object('briefDigest', :'digest'))::text)
+    values (:pull, :brief, :attempt, 2, (:'result'::jsonb || jsonb_build_object('briefDigest', :'digest'))::text)
     returning id;
     commit;
   `,

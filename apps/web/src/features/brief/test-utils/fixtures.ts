@@ -267,7 +267,8 @@ export function makeCombinedResult(
       { kind: "request", reference: "request", version: "1", observedAt: now },
     ],
     answer: {
-      lead: "Polling changes.",
+      headline: "Polling changes.",
+      summary: "Answers arrive sooner.",
       outcomes: [
         {
           id: "1",

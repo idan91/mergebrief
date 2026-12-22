@@ -43,7 +43,8 @@ export function CombinedExplanation({
     () => summary && splitBriefSummary(summary).lede,
     [summary],
   );
-  const repeats = lede === answer.lead;
+  const opening = [answer.headline, answer.summary].filter(Boolean).join(" ");
+  const repeats = lede === answer.headline || lede === opening;
   useLayoutEffect(() => {
     onDisplay?.({ result, repeats });
     return () => onDisplay?.(undefined);
@@ -83,12 +84,22 @@ export function CombinedExplanation({
         </Button>
       </div>
       <h2>
-        <InlineCodeText text={answer.lead} />
+        <InlineCodeText text={answer.headline} />
       </h2>
+      {answer.summary ? (
+        <p className={styles["summary"]}>
+          <InlineCodeText text={answer.summary} />
+        </p>
+      ) : null}
       <div className={styles["meta"]}>
         <span>
           {t("combined.explanation.count", { count: answer.outcomes.length })}
         </span>
+        {answer.omitted ? (
+          <span>
+            {t("combined.explanation.omitted", { count: answer.omitted })}
+          </span>
+        ) : null}
         <details>
           <summary>{t("combined.explanation.sources")}</summary>
           <p>

@@ -37,7 +37,9 @@ async function openExplanation(page: Page) {
       { kind: "request", reference: "request", version: "1", observedAt: now },
     ],
     answer: {
-      lead: "Reviewers can look up a risk flag directly by its ID or group.",
+      headline:
+        "Reviewers can look up a risk flag directly by its ID or group.",
+      summary: "Before, each lookup walked the whole list.",
       outcomes: [
         {
           id: "1",

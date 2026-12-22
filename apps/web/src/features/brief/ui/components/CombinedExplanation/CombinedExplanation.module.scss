@@ -9,7 +9,7 @@
     h2 {
       max-inline-size: 64ch;
 
-      // Scale the explanation lead with its column while keeping it above outcome headings.
+      // Scale the headline with its column while keeping it above outcome headings.
       --lead-size: clamp(var(--font-size-6), 2.5cqw, #{functions.to-rem(29px)});
 
       font-size: var(--lead-size);
@@ -51,6 +51,13 @@
     ul {
       padding-inline-start: var(--space-5);
     }
+  }
+
+  .summary {
+    max-inline-size: 64ch;
+    margin-block-start: var(--space-3);
+    font-size: var(--font-size-overview-body);
+    line-height: var(--line-height-body);
   }
 
   .toolbar,

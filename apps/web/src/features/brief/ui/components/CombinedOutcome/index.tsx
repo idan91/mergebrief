@@ -4,7 +4,7 @@ import type { CombinedOutcome, CombinedPassage } from "types/combined";
 
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { OutcomeEvidence } from "./OutcomeEvidence";
-import { OutcomeExample } from "./OutcomeExample";
+import { OutcomeVisual } from "./OutcomeVisual";
 import styles from "./CombinedOutcome.module.scss";
 
 export interface CombinedOutcomeViewProps {
@@ -61,12 +61,8 @@ export function CombinedOutcomeView({
             onOpenCode={onOpenCode}
           />
         </div>
-        {outcome.table ? (
-          <OutcomeExample
-            key={evidenceKey}
-            title={outcome.title}
-            table={outcome.table}
-          />
+        {outcome.visual ? (
+          <OutcomeVisual key={evidenceKey} visual={outcome.visual} />
         ) : null}
       </div>
     </article>

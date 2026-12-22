@@ -7,9 +7,13 @@ import { DiffSides } from "types/comments";
 import {
   CombinedAttemptStates,
   CombinedRequestDispositions,
+  CombinedVisualChanges,
+  CombinedVisualKinds,
+  CombinedVisualTones,
   PassageKinds,
 } from "types/combined";
 import { z } from "zod/v4";
+import { dropInvalidKeys } from "@web/utils/drop-keys";
 import { buildOpenEnumSchema } from "@web/utils/open-enum";
 import type { CombinedScope } from "./types";
 
@@ -31,6 +35,7 @@ const passage = z
     startLine: line,
     endLine: line,
     lines: z.array(z.string()).min(1).max(MAX_PASSAGE_ROWS).readonly(),
+    label: reference.exactOptional(),
   })
   .refine((value) => {
     const length = value.lines.length;
@@ -41,17 +46,96 @@ const passage = z
   })
   .readonly();
 
-const outcome = z
-  .object({
+const entries = z
+  .array(
+    dropInvalidKeys(
+      z.object({
+        text: reference,
+        change: z.enum(CombinedVisualChanges).exactOptional(),
+      }),
+      ["change"],
+    ).readonly(),
+  )
+  .min(1)
+  .readonly();
+const tone = z.enum(CombinedVisualTones);
+const rows = z
+  .array(
+    z
+      .object({
+        label: reference,
+        result: reference,
+        tone: tone.catch(CombinedVisualTones.NEUTRAL),
+      })
+      .readonly(),
+  )
+  .min(1)
+  .readonly();
+const states = z
+  .array(
+    z
+      .object({ label: reference, rows, note: reference.exactOptional() })
+      .readonly(),
+  )
+  .min(1)
+  .readonly();
+const steps = z
+  .array(
+    dropInvalidKeys(
+      z.object({
+        label: reference,
+        detail: reference.exactOptional(),
+        tone: tone.exactOptional(),
+      }),
+      ["tone"],
+    ).readonly(),
+  )
+  .min(1)
+  .readonly();
+const cells = z.array(z.string()).min(1).readonly();
+
+const caption = reference;
+const visual = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal(CombinedVisualKinds.COMPARISON),
+      caption,
+      before: entries,
+      after: entries,
+    })
+    .readonly(),
+  z
+    .object({ kind: z.literal(CombinedVisualKinds.RESULTS), caption, rows })
+    .readonly(),
+  z
+    .object({ kind: z.literal(CombinedVisualKinds.STATES), caption, states })
+    .readonly(),
+  z
+    .object({ kind: z.literal(CombinedVisualKinds.STEPS), caption, steps })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal(CombinedVisualKinds.TABLE),
+      caption,
+      columns: cells,
+      rows: z.array(cells).min(1).readonly(),
+    })
+    .readonly(),
+]);
+
+// A newer server may send a kind of visual this page cannot draw. The words still read.
+const outcome = dropInvalidKeys(
+  z.object({
     id: reference,
     title: reference,
     explanation: reference,
-    table: z.array(z.array(z.string()).readonly()).readonly().exactOptional(),
+    visual: visual.exactOptional(),
     first: passage,
     related: z.array(passage).readonly(),
     gaps: z.array(z.string()).readonly(),
-  })
-  .readonly();
+  }),
+  ["visual"],
+).readonly();
 
 const source = z
   .object({
@@ -104,8 +188,10 @@ const resultSchema = summary
   .extend({
     answer: z
       .object({
-        lead: reference,
+        headline: reference,
+        summary: z.string(),
         outcomes: z.array(outcome).min(1).max(MAX_OUTCOMES).readonly(),
+        omitted: z.int().positive().exactOptional(),
       })
       .readonly(),
   })

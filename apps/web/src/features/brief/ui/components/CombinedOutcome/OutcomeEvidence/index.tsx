@@ -15,6 +15,7 @@ import {
   IconRotations,
   IconSizes,
 } from "@web/components/Icon/types";
+import { InlineCodeText } from "@web/components/InlineCodeText";
 import { useOutcomeEvidenceFacade } from "./useOutcomeEvidenceFacade";
 import styles from "./OutcomeEvidence.module.scss";
 
@@ -93,7 +94,11 @@ export function OutcomeEvidence({
             }
           }}
         >
-          {t(`brief.outcome.view.${passage.kind}`)}
+          {passage.label ? (
+            <InlineCodeText text={passage.label} />
+          ) : (
+            t(`brief.outcome.view.${passage.kind}`)
+          )}
           <Icon name={IconNames.ARROW_UP_RIGHT} size={IconSizes.MD} />
         </Button>
         {planActions}

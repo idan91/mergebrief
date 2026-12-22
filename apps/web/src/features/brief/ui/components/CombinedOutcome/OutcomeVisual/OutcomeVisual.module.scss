@@ -1,0 +1,13 @@
+@layer components {
+  .visual {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+
+    figcaption {
+      color: var(--color-text-2);
+    }
+  }
+}

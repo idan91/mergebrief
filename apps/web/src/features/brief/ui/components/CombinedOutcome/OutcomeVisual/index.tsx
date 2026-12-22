@@ -1,0 +1,41 @@
+import { useId } from "react";
+import { CombinedVisualKinds, type CombinedVisual } from "types/combined";
+
+import { InlineCodeText } from "@web/components/InlineCodeText";
+import { ComparisonLists } from "./ComparisonLists";
+import { ResultList } from "./ResultList";
+import { StateResults } from "./StateResults";
+import { StepList } from "./StepList";
+import { VisualTable } from "./VisualTable";
+import styles from "./OutcomeVisual.module.scss";
+
+export interface OutcomeVisualProps {
+  visual: CombinedVisual;
+}
+
+function VisualBody({ visual }: OutcomeVisualProps) {
+  switch (visual.kind) {
+    case CombinedVisualKinds.COMPARISON:
+      return <ComparisonLists before={visual.before} after={visual.after} />;
+    case CombinedVisualKinds.RESULTS:
+      return <ResultList rows={visual.rows} />;
+    case CombinedVisualKinds.STATES:
+      return <StateResults caption={visual.caption} states={visual.states} />;
+    case CombinedVisualKinds.STEPS:
+      return <StepList steps={visual.steps} />;
+    case CombinedVisualKinds.TABLE:
+      return <VisualTable table={visual} />;
+  }
+}
+
+export function OutcomeVisual({ visual }: OutcomeVisualProps) {
+  const caption = useId();
+  return (
+    <figure className={styles["visual"]} aria-labelledby={caption}>
+      <figcaption id={caption}>
+        <InlineCodeText text={visual.caption} />
+      </figcaption>
+      <VisualBody visual={visual} />
+    </figure>
+  );
+}

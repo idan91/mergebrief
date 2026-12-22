@@ -9,6 +9,7 @@ import type { CombinedResult } from "contract";
 import { Providers, Efforts } from "types/generator-config";
 import { DiffSides } from "types/comments";
 import {
+  CombinedVisualKinds,
   PassageKinds,
   type CombinedOutcome,
   type CombinedPassage,
@@ -77,11 +78,15 @@ export const TITLE_OUTCOME = {
   id: "1",
   title: "The pull request title becomes a heading",
   explanation: "Heading navigation now reaches the title at level one.",
-  table: [
-    ["Navigation", "Destination"],
-    ["Next heading", "Pull request title"],
-    ["Heading level", "Level 1"],
-  ],
+  visual: {
+    kind: CombinedVisualKinds.TABLE,
+    caption: "A screen reader on the pull request page",
+    columns: ["Navigation", "Destination"],
+    rows: [
+      ["Next heading", "Pull request title"],
+      ["Heading level", "Level 1"],
+    ],
+  },
   first: readTitlePassage(),
   related: [],
   gaps: [],
@@ -118,7 +123,8 @@ export function buildSavedResult(): SavedResult {
     filterDigest: COMBINED_FILTER_SHA256,
     sources: [source],
     answer: {
-      lead: "Reviewers can find the title by heading.",
+      headline: "Reviewers can find the title by heading.",
+      summary: "Before, heading navigation skipped it.",
       outcomes: [TITLE_OUTCOME],
     },
   };

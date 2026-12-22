@@ -9,12 +9,13 @@ const result = makeCombinedResult(
   "2026-12-20T12:00:00.000Z",
 );
 
-it("shows the lead, revision and consequences before jumping to code", () => {
+it("shows the headline, summary and outcomes before jumping to code", () => {
   const jump = vi.fn();
   render(<CombinedExplanation result={result} onReview={jump} />);
   expect(
-    screen.getByRole("heading", { level: 2, name: result.answer.lead }),
+    screen.getByRole("heading", { level: 2, name: result.answer.headline }),
   ).toBeTruthy();
+  expect(screen.getByText(result.answer.summary)).toBeTruthy();
   expect(screen.getByRole("article", { name: "Refresh" })).toBeTruthy();
   expect(screen.getByText("Poll sooner.")).toBeTruthy();
   expect(screen.getByText("1 featured outcome")).toBeTruthy();
@@ -41,6 +42,17 @@ it("keeps eight featured outcomes and reports gaps before expansion", () => {
   expect(screen.queryByRole("button", { name: "Code review" })).toBeNull();
 });
 
+it("counts the outcomes left out and leaves no gap for a missing summary", () => {
+  const answer = { ...result.answer, summary: "", omitted: 2 };
+  render(<CombinedExplanation result={{ ...result, answer }} />);
+  expect(
+    screen.getByText(
+      "2 outcomes were left out. Their code could not be confirmed.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(result.answer.summary)).toBeNull();
+});
+
 it("toggles snippets and recovers when code is unavailable", () => {
   render(<CombinedExplanation result={result} />);
   expect(screen.queryByText("poll();")).toBeNull();
@@ -64,7 +76,7 @@ it("releases linked context on result changes and removal", () => {
     <CombinedExplanation
       result={result}
       onDisplay={display}
-      summary={result.answer.lead}
+      summary={`${result.answer.headline} ${result.answer.summary}`}
     />,
   );
   expect(display).toHaveBeenLastCalledWith({ result, repeats: true });
