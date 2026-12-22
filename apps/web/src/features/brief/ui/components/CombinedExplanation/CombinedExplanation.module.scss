@@ -10,15 +10,9 @@ $touch-height: functions.to-rem(44px);
     container-type: inline-size;
 
     h2 {
+      @include mixins.lead-heading;
+
       max-inline-size: 64ch;
-
-      // Scale the headline with its column while keeping it above outcome headings.
-      --lead-size: clamp(var(--font-size-6), 2.5cqw, #{functions.to-rem(29px)});
-
-      font-size: var(--lead-size);
-      font-weight: 600;
-      letter-spacing: -0.025em;
-      line-height: var(--line-height-group-title);
       text-wrap: balance;
 
       code {

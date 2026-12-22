@@ -10,6 +10,7 @@ import {
   attachModelRows,
 } from "../../../model/file-rows/cache";
 import { ChunkLayoutProvider } from "../../../model/chunk-layout/useChunkLayout";
+import { useExplanationHold } from "./reading/useExplanationHold";
 import { useHeldCardPosition } from "./reading/useHeldCardPosition";
 import { ReviewPostureProvider } from "../../hooks/useReviewPosture";
 import { ConversationSection } from "@web/features/conversation";
@@ -199,8 +200,7 @@ function BriefViewContent(props: BriefViewProps) {
     chunkLayout?.codePending === true,
     chunkWindowsRef.current,
   );
-  const [explaining, setExplaining] = useState(false);
-  useHeldCardPosition(explaining, chunkWindowsRef.current);
+  const holdForExplanation = useExplanationHold(chunkWindowsRef.current);
   // Per file, shared by both scopes: a story card frames a sibling span with
   // its owner, a Changes guest table anchors a row to it.
   const lineOwnersByFile = useMemo(
@@ -261,15 +261,14 @@ function BriefViewContent(props: BriefViewProps) {
       ref={intentBarRef}
     />
   ) : null;
-  const productDiffBar =
-    brief.productDiff && !selectedResult?.current ? (
-      <ProductDiffBar
-        groupTitles={groupTitles}
-        key={`product-diff-${briefId}`}
-        jumpToGroup={(groupId) => queueJumpFromChanges(groupId, false)}
-        productDiff={brief.productDiff}
-      />
-    ) : null;
+  const productDiffBar = brief.productDiff ? (
+    <ProductDiffBar
+      groupTitles={groupTitles}
+      key={`product-diff-${briefId}`}
+      jumpToGroup={(groupId) => queueJumpFromChanges(groupId, false)}
+      productDiff={brief.productDiff}
+    />
+  ) : null;
   const conversationSection =
     regions.conversation && conversationPlan !== undefined ? (
       <RegionBoundary
@@ -484,7 +483,7 @@ function BriefViewContent(props: BriefViewProps) {
                             key={JSON.stringify(combinedScope)}
                             readOnly={pr?.combinedReadOnly === true}
                             announce={announce}
-                            onWaiting={setExplaining}
+                            onWaiting={holdForExplanation}
                             scope={combinedScope}
                             renderResult={(result) => (
                               <CombinedExplanation

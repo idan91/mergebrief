@@ -3,13 +3,6 @@
 @use "layout";
 
 @layer components {
-  .grid[data-combined] {
-    @include layout.explanation-column;
-
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--space-4);
-  }
-
   .reviewTitle {
     display: flex;
     align-items: baseline;
@@ -26,39 +19,13 @@
     }
   }
 
-  .folds > .card {
-    border: 0;
-    background: transparent;
-
-    > section {
-      justify-content: flex-start;
-      padding: var(--space-5);
-      gap: var(--space-3);
-
-      @include mixins.for-phone {
-        padding: var(--space-4);
-      }
-    }
-
-    @container (width >= 48rem) {
-      > section:first-child:nth-last-child(3) {
-        flex-grow: 1.5;
-      }
-    }
-  }
-
-  .gallery {
-    grid-column: 1 / -1;
-  }
-
-  .grid {
+  .masthead {
     @include layout.brief-insets;
 
     display: grid;
-    container: masthead / inline-size;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: 1fr auto;
-    row-gap: var(--space-6);
+    container-type: inline-size;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
     margin-inline: var(--brief-start) var(--brief-end);
     margin-block-end: var(--space-5);
 
@@ -76,41 +43,10 @@
     }
   }
 
-  .grid:not([data-combined]) .card {
-    @include layout.when-story-stacks {
-      display: none;
-    }
-  }
-
-  .stack {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    grid-column: 1;
-    min-inline-size: 0;
-  }
-
-  .facts {
-    display: none;
-
-    @include layout.when-story-stacks {
-      display: block;
-    }
-  }
-
-  @include mixins.for-phone {
-    :global(.main) .card > section:last-child,
-    :global(.main) .generatedRow {
-      display: none;
-    }
-
-    :global(.main) .facts > .splitRow {
-      border-block-start: 0;
-    }
-
-    :global(.main) .facts:not(:has(.splitRow)) {
-      display: none;
-    }
+  .review {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
   }
 
   .folds > section {

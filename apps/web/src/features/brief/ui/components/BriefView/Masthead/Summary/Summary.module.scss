@@ -1,5 +1,5 @@
 @use "functions";
-@use "layout";
+@use "mixins";
 
 @layer components {
   .summary {
@@ -54,44 +54,21 @@
     letter-spacing: -0.02em;
   }
 
+  .summary:not([data-folded]) .overview {
+    .heading,
+    .prose :is(h3, h4):first-child {
+      @include mixins.lead-heading;
+    }
+  }
+
   .intro,
   .extra,
-  .preview,
-  .details {
+  .preview {
     min-inline-size: 0;
   }
 
   .intro {
     container-type: inline-size;
-  }
-
-  .details {
-    container-type: inline-size;
-    margin-block-start: var(--space-5);
-
-    @include layout.when-story-stacks {
-      margin-block-start: 0;
-    }
-  }
-
-  @container masthead (width >= 66rem) {
-    @media (width > layout.$story-sidebar-stack-width) {
-      .summary {
-        display: contents;
-
-        .details {
-          grid-area: 1 / 2 / 3;
-          display: grid;
-          min-block-size: min-content;
-          inline-size: functions.to-rem(438px);
-          margin-block: 0
-            calc(
-              var(--masthead-panel-height) + var(--masthead-changelog-height)
-            );
-          margin-inline-start: var(--space-6);
-        }
-      }
-    }
   }
 
   .preview img {

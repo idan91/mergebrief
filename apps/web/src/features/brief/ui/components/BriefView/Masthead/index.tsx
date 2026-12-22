@@ -1,27 +1,27 @@
 import { useTranslation } from "react-i18next";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { BarGroup } from "@web/components/CollapsibleBar/BarGroup";
-import { useOpenPanelReserve } from "./useOpenPanelReserve";
 import { MediaLightboxScope } from "@web/components/Markdown/context";
 import type { ProgressTotals } from "@web/features/brief/ui/utils/progress";
 import type { Brief } from "../../../../model/types";
 import type { RepoConfigContext } from "../../../../model/utils/repo-config";
 import type { BriefViewModel } from "../../../../model/utils/view-model";
+import { PANEL_ROWS_ATTR } from "../reading/useHeldCardPosition";
 import { BriefOverview } from "./BriefOverview";
-import { GeneratedBar } from "./GeneratedBar";
 import { MediaStrip } from "./MediaStrip";
 import { deriveSummaryLayout } from "./Summary/utils";
 import { useMediaGallery } from "./MediaStrip/useMediaGallery";
 import { OriginalDescription } from "./OriginalDescription";
-import { SplitBar } from "./SplitBar";
+import { OverviewSlot } from "./OverviewSlot";
 import { StatsCard } from "./StatsCard";
 import { InventoryMedia } from "../../CombinedInventory/InventoryMedia";
 import { Summary } from "./Summary";
-import { computeConcernShares, hasConcernSplit } from "./utils";
+import { computeConcernShares } from "./utils";
 import styles from "./Masthead.module.scss";
 
 export interface MastheadProps {
+  /** A current explanation leads the page, so the Overview folds into a row. */
   combined?: boolean;
   linkSummaryMedia?: boolean;
   hasToolbar: boolean;
@@ -46,47 +46,34 @@ export function Masthead({
   children,
 }: MastheadProps) {
   const { t } = useTranslation();
-  const { gridRef, stackRef } = useOpenPanelReserve();
   const gallery = useMediaGallery(brief);
   const layout = deriveSummaryLayout(brief, gallery.entries);
   const hideTiles = layout.singleImage && gallery.entries.length === 1;
   const shares = computeConcernShares(brief.concernView, model.unattributed);
-  const showSplit = hasConcernSplit(shares);
+  const heldFocus = useRef(false);
 
   // The explanation takes the summary's place; a delta still leads with its own.
   const foldSummary = combined && !layout.delta;
-
-  const statsCard = (
-    <StatsCard
-      totals={totals}
-      ownDraft={ownDraft}
-      brief={brief}
-      className={styles["card"]}
-      model={model}
-      repoConfig={repoConfig}
-      shares={shares}
-    />
-  );
 
   const summary = (
     <Summary
       brief={brief}
       gallery={gallery}
-      statsCard={combined ? undefined : statsCard}
       layout={layout}
       folded={foldSummary}
     />
   );
+
   return (
     <div
-      data-combined={combined || undefined}
-      ref={gridRef}
-      className={styles["grid"]}
+      className={styles["masthead"]}
       data-testid="masthead"
       data-toolbar={hasToolbar}
     >
-      {combined && layout.delta ? summary : null}
-      {combined ? (
+      {foldSummary ? null : (
+        <OverviewSlot heldFocus={heldFocus}>{summary}</OverviewSlot>
+      )}
+      <div className={styles["review"]} {...{ [PANEL_ROWS_ATTR]: "" }}>
         <div className={styles["reviewTitle"]}>
           <h2>{t("combined.explanation.review")}</h2>
           <span>
@@ -96,33 +83,22 @@ export function Masthead({
             · {t("combined.explanation.chunks", { count: totals.chunkTotal })}
           </span>
         </div>
-      ) : (
-        summary
-      )}
-      <div ref={stackRef} className={styles["stack"]}>
-        {combined ? null : (
-          <BarGroup className={styles["facts"]} testId="masthead-facts">
-            <div className={styles["generatedRow"]}>
-              <GeneratedBar
-                brief={brief}
-                model={model}
-                repoConfig={repoConfig}
-              />
-            </div>
-            {showSplit ? (
-              <div className={styles["splitRow"]}>
-                <SplitBar shares={shares} />
-              </div>
-            ) : null}
-          </BarGroup>
-        )}
         <BarGroup className={styles["folds"]} testId="masthead-folds">
-          {combined ? statsCard : null}
+          <StatsCard
+            totals={totals}
+            ownDraft={ownDraft}
+            brief={brief}
+            model={model}
+            repoConfig={repoConfig}
+            shares={shares}
+          />
           {linkSummaryMedia ? (
             <InventoryMedia brief={brief} gallery={gallery} />
           ) : null}
           {children}
-          {foldSummary ? <BriefOverview>{summary}</BriefOverview> : null}
+          {foldSummary ? (
+            <BriefOverview heldFocus={heldFocus}>{summary}</BriefOverview>
+          ) : null}
           <MediaLightboxScope value={gallery.lightbox}>
             <OriginalDescription description={brief.pr.description} />
           </MediaLightboxScope>

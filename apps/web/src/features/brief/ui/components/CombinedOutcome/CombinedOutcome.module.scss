@@ -25,6 +25,10 @@ $two-column-width: functions.to-rem(860px);
     @container (width >= #{$two-column-width}) {
       &:has(> figure) {
         grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+
+        > figure {
+          justify-self: end;
+        }
       }
     }
   }

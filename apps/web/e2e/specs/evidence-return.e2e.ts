@@ -12,6 +12,7 @@ const PHONE = { width: 390, height: 844 };
 const NARROW = { width: 320, height: 680 };
 const LANDSCAPE = { width: 844, height: 390 };
 const POSITION_TOLERANCE = 4;
+const LANDING_MS = 1_000;
 const TITLE = "Find a flag by its ID";
 
 async function openExplanation(page: Page) {
@@ -153,10 +154,13 @@ test("the bar hides beside its outcome and skips later history entries", async (
 
   await opener.click();
   await expect(bar).toBeVisible();
-  await opener.evaluate((element) =>
-    element.scrollIntoView({ block: "center", behavior: "instant" }),
-  );
-  await expect(bar).toBeHidden();
+  // A scripted scroll sent while the opened line is still landing is undone.
+  await expect(async () => {
+    await opener.evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    await expect(bar).toBeHidden({ timeout: LANDING_MS });
+  }).toPass();
 
   // The URL already names these lines, so this opening adds no entry.
   await opener.click();

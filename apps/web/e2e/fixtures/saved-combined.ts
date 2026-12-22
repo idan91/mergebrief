@@ -5,7 +5,7 @@ import {
   COMBINED_PROMPT_SHA256,
 } from "brief-core/combined-answer";
 import { CombinedModes, type CombinedPolicy } from "brief-core/combined-policy";
-import type { CombinedResult } from "contract";
+import { CombinedViewStates, type CombinedResult } from "contract";
 import { Providers, Efforts } from "types/generator-config";
 import { DiffSides } from "types/comments";
 import {
@@ -127,5 +127,25 @@ export function buildSavedResult(): SavedResult {
       why: "Screen reader users could not jump to the title.",
       outcomes: [TITLE_OUTCOME],
     },
+  };
+}
+
+/** What the API answers while the fixture's explanation is the current one. */
+export function buildCurrentView(generatedAt: string) {
+  const result: CombinedResult = {
+    ...buildSavedResult(),
+    id: "15",
+    baseSha: FIXTURE_BASE_SHA,
+    headSha: FIXTURE_REV2_HEAD,
+    headIndex: 2,
+    briefDigest: "digest",
+    current: true,
+    generatedAt,
+  };
+  return {
+    state: CombinedViewStates.CURRENT,
+    enabled: true,
+    canRequest: true,
+    result,
   };
 }

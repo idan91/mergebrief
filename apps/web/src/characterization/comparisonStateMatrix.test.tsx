@@ -464,7 +464,7 @@ describe("comparison state matrix characterization", () => {
     await waitFor(() =>
       expect((previousBriefButton as HTMLInputElement).checked).toBe(true),
     );
-    expect(screen.getByText(/1 change/)).toBeTruthy();
+    expect(screen.getByText("1 change")).toBeTruthy();
   });
 
   it("offers Your last review as a compare option when a local Delta exists", async () => {

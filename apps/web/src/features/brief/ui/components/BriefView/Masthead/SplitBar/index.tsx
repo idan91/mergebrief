@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import type { ConcernShare } from "../types";
 import { hasConcernSplit, labelConcernShares } from "../utils";
 import { MIN_METER_GROW } from "./consts";
-import { FactBar } from "../FactBar";
 import styles from "./SplitBar.module.scss";
 
 export interface SplitBarProps {
@@ -53,8 +52,10 @@ export function SplitBar({ shares }: SplitBarProps) {
   );
 
   return (
-    <FactBar aside={meter} testId="split-bar" title={t("brief.masthead.split")}>
+    <section data-testid="split-bar">
+      <h2>{t("brief.masthead.split")}</h2>
+      {meter}
       {legend}
-    </FactBar>
+    </section>
   );
 }
