@@ -5,9 +5,9 @@ import {
 import { formatDisplayPath } from "../../hidden-chars";
 import type { CombinedPacketInput } from "./types";
 
-const UNREADABLE_CHARACTER = /(?![\n\t])[\p{Cc}\p{Zl}\p{Zp}]/gu;
-const CARRIAGE_RETURN = /\r(?=\n)/gu;
-const REPLACEMENT = "\uFFFD";
+/** Every control character but a tab or a line end, with the terminal colour code it opens. */
+const UNREADABLE_TEXT =
+  /(?![\n\t])[\p{Cc}\p{Zl}\p{Zp}](?:\[[0-?]*[ -/]*[@-~])?/gu;
 
 function isMetadataLine(text: string): boolean {
   const readable =
@@ -27,13 +27,13 @@ export function isSafeMetadata({
 }
 
 /**
- * Hides secrets and unreadable characters in place, so every row keeps its
- * number. A changed row no longer matches its file, so it is never quoted back.
+ * Removes unreadable characters, then hides secrets, in that order: one inside
+ * a token would otherwise keep the token from being recognised. Every row keeps
+ * its number. A changed row no longer matches its file, so it is never quoted.
  */
 export function hideUnsafeText(diff: string): string {
-  const lines = diff.toWellFormed().replace(CARRIAGE_RETURN, "");
-  const sanitized = sanitizeUntrustedDiff(lines);
-  return sanitized.replace(UNREADABLE_CHARACTER, REPLACEMENT);
+  const readable = diff.toWellFormed().replace(UNREADABLE_TEXT, "");
+  return sanitizeUntrustedDiff(readable);
 }
 
 // Bound work before splitting, scanning for secrets or allocating per-row entries.

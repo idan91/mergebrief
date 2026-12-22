@@ -267,6 +267,29 @@ Description: A change.
     expect(rows).toEqual([...plain.value.sourceMap.keys()]);
   });
 
+  it.each([
+    [
+      "a control character inside it",
+      (token: string) => `${token.slice(0, 9)}\u0000${token.slice(9)}`,
+    ],
+    [
+      "a colour code before it",
+      (token: string) => `\u001B[31m${token}\u001B[0m`,
+    ],
+  ])("hides a secret with %s", (_name, disguise) => {
+    const token = FAKE_SECRETS[SecretKinds.GITHUB_TOKEN];
+    const diff = DIFF.replace("after", disguise(token));
+    const result = buildCombinedPacket(
+      { ...input, diff },
+      PROMPT_DIGEST,
+      meter,
+    );
+    expect.assert(result.ok);
+    for (const part of [token.slice(0, 9), token.slice(9)]) {
+      expect(result.value.packet).not.toContain(part);
+    }
+  });
+
   it("reads a file with Windows line endings like any other", () => {
     const content = DIFF.replaceAll("after\n", "after\r\n");
     const plain = buildCombinedPacket(input, PROMPT_DIGEST, meter);
