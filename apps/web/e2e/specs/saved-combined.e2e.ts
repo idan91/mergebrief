@@ -124,8 +124,11 @@ async function revisitTitle(page: Page, id: string) {
   await expect(opener).toBeFocused();
   await expect(article.locator("pre code")).toHaveText(TITLE_CODE);
 
-  const revisit = article.getByRole("button", { name: "Revisit" });
-  const created = await writePlan(revisit, HttpMethods.PUT);
+  await article.getByRole("button", { name: "Save for my review" }).click();
+  const created = await writePlan(
+    page.getByRole("menuitem", { name: "Revisit" }),
+    HttpMethods.PUT,
+  );
   const target = { kind: "outcome", id: `${id}:${TITLE_OUTCOME.id}` };
   const creation: unknown = created.request().postDataJSON();
   expect(creation).toEqual({ choice: "revisit", target });
@@ -138,7 +141,9 @@ async function revisitTitle(page: Page, id: string) {
       evidence: [expect.stringContaining(TITLE_OUTCOME.first.path)],
     },
   });
-  await expect(revisit).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    article.getByRole("button", { name: "Revisit", pressed: true }),
+  ).toBeVisible();
 
   return plan;
 }

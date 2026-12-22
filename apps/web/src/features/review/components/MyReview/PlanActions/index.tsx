@@ -40,7 +40,11 @@ export function PlanActions({
   const progress = failed
     ? t("review.plans.loading")
     : t("review.plans.saving");
-  const moreLabel = enough ? undefined : t("review.plans.more");
+  const unsaved = outcomeId !== undefined && plan === undefined;
+  const actionsLabel = unsaved
+    ? t("review.plans.save")
+    : t("review.plans.more");
+  const moreLabel = enough ? undefined : actionsLabel;
 
   function choose(choice: ReviewPlanChoice) {
     if (plan) {
@@ -91,15 +95,17 @@ export function PlanActions({
       role="group"
       aria-label={t("review.plans.private")}
     >
-      <Button
-        size={ButtonSizes.SM}
-        disabled={pending || revisit}
-        aria-pressed={revisit}
-        onClick={() => choose(ReviewPlanChoices.REVISIT)}
-      >
-        {revisit ? <Icon name={IconNames.CHECK} size={IconSizes.SM} /> : null}
-        {t("review.plans.revisit")}
-      </Button>
+      {unsaved ? null : (
+        <Button
+          size={ButtonSizes.SM}
+          disabled={pending || revisit}
+          aria-pressed={revisit}
+          onClick={() => choose(ReviewPlanChoices.REVISIT)}
+        >
+          {revisit ? <Icon name={IconNames.CHECK} size={IconSizes.SM} /> : null}
+          {t("review.plans.revisit")}
+        </Button>
+      )}
       <Menu>
         <Menu.Trigger>
           <Button
@@ -107,6 +113,7 @@ export function PlanActions({
             size={ButtonSizes.SM}
             variant={enough ? ButtonVariants.SECONDARY : ButtonVariants.GHOST}
             aria-label={moreLabel}
+            title={moreLabel}
             disabled={pending}
           >
             {enough ? (
@@ -121,6 +128,14 @@ export function PlanActions({
           </Button>
         </Menu.Trigger>
         <Menu.Content className={styles["menu"]}>
+          {unsaved ? (
+            <Menu.Item
+              disabled={pending}
+              onSelect={() => choose(ReviewPlanChoices.REVISIT)}
+            >
+              {t("review.plans.revisit")}
+            </Menu.Item>
+          ) : null}
           {!enough ? (
             <Menu.Item
               disabled={pending}
