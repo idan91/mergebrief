@@ -26,6 +26,15 @@ const ROUTE = { provider: "openai", model: "gpt-6.3-astra", effort: "medium" };
 const REPO = "11";
 const OTHER_REPO = "12";
 
+const CAP = { runs: 10, tokens: 1_000_000, micros: 1_000_000 };
+const DAILY = {
+  instance: CAP,
+  repository: CAP,
+  caller: CAP,
+  pullRequest: CAP,
+  provider: CAP,
+};
+
 const OLD_POLICY = {
   display: true,
   initial: true,
@@ -39,8 +48,12 @@ const OLD_POLICY = {
   route: ROUTE,
   answerTokens: 8000,
   reasoningTokens: 8000,
+  tariff: {
+    inputMicrosPerMillion: 1_000_000,
+    outputMicrosPerMillion: 8_000_000,
+  },
   allowUnpricedSubscription: false,
-  daily: {},
+  daily: DAILY,
   repositories: [{ repoId: REPO }, { repoId: OTHER_REPO }],
 };
 
@@ -62,7 +75,266 @@ const NEXT_POLICY = {
 const HIDDEN = { repoId: REPO, display: false };
 const OTHER = { repoId: OTHER_REPO };
 
-const POLICY_CASES = [
+const { tariff: _tariff, ...UNPRICED } = OLD_POLICY;
+const SUBSCRIPTION_ROUTE = { ...ROUTE, provider: "codex" };
+const ACCEPTED_SUBSCRIPTION = {
+  ...UNPRICED,
+  route: SUBSCRIPTION_ROUTE,
+  allowUnpricedSubscription: true,
+};
+const SAME_GENERATOR = JSON.stringify({
+  provider: ROUTE.provider,
+  model: ROUTE.model,
+});
+const SUBSCRIPTION_GENERATOR = JSON.stringify({ provider: "claude-code" });
+const { route: _nextRoute, ...NEXT_ON_GENERATOR } = NEXT_POLICY;
+const OFF_ON_GENERATOR = { ...NEXT_ON_GENERATOR, mode: "off" };
+
+interface PolicyCase {
+  name: string;
+  old: object;
+  /** The stored text of the generator setting. Absent leaves no row. */
+  generator?: string;
+  next: object;
+}
+
+const PRICE_CASES: PolicyCase[] = [
+  {
+    name: "a priced provider with no price",
+    old: { ...UNPRICED, allowUnpricedSubscription: true },
+    next: { ...NEXT_POLICY, mode: "off" },
+  },
+  {
+    name: "an accepted subscription",
+    old: ACCEPTED_SUBSCRIPTION,
+    next: { ...NEXT_POLICY, route: SUBSCRIPTION_ROUTE },
+  },
+  {
+    name: "a subscription nobody accepted",
+    old: { ...OLD_POLICY, route: SUBSCRIPTION_ROUTE },
+    next: { ...NEXT_POLICY, mode: "off", route: SUBSCRIPTION_ROUTE },
+  },
+  {
+    name: "a generator on the priced model",
+    old: { ...OLD_POLICY, useGenerator: true },
+    generator: SAME_GENERATOR,
+    next: NEXT_ON_GENERATOR,
+  },
+  {
+    name: "a generator on the priced model by default",
+    old: {
+      ...OLD_POLICY,
+      useGenerator: true,
+      route: { ...ROUTE, provider: "anthropic", model: "claude-opus-5-5" },
+    },
+    generator: JSON.stringify({ provider: "anthropic" }),
+    next: NEXT_ON_GENERATOR,
+  },
+  {
+    name: "a generator on another model than the priced one",
+    old: { ...OLD_POLICY, useGenerator: true },
+    generator: JSON.stringify({ provider: "openai", model: "gpt-6.3" }),
+    next: OFF_ON_GENERATOR,
+  },
+  {
+    name: "a generator on the stored model with no price",
+    old: { ...UNPRICED, useGenerator: true },
+    generator: SAME_GENERATOR,
+    next: OFF_ON_GENERATOR,
+  },
+  {
+    name: "a generator on another accepted subscription",
+    old: { ...ACCEPTED_SUBSCRIPTION, useGenerator: true },
+    generator: SUBSCRIPTION_GENERATOR,
+    next: NEXT_ON_GENERATOR,
+  },
+  {
+    name: "a generator on a subscription nobody accepted",
+    old: {
+      ...ACCEPTED_SUBSCRIPTION,
+      useGenerator: true,
+      allowUnpricedSubscription: false,
+    },
+    generator: SUBSCRIPTION_GENERATOR,
+    next: OFF_ON_GENERATOR,
+  },
+  {
+    name: "a generator on a subscription beside a price",
+    old: {
+      ...OLD_POLICY,
+      ...ACCEPTED_SUBSCRIPTION,
+      useGenerator: true,
+    },
+    generator: SUBSCRIPTION_GENERATOR,
+    next: OFF_ON_GENERATOR,
+  },
+  {
+    name: "a generator that left a priced provider for a subscription",
+    old: { ...ACCEPTED_SUBSCRIPTION, useGenerator: true, route: ROUTE },
+    generator: SUBSCRIPTION_GENERATOR,
+    next: OFF_ON_GENERATOR,
+  },
+  {
+    name: "a generator with no stored row",
+    old: { ...OLD_POLICY, useGenerator: true },
+    next: OFF_ON_GENERATOR,
+  },
+  {
+    name: "a generator row jsonb cannot hold",
+    old: { ...OLD_POLICY, useGenerator: true },
+    generator: JSON.stringify({ provider: "openai", model: "\u0000" }),
+    next: OFF_ON_GENERATOR,
+  },
+  {
+    name: "a generator row that is not an object",
+    old: { ...OLD_POLICY, useGenerator: true },
+    generator: '"openai"',
+    next: OFF_ON_GENERATOR,
+  },
+  {
+    name: "a generator row with an unknown field",
+    old: { ...ACCEPTED_SUBSCRIPTION, useGenerator: true },
+    generator: JSON.stringify({ provider: "codex", command: "codex" }),
+    next: OFF_ON_GENERATOR,
+  },
+  {
+    name: "a generator row with an unknown effort",
+    old: { ...ACCEPTED_SUBSCRIPTION, useGenerator: true },
+    generator: JSON.stringify({ provider: "codex", effort: "highest" }),
+    next: OFF_ON_GENERATOR,
+  },
+  {
+    name: "a generator row with an unusable model",
+    old: { ...ACCEPTED_SUBSCRIPTION, useGenerator: true },
+    generator: JSON.stringify({ provider: "codex", model: "two words" }),
+    next: OFF_ON_GENERATOR,
+  },
+];
+
+const NO_RUNS = { ...CAP, runs: 0 };
+const NO_TOKENS = { ...CAP, tokens: 0 };
+const NO_COST = { ...CAP, micros: 0 };
+
+const DAILY_CASES: PolicyCase[] = [
+  {
+    name: "no daily runs in one scope",
+    old: { ...OLD_POLICY, daily: { ...DAILY, caller: NO_RUNS } },
+    next: { ...NEXT_POLICY, mode: "off" },
+  },
+  {
+    name: "no daily tokens in one scope",
+    old: { ...OLD_POLICY, daily: { ...DAILY, instance: NO_TOKENS } },
+    next: { ...NEXT_POLICY, mode: "off" },
+  },
+  {
+    name: "no daily cost for a priced provider",
+    old: {
+      ...OLD_POLICY,
+      useSharedBudget: false,
+      daily: { ...DAILY, provider: NO_COST },
+    },
+    next: { ...NEXT_POLICY, mode: "off" },
+  },
+  {
+    name: "no daily cost before the shared budget existed",
+    old: { ...ACCEPTED_SUBSCRIPTION, daily: { ...DAILY, provider: NO_COST } },
+    next: { ...NEXT_POLICY, mode: "off", route: SUBSCRIPTION_ROUTE },
+  },
+  {
+    name: "no daily cost for a subscription",
+    old: {
+      ...ACCEPTED_SUBSCRIPTION,
+      useSharedBudget: false,
+      daily: { ...DAILY, provider: NO_COST },
+    },
+    next: { ...NEXT_POLICY, route: SUBSCRIPTION_ROUTE },
+  },
+  {
+    name: "unused daily limits beside the shared budget",
+    old: {
+      ...OLD_POLICY,
+      useSharedBudget: true,
+      daily: { ...DAILY, instance: { runs: 0, tokens: 0, micros: 0 } },
+    },
+    next: NEXT_POLICY,
+  },
+];
+
+const ONLY_OTHER = { ...NEXT_POLICY, repositories: [OTHER_REPO] };
+
+const REPOSITORY_LIMIT_CASES: PolicyCase[] = [
+  {
+    name: "a listed repository with no daily runs",
+    old: {
+      ...OLD_POLICY,
+      useSharedBudget: true,
+      repositories: [{ repoId: REPO, daily: { runs: 0 } }, OTHER],
+    },
+    next: ONLY_OTHER,
+  },
+  {
+    name: "a listed repository with no daily tokens",
+    old: {
+      ...OLD_POLICY,
+      repositories: [{ repoId: REPO, daily: { tokens: 0 } }, OTHER],
+    },
+    next: ONLY_OTHER,
+  },
+  {
+    name: "a listed repository with no daily cost for a priced provider",
+    old: {
+      ...OLD_POLICY,
+      useSharedBudget: true,
+      repositories: [{ repoId: REPO, daily: { micros: 0 } }, OTHER],
+    },
+    next: ONLY_OTHER,
+  },
+  {
+    name: "a listed repository with no daily cost before the shared budget existed",
+    old: {
+      ...ACCEPTED_SUBSCRIPTION,
+      repositories: [{ repoId: REPO, daily: { micros: 0 } }, OTHER],
+    },
+    next: { ...ONLY_OTHER, route: SUBSCRIPTION_ROUTE },
+  },
+  {
+    name: "a listed repository with no daily cost for a subscription",
+    old: {
+      ...ACCEPTED_SUBSCRIPTION,
+      useSharedBudget: true,
+      repositories: [{ repoId: REPO, daily: { micros: 0 } }, OTHER],
+    },
+    next: { ...NEXT_POLICY, route: SUBSCRIPTION_ROUTE },
+  },
+  {
+    name: "a listed repository with a lower daily limit",
+    old: {
+      ...OLD_POLICY,
+      repositories: [{ repoId: REPO, daily: { ...CAP, runs: 1 } }, OTHER],
+    },
+    next: NEXT_POLICY,
+  },
+  {
+    name: "every repository except one with no daily runs",
+    old: {
+      ...OLD_POLICY,
+      allRepositories: true,
+      repositories: [{ repoId: REPO, daily: { runs: 0 } }, OTHER],
+    },
+    next: ONLY_OTHER,
+  },
+  {
+    name: "every repository except the only listed one with no daily runs",
+    old: {
+      ...OLD_POLICY,
+      allRepositories: true,
+      repositories: [{ repoId: REPO, daily: { runs: 0 } }],
+    },
+    next: { ...NEXT_POLICY, mode: "off", repositories: [] },
+  },
+];
+
+const POLICY_CASES: PolicyCase[] = [
   {
     name: "first explanations only",
     old: { ...OLD_POLICY, updates: false },
@@ -71,6 +343,7 @@ const POLICY_CASES = [
   {
     name: "every repository on the brief generator",
     old: { ...OLD_POLICY, useGenerator: true, allRepositories: true },
+    generator: SAME_GENERATOR,
     next: {
       mode: "on-demand",
       allRepositories: true,
@@ -117,6 +390,15 @@ const POLICY_CASES = [
   },
 ];
 
+async function storeSetting(client: PGlite, key: string, value: string) {
+  await client.query(
+    `insert into instance_setting (key, value, changed_at_revision)
+     values ($1, $2, 4)
+     on conflict (key) do update set value = excluded.value`,
+    [key, value],
+  );
+}
+
 async function readStoredPolicy(client: PGlite): Promise<unknown> {
   const { rows } = await client.query<{ value: string }>(
     "select value from instance_setting where key = 'combined-policy'",
@@ -137,17 +419,23 @@ it(
     );
     expect.assert(statement);
 
-    for (const { name, old, next } of POLICY_CASES) {
-      await client.query(
-        `insert into instance_setting (key, value, changed_at_revision)
-         values ('combined-policy', $1, 4)
-         on conflict (key) do update set value = excluded.value`,
-        [JSON.stringify(old)],
-      );
+    const cases = [
+      ...POLICY_CASES,
+      ...PRICE_CASES,
+      ...DAILY_CASES,
+      ...REPOSITORY_LIMIT_CASES,
+    ];
+    for (const { name, old, generator, next } of cases) {
+      await client.query("delete from instance_setting");
+      await storeSetting(client, "combined-policy", JSON.stringify(old));
+      if (generator !== undefined) {
+        await storeSetting(client, "generator", generator);
+      }
+
       await client.query(statement);
       const stored = await readStoredPolicy(client);
       const valid = combinedPolicySchema.safeParse(stored).success;
-      expect({ name, stored, valid }).toEqual({
+      expect.soft({ name, stored, valid }).toEqual({
         name,
         stored: next,
         valid: true,
@@ -155,7 +443,7 @@ it(
 
       await client.query(statement);
       const replayed = await readStoredPolicy(client);
-      expect({ name, replayed }).toEqual({ name, replayed: next });
+      expect.soft({ name, replayed }).toEqual({ name, replayed: next });
     }
   },
 );

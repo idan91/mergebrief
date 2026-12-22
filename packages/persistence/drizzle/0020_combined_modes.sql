@@ -1,48 +1,118 @@
 -- The stored explanation policy becomes one mode and a list of repository ids.
--- A listed repository that was hidden, or could request nothing, leaves the
--- list. The new shape cannot except one repository from "all", so such a policy
--- keeps its listed repositories only, and is off when none remain.
-WITH "old" AS (
-  SELECT "key", "value"::jsonb AS "policy"
+-- It never allows more than the old policy did, and is off wherever that is
+-- unsure.
+--
+-- Price: an old request ran only with a tariff, or on a subscription whose
+-- missing price was accepted. A policy that followed the brief generator also
+-- needed the generator to be on the priced model, or on such a subscription.
+--
+-- Daily limits: a zero stopped every request, except in a policy that used only
+-- the shared budget. A zero cost limit counted when there was a tariff, and
+-- always in a policy saved before the shared budget existed.
+--
+-- Repositories: a listed one that was hidden, could request nothing or had a
+-- zero limit of its own leaves the list. The new shape cannot except one
+-- repository from "all", so such a policy keeps its listed repositories only,
+-- and is off when none remain.
+WITH "setting" AS (
+  SELECT
+    "key",
+    CASE WHEN pg_input_is_valid("value", 'jsonb') THEN "value"::jsonb END AS "stored"
   FROM "instance_setting"
-  WHERE "key" = 'combined-policy' AND "value"::jsonb ? 'display'
+  WHERE "key" IN ('combined-policy', 'generator')
+), "generator" AS (
+  SELECT
+    "stored" ->> 'provider' AS "provider",
+    coalesce(
+      "stored" ->> 'model',
+      CASE "stored" ->> 'provider' WHEN 'anthropic' THEN 'claude-opus-5-5' END
+    ) AS "model"
+  FROM "setting"
+  WHERE "key" = 'generator'
+    AND CASE WHEN jsonb_typeof("stored") = 'object'
+      THEN "stored" - ARRAY['provider', 'model', 'effort'] = '{}'::jsonb
+        AND coalesce("stored" -> 'effort', '"medium"') IN ('"low"', '"medium"', '"high"')
+        AND jsonb_typeof(coalesce("stored" -> 'model', '"default"')) = 'string'
+        AND coalesce("stored" ->> 'model', 'default') ~ '^[a-zA-Z0-9][a-zA-Z0-9._:/@+[\]-]{0,255}$'
+      ELSE false
+    END
+), "old" AS (
+  SELECT
+    "key",
+    "stored" AS "policy",
+    "stored" @> '{"useGenerator": true}' AS "follows_generator",
+    "stored" ? 'tariff' AS "has_tariff",
+    "stored" @> '{"allowUnpricedSubscription": true}' AS "accepts_unpriced",
+    "stored" #>> '{route,provider}' AS "provider",
+    "stored" #>> '{route,model}' AS "model",
+    ("stored" ? 'tariff') OR NOT ("stored" ? 'useSharedBudget') AS "limits_cost",
+    ARRAY['claude-code', 'codex', 'cursor'] AS "subscriptions"
+  FROM "setting"
+  WHERE "key" = 'combined-policy' AND "stored" ? 'display'
 ), "judged" AS (
   SELECT
     "old"."key",
     "old"."policy",
+    "old"."follows_generator",
     coalesce(("old"."policy" ->> 'allRepositories')::boolean, false) AS "all_repositories",
     ("old"."policy" ->> 'display')::boolean
       AND (("old"."policy" ->> 'initial')::boolean OR ("old"."policy" ->> 'updates')::boolean) AS "enabled",
-    coalesce(jsonb_agg("entry"."repo" -> 'repoId' ORDER BY "entry"."position") FILTER (WHERE "entry"."allowed"), '[]'::jsonb) AS "repositories",
-    coalesce(bool_or(NOT "entry"."allowed"), false) AS "has_exception"
+    CASE
+      WHEN "old"."follows_generator" THEN EXISTS (
+        SELECT FROM "generator"
+        WHERE CASE WHEN "generator"."provider" = ANY ("old"."subscriptions")
+          THEN "old"."provider" = ANY ("old"."subscriptions")
+            AND "old"."accepts_unpriced"
+            AND NOT "old"."has_tariff"
+          ELSE "old"."has_tariff"
+            AND "generator"."provider" = "old"."provider"
+            AND "generator"."model" = "old"."model"
+        END
+      )
+      WHEN "old"."provider" = ANY ("old"."subscriptions") THEN "old"."accepts_unpriced"
+      ELSE "old"."has_tariff"
+    END AS "priced",
+    "old"."policy" @> '{"useSharedBudget": true}'
+      OR NOT (
+        "old"."policy" @? '$.daily.* ? (@.runs == 0 || @.tokens == 0)'
+        OR ("old"."limits_cost" AND "old"."policy" @? '$.daily.* ? (@.micros == 0)')
+      ) AS "has_budget",
+    "listed"."repositories",
+    "listed"."has_exception"
   FROM "old"
-  LEFT JOIN LATERAL (
+  CROSS JOIN LATERAL (
     SELECT
-      "repo",
-      "position",
-      coalesce(("repo" ->> 'display')::boolean, true)
-        AND (
-          (("old"."policy" ->> 'initial')::boolean AND coalesce(("repo" ->> 'initial')::boolean, true))
-          OR (("old"."policy" ->> 'updates')::boolean AND coalesce(("repo" ->> 'updates')::boolean, true))
-          OR NOT (("old"."policy" ->> 'initial')::boolean OR ("old"."policy" ->> 'updates')::boolean)
-        ) AS "allowed"
-    FROM jsonb_array_elements("old"."policy" -> 'repositories') WITH ORDINALITY AS "listed" ("repo", "position")
-  ) AS "entry" ON true
-  GROUP BY "old"."key", "old"."policy"
+      coalesce(jsonb_agg("entry"."repo" -> 'repoId' ORDER BY "entry"."position") FILTER (WHERE "entry"."allowed"), '[]'::jsonb) AS "repositories",
+      coalesce(bool_or(NOT "entry"."allowed"), false) AS "has_exception"
+    FROM (
+      SELECT
+        "repo",
+        "position",
+        coalesce(("repo" ->> 'display')::boolean, true)
+          AND NOT "repo" @? '$.daily ? (@.runs == 0 || @.tokens == 0)'
+          AND NOT ("old"."limits_cost" AND "repo" @? '$.daily ? (@.micros == 0)')
+          AND (
+            (("old"."policy" ->> 'initial')::boolean AND coalesce(("repo" ->> 'initial')::boolean, true))
+            OR (("old"."policy" ->> 'updates')::boolean AND coalesce(("repo" ->> 'updates')::boolean, true))
+            OR NOT (("old"."policy" ->> 'initial')::boolean OR ("old"."policy" ->> 'updates')::boolean)
+          ) AS "allowed"
+      FROM jsonb_array_elements("old"."policy" -> 'repositories') WITH ORDINALITY AS "element" ("repo", "position")
+    ) AS "entry"
+  ) AS "listed"
 )
 UPDATE "instance_setting"
 SET "value" = (
   jsonb_build_object(
     'mode', CASE
-      WHEN NOT "judged"."enabled" THEN 'off'
       WHEN "judged"."has_exception" AND "judged"."repositories" = '[]'::jsonb THEN 'off'
-      ELSE 'on-demand'
+      WHEN "judged"."enabled" AND "judged"."priced" AND "judged"."has_budget" THEN 'on-demand'
+      ELSE 'off'
     END,
     'allRepositories', "judged"."all_repositories" AND NOT "judged"."has_exception",
     'repositories', "judged"."repositories"
   )
   || CASE
-    WHEN coalesce(("judged"."policy" ->> 'useGenerator')::boolean, false) THEN '{}'::jsonb
+    WHEN "judged"."follows_generator" THEN '{}'::jsonb
     ELSE jsonb_build_object('route', "judged"."policy" -> 'route')
   END
 )::text
