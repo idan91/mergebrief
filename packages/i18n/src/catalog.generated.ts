@@ -466,20 +466,20 @@ export type Catalog = typeof en & {
       failing_other: "{{count}} failing";
     };
     combined: (typeof en)["instance"]["combined"] & {
-      summary: "Save explanation settings for {{recipient}}";
-      summaryAll: "Save explanation settings for all current and future repositories with the GitHub App installed, using {{recipient}}";
-      budgets: (typeof en)["instance"]["combined"]["budgets"] & {
-        blocked: "Requests blocked by {{budgets}}.";
-      };
-      range: "Enter a whole number from {{min}} to {{max}}.";
-      repositories: "Repositories ({{total}})";
-      exceptions: "Repository exceptions ({{total}})";
+      removeRepository: "Remove {{name}}";
+      repo: "Repository {{id}}";
       picker: (typeof en)["instance"]["combined"]["picker"] & {
         matches_one: "{{count}} matching repository.";
         matches_other: "{{count}} matching repositories.";
         more: "Showing the first {{limit}} matches. Type more to narrow the list.";
       };
-      repo: "Repository {{id}}";
+      summary: "High-level explanations from {{from}} to {{to}}";
+      describe: (typeof en)["instance"]["combined"]["describe"] & {
+        onDemand: "on demand for {{repositories}} with {{recipient}}";
+        automatic: "automatic for {{repositories}} with {{recipient}}";
+        repositories_one: "{{count}} repository";
+        repositories_other: "{{count}} repositories";
+      };
     };
     leftovers: (typeof en)["instance"]["leftovers"] & {
       lead_one: "Remove {{count}} obsolete config line";

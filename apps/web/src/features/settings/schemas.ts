@@ -27,8 +27,7 @@ export const listReposSchema = z
       .array(
         z
           .object({
-            repoId:
-              combinedPolicySchema.shape.repositories.element.shape.repoId,
+            repoId: combinedPolicySchema.shape.repositories.element,
             fullName: z.string().min(1),
           })
           .readonly(),

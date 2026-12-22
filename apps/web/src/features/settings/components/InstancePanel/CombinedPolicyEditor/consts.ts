@@ -1,55 +1,43 @@
-import type { CombinedPolicy } from "brief-core/combined-policy";
+import {
+  CombinedModes,
+  type CombinedMode,
+  type CombinedPolicy,
+} from "brief-core/combined-policy";
+import type { TranslationKey } from "i18n";
 import { Providers } from "types/generator-config";
 
-const ZERO = { runs: 0, tokens: 0, micros: 0 };
+import type { ValueSaveCopy } from "../value-save/types";
+
 export const PROVIDER_OPTIONS = Object.values(Providers).map((provider) => ({
   provider,
 }));
-export const DISABLED_POLICY: Omit<CombinedPolicy, "route"> = {
-  display: false,
-  initial: false,
-  updates: false,
-  limits: {
-    inputTokens: 128_000,
-    outputTokens: 16_000,
-    totalTokens: 144_000,
-    timeoutMs: 300_000,
-  },
-  answerTokens: 8_000,
-  reasoningTokens: 8_000,
-  allowUnpricedSubscription: false,
-  useSharedBudget: true,
-  daily: {
-    instance: ZERO,
-    repository: ZERO,
-    caller: ZERO,
-    pullRequest: ZERO,
-    provider: ZERO,
-  },
+
+/** What an instance does before an Operator saves this setting. */
+export const UNSET_POLICY: CombinedPolicy = {
+  mode: CombinedModes.OFF,
+  allRepositories: true,
   repositories: [],
 };
-export const PERMISSIONS = ["display", "initial", "updates"] as const;
-export const LIMITS = [
-  "inputTokens",
-  "outputTokens",
-  "totalTokens",
-  "timeoutMs",
-] as const;
-export const RESERVES = ["answerTokens", "reasoningTokens"] as const;
-export const PRICES = [
-  "inputMicrosPerMillion",
-  "outputMicrosPerMillion",
-] as const;
-export const UNPRICED_USAGE = ["runs", "tokens"] as const;
-export const USAGE = [...UNPRICED_USAGE, "micros"] as const;
-export const SCOPES = [
-  "instance",
-  "repository",
-  "caller",
-  "pullRequest",
-  "provider",
-] as const;
-export const EMPTY_PRICES = {
-  inputMicrosPerMillion: "",
-  outputMicrosPerMillion: "",
+
+export const MODE_ORDER: readonly CombinedMode[] = [
+  CombinedModes.OFF,
+  CombinedModes.ON_DEMAND,
+  CombinedModes.AUTOMATIC,
+];
+
+export const MODE_LABEL_KEYS = {
+  [CombinedModes.OFF]: "instance.combined.mode.off",
+  [CombinedModes.ON_DEMAND]: "instance.combined.mode.onDemand",
+  [CombinedModes.AUTOMATIC]: "instance.combined.mode.automatic",
+} as const satisfies Record<CombinedMode, TranslationKey>;
+
+export const MODE_HINT_KEYS = {
+  [CombinedModes.OFF]: "instance.combined.modeHint.off",
+  [CombinedModes.ON_DEMAND]: "instance.combined.modeHint.onDemand",
+  [CombinedModes.AUTOMATIC]: "instance.combined.modeHint.automatic",
+} as const satisfies Record<CombinedMode, TranslationKey>;
+
+export const POLICY_COPY: ValueSaveCopy = {
+  invalid: { key: "instance.combined.problem.route" },
+  passphraseLocked: { key: "pulls.briefError.settings-passphrase-locked" },
 };

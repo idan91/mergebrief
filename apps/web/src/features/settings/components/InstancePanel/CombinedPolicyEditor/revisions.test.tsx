@@ -8,6 +8,7 @@ import {
   REPOS_PATH,
   countReads,
   holdConfigReads,
+  listSaves,
   mountInstance,
   refuse,
   stubSettingsServer,
@@ -24,54 +25,52 @@ async function findForm() {
   return within(panel);
 }
 
-it("blocks a stale inherited model until the newer generator arrives", async () => {
+const GENERATOR = { provider: "claude-code", model: "sonnet", effort: "high" };
+const LISTED = {
+  mode: "on-demand",
+  allRepositories: false,
+  repositories: ["101"],
+};
+
+function isSaveOff(form: Awaited<ReturnType<typeof findForm>>) {
+  const button = form.getByRole("button", { name: "Save" });
+  return button.getAttribute("aria-disabled") === "true";
+}
+
+it("holds Save while the generator it names is read again", async () => {
   const server = stubSettingsServer();
-  server.generator = {
-    provider: "claude-code",
-    model: "sonnet",
-    effort: "high",
-  };
   server.revision = 8;
+  server.generator = GENERATOR;
   const panel = mountInstance(InstanceSectionIds.OVERVIEW);
   await screen.findByLabelText("Daily cap");
   expect(countReads(server, REPOS_PATH)).toBe(0);
   const release = holdConfigReads(server);
   server.revision = 9;
-  server.generator = { provider: "claude-code", model: "opus", effort: "high" };
-  server.combined = () => Response.json({ revision: "9", value: null });
+  server.combined = () => Response.json({ revision: "9", value: LISTED });
   panel.showSection(InstanceSectionIds.GENERATION);
   const form = await findForm();
+  fireEvent.click(form.getByRole("radio", { name: "Automatic" }));
   try {
     expect(countReads(server, CONFIG_PATH)).toBe(2);
-    expect(countReads(server, REPOS_PATH)).toBe(1);
-    expect(
-      form.getByLabelText("Search repositories").matches(":disabled"),
-    ).toBe(true);
     expect(form.getByText("Loading explanation settings…")).toBeDefined();
-    expect(
-      form
-        .getByRole<HTMLButtonElement>("button", { name: "Save" })
-        .getAttribute("aria-disabled"),
-    ).toBe("true");
+    expect(isSaveOff(form)).toBe(true);
   } finally {
     release();
   }
-  await waitFor(() =>
-    expect(form.getByLabelText<HTMLInputElement>("Model").value).toBe("opus"),
-  );
+  await waitFor(() => expect(isSaveOff(form)).toBe(false));
 });
 
 it.each(["8", "9"])(
-  "resumes editing after a pending read returns revision %s",
+  "keeps a draft through a pending read that returns revision %s",
   async (revision) => {
     const server = stubSettingsServer();
     server.revision = 8;
-    server.combined = () => Response.json({ revision: "8", value: null });
+    server.passphraseOn = false;
+    server.generator = GENERATOR;
+    server.combined = () => Response.json({ revision: "8", value: LISTED });
     const panel = mountInstance(InstanceSectionIds.GENERATION);
-    const input = (await findForm()).getByLabelText<HTMLInputElement>(
-      "Search repositories",
-    );
-    fireEvent.change(input, { target: { value: "acme" } });
+    const first = await findForm();
+    fireEvent.click(first.getByRole("radio", { name: "Automatic" }));
     panel.showSection(InstanceSectionIds.OVERVIEW);
     server.revision = 9;
     await panel.rereadConfig();
@@ -81,13 +80,22 @@ it.each(["8", "9"])(
     });
     server.combined = () => hold;
     panel.showSection(InstanceSectionIds.GENERATION);
-    await findForm();
-    expect(input.matches(":disabled")).toBe(true);
-    server.combined = () => Response.json({ revision: "9", value: null });
-    release?.(Response.json({ revision, value: null }));
-    await waitFor(() => expect(input.matches(":disabled")).toBe(false));
-    expect(input.value).toBe("acme");
+    const form = await findForm();
+    expect(isSaveOff(form)).toBe(true);
+    const next = { ...LISTED, mode: "automatic" };
+    server.combined = ({ method }) =>
+      method === "PUT"
+        ? Response.json({ revision: "10", value: next })
+        : Response.json({ revision: "9", value: LISTED });
+    release?.(Response.json({ revision, value: LISTED }));
+    await waitFor(() => expect(isSaveOff(form)).toBe(false));
     expect(countReads(server, COMBINED_PATH)).toBe(revision === "9" ? 2 : 3);
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await form.findByText("Saved");
+    expect(listSaves(server, COMBINED_PATH)[0]?.body).toEqual({
+      value: next,
+      readRevision: "9",
+    });
   },
 );
 

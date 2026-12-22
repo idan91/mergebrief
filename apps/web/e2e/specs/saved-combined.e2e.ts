@@ -5,6 +5,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { CombinedModes } from "brief-core/combined-policy";
 import { EXPECTED_VIEWER_HEADER } from "contract";
 import { HttpMethods, HttpStatuses, type HttpMethod } from "types/http";
 import { combinedSavedSchema } from "../../src/features/settings/schemas";
@@ -74,19 +75,22 @@ async function openMyReview(page: Page) {
   return review;
 }
 
-async function disableCombinedDisplay(request: APIRequestContext) {
+async function turnExplanationsOff(request: APIRequestContext) {
   const path = "/api/instance-settings/combined-policy";
   const reading = await request.get(path);
   await expect(reading).toBeOK();
   const { revision, value } = combinedSavedSchema.parse(await reading.json());
   const saved = await request.put(path, {
     headers: { origin: E2E_BASE_URL },
-    data: { readRevision: revision, value: { ...value, display: false } },
+    data: {
+      readRevision: revision,
+      value: { ...value, mode: CombinedModes.OFF },
+    },
   });
   await expect(saved).toBeOK();
 }
 
-async function checkDisabledDisplay(page: Page) {
+async function checkExplanationsOff(page: Page) {
   const viewer = E2E_OPERATOR.userId;
   expect(await readFor(page.request, viewer, COMBINED)).toEqual({
     state: "disabled",
@@ -156,7 +160,6 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
     const current = await readFor(page.request, viewer, COMBINED);
     expect(current).toMatchObject({
       state: "current",
-      canRequest: false,
       result: {
         id,
         current: true,
@@ -230,9 +233,9 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
     });
     await expect(enough).toBeVisible();
 
-    await disableCombinedDisplay(page.request);
+    await turnExplanationsOff(page.request);
     await openMyReview(page);
-    await checkDisabledDisplay(page);
+    await checkExplanationsOff(page);
     const unplaced = review.getByRole("group", {
       name: plan.original.target.id,
       exact: true,
