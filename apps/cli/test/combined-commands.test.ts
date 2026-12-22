@@ -97,7 +97,7 @@ function runDisplay(
 }
 
 describe("Combined for people", () => {
-  it("reports unavailable estimates and shows available limits even at zero", async () => {
+  it("reports unavailable estimates and shows available limits", async () => {
     const unavailable = await runDisplay("estimate", "/estimate", {
       available: false,
       reason: "disabled",
@@ -109,14 +109,11 @@ describe("Combined for people", () => {
       expiresAt: "2026-12-20T14:00:00Z",
       inputTokens: 89,
       maxOutputTokens: 400,
-      reservedMicros: 0,
     });
     expect(quote.out).toContain(
       `Quote ${QUOTE} · expires 2026-12-20T14:00:00Z`,
     );
-    expect(quote.out).toContain(
-      "89 input tokens · 400 max output tokens · 0 micros reserved",
-    );
+    expect(quote.out).toContain("89 input tokens · 400 max output tokens");
   });
 
   it("identifies the recipient and subscription limits before confirmation", async () => {

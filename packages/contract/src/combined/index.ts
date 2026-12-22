@@ -40,7 +40,6 @@ export type CombinedEstimateResponse =
       readonly expiresAt: string;
       readonly inputTokens: number;
       readonly maxOutputTokens: number;
-      readonly reservedMicros?: number;
       readonly route?: {
         readonly provider: string;
         readonly model: string;

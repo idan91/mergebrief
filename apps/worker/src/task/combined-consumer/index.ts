@@ -15,10 +15,7 @@ import {
 import { collectGuardSecrets } from "../../run-settings/utils";
 import type { Provider } from "types/generator-config";
 
-import {
-  isSubscriptionProvider,
-  type CombinedRequest,
-} from "brief-core/combined-policy";
+import { isSubscriptionProvider } from "brief-core/combined-policy";
 import { RepoFileKinds } from "github";
 import {
   canReadCombinedJob,
@@ -96,7 +93,7 @@ function completion(
 async function openConnection(
   options: ConsumerOptions,
   id: string,
-  provider: Provider | undefined,
+  provider: Provider,
   guardOutput = true,
 ) {
   const reading = await options.connections.read();
@@ -153,7 +150,6 @@ function bindAttempt(
 ): CombinedExplanationDeps {
   const { handle, route } = options;
   const { inputs, prNumber, repoId } = request;
-  let transport: CombinedRequest["transport"] | undefined;
   let local: Awaited<
     ReturnType<NonNullable<CombinedExplanationDeps["openSubscription"]>>
   >;
@@ -196,7 +192,6 @@ function bindAttempt(
       };
       const prepared = await prepareCombined(handle, target, reader, route);
       if (prepared.ok) {
-        transport = prepared.value.transport;
         verifyInstallation = prepared.value.verifyInstallation;
       }
       return prepared;
@@ -207,11 +202,7 @@ function bindAttempt(
         return refused;
       }
       const selected = quoted.route;
-      if (
-        !transport ||
-        !selected ||
-        !route.providers.includes(selected.provider)
-      ) {
+      if (!route.providers.includes(selected.provider)) {
         return refused;
       }
       if (isSubscriptionProvider(selected.provider)) {
@@ -298,17 +289,12 @@ function bindAttempt(
         return refused;
       }
       verifyInstallation = false;
-      const runId = await dispatchCombined(
-        handle,
-        request,
-        transport,
-        measurementId,
-      );
+      const runId = await dispatchCombined(handle, request, measurementId);
       return runId ? { ok: true, value: { runId } } : refused;
     },
     validating: (_id, runId) => markCombinedValidating(handle, request, runId),
     openConnection: (_id, connectionId) =>
-      openConnection(options, connectionId, inputs.route?.provider),
+      openConnection(options, connectionId, inputs.route.provider),
     openSubscription: async () => local,
     async readFile(_id, file) {
       const { path, ref, maxBytes } = file;

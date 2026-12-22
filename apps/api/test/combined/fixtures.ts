@@ -1,4 +1,8 @@
-import { COMBINED_SETTING_KEY } from "brief-core/combined-policy";
+import {
+  COMBINED_SETTING_KEY,
+  CombinedModes,
+  type CombinedPolicy,
+} from "brief-core/combined-policy";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import type { CombinedOutcome, CombinedPassage } from "types/combined";
 import { PrStates } from "types/pull-requests";
@@ -18,60 +22,32 @@ import {
 } from "persistence";
 import { CTX, REVIEWER, REPO_ID } from "../session/fixtures";
 
-const caps = { runs: 2, tokens: 500000, micros: 100000 };
-const policy = {
-  display: true,
-  initial: true,
-  updates: false,
-  route: {
-    provider: "openai",
-    model: "gpt-6.3-astra",
-    effort: "medium",
-  } as const,
-  limits: {
-    inputTokens: 100000,
-    outputTokens: 4000,
-    totalTokens: 104000,
-    timeoutMs: 15000,
-  },
-  tariff: { inputMicrosPerMillion: 30000, outputMicrosPerMillion: 30000 },
-  answerTokens: 2000,
-  reasoningTokens: 2000,
-  allowUnpricedSubscription: false,
-  daily: {
-    instance: caps,
-    repository: caps,
-    caller: caps,
-    pullRequest: caps,
-    provider: caps,
-  },
-};
+const route = {
+  provider: "openai",
+  model: "gpt-6.3-astra",
+  effort: "medium",
+} as const;
+export const SUBSCRIPTION_ROUTE = {
+  provider: "claude-code",
+  model: "claude-opus-5-5",
+  effort: "medium",
+} as const;
 
 export async function enableCombined(
   handle: AppDatabase,
-  display = true,
-  subscription = false,
+  change: Partial<CombinedPolicy> = {},
 ): Promise<void> {
   const store = createInstanceSettingsStore(handle);
-  const { tariff: _tariff, ...unpriced } = policy;
-  const settings = subscription
-    ? {
-        ...unpriced,
-        route: {
-          provider: "claude-code",
-          model: "claude-opus-5-5",
-          effort: "medium",
-        },
-        allowUnpricedSubscription: true,
-      }
-    : policy;
   const saved = await store.save({
     change: {
       kind: SettingChangeKinds.SET_VALUE,
       key: COMBINED_SETTING_KEY,
       value: {
-        ...settings,
-        repositories: [{ repoId: String(REPO_ID), display }],
+        mode: CombinedModes.ON_DEMAND,
+        allRepositories: false,
+        repositories: [String(REPO_ID)],
+        route,
+        ...change,
       },
     },
     readRevision: await store.readRevision(),
@@ -170,7 +146,7 @@ export async function seedResult(
     : [request];
   const result = {
     ...provenance,
-    ...policy.route,
+    ...route,
     sources,
     answer: { headline: "Offline", summary: "It retries later.", outcomes },
   };
@@ -233,11 +209,11 @@ export async function seedAttempt(
       headSha,
       sources,
       settingsRevision: "1",
+      route,
       connectionId: randomUUID(),
       inputTokens: 123,
       maxOutputTokens: 4000,
       timeoutMs: 15000,
-      update: false,
     },
   });
   if (!receipt.ok) {

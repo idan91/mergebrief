@@ -196,7 +196,7 @@ async function openDelivery(
   inputs: CombinedInputs,
   deps: CombinedExplanationDeps,
 ) {
-  if (inputs.route && isSubscriptionProvider(inputs.route.provider)) {
+  if (isSubscriptionProvider(inputs.route.provider)) {
     const local = await deps.openSubscription?.();
     if (!local || inputs.connectionId !== undefined) {
       return undefined;
@@ -219,7 +219,7 @@ async function openDelivery(
   }
   const connection = opened.value;
   const keySecrets = buildOutputSecrets(
-    inputs.route?.provider ?? "OpenAI",
+    inputs.route.provider,
     connection.apiKey,
   );
   const secrets = [...connection.secrets, ...keySecrets];

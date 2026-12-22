@@ -14,7 +14,7 @@ const route = {
   effort: "medium",
 } as const;
 it.skipIf(!url)(
-  "shares the Brief budget for one inherited Claude Code launch",
+  "charges one run for a single inherited Claude Code launch",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "combined-test-"));
     onTestFinished(() => rm(root, { recursive: true, force: true }));
@@ -40,7 +40,6 @@ console.log(${JSON.stringify(JSON.stringify(envelope))});
     const journey = await openJourney(url, { ...route, command }, true);
     expect(journey.inputs.route).toEqual(route);
     expect(journey.inputs.connectionId).toBeUndefined();
-    expect(journey.inputs.reservedMicros).toBeUndefined();
     const [first, second] = await Promise.all([
       journey.request(),
       journey.request(),
@@ -55,12 +54,12 @@ console.log(${JSON.stringify(JSON.stringify(envelope))});
     expect(await journey.readAnswers()).toMatchObject([
       { ...route, answer: { headline: "The exported name changes." } },
     ]);
-    expect((await journey.readMeter()).provider.runs).toBe(1);
+    expect(await journey.countCharges()).toBe(1);
     expect(await journey.requestFresh()).toMatchObject({
       ok: true,
       value: { disposition: "reused" },
     });
-    expect((await journey.readMeter()).instance.runs).toBe(1);
+    expect(await journey.countCharges()).toBe(1);
   },
 );
 
@@ -103,10 +102,10 @@ else require("node:fs").writeFileSync(${JSON.stringify(log)},"launched");
         keyRef: "OTHER",
       });
     }
-    const before = await journey.readMeter();
+    const before = await journey.countCharges();
     const { id } = await journey.request();
     expect(await journey.drain()).toEqual([id]);
-    expect(await journey.readMeter()).toEqual(before);
+    expect(await journey.countCharges()).toEqual(before);
     await expect(readFile(log)).rejects.toMatchObject({ code: "ENOENT" });
   },
 );
@@ -132,7 +131,7 @@ setTimeout(() => console.log(response), step === ${JSON.stringify(step)} ? 1500 
       { mode: 0o700 },
     );
     const journey = await openJourney(url, { ...route, command });
-    const before = await journey.readMeter();
+    const before = await journey.countCharges();
     const { id } = await journey.request();
     const controller = new AbortController();
     const run = journey.replay(id, controller.signal);
@@ -149,7 +148,7 @@ setTimeout(() => console.log(response), step === ${JSON.stringify(step)} ? 1500 
       ...steps,
       "interrupted",
     ]);
-    expect(await journey.readMeter()).toEqual(before);
+    expect(await journey.countCharges()).toEqual(before);
     expect(journey.fetch).not.toHaveBeenCalled();
   },
 );
@@ -213,6 +212,6 @@ it.skipIf(!url)(
     await journey.drain();
     expect(journey.membership).toHaveBeenCalledOnce();
     expect(journey.fetch).not.toHaveBeenCalled();
-    expect((await journey.readMeter()).instance.runs).toBe(0);
+    expect(await journey.countCharges()).toBe(0);
   },
 );

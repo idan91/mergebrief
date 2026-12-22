@@ -42,7 +42,7 @@ export async function readResults(
   access: PullRequestAccess,
   reading: CombinedReading,
 ): Promise<readonly CombinedResult[]> {
-  if (!reading.policy?.display) {
+  if (!reading.policy) {
     return [];
   }
   const history = createCombinedHistory(ctx.handle, access.rowScope);
@@ -60,7 +60,7 @@ export function shapeCombined(
   reading: CombinedReading,
   results: readonly CombinedResult[],
 ): CombinedResponse {
-  const enabled = reading.policy?.display === true;
+  const enabled = reading.policy !== undefined;
   const { canRequest } = reading;
   const [result] = results;
   if (!result) {
@@ -81,7 +81,7 @@ export async function readAttempt(
   reading: CombinedReading,
   id?: bigint,
 ): Promise<CombinedStatus | undefined> {
-  if (!reading.policy?.display) {
+  if (!reading.policy) {
     return undefined;
   }
   const requests = createCombinedRequests(ctx.handle, access.rowScope);

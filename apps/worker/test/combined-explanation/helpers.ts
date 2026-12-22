@@ -1,5 +1,5 @@
 import { CombinedModels } from "types/combined";
-import { Efforts } from "types/generator-config";
+import { Efforts, Providers } from "types/generator-config";
 import {
   COMBINED_FILTER_SHA256,
   COMBINED_PROMPT,
@@ -68,12 +68,15 @@ export const inputs = {
   promptDigest: COMBINED_PROMPT_SHA256,
   filterDigest: COMBINED_FILTER_SHA256,
   settingsRevision: "4",
+  route: {
+    provider: Providers.OPENAI,
+    model: CombinedModels.ASTRA,
+    effort: Efforts.MEDIUM,
+  },
   connectionId: "connection",
   inputTokens: packet.inputTokens,
   maxOutputTokens: 900,
-  reservedMicros: 29,
   timeoutMs: 2000,
-  update: false,
   sources: [{ kind: ObservationKinds.REQUEST, reference: "pr", version: "2" }],
 } satisfies CombinedInputs;
 

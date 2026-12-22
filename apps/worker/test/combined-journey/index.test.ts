@@ -1,13 +1,11 @@
 import { UNVERIFIED, makeResponse } from "../combined-explanation/helpers";
-import { hash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { FAILURE_DUMP_SUFFIX } from "generators";
-import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
-import { dispatchCombined, finishCombined, readCombinedJob } from "persistence";
+import { dispatchCombined, readCombinedJob } from "persistence";
 import {
-  readCombinedPolicy,
   COMBINED_SETTING_KEY,
+  CombinedModes,
 } from "brief-core/combined-policy";
 import { policy } from "./consts";
 import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
@@ -22,9 +20,7 @@ function expectCombinedBody(body: unknown, inputTokens: number) {
   if (typeof body !== "string") {
     throw new Error("Missing Combined request body");
   }
-  expect(inputTokens).toBe(
-    Buffer.byteLength(body) + OPENAI_COMBINED_ROUTE.framingTokens,
-  );
+  expect(inputTokens).toBe(Buffer.byteLength(body));
   const sent: unknown = JSON.parse(body);
   expect(sent).toMatchObject({
     input: expect.stringContaining(
@@ -39,7 +35,7 @@ it.skipIf(!url)(
     const {
       request,
       requestFresh,
-      readMeter,
+      countCharges,
       drain,
       fetch,
       readAnswers,
@@ -51,7 +47,7 @@ it.skipIf(!url)(
     expect(receipts.map((receipt) => receipt.id)).toEqual([id, id, id]);
     const dispositions = receipts.map((receipt) => receipt.disposition);
     expect(dispositions.toSorted()).toEqual(["joined", "joined", "queued"]);
-    expect((await readMeter()).instance.runs).toBe(0);
+    expect(await countCharges()).toBe(0);
 
     expect(await drain()).toEqual([id]);
     expect(fetch).toHaveBeenCalledTimes(2);
@@ -87,8 +83,8 @@ it.skipIf(!url)(
         },
       },
     ]);
-    const charged = await readMeter();
-    expect(charged.instance.runs).toBe(1);
+    const charged = await countCharges();
+    expect(charged).toBe(1);
 
     await replay(id);
     expect(await request()).toMatchObject({
@@ -102,7 +98,7 @@ it.skipIf(!url)(
     });
     expect(await drain()).toEqual([]);
     expect(await readAnswers()).toEqual(answers);
-    expect(await readMeter()).toEqual(charged);
+    expect(await countCharges()).toEqual(charged);
     expect(fetch).toHaveBeenCalledTimes(2);
   },
 );
@@ -110,27 +106,23 @@ it.skipIf(!url)(
 it.skipIf(!url)(
   "retains one charge and sends nothing when a worker restarts after dispatch but before the POST",
   async () => {
-    const { handle, request, drain, readMeter, fetch, readAnswers } =
+    const { handle, request, drain, countCharges, fetch, readAnswers } =
       await openJourney(url);
     const { id } = await request();
     const waiting = await readCombinedJob(handle, id);
     if (!waiting) {
       throw new Error("Missing waiting attempt");
     }
-    const runId = await dispatchCombined(
-      handle,
-      waiting,
-      OPENAI_COMBINED_ROUTE.transport,
-    );
+    const runId = await dispatchCombined(handle, waiting);
     expect(runId).toBeTypeOf("string");
-    const reserved = await readMeter();
-    expect(reserved.instance.runs).toBe(1);
+    const reserved = await countCharges();
+    expect(reserved).toBe(1);
 
     expect(await drain()).toEqual([id]);
     expect(await request()).toMatchObject({ id, disposition: "joined" });
     expect(await readAnswers()).toEqual([]);
     expect(fetch).not.toHaveBeenCalled();
-    expect(await readMeter()).toEqual(reserved);
+    expect(await countCharges()).toEqual(reserved);
   },
 );
 
@@ -150,7 +142,7 @@ it.skipIf(!url)(
 it.skipIf(!url)(
   "refuses an excessive provider input count before charging or generating",
   async () => {
-    const { request, drain, fetch, readMeter, inputs, readAnswers } =
+    const { request, drain, fetch, countCharges, inputs, readAnswers } =
       await openJourney(url);
     fetch.mockResolvedValueOnce(
       Response.json({
@@ -164,7 +156,7 @@ it.skipIf(!url)(
     expect(fetch.mock.calls[0]?.[0]).toBe(
       "https://api.openai.com/v1/responses/input_tokens",
     );
-    expect((await readMeter()).instance.runs).toBe(0);
+    expect(await countCharges()).toBe(0);
     expect(await readAnswers()).toEqual([]);
   },
 );
@@ -172,13 +164,13 @@ it.skipIf(!url)(
 it.skipIf(!url)(
   "rechecks the waiting attempt after counting and before reserving",
   async () => {
-    const { request, drain, fetch, readMeter, handle, readAnswers } =
+    const { request, drain, fetch, countCharges, handle, readAnswers } =
       await openJourney(url);
     const { id } = await request();
     fetch.mockImplementationOnce(async () => {
       await setTestSettingValue(handle, COMBINED_SETTING_KEY, {
         ...policy,
-        display: false,
+        mode: CombinedModes.OFF,
       });
       return Response.json({
         object: "response.input_tokens",
@@ -187,7 +179,7 @@ it.skipIf(!url)(
     });
     expect(await drain()).toEqual([id]);
     expect(fetch).toHaveBeenCalledOnce();
-    expect((await readMeter()).instance.runs).toBe(0);
+    expect(await countCharges()).toBe(0);
     expect(await readAnswers()).toEqual([]);
   },
 );
@@ -195,7 +187,7 @@ it.skipIf(!url)(
 it.skipIf(!url)(
   "rechecks GitHub access after the count before sending",
   async () => {
-    const { request, drain, fetch, authorize, readMeter } =
+    const { request, drain, fetch, authorize, countCharges } =
       await openJourney(url);
     const { id } = await request();
     fetch.mockImplementationOnce(async () => {
@@ -207,7 +199,7 @@ it.skipIf(!url)(
     });
     expect(await drain()).toEqual([id]);
     expect(fetch).toHaveBeenCalledOnce();
-    expect((await readMeter()).instance.runs).toBe(0);
+    expect(await countCharges()).toBe(0);
   },
 );
 
@@ -230,47 +222,6 @@ it.skipIf(!url)(
   },
 );
 
-it.skipIf(!url)(
-  "joins a pre-upgrade uncertain Astra request without spending again",
-  async () => {
-    const journey = await openJourney(url);
-    const effective = readCombinedPolicy(
-      policy,
-      policy.repositories[0]!.repoId,
-    );
-    const { route: _selected, ...inputs } = journey.inputs;
-    const configurationDigest = hash(
-      "sha256",
-      JSON.stringify({ policy: effective, route: OPENAI_COMBINED_ROUTE }),
-    );
-    const { id } = await journey.request({ ...inputs, configurationDigest });
-    const waiting = await readCombinedJob(journey.handle, id);
-    if (!waiting) {
-      throw new Error("Missing legacy attempt");
-    }
-    const runId = await dispatchCombined(
-      journey.handle,
-      waiting,
-      OPENAI_COMBINED_ROUTE.transport,
-    );
-    if (!runId) {
-      throw new Error("Missing legacy reservation");
-    }
-    await finishCombined(journey.handle, waiting, {
-      state: "uncertain",
-      runId,
-    });
-    expect(await journey.request()).toMatchObject({
-      id,
-      disposition: "joined",
-      state: "uncertain",
-    });
-    await journey.drain();
-    expect(journey.fetch).not.toHaveBeenCalled();
-    expect((await journey.readMeter()).instance.runs).toBe(1);
-  },
-);
-
 async function queueRoutedRequest() {
   const providerRouting = { zdr: true, only: ["permitted"] };
   const model = "openai/gpt-5.4";
@@ -289,7 +240,7 @@ it.skipIf(!url)(
     providerRouting.only[0] = "different";
     expect(await journey.drain()).toEqual([id]);
     expect(journey.fetch).not.toHaveBeenCalled();
-    expect((await journey.readMeter()).instance.runs).toBe(0);
+    expect(await journey.countCharges()).toBe(0);
   },
 );
 
@@ -363,6 +314,6 @@ it.skipIf(!url).each([
     expect((await stat(file)).mode & 0o777).toBe(0o600);
     expect(journey.fetch).toHaveBeenCalledTimes(2);
     expect(await journey.readAnswers()).toEqual([]);
-    expect((await journey.readMeter()).instance.runs).toBe(1);
+    expect(await journey.countCharges()).toBe(1);
   },
 );

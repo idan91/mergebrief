@@ -1,3 +1,4 @@
+import { CombinedModes } from "brief-core/combined-policy";
 import { Providers } from "types/generator-config";
 import type { CombinedRoute } from "persistence";
 import {
@@ -9,6 +10,7 @@ import {
   seedRevision,
   seedResult,
   enableCombined,
+  SUBSCRIPTION_ROUTE,
 } from "./fixtures";
 import { seedConnection } from "persistence/testing";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
@@ -206,7 +208,10 @@ async function openVerified(subscription = false) {
     providers: Object.values(Providers),
   });
   const { fake, provider } = opened;
-  await enableCombined(harness.handle, true, subscription);
+  await enableCombined(
+    harness.handle,
+    subscription ? { route: SUBSCRIPTION_ROUTE } : {},
+  );
   if (!subscription) {
     await seedConnection(harness.handle, {
       type: ConnectionTypes.OPENAI,
@@ -253,15 +258,14 @@ it("quotes a checked comparison without queuing a run or revealing source", asyn
     quoteId: expect.stringMatching(/^[a-f0-9]{64}$/),
     expiresAt: expect.any(String),
     inputTokens: expect.any(Number),
-    maxOutputTokens: 4000,
-    reservedMicros: expect.any(Number),
+    maxOutputTokens: 16_000,
     route: { provider: "openai", model: "gpt-6.3-astra", effort: "medium" },
   });
   expect(fake.listCalls("fetchCheckedCompareDiff")).toHaveLength(1);
   expect(await harness.raw("select id from combined_attempt", [])).toEqual([]);
 });
 
-it("quotes a host subscription without an API key or token prices", async () => {
+it("quotes a host subscription without an API key", async () => {
   const { get, post } = await openVerified(true);
   const response = await get("/estimate");
   const estimate = await response.json();
@@ -273,7 +277,6 @@ it("quotes a host subscription without an API key or token prices", async () => 
       effort: "medium",
     },
   });
-  expect(estimate).not.toHaveProperty("reservedMicros");
   const quoteId = await getEstimate(get);
   const confirmed = await post({ quoteId });
   expect(await confirmed.json()).toMatchObject({ disposition: "queued" });
@@ -328,7 +331,7 @@ it("joins duplicate confirmations on the same queued job", async () => {
   );
 });
 
-it("refuses a tampered quote, changed policy or another credential", async () => {
+it("refuses a tampered quote, a changed route or another credential", async () => {
   const { get, post, provider } = await openVerified();
   const id = await getEstimate(get);
   const token = await seedApiToken(
@@ -356,7 +359,6 @@ const estimate = {
   expiresAt: "2099-01-01T00:00:00.000Z",
   inputTokens: 123,
   maxOutputTokens: 4000,
-  reservedMicros: 105,
 } as const;
 function stubServices() {
   return {
@@ -468,7 +470,7 @@ it("withholds attempts with unverified discussion sources", async () => {
   expect((await get(`/requests/${restricted}`)).status).toBe(404);
 });
 
-it("reports safe terminal status only while display remains authorised", async () => {
+it("reports safe terminal status only while the repository is covered", async () => {
   const { get, target, grantId } = await openCombined();
   await enableCombined(harness.handle);
   const id = await seedAttempt(harness.handle, target, grantId);
@@ -489,7 +491,7 @@ it("reports safe terminal status only while display remains authorised", async (
     [id],
   );
   expect(await (await get(path)).json()).not.toHaveProperty("reason");
-  await enableCombined(harness.handle, false);
+  await enableCombined(harness.handle, { repositories: [] });
   expect((await get(path)).status).toBe(404);
 });
 
@@ -573,14 +575,17 @@ it("keeps a replaced Brief on the same span historical", async () => {
   });
 });
 
-it("honours a repository disabling display on the next read", async () => {
+it.each([
+  ["the repository leaves the list", { repositories: [] }],
+  ["the mode turns off", { mode: CombinedModes.OFF }],
+])("shows and accepts nothing once %s", async (_name, change) => {
   const services = stubServices();
   const { putPlan, get, post, target } = await openCombined(services);
   await enableCombined(harness.handle);
   const id = await seedResult(harness, target);
   const evidence = `/${id}/evidence`;
   expect((await get(evidence)).status).toBe(200);
-  await enableCombined(harness.handle, false);
+  await enableCombined(harness.handle, change);
   const plan = await putPlan(`${id}:1`);
   expect(plan.status).toBe(404);
   const show = await get();
@@ -671,12 +676,12 @@ it("records the selected outcome's exact passage references and gaps", async () 
   );
 });
 
-it("retains the decision without generated text after display is disabled", async () => {
+it("keeps the decision but no generated text once a repository is unlisted", async () => {
   const { putPlan, app, headers, target } = await openCombined();
   await enableCombined(harness.handle);
   const id = await seedResult(harness, target);
   expect((await putPlan(`${id}:1`)).status).toBe(200);
-  await enableCombined(harness.handle, false);
+  await enableCombined(harness.handle, { repositories: [] });
   const response = await app.request(PLANS + SPAN, { headers });
   const result = await response.json();
   expect(result).toMatchObject({ plans: [{ choice: "revisit" }] });

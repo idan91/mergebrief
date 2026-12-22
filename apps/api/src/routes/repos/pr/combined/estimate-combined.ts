@@ -11,7 +11,7 @@ export async function estimateCombined(
   span: BriefQuery,
 ): Promise<CombinedEstimateResponse> {
   const { policy, current, target } = reading;
-  if (!policy?.display || !(policy.initial || policy.updates)) {
+  if (!policy) {
     return { available: false, reason: "disabled" };
   }
   if (!current) {
@@ -24,8 +24,7 @@ export async function estimateCombined(
   if (!quote.available) {
     return { available: false, reason: quote.reason };
   }
-  const { quoteId, expiresAt, inputTokens, maxOutputTokens, reservedMicros } =
-    quote;
+  const { quoteId, expiresAt, inputTokens, maxOutputTokens } = quote;
   const response: Mutable<
     Extract<CombinedEstimateResponse, { available: true }>
   > = {
@@ -39,8 +38,5 @@ export async function estimateCombined(
     const { provider, model, effort } = quote.route;
     response.route = { provider, model, effort };
   }
-  if (reservedMicros === undefined) {
-    return response;
-  }
-  return { ...response, reservedMicros };
+  return response;
 }

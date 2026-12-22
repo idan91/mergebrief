@@ -13,7 +13,6 @@ const estimate = z.object({
   expiresAt: displayText.optional(),
   inputTokens: z.number().optional(),
   maxOutputTokens: z.number().optional(),
-  reservedMicros: z.number().optional(),
   route: z
     .object({ provider: displayText, model: displayText, effort: displayText })
     .optional(),
@@ -50,9 +49,6 @@ function formatEstimate(view: z.infer<typeof estimate>): string {
         ? `${view.maxOutputTokens} output tokens reserved`
         : `${view.maxOutputTokens} max output tokens`,
     );
-  }
-  if (view.reservedMicros !== undefined) {
-    limits.push(`${view.reservedMicros} micros reserved`);
   }
   const notice = local
     ? "One local CLI launch. Actual token use and internal retries may vary."

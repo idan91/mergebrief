@@ -9,7 +9,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
-import { COMBINED_SETTING_KEY } from "brief-core/combined-policy";
+import {
+  COMBINED_SETTING_KEY,
+  CombinedModes,
+} from "brief-core/combined-policy";
 import { makeFakeGitHub } from "github/testing";
 import {
   Logger as GraphileLogger,
@@ -33,7 +36,7 @@ import {
   ensureAppSchema,
   GenerationKinds,
   prepareCombined,
-  readCombinedMeter,
+  utcDayBounds,
 } from "persistence";
 import {
   createFreshPostgresDatabase,
@@ -227,7 +230,6 @@ async function seedJourney(
   local?: GeneratorConfig & { model: string },
   follow = false,
 ) {
-  const { tariff: _tariff, ...unpriced } = policy;
   const route = local
     ? {
         provider: local.provider,
@@ -239,28 +241,20 @@ async function seedJourney(
     providers: Object.values(Providers),
     providerRouting: readProviderRouting(local),
   };
-  const settings =
-    local && local.provider !== Providers.OPENROUTER
-      ? { ...unpriced, route, allowUnpricedSubscription: true }
-      : { ...policy, route };
   if (follow) {
     await setTestSettingValue(handle, GENERATOR_SETTING_KEY, route);
   }
-  const saved = follow
-    ? {
-        ...settings,
-        useGenerator: true,
-        useSharedBudget: true,
-        allRepositories: true,
-        repositories: [],
-        daily: {
-          ...settings.daily,
-          instance: { runs: 0, tokens: 0, micros: 0 },
-        },
-        route: { ...route, model: "previous-model" },
-      }
-    : settings;
-  await setTestSettingValue(handle, COMBINED_SETTING_KEY, saved);
+  await setTestSettingValue(
+    handle,
+    COMBINED_SETTING_KEY,
+    follow
+      ? {
+          mode: CombinedModes.ON_DEMAND,
+          allRepositories: true,
+          repositories: [],
+        }
+      : { ...policy, route },
+  );
   const target = await seedTarget(handle);
   const { caller, connections } = await seedAccess(handle, local);
   const reader = makeReader();
@@ -273,6 +267,7 @@ async function seedJourney(
     consumerAvailable: true,
   });
   const history = createCombinedHistory(handle, ctx);
+  const projection = createGenerationProjection(handle, ctx);
   async function request(queued = inputs) {
     const result = await requests.request({
       ...target,
@@ -348,8 +343,7 @@ async function seedJourney(
     drain: () => drainQueue(connectionString, makeConsumer()),
     fetch,
     replay: (id: bigint, signal?: AbortSignal) => makeConsumer()(id, signal),
-    readMeter: () =>
-      readCombinedMeter(handle, { ...target, provider: route.provider }),
+    countCharges: () => projection.countStartedRuns(utcDayBounds(new Date())),
     readAnswers: () => history.results(target, async () => true),
   };
 }
