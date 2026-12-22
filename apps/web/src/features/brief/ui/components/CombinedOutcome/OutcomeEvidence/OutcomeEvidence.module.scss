@@ -22,10 +22,24 @@
       font-weight: 500;
     }
 
-    // The menu button's own padding already sets it apart from the last link.
-    > [role="group"] {
+    [role="group"] {
       margin-block-start: 0;
-      margin-inline-start: calc(-1 * var(--space-3));
+
+      button {
+        @include controls.action;
+      }
+    }
+  }
+
+  // The menu's glyph wraps with the last link, never onto a line of its own.
+  .tail {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    min-inline-size: 0;
+
+    &:has([data-saved]) {
+      display: contents;
     }
   }
 

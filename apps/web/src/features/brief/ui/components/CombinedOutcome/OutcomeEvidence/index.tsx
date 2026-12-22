@@ -40,6 +40,28 @@ export function OutcomeEvidence(props: OutcomeEvidenceProps) {
     ? t("brief.outcome.hide")
     : t("brief.outcome.snippet");
   const mainLabel = t(`brief.outcome.view.${outcome.first.kind}`);
+  const links = [
+    <PassageLink
+      key="main"
+      main
+      label={mainLabel}
+      passage={outcome.first}
+      describedBy={headingId}
+      onOpen={openPassage}
+      onKeyDown={dismissSnippet}
+    />,
+    ...outcome.related.map((related) => (
+      <PassageLink
+        key={`${related.side}:${related.path}:${related.startId}`}
+        label={related.label}
+        passage={related}
+        describedBy={headingId}
+        onOpen={openPassage}
+        onKeyDown={dismissSnippet}
+      />
+    )),
+  ];
+  const lastLink = links.pop();
 
   return (
     <div className={styles["evidence"]}>
@@ -60,25 +82,11 @@ export function OutcomeEvidence(props: OutcomeEvidenceProps) {
           />
           {toggleLabel}
         </Button>
-        <PassageLink
-          main
-          label={mainLabel}
-          passage={outcome.first}
-          describedBy={headingId}
-          onOpen={openPassage}
-          onKeyDown={dismissSnippet}
-        />
-        {outcome.related.map((related) => (
-          <PassageLink
-            key={`${related.side}:${related.path}:${related.startId}`}
-            label={related.label}
-            passage={related}
-            describedBy={headingId}
-            onOpen={openPassage}
-            onKeyDown={dismissSnippet}
-          />
-        ))}
-        {planActions}
+        {links}
+        <span className={styles["tail"]}>
+          {lastLink}
+          {planActions}
+        </span>
       </div>
       <p className={styles["note"]} role="status">
         {missedNote}

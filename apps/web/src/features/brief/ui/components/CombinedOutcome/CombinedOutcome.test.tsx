@@ -57,9 +57,9 @@ describe("CombinedOutcomeView", () => {
     expect(screen.getByText("Enter").tagName).toBe("CODE");
     expect(screen.queryByText(/invalid-related/)).toBeNull();
     expect(screen.queryByText("return;")).toBeNull();
-    const revisit = screen.getByRole("button", { name: "Revisit" });
-    expect(revisit.parentElement).toBe(
-      screen.getByRole("button", { name: "Snippet" }).parentElement,
+    const lastLink = screen.getByRole("button", { name: "View code" });
+    expect(lastLink.nextElementSibling).toBe(
+      screen.getByRole("button", { name: "Revisit" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "View code" }));
     expect(open).toHaveBeenCalledWith(first);
