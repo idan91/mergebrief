@@ -1,6 +1,6 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import type { OutcomeComparison } from "../types";
+import type { CombinedOutcome } from "types/combined";
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { Icon } from "@web/components/Icon";
 import {
@@ -14,22 +14,17 @@ import styles from "./OutcomeExample.module.scss";
 
 export interface OutcomeExampleProps {
   title: string;
-  examples: readonly OutcomeComparison[];
+  table: NonNullable<CombinedOutcome["table"]>;
 }
 
-export function OutcomeExample({ title, examples }: OutcomeExampleProps) {
+export function OutcomeExample({ title, table }: OutcomeExampleProps) {
   const { t } = useTranslation();
   const phone = useMobileViewport();
   const id = useId();
   const [choice, setChoice] = useState<boolean>();
   const expanded = choice ?? !phone;
   const rotation = expanded ? IconRotations.NONE : IconRotations.THREE_QUARTERS;
-  const [selected, setSelected] = useState(0);
-  const example = examples[selected] ?? examples[0];
-  if (!example) {
-    return null;
-  }
-  const [labels = [], ...rows] = example.table;
+  const [labels = [], ...rows] = table;
   const [condition = "", ...results] = labels;
 
   function dismissTable(event: KeyboardEvent<HTMLButtonElement>) {
@@ -43,19 +38,6 @@ export function OutcomeExample({ title, examples }: OutcomeExampleProps) {
 
   return (
     <div className={styles["example"]}>
-      {examples.length > 1 ? (
-        <select
-          aria-label={t("brief.outcome.comparisonFor", { title })}
-          value={selected}
-          onChange={(event) => setSelected(event.currentTarget.selectedIndex)}
-        >
-          {examples.map(({ label }, index) => (
-            <option key={index} value={index}>
-              {label}
-            </option>
-          ))}
-        </select>
-      ) : null}
       <Button
         size={ButtonSizes.SM}
         variant={ButtonVariants.GHOST}
