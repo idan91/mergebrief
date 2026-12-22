@@ -5,6 +5,7 @@ import type { Mutable } from "types/utils";
 import {
   CombinedAttemptStates,
   CombinedRequestDispositions,
+  type CombinedAttemptState,
 } from "types/combined";
 import {
   internal,
@@ -51,9 +52,19 @@ function deriveRequestKey(scope: RowScope, request: CombinedRequestDetails) {
   return createHash("sha256").update(identity).digest("hex");
 }
 
+/** Longer than a call and its checks can take, so only a dead worker leaves a run open past it. */
+const ABANDONED_AFTER = sql`interval '15 minutes'`;
+const isAbandoned = and(
+  inArray(combinedAttempt.state, [
+    CombinedAttemptStates.DISPATCHING,
+    CombinedAttemptStates.VALIDATING,
+  ]),
+  sql`${combinedAttempt.dispatchedAt} < clock_timestamp() - ${ABANDONED_AFTER}`,
+);
+
 const statusColumns = {
   id: combinedAttempt.id,
-  state: combinedAttempt.state,
+  state: sql<CombinedAttemptState>`case when ${isAbandoned} then ${CombinedAttemptStates.UNCERTAIN} else ${combinedAttempt.state} end`,
   startedAt: combinedAttempt.createdAt,
 };
 
@@ -198,6 +209,20 @@ async function findEquivalent(
     exists(retained),
   );
   const joinable = inArray(combinedAttempt.state, listJoinable(caller));
+  await tx
+    .update(combinedAttempt)
+    .set({
+      state: CombinedAttemptStates.UNCERTAIN,
+      completedAt: sql`clock_timestamp()`,
+    })
+    .where(
+      and(
+        scoped,
+        eq(combinedAttempt.briefId, briefId),
+        eq(combinedAttempt.requestKey, key),
+        isAbandoned,
+      ),
+    );
   const [row] = await tx
     .select(statusColumns)
     .from(combinedAttempt)

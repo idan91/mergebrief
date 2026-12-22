@@ -108,6 +108,32 @@ it.each(["failed", "uncertain"])(
   },
 );
 
+it.each(["dispatching", "validating"])(
+  "treats a %s attempt a dead worker left behind as uncertain",
+  async (state) => {
+    const { request, requests } = await seedCombinedRequest(shared.handle);
+    const first = requireReceipt(await requests.request(request));
+    const abandon = (minutes: number) =>
+      shared.harness.raw(
+        `update combined_attempt
+         set state = $1, dispatched_at = clock_timestamp() - make_interval(mins => $2)`,
+        [state, minutes],
+      );
+
+    await abandon(10);
+    expect(await requests.read(first.id)).toMatchObject({ state });
+    expect(await requests.request(request)).toMatchObject({
+      value: { id: first.id, disposition: "joined" },
+    });
+
+    await abandon(16);
+    expect(await requests.read(first.id)).toMatchObject({ state: "uncertain" });
+    const again = requireReceipt(await requests.request(request));
+    expect(again.disposition).toBe("queued");
+    expect(again.id).not.toEqual(first.id);
+  },
+);
+
 it("checks grant and expiry before joining a waiting attempt", async () => {
   const { request, requests } = await seedCombinedRequest(shared.handle);
   expect(await requests.request(request)).toMatchObject({ ok: true });
