@@ -36,6 +36,7 @@ import {
   ReviewSessionProvider,
   useCreateReviewFlowStore,
 } from "../../session";
+import { MAIN_CONTENT_ID } from "@web/utils/main-content";
 import { MyReview } from ".";
 
 const target = { repoId: "42", prNumber: 7, base: "base", head: "head" };
@@ -78,9 +79,9 @@ function createViewerClient() {
   return client;
 }
 
-async function openReview(
-  answer: (url: string, init: RequestInit) => Response,
-) {
+type Answer = (url: string, init: RequestInit) => Response;
+
+async function mountReview(answer: Answer) {
   const client = createViewerClient();
   const request = vi.fn(answer);
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) =>
@@ -92,14 +93,89 @@ async function openReview(
     { writes: createSessionWrites(target) },
     { queryClient: client },
   );
-  const toggle = screen.getByRole("button", { name: /My review/ });
-  expect(toggle.closest("header")).toBeTruthy();
-  expect(screen.queryByText("Private plans")).toBeNull();
-  expect(request).not.toHaveBeenCalled();
-  fireEvent.click(toggle);
-  const review = within(screen.getByRole("dialog", { name: "My review" }));
-  return { review, request, view };
+  return { client, request, view };
 }
+
+function getReview() {
+  return within(screen.getByRole("dialog", { name: "My review" }));
+}
+
+async function openReview(answer: Answer) {
+  const mounted = await mountReview(answer);
+  const toggle = await screen.findByRole("button", { name: "My review" });
+  expect(toggle.closest("header")).toBeTruthy();
+  fireEvent.click(toggle);
+  return { ...mounted, review: getReview() };
+}
+
+async function askAboutGroup() {
+  const menu = screen.getByRole("button", {
+    name: "More for this group",
+    description: /Fix the cross-param leak/,
+  });
+  fireEvent.click(menu);
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Write a private question" }),
+  );
+  return menu;
+}
+
+async function openQuestion(answer: Answer) {
+  const mounted = await mountReview(answer);
+  const menu = await askAboutGroup();
+  return { ...mounted, menu, review: getReview() };
+}
+
+it("shows My review only while something is saved in it", async () => {
+  const main = document.createElement("main");
+  main.id = MAIN_CONTENT_ID;
+  main.tabIndex = -1;
+  document.body.append(main);
+  const { review, menu, client } = await openQuestion((url, init) => {
+    if (init.method === "GET") {
+      return Response.json({ plans: [] });
+    }
+    if (init.method === "DELETE") {
+      return Response.json({ version: 4 });
+    }
+    const id = url.slice(path.length + 1, -span.length);
+    return Response.json({ plan: { ...saved, id } });
+  });
+  const question = await review.findByRole("textbox");
+  await waitFor(() => expect(document.activeElement).toBe(question));
+  const group = review.getByRole<HTMLSelectElement>("combobox");
+  expect(group.value).toBe("g1");
+  expect(screen.queryByRole("button", { name: "My review" })).toBeNull();
+
+  fireEvent.click(review.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(document.activeElement).toBe(menu));
+  expect(screen.queryByRole("button", { name: "My review" })).toBeNull();
+
+  await askAboutGroup();
+  fireEvent.click(review.getByRole("button", { name: "Revisit" }));
+  await review.findByRole("group", { name: "Failed refreshes" });
+  fireEvent.click(review.getByRole("button", { name: "Close" }));
+  const toggle = screen.getByRole("button", { name: "My review" });
+  fireEvent.click(toggle);
+
+  const item = review.getByRole("group", { name: "Failed refreshes" });
+  fireEvent.click(within(item).getByRole("button", { name: "Revisit" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Clear plan" }));
+  await waitFor(() => expect(toggle.isConnected).toBe(false));
+  fireEvent.click(review.getByRole("button", { name: "Close" }));
+  expect(document.activeElement).toBe(main);
+  expect(client.isFetching()).toBe(0);
+  main.remove();
+});
+
+it("shows no My review button when plans cannot be read", async () => {
+  const { request } = await mountReview(
+    () => new Response(null, { status: 500 }),
+  );
+  await waitFor(() => expect(request).toHaveBeenCalledOnce());
+  await screen.findByRole("button", { name: /Start read-through/ });
+  expect(screen.queryByRole("button", { name: "My review" })).toBeNull();
+});
 
 it("shows saved work first and keeps a private draft when folded", async () => {
   const { review } = await openReview(() => Response.json({ plans: [saved] }));
@@ -154,9 +230,8 @@ it("keeps the draft and outcome plan reads stable across scopes", async () => {
   const card = within(await screen.findByRole("article", { name: "Refresh" }));
   await card.findByRole("button", { name: "Save for my review" });
   expect(screen.queryByRole("button", { name: /Product diff/ })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: /My review/ }));
-  const review = within(screen.getByRole("dialog", { name: "My review" }));
-  fireEvent.click(await review.findByRole("button", { name: "New question" }));
+  await askAboutGroup();
+  const review = getReview();
   const field = await review.findByRole("textbox");
   await waitFor(() =>
     expect(client.isFetching({ queryKey: ["review-plans"] })).toBe(0),
@@ -223,7 +298,7 @@ it("separates current questions outside the comparison from unplaced plans", asy
     </ReviewSessionProvider>,
     createViewerClient(),
   );
-  fireEvent.click(screen.getByRole("button", { name: /My review/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "My review" }));
   const outside = await screen.findByRole("region", {
     name: "Outside this comparison",
   });
@@ -315,10 +390,7 @@ it("changes and clears only the selected question at its saved version", async (
   fireEvent.click(review.getByRole("button", { name: "New question" }));
   const draft = "Check retry after a timeout";
   fireEvent.change(review.getByRole("textbox"), { target: { value: draft } });
-  expect(
-    row.getByRole("button", { name: "Revisit", pressed: true }),
-  ).toBeTruthy();
-  fireEvent.click(row.getByRole("button", { name: "More plan actions" }));
+  fireEvent.click(row.getByRole("button", { name: "Revisit" }));
   fireEvent.click(
     await screen.findByRole("menuitem", { name: "Enough for now" }),
   );
@@ -411,9 +483,7 @@ it("keeps earlier decisions and unverified questions on their revision", async (
   expect(
     heldRow.queryByRole("button", { name: /Fix the cross-param leak/ }),
   ).toBeNull();
-  expect(
-    heldRow.getByRole("button", { name: "Revisit", pressed: true }),
-  ).toBeTruthy();
+  expect(heldRow.getByRole("button", { name: "Revisit" })).toBeTruthy();
 });
 
 it("freezes writes across the brief after a revision conflict", async () => {
@@ -425,17 +495,13 @@ it("freezes writes across the brief after a revision conflict", async () => {
           { status: 409 },
         ),
   );
-  fireEvent.click(
-    await review.findByRole("button", { name: "More plan actions" }),
-  );
+  fireEvent.click(await review.findByRole("button", { name: "Revisit" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Clear plan" }));
   await waitFor(() =>
     expect(review.queryByRole("button", { name: "New question" })).toBeNull(),
   );
   expect(review.getByText("Failed refreshes")).toBeTruthy();
-  expect(
-    review.queryByRole("button", { name: "More plan actions" }),
-  ).toBeNull();
+  expect(review.queryByRole("button", { name: "Revisit" })).toBeNull();
 });
 
 it("drops private data and closes the panel when the viewer changes", async () => {
@@ -454,9 +520,9 @@ it("drops private data and closes the panel when the viewer changes", async () =
     expect(screen.queryByText("Failed refreshes")).toBeNull(),
   );
   expect(
-    screen.getByRole("button", { name: /My review/, expanded: false }),
+    await screen.findByRole("button", { name: "My review", expanded: false }),
   ).toBeTruthy();
-  expect(request).toHaveBeenCalledTimes(1);
+  expect(request).toHaveBeenCalledTimes(2);
 });
 
 it("drops previously saved text when the server revokes access", async () => {
@@ -466,9 +532,7 @@ it("drops previously saved text when the server revokes access", async () => {
       ? Response.json({ plans: [saved] })
       : new Response(null, { status: 403 }),
   );
-  fireEvent.click(
-    await review.findByRole("button", { name: "More plan actions" }),
-  );
+  fireEvent.click(await review.findByRole("button", { name: "Revisit" }));
   const clear = await screen.findByRole("menuitem", { name: "Clear plan" });
   allowed = false;
   fireEvent.click(clear);
@@ -477,7 +541,7 @@ it("drops previously saved text when the server revokes access", async () => {
 });
 
 it("keeps ordinary review available without the plans endpoint", async () => {
-  const { review } = await openReview(
+  const { review } = await openQuestion(
     () => new Response(null, { status: 404 }),
   );
   await review.findByText(/Your plans are unavailable/);
@@ -490,7 +554,7 @@ it("keeps ordinary review available without the plans endpoint", async () => {
 
 async function interruptSave(commit = true) {
   let id: string | undefined;
-  const { review, request } = await openReview((url, init) => {
+  const { review, request } = await openQuestion((url, init) => {
     if (init.method === "GET") {
       const plans = id === undefined || !commit ? [] : [{ ...saved, id }];
       return Response.json({ plans });
@@ -498,10 +562,8 @@ async function interruptSave(commit = true) {
     id = url.slice(path.length + 1, -span.length);
     throw new Error("Connection closed");
   });
-  fireEvent.click(await review.findByRole("button", { name: "New question" }));
   const question = await review.findByRole("textbox");
   expect(question.getAttribute("maxlength")).toBe("2000");
-  fireEvent.change(review.getByRole("combobox"), { target: { value: "g1" } });
   fireEvent.change(question, { target: { value: "Failed refreshes" } });
   fireEvent.click(review.getByRole("button", { name: "Revisit" }));
   await review.findByText(/Couldn’t confirm/);
@@ -625,10 +687,9 @@ it("saves the chosen outcome and changes it by version", async () => {
     await card.findByRole("button", { name: "Save for my review" }),
   );
   fireEvent.click(await screen.findByRole("menuitem", { name: "Revisit" }));
-  await card.findByRole("button", { name: "Revisit", pressed: true });
+  const more = await card.findByRole("button", { name: "Revisit" });
   expect(writes).toEqual([{ target: original.target, choice: "revisit" }]);
   expect(card.queryByRole("button", { name: "Enough for now" })).toBeNull();
-  const more = card.getByRole("button", { name: "More plan actions" });
   fireEvent.click(more);
   fireEvent.click(
     await screen.findByRole("menuitem", { name: "Enough for now" }),
@@ -698,9 +759,7 @@ it("creates a fresh plan after a clear loses its reply", async () => {
     { queryClient: client },
   );
   const card = within(await screen.findByRole("article", { name: "Refresh" }));
-  fireEvent.click(
-    await card.findByRole("button", { name: "More plan actions" }),
-  );
+  fireEvent.click(await card.findByRole("button", { name: "Revisit" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Clear plan" }));
   fireEvent.click(await card.findByRole("button", { name: "Reload plans" }));
   const save = await card.findByRole("button", { name: "Save for my review" });

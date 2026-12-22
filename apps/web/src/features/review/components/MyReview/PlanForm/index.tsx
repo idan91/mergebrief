@@ -1,4 +1,5 @@
 import { RequestBounds } from "contract";
+import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { ReviewPlanChoices } from "types/reviews";
 import { Icon } from "@web/components/Icon";
@@ -6,6 +7,7 @@ import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { Button, ButtonSizes } from "@web/components/Button";
 import type { Brief } from "@web/features/brief/model";
 import type { PlanScope, PrivatePlan } from "../../../session/plans/types";
+import type { PlanPanel } from "../../../utils/state";
 import { usePlanFormFacade } from "./usePlanFormFacade";
 import shared from "../MyReview.module.scss";
 import styles from "./PlanForm.module.scss";
@@ -14,8 +16,17 @@ export interface PlanFormProps {
   scope: PlanScope;
   groups: Brief["changeGroups"];
   plans: readonly PrivatePlan[] | undefined;
+  /** The group a reviewer asked about from the page; a new object asks again. */
+  asked: PlanPanel | undefined;
+  question: RefObject<HTMLTextAreaElement | null>;
 }
-export function PlanForm({ scope, groups, plans }: PlanFormProps) {
+export function PlanForm({
+  scope,
+  groups,
+  plans,
+  asked,
+  question,
+}: PlanFormProps) {
   const { t } = useTranslation();
   const {
     formId,
@@ -32,7 +43,7 @@ export function PlanForm({ scope, groups, plans }: PlanFormProps) {
     pending,
     failed,
     checkSave,
-  } = usePlanFormFacade(scope, plans);
+  } = usePlanFormFacade({ scope, plans, asked, question });
   if (!plans) {
     return null;
   }
@@ -76,6 +87,7 @@ export function PlanForm({ scope, groups, plans }: PlanFormProps) {
           <label>
             {t("review.plans.question")}
             <textarea
+              ref={question}
               maxLength={RequestBounds.REVIEW_PLAN_WORDING}
               rows={2}
               readOnly={pending}

@@ -1,0 +1,18 @@
+@use "functions";
+
+@layer components {
+  .trigger[aria-haspopup] {
+    margin-block: calc(-1 * var(--space-2));
+    margin-inline: auto calc(-1 * var(--space-2));
+
+    // A full touch target whose row keeps the height of its text.
+    @media (pointer: coarse) {
+      --target-overlap: #{functions.to-rem(12px)};
+
+      inline-size: functions.to-rem(44px);
+      block-size: functions.to-rem(44px);
+      margin-block: calc(-1 * var(--target-overlap));
+      margin-inline-end: calc(-1 * var(--target-overlap));
+    }
+  }
+}

@@ -909,6 +909,8 @@
       "noGroupFlags": "No risk-surface attributes on this group.",
       "detailsLabel": "Change-group details",
       "groupOf": "Group {{index}} of {{total}}",
+      "more": "More for this group",
+      "ask": "Write a private question",
       "position": "{{index}}/{{total}}",
       "dominantKind": "Dominant:",
       "secondaryKind": "Secondary:",

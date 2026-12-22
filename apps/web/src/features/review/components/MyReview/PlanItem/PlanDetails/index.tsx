@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ReviewPlanStatuses, ReviewPlanTargetKinds } from "types/reviews";
-import { Button, ButtonVariants } from "@web/components/Button";
+import { LinkButton } from "@web/components/LinkButton";
 import type { PrivatePlan } from "../../../../session/plans/types";
 import styles from "./PlanDetails.module.scss";
 
@@ -57,9 +57,7 @@ export function PlanDetails({
       {title === undefined ? (
         <strong>{t("review.plans.unplaced")}</strong>
       ) : (
-        <Button variant={ButtonVariants.QUIET} onClick={jump}>
-          {title}
-        </Button>
+        <LinkButton onClick={jump}>{title}</LinkButton>
       )}
       <details open={title === undefined}>
         <summary>{revision}</summary>

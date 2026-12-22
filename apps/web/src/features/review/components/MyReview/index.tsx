@@ -1,21 +1,19 @@
 import type { CombinedResult } from "contract";
-import { useQuery } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ReviewPlanStatuses, ReviewPlanTargetKinds } from "types/reviews";
 import { UnknownValues } from "@web/utils/open-enum/types";
-import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
+import { Button, ButtonSizes } from "@web/components/Button";
 import { Modal } from "@web/components/Modal";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
-import { useViewerId } from "@web/features/account";
 import type { Brief } from "@web/features/brief/model";
 import type { SessionWriteTarget } from "../../session/writes";
 import { PlanForm } from "./PlanForm";
 import { PlanItem } from "./PlanItem";
 import styles from "./MyReview.module.scss";
-import { buildReviewPlansQueryOptions } from "../../session/plans/queries";
+import { useMyReviewFacade } from "./useMyReviewFacade";
 
 export interface MyReviewProps {
   target: SessionWriteTarget;
@@ -37,28 +35,26 @@ export function MyReview({
 }: MyReviewProps) {
   const { t } = useTranslation();
   const toggleId = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const [opener, setOpener] = useState<HTMLButtonElement>();
   const outsideId = useId();
-  const viewerId = useViewerId();
-  const [openFor, setOpenFor] = useState<string>();
-  const open =
-    !revisionPending && viewerId !== undefined && openFor === viewerId;
-  if (openFor !== undefined && !open) {
-    setOpenFor(undefined);
-  }
-  const scope = { ...sessionTarget, viewerId: open ? viewerId : "" };
-  const query = useQuery({
-    ...buildReviewPlansQueryOptions(scope),
-    enabled: open,
-  });
+  const {
+    viewerId,
+    scope,
+    query,
+    open,
+    mounted,
+    hasPlans,
+    asked,
+    opener,
+    heading,
+    question,
+    initialFocus,
+    openList,
+    close,
+  } = useMyReviewFacade(sessionTarget, revisionPending);
   if (viewerId === undefined) {
     return null;
   }
 
-  function close() {
-    setOpenFor(undefined);
-  }
   const plans: ReactNode[] = [];
   const outside: ReactNode[] = [];
   const ready = open && query.isSuccess;
@@ -86,17 +82,17 @@ export function MyReview({
       const placed =
         status !== ReviewPlanStatuses.PROVISIONAL &&
         status !== UnknownValues.UNKNOWN;
-      const question =
+      const askedGroup =
         target.kind === ReviewPlanTargetKinds.QUESTION &&
         original.target.kind === ReviewPlanTargetKinds.QUESTION;
       const outcome =
         target.kind === ReviewPlanTargetKinds.OUTCOME &&
         original.target.kind === ReviewPlanTargetKinds.OUTCOME;
       const labels = outcome ? outcomeTitles : titles;
-      const match = placed && (outcome || question) && current;
+      const match = placed && (outcome || askedGroup) && current;
       const title = match ? labels.get(target.id) : undefined;
       const separate =
-        question && title !== undefined && outsideGroups?.has(target.id);
+        askedGroup && title !== undefined && outsideGroups?.has(target.id);
       const rows = separate ? outside : plans;
       rows.push(
         <PlanItem
@@ -120,7 +116,7 @@ export function MyReview({
       labelledBy={toggleId}
       opener={opener}
       close={close}
-      initialFocus={heading}
+      initialFocus={initialFocus}
     >
       <Modal.Header
         id={toggleId}
@@ -153,6 +149,8 @@ export function MyReview({
             key={viewerId}
             groups={groups}
             scope={scope}
+            asked={asked}
+            question={question}
           />
         ) : null}
         {open && query.isError ? (
@@ -172,23 +170,21 @@ export function MyReview({
   );
   return (
     <>
-      <Button
-        className={styles["trigger"]}
-        size={ButtonSizes.SM}
-        variant={ButtonVariants.GHOST}
-        aria-label={title}
-        disabled={revisionPending}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={(event) => {
-          setOpener(event.currentTarget);
-          setOpenFor(viewerId);
-        }}
-      >
-        <Icon name={IconNames.LIST_CHECKS} size={IconSizes.LG} />
-        <span className={styles["label"]}>{title}</span>
-      </Button>
-      {opener ? createPortal(modal, document.body) : null}
+      {hasPlans ? (
+        <Button
+          className={styles["trigger"]}
+          size={ButtonSizes.SM}
+          aria-label={title}
+          disabled={revisionPending}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={(event) => openList(event.currentTarget)}
+        >
+          <Icon name={IconNames.LIST_CHECKS} size={IconSizes.MD} />
+          <span className={styles["label"]}>{title}</span>
+        </Button>
+      ) : null}
+      {mounted ? createPortal(modal, document.body) : null}
     </>
   );
 }

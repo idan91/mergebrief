@@ -1,12 +1,16 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { ReviewPlanTargetKinds, type ReviewPlanChoice } from "types/reviews";
-import type { PlanScope, PrivatePlan } from "../../../session/plans/types";
+import type { PrivatePlan } from "../../../session/plans/types";
+import type { PlanPanel } from "../../../utils/state";
+import type { PlanFormProps } from ".";
 import { usePlanWrite } from "../usePlanWrite";
 
-export function usePlanFormFacade(
-  scope: PlanScope,
-  plans: readonly PrivatePlan[] | undefined,
-) {
+export function usePlanFormFacade({
+  scope,
+  plans,
+  asked,
+  question,
+}: Omit<PlanFormProps, "groups">) {
   const { save, failed, pending, resetFailure, reload } = usePlanWrite(scope);
   const formId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -14,11 +18,18 @@ export function usePlanFormFacade(
   const [expanded, setExpanded] = useState(false);
   const [group, setGroup] = useState("");
   const [wording, setWording] = useState("");
+  const [answered, setAnswered] = useState<PlanPanel>();
+  if (asked?.groupId !== undefined && asked !== answered && !pending) {
+    setAnswered(asked);
+    setGroup(asked.groupId);
+    setExpanded(true);
+  }
   useLayoutEffect(() => {
     if (expanded) {
-      picker.current?.focus();
+      const field = picker.current?.value === "" ? picker : question;
+      field.current?.focus();
     }
-  }, [expanded]);
+  }, [expanded, answered, question]);
 
   if (failed !== undefined) {
     const recovered = plans?.find((plan) => plan.id === failed.id);

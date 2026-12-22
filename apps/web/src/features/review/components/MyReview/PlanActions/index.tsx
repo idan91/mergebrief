@@ -14,6 +14,11 @@ import { usePlanWrite } from "../usePlanWrite";
 import shared from "../MyReview.module.scss";
 import styles from "./PlanActions.module.scss";
 
+const PLAN_CHOICES = [
+  { choice: ReviewPlanChoices.REVISIT, copy: "review.plans.revisit" },
+  { choice: ReviewPlanChoices.ENOUGH_FOR_NOW, copy: "review.plans.enough" },
+] as const;
+
 export interface PlanActionsProps {
   scope: PlanScope;
   plan: PrivatePlan | undefined;
@@ -34,17 +39,17 @@ export function PlanActions({
   const { t } = useTranslation();
   const { pending, failed, save, clear, reload } = usePlanWrite(scope);
   const trigger = useRef<HTMLButtonElement>(null);
-  const revisit = plan?.choice === ReviewPlanChoices.REVISIT;
-  const enough =
-    !historical && plan?.choice === ReviewPlanChoices.ENOUGH_FOR_NOW;
+  // A choice made on an earlier revision is history, not the current answer.
+  const current = historical
+    ? undefined
+    : PLAN_CHOICES.find(({ choice }) => choice === plan?.choice);
+  const others = PLAN_CHOICES.filter((option) => option !== current);
   const progress = failed
     ? t("review.plans.loading")
     : t("review.plans.saving");
-  const unsaved = outcomeId !== undefined && plan === undefined;
-  const actionsLabel = unsaved
-    ? t("review.plans.save")
-    : t("review.plans.more");
-  const moreLabel = enough ? undefined : actionsLabel;
+  const actionsLabel = plan ? t("review.plans.more") : t("review.plans.save");
+  const saved = current ? "" : undefined;
+  const menuLabel = current ? undefined : actionsLabel;
 
   function choose(choice: ReviewPlanChoice) {
     if (plan) {
@@ -79,14 +84,7 @@ export function PlanActions({
   }
 
   if (readOnly) {
-    if (historical) {
-      return null;
-    }
-    return (
-      <span>
-        {revisit ? t("review.plans.revisit") : t("review.plans.enough")}
-      </span>
-    );
+    return current ? <span>{t(current.copy)}</span> : null;
   }
 
   return (
@@ -95,31 +93,22 @@ export function PlanActions({
       role="group"
       aria-label={t("review.plans.private")}
     >
-      {unsaved ? null : (
-        <Button
-          size={ButtonSizes.SM}
-          disabled={pending || revisit}
-          aria-pressed={revisit}
-          onClick={() => choose(ReviewPlanChoices.REVISIT)}
-        >
-          {revisit ? <Icon name={IconNames.CHECK} size={IconSizes.SM} /> : null}
-          {t("review.plans.revisit")}
-        </Button>
-      )}
       <Menu>
         <Menu.Trigger>
           <Button
             ref={trigger}
+            className={styles["trigger"]}
+            data-saved={saved}
             size={ButtonSizes.SM}
-            variant={enough ? ButtonVariants.SECONDARY : ButtonVariants.GHOST}
-            aria-label={moreLabel}
-            title={moreLabel}
+            variant={current ? ButtonVariants.SECONDARY : ButtonVariants.GHOST}
+            aria-label={menuLabel}
+            title={menuLabel}
             disabled={pending}
           >
-            {enough ? (
+            {current ? (
               <>
                 <Icon name={IconNames.CHECK} size={IconSizes.SM} />
-                {t("review.plans.enough")}
+                {t(current.copy)}
                 <Icon name={IconNames.CARET_DOWN} size={IconSizes.SM} />
               </>
             ) : (
@@ -128,22 +117,15 @@ export function PlanActions({
           </Button>
         </Menu.Trigger>
         <Menu.Content className={styles["menu"]}>
-          {unsaved ? (
+          {others.map((option) => (
             <Menu.Item
+              key={option.choice}
               disabled={pending}
-              onSelect={() => choose(ReviewPlanChoices.REVISIT)}
+              onSelect={() => choose(option.choice)}
             >
-              {t("review.plans.revisit")}
+              {t(option.copy)}
             </Menu.Item>
-          ) : null}
-          {!enough ? (
-            <Menu.Item
-              disabled={pending}
-              onSelect={() => choose(ReviewPlanChoices.ENOUGH_FOR_NOW)}
-            >
-              {t("review.plans.enough")}
-            </Menu.Item>
-          ) : null}
+          ))}
           {plan ? (
             <Menu.Item danger disabled={pending} onSelect={() => void remove()}>
               {t("review.plans.clear")}

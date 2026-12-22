@@ -825,7 +825,7 @@ describe("Header on a phone in focus mode", () => {
     const row = findDeclarations(phoneCss, ".identityRow");
     const withReview = findDeclarations(
       phoneCss,
-      ".header[data-focus] .identityRow:has(.review)",
+      ".header[data-focus] .identityRow:has(.review>*)",
     );
     const cta = findDeclarations(
       phoneCss,

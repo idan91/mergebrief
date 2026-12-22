@@ -34,6 +34,7 @@ import { getComposerHost, useReviewFlow } from "@web/features/review/session";
 import { ChunkCard } from "./ChunkCard";
 import { ChunkFooter, type ChunkFooterWiring } from "./ChunkFooter";
 import { GroupCard } from "./GroupCard";
+import type { AskQuestion } from "./GroupCard/types";
 import { StorySplitter } from "./StorySplitter";
 import { useChunkLayout } from "../../../../model/chunk-layout/useChunkLayout";
 import { useExpansion } from "../../../../model/expansion/useExpansion";
@@ -107,6 +108,7 @@ export interface StoryViewProps {
     | undefined;
   /** Opens the last-review comparison; route-owned, absent on the local path. */
   openComparison?: (() => void) | undefined;
+  askQuestion?: AskQuestion | undefined;
   /** Sidebar layout the stacked breakpoints key on. */
   sidebar?: SidebarLayout | undefined;
   /** Card column width control; absent leaves the groups without a splitter. */
@@ -187,6 +189,7 @@ export function StoryView(props: StoryViewProps) {
                 sinceBaselineShortSha={props.sinceMarkers?.baselineShortSha}
                 sinceChangedFileCount={props.sinceMarkers?.counts.get(group.id)}
                 openComparison={props.openComparison}
+                askQuestion={props.askQuestion}
               />
             )}
             {props.focusMode ? (
