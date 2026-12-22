@@ -12,8 +12,3 @@ export const UsageSchema = z
     ({ reasoningTokens, outputTokens }) =>
       reasoningTokens === undefined || reasoningTokens <= outputTokens,
   );
-
-export const BilledMicrosSchema = z.union([
-  z.int64().nonnegative(),
-  z.int().nonnegative().transform(BigInt),
-]);

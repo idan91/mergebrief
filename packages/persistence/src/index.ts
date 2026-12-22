@@ -600,7 +600,6 @@ export {
   claimCombinedMeasurement,
   dispatchCombined,
 } from "./stores/combined-dispatch";
-export { readCombinedMeter } from "./stores/combined-dispatch/meter";
 export {
   finishCombined,
   markCombinedValidating,

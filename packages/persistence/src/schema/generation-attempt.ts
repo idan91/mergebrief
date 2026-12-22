@@ -13,7 +13,6 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { RepoId, ReviewerId } from "../types";
 import { runModelColumns, tenantColumns } from "./columns";
 
 export const generationAttempt = pgTable(
@@ -38,16 +37,6 @@ export const generationAttempt = pgTable(
     partsTotal: integer("parts_total"),
     /** The Instance settings revision the run read at its claim or charge; null on a row recorded before the column. */
     settingsRevision: bigint("settings_revision", { mode: "bigint" }),
-    // Reservations live as long as the Started run even if its PR is purged.
-    combinedRepoId: bigint("combined_repo_id", {
-      mode: "bigint",
-    }).$type<RepoId>(),
-    combinedPrNumber: integer("combined_pr_number"),
-    combinedReviewerId: bigint("combined_reviewer_id", {
-      mode: "bigint",
-    }).$type<ReviewerId>(),
-    combinedTokens: bigint("combined_tokens", { mode: "bigint" }),
-    combinedMicros: bigint("combined_micros", { mode: "bigint" }),
     ...runModelColumns(),
   },
   (table) => [

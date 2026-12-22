@@ -1,5 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
+import {
+  COMBINED_OUTPUT_TOKENS,
+  COMBINED_TIMEOUT_MS,
+} from "brief-core/combined-policy";
 import { PrStates } from "types/pull-requests";
 
 import {
@@ -70,12 +74,15 @@ export async function seedCombinedRequest(
     promptDigest: "3".repeat(64),
     filterDigest: "4".repeat(64),
     settingsRevision: "4",
+    route: {
+      provider: "openai",
+      model: "gpt-6.3-astra",
+      effort: "medium",
+    } as const,
     connectionId: randomUUID(),
     inputTokens: 100,
-    maxOutputTokens: 200,
-    timeoutMs: 5000,
-    reservedMicros: 9,
-    update: false,
+    maxOutputTokens: COMBINED_OUTPUT_TOKENS,
+    timeoutMs: COMBINED_TIMEOUT_MS,
     sources: observations.map(({ kind, reference, version }) => ({
       kind,
       reference,

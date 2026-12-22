@@ -10,7 +10,7 @@ import { StoredRequestSchema } from "../combined-request/schemas";
 import type { StoredCombinedRequest } from "../combined-request/types";
 import { resolveScope, type RowScope } from "../scope";
 import { buildResult } from "./result";
-import { BilledMicrosSchema, RunIdSchema, UsageSchema } from "./schemas";
+import { RunIdSchema, UsageSchema } from "./schemas";
 import { readFailure } from "./reasons";
 import {
   CombinedCompletionReasons,
@@ -139,11 +139,9 @@ function readUsage(outcome: CombinedCompletion) {
     return {};
   }
   const usage = UsageSchema.safeParse(outcome.usage);
-  const billed = BilledMicrosSchema.safeParse(outcome.billedMicros);
   return {
     inputTokens: usage.data?.inputTokens,
     outputTokens: usage.data?.outputTokens,
-    billedMicros: billed.data,
   };
 }
 

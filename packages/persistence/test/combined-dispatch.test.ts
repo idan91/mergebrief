@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { internal } from "../src/db/handle";
+import { generationAttempt } from "../src/schema/generation-attempt";
 import {
   installGraphileStub,
   readTestPostgresUrl,
@@ -19,108 +20,39 @@ import {
 } from "../src/stores/combined-dispatch";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import { readCombinedMeter } from "../src/stores/combined-dispatch/meter";
 import {
   waitMs,
   registerOwnPostgres,
   makeBriefTarget,
   GATE_CTX,
   GATE_REPO_ID,
-  GATE_REVIEWER,
   registerSharedPglite,
 } from "./helpers";
 
 const shared = registerSharedPglite();
-const target = {
-  provider: "openai" as const,
-  repoId: GATE_REPO_ID,
-  prNumber: 7,
-  reviewerId: GATE_REVIEWER,
-};
-const none = { runs: 0, tokens: 0, micros: 0 };
-
-it("holds a reservation after project data is gone until UTC midnight", async () => {
-  const runId = randomUUID();
-  await shared.harness.raw(
-    `insert into generation_attempt
-    (generation_id,run_id,provider,combined_repo_id,combined_pr_number,combined_reviewer_id,combined_tokens,combined_micros)
-    values (77,$1,'openai',$2,7,$3,1000,2900)`,
-    [runId, String(GATE_REPO_ID), String(GATE_REVIEWER)],
-  );
-  const total = { runs: 1, tokens: 1000, micros: 2900 };
-  const current = await readCombinedMeter(shared.handle, target);
-  expect(current).toEqual({
-    instance: total,
-    provider: total,
-    caller: total,
-    pullRequest: total,
-    repository: total,
-  });
-  const other = await readCombinedMeter(shared.handle, {
-    ...target,
-    prNumber: 8,
-  });
-  expect(other.pullRequest).toEqual(none);
-  expect(other.repository).toEqual(total);
-  const unrelated = await readCombinedMeter(shared.handle, {
-    ...target,
-    provider: "claude-code",
-  });
-  expect(unrelated.provider).toEqual(none);
-  expect(unrelated.instance).toEqual(total);
-  await shared.harness.raw(
-    "update generation_attempt set started_at = started_at - interval '1 day'",
-  );
-  expect((await readCombinedMeter(shared.handle, target)).instance).toEqual(
-    none,
-  );
-});
-
-const limits = {
-  inputTokens: 500,
-  outputTokens: 500,
-  totalTokens: 900,
-  timeoutMs: 5000,
-};
-const transport = {
+const route = {
   provider: "openai",
   model: "gpt-6.3-astra",
   effort: "medium",
-  limits,
-  singleAttempt: true,
-  inclusiveOutput: true,
-  hardDeadline: true,
-  subscription: false,
 } as const;
-const allowance = { runs: 1, tokens: 300, micros: 9 };
 const policy = {
-  display: true,
-  initial: true,
-  updates: false,
-  limits,
-  route: {
-    provider: transport.provider,
-    model: transport.model,
-    effort: transport.effort,
-  },
-  answerTokens: 100,
-  reasoningTokens: 100,
-  tariff: { inputMicrosPerMillion: 30000, outputMicrosPerMillion: 30000 },
-  allowUnpricedSubscription: false,
-  daily: {
-    instance: allowance,
-    repository: allowance,
-    caller: allowance,
-    pullRequest: allowance,
-    provider: allowance,
-  },
-  repositories: [{ repoId: String(GATE_REPO_ID) }],
+  mode: "on-demand",
+  allRepositories: false,
+  repositories: [String(GATE_REPO_ID)],
+  route,
 };
+
+async function countCharges(handle: AppDatabase = shared.handle) {
+  return internal(handle).$count(generationAttempt);
+}
+
+function replacePolicy(next: object) {
+  return `update instance_setting set value='${JSON.stringify(next)}'`;
+}
 
 async function prepareDispatch(
   handle: AppDatabase = shared.handle,
   bearer = false,
-  useSharedBudget = false,
 ) {
   const db = internal(handle);
   const { request, requests } = await seedCombinedRequest(handle);
@@ -140,7 +72,7 @@ async function prepareDispatch(
     sql`insert into instance_revision(id,revision) values (true,4) on conflict(id) do update set revision=4`,
   );
   await db.execute(
-    sql`insert into instance_setting(key,value,changed_at_revision) values ('combined-policy',${JSON.stringify({ ...policy, useSharedBudget })},4)`,
+    sql`insert into instance_setting(key,value,changed_at_revision) values ('combined-policy',${JSON.stringify(policy)},4)`,
   );
   await db.execute(
     sql`insert into connection(id,type,host,state,sealed_secret,key_ref,last_four) values (${inputs.connectionId},'openai','api.openai.com','active','dummy','local','test')`,
@@ -172,19 +104,18 @@ async function prepareDispatch(
 }
 
 it("charges the last permitted run once across concurrent deliveries", async () => {
+  await setTestDailyCap(shared.handle, 1);
   const { row } = await prepareDispatch();
   const id = await claimCombinedMeasurement(shared.handle, row);
   expect(id).toBeTypeOf("string");
   expect(
-    await dispatchCombined(shared.handle, row, transport, randomUUID()),
+    await dispatchCombined(shared.handle, row, randomUUID()),
   ).toBeUndefined();
-  const send = () => dispatchCombined(shared.handle, row, transport, id);
+  const send = () => dispatchCombined(shared.handle, row, id);
   const results = await Promise.all([send(), send()]);
   expect(results.filter(Boolean)).toHaveLength(1);
   expect(await claimCombinedMeasurement(shared.handle, row)).toBeUndefined();
-  expect((await readCombinedMeter(shared.handle, target)).instance).toEqual(
-    allowance,
-  );
+  expect(await countCharges()).toBe(1);
   expect(
     await shared.harness.raw("select state,run_id from combined_attempt"),
   ).toEqual([{ state: "dispatching", run_id: results.find(Boolean) }]);
@@ -203,12 +134,41 @@ it.each([
   const stillEligible = change === "delete from generation";
   const id = await claimCombinedMeasurement(shared.handle, row);
   expect(Boolean(id)).toBe(stillEligible);
-  expect(
-    await dispatchCombined(shared.handle, row, transport, id),
-  ).toBeUndefined();
-  expect((await readCombinedMeter(shared.handle, target)).instance).toEqual(
-    none,
-  );
+  expect(await dispatchCombined(shared.handle, row, id)).toBeUndefined();
+  expect(await countCharges()).toBe(0);
+});
+
+it.each([
+  ["the mode is off", { ...policy, mode: "off" }],
+  ["the repository left the list", { ...policy, repositories: ["999"] }],
+  ["the route changed", { ...policy, route: { ...route, effort: "high" } }],
+  [
+    "the brief generator is unreadable",
+    { mode: "on-demand", allRepositories: true, repositories: [] },
+  ],
+])("refuses dispatch without charging once %s", async (_name, next) => {
+  const { row } = await prepareDispatch();
+  // The revision stays put, so only the locked policy itself can refuse.
+  await shared.harness.raw(replacePolicy(next));
+  expect(await claimCombinedMeasurement(shared.handle, row)).toBeUndefined();
+  expect(await dispatchCombined(shared.handle, row)).toBeUndefined();
+  expect(await countCharges()).toBe(0);
+});
+
+it("sends nothing once the shared daily cap is used", async () => {
+  await setTestDailyCap(shared.handle, 1);
+  const { row } = await prepareDispatch();
+  const projection = createGenerationProjection(shared.handle, GATE_CTX);
+  await projection.chargeRun({
+    target: makeBriefTarget(row.pullRequestId, row.inputs.headSha),
+    from: new Date("2000-01-01"),
+    to: new Date("2100-01-01"),
+    settingsRevision: 4n,
+    runModel: route,
+  });
+  expect(await countCharges()).toBe(1);
+  expect(await dispatchCombined(shared.handle, row)).toBeUndefined();
+  expect(await countCharges()).toBe(1);
 });
 
 it("declines a different set of inputs under an existing request key", async () => {
@@ -217,12 +177,8 @@ it("declines a different set of inputs under an existing request key", async () 
     ...row,
     inputs: { ...row.inputs, packetDigest: "9".repeat(64) },
   };
-  expect(
-    await dispatchCombined(shared.handle, changed, transport),
-  ).toBeUndefined();
-  expect((await readCombinedMeter(shared.handle, target)).instance).toEqual(
-    none,
-  );
+  expect(await dispatchCombined(shared.handle, changed)).toBeUndefined();
+  expect(await countCharges()).toBe(0);
 });
 
 const url = readTestPostgresUrl(process.env);
@@ -234,19 +190,19 @@ it.skipIf(!url)(
     try {
       await installGraphileStub(handle);
       await setTestDailyCap(handle, 1);
-      const { row } = await prepareDispatch(handle, false, true);
+      const { row } = await prepareDispatch(handle);
       const projection = createGenerationProjection(handle, GATE_CTX);
       const charge = projection.chargeRun({
         target: makeBriefTarget(row.pullRequestId, row.inputs.headSha),
         from: new Date("2000-01-01"),
         to: new Date("2100-01-01"),
         settingsRevision: 4n,
-        runModel: transport,
+        runModel: route,
       });
       const [ordinary, ...deliveries] = await Promise.all([
         charge,
-        dispatchCombined(handle, row, transport),
-        dispatchCombined(handle, row, transport),
+        dispatchCombined(handle, row),
+        dispatchCombined(handle, row),
       ]);
       if (!ordinary.ok) {
         throw new Error("Ordinary target missing");
@@ -255,7 +211,7 @@ it.skipIf(!url)(
         Number(ordinary.value.kind === "charged") +
         deliveries.filter(Boolean).length;
       expect(count).toBe(1);
-      expect(await dispatchCombined(handle, row, transport)).toBeUndefined();
+      expect(await dispatchCombined(handle, row)).toBeUndefined();
     } finally {
       await closeDb(handle);
     }
@@ -265,15 +221,13 @@ it.skipIf(!url)(
 it("refuses a revoked token even when its grant has an active session", async () => {
   const { row } = await prepareDispatch(shared.handle, true);
   await shared.harness.raw("update api_token set revoked_at=clock_timestamp()");
-  expect(await dispatchCombined(shared.handle, row, transport)).toBeUndefined();
+  expect(await dispatchCombined(shared.handle, row)).toBeUndefined();
 });
 
 it("accepts the original active external-write token", async () => {
   const { row } = await prepareDispatch(shared.handle, true);
   await shared.harness.raw("delete from auth_session");
-  expect(await dispatchCombined(shared.handle, row, transport)).toBeTypeOf(
-    "string",
-  );
+  expect(await dispatchCombined(shared.handle, row)).toBeTypeOf("string");
 });
 
 function checkRevocationRace(bearer: boolean) {
@@ -292,7 +246,7 @@ function checkRevocationRace(bearer: boolean) {
             ? sql`update api_token set revoked_at=clock_timestamp()`
             : sql`delete from auth_session`;
           await tx.execute(revoke);
-          delivery = dispatchCombined(handle, row, transport);
+          delivery = dispatchCombined(handle, row);
           // Give the competing transaction time to reach the held credential.
           await waitMs(100);
           await tx.execute(
@@ -300,9 +254,7 @@ function checkRevocationRace(bearer: boolean) {
           );
         });
         expect(await delivery).toBeUndefined();
-        expect((await readCombinedMeter(handle, target)).instance).toEqual(
-          none,
-        );
+        expect(await countCharges(handle)).toBe(0);
       } finally {
         await closeDb(handle);
       }
