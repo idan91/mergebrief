@@ -7,7 +7,7 @@ import {
   COMBINED_SETTING_KEY,
   CombinedModes,
 } from "brief-core/combined-policy";
-import { policy } from "./consts";
+import { policy, pull } from "./consts";
 import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
 import { CombinedAttemptStates } from "types/combined";
 import { expect, it } from "vitest";
@@ -22,9 +22,13 @@ function expectCombinedBody(body: unknown, inputTokens: number) {
   }
   expect(inputTokens).toBe(Buffer.byteLength(body));
   const sent: unknown = JSON.parse(body);
+  const title = JSON.stringify(pull.title);
+  const description = JSON.stringify(pull.body);
+  const goal =
+    '{"status":"met","goal":"Export the new name.","quote":"export it as after"}';
   expect(sent).toMatchObject({
     input: expect.stringContaining(
-      "Title: Maintenance update\nDescription: Updates the project.",
+      `Title: ${title}\nDescription: ${description}\nGoals: [${goal}]\n\n1 diff --git`,
     ),
   });
 }
