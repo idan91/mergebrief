@@ -1,4 +1,5 @@
 import { findJsonObject } from "generators/json-object";
+import { dropStrayClosers } from "./drop-stray-closers";
 import { ReplySchema } from "./schemas";
 import { AnswerFailures, type AnswerFailure, type AnswerParse } from "./types";
 
@@ -32,7 +33,10 @@ export function parseCombinedAnswer(reply: string): AnswerParse {
   if (reply.length > MAX_REPLY_CHARS) {
     return refuse(AnswerFailures.REPLY_TOO_LONG);
   }
-  const parsed = ReplySchema.safeParse(findJsonObject(reply, isReply));
+  const found =
+    findJsonObject(reply, isReply) ??
+    findJsonObject(dropStrayClosers(reply), isReply);
+  const parsed = ReplySchema.safeParse(found);
   if (!parsed.success) {
     return refuse(AnswerFailures.NO_JSON);
   }
