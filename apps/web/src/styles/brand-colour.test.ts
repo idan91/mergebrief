@@ -12,8 +12,8 @@ const BRAND_READERS: Readonly<Record<string, string>> = {
   "components/Header/Header.module.scss": "the mark",
   "components/MarkLoader/MarkLoader.module.scss": "the mark",
   "components/SignInPage/SignInPage.module.scss": "the mark",
-  "features/brief/combined/CombinedPanel/CombinedReader/CombinedReader.module.scss":
-    "the static MergeBrief mark during explanation recovery",
+  "features/brief/combined/CombinedPanel/RunCard/RunCard.module.scss":
+    "the mark beside the offer of an explanation",
   "features/brief/ui/components/BriefView/Header/Header.module.scss":
     "the mark and the review progress bar",
   "features/pulls/components/PrBrief/TriggerAction/MoreRuns/MoreRuns.module.scss":

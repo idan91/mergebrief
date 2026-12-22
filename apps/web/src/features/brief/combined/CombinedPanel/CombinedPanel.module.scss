@@ -2,19 +2,22 @@
 
 @layer components {
   .panel {
-    &[data-ordinary] {
-      @include layout.brief-insets;
-
-      margin-inline: var(--brief-start) var(--brief-end);
-    }
-
-    &:not([data-ordinary]) {
-      @include layout.explanation-column;
-    }
+    @include layout.brief-insets;
 
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
-    margin-block-end: var(--space-5);
+    margin-block-end: var(--space-6);
+    margin-inline: var(--brief-start) var(--brief-end);
+    outline: none;
+
+    &[data-reading] {
+      @include layout.explanation-column;
+    }
+  }
+
+  .outdated {
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
   }
 }
