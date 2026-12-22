@@ -54,6 +54,8 @@ export interface CombinedReading {
   readonly brief: BriefRow;
   readonly current: boolean;
   readonly canRequest: boolean;
+  /** The worker explains this Brief without a reviewer asking. */
+  readonly automatic: boolean;
   readonly target: HistoryTarget;
   readonly policy: EffectiveCombinedPolicy | undefined;
 }

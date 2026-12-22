@@ -5,14 +5,20 @@ import {
 } from "contract";
 import {
   createCombinedRequests,
+  createGenerationProjection,
   type CombinedStatus,
   createCombinedHistory,
+  GenerationKinds,
   ObservationKinds,
   type ObservationIdentity,
 } from "persistence";
+import { GenerationStatuses } from "types/generations";
 import type { PullRequestAccess } from "../../../../access/types";
 import { sha256Hex } from "../../../auth/session/utils";
 import type { CombinedContext, CombinedReading } from "./types";
+
+/** The worker reads GitHub between finishing a Brief's run and queueing its explanation. */
+const QUEUE_GRACE_MS = 60_000;
 
 function createSourceCheck(
   ctx: CombinedContext,
@@ -91,4 +97,31 @@ export async function readAttempt(
     id ?? { briefDigest: sha256Hex(reading.brief.body) },
     check,
   );
+}
+
+/** Whether the worker may still queue the automatic explanation of this Brief. */
+export async function isAutomaticDue(
+  ctx: CombinedContext,
+  access: PullRequestAccess,
+  { automatic, brief }: CombinedReading,
+): Promise<boolean> {
+  if (!automatic) {
+    return false;
+  }
+  const generations = createGenerationProjection(ctx.handle, access.rowScope);
+  const run = await generations.get({
+    pullRequestId: brief.pullRequestId,
+    headSha: brief.headSha,
+    baselineSha: null,
+    kind: GenerationKinds.BRIEF,
+  });
+  switch (run?.status) {
+    case GenerationStatuses.PENDING:
+    case GenerationStatuses.RUNNING:
+      return true;
+    case GenerationStatuses.SUCCEEDED:
+      return Date.now() - run.updatedAt.getTime() < QUEUE_GRACE_MS;
+    default:
+      return false;
+  }
 }

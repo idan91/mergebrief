@@ -1,4 +1,4 @@
-import { readCombinedPolicy } from "brief-core/combined-policy";
+import { CombinedModes, readCombinedPolicy } from "brief-core/combined-policy";
 import { createArtifactStore } from "persistence";
 import { AccessLevels, PrStates } from "types";
 import {
@@ -31,11 +31,13 @@ export async function resolveCombined(
     access.row.baseSha === span.base &&
     access.row.githubHeadSha === span.head &&
     access.row.githubUnreachableAt === null;
+  const live = current && access.row.state === PrStates.OPEN;
+  const automatic =
+    live && installed && policy?.mode === CombinedModes.AUTOMATIC;
   const canRequest = Boolean(
     policy?.route &&
     ctx.combined &&
-    current &&
-    access.row.state === PrStates.OPEN &&
+    live &&
     access.footing === AccessFootings.REVIEWER &&
     access.session.scope === AccessLevels.EXTERNAL_WRITE,
   );
@@ -44,6 +46,7 @@ export async function resolveCombined(
     policy,
     current,
     canRequest,
+    automatic,
     target: { pullRequestId, briefId: brief.id },
   };
 }

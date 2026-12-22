@@ -44,6 +44,10 @@ export function buildCombinedQueryOptions(scope: CombinedScope) {
         schema,
       );
     },
+    refetchInterval: ({ state }) => {
+      const due = state.data?.awaitsAutomatic === true && !state.error;
+      return due ? derivePollInterval(state.data?.attempt) : false;
+    },
   });
 }
 

@@ -29,6 +29,7 @@ const quote = {
 const waiting = { state: "waiting", id: "4", startedAt: now, elapsedMs: 3000 };
 const EXPLAIN = "Explain this pull request";
 const POLL_TIMEOUT = { timeout: 5500 };
+const LONGER_THAN_A_POLL_MS = 2500;
 
 function mountPanel(...responses: Response[]) {
   const fetch = vi.fn<typeof globalThis.fetch>();
@@ -198,6 +199,35 @@ it("never says nothing happened when the start is unconfirmed", async () => {
   await screen.findByText(/Couldn’t confirm that it started/);
   expect(screen.queryByText(/hidden-details/)).toBeNull();
   expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+});
+
+it("shows an automatic run and its answer without a click", async () => {
+  const { calls, announce } = mountPanel(
+    Response.json({ ...ordinary, awaitsAutomatic: true }),
+    Response.json({ ...ordinary, attempt: waiting }),
+    Response.json({ ...waiting, state: "completed" }),
+    Response.json(current),
+  );
+  await screen.findByRole("button", { name: EXPLAIN });
+  await screen.findByText("Waiting for a free slot…", {}, POLL_TIMEOUT);
+  expect(screen.queryByRole("button", { name: EXPLAIN })).toBeNull();
+
+  await screen.findByText("Polling changes.", {}, POLL_TIMEOUT);
+  expect(screen.queryByTestId("explanation-progress")).toBeNull();
+  expect(announce.mock.calls).toEqual([["The explanation is ready."]]);
+  expect(calls()).toEqual([
+    ["GET", ""],
+    ["GET", ""],
+    ["GET", "/requests/4"],
+    ["GET", ""],
+  ]);
+});
+
+it("reads the view once when no automatic run is due", async () => {
+  const { calls } = mountPanel(Response.json(ordinary));
+  await screen.findByRole("button", { name: EXPLAIN });
+  await new Promise((resolve) => setTimeout(resolve, LONGER_THAN_A_POLL_MS));
+  expect(calls()).toEqual([["GET", ""]]);
 });
 
 it("picks up a run someone else started", async () => {

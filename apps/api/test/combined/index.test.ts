@@ -1,6 +1,11 @@
 import { CombinedModes } from "brief-core/combined-policy";
 import { Providers } from "types/generator-config";
-import { CombinedOrigins, type CombinedRoute } from "persistence";
+import {
+  CombinedOrigins,
+  createGenerationProjection,
+  GenerationKinds,
+  type CombinedRoute,
+} from "persistence";
 import {
   baseSha,
   headSha,
@@ -12,9 +17,13 @@ import {
   enableCombined,
   SUBSCRIPTION_ROUTE,
 } from "./fixtures";
-import { seedConnection } from "persistence/testing";
+import { seedConnection, succeedTestRun } from "persistence/testing";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
-import { EXPECTED_VIEWER_HEADER, type SetReviewPlanResponse } from "contract";
+import {
+  EXPECTED_VIEWER_HEADER,
+  type CombinedResponse,
+  type SetReviewPlanResponse,
+} from "contract";
 import { FakeFailures, makeFakeGitHub } from "github/testing";
 import { expect, it, vi } from "vitest";
 import type { CombinedServices } from "../../src/routes/repos/pr/combined/types";
@@ -34,7 +43,7 @@ import {
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
 } from "../reviewer-github";
-import { REPO_ID, REVIEWER, seedBrief } from "../session/fixtures";
+import { CTX, REPO_ID, REVIEWER, seedBrief } from "../session/fixtures";
 import { registerSharedPglite } from "../shared-pglite";
 import { AccessLevels } from "types/access-levels";
 import { seedApiToken, seedSignIn } from "../sign-in";
@@ -144,6 +153,40 @@ it("shows only the ordinary Brief when there is no answer", async () => {
   });
   expect((await get("", "?base=base")).status).toBe(400);
   expect((await get("", "?base=base&head=other")).status).toBe(404);
+});
+
+it("tells the page when an automatic explanation is still to come", async () => {
+  const { get, target, grantId } = await openCombined();
+  const { handle } = harness;
+  const isAwaited = async () => {
+    const response = await get();
+    const view = (await response.json()) as CombinedResponse;
+    return view.awaitsAutomatic === true;
+  };
+  const run = {
+    pullRequestId: target.pullRequestId,
+    headSha,
+    baselineSha: null,
+    kind: GenerationKinds.BRIEF,
+  } as const;
+  const generations = createGenerationProjection(handle, CTX);
+  await generations.upsertPending(run);
+  await enableCombined(handle);
+  expect(await isAwaited()).toBe(false);
+
+  await enableCombined(handle, { mode: CombinedModes.AUTOMATIC });
+  expect(await isAwaited()).toBe(true);
+  await succeedTestRun(generations, run);
+  expect(await isAwaited()).toBe(true);
+
+  await harness.raw(
+    "update generation set updated_at = now() - interval '2 minutes'",
+    [],
+  );
+  expect(await isAwaited()).toBe(false);
+  await harness.raw("update generation set updated_at = now()", []);
+  await seedAttempt(handle, target, grantId);
+  expect(await isAwaited()).toBe(false);
 });
 
 it("shows the original revision, generation and passage details", async () => {
