@@ -1,5 +1,4 @@
 import { useId, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 import type { CombinedOutcome, CombinedPassage } from "types/combined";
 
 import { InlineCodeText } from "@web/components/InlineCodeText";
@@ -28,15 +27,13 @@ export function CombinedOutcomeView({
   warnings,
   planActions,
 }: CombinedOutcomeViewProps) {
-  const { t } = useTranslation();
   const fallback = useId();
   const heading = headingId ?? fallback;
   const evidenceKey = `${outcome.first.ref}:${outcome.id}`;
-  const gapCount = outcome.gaps.length;
 
   return (
     <article className={styles["outcome"]} aria-labelledby={heading}>
-      <div className={styles["overview"]}>
+      <div className={styles["row"]}>
         <div className={styles["answer"]}>
           <h3 id={heading} tabIndex={-1}>
             <InlineCodeText text={outcome.title} />
@@ -44,11 +41,6 @@ export function CombinedOutcomeView({
           <p>
             <InlineCodeText text={outcome.explanation} />
           </p>
-          {gapCount > 0 ? (
-            <p className={styles["gap"]}>
-              {t("brief.outcome.gap", { count: gapCount })}
-            </p>
-          ) : null}
           {warnings}
           <OutcomeEvidence
             planActions={planActions}

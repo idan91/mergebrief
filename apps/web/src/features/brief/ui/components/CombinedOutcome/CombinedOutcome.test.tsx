@@ -10,11 +10,9 @@ import {
   type CombinedVisual,
 } from "types/combined";
 import { DiffSides } from "types/comments";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { Button } from "@web/components/Button";
-import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
-import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 
 import { CombinedOutcomeView } from ".";
 
@@ -39,10 +37,8 @@ const outcome: CombinedOutcome = {
   gaps: ["invalid-related"],
 };
 
-afterEach(resetMediaQueries);
-
 describe("CombinedOutcomeView", () => {
-  it("shows gaps and opens the first passage without expanding", () => {
+  it("opens the outcome's own passage without expanding", () => {
     const open = vi.fn();
     const toggle = vi.fn();
     render(
@@ -59,7 +55,7 @@ describe("CombinedOutcomeView", () => {
       screen.getByRole("heading", { name: outcome.title, level: 3 }),
     ).toBeTruthy();
     expect(screen.getByText("Enter").tagName).toBe("CODE");
-    expect(screen.getByText("1 related passage is unavailable.")).toBeTruthy();
+    expect(screen.queryByText(/invalid-related/)).toBeNull();
     expect(screen.queryByText("return;")).toBeNull();
     const revisit = screen.getByRole("button", { name: "Revisit" });
     expect(revisit.parentElement).toBe(
@@ -74,13 +70,31 @@ describe("CombinedOutcomeView", () => {
     expect(toggle).toHaveBeenCalledOnce();
   });
 
-  it("keeps 30 passages in order and opens the chosen old side", () => {
+  it("names each related link by its label, else its file", () => {
     const open = vi.fn();
-    const toggle = vi.fn();
+    const cookie = { ...first, startId: 90, label: "Cookie check" };
+    const plain = { ...first, startId: 120, path: "docs/notes/menu.md" };
+    render(
+      <CombinedOutcomeView
+        outcome={{ ...outcome, related: [cookie, plain] }}
+        expanded={false}
+        onToggle={vi.fn()}
+        onOpenCode={open}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Cookie check" }));
+    expect(open).toHaveBeenLastCalledWith(cookie);
+    const file = screen.getByRole("button", { name: "menu.md" });
+    expect(file.title).toBe("docs/notes/menu.md");
+    fireEvent.click(file);
+    expect(open).toHaveBeenLastCalledWith(plain);
+    expect(document.activeElement).toBe(file);
+  });
+
+  it("shows a passage the diff does not hold, and closes on Escape", () => {
     const previous: CombinedPassage = {
       ...first,
-      kind: PassageKinds.TEST,
-      ref: "cc99aa88",
       side: DiffSides.OLD,
       path: "test/Dropdown.test.ts",
       startLine: 30,
@@ -88,96 +102,53 @@ describe("CombinedOutcomeView", () => {
       startId: 150,
       endId: 150,
       lines: ["selectPendingItem();"],
+      label: "Old test",
     };
-    const documents = Array.from({ length: 28 }, (_, index) => ({
-      ...first,
-      kind: PassageKinds.DOCUMENTATION,
-      path: `notes/${index}.md`,
-    }));
-    const item = { ...outcome, related: [...documents, previous] };
+    const toggle = vi.fn();
     render(
       <CombinedOutcomeView
-        outcome={item}
+        outcome={{ ...outcome, related: [previous] }}
         expanded
         onToggle={toggle}
-        onOpenCode={open}
+        onOpenCode={() => false}
       />,
     );
-
-    const list = screen.getByRole("combobox", {
-      name: "Evidence for Keyboard selection",
+    const own = screen.getByRole("group", {
+      name: "Snippet from src/Dropdown.tsx",
     });
-    const options = screen.getAllByRole("option");
-    expect(options).toHaveLength(30);
-    expect(options[0]?.textContent).toContain("First");
-    expect(options[29]?.textContent).toContain("Related");
-    expect(screen.getByText("if (waiting) {")).toBeTruthy();
-    expect(screen.getByText("return;").textContent).toBe("  return;");
-    expect(screen.getByText("}")).toBeTruthy();
-    expect(screen.getByText("16")).toBeTruthy();
+    expect(own.textContent).toContain("Dropdown.tsx · 14–16");
+    expect(own.textContent).toContain("  return;");
 
-    list.focus();
-    fireEvent.change(list, { target: { value: "29" } });
-    expect(document.activeElement).toBe(list);
-    expect(screen.queryByText("return;")).toBeNull();
-    expect(screen.getByText("selectPendingItem();")).toBeTruthy();
+    const link = screen.getByRole("button", { name: "Old test" });
+    fireEvent.click(link);
+    const snippet = screen.getByRole("group", {
+      name: "Snippet from test/Dropdown.test.ts",
+    });
+    expect(snippet.textContent).toContain("Dropdown.test.ts · 30");
+    expect(within(snippet).getByText("Before PR")).toBeTruthy();
+    expect(within(snippet).getByText("selectPendingItem();")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain(
-      "Before · Test · test/Dropdown.test.ts:30",
+      "could not be matched",
     );
-    expect(screen.getByRole("status").textContent).toContain("cc99aa88");
-    fireEvent.click(screen.getByRole("button", { name: "View test" }));
-    expect(open).toHaveBeenCalledWith(previous);
-    fireEvent.keyDown(list, { key: "Escape" });
+
+    fireEvent.keyDown(link, { key: "Escape" });
     expect(toggle).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "Hide snippet" }),
     );
   });
 
-  it("keeps every condition and result when a phone table folds", () => {
-    setMediaQueryMatches(MOBILE_QUERY, true);
-    const item = {
-      ...outcome,
-      visual: {
-        kind: CombinedVisualKinds.TABLE,
-        caption: "While results load",
-        columns: ["Input", "Waiting", "Ready"],
-        rows: [
-          ["Click", "Ignored", "Selects"],
-          ["Enter", "Waits", "Selects"],
-        ],
-      },
-    };
+  it("marks a snippet the reader has a draft on", () => {
     render(
       <CombinedOutcomeView
-        outcome={item}
-        expanded={false}
+        outcome={outcome}
+        expanded
+        hasDraft={(passage) => passage === first}
         onToggle={vi.fn()}
         onOpenCode={vi.fn()}
       />,
     );
-    const toggle = screen.getByRole("button", {
-      name: "Example · Input",
-      expanded: false,
-    });
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.getByText("Click")).toBeTruthy();
-    expect(screen.getAllByText("Waiting")).toHaveLength(2);
-    expect(screen.getByText("Waits")).toBeTruthy();
-    expect(screen.getAllByText("Selects")).toHaveLength(2);
-
-    fireEvent.click(toggle);
-    expect(
-      screen.getByRole("table", { name: "While results load" }),
-    ).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Ready" })).toBeTruthy();
-    expect(screen.getByRole("rowheader", { name: "Enter" })).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "Snippet", expanded: false }),
-    ).toBeTruthy();
-    fireEvent.keyDown(toggle, { key: "Escape" });
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(document.activeElement).toBe(toggle);
+    expect(screen.getByText("You have a draft here")).toBeTruthy();
   });
 
   function renderVisual(visual: CombinedVisual) {
@@ -206,7 +177,7 @@ describe("CombinedOutcomeView", () => {
       ],
     });
     const terms = figure.getAllByRole("term").map((term) => term.textContent);
-    expect(terms).toEqual(["Before", "After"]);
+    expect(terms).toEqual(["Before PR", "In this PR"]);
     expect(figure.getByText("Sign out").tagName).toBe("DEL");
     expect(figure.getByText("every").closest("ins")?.textContent).toBe(
       "End every session",
@@ -214,6 +185,15 @@ describe("CombinedOutcomeView", () => {
     expect(figure.getAllByText("Theme").map((entry) => entry.tagName)).toEqual([
       "SPAN",
       "MARK",
+    ]);
+    const changes = figure
+      .getAllByRole("definition")
+      .map((entry) => entry.textContent);
+    expect(changes).toEqual([
+      "Removed: Sign out",
+      "Theme",
+      "Added: End every session",
+      "Changed: Theme",
     ]);
   });
 
@@ -231,7 +211,9 @@ describe("CombinedOutcomeView", () => {
       ],
     });
     expect(figure.getByText("Read").closest("dt")).toBeTruthy();
-    expect(figure.getByText("Denied").closest("dd")).toBeTruthy();
+    expect(figure.getByText("Denied").closest("dd")?.textContent).toBe(
+      "Denied (negative)",
+    );
   });
 
   it("shows one state at a time and switches between them", () => {
@@ -248,12 +230,14 @@ describe("CombinedOutcomeView", () => {
         },
       ],
     });
-    expect(figure.getByText("Stays open")).toBeTruthy();
-    expect(figure.queryByText("Closes")).toBeNull();
+    const readShown = () =>
+      figure.getAllByRole("definition").map((entry) => entry.textContent);
+    expect(readShown()).toEqual(["Stays open"]);
     fireEvent.click(figure.getByRole("radio", { name: "Done" }));
-    expect(figure.getByText("Closes")).toBeTruthy();
-    expect(figure.getByText("Focus moves to sign in")).toBeTruthy();
-    expect(figure.queryByText("Stays open")).toBeNull();
+    expect(readShown()).toEqual(["Closes"]);
+    expect(
+      figure.getByText("Focus moves to sign in").closest("[aria-hidden]"),
+    ).toBeNull();
   });
 
   it("lists steps in order", () => {
@@ -267,27 +251,30 @@ describe("CombinedOutcomeView", () => {
     });
     const steps = figure.getAllByRole("listitem");
     expect(steps.map((step) => step.textContent)).toEqual([
-      "Check the rowInside the lock",
-      "Save",
+      "1Check the rowInside the lock",
+      "2Save",
     ]);
   });
 
-  it("names the code link after its passage", () => {
-    const open = vi.fn();
-    const labelled = { ...first, label: "Cookie check" };
-    render(
-      <CombinedOutcomeView
-        outcome={{ ...outcome, first: labelled }}
-        expanded={false}
-        onToggle={vi.fn()}
-        onOpenCode={open}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Cookie check" }));
-    expect(open).toHaveBeenCalledWith(labelled);
+  it("reads a table by row and column", () => {
+    const figure = renderVisual({
+      kind: CombinedVisualKinds.TABLE,
+      caption: "While results load",
+      columns: ["Input", "Waiting", "Ready"],
+      rows: [
+        ["Click", "Ignored", "Selects"],
+        ["Enter", "Waits", "Selects"],
+      ],
+    });
+    expect(
+      figure.getByRole("table", { name: "While results load" }),
+    ).toBeTruthy();
+    expect(figure.getByRole("columnheader", { name: "Ready" })).toBeTruthy();
+    const row = figure.getByRole("row", { name: "Enter Waits Selects" });
+    expect(within(row).getByRole("rowheader", { name: "Enter" })).toBeTruthy();
   });
 
-  it("shows a quiet edit as plain text with no invented extra evidence", () => {
+  it("shows markup in an answer or its code as plain text", () => {
     const comment = {
       ...first,
       kind: PassageKinds.COMMENT,
@@ -312,13 +299,9 @@ describe("CombinedOutcomeView", () => {
     expect(screen.getByText(item.explanation)).toBeTruthy();
     expect(screen.getByText("// <b>unchanged</b>")).toBeTruthy();
     expect(screen.getByText("15")).toBeTruthy();
-    expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByRole("figure")).toBeNull();
-    expect(screen.queryByText(/unavailable/)).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain(
-      "After · Comment · src/Dropdown.tsx:14–16",
-    );
+    expect(screen.getByRole("status").textContent).toBe("");
     const action = screen.getByRole("button", { name: "View comment" });
     fireEvent.click(action);
     expect(document.activeElement).toBe(action);
@@ -349,6 +332,5 @@ describe("CombinedOutcomeView", () => {
     expect(
       screen.getByRole("button", { name: "Snippet", description: "Change 8" }),
     ).toBeTruthy();
-    expect(screen.queryAllByRole("combobox")).toHaveLength(0);
   });
 });

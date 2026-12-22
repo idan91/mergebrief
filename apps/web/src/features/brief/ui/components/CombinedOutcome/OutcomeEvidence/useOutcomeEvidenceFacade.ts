@@ -1,50 +1,50 @@
-import { useState } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import type { CombinedOutcome, CombinedPassage } from "types/combined";
-import { DiffSides } from "types/comments";
+import type { CombinedPassage } from "types/combined";
 
-export function useOutcomeEvidenceFacade(
-  outcome: CombinedOutcome,
-  expanded: boolean,
-) {
+import type { OutcomeEvidenceProps } from ".";
+
+export function useOutcomeEvidenceFacade({
+  outcome,
+  expanded,
+  onToggle,
+  onOpenCode,
+}: OutcomeEvidenceProps) {
   const { t } = useTranslation();
-  const [selected, setSelected] = useState(0);
-  const passages = [outcome.first, ...outcome.related];
-  const passage = passages[selected] ?? outcome.first;
-  const lines = expanded
-    ? passage.lines.map((text, index) => ({
-        number: passage.startLine + index,
-        text,
-      }))
-    : [];
-
-  function describePassage(source: CombinedPassage) {
-    const { side, kind, path, startLine, endLine } = source;
-    const range =
-      startLine === endLine ? String(startLine) : `${startLine}–${endLine}`;
-    return t("brief.outcome.description", {
-      side:
-        side === DiffSides.OLD
-          ? t("brief.outcome.before")
-          : t("brief.outcome.after"),
-      kind: t(`brief.outcome.kind.${kind}`),
-      path,
-      range,
-    });
+  const snippetId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [missed, setMissed] = useState<CombinedPassage>();
+  // A closed snippet reopens on the outcome's own passage.
+  if (missed && !expanded) {
+    setMissed(undefined);
   }
 
-  const showPicker = expanded && outcome.related.length > 0;
-  const choices = showPicker ? passages : [];
-  const options = choices.map((source, index) => {
-    const role =
-      index === 0 ? t("brief.outcome.first") : t("brief.outcome.related");
-    return t("brief.outcome.choice", {
-      role,
-      position: index + 1,
-      total: passages.length,
-      description: describePassage(source),
-    });
-  });
-  const description = describePassage(passage);
-  return { passage, description, selected, setSelected, options, lines };
+  function openPassage(passage: CombinedPassage) {
+    const found = onOpenCode(passage) !== false;
+    setMissed(found ? undefined : passage);
+    if (!found && !expanded) {
+      onToggle();
+    }
+  }
+
+  function dismissSnippet(event: KeyboardEvent) {
+    if (event.key !== "Escape" || !expanded) {
+      return;
+    }
+    event.stopPropagation();
+    triggerRef.current?.focus();
+    onToggle();
+  }
+
+  const missedNote = missed ? t("brief.outcome.missing") : undefined;
+
+  return {
+    t,
+    snippetId,
+    triggerRef,
+    passage: missed ?? outcome.first,
+    missedNote,
+    openPassage,
+    dismissSnippet,
+  };
 }

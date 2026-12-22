@@ -1,81 +1,52 @@
-@use "mixins";
-@use "../../controls";
+@use "functions";
+
+$column-floor: functions.to-rem(80px);
 
 @layer components {
-  .example {
+  .scroller {
+    overflow-x: auto;
     min-inline-size: 0;
-    font-size: var(--font-size-2);
-    border: 1px solid var(--color-line);
-    background: var(--color-well);
-    border-radius: var(--radius-lg);
-    padding: var(--space-4) var(--space-6);
-
-    @include mixins.for-phone {
-      padding: var(--space-3);
-    }
-
-    line-height: var(--line-height-body);
-
-    button {
-      @include controls.action;
-
-      text-align: start;
-    }
 
     table {
-      table-layout: fixed;
       inline-size: 100%;
       border-spacing: 0;
-      text-align: start;
-      overflow: hidden;
+      border-collapse: collapse;
+      overflow-wrap: break-word;
     }
 
     th,
     td {
+      min-inline-size: $column-floor;
+      padding: var(--space-3) var(--space-5) var(--space-3) 0;
       text-align: start;
-      vertical-align: top;
-      padding: var(--space-3) var(--space-2);
+      vertical-align: baseline;
 
-      @include mixins.for-phone {
-        padding: var(--space-3) var(--space-2);
+      &:last-child {
+        padding-inline-end: 0;
       }
     }
 
     thead th {
+      padding-block-start: 0;
       color: var(--color-text-2);
       font-weight: 500;
-      background: var(--color-well);
     }
 
-    tbody :is(th, td) {
-      border-block-start: 1px solid var(--color-line);
-    }
+    tbody {
+      th,
+      td {
+        border-block-start: 1px solid var(--color-line);
+        color: var(--color-text-soft);
+      }
 
-    dl {
-      display: grid;
-      gap: var(--space-2-5);
-    }
+      th {
+        color: var(--color-text-1);
+        font-weight: 500;
+      }
 
-    dl > div {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-      gap: var(--space-2) var(--space-4);
-      border-inline-start: 2px solid var(--color-line-strong);
-      padding-inline-start: var(--space-4);
-    }
-
-    dt {
-      font-weight: 600;
-    }
-
-    dd {
-      grid-column: 2;
-    }
-
-    strong {
-      font-weight: 500;
-      color: var(--color-text-2);
-      margin-inline-end: var(--space-2);
+      tr:last-child > * {
+        padding-block-end: 0;
+      }
     }
   }
 }
