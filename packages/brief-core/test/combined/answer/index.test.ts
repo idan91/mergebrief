@@ -20,7 +20,7 @@ it("pins the prompt bytes and the reader version", () => {
     "3b0411e1bc1eba5c36b2e2f7804406f02e039659a343adcb583b77a755e5bab2",
   );
   expect(COMBINED_FILTER_SHA256).toBe(
-    "211d48f123049a478f356885b7081a4fc7d7ba13e3b33464218abea66197e08f",
+    "b29dfa81ffe01cf06666ae3349bbb765c6e8d4697747ded1b7d8ebff9c24228f",
   );
 });
 
@@ -342,4 +342,29 @@ describe("visuals", () => {
     expect(outcome?.title).toBe(OUTCOME.title);
     expect(outcome).not.toHaveProperty("visual");
   });
+});
+
+it.each([
+  ["Tick **Include Receipt on GitHub**", "Tick Include Receipt on GitHub"],
+  ["**Note**: it’s *always* sent.", "Note: it’s always sent."],
+  ["***Only*** the __old rows__ _stay_.", "Only the old rows stay."],
+  ["**Only *new* rows** and *a **b** c*", "Only new rows and a b c"],
+  ["**Set `a * b` first**, then go", "Set `a * b` first, then go"],
+  ["**[Docs](https://example.com)** help", "Docs help"],
+  ["## Paid bookings\n### Keep their price", "Paid bookings Keep their price"],
+])("drops the Markdown marks of %j", (explanation, text) => {
+  expect(parseOutcome({ explanation })?.explanation).toBe(text);
+});
+
+it.each([
+  "a * b * c and 2*3*4",
+  "**/*.ts and src/**/*.test.ts, then dist/**",
+  "*.ts, *.js or (*.md|*.mdx)",
+  "*args and **kwargs reach __init__ and __main__",
+  "snake_case, a_b_c and _private names",
+  "`**bold**`, ``_a_ `b` *c*`` and `[a](https://b.c)`",
+  "# of seats and issue #12",
+  "One ** alone and one * alone",
+])("keeps %j as written", (explanation) => {
+  expect(parseOutcome({ explanation })?.explanation).toBe(explanation);
 });
