@@ -139,6 +139,50 @@ it("charges one run for an attempt no session stands behind", async () => {
   expect(await countCharges()).toBe(1);
 });
 
+function readJobs() {
+  return shared.harness.raw(
+    "select key, priority, attempts, run_at > now() as later from graphile_worker.jobs order by id",
+  );
+}
+
+it("queues its job behind every brief", async () => {
+  const { requests, request, id } = await openQueued();
+  const key = `combined:${id}`;
+  expect(await readJobs()).toMatchObject([{ key, priority: 10 }]);
+  await shared.harness.raw("update combined_attempt set state='failed'");
+  const own = await requests.request(request);
+  expect.assert(own.ok);
+  expect(await readJobs()).toMatchObject([
+    { key, priority: 10 },
+    { key: `combined:${own.value.id}`, priority: 0 },
+  ]);
+});
+
+it("moves up to normal priority once a reviewer asks for it", async () => {
+  const { requests, request, queue } = await openQueued();
+  await shared.harness.raw(
+    "update graphile_worker.jobs set run_at = now() + interval '1 hour'",
+  );
+  await queue();
+  expect(await readJobs()).toMatchObject([{ priority: 10 }]);
+  await requests.request(request);
+  expect(await readJobs()).toMatchObject([{ priority: 0, later: true }]);
+});
+
+it.each([
+  ["running", "locked_at = now()"],
+  ["spent", "attempts = max_attempts"],
+])("leaves a %s job as it is", async (_name, change) => {
+  const { requests, request } = await openQueued();
+  await shared.harness.raw(`update graphile_worker.jobs set ${change}`);
+  const before = await readJobs();
+  expect(await requests.request(request)).toMatchObject({
+    ok: true,
+    value: { disposition: "joined" },
+  });
+  expect(await readJobs()).toEqual(before);
+});
+
 it.each([
   ["off", { ...automatic, mode: CombinedModes.OFF }],
   ["on demand", { ...automatic, mode: CombinedModes.ON_DEMAND }],

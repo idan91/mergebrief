@@ -19,7 +19,7 @@ import { readPublicReason } from "../combined-completion/reasons";
 import { CombinedCompletionReasons } from "../combined-completion/types";
 import type { HistoryTarget } from "../combined-history/types";
 import { checkRequest, readSourceIds } from "./eligibility";
-import { addCombinedJob } from "../queue";
+import { addCombinedJob, promoteCombinedJob } from "../queue";
 import { resolveScope, type RowScope } from "../scope";
 import { safeParseScopeContext, type ScopeContext } from "../scope-context";
 import { traceStore } from "../trace-store";
@@ -321,13 +321,17 @@ export async function enqueueRequest(
   }
   const request = { ...unchecked, inputs: parsed.data };
   const requestKey = deriveRequestKey(scope, request);
-  const { pullRequestId, briefId } = request;
+  const { pullRequestId, briefId, caller } = request;
   const sourceIds = await checkRequest(tx, scope, request);
   if (typeof sourceIds === "string") {
     return { ok: false, error: sourceIds };
   }
   const existing = await findEquivalent(tx, scope, request, requestKey);
   if (existing) {
+    const asked = caller.origin === CombinedOrigins.REVIEWER;
+    if (asked && existing.state === CombinedAttemptStates.WAITING) {
+      await promoteCombinedJob(tx, existing.id);
+    }
     const disposition =
       existing.state === CombinedAttemptStates.COMPLETED
         ? CombinedRequestDispositions.REUSED
@@ -349,7 +353,7 @@ export async function enqueueRequest(
   if (!row) {
     throw new Error("Combined attempt insert returned no row");
   }
-  await addCombinedJob(tx, row.id);
+  await addCombinedJob(tx, row.id, caller.origin);
   return {
     ok: true,
     value: { ...row, disposition: CombinedRequestDispositions.QUEUED },

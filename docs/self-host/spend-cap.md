@@ -108,7 +108,7 @@ After the worker stores a Brief, it queues one explanation of it. The Brief is f
 
 - **Only repositories with the GitHub App installed.** The worker reads them through the App, not through a reviewer's account. A pull request added by its URL alone gets none, though a reviewer can still ask for one.
 - **One for each Brief.** A failed one is not tried again on its own. A reviewer can ask for another from the pull request.
-- **It waits its turn.** Briefs and explanations share the worker's queue, so an explanation can start some time after its Brief. One that has not started within an hour is dropped without a provider call, and so is one whose pull request has moved on.
+- **It waits its turn.** Briefs and explanations share the worker's queue, and an automatic explanation starts only when no Brief is waiting, unless a reviewer asks for it. One that has not started within an hour is dropped without a provider call, and so is one whose pull request has moved on.
 - **Reviewers see its progress.** The pull request shows the explanation in progress, then the explanation, without a click. A page already open when the Brief finishes shows it too. Asking for one joins it instead of starting a second.
 
 Anyone whose push produces a Brief in a covered repository can therefore use a second run from the daily cap. To keep that decision with reviewers, choose **On demand**.
