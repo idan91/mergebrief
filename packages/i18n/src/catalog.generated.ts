@@ -10,6 +10,12 @@ export type Catalog = typeof en & {
       groups_other: "{{count}} change groups";
       chunks_one: "{{count}} chunk";
       chunks_other: "{{count}} chunks";
+      goalsMet_one: "{{count}} stated goal is met.";
+      goalsMet_other: "All {{count}} stated goals are met.";
+      goalsPartlyMet_one: "{{met}} of {{count}} stated goal is met.";
+      goalsPartlyMet_other: "{{met}} of {{count}} stated goals are met.";
+      unstated_one: "{{count}} change wasn’t mentioned in the description.";
+      unstated_other: "{{count}} changes weren’t mentioned in the description.";
     };
     stage: (typeof en)["combined"]["stage"] & {
       seconds: "{{seconds}} s so far. You can keep reviewing.";

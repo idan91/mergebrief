@@ -45,10 +45,9 @@ it("keeps the web reader aligned with the shared wire contract", () => {
 
 const SCOPE = { base: "a".repeat(40), head: "b".repeat(40) };
 
-function readOutcome(change: object) {
-  const result = makeCombinedResult(SCOPE, "2026-12-20T12:00:00.000Z");
-  const [outcome] = result.answer.outcomes;
-  const outcomes = [{ ...outcome, ...change }];
+const RESULT = makeCombinedResult(SCOPE, "2026-12-20T12:00:00.000Z");
+
+function readAnswer(change: object) {
   const view = buildCombinedSchema({
     ...SCOPE,
     repoId: "7",
@@ -58,10 +57,26 @@ function readOutcome(change: object) {
     state: "current",
     enabled: true,
     canRequest: false,
-    result: { ...result, answer: { ...result.answer, outcomes } },
+    result: { ...RESULT, answer: { ...RESULT.answer, ...change } },
   });
-  return view.result?.answer.outcomes[0];
+  return view.result?.answer;
 }
+
+function readOutcome(change: object) {
+  const [outcome] = RESULT.answer.outcomes;
+  const answer = readAnswer({ outcomes: [{ ...outcome, ...change }] });
+  return answer?.outcomes[0];
+}
+
+it("reads the area, reason and how, and drops one it cannot read", () => {
+  const how = "A timer asks again.";
+  expect(readAnswer({ area: "Lists", why: "" })).toEqual({
+    ...RESULT.answer,
+    area: "Lists",
+  });
+  expect(readOutcome({ how })?.how).toBe(how);
+  expect(readOutcome({ how: 5 })).toEqual(RESULT.answer.outcomes[0]);
+});
 
 it("keeps the words of an outcome whose visual it cannot draw", () => {
   const visual = { kind: "map", caption: "Where requests go" };

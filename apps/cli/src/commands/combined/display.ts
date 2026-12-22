@@ -101,6 +101,7 @@ const passage = z
 const outcome = z.object({
   title: displayText,
   explanation: displayText,
+  how: displayText.optional(),
   visual: visualSchema,
   gaps: z.array(displayText).optional(),
 });
@@ -108,6 +109,8 @@ const outcome = z.object({
 const answer = z.object({
   headline: displayText,
   summary: displayText,
+  area: displayText.optional(),
+  why: displayText.optional(),
   outcomes: z.array(outcome),
   omitted: z.number().optional(),
 });
@@ -123,6 +126,9 @@ const evidenceOutcome = outcome.extend({
 
 function formatOutcome(view: z.infer<typeof outcome>): string {
   const lines = [view.title, view.explanation];
+  if (view.how) {
+    lines.push(`How it works · ${view.how}`);
+  }
   if (view.visual) {
     lines.push(formatVisual(view.visual));
   }
@@ -132,10 +138,24 @@ function formatOutcome(view: z.infer<typeof outcome>): string {
   return lines.join("\n");
 }
 
-type Opening = Pick<z.infer<typeof answer>, "headline" | "summary">;
+type Opening = Pick<
+  z.infer<typeof answer>,
+  "headline" | "summary" | "area" | "why"
+>;
 
-function listOpening({ headline, summary }: Opening): readonly string[] {
-  return summary ? [headline, summary] : [headline];
+function listOpening(opening: Opening): readonly string[] {
+  const { headline, summary, area, why } = opening;
+  const lines = [headline];
+  if (summary) {
+    lines.push(summary);
+  }
+  if (area) {
+    lines.push(`Area · ${area}`);
+  }
+  if (why) {
+    lines.push(`Why · ${why}`);
+  }
+  return lines;
 }
 
 function listOmitted({ omitted }: z.infer<typeof answer>): readonly string[] {

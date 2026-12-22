@@ -14,7 +14,17 @@
       "chunks_other": "{{count}} chunks",
       "overview": "Brief overview",
       "continue": "Continue to code review",
-      "back": "Back to explanation"
+      "back": "Back to explanation",
+      "area": "Area",
+      "why": "Why",
+      "goals": "Goals",
+      "goalsMet_one": "{{count}} stated goal is met.",
+      "goalsMet_other": "All {{count}} stated goals are met.",
+      "goalsPartlyMet_one": "{{met}} of {{count}} stated goal is met.",
+      "goalsPartlyMet_other": "{{met}} of {{count}} stated goals are met.",
+      "unstated_one": "{{count}} change wasn’t mentioned in the description.",
+      "unstated_other": "{{count}} changes weren’t mentioned in the description.",
+      "seeIntentCheck": "See Intent check"
     },
     "request": {
       "title": "High-level explanation",
@@ -663,6 +673,7 @@
       "snippetOf": "Snippet from {{path}}",
       "draft": "You have a draft here",
       "missing": "These lines could not be matched to the diff below.",
+      "how": "How it works:",
       "before": "Before PR",
       "after": "In this PR",
       "view": {

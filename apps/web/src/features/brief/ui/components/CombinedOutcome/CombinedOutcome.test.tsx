@@ -70,6 +70,25 @@ describe("CombinedOutcomeView", () => {
     expect(toggle).toHaveBeenCalledOnce();
   });
 
+  it("says how it works between the text and the snippet", () => {
+    const how = "The menu checks `waiting` first.";
+    render(
+      <CombinedOutcomeView
+        outcome={{ ...outcome, how }}
+        expanded={false}
+        onToggle={vi.fn()}
+        onOpenCode={vi.fn()}
+      />,
+    );
+
+    const line = screen.getByText("How it works:").closest("p");
+    expect(line?.textContent).toBe(
+      "How it works: The menu checks waiting first.",
+    );
+    const evidence = line?.nextElementSibling;
+    expect(evidence).toContain(screen.getByRole("button", { name: "Snippet" }));
+  });
+
   it("names each related link by its label, else its file", () => {
     const open = vi.fn();
     const cookie = { ...first, startId: 90, label: "Cookie check" };

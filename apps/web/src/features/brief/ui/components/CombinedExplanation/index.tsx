@@ -1,4 +1,5 @@
 import { splitBriefSummary } from "brief-core/sanitized-markdown";
+import type { IntentCheck } from "brief-core/types";
 import type { CombinedOutcome, CombinedPassage } from "types/combined";
 import { useSnippets } from "./useSnippets";
 import type { CombinedResult } from "contract";
@@ -13,6 +14,7 @@ import {
 } from "@web/components/Icon/types";
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { CombinedOutcomeView } from "../CombinedOutcome";
+import { OpeningFacts } from "./OpeningFacts";
 import styles from "./CombinedExplanation.module.scss";
 
 export interface DisplayedExplanation {
@@ -23,6 +25,9 @@ export interface DisplayedExplanation {
 export interface CombinedExplanationProps {
   result: CombinedResult;
   summary?: string;
+  /** The brief's own check of the stated goals, never the explanation's. */
+  intentCheck?: IntentCheck | undefined;
+  onShowIntentCheck?: ((focus: boolean) => void) | undefined;
   onDisplay?: (value: DisplayedExplanation | undefined) => void;
   renderPlan?: (id: string) => ReactNode;
   renderWarnings?: (id: string) => ReactNode;
@@ -34,6 +39,8 @@ export interface CombinedExplanationProps {
 export function CombinedExplanation({
   result,
   summary,
+  intentCheck,
+  onShowIntentCheck,
   onDisplay,
   renderPlan,
   renderWarnings,
@@ -83,6 +90,11 @@ export function CombinedExplanation({
           <InlineCodeText text={answer.summary} />
         </p>
       ) : null}
+      <OpeningFacts
+        answer={answer}
+        intentCheck={intentCheck}
+        onShowIntentCheck={onShowIntentCheck}
+      />
       <div className={styles["outcomes"]}>
         {answer.outcomes.map((outcome) => (
           <CombinedOutcomeView

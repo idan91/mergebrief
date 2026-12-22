@@ -69,7 +69,8 @@ it.skipIf(!url)(
         packetDigest: inputs.packetDigest,
         answer: {
           headline: "The exported name changes.",
-          summary: "Callers must follow it.",
+          area: "Exports: the names other code imports.",
+          why: "The old name was misleading.",
           outcomes: [
             {
               first: {

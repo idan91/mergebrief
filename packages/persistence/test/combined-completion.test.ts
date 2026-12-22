@@ -231,13 +231,16 @@ it("records inclusive usage on validation failure", async () => {
 
 const answer = {
   headline: "The worker queues delivery.",
-  summary: "Before, it sent at once.",
+  summary: "",
+  area: "Delivery: how reports reach their readers.",
+  why: "Reports were lost when the mail server was down.",
   omitted: 1,
   outcomes: [
     {
       id: "1",
       title: "Queue",
       explanation: "Delivery remains unknown.",
+      how: "The worker saves the report before it sends it.",
       visual: {
         kind: "states",
         caption: "One delivery",

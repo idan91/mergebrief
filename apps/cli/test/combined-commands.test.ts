@@ -163,11 +163,14 @@ describe("Combined for people", () => {
   const answer = {
     headline: "Review\u001b[0m",
     summary: "Space ran out before.",
+    area: "Uploads: where files\u001b wait",
+    why: "People lost files.",
     omitted: 1,
     outcomes: [
       {
         title: "Quota",
         explanation: "Reserves space",
+        how: "It counts the bytes first.",
         gaps: ["missing test"],
         visual: {
           kind: "table",
@@ -201,7 +204,12 @@ describe("Combined for people", () => {
     expect(run.out).toContain("Review[U+001B][0m");
     expect(run.out).toContain("Quota");
     expect(run.out).toContain("Reserves space");
-    expect(run.out).toContain("Space ran out before.");
+    expect(run.out).toContain(
+      "Space ran out before.\nArea · Uploads: where files[U+001B] wait\nWhy · People lost files.\n",
+    );
+    expect(run.out).toContain(
+      "Reserves space\nHow it works · It counts the bytes first.\n",
+    );
     expect(run.out).toContain(
       "One request\n  Allowed | Used\n  100 | 4[U+202E]2\n",
     );
@@ -248,7 +256,11 @@ describe("Combined for people", () => {
       },
       "Limits\n  1. Count · All files\n  2. Save\n",
     ],
-    ["nothing for a newer kind", { kind: "map" }, "Reserves space\nGap"],
+    [
+      "nothing for a newer kind",
+      { kind: "map" },
+      "counts the bytes first.\nGap",
+    ],
   ])("prints %s", async (_reason, visual, expected) => {
     const outcomes = [
       { ...answer.outcomes[0], visual: { caption: "Limits", ...visual } },

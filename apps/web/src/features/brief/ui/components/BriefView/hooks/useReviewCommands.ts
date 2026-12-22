@@ -39,7 +39,7 @@ export function useReviewCommands(
     inFlight,
     submitFlow.pending,
   );
-  const { markReady, intentBarRef } = useMarkReadyWiring(
+  const { markReady, intentBarRef, showIntentBar } = useMarkReadyWiring(
     input,
     postDraftComment,
   );
@@ -74,6 +74,7 @@ export function useReviewCommands(
     liveSubmit,
     markReady,
     intentBarRef,
+    showIntentBar,
     posture,
     submitFromModal,
     jumpToSubmitItem,
@@ -196,14 +197,17 @@ function useMarkReadyWiring(
   // scroll to target waits for the mount on its own.
   const intentBarRef = useRef<IntentBarHandle>(null);
   const { exitToStoryView, scrollToTarget } = session;
-  const showIntentBar = useCallback(() => {
-    exitToStoryView();
-    window.setTimeout(() => intentBarRef.current?.expand(), 0);
-    scrollToTarget(
-      { kind: ScrollTargetKinds.SECTION, sectionId: INTENT_BAR_ID },
-      { motion: ScrollMotions.SMOOTH, history: ScrollHistories.NONE },
-    );
-  }, [exitToStoryView, scrollToTarget]);
+  const showIntentBar = useCallback(
+    (focus = false) => {
+      exitToStoryView();
+      window.setTimeout(() => intentBarRef.current?.expand(), 0);
+      scrollToTarget(
+        { kind: ScrollTargetKinds.SECTION, sectionId: INTENT_BAR_ID },
+        { motion: ScrollMotions.SMOOTH, history: ScrollHistories.NONE, focus },
+      );
+    },
+    [exitToStoryView, scrollToTarget],
+  );
 
   const markReady = useMarkReadyFlow({
     action: props.review?.ownDraft?.markReady,
@@ -222,7 +226,7 @@ function useMarkReadyWiring(
     phoneControlsRef: input.phoneControlsRef,
   });
 
-  return { markReady, intentBarRef };
+  return { markReady, intentBarRef, showIntentBar };
 }
 
 function useViewedShortcut({ t, session, flow }: UseReviewCommandsInput) {

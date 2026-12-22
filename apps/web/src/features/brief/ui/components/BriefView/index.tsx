@@ -156,6 +156,7 @@ function BriefViewContent(props: BriefViewProps) {
     liveSubmit,
     markReady,
     intentBarRef,
+    showIntentBar,
     flowStore,
     posture,
     readingPosition,
@@ -490,6 +491,8 @@ function BriefViewContent(props: BriefViewProps) {
                                 key={result.id}
                                 result={result}
                                 summary={brief.summary}
+                                intentCheck={brief.intentCheck}
+                                onShowIntentCheck={showIntentBar}
                                 onDisplay={setDisplayed}
                                 renderPlan={(outcomeId) =>
                                   planTarget &&

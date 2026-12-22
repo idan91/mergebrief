@@ -77,6 +77,7 @@ export const TITLE_OUTCOME = {
   id: "1",
   title: "The pull request title becomes a heading",
   explanation: "Heading navigation now reaches the title at level one.",
+  how: "The header renders the title as an h1 instead of a plain span.",
   visual: {
     kind: CombinedVisualKinds.TABLE,
     caption: "A screen reader on the pull request page",
@@ -121,7 +122,9 @@ export function buildSavedResult(): SavedResult {
     sources: [source],
     answer: {
       headline: "Reviewers can find the title by heading.",
-      summary: "Before, heading navigation skipped it.",
+      summary: "",
+      area: "The pull request page, where a reviewer reads one change",
+      why: "Screen reader users could not jump to the title.",
       outcomes: [TITLE_OUTCOME],
     },
   };

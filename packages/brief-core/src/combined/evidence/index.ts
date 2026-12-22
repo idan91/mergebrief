@@ -95,9 +95,9 @@ export function readCombinedAnswer(input: CombinedReadInput): CombinedRead {
     return { ok: false, error: AnswerFailures.NO_VERIFIED_PASSAGE };
   }
 
-  const { headline, summary } = parsed.value;
-  const answer: Mutable<CombinedAnswer> = { headline, summary, outcomes };
-  const omitted = parsed.value.outcomes.length - outcomes.length;
+  const { outcomes: requested, ...opening } = parsed.value;
+  const answer: Mutable<CombinedAnswer> = { ...opening, summary: "", outcomes };
+  const omitted = requested.length - outcomes.length;
   if (omitted > 0) {
     answer.omitted = omitted;
   }
