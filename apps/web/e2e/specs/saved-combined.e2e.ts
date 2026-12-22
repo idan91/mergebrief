@@ -28,12 +28,15 @@ import {
   removeSavedCombined,
 } from "../harness/saved-combined";
 import { expectNoSeriousAxeViolations } from "../support/axe";
+import { collectPageFaults } from "../support/console";
 import { gotoSettledBrief, waitForShortcutsBound } from "../support/page";
 
 const PHONE = { width: 390, height: 844 };
 const SPAN = { base: FIXTURE_BASE_SHA, head: FIXTURE_REV2_HEAD };
 const COMBINED = `/api${FIXTURE_PR_PATH}/combined`;
 const PLANS = `/api${FIXTURE_PR_PATH}/session/plans`;
+/** Enough loads for a race between the read and the HTML to show. */
+const HYDRATION_LOADS = 8;
 const TITLE_CODE = '<h1 className={styles["title"]}>{brief.pr.title}</h1>';
 
 async function readFor(
@@ -251,6 +254,27 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
     await expect(reviewButton).toHaveCount(0);
     await review.getByRole("button", { name: "Close" }).click();
     await expect(page.locator("#main-content")).toBeFocused();
+  } finally {
+    removeSavedCombined(id);
+  }
+});
+
+test("a saved explanation opens without a hydration error", async ({
+  page,
+}) => {
+  const id = seedSavedCombined();
+  try {
+    const { cookies } = buildStorageState(E2E_OPERATOR.cookie);
+    await page.context().addCookies(cookies);
+    const faults = collectPageFaults(page);
+    for (let load = 0; load < HYDRATION_LOADS; load += 1) {
+      await page.goto(FIXTURE_ROUTE_REV2);
+      await waitForShortcutsBound(page);
+      await expect(
+        page.getByRole("switch", { name: "Show snippets" }),
+      ).toBeVisible();
+    }
+    expect(faults).toEqual([]);
   } finally {
     removeSavedCombined(id);
   }
