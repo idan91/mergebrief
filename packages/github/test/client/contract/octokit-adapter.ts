@@ -38,7 +38,6 @@ import {
   HEAD_SHA,
   OPERATOR_READS,
   REVIEWER_TOKEN,
-  TREE_SHA,
 } from "./consts";
 import {
   ContractOutcomes,
@@ -108,7 +107,6 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
   fetchCompareDiff: answerOk(DIFF),
   fetchCheckedCompareDiff: answerOk(DIFF),
   fetchMergeBase: answerOk({ merge_base_commit: { sha: BASE_SHA } }),
-  fetchRepoTree: answerOk({ sha: HEAD_SHA, tree: { sha: TREE_SHA } }),
   fetchRepoFile: answerOk({
     type: "file",
     size: 5,
@@ -355,13 +353,6 @@ function routeArrangement(arrangement: ContractArrangement): RouteHandler {
   const reviewerAuthorization = formatTokenAuthorization(REVIEWER_TOKEN);
 
   return (request) => {
-    if (request.path === `/repos/acme/widgets/git/trees/${TREE_SHA}`) {
-      return answerOk({
-        sha: TREE_SHA,
-        tree: [{ path: "src/inbox.tsx", type: "blob", mode: "100644" }],
-        truncated: false,
-      });
-    }
     if (request.path === MINT_PATH) {
       return arrangement.mintRefused === true ? MINT_REFUSED : MINT_OK;
     }

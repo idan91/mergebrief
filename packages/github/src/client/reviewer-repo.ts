@@ -1,11 +1,8 @@
-import { mapRequestError } from "../errors";
 import { createReviewCommentReply } from "../operations/conversation";
-import { runWithinDeadline } from "../operations/deadline";
 import { createInlineReviewComment } from "../operations/inline-comment";
 import { markPullRequestReadyForReview } from "../operations/mark-ready";
 import { listOpenPullRequests } from "../operations/pull-request";
 import type { RepositoryRef } from "../operations/pull-request/types";
-import { fetchRepoTree } from "../operations/repo-tree";
 import { setReviewThreadResolution } from "../operations/resolve-thread";
 import { createPullRequestReview } from "../operations/review";
 import { listReviewCommentsSince } from "../operations/review-comment-list";
@@ -22,11 +19,8 @@ import { buildRepoReader } from "./repo-reader";
 import { buildReviewerMentionReads } from "./reviewer-mentions";
 import type { ReviewerRepoClient, ReviewerRunners } from "./types";
 
-const TREE_TIMEOUT_MS = 2_000;
-
 type ReviewerReads = Pick<
   ReviewerRepoClient,
-  | "fetchRepoTree"
   | "listOpenPullRequests"
   | "findPendingPullRequestReview"
   | "countPendingReviewComments"
@@ -40,25 +34,6 @@ function buildReviewerReads(
   { own }: ReviewerRunners,
 ): ReviewerReads {
   return {
-    async fetchRepoTree(ref, requestSignal) {
-      const context = "fetch repo tree";
-      const read = (signal: AbortSignal) =>
-        own(
-          (octokit) =>
-            fetchRepoTree(
-              octokit,
-              repo,
-              ref,
-              requestSignal ? AbortSignal.any([signal, requestSignal]) : signal,
-            ),
-          context,
-        );
-      try {
-        return await runWithinDeadline(read, TREE_TIMEOUT_MS);
-      } catch (error) {
-        return { ok: false, error: mapRequestError(error, context) };
-      }
-    },
     listOpenPullRequests() {
       return own(
         (octokit) => listOpenPullRequests(octokit, repo),

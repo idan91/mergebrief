@@ -9,7 +9,6 @@ import {
 } from "@web/components/MarkLoader/types";
 import type { CombinedView } from "../../types";
 import type { CombinedPanelProps } from "..";
-import { RelatedCodePanel } from "../../RelatedCode";
 import { useCombinedReaderFacade } from "./useCombinedReaderFacade";
 import styles from "./CombinedReader.module.scss";
 
@@ -59,13 +58,6 @@ export function CombinedReader(props: CombinedReaderProps) {
       ) : null}
       {selected ? props.renderResult(selected) : null}
       <div className={styles["tools"]}>
-        {selected?.current ? (
-          <RelatedCodePanel
-            key={`related-${selected.id}`}
-            scope={props.scope}
-            result={selected}
-          />
-        ) : null}
         {historyAvailable ? (
           <div className={styles["history"]}>
             {currentAvailable ? (

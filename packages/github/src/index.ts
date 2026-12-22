@@ -197,7 +197,6 @@ export type {
   RepoFileResult,
   RepoFileTooLarge,
 } from "./operations/repo-file";
-export type { RepoTree } from "./operations/repo-tree/types";
 export {
   fetchPullRequest,
   fetchPullRequestFiles,

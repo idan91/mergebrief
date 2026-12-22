@@ -77,7 +77,7 @@ const BRIEF_FIXTURES = "^apps/web/src/features/brief/test-utils/fixtures\\.ts$";
 
 // The files behind the leaf subpaths of brief-core and generators: what a
 // member other than the worker and the tools may name by value.
-const COMBINED_PACKET = "^packages/brief-core/src/combined/(packet|callers)/";
+const COMBINED_PACKET = "^packages/brief-core/src/combined/packet/";
 const LEAF_SUBPATH_FILES = [
   COMBINED_PACKET,
   "^packages/brief-core/src/(types|path-matching|hidden-chars)\\.ts$",

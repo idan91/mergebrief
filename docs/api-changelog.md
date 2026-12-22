@@ -22,7 +22,7 @@ deprecation note here, removal only at a major.
 
 ## dev (2026-12-20)
 
-- `combined show`, `history`, `evidence`, `estimate` and `status` read a selected base and head. Check the returned state before using a result. Historical answers keep their original source versions. A missing caller index leaves a gap in related code.
+- `combined show`, `history`, `evidence`, `estimate` and `status` read a selected base and head. Check the returned state before using a result. Historical answers keep their original source versions.
 - `combined request` requires `external-write` and the estimate's unexpired `quoteId`. A changed input, account, credential or API process can invalidate it. Concurrent matching requests can share an attempt. Use the returned ID for status.
 - A new private plan can now name a stored outcome using `--outcome <resultId>:<outcomeId>`. The server verifies the selection and binds it to its original evidence.
 - Operators can read and save Combined request and display policy through browser-only `GET` and `PUT /api/instance-settings/combined-policy`. An absent policy enables no repository. Saves use the Instance settings revision and passphrase guard.

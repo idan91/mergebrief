@@ -37,7 +37,6 @@ import type {
   RepositoryInfo,
 } from "../operations/repo";
 import type { RepoFileResult } from "../operations/repo-file";
-import type { RepoTree } from "../operations/repo-tree/types";
 import type { ReviewCommentListing } from "../operations/review-comment-list";
 import type { PullRequestReviewState } from "../operations/review";
 import type {
@@ -198,7 +197,6 @@ export interface FakeGitHubArrange {
     span: RepoScoped<CompareDiffRef>,
     compare: FakeCompare,
   ): void;
-  addRepoTree(repo: RepositoryRef, tree: RepoTree): void;
   addRepoFile(
     repo: RepositoryRef,
     file: FakeFileRef,

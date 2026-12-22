@@ -51,7 +51,6 @@ import type {
   RepositoryInfo,
 } from "../operations/repo";
 import type { GetRepoFileInput, RepoFileResult } from "../operations/repo-file";
-import type { RepoTree } from "../operations/repo-tree/types";
 import type {
   SetReviewThreadResolutionInput,
   SetReviewThreadResolutionResult,
@@ -271,8 +270,6 @@ export interface RepoReader {
  * only to its author, so no other credential may answer for one.
  */
 export interface ReviewerRepoClient extends RepoReader {
-  /** Regular file paths at a full commit SHA, on the reviewer's token only. */
-  fetchRepoTree(ref: string, signal?: AbortSignal): GitHubCall<RepoTree>;
   /**
    * The list names every pull request in the repository, so it never reads
    * on the operator token.

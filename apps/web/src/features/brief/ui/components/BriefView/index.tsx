@@ -230,13 +230,6 @@ function BriefViewContent(props: BriefViewProps) {
     () => deriveInventory(t, model, reading.inventoryDiff, selectedResult),
     [t, model, reading.inventoryDiff, selectedResult],
   );
-  const sidebarInventory =
-    selectedResult?.current && combinedScope
-      ? {
-          ...inventory,
-          related: { scope: combinedScope, result: selectedResult },
-        }
-      : inventory;
   const firstChunk = session.readingOrderedChunks[0];
   const openReview = firstChunk
     ? () => jumpToChunkFromSidebar(firstChunk.id, true)
@@ -695,7 +688,7 @@ function BriefViewContent(props: BriefViewProps) {
                     </main>
                     {regions.sidebar ? (
                       <Sidebar
-                        inventory={sidebarInventory}
+                        inventory={inventory}
                         key={`sidebar-${briefId}`}
                         band={band}
                         groupThreadCounts={conversationWiring.groupThreadCounts}
