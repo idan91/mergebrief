@@ -12,6 +12,7 @@ import { STORED_BODY_VERSION } from "brief-core/artifact";
 import {
   COMBINED_SETTING_KEY,
   CombinedModes,
+  type CombinedMode,
 } from "brief-core/combined-policy";
 import { makeFakeGitHub } from "github/testing";
 import {
@@ -53,6 +54,8 @@ import {
   createCombinedTask,
   type ConsumeCombined,
 } from "../../src/task/combined";
+import { createBriefExplainer } from "../../src/task/combined-automatic";
+import type { FinishedBrief } from "../../src/task/combined-automatic/types";
 import { createCombinedConsumer } from "../../src/task/combined-consumer";
 import { connection, makeResponse } from "../combined-explanation/helpers";
 import {
@@ -71,6 +74,7 @@ const logger = new GraphileLogger(() => () => undefined);
 const reviewerId = makeReviewerId(42n);
 const { baseSha, headSha, repoId } = pull;
 const { prNumber } = PR_REF;
+const SESSION_TOKEN_HASH = "a".repeat(64);
 
 function makeReader() {
   const github = makeFakeGitHub();
@@ -175,7 +179,7 @@ async function seedAccess(
   });
   const expiresAt = new Date("2099-01-01T00:00:00Z");
   const session = await createSessionAuth(handle).createSession({
-    sessionTokenHash: "a".repeat(64),
+    sessionTokenHash: SESSION_TOKEN_HASH,
     reviewerId,
     reviewerLogin: "reviewer",
     grantId: grant.id,
@@ -224,7 +228,7 @@ async function readStoredFailure(connectionString: string, id: bigint) {
   }
 }
 
-async function seedJourney(
+export async function seedJourney(
   handle: AppDatabase,
   connectionString: string,
   local?: GeneratorConfig & { model: string },
@@ -310,10 +314,44 @@ async function seedJourney(
       fetch,
       failureDir,
     });
+  const openReader = vi.fn(
+    async (): Promise<typeof reader | undefined> => reader,
+  );
+  const brief: FinishedBrief = { ...target, repoSlug: pull.repoFullName };
   return {
     handle,
     failureDir,
     request,
+    openReader,
+    async setMode(mode: CombinedMode) {
+      const next = { ...policy, route, mode };
+      await setTestSettingValue(handle, COMBINED_SETTING_KEY, next);
+    },
+    async explain(changes: Partial<FinishedBrief> = {}) {
+      const logs = captureLogger();
+      const options = { handle, route: routes, openReader };
+      const explainBrief = createBriefExplainer(options);
+      await explainBrief({ ...brief, ...changes }, logs.logger);
+      return logs.readLines();
+    },
+    endSessions: () =>
+      createSessionAuth(handle).deleteSession(SESSION_TOKEN_HASH),
+    chargeBrief: () =>
+      projection.chargeRun({
+        target: {
+          pullRequestId: target.pullRequestId,
+          kind: GenerationKinds.BRIEF,
+          headSha,
+          baselineSha: null,
+        },
+        ...utcDayBounds(new Date()),
+        settingsRevision: 1n,
+        runModel: route,
+      }),
+    readLatest: () => {
+      const { briefDigest } = inputs;
+      return requests.status(target, { briefDigest }, async () => true);
+    },
     readLogs: warnings.readLines,
     readFailure: (id: bigint) => readStoredFailure(connectionString, id),
     status: (id: bigint) => requests.status(target, id, async () => true),

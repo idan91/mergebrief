@@ -49,6 +49,7 @@ import type {
   TrackerAccess,
 } from "../../run-settings/types";
 import type { TriggerConditionsSource } from "../../trigger-conditions";
+import type { ExplainBrief } from "../combined-automatic/types";
 import type { EntryCommentLink } from "../entry-comment/types";
 import type { AcquiredRepoConfig } from "../repo-config";
 import type { GitHubPort, PullRequestSource } from "../github-port";
@@ -95,6 +96,8 @@ export interface GenerateTaskDeps {
   readonly settingsReadRetryDelaysMs?: readonly number[];
   /** The instance's trigger conditions, read from the Instance settings before each check; absent means none. */
   readonly triggerConditions?: TriggerConditionsSource;
+  /** Called once a run is over with its Brief stored; absent means no explanation follows a Brief. */
+  readonly explainBrief?: ExplainBrief;
   readonly log?: Logger;
 }
 
