@@ -89,7 +89,7 @@ To get one, click **Explain this pull request**. One click starts one shared run
 Each change has a short text and, where it helps, a small comparison, list, table or order of steps. Check it against the code before relying on it:
 
 1. Open **Snippet** on one change, or **Show snippets** for all of them. The header names the file and its lines. A snippet marked **Before PR** shows the earlier code.
-2. Click **View code** to go to those lines in the diff. Use Back to return to where you were. Reading a snippet does not mark a chunk viewed.
+2. Click **View code** to go to those lines in the diff. Click **Back to explanation** at the bottom of the page, or use Back in your browser, to return to where you were. Reading a snippet does not mark a chunk viewed.
 3. A line at the end counts the changes left out because they could not be tied to the code.
 4. Click **Continue to code review** to go to the first chunk.
 

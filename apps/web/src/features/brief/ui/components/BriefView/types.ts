@@ -84,7 +84,7 @@ import type {
   DiffFetchRetry,
   DiffRetryLanding,
 } from "../DiffTimeoutNotice/types";
-import type { BriefAddressPort } from "./address/types";
+import type { BriefAddressPort, ExplanationReturn } from "./address/types";
 import type { ShownButtonRef } from "./hooks/usePhoneChrome";
 import type { UseComparisonOverlayValue } from "./comparison/useComparisonOverlay";
 import type { IntentBarHandle } from "./IntentBar";
@@ -565,7 +565,9 @@ export interface UseAddressSyncInput {
 }
 
 export interface AddressSync {
-  openPassage: (target: LineLinkTarget) => boolean;
+  openPassage: (target: LineLinkTarget, title: string) => boolean;
+  explanationReturn: ExplanationReturn | undefined;
+  returnToExplanation: () => void;
   lineLinkMissed: boolean;
   dismissLineLinkMiss: () => void;
   shareChunk: ChunkShare;

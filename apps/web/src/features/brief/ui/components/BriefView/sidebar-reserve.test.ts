@@ -29,6 +29,7 @@ const connectionRules = readRules(
   "../../../../settings/components/ConnectionNotice/ConnectionNotice.module.scss",
 );
 const lineLinkRules = readRules("./LineLinkNotice/LineLinkNotice.module.scss");
+const returnBarRules = readRules("./ReturnBar/ReturnBar.module.scss");
 const toastRules = readRules(
   "../../../../../components/Toast/Toast.module.scss",
 );
@@ -195,20 +196,21 @@ describe("sidebar covered width", () => {
     expect(hidden).toBe("0px");
   });
 
-  it("keeps every page notice and the toast clear of the covered width", () => {
+  it("keeps every notice, the return bar and the toast off the covered width", () => {
     const notice = readDeclarations(versionRules, ".notice");
     const failingKey = readDeclarations(connectionRules, ".notice");
     const timeoutBand = readDeclarations(columnRules, ".diffTimeoutBand");
     const lineLink = readDeclarations(lineLinkRules, ".notice");
     const toast = readDeclarations(toastRules, ".toast");
+    const returnBar = readDeclarations(returnBarRules, ".bar");
 
     expect(notice.get("margin-inline-end")).toBe(COVERED_WIDTH);
     expect(failingKey.get("margin-inline-end")).toBe(COVERED_WIDTH);
     expect(timeoutBand.get("margin-inline-end")).toBe(COVERED_WIDTH);
     expect(lineLink.get("margin-inline")?.endsWith(COVERED_WIDTH)).toBe(true);
     expect(lineLink.get("max-inline-size")).toContain(COVERED_WIDTH);
-    expect(toast.get("inset-inline-start")).toBe(
-      `calc((100% - ${COVERED_WIDTH}) / 2)`,
-    );
+    const centred = `calc((100% - ${COVERED_WIDTH}) / 2)`;
+    expect(toast.get("inset-inline-start")).toBe(centred);
+    expect(returnBar.get("inset-inline-start")).toBe(centred);
   });
 });

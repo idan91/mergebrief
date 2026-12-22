@@ -13,7 +13,8 @@
       "chunks_one": "{{count}} chunk",
       "chunks_other": "{{count}} chunks",
       "overview": "Brief overview",
-      "continue": "Continue to code review"
+      "continue": "Continue to code review",
+      "back": "Back to explanation"
     },
     "request": {
       "title": "High-level explanation",
