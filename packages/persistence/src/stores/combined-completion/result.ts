@@ -17,7 +17,8 @@ import type { StoredCombinedRequest } from "../combined-request/types";
 import type { RowScope } from "../scope";
 import {
   CombinedCompletionReasons,
-  type CombinedCompletionReason,
+  CombinedRejections,
+  type CombinedFailure,
 } from "./types";
 
 // A newer head may exist. Only the original Brief and grant authorise this answer.
@@ -129,7 +130,7 @@ export async function buildResult(
   scope: RowScope,
   request: StoredCombinedRequest,
   answer: CombinedAnswer,
-): Promise<Result<string, CombinedCompletionReason>> {
+): Promise<Result<string, CombinedFailure>> {
   if (!(await canStoreResult(tx, scope, request))) {
     return { ok: false, error: CombinedCompletionReasons.DENIED };
   }
@@ -163,14 +164,14 @@ export async function buildResult(
     answer,
   });
   if (!result.success) {
-    return { ok: false, error: CombinedCompletionReasons.VALIDATION };
+    return { ok: false, error: CombinedRejections.UNSTORABLE_ANSWER };
   }
   for (const outcome of result.data.answer.outcomes) {
     for (const passage of [outcome.first, ...outcome.related]) {
       const expected =
         passage.side === DiffSides.OLD ? mergeBaseSha : request.inputs.headSha;
       if (passage.ref !== expected) {
-        return { ok: false, error: CombinedCompletionReasons.VALIDATION };
+        return { ok: false, error: CombinedRejections.WRONG_REVISION };
       }
     }
   }
