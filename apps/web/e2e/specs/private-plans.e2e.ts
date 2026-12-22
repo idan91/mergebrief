@@ -7,12 +7,27 @@ const QUESTION = "Check failed refreshes";
 const OTHER = "Keyboard selection";
 const PHONE = { width: 390, height: 844 };
 
-async function openPlans(page: Page): Promise<void> {
+/** With nothing saved, a group's menu is the only way to a first question. */
+async function askFirstQuestion(page: Page): Promise<void> {
   await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  await expect(page.getByRole("button", { name: "My review" })).toHaveCount(0);
   await page
-    .getByRole("button", { name: /My review/i })
+    .getByRole("button", { name: "More for this group" })
     .first()
     .click();
+  await page
+    .getByRole("menuitem", { name: "Write a private question" })
+    .click();
+  const form = page.getByRole("group", { name: "New question" });
+  await expect(form.getByRole("textbox")).toBeFocused();
+  await form.getByRole("textbox").fill(QUESTION);
+  await form.getByRole("button", { name: "Revisit" }).click();
+  await expect(page.getByRole("group", { name: QUESTION })).toBeVisible();
+}
+
+async function openPlans(page: Page): Promise<void> {
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  await page.getByRole("button", { name: "My review" }).click();
   const review = page.getByRole("dialog", { name: "My review" });
   await expect(
     review.getByRole("button", { name: "New question" }),
@@ -45,8 +60,7 @@ test("two tabs preserve separate decisions and reject a stale clear", async ({
 }, testInfo) => {
   const phone = await context.newPage();
   await phone.setViewportSize(PHONE);
-  await openPlans(page);
-  await addQuestion(page, QUESTION, "Revisit");
+  await askFirstQuestion(page);
   await addQuestion(page, OTHER, "Enough for now");
   await openPlans(phone);
   const first = page.getByRole("group", { name: QUESTION });
@@ -55,7 +69,7 @@ test("two tabs preserve separate decisions and reject a stale clear", async ({
     second.getByRole("button", { name: "Enough for now" }),
   ).toBeVisible();
   await expectNoSeriousAxeViolations(phone, testInfo, "Private plans on phone");
-  await first.getByRole("button", { name: "More plan actions" }).click();
+  await first.getByRole("button", { name: "Revisit" }).click();
   await page.getByRole("menuitem", { name: "Enough for now" }).click();
   await expect(
     first.getByRole("button", { name: "Enough for now" }),
@@ -67,7 +81,7 @@ test("two tabs preserve separate decisions and reject a stale clear", async ({
   );
   await phone
     .getByRole("group", { name: QUESTION })
-    .getByRole("button", { name: "More plan actions" })
+    .getByRole("button", { name: "Revisit" })
     .click();
   await phone.getByRole("menuitem", { name: "Clear plan" }).click();
   expect((await conflict).status()).toBe(409);
