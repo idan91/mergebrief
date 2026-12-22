@@ -44,7 +44,7 @@ export function CombinedInventory({
 
   const links = showGroups
     ? groups
-    : inventory.overview.filter((entry) => entry.additional);
+    : inventory.groups.filter((entry) => entry.additional);
 
   function clearSearch() {
     setQuery("");

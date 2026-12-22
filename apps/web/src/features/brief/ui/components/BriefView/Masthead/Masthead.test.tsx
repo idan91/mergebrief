@@ -531,9 +531,14 @@ it("groups progress, generation and context under Code review", () => {
   expect(screen.getByRole("heading", { name: "Code review" })).toBeTruthy();
   const panel = screen.getByTestId("masthead-folds");
   expect(within(panel).getByTestId("stats-card")).toBeTruthy();
-  expect(screen.getByTestId("brief-summary").children).toHaveLength(1);
   expect(within(panel).getByText("One intent")).toBeTruthy();
-  expect(screen.getByText("Brief overview").closest("details")?.open).toBe(
-    false,
-  );
+  const fold = within(panel).getByRole("button", {
+    name: "Brief overview",
+    expanded: false,
+  });
+  expect(screen.getByTestId("brief-summary").closest("[hidden]")).toBeTruthy();
+  fireEvent.click(fold);
+  expect(screen.getByTestId("brief-summary").closest("[hidden]")).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Overview" })).toBeNull();
+  expect(screen.queryByText("Additional changes")).toBeNull();
 });

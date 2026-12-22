@@ -8,6 +8,7 @@ import type { ProgressTotals } from "@web/features/brief/ui/utils/progress";
 import type { Brief } from "../../../../model/types";
 import type { RepoConfigContext } from "../../../../model/utils/repo-config";
 import type { BriefViewModel } from "../../../../model/utils/view-model";
+import { BriefOverview } from "./BriefOverview";
 import { GeneratedBar } from "./GeneratedBar";
 import { MediaStrip } from "./MediaStrip";
 import { deriveSummaryLayout } from "./Summary/utils";
@@ -22,7 +23,6 @@ import styles from "./Masthead.module.scss";
 
 export interface MastheadProps {
   combined?: boolean;
-  inventoryLinks?: ReactNode;
   linkSummaryMedia?: boolean;
   hasToolbar: boolean;
   totals: ProgressTotals;
@@ -36,7 +36,6 @@ export interface MastheadProps {
 
 export function Masthead({
   combined = false,
-  inventoryLinks,
   linkSummaryMedia,
   hasToolbar,
   totals,
@@ -53,6 +52,9 @@ export function Masthead({
   const hideTiles = layout.singleImage && gallery.entries.length === 1;
   const shares = computeConcernShares(brief.concernView, model.unattributed);
   const showSplit = hasConcernSplit(shares);
+
+  // The explanation takes the summary's place; a delta still leads with its own.
+  const foldSummary = combined && !layout.delta;
 
   const statsCard = (
     <StatsCard
@@ -72,6 +74,7 @@ export function Masthead({
       gallery={gallery}
       statsCard={combined ? undefined : statsCard}
       layout={layout}
+      folded={foldSummary}
     />
   );
   return (
@@ -82,7 +85,6 @@ export function Masthead({
       data-testid="masthead"
       data-toolbar={hasToolbar}
     >
-      {combined ? inventoryLinks : null}
       {combined && layout.delta ? summary : null}
       {combined ? (
         <div className={styles["reviewTitle"]}>
@@ -120,16 +122,11 @@ export function Masthead({
             <InventoryMedia brief={brief} gallery={gallery} />
           ) : null}
           {children}
+          {foldSummary ? <BriefOverview>{summary}</BriefOverview> : null}
           <MediaLightboxScope value={gallery.lightbox}>
             <OriginalDescription description={brief.pr.description} />
           </MediaLightboxScope>
         </BarGroup>
-        {combined && !layout.delta ? (
-          <details className={styles["overview"]}>
-            <summary>{t("combined.explanation.overview")}</summary>
-            {summary}
-          </details>
-        ) : null}
       </div>
       <MediaStrip
         className={styles["gallery"]}

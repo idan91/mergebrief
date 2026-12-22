@@ -21,11 +21,19 @@ export interface SummaryProps {
   brief: Brief;
   statsCard?: ReactNode;
   layout: SummaryLayout;
+  /** Inside a fold row that already names it. */
+  folded?: boolean;
   /** The brief's one media gallery; the masthead shares it with the description. */
   gallery: MediaGallery;
 }
 
-export function Summary({ brief, gallery, statsCard, layout }: SummaryProps) {
+export function Summary({
+  brief,
+  gallery,
+  statsCard,
+  layout,
+  folded = false,
+}: SummaryProps) {
   const { t } = useTranslation();
   const { placed, singleImage, delta } = layout;
   const [expanded, setExpanded] = useState(false);
@@ -41,7 +49,7 @@ export function Summary({ brief, gallery, statsCard, layout }: SummaryProps) {
   const imageLayout = singleImage || undefined;
   const rotation = expanded ? IconRotations.HALF : IconRotations.NONE;
   const openMedia = gallery.lightbox.openMedia;
-  const showsHeading = !delta && !startsWithHeading(brief.summary);
+  const showsHeading = !delta && !folded && !startsWithHeading(brief.summary);
 
   return (
     <section className={styles["summary"]} data-testid="brief-summary">

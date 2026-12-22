@@ -177,12 +177,8 @@ export function deriveInventory(
     const search = `${label}\n${summary}`.toLowerCase();
     return { group, label, additional, summary, search };
   });
-  const overview = groups.filter(
-    ({ additional, group }) => additional || !isAttributedGroupView(group),
-  );
   return {
     groups,
-    overview,
     flagsByOutcome,
     files: [...files.values()],
     complete,

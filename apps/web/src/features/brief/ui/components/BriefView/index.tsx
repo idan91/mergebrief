@@ -32,7 +32,6 @@ import {
   resolvePassage,
   hasPassageDraft,
 } from "../CombinedExplanation/passage-target";
-import { InventoryLinks } from "../CombinedInventory/InventoryLinks";
 import { deriveInventory } from "../CombinedInventory/utils";
 import { OutcomeWarnings } from "../CombinedInventory/OutcomeWarnings";
 import {
@@ -551,17 +550,6 @@ function BriefViewContent(props: BriefViewProps) {
                           mode={regions.overview ? "visible" : "hidden"}
                         >
                           <Masthead
-                            inventoryLinks={
-                              <InventoryLinks
-                                groups={inventory.overview}
-                                jumpToGroup={(groupId, event) =>
-                                  queueJumpFromChanges(
-                                    groupId,
-                                    event.detail === 0,
-                                  )
-                                }
-                              />
-                            }
                             combined={selectedResult?.current === true}
                             linkSummaryMedia={
                               selectedResult?.current === true ||
