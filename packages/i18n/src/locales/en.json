@@ -17,7 +17,7 @@
     },
     "request": {
       "title": "High-level explanation",
-      "offer": "See what changes, in plain words.",
+      "offer": "High-level explanation",
       "cost": "Uses one run, shared with all reviewers.",
       "explain": "Explain this pull request",
       "outdated": "This explanation may be out of date.",
