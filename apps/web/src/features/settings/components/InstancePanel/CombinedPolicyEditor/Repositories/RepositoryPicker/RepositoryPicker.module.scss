@@ -54,6 +54,7 @@
 
     button {
       min-block-size: functions.to-rem(44px);
+      padding-inline: var(--space-2);
       overflow-wrap: anywhere;
       touch-action: manipulation;
 
