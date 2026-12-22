@@ -10,9 +10,11 @@ import { appI18n } from "@web/i18n/I18nProvider";
 import { UNSET_POLICY } from "./consts";
 import type { PolicyDraft } from "./types";
 import {
+  describeModel,
   describePolicy,
   describeRepositoryChange,
   findDraftProblem,
+  findNote,
   isSamePolicy,
   parsePolicyDraft,
   toPolicyDraft,
@@ -178,4 +180,37 @@ describe("describeRepositoryChange", () => {
 
 it("starts from a policy the server accepts", () => {
   expect(combinedPolicySchema.parse(UNSET_POLICY)).toEqual(UNSET_POLICY);
+});
+
+describe("findNote", () => {
+  const quiet = { syncing: false, problem: undefined };
+
+  it("says what one explanation costs unless explanations are off", () => {
+    expect(findNote(makeDraft(), quiet)).toBe("instance.combined.runNote");
+    const off = makeDraft({ mode: CombinedModes.OFF });
+    expect(findNote(off, quiet)).toBeUndefined();
+  });
+
+  it("says why Save is off before the cost", () => {
+    const problem = "instance.combined.problem.noRepository";
+    expect(findNote(makeDraft(), { syncing: false, problem })).toBe(problem);
+    expect(findNote(makeDraft(), { syncing: true, problem })).toBe(
+      "instance.combined.loading",
+    );
+  });
+});
+
+describe("describeModel", () => {
+  const { t } = appI18n;
+
+  it("names the brief model only while explanations follow it", () => {
+    expect(describeModel(t, true, GENERATOR)).toContain("Claude Code, sonnet");
+    expect(describeModel(t, false, GENERATOR)).not.toContain("Claude Code");
+  });
+
+  it("names no model when the brief generator cannot be read", () => {
+    expect(describeModel(t, true, undefined)).toBe(
+      "Same provider and model as briefs.",
+    );
+  });
 });

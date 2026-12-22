@@ -16,8 +16,15 @@ import {
   type ReadBack,
   type ReadBackLine,
 } from "../setting-save/types";
+import type { StaleValues } from "../SaveOutcome";
 import type { ParsedDraft } from "../value-save/types";
-import type { DraftContext, PolicyDraft, RouteDraft } from "./types";
+import type {
+  DraftContext,
+  NoteContext,
+  PolicyDraft,
+  RouteDraft,
+  StalePolicies,
+} from "./types";
 
 /** Where a route of its own starts: the generator's choice, with its default model named. */
 export function toRouteDraft(generator: StoredChoice): RouteDraft {
@@ -121,6 +128,38 @@ export function findDraftProblem(
     : undefined;
 }
 
+/** The line beside Save: why it is off, or what one explanation costs. */
+export function findNote(
+  draft: PolicyDraft,
+  { syncing, problem }: NoteContext,
+): TranslationKey | undefined {
+  if (syncing) {
+    return "instance.combined.loading";
+  }
+  if (problem !== undefined) {
+    return problem;
+  }
+  return draft.mode === CombinedModes.OFF
+    ? undefined
+    : "instance.combined.runNote";
+}
+
+/** Which model writes explanations, in one sentence. */
+export function describeModel(
+  t: TFunction,
+  followsGenerator: boolean,
+  generator: StoredChoice,
+): string {
+  if (!followsGenerator) {
+    return t("instance.combined.model.own");
+  }
+  return generator === undefined
+    ? t("instance.combined.model.briefUnread")
+    : t("instance.combined.model.brief", {
+        choice: describeChoice(t, generator),
+      });
+}
+
 /** A policy in words, for the lines that name a change. */
 export function describePolicy(
   t: TFunction,
@@ -172,4 +211,16 @@ export function describeRepositoryChange(
   return lines.length === 0
     ? undefined
     : { lead: t("instance.combined.changes"), lines };
+}
+
+/** Both policies of a save refused as stale, and what saving the form's own would change. */
+export function describeStale(
+  t: TFunction,
+  { theirs, mine, generator, nameRepository }: StalePolicies,
+): StaleValues {
+  return {
+    theirs: describePolicy(t, theirs, generator),
+    mine: describePolicy(t, mine, generator),
+    detail: describeRepositoryChange(t, theirs, mine, nameRepository),
+  };
 }

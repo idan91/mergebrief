@@ -334,10 +334,13 @@ for (const { width, hasTouch } of [
       await expect(form.getByRole("radio", { name: "Off" })).toBeChecked();
       await form.getByText("On demand", { exact: true }).click();
       await expect(mode).toBeChecked();
-      const all = form.getByRole("checkbox", { name: "All repositories" });
+      const scope = form.getByRole("group", { name: "Repositories" });
+      const all = scope.getByRole("radio", { name: "All" });
       await expect(all).toBeChecked();
-      await all.press("Space");
-      await expect(all).toBeFocused();
+      await all.press("ArrowRight");
+      await expect(
+        scope.getByRole("radio", { name: "Selected" }),
+      ).toBeFocused();
       const search = form.getByRole("combobox", {
         name: "Search repositories",
       });
@@ -359,10 +362,11 @@ for (const { width, hasTouch } of [
       await expect(form.getByRole("listbox")).toHaveCount(0);
       await expect(form.getByText(name, { exact: true })).toBeVisible();
       await form
-        .getByRole("checkbox", {
-          name: "Use the same provider and model as briefs",
-        })
-        .press("Space");
+        .getByRole("button", { name: "Use a different model" })
+        .press("Enter");
+      await expect(
+        form.getByRole("button", { name: "Use the brief model" }),
+      ).toBeFocused();
       const picker = form.getByRole("button", { name: /^Provider/ });
       await picker.click();
       const providers = page.getByRole("listbox");

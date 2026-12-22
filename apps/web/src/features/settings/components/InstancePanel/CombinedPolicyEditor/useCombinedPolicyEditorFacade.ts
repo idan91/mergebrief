@@ -15,7 +15,6 @@ import { isProvider } from "@web/utils/provider-brand";
 import {
   buildCombinedPolicyQueryOptions,
   buildInstanceConfigQueryOptions,
-  buildReposQueryOptions,
 } from "../../../queries";
 import { setCombinedPolicy } from "../../../writes";
 import { CLEAN_ROW, VALUE_CHANGED_UNREAD } from "../value-save/consts";
@@ -37,12 +36,15 @@ import {
 } from "../value-save/utils";
 import { POLICY_COPY, UNSET_POLICY } from "./consts";
 import { usePolicySync } from "./hooks/usePolicySync";
+import { useRepositorySearch } from "./hooks/useRepositorySearch";
 import type { CombinedPolicyEditorProps } from ".";
 import type { PolicyDraft, RouteDraft } from "./types";
 import {
   describePolicy,
   describeRepositoryChange,
+  describeStale,
   findDraftProblem,
+  findNote,
   isModelInvalid,
   isSamePolicy,
   parsePolicyDraft,
@@ -78,10 +80,9 @@ export function useCombinedPolicyEditorFacade({
   const client = useQueryClient();
   const options = buildCombinedPolicyQueryOptions();
   const query = useQuery({ ...options, enabled: shown });
-  const repos = useQuery({ ...buildReposQueryOptions(), enabled: shown });
+  const search = useRepositorySearch(shown);
   const [state, setState] = useState<PolicyRow>(CLEAN_ROW);
   const [sending, setSending] = useState(false);
-  const [searchText, setSearchText] = useState("");
   const focusesMode = useRef(false);
   // A refused save settles after a read, and the draft may have moved meanwhile.
   const committedState = useCommittedRef(state);
@@ -110,7 +111,7 @@ export function useCombinedPolicyEditorFacade({
   const draft =
     liveEdit?.draft ?? toPolicyDraft(read.value, toRouteDraft(generator));
   const listing = draft.mode !== CombinedModes.OFF && !draft.allRepositories;
-  const searching = listing && searchText !== "";
+  const searching = listing && search.text !== "";
   const dirty = changed || searching;
   const parsed = parsePolicyDraft(draft);
   const problem = findDraftProblem(draft, {
@@ -132,12 +133,6 @@ export function useCombinedPolicyEditorFacade({
       ?.focus();
   });
 
-  function nameRepository(repoId: string): string {
-    const listed = repos.isSuccess ? repos.data.repos : [];
-    const repo = listed.find((item) => item.repoId === repoId);
-    return repo?.fullName ?? t("instance.combined.repo", { id: repoId });
-  }
-
   function edit(change: Partial<PolicyDraft>): void {
     setState(editDraft(liveEdit, { ...draft, ...change }, read));
   }
@@ -147,7 +142,7 @@ export function useCombinedPolicyEditorFacade({
   }
 
   function chooseScope(allRepositories: boolean): void {
-    setSearchText("");
+    search.type("");
     edit({ allRepositories });
   }
 
@@ -174,7 +169,7 @@ export function useCombinedPolicyEditorFacade({
   /** The form follows the read again, with focus on the mode. */
   function reset(): void {
     focusesMode.current = true;
-    setSearchText("");
+    search.type("");
     setState(CLEAN_ROW);
   }
 
@@ -246,7 +241,12 @@ export function useCombinedPolicyEditorFacade({
         from: describePolicy(t, base.value, generator),
         to: describePolicy(t, next, generator),
       }),
-      readBack: describeRepositoryChange(t, base.value, next, nameRepository),
+      readBack: describeRepositoryChange(
+        t,
+        base.value,
+        next,
+        search.nameRepository,
+      ),
       effect: decideCombinedEffect(base.value, next),
       send: (passphrase) =>
         sendMarked(() => setCombinedPolicy(next, base.revision, passphrase)),
@@ -270,16 +270,12 @@ export function useCombinedPolicyEditorFacade({
 
   const stale =
     outcome?.kind === RowOutcomeKinds.STALE && parsed.ok
-      ? {
-          theirs: describePolicy(t, outcome.theirs, generator),
-          mine: describePolicy(t, parsed.value, generator),
-          detail: describeRepositoryChange(
-            t,
-            outcome.theirs,
-            parsed.value,
-            nameRepository,
-          ),
-        }
+      ? describeStale(t, {
+          theirs: outcome.theirs,
+          mine: parsed.value,
+          generator,
+          nameRepository: search.nameRepository,
+        })
       : undefined;
   const saved = outcome?.kind === RowOutcomeKinds.SAVED && !dirty;
 
@@ -288,30 +284,26 @@ export function useCombinedPolicyEditorFacade({
     dirty,
     failed: query.isError,
     loading: query.data === undefined,
-    /** The generator the form names is being read again; the note says so, save for the read a save itself starts. */
-    syncing: syncing && !saved,
+    noteKey: findNote(draft, {
+      // The read a save itself starts is not worth a word beside Saved.
+      syncing: syncing && !saved,
+      // A form nobody touched does not say what it still needs.
+      problem: dirty ? problem : undefined,
+    }),
     savable,
     saved,
     sending,
     stale,
     problem:
       outcome?.kind === RowOutcomeKinds.PROBLEM ? outcome.notice : undefined,
-    /** What the draft still needs; a form nobody touched says nothing. */
-    draftProblem: dirty ? problem : undefined,
     invalidModel: dirty && isModelInvalid(draft),
-    searchText,
-    repos: repos.isSuccess ? repos.data.repos : undefined,
-    loadingRepos: repos.isPending || (repos.isError && repos.isFetching),
-    failedRepos: repos.isError,
-    retryRepos: () => void repos.refetch(),
-    nameRepository,
+    search,
     chooseMode,
     chooseScope,
     chooseProvider,
     followGenerator,
     editRepositories,
     editRoute,
-    setSearchText,
     submit,
     cancel,
     keepTheirs: reset,

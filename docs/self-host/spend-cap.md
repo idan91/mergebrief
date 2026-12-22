@@ -94,8 +94,8 @@ A high-level explanation is an optional shared reading of one stored Brief. It i
    - **Off** generates none and hides the ones already stored.
    - **On demand** lets reviewers ask for one on a pull request.
    - **Automatic** generates one after every Brief. Reviewers can still ask for one.
-3. Keep **All repositories**, or clear it and search for each repository by name. All repositories covers every current and future repository with the GitHub App installed. A pull request added by its URL alone is covered only when its repository is listed.
-4. Keep **Use the same provider and model as briefs**, or clear it to choose others for explanations.
+3. Under **Repositories**, keep **All**, or choose **Selected** and search for each repository by name. **All** covers every current and future repository with the GitHub App installed. A pull request added by its URL alone is covered only when its repository is listed.
+4. Explanations use the same provider and model as briefs. To choose others, click **Use a different model**.
 5. Click **Save**.
 
 Turning explanations on, moving to Automatic, adding repositories and changing the provider or model need the host passphrase when the instance sets one. Turning them off and removing repositories never do.
