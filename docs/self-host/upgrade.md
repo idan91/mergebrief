@@ -21,18 +21,9 @@ If you run api processes of two releases at the same time, set `MERGEBRIEF_REVIE
 
 Reviewers with an older CLI or an open browser tab must upgrade or reload before they can submit.
 
-## Roll out Combined in stages
+## High-level explanations stay off
 
-Keep generation, saved display and review dispatch off during a compatibility rehearsal. Use a restored database and isolated services with stub destinations. Record the build and client versions, original revision IDs, private choices, pending attempts and confirmed GitHub IDs before starting.
-
-1. **Expand the schema.** Start the API first, the worker first and both together on separate restored copies. Check migrations and check-only startup. Existing Briefs and queued ordinary work must survive. No old Brief gains a fabricated answer or sharing choice.
-2. **Establish the rollback release.** Verify that every supported writer protects plans, held work and uncertain deliveries. Exercise both client directions with the two adjacent APIs, including an old browser tab and CLI. Exercise both workers against a queued job and both APIs against the same database. Keep incompatible workers drained. A worker that cannot handle a Combined job must never turn it into ordinary generation.
-3. **Test private work.** Save independent choices, change one in another tab, reject a stale clear and reopen after a push. Confirm another account cannot read those choices. Block `PUT` and `DELETE` on `/api/repos/:repoId/pulls/:prNumber/session/plans/:id` at ingress if plan mutations must stop. Cover every API entry point and keep authorized reads available. This is an ingress control, separate from the display setting.
-4. **Test delivery.** Confirm the legacy single-step request fails. Preview with counts off, opt in on another review, then reopen with sharing off. Compare the outbound payload with the preview. Simulate a lost response and restart after lease expiry. Require one confirmed review or one protected attempt. Confirm original history after a push. Keep dispatch disabled if an older writer can release a claim or delete a reserved draft.
-5. **Rehearse reversal.** Disable new requests, drain jobs, stop dispatch and keep the expanded schema. Roll back to the guarded release, then upgrade again. Compare the same IDs and states. If that release fails a guard, stay on the compatible build and isolate the affected operation. Review [backup and restore](./backup-restore.md) before any older downgrade. Restoring a backup loses later writes.
-6. **Enable separately.** Begin with authorized saved reads for a limited cohort. Test revocation and incomplete evidence. Require real phone, keyboard and screen-reader checks and independent reviewer checks of the explanation's conclusions. Require separate approval for real GitHub delivery and for any provider spend. Follow [high-level explanation limits](./spend-cap.md#high-level-explanations) before permitting a request. Never enable automatic updates.
-
-Stop expansion on stale evidence, misleading conclusions, private data exposure, duplicate sends, unexpected charges or lost work. Keep ordinary review and safe history available. Preserve outstanding attempts and investigate before allowing another send.
+An upgrade does not turn on [high-level explanations](./spend-cap.md#high-level-explanations). None is generated or shown until an Operator chooses a mode in Settings.
 
 ## Upgrade on the bundled database
 

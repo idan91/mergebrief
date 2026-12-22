@@ -102,9 +102,20 @@ Turning explanations on, moving to Automatic, adding repositories and changing t
 
 **Check:** on a pull request of a covered repository, the Brief page offers an explanation.
 
+### What Automatic does
+
+After the worker stores a Brief, it queues one explanation of it. The Brief is finished by then, so nothing about the explanation can fail, delay or repeat it.
+
+- **Only repositories with the GitHub App installed.** The worker reads them through the App, not through a reviewer's account. A pull request added by its URL alone gets none, though a reviewer can still ask for one.
+- **One for each Brief.** A failed one is not tried again on its own. A reviewer can ask for another from the pull request.
+- **It waits its turn.** Briefs and explanations share the worker's queue, so an explanation can start some time after its Brief. One that has not started within an hour is dropped without a provider call, and so is one whose pull request has moved on.
+- **Reviewers see its progress.** Opening the pull request shows the explanation in progress, and asking for one joins it instead of starting a second.
+
+Anyone whose push produces a Brief in a covered repository can therefore use a second run from the daily cap. To keep that decision with reviewers, choose **On demand**.
+
 ### What each one costs
 
-Each generation counts as one run toward the daily cap above, claimed before the provider is called. At the cap, none starts. Asking for an explanation that already exists for the same revision, or joining one in progress, counts nothing. The cap counts runs, not money, so set a spend limit at your provider too.
+Each generation counts as one run toward the daily cap above, claimed before the provider is called. At the cap, none starts, and the worker logs `explanation.skip` with the reason `budget` ([observability.md](./observability.md#event-vocabulary)). An automatic one skipped at the cap is not queued for later. Asking for an explanation that already exists for the same revision, or joining one in progress, counts nothing. The cap counts runs, not money, so set a spend limit at your provider too.
 
 MergeBrief makes one generation call for each explanation and never repeats it, so a failed or timed out call still counts and can still be billed. It sends at most 272,000 tokens, reserves 16,000 for the answer and its reasoning, and stops after 5 minutes. It counts one token for each byte it sends, so a request always measures larger than the provider will bill. A pull request over the limit gets no explanation: the comparison is never shortened to fit.
 
@@ -119,6 +130,6 @@ An estimate is bound to the reviewer, the revision and the settings for five min
 
 ### Stop them
 
-Choose **Off** to stop new explanations and hide the stored ones. A request still waiting when the setting changes stops without a provider call. One already sent runs to its end and counts.
+Choose **Off** to stop new explanations and hide the stored ones. A request still waiting when the setting changes stops without a provider call. Moving from **Automatic** to **On demand** stops the automatic ones still waiting. One already sent runs to its end and counts.
 
 Turning them off erases nothing. Deleting a pull request or its Brief removes its explanations. If the worker restarts during a call, the attempt is marked uncertain and never sent again. Check it against the provider's own record.

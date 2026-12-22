@@ -32,6 +32,7 @@ Find the setting, then change it where the row says. **Instance** means Settings
 | A CLI provider's three time limits | `generator.timeouts.*` | Instance, **Generation**, **Generator**, under the advanced settings, outside the shipped image only | The next run | Never |
 | Provider address, provider routing, referer, app title, command | `generator.baseUrl`, `providerRouting`, `referer`, `title`, `command` | The config file, then `docker compose restart worker` | The restart | Not a save |
 | Trigger conditions | `triggerConditions` | Instance, **Generation**, **Trigger conditions** | The next push | Never |
+| High-level explanations: when, which repositories, provider and model | none | Instance, **Generation**, **High-level explanation** ([High-level explanations](./spend-cap.md#high-level-explanations)) | The next explanation, and one still waiting stops | Turning them on, moving to Automatic, adding a repository, or a changed provider or model |
 | Draft wait | `drafts.debounceSeconds` | Instance, **Generation**, **Trigger conditions** | The next run | Never |
 | Operators | `operators` | The config file, then `docker compose restart api` | The restart | Not a save |
 | People who may sign in | `allowed.users` | Instance, **Access** | The next sign-in or brief | Adding a person |
