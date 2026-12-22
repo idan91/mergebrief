@@ -80,16 +80,20 @@ MergeBrief reads the pull request with your own GitHub access and opens its page
 
 Open a row to read its brief. The page has a header, a summary, the change groups with their chunks, and a sidebar.
 
-### Check a Combined explanation
+### Read the high-level explanation
 
-When an Operator has enabled display and an explanation is available, **Full brief** opens with one headline and up to four outcomes. An outcome can show a small comparison, a list of results or the order of steps beside its text. Its details line counts any outcome left out because its code could not be verified. Check the revision and **Sources and limits** before relying on an outcome. A citation shows where the words came from. Read the surrounding branch, defaults and overrides to check the prediction. For example, a higher configured quota may prevent a limit from applying.
+An explanation says in plain words what the pull request changes for the people who use it. It shows at the top of **Full brief** when an Operator has [turned it on](../self-host/spend-cap.md#high-level-explanations).
 
-1. Open **Snippet** on one outcome or **Show snippets** for all featured outcomes. Check the file, side and line numbers. An old-side passage describes the earlier code. A gap means some evidence could not be verified.
-2. Use **View code** for the selected passage. Use Back to return to the open snippet. **Code review** takes you to the ordinary review. Reading a snippet leaves the chunk's viewed mark alone.
-3. Search **This PR** for a path or group, including changes outside the featured outcomes. Check **Additional changes** and **Unattributed**. A partial file list limits the search. Check the revision of any linked Media before treating it as current.
-4. Open **Saved explanations** to inspect an earlier result. Keep its revision in mind after a push. An unavailable, failed or hidden explanation leaves the ordinary brief usable.
+To get one, click **Explain this pull request**. One click starts one shared run, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while it runs: the explanation appears by itself and your place in the code stays where it was. If a run fails, the page says why and offers **Try again** when another try can help.
 
-If requests are available, use **Check cost and limits**. Check the quoted maximum and confirm **Request explanation** or **Request update** only if you intend to start a shared, potentially billable attempt. Reading, reopening and checking status never start a request. Continue reviewing while it runs, then choose **Open explanation**. If the result is uncertain, check the original attempt before taking further action. [Operators control availability](../self-host/spend-cap.md#high-level-explanations).
+Each change has a short text and, where it helps, a small comparison, list, table or order of steps. Check it against the code before relying on it:
+
+1. Open **Snippet** on one change, or **Show snippets** for all of them. The header names the file and its lines. A snippet marked **Before PR** shows the earlier code.
+2. Click **View code** to go to those lines in the diff. Use Back to return to where you were. Reading a snippet does not mark a chunk viewed.
+3. A line at the end counts the changes left out because they could not be tied to the code.
+4. Click **Continue to code review** to go to the first chunk.
+
+An explanation covers the main changes, so search **This PR** in the sidebar for the rest. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
 
 ### Keep a private plan
 
