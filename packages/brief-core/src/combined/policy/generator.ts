@@ -13,9 +13,8 @@ import {
   type Provider,
   type Effort,
 } from "types/generator-config";
-import { combinedPolicySchema } from "./schemas";
-import { isSubscriptionProvider } from "./subscription";
-import type { CombinedPolicy } from "./types";
+import { combinedRouteSchema } from "./schemas";
+import type { CombinedPolicyRoute } from "./types";
 
 interface Choice {
   provider: Provider;
@@ -39,7 +38,7 @@ function defaultModel(provider: Provider) {
 
 export function generatorRoute(
   choice: Choice | undefined,
-): CombinedPolicy["route"] | undefined {
+): CombinedPolicyRoute | undefined {
   if (!choice) {
     return undefined;
   }
@@ -48,7 +47,7 @@ export function generatorRoute(
     model: choice.model ?? defaultModel(choice.provider),
     effort: choice.effort ?? Efforts.MEDIUM,
   };
-  return combinedPolicySchema.shape.route.safeParse(route).data;
+  return combinedRouteSchema.safeParse(route).data;
 }
 
 export function readGeneratorRoute(settings: ReadonlyMap<string, unknown>) {
@@ -56,39 +55,4 @@ export function readGeneratorRoute(settings: ReadonlyMap<string, unknown>) {
   return isGeneratorRowUnreadable(reading)
     ? undefined
     : generatorRoute(reading.values);
-}
-
-/** The stored route records which model the operator priced. It never substitutes for an unreadable generator. */
-export function resolveCombinedPolicy(
-  policy: CombinedPolicy,
-  settings: ReadonlyMap<string, unknown>,
-): CombinedPolicy {
-  if (!policy.useGenerator) {
-    return policy;
-  }
-  const route = readGeneratorRoute(settings);
-  if (!route) {
-    return { ...policy, initial: false, updates: false };
-  }
-  const sameModel =
-    route.provider === policy.route.provider &&
-    route.model === policy.route.model;
-  if (sameModel) {
-    return { ...policy, route };
-  }
-  const local =
-    isSubscriptionProvider(route.provider) &&
-    isSubscriptionProvider(policy.route.provider);
-  const approved = local && policy.allowUnpricedSubscription && !policy.tariff;
-  if (approved) {
-    return { ...policy, route };
-  }
-  const { tariff: _tariff, ...rest } = policy;
-  return {
-    ...rest,
-    route,
-    initial: false,
-    updates: false,
-    allowUnpricedSubscription: false,
-  };
 }

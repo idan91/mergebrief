@@ -48,27 +48,13 @@ export interface CombinedRoute {
   readonly providerRouting?: Readonly<Record<string, unknown>> | undefined;
 }
 
-// Only standard-context rates are covered by the single tariff in the policy.
+// The route of a request that names none.
 export const OPENAI_COMBINED_ROUTE = {
   transport: {
     provider: Providers.OPENAI,
     model: CombinedModels.ASTRA,
     effort: Efforts.MEDIUM,
-    limits: {
-      inputTokens: 272_000,
-      outputTokens: 128_000,
-      totalTokens: 400_000,
-      timeoutMs: 300_000,
-    },
-    singleAttempt: true,
-    inclusiveOutput: true,
-    hardDeadline: true,
-    subscription: false,
   },
-  // The full serialized byte allowance includes framing. The worker checks the
-  // provider count against that same allowance before reserving a generation.
-  framingTokens: 0,
-  enforcesInputLimit: true,
 } as const;
 
 export function acceptsCombinedRouting(
