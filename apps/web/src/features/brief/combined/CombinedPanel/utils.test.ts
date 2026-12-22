@@ -100,9 +100,15 @@ it("looks at the settings before it says access is lost", () => {
 });
 
 it("stops the wait for a run far past any time limit", () => {
-  const stuck = { ...attempt, elapsedMs: 1_200_000 };
+  const stuck = { ...attempt, elapsedMs: 4_800_000 };
   const run = deriveRun({ ...quiet, attempt: stuck });
   expect(run).toEqual({ phase: "failed", failure: "lost" });
+});
+
+it("keeps following a run that is still queued after half an hour", () => {
+  const queued = { ...attempt, elapsedMs: 1_800_000 };
+  const run = deriveRun({ ...quiet, attempt: queued });
+  expect(run).toMatchObject({ phase: "running", stage: "waiting" });
 });
 
 it("fails a finished run whose explanation is not there", () => {

@@ -180,7 +180,7 @@ it("tells a scrolled-on reader of a failure and starts again", async () => {
 
 const LOST =
   "Lost track of this run. Trying again picks it up if it’s still going.";
-const overdue = { ...waiting, state: "validating", elapsedMs: 1_200_000 };
+const overdue = { ...waiting, state: "validating", elapsedMs: 4_800_000 };
 
 it("starts a new run after one that ended partway", async () => {
   const uncertain = { ...waiting, state: "uncertain", reason: "provider" };

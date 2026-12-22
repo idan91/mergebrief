@@ -15,7 +15,8 @@ export function isWaiting(attempt: CombinedAttempt | undefined): boolean {
 const QUICK_POLL_MS = 2_000;
 const SLOW_POLL_MS = 5_000;
 const SLOW_AFTER_MS = 120_000;
-const LOST_AFTER_MS = 1_200_000;
+/** Longer than the hour a run may wait plus the 15 minutes it may take. */
+const LOST_AFTER_MS = 4_800_000;
 
 /** `false` once a run is so old that its worker must be gone. */
 export function derivePollInterval(
