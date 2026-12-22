@@ -5,7 +5,9 @@ import {
 import { formatDisplayPath } from "../../hidden-chars";
 import type { CombinedPacketInput } from "./types";
 
-const BAD_DIFF_CHARACTER = /(?![\n\t])[\p{Cc}\p{Zl}\p{Zp}\uFFFD]/u;
+const UNREADABLE_CHARACTER = /(?![\n\t])[\p{Cc}\p{Zl}\p{Zp}]/gu;
+const CARRIAGE_RETURN = /\r(?=\n)/gu;
+const REPLACEMENT = "\uFFFD";
 
 function isMetadataLine(text: string): boolean {
   const readable =
@@ -17,19 +19,21 @@ function isMetadataLine(text: string): boolean {
   return unchanged;
 }
 
-export function isSafeInput({
-  diff,
+export function isSafeMetadata({
   title,
   description,
 }: CombinedPacketInput): boolean {
-  const metadata = isMetadataLine(title) && isMetadataLine(description);
-  if (!metadata) {
-    return false;
-  }
+  return isMetadataLine(title) && isMetadataLine(description);
+}
 
-  const readable = diff.isWellFormed() && !BAD_DIFF_CHARACTER.test(diff);
-  const unchanged = readable && sanitizeUntrustedDiff(diff) === diff;
-  return unchanged;
+/**
+ * Hides secrets and unreadable characters in place, so every row keeps its
+ * number. A changed row no longer matches its file, so it is never quoted back.
+ */
+export function hideUnsafeText(diff: string): string {
+  const lines = diff.toWellFormed().replace(CARRIAGE_RETURN, "");
+  const sanitized = sanitizeUntrustedDiff(lines);
+  return sanitized.replace(UNREADABLE_CHARACTER, REPLACEMENT);
 }
 
 // Bound work before splitting, scanning for secrets or allocating per-row entries.

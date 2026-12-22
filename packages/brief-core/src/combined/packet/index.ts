@@ -10,7 +10,7 @@ import {
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { readSourceMap } from "./comparison";
-import { fitsPacketLimits, isSafeInput } from "./safety";
+import { fitsPacketLimits, hideUnsafeText, isSafeMetadata } from "./safety";
 import {
   PacketFailures,
   type CombinedInputMeter,
@@ -117,12 +117,13 @@ export function buildCombinedPacket(
   if (digestText(prompt) !== frozenPromptDigest) {
     return { ok: false, error: PacketFailures.PROMPT_MISMATCH };
   }
-  if (!isSafeInput(input)) {
+  if (!isSafeMetadata(input)) {
     return { ok: false, error: PacketFailures.UNSAFE_INPUT };
   }
   const { baseSha, mergeBaseSha, headSha } = input;
-  const patch = diff.slice(0, -1);
-  const sourceMap = readSourceMap(input);
+  const safeDiff = hideUnsafeText(diff);
+  const patch = safeDiff.slice(0, -1);
+  const sourceMap = readSourceMap({ ...input, diff: safeDiff });
   if (!sourceMap) {
     return { ok: false, error: PacketFailures.INVALID_COMPARISON };
   }

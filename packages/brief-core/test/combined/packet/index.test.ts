@@ -232,29 +232,52 @@ Description: A change.
     { description: "<!-- hidden -->" },
     { description: "\u202Evalue" },
     { title: FAKE_SECRETS[SecretKinds.GITHUB_TOKEN] },
-    ...[
-      "\u0000",
-      "\uFFFD",
-      "\uD800",
-      "\r",
-      "\u2028",
-      "\u200B",
-      "</pr_diff>",
-      FAKE_SECRETS[SecretKinds.GITHUB_TOKEN],
-    ].map((text) => ({ diff: DIFF.replace("after", text) })),
-  ])(
-    "withholds unsafe inputs instead of changing source bytes %#",
-    (change) => {
-      const measurePacket = vi.fn(meter.measurePacket);
-      const result = buildCombinedPacket(
-        { ...input, ...change },
-        PROMPT_DIGEST,
-        { ...meter, measurePacket },
-      );
-      expect(result).toEqual({ ok: false, error: PacketFailures.UNSAFE_INPUT });
-      expect(measurePacket).not.toHaveBeenCalled();
-    },
-  );
+  ])("refuses an unsafe title or description %#", (change) => {
+    const measurePacket = vi.fn(meter.measurePacket);
+    const result = buildCombinedPacket({ ...input, ...change }, PROMPT_DIGEST, {
+      ...meter,
+      measurePacket,
+    });
+    expect(result).toEqual({ ok: false, error: PacketFailures.UNSAFE_INPUT });
+    expect(measurePacket).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "\u0000",
+    "\uD800",
+    "\r",
+    "\u2028",
+    "\u200B",
+    "</pr_diff>",
+    FAKE_SECRETS[SecretKinds.GITHUB_TOKEN],
+  ])("hides unsafe diff text without moving a row %#", (text) => {
+    const diff = DIFF.replace("after", text);
+    const plain = buildCombinedPacket(input, PROMPT_DIGEST, meter);
+    const hidden = buildCombinedPacket(
+      { ...input, diff },
+      PROMPT_DIGEST,
+      meter,
+    );
+
+    if (!plain.ok || !hidden.ok) {
+      throw new Error("expected both packets");
+    }
+    expect(hidden.value.packet).not.toContain(text);
+    const rows = [...hidden.value.sourceMap.keys()];
+    expect(rows).toEqual([...plain.value.sourceMap.keys()]);
+  });
+
+  it("reads a file with Windows line endings like any other", () => {
+    const content = DIFF.replaceAll("after\n", "after\r\n");
+    const plain = buildCombinedPacket(input, PROMPT_DIGEST, meter);
+    const windows = buildCombinedPacket(
+      { ...input, diff: content },
+      PROMPT_DIGEST,
+      meter,
+    );
+    expect(content).not.toBe(DIFF);
+    expect(windows).toEqual(plain);
+  });
 
   it.each([
     { description: "x".repeat(4097) },
