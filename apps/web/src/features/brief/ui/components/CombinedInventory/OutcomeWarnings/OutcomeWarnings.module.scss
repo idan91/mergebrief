@@ -1,6 +1,7 @@
 @layer components {
   .warnings {
     display: grid;
+    margin-block-start: var(--space-4);
     border-block-start: 1px solid var(--color-line);
     overflow-wrap: anywhere;
 
