@@ -253,7 +253,6 @@ export function buildApiServerEnv(): Record<string, string> {
     MERGEBRIEF_CONFIG: writeInstanceConfig(),
     SESSION_KEY_V1: E2E_SESSION_KEY,
     PUBLIC_BASE_URL: E2E_BASE_URL,
-    MERGEBRIEF_REVIEW_DISPATCH: "true",
     MERGEBRIEF_API_PORT: String(E2E_API_PORT),
     GITHUB_APP_ID: "1",
     GITHUB_APP_PRIVATE_KEY_PATH: writeThrowawayGitHubKey(),

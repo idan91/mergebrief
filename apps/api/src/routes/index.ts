@@ -75,8 +75,9 @@ export interface AppDeps extends CombinedRouteDeps {
   readonly webhookSecret: string;
   /** Routes reach the per-request child via `c.get("logger")`, never a global. */
   readonly logger: Logger;
-  /** Reviewer-auth bundle (OAuth creds, crypto boundary, cookie/redirect policy). */
+  /** Absent means enabled. */
   readonly reviewDispatchEnabled?: boolean;
+  /** Reviewer-auth bundle (OAuth creds, crypto boundary, cookie/redirect policy). */
   readonly auth: AuthDeps;
   /** The App's GitHub on one Installation, bound per request that needs it. */
   readonly bindInstallationGitHub: InstallationBinder;

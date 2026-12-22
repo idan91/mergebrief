@@ -144,7 +144,7 @@ export function reviewSubmitRoute(
       }
       checkReviewer(c);
       const { access, key, span, attempts } = await resolveTarget(deps, c);
-      if (!deps.reviewDispatchEnabled) {
+      if (deps.reviewDispatchEnabled === false) {
         throw new Conflict(ApiErrorCodes.REVIEW_DISPATCH_DISABLED);
       }
       const result = await submitReview(c.get("logger"), access, {

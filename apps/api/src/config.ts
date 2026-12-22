@@ -35,7 +35,8 @@ export interface ConfigError {
 }
 
 export interface ApiConfig {
-  readonly reviewDispatchEnabled?: boolean;
+  /** False stops reviewers submitting to GitHub while previews keep working. */
+  readonly reviewDispatchEnabled: boolean;
   readonly host: string;
   readonly port: number;
   /** The origin the OAuth callback URL is built from. */
@@ -175,11 +176,9 @@ export function loadConfig(
     serverVersion: serverVersion.value,
     sessionKeyRef: value.SESSION_KEY_REF,
     settingsKeyRef: settingsKeyRef.value,
+    reviewDispatchEnabled: value.MERGEBRIEF_REVIEW_DISPATCH ?? true,
   };
 
-  if (value.MERGEBRIEF_REVIEW_DISPATCH === true) {
-    config.reviewDispatchEnabled = true;
-  }
   const settingsPassphrase = readSettingsPassphrase(value.SETTINGS_PASSPHRASE);
   if (settingsPassphrase !== undefined) {
     config.settingsPassphrase = settingsPassphrase;

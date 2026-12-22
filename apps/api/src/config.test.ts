@@ -231,15 +231,15 @@ describe("loadConfig SETTINGS_PASSPHRASE", () => {
   });
 });
 
-it("requires an explicit enablement for guarded review delivery", () => {
+it("delivers reviews unless the operator turns delivery off", () => {
   const env = { PUBLIC_BASE_URL: "https://brief.example.test" };
-  const defaults = loadConfig(env);
-  expect(defaults.ok && defaults.value.reviewDispatchEnabled === true).toBe(
-    false,
-  );
+  expect(loadConfig(env)).toMatchObject({
+    ok: true,
+    value: { reviewDispatchEnabled: true },
+  });
   expect(
-    loadConfig({ ...env, MERGEBRIEF_REVIEW_DISPATCH: "true" }),
-  ).toMatchObject({ ok: true, value: { reviewDispatchEnabled: true } });
+    loadConfig({ ...env, MERGEBRIEF_REVIEW_DISPATCH: "false" }),
+  ).toMatchObject({ ok: true, value: { reviewDispatchEnabled: false } });
   expect(loadConfig({ ...env, MERGEBRIEF_REVIEW_DISPATCH: "yes" }).ok).toBe(
     false,
   );

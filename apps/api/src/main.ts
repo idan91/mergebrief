@@ -151,7 +151,7 @@ async function main(): Promise<void> {
     instanceConfig: boot.instanceConfig,
     providerKeyVariables: boot.providerKeyVariables,
     generatorProviders: listRunnableProviders(env[RUNTIME_MARKER_VAR]),
-    reviewDispatchEnabled: boot.api.reviewDispatchEnabled === true,
+    reviewDispatchEnabled: boot.api.reviewDispatchEnabled,
     settingsPassphrase: boot.api.settingsPassphrase,
     settingsKeyRef: boot.api.settingsKeyRef,
     updateCheck,

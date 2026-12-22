@@ -317,7 +317,6 @@ describe("conversation surface", () => {
 
   function makeApp(operatorToken?: string): ApiApp {
     return createApp({
-      reviewDispatchEnabled: true,
       logger: testLogger(),
       handle: harness.handle,
       webhookSecret: SECRET,
@@ -661,7 +660,6 @@ describe("conversation surface", () => {
       await seedPullRequest(harness.handle);
       await seedBriefSession(harness.handle);
       const app = createApp({
-        reviewDispatchEnabled: true,
         logger: testLogger(),
         handle: harness.handle,
         webhookSecret: SECRET,
@@ -863,7 +861,6 @@ describe("conversation surface", () => {
       await seedPullRequest(own.handle);
       const capture = testLogging();
       const app = createApp({
-        reviewDispatchEnabled: true,
         logger: capture.logger,
         handle: own.handle,
         webhookSecret: SECRET,
