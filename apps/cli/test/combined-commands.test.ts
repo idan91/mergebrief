@@ -163,14 +163,22 @@ describe("Combined for people", () => {
   });
 
   const answer = {
-    lead: "Review\u001b[0m",
+    headline: "Review\u001b[0m",
+    summary: "Space ran out before.",
+    omitted: 1,
     outcomes: [
       {
         title: "Quota",
         explanation: "Reserves space",
         gaps: ["missing test"],
-        table: [["Allowed", "100"]],
+        visual: {
+          kind: "table",
+          caption: "One request",
+          columns: ["Allowed", "Used"],
+          rows: [["100", "4\u202e2"]],
+        },
         first: {
+          label: "Quota check",
           kind: "code",
           side: "old",
           path: "a\u202e.ts",
@@ -195,9 +203,64 @@ describe("Combined for people", () => {
     expect(run.out).toContain("Review[U+001B][0m");
     expect(run.out).toContain("Quota");
     expect(run.out).toContain("Reserves space");
-    expect(run.out).toContain("Allowed | 100");
+    expect(run.out).toContain("Space ran out before.");
+    expect(run.out).toContain(
+      "One request\n  Allowed | Used\n  100 | 4[U+202E]2\n",
+    );
+    expect(run.out).toContain("Outcomes left out, no verified code · 1");
     expect(run.out).toContain("Gap · missing test");
     expect(run.out).not.toContain("it()");
+  });
+
+  const row = { label: "Upload", result: "Refused", tone: "negative" };
+  it.each([
+    [
+      "a comparison",
+      {
+        kind: "comparison",
+        before: [{ text: "One limit" }, { text: "Files", change: "removed" }],
+        after: [
+          { text: "Files", change: "changed" },
+          { text: "Pages", change: "added" },
+        ],
+      },
+      "Limits\n  Before\n    One limit\n  - Files\n  After\n  ~ Files\n  + Pages\n",
+    ],
+    [
+      "results",
+      { kind: "results", rows: [row, { ...row, label: "Read" }] },
+      "Limits\n  Upload → Refused\n  Read → Refused\n",
+    ],
+    [
+      "states",
+      {
+        kind: "states",
+        states: [
+          { label: "Over", rows: [row], note: "Try tomorrow" },
+          { label: "Under", rows: [{ ...row, result: "Saved" }] },
+        ],
+      },
+      "Limits\n  [Over]\n  Upload → Refused\n  Try tomorrow\n  [Under]\n  Upload → Saved\n",
+    ],
+    [
+      "steps",
+      {
+        kind: "steps",
+        steps: [{ label: "Count", detail: "All files" }, { label: "Save" }],
+      },
+      "Limits\n  1. Count · All files\n  2. Save\n",
+    ],
+    ["nothing for a newer kind", { kind: "map" }, "Reserves space\nGap"],
+  ])("prints %s", async (_reason, visual, expected) => {
+    const outcomes = [
+      { ...answer.outcomes[0], visual: { caption: "Limits", ...visual } },
+    ];
+    const run = await runDisplay("show", "", {
+      state: "current",
+      canRequest: false,
+      result: { ...result, answer: { ...answer, outcomes } },
+    });
+    expect(run.out).toContain(expected);
   });
 
   it("lists the original span in history and names an empty history", async () => {
@@ -218,7 +281,7 @@ describe("Combined for people", () => {
       "12",
     );
     expect(run.out).toContain("Result 12");
-    expect(run.out).toContain("code · old · a[U+202E].ts:3-3");
+    expect(run.out).toContain("Quota check · code · old · a[U+202E].ts:3-3");
     expect(run.out).toContain("do[U+200D]it()");
   });
 });
