@@ -21,6 +21,8 @@ const quiet: RunReading = {
   attempt: undefined,
   statusError: null,
   missing: false,
+  turnedOff: false,
+  checking: false,
 };
 
 it.each([
@@ -40,6 +42,7 @@ it.each([
   ["input-limit", "tooLarge"],
   ["subscription-unavailable", "setup"],
   ["disabled", "disabled"],
+  ["settings-changed", "settings"],
   ["a-newer-code", "other"],
   [undefined, "other"],
 ])("groups the server's %s under %s", (reason, failure) => {
@@ -77,6 +80,23 @@ it("stops the wait when the status can no longer be read", () => {
     statusError: new Error("offline"),
   });
   expect(run).toEqual({ phase: "failed", failure: "lost" });
+});
+
+const gone = new ApiError(ApiErrorCodes.NOT_FOUND, 404, "/path");
+
+it("says explanations were turned off rather than out of reach", () => {
+  const off = { ...quiet, turnedOff: true };
+  const failure = "disabled";
+  expect(deriveRun({ ...off, attempt })).toMatchObject({ failure });
+  expect(deriveRun({ ...off, startError: gone })).toMatchObject({ failure });
+});
+
+it("looks at the settings before it says access is lost", () => {
+  const reading = { ...quiet, attempt, statusError: gone };
+  expect(deriveRun({ ...reading, checking: true })).toMatchObject({
+    phase: "running",
+  });
+  expect(deriveRun(reading)).toMatchObject({ failure: "denied" });
 });
 
 it("stops the wait for a run far past any time limit", () => {

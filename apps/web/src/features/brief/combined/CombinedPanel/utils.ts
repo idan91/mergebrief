@@ -42,6 +42,8 @@ export function classifyReason(reason: string | undefined): RunFailure {
       return RunFailures.SETUP;
     case "disabled":
       return RunFailures.DISABLED;
+    case "settings-changed":
+      return RunFailures.SETTINGS;
     case "denied":
       return RunFailures.DENIED;
     case "unavailable":
@@ -100,12 +102,17 @@ function buildFailed(failure: RunFailure): Run {
 export function deriveRun(reading: RunReading): Run {
   const { starting, refusal, startError, attempt, statusError, missing } =
     reading;
+  const { turnedOff, checking } = reading;
   if (starting) {
     return { phase: RunPhases.RUNNING, stage: RunStages.PREPARING };
   }
   const finished = attempt?.state === CombinedAttemptStates.COMPLETED;
   const following = isWaiting(attempt) || (finished && !missing);
-  const lost = !!attempt && following && (!!statusError || isLost(attempt));
+  if (turnedOff && (following || lostAccess(startError))) {
+    return buildFailed(RunFailures.DISABLED);
+  }
+  const unread = !!statusError && !checking;
+  const lost = !!attempt && following && (unread || isLost(attempt));
   if (attempt && following && !lost) {
     const stage = deriveStage(attempt);
     return {

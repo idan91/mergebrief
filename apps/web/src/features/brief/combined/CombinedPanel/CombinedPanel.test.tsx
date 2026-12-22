@@ -195,6 +195,71 @@ it("starts a new run after one that ended partway", async () => {
   expect(calls().at(-1)).toEqual(["POST", "/requests"]);
 });
 
+const OFF = "Explanations were turned off for this repository.";
+const turnedOff = {
+  state: "disabled",
+  enabled: false,
+  canRequest: false,
+};
+
+function refuse(): Response {
+  return Response.json({ code: "not-found" }, { status: 404 });
+}
+
+it("says explanations were turned off during a run started elsewhere", async () => {
+  const { announce } = mountPanel(
+    Response.json({ ...ordinary, attempt: waiting }),
+    refuse(),
+    refuse(),
+    refuse(),
+    Response.json(turnedOff),
+  );
+  stubPanelTop(-900);
+  await screen.findByText(OFF, {}, POLL_TIMEOUT);
+  expect(announce.mock.calls).toEqual([[OFF]]);
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+it("says explanations were turned off during a run started here", async () => {
+  mountPanel(
+    Response.json(ordinary),
+    Response.json(quote),
+    Response.json(waiting),
+    refuse(),
+    refuse(),
+    refuse(),
+    Response.json(turnedOff),
+  );
+  await press(EXPLAIN);
+  await screen.findByText("Waiting for a free slot…");
+  await screen.findByText(OFF, {}, POLL_TIMEOUT);
+  expect(screen.queryByText(/no longer have access/)).toBeNull();
+});
+
+it("says access was lost when the pull request is out of reach too", async () => {
+  const { announce } = mountPanel(
+    Response.json({ ...ordinary, attempt: waiting }),
+    refuse(),
+    refuse(),
+    refuse(),
+    refuse(),
+  );
+  stubPanelTop(-900);
+  const sentence = "You no longer have access to this explanation.";
+  await screen.findByText(sentence, {}, POLL_TIMEOUT);
+  expect(announce.mock.calls).toEqual([[sentence]]);
+});
+
+it("says the settings changed when a save stopped the run", async () => {
+  const stopped = { ...waiting, state: "failed", reason: "settings-changed" };
+  mountPanel(Response.json({ ...ordinary, attempt: stopped }));
+  const sentence = await screen.findByText(
+    "The settings on this server changed before the explanation started, so it was stopped.",
+  );
+  expect(sentence).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+});
+
 it("picks a lost run up again when it is still going", async () => {
   const outage = () => Response.json({}, { status: 503 });
   mountPanel(

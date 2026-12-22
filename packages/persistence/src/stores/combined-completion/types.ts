@@ -14,6 +14,7 @@ export const CombinedCompletionReasons = {
   PROVIDER: "provider",
   VALIDATION: "validation",
   BUDGET: "budget",
+  SETTINGS_CHANGED: "settings-changed",
 } as const;
 export type CombinedCompletionReason = ValueOf<
   typeof CombinedCompletionReasons

@@ -30,6 +30,7 @@ import {
   ObservationKinds,
   prepareCombined,
   readCombinedJob,
+  readSettingsRefusal,
   type CombinedCompletion,
   type StoredCombinedRequest,
 } from "persistence";
@@ -72,10 +73,7 @@ function classifyFailure(
   }
 }
 
-function classifyStop(reason: CombinedStop, capReached: boolean) {
-  if (capReached) {
-    return CombinedCompletionReasons.BUDGET;
-  }
+function classifyStop(reason: CombinedStop) {
   return reason === CombinedStops.SUPERSEDED
     ? CombinedCompletionReasons.STALE
     : CombinedCompletionReasons.UNAVAILABLE;
@@ -349,7 +347,10 @@ function bindAttempt(
       dumpFailure(options.failureDir, { label, ...reply });
     },
     async stop(attemptId, reason) {
-      const failure = classifyStop(reason, capReached);
+      const failure = capReached
+        ? CombinedCompletionReasons.BUDGET
+        : ((await readSettingsRefusal(handle, request)) ??
+          classifyStop(reason));
       if (capReached) {
         options.logger.warn("explanation not sent, daily cap reached", {
           evt: "explanation.skip",

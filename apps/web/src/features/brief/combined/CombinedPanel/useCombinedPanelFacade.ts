@@ -10,7 +10,7 @@ import {
 import { lostAccess } from "../utils";
 import type { CombinedPanelProps } from ".";
 import { useCombinedRun } from "./hooks/useCombinedRun";
-import { RunPhases } from "./types";
+import { RunFailures, RunPhases } from "./types";
 import { canRetry, isOnScreen } from "./utils";
 
 export function useCombinedPanelFacade({
@@ -56,7 +56,7 @@ export function useCombinedPanelFacade({
   const ending = settled ? t("combined.stage.ready") : (sentence ?? "");
   const heard = useRef<string>(undefined);
   useEffect(() => {
-    if (!view) {
+    if (!view && !ending) {
       return;
     }
     const changed = heard.current !== undefined && heard.current !== ending;
@@ -73,12 +73,15 @@ export function useCombinedPanelFacade({
     start();
   }
 
-  const failed = failure !== undefined && (allowed || asked);
+  // The one sentence left to say once the explanations themselves are gone.
+  const stopped =
+    off && (failure === RunFailures.DISABLED || failure === RunFailures.DENIED);
+  const failed = failure !== undefined && (allowed || asked || stopped);
   const offered = allowed || running || failed;
   const retryable = failure === undefined || canRetry(failure);
   return {
     region,
-    off,
+    off: off && !stopped,
     result,
     arrived: asked,
     outdated: outdated && !!older,

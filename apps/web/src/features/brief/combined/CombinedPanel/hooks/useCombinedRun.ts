@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CombinedAttemptStates } from "types/combined";
 import { startCombined } from "../../mutations";
 import { buildCombinedStatusQueryOptions } from "../../queries";
 import type { CombinedScope, CombinedView } from "../../types";
-import { isWaiting } from "../../utils";
+import { isWaiting, lostAccess } from "../../utils";
 import { deriveRun } from "../utils";
 
 export interface CombinedRunInput {
@@ -53,8 +53,14 @@ export function useCombinedRun({
     started && "attempt" in started ? started.attempt : undefined;
   const refusal = started && "refusal" in started ? started.refusal : undefined;
   const shared = view?.attempt;
+  // A view that is off or out of reach names no attempt; keep the one it named.
+  const [followed, setFollowed] = useState(shared);
+  if (shared && shared !== followed) {
+    setFollowed(shared);
+  }
+  const named = view?.enabled ? shared : (shared ?? followed);
   const status = useQuery(
-    buildCombinedStatusQueryOptions(scope, accepted ?? shared),
+    buildCombinedStatusQueryOptions(scope, accepted ?? named),
   );
   const attempt = status.data;
 
@@ -67,6 +73,13 @@ export function useCombinedRun({
     }
   }, [unseenId, refresh]);
 
+  const refused = lostAccess(status.error);
+  useEffect(() => {
+    if (refused) {
+      void refresh();
+    }
+  }, [refused, refresh]);
+
   const completed = attempt?.state === CombinedAttemptStates.COMPLETED;
   const looked = !refreshing && viewReadAt >= status.dataUpdatedAt;
   const run = deriveRun({
@@ -76,6 +89,8 @@ export function useCombinedRun({
     attempt,
     statusError: status.error,
     missing: completed && looked,
+    turnedOff: view?.enabled === false,
+    checking: refused && (refreshing || viewReadAt < status.errorUpdatedAt),
   });
 
   function start() {
