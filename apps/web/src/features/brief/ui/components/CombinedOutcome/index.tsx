@@ -41,8 +41,8 @@ export function CombinedOutcomeView({
           <p>
             <InlineCodeText text={outcome.explanation} />
           </p>
-          {warnings}
           <OutcomeEvidence
+            warnings={warnings}
             planActions={planActions}
             key={evidenceKey}
             headingId={heading}

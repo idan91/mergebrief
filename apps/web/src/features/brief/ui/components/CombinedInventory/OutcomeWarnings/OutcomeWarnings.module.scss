@@ -1,13 +1,26 @@
-@layer components {
-  .warnings {
-    display: grid;
-    margin-block-start: var(--space-4);
-    border-block-start: 1px solid var(--color-line);
-    overflow-wrap: anywhere;
+@use "../../CombinedOutcome/controls";
+@use "mixins";
 
-    bdi {
-      color: var(--color-text-2);
-      font-family: var(--font-mono);
+@layer components {
+  // The attribute outranks the link button's own rules whichever sheet loads last.
+  .warnings[type] {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-text-2);
+    text-decoration: none;
+
+    @include controls.action;
+    @include mixins.user-select(none);
+
+    svg {
+      color: var(--color-warning);
+    }
+
+    @include mixins.hover {
+      &:hover {
+        color: var(--color-text-1);
+      }
     }
   }
 }

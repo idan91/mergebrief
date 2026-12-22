@@ -15,6 +15,7 @@ import styles from "./OutcomeEvidence.module.scss";
 
 export interface OutcomeEvidenceProps {
   headingId: string;
+  warnings?: ReactNode;
   planActions?: ReactNode;
   outcome: CombinedOutcome;
   expanded: boolean;
@@ -24,8 +25,7 @@ export interface OutcomeEvidenceProps {
 }
 
 export function OutcomeEvidence(props: OutcomeEvidenceProps) {
-  const { headingId, planActions, outcome, expanded, hasDraft, onToggle } =
-    props;
+  const { headingId, outcome, expanded, hasDraft, onToggle } = props;
   const {
     t,
     snippetId,
@@ -85,7 +85,8 @@ export function OutcomeEvidence(props: OutcomeEvidenceProps) {
         {links}
         <span className={styles["tail"]}>
           {lastLink}
-          {planActions}
+          {props.warnings}
+          {props.planActions}
         </span>
       </div>
       <p className={styles["note"]} role="status">

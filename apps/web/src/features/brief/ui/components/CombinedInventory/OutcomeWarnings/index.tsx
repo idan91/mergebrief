@@ -1,7 +1,14 @@
-import { formatDisplayPath } from "brief-core/hidden-chars";
-import { RowButton, RowButtonVariants } from "@web/components/RowButton";
+import { useTranslation } from "react-i18next";
+
+import { Icon } from "@web/components/Icon";
+import { IconNames, IconSizes } from "@web/components/Icon/types";
+import { LinkButton } from "@web/components/LinkButton";
+import {
+  DispositionKinds,
+  useReviewSession,
+} from "@web/features/review/session";
+import { getRiskAttributeLabel } from "../../../../model/utils/view-model";
 import type { JumpChunkFromSidebar } from "../../BriefView/Sidebar/types";
-import { FlagLabel } from "../FlagLabel";
 import type { Inventory } from "../types";
 import styles from "./OutcomeWarnings.module.scss";
 
@@ -11,32 +18,34 @@ export interface OutcomeWarningsProps {
   jumpToChunk: JumpChunkFromSidebar;
 }
 
+/** Counts the open flags on an outcome's code. Their detail stays with the code review below. */
 export function OutcomeWarnings({
   inventory,
   outcomeId,
   jumpToChunk,
 }: OutcomeWarningsProps) {
-  const flags = inventory.flagsByOutcome.get(outcomeId);
-  if (!flags?.length) {
+  const { t } = useTranslation();
+  const dispositions = useReviewSession((state) => state.dispositions);
+  const flags = inventory.flagsByOutcome.get(outcomeId) ?? [];
+  const open = flags.filter(
+    (flag) =>
+      dispositions[flag.id]?.kind === DispositionKinds.OPEN &&
+      !flag.deEmphasized,
+  );
+  const [first] = open;
+  if (!first) {
     return null;
   }
 
+  const labels = open.map((flag) => getRiskAttributeLabel(t, flag.attr));
   return (
-    <div className={styles["warnings"]}>
-      {flags.map((flag) => {
-        const path = formatDisplayPath(flag.file);
-        return (
-          <RowButton
-            key={flag.id}
-            variant={RowButtonVariants.ITEM}
-            onClick={(event) => jumpToChunk(flag.chunkId, event)}
-          >
-            <FlagLabel flag={flag} />
-            <bdi dir="ltr">{path}</bdi>
-            {flag.note}
-          </RowButton>
-        );
-      })}
-    </div>
+    <LinkButton
+      className={styles["warnings"]}
+      title={[...new Set(labels)].join(", ")}
+      onClick={(event) => jumpToChunk(first.chunkId, event)}
+    >
+      <Icon name={IconNames.FLAG} size={IconSizes.SM} />
+      {t("brief.masthead.openFlags", { count: open.length })}
+    </LinkButton>
   );
 }
