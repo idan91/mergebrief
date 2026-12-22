@@ -23,7 +23,7 @@ Reviewers with an older CLI or an open browser tab must upgrade or reload before
 
 ## High-level explanations stay off
 
-An upgrade does not turn on [high-level explanations](./spend-cap.md#high-level-explanations). None is generated or shown until an Operator chooses a mode in Settings.
+An upgrade does not turn on [high-level explanations](./spend-cap.md#high-level-explanations). None is generated or shown until an Operator chooses a mode in Settings. An instance that ran an unreleased build with explanations on is set to **Off** too.
 
 ## Upgrade on the bundled database
 
