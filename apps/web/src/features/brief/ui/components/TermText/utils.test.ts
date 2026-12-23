@@ -61,7 +61,8 @@ describe("locateTerms", () => {
       summary: "",
       why: "People waited.",
       check: { text: "The brief that failed." },
-      terms: [BRIEF, REVIEW],
+      terms: [BRIEF, REVIEW, PLAN],
+      smaller: [{ title: "Plan", text: "A review plan stays.", passage }],
       outcomes: [
         {
           id: "1",
@@ -77,6 +78,7 @@ describe("locateTerms", () => {
     expect([...locateTerms(answer)]).toEqual([
       ["The brief that failed.", [BRIEF]],
       ["Each review asks once.", [REVIEW]],
+      ["A review plan stays.", [PLAN]],
     ]);
   });
 });

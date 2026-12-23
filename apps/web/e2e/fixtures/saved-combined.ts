@@ -146,7 +146,7 @@ export const ANSWER = {
     {
       title: "The title keeps its style",
       text: "The heading uses the class the plain text had.",
-      passage: TITLE_OUTCOME.first,
+      passage: { ...TITLE_OUTCOME.first, label: "Title class" },
     },
   ],
 } satisfies CombinedAnswer;

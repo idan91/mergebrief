@@ -5,18 +5,18 @@ import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { LinkButton } from "@web/components/LinkButton";
-import { readFileName } from "../utils";
+import { readFileName } from "./utils";
 import styles from "./PassageLink.module.scss";
 
 export interface PassageLinkProps {
   passage: CombinedPassage;
   /** Absent, the file names the link. */
   label: string | undefined;
-  /** The outcome's own passage; the rest read quieter. */
+  /** The change's own passage; the rest read quieter. */
   main?: boolean;
   describedBy: string;
   onOpen: (passage: CombinedPassage) => void;
-  onKeyDown: (event: KeyboardEvent) => void;
+  onKeyDown?: (event: KeyboardEvent) => void;
 }
 
 /** Jumps to a passage in the code review below. */

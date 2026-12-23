@@ -28,6 +28,7 @@
       "whyUnknown": "The description doesn’t say why.",
       "check": "Check first",
       "goToCheck": "Go to it",
+      "smaller": "Smaller changes",
       "goals": "Goals",
       "goalsMet_one": "{{count}} stated goal is met.",
       "goalsMet_other": "All {{count}} stated goals are met.",
