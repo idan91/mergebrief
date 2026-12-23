@@ -169,6 +169,13 @@
       "when": 1797983632142,
       "tag": "0023_saved_without_choice",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798015933380,
+      "tag": "0024_brief_request_records",
+      "breakpoints": true
     }
   ]
 }
