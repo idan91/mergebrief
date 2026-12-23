@@ -49,15 +49,5 @@ $number-size: functions.to-rem(24px);
     font-size: var(--font-size-2);
     font-variant-numeric: tabular-nums;
     line-height: var(--line-height-control);
-
-    [data-tone="positive"] > & {
-      border-color: var(--color-positive);
-      color: var(--color-positive);
-    }
-
-    [data-tone="negative"] > & {
-      border-color: var(--color-negative);
-      color: var(--color-negative);
-    }
   }
 }

@@ -114,7 +114,7 @@ export const outcome: CombinedOutcome = {
   visual: {
     kind: "steps",
     caption: "One delivery",
-    steps: [{ label: "Send" }, { label: "Retry", tone: "positive" }],
+    steps: [{ label: "Send" }, { label: "Retry" }],
   },
   first,
   related: [],

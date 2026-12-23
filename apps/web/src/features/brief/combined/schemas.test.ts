@@ -129,13 +129,13 @@ it("keeps the words of an outcome whose visual it cannot draw", () => {
   expect(outcome).not.toHaveProperty("visual");
 });
 
-it("reads an unknown tone as neutral and an unknown change as none", () => {
-  const row = { label: "Poll", result: "Sooner", tone: "urgent" };
-  const results = { kind: "results", caption: "Every poll", rows: [row] };
-  expect(readOutcome({ visual: results })?.visual).toEqual({
-    ...results,
-    rows: [{ ...row, tone: "neutral" }],
-  });
+it("reads what each case did before and does now", () => {
+  const rows = [{ label: "Poll", before: "Every 5 s", after: "Every 2 s" }];
+  const visual = { kind: "cases", caption: "Every poll", rows };
+  expect(readOutcome({ visual })?.visual).toEqual(visual);
+});
+
+it("reads an unknown change as none", () => {
   const entry = { text: "Poll", change: "moved" };
   const sides = { before: [entry], after: [entry] };
   const comparison = { kind: "comparison", caption: "Every poll", ...sides };

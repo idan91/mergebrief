@@ -1,7 +1,6 @@
 import type { VisualResult } from "types/combined";
 
 import { InlineCodeText } from "@web/components/InlineCodeText";
-import { ToneText } from "../ToneText";
 import styles from "./ResultList.module.scss";
 
 export interface ResultListProps {
@@ -11,13 +10,13 @@ export interface ResultListProps {
 export function ResultList({ rows }: ResultListProps) {
   return (
     <dl className={styles["results"]}>
-      {rows.map(({ label, result, tone }, index) => (
+      {rows.map(({ label, result }, index) => (
         <div key={index}>
           <dt>
             <InlineCodeText text={label} />
           </dt>
           <dd>
-            <ToneText text={result} tone={tone} />
+            <InlineCodeText text={result} />
           </dd>
         </div>
       ))}

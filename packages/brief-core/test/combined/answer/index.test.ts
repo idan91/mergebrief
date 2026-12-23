@@ -20,7 +20,7 @@ it("pins the prompt bytes and the reader version", () => {
     "9c166fbe4124330069b11893517bd000eb9d45ad827602393fb08c903268f2ce",
   );
   expect(COMBINED_FILTER_SHA256).toBe(
-    "328586a84359b04e1515c6a5fbcb8dd9cb61948bf0bddb76b6f2af12ff5be8f6",
+    "63c9d1f21c08f752c0d99c7726d8e3fc0b80a3211725eff56c7088e6ce754ff4",
   );
 });
 
@@ -320,12 +320,20 @@ describe("text cleaning", () => {
 
   it("cleans every string of a visual and a passage label", () => {
     const dirty = (text: string) => `\u202e[${text}](https://example.com)\n`;
-    const row = { label: dirty("a"), result: dirty("b"), tone: "positive" };
+    const row = { label: dirty("a"), result: dirty("b") };
     const visuals = [
       {
         kind: "comparison",
         before: [{ text: dirty("a"), change: "removed" }],
         after: [{ text: dirty("b") }],
+      },
+      {
+        kind: "cases",
+        rows: [row, row].map(({ label }) => ({
+          label,
+          before: dirty("a"),
+          after: dirty("b"),
+        })),
       },
       { kind: "results", rows: [row, row] },
       {
@@ -360,7 +368,7 @@ describe("text cleaning", () => {
 
 describe("visuals", () => {
   const caption = "A paid booking";
-  const row = { label: "Two days before", result: "Free", tone: "positive" };
+  const row = { label: "Two days before", result: "Free" };
 
   it("keeps each kind as sent", () => {
     const visuals = [
@@ -369,6 +377,14 @@ describe("visuals", () => {
         caption,
         before: [{ text: "Call the desk", change: "removed" }],
         after: [{ text: "Edit online", change: "added" }, { text: "Pay" }],
+      },
+      {
+        kind: "cases",
+        caption,
+        rows: [
+          { label: "A week before", before: "Free", after: "Free" },
+          { label: "Two days before", before: "Charged", after: "Free" },
+        ],
       },
       { kind: "results", caption, rows: [row, row] },
       {
@@ -384,7 +400,7 @@ describe("visuals", () => {
         caption,
         steps: [
           { label: "Choose a date", detail: "The old one is held" },
-          { label: "Confirm", tone: "positive" },
+          { label: "Confirm" },
         ],
       },
       {
@@ -399,24 +415,18 @@ describe("visuals", () => {
     }
   });
 
-  it("reads numbers and drops an unknown tone or change", () => {
-    const rows = [
-      { label: "Status", result: 200, tone: "great" },
-      { ...row, tone: undefined },
-    ];
+  it("reads numbers and drops what it does not know", () => {
+    const rows = [{ label: "Status", result: 200, tone: "great" }, row];
     expect(parseVisual({ kind: "results", caption, rows })).toEqual({
       kind: "results",
       caption,
-      rows: [
-        { label: "Status", result: "200", tone: "neutral" },
-        { ...row, tone: "neutral" },
-      ],
+      rows: [{ label: "Status", result: "200" }, row],
     });
-    const steps = [{ label: "Choose", tone: "great", detail: "" }, row];
+    const steps = [{ label: "Choose", detail: "" }, row];
     expect(parseVisual({ kind: "steps", caption, steps })).toEqual({
       kind: "steps",
       caption,
-      steps: [{ label: "Choose" }, { label: row.label, tone: "positive" }],
+      steps: [{ label: "Choose" }, { label: row.label }],
     });
     const entry = { text: "Pay", change: "moved" };
     const sides = { before: [entry], after: [entry] };
@@ -432,6 +442,13 @@ describe("visuals", () => {
     ["an unknown kind", { kind: "chart", rows: [row, row] }],
     ["a blank caption", { kind: "results", caption: "", rows: [row, row] }],
     ["one result", { kind: "results", rows: [row] }],
+    [
+      "a case with no old behaviour",
+      {
+        kind: "cases",
+        rows: [row, row].map((item) => ({ ...item, after: "a" })),
+      },
+    ],
     [
       "a blank result",
       { kind: "results", rows: [row, { ...row, result: "" }] },

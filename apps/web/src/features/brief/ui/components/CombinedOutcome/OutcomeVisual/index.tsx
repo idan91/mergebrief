@@ -2,6 +2,7 @@ import { useId } from "react";
 import { CombinedVisualKinds, type CombinedVisual } from "types/combined";
 
 import { InlineCodeText } from "@web/components/InlineCodeText";
+import { CaseTable } from "./CaseTable";
 import { ComparisonLists } from "./ComparisonLists";
 import { ResultList } from "./ResultList";
 import { StateResults } from "./StateResults";
@@ -17,6 +18,8 @@ function VisualBody({ visual }: OutcomeVisualProps) {
   switch (visual.kind) {
     case CombinedVisualKinds.COMPARISON:
       return <ComparisonLists before={visual.before} after={visual.after} />;
+    case CombinedVisualKinds.CASES:
+      return <CaseTable caption={visual.caption} rows={visual.rows} />;
     case CombinedVisualKinds.RESULTS:
       return <ResultList rows={visual.rows} />;
     case CombinedVisualKinds.STATES:

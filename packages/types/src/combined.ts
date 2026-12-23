@@ -34,19 +34,13 @@ export type PassageKind = ValueOf<typeof PassageKinds>;
 
 export const CombinedVisualKinds = {
   COMPARISON: "comparison",
+  CASES: "cases",
   RESULTS: "results",
   STATES: "states",
   STEPS: "steps",
   TABLE: "table",
 } as const;
 export type CombinedVisualKind = ValueOf<typeof CombinedVisualKinds>;
-
-export const CombinedVisualTones = {
-  POSITIVE: "positive",
-  NEGATIVE: "negative",
-  NEUTRAL: "neutral",
-} as const;
-export type CombinedVisualTone = ValueOf<typeof CombinedVisualTones>;
 
 export const CombinedVisualChanges = {
   ADDED: "added",
@@ -98,10 +92,23 @@ export interface ComparisonVisual extends CaptionedVisual<
   readonly after: readonly ComparisonEntry[];
 }
 
+export interface VisualCase {
+  readonly label: string;
+  readonly before: string;
+  /** The same text as `before` in a case the change leaves alone. */
+  readonly after: string;
+}
+
+/** What each case did before, and what it does now. */
+export interface CasesVisual extends CaptionedVisual<
+  typeof CombinedVisualKinds.CASES
+> {
+  readonly rows: readonly VisualCase[];
+}
+
 export interface VisualResult {
   readonly label: string;
   readonly result: string;
-  readonly tone: CombinedVisualTone;
 }
 
 /** What happens in each case. */
@@ -127,7 +134,6 @@ export interface StatesVisual extends CaptionedVisual<
 export interface VisualStep {
   readonly label: string;
   readonly detail?: string;
-  readonly tone?: CombinedVisualTone;
 }
 
 /** What order things happen in. */
@@ -147,6 +153,7 @@ export interface TableVisual extends CaptionedVisual<
 
 export type CombinedVisual =
   | ComparisonVisual
+  | CasesVisual
   | ResultsVisual
   | StatesVisual
   | StepsVisual
