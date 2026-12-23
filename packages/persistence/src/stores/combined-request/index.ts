@@ -347,6 +347,7 @@ export async function enqueueRequest(
   tx: Tx,
   scope: RowScope,
   unchecked: AttributedCombinedRequest,
+  delaySeconds = 0,
 ): Promise<CombinedRequestResult> {
   // The key hashes the parsed document, whose key order the schema fixes.
   const parsed = CombinedInputsSchema.safeParse(unchecked.inputs);
@@ -387,7 +388,7 @@ export async function enqueueRequest(
   if (!row) {
     throw new Error("Combined attempt insert returned no row");
   }
-  await addCombinedJob(tx, row.id, caller.origin);
+  await addCombinedJob(tx, row.id, caller.origin, delaySeconds);
   return {
     ok: true,
     value: { ...row, disposition: CombinedRequestDispositions.QUEUED },

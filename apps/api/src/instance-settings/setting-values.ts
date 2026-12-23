@@ -1,9 +1,10 @@
 // The single values the Instance settings hold: the daily cap, the draft
 // wait, the generator's, the instance's trigger conditions, link fetching,
 // the Jira site's link hosts, the trackers, the attachment limits, the two
-// retention windows and the update check's switch, with the provider key
-// variables the worker read for the last time. Read before each use, so a
+// retention windows, the update check's switch and the high-level
+// explanation's mode, with the provider key variables the worker read for the last time. Read before each use, so a
 // save reaches the next read with no restart.
+import { CombinedModes, readCombinedPolicy } from "brief-core/combined-policy";
 import type { AttachmentLimitsForm } from "contract";
 import {
   GENERATOR_SETTING_KEY,
@@ -58,6 +59,8 @@ export interface InstanceSettingValues extends SettingValues {
   readonly retention: StoredRetention;
   /** Whether the api fetches the release manifest; a stored value that does not parse reads as on. */
   readonly updateCheckEnabled: boolean;
+  /** Whether every brief of an installation's repository gets a high-level explanation, as the worker reads it. */
+  readonly explainsEveryBrief: (repoId: string) => boolean;
 }
 
 export interface SettingValuesSource {
@@ -158,6 +161,11 @@ export function createSettingsSettingValues(
         attachmentLimits: attachments.limits,
         retention: retention.retention,
         updateCheckEnabled: updateCheck.enabled,
+        explainsEveryBrief: (repoId) => {
+          const repository = { repoId, installed: true };
+          const policy = readCombinedPolicy(reading.settings, repository);
+          return policy?.mode === CombinedModes.AUTOMATIC;
+        },
         keyVariablesRead: new Set(
           reading.entries
             .get(ENV_KEYS_READ_SETTING_KEY)

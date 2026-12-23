@@ -139,11 +139,27 @@ it("charges one run for an attempt no session stands behind", async () => {
   expect(await countCharges()).toBe(1);
 });
 
+const HELD_BACK_SECONDS = 180;
+
 function readJobs() {
   return shared.harness.raw(
     "select key, priority, attempts, run_at > now() as later from graphile_worker.jobs order by id",
   );
 }
+
+it("holds its job back for the caller that runs the attempt itself", async () => {
+  const { input } = await openAutomatic();
+  const queued = await queueAutomaticCombined(
+    shared.handle,
+    GATE_CTX,
+    input,
+    HELD_BACK_SECONDS,
+  );
+  expect.assert(queued.ok);
+  expect(await readJobs()).toMatchObject([
+    { key: `combined:${queued.value.id}`, later: true },
+  ]);
+});
 
 it("queues its job behind every brief", async () => {
   const { requests, request, id } = await openQueued();

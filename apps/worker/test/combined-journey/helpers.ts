@@ -55,7 +55,7 @@ import {
   type ConsumeCombined,
 } from "../../src/task/combined";
 import { createBriefExplainer } from "../../src/task/combined-automatic";
-import type { FinishedBrief } from "../../src/task/combined-automatic/types";
+import type { StoredBriefTarget } from "../../src/task/combined-automatic/types";
 import { createCombinedConsumer } from "../../src/task/combined-consumer";
 import { connection, makeResponse } from "../combined-explanation/helpers";
 import {
@@ -318,7 +318,14 @@ export async function seedJourney(
   const openReader = vi.fn(
     async (): Promise<typeof reader | undefined> => reader,
   );
-  const brief: FinishedBrief = { ...target, repoSlug: pull.repoFullName };
+  const makeExplainer = () =>
+    createBriefExplainer({
+      handle,
+      route: routes,
+      openReader,
+      consume: makeConsumer(),
+    });
+  const brief: StoredBriefTarget = { ...target, repoSlug: pull.repoFullName };
   return {
     handle,
     failureDir,
@@ -328,12 +335,19 @@ export async function seedJourney(
       const next = { ...policy, route, mode };
       await setTestSettingValue(handle, COMBINED_SETTING_KEY, next);
     },
-    async explain(changes: Partial<FinishedBrief> = {}) {
+    async explain(changes: Partial<StoredBriefTarget> = {}) {
       const logs = captureLogger();
-      const options = { handle, route: routes, openReader };
-      const explainBrief = createBriefExplainer(options);
-      await explainBrief({ ...brief, ...changes }, logs.logger);
+      await makeExplainer().queue({ ...brief, ...changes }, logs.logger);
       return logs.readLines();
+    },
+    async explainNow(signal = new AbortController().signal) {
+      const logs = captureLogger();
+      await makeExplainer().write(brief, logs.logger, signal);
+      return logs.readLines();
+    },
+    async isOwed(changes: Partial<StoredBriefTarget> = {}) {
+      const pullRequest = { ...brief, ...changes };
+      return makeExplainer().isOwed(pullRequest, captureLogger().logger);
     },
     endSessions: () =>
       createSessionAuth(handle).deleteSession(SESSION_TOKEN_HASH),

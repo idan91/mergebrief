@@ -100,6 +100,17 @@ it("queues once when two runs settle one Brief together", async () => {
   expect(await countAttempts()).toHaveLength(1);
 });
 
+it("asks for one with every brief in automatic mode only", async () => {
+  const { isOwed, setMode } = await openAutomatic();
+  const owner = { ownerUserId: makeReviewerId(42n) };
+  const uncovered = pull.repoId + 1n;
+  expect(await isOwed()).toBe(true);
+  expect(await isOwed({ ctx: owner })).toBe(false);
+  expect(await isOwed({ repoId: uncovered as typeof pull.repoId })).toBe(false);
+  await setMode(CombinedModes.ON_DEMAND);
+  expect(await isOwed()).toBe(false);
+});
+
 it("warns and queues nothing once the daily cap is used", async () => {
   const { explain, chargeBrief } = await openAutomatic();
   await setTestDailyCap(harness.handle, 1);
@@ -167,6 +178,32 @@ it.skipIf(!url)(
     expect(fetch).toHaveBeenCalledTimes(sent);
   },
 );
+
+it.skipIf(!url)(
+  "writes the answer itself and leaves no work behind",
+  async () => {
+    const journey = await openJourney(url);
+    await journey.setMode(CombinedModes.AUTOMATIC);
+    const [line] = await journey.explainNow();
+    expect(await journey.readAnswers()).toHaveLength(1);
+    expect(await journey.countCharges()).toBe(1);
+    expect(await journey.drain()).toEqual([]);
+
+    const sent = journey.fetch.mock.calls.length;
+    await journey.replay(BigInt(String(line?.["attemptId"])));
+    expect(journey.fetch).toHaveBeenCalledTimes(sent);
+  },
+);
+
+it.skipIf(!url)("leaves one a reviewer asked for to its own job", async () => {
+  const journey = await openJourney(url);
+  await journey.setMode(CombinedModes.AUTOMATIC);
+  const asked = await journey.requestFresh();
+  expect.assert(asked.ok);
+  await journey.explainNow();
+  expect(journey.fetch).not.toHaveBeenCalled();
+  expect(await journey.drain()).toEqual([asked.value.id]);
+});
 
 it.skipIf(!url).each([CombinedModes.OFF, CombinedModes.ON_DEMAND])(
   "sends nothing once the mode is %s before dispatch",

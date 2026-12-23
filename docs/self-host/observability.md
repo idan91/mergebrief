@@ -380,10 +380,11 @@ These `evt` names are a stable contract: a rename, removal or field change gets 
 | `generation.complete` | info | worker | `kind`, `outcome`, `durationMs` | No | One model call finished; nothing else records how long a generation took. `outcome` is `succeeded`, `failed`, or `skipped` for a delta call cut at its output cap that stored a skip record. |
 | `generation.succeeded` | info | worker | `prId`, `headSha`, `prNumber`, `briefId` | No | The run finished; `briefId` is the brief it stored. |
 | `generation.hold` | info | worker | `prId`, `headSha`, `kinds` | No | A trigger condition held the push before any claim; `kinds` lists the unmet condition kinds. It spends nothing and generates once its conditions pass, or on a Generate click. |
-| `explanation.enqueue` | info | worker | `prId`, `headSha`, `attemptId`, `disposition` | No | Automatic mode queued a high-level explanation after a brief. `disposition` is `queued` for a new request, `joined` for one already in progress, or `reused` for a stored answer. |
+| `explanation.enqueue` | info | worker | `prId`, `headSha`, `attemptId`, `disposition` | No | Automatic mode asked for a high-level explanation of a brief. `disposition` is `queued` for a new request, `joined` for one already in progress, or `reused` for a stored answer. |
 | `explanation.skip` | info; warn when `reason` is `budget` | worker | `reason`, plus `prId` and `headSha` before queueing or `attemptId` after | Sustained rate of `budget` | No explanation was generated. `budget` means the daily cap was reached, either before an automatic one was queued or as a waiting one was about to be sent. |
 | `explanation.enqueue.fail` | warn | worker | `prId`, `headSha`, `error` | Sustained rate | An automatic explanation could not be queued, usually because a GitHub read failed. The brief is stored and unaffected, and a reviewer can still ask for the explanation. |
 | `artifact.check.fail` | warn | worker | `kind`, `issueCount`, `firstPath`, job bindings | Sustained rate | A generated brief, delta brief or revision narrative failed its stored-shape check and was written anyway. `kind` takes the same values as on `generation.complete`; no body content rides the line ([A brief failed its write check](./troubleshooting.md#a-brief-failed-its-write-check)). |
+| `explanation.run.fail` | warn | worker | `prId`, `headSha`, `attemptId`, `error` | Sustained rate | An automatic explanation stopped before its result was stored, usually because the database was unreachable. The brief opened without it, and a reviewer can ask for one. |
 | `combined.fail` | warn | worker | `attemptId`, `prId`, `headSha`, `reason`, `dispatch` | Sustained rate | A high-level explanation started its run and ended without an answer. `reason` is the exact one ([below](#high-level-explanation-failures)); the browser and the CLI show a broader one. The line never carries the reply. |
 | `generator.tool-access` | warn | worker | `provider` | No | Once at boot when the generator is `codex` or `cursor`, naming what that CLI can still reach ([generators.md](./generators.md#what-stays-open)). |
 | `generator.plain-http` | warn | worker | `host` | No | Once at boot when `generator.baseUrl` is plain `http://` to a host other than the worker's own, so the API key and the code travel unencrypted. |
@@ -467,6 +468,7 @@ Named spans mark the business steps, so a trace reads as the flow and a monitor 
 | `generation.claim` | worker | The daily-cap claim | `mergebrief.claim` |
 | `generation.inputs` | worker | The files, diff and config | |
 | `brief.generate` | worker | The brief | |
+| `explanation.wait` | worker | The wait for the brief's high-level explanation; near zero when none comes with it | |
 | `entry.ready` | worker | The ready Entry comment | |
 | `generation.revision` | worker | Revision marks and narrative | |
 | `generation.deltas` | worker | The checkpoint deltas | `mergebrief.deltas_written` |

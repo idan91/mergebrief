@@ -154,10 +154,12 @@ async function selectLiveReadOperator(
 function createReadPullHandler(deps: ReadsRouteDeps): Handler<PullRequestEnv> {
   return async (c) => {
     const access = c.get("pullRequestAccess");
-    const { draftDebounceSeconds } = await deps.settingValues.read();
+    const { draftDebounceSeconds, explainsEveryBrief } =
+      await deps.settingValues.read();
     const readDeps = {
       handle: deps.handle,
       draftPolicy: { debounceSeconds: draftDebounceSeconds },
+      explainsEveryBrief,
       operator: await selectLiveReadOperator(deps, access),
       log: c.get("logger"),
     };

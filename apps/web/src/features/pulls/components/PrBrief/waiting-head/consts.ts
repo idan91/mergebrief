@@ -20,6 +20,7 @@ const PHASE_KEY_BY_PHASE: Record<GenerationPhase, TranslationKey> = {
   [GenerationPhases.REDACTING]: "pulls.wait.phase.redacting",
   [GenerationPhases.GENERATING]: "pulls.wait.phase.generating",
   [GenerationPhases.WRITING]: "pulls.wait.phase.writing",
+  [GenerationPhases.EXPLAINING]: "pulls.wait.phase.explaining",
 };
 
 /** Read through a Map: the wire phase is an open string, and a Record would answer `constructor`. */

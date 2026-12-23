@@ -5,7 +5,7 @@
 // writes through one `SpanArtifactAccess`, which owns the scope filter, the
 // scope stamp and the in-transaction parent check; a store here names only
 // its table, its columns and its own body rules.
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { captureBriefRequest } from "../combined-history/observations";
 import { traceStore } from "../trace-store";
 import {
@@ -21,6 +21,7 @@ import { comparisonMarks } from "../../schema/comparison-marks";
 import { delta } from "../../schema/delta";
 import { hunkSpan } from "../../schema/hunk-span";
 import { revisionNarrative } from "../../schema/revision-narrative";
+import { isOpenToReaders } from "../open-brief";
 import { resolveScope, ScopeViolationError } from "../scope";
 import type { ScopeContext } from "../scope-context";
 import type { BriefRowId, PullRequestRowId } from "../../types";
@@ -68,6 +69,14 @@ function deriveSessionRecordCounts(body: string): SessionRecordCounts {
   };
 }
 
+const briefSpanColumns = {
+  id: brief.id,
+  baseSha: brief.baseSha,
+  headSha: brief.headSha,
+  headIndex: brief.headIndex,
+  createdAt: brief.createdAt,
+};
+
 interface BodyInput extends Origin {
   readonly body: string;
   readonly bodyVersion: number;
@@ -84,6 +93,17 @@ function shapeBodyColumns(input: BodyInput) {
   };
 }
 
+const MS_PER_SECOND = 1_000;
+
+/** The database's clock, which every reader compares with. */
+function deriveOpensAt(opensInMs: number | undefined) {
+  if (opensInMs === undefined) {
+    return null;
+  }
+  const seconds = opensInMs / MS_PER_SECOND;
+  return sql`now() + make_interval(secs => ${seconds})`;
+}
+
 /** Every `brief` column past the natural key; a rewrite replaces all of them. */
 function shapeBriefColumns(input: BriefWriteInput) {
   return {
@@ -97,6 +117,7 @@ function shapeBriefColumns(input: BriefWriteInput) {
       input.carriedChunkIds === undefined ? null : [...input.carriedChunkIds],
     usedGroupIds: [...input.usedGroupIds],
     settingsRevision: input.settingsRevision ?? null,
+    opensAt: deriveOpensAt(input.opensInMs),
     ...deriveSessionRecordCounts(input.body),
   };
 }
@@ -191,6 +212,15 @@ export function createArtifactStore(
       });
     },
 
+    async open(pullRequestId, briefId) {
+      const written = and(
+        scope.matchesChild(brief.installationId, brief.pullRequestId),
+        eq(brief.pullRequestId, pullRequestId),
+        eq(brief.id, briefId),
+      );
+      await db.update(brief).set({ opensAt: null }).where(written);
+    },
+
     get(pullRequestId, baseSha, headSha) {
       return briefSpans.get(
         { pullRequestId, lowerSha: baseSha, headSha },
@@ -217,18 +247,22 @@ export function createArtifactStore(
     listForPullRequest(pullRequestId) {
       return briefSpans.list(
         pullRequestId,
-        db
-          .select({
-            id: brief.id,
-            baseSha: brief.baseSha,
-            headSha: brief.headSha,
-            headIndex: brief.headIndex,
-            createdAt: brief.createdAt,
-          })
-          .from(brief)
-          .$dynamic(),
+        db.select(briefSpanColumns).from(brief).$dynamic(),
         brief.headIndex,
       );
+    },
+
+    listOpenForPullRequest(pullRequestId) {
+      const open = and(
+        scope.matchesChild(brief.installationId, brief.pullRequestId),
+        eq(brief.pullRequestId, pullRequestId),
+        isOpenToReaders(),
+      );
+      return db
+        .select(briefSpanColumns)
+        .from(brief)
+        .where(open)
+        .orderBy(brief.headIndex);
     },
 
     async latestForPullRequests(pullRequestIds) {
@@ -240,15 +274,12 @@ export function createArtifactStore(
       const scopedBriefs = and(
         scope.matchesChild(brief.installationId, brief.pullRequestId),
         inArray(brief.pullRequestId, [...pullRequestIds]),
+        isOpenToReaders(),
       );
       const rows = await db
         .selectDistinctOn([brief.pullRequestId], {
           pullRequestId: brief.pullRequestId,
-          id: brief.id,
-          baseSha: brief.baseSha,
-          headSha: brief.headSha,
-          headIndex: brief.headIndex,
-          createdAt: brief.createdAt,
+          ...briefSpanColumns,
         })
         .from(brief)
         .where(scopedBriefs)

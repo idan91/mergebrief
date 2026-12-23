@@ -297,7 +297,8 @@
         "fetching": "Fetching the pull request…",
         "redacting": "Redacting secrets…",
         "generating": "Generating the brief…",
-        "writing": "Saving the brief…"
+        "writing": "Saving the brief…",
+        "explaining": "Writing the explanation…"
       },
       "track": {
         "label": "Generation progress",
@@ -308,7 +309,8 @@
           "fetching": "Fetch",
           "redacting": "Redact",
           "generating": "Generate",
-          "writing": "Save"
+          "writing": "Save",
+          "explaining": "Explain"
         },
         "state": {
           "done": "done",
@@ -1937,7 +1939,7 @@
       "modeHint": {
         "off": "No explanations are generated or shown.",
         "onDemand": "Reviewers ask for one on a pull request.",
-        "automatic": "One is generated after every brief and uses an extra run each time."
+        "automatic": "Every brief comes with one. The brief opens once it is written, and each one uses an extra run."
       },
       "scopeLabel": "Repositories",
       "scope": {

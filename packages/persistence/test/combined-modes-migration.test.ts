@@ -10,7 +10,6 @@ import { PrStates } from "types/pull-requests";
 import { expect, it, onTestFinished } from "vitest";
 import { createCombinedHistory, createTenantRepository } from "../src";
 import { fromDrizzle } from "../src/db/handle";
-import { brief } from "../src/schema/brief";
 import { createCombinedRequests } from "../src/stores/combined-request";
 import {
   GATE_CTX,
@@ -19,6 +18,7 @@ import {
   MIGRATION_REPLAY_TIMEOUT_MS,
 } from "./helpers";
 import { MIGRATIONS, migrateThrough } from "./migrate-through";
+import { insertOldBrief } from "./old-brief";
 
 const LAST_OLD_SHAPE = "0018_combined_answer_visual";
 const BEFORE_VISUALS = "0017_combined_reservation";
@@ -208,23 +208,14 @@ async function seedBrief(db: PgliteDatabase) {
     prNumber: 7,
     state: PrStates.OPEN,
   });
-  const [stored] = await db
-    .insert(brief)
-    .values({
-      ...REVISION,
-      installationId: GATE_CTX.installationId,
-      pullRequestId: pull.id,
-      headIndex: 1,
-      commitCount: 1,
-      provider: "anthropic",
-      model: "test",
-      effort: "high",
-      usedGroupIds: [],
-      bodyVersion: STORED_BODY_VERSION,
-      body: "{}",
-    })
-    .returning({ id: brief.id });
-  expect.assert(stored);
+  const stored = await insertOldBrief(db, {
+    ...REVISION,
+    installationId: GATE_CTX.installationId,
+    pullRequestId: pull.id,
+    headIndex: 1,
+    bodyVersion: STORED_BODY_VERSION,
+    body: "{}",
+  });
   return { pullRequestId: pull.id, briefId: stored.id };
 }
 

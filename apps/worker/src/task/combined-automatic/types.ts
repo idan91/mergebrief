@@ -7,10 +7,11 @@ import type {
   RepoId,
   ScopeContext,
 } from "persistence";
+import type { ConsumeCombined } from "../combined";
 import type { CombinedReader } from "../combined-consumer/types";
 
-/** A stored Brief whose run is over. */
-export interface FinishedBrief {
+/** A stored Brief, as its explanation reads it. */
+export interface StoredBriefTarget {
   readonly ctx: ScopeContext;
   readonly pullRequestId: PullRequestRowId;
   readonly briefId: BriefRowId;
@@ -21,14 +22,29 @@ export interface FinishedBrief {
   readonly headSha: string;
 }
 
-/** Settles whatever happens and never rejects, so it cannot fail or retry the Brief's job. */
-export type ExplainBrief = (brief: FinishedBrief, log: Logger) => Promise<void>;
+/** No method rejects, so none can fail or retry the Brief's job. */
+export interface BriefExplainer {
+  /** Whether the Operator asks for an explanation with every Brief of the repository. Read from the database alone. */
+  isOwed(
+    pullRequest: Pick<StoredBriefTarget, "ctx" | "repoId">,
+    log: Logger,
+  ): Promise<boolean>;
+  /** Writes the explanation now, in this process; settles once its attempt ended or was refused. */
+  write(
+    brief: StoredBriefTarget,
+    log: Logger,
+    signal: AbortSignal,
+  ): Promise<void>;
+  /** Leaves the explanation to a job of its own, behind every waiting Brief. */
+  queue(brief: StoredBriefTarget, log: Logger): Promise<void>;
+}
 
 export interface BriefExplainerOptions {
   readonly handle: AppDatabase;
   readonly route: CombinedRoute;
   /** The repository as the App reads it; absent once the installation no longer covers it. */
   readonly openReader: (
-    brief: FinishedBrief,
+    brief: StoredBriefTarget,
   ) => Promise<CombinedReader | undefined>;
+  readonly consume: ConsumeCombined;
 }
