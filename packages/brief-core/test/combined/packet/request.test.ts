@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAKE_SECRETS } from "../../secret-fixtures";
+import { SECRET_DISGUISES, SPLITTABLE_SECRETS } from "./disguises";
 import { SecretKinds } from "../../../src/generation/redaction/types";
 import { renderRequest } from "../../../src/combined/packet/request";
 import type {
@@ -96,6 +97,16 @@ describe("renderRequest", () => {
     for (const description of [`Use ${TOKEN}.`, lead + TOKEN]) {
       const text = renderRequest({ ...PLAIN, description });
       expect(text).not.toContain(TOKEN.slice(0, 9));
+    }
+  });
+
+  it.each(SECRET_DISGUISES)("hides a secret with %s", (_name, disguise) => {
+    for (const kind of SPLITTABLE_SECRETS) {
+      const secret = FAKE_SECRETS[kind];
+      const text = disguise(secret);
+      const shown = renderRequest({ title: text, description: text });
+      expect(shown).not.toContain(secret.slice(0, 9));
+      expect(shown).not.toContain(secret.slice(-9));
     }
   });
 

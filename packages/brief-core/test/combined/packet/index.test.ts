@@ -1,6 +1,7 @@
 import { renderCombinedBody } from "generators/combined-body";
 import { describe, expect, it, vi } from "vitest";
 import { FAKE_SECRETS } from "../../secret-fixtures";
+import { SECRET_DISGUISES, SPLITTABLE_SECRETS } from "./disguises";
 import { SecretKinds } from "../../../src/generation/redaction/types";
 import {
   buildCombinedPacket,
@@ -265,26 +266,18 @@ Description: "A change."
     expect(rows).toEqual([...plain.value.sourceMap.keys()]);
   });
 
-  it.each([
-    [
-      "a control character inside it",
-      (token: string) => `${token.slice(0, 9)}\u0000${token.slice(9)}`,
-    ],
-    [
-      "a colour code before it",
-      (token: string) => `\u001B[31m${token}\u001B[0m`,
-    ],
-  ])("hides a secret with %s", (_name, disguise) => {
-    const token = FAKE_SECRETS[SecretKinds.GITHUB_TOKEN];
-    const diff = DIFF.replace("after", disguise(token));
-    const result = buildCombinedPacket(
-      { ...input, diff },
-      PROMPT_DIGEST,
-      meter,
-    );
-    expect.assert(result.ok);
-    for (const part of [token.slice(0, 9), token.slice(9)]) {
-      expect(result.value.packet).not.toContain(part);
+  it.each(SECRET_DISGUISES)("hides a secret with %s", (_name, disguise) => {
+    for (const kind of SPLITTABLE_SECRETS) {
+      const secret = FAKE_SECRETS[kind];
+      const diff = DIFF.replace("after", disguise(secret));
+      const result = buildCombinedPacket(
+        { ...input, diff },
+        PROMPT_DIGEST,
+        meter,
+      );
+      expect.assert(result.ok);
+      expect(result.value.packet).not.toContain(secret.slice(0, 9));
+      expect(result.value.packet).not.toContain(secret.slice(-9));
     }
   });
 

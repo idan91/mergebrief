@@ -4,7 +4,7 @@ import {
 } from "../../generation/untrusted-text";
 import { PrimaryTicketStatuses, type IntentItem } from "../../types";
 import { truncateText } from "../truncate-text";
-import { removeUnreadableText } from "./safety";
+import { markUnreadableText } from "./safety";
 import {
   GoalStatuses,
   type CombinedRequestText,
@@ -24,8 +24,8 @@ const REQUEST_LIMITS = {
  * before the cut, so a cut can never leave half of one.
  */
 function cleanText(text: string, max: number): string {
-  const lines = normalizeLineBreaks(text.toWellFormed());
-  const safe = sanitizeUntrustedText(removeUnreadableText(lines));
+  const marked = markUnreadableText(normalizeLineBreaks(text));
+  const safe = sanitizeUntrustedText(marked);
   return truncateText(safe.trim(), max);
 }
 

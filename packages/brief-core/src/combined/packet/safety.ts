@@ -1,22 +1,28 @@
-import { sanitizeUntrustedDiff } from "../../generation/untrusted-text";
+import { stripKnownFences } from "../../generation/fences";
+import { redactDiffSecrets } from "../../generation/redaction";
+import { escapeHiddenCharacters, REMOVED_TEXT_MARK } from "../../hidden-chars";
 import type { CombinedPacketInput } from "./types";
 
 /** Every control character but a tab or a line end, with the terminal colour code it opens. */
 const UNREADABLE_TEXT =
   /(?![\n\t])[\p{Cc}\p{Zl}\p{Zp}](?:\[[0-?]*[ -/]*[@-~])?/gu;
 
-export function removeUnreadableText(text: string): string {
-  return text.replace(UNREADABLE_TEXT, "");
+/** Leaves an invisible mark where an unreadable character was. */
+export function markUnreadableText(text: string): string {
+  return text.toWellFormed().replace(UNREADABLE_TEXT, REMOVED_TEXT_MARK);
+}
+
+function renderDiffText(text: string): string {
+  return escapeHiddenCharacters(text.replaceAll(REMOVED_TEXT_MARK, ""));
 }
 
 /**
- * Removes unreadable characters, then hides secrets, in that order: one inside
- * a token would otherwise keep the token from being recognised. Every row keeps
- * its number. A changed row no longer matches its file, so it is never quoted.
+ * Leaves a diff a reader can see, with its secrets hidden. Every row keeps its
+ * number. A changed row no longer matches its file, so it is never quoted.
  */
 export function hideUnsafeText(diff: string): string {
-  const readable = removeUnreadableText(diff.toWellFormed());
-  return sanitizeUntrustedDiff(readable);
+  const marked = markUnreadableText(diff);
+  return stripKnownFences(redactDiffSecrets(marked, renderDiffText).text);
 }
 
 // Bound work before splitting, scanning for secrets or allocating per-row entries.
