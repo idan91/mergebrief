@@ -486,14 +486,14 @@ module.exports = {
     {
       name: "combined-packet-loads-only-input-guards",
       comment:
-        "The API checks the whole patch against the same secret and fence guards as the worker. No generation engine, adapters or provider SDKs may reach that check.",
+        "The API checks the whole patch against the same secret and fence guards as the worker, and sizes it by the same bytes per token. No generation engine, adapters or provider SDKs may reach that check.",
       severity: "error",
       from: { path: COMBINED_PACKET },
       to: {
         reachable: true,
         path: GENERATION_GRAPH,
         pathNot:
-          "^packages/brief-core/src/generation/((untrusted-text|fences)\\.ts$|redaction/)",
+          "^packages/brief-core/src/generation/((untrusted-text|fences|size/consts)\\.ts$|redaction/)",
       },
     },
     {

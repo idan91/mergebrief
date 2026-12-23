@@ -1,4 +1,5 @@
 import { renderCombinedBody } from "generators/combined-body";
+import { Efforts, Providers } from "types/generator-config";
 import { describe, expect, it, vi } from "vitest";
 import { FAKE_SECRETS } from "../../secret-fixtures";
 import { SECRET_DISGUISES, SPLITTABLE_SECRETS } from "./disguises";
@@ -429,4 +430,18 @@ it("counts the rendered request including escaping and provider framing", () => 
   }
   const wire = renderCombinedBody(result.value.packet, 900);
   expect(result.value.inputTokens).toBe(Buffer.byteLength(wire) + 21);
+});
+
+it("counts two bytes a token for a CLI plan, which bills no tokens", () => {
+  const bounds = createWireMeter(
+    900,
+    { enforcesInputLimit: true, framingTokens: 21 },
+    { provider: Providers.CLAUDE_CODE, model: "opus", effort: Efforts.MEDIUM },
+  );
+  const result = buildCombinedPacket(input, PROMPT_DIGEST, bounds);
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+  const { packet, inputTokens } = result.value;
+  expect(inputTokens).toBe(Math.ceil(Buffer.byteLength(packet) / 2) + 21);
 });

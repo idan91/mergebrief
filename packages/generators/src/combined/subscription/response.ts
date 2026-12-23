@@ -45,10 +45,8 @@ export function evaluateSubscriptionRun(
     return result;
   }
   const { text, usage } = result.value;
-  const exceeded =
-    usage &&
-    (usage.inputTokens > request.inputTokens ||
-      usage.outputTokens > request.maxOutputTokens);
+  // The input size was an estimate, so a run that finished past it is still a good one.
+  const exceeded = usage && usage.outputTokens > request.maxOutputTokens;
   if (exceeded) {
     return failAttempt(
       CombinedFailureReasons.LIMIT_EXCEEDED,

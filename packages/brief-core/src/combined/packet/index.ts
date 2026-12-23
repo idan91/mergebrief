@@ -1,5 +1,6 @@
 import { isSubscriptionProvider } from "../policy/subscription";
 import { Providers, type Provider } from "types/generator-config";
+import { BYTES_PER_TOKEN } from "../../generation/size/consts";
 import type { Mutable } from "types/utils";
 import type { CombinedPolicyRoute } from "../policy/types";
 import {
@@ -51,7 +52,8 @@ export function matchesCombinedHost(provider: Provider, host: string): boolean {
   return matchesCombinedOrigin(provider, host);
 }
 
-/** One token per UTF-8 byte is a conservative bound for a byte-level tokenizer.
+/** An API request counts one token per UTF-8 byte, a safe bound for a byte-level
+ * tokenizer. A CLI plan bills no tokens, so its request takes the measured rate.
  * The caller separately attests the service framing and hard input ceiling. */
 export function createWireMeter(
   maxOutputTokens: number,
@@ -63,7 +65,8 @@ export function createWireMeter(
     framingTokens: route.framingTokens,
     measurePacket(packet) {
       if (selection && isSubscriptionProvider(selection.provider)) {
-        return utf8ToBytes(packet).byteLength;
+        const bytes = utf8ToBytes(packet).byteLength;
+        return Math.ceil(bytes / BYTES_PER_TOKEN.DIFF);
       }
       const wire = renderCombinedBody(packet, maxOutputTokens, selection);
       return utf8ToBytes(wire).byteLength;
