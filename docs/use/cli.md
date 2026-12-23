@@ -242,14 +242,14 @@ An unavailable explanation leaves `groups` and `diff` usable. If `canRequest` is
 
 ### Resume private work
 
-Use this path for your own review or when explicitly asked to resume private work. Read `plan list` first. A new plan needs a unique UUID and either `--question <groupId>` or `--outcome <resultId>:<outcomeId>` from the current answer. Use `--wording` for your own text. The following commands illustrate changing an existing choice.
+Use this path for your own review or when explicitly asked to resume private work. Read `saved list` first: it returns the changes you saved for later. To save another, use `saved set` with a new UUID and either `--group <groupId>` or `--outcome <resultId>:<outcomeId>` from the current explanation. Add `--note` for your own text. These commands list what you saved and replace one note.
 
 ```sh
-mergebrief plan list 7 --base "$BASE" --head "$HEAD" --json
-mergebrief plan set 7 "$PLAN_ID" --base "$BASE" --head "$HEAD" --choice revisit --expected-version "$VERSION"
+mergebrief saved list 7 --base "$BASE" --head "$HEAD" --json
+mergebrief saved set 7 "$SAVED_ID" --base "$BASE" --head "$HEAD" --expected-version "$VERSION" --note "Check after the fix"
 ```
 
-Use `enough-for-now` for the other choice. To remove an item, use `plan clear` with its ID, span and current `--expected-version`. A conflict leaves the other tab's work intact. Re-read before deciding how to proceed.
+Leave out `--note` in an update to remove the note and keep the change saved. To remove the change itself, use `saved clear` with its ID, span and current `--expected-version`. A conflict leaves the other tab's work intact. Re-read before deciding how to proceed.
 
 ### Which revision a command reads
 
@@ -310,7 +310,8 @@ These refusals exit 5. The error line is the text below followed by the HTTP sta
 | --- | --- | --- | --- |
 | `draft-anchor-orphaned` | `this review holds a comment whose anchor no longer points at any code` | `submit` | One of your drafts points at code this revision no longer has. Find it with the command under this table. Moving or deleting a draft needs the browser (`draft reanchor` and `draft delete` answer `human-only` to a token): open the pull request in MergeBrief, re-place or delete it, then submit again. |
 | `pending-review-held` | `an unsubmitted review of yours is open on GitHub for this pull request` | `submit` | A pending review of yours, with comments in it, already sits on GitHub, and only one is allowed. Submit or discard it on the pull request's **Files changed** tab on GitHub, then submit again. |
-| `pr-changed-since-read` | `pull request changed since it was read` | `submit`, `draft`, `chunk-read`, `reclassify`, `outcome` | You moved to a newer revision elsewhere, such as in the browser, so this one no longer takes writes. Run `mergebrief session 7` to move, re-read what changed, then write again. |
+| `pr-changed-since-read` | `pull request changed since it was read` | `submit`, `draft`, `chunk-read`, `reclassify`, `outcome`, `saved set`, `saved clear` | You moved to a newer revision elsewhere, such as in the browser, so this one no longer takes writes. Run `mergebrief session 7` to move, re-read what changed, then write again. |
+| `saved-item-changed` | `this saved item changed since it was read` | `saved set`, `saved clear` | It was edited, removed or already saved elsewhere. Run `mergebrief saved list 7` for its current version, then decide whether to write again. |
 | `pr-rewritten-since-read` | `pull request was rewritten since it was read` | `submit` | A force push removed the commit your review was on. Run `mergebrief session 7` to move to the newest revision, check your drafts, then submit again. |
 | `draft-publish-pending` | `this comment is being posted to github` | `submit` | An earlier attempt is still posting one of these drafts. Wait a moment, then submit again. |
 | `draft-publish-in-doubt` | `this comment may have reached github, which could not be confirmed` | `submit` | An earlier attempt never confirmed whether a draft reached GitHub. Look on the pull request on GitHub: if the comment is there, delete the draft in MergeBrief's browser view; if not, use **Post now** on it there, which checks GitHub before it posts. Then submit again. |
@@ -504,7 +505,7 @@ The scope column is the smallest token scope the command needs. Per-command JSON
 | `generation <number>` | The head's generation: status, attempts and the stored failure | `read` |
 | `shared-span <number>` | The latest stored Brief span without personal review history | `read` |
 | `combined show`, `history`, `evidence`, `estimate`, `status` | Read a shared explanation or check an attempt on a specific span | `read` |
-| `plan list` | Read private plans on a specific span | `read` |
+| `saved list` | Read the changes you saved for later on a specific span | `read` |
 | `reviews <number>` | Read confirmed history or check your own `--attempt` | `read` |
 | `session <number>` | Your review session on a brief | `read` |
 | `groups <number>` | The brief: change groups, chunks and risk attributes | `read` |
@@ -522,7 +523,7 @@ The scope column is the smallest token scope the command needs. Per-command JSON
 | `reclassify <number> <groupId>` | Override a group's category in your session | `private-write` |
 | `outcome <number> <outcome>` | Set the review outcome `submit` will post | `private-write` |
 | `generate <url>` | Generate a brief for a pasted pull request | `private-write` |
-| `plan set`, `plan clear` | Create, change or clear one private choice | `private-write` |
+| `saved set`, `saved clear` | Save a change for later, edit its note or remove it | `private-write` |
 | `submit <number> --preview` | Prepare an exact review without posting it | `private-write` |
 | `submit <number> --confirm <id>` | Post the approved review and its drafts to GitHub | `external-write` |
 | `combined request` | Request a potentially billable explanation | `external-write` |

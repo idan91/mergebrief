@@ -414,29 +414,27 @@ describe("read commands over the real api app", () => {
       await world.close();
     });
 
-    it("saves, reads and clears one private plan on the exact span", async () => {
+    it("saves, reads and clears one change on the exact span", async () => {
       await seedBriefedPr(harness.handle);
       await login();
       const id = "f05fd505-cbf8-45c8-893f-269e7d48a25d";
       const span = ["--base", BASE_SHA, "--head", HEAD_SHA, "--json"];
       const saved = await run([
-        "plan",
+        "saved",
         "set",
         "7",
         id,
-        "--choice",
-        "revisit",
-        "--question",
+        "--group",
         "grp-1",
         ...span,
       ]);
       expect(saved.code).toBe(ExitCodes.OK);
-      const listed = await run(["plan", "list", "7", ...span]);
+      const listed = await run(["saved", "list", "7", ...span]);
       expect(JSON.parse(listed.out)).toMatchObject({
-        plans: [{ id, version: 1, choice: "revisit" }],
+        plans: [{ id, version: 1 }],
       });
       const cleared = await run([
-        "plan",
+        "saved",
         "clear",
         "7",
         id,

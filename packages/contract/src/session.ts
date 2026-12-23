@@ -15,7 +15,6 @@ import type {
   DiffSide,
   DraftCommentStatus,
   ReviewPlan,
-  ReviewPlanChoice,
   ReviewPlanTarget,
   ReviewOutcome,
 } from "types";
@@ -195,7 +194,7 @@ export interface ClearReviewPlanResponse {
 }
 
 export type SetReviewPlanBody = {
-  readonly choice: ReviewPlanChoice;
+  /** An update without one removes the note the item had. */
   readonly wording?: string;
 } & (
   | { readonly target: ReviewPlanTarget; readonly expectedVersion?: never }

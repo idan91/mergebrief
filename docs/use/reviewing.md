@@ -103,7 +103,7 @@ An explanation covers the main changes, so search **This PR** in the sidebar for
 
 ### Save a change for later
 
-Click **Save for later** on a change in the explanation, or the bookmark on a change group. It is saved at once. Add a note in the box that opens if you want one, then press Enter or click away. Click the bookmark again to edit the note or choose **Remove**.
+Click **Save for later** on a change in the explanation, or the bookmark on a change group. It is saved at once. Add a note in the box that opens if you want one, then press Enter or click away. Click the bookmark again to edit the note or choose **Remove**. Emptying the note keeps the change saved.
 
 Once something is saved, a bookmark with a count shows in the header. Click it to see the list, then click a title to go to that change. Only you can see the list and your notes. **Submit** reminds you how many changes are saved and never posts them.
 

@@ -1,8 +1,4 @@
-import {
-  ReviewPlanChoices,
-  ReviewPlanStatuses,
-  ReviewPlanTargetKinds,
-} from "types/reviews";
+import { ReviewPlanStatuses, ReviewPlanTargetKinds } from "types/reviews";
 import { z } from "zod/v4";
 import { buildOpenEnumSchema } from "@web/utils/open-enum";
 
@@ -34,7 +30,6 @@ export const planSchema = z
     original: placement,
     lastVerified: placement,
     decidedAtRevision: revision,
-    choice: buildOpenEnumSchema(ReviewPlanChoices),
     status: buildOpenEnumSchema(ReviewPlanStatuses),
     wording: z.string().exactOptional(),
     attribution: z

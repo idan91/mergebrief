@@ -222,7 +222,6 @@ describe.skipIf(databaseUrl === undefined)(
       await runInWorld(async ({ sessions, older, newer }) => {
         const plan = {
           id: "selection",
-          choice: "revisit",
           original: {
             revision: { baseSha: "base", headSha: "head-1", headIndex: 1 },
             target: { kind: "question", id: "keyboard" },
@@ -236,7 +235,7 @@ describe.skipIf(databaseUrl === undefined)(
           sessions.setPlan(older, {
             id: plan.id,
             expectedVersion: 1,
-            choice: "enough-for-now",
+            wording: "Check the arrow keys",
           }),
           sessions.setOutcome(newer, ReviewOutcomes.COMMENT),
           sessions.setOutcome(newer, ReviewOutcomes.COMMENT),
@@ -245,11 +244,11 @@ describe.skipIf(databaseUrl === undefined)(
         const acceptedOrFrozen =
           edit.ok || edit.error.code === ReviewSessionErrorCodes.SESSION_FROZEN;
         expect(acceptedOrFrozen).toBe(true);
-        const choice = edit.ok ? "enough-for-now" : "revisit";
+        const note = edit.ok ? { wording: "Check the arrow keys" } : {};
         const version = edit.ok ? 2 : 1;
         expect(await sessions.listPlans(newer)).toMatchObject({
           ok: true,
-          value: [{ ...plan, choice, version, status: "provisional" }],
+          value: [{ ...plan, ...note, version, status: "provisional" }],
         });
         const clear = { id: plan.id, expectedVersion: version };
         const attempts = await Promise.all([

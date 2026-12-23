@@ -114,13 +114,11 @@ export {
 export {
   ChangeGroupCategories,
   ReviewOutcomes,
-  ReviewPlanChoices,
   ReviewPlanTargetKinds,
   ReviewPlanStatuses,
   type ReviewPlanStatus,
   type ReviewPlan,
   type ReviewPlanAttribution,
-  type ReviewPlanChoice,
   type ReviewPlanDecision,
   type ReviewPlanPlacement,
   type ReviewPlanRevision,

@@ -11,28 +11,26 @@ import { passthroughGet } from "../session-read/run";
 import { runSessionOperation } from "../session-write/run";
 import { parsePrNumber, resolveRepoTarget } from "../target";
 import {
-  buildSetPlanBody,
-  parseChoice,
+  buildSetBody,
   parseExpectedVersion,
-  parsePlanId,
+  parseGroup,
+  parseNote,
   parseOutcome,
-  parseQuestion,
-  parseWording,
-  PLAN_CHOICES,
-  type SetPlanOptions,
+  parseSavedId,
+  type SetSavedOptions,
 } from "./schemas";
 
-export function registerPlanCommands(
+export function registerSavedCommands(
   program: Command,
   context: CommandContext,
 ): void {
-  const plan = program
-    .command("plan")
-    .description("manage your private review plans");
+  const saved = program
+    .command("saved")
+    .description("manage the changes you saved for later");
 
-  const list = plan
+  const list = saved
     .command("list")
-    .description("read your private plans for one brief")
+    .description("read the changes you saved for later on one brief")
     .argument("<number>", "PR number");
   addPinnedSpan(list).action(async (raw: string, { base, head }: BriefSpan) => {
     const prNumber = parsePrNumber(raw);
@@ -45,39 +43,34 @@ export function registerPlanCommands(
     await passthroughGet(client, path, io);
   });
 
-  registerPlanSet(plan, context);
-  registerPlanClear(plan, context);
+  registerSavedSet(saved, context);
+  registerSavedClear(saved, context);
 }
 
-function registerPlanSet(plan: Command, context: CommandContext): void {
-  const set = plan
+function registerSavedSet(saved: Command, context: CommandContext): void {
+  const set = saved
     .command("set")
     .description(
-      "record a private choice with --question, --outcome or --expected-version",
+      "save a change with --group or --outcome, or replace its note with --expected-version",
     )
     .argument("<number>", "PR number")
-    .argument("<id>", "stable plan UUID", parsePlanId)
-    .requiredOption("--choice <choice>", PLAN_CHOICES, parseChoice)
-    .option(
-      "--question <groupId>",
-      "create for this change group",
-      parseQuestion,
-    )
+    .argument("<id>", "saved item UUID", parseSavedId)
+    .option("--group <groupId>", "save this change group", parseGroup)
     .option(
       "--outcome <resultId>:<outcomeId>",
-      "create for this saved Combined outcome",
+      "save this outcome of the explanation",
       parseOutcome,
     )
     .option(
       "--expected-version <n>",
-      "update this plan version",
+      "update this version; leaving out --note removes the note",
       parseExpectedVersion,
     )
-    .option("--wording <text>", "your private wording", parseWording);
+    .option("--note <text>", "your private note", parseNote);
   addPinnedSpan(set).action(
-    async (raw: string, id: string, options: BriefSpan & SetPlanOptions) => {
+    async (raw: string, id: string, options: BriefSpan & SetSavedOptions) => {
       const prNumber = parsePrNumber(raw);
-      const payload = buildSetPlanBody(options);
+      const payload = buildSetBody(options);
       const { client, repoId, io } = await resolveRepoTarget(context);
       await runSessionOperation(
         client,
@@ -93,15 +86,15 @@ function registerPlanSet(plan: Command, context: CommandContext): void {
   );
 }
 
-function registerPlanClear(plan: Command, context: CommandContext): void {
-  const clear = plan
+function registerSavedClear(saved: Command, context: CommandContext): void {
+  const clear = saved
     .command("clear")
-    .description("clear one private plan")
+    .description("remove one saved change")
     .argument("<number>", "PR number")
-    .argument("<id>", "stable plan UUID", parsePlanId)
+    .argument("<id>", "saved item UUID", parseSavedId)
     .requiredOption(
       "--expected-version <n>",
-      "clear this plan version",
+      "remove this version",
       parseExpectedVersion,
     );
   addPinnedSpan(clear).action(
