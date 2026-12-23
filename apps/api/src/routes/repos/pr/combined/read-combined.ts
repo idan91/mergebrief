@@ -48,8 +48,12 @@ export function shapeCombined(
   results: readonly CombinedResult[],
 ): CombinedResponse {
   const enabled = reading.policy !== undefined;
-  const { canRequest } = reading;
+  const { canRequest, offForInstance } = reading;
   const [result] = results;
+  if (offForInstance) {
+    const state = CombinedViewStates.DISABLED;
+    return { state, enabled, canRequest, offForInstance };
+  }
   if (!result) {
     const state = enabled
       ? CombinedViewStates.ORDINARY_ONLY

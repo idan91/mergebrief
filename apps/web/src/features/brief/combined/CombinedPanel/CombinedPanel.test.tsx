@@ -236,6 +236,18 @@ it("says explanations were turned off during a run started here", async () => {
   expect(screen.queryByText(/no longer have access/)).toBeNull();
 });
 
+it("says explanations are off when that is the whole instance", async () => {
+  mountPanel(Response.json({ ...turnedOff, offForInstance: true }));
+  expect(await screen.findByTestId("explanations-off")).toBeTruthy();
+  expect(screen.queryByRole("region")).toBeNull();
+});
+
+it("says nothing when only this repository goes without", async () => {
+  const { client } = mountPanel(Response.json(turnedOff));
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  expect(screen.queryByTestId("explanations-off")).toBeNull();
+});
+
 it("says access was lost when the pull request is out of reach too", async () => {
   const { announce } = mountPanel(
     Response.json({ ...ordinary, attempt: waiting }),

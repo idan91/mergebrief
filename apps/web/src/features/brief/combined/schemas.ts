@@ -272,6 +272,7 @@ export function buildCombinedSchema(scope: CombinedScope) {
       state: buildOpenEnumSchema(CombinedViewStates),
       enabled: z.boolean(),
       canRequest: z.boolean(),
+      offForInstance: z.boolean().exactOptional(),
       awaitsAutomatic: z.boolean().exactOptional(),
       result: resultSchema.exactOptional(),
       attempt: attemptSchema.exactOptional(),

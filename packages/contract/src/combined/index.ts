@@ -19,6 +19,8 @@ export interface CombinedResponse {
   readonly state: CombinedViewState;
   readonly enabled: boolean;
   readonly canRequest: boolean;
+  /** Explanations are off for every repository, so an Operator could turn them on. */
+  readonly offForInstance?: boolean;
   /** The worker may still queue this Brief's automatic explanation: read again soon. */
   readonly awaitsAutomatic?: boolean;
   readonly result?: CombinedResult;

@@ -5,6 +5,7 @@ import type { CombinedScope } from "../types";
 import { useExplanation } from "../useExplanation";
 import { isExplained } from "../utils";
 import { RunCard } from "./RunCard";
+import { TurnedOffNotice } from "./TurnedOffNotice";
 import { useCombinedPanelFacade } from "./useCombinedPanelFacade";
 import styles from "./CombinedPanel.module.scss";
 
@@ -18,11 +19,23 @@ export interface CombinedPanelProps {
 /** The pull request's explanation, or the one control that asks for it. */
 export function CombinedPanel(props: CombinedPanelProps) {
   const { t } = useTranslation();
-  const { region, off, result, arrived, outdated, showCard, run, ask } =
-    useCombinedPanelFacade(props);
+  const {
+    region,
+    off,
+    offForInstance,
+    result,
+    arrived,
+    outdated,
+    showCard,
+    run,
+    ask,
+  } = useCombinedPanelFacade(props);
   const explained = isExplained(useExplanation(props.scope));
+  if (off) {
+    return offForInstance ? <TurnedOffNotice /> : null;
+  }
   const empty = !result && !showCard;
-  if (off || empty) {
+  if (empty) {
     return null;
   }
 

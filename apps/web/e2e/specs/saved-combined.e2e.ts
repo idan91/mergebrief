@@ -108,6 +108,7 @@ async function checkExplanationsOff(page: Page) {
     state: "disabled",
     enabled: false,
     canRequest: false,
+    offForInstance: true,
   });
   const retained = await readFor(page.request, viewer, PLANS);
   expect(retained).toMatchObject({ plans: [{ wording: NOTE }] });

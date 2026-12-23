@@ -51,5 +51,6 @@ export interface CombinedReading {
   /** The worker explains this Brief without a reviewer asking. */
   readonly automatic: boolean;
   readonly target: HistoryTarget;
+  readonly offForInstance: boolean;
   readonly policy: EffectiveCombinedPolicy | undefined;
 }

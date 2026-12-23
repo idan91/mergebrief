@@ -43,6 +43,13 @@
         "removed": "Removed"
       }
     },
+    "off": {
+      "lead": "High-level explanations aren’t turned on.",
+      "detail": "They say in plain words what a pull request changes.",
+      "ask": "An operator can turn them on.",
+      "open": "Turn them on in Settings",
+      "dismiss": "Dismiss"
+    },
     "request": {
       "title": "High-level explanation",
       "offer": "High-level explanation",

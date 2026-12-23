@@ -6,6 +6,7 @@ import {
   CombinedModes,
   combinedPolicySchema,
   decideCombinedEffect,
+  isCombinedTurnedOff,
   MAX_REPOSITORIES,
   quoteCombined,
   readCombinedPolicy,
@@ -47,6 +48,16 @@ describe("reading the policy for a repository", () => {
     expect(read({ ...onDemand, mode: CombinedModes.OFF })).toBeUndefined();
     expect(readCombinedPolicy(new Map(), listed)).toBeUndefined();
     expect(read({ ...onDemand, display: true })).toBeUndefined();
+  });
+
+  it("tells explanations nobody turned on from a value it cannot read", () => {
+    const isOff = (policy: unknown) =>
+      isCombinedTurnedOff(new Map([[COMBINED_SETTING_KEY, policy]]));
+
+    expect(isCombinedTurnedOff(new Map())).toBe(true);
+    expect(isOff({ ...onDemand, mode: CombinedModes.OFF })).toBe(true);
+    expect(isOff({ ...onDemand, repositories: [] })).toBe(false);
+    expect(isOff({ ...onDemand, display: true })).toBe(false);
   });
 
   it("covers only the listed repositories", () => {

@@ -139,6 +139,18 @@ it("keeps the ordinary Brief available with no Combined policy", async () => {
     state: "disabled",
     enabled: false,
     canRequest: false,
+    offForInstance: true,
+  });
+});
+
+it("does not call explanations off when only this repository lacks them", async () => {
+  const { get } = await openCombined();
+  await enableCombined(harness.handle, { repositories: [] });
+  const response = await get();
+  expect(await response.json()).toEqual({
+    state: "disabled",
+    enabled: false,
+    canRequest: false,
   });
 });
 
@@ -686,9 +698,9 @@ it("keeps a replaced Brief on the same span historical", async () => {
 });
 
 it.each([
-  ["the repository leaves the list", { repositories: [] }],
-  ["the mode turns off", { mode: CombinedModes.OFF }],
-])("shows and accepts nothing once %s", async (_name, change) => {
+  ["the repository leaves the list", { repositories: [] }, {}],
+  ["the mode turns off", { mode: CombinedModes.OFF }, { offForInstance: true }],
+])("shows and accepts nothing once %s", async (_name, change, reach) => {
   const services = stubServices();
   const { putPlan, get, post, target } = await openCombined(services);
   await enableCombined(harness.handle);
@@ -703,6 +715,7 @@ it.each([
     state: "disabled",
     enabled: false,
     canRequest: false,
+    ...reach,
   });
   const history = await get("/history");
   expect(await history.json()).toEqual({ results: [] });

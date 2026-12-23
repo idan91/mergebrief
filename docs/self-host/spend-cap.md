@@ -130,6 +130,6 @@ An estimate is bound to the reviewer, the revision and the settings for five min
 
 ### Stop them
 
-Choose **Off** to stop new explanations and hide the stored ones. A request still waiting when the setting changes stops without a provider call. Moving from **Automatic** to **On demand** stops the automatic ones still waiting. One already sent runs to its end and counts.
+Choose **Off** to stop new explanations and hide the stored ones. Every brief page then carries a line saying explanations aren’t turned on, which each reader can dismiss for the browser session. A request still waiting when the setting changes stops without a provider call. Moving from **Automatic** to **On demand** stops the automatic ones still waiting. One already sent runs to its end and counts.
 
 Turning them off erases nothing. Deleting a pull request or its Brief removes its explanations. If the worker restarts during a call, the attempt counts as uncertain after 15 minutes and is not sent again on its own. The provider may have charged it, so check it against the provider's own record. A reviewer can ask again, which counts as another run.
