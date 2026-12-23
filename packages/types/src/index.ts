@@ -207,5 +207,7 @@ export {
   type PassageKind,
   type CombinedPassage,
   type CombinedOutcome,
+  type CombinedCheck,
+  type CombinedSmallerChange,
   type CombinedAnswer,
 } from "./combined";

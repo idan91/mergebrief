@@ -55,6 +55,15 @@ export const CombinedVisualChanges = {
 } as const;
 export type CombinedVisualChange = ValueOf<typeof CombinedVisualChanges>;
 
+export const CombinedChangeTypes = {
+  BUG_FIX: "bug-fix",
+  FEATURE: "feature",
+  REFACTOR: "refactor",
+  DOCUMENTATION: "documentation",
+  CHORE: "chore",
+} as const;
+export type CombinedChangeType = ValueOf<typeof CombinedChangeTypes>;
+
 export interface CombinedPassage {
   readonly kind: PassageKind;
   readonly path: string;
@@ -143,6 +152,35 @@ export type CombinedVisual =
   | StepsVisual
   | TableVisual;
 
+export interface FlowNode {
+  readonly label: string;
+  readonly detail?: string;
+  /** Absent on a step the change leaves alone. */
+  readonly change?: CombinedVisualChange;
+}
+
+/** Where a path goes instead when `when` holds. */
+export interface FlowBranch {
+  readonly when: string;
+  readonly steps: readonly FlowNode[];
+}
+
+export interface FlowStep extends FlowNode {
+  readonly branch?: FlowBranch;
+}
+
+export interface FlowPath {
+  /** Tells two paths apart, such as before and after. */
+  readonly name?: string;
+  readonly steps: readonly FlowStep[];
+}
+
+/** How the changed parts of a system connect, in the order they run. */
+export interface CombinedFlow {
+  readonly caption: string;
+  readonly paths: readonly FlowPath[];
+}
+
 export interface CombinedOutcome {
   readonly id: string;
   readonly title: string;
@@ -155,15 +193,40 @@ export interface CombinedOutcome {
   readonly gaps: readonly string[];
 }
 
+/** The one thing a reviewer should confirm before the rest. */
+export interface CombinedCheck {
+  readonly text: string;
+  /** The outcome it is about, when that outcome was kept. */
+  readonly outcomeId?: string;
+}
+
+/** A product term the answer uses, with its meaning in one line. */
+export interface CombinedTerm {
+  readonly term: string;
+  readonly meaning: string;
+}
+
+/** A change worth one line, below the outcomes. */
+export interface CombinedSmallerChange {
+  readonly title: string;
+  readonly text: string;
+  readonly passage: CombinedPassage;
+}
+
 export interface CombinedAnswer {
   readonly headline: string;
   /** Only answers saved before `area` and `why` have text here. */
   readonly summary: string;
+  readonly type?: CombinedChangeType;
   /** The product area's name and what it is, for someone who has never seen it. */
   readonly area?: string;
   /** Why the change was made, when the pull request or its ticket says so. */
   readonly why?: string;
+  readonly check?: CombinedCheck;
+  readonly terms?: readonly CombinedTerm[];
+  readonly flow?: CombinedFlow;
   readonly outcomes: readonly CombinedOutcome[];
-  /** Outcomes left out because no code passage of theirs could be verified. */
+  readonly smaller?: readonly CombinedSmallerChange[];
+  /** Changes left out because no code passage of theirs could be verified. */
   readonly omitted?: number;
 }

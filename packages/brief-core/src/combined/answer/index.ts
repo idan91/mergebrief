@@ -13,6 +13,7 @@ export {
 export {
   AnswerFailures,
   type AnswerFailure,
+  type ParsedCombinedAnswer,
   type ParsedOutcome,
   type PassageRequest,
 } from "./types";

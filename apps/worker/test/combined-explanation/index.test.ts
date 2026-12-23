@@ -246,6 +246,31 @@ it.each(["dispatch", "settle"] as const)(
   },
 );
 
+it("reads the file a smaller change cites", async () => {
+  const deps = makeDeps();
+  const passage = { side: "new", start: 15, end: 15 };
+  const smaller = [{ title: "Later call", text: "It runs last.", passage }];
+  const reply: object = JSON.parse(ANSWER);
+  const response = makeResponse(JSON.stringify({ ...reply, smaller }));
+  deps.fetch.mockResolvedValue(response);
+  const readName = deps.readFile.getMockImplementation();
+  deps.readFile.mockImplementation(async (id, file) =>
+    file.path === "other.ts" || !readName
+      ? { ok: true, value: "after();\n" }
+      : readName(id, file),
+  );
+
+  await runCombinedExplanation(ID, deps);
+
+  expect(deps.settle.mock.calls[0]?.[2]).toMatchObject({
+    answer: {
+      smaller: [
+        { title: "Later call", passage: { path: "other.ts", startId: 15 } },
+      ],
+    },
+  });
+});
+
 it.each(["openConnection", "readFile", "denied"] as const)(
   "records the send boundary on %s failure",
   async (stage) => {

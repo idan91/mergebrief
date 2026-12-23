@@ -9,8 +9,11 @@ import { CombinedViewStates, type CombinedResult } from "contract";
 import { Providers, Efforts } from "types/generator-config";
 import { DiffSides } from "types/comments";
 import {
+  CombinedChangeTypes,
+  CombinedVisualChanges,
   CombinedVisualKinds,
   PassageKinds,
+  type CombinedAnswer,
   type CombinedOutcome,
   type CombinedPassage,
 } from "types/combined";
@@ -92,6 +95,51 @@ export const TITLE_OUTCOME = {
   gaps: [],
 } satisfies CombinedOutcome;
 
+export const ANSWER = {
+  headline: "Reviewers can find the title by heading.",
+  summary: "",
+  type: CombinedChangeTypes.FEATURE,
+  area: "The pull request page, where a reviewer reads one change",
+  why: "Screen reader users could not jump to the title.",
+  check: {
+    text: "The page keeps one level-one heading.",
+    outcomeId: TITLE_OUTCOME.id,
+  },
+  terms: [
+    { term: "Heading navigation", meaning: "Moving from heading to heading." },
+  ],
+  flow: {
+    caption: "How a screen reader reaches the title",
+    paths: [
+      {
+        steps: [
+          { label: "Open the pull request" },
+          {
+            label: "Ask for the next heading",
+            branch: {
+              when: "An older page",
+              steps: [{ label: "The title is skipped" }],
+            },
+          },
+          {
+            label: "Land on the title",
+            detail: "Level one",
+            change: CombinedVisualChanges.ADDED,
+          },
+        ],
+      },
+    ],
+  },
+  outcomes: [TITLE_OUTCOME],
+  smaller: [
+    {
+      title: "The title keeps its style",
+      text: "The heading uses the class the plain text had.",
+      passage: TITLE_OUTCOME.first,
+    },
+  ],
+} satisfies CombinedAnswer;
+
 export function buildDisplayPolicy(repoId: number): CombinedPolicy {
   return {
     mode: CombinedModes.ON_DEMAND,
@@ -120,13 +168,7 @@ export function buildSavedResult(): SavedResult {
     promptDigest: COMBINED_PROMPT_SHA256,
     filterDigest: COMBINED_FILTER_SHA256,
     sources: [source],
-    answer: {
-      headline: "Reviewers can find the title by heading.",
-      summary: "",
-      area: "The pull request page, where a reviewer reads one change",
-      why: "Screen reader users could not jump to the title.",
-      outcomes: [TITLE_OUTCOME],
-    },
+    answer: ANSWER,
   };
 }
 

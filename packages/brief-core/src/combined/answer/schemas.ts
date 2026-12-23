@@ -1,9 +1,13 @@
 import { DiffSides } from "types/comments";
 import {
+  CombinedChangeTypes,
   CombinedVisualChanges,
   CombinedVisualKinds,
   CombinedVisualTones,
   type ComparisonEntry,
+  type FlowNode,
+  type FlowPath,
+  type FlowStep,
   type VisualState,
   type VisualStep,
 } from "types/combined";
@@ -12,8 +16,10 @@ import { z } from "zod/v4";
 import { COMBINED_LIMITS } from "./consts";
 import { buildTextSchema } from "./text";
 import type {
+  ParsedCheck,
   ParsedCombinedAnswer,
   ParsedOutcome,
+  ParsedSmallerChange,
   PassageRequest,
 } from "./types";
 
@@ -24,15 +30,26 @@ const sentence = buildTextSchema(COMBINED_LIMITS.SENTENCE)
   .optional()
   .catch(undefined);
 const caption = buildTextSchema(COMBINED_LIMITS.CAPTION);
+const change = z.enum(CombinedVisualChanges).optional().catch(undefined);
+
+/** The items that parse, up to `max` of them. A list that is no list is empty. */
+function buildListSchema<Item extends z.ZodType>(item: Item, max: number) {
+  return z
+    .array(item.optional().catch(undefined))
+    .catch([])
+    .transform((items) =>
+      items.filter((kept) => kept !== undefined).slice(0, max),
+    );
+}
 
 const entry = z
   .object({
     text: detail,
-    change: z.enum(CombinedVisualChanges).optional().catch(undefined),
+    change,
   })
   .transform(
-    ({ text, change }): ComparisonEntry =>
-      change ? { text, change } : { text },
+    ({ text, change: mark }): ComparisonEntry =>
+      mark ? { text, change: mark } : { text },
   );
 const side = z.array(entry).min(1).max(COMBINED_LIMITS.ROWS);
 
@@ -103,6 +120,51 @@ const visual = z.discriminatedUnion("kind", [
     ),
 ]);
 
+const nodeShape = { label, detail: optionalDetail, change };
+
+function keepNode(value: {
+  label: string;
+  detail?: string | undefined;
+  change?: FlowNode["change"] | undefined;
+}): Mutable<FlowNode> {
+  const kept: Mutable<FlowNode> = { label: value.label };
+  if (value.detail) {
+    kept.detail = value.detail;
+  }
+  if (value.change) {
+    kept.change = value.change;
+  }
+  return kept;
+}
+
+const branch = z.object({
+  when: label,
+  steps: z
+    .array(z.object(nodeShape).transform(keepNode))
+    .min(1)
+    .max(COMBINED_LIMITS.BRANCH_STEPS),
+});
+const flowStep = z
+  .object({ ...nodeShape, branch: branch.optional() })
+  .transform(({ branch: detour, ...node }): FlowStep => {
+    const kept = keepNode(node);
+    return detour ? { ...kept, branch: detour } : kept;
+  });
+const flowPath = z
+  .object({
+    name: label.optional().catch(undefined),
+    steps: z.array(flowStep).min(2).max(COMBINED_LIMITS.STEPS),
+  })
+  .transform(
+    ({ name, steps }): FlowPath => (name ? { name, steps } : { steps }),
+  );
+// A step or branch left out would draw a system that does not exist, so one bad
+// part costs the whole flow.
+const flow = z.object({
+  caption,
+  paths: z.array(flowPath).min(1).max(COMBINED_LIMITS.PATHS),
+});
+
 const rowId = z.coerce.number().pipe(z.int().positive());
 const passage = z
   .object({
@@ -153,28 +215,85 @@ const outcome = z
     return parsed;
   });
 
+const smallerChange = z
+  .object({
+    title: buildTextSchema(COMBINED_LIMITS.TITLE),
+    text: buildTextSchema(COMBINED_LIMITS.SENTENCE),
+    passage,
+  })
+  .transform(
+    ({ title, text, passage: request }): ParsedSmallerChange => ({
+      title,
+      text,
+      passage: request,
+    }),
+  );
+
+const term = z.object({
+  term: buildTextSchema(COMBINED_LIMITS.TERM),
+  meaning: buildTextSchema(COMBINED_LIMITS.SENTENCE),
+});
+
+const check = z
+  .object({
+    text: buildTextSchema(COMBINED_LIMITS.SENTENCE),
+    outcome: rowId.optional().catch(undefined),
+  })
+  .optional()
+  .catch(undefined);
+
+function keepCheck(
+  wanted: NonNullable<z.infer<typeof check>>,
+  replied: readonly (ParsedOutcome | undefined)[],
+): ParsedCheck {
+  const target = wanted.outcome && replied[wanted.outcome - 1];
+  const kept: Mutable<ParsedCheck> = { text: wanted.text };
+  if (target) {
+    kept.outcome = target;
+  }
+  return kept;
+}
+
 /** Every part that can be left out catches on its own, so one bad part never costs the rest. */
 export const ReplySchema = z
   .object({
     headline: buildTextSchema(COMBINED_LIMITS.HEADLINE).catch(""),
+    type: z.enum(CombinedChangeTypes).optional().catch(undefined),
     area: sentence,
     why: sentence,
-    outcomes: z
-      .array(outcome.optional().catch(undefined))
-      .catch([])
-      .transform((items) =>
-        items
-          .filter((item) => item !== undefined)
-          .slice(0, COMBINED_LIMITS.OUTCOMES),
-      ),
+    check,
+    terms: buildListSchema(term, COMBINED_LIMITS.TERMS),
+    flow: flow.optional().catch(undefined),
+    // The check counts every outcome of the reply, so the bad ones leave after it.
+    outcomes: z.array(outcome.optional().catch(undefined)).catch([]),
+    smaller: buildListSchema(smallerChange, COMBINED_LIMITS.SMALLER),
   })
-  .transform(({ headline, area, why, outcomes }): ParsedCombinedAnswer => {
-    const parsed: Mutable<ParsedCombinedAnswer> = { headline, outcomes };
+  .transform((reply): ParsedCombinedAnswer => {
+    const { headline, type, area, why, terms, smaller } = reply;
+    const parsed: Mutable<ParsedCombinedAnswer> = {
+      headline,
+      outcomes: reply.outcomes
+        .filter((item) => item !== undefined)
+        .slice(0, COMBINED_LIMITS.OUTCOMES),
+      smaller,
+    };
+    if (type) {
+      parsed.type = type;
+    }
     if (area) {
       parsed.area = area;
     }
     if (why) {
       parsed.why = why;
+    }
+    if (reply.check) {
+      parsed.check = keepCheck(reply.check, reply.outcomes);
+    }
+    if (terms.length) {
+      parsed.terms = terms;
+    }
+    if (reply.flow) {
+      parsed.flow = reply.flow;
     }
     return parsed;
   });
