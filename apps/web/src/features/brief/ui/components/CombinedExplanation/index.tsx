@@ -14,8 +14,10 @@ import {
 } from "@web/components/Icon/types";
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { CombinedOutcomeView } from "../CombinedOutcome";
+import { locateTerms } from "../TermText/utils";
 import { FlowDiagram } from "./FlowDiagram";
 import { OpeningFacts } from "./OpeningFacts";
+import { buildHeadingId, showHeading } from "./utils";
 import styles from "./CombinedExplanation.module.scss";
 
 export interface CombinedExplanationProps {
@@ -47,6 +49,7 @@ export function CombinedExplanation({
   const { t } = useTranslation();
   const { answer } = result;
   const snippets = useSnippets(answer.outcomes);
+  const terms = useMemo(() => locateTerms(answer), [answer]);
   const lede = useMemo(
     () => summary && splitBriefSummary(summary).lede,
     [summary],
@@ -57,6 +60,10 @@ export function CombinedExplanation({
     onDisplay?.(result);
     return () => onDisplay?.(undefined);
   }, [result, onDisplay]);
+  const checked = answer.check?.outcomeId;
+  const showChecked = checked
+    ? () => showHeading(buildHeadingId(result.id, checked))
+    : undefined;
   const omitted = answer.omitted
     ? t("combined.explanation.omitted", { count: answer.omitted })
     : undefined;
@@ -88,18 +95,21 @@ export function CombinedExplanation({
       ) : null}
       <OpeningFacts
         answer={answer}
+        terms={terms}
         intentCheck={intentCheck}
+        onShowCheck={showChecked}
         onShowIntentCheck={onShowIntentCheck}
       />
       {answer.flow ? <FlowDiagram flow={answer.flow} /> : null}
       <div className={styles["outcomes"]}>
         {answer.outcomes.map((outcome) => {
-          const headingId = `combined-outcome-${result.id}:${outcome.id}`;
+          const headingId = buildHeadingId(result.id, outcome.id);
           return (
             <CombinedOutcomeView
               key={outcome.id}
               headingId={headingId}
               outcome={outcome}
+              terms={terms}
               expanded={snippets.expanded.has(outcome.id)}
               onToggle={() => snippets.toggle(outcome.id)}
               hasDraft={hasDraft}

@@ -4,7 +4,7 @@ import { CombinedAttemptStates } from "types/combined";
 import { Providers } from "types/generator-config";
 import { z } from "zod/v4";
 import { buildSkewError } from "../../utils";
-import { flowSchema, formatFlow } from "./flow";
+import { listOpening, openingShape } from "./opening";
 import { displayText } from "./utils";
 import { formatVisual, visualSchema } from "./visual";
 
@@ -108,11 +108,7 @@ const outcome = z.object({
 });
 
 const answer = z.object({
-  headline: displayText,
-  summary: displayText,
-  area: displayText.optional(),
-  why: displayText.optional(),
-  flow: flowSchema,
+  ...openingShape,
   outcomes: z.array(outcome),
   omitted: z.number().optional(),
 });
@@ -138,29 +134,6 @@ function formatOutcome(view: z.infer<typeof outcome>): string {
     lines.push(`Gap · ${gap}`);
   }
   return lines.join("\n");
-}
-
-type Opening = Pick<
-  z.infer<typeof answer>,
-  "headline" | "summary" | "area" | "why" | "flow"
->;
-
-function listOpening(opening: Opening): readonly string[] {
-  const { headline, summary, area, why, flow } = opening;
-  const lines = [headline];
-  if (summary) {
-    lines.push(summary);
-  }
-  if (area) {
-    lines.push(`Area · ${area}`);
-  }
-  if (why) {
-    lines.push(`Why · ${why}`);
-  }
-  if (flow) {
-    lines.push(formatFlow(flow));
-  }
-  return lines;
 }
 
 function listOmitted({ omitted }: z.infer<typeof answer>): readonly string[] {

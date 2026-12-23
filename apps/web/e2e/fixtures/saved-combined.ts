@@ -16,6 +16,7 @@ import {
   type CombinedAnswer,
   type CombinedOutcome,
   type CombinedPassage,
+  type CombinedTerm,
 } from "types/combined";
 import { DiffLineKinds } from "types/diff-lines";
 import { FIXTURE_BASE_SHA, FIXTURE_REV2_HEAD } from "./ids";
@@ -102,6 +103,11 @@ export const TITLE_OUTCOME = {
   gaps: [],
 } satisfies CombinedOutcome;
 
+export const TITLE_TERM = {
+  term: "Heading navigation",
+  meaning: "Moving from heading to heading.",
+} satisfies CombinedTerm;
+
 export const ANSWER = {
   headline: "Reviewers can find the title by heading.",
   summary: "",
@@ -112,9 +118,7 @@ export const ANSWER = {
     text: "The page keeps one level-one heading.",
     outcomeId: TITLE_OUTCOME.id,
   },
-  terms: [
-    { term: "Heading navigation", meaning: "Moving from heading to heading." },
-  ],
+  terms: [TITLE_TERM],
   flow: {
     caption: "How a screen reader reaches the title",
     paths: [
