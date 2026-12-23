@@ -34,6 +34,12 @@ interface Refs {
   readonly base: string;
   readonly head: string;
 }
+/** A file as far as a guide needs it: anything but a readable file has no content. */
+interface GuideFile {
+  readonly kind: string;
+  readonly content?: string;
+}
+
 export interface ComparisonReader {
   fetchPullRequest(prNumber: number): Promise<Result<Comparison, unknown>>;
   fetchCheckedCompareDiff(
@@ -43,6 +49,11 @@ export interface ComparisonReader {
     },
   ): Promise<Result<string, unknown>>;
   fetchMergeBase(refs: Refs): Promise<Result<string, unknown>>;
+  fetchRepoFile(file: {
+    readonly path: string;
+    readonly ref: string;
+    readonly maxBytes: number;
+  }): Promise<Result<GuideFile, unknown>>;
 }
 export interface PreparedCombined {
   readonly verifyInstallation: boolean;

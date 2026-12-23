@@ -42,6 +42,26 @@ const UNAVAILABLE = { ok: false, error: "unavailable" } as const;
 // A local CLI adds its own instructions. This is reserved headroom, not a provider count.
 const SUBSCRIPTION_FRAMING_ALLOWANCE = 8_192;
 const DIFF_DEADLINE_MS = 30_000;
+/** Where a repository keeps the words it uses, the instructions written for MergeBrief first. */
+const GUIDE_PATHS = [
+  ".mergebrief/instructions.md",
+  "CONTEXT.md",
+  "GLOSSARY.md",
+  "docs/glossary.md",
+] as const;
+const GUIDE_MAX_BYTES = 262_144;
+
+/** Read at the base commit, so a pull request never explains itself. A guide that cannot be read is no guide. */
+async function readGuides(reader: ComparisonReader, ref: string) {
+  const files = await Promise.all(
+    GUIDE_PATHS.map((path) =>
+      reader.fetchRepoFile({ path, ref, maxBytes: GUIDE_MAX_BYTES }),
+    ),
+  );
+  return files
+    .map((file) => (file.ok ? file.value.content : undefined))
+    .filter((content) => content !== undefined);
+}
 
 async function readComparison(
   reader: ComparisonReader,
@@ -62,13 +82,14 @@ async function readComparison(
     return undefined;
   }
   const span = { base: baseSha, head: headSha };
-  const [diff, base] = await Promise.all([
+  const [diff, base, guides] = await Promise.all([
     reader.fetchCheckedCompareDiff({
       ...span,
       expectedFileCount: pr.changedFiles,
       deadlineMs: DIFF_DEADLINE_MS,
     }),
     reader.fetchMergeBase(span),
+    readGuides(reader, baseSha),
   ]);
   if (!diff.ok || !base.ok) {
     return undefined;
@@ -78,6 +99,7 @@ async function readComparison(
     headSha,
     mergeBaseSha: base.value,
     diff: diff.value,
+    guides,
     additions: pr.additions,
     deletions: pr.deletions,
     expectedFileCount: pr.changedFiles,
@@ -193,7 +215,7 @@ export async function prepareCombined(
     },
     selection,
   );
-  // Only the stored brief's copy of the request. Neither private work nor discussion enters the prompt.
+  // The stored brief's copy of the request, and the guides as they were before it. Neither private work nor discussion enters the prompt.
   const built = buildCombinedPacket(
     { ...comparison, ...deps.request, prompt: COMBINED_PROMPT },
     COMBINED_PROMPT_SHA256,

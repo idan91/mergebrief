@@ -86,13 +86,17 @@ An explanation says in plain words what the pull request changes for the people 
 
 To get one, click **Explain this pull request**. One click starts one shared run, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while the run is going: the page stays as it is until the explanation is ready. The explanation then appears by itself, in place of the **Overview**, and your place on the page stays where it was. The card joins the rows in one panel, called **Code review**. The Overview moves to a row under **Code review**, called **Brief overview**, and the thumbnails move to a row called **Media**. If a run fails, the page says why and offers **Try again** when another try can help. A failed run still counts, and trying again starts another.
 
-It opens with up to three facts:
+It opens with up to five facts:
 
+- **Type** says whether it is a bug fix, a feature or another kind of change.
 - **Area** names the part of the product and says what it is.
-- **Why** gives the reason for the change. It appears only when the title, the description or the ticket states one.
+- **Why** gives the reason for the change. When the title, the description and the ticket give none, it says so.
+- **Check first** names the one thing to confirm first. Click **Go to it** to jump to the change it is about.
 - **Goals** counts how many stated goals the change meets and how many changes the description doesn't mention. The counts come from the Brief's Intent check. Click **See Intent check** to open it.
 
-Each change then has a short text and, where it helps, one line on how it works and a small comparison, list, table or order of steps. Check it against the code before relying on it:
+A word with a dotted underline is a product term: point at it, tab to it or tap it to read what it means. A change to how parts of a system work together also gets one diagram of the flow, with the new and changed steps marked.
+
+Each main change then has a short text and, where it helps, one line on how it works and a small comparison, list, table or order of steps. A change to a screen can show the before and after pictures from the pull request's description. **Smaller changes** lists the rest worth knowing, one line each with a link to the code. Check it against the code before relying on it:
 
 1. Open **Snippet** on one change, or **Show snippets** for all of them. The header names the file and its lines. A snippet marked **Before PR** shows the earlier code.
 2. Click **View code** to go to those lines in the diff. Click **Back to explanation** at the bottom of the page, or use Back in your browser, to return to where you were. Reading a snippet does not mark a chunk viewed.

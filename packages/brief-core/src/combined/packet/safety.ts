@@ -26,7 +26,7 @@ export function hideUnsafeText(diff: string): string {
 }
 
 // Bound work before splitting, scanning for secrets or allocating per-row entries.
-const MAX_PROMPT_CHARS = 8_192;
+const MAX_PROMPT_CHARS = 12_288;
 const MAX_PATCH_CHARS = 4_000_000;
 const MAX_LINE_CHARS = 65_536;
 const MAX_PATCH_ROWS = 100_000;

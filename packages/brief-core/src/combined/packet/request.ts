@@ -14,6 +14,7 @@ import {
   type IntentItem,
 } from "../../types";
 import { truncateText } from "../truncate-text";
+import { listGuideTerms } from "./guide";
 import { markUnreadableText } from "./safety";
 import {
   GoalStatuses,
@@ -29,6 +30,8 @@ const REQUEST_LIMITS = {
   GOALS: 16,
   PICTURES: 20,
   PICTURE_TEXT: 120,
+  TERM: 60,
+  MEANING: 300,
 } as const;
 
 /**
@@ -101,13 +104,32 @@ function describePictures(pictures: readonly ImageMediaItem[]) {
   }));
 }
 
+/** The words themselves, without the keys and escapes JSON adds. */
+function listStrings(value: unknown): string[] {
+  if (typeof value === "string") {
+    return [value];
+  }
+  return value && typeof value === "object"
+    ? Object.values(value).flatMap(listStrings)
+    : [];
+}
+
+function describeTerms(guides: readonly string[], text: string) {
+  return listGuideTerms(guides, text).map(({ term, meaning }) => ({
+    term: cleanText(term, REQUEST_LIMITS.TERM),
+    meaning: cleanText(meaning, REQUEST_LIMITS.MEANING),
+  }));
+}
+
 /**
  * What the pull request says about itself, one labelled line per value. JSON
  * keeps each value on its line, so no text can open a patch row of its own.
+ * The guides explain only the terms those values use.
  */
 export function renderRequest(
   { title, description, intent }: CombinedRequestText,
   pictures: readonly ImageMediaItem[],
+  guides: readonly string[],
 ): string {
   const values: (readonly [string, unknown])[] = [
     ["Title", cleanText(title, REQUEST_LIMITS.TITLE)],
@@ -123,6 +145,12 @@ export function renderRequest(
   }
   if (pictures.length) {
     values.push(["Pictures", describePictures(pictures)]);
+  }
+
+  const words = values.flatMap(([, value]) => listStrings(value)).join("\n");
+  const terms = describeTerms(guides, words);
+  if (terms.length) {
+    values.push(["Terms", terms]);
   }
 
   const lines = values.map(

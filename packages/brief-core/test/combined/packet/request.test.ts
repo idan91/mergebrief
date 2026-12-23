@@ -15,6 +15,9 @@ import type { IntentItem } from "../../../src/types";
 const DESCRIPTION_CAP = 6_000;
 const GOAL_CAP = 16;
 const PICTURE_CAP = 20;
+const TERM_CAP = 12;
+const ENTRY_CAP = 2_000;
+const LONG_LINE = 200_000;
 const PICTURES = "https://github.com/octo/hello/raw/assets";
 const PLAIN: CombinedRequestText = {
   title: "Keep the reader's place",
@@ -55,8 +58,11 @@ function readLines(text: string): Record<string, unknown> {
   return Object.fromEntries(entries);
 }
 
-function renderText(request: CombinedRequestText): string {
-  return renderRequest(request, listPictures(request));
+function renderText(
+  request: CombinedRequestText,
+  guides: readonly string[] = [],
+): string {
+  return renderRequest(request, listPictures(request), guides);
 }
 
 describe("renderRequest", () => {
@@ -203,6 +209,52 @@ describe("renderRequest", () => {
     expect(shown).not.toContain(TOKEN);
     expect(shown).not.toContain("https://");
     expect(listPictures(request)).toHaveLength(2);
+  });
+
+  it("explains only the terms the request uses, as the first guide does", () => {
+    const guides = [
+      "**Place.** Where a reader stopped ([guide](./guide.md)).\n\nA **file** is a file.",
+      "- **place**: another meaning\n**Saved file**:\nKept on this device.\n**Reader**: unused",
+    ];
+    const title = "Keep places in a saved file";
+    const lines = readLines(renderText({ ...PLAIN, title }, guides));
+    expect(lines["Terms"]).toEqual([
+      { term: "Place", meaning: "Where a reader stopped (guide)." },
+      { term: "Saved file", meaning: "Kept on this device." },
+    ]);
+  });
+
+  it("matches the words of the request, not its labels or line breaks", () => {
+    const description = "First line.\nSettlement moves.";
+    const guide =
+      "**Title**: A label.\n**Settlement**: Money leaves the hotel.";
+    const lines = readLines(renderText({ ...PLAIN, description }, [guide]));
+    expect(lines["Terms"]).toEqual([
+      { term: "Settlement", meaning: "Money leaves the hotel." },
+    ]);
+  });
+
+  it("reads a guide line of nothing but spaces without stalling", () => {
+    const guide = `**File**:${" ".repeat(LONG_LINE)}x\rx`;
+    const title = "Save the file";
+    const lines = readLines(renderText({ ...PLAIN, title }, [guide]));
+    expect(lines["Terms"]).toEqual([{ term: "File", meaning: "x" }]);
+  });
+
+  it("never sends part of a secret that a long entry cuts", () => {
+    const padding = `[a](${"b".repeat(ENTRY_CAP - 30)}) `;
+    const guide = `**File**: ${padding}${TOKEN}`;
+    const text = renderText({ ...PLAIN, title: "Save the file" }, [guide]);
+    expect(text).not.toContain(TOKEN.slice(0, 8));
+  });
+
+  it("hides a secret in a guide and caps the terms", () => {
+    const names = Array.from({ length: TERM_CAP + 1 }, (_, id) => `Word${id}`);
+    const guide = names.map((name) => `**${name}**: ${TOKEN}`).join("\n");
+    const title = names.join(" ");
+    const text = renderText({ ...PLAIN, title }, [guide]);
+    expect(readLines(text)["Terms"]).toHaveLength(TERM_CAP);
+    expect(text).not.toContain(TOKEN);
   });
 
   it("lists only the first pictures of a long description", () => {

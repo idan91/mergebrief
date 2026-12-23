@@ -504,3 +504,15 @@ it("drops pictures whose changed screen is not listed", () => {
   expect(outcome?.title).toBe("Outcome 1");
   expect(outcome).not.toHaveProperty("visual");
 });
+
+it("takes the kind of change from the title over the reply", () => {
+  const response = JSON.stringify({
+    ...JSON.parse(makeReply([NEW_NAME])),
+    type: "feature",
+  });
+  const input = makeInput(PATCH, response);
+  const replied = readCombinedAnswer(input);
+  expect(replied.ok && replied.value.type).toBe("feature");
+  const named = readCombinedAnswer({ ...input, type: "bug-fix" });
+  expect(named.ok && named.value.type).toBe("bug-fix");
+});

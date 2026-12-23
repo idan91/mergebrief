@@ -147,6 +147,9 @@ export function readCombinedAnswer(input: CombinedReadInput): CombinedRead {
 
   const { outcomes: requested, smaller, check, ...opening } = parsed.value;
   const answer: Mutable<CombinedAnswer> = { ...opening, summary: "", outcomes };
+  if (input.type) {
+    answer.type = input.type;
+  }
   if (check) {
     const outcomeId = check.outcome && ids.get(check.outcome);
     const { text } = check;

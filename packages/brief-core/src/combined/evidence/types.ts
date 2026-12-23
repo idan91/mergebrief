@@ -1,4 +1,5 @@
 import type { CombinedAnswer, CombinedPassage, Result } from "types";
+import type { CombinedChangeType } from "types/combined";
 import type { AnswerFailure } from "../answer";
 import type { PatchRow } from "../../diff/patch-rows";
 import type { DiffHeaderPaths } from "../../diff/chunk-layout/types";
@@ -17,6 +18,8 @@ export interface CombinedReadInput {
   readonly files: readonly CombinedSource[];
   /** The Media keys of the pictures the packet lists, in its order. */
   readonly pictures: readonly string[];
+  /** The kind of change the title names, which settles it over the reply. */
+  readonly type?: CombinedChangeType | undefined;
   readonly response: string;
 }
 

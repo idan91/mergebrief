@@ -1,4 +1,5 @@
 import type { Result, ValueOf } from "types/utils";
+import type { CombinedChangeType } from "types/combined";
 import type { PatchRow } from "../../diff/patch-rows";
 import type { IntentCheck } from "../../types";
 
@@ -39,8 +40,16 @@ export interface CombinedRequestText {
   readonly intent?: RequestIntent | undefined;
 }
 
+/** A product term and what the repository's own guide says it means. */
+export interface GuideTerm {
+  readonly term: string;
+  readonly meaning: string;
+}
+
 export interface CombinedPacketInput extends CombinedRefs, CombinedRequestText {
   readonly prompt: string;
+  /** The text of the repository's guides, from the base commit. */
+  readonly guides: readonly string[];
   /** Only a successful checked comparison of these refs can assert completeness. */
   readonly complete: boolean;
   readonly expectedFileCount: number;
@@ -68,6 +77,8 @@ export interface CombinedPacket extends CombinedRefs {
   readonly packet: string;
   /** The Media keys of the pictures the packet lists, in its order. */
   readonly pictures: readonly string[];
+  /** The kind of change the title names; absent, the reply says. */
+  readonly type?: CombinedChangeType;
   readonly digest: string;
   readonly inputTokens: number;
 }
