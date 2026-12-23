@@ -9,6 +9,7 @@ import {
   RenewalFailureCodes,
   type GitHubApiError,
   type ReviewerRepoClient,
+  ReviewSubjectTypes,
 } from "github";
 import {
   FakeFailures,
@@ -1861,6 +1862,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       reviewNodeId,
       path: "src/a.ts",
       body: "added on GitHub",
+      subjectType: ReviewSubjectTypes.LINE,
       line: 1,
       side: "RIGHT",
     });
