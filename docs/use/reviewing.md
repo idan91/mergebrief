@@ -78,13 +78,13 @@ MergeBrief reads the pull request with your own GitHub access and opens its page
 
 ## Read a brief
 
-Open a row to read its brief. Under the header, the page starts with the **Overview**, the brief's own summary. **Code review** comes next, in one panel: the split of changed lines, your review progress and how the brief was generated, then rows you can open for the **Product diff**, the **Intent check**, the **Conversation** and the **Original description**. The change groups with their chunks follow, with the sidebar beside them.
+Open a row to read its brief. Under the header, the page starts with the **Overview**, the brief's own summary. **Code review** comes next, in one panel: the split of changed lines, your review progress and how the brief was generated, then rows you can open for the **Product diff**, the **Intent check**, the **Conversation** and the **Original description**. Images, videos and diagrams from the description show as a line of thumbnails under the panel; click one to open it full size. The change groups with their chunks follow, with the sidebar beside them.
 
 ### Read the high-level explanation
 
 An explanation says in plain words what the pull request changes for the people who use it. It shows at the top of **Full brief** when an Operator has [turned it on](../self-host/spend-cap.md#high-level-explanations).
 
-To get one, click **Explain this pull request**. One click starts one shared run, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while it runs: the explanation appears by itself, in place of the **Overview**, and your place on the page stays where it was. The Overview moves to a row under **Code review**, called **Brief overview**. If a run fails, the page says why and offers **Try again** when another try can help. A failed run still counts, and trying again starts another.
+To get one, click **Explain this pull request**. One click starts one shared run, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while it runs: the explanation appears by itself, in place of the **Overview**, and your place on the page stays where it was. The Overview moves to a row under **Code review**, called **Brief overview**, and the thumbnails move to a row called **Media**. If a run fails, the page says why and offers **Try again** when another try can help. A failed run still counts, and trying again starts another.
 
 It opens with up to three facts:
 

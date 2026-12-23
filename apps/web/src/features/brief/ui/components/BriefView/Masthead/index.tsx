@@ -9,21 +9,21 @@ import type { RepoConfigContext } from "../../../../model/utils/repo-config";
 import type { BriefViewModel } from "../../../../model/utils/view-model";
 import { PANEL_ROWS_ATTR } from "../reading/useHeldCardPosition";
 import { BriefOverview } from "./BriefOverview";
+import { MediaRow } from "./MediaRow";
 import { MediaStrip } from "./MediaStrip";
+import { MediaLightbox } from "./MediaStrip/MediaLightbox";
 import { deriveSummaryLayout } from "./Summary/utils";
 import { useMediaGallery } from "./MediaStrip/useMediaGallery";
 import { OriginalDescription } from "./OriginalDescription";
 import { OverviewSlot } from "./OverviewSlot";
 import { StatsCard } from "./StatsCard";
-import { InventoryMedia } from "../../CombinedInventory/InventoryMedia";
 import { Summary } from "./Summary";
 import { computeConcernShares } from "./utils";
 import styles from "./Masthead.module.scss";
 
 export interface MastheadProps {
-  /** A current explanation leads the page, so the Overview folds into a row. */
+  /** A current explanation leads the page, so the Overview and the Media fold into rows. */
   combined?: boolean;
-  linkSummaryMedia?: boolean;
   hasToolbar: boolean;
   totals: ProgressTotals;
   ownDraft: boolean;
@@ -36,7 +36,6 @@ export interface MastheadProps {
 
 export function Masthead({
   combined = false,
-  linkSummaryMedia,
   hasToolbar,
   totals,
   ownDraft,
@@ -48,9 +47,13 @@ export function Masthead({
   const { t } = useTranslation();
   const gallery = useMediaGallery(brief);
   const layout = deriveSummaryLayout(brief, gallery.entries);
-  const hideTiles = layout.singleImage && gallery.entries.length === 1;
+  const mediaCount = gallery.entries.length;
+  const overviewShowsAll = layout.singleImage && mediaCount === 1;
+  const showsRow = combined && mediaCount > 0;
+  const showsStrip = !combined && !overviewShowsAll && mediaCount > 0;
   const shares = computeConcernShares(brief.concernView, model.unattributed);
-  const heldFocus = useRef(false);
+  const overviewFocus = useRef(false);
+  const mediaFocus = useRef(false);
 
   // The explanation takes the summary's place; a delta still leads with its own.
   const foldSummary = combined && !layout.delta;
@@ -71,7 +74,7 @@ export function Masthead({
       data-toolbar={hasToolbar}
     >
       {foldSummary ? null : (
-        <OverviewSlot heldFocus={heldFocus}>{summary}</OverviewSlot>
+        <OverviewSlot heldFocus={overviewFocus}>{summary}</OverviewSlot>
       )}
       <div className={styles["review"]} {...{ [PANEL_ROWS_ATTR]: "" }}>
         <div className={styles["reviewTitle"]}>
@@ -92,23 +95,26 @@ export function Masthead({
             repoConfig={repoConfig}
             shares={shares}
           />
-          {linkSummaryMedia ? (
-            <InventoryMedia brief={brief} gallery={gallery} />
+          {showsRow ? (
+            <MediaRow gallery={gallery} heldFocus={mediaFocus} />
           ) : null}
           {children}
           {foldSummary ? (
-            <BriefOverview heldFocus={heldFocus}>{summary}</BriefOverview>
+            <BriefOverview heldFocus={overviewFocus}>{summary}</BriefOverview>
           ) : null}
           <MediaLightboxScope value={gallery.lightbox}>
             <OriginalDescription description={brief.pr.description} />
           </MediaLightboxScope>
         </BarGroup>
       </div>
-      <MediaStrip
-        className={styles["gallery"]}
-        gallery={gallery}
-        hideTiles={hideTiles}
-      />
+      {showsStrip ? (
+        <MediaStrip
+          className={styles["gallery"]}
+          gallery={gallery}
+          heldFocus={mediaFocus}
+        />
+      ) : null}
+      {mediaCount > 0 ? <MediaLightbox gallery={gallery} /> : null}
     </div>
   );
 }

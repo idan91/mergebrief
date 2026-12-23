@@ -17,18 +17,13 @@ import { CombinedOutcomeView } from "../CombinedOutcome";
 import { OpeningFacts } from "./OpeningFacts";
 import styles from "./CombinedExplanation.module.scss";
 
-export interface DisplayedExplanation {
-  result: CombinedResult;
-  repeats: boolean;
-}
-
 export interface CombinedExplanationProps {
   result: CombinedResult;
   summary?: string;
   /** The brief's own check of the stated goals, never the explanation's. */
   intentCheck?: IntentCheck | undefined;
   onShowIntentCheck?: ((focus: boolean) => void) | undefined;
-  onDisplay?: (value: DisplayedExplanation | undefined) => void;
+  onDisplay?: (value: CombinedResult | undefined) => void;
   renderPlan?: (id: string) => ReactNode;
   renderWarnings?: (id: string) => ReactNode;
   onOpen?: (passage: CombinedPassage, outcome: CombinedOutcome) => boolean;
@@ -58,9 +53,9 @@ export function CombinedExplanation({
   const opening = [answer.headline, answer.summary].filter(Boolean).join(" ");
   const repeats = lede === answer.headline || lede === opening;
   useLayoutEffect(() => {
-    onDisplay?.({ result, repeats });
+    onDisplay?.(result);
     return () => onDisplay?.(undefined);
-  }, [result, repeats, onDisplay]);
+  }, [result, onDisplay]);
   const omitted = answer.omitted
     ? t("combined.explanation.omitted", { count: answer.omitted })
     : undefined;

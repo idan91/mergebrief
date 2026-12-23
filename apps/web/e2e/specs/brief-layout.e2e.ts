@@ -2,10 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { CombinedAttemptStates } from "types/combined";
 import { CombinedViewStates } from "contract";
 
-import { FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
+import { FIXTURE_PR_PATH, FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
 import { buildCurrentView } from "../fixtures/saved-combined";
 import { getRight, readBox } from "../support/geometry";
-import { gotoSettledBrief } from "../support/page";
+import {
+  gotoSettledBrief,
+  waitForFirstLoad,
+  waitForShortcutsBound,
+} from "../support/page";
 
 const COMBINED_SEGMENT = "/combined";
 const PHONE_WIDTH = 390;
@@ -14,6 +18,10 @@ const VIEWPORT_HEIGHT = 900;
 const STARTED_AT = "2026-12-20T12:00:00.000Z";
 /** Sub-pixel rounding of a corrected scroll. */
 const PLACE_TOLERANCE_PX = 2;
+/** A tile wholly on screen, less the sub-pixel its scroll rounds off. */
+const WHOLE_TILE_RATIO = 0.98;
+/** Time for the row and the page to finish scrolling to a focused tile. */
+const TILE_SCROLL_MS = 1_000;
 
 const OFFERED = {
   state: CombinedViewStates.ORDINARY_ONLY,
@@ -29,6 +37,20 @@ const ATTEMPT = {
 const READY = buildCurrentView(STARTED_AT);
 const { answer, id: resultId, ...details } = READY.result;
 const OLDER = { ...details, current: false };
+
+const MEDIA_SOURCE = "https://github.com/acme/widgets/raw/main";
+const IMAGE_COUNT = 30;
+const MEDIA_DESCRIPTION = [
+  ...Array.from({ length: IMAGE_COUNT }, (_, index) => {
+    const name = `shot-${String(index + 1)}`;
+    return `![${name}](${MEDIA_SOURCE}/${name}.png)`;
+  }),
+  "```mermaid\nflowchart LR\n  A --> B\n```",
+].join("\n\n");
+
+interface StoredBrief {
+  pr: Record<string, unknown>;
+}
 
 interface Answers {
   view: unknown;
@@ -62,6 +84,26 @@ async function openBrief(page: Page): Promise<void> {
   await page.evaluate(() =>
     window.dispatchEvent(new Event("visibilitychange")),
   );
+}
+
+/** Opens the brief from Home, so its read passes the browser and can carry the Media. */
+async function openMediaBrief(page: Page): Promise<void> {
+  await page.route(`${MEDIA_SOURCE}/*.png`, (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"></svg>',
+    }),
+  );
+  await page.route(`**/api${FIXTURE_PR_PATH}/brief?*`, async (route) => {
+    const response = await route.fetch();
+    const brief: StoredBrief = await response.json();
+    const pr = { ...brief.pr, description: MEDIA_DESCRIPTION };
+    await route.fulfill({ response, json: { ...brief, pr } });
+  });
+  await page.goto("/");
+  await waitForFirstLoad(page);
+  await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
+  await waitForShortcutsBound(page);
 }
 
 function getRegions(page: Page) {
@@ -184,5 +226,52 @@ for (const width of WIDTHS) {
     await expect(intent).toBeFocused();
     const moved = Math.abs((await readBox(intent)).y - place);
     expect(moved).toBeLessThan(PLACE_TOLERANCE_PX);
+  });
+
+  test(`the Media row holds one line of thumbnails at ${String(width)}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+    await mockExplanation(page, { view: READY, attempt: ATTEMPT });
+    await openMediaBrief(page);
+    const { slot, folds } = getRegions(page);
+    await expect(slot.getByText("Show snippets")).toBeAttached();
+    await expect(page.getByTestId("media-strip")).toHaveCount(0);
+
+    const row = folds.getByRole("button", { name: /^Media/ });
+    await expect(row).toContainText("30 images, 1 diagram");
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+    const tiles = folds.getByTestId("media-tile");
+    await expect(tiles.first()).toBeHidden();
+    await row.click();
+    await expect(tiles.first()).toBeVisible();
+
+    const line = await tiles
+      .first()
+      .locator("..")
+      .evaluate((node) => ({
+        tops: new Set(
+          [...node.children].map((tile) => tile.getBoundingClientRect().top),
+        ).size,
+        scrolls: node.scrollWidth > node.clientWidth,
+        pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+      }));
+    expect(line).toEqual({ tops: 1, scrolls: true, pageOverflow: 0 });
+
+    const last = tiles.last().getByRole("button");
+    // The router's scroll reset on arrival can land after the first focus.
+    await expect(async () => {
+      await last.blur();
+      await last.focus();
+      await expect(last).toBeInViewport({
+        ratio: WHOLE_TILE_RATIO,
+        timeout: TILE_SCROLL_MS,
+      });
+    }).toPass();
+    await last.press("Enter");
+    const viewer = page.getByRole("dialog");
+    await expect(viewer).toContainText("31 of 31");
+    await page.keyboard.press("Escape");
+    await expect(last).toBeFocused();
   });
 }

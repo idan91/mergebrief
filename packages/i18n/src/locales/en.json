@@ -1201,7 +1201,8 @@
       "close": "Close",
       "showActualSize": "Show actual size",
       "fitToScreen": "Fit to screen",
-      "pointer": "{{label}}, in Media below"
+      "pointer": "{{label}}, in Media below",
+      "foldedPointer": "{{label}}, in Media"
     },
     "screen": {
       "sessionUnavailable": "Your review session couldn't be loaded, so this brief is read-only. Reload to try again; commenting now could duplicate drafts you already have.",
@@ -1410,7 +1411,6 @@
       "closed": "Closed"
     },
     "inventory": {
-      "description": "PR description · Revision {{index}}",
       "additional": "Additional changes",
       "open": "Open",
       "dismissed": "Dismissed",
