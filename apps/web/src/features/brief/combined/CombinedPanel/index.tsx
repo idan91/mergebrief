@@ -2,6 +2,8 @@ import type { CombinedResult } from "contract";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { CombinedScope } from "../types";
+import { useExplanation } from "../useExplanation";
+import { isExplained } from "../utils";
 import { RunCard } from "./RunCard";
 import { useCombinedPanelFacade } from "./useCombinedPanelFacade";
 import styles from "./CombinedPanel.module.scss";
@@ -10,8 +12,6 @@ export interface CombinedPanelProps {
   scope: CombinedScope;
   readOnly?: boolean;
   announce: (message: string) => void;
-  /** A run is on its way, so the panel is about to change height. */
-  onWaiting?: (waiting: boolean) => void;
   renderResult: (result: CombinedResult) => ReactNode;
 }
 
@@ -20,6 +20,7 @@ export function CombinedPanel(props: CombinedPanelProps) {
   const { t } = useTranslation();
   const { region, off, result, arrived, outdated, showCard, run, ask } =
     useCombinedPanelFacade(props);
+  const explained = isExplained(useExplanation(props.scope));
   const empty = !result && !showCard;
   if (off || empty) {
     return null;
@@ -31,6 +32,7 @@ export function CombinedPanel(props: CombinedPanelProps) {
       tabIndex={-1}
       className={styles["panel"]}
       aria-label={t("combined.request.title")}
+      data-explained={explained || undefined}
     >
       {showCard ? <RunCard run={run} outdated={outdated} onAsk={ask} /> : null}
       {outdated && !showCard ? (

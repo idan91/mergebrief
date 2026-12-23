@@ -28,22 +28,28 @@ function buildRead(scope: CombinedScope, signal: AbortSignal) {
   };
 }
 
+export function buildCombinedKey(scope: CombinedScope | undefined) {
+  return [ProductQueryIds.READ_COMBINED, scope] as const;
+}
+
+export function readCombined(
+  scope: CombinedScope,
+  signal: AbortSignal,
+): Promise<CombinedView> {
+  const schema = buildCombinedSchema(scope);
+  const args = buildRead(scope, signal);
+  return request(ProductQueryIds.READ_COMBINED, args, schema);
+}
+
 export function buildCombinedQueryOptions(scope: CombinedScope) {
   return queryOptions({
-    queryKey: [ProductQueryIds.READ_COMBINED, scope],
+    queryKey: buildCombinedKey(scope),
     staleTime: ENTRY_FRESH_MS,
     retryOnMount: false,
     refetchOnWindowFocus: "always",
     gcTime: 0,
     retry: false,
-    queryFn: ({ signal }): Promise<CombinedView> => {
-      const schema = buildCombinedSchema(scope);
-      return request(
-        ProductQueryIds.READ_COMBINED,
-        buildRead(scope, signal),
-        schema,
-      );
-    },
+    queryFn: ({ signal }) => readCombined(scope, signal),
     refetchInterval: ({ state }) => {
       const due = state.data?.awaitsAutomatic === true && !state.error;
       return due ? derivePollInterval(state.data?.attempt) : false;

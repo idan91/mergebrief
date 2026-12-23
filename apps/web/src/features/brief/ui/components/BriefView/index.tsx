@@ -12,7 +12,6 @@ import {
   attachModelRows,
 } from "../../../model/file-rows/cache";
 import { ChunkLayoutProvider } from "../../../model/chunk-layout/useChunkLayout";
-import { useExplanationHold } from "./reading/useExplanationHold";
 import { useHeldCardPosition } from "./reading/useHeldCardPosition";
 import { ReviewPostureProvider } from "../../hooks/useReviewPosture";
 import { ConversationSection } from "@web/features/conversation";
@@ -40,6 +39,8 @@ import { deriveInventory } from "../CombinedInventory/utils";
 import { OutcomeWarnings } from "../CombinedInventory/OutcomeWarnings";
 import { CombinedExplanation } from "../CombinedExplanation";
 import { CombinedPanel } from "../../../combined/CombinedPanel";
+import { useExplanation } from "../../../combined/useExplanation";
+import { mayArrive } from "../../../combined/utils";
 import { Masthead } from "./Masthead";
 import { IntentBar } from "./IntentBar";
 import { ProductDiffBar } from "./ProductDiffBar";
@@ -204,7 +205,8 @@ function BriefViewContent(props: BriefViewProps) {
     chunkLayout?.codePending === true,
     chunkWindowsRef.current,
   );
-  const holdForExplanation = useExplanationHold(chunkWindowsRef.current);
+  const explanation = useExplanation(combinedScope);
+  useHeldCardPosition(mayArrive(explanation), chunkWindowsRef.current);
   // Per file, shared by both scopes: a story card frames a sibling span with
   // its owner, a Changes guest table anchors a row to it.
   const lineOwnersByFile = useMemo(
@@ -470,7 +472,6 @@ function BriefViewContent(props: BriefViewProps) {
                             key={JSON.stringify(combinedScope)}
                             readOnly={pr?.combinedReadOnly === true}
                             announce={announce}
-                            onWaiting={holdForExplanation}
                             scope={combinedScope}
                             renderResult={(result) => (
                               <CombinedExplanation
@@ -552,7 +553,7 @@ function BriefViewContent(props: BriefViewProps) {
                           mode={regions.overview ? "visible" : "hidden"}
                         >
                           <Masthead
-                            combined={selectedResult?.current === true}
+                            explanation={explanation}
                             hasToolbar={regions.toolbar}
                             totals={session.totals}
                             ownDraft={ownDraftActive}

@@ -17,10 +17,8 @@ interface HarnessProps {
   windows?: ChunkWindowRegistry | undefined;
 }
 
-let keepPlace: () => void;
-
 function Harness({ codePending, windows }: HarnessProps) {
-  keepPlace = useHeldCardPosition(codePending, windows);
+  useHeldCardPosition(codePending, windows);
   return null;
 }
 
@@ -208,50 +206,6 @@ describe("useHeldCardPosition", () => {
     });
 
     expect(scrollBy).toHaveBeenCalledWith({ top: 200, behavior: "instant" });
-  });
-
-  it("corrects both commits of a landing that takes two", () => {
-    const { moveTo } = mountCard(120);
-    const view = render(<Harness codePending={true} />);
-
-    moveTo(420);
-    keepPlace();
-    expect(scrollBy).toHaveBeenCalledWith({ top: 300, behavior: "instant" });
-    moveTo(50);
-    act(() => {
-      view.rerender(<Harness codePending={false} />);
-    });
-
-    expect(scrollBy).toHaveBeenLastCalledWith({
-      top: -70,
-      behavior: "instant",
-    });
-  });
-
-  it("corrects the second commit after the browser answered the first", () => {
-    const { moveTo } = mountCard(120);
-    const view = render(<Harness codePending={true} />);
-
-    vi.stubGlobal("scrollY", 600);
-    keepPlace();
-    expect(scrollBy).not.toHaveBeenCalled();
-    moveTo(50);
-    act(() => {
-      view.rerender(<Harness codePending={false} />);
-    });
-
-    expect(scrollBy).toHaveBeenCalledWith({ top: -70, behavior: "instant" });
-  });
-
-  it("leaves a jump alone between the two commits", () => {
-    const { moveTo } = mountCard(120);
-    render(<Harness codePending={true} />);
-
-    vi.stubGlobal("scrollY", 7350);
-    moveTo(-7230);
-    keepPlace();
-
-    expect(scrollBy).not.toHaveBeenCalled();
   });
 
   it("stops watching the layout once the code lands", () => {

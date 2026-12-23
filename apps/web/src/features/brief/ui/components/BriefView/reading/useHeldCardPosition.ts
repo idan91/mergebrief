@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useInsertionEffect,
-  useLayoutEffect,
-  useRef,
-} from "react";
+import { useEffect, useInsertionEffect, useLayoutEffect, useRef } from "react";
 
 import {
   readNumericCssVar,
@@ -130,14 +124,11 @@ function canHold(
  * Keeps the row or card on screen in place when the code or an explanation
  * lands. The windows' own compensation is held off meanwhile: twenty groups
  * each correcting against a stale list offset throw the page far away.
- *
- * The returned call settles the drift so far, for a landing that takes two
- * commits: the browser's own anchoring may move the scroll after the first.
  */
 export function useHeldCardPosition(
   codePending: boolean,
   windows: ChunkWindowRegistry | undefined,
-): () => void {
+): void {
   const anchor = useRef<ScreenAnchor | undefined>(undefined);
   const wasPending = useRef(codePending);
   const hold = useRef<Hold | undefined>(undefined);
@@ -204,20 +195,4 @@ export function useHeldCardPosition(
     },
     [],
   );
-
-  return useCallback(() => {
-    const held = anchor.current;
-    if (held === undefined) {
-      return;
-    }
-    const drift = readAnchorDrift(held);
-    const keptByBrowser = Math.abs(drift) < 1;
-    if (!keptByBrowser) {
-      if (!canHold(held, windows)) {
-        return;
-      }
-      window.scrollBy({ top: drift, behavior: "instant" });
-    }
-    anchor.current = { ...held, scrollY: window.scrollY };
-  }, [windows]);
 }
