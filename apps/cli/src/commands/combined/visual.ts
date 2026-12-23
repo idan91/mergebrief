@@ -1,24 +1,12 @@
-import {
-  CombinedVisualChanges,
-  CombinedVisualKinds,
-  type CombinedVisualChange,
-} from "types/combined";
+import { CombinedVisualKinds } from "types/combined";
 import { z } from "zod/v4";
+import { changeSchema, markLine } from "./marks";
 import { displayText } from "./utils";
-
-const MARKS = {
-  [CombinedVisualChanges.ADDED]: "+",
-  [CombinedVisualChanges.REMOVED]: "-",
-  [CombinedVisualChanges.CHANGED]: "~",
-} satisfies Record<CombinedVisualChange, string>;
 
 const entries = z.array(
   z
-    .object({
-      text: displayText,
-      change: z.enum(CombinedVisualChanges).optional().catch(undefined),
-    })
-    .transform(({ text, change }) => `${change ? MARKS[change] : " "} ${text}`),
+    .object({ text: displayText, change: changeSchema })
+    .transform(({ text, change }) => markLine(change, text)),
 );
 const rows = z.array(
   z

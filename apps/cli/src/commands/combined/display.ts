@@ -4,6 +4,7 @@ import { CombinedAttemptStates } from "types/combined";
 import { Providers } from "types/generator-config";
 import { z } from "zod/v4";
 import { buildSkewError } from "../../utils";
+import { flowSchema, formatFlow } from "./flow";
 import { displayText } from "./utils";
 import { formatVisual, visualSchema } from "./visual";
 
@@ -111,6 +112,7 @@ const answer = z.object({
   summary: displayText,
   area: displayText.optional(),
   why: displayText.optional(),
+  flow: flowSchema,
   outcomes: z.array(outcome),
   omitted: z.number().optional(),
 });
@@ -140,11 +142,11 @@ function formatOutcome(view: z.infer<typeof outcome>): string {
 
 type Opening = Pick<
   z.infer<typeof answer>,
-  "headline" | "summary" | "area" | "why"
+  "headline" | "summary" | "area" | "why" | "flow"
 >;
 
 function listOpening(opening: Opening): readonly string[] {
-  const { headline, summary, area, why } = opening;
+  const { headline, summary, area, why, flow } = opening;
   const lines = [headline];
   if (summary) {
     lines.push(summary);
@@ -154,6 +156,9 @@ function listOpening(opening: Opening): readonly string[] {
   }
   if (why) {
     lines.push(`Why · ${why}`);
+  }
+  if (flow) {
+    lines.push(formatFlow(flow));
   }
   return lines;
 }
