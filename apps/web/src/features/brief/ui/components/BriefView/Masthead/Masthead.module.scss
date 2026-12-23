@@ -20,13 +20,12 @@
   }
 
   .masthead {
-    @include layout.brief-insets;
+    @include layout.brief-column;
 
     display: grid;
     container-type: inline-size;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
-    margin-inline: var(--brief-start) var(--brief-end);
     margin-block-end: var(--space-5);
 
     &[data-toolbar="true"]:has(> .gallery) {
