@@ -24,6 +24,7 @@ import {
   type CombinedResponse,
   type SetReviewPlanResponse,
 } from "contract";
+import { randomUUID } from "node:crypto";
 import { FakeFailures, makeFakeGitHub } from "github/testing";
 import { expect, it, vi } from "vitest";
 import type { CombinedServices } from "../../src/routes/repos/pr/combined/types";
@@ -346,6 +347,19 @@ async function getEstimate(
   return quote.quoteId;
 }
 
+it("gives a confirmed request an hour in the queue", async () => {
+  const { get, post } = await openVerified();
+  const quoteId = await getEstimate(get);
+  const confirmedAt = Date.now();
+  expect((await post({ quoteId })).status).toBe(200);
+  const [row] = await harness.raw(
+    "select inputs::jsonb ->> 'expiresAt' as expires_at from combined_attempt",
+    [],
+  );
+  const expiresAt = Date.parse(String(row?.["expires_at"]));
+  expect(expiresAt - confirmedAt).toBeGreaterThanOrEqual(3_600_000);
+});
+
 it("joins duplicate confirmations on the same queued job", async () => {
   const { get, post } = await openVerified();
   const id = await getEstimate(get);
@@ -409,31 +423,15 @@ function stubServices() {
   };
 }
 
-it("rechecks permission for each discussion source on every read", async () => {
-  const services = stubServices();
-  const canReadDiscussion = vi
-    .fn<NonNullable<CombinedServices["canReadDiscussion"]>>()
-    .mockResolvedValue(true);
-  const { get, target } = await openCombined({
-    ...services,
-    canReadDiscussion,
-  });
+it("withholds a result that rests on more than the stored request", async () => {
+  const { get, target } = await openCombined();
   await enableCombined(harness.handle);
   const id = await seedResult(harness, target, true);
-  const evidence = `/${id}/evidence`;
-  expect((await get(evidence)).status).toBe(200);
-  expect(canReadDiscussion).toHaveBeenCalledWith(expect.anything(), target, {
-    kind: "discussion",
-    reference: "review:5",
-    version: "v1",
-  });
-  canReadDiscussion.mockResolvedValue(false);
   const show = await get();
   expect(await show.json()).not.toHaveProperty("result");
   const history = await get("/history");
   expect(await history.json()).toEqual({ results: [] });
-  expect((await get(evidence)).status).toBe(404);
-  expect(services.submit).not.toHaveBeenCalled();
+  expect((await get(`/${id}/evidence`)).status).toBe(404);
 });
 
 it("quotes only the current Brief and never submits from a GET", async () => {
@@ -495,7 +493,7 @@ it("submits the confirmed quote and returns only the shared attempt", async () =
   expect(services.quote).not.toHaveBeenCalled();
 });
 
-it("withholds attempts with unverified discussion sources", async () => {
+it("reports an attempt that is still waiting", async () => {
   const { get, target, grantId } = await openCombined();
   await enableCombined(harness.handle);
   const id = await seedAttempt(harness.handle, target, grantId);
@@ -507,9 +505,6 @@ it("withholds attempts with unverified discussion sources", async () => {
     startedAt: expect.any(String),
     elapsedMs: expect.any(Number),
   });
-  const restricted = await seedAttempt(harness.handle, target, grantId, true);
-  expect(await (await get()).json()).not.toHaveProperty("attempt");
-  expect((await get(`/requests/${restricted}`)).status).toBe(404);
 });
 
 it("reports safe terminal status only while the repository is covered", async () => {
@@ -874,52 +869,27 @@ it("refuses missing, ambiguous and superseded outcomes", async () => {
   expect(await list.json()).toEqual({ plans: [] });
 });
 
-it("rechecks token access without falling back to an older result", async () => {
-  const canReadDiscussion = vi
-    .fn<NonNullable<CombinedServices["canReadDiscussion"]>>()
-    .mockResolvedValue(true);
-  const { get, putPlan, target, provider } = await openCombined({
-    ...stubServices(),
-    canReadDiscussion,
-  });
+it("refuses a withheld result without falling back to an older one", async () => {
+  const { putPlan, target, provider } = await openCombined();
   await enableCombined(harness.handle);
   const old = await seedResult(harness, target);
-  const id = await seedResult(harness, target, true);
-  expect(await (await get()).json()).toMatchObject({ result: { id } });
   const token = await seedApiToken(
     harness.handle,
     provider,
     AccessLevels.PRIVATE_WRITE,
   );
   const auth = { authorization: `Bearer ${token}` };
-  canReadDiscussion.mockResolvedValue(false);
+  const allowed = await putPlan(`${old}:1`, {}, SPAN, auth, randomUUID());
+  expect(allowed.status).toBe(200);
+  expect(await allowed.json()).not.toHaveProperty(
+    "plan.attribution.decisionMaker",
+  );
+  const id = await seedResult(harness, target, true);
   const denied = await putPlan(`${id}:1`, {}, SPAN, auth);
   expect(denied.status).toBe(404);
   expect(denied.headers.get("cache-control")).toBe("no-store");
   const fallback = await putPlan(`${old}:1`, {}, SPAN, auth);
   expect(fallback.status).toBe(409);
-  canReadDiscussion.mockResolvedValue(true);
-  const allowed = await putPlan(`${id}:1`, {}, SPAN, auth);
-  expect(allowed.status).toBe(200);
-  expect(await allowed.json()).not.toHaveProperty(
-    "plan.attribution.decisionMaker",
-  );
-});
-
-it("refuses a result when the head moves during the source check", async () => {
-  const { putPlan, target } = await openCombined({
-    ...stubServices(),
-    async canReadDiscussion() {
-      await pushRevision(harness.handle);
-      return true;
-    },
-  });
-  await enableCombined(harness.handle);
-  const id = await seedResult(harness, target, true);
-  const raced = await putPlan(`${id}:1`);
-  expect(raced.status).toBe(409);
-  const historical = await putPlan(`${id}:1`);
-  expect(historical.status).toBe(404);
 });
 
 it("keeps an outcome provisional when a group reuses the target ID", async () => {

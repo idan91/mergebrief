@@ -37,7 +37,10 @@ export function classifyReason(reason: string | undefined): RunFailure {
     case "budget":
       return RunFailures.LIMIT;
     case "input-limit":
+    case "too-large":
       return RunFailures.TOO_LARGE;
+    case "no-source-rows":
+      return RunFailures.NO_CODE;
     case "subscription-unavailable":
       return RunFailures.SETUP;
     case "disabled":
@@ -47,6 +50,7 @@ export function classifyReason(reason: string | undefined): RunFailure {
     case "denied":
       return RunFailures.DENIED;
     case "unavailable":
+    case "invalid-comparison":
       return RunFailures.UNAVAILABLE;
     default:
       return RunFailures.OTHER;
@@ -141,6 +145,7 @@ export function deriveRun(reading: RunReading): Run {
 
 const FINAL_FAILURES: ReadonlySet<RunFailure> = new Set([
   RunFailures.TOO_LARGE,
+  RunFailures.NO_CODE,
   RunFailures.DENIED,
 ]);
 

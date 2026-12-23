@@ -624,7 +624,6 @@ export {
 export { createCombinedHistory } from "./stores/combined-history";
 export {
   ObservationKinds,
-  type Observation,
   type CombinedHistory,
   type HistoryTarget,
   type ObservationIdentity,

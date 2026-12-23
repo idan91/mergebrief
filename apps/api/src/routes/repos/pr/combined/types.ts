@@ -7,7 +7,6 @@ import type {
   createCombinedRequests,
   HistoryTarget,
   InstanceSettingsReader,
-  ObservationIdentity,
 } from "persistence";
 import type { Result } from "types/utils";
 import type { PullRequestAccess } from "../../../../access/types";
@@ -33,11 +32,6 @@ export interface CombinedServices {
     target: HistoryTarget,
     span: BriefQuery,
   ): Promise<CombinedEstimateResponse>;
-  canReadDiscussion?(
-    access: PullRequestAccess,
-    target: HistoryTarget,
-    source: ObservationIdentity,
-  ): Promise<boolean>;
 }
 
 export interface CombinedRouteDeps {

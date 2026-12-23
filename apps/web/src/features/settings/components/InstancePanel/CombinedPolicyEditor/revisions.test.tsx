@@ -113,3 +113,34 @@ it("does not repeat a denied refresh over a cached policy", async () => {
   await screen.findByText(/Explanation settings are unavailable/);
   expect(countReads(server, COMBINED_PATH)).toBe(2);
 });
+
+it("keeps the form, its edit and its Save when a refresh fails", async () => {
+  const server = stubSettingsServer();
+  server.revision = 8;
+  server.passphraseOn = false;
+  server.generator = GENERATOR;
+  server.combined = () => Response.json({ revision: "8", value: LISTED });
+  const panel = mountInstance(InstanceSectionIds.GENERATION);
+  const first = await findForm();
+  fireEvent.click(first.getByRole("radio", { name: "Automatic" }));
+  panel.showSection(InstanceSectionIds.OVERVIEW);
+  server.revision = 9;
+  await panel.rereadConfig();
+  server.combined = () => refuse("internal-error", 500);
+  server.repos = () => refuse("internal-error", 500);
+  panel.showSection(InstanceSectionIds.GENERATION);
+  await waitFor(() => {
+    expect(countReads(server, COMBINED_PATH)).toBe(2);
+    expect(countReads(server, REPOS_PATH)).toBe(2);
+  });
+
+  const form = await findForm();
+  const automatic = form.getByRole<HTMLInputElement>("radio", {
+    name: "Automatic",
+  });
+  expect(automatic.checked).toBe(true);
+  await waitFor(() => expect(isSaveOff(form)).toBe(false));
+  expect(screen.queryByText(/settings are unavailable/)).toBeNull();
+  expect(form.getByText("acme/api")).toBeDefined();
+  expect(form.queryByText("Couldn’t load repositories.")).toBeNull();
+});

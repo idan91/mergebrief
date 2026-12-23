@@ -6,12 +6,7 @@ import {
   createTenantRepository,
   createCombinedHistory,
 } from "../src";
-import {
-  GATE_REPO_ID,
-  GATE_REVIEWER,
-  makeFixtureReviewer,
-  registerSharedPglite,
-} from "./helpers";
+import { GATE_REPO_ID, GATE_REVIEWER, registerSharedPglite } from "./helpers";
 
 const shared = registerSharedPglite();
 const owner = { ownerUserId: GATE_REVIEWER };
@@ -44,51 +39,20 @@ async function seedBrief() {
 }
 
 it("keeps distinct requests across rewrites of one Brief", async () => {
-  const { store, input, target } = await seedBrief();
-  const history = createCombinedHistory(shared.handle, owner);
+  const { store, input } = await seedBrief();
   const body = '{"pr":{"title":"Request","description":"Hide rows"}}';
   await store.briefs.write({ ...input, body });
   await store.briefs.write({ ...input, body });
-  const versions = await history.observations(target, async () => true);
-  expect(versions.map((item) => item.text)).toEqual([
-    "Request\nHide rows",
-    "Request\nKeep rows",
+  const rows = await shared.harness.raw(
+    "select body::jsonb ->> 'text' as text from combined_observation order by id",
+  );
+  expect(rows).toEqual([
+    { text: "Request\nKeep rows" },
+    { text: "Request\nHide rows" },
   ]);
-  expect(await history.observations(target, async () => false)).toEqual([]);
-  const other = createCombinedHistory(shared.handle, {
-    ownerUserId: makeFixtureReviewer(),
-  });
-  expect(await other.observations(target, async () => true)).toEqual([]);
   expect(
     (await store.briefs.get(input.pullRequestId, "base", "head"))?.body,
   ).toBe(body);
-});
-
-it("keeps the permitted discussion versions for only the exact span", async () => {
-  const { input, target } = await seedBrief();
-  const history = createCombinedHistory(shared.handle, owner);
-  const span = {
-    pullRequestId: input.pullRequestId,
-    baseSha: input.baseSha,
-    headSha: input.headSha,
-  };
-  const discussion = { reference: "review:5", text: "First", limited: false };
-  await history.observeDiscussion({ ...span, headSha: "new" }, [discussion]);
-  await history.observeDiscussion(span, [discussion]);
-  await history.observeDiscussion(span, [{ ...discussion, text: "Updated" }]);
-  const visible = await history.observations(
-    target,
-    async (source) => source.reference === "review:5",
-  );
-  expect(visible.map((item) => item.text)).toEqual(["Updated", "First"]);
-  const deleted = await history.eraseSource(input.pullRequestId, "review:5");
-  expect(deleted).toBe(2);
-  expect(
-    await history.observations(
-      target,
-      async (source) => source.reference === "review:5",
-    ),
-  ).toEqual([]);
 });
 
 it("does not return a damaged optional result or change the stored Brief", async () => {

@@ -1,5 +1,5 @@
 // GET /api/repos/:repoId/pulls/:prNumber/conversation, fetched live from
-// GitHub: 60s positive TTL, `no-store`, bounded published observations on an Installation, no REST fallback
+// GitHub: 60s positive TTL, `no-store`, no REST fallback
 // tier. This module OWNS the conversation cache: the returned
 // `evictConversation` hook is how every conversation write drops the PR's
 // entry on success.

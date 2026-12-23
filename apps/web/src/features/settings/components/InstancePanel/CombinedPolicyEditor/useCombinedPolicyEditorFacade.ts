@@ -16,6 +16,7 @@ import {
   buildCombinedPolicyQueryOptions,
   buildInstanceConfigQueryOptions,
 } from "../../../queries";
+import { isOperatorOnlyFailure } from "../../../utils";
 import { setCombinedPolicy } from "../../../writes";
 import { CLEAN_ROW, VALUE_CHANGED_UNREAD } from "../value-save/consts";
 import {
@@ -90,7 +91,9 @@ export function useCombinedPolicyEditorFacade({
 
   const policyRevision = query.data?.revision;
   usePolicySync({ shown, policyRevision, configRevision: revision });
-  const syncing = policyRevision !== undefined && policyRevision !== revision;
+  // A failed read holds nothing: the server refuses a save whose draft began on an older value.
+  const outdated = policyRevision !== undefined && policyRevision !== revision;
+  const syncing = outdated && !query.isError;
   const read: ValueReading<CombinedPolicy> = {
     value: query.data?.value ?? UNSET_POLICY,
     revision: policyRevision ?? revision,
@@ -278,11 +281,13 @@ export function useCombinedPolicyEditorFacade({
         })
       : undefined;
   const saved = outcome?.kind === RowOutcomeKinds.SAVED && !dirty;
+  // A refresh that fails leaves the form and its edits in place.
+  const unread = query.isError && query.data === undefined;
 
   return {
     draft,
     dirty,
-    failed: query.isError,
+    failed: unread || isOperatorOnlyFailure(query.error),
     loading: query.data === undefined,
     noteKey: findNote(draft, {
       // The read a save itself starts is not worth a word beside Saved.

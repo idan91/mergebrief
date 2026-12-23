@@ -183,7 +183,9 @@ Description: "A change."
     DIFF.replaceAll("note", "src\\bad"),
     DIFF.replaceAll("note", "folder//file"),
     DIFF.replaceAll("note", ".git/config"),
-    DIFF.replace("100644", "160000"),
+    DIFF.replace("100644", "100600"),
+    DIFF.replace("index", "old mode 100644\nnew mode 100755\nindex"),
+    DIFF.replace("index 1111111..2222222 100644", "old mode 100644"),
     DIFF.replace("1111111", "0000000"),
   ])("refuses ambiguous, inconsistent or unsafe file headers %#", (diff) => {
     const result = buildCombinedPacket(
@@ -382,7 +384,108 @@ index 3456789..0000000
       hunk: 0,
     });
   });
-  it("refuses a comparison that has no possible source passage", () => {
+
+  it.each([
+    [
+      "an empty new file",
+      "diff --git a/empty b/empty\nnew file mode 100644\nindex 0000000..e69de29\n",
+    ],
+    [
+      "an empty deleted file",
+      "diff --git a/empty b/empty\ndeleted file mode 100644\nindex e69de29..0000000\n",
+    ],
+    [
+      "a mode change",
+      "diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n",
+    ],
+    [
+      "a rename with a mode change",
+      "diff --git a/old b/new\nold mode 100644\nnew mode 100755\nsimilarity index 100%\nrename from old\nrename to new\n",
+    ],
+    [
+      "a binary file",
+      "diff --git a/logo.png b/logo.png\nindex 1111111..2222222 100644\nBinary files a/logo.png and b/logo.png differ\n",
+    ],
+    [
+      "a new binary file",
+      "diff --git a/logo.png b/logo.png\nnew file mode 100644\nindex 0000000..2222222\nBinary files /dev/null and b/logo.png differ\n",
+    ],
+  ])("explains the other files beside %s", (_name, unusual) => {
+    const diff = unusual + DIFF;
+    const plain = buildCombinedPacket(input, PROMPT_DIGEST, meter);
+    const result = buildCombinedPacket(
+      { ...input, diff, expectedFileCount: 2 },
+      PROMPT_DIGEST,
+      meter,
+    );
+    expect.assert(plain.ok && result.ok);
+    expect([...result.value.sourceMap.values()]).toEqual([
+      ...plain.value.sourceMap.values(),
+    ]);
+  });
+
+  it.each([
+    [
+      "a submodule",
+      "diff --git a/lib b/lib\nindex 1111111..2222222 160000\n--- a/lib\n+++ b/lib\n@@ -1 +1 @@\n-Subproject commit 1111111\n+Subproject commit 2222222\n",
+    ],
+    [
+      "a symbolic link",
+      "diff --git a/link b/link\nindex 1111111..2222222 120000\n--- a/link\n+++ b/link\n@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\n",
+    ],
+    [
+      "a name with a quote in it",
+      'diff --git "a/a\\"b" "b/a\\"b"\nindex 1111111..2222222 100644\n--- "a/a\\"b"\n+++ "b/a\\"b"\n@@ -1 +1 @@\n-old\n+new\n',
+    ],
+    [
+      "a name with a tab in it",
+      'diff --git "a/a\\tb" "b/a\\tb"\nindex 1111111..2222222 100644\n--- "a/a\\tb"\n+++ "b/a\\tb"\n@@ -1 +1 @@\n-old\n+new\n',
+    ],
+    [
+      "a name in no known encoding",
+      'diff --git "a/caf\\351" "b/caf\\351"\nindex 1111111..2222222 100644\n--- "a/caf\\351"\n+++ "b/caf\\351"\n@@ -1 +1 @@\n-old\n+new\n',
+    ],
+  ])("shows %s without letting a passage quote it", (_name, unusual) => {
+    const diff = unusual + DIFF;
+    const result = buildCombinedPacket(
+      { ...input, diff, expectedFileCount: 2, additions: 2, deletions: 2 },
+      PROMPT_DIGEST,
+      meter,
+    );
+    expect.assert(result.ok);
+    const paths = [...result.value.sourceMap.values()].map(
+      ({ newPath }) => newPath,
+    );
+    expect(paths).toEqual(["note", "note", "note"]);
+    expect(result.value.packet).toContain(unusual.split("\n")[0]);
+  });
+
+  it.each([
+    [
+      "a name git writes in quotes",
+      DIFF.replaceAll(/(a|b)\/note/g, String.raw`"$1/caf\303\251"`),
+      "café",
+    ],
+    [
+      "a mode change with an edit",
+      DIFF.replace(
+        "index 1111111..2222222 100644",
+        "old mode 100644\nnew mode 100755\nindex 1111111..2222222",
+      ),
+      "note",
+    ],
+  ])("quotes a file with %s", (_name, diff, path) => {
+    const result = buildCombinedPacket(
+      { ...input, diff },
+      PROMPT_DIGEST,
+      meter,
+    );
+    expect.assert(result.ok);
+    const rows = [...result.value.sourceMap.values()];
+    expect(rows.map(({ newPath }) => newPath)).toEqual([path, path, path]);
+  });
+
+  it("says when a comparison has no line a passage could quote", () => {
     const diff =
       "diff --git a/old b/new\nsimilarity index 100%\nrename from old\nrename to new\n";
     const result = buildCombinedPacket(
@@ -390,8 +493,12 @@ index 3456789..0000000
       PROMPT_DIGEST,
       meter,
     );
-    expect(result.ok).toBe(false);
+    expect(result).toEqual({
+      ok: false,
+      error: PacketFailures.NO_SOURCE_ROWS,
+    });
   });
+
   it("requires caller-supplied metadata without substituting study text", () => {
     const missing = { ...input, title: undefined };
     // @ts-expect-error a caller without a title cannot supply the frozen metadata

@@ -12,12 +12,7 @@ import {
 import type { BriefChunk } from "../../../model/types";
 import { resolveGroupName } from "../../../model/utils/resolve-group-name";
 
-import type {
-  Inventory,
-  InventoryDiff,
-  InventoryFile,
-  InventoryResult,
-} from "./types";
+import type { Inventory, InventoryFile, InventoryResult } from "./types";
 
 function formatRanges(ranges: LineRange[]) {
   return ranges
@@ -132,11 +127,12 @@ function matchEvidence(
 export function deriveInventory(
   t: TFunction,
   model: BriefViewModel,
-  diff?: InventoryDiff,
+  /** Each changed file's patch, from the whole diff; absent until it loads. */
+  filePatches?: ReadonlyMap<string, string>,
   result?: InventoryResult,
 ): Inventory {
   const files = new Map<string, InventoryFile>();
-  for (const [path, patch] of diff?.patches ?? []) {
+  for (const [path, patch] of filePatches ?? []) {
     files.set(path, makeFile(t, path, patch));
   }
   const flagsByChunk = new Map<string, RiskFlag[]>();
@@ -146,7 +142,7 @@ export function deriveInventory(
     flagsByChunk.set(flag.chunkId, flags);
   }
 
-  let complete = diff?.complete === true;
+  let complete = filePatches !== undefined;
   const entries = model.groups.map((group) => {
     const label = resolveGroupName(t, group);
     const used = new Set<string>();

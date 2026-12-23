@@ -381,15 +381,6 @@ export async function seedJourney(
     membership,
     authorize,
     inputs,
-    addDiscussion: () =>
-      history.observeDiscussion(
-        target,
-        Array.from({ length: 100 }, (_, i) => ({
-          reference: "review:" + String(i),
-          text: "Unrelated",
-          limited: false,
-        })),
-      ),
     async requestFresh() {
       const fresh = await prepareCombined(handle, target, reader, routes);
       if (!fresh.ok) {

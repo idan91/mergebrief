@@ -8,12 +8,12 @@ import { PrStates } from "types/pull-requests";
 
 import {
   createArtifactStore,
-  createCombinedHistory,
   type AppDatabase,
   createTenantRepository,
   type ScopeContext,
 } from "../src";
 import { createCombinedRequests } from "../src/stores/combined-request";
+import { readRequestSources } from "../src/testing";
 
 import {
   GATE_CTX,
@@ -59,11 +59,6 @@ export async function seedCombinedRequest(
   };
   const { id: briefId } = await store.briefs.write(artifact);
   const target = { pullRequestId, briefId };
-  const history = createCombinedHistory(handle, ctx);
-  await history.observeDiscussion(artifact, [
-    { reference: "review:7", text: "Note", limited: false },
-  ]);
-  const observations = await history.observations(target, async () => true);
   const inputs = {
     baseSha,
     headSha,
@@ -83,11 +78,7 @@ export async function seedCombinedRequest(
     inputTokens: 100,
     maxOutputTokens: COMBINED_OUTPUT_TOKENS,
     timeoutMs: COMBINED_TIMEOUT_MS,
-    sources: observations.map(({ kind, reference, version }) => ({
-      kind,
-      reference,
-      version,
-    })),
+    sources: await readRequestSources(handle, briefId),
   };
   const reviewerId = GATE_REVIEWER;
   const grant = await makeGrant(handle, reviewerId, future);
@@ -100,5 +91,5 @@ export async function seedCombinedRequest(
     expiresAt: future,
   };
   const requests = createCombinedRequests(handle, ctx, enabled);
-  return { request, requests, target, repo, pr, store, artifact, history };
+  return { request, requests, target, repo, pr, store, artifact };
 }

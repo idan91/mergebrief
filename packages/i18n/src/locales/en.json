@@ -70,6 +70,7 @@
       "provider": "The AI provider didn’t return an answer.",
       "limit": "A usage limit on this server has been reached.",
       "tooLarge": "This pull request is too large to explain.",
+      "noCode": "This pull request changes no lines of code to explain.",
       "setup": "Explanations need to be set up on this server first.",
       "disabled": "Explanations were turned off for this repository.",
       "settings": "The settings on this server changed before the explanation started, so it was stopped.",

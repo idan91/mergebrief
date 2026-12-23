@@ -304,7 +304,7 @@ it.each([
   ["src/test/page.tsx", "const el = <a/>;", 17, 17, "test"],
   ["src/tests/file.ts", "/*\n value();\n*/", 18, 18, "comment"],
   ["src/index.ts", "/* text */ go();", 17, 17, "code"],
-  ["src/index.ts", "const note = `text\n// next\n`;", 18, 18, "code"],
+  ["src/index.ts", "/*\n text\n*/ go();", 19, 19, "code"],
   ["src/page.e2e.ts", "// check\nrun();", 17, 18, "test"],
   [
     "src/page.test.ts",
@@ -331,6 +331,17 @@ it.each([
   const result = readCombinedAnswer(input);
   expect(result.ok && result.value.outcomes[0]?.related).toMatchObject([
     { path, hunk: 2, kind },
+  ]);
+});
+
+it("reads a deeply nested file in time that grows with its size", () => {
+  const depth = 400;
+  const nested = `${"async(".repeat(depth)}0${")".repeat(depth)}`;
+  const started = performance.now();
+  const result = readCombinedAnswer(makeAdded("src/deep.ts", nested, 17));
+  expect(performance.now() - started).toBeLessThan(1000);
+  expect(result.ok && result.value.outcomes[0]?.related).toMatchObject([
+    { path: "src/deep.ts", kind: "code" },
   ]);
 });
 

@@ -154,19 +154,6 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "keeps the original request reachable after 100 newer discussions",
-  async () => {
-    const { request, addDiscussion, drain, fetch, readAnswers } =
-      await openJourney(url);
-    const { id } = await request();
-    await addDiscussion();
-    expect(await drain()).toEqual([id]);
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(await readAnswers()).toHaveLength(1);
-  },
-);
-
-it.skipIf(!url)(
   "refuses an excessive provider input count before charging or generating",
   async () => {
     const { request, drain, fetch, countCharges, inputs, readAnswers } =

@@ -10,7 +10,6 @@ import { PR_NUMBER, REPO_SLUG, brandRepoId, hashSha256Hex } from "../fixtures";
 import type { SharedPglite } from "../shared-pglite";
 import { randomUUID } from "node:crypto";
 import {
-  createCombinedHistory,
   createCombinedRequests,
   type GrantRowId,
   createArtifactStore,
@@ -20,6 +19,7 @@ import {
   SettingChangeKinds,
   type AppDatabase,
 } from "persistence";
+import { readRequestSources } from "persistence/testing";
 import { CTX, REVIEWER, REPO_ID } from "../session/fixtures";
 
 const route = {
@@ -181,21 +181,8 @@ export async function seedAttempt(
   handle: AppDatabase,
   target: HistoryTarget,
   grantId: GrantRowId,
-  discussion = false,
 ): Promise<string> {
-  const history = createCombinedHistory(handle, CTX);
-  if (discussion) {
-    await history.observeDiscussion(
-      { pullRequestId: target.pullRequestId, baseSha, headSha },
-      [{ reference: "review:5", text: "Private source", limited: false }],
-    );
-  }
-  const observations = await history.observations(target, async () => true);
-  const sources = observations.map(({ kind, reference, version }) => ({
-    kind,
-    reference,
-    version,
-  }));
+  const sources = await readRequestSources(handle, target.briefId);
   const requests = createCombinedRequests(handle, CTX, {
     consumerAvailable: true,
   });

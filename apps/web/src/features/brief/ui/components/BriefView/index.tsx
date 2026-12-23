@@ -239,8 +239,8 @@ function BriefViewContent(props: BriefViewProps) {
       ? displayed
       : undefined;
   const inventory = useMemo(
-    () => deriveInventory(t, model, reading.inventoryDiff, selectedResult),
-    [t, model, reading.inventoryDiff, selectedResult],
+    () => deriveInventory(t, model, reading.filePatches, selectedResult),
+    [t, model, reading.filePatches, selectedResult],
   );
   const firstChunk = session.readingOrderedChunks[0];
   const openReview = firstChunk
@@ -767,6 +767,7 @@ function BriefViewContent(props: BriefViewProps) {
                               ? submitFlow.error
                               : null
                           }
+                          unconfirmedPreviewId={submitFlow.unconfirmedPreviewId}
                           submitNote={liveSubmit ? submitFlow.note : null}
                           staleHead={staleHead}
                           mentionSource={

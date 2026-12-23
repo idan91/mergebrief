@@ -6,7 +6,7 @@ import {
   isRemovedRow,
   parsePatchRows,
 } from "../../diff/patch-rows";
-import { isWholeFile } from "./headers";
+import { isQuotable, isWholeFile } from "./headers";
 import type { CombinedPacketInput, PacketSourceRow } from "./types";
 
 const COMMIT_SHA = /^(?!0{40})[0-9a-f]{40}$/;
@@ -22,6 +22,7 @@ function hasComparison(input: CombinedPacketInput): boolean {
   return valid;
 }
 
+/** Every row of the comparison is counted. A row no passage could quote stays out of the map. */
 export function readSourceMap(
   input: CombinedPacketInput,
 ): ReadonlyMap<number, PacketSourceRow> | undefined {
@@ -52,6 +53,7 @@ export function readSourceMap(
       return undefined;
     }
 
+    const quotable = isQuotable(lines, paths);
     for (const row of parsePatchRows(patch)) {
       const { patchLine, ...source } = row;
       if (isAddedRow(row)) {
@@ -60,17 +62,17 @@ export function readSourceMap(
       if (isRemovedRow(row)) {
         deletions += 1;
       }
-      sourceMap.set(firstId + patchLine, {
-        oldPath: paths.pre,
-        newPath: paths.post,
-        ...source,
-      });
+      if (quotable) {
+        sourceMap.set(firstId + patchLine, {
+          oldPath: paths.pre,
+          newPath: paths.post,
+          ...source,
+        });
+      }
     }
     firstId += lines.length;
   }
   const complete =
-    sourceMap.size > 0 &&
-    additions === input.additions &&
-    deletions === input.deletions;
+    additions === input.additions && deletions === input.deletions;
   return complete ? sourceMap : undefined;
 }

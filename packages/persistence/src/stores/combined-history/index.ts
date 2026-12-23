@@ -1,19 +1,12 @@
 import { and, desc, eq } from "drizzle-orm";
 import { internal, type AppDatabase } from "../../db/handle";
-import { combinedObservation, combinedResult } from "../../schema/combined";
+import { combinedResult } from "../../schema/combined";
 import { brief } from "../../schema/brief";
-import { observeDiscussion } from "./observations";
-import { resolveScope, assertPullRequestInScope } from "../scope";
+import { resolveScope } from "../scope";
 import type { ScopeContext } from "../scope-context";
 import { traceStore } from "../trace-store";
-import {
-  ObservationSchema,
-  StoredResultSchema,
-  type StoredCombinedResult,
-} from "./schemas";
-import { type CombinedHistory, type Observation } from "./types";
-
-const MAX_OBSERVATIONS = 100;
+import { StoredResultSchema, type StoredCombinedResult } from "./schemas";
+import type { CombinedHistory } from "./types";
 
 export const RESULT_VERSION = 2;
 const RESULT_LIMIT = 10;
@@ -25,39 +18,6 @@ export function createCombinedHistory(
   const db = internal(handle);
   const scope = resolveScope(ctx);
   const history: CombinedHistory = {
-    observeDiscussion(span, sources) {
-      return observeDiscussion(db, scope, span, sources);
-    },
-    eraseSource(pullRequestId, reference) {
-      return db.transaction(async (tx) => {
-        await assertPullRequestInScope(tx, scope, pullRequestId);
-        const scoped = scope.matchesChild(
-          combinedObservation.installationId,
-          combinedObservation.pullRequestId,
-        );
-        const removed = await tx
-          .delete(combinedObservation)
-          .where(
-            and(
-              scoped,
-              eq(combinedObservation.pullRequestId, pullRequestId),
-              eq(combinedObservation.sourceKey, reference),
-            ),
-          )
-          .returning({ id: combinedObservation.id });
-        if (removed.length) {
-          // A restricted source can affect every claim on this PR.
-          const own = scope.matchesChild(
-            combinedResult.installationId,
-            combinedResult.pullRequestId,
-          );
-          await tx
-            .delete(combinedResult)
-            .where(and(own, eq(combinedResult.pullRequestId, pullRequestId)));
-        }
-        return removed.length;
-      });
-    },
     async results(target, check) {
       const scoped = scope.matchesChild(
         combinedResult.installationId,
@@ -106,43 +66,6 @@ export function createCombinedHistory(
         ),
       );
       return answers.filter((answer) => answer !== undefined);
-    },
-    async observations(target, check) {
-      const scoped = scope.matchesChild(
-        combinedObservation.installationId,
-        combinedObservation.pullRequestId,
-      );
-      const rows = await db
-        .select()
-        .from(combinedObservation)
-        .where(
-          and(
-            scoped,
-            eq(combinedObservation.pullRequestId, target.pullRequestId),
-            eq(combinedObservation.briefId, target.briefId),
-          ),
-        )
-        .orderBy(desc(combinedObservation.id))
-        .limit(MAX_OBSERVATIONS);
-      const candidates = rows.flatMap((row): Observation[] => {
-        const parsed = ObservationSchema.safeParse(JSON.parse(row.body));
-        if (!parsed.success) {
-          return [];
-        }
-        return [
-          {
-            ...parsed.data,
-            version: row.sourceVersion,
-            observedAt: row.createdAt,
-          },
-        ];
-      });
-      const access = await Promise.all(
-        candidates.map(({ kind, reference, version }) =>
-          check({ kind, reference, version }),
-        ),
-      );
-      return candidates.filter((_, index) => access[index]);
     },
   };
   return traceStore("combinedHistory", history);

@@ -2,11 +2,6 @@ import type { CombinedResult } from "contract";
 import type { BriefChunk } from "../../../model/types";
 import type { GroupView, RiskFlag } from "../../../model/utils/view-model";
 
-export interface InventoryDiff {
-  readonly patches: ReadonlyMap<string, string>;
-  readonly complete: boolean;
-}
-
 export interface InventoryFile {
   path: string;
   previousPath?: string;

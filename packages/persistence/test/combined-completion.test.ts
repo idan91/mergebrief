@@ -1,6 +1,10 @@
 import { sql } from "drizzle-orm";
 import { internal } from "../src/db/handle";
-import { installGraphileStub, readTestPostgresUrl } from "../src/testing";
+import {
+  installGraphileStub,
+  readRequestSources,
+  readTestPostgresUrl,
+} from "../src/testing";
 import { createHash, randomUUID } from "node:crypto";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { PrStates } from "types/pull-requests";
@@ -74,10 +78,7 @@ async function queueAttempt(
   const { id: briefId } = await store.briefs.write(artifact);
   const target = { pullRequestId, briefId };
   const history = createCombinedHistory(handle, ctx);
-  await history.observeDiscussion(artifact, [
-    { reference: "comment:1", text: "Discussion excerpt", limited: true },
-  ]);
-  const observations = await history.observations(target, allow);
+  const sources = await readRequestSources(handle, briefId);
   const grant = await makeGrant(handle, GATE_REVIEWER, future);
   const credential = await createSessionAuth(handle).createSession({
     sessionTokenHash: "a".repeat(64),
@@ -113,11 +114,7 @@ async function queueAttempt(
       inputTokens: 100,
       maxOutputTokens: 200,
       timeoutMs: 5000,
-      sources: observations.map(({ kind, reference, version }) => ({
-        kind,
-        reference,
-        version,
-      })),
+      sources,
     },
   };
   const queued = await requests.request(input);
@@ -138,7 +135,6 @@ async function queueAttempt(
     pr,
     store,
     artifact,
-    observations,
   };
 }
 
@@ -305,17 +301,8 @@ const answer = {
 } as const;
 
 it("keeps a late answer with its original revision and sources", async () => {
-  const {
-    request,
-    runId,
-    history,
-    target,
-    repo,
-    pr,
-    store,
-    artifact,
-    observations,
-  } = await dispatchAttempt({ ownerUserId: GATE_REVIEWER });
+  const { request, runId, history, target, repo, pr, store, artifact } =
+    await dispatchAttempt({ ownerUserId: GATE_REVIEWER });
   const newHead = "f".repeat(40);
   await repo.pullRequests.upsert({
     ...pr,
@@ -338,14 +325,10 @@ it("keeps a late answer with its original revision and sources", async () => {
     await finishCombined(shared.handle, request, duplicate),
   ).toBeUndefined();
   const results = await history.results(target, allow);
-  const sources = observations.map(
-    ({ kind, reference, version, observedAt }) => ({
-      kind,
-      reference,
-      version,
-      observedAt: observedAt.toISOString(),
-    }),
-  );
+  const sources = request.inputs.sources.map((source) => ({
+    ...source,
+    observedAt: expect.any(String),
+  }));
   expect(results).toMatchObject([
     {
       headSha,
@@ -364,14 +347,7 @@ it("keeps a late answer with its original revision and sources", async () => {
       filterDigest: request.inputs.filterDigest,
     },
   ]);
-  expect(results[0]?.sources).toContainEqual(
-    expect.objectContaining({
-      reference: "comment:1",
-      limitation: "limited",
-    }),
-  );
   const serialized = JSON.stringify(results);
-  expect(serialized).not.toContain("Discussion excerpt");
   expect(serialized).not.toContain("Private source text");
   expect(serialized).not.toContain(request.inputs.connectionId);
   expect(serialized).not.toContain("grantId");
@@ -408,13 +384,11 @@ it.each([
       );
       break;
     case "erased source":
-      await history.eraseSource(request.pullRequestId, "request");
+      await shared.harness.raw("delete from combined_observation");
       break;
     case "recaptured source":
-      await history.eraseSource(request.pullRequestId, "comment:1");
-      await history.observeDiscussion(artifact, [
-        { reference: "comment:1", text: "Discussion excerpt", limited: true },
-      ]);
+      await shared.harness.raw("delete from combined_observation");
+      await store.briefs.write(artifact);
       break;
     case "rewritten Brief":
       await store.briefs.write({
@@ -627,12 +601,9 @@ it.skipIf(!serverUrl)(
         await tx.execute(sql`select now()`);
         const queued = await queueAttempt(GATE_CTX, handle);
         await tx.execute(
-          sql`create temporary table captured on commit drop as select * from combined_observation where source_key='comment:1'`,
+          sql`create temporary table captured on commit drop as select * from combined_observation`,
         );
-        await queued.history.eraseSource(
-          queued.request.pullRequestId,
-          "comment:1",
-        );
+        await tx.execute(sql`delete from combined_observation`);
         await tx.execute(
           sql`insert into combined_observation (installation_id,pull_request_id,brief_id,source_key,source_version,body) select installation_id,pull_request_id,brief_id,source_key,source_version,body from captured`,
         );

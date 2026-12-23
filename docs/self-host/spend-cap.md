@@ -126,7 +126,7 @@ The provider receives the whole numbered comparison of the pull request with fix
 - **Claude Code, Codex and Cursor** use the login of the CLI on the worker's host, so no Connection is needed. The container image cannot run them. The CLI controls its own instructions, retries and usage, so the token limits above are estimates there.
 - **OpenAI, Anthropic and OpenRouter** use the provider's active Connection. OpenAI and Anthropic count the tokens first, and a count over the limit stops the request. OpenRouter is checked by size, with data collection denied and fallback routing off. Keep the same OpenRouter restrictions in the API and worker configuration files.
 
-An estimate is bound to the reviewer, the revision and the settings for five minutes, in the API process that made it. After a restart, check it again.
+An estimate is bound to the reviewer, the revision and the settings for five minutes, in the API process that made it. After a restart, check it again. A requested explanation then waits up to an hour for a free worker before it ends as timed out.
 
 ### Stop them
 

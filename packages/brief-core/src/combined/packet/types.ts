@@ -88,6 +88,8 @@ export const PacketFailures = {
   UNSAFE_INPUT: "unsafe-input",
   TOO_LARGE: "too-large",
   INVALID_COMPARISON: "invalid-comparison",
+  /** Nothing in the comparison is a line of a file: only renames, modes, binaries or links. */
+  NO_SOURCE_ROWS: "no-source-rows",
   UNMEASURABLE: "unmeasurable",
 } as const;
 type PacketFailure = ValueOf<typeof PacketFailures>;

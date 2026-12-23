@@ -132,6 +132,9 @@ export function buildCombinedPacket(
   if (!sourceMap) {
     return { ok: false, error: PacketFailures.INVALID_COMPARISON };
   }
+  if (!sourceMap.size) {
+    return { ok: false, error: PacketFailures.NO_SOURCE_ROWS };
+  }
   const numbered = patch
     .split("\n")
     .map((line, index) => `${index + 1} ${line}\n`);

@@ -24,6 +24,7 @@ export const RunFailures = {
   PROVIDER: "provider",
   LIMIT: "limit",
   TOO_LARGE: "tooLarge",
+  NO_CODE: "noCode",
   SETUP: "setup",
   DISABLED: "disabled",
   SETTINGS: "settings",
