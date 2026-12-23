@@ -667,7 +667,9 @@ describe("the people list on an instance with a host passphrase", () => {
     const field = screen.getByLabelText<HTMLInputElement>("Host passphrase");
     expect(field.value).toBe("");
     expect(field.getAttribute("aria-invalid")).toBe("true");
-    expect(document.activeElement).toBe(field);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(field);
+    });
     expect(openMock).not.toHaveBeenCalled();
   });
 
