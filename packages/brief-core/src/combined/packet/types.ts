@@ -34,6 +34,8 @@ export type RequestIntent = Pick<
 export interface CombinedRequestText {
   readonly title: string;
   readonly description: string;
+  /** `owner/name`: a link in the description to a picture in it counts as a picture. */
+  readonly repo: string;
   readonly intent?: RequestIntent | undefined;
 }
 
@@ -64,6 +66,8 @@ export interface CombinedPacket extends CombinedRefs {
   /** Global one-based IDs. Only source rows have entries. */
   readonly sourceMap: ReadonlyMap<number, PacketSourceRow>;
   readonly packet: string;
+  /** The Media keys of the pictures the packet lists, in its order. */
+  readonly pictures: readonly string[];
   readonly digest: string;
   readonly inputTokens: number;
 }

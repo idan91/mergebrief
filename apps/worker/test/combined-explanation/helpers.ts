@@ -35,6 +35,7 @@ function buildPacket() {
       prompt: COMBINED_PROMPT,
       title: "Names",
       description: "Change the exported name.",
+      repo: "octo/hello",
       baseSha: "a".repeat(40),
       headSha: "b".repeat(40),
       mergeBaseSha: "c".repeat(40),

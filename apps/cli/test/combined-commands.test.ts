@@ -287,6 +287,11 @@ describe("Combined for people", () => {
       "Limits\n  1. Count · All files\n  2. Save\n",
     ],
     [
+      "pictures",
+      { kind: "pictures", before: "asset:old", after: "asset:new" },
+      "Limits\n  Before · asset:old\n  After · asset:new\n",
+    ],
+    [
       "nothing for a newer kind",
       { kind: "map" },
       "counts the bytes first.\nGap",

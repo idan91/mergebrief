@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { CombinedAttemptStates } from "types/combined";
+import { CombinedAttemptStates, CombinedVisualKinds } from "types/combined";
 import { CombinedViewStates } from "contract";
 
 import { FIXTURE_PR_PATH, FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
@@ -61,6 +61,22 @@ const MEDIA_DESCRIPTION = [
   }),
   "```mermaid\nflowchart LR\n  A --> B\n```",
 ].join("\n\n");
+
+/** The current explanation, with its first point shown by two of the description's images. */
+function buildPicturesView() {
+  const [outcome, ...rest] = answer.outcomes;
+  const visual = {
+    kind: CombinedVisualKinds.PICTURES,
+    caption: "The page title",
+    before: `${MEDIA_SOURCE}/shot-1.png`,
+    after: `${MEDIA_SOURCE}/shot-2.png`,
+  };
+  const outcomes = [{ ...outcome, visual }, ...rest];
+  return {
+    ...READY,
+    result: { ...READY.result, answer: { ...answer, outcomes } },
+  };
+}
 
 interface StoredBrief {
   pr: Record<string, unknown>;
@@ -448,5 +464,36 @@ for (const width of WIDTHS) {
     await expect(viewer).toContainText("31 of 31");
     await page.keyboard.press("Escape");
     await expect(last).toBeFocused();
+  });
+
+  test(`an explanation shows the author's pictures at ${String(width)}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+    await mockExplanation(page, {
+      view: buildPicturesView(),
+      attempt: ATTEMPT,
+    });
+    await openMediaBrief(page);
+    const { slot } = getRegions(page);
+    const figure = slot.getByRole("figure", { name: "The page title" });
+    const pictures = figure.getByRole("img");
+    await expect(pictures).toHaveCount(2);
+    const before = await readBox(pictures.first());
+    const after = await readBox(pictures.last());
+    if (width === PHONE_WIDTH) {
+      expect(after.y).toBeGreaterThan(getBottom(before));
+    } else {
+      expect(after.x).toBeGreaterThan(getRight(before));
+      expect(after.y).toBeCloseTo(before.y, 0);
+    }
+    await expectNoSidewaysScroll(page);
+
+    const opener = figure.getByRole("button", { name: /shot-2/ });
+    await opener.click();
+    const viewer = page.getByRole("dialog");
+    await expect(viewer).toContainText("2 of 31");
+    await page.keyboard.press("Escape");
+    await expect(opener).toBeFocused();
   });
 }

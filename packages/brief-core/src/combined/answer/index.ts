@@ -15,6 +15,7 @@ export {
   type AnswerFailure,
   type ParsedCombinedAnswer,
   type ParsedOutcome,
+  type ParsedVisual,
   type PassageRequest,
 } from "./types";
 

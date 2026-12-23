@@ -1,9 +1,11 @@
 import { splitBriefSummary } from "brief-core/sanitized-markdown";
 import type { IntentCheck } from "brief-core/types";
-import type {
-  CombinedOutcome,
-  CombinedPassage,
-  CombinedSmallerChange,
+import {
+  CombinedVisualKinds,
+  type CombinedOutcome,
+  type CombinedPassage,
+  type CombinedSmallerChange,
+  type PicturesVisual,
 } from "types/combined";
 import { useSnippets } from "./useSnippets";
 import type { CombinedResult } from "contract";
@@ -34,6 +36,7 @@ export interface CombinedExplanationProps {
   onDisplay?: (value: CombinedResult | undefined) => void;
   renderSave?: (id: string, headingId: string) => ReactNode;
   renderWarnings?: (id: string) => ReactNode;
+  renderPictures?: (visual: PicturesVisual) => ReactNode;
   onOpen?: (
     passage: CombinedPassage,
     change: CombinedOutcome | CombinedSmallerChange,
@@ -50,6 +53,7 @@ export function CombinedExplanation({
   onDisplay,
   renderSave,
   renderWarnings,
+  renderPictures,
   onOpen,
   hasDraft,
   onReview,
@@ -112,12 +116,18 @@ export function CombinedExplanation({
       <div className={styles["outcomes"]}>
         {answer.outcomes.map((outcome) => {
           const headingId = buildHeadingId(result.id, outcome.id);
+          const { visual } = outcome;
+          const pictures =
+            visual?.kind === CombinedVisualKinds.PICTURES
+              ? renderPictures?.(visual)
+              : undefined;
           return (
             <CombinedOutcomeView
               key={outcome.id}
               headingId={headingId}
               outcome={outcome}
               terms={terms}
+              pictures={pictures}
               expanded={snippets.expanded.has(outcome.id)}
               onToggle={() => snippets.toggle(outcome.id)}
               hasDraft={hasDraft}

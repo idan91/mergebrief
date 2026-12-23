@@ -18,6 +18,7 @@ import type {
   ParsedCheck,
   ParsedCombinedAnswer,
   ParsedOutcome,
+  ParsedPictures,
   ParsedSmallerChange,
   PassageRequest,
 } from "./types";
@@ -74,6 +75,9 @@ const step = z
         : { label: value.label },
   );
 
+/** Rows, outcomes and pictures are all numbered from one. */
+const rowId = z.coerce.number().pipe(z.int().positive());
+
 const visual = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal(CombinedVisualKinds.COMPARISON),
@@ -86,6 +90,17 @@ const visual = z.discriminatedUnion("kind", [
     caption,
     rows: z.array(visualCase).min(2).max(COMBINED_LIMITS.ROWS),
   }),
+  z
+    .object({
+      kind: z.literal(CombinedVisualKinds.PICTURES),
+      caption,
+      before: rowId.optional().catch(undefined),
+      after: rowId,
+    })
+    .transform(
+      ({ before, ...rest }): ParsedPictures =>
+        before ? { ...rest, before } : rest,
+    ),
   z.object({
     kind: z.literal(CombinedVisualKinds.RESULTS),
     caption,
@@ -158,7 +173,6 @@ const flow = z.object({
   paths: z.array(flowPath).min(1).max(COMBINED_LIMITS.PATHS),
 });
 
-const rowId = z.coerce.number().pipe(z.int().positive());
 const passage = z
   .object({
     side: z.enum(DiffSides),

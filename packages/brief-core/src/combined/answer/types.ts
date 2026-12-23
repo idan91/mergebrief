@@ -4,6 +4,8 @@ import type {
   CombinedOutcome,
   CombinedPassage,
   CombinedSmallerChange,
+  CombinedVisual,
+  PicturesVisual,
   Result,
   ValueOf,
 } from "types";
@@ -14,11 +16,25 @@ export type PassageRequest = Pick<
   "side" | "startId" | "endId" | "label"
 >;
 
+/** The numbers a reply gives for two of the listed pictures. */
+export interface ParsedPictures extends Pick<
+  PicturesVisual,
+  "kind" | "caption"
+> {
+  readonly before?: number;
+  readonly after: number;
+}
+
+export type ParsedVisual =
+  | Exclude<CombinedVisual, PicturesVisual>
+  | ParsedPictures;
+
 /** `undefined` marks a request the reply made but wrote badly. */
 export interface ParsedOutcome extends Pick<
   CombinedOutcome,
-  "title" | "explanation" | "how" | "visual"
+  "title" | "explanation" | "how"
 > {
+  readonly visual?: ParsedVisual;
   readonly first: PassageRequest | undefined;
   readonly related: readonly (PassageRequest | undefined)[];
 }

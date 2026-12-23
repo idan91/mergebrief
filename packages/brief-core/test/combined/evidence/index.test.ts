@@ -64,6 +64,8 @@ const FILES: readonly CombinedSource[] = [
   },
 ];
 
+const PICTURES = ["asset:old", "asset:new"];
+
 function makeInput(
   patch = PATCH,
   response = makeReply([NEW_NAME], [OLD_NAME]),
@@ -77,6 +79,7 @@ function makeInput(
     base: BASE,
     head: HEAD,
     files: FILES,
+    pictures: PICTURES,
     response,
   };
 }
@@ -468,4 +471,36 @@ it("keeps the words of a check whose outcome was left out", () => {
     value: { check: { text: "The old name." } },
   });
   expect(result.ok && result.value.check).not.toHaveProperty("outcomeId");
+});
+
+function readPictures(visual: object) {
+  const reply = JSON.parse(makeReply([NEW_NAME]));
+  const [outcome] = reply.outcomes;
+  const drawn = { kind: "pictures", caption: "The header", ...visual };
+  const outcomes = [{ ...outcome, visual: drawn }];
+  const response = JSON.stringify({ ...reply, outcomes });
+  const result = readCombinedAnswer(makeInput(PATCH, response));
+  return result.ok ? result.value.outcomes[0] : undefined;
+}
+
+it.each([
+  [
+    "both",
+    { before: 1, after: 2 },
+    { before: "asset:old", after: "asset:new" },
+  ],
+  ["an unlisted earlier one", { before: 3, after: 2 }, { after: "asset:new" }],
+  ["the same one twice", { before: 2, after: 2 }, { after: "asset:new" }],
+])("names the listed pictures for %s", (_reason, numbers, keys) => {
+  expect(readPictures(numbers)?.visual).toEqual({
+    kind: "pictures",
+    caption: "The header",
+    ...keys,
+  });
+});
+
+it("drops pictures whose changed screen is not listed", () => {
+  const outcome = readPictures({ before: 1, after: 3 });
+  expect(outcome?.title).toBe("Outcome 1");
+  expect(outcome).not.toHaveProperty("visual");
 });

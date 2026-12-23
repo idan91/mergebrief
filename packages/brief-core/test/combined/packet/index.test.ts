@@ -29,6 +29,7 @@ const input: CombinedPacketInput = {
   prompt: "Explain.\n",
   title: "Update",
   description: "A change.",
+  repo: "octo/hello",
   baseSha: "a".repeat(40),
   mergeBaseSha: "b".repeat(40),
   headSha: "c".repeat(40),

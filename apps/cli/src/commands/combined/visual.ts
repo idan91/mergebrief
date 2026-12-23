@@ -41,6 +41,12 @@ export const visualSchema = z
       caption,
       rows: cases,
     }),
+    z.object({
+      kind: z.literal(CombinedVisualKinds.PICTURES),
+      caption,
+      before: displayText.optional(),
+      after: displayText,
+    }),
     z.object({ kind: z.literal(CombinedVisualKinds.RESULTS), caption, rows }),
     z.object({
       kind: z.literal(CombinedVisualKinds.STATES),
@@ -71,6 +77,10 @@ function listLines(visual: VisualView): readonly string[] {
   switch (visual.kind) {
     case CombinedVisualKinds.COMPARISON:
       return ["Before", ...visual.before, "After", ...visual.after];
+    case CombinedVisualKinds.PICTURES: {
+      const before = visual.before ? [`Before · ${visual.before}`] : [];
+      return [...before, `After · ${visual.after}`];
+    }
     case CombinedVisualKinds.CASES:
     case CombinedVisualKinds.RESULTS:
       return visual.rows;

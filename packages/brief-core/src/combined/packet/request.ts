@@ -2,7 +2,17 @@ import {
   normalizeLineBreaks,
   sanitizeUntrustedText,
 } from "../../generation/untrusted-text";
-import { PrimaryTicketStatuses, type IntentItem } from "../../types";
+import {
+  extractMedia,
+  isProxiedMediaAddress,
+  MediaKinds,
+  type ImageMediaItem,
+} from "../../media";
+import {
+  isStoredMediaKey,
+  PrimaryTicketStatuses,
+  type IntentItem,
+} from "../../types";
 import { truncateText } from "../truncate-text";
 import { markUnreadableText } from "./safety";
 import {
@@ -17,6 +27,8 @@ const REQUEST_LIMITS = {
   DESCRIPTION: 6_000,
   GOAL: 300,
   GOALS: 16,
+  PICTURES: 20,
+  PICTURE_TEXT: 120,
 } as const;
 
 /**
@@ -62,12 +74,41 @@ function describeTicket({ primaryTicket, alignment }: RequestIntent) {
   };
 }
 
+/** The description's images the page can load, in its order. A reply names them by their place here, from one. */
+export function listPictures({
+  description,
+  repo,
+}: Pick<
+  CombinedRequestText,
+  "description" | "repo"
+>): readonly ImageMediaItem[] {
+  return extractMedia(description, { repoSlug: repo })
+    .filter((item) => item.kind === MediaKinds.IMAGE)
+    .filter(
+      ({ key, address }) =>
+        isStoredMediaKey(key) && isProxiedMediaAddress(address, repo),
+    )
+    .slice(0, REQUEST_LIMITS.PICTURES);
+}
+
+/** What each picture is called, not where it is: the description holds the address. */
+function describePictures(pictures: readonly ImageMediaItem[]) {
+  const readName = (text = "") => cleanText(text, REQUEST_LIMITS.PICTURE_TEXT);
+  return pictures.map(({ caption, heading }, index) => ({
+    number: index + 1,
+    caption: readName(caption),
+    heading: readName(heading),
+  }));
+}
+
 /**
  * What the pull request says about itself, one labelled line per value. JSON
  * keeps each value on its line, so no text can open a patch row of its own.
  */
-export function renderRequest(request: CombinedRequestText): string {
-  const { title, description, intent } = request;
+export function renderRequest(
+  { title, description, intent }: CombinedRequestText,
+  pictures: readonly ImageMediaItem[],
+): string {
   const values: (readonly [string, unknown])[] = [
     ["Title", cleanText(title, REQUEST_LIMITS.TITLE)],
     ["Description", cleanText(description, REQUEST_LIMITS.DESCRIPTION)],
@@ -79,6 +120,9 @@ export function renderRequest(request: CombinedRequestText): string {
   const goals = intent ? describeGoals(intent) : [];
   if (goals.length) {
     values.push(["Goals", goals]);
+  }
+  if (pictures.length) {
+    values.push(["Pictures", describePictures(pictures)]);
   }
 
   const lines = values.map(

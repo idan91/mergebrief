@@ -10,7 +10,7 @@ import {
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { readSourceMap } from "./comparison";
-import { renderRequest } from "./request";
+import { listPictures, renderRequest } from "./request";
 import { fitsPacketLimits, hideUnsafeText } from "./safety";
 import {
   PacketFailures,
@@ -129,7 +129,8 @@ export function buildCombinedPacket(
   const numbered = patch
     .split("\n")
     .map((line, index) => `${index + 1} ${line}\n`);
-  const request = renderRequest(input);
+  const pictures = listPictures(input);
+  const request = renderRequest(input, pictures);
   const packet = `${prompt}\n${request}\n\n${numbered.join("")}`;
   const inputTokens = measureInput(packet, meter);
   if (inputTokens === undefined) {
@@ -144,6 +145,7 @@ export function buildCombinedPacket(
       headSha,
       sourceMap,
       packet,
+      pictures: pictures.map(({ key }) => key),
       digest: digestText(packet),
       inputTokens,
     },
