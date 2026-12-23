@@ -396,7 +396,8 @@ Receipt verbatim: `{"commentId":990011}`.
 Read confirmed reviews from the selected revision. Use `--revision <n>` for
 earlier reviews. To check a private delivery without sending anything, pass
 `--attempt <previewId>` with the original revision. If delivery is uncertain,
-keep that ID and check GitHub before taking any further action.
+run the same `submit --confirm <previewId>` again: it asks GitHub what happened
+to that review and never posts it twice.
 
 ### `submit <n>`
 

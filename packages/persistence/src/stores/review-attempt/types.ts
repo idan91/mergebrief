@@ -53,6 +53,8 @@ export interface ReviewAttemptProgress {
   readonly reviewId: bigint | null;
 }
 export interface ReviewAttempts {
+  /** The reviewer's sent reviews on this PR, any Brief's, not yet known to have landed. */
+  listDispatched(key: ReviewAttemptKey): Promise<ReviewAttempt[]>;
   progress(
     key: ReviewAttemptKey,
     previewId: string,
@@ -83,6 +85,7 @@ export interface ReviewAttempts {
     project: (state: ReviewState) => Result<Content, Failure>,
     includeReceipt?: boolean,
   ): Promise<Result<ReviewPreview<Content>, Failure | ReviewSessionError>>;
+  /** Claims an open preview, or answers the attempt it became; one its sender abandoned comes back rejected. */
   claim(
     key: ReviewAttemptKey,
     previewId: string,

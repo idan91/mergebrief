@@ -222,6 +222,9 @@ describe("submitReview", () => {
     for (const [code, kind] of [
       ["draft-publish-pending", "publish-pending"],
       ["draft-publish-in-doubt", "publish-in-doubt"],
+      ["review-not-delivered", "not-delivered"],
+      ["review-already-delivered", "already-delivered"],
+      ["review-delivery-unconfirmed", "delivery-unconfirmed"],
     ] as const) {
       apiFetchMock.mockResolvedValue(
         new Response(JSON.stringify({ error: "conflict", code }), {

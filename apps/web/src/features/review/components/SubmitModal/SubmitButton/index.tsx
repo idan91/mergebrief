@@ -7,14 +7,32 @@ export interface SubmitButtonProps {
   submit: SubmitAffordance;
 }
 
+const CHECK_KEYS = {
+  idle: "review.submit.checkDelivery",
+  pending: "review.submit.checkingDelivery",
+} as const;
+const PREVIEW_KEYS = {
+  idle: "review.submit.previewReview",
+  pending: "review.submit.submitting",
+} as const;
+const SUBMIT_KEYS = {
+  idle: "review.submit.submitReview",
+  pending: "review.submit.submitting",
+} as const;
+
+function pickLabelKeys({ checking, preview }: SubmitAffordance) {
+  if (checking) {
+    return CHECK_KEYS;
+  }
+  return preview ? PREVIEW_KEYS : SUBMIT_KEYS;
+}
+
 /** Off stays focusable and clickable: a click is the try that shows why. */
 export function SubmitButton({ submit }: SubmitButtonProps) {
   const { t } = useTranslation();
   const ariaDisabled = submit.disabled ? true : undefined;
-  const action = submit.preview
-    ? t("review.submit.previewReview")
-    : t("review.submit.submitReview");
-  const label = submit.pending ? t("review.submit.submitting") : action;
+  const keys = pickLabelKeys(submit);
+  const label = t(submit.pending ? keys.pending : keys.idle);
   return (
     <Button
       aria-describedby={submit.describedBy}

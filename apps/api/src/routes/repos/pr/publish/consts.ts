@@ -1,4 +1,10 @@
-import { ReviewEvents, type ReviewEvent } from "github";
+import {
+  CredentialFailureCodes,
+  GitHubApiErrorCodes,
+  ReviewEvents,
+  type GitHubCallFailure,
+  type ReviewEvent,
+} from "github";
 import {
   DiffSides,
   ReviewCommentSides,
@@ -7,6 +13,7 @@ import {
   type ReviewCommentSide,
   type ReviewOutcome,
 } from "types";
+import { HttpStatuses } from "types/http";
 
 /** The stored side vocabulary as GitHub names it. */
 export const SideOnGithub: Readonly<Record<DiffSide, ReviewCommentSide>> = {
@@ -32,3 +39,16 @@ export const OutcomeToEvent: Readonly<Record<ReviewOutcome, ReviewEvent>> = {
   [ReviewOutcomes.APPROVE]: ReviewEvents.APPROVE,
   [ReviewOutcomes.REQUEST_CHANGES]: ReviewEvents.REQUEST_CHANGES,
 };
+
+/** The answers that prove GitHub did not run a mutation. */
+export const REFUSED_CODES: ReadonlySet<GitHubCallFailure["code"]> = new Set([
+  CredentialFailureCodes.CREDENTIAL_UNREADABLE,
+  GitHubApiErrorCodes.UNAUTHORIZED,
+  GitHubApiErrorCodes.FORBIDDEN,
+  GitHubApiErrorCodes.NOT_FOUND,
+  GitHubApiErrorCodes.RATE_LIMITED,
+]);
+export const REFUSED_STATUSES: ReadonlySet<number | undefined> = new Set([
+  HttpStatuses.BAD_REQUEST,
+  HttpStatuses.UNPROCESSABLE_CONTENT,
+]);

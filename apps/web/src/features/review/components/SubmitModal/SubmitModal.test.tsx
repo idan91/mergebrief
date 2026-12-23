@@ -215,6 +215,58 @@ describe("SubmitModal views", () => {
     rerender({ open: true, previewReview });
     expect(consent().checked).toBe(false);
   });
+
+  it("checks an unconfirmed review from the same button", async () => {
+    const previewReview = vi.fn().mockResolvedValue({
+      ok: true,
+      value: {
+        previewId: "one",
+        account: "sam",
+        head: "a",
+        outcome: "comment",
+        body: "Submitted with MergeBrief",
+        comments: [],
+      },
+    });
+    const { submit, rerender } = renderModal({ previewReview });
+    fireEvent.click(screen.getByRole("button", { name: "Preview review" }));
+    await screen.findByText("Submitted with MergeBrief");
+    const button = submitButton();
+    button.focus();
+    fireEvent.click(button);
+
+    // A head that moves meanwhile must not lock the reviewer out of checking.
+    const unconfirmed = {
+      previewReview,
+      unconfirmedPreviewId: "one",
+      submitError: "GitHub did not confirm.",
+      staleHead: true,
+    };
+    rerender(unconfirmed);
+    expect(screen.getByRole("button", { name: "Check again" })).toBe(button);
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect(submit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ previewId: "one" }),
+    );
+
+    rerender({ ...unconfirmed, submitError: null, submitPending: true });
+    expect(screen.getByRole("button", { name: /^checking/i })).toBe(button);
+  });
+
+  it("says an earlier review is unconfirmed instead of that nothing was sent", async () => {
+    const previewReview = vi.fn().mockResolvedValue({
+      ok: false,
+      error: { kind: "delivery-unconfirmed" },
+    });
+    renderModal({ previewReview });
+    fireEvent.click(screen.getByRole("button", { name: "Preview review" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("has not confirmed");
+    expect(alert.textContent).not.toMatch(/nothing was submitted/i);
+  });
+
   it("keeps confirmation unavailable after an orphaned draft refusal", async () => {
     const previewReview = vi
       .fn()

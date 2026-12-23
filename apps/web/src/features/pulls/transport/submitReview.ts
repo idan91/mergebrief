@@ -37,7 +37,7 @@ type SubmittedReview = Extract<
 // codeless 409 synthesizes to) and a fail-closed unknown commit (pr-rewritten)
 // both mean the read went stale. A 413 is deterministic: edit, never retry
 // as-is. The proxy's 504 and a malformed 2xx mean the API may still post the
-// review, so a retry could post it twice.
+// review: only checking the same preview again settles it.
 const SubmitKinds: WriteKindTable<SubmitFailureKind> = {
   [ApiErrorCodes.REVIEW_DISPATCH_DISABLED]: SubmitReviewResultKinds.DISABLED,
   [ApiErrorCodes.GITHUB_PERMISSION]: SubmitReviewResultKinds.GITHUB_PERMISSION,
@@ -53,6 +53,11 @@ const SubmitKinds: WriteKindTable<SubmitFailureKind> = {
     SubmitReviewResultKinds.PUBLISH_IN_DOUBT,
   [ApiErrorCodes.PENDING_REVIEW_HELD]:
     SubmitReviewResultKinds.PENDING_REVIEW_HELD,
+  [ApiErrorCodes.REVIEW_NOT_DELIVERED]: SubmitReviewResultKinds.NOT_DELIVERED,
+  [ApiErrorCodes.REVIEW_ALREADY_DELIVERED]:
+    SubmitReviewResultKinds.ALREADY_DELIVERED,
+  [ApiErrorCodes.REVIEW_DELIVERY_UNCONFIRMED]:
+    SubmitReviewResultKinds.DELIVERY_UNCONFIRMED,
   [ApiErrorCodes.PR_CHANGED_SINCE_READ]: SubmitReviewResultKinds.REWRITTEN,
   [ApiErrorCodes.PR_REWRITTEN_SINCE_READ]: SubmitReviewResultKinds.REWRITTEN,
   [ApiErrorCodes.MALFORMED]: SubmitReviewResultKinds.INDETERMINATE,

@@ -406,12 +406,10 @@ describe("useReviewSubmit", () => {
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
 
     // A throw can land AFTER the POST reached GitHub. The copy must not
-    // claim nothing was posted, and must point at GitHub before a retry.
-    expect(rendered.result.current.error).toMatch(
-      /may or may not have posted/i,
-    );
-    expect(rendered.result.current.error).toMatch(/check the pull request/i);
+    // claim nothing was posted, and the same preview must stay checkable.
+    expect(rendered.result.current.error).toMatch(/did not confirm/i);
     expect(rendered.result.current.error).not.toContain("boom");
+    expect(rendered.result.current.unconfirmedPreviewId).toBe("bound");
   });
 
   it("consumes the review comment with the text captured at click time", async () => {
@@ -574,14 +572,55 @@ describe("useReviewSubmit", () => {
     expect(markSubmitted).not.toHaveBeenCalled();
   });
 
-  it("renders the indeterminate copy when the proxy times out", async () => {
-    const { rendered, action } = setup({ outcome: "approve" });
+  it.each(["indeterminate", "delivery-unconfirmed"] as const)(
+    "keeps the preview checkable after an %s answer",
+    async (kind) => {
+      const { rendered, action, markSubmitted } = setup();
+      action.mockResolvedValue({ kind });
+      act(() => rendered.result.current.submit(PREVIEW));
+      await waitFor(() => expect(rendered.result.current.pending).toBe(false));
+      expect(rendered.result.current.error).toMatch(/did not confirm/i);
+      expect(rendered.result.current.unconfirmedPreviewId).toBe("bound");
+
+      action.mockResolvedValue({
+        kind: "submitted",
+        reviewId: 9,
+        commentsFolded: 0,
+        commentsTotal: 1,
+      });
+      act(() => rendered.result.current.submit(PREVIEW));
+      await waitFor(() => expect(markSubmitted).toHaveBeenCalledWith(["a"]));
+      expect(action).toHaveBeenLastCalledWith({ previewId: "bound" });
+      expect(rendered.result.current.unconfirmedPreviewId).toBeUndefined();
+    },
+  );
+
+  it.each(["upstream", "unauthorized", "pending-review-held"] as const)(
+    "keeps offering a check that ended %s",
+    async (kind) => {
+      const { rendered, action } = setup();
+      action.mockResolvedValue({ kind: "delivery-unconfirmed" });
+      act(() => rendered.result.current.submit(PREVIEW));
+      await waitFor(() => expect(rendered.result.current.pending).toBe(false));
+      action.mockResolvedValue({ kind });
+      act(() => rendered.result.current.submit(PREVIEW));
+      await waitFor(() => expect(rendered.result.current.pending).toBe(false));
+      expect(action).toHaveBeenCalledTimes(2);
+      expect(rendered.result.current.unconfirmedPreviewId).toBe("bound");
+    },
+  );
+
+  it("stops offering a check once the review is known not to have landed", async () => {
+    const { rendered, action } = setup();
     action.mockResolvedValue({ kind: "indeterminate" });
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-    expect(rendered.result.current.error).toMatch(
-      /may or may not have posted/i,
+    action.mockResolvedValue({ kind: "not-delivered" });
+    act(() => rendered.result.current.submit(PREVIEW));
+    await waitFor(() =>
+      expect(rendered.result.current.error).toMatch(/was not submitted/i),
     );
+    expect(rendered.result.current.unconfirmedPreviewId).toBeUndefined();
   });
 
   it.each(["approve", "request-changes"] as const)(

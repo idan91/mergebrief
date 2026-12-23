@@ -30,7 +30,7 @@ import { findSessionTarget } from "../session/logic/brief-target";
 import { parseSpanQuery, checkReviewer } from "../session/logic/write-seam";
 import { projectReview } from "./logic/projection";
 import { throwSubmitFailure } from "./logic/wire-failures";
-import { submitReview } from "./submit-review";
+import { settleSentReviews, submitReview } from "./submit-review";
 import {
   sharedCommentsSchema,
   confirmBodySchema,
@@ -107,6 +107,16 @@ export function reviewSubmitRoute(
       if (self && parsed.data.outcome !== ReviewOutcomes.COMMENT) {
         throw new BadRequest();
       }
+      const settled = await settleSentReviews(c.get("logger"), access, {
+        key,
+        attempts,
+      });
+      if (!settled.ok) {
+        if (settled.error.kind === "review-already-delivered") {
+          evictConversation(access.rowScope, access.repoId, access.prNumber);
+        }
+        throwSubmitFailure(settled.error, access.footing);
+      }
       const saved = await attempts.preview(
         key,
         (state) => projectReview(parsed.data, state),
@@ -144,14 +154,19 @@ export function reviewSubmitRoute(
       }
       checkReviewer(c);
       const { access, key, span, attempts } = await resolveTarget(deps, c);
+      const { previewId } = parsed.data;
       if (deps.reviewDispatchEnabled === false) {
-        throw new Conflict(ApiErrorCodes.REVIEW_DISPATCH_DISABLED);
+        const progress = await attempts.progress(key, previewId);
+        const sent = progress?.confirmed || progress?.deliveryUncertain;
+        if (!sent) {
+          throw new Conflict(ApiErrorCodes.REVIEW_DISPATCH_DISABLED);
+        }
       }
       const result = await submitReview(c.get("logger"), access, {
         key,
         span,
         attempts,
-        previewId: parsed.data.previewId,
+        previewId,
       });
       if (!result.ok) {
         throwSubmitFailure(result.error, access.footing);

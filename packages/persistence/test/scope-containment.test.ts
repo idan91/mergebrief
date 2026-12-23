@@ -102,6 +102,14 @@ const WORLD_SITES: readonly WorldSite[] = [
   },
   {
     file: ATTEMPT_FILE,
+    enclosing: "ownedOnPull",
+    calls: 1,
+    parentCheck: "matchesChild",
+    checkedIn: ["ownedOnPull"],
+    reason: "the same predicate checks the attempt's joined Brief",
+  },
+  {
+    file: ATTEMPT_FILE,
     enclosing: "shared",
     calls: 1,
     parentCheck: "matchesChild",

@@ -16,7 +16,7 @@ import type {
   ReviewDraftCommentRow,
   SettleClaimInput,
 } from "persistence";
-import type { Result, ReviewCommentSide, ReviewOutcome } from "types";
+import type { Result, ReviewCommentSide, ReviewOutcome, ValueOf } from "types";
 import type { GitHubDeniedFailure } from "../../../../shared-errors/failures";
 import type { SessionWriteFailure } from "../session/types";
 
@@ -128,10 +128,18 @@ export interface PendingReviewHeldFailure {
   readonly kind: "pending-review-held";
 }
 
-/**
- * The submit mutation failed and the review list could not be read, so
- * whether the review went out is unknown.
- */
+/** What GitHub says became of a review whose submit has no clear answer. */
+export const ReviewDeliveries = {
+  LANDED: "landed",
+  /** Still pending, so it was deleted: a late submit has nothing to publish. */
+  DISCARDED: "discarded",
+  /** Still pending with comments the reviewer added on GitHub, so it was kept. */
+  HELD: "held",
+  UNKNOWN: "unknown",
+} as const;
+export type ReviewDelivery = ValueOf<typeof ReviewDeliveries>;
+
+/** The submit mutation failed and GitHub could not say whether it landed. */
 export interface SubmitUnconfirmedFailure {
   readonly kind: "submit-unconfirmed";
 }

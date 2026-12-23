@@ -8,19 +8,38 @@ import {
 import { ReviewOutcomes } from "types/reviews";
 import type { PullRequestAccess } from "../../../../access/types";
 import { FailureKinds } from "../../../../shared-errors/failures";
-import { fetchFreshRepository } from "../../logic/fresh-repository";
+import { BadGateway } from "../../../../shared-errors/api-error";
+import {
+  fetchFreshRepository,
+  resolveFreshRepositoryError,
+} from "../../logic/fresh-repository";
 import { deriveWriteDeadline, publishReview } from "../publish";
-import { readSubmitLanded } from "../publish/logic/pending-review";
+import { resolveReviewDelivery } from "../publish/logic/pending-review";
+import { ReviewDeliveries } from "../publish/types";
 import { shapeReviewComment } from "./logic/destination";
 import { sharedCommentsSchema } from "./schemas";
-import type { SubmitReviewRequest, SubmitReviewResult } from "./types";
+import type {
+  ReviewerAttempts,
+  SettleReviewsResult,
+  SubmitReviewRequest,
+  SubmitReviewResult,
+} from "./types";
 
 const STALE = { ok: false, error: { kind: "review-stale" } } as const;
 const UNKNOWN = { ok: false, error: { kind: "submit-unconfirmed" } } as const;
+const NOT_DELIVERED = {
+  ok: false,
+  error: { kind: "review-not-delivered" },
+} as const;
+const HELD = { ok: false, error: { kind: "pending-review-held" } } as const;
+const ALREADY_DELIVERED = {
+  ok: false,
+  error: { kind: "review-already-delivered" },
+} as const;
 
 async function recordSuccess(
   log: Logger,
-  request: SubmitReviewRequest,
+  request: ReviewerAttempts,
   claim: string,
   reviewId: bigint,
 ) {
@@ -33,39 +52,58 @@ async function recordSuccess(
   }
 }
 
+/**
+ * Settle a review that was sent but never confirmed: record it when GitHub
+ * holds it, free its drafts when GitHub never got it.
+ */
 async function recover(
   log: Logger,
   access: PullRequestAccess,
-  request: SubmitReviewRequest,
+  request: ReviewerAttempts,
   row: ReviewAttempt,
 ): Promise<SubmitReviewResult> {
   if (row.status === ReviewAttemptStatuses.REJECTED) {
-    return STALE;
+    return NOT_DELIVERED;
   }
-  const { reviewId, comments, publishClaim } = row;
-  if (reviewId === null || comments === null || publishClaim === null) {
+  const { reviewId, reviewNodeId, comments, publishClaim } = row;
+  const sent =
+    reviewId !== null &&
+    reviewNodeId !== null &&
+    comments !== null &&
+    publishClaim !== null;
+  if (!sent) {
     return UNKNOWN;
   }
+  const inline = sharedCommentsSchema.parse(JSON.parse(comments));
   if (row.status !== ReviewAttemptStatuses.CONFIRMED) {
     const fresh = await fetchFreshRepository(access.github, access.repoId);
     if (!fresh.ok) {
-      return fresh;
+      const refusal = resolveFreshRepositoryError(
+        fresh.error.error,
+        access.footing,
+      );
+      return refusal instanceof BadGateway ? UNKNOWN : fresh;
     }
     const repo = access.github.forRepo(fresh.value.ownerAndName);
-    const landed = await readSubmitLanded(repo, {
+    const delivery = await resolveReviewDelivery(repo, {
       reviewId,
+      reviewNodeId,
+      commentCount: inline.length,
       reviewerId: request.key.reviewerId,
-      commitId: request.span.head,
       prNumber: access.prNumber,
-      outcome: row.outcome,
-      body: row.body,
     });
-    if (!landed) {
+    if (delivery === ReviewDeliveries.DISCARDED) {
+      await request.attempts.reject(request.key, publishClaim, "unsent");
+      return NOT_DELIVERED;
+    }
+    if (delivery === ReviewDeliveries.HELD) {
+      return HELD;
+    }
+    if (delivery === ReviewDeliveries.UNKNOWN) {
       return UNKNOWN;
     }
   }
   await recordSuccess(log, request, publishClaim, reviewId);
-  const inline = sharedCommentsSchema.parse(JSON.parse(comments));
   const commentsTotal = row.draftIds.length;
   return {
     ok: true,
@@ -75,6 +113,29 @@ async function recover(
       commentsTotal,
     },
   };
+}
+
+/**
+ * Settle every review this reviewer already sent on the pull request, so a
+ * lost answer never blocks the next preview and never leads to a second post.
+ */
+export async function settleSentReviews(
+  log: Logger,
+  access: PullRequestAccess,
+  { key, attempts }: ReviewerAttempts,
+): Promise<SettleReviewsResult> {
+  for (const row of await attempts.listDispatched(key)) {
+    const { briefId, account } = row;
+    const holder = { key: { ...key, briefId, account }, attempts };
+    const settled = await recover(log, access, holder, row);
+    if (settled.ok) {
+      return ALREADY_DELIVERED;
+    }
+    if (settled.error.kind !== "review-not-delivered") {
+      return settled;
+    }
+  }
+  return { ok: true, value: undefined };
 }
 
 async function sendReview(
@@ -96,9 +157,11 @@ async function sendReview(
     };
   }
   const { span, key, attempts } = request;
-  const changed =
-    pull.value.baseSha !== span.base || pull.value.headSha !== span.head;
-  if (changed) {
+  // A moved head is the reviewer's to accept: the review pins its own commit.
+  // The same head on another base is a retarget, which nobody reviewed.
+  const retargeted =
+    pull.value.headSha === span.head && pull.value.baseSha !== span.base;
+  if (retargeted) {
     return STALE;
   }
   const self =

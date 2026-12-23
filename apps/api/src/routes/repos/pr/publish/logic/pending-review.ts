@@ -4,6 +4,7 @@
 // re-run after a 401 cannot double-post.
 import {
   GitHubApiErrorCodes,
+  PullRequestReviewStates,
   type GitHubCall,
   type GitHubCallFailure,
   type PendingReview,
@@ -11,18 +12,15 @@ import {
   type ReviewEvent,
   type SubmitPullRequestReviewInput,
 } from "github";
+import type { Mutable } from "types";
 import {
-  ReviewOutcomes,
-  ReviewVerdictStates,
-  type ReviewOutcome,
-  type Mutable,
-} from "types";
-import type {
-  CommentPin,
-  PendingReviewHeldFailure,
-  PendingReviewResult,
-  PostThread,
-  PublishDeps,
+  ReviewDeliveries,
+  type CommentPin,
+  type PendingReviewHeldFailure,
+  type PendingReviewResult,
+  type PostThread,
+  type PublishDeps,
+  type ReviewDelivery,
 } from "../types";
 
 export function isPendingReviewHeld(
@@ -66,37 +64,49 @@ export async function submitPendingReview(
   return repo.submitPullRequestReview(submission);
 }
 
-const SUBMITTED_STATE = {
-  [ReviewOutcomes.COMMENT]: ReviewVerdictStates.COMMENTED,
-  [ReviewOutcomes.APPROVE]: ReviewVerdictStates.APPROVED,
-  [ReviewOutcomes.REQUEST_CHANGES]: ReviewVerdictStates.CHANGES_REQUESTED,
-};
-
-interface ExpectedReview extends CommentPin {
+interface SentReview extends PendingReview {
+  readonly prNumber: number;
   readonly reviewerId: bigint;
-  readonly reviewId: bigint;
-  readonly outcome: ReviewOutcome;
-  readonly body: string;
+  /** The inline comments it was sent with; any more are the reviewer's own. */
+  readonly commentCount: number;
 }
 
-export async function readSubmitLanded(
+/**
+ * What became of a review whose submit went out without a clear answer. GitHub
+ * refuses to delete a submitted review, so a delete it accepts proves this one
+ * never landed and never will. One that holds comments added on GitHub since
+ * is kept, for the reviewer to submit or discard there.
+ */
+export async function resolveReviewDelivery(
   repo: ReviewerRepoClient,
-  expected: ExpectedReview,
-): Promise<boolean> {
+  { prNumber, reviewerId, reviewId, reviewNodeId, commentCount }: SentReview,
+): Promise<ReviewDelivery> {
   const listed = await repo.listReviewsByAuthor({
-    prNumber: expected.prNumber,
-    authorId: expected.reviewerId,
+    prNumber,
+    authorId: reviewerId,
   });
   if (!listed.ok) {
-    return false;
+    return ReviewDeliveries.UNKNOWN;
   }
-  return listed.value.some(
-    (review) =>
-      review.reviewId === expected.reviewId &&
-      review.commitId === expected.commitId &&
-      review.state === SUBMITTED_STATE[expected.outcome] &&
-      review.body === expected.body,
-  );
+  const sent = listed.value.find((review) => review.reviewId === reviewId);
+  const landed =
+    sent !== undefined && sent.state !== PullRequestReviewStates.PENDING;
+  if (landed) {
+    return ReviewDeliveries.LANDED;
+  }
+  const counted = await repo.countPendingReviewComments(reviewNodeId);
+  // One already gone has nothing to lose, and the delete below confirms it.
+  if (!counted.ok && counted.error.code !== GitHubApiErrorCodes.NOT_FOUND) {
+    return ReviewDeliveries.UNKNOWN;
+  }
+  if (counted.ok && counted.value > commentCount) {
+    return ReviewDeliveries.HELD;
+  }
+  const deleted = await repo.deletePendingPullRequestReview({
+    prNumber,
+    reviewId,
+  });
+  return deleted.ok ? ReviewDeliveries.DISCARDED : ReviewDeliveries.UNKNOWN;
 }
 
 export async function discardPendingReview(

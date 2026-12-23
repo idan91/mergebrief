@@ -226,7 +226,7 @@ mergebrief reviews 7 --revision 2 --attempt "$PREVIEW_ID" --json
 mergebrief reviews 7 --revision 2 --json
 ```
 
-If a preview expired after ten minutes or your drafts changed before confirmation, prepare a new preview. If a confirmation might already have reached GitHub, keep the ID, check the attempt and compare it with GitHub. Leave an uncertain attempt for reconciliation. A timeout alone cannot tell you whether it posted.
+If a preview expired after ten minutes or your drafts changed before confirmation, prepare a new preview. If a confirmation timed out, run the same `submit --confirm "$PREVIEW_ID"` again. It asks GitHub what happened to that review and never posts it twice. It then answers with the review that got through, or with one of the `review-` codes under [When submit or generate refuses](#when-submit-or-generate-refuses).
 
 ### Read a shared explanation
 
@@ -309,17 +309,22 @@ These refusals exit 5. The error line is the text below followed by the HTTP sta
 | Code | Error line starts with | From | What to do |
 | --- | --- | --- | --- |
 | `draft-anchor-orphaned` | `this review holds a comment whose anchor no longer points at any code` | `submit` | One of your drafts points at code this revision no longer has. Find it with the command under this table. Moving or deleting a draft needs the browser (`draft reanchor` and `draft delete` answer `human-only` to a token): open the pull request in MergeBrief, re-place or delete it, then submit again. |
-| `pending-review-held` | `an unsubmitted review of yours is open on GitHub for this pull request` | `submit` | A pending review of yours, with comments in it, already sits on GitHub, and only one is allowed. Submit or discard it on the pull request's **Files changed** tab on GitHub, then submit again. |
+| `pending-review-held` | `an unsubmitted review of yours is open on GitHub for this pull request` | `submit` | A pending review of yours, with comments in it, already sits on GitHub, and only one is allowed. After an unconfirmed submit, it can also be that review with comments you added to it on GitHub. Submit or discard it on the pull request's **Files changed** tab on GitHub, then submit again. |
 | `pr-changed-since-read` | `pull request changed since it was read` | `submit`, `draft`, `chunk-read`, `reclassify`, `outcome`, `saved set`, `saved clear` | You moved to a newer revision elsewhere, such as in the browser, so this one no longer takes writes. Run `mergebrief session 7` to move, re-read what changed, then write again. |
 | `saved-item-changed` | `this saved item changed since it was read` | `saved set`, `saved clear` | It was edited, removed or already saved elsewhere. Run `mergebrief saved list 7` for its current version, then decide whether to write again. |
 | `pr-rewritten-since-read` | `pull request was rewritten since it was read` | `submit` | A force push removed the commit your review was on. Run `mergebrief session 7` to move to the newest revision, check your drafts, then submit again. |
 | `draft-publish-pending` | `this comment is being posted to github` | `submit` | An earlier attempt is still posting one of these drafts. Wait a moment, then submit again. |
 | `draft-publish-in-doubt` | `this comment may have reached github, which could not be confirmed` | `submit` | An earlier attempt never confirmed whether a draft reached GitHub. Look on the pull request on GitHub: if the comment is there, delete the draft in MergeBrief's browser view; if not, use **Post now** on it there, which checks GitHub before it posts. Then submit again. |
+| `review-not-delivered` | `this review was not submitted to github, preview it again` | `submit` | The earlier attempt never reached GitHub. Your drafts are still there: run `submit --preview` and confirm the new ID. |
+| `review-already-delivered` | `your earlier review of this pull request did reach github` | `submit` | A review whose delivery was in doubt did get through. Read it with `mergebrief reviews 7` before you submit another. |
+| `review-dispatch-disabled` | `publishing reviews is disabled on this instance` | `submit` | An Operator turned sending off. Your drafts stay private. A review already sent can still be checked. |
 | `draft-limit-reached` | `this review already holds as many unposted comments as it can carry` | `draft create` | One review holds at most 64 unposted drafts. Submit, or delete some in the browser, before adding another. |
 | `account-not-allowed` | `this github account is not allowed on this instance` | `generate` | Your GitHub account is not on the instance's list. Ask the operator ([Who can sign in](../self-host/security-model.md#who-can-sign-in)). |
 | `operator-only` | `only an operator of this instance can do this` | `spend` | Only an operator listed in the instance config can run it. |
 | `generation-running` | `a brief is already generating for this push` | `generate <number>` | Wait. `mergebrief pr 7 --json` shows `generation.status` leave `running`. |
 | `generation-not-regenerable` | `this push's brief cannot be regenerated` | `generate <number>` | Nothing on this head can be rerun: the pull request is closed or merged, a brief is already stored, or the failure is one a rerun repeats. `mergebrief generation 7` shows which. A new push gets its own run. |
+
+`submit` can also exit 1 with `review-delivery-unconfirmed` (HTTP 502), `github could not confirm whether this review was submitted`. The drafts in it stay locked. Wait a moment, then run the same `submit --confirm` again.
 
 To list your drafts that no longer point at code:
 
