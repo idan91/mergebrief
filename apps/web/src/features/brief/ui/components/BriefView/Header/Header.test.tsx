@@ -823,9 +823,9 @@ describe("Header on a phone in focus mode", () => {
   it("keeps the terminal CTA beside Back and the title", () => {
     const phoneCss = readPhoneCss();
     const row = findDeclarations(phoneCss, ".identityRow");
-    const withReview = findDeclarations(
+    const withSaved = findDeclarations(
       phoneCss,
-      ".header[data-focus] .identityRow:has(.review>*)",
+      ".header[data-focus] .identityRow:has(.savedItems>*)",
     );
     const cta = findDeclarations(
       phoneCss,
@@ -833,7 +833,7 @@ describe("Header on a phone in focus mode", () => {
     );
 
     expect(row).toContain("grid-template-columns:auto minmax(0, 1fr) auto");
-    expect(withReview).toContain(
+    expect(withSaved).toContain(
       "grid-template-columns:auto minmax(0, 1fr) auto auto",
     );
     expect(cta).toContain("display:inline-flex");

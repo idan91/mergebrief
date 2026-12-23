@@ -389,16 +389,14 @@ export type Catalog = typeof en & {
     };
   };
   review: (typeof en)["review"] & {
-    plans: (typeof en)["review"]["plans"] & {
-      revision: "Revision {{index}}";
-      original: "Originally on revision {{index}} ({{base}} → {{head}}), {{target}}";
-      earlier: "Enough for now on revision {{index}}";
-      before: "Original conditions · {{conditions}}";
-      now: "Current conditions · {{conditions}}";
-      evidence: "Original evidence · {{evidence}}";
-      checker: "Checked by {{name}}";
-      decisionMaker: "Decided by {{name}}";
-      recorder: "Recorded by {{name}}";
+    saved: (typeof en)["review"]["saved"] & {
+      saveNamed: "Save “{{title}}” for later";
+      isSavedNamed: "Saved for later: {{title}}";
+      removeNamed: "Remove “{{title}}”";
+      open_one: "Saved for later, {{count}} change";
+      open_other: "Saved for later, {{count}} changes";
+      reminder_one: "{{count}} change saved for later.";
+      reminder_other: "{{count}} changes saved for later.";
     };
     summary: (typeof en)["review"]["summary"] & {
       shortenedFilesPackages_one: "{{count}} file as package changes";

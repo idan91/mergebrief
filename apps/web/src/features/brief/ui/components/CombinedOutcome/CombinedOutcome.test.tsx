@@ -47,7 +47,7 @@ describe("CombinedOutcomeView", () => {
         expanded={false}
         onToggle={toggle}
         onOpenCode={open}
-        planActions={<Button>Revisit</Button>}
+        save={<Button>Save for later</Button>}
       />,
     );
 
@@ -59,7 +59,7 @@ describe("CombinedOutcomeView", () => {
     expect(screen.queryByText("return;")).toBeNull();
     const lastLink = screen.getByRole("button", { name: "View code" });
     expect(lastLink.nextElementSibling).toBe(
-      screen.getByRole("button", { name: "Revisit" }),
+      screen.getByRole("button", { name: "Save for later" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "View code" }));
     expect(open).toHaveBeenCalledWith(first);

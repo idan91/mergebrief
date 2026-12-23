@@ -1,0 +1,48 @@
+import { useTranslation } from "react-i18next";
+
+import { LinkButton } from "@web/components/LinkButton";
+import { useReviewActions } from "../../../session/flow/provider";
+import { useSavedItemsAccess } from "../../../session/plans/provider";
+import type { PlanScope } from "../../../session/plans/types";
+import { useSavedItems } from "../../../session/plans/useSavedItems";
+import styles from "../SubmitModal.module.scss";
+
+interface ReminderLineProps {
+  scope: PlanScope;
+  close: () => void;
+}
+
+function ReminderLine({ scope, close }: ReminderLineProps) {
+  const { t } = useTranslation();
+  const { setSavedListOpen } = useReviewActions();
+  const { items = [] } = useSavedItems(scope);
+  const count = items.length;
+  if (count === 0) {
+    return null;
+  }
+
+  function showList() {
+    close();
+    setSavedListOpen(true);
+  }
+
+  return (
+    <p className={styles["submitStatus"]}>
+      {t("review.saved.reminder", { count })}{" "}
+      <LinkButton onClick={showList}>{t("review.saved.show")}</LinkButton>
+    </p>
+  );
+}
+
+export interface SavedReminderProps {
+  /** Closes Submit; the comment being written stays in the review. */
+  close: () => void;
+}
+
+/** What the reviewer put aside, said once before they submit. It holds nothing up. */
+export function SavedReminder({ close }: SavedReminderProps) {
+  const access = useSavedItemsAccess();
+  return access === undefined ? null : (
+    <ReminderLine close={close} scope={access.scope} />
+  );
+}

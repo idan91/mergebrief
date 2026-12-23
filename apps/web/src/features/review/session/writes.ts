@@ -56,6 +56,8 @@ const SessionWriteKinds: WriteKindTable<SessionWriteFailureKind> = {
   [ApiErrorCodes.DRAFT_LIMIT_REACHED]: SessionWriteFailureKinds.DRAFT_LIMIT,
   [ApiErrorCodes.SESSION_RECORD_LIMIT_REACHED]:
     SessionWriteFailureKinds.RECORD_LIMIT,
+  [ApiErrorCodes.SAVED_ITEM_CHANGED]:
+    SessionWriteFailureKinds.SAVED_ITEM_CHANGED,
   [ApiErrorCodes.DRAFT_ALREADY_PUBLISHED]:
     SessionWriteFailureKinds.ALREADY_PUBLISHED,
   [ApiErrorCodes.DRAFT_PUBLISH_PENDING]:
@@ -72,6 +74,8 @@ const SESSION_WRITE_FAILURE_KEYS = {
   [SessionWriteFailureKinds.FROZEN]: "review.writeError.frozen",
   [SessionWriteFailureKinds.DRAFT_LIMIT]: "review.writeError.draftLimit",
   [SessionWriteFailureKinds.RECORD_LIMIT]: "review.writeError.recordLimit",
+  [SessionWriteFailureKinds.SAVED_ITEM_CHANGED]:
+    "review.writeError.savedItemChanged",
   [SessionWriteFailureKinds.ALREADY_PUBLISHED]:
     "review.writeError.alreadyPublished",
   [SessionWriteFailureKinds.PUBLISH_PENDING]:

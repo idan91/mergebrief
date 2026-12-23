@@ -1,0 +1,38 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .trigger[aria-haspopup] {
+    flex: none;
+    gap: var(--space-2);
+    min-block-size: var(--header-control-h);
+    padding-inline: var(--space-4);
+
+    @include mixins.for-phone {
+      min-inline-size: functions.to-rem(44px);
+      min-block-size: functions.to-rem(43px);
+      padding: 0;
+      border-color: transparent;
+      background: none;
+
+      &:focus-visible {
+        @include mixins.focus-ring;
+
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  .count {
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Every row takes the height of the one with the most lines.
+  .list {
+    display: grid;
+    grid-auto-rows: 1fr;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+}

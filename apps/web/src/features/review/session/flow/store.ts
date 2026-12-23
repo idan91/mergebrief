@@ -9,11 +9,7 @@ import {
   type CommentAnchor,
   type LineSelection,
 } from "../../utils/comments";
-import type {
-  DismissTarget,
-  EvidenceTarget,
-  PlanPanel,
-} from "../../utils/state";
+import type { DismissTarget, EvidenceTarget } from "../../utils/state";
 import type { ReviewSessionActions } from "../store";
 import {
   ComposerStateKinds,
@@ -57,7 +53,7 @@ export interface ReviewFlowState {
   composer: ComposerState;
   dismissTarget: DismissTarget | null;
   evidenceTarget: EvidenceTarget | null;
-  planPanel: PlanPanel | null;
+  savedListOpen: boolean;
   /**
    * The lines a reader picked to share or comment on, at most one range in
    * one chunk. Separate from the composer anchor: the composer stays out of
@@ -133,7 +129,7 @@ export interface ReviewFlowActions {
   clearLineSelection: () => void;
   setDismissTarget: (target: DismissTarget | null) => void;
   setEvidenceTarget: (target: EvidenceTarget | null) => void;
-  setPlanPanel: (panel: PlanPanel | null) => void;
+  setSavedListOpen: (open: boolean) => void;
   toggleRiskFlag: (flagId: string) => void;
   /**
    * @description Group toggle: every open member selected → deselect all;
@@ -189,7 +185,7 @@ function initialReviewFlowState(briefId: string | undefined): ReviewFlowState {
     composer: { kind: ComposerStateKinds.CLOSED },
     dismissTarget: null,
     evidenceTarget: null,
-    planPanel: null,
+    savedListOpen: false,
     lineSelection: null,
     expandedConversations: new Map(),
     reviewComment: "",
@@ -444,8 +440,8 @@ export function createReviewFlowStore(
         setEvidenceTarget(target) {
           set({ evidenceTarget: target });
         },
-        setPlanPanel(panel) {
-          set({ planPanel: panel });
+        setSavedListOpen(open) {
+          set({ savedListOpen: open });
         },
         toggleRiskFlag(flagId) {
           set((state) => ({

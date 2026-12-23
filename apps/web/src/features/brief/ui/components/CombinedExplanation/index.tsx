@@ -24,7 +24,7 @@ export interface CombinedExplanationProps {
   intentCheck?: IntentCheck | undefined;
   onShowIntentCheck?: ((focus: boolean) => void) | undefined;
   onDisplay?: (value: CombinedResult | undefined) => void;
-  renderPlan?: (id: string) => ReactNode;
+  renderSave?: (id: string, headingId: string) => ReactNode;
   renderWarnings?: (id: string) => ReactNode;
   onOpen?: (passage: CombinedPassage, outcome: CombinedOutcome) => boolean;
   hasDraft?: (passage: CombinedPassage) => boolean;
@@ -37,7 +37,7 @@ export function CombinedExplanation({
   intentCheck,
   onShowIntentCheck,
   onDisplay,
-  renderPlan,
+  renderSave,
   renderWarnings,
   onOpen,
   hasDraft,
@@ -91,19 +91,22 @@ export function CombinedExplanation({
         onShowIntentCheck={onShowIntentCheck}
       />
       <div className={styles["outcomes"]}>
-        {answer.outcomes.map((outcome) => (
-          <CombinedOutcomeView
-            key={outcome.id}
-            headingId={`combined-outcome-${result.id}:${outcome.id}`}
-            outcome={outcome}
-            expanded={snippets.expanded.has(outcome.id)}
-            onToggle={() => snippets.toggle(outcome.id)}
-            hasDraft={hasDraft}
-            planActions={renderPlan?.(outcome.id)}
-            warnings={renderWarnings?.(outcome.id)}
-            onOpenCode={(passage) => onOpen?.(passage, outcome) ?? false}
-          />
-        ))}
+        {answer.outcomes.map((outcome) => {
+          const headingId = `combined-outcome-${result.id}:${outcome.id}`;
+          return (
+            <CombinedOutcomeView
+              key={outcome.id}
+              headingId={headingId}
+              outcome={outcome}
+              expanded={snippets.expanded.has(outcome.id)}
+              onToggle={() => snippets.toggle(outcome.id)}
+              hasDraft={hasDraft}
+              save={renderSave?.(outcome.id, headingId)}
+              warnings={renderWarnings?.(outcome.id)}
+              onOpenCode={(passage) => onOpen?.(passage, outcome) ?? false}
+            />
+          );
+        })}
       </div>
       {omitted || onReview ? (
         <div className={styles["footer"]}>

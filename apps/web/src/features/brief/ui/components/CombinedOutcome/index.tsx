@@ -15,7 +15,7 @@ export interface CombinedOutcomeViewProps {
   onOpenCode: (passage: CombinedPassage) => boolean | void;
   hasDraft?: ((passage: CombinedPassage) => boolean) | undefined;
   warnings?: ReactNode;
-  planActions?: ReactNode;
+  save?: ReactNode;
 }
 
 export function CombinedOutcomeView({
@@ -26,7 +26,7 @@ export function CombinedOutcomeView({
   hasDraft,
   onOpenCode,
   warnings,
-  planActions,
+  save,
 }: CombinedOutcomeViewProps) {
   const { t } = useTranslation();
   const fallback = useId();
@@ -51,7 +51,7 @@ export function CombinedOutcomeView({
           ) : null}
           <OutcomeEvidence
             warnings={warnings}
-            planActions={planActions}
+            save={save}
             key={evidenceKey}
             headingId={heading}
             outcome={outcome}

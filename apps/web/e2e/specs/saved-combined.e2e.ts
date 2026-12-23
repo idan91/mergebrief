@@ -37,6 +37,7 @@ const COMBINED = `/api${FIXTURE_PR_PATH}/combined`;
 const PLANS = `/api${FIXTURE_PR_PATH}/session/plans`;
 /** Enough loads for a race between the read and the HTML to show. */
 const HYDRATION_LOADS = 8;
+const NOTE = "Ask about the long titles";
 const TITLE_CODE = '<h1 className={styles["title"]}>{brief.pr.title}</h1>';
 
 async function readFor(
@@ -67,15 +68,18 @@ async function writePlan(button: Locator, method: HttpMethod) {
   return response;
 }
 
-async function openMyReview(page: Page) {
+/** The header's button, which shows only while something is saved. */
+function getListButton(page: Page) {
+  return page.getByRole("button", { name: /^Saved for later, \d/ });
+}
+
+async function openSavedList(page: Page) {
   await page.reload();
   await waitForShortcutsBound(page);
-  await page.getByRole("button", { name: "My review", exact: true }).click();
-  const review = page.getByRole("dialog", { name: "My review" });
-  await expect(
-    review.getByRole("button", { name: "New question" }),
-  ).toBeVisible();
-  return review;
+  await getListButton(page).click();
+  const list = page.getByRole("dialog", { name: "Saved for later" });
+  await expect(list.getByText("Only you can see this.")).toBeVisible();
+  return list;
 }
 
 async function turnExplanationsOff(request: APIRequestContext) {
@@ -101,7 +105,7 @@ async function checkExplanationsOff(page: Page) {
     canRequest: false,
   });
   const retained = await readFor(page.request, viewer, PLANS);
-  expect(retained).toMatchObject({ plans: [{ choice: "enough-for-now" }] });
+  expect(retained).toMatchObject({ plans: [{ wording: NOTE }] });
   const body = JSON.stringify(retained);
   expect(body).not.toContain(TITLE_OUTCOME.title);
   expect(body).not.toContain(TITLE_OUTCOME.explanation);
@@ -110,7 +114,7 @@ async function checkExplanationsOff(page: Page) {
   ).toHaveCount(0);
 }
 
-async function revisitTitle(page: Page, id: string) {
+async function saveTitle(page: Page, id: string) {
   const article = page.getByRole("article", { name: TITLE_OUTCOME.title });
   await article.getByRole("button", { name: "Snippet", exact: true }).click();
   await expect(article.locator("pre code")).toHaveText(TITLE_CODE);
@@ -128,9 +132,8 @@ async function revisitTitle(page: Page, id: string) {
   await expect(opener).toBeFocused();
   await expect(article.locator("pre code")).toHaveText(TITLE_CODE);
 
-  await article.getByRole("button", { name: "Save for my review" }).click();
   const created = await writePlan(
-    page.getByRole("menuitem", { name: "Revisit" }),
+    article.getByRole("button", { name: "Save for later" }),
     HttpMethods.PUT,
   );
   const target = { kind: "outcome", id: `${id}:${TITLE_OUTCOME.id}` };
@@ -145,12 +148,12 @@ async function revisitTitle(page: Page, id: string) {
       evidence: [expect.stringContaining(TITLE_OUTCOME.first.path)],
     },
   });
-  await expect(article.getByRole("button", { name: "Revisit" })).toBeVisible();
+  await expect(article.getByRole("button", { name: "Saved" })).toBeVisible();
 
   return plan;
 }
 
-test("a reviewer saves a private plan from a current Combined outcome", async ({
+test("a reviewer saves a change for later from a current explanation", async ({
   page,
   request,
 }, testInfo) => {
@@ -195,15 +198,22 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
       );
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
-    const reviewButton = page.getByRole("button", {
-      name: "My review",
-      exact: true,
-    });
-    await expect(reviewButton).toHaveCount(0);
-    const plan = await revisitTitle(page, id);
-    await expect(reviewButton).toBeVisible();
+    const listButton = getListButton(page);
+    await expect(listButton).toHaveCount(0);
+    const plan = await saveTitle(page, id);
+    await expect(listButton).toBeVisible();
 
     await expectNoSeriousAxeViolations(page, testInfo, "Saved outcome");
+    const panel = page.getByRole("dialog", { name: "Saved for later" });
+    await panel.getByRole("textbox", { name: "Note (optional)" }).fill(NOTE);
+    const noted = await writePlan(
+      panel.getByRole("button", { name: "Done" }),
+      HttpMethods.PUT,
+    );
+    expect(await noted.json()).toMatchObject({
+      plan: { id: plan.id, wording: NOTE, original: plan.original },
+    });
+    await expect(panel).toHaveCount(0);
 
     // The standalone request context retains the owner cookie.
     expect(await readFor(request, E2E_OWNER_USER_ID, COMBINED)).toEqual(
@@ -214,45 +224,28 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
     });
 
     await page.setViewportSize(PHONE);
-    const review = await openMyReview(page);
-    const item = review.getByRole("group", {
-      name: TITLE_OUTCOME.title,
-      exact: true,
-    });
+    const list = await openSavedList(page);
     await expect(
-      item.getByRole("button", { name: TITLE_OUTCOME.title }),
+      list.getByRole("button", { name: TITLE_OUTCOME.title, exact: true }),
     ).toBeVisible();
-    await expect(item.getByRole("button", { name: "Revisit" })).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath("my-review-390.png") });
-    await expectNoSeriousAxeViolations(page, testInfo, "Phone private plan");
-    const enough = item.getByRole("button", { name: "Enough for now" });
-    await item.getByRole("button", { name: "Revisit" }).click();
-    const changed = await writePlan(
-      page.getByRole("menuitem", { name: "Enough for now" }),
-      HttpMethods.PUT,
-    );
-    expect(await changed.json()).toMatchObject({
-      plan: { id: plan.id, choice: "enough-for-now", original: plan.original },
-    });
-    await expect(enough).toBeVisible();
+    await expect(list.getByText(NOTE)).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("saved-list-390.png") });
+    await expectNoSeriousAxeViolations(page, testInfo, "Phone saved list");
 
     await turnExplanationsOff(page.request);
-    await openMyReview(page);
+    await openSavedList(page);
     await checkExplanationsOff(page);
-    const unplaced = review.getByRole("group", {
-      name: plan.original.target.id,
-      exact: true,
-    });
-    await expect(unplaced.getByText(/No verified match/)).toBeVisible();
-    await unplaced.getByRole("button", { name: "Enough for now" }).click();
+    await expect(
+      list.getByText("Part of an explanation that isn’t shown here"),
+    ).toBeVisible();
+    await expect(list.getByText(NOTE)).toBeVisible();
     await writePlan(
-      page.getByRole("menuitem", { name: "Clear plan" }),
+      list.getByRole("button", { name: `Remove “${NOTE}”` }),
       HttpMethods.DELETE,
     );
-    await expect(unplaced).toHaveCount(0);
+    await expect(list).toHaveCount(0);
     expect(await readFor(page.request, viewer, PLANS)).toEqual({ plans: [] });
-    await expect(reviewButton).toHaveCount(0);
-    await review.getByRole("button", { name: "Close" }).click();
+    await expect(listButton).toHaveCount(0);
     await expect(page.locator("#main-content")).toBeFocused();
   } finally {
     removeSavedCombined(id);

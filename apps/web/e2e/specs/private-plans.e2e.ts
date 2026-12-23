@@ -1,104 +1,96 @@
 import { expect, test, type Page } from "@playwright/test";
+import { HttpMethods, HttpStatuses, type HttpMethod } from "types/http";
 import { FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
-import { gotoSettledBrief } from "../support/page";
 import { expectNoSeriousAxeViolations } from "../support/axe";
+import { gotoSettledBrief } from "../support/page";
 
-const QUESTION = "Check failed refreshes";
-const OTHER = "Keyboard selection";
+const NOTE = "Check failed refreshes";
 const PHONE = { width: 390, height: 844 };
 
-/** With nothing saved, a group's menu is the only way to a first question. */
-async function askFirstQuestion(page: Page): Promise<void> {
+function getPanel(page: Page) {
+  return page.getByRole("dialog", { name: "Saved for later" });
+}
+
+/** The header's button, which shows only while something is saved. */
+function getListButton(page: Page) {
+  return page.getByRole("button", { name: /^Saved for later, \d/ });
+}
+
+function getSaveButtons(page: Page) {
+  return page.getByRole("button", { name: /^Save “.+” for later$/ });
+}
+
+function getSavedButtons(page: Page) {
+  return page.getByRole("button", { name: /^Saved for later: / });
+}
+
+function waitForPlanWrite(page: Page, method: HttpMethod) {
+  return page.waitForResponse(
+    (response) =>
+      response.request().method() === method &&
+      response.url().includes("/session/plans/"),
+  );
+}
+
+test("a reviewer saves a change group, notes why, and removes it", async ({
+  page,
+}, testInfo) => {
   await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
-  await expect(page.getByRole("button", { name: "My review" })).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "More for this group" })
-    .first()
-    .click();
-  await page
-    .getByRole("menuitem", { name: "Write a private question" })
-    .click();
-  const form = page.getByRole("group", { name: "New question" });
-  await expect(form.getByRole("textbox")).toBeFocused();
-  await form.getByRole("textbox").fill(QUESTION);
-  await form.getByRole("button", { name: "Revisit" }).click();
-  await expect(page.getByRole("group", { name: QUESTION })).toBeVisible();
-}
+  await expect(getListButton(page)).toHaveCount(0);
 
-async function openPlans(page: Page): Promise<void> {
+  const created = waitForPlanWrite(page, HttpMethods.PUT);
+  await getSaveButtons(page).first().click();
+  expect((await created).status()).toBe(HttpStatuses.OK);
+  const note = getPanel(page).getByRole("textbox", { name: "Note (optional)" });
+  await expect(note).toBeFocused();
+  await expectNoSeriousAxeViolations(page, testInfo, "Saved for later panel");
+  await note.fill(NOTE);
+  const noted = waitForPlanWrite(page, HttpMethods.PUT);
+  await note.press("Enter");
+  expect((await noted).status()).toBe(HttpStatuses.OK);
+  await expect(getPanel(page)).toHaveCount(0);
+  await expect(getSavedButtons(page)).toBeFocused();
+
+  await page.setViewportSize(PHONE);
   await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
-  await page.getByRole("button", { name: "My review" }).click();
-  const review = page.getByRole("dialog", { name: "My review" });
-  await expect(
-    review.getByRole("button", { name: "New question" }),
-  ).toBeVisible();
-  await expect(review.getByRole("textbox")).toHaveCount(0);
-  await expect(
-    review.getByRole("button", { name: "Reload plans" }),
-  ).toHaveCount(0);
-}
+  await getListButton(page).click();
+  const list = getPanel(page);
+  await expect(list.getByText(NOTE)).toBeVisible();
+  await expectNoSeriousAxeViolations(page, testInfo, "Saved list on phone");
+  await list.getByRole("button", { name: /^Remove/ }).click();
+  await expect(list).toHaveCount(0);
+  await expect(getListButton(page)).toHaveCount(0);
+  await expect(page.locator("#main-content")).toBeFocused();
+});
 
-async function addQuestion(
-  page: Page,
-  question: string,
-  choice: string,
-): Promise<void> {
-  const add = page.getByRole("button", { name: "New question" });
-  await add.click();
-  const form = page.getByRole("group", { name: "New question" });
-  await expect(form.getByRole("combobox")).toBeFocused();
-  await form.getByRole("combobox").selectOption({ index: 1 });
-  await form.getByRole("textbox").fill(question);
-  await form.getByRole("button", { name: choice }).click();
-  await expect(page.getByRole("group", { name: question })).toBeVisible();
-  await expect(add).toBeVisible();
-}
-
-test("two tabs preserve separate decisions and reject a stale clear", async ({
+test("a stale tab cannot remove a change noted in another", async ({
   page,
   context,
-}, testInfo) => {
-  const phone = await context.newPage();
-  await phone.setViewportSize(PHONE);
-  await askFirstQuestion(page);
-  await addQuestion(page, OTHER, "Enough for now");
-  await openPlans(phone);
-  const first = page.getByRole("group", { name: QUESTION });
-  const second = phone.getByRole("group", { name: OTHER });
-  await expect(
-    second.getByRole("button", { name: "Enough for now" }),
-  ).toBeVisible();
-  await expectNoSeriousAxeViolations(phone, testInfo, "Private plans on phone");
-  await first.getByRole("button", { name: "Revisit" }).click();
-  await page.getByRole("menuitem", { name: "Enough for now" }).click();
-  await expect(
-    first.getByRole("button", { name: "Enough for now" }),
-  ).toBeVisible();
-  const conflict = phone.waitForResponse(
-    (res) =>
-      res.request().method() === "DELETE" &&
-      res.url().includes("/session/plans/"),
-  );
-  await phone
-    .getByRole("group", { name: QUESTION })
-    .getByRole("button", { name: "Revisit" })
-    .click();
-  await phone.getByRole("menuitem", { name: "Clear plan" }).click();
-  expect((await conflict).status()).toBe(409);
-  await phone.close();
-  await page.reload();
-  await openPlans(page);
-  await expect(
-    first.getByRole("button", { name: "Enough for now" }),
-  ).toBeVisible();
-  await first.getByRole("button", { name: "Enough for now" }).click();
-  await page.getByRole("menuitem", { name: "Clear plan" }).click();
-  await expect(first).toHaveCount(0);
-  const remaining = page.getByRole("group", { name: OTHER });
-  await expect(
-    remaining.getByRole("button", { name: "Enough for now" }),
-  ).toBeVisible();
-  await remaining.getByRole("button", { name: "Enough for now" }).click();
-  await page.getByRole("menuitem", { name: "Clear plan" }).click();
-  await expect(remaining).toHaveCount(0);
+}) => {
+  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+  const created = waitForPlanWrite(page, HttpMethods.PUT);
+  await getSaveButtons(page).first().click();
+  await created;
+  await page.keyboard.press("Escape");
+
+  const stale = await context.newPage();
+  await gotoSettledBrief(stale, FIXTURE_ROUTE_REV2);
+  await expect(getSavedButtons(stale)).toBeVisible();
+
+  await getSavedButtons(page).click();
+  await getPanel(page).getByRole("textbox").fill(NOTE);
+  const noted = waitForPlanWrite(page, HttpMethods.PUT);
+  await getPanel(page).getByRole("button", { name: "Done" }).click();
+  await noted;
+
+  await getSavedButtons(stale).click();
+  const conflict = waitForPlanWrite(stale, HttpMethods.DELETE);
+  await getPanel(stale).getByRole("button", { name: "Remove" }).click();
+  expect((await conflict).status()).toBe(HttpStatuses.CONFLICT);
+  await expect(getPanel(stale).getByRole("alert")).toBeVisible();
+  await expect(getPanel(stale).getByRole("textbox")).toHaveValue(NOTE);
+
+  // The failed try read the list again, so a second one starts from it.
+  await getPanel(stale).getByRole("button", { name: "Remove" }).click();
+  await expect(getListButton(stale)).toHaveCount(0);
 });

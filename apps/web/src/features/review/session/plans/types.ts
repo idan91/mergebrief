@@ -24,3 +24,9 @@ export interface PrivatePlan extends Omit<
 export interface PlanScope extends SessionWriteTarget {
   readonly viewerId: string;
 }
+
+export interface SavedItemsAccess {
+  readonly scope: PlanScope;
+  readonly readOnly: boolean;
+  readonly revisionPending: boolean;
+}
