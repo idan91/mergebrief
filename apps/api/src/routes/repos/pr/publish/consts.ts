@@ -1,8 +1,10 @@
 import {
   CredentialFailureCodes,
   GitHubApiErrorCodes,
+  PullRequestReviewStates,
   ReviewEvents,
   type GitHubCallFailure,
+  type PullRequestReviewState,
   type ReviewEvent,
 } from "github";
 import {
@@ -38,6 +40,15 @@ export const OutcomeToEvent: Readonly<Record<ReviewOutcome, ReviewEvent>> = {
   [ReviewOutcomes.COMMENT]: ReviewEvents.COMMENT,
   [ReviewOutcomes.APPROVE]: ReviewEvents.APPROVE,
   [ReviewOutcomes.REQUEST_CHANGES]: ReviewEvents.REQUEST_CHANGES,
+};
+
+/** The outcome a submitted review shows; a dismissed one no longer says. */
+export const StateToOutcome: Readonly<
+  Partial<Record<PullRequestReviewState, ReviewOutcome>>
+> = {
+  [PullRequestReviewStates.COMMENTED]: ReviewOutcomes.COMMENT,
+  [PullRequestReviewStates.APPROVED]: ReviewOutcomes.APPROVE,
+  [PullRequestReviewStates.CHANGES_REQUESTED]: ReviewOutcomes.REQUEST_CHANGES,
 };
 
 /** The answers that prove GitHub did not run a mutation. */

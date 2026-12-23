@@ -374,13 +374,13 @@ export function createReviewAttempts(
         await rejectHeld(tx, key, claim, reason);
       });
     },
-    async confirm(key, claim, reviewId) {
+    async confirm(key, claim, reviewId, delivered) {
       // A failure settling session rows must not erase proof of publication.
       const found = await db.transaction(async (tx) => {
         await lockTarget(tx, key);
         return tx
           .update(reviewAttempt)
-          .set({ status: ReviewAttemptStatuses.CONFIRMED })
+          .set({ ...delivered, status: ReviewAttemptStatuses.CONFIRMED })
           .where(
             and(
               held(key, claim),

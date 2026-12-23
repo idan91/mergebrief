@@ -12,11 +12,12 @@ import type {
 } from "github";
 import type { Logger } from "logging";
 import type {
+  DeliveredReview,
   ReleaseClaimInput,
   ReviewDraftCommentRow,
   SettleClaimInput,
 } from "persistence";
-import type { Result, ReviewCommentSide, ReviewOutcome, ValueOf } from "types";
+import type { Result, ReviewCommentSide, ReviewOutcome } from "types";
 import type { GitHubDeniedFailure } from "../../../../shared-errors/failures";
 import type { SessionWriteFailure } from "../session/types";
 
@@ -133,11 +134,18 @@ export const ReviewDeliveries = {
   LANDED: "landed",
   /** Still pending, so it was deleted: a late submit has nothing to publish. */
   DISCARDED: "discarded",
-  /** Still pending with comments the reviewer added on GitHub, so it was kept. */
+  /** Still pending with a comment this review was not sent with, so it was kept. */
   HELD: "held",
   UNKNOWN: "unknown",
 } as const;
-export type ReviewDelivery = ValueOf<typeof ReviewDeliveries>;
+export type ReviewDelivery =
+  | {
+      readonly kind: typeof ReviewDeliveries.LANDED;
+      readonly delivered: DeliveredReview;
+    }
+  | { readonly kind: typeof ReviewDeliveries.DISCARDED }
+  | { readonly kind: typeof ReviewDeliveries.HELD }
+  | { readonly kind: typeof ReviewDeliveries.UNKNOWN };
 
 /** The submit mutation failed and GitHub could not say whether it landed. */
 export interface SubmitUnconfirmedFailure {
@@ -177,6 +185,8 @@ export interface PublishedReview {
   readonly reviewId: bigint;
   readonly commentsFolded: number;
   readonly commentsTotal: number;
+  /** Set when the submit's answer was lost and the review was read back. */
+  readonly delivered?: DeliveredReview;
 }
 
 export type ReviewPublishResult = Result<PublishedReview, ReviewPublishFailure>;
@@ -185,7 +195,8 @@ export type ReviewPublishResult = Result<PublishedReview, ReviewPublishFailure>;
 export interface PreparedSubmit {
   /** The review body with every rejected comment folded in. */
   readonly body: string;
-  readonly commentsFolded: number;
+  /** The comments GitHub took as threads. */
+  readonly landed: readonly PublishComment[];
 }
 
 export type PendingReviewResult = Result<

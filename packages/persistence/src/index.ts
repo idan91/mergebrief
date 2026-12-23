@@ -637,4 +637,5 @@ export type {
   ReviewAttempts,
   ReviewAttemptKey,
   ClaimedReview,
+  DeliveredReview,
 } from "./stores/review-attempt/types";

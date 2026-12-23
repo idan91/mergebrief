@@ -42,6 +42,11 @@ export interface ReviewDispatch {
   readonly body: string;
   readonly comments: string;
 }
+/** What GitHub holds of a review found there; no `outcome` once dismissed. */
+export interface DeliveredReview {
+  readonly outcome?: ReviewOutcome;
+  readonly body: string;
+}
 export type SharedReviewRecord = Pick<
   ReviewAttempt,
   "account" | "body" | "comments" | "outcome" | "reviewId"
@@ -74,10 +79,12 @@ export interface ReviewAttempts {
     claim: string,
     reason: "interrupted" | "unsent",
   ): Promise<void>;
+  /** Records a published review; `delivered` replaces what was sent with what GitHub holds. */
   confirm(
     key: ReviewAttemptKey,
     claim: string,
     reviewId: bigint,
+    delivered?: DeliveredReview,
   ): Promise<void>;
   shared(briefId: BriefRowId): Promise<SharedReviewRecord[]>;
   preview<Content extends ReviewContent, Failure>(

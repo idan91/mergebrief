@@ -4,6 +4,9 @@ import type { CombinedSource, EvidenceContext, SourceAnalysis } from "./types";
 const LINE_BREAK = /\r?\n/u;
 const DOCUMENT_PATH = /\.(?:mdx?|rst|txt)$/u;
 const LINE_COMMENT = /^(?:#(?:[\s!]|$)|\/\/|\*(?:[\s/]|$)|--(?:\s|$)|<!--)/u;
+/** Elsewhere a line that opens with a slash and a star is a path pattern. */
+const BLOCK_COMMENT_PATH =
+  /\.(?:[cm]?[jt]sx?|json[c5]?|vue|svelte|astro|html?|css|s[ac]ss|less|[ch]|cc|cpp|cxx|hpp|hh|cs|mm?|java|kts?|scala|groovy|gradle|swift|dart|go|rs|php|sql|proto|prisma|tf|hcl|sol)$/iu;
 const BLOCK_START = "/*";
 const BLOCK_END = "*/";
 const TEST_PATH = /\.test\.|\.e2e\.|\/tests?\/|\/e2e\//u;
@@ -12,12 +15,14 @@ const TEST_PATH = /\.test\.|\.e2e\.|\/tests?\/|\/e2e\//u;
  * Lines that hold something other than a comment, read line by line. A full
  * parse is out: the file is the author's, and nested source can hang a parser.
  */
-function listCodeLines(lines: readonly string[]): Set<number> {
+function listCodeLines(path: string, lines: readonly string[]): Set<number> {
+  const hasBlocks = BLOCK_COMMENT_PATH.test(path);
   const syntax = new Set<number>();
   let inBlock = false;
   lines.forEach((line, index) => {
     let text = line.trim();
-    if (inBlock || text.startsWith(BLOCK_START)) {
+    const opens = hasBlocks && text.startsWith(BLOCK_START);
+    if (inBlock || opens) {
       const from = inBlock ? 0 : BLOCK_START.length;
       const end = text.indexOf(BLOCK_END, from);
       inBlock = end === -1;
@@ -37,7 +42,7 @@ function analyseSource(file: CombinedSource): SourceAnalysis {
   }
   const syntax = DOCUMENT_PATH.test(file.path)
     ? new Set<number>()
-    : listCodeLines(lines);
+    : listCodeLines(file.path, lines);
   return { lines, syntax };
 }
 

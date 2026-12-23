@@ -11,7 +11,11 @@ import {
   type ReviewerRepoClient,
 } from "github";
 import { traceStep, type Logger } from "logging";
-import { PUBLISH_CLAIM_LEASE_MS, type ClaimStamp } from "persistence";
+import {
+  PUBLISH_CLAIM_LEASE_MS,
+  type ClaimStamp,
+  type DeliveredReview,
+} from "persistence";
 import { HttpStatuses } from "types/http";
 import type { Result } from "types/utils";
 import { FailureKinds } from "../../../../shared-errors/failures";
@@ -103,23 +107,26 @@ function isSubmitRefused(error: GitHubCallFailure): boolean {
 async function checkFailedSubmit(
   deps: PublishDeps,
   input: ReviewPublishInput,
-  sent: PendingReview & { readonly commentCount: number },
+  sent: PendingReview & Pick<PreparedSubmit, "landed">,
   error: GitHubCallFailure,
-): Promise<Result<void, ReviewPublishFailure>> {
+): Promise<Result<DeliveredReview, ReviewPublishFailure>> {
   const { prNumber } = input.pin;
   if (isSubmitRefused(error)) {
     await discardPendingReview(deps, prNumber, sent);
     return shapeMutationDenied(error);
   }
+  const { reviewId, reviewNodeId, landed } = sent;
   const delivery = await resolveReviewDelivery(deps.repo, {
-    ...sent,
+    reviewId,
+    reviewNodeId,
     prNumber,
+    comments: landed.map(({ anchor, body }) => ({ path: anchor.path, body })),
     reviewerId: input.reviewerId,
   });
-  if (delivery === ReviewDeliveries.LANDED) {
-    return { ok: true, value: undefined };
+  if (delivery.kind === ReviewDeliveries.LANDED) {
+    return { ok: true, value: delivery.delivered };
   }
-  if (delivery === ReviewDeliveries.DISCARDED) {
+  if (delivery.kind === ReviewDeliveries.DISCARDED) {
     return shapeMutationDenied(error);
   }
   return { ok: false, error: { kind: "submit-unconfirmed" } };
@@ -188,23 +195,23 @@ async function attachThreads(
     return shapeThreadsFailure(threads.error);
   }
 
-  const { rejected } = threads.value;
+  const { landed, rejected } = threads.value;
   const body = foldCommentsIntoBody(input.body, rejected, comments.length);
   if (hasWriteDeadlinePassed(input.writeDeadline)) {
     await discardPendingReview(deps, prNumber, pending);
     return { ok: false, error: { kind: "publish-expired" } };
   }
-  const landed = input.drafts.filter((_draft, index) => {
+  const landedDrafts = input.drafts.filter((_draft, index) => {
     const comment = comments[index];
-    return comment !== undefined && threads.value.landed.includes(comment);
+    return comment !== undefined && landed.includes(comment);
   });
   const recorded =
-    body !== undefined && (await input.recordDispatch(body, landed));
+    body !== undefined && (await input.recordDispatch(body, landedDrafts));
   if (!recorded || hasWriteDeadlinePassed(input.writeDeadline)) {
     await discardPendingReview(deps, prNumber, pending);
     return { ok: false, error: { kind: "publish-expired" } };
   }
-  return { ok: true, value: { body, commentsFolded: rejected.length } };
+  return { ok: true, value: { body, landed } };
 }
 
 /**
@@ -252,25 +259,24 @@ async function postReview(
     event,
     prepared.value.body,
   );
-  const { commentsFolded } = prepared.value;
+  const { landed } = prepared.value;
+  const value: PublishedReview = {
+    reviewId: pending.value.reviewId,
+    commentsFolded: comments.length - landed.length,
+    commentsTotal: comments.length,
+  };
   if (!submitted.ok) {
-    const commentCount = comments.length - commentsFolded;
     const checked = await checkFailedSubmit(
       deps,
       input,
-      { ...pending.value, commentCount },
+      { ...pending.value, landed },
       submitted.error,
     );
     if (!checked.ok) {
       return checked;
     }
+    return { ok: true, value: { ...value, delivered: checked.value } };
   }
-
-  const value: PublishedReview = {
-    reviewId: pending.value.reviewId,
-    commentsFolded,
-    commentsTotal: comments.length,
-  };
   return { ok: true, value };
 }
 

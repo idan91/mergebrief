@@ -15,7 +15,7 @@ import {
 } from "../../logic/fresh-repository";
 import { deriveWriteDeadline, publishReview } from "../publish";
 import { resolveReviewDelivery } from "../publish/logic/pending-review";
-import { ReviewDeliveries } from "../publish/types";
+import { ReviewDeliveries, type PublishedReview } from "../publish/types";
 import { shapeReviewComment } from "./logic/destination";
 import { sharedCommentsSchema } from "./schemas";
 import type {
@@ -37,14 +37,16 @@ const ALREADY_DELIVERED = {
   error: { kind: "review-already-delivered" },
 } as const;
 
+type FoundReview = Pick<PublishedReview, "reviewId" | "delivered">;
+
 async function recordSuccess(
   log: Logger,
   request: ReviewerAttempts,
   claim: string,
-  reviewId: bigint,
+  { reviewId, delivered }: FoundReview,
 ) {
   try {
-    await request.attempts.confirm(request.key, claim, reviewId);
+    await request.attempts.confirm(request.key, claim, reviewId, delivered);
   } catch {
     log.error("session unrecorded after a submitted review", {
       reviewId: String(reviewId),
@@ -75,6 +77,7 @@ async function recover(
     return UNKNOWN;
   }
   const inline = sharedCommentsSchema.parse(JSON.parse(comments));
+  let found: FoundReview = { reviewId };
   if (row.status !== ReviewAttemptStatuses.CONFIRMED) {
     const fresh = await fetchFreshRepository(access.github, access.repoId);
     if (!fresh.ok) {
@@ -88,22 +91,23 @@ async function recover(
     const delivery = await resolveReviewDelivery(repo, {
       reviewId,
       reviewNodeId,
-      commentCount: inline.length,
+      comments: inline.map(({ filePath: path, body }) => ({ path, body })),
       reviewerId: request.key.reviewerId,
       prNumber: access.prNumber,
     });
-    if (delivery === ReviewDeliveries.DISCARDED) {
+    if (delivery.kind === ReviewDeliveries.DISCARDED) {
       await request.attempts.reject(request.key, publishClaim, "unsent");
       return NOT_DELIVERED;
     }
-    if (delivery === ReviewDeliveries.HELD) {
+    if (delivery.kind === ReviewDeliveries.HELD) {
       return HELD;
     }
-    if (delivery === ReviewDeliveries.UNKNOWN) {
+    if (delivery.kind === ReviewDeliveries.UNKNOWN) {
       return UNKNOWN;
     }
+    found = { reviewId, delivered: delivery.delivered };
   }
-  await recordSuccess(log, request, publishClaim, reviewId);
+  await recordSuccess(log, request, publishClaim, found);
   const commentsTotal = row.draftIds.length;
   return {
     ok: true,
@@ -232,6 +236,6 @@ export async function submitReview(
     }
     return sent;
   }
-  await recordSuccess(log, request, claim, sent.value.reviewId);
+  await recordSuccess(log, request, claim, sent.value);
   return sent;
 }

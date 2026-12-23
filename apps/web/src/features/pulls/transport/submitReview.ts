@@ -36,8 +36,8 @@ type SubmittedReview = Extract<
 // The orphaned anchor is its own refusal. A frozen session (pr-changed, what a
 // codeless 409 synthesizes to) and a fail-closed unknown commit (pr-rewritten)
 // both mean the read went stale. A 413 is deterministic: edit, never retry
-// as-is. The proxy's 504 and a malformed 2xx mean the API may still post the
-// review: only checking the same preview again settles it.
+// as-is. A 5xx that names no cause and a malformed 2xx mean the API may still
+// post the review: only checking the same preview again settles it.
 const SubmitKinds: WriteKindTable<SubmitFailureKind> = {
   [ApiErrorCodes.REVIEW_DISPATCH_DISABLED]: SubmitReviewResultKinds.DISABLED,
   [ApiErrorCodes.GITHUB_PERMISSION]: SubmitReviewResultKinds.GITHUB_PERMISSION,
@@ -61,6 +61,7 @@ const SubmitKinds: WriteKindTable<SubmitFailureKind> = {
   [ApiErrorCodes.PR_CHANGED_SINCE_READ]: SubmitReviewResultKinds.REWRITTEN,
   [ApiErrorCodes.PR_REWRITTEN_SINCE_READ]: SubmitReviewResultKinds.REWRITTEN,
   [ApiErrorCodes.MALFORMED]: SubmitReviewResultKinds.INDETERMINATE,
+  [ApiErrorCodes.INTERNAL_ERROR]: SubmitReviewResultKinds.INDETERMINATE,
   fallback: SubmitReviewResultKinds.UPSTREAM,
 };
 

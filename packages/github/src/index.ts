@@ -250,7 +250,7 @@ export type {
   ReviewSubjectType,
 } from "./operations/review-thread";
 export {
-  countPendingReviewComments,
+  listPendingReviewComments,
   hasPullRequestReviewPublished,
   findPendingPullRequestReview,
   deletePendingPullRequestReview,
@@ -261,6 +261,7 @@ export type {
   DeletePendingPullRequestReviewInput,
   ListReviewsByAuthorInput,
   AuthoredReview,
+  PendingReviewComment,
 } from "./operations/review-pending";
 export { listReviewCommentsSince } from "./operations/review-comment-list";
 export type {

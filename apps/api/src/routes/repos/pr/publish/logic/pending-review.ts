@@ -5,14 +5,18 @@
 import {
   GitHubApiErrorCodes,
   PullRequestReviewStates,
+  type AuthoredReview,
   type GitHubCall,
   type GitHubCallFailure,
   type PendingReview,
+  type PendingReviewComment,
   type ReviewerRepoClient,
   type ReviewEvent,
   type SubmitPullRequestReviewInput,
 } from "github";
+import type { DeliveredReview } from "persistence";
 import type { Mutable } from "types";
+import { StateToOutcome } from "../consts";
 import {
   ReviewDeliveries,
   type CommentPin,
@@ -22,6 +26,7 @@ import {
   type PublishDeps,
   type ReviewDelivery,
 } from "../types";
+import { normalizeLineEndings } from "./in-doubt";
 
 export function isPendingReviewHeld(
   error: GitHubCallFailure | PendingReviewHeldFailure,
@@ -67,46 +72,75 @@ export async function submitPendingReview(
 interface SentReview extends PendingReview {
   readonly prNumber: number;
   readonly reviewerId: bigint;
-  /** The inline comments it was sent with; any more are the reviewer's own. */
-  readonly commentCount: number;
+  /** The inline comments it was sent with; any other is the reviewer's own. */
+  readonly comments: readonly PendingReviewComment[];
+}
+
+function shapeCommentKey({ path, body }: PendingReviewComment): string {
+  const words = normalizeLineEndings(body).trim();
+  return JSON.stringify([path, words]);
+}
+
+/** Whether every comment held on GitHub is one that was sent, each at most once. */
+function holdsOnlySent(
+  held: readonly PendingReviewComment[],
+  sent: readonly PendingReviewComment[],
+): boolean {
+  const unmatched = sent.map(shapeCommentKey);
+  return held.every((comment) => {
+    const index = unmatched.indexOf(shapeCommentKey(comment));
+    if (index === -1) {
+      return false;
+    }
+    unmatched.splice(index, 1);
+    return true;
+  });
+}
+
+function shapeDelivered({ state, body }: AuthoredReview): DeliveredReview {
+  const outcome = StateToOutcome[state];
+  return outcome === undefined ? { body } : { outcome, body };
 }
 
 /**
  * What became of a review whose submit went out without a clear answer. GitHub
  * refuses to delete a submitted review, so a delete it accepts proves this one
- * never landed and never will. One that holds comments added on GitHub since
- * is kept, for the reviewer to submit or discard there.
+ * never landed and never will. One that holds a comment it was not sent with is
+ * kept, for the reviewer to submit or discard there.
  */
 export async function resolveReviewDelivery(
   repo: ReviewerRepoClient,
-  { prNumber, reviewerId, reviewId, reviewNodeId, commentCount }: SentReview,
+  { prNumber, reviewerId, reviewId, reviewNodeId, comments }: SentReview,
 ): Promise<ReviewDelivery> {
   const listed = await repo.listReviewsByAuthor({
     prNumber,
     authorId: reviewerId,
   });
   if (!listed.ok) {
-    return ReviewDeliveries.UNKNOWN;
+    return { kind: ReviewDeliveries.UNKNOWN };
   }
-  const sent = listed.value.find((review) => review.reviewId === reviewId);
-  const landed =
-    sent !== undefined && sent.state !== PullRequestReviewStates.PENDING;
-  if (landed) {
-    return ReviewDeliveries.LANDED;
+  const review = listed.value.find((entry) => entry.reviewId === reviewId);
+  if (review && review.state !== PullRequestReviewStates.PENDING) {
+    return {
+      kind: ReviewDeliveries.LANDED,
+      delivered: shapeDelivered(review),
+    };
   }
-  const counted = await repo.countPendingReviewComments(reviewNodeId);
+  const held = await repo.listPendingReviewComments(reviewNodeId);
   // One already gone has nothing to lose, and the delete below confirms it.
-  if (!counted.ok && counted.error.code !== GitHubApiErrorCodes.NOT_FOUND) {
-    return ReviewDeliveries.UNKNOWN;
+  if (!held.ok && held.error.code !== GitHubApiErrorCodes.NOT_FOUND) {
+    return { kind: ReviewDeliveries.UNKNOWN };
   }
-  if (counted.ok && counted.value > commentCount) {
-    return ReviewDeliveries.HELD;
+  if (held.ok && !holdsOnlySent(held.value, comments)) {
+    return { kind: ReviewDeliveries.HELD };
   }
   const deleted = await repo.deletePendingPullRequestReview({
     prNumber,
     reviewId,
   });
-  return deleted.ok ? ReviewDeliveries.DISCARDED : ReviewDeliveries.UNKNOWN;
+  return {
+    kind: deleted.ok ? ReviewDeliveries.DISCARDED : ReviewDeliveries.UNKNOWN,
+  };
 }
 
 export async function discardPendingReview(

@@ -595,20 +595,24 @@ describe("useReviewSubmit", () => {
     },
   );
 
-  it.each(["upstream", "unauthorized", "pending-review-held"] as const)(
-    "keeps offering a check that ended %s",
-    async (kind) => {
-      const { rendered, action } = setup();
-      action.mockResolvedValue({ kind: "delivery-unconfirmed" });
-      act(() => rendered.result.current.submit(PREVIEW));
-      await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-      action.mockResolvedValue({ kind });
-      act(() => rendered.result.current.submit(PREVIEW));
-      await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-      expect(action).toHaveBeenCalledTimes(2);
-      expect(rendered.result.current.unconfirmedPreviewId).toBe("bound");
-    },
-  );
+  it.each([
+    "upstream",
+    "unauthorized",
+    "pending-review-held",
+    "not-found",
+    "github-permission",
+    "no-write-access",
+  ] as const)("keeps offering a check that ended %s", async (kind) => {
+    const { rendered, action } = setup();
+    action.mockResolvedValue({ kind: "delivery-unconfirmed" });
+    act(() => rendered.result.current.submit(PREVIEW));
+    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
+    action.mockResolvedValue({ kind });
+    act(() => rendered.result.current.submit(PREVIEW));
+    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
+    expect(action).toHaveBeenCalledTimes(2);
+    expect(rendered.result.current.unconfirmedPreviewId).toBe("bound");
+  });
 
   it("stops offering a check once the review is known not to have landed", async () => {
     const { rendered, action } = setup();

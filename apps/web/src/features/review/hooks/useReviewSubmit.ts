@@ -98,6 +98,9 @@ const UNSETTLED_CHECKS: ReadonlySet<SubmitReviewResult["kind"]> = new Set([
   SubmitReviewResultKinds.UPSTREAM,
   SubmitReviewResultKinds.UNAUTHORIZED,
   SubmitReviewResultKinds.PENDING_REVIEW_HELD,
+  SubmitReviewResultKinds.NOT_FOUND,
+  SubmitReviewResultKinds.GITHUB_PERMISSION,
+  SubmitReviewResultKinds.NO_WRITE_ACCESS,
 ]);
 
 export function useReviewSubmit(

@@ -326,6 +326,8 @@ it.each([
   ["cmd/main.go", "// Check.\nrun()", 17, 17, "comment"],
   ["drizzle/1.sql", "-- Check.\nselect 1;", 17, 17, "comment"],
   ["src/page.mjs", "/*\n value();\n*/", 18, 18, "comment"],
+  [".gitignore", "/*.log\ndist/", 17, 18, "code"],
+  ["CODEOWNERS", "/*.md @docs\n/src/ @core", 18, 18, "code"],
 ])("classifies %s in the full pinned file", (path, text, start, end, kind) => {
   const input = makeAdded(path, text, start, end);
   const result = readCombinedAnswer(input);
