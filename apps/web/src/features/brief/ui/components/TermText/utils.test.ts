@@ -55,7 +55,7 @@ describe("splitTerms", () => {
 });
 
 describe("locateTerms", () => {
-  it("gives each term to the first text that uses it", () => {
+  it("gives each term to the first text, folded text last", () => {
     const answer: CombinedAnswer = {
       headline: "A brief opens.",
       summary: "",
@@ -68,7 +68,7 @@ describe("locateTerms", () => {
           id: "1",
           title: "A review",
           explanation: "The brief opens.",
-          how: "Each review asks once.",
+          how: "Each review plan needs a review.",
           first: passage,
           related: [],
           gaps: [],
@@ -77,8 +77,8 @@ describe("locateTerms", () => {
     };
     expect([...locateTerms(answer)]).toEqual([
       ["The brief that failed.", [BRIEF]],
-      ["Each review asks once.", [REVIEW]],
       ["A review plan stays.", [PLAN]],
+      ["Each review plan needs a review.", [REVIEW]],
     ]);
   });
 });

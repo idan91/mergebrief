@@ -59,11 +59,6 @@ $two-column-width: functions.to-rem(860px);
       line-height: var(--line-height-body);
       text-wrap: pretty;
       white-space: pre-line;
-
-      strong {
-        color: var(--color-text-1);
-        font-weight: 500;
-      }
     }
   }
 }

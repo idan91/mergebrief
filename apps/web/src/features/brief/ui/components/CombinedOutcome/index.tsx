@@ -1,5 +1,4 @@
 import { useId, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 import {
   CombinedVisualKinds,
   type CombinedOutcome,
@@ -9,6 +8,7 @@ import {
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { TermText } from "../TermText";
 import type { TermUses } from "../TermText/types";
+import { HowItWorks } from "./HowItWorks";
 import { OutcomeEvidence } from "./OutcomeEvidence";
 import { OutcomeVisual } from "./OutcomeVisual";
 import styles from "./CombinedOutcome.module.scss";
@@ -39,7 +39,6 @@ export function CombinedOutcomeView({
   warnings,
   save,
 }: CombinedOutcomeViewProps) {
-  const { t } = useTranslation();
   const { visual } = outcome;
   const fallback = useId();
   const heading = headingId ?? fallback;
@@ -56,10 +55,12 @@ export function CombinedOutcomeView({
             <TermText text={outcome.explanation} uses={terms} />
           </p>
           {outcome.how ? (
-            <p>
-              <strong>{t("brief.outcome.how")}</strong>{" "}
-              <TermText text={outcome.how} uses={terms} />
-            </p>
+            <HowItWorks
+              headingId={heading}
+              key={outcome.how}
+              terms={terms}
+              text={outcome.how}
+            />
           ) : null}
           <OutcomeEvidence
             warnings={warnings}

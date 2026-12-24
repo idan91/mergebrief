@@ -69,7 +69,7 @@ describe("CombinedOutcomeView", () => {
     expect(toggle).toHaveBeenCalledOnce();
   });
 
-  it("says how it works between the text and the snippet", () => {
+  it("folds how it works between the text and the snippet", () => {
     const how = "The menu checks `waiting` first.";
     render(
       <CombinedOutcomeView
@@ -80,11 +80,14 @@ describe("CombinedOutcomeView", () => {
       />,
     );
 
-    const line = screen.getByText("How it works:").closest("p");
-    expect(line?.textContent).toBe(
-      "How it works: The menu checks waiting first.",
-    );
-    const evidence = line?.nextElementSibling;
+    const toggle = screen.getByRole("button", { name: "How it works" });
+    const line = document.getElementById(toggle.getAttribute("aria-controls")!);
+    expect(line?.textContent).toBe("The menu checks waiting first.");
+    expect(line?.hidden).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(line?.hidden).toBe(false);
+    const evidence = line?.parentElement?.nextElementSibling;
     expect(evidence).toContain(screen.getByRole("button", { name: "Snippet" }));
   });
 

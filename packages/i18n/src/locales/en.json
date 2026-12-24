@@ -712,7 +712,7 @@
       "snippetOf": "Snippet from {{path}}",
       "draft": "You have a draft here",
       "missing": "These lines could not be matched to the diff below.",
-      "how": "How it works:",
+      "how": "How it works",
       "case": "Case",
       "before": "Before PR",
       "after": "In this PR",
