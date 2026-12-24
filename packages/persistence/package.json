@@ -10,7 +10,7 @@
     "./testing": "./src/testing/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node ../../node_modules/typescript-7/bin/tsc --noEmit",
     "test": "vitest run --coverage",
     "migrate": "drizzle-kit migrate",
     "generate": "drizzle-kit generate",

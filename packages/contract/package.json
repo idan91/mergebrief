@@ -10,7 +10,7 @@
     "./attachments": "./src/attachments/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node ../../node_modules/typescript-7/bin/tsc --noEmit",
     "test": "vitest run --coverage"
   },
   "dependencies": {

@@ -14,7 +14,7 @@
     "start": "NODE_ENV=production node --import tsx --import ./src/instrument.ts src/serve.ts",
     "build:demo": "tsx scripts/build-demo.ts",
     "lint": "stylelint \"src/**/*.{css,scss}\"",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node ../../node_modules/typescript-7/bin/tsc --noEmit",
     "test": "vitest run --coverage",
     "test:e2e": "playwright test",
     "perf:fixture": "tsx e2e/perf/generateFixture.ts",
