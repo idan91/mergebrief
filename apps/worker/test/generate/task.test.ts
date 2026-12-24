@@ -1420,10 +1420,13 @@ describe("generate task", () => {
     expect(await projection.get(makeTarget(pr, HEAD_2))).toBeUndefined();
   });
 
-  it("queues nothing for an advanced head on a closed pull request", async () => {
+  it.each([
+    ["a closed pull request", { state: "closed" }],
+    ["another repository under the same name", { repoId: makeRepoId(8n) }],
+  ] as const)("queues nothing for an advanced head on %s", async (_, read) => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_2);
-    github.updatePullRequest(PR_REF, { state: "closed" });
+    github.updatePullRequest(PR_REF, read);
 
     await makeTask({ github })(payload);
 

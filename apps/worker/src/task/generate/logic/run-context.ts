@@ -244,6 +244,11 @@ export async function queueMovedHead(
   if (info.headSha === payload.headSha) {
     return;
   }
+  // The read goes by name, and a renamed repository's old name can be reused.
+  if (info.repoId !== prRow.repoId) {
+    log.warn("generate: the read answered for another repository");
+    return;
+  }
 
   const { grantId } = payload;
   const moved = { repoId: prRow.repoId, prNumber: prRow.prNumber, info, log };
