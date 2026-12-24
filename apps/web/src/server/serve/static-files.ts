@@ -1,9 +1,17 @@
-// The built client files, read and compressed once at boot. srvx's own static
-// middleware recompresses every asset at brotli's maximum quality per request
-// and sends no validator; this serves the same bytes from memory instead.
+// The built client files, read once at boot with the encodings the web build
+// wrote for them. srvx's own static middleware recompresses every asset at
+// brotli's maximum quality per request and sends no validator; this serves the
+// same bytes from memory instead.
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
-import { extname, join, relative, sep } from "node:path";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { extname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { brotliCompress, constants, gzip } from "node:zlib";
 import { FastResponse, type ServerMiddleware } from "srvx";
@@ -16,6 +24,7 @@ import {
   HASHED_ASSET_PREFIX,
   HASHED_ASSET_CACHE_CONTROL,
   NOT_MODIFIED_STATUS,
+  PREPARE_BATCH_SIZE,
   REVALIDATE_CACHE_CONTROL,
 } from "./consts";
 import { readAcceptedCodings } from "../accept-encoding";
@@ -29,10 +38,13 @@ const SERVED_METHODS = new Set(["GET", "HEAD"]);
 /** Bytes a Response takes as they are, with no per-request copy. */
 type FileBytes = Uint8Array<ArrayBuffer>;
 
-export interface StaticFile {
+interface EncodedBodies {
+  readonly brotli: FileBytes;
+  readonly gzip: FileBytes;
+}
+
+export interface StaticFile extends Partial<EncodedBodies> {
   readonly body: FileBytes;
-  readonly brotli?: FileBytes;
-  readonly gzip?: FileBytes;
   readonly etag: string;
   readonly contentType: string;
   readonly cacheControl: string;
@@ -41,9 +53,53 @@ export interface StaticFile {
 /** Served pathname, `/assets/app-abc123.js`, to its prepared bytes. */
 export type StaticFiles = ReadonlyMap<string, StaticFile>;
 
+/** Beside the client folder, never inside it: nothing here is a public path. */
+function resolveEncodedDir(clientDir: string): string {
+  return `${resolve(clientDir)}-encoded`;
+}
+
+/**
+ * Named by the content hash in the source file's ETag, so an encoding left by
+ * another build matches no file here.
+ */
+function resolveEncodedPath(
+  encodedDir: string,
+  etag: string,
+  coding: ReplyCoding,
+): string {
+  return join(encodedDir, `${etag.slice(1, -1)}.${coding}`);
+}
+
+/** Undefined when the build wrote no encodings for this content. */
+async function readEncodedBodies(
+  encodedDir: string,
+  etag: string,
+): Promise<EncodedBodies | undefined> {
+  try {
+    const [brotli, gzipped] = await Promise.all([
+      readFile(resolveEncodedPath(encodedDir, etag, ReplyCodings.BROTLI)),
+      readFile(resolveEncodedPath(encodedDir, etag, ReplyCodings.GZIP)),
+    ]);
+    return { brotli: new Uint8Array(brotli), gzip: new Uint8Array(gzipped) };
+  } catch {
+    return undefined;
+  }
+}
+
+async function compressBody(body: FileBytes): Promise<EncodedBodies> {
+  const [brotli, gzipped] = await Promise.all([
+    compressBrotli(body, {
+      params: { [constants.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY },
+    }),
+    compressGzip(body),
+  ]);
+  return { brotli: new Uint8Array(brotli), gzip: new Uint8Array(gzipped) };
+}
+
 async function prepareFile(
   pathname: string,
   read: Buffer,
+  encodedDir: string,
 ): Promise<StaticFile> {
   const body: FileBytes = new Uint8Array(read);
   const extension = extname(pathname);
@@ -62,34 +118,62 @@ async function prepareFile(
   if (!worthCompressing) {
     return file;
   }
-  const [brotli, gzipped] = await Promise.all([
-    compressBrotli(body, {
-      params: { [constants.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY },
-    }),
-    compressGzip(body),
-  ]);
-  return {
-    ...file,
-    brotli: new Uint8Array(brotli),
-    gzip: new Uint8Array(gzipped),
-  };
+  const built = await readEncodedBodies(encodedDir, etag);
+  const encoded = built ?? (await compressBody(body));
+  return { ...file, ...encoded };
 }
 
 export async function indexStaticFiles(dir: string): Promise<StaticFiles> {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true });
   const files = entries.filter((entry) => entry.isFile());
+  const encodedDir = resolveEncodedDir(dir);
 
-  const prepared = await Promise.all(
-    files.map(async (entry) => {
-      const absolute = join(entry.parentPath, entry.name);
-      const segments = relative(dir, absolute).split(sep);
-      const pathname = `/${segments.join("/")}`;
-      const read = await readFile(absolute);
-      const file = await prepareFile(pathname, read);
-      return [pathname, file] as const;
-    }),
-  );
-  return new Map(prepared);
+  const prepared = new Map<string, StaticFile>();
+  for (let start = 0; start < files.length; start += PREPARE_BATCH_SIZE) {
+    const batch = files.slice(start, start + PREPARE_BATCH_SIZE);
+    const settled = await Promise.all(
+      batch.map(async (entry) => {
+        const absolute = join(entry.parentPath, entry.name);
+        const segments = relative(dir, absolute).split(sep);
+        const pathname = `/${segments.join("/")}`;
+        const read = await readFile(absolute);
+        const file = await prepareFile(pathname, read, encodedDir);
+        return [pathname, file] as const;
+      }),
+    );
+    for (const [pathname, file] of settled) {
+      prepared.set(pathname, file);
+    }
+  }
+  return prepared;
+}
+
+/**
+ * The build step: compress every client file now, so no start has to. The
+ * folder appears by rename, so a build cut short leaves none, never half a file.
+ */
+export async function writeEncodedFiles(dir: string): Promise<void> {
+  const encodedDir = resolveEncodedDir(dir);
+  const partialDir = `${encodedDir}.partial`;
+  await rm(encodedDir, { recursive: true, force: true });
+  await rm(partialDir, { recursive: true, force: true });
+  await mkdir(partialDir);
+
+  const files = await indexStaticFiles(dir);
+  for (const { etag, brotli, gzip: gzipped } of files.values()) {
+    if (brotli === undefined || gzipped === undefined) {
+      continue;
+    }
+    const brotliPath = resolveEncodedPath(
+      partialDir,
+      etag,
+      ReplyCodings.BROTLI,
+    );
+    const gzipPath = resolveEncodedPath(partialDir, etag, ReplyCodings.GZIP);
+    await writeFile(brotliPath, brotli);
+    await writeFile(gzipPath, gzipped);
+  }
+  await rename(partialDir, encodedDir);
 }
 
 interface ChosenBody {
