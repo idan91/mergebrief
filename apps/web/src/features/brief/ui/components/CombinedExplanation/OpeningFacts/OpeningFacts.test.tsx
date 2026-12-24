@@ -45,7 +45,7 @@ describe("OpeningFacts", () => {
   it("lists every fact in one order", () => {
     const intentCheck = makeIntentCheck({
       accomplished: makeItems(5),
-      doneButUnstated: makeItems(2),
+      doneButUnstated: makeItems(2, { intent: "`submit` waits" }),
     });
     render(
       <OpeningFacts
@@ -66,7 +66,7 @@ describe("OpeningFacts", () => {
       ["Check first", "A full disk still refuses. "],
       [
         "Goals",
-        "All 5 stated goals are met. 2 changes weren’t mentioned in the description. See Intent check",
+        "All 5 stated goals are met. 2 changes weren’t mentioned in the description. See Intent checksubmit waitssubmit waits",
       ],
     ]);
   });
@@ -88,14 +88,23 @@ describe("OpeningFacts", () => {
       },
       "1 of 5 stated goals are met.",
     ],
-    [
-      "one change nobody stated",
-      { doneButUnstated: makeItems(1) },
-      "1 change wasn’t mentioned in the description.",
-    ],
   ])("counts %s", (_reason, change, expected) => {
     render(<OpeningFacts answer={{}} intentCheck={makeIntentCheck(change)} />);
     expect(readFacts()).toEqual([["Goals", `${expected} `]]);
+  });
+
+  it("names the changes nobody stated, three at most", () => {
+    const readNamed = () =>
+      screen.getAllByRole("listitem").map(({ textContent }) => textContent);
+    const one = makeIntentCheck({ doneButUnstated: makeItems(1) });
+    const four = makeIntentCheck({ doneButUnstated: makeItems(4) });
+    const { rerender } = render(<OpeningFacts answer={{}} intentCheck={one} />);
+    expect(readNamed()).toEqual(["goal 0"]);
+    rerender(<OpeningFacts answer={{}} intentCheck={four} />);
+    expect(readNamed()).toEqual(["goal 0", "goal 1", "goal 2"]);
+    expect(
+      screen.getByText(/4 changes weren’t mentioned in the description/),
+    ).toBeTruthy();
   });
 
   it.each<[string, IntentCheck | undefined]>([

@@ -94,7 +94,7 @@ It opens with up to five facts:
 - **Area** names the part of the product and says what it is.
 - **Why** gives the reason for the change. When the title, the description and the ticket give none, it says so.
 - **Check first** names the one thing to confirm first. Click **Go to it** to jump to the change it is about.
-- **Goals** counts how many stated goals the change meets and how many changes the description doesn't mention. The counts come from the Brief's Intent check. Click **See Intent check** to open it.
+- **Goals** counts how many stated goals the change meets and how many changes the description doesn't mention, and names up to three of those. They come from the Brief's Intent check. Click **See Intent check** to open it.
 
 A word with a dotted underline is a product term: point at it, tab to it or tap it to read what it means. A change to how parts of a system work together also gets one diagram of the flow, with the new and changed steps marked.
 
