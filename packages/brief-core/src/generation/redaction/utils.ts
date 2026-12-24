@@ -1,3 +1,5 @@
+import type { TokenFormat } from "./types";
+
 const JWT_SEGMENT_COUNT = 3;
 
 function isJsonObjectSegment(segment: string): boolean {
@@ -26,9 +28,10 @@ export function isJwt(match: string): boolean {
 export const ESCAPE_BEFORE_TOKEN = String.raw`\\[nrt]|%[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\x[0-9A-Fa-f]{2}`;
 
 /** A token pattern that starts where no token char precedes it, or right after an escape. */
-export function buildTokenPattern(body: string, tokenChars: string): RegExp {
+export function buildTokenPattern(format: TokenFormat): RegExp {
+  const { prefix, tail, tokenChars } = format;
   return new RegExp(
-    String.raw`(?<=^|[^${tokenChars}]|${ESCAPE_BEFORE_TOKEN})(?:${body})(?![${tokenChars}])`,
+    String.raw`(?<=^|[^${tokenChars}]|${ESCAPE_BEFORE_TOKEN})(?:${prefix})(?:${tail})(?![${tokenChars}])`,
     "g",
   );
 }

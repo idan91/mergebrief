@@ -16,6 +16,7 @@ import {
   NAME_SHAPED_VALUE,
   PASSWORD_KEY,
   PATTERN_SOURCE,
+  SECRET_NAME,
   TOKEN_KEY,
   PLACEHOLDER_START,
   PLACEHOLDER_TEMPLATE,
@@ -23,6 +24,7 @@ import {
   PPK_PRIVATE_LINES,
   PUBLIC_END,
   PLACEHOLDER_WORD,
+  ANY_TOKEN_PREFIX,
   TOKEN_PATTERNS,
   TOKEN_PREFIX,
   TRUNCATED_HEADER_TOKEN,
@@ -30,6 +32,7 @@ import {
   TRUNCATED_TOKEN_KINDS,
   TRUNCATED_URL_PASSWORD,
   URL_PASSWORD,
+  URL_SCHEME_END,
 } from "./consts";
 import {
   DiffSides,
@@ -272,6 +275,9 @@ function findKeyedSpans(
   offset: number,
   found: readonly SecretSpan[],
 ): SecretSpan[] {
+  if (!SECRET_NAME.test(text)) {
+    return [];
+  }
   const taken = mergeSpans(found);
   const spans: SecretSpan[] = [];
   for (const pattern of [KEYED_QUOTED_VALUE, KEYED_BARE_VALUE]) {
@@ -309,7 +315,10 @@ function findTruncatedKeyedValue(
   return { start, end: start + value.length, kind: SecretKinds.KEYED_SECRET };
 }
 
-function findTokenSpans(text: string, offset: number): SecretSpan[] {
+function findFormatSpans(text: string, offset: number): SecretSpan[] {
+  if (!ANY_TOKEN_PREFIX.test(text)) {
+    return [];
+  }
   const spans: SecretSpan[] = [];
   for (const { kind, pattern, accepts } of TOKEN_PATTERNS) {
     for (const match of text.matchAll(pattern)) {
@@ -319,7 +328,14 @@ function findTokenSpans(text: string, offset: number): SecretSpan[] {
       }
     }
   }
+  return spans;
+}
 
+function findUrlPasswordSpans(text: string, offset: number): SecretSpan[] {
+  if (!text.includes(URL_SCHEME_END)) {
+    return [];
+  }
+  const spans: SecretSpan[] = [];
   for (const match of text.matchAll(URL_PASSWORD)) {
     const [, head = "", password = ""] = match;
     if (!isPlaceholderPassword(password)) {
@@ -331,6 +347,13 @@ function findTokenSpans(text: string, offset: number): SecretSpan[] {
       });
     }
   }
+  return spans;
+}
+
+function findTokenSpans(text: string, offset: number): SecretSpan[] {
+  const formatSpans = findFormatSpans(text, offset);
+  const urlSpans = findUrlPasswordSpans(text, offset);
+  const spans = [...formatSpans, ...urlSpans];
   return [...spans, ...findKeyedSpans(text, offset, spans)];
 }
 

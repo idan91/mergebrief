@@ -6,7 +6,13 @@ import {
   redactDiffSecrets,
   redactProseSecrets,
 } from "../../src/generation/redaction";
-import { KEY_BEGIN, TOKEN_PREFIX } from "../../src/generation/redaction/consts";
+import {
+  KEYED_QUOTED_VALUE,
+  KEY_BEGIN,
+  SECRET_NAME,
+  TOKEN_PATTERNS,
+  TOKEN_PREFIX,
+} from "../../src/generation/redaction/consts";
 import {
   SecretKinds,
   type SecretKind,
@@ -1062,6 +1068,158 @@ describe("redaction passes", () => {
   });
 });
 
+describe("the checks that skip a line", () => {
+  /** Every start each format allows, written out by hand, with a tail that completes it. */
+  const TOKEN_STARTS: readonly (readonly [
+    SecretKind,
+    readonly string[],
+    string,
+  ])[] = [
+    [
+      SecretKinds.GITHUB_TOKEN,
+      ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"],
+      "A1b2C3d4".repeat(5),
+    ],
+    [
+      SecretKinds.GITLAB_TOKEN,
+      [
+        "glpat-",
+        "glrt-",
+        "gldt-",
+        "glptt-",
+        "glcbt-",
+        "gloas-",
+        "glimt-",
+        "glsoat-",
+        "glffct-",
+        "glagent-",
+      ],
+      "A1b2C3d4".repeat(3),
+    ],
+    [
+      SecretKinds.SLACK_TOKEN,
+      [
+        "xoxa-",
+        "xoxb-",
+        "xoxc-",
+        "xoxd-",
+        "xoxe-",
+        "xoxp-",
+        "xoxr-",
+        "xoxs-",
+        "xapp-",
+      ],
+      "A1b2C3d4".repeat(3),
+    ],
+    [SecretKinds.STRIPE_KEY, ["sk_live_", "rk_live_"], "A1b2C3d4".repeat(3)],
+    [SecretKinds.NPM_TOKEN, ["npm_"], "A1b2C3".repeat(6)],
+    [SecretKinds.ANTHROPIC_KEY, ["sk-ant-"], "A1b2C3d4".repeat(3)],
+    [
+      SecretKinds.OPENAI_KEY,
+      ["sk-", "sk-proj-", "sk-svcacct-", "sk-admin-"],
+      "A1b2C3d4".repeat(6),
+    ],
+    [SecretKinds.AWS_ACCESS_KEY_ID, ["AKIA", "ASIA"], "A1B2C3D4".repeat(2)],
+    [SecretKinds.GOOGLE_API_KEY, ["AIza"], "A1b2C".repeat(7)],
+    [SecretKinds.JWT, ["eyJ"], FAKE_SECRETS[SecretKinds.JWT].slice(3)],
+  ];
+  const TOKEN_ROWS = TOKEN_STARTS.flatMap(([kind, starts, tail]) =>
+    starts.map((start) => [start, kind, tail] as const),
+  );
+  const SECRET_NAMES = [
+    "password",
+    "passwd",
+    "passphrase",
+    "secret",
+    "token",
+    ...["api", "secret", "access", "private"].flatMap((word) => [
+      `${word}key`,
+      `${word}_key`,
+      `${word}-key`,
+    ]),
+  ];
+
+  function capitalize(name: string): string {
+    return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+  }
+
+  function alternateCase(name: string): string {
+    return name.replace(/..?/g, capitalize);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(TOKEN_ROWS)(
+    "lets a token starting %s through",
+    (start, kind, tail) => {
+      expect(redactProseSecrets(`x ${start}${tail} y`).text).toBe(
+        `x ${stubMarker(kind)} y`,
+      );
+    },
+  );
+
+  it("has a sample start for every format", () => {
+    const starts = TOKEN_ROWS.map(([start]) => start);
+    const unsampled = TOKEN_PATTERNS.filter(({ prefix }) => {
+      const opener = new RegExp(`^(?:${prefix})$`);
+      return !starts.some((start) => opener.test(start));
+    });
+
+    expect(unsampled).toEqual([]);
+  });
+
+  it.each(
+    SECRET_NAMES.flatMap((name) => [
+      name,
+      name.toUpperCase(),
+      capitalize(name),
+      alternateCase(name),
+    ]),
+  )("lets a quoted value under %s through", (name) => {
+    expect(redactProseSecrets(`${name}: "a1b2c3d4e5"`).text).not.toContain(
+      "a1b2c3d4e5",
+    );
+  });
+
+  it.each(
+    SECRET_NAMES.filter((name) => !name.includes("-")).map((name) =>
+      name.toUpperCase(),
+    ),
+  )("lets a bare value under %s through", (name) => {
+    expect(redactProseSecrets(`${name}=a1b2c3d4e5`).text).not.toContain(
+      "a1b2c3d4e5",
+    );
+  });
+
+  it.each(["\u017Fecret", "to\u212Aen"])(
+    "folds the case of %j as the keyed pattern does",
+    (name) => {
+      const matched = `${name}: "a1b2c3d4e5"`.search(KEYED_QUOTED_VALUE) !== -1;
+
+      expect(SECRET_NAME.test(name)).toBe(matched);
+    },
+  );
+
+  it.each([
+    ["no pattern over a line that holds none", "+const total = 1;", 0],
+    [
+      "the token patterns alone over a token prefix",
+      "+import sk-learn",
+      TOKEN_PATTERNS.length,
+    ],
+    ["the URL pattern alone over a URL", "+see https://example.com", 1],
+    ["the two keyed patterns alone over a secret name", "+type Token = 1;", 2],
+  ])("runs %s", (_label, line, patternCount) => {
+    const runPattern = vi.spyOn(RegExp.prototype, Symbol.matchAll);
+
+    redactDiffSecrets(line);
+
+    expect(runPattern).toHaveBeenCalledTimes(patternCount);
+  });
+});
+
 describe("hunk header cost", () => {
   it.each([
     [
@@ -1188,6 +1346,15 @@ describe("countPullRequestSecrets", () => {
 describe("pattern cost", () => {
   it.each([
     ["one long word", (chars: number) => "a".repeat(chars)],
+    [
+      "one word in a line no check skips",
+      (chars: number) => `AKIA :// token ${"a".repeat(chars)}`,
+    ],
+    [
+      "words that almost pass a check",
+      (chars: number) =>
+        "github_pa passwor private_ke glagent :/ ".repeat(chars / 40),
+    ],
     [
       "repeated prefixes",
       (chars: number) => "ghp_sk-ant-xoxb-AKIAeyJ.".repeat(chars / 24),
