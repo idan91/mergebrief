@@ -72,6 +72,29 @@ async function openPopover(): Promise<HTMLElement> {
 }
 
 describe("Popover", () => {
+  it("asks its caller for changes while the caller holds it open", async () => {
+    const onOpen = vi.fn();
+    const onClose = vi.fn();
+    const renderHeld = (open: boolean) => (
+      <Popover open={open} onClose={onClose} onOpen={onOpen}>
+        <Popover.Trigger>
+          <Button variant="secondary">Open</Button>
+        </Popover.Trigger>
+        <Popover.Content label="Details">Inside</Popover.Content>
+      </Popover>
+    );
+    const { rerender } = render(renderHeld(false));
+    const trigger = await openPopover();
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(screen.queryByLabelText("Details")).toBeNull();
+
+    await act(async () => rerender(renderHeld(true)));
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(trigger);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText("Details")).toBeTruthy();
+  });
+
   it("opens on click and the trigger reports the expanded panel", async () => {
     renderPopover();
     const trigger = screen.getByRole("button", { name: "Open" });
