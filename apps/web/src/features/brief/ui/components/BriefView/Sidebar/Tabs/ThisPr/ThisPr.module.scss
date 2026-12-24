@@ -5,7 +5,7 @@
   .panel {
     flex: 1;
     overscroll-behavior: contain;
-    scroll-padding-block-start: functions.to-rem(100px);
+    scroll-padding-block-start: functions.to-rem(128px);
 
     @include mixins.rail-scroller;
   }

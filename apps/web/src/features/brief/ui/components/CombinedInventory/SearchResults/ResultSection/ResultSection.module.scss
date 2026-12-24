@@ -1,13 +1,13 @@
 @use "functions";
+@use "mixins";
+@use "../../sticky";
 
 @layer components {
   .heading {
-    position: sticky;
-    inset-block-start: var(--search-bar-h);
-    z-index: 1;
+    @include sticky.under-search-bar;
+
     padding-block-start: var(--space-3);
     padding-inline: var(--space-3);
-    background: var(--scroller-bg);
     color: var(--color-text-1);
     font-size: var(--font-size-2);
   }
@@ -22,6 +22,10 @@
     padding-block: var(--space-2);
     padding-inline: var(--space-3-5);
     font-weight: 600;
+
+    @include mixins.for-phone {
+      min-block-size: functions.to-rem(44px);
+    }
   }
 
   .caret {
