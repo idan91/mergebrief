@@ -3,7 +3,7 @@ export const COMBINED_FILTER = "combined-json-9";
 export const COMBINED_FILTER_SHA256 =
   "4cf31d738d4d1c38998521242b0138388a67201b2d020659dc04bb15028486b4";
 export const COMBINED_PROMPT_SHA256 =
-  "624e5d23fad014809ab066c04a1495d668368c264faf5533a57cd8562165d14f";
+  "005a0bcf2a7f68feefdae1ee845509248efe0a7d4d4314671534357e881cec7d";
 
 /** The most characters of each text and entries of each list an answer keeps. */
 export const COMBINED_LIMITS = {
@@ -39,7 +39,7 @@ Below are the title, the description, the ticket, goals, pictures, terms, change
 WORDS
 - Use simple, everyday words. One idea in each sentence.
 - Say who does what, and what starts it: "The guest presses Retry and the server asks the bank again", not "Payments get rechecked".
-- Say what happens, not how good it is. Cut a sentence that would fit any other pull request.
+- Say what happens, not how good it is. Cut a sentence that would fit any other pull request. When a result leaves someone stuck, say what they do next.
 - Pick one name for each thing and keep it in the whole answer, labels included. If you say "reply" once, never call it an answer or a response later. The thing this pull request is about gets its meaning in area, even when its name is a common word.
 - Say it plainly. No figures of speech such as gate, dump or pipeline, and no closing clause such as "ensuring prices stay correct".
 - A newcomer does not know this product's states, settings, roles or units. The first time one matters, say what it is in the same sentence, such as "a held booking, one the guest has not paid for yet".
