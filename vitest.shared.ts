@@ -23,3 +23,7 @@ export const testIsolation = {
   unstubGlobals: true,
   unstubEnvs: true,
 };
+
+/** Keeps transformed modules on disk between runs, so a rerun transforms only
+ * what changed. The key covers the source, the config and the lockfile. */
+export const moduleCache = { fsModuleCache: true };

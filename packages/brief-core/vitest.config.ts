@@ -3,12 +3,14 @@ import { defineConfig } from "vitest/config";
 import {
   coverageExclude,
   coverageReporter,
+  moduleCache,
   testIsolation,
 } from "../../vitest.shared";
 
 export default defineConfig({
   test: {
     ...testIsolation,
+    experimental: moduleCache,
     // Fixed CPU-heavy work (match budgets, multi-call plans, 4M-line inputs)
     // takes about a second idle and over 80 s on a busy, slow runner.
     testTimeout: 120_000,
