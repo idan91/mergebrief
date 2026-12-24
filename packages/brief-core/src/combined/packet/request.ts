@@ -50,16 +50,17 @@ function cleanText(text: string, max: number): string {
   return truncateText(safe.trim(), max);
 }
 
+/** Met goals come last, so a long list never cuts off one that needs a word. */
 function describeGoals(intent: RequestIntent) {
   const opposed = intent.deviations.filter((item) => !item.acknowledged);
   const reversed = intent.deviations.filter((item) => item.acknowledged);
   const buckets: readonly (readonly [GoalStatus, readonly IntentItem[]])[] = [
-    [GoalStatuses.MET, intent.accomplished],
     [GoalStatuses.MISSING, intent.statedButMissing],
     [GoalStatuses.OPPOSED, opposed],
     [GoalStatuses.REVERSED, reversed],
     [GoalStatuses.MASKED, intent.maskedFixes],
     [GoalStatuses.UNSTATED, intent.doneButUnstated],
+    [GoalStatuses.MET, intent.accomplished],
   ];
   const goals = buckets.flatMap(([status, items]) =>
     items.map(({ intent: goal, quote }) => ({ status, goal, quote })),

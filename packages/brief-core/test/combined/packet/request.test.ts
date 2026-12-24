@@ -140,11 +140,6 @@ describe("renderRequest", () => {
     });
     const { Goals: goals } = readLines(renderText({ ...PLAIN, intent }));
     expect(goals).toEqual([
-      {
-        status: "met",
-        goal: "Save the place",
-        quote: "Save the place, please",
-      },
       expect.objectContaining({ status: "missing", goal: "Sync it" }),
       expect.objectContaining({ status: "opposed", goal: "Keep the old key" }),
       expect.objectContaining({
@@ -156,6 +151,11 @@ describe("renderRequest", () => {
         goal: "Stop the crash",
       }),
       { status: "not-stated", goal: "Rename the hook", quote: "" },
+      {
+        status: "met",
+        goal: "Save the place",
+        quote: "Save the place, please",
+      },
     ]);
   });
 
@@ -166,6 +166,17 @@ describe("renderRequest", () => {
     const intent = makeIntent({ accomplished });
     const { Goals: goals } = readLines(renderText({ ...PLAIN, intent }));
     expect(goals).toHaveLength(GOAL_CAP);
+  });
+
+  it("cuts met goals before one that needs a word", () => {
+    const accomplished = Array.from({ length: GOAL_CAP }, (_, index) =>
+      makeItem(`Goal ${index}`),
+    );
+    const doneButUnstated = [makeItem("Rename the hook")];
+    const intent = makeIntent({ accomplished, doneButUnstated });
+    const text = renderText({ ...PLAIN, intent });
+    expect(text).toContain("Rename the hook");
+    expect(text).not.toContain(`Goal ${GOAL_CAP - 1}`);
   });
 
   it("lists the change groups in the order it is given them", () => {

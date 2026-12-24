@@ -3,6 +3,10 @@ import { Efforts, Providers } from "types/generator-config";
 import { describe, expect, it, vi } from "vitest";
 import { FAKE_SECRETS } from "../../secret-fixtures";
 import { SECRET_DISGUISES, SPLITTABLE_SECRETS } from "./disguises";
+import {
+  COMBINED_PROMPT,
+  COMBINED_PROMPT_SHA256,
+} from "../../../src/combined/answer";
 import { SecretKinds } from "../../../src/generation/redaction/types";
 import {
   buildCombinedPacket,
@@ -49,6 +53,15 @@ const meter: CombinedInputMeter = {
 };
 
 describe("buildCombinedPacket", () => {
+  it("has room for the prompt every explanation sends", () => {
+    const result = buildCombinedPacket(
+      { ...input, prompt: COMBINED_PROMPT },
+      COMBINED_PROMPT_SHA256,
+      meter,
+    );
+    expect(result).toMatchObject({ ok: true });
+  });
+
   it("counts the exact packet with its framing and numbers every patch row", () => {
     const result = buildCombinedPacket(input, PROMPT_DIGEST, meter);
     expect(result).toMatchObject({
