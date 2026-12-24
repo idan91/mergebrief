@@ -96,7 +96,7 @@ It opens with up to five facts:
 - **Check first** names the one thing to confirm first. Click **Go to it** to jump to the change it is about.
 - **Goals** counts how many stated goals the change meets and how many changes the description doesn't mention, and names up to three of those. They come from the Brief's Intent check. Click **See Intent check** to open it.
 
-A word with a dotted underline is a product term: point at it, tab to it or tap it to read what it means. A change to how parts of a system work together also gets one diagram of the flow, with the new and changed steps marked.
+A word with a dotted underline is a product term: point at it, tab to it or tap it to read what it means. When the main change is a new order of steps between parts of a system, the explanation also gets one diagram of them, with the new and changed steps marked.
 
 Each main change then has a short text and, where it helps, a **How it works** line that opens on a click and a small comparison, list, table or order of steps. A change to a screen can show the before and after pictures from the pull request's description. **Smaller changes** lists the rest worth knowing, one line each with a link to the code. Check it against the code before relying on it:
 
