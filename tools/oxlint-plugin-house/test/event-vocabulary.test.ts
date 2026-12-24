@@ -142,10 +142,12 @@ function parseMinted(file: string, source: string): Minted[] {
   return minted;
 }
 
+/** Parses only the files whose text names the key; few do, and parsing every
+ * source file outlasts the test timeout on a busy machine. */
 function readMinted(): Minted[] {
   return listSourceFiles().flatMap((file) => {
     const source = readFileSync(join(REPO_ROOT, file), "utf8");
-    return parseMinted(file, source);
+    return source.includes(EVT_KEY) ? parseMinted(file, source) : [];
   });
 }
 
