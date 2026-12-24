@@ -24,8 +24,17 @@ overrides:
   # Two browserslist advisories (unbounded cache growth, prototype write),
   # fixed in 4.28.7; reached via @tanstack/react-start > vite.
   "browserslist@4": "4.28.8"
-  # Quadratic-time DoS, fixed in 7.3.1; reached via vite > less.
-  "probe-image-size@7": "7.4.0"
+  # Quadratic-time DoS (fixed in 7.3.1) and an EXIF sub-IFD fan-out that blocks
+  # the event loop (fixed after 7.4.0); reached via vite > less.
+  "probe-image-size@7": "7.5.0"
+  # Uncaught RangeError on two consecutive low surrogates, fixed in parse5
+  # 8.1.1; reached via rehype-raw > hast-util-raw, whose 9.2.0 is the first
+  # to ask for parse5 8, and via jsdom.
+  "hast-util-raw@9": "9.2.2"
+  "parse5@8": "8.1.1"
+  # Code injection through the compat `template` options, fixed in 1.53.1;
+  # reached via mermaid.
+  "es-toolkit@1": "1.53.2"
   # Event-loop DoS, fixed in 1.2.2; reached via vite > postcss.
   "source-map-js@1": "1.2.2"
   # GHSA-p6vx-979v-rg4c (fromJSON thenable assimilation, fixed in 1.6.1), the
