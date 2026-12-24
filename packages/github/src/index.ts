@@ -177,6 +177,7 @@ export {
 export type {
   HookDelivery,
   HookDeliveryPage,
+  UnreadableDelivery,
 } from "./operations/hook-deliveries";
 export {
   readInstallationPresence,

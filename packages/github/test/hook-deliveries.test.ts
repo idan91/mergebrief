@@ -99,6 +99,34 @@ describe("listHookDeliveries", () => {
 
     expect(listed.ok).toBe(false);
   });
+
+  it("keeps the rest of a page around an entry off its shape", async () => {
+    const odd = { ...DELIVERY, guid: "77aa", status_code: null };
+    stubGitHub(() => ({ status: 200, body: [odd, DELIVERY] }));
+
+    const appClient = createAppClient(makeAppConfig());
+    const listed = await listHookDeliveries(appClient);
+
+    expect(listed).toMatchObject({
+      ok: true,
+      value: {
+        deliveries: [{ guid: "0b989ba4" }],
+        unreadable: [
+          { guid: "77aa", event: "pull_request", fields: ["status_code"] },
+        ],
+      },
+    });
+  });
+
+  it("refuses a page with an entry it cannot name", async () => {
+    const { guid: _guid, ...unnamed } = DELIVERY;
+    stubGitHub(() => ({ status: 200, body: [unnamed, DELIVERY] }));
+
+    const appClient = createAppClient(makeAppConfig());
+    const listed = await listHookDeliveries(appClient);
+
+    expect(listed.ok).toBe(false);
+  });
 });
 
 describe("listFailedHookDeliveries", () => {
