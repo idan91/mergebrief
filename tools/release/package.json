@@ -6,7 +6,7 @@
   "description": "The release tool: reads the per-release notes files, refuses a tag without one, stamps the tag's version into the shipped manifests, and writes the Release body and version.json the workflow uploads.",
   "license": "FSL-1.1-ALv2",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node ../../node_modules/typescript-7/bin/tsc --noEmit",
     "test": "vitest run --coverage",
     "check": "tsx src/main.ts check",
     "stamp": "tsx src/main.ts stamp",
