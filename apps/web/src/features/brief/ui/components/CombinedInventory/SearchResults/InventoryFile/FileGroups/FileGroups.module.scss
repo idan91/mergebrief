@@ -1,0 +1,53 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .groups {
+    display: flex;
+    grid-column: 2 / -1;
+    gap: var(--space-2-5);
+    align-items: center;
+    min-inline-size: 0;
+    block-size: functions.to-rem(24px);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .group[type] {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex: none;
+    gap: var(--space-2-5);
+    align-items: center;
+    max-inline-size: 100%;
+    min-block-size: functions.to-rem(24px);
+    text-decoration: none;
+
+    @include mixins.focus-visible {
+      outline-offset: -2px;
+    }
+
+    @include mixins.hover {
+      &:hover .title {
+        text-decoration: underline;
+        text-underline-offset: functions.to-rem(3px);
+      }
+    }
+  }
+
+  .ordinal {
+    flex: none;
+    min-inline-size: functions.to-rem(24px);
+    border-radius: var(--radius-chip);
+    background: var(--color-surface-2);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--line-height-compact);
+    text-align: center;
+  }
+
+  .title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

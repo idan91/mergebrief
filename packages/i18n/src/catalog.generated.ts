@@ -363,16 +363,12 @@ export type Catalog = typeof en & {
       changed_other: "{{count}} files changed since {{sha}}";
     };
     inventory: (typeof en)["brief"]["inventory"] & {
-      uses_one: "{{count}} use";
-      uses_other: "{{count}} uses";
-      before: "Before {{ranges}}";
-      after: "After {{ranges}}";
       renamed: "Renamed from {{path}}";
       copied: "Copied from {{path}}";
-      files_one: "{{count}} changed file";
-      files_other: "{{count}} changed files";
+      openGroup: "Change group {{index}}: {{title}}";
       matches_one: "{{count}} result";
       matches_other: "{{count}} results";
+      noMatch: "Nothing matches “{{query}}”";
     };
     carryOver: (typeof en)["brief"]["carryOver"] & {
       receipt_one: "Your review carried forward · {{count}} item · {{span}} · {{verdict}}";
@@ -397,6 +393,8 @@ export type Catalog = typeof en & {
       saveNamed: "Save “{{title}}” for later";
       isSavedNamed: "Saved for later: {{title}}";
       removeNamed: "Remove “{{title}}”";
+      groupFacts_one: "Change group · {{count}} chunk";
+      groupFacts_other: "Change group · {{count}} chunks";
       open_one: "Saved for later, {{count}} change";
       open_other: "Saved for later, {{count}} changes";
       reminder_one: "{{count}} change saved for later.";

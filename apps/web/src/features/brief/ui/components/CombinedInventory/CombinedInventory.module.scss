@@ -2,48 +2,38 @@
 @use "mixins";
 
 @layer components {
-  .list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
   .inventory {
-    padding: var(--space-3);
-    color: var(--color-text-2);
-    font-size: var(--font-size-2);
-    overflow-wrap: anywhere;
+    --search-field-h: #{functions.to-rem(36px)};
+    --search-bar-h: calc(var(--search-field-h) + 2 * var(--space-3) + 1px);
+
+    @include mixins.for-phone {
+      --search-field-h: #{functions.to-rem(44px)};
+    }
   }
 
-  .inventory > section {
-    margin-block-start: var(--space-4);
-    padding-block-start: var(--space-4);
-    border-block-start: 1px solid var(--color-line);
-
-    h3 {
-      font-size: var(--font-size-2);
-      color: var(--color-text-1);
-      font-weight: 600;
-    }
+  .bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    padding: var(--space-3);
+    border-block-end: 1px solid var(--color-line);
+    background: var(--scroller-bg);
   }
 
   .search {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    min-block-size: functions.to-rem(36px);
-    padding-inline: var(--space-3);
+    block-size: var(--search-field-h);
+    padding-inline: var(--space-3-5) var(--space-3);
     border: 1px solid var(--color-control-edge);
     border-radius: var(--radius-md);
     background: var(--color-well);
     color: var(--color-text-1);
+    font-size: var(--font-size-2);
 
     &:focus-within {
       @include mixins.focus-ring;
-    }
-
-    @include mixins.for-phone {
-      min-block-size: functions.to-rem(44px);
     }
   }
 }
