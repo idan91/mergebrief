@@ -85,9 +85,10 @@ export default defineConfig({
   // run's API.
   webServer: [
     {
-      // The production process over a fresh build, every run: a `dist/` left
-      // by another branch must never be the code under test.
-      command: "pnpm build && pnpm start",
+      // The production process over the build of these exact sources. It is
+      // rebuilt when a source, or `dist/` itself, changed since the last run:
+      // a `dist/` left by another branch must never be the code under test.
+      command: "pnpm exec tsx e2e/harness/build-web.ts && pnpm start",
       url: `http://localhost:${String(E2E_PORT)}/healthz`,
       reuseExistingServer: false,
       timeout: 120_000,
