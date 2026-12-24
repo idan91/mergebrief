@@ -11,6 +11,7 @@ import { Octokit } from "octokit";
 import { Octokit as CoreOctokit } from "@octokit/core";
 import { OAuthApp, type Options } from "@octokit/oauth-app";
 import { retryOptions } from "./retry";
+import { throttleQueriesApart } from "./throttle";
 import { createTimedFetch } from "./utils";
 import type { InstallationId, ReviewerId } from "persistence";
 import { z } from "zod/v4";
@@ -540,26 +541,29 @@ export function createUserOctokit(
   // Same permanent-status retry tuning as the App's installation clients,
   // notably 406 (diff too large): the read API's diff proxy must fail fast to
   // its 413 mapping, not retry an unrenderable span.
-  // The throttle id keys every octokit limiter group, not only the write
-  // queue (one mutation per second, GraphQL included): without it every
-  // viewer shares one queue, with it the global cap of ten concurrent calls
-  // is per token too, which is the ceiling GitHub itself meters per user.
-  // `throttle` shallow-replaces octokit's defaults, so the handlers ride too.
-  const onLimit = createRateLimitHandler(options.maxRetryAfterSeconds);
   const octokitOptions: OctokitOptions = {
     auth: accessToken,
     retry: options.retry === false ? { enabled: false } : retryOptions(),
-    throttle: {
-      enabled: options.throttle ?? true,
-      id: deriveThrottleKey(accessToken),
-      onRateLimit: onLimit,
-      onSecondaryRateLimit: onLimit,
-    },
+    throttle: { enabled: false },
   };
   if (options.fetch !== undefined) {
     octokitOptions.request = { fetch: options.fetch };
   }
-  return new Octokit(octokitOptions);
+  const octokit = new Octokit(octokitOptions);
+  if (options.throttle === false) {
+    return octokit;
+  }
+
+  // The id keys every limiter, not only the write queue: without it every
+  // viewer shares one queue, with it the cap of ten concurrent calls is per
+  // token too, which is the ceiling GitHub itself meters per user.
+  const onLimit = createRateLimitHandler(options.maxRetryAfterSeconds);
+  throttleQueriesApart(octokit, {
+    id: deriveThrottleKey(accessToken),
+    onRateLimit: onLimit,
+    onSecondaryRateLimit: onLimit,
+  });
+  return octokit;
 }
 
 /** The seam a host injects, so a test swaps the client without mocking this package. */
