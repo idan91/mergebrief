@@ -3,59 +3,130 @@
 
 @layer components {
   .row {
+    position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-4);
+    grid-template-columns: functions.to-rem(24px) minmax(0, 1fr) auto;
+    align-content: start;
+    gap: var(--space-2) var(--space-3-5);
     padding-block: var(--space-4);
-    border-block-start: 1px solid var(--color-line);
-  }
-
-  .text {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: center;
-    justify-items: start;
+    padding-inline: var(--space-4-5) var(--space-3-5);
+    color: var(--color-text-2);
     font-size: var(--font-size-2);
-    line-height: functions.to-rem(22px);
+    line-height: var(--line-height-compact);
+    transition: background-color var(--motion-fast);
 
-    > * {
-      max-inline-size: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    & + & {
+      border-block-start: 1px solid var(--color-line-strong);
+    }
+
+    @include mixins.hover {
+      .remove:not(:focus-visible) {
+        opacity: 0;
+      }
+
+      &:hover {
+        background: var(--color-surface-2);
+
+        .remove {
+          opacity: 1;
+        }
+      }
     }
   }
 
-  .text > .title {
+  .mark {
+    display: grid;
+    place-items: center;
+    block-size: calc(var(--font-size-2) * var(--line-height-compact));
+    border-radius: var(--radius-chip);
+    background: var(--color-surface-1);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .title,
+  .missing {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  // The title is the row's control: its box covers the row under Remove.
+  .title[type] {
     color: var(--color-text-1);
-    font-weight: 500;
+    font-weight: 600;
+    text-decoration: none;
 
-    // A full touch target that leaves the lines where they are.
-    @media (pointer: coarse) {
-      --target-overlap: #{functions.to-rem(11px)};
-
-      padding-block: var(--target-overlap);
-      margin-block: calc(-1 * var(--target-overlap));
+    &::after {
+      position: absolute;
+      inset: 0;
+      content: "";
     }
 
-    @include mixins.focus-visible {
-      outline-offset: -2px;
+    &:focus-visible {
+      outline: 0;
+
+      &::after {
+        @include mixins.focus-ring;
+
+        outline-offset: -2px;
+      }
     }
   }
 
-  .missing,
-  .note {
-    color: var(--color-dialog-detail);
+  .remove[type] {
+    position: relative;
+    z-index: 1;
+    margin-block: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
+
+    @media (pointer: coarse) {
+      @include mixins.hit-area(44px);
+    }
+  }
+
+  .facts {
+    display: flex;
+    grid-column: 2 / -1;
+    gap: var(--space-3);
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .changed {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
     color: var(--color-warning);
   }
 
-  .remove {
-    @media (pointer: coarse) {
-      @include mixins.hit-area(44px);
+  .note,
+  .noNote {
+    grid-column: 2 / -1;
+    padding-block: var(--space-2-5);
+    margin-block-start: var(--space-1);
+  }
+
+  .note {
+    display: flex;
+    gap: var(--space-2-5);
+    align-items: center;
+    min-inline-size: 0;
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-chip);
+    background: var(--color-surface-1);
+    color: var(--color-text-soft);
+  }
+
+  .words {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .row {
+      transition: none;
     }
   }
 }

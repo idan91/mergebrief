@@ -63,7 +63,11 @@ import { BRIEF_SHORTCUT_SECTIONS } from "./consts";
 import { Sidebar } from "./Sidebar";
 import { StickyGroupTitle } from "./StickyGroupTitle";
 import { StoryView } from "./StoryView";
-import { CONTENT_START_ATTR, deriveChunkSizes } from "./utils";
+import {
+  buildSavedGroups,
+  CONTENT_START_ATTR,
+  deriveChunkSizes,
+} from "./utils";
 import { buildLineOwnersByFile } from "../../../model/utils/line-owner";
 import { CompareParams } from "../../../model/comparison/types";
 import type { ChangesReviewWiring } from "./ChangesOnlyView/types";
@@ -294,7 +298,7 @@ function BriefViewContent(props: BriefViewProps) {
   const savedItems = (
     <SavedItems
       displayedResult={selectedResult}
-      groups={brief.changeGroups}
+      groups={buildSavedGroups(t, model.groups)}
       jumpToGroup={(groupId) => queueJumpFromChanges(groupId, true)}
       key={briefId}
     />
