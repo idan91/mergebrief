@@ -21,7 +21,7 @@ type PluralBase<K extends string> = K extends `${infer Base}_one`
     ? Base
     : K;
 
-// A `_inline` variant is reached through `{ context: "inline" }` on its base.
+// A `_inline` variant is never a `TranslationKey`: a call site names it in full.
 type ContextBase<K extends string> = K extends `${infer Base}_inline`
   ? Base
   : K;

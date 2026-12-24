@@ -99,9 +99,7 @@ export function GuestDiff({
         conversationComposer={review?.conversationComposer}
         fileThreads={review?.lineThreadsByFile?.get(chunk.file)}
         guest={guest}
-        reviewCommentLabel={t("brief.chunk.reviewComment", {
-          context: "inline",
-        })}
+        reviewCommentLabel={t("brief.chunk.reviewComment_inline")}
         tokensByRow={tokensByRow}
         tokensPending={tokens.status === ChunkTokenStatuses.PENDING}
       />

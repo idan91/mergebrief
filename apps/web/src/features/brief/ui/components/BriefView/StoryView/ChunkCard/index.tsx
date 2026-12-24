@@ -501,7 +501,7 @@ export const ChunkCard = memo(function ChunkCard({
                 reviewCommentLabel={
                   hasLinkedAddressedComments
                     ? t("brief.chunk.addressed")
-                    : t("brief.chunk.reviewComment", { context: "inline" })
+                    : t("brief.chunk.reviewComment_inline")
                 }
               />
             )}

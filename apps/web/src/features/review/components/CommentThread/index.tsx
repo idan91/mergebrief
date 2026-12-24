@@ -132,10 +132,10 @@ export function CommentThread({
   const leadsToggle = statusLabels === undefined;
   const commentOn = leadsToggle
     ? t("review.comment.commentOn")
-    : t("review.comment.commentOn", { context: "inline" });
+    : t("review.comment.commentOn_inline");
   const commentOnFile = leadsToggle
     ? t("review.comment.commentOnFile")
-    : t("review.comment.commentOnFile", { context: "inline" });
+    : t("review.comment.commentOnFile_inline");
   const collapsedWhere = isFileCommentAnchor(comment.anchor)
     ? commentOnFile
     : `${commentOn}${readSideSign(comment.anchor)}${comment.anchor.startLine}`;
