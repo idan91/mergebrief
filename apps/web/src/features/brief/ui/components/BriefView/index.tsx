@@ -246,10 +246,6 @@ function BriefViewContent(props: BriefViewProps) {
     () => deriveInventory(t, model, reading.filePatches, selectedResult),
     [t, model, reading.filePatches, selectedResult],
   );
-  const firstChunk = session.readingOrderedChunks[0];
-  const openReview = firstChunk
-    ? () => jumpToChunkFromSidebar(firstChunk.id, true)
-    : undefined;
   const planTarget = props.review?.writes?.planTarget;
   const intentBar = brief.intentCheck ? (
     <IntentBar
@@ -553,7 +549,6 @@ function BriefViewContent(props: BriefViewProps) {
                                     )
                                   );
                                 }}
-                                onReview={openReview}
                               />
                             )}
                           />

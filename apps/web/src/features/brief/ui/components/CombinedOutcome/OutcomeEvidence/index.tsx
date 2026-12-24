@@ -1,14 +1,10 @@
 import type { ReactNode } from "react";
 import type { CombinedOutcome, CombinedPassage } from "types/combined";
 
-import { Button, ButtonSizes } from "@web/components/Button";
-import { Icon } from "@web/components/Icon";
-import {
-  IconNames,
-  IconRotations,
-  IconSizes,
-} from "@web/components/Icon/types";
 import { PassageLink } from "../../PassageLink";
+import { TermText } from "../../TermText";
+import type { TermUses } from "../../TermText/types";
+import { DisclosureButton } from "./DisclosureButton";
 import { PassageSnippet } from "./PassageSnippet";
 import { useOutcomeEvidenceFacade } from "./useOutcomeEvidenceFacade";
 import styles from "./OutcomeEvidence.module.scss";
@@ -18,6 +14,7 @@ export interface OutcomeEvidenceProps {
   warnings?: ReactNode;
   save?: ReactNode;
   outcome: CombinedOutcome;
+  terms?: TermUses | undefined;
   expanded: boolean;
   onToggle: () => void;
   onOpenCode: (passage: CombinedPassage) => boolean | void;
@@ -25,66 +22,78 @@ export interface OutcomeEvidenceProps {
 }
 
 export function OutcomeEvidence(props: OutcomeEvidenceProps) {
-  const { headingId, outcome, expanded, hasDraft, onToggle } = props;
+  const { headingId, outcome, terms, expanded, hasDraft, onToggle } = props;
+  const { how } = outcome;
   const {
     t,
+    howId,
+    howOpen,
+    toggleHow,
     snippetId,
     triggerRef,
+    mainLabel,
     passage,
     missedNote,
     openPassage,
     dismissSnippet,
   } = useOutcomeEvidenceFacade(props);
-  const rotation = expanded ? IconRotations.HALF : IconRotations.NONE;
-  const toggleLabel = expanded
-    ? t("brief.outcome.hide")
-    : t("brief.outcome.snippet");
-  const mainLabel = t(`brief.outcome.view.${outcome.first.kind}`);
-  const links = [
-    <PassageLink
-      key="main"
-      main
-      label={mainLabel}
-      passage={outcome.first}
-      describedBy={headingId}
-      onOpen={openPassage}
-      onKeyDown={dismissSnippet}
-    />,
-    ...outcome.related.map((related) => (
-      <PassageLink
-        key={`${related.side}:${related.path}:${related.startId}`}
-        label={related.label}
-        passage={related}
-        describedBy={headingId}
-        onOpen={openPassage}
-        onKeyDown={dismissSnippet}
-      />
-    )),
-  ];
 
   return (
     <div className={styles["evidence"]}>
+      <div className={styles["code"]}>
+        <span>{t("brief.outcome.inCode")}</span>
+        <div className={styles["links"]}>
+          <PassageLink
+            main
+            label={mainLabel}
+            passage={outcome.first}
+            describedBy={headingId}
+            onOpen={openPassage}
+            onKeyDown={dismissSnippet}
+          />
+          {outcome.related.map((related) => (
+            <PassageLink
+              key={`${related.side}:${related.path}:${related.startId}`}
+              label={related.label}
+              passage={related}
+              describedBy={headingId}
+              onOpen={openPassage}
+              onKeyDown={dismissSnippet}
+            />
+          ))}
+        </div>
+      </div>
       <div className={styles["actions"]}>
-        <Button
+        {how ? (
+          <DisclosureButton
+            panelId={howId}
+            headingId={headingId}
+            expanded={howOpen}
+            onToggle={toggleHow}
+          >
+            {t("brief.outcome.how")}
+          </DisclosureButton>
+        ) : null}
+        <DisclosureButton
           ref={triggerRef}
-          size={ButtonSizes.SM}
-          aria-describedby={headingId}
-          aria-expanded={expanded}
-          aria-controls={snippetId}
-          onClick={onToggle}
+          panelId={snippetId}
+          headingId={headingId}
+          expanded={expanded}
+          onToggle={onToggle}
           onKeyDown={dismissSnippet}
         >
-          <Icon
-            name={IconNames.CARET_DOWN}
-            rotation={rotation}
-            size={IconSizes.SM}
-          />
-          {toggleLabel}
-        </Button>
-        {links}
-        {props.warnings}
-        {props.save}
+          {t("brief.outcome.snippet")}
+        </DisclosureButton>
+        <div className={styles["review"]}>
+          {props.warnings}
+          {props.save}
+        </div>
       </div>
+      {how ? (
+        <p className={styles["how"]} hidden={!howOpen} id={howId}>
+          <TermText text={how} uses={terms} />
+        </p>
+      ) : null}
       <p className={styles["note"]} role="status">
         {missedNote}
       </p>

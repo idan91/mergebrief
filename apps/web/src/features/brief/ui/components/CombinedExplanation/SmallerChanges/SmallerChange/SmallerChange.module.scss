@@ -1,43 +1,82 @@
 @use "functions";
+@use "mixins";
 
-$text-width: functions.to-rem(288px);
+$columns-width: functions.to-rem(860px);
 
 @layer components {
   .change {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-5);
-    align-items: baseline;
-    justify-content: space-between;
-    padding-block: var(--space-3);
-    font-size: var(--font-size-2);
+    padding-block: var(--space-3-5);
+    font-size: var(--font-size-3);
+    line-height: var(--line-height-body);
 
     &:not(:first-child) {
       border-block-start: 1px solid var(--color-line);
     }
-  }
-
-  .text {
-    flex: 1 1 $text-width;
-    min-inline-size: 0;
-    max-inline-size: 80ch;
-    color: var(--color-text-soft);
-    font-size: var(--font-size-overview-body);
-    line-height: var(--line-height-body);
-    text-wrap: pretty;
 
     strong {
-      color: var(--color-text-1);
       font-weight: 500;
     }
 
-    p {
-      margin: 0;
+    @include mixins.for-phone {
+      padding-block: 0;
+    }
+
+    @container (width >= #{$columns-width}) {
+      display: grid;
+      grid-template-columns: minmax(0, 300fr) minmax(0, 745fr) minmax(0, 190fr);
+      gap: 0 var(--space-5);
+      align-items: baseline;
+    }
+  }
+
+  .toggle[data-variant] {
+    flex-wrap: nowrap;
+    gap: var(--space-3);
+    align-items: center;
+    inline-size: 100%;
+    min-block-size: functions.to-rem(44px);
+    padding-inline: 0;
+    font-size: inherit;
+    font-weight: inherit;
+
+    svg {
+      color: var(--color-text-2);
+    }
+  }
+
+  .detail {
+    font-size: var(--font-size-2);
+
+    @include mixins.for-phone {
+      padding-block-end: var(--space-3);
+      padding-inline-start: calc(var(--space-4) + var(--space-3));
+    }
+
+    @container (width >= #{$columns-width}) {
+      &:not([hidden]) {
+        display: contents;
+      }
+
+      > button {
+        justify-self: end;
+      }
+    }
+  }
+
+  .text {
+    max-inline-size: 72ch;
+    margin: 0;
+    color: var(--color-text-soft);
+    font-size: var(--font-size-3);
+    text-wrap: pretty;
+
+    @container (width >= #{$columns-width}) {
+      max-inline-size: none;
     }
   }
 
   .note {
-    flex-basis: 100%;
+    grid-column: 1 / -1;
     margin: 0;
     color: var(--color-text-2);
 

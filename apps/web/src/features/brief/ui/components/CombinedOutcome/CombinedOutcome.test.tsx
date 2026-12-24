@@ -51,15 +51,12 @@ describe("CombinedOutcomeView", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: outcome.title, level: 3 }),
+      screen.getByRole("heading", { name: outcome.title, level: 4 }),
     ).toBeTruthy();
     expect(screen.getByText("Enter").tagName).toBe("CODE");
     expect(screen.queryByText(/invalid-related/)).toBeNull();
     expect(screen.queryByText("return;")).toBeNull();
-    const lastLink = screen.getByRole("button", { name: "View code" });
-    expect(lastLink.nextElementSibling).toBe(
-      screen.getByRole("button", { name: "Save for later" }),
-    );
+    expect(screen.getByRole("button", { name: "Save for later" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "View code" }));
     expect(open).toHaveBeenCalledWith(first);
     expect(toggle).not.toHaveBeenCalled();
@@ -69,7 +66,7 @@ describe("CombinedOutcomeView", () => {
     expect(toggle).toHaveBeenCalledOnce();
   });
 
-  it("folds how it works between the text and the snippet", () => {
+  it("folds how it works under the row that opens it", () => {
     const how = "The menu checks `waiting` first.";
     render(
       <CombinedOutcomeView
@@ -87,23 +84,25 @@ describe("CombinedOutcomeView", () => {
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(line?.hidden).toBe(false);
-    const evidence = line?.parentElement?.nextElementSibling;
-    expect(evidence).toContain(screen.getByRole("button", { name: "Snippet" }));
+    expect(line?.previousElementSibling).toContain(toggle);
   });
 
-  it("names each related link by its label, else its file", () => {
+  it("names each code link by its label, else its file", () => {
     const open = vi.fn();
+    const main = { ...first, label: "Waiting check" };
     const cookie = { ...first, startId: 90, label: "Cookie check" };
     const plain = { ...first, startId: 120, path: "docs/notes/menu.md" };
     render(
       <CombinedOutcomeView
-        outcome={{ ...outcome, related: [cookie, plain] }}
+        outcome={{ ...outcome, first: main, related: [cookie, plain] }}
         expanded={false}
         onToggle={vi.fn()}
         onOpenCode={open}
       />,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Waiting check" }));
+    expect(open).toHaveBeenLastCalledWith(main);
     fireEvent.click(screen.getByRole("button", { name: "Cookie check" }));
     expect(open).toHaveBeenLastCalledWith(cookie);
     const file = screen.getByRole("button", { name: "menu.md" });
@@ -155,7 +154,7 @@ describe("CombinedOutcomeView", () => {
     fireEvent.keyDown(link, { key: "Escape" });
     expect(toggle).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Hide snippet" }),
+      screen.getByRole("button", { name: "Snippet", expanded: true }),
     );
   });
 

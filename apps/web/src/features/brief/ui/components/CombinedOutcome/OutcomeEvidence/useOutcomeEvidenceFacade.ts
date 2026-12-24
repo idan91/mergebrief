@@ -11,6 +11,8 @@ export function useOutcomeEvidenceFacade({
   onOpenCode,
 }: OutcomeEvidenceProps) {
   const { t } = useTranslation();
+  const howId = useId();
+  const [howOpen, setHowOpen] = useState(false);
   const snippetId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [missed, setMissed] = useState<CombinedPassage>();
@@ -27,6 +29,10 @@ export function useOutcomeEvidenceFacade({
     }
   }
 
+  function toggleHow() {
+    setHowOpen(!howOpen);
+  }
+
   function dismissSnippet(event: KeyboardEvent) {
     if (event.key !== "Escape" || !expanded) {
       return;
@@ -36,12 +42,18 @@ export function useOutcomeEvidenceFacade({
     onToggle();
   }
 
+  const mainLabel =
+    outcome.first.label ?? t(`brief.outcome.view.${outcome.first.kind}`);
   const missedNote = missed ? t("brief.outcome.missing") : undefined;
 
   return {
     t,
+    howId,
+    howOpen,
+    toggleHow,
     snippetId,
     triggerRef,
+    mainLabel,
     passage: missed ?? outcome.first,
     missedNote,
     openPassage,
