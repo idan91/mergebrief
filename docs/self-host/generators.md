@@ -235,7 +235,7 @@ A source checkout reads the file from the workspace root instead ([CONTRIBUTING.
 | `anthropic` | API | `ANTHROPIC_API_KEY` | yes | The default, on `claude-opus-5-5`. `baseUrl` is the gateway's host root, without `/v1`. |
 | `openai` | API | `OPENAI_API_KEY` | found at run time; a model without `reasoning_effort` records `effort: null` | `model` required. `baseUrl` is the `/v1` root of a gateway or compatible server. |
 | `openrouter` | API | `OPENROUTER_API_KEY` | only when the model lists `reasoning` support | Full slug required. Boot requires the model to list `structured_outputs`. |
-| `claude-code` | host CLI | your `claude /login` | none (`effort: null`) | Refused in the image. The served model is checked after each run. |
+| `claude-code` | host CLI | your `claude /login` | explanations only; a brief records `effort: null` | Refused in the image. The served model is checked after each run. |
 | `codex` | host CLI | your `codex login` (ChatGPT; a stored API-key login refuses to start) | yes | Refused in the image. Its output carries no model id, so the brief records the model you configured, unverified. |
 | `cursor` | host CLI | your `cursor-agent login`, or `CURSOR_API_KEY` | rides the model id's variant (`gpt-5.2-high`); `effort:` has no effect | Refused in the image. Records the model you configured, unverified. |
 

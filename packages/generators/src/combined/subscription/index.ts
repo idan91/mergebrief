@@ -197,6 +197,8 @@ function buildInvocation(
       "1",
       "--model",
       route.model,
+      "--effort",
+      route.effort,
     ],
     requestEnv: { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(cap) },
   };

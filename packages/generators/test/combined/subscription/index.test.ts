@@ -83,6 +83,8 @@ it("sends the packet once through Claude Code and screens its raw answer", async
     "1",
     "--model",
     claude.model,
+    "--effort",
+    claude.effort,
   ]);
 });
 
