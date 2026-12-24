@@ -317,7 +317,7 @@ GitHub never retries a failed delivery on its own, so the worker asks it to: eve
 **Cause:** the resend pass reads the App's delivery log from GitHub, signed with `GITHUB_APP_ID` and the App's private key, and the read failed. `code` says how:
 
 - `unauthorized`, `forbidden` or `not-found`: GitHub refused the App's credentials. Usually `GITHUB_APP_ID` is mistyped, or the private key belongs to another App.
-- `request-failed`: the request did not complete, GitHub answered with another status, or the answer could not be read. `status` and `reason` tell them apart. A private key that is not a valid PEM also lands here, because the request is never signed.
+- `request-failed`: the request did not complete, GitHub answered with another status, or the answer could not be read. `status` and `reason` tell them apart. `GitHub's answer was cut off` means the connection dropped while GitHub was sending a page, three times in a row. A private key that is not a valid PEM also lands here, because the request is never signed.
 - `rate-limited`: GitHub throttled the App.
 
 **Fix:** for a credentials code, copy the App id and a current private key from the App's settings into `.env` ([configuration.md](./configuration.md#github-app-and-sign-in)), then run `docker compose up -d`. A single `request-failed` or `rate-limited` line needs nothing: each pass reads the last three days again, so the next one catches up. If it repeats, check the host's route to `api.github.com`.

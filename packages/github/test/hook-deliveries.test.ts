@@ -127,6 +127,50 @@ describe("listHookDeliveries", () => {
 
     expect(listed.ok).toBe(false);
   });
+
+  /** GitHub's answer starts and then the connection drops. */
+  function makeCutAnswer(): Response {
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('[{"id":12345,'));
+        controller.error(new TypeError("terminated"));
+      },
+    });
+    return new Response(body, { status: 200 });
+  }
+
+  it("asks again for a page that was cut off", async () => {
+    const answers = [
+      makeCutAnswer(),
+      makeCutAnswer(),
+      Response.json([DELIVERY]),
+    ];
+    vi.stubGlobal("fetch", async () => answers.shift());
+
+    const listed = await listHookDeliveries(createAppClient(makeAppConfig()));
+
+    expect(listed.ok && listed.value.deliveries).toHaveLength(1);
+    expect(answers).toEqual([]);
+  });
+
+  it("gives up on a page cut off three times, and says so", async () => {
+    let asked = 0;
+    vi.stubGlobal("fetch", async () => {
+      asked += 1;
+      return makeCutAnswer();
+    });
+
+    const listed = await listHookDeliveries(createAppClient(makeAppConfig()));
+
+    expect(listed).toEqual({
+      ok: false,
+      error: {
+        code: "request-failed",
+        message: "failed to list hook deliveries: GitHub's answer was cut off",
+      },
+    });
+    expect(asked).toBe(3);
+  });
 });
 
 describe("listFailedHookDeliveries", () => {

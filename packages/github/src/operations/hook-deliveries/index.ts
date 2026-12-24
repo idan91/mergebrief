@@ -4,12 +4,15 @@ import type { Mutable, Result } from "types/utils";
 import { z } from "zod/v4";
 import type { AppClient } from "../../auth/app";
 import {
+  buildCutOffError,
   mapRequestError,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../../errors";
 
 const PAGE_SIZE = 100;
+const MAX_PAGE_ATTEMPTS = 3;
+const LIST_CONTEXT = "list hook deliveries";
 const NEXT_CURSOR = /[?&]cursor=([^&>]+)[^>]*>;\s*rel="next"/;
 const NUMERIC_ID_FIELD = /"id":\s*(\d+)/g;
 
@@ -124,32 +127,59 @@ interface DeliveriesQuery {
   request: { parseSuccessResponseBody: boolean };
 }
 
-async function requestDeliveriesPage(
+function readNextCursor(link = ""): string | undefined {
+  const next = NEXT_CURSOR.exec(link)?.[1];
+  return next === undefined ? undefined : decodeURIComponent(next);
+}
+
+type DeliveriesPageResult = Result<HookDeliveryPage, GitHubApiError>;
+
+/** `undefined` when the answer was cut off: octokit has handed over the body by then, so its own retry never sees it. */
+async function requestPageOnce(
   app: AppClient,
   query: DeliveriesQuery,
-): Promise<Result<HookDeliveryPage, GitHubApiError>> {
+): Promise<DeliveriesPageResult | undefined> {
+  let response;
+  let nextCursor: string | undefined;
   try {
-    const response = await app.octokit.request({
+    response = await app.octokit.request({
       method: "GET",
       url: "/app/hook/deliveries",
       ...query,
     });
-    const page = shapePage(await parseDeliveriesBody(response.data));
-    if (page === undefined) {
-      return {
-        ok: false,
-        error: unexpectedResponseError("list hook deliveries"),
-      };
-    }
-
-    const next = NEXT_CURSOR.exec(response.headers.link ?? "")?.[1];
-    if (next !== undefined) {
-      page.nextCursor = decodeURIComponent(next);
-    }
-    return { ok: true, value: page };
+    nextCursor = readNextCursor(response.headers.link);
   } catch (error) {
-    return { ok: false, error: mapRequestError(error, "list hook deliveries") };
+    return { ok: false, error: mapRequestError(error, LIST_CONTEXT) };
   }
+
+  let body: unknown;
+  try {
+    body = await parseDeliveriesBody(response.data);
+  } catch {
+    return undefined;
+  }
+  const page = shapePage(body);
+  if (page === undefined) {
+    return { ok: false, error: unexpectedResponseError(LIST_CONTEXT) };
+  }
+  if (nextCursor !== undefined) {
+    page.nextCursor = nextCursor;
+  }
+  return { ok: true, value: page };
+}
+
+async function requestDeliveriesPage(
+  app: AppClient,
+  query: DeliveriesQuery,
+): Promise<DeliveriesPageResult> {
+  for (let attempt = 0; attempt < MAX_PAGE_ATTEMPTS; attempt += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- each attempt follows a cut-off one.
+    const listed = await requestPageOnce(app, query);
+    if (listed !== undefined) {
+      return listed;
+    }
+  }
+  return { ok: false, error: buildCutOffError(LIST_CONTEXT) };
 }
 
 function makeDeliveriesQuery(cursor: string | undefined): DeliveriesQuery {
