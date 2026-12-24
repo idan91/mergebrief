@@ -369,6 +369,7 @@ export type Catalog = typeof en & {
       matches_one: "{{count}} result";
       matches_other: "{{count}} results";
       noMatch: "Nothing matches “{{query}}”";
+      capped: "Showing the first {{count}} files. Type more of the name to narrow the list.";
     };
     carryOver: (typeof en)["brief"]["carryOver"] & {
       receipt_one: "Your review carried forward · {{count}} item · {{span}} · {{verdict}}";

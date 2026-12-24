@@ -190,6 +190,20 @@ it("links each change group of a renamed file to its change there", () => {
   expect(jump).toHaveBeenCalledWith("chunk-7", expect.anything());
 });
 
+it("draws the first 100 files and says there are more", () => {
+  const paths = Array.from({ length: 170 }, (_, index) => `icons/${index}.png`);
+  const diff = paths.map((path) => `diff --git a/${path} b/${path}`).join("\n");
+  renderSearch(buildBriefViewModel(briefFixture), diff);
+  const more = /^Showing the first 100 files/;
+  searchFor("icons");
+  expect(getSection(/^Files 170$/)).toBeTruthy();
+  expect(screen.getAllByRole("listitem")).toHaveLength(100);
+  expect(screen.getByText(more)).toBeTruthy();
+  searchFor("icons/16");
+  expect(screen.getAllByRole("listitem")).toHaveLength(11);
+  expect(screen.queryByText(more)).toBeNull();
+});
+
 it("says when nothing matches", () => {
   renderSearch(buildBriefViewModel(briefFixture), "");
   searchFor("  zzz ");

@@ -1460,6 +1460,7 @@
       "matches_other": "{{count}} results",
       "noMatch": "Nothing matches “{{query}}”",
       "noMatchHint": "Try part of a file name or a change group title.",
+      "capped": "Showing the first {{count}} files. Type more of the name to narrow the list.",
       "partial": "The file list is incomplete, so this search can miss some files."
     },
     "unattributed": {

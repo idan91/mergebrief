@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { GroupView } from "../../../../model/utils/view-model";
 import type { JumpChunkFromSidebar } from "../../BriefView/Sidebar/types";
 import type { InventoryFile as FileEntry } from "../types";
+import { MAX_SHOWN_FILES } from "./consts";
 import { InventoryFile } from "./InventoryFile";
 import { ResultSection } from "./ResultSection";
 import styles from "./SearchResults.module.scss";
@@ -29,6 +30,7 @@ export function SearchResults({
 }: SearchResultsProps) {
   const { t } = useTranslation();
   const match = query.toLowerCase();
+  const shownFiles = files.slice(0, MAX_SHOWN_FILES);
   const empty = groups.length === 0 && files.length === 0;
 
   return (
@@ -55,7 +57,7 @@ export function SearchResults({
       {files.length > 0 ? (
         <ResultSection count={files.length} label={t("brief.inventory.files")}>
           <ul className={styles["files"]}>
-            {files.map((file) => (
+            {shownFiles.map((file) => (
               <InventoryFile
                 file={file}
                 jumpToChunk={jumpToChunk}
@@ -64,6 +66,11 @@ export function SearchResults({
               />
             ))}
           </ul>
+          {shownFiles.length < files.length ? (
+            <p className={styles["partial"]}>
+              {t("brief.inventory.capped", { count: MAX_SHOWN_FILES })}
+            </p>
+          ) : null}
         </ResultSection>
       ) : null}
     </div>
