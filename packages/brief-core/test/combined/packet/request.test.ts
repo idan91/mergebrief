@@ -15,6 +15,7 @@ import type { IntentItem } from "../../../src/types";
 const DESCRIPTION_CAP = 6_000;
 const GOAL_CAP = 16;
 const PICTURE_CAP = 20;
+const GROUP_CAP = 24;
 const TERM_CAP = 12;
 const ENTRY_CAP = 2_000;
 const LONG_LINE = 200_000;
@@ -165,6 +166,34 @@ describe("renderRequest", () => {
     const intent = makeIntent({ accomplished });
     const { Goals: goals } = readLines(renderText({ ...PLAIN, intent }));
     expect(goals).toHaveLength(GOAL_CAP);
+  });
+
+  it("lists the change groups in the order it is given them", () => {
+    const groups = [
+      { title: "Save the place", summary: "Keeps the line a reader left." },
+      { title: "Rename the hook", summary: `Drops ${TOKEN} from the name.` },
+    ];
+    const text = renderText({ ...PLAIN, groups });
+    expect(readLines(text)["Changes"]).toEqual([
+      groups[0],
+      { title: "Rename the hook", summary: expect.stringMatching(/^Drops /) },
+    ]);
+    expect(text).not.toContain(TOKEN);
+  });
+
+  it("shows a bounded number of change groups, and no empty list", () => {
+    const group = { title: "Save the place", summary: "" };
+    const groups = Array.from({ length: GROUP_CAP + 1 }, () => group);
+    const lines = readLines(renderText({ ...PLAIN, groups }));
+    expect(lines["Changes"]).toHaveLength(GROUP_CAP);
+    expect(renderText({ ...PLAIN, groups: [] })).not.toContain("Changes: ");
+  });
+
+  it("explains no term that only a change group uses", () => {
+    const groups = [{ title: "Move the settlement", summary: "" }];
+    const guide = "**Settlement**: Money leaves the hotel.";
+    const lines = readLines(renderText({ ...PLAIN, groups }, [guide]));
+    expect(lines).not.toHaveProperty("Terms");
   });
 
   it.each([

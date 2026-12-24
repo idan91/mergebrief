@@ -105,7 +105,7 @@ Each main change then has a short text and, where it helps, one line on how it w
 3. A line at the end counts the changes left out because they could not be tied to the code.
 4. Click **Continue to code review** to go to the first chunk.
 
-An explanation covers the main changes, so search **This PR** in the sidebar for the rest. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
+An explanation covers the main changes and lists the smaller ones, both in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
 
 ### Save a change for later
 

@@ -20,6 +20,7 @@ import {
   GoalStatuses,
   type CombinedRequestText,
   type GoalStatus,
+  type RequestGroup,
   type RequestIntent,
 } from "./types";
 
@@ -28,6 +29,8 @@ const REQUEST_LIMITS = {
   DESCRIPTION: 6_000,
   GOAL: 300,
   GOALS: 16,
+  GROUPS: 24,
+  GROUP: 300,
   PICTURES: 20,
   PICTURE_TEXT: 120,
   TERM: 60,
@@ -65,6 +68,13 @@ function describeGoals(intent: RequestIntent) {
       goal: cleanText(goal, REQUEST_LIMITS.GOAL),
       quote: cleanText(quote, REQUEST_LIMITS.GOAL),
     }));
+}
+
+function describeGroups(groups: readonly RequestGroup[]) {
+  return groups.slice(0, REQUEST_LIMITS.GROUPS).map(({ title, summary }) => ({
+    title: cleanText(title, REQUEST_LIMITS.GROUP),
+    summary: cleanText(summary, REQUEST_LIMITS.GROUP),
+  }));
 }
 
 function describeTicket({ primaryTicket, alignment }: RequestIntent) {
@@ -124,10 +134,11 @@ function describeTerms(guides: readonly string[], text: string) {
 /**
  * What the pull request says about itself, one labelled line per value. JSON
  * keeps each value on its line, so no text can open a patch row of its own.
- * The guides explain only the terms those values use.
+ * The guides explain only the terms the request itself uses, so the words of
+ * the brief's own change groups come after them.
  */
 export function renderRequest(
-  { title, description, intent }: CombinedRequestText,
+  { title, description, intent, groups = [] }: CombinedRequestText,
   pictures: readonly ImageMediaItem[],
   guides: readonly string[],
 ): string {
@@ -151,6 +162,9 @@ export function renderRequest(
   const terms = describeTerms(guides, words);
   if (terms.length) {
     values.push(["Terms", terms]);
+  }
+  if (groups.length) {
+    values.push(["Changes", describeGroups(groups)]);
   }
 
   const lines = values.map(

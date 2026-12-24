@@ -68,7 +68,14 @@ import {
   REPO,
   VIEWER_TOKEN,
 } from "../generate/helpers";
-import { GUIDE_TEXT, intentCheck, policy, pull } from "./consts";
+import {
+  changeGroups,
+  GUIDE_TEXT,
+  intentCheck,
+  policy,
+  pull,
+  readingOrder,
+} from "./consts";
 
 const logger = new GraphileLogger(() => () => undefined);
 const reviewerId = makeReviewerId(42n);
@@ -127,7 +134,7 @@ async function seedTarget(handle: AppDatabase) {
     pullRequestId,
     baseSha,
     headSha,
-    body: JSON.stringify({ pr, intentCheck }),
+    body: JSON.stringify({ pr, intentCheck, changeGroups, readingOrder }),
     headIndex: 1,
     commitCount: pull.commitCount,
     ...policy.route,

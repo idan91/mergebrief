@@ -30,7 +30,7 @@ import { describeRequest } from "../combined-history/observations";
 import { createConnectionStore } from "../connections";
 import { createInstanceSettingsStore } from "../instance-settings";
 import { resolveScope } from "../scope";
-import { BriefRequestSchema } from "./schemas";
+import { BriefRequestSchema, type BriefRequest } from "./schemas";
 import type {
   CombinedRoute,
   ComparisonReader,
@@ -107,6 +107,15 @@ async function readComparison(
   };
 }
 
+/** The order the brief page lists them in: its reading order, or as stored without one. */
+function orderGroups({ changeGroups, readingOrder }: BriefRequest) {
+  const places = new Map(
+    readingOrder.map(({ groupId }, place) => [groupId, place]),
+  );
+  const readPlace = (id: string) => places.get(id) ?? places.size;
+  return changeGroups.toSorted((a, b) => readPlace(a.id) - readPlace(b.id));
+}
+
 async function readDependencies(
   handle: AppDatabase,
   target: PreparationTarget,
@@ -147,7 +156,11 @@ async function readDependencies(
   const kind = ObservationKinds.REQUEST;
   const { sourceKey: reference, sourceVersion: version } = expected;
   const { pr, intentCheck } = stored.data;
-  const request: CombinedRequestText = { ...pr, intent: intentCheck };
+  const request: CombinedRequestText = {
+    ...pr,
+    intent: intentCheck,
+    groups: orderGroups(stored.data),
+  };
   return {
     request,
     bindings: {

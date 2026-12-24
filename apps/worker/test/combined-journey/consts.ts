@@ -49,3 +49,13 @@ export const intentCheck: IntentCheck = {
   deviations: [],
   maskedFixes: [],
 };
+
+/** Stored in one order and read in the other, which is the one the page shows. */
+export const changeGroups = [
+  { id: "g1", title: "Update the callers", summary: "Callers use after." },
+  { id: "g2", title: "Rename the export", summary: "before is now after." },
+];
+export const readingOrder = [
+  { groupId: "g2", why: "The name the callers need." },
+  { groupId: "g1", why: "Uses the new name." },
+];

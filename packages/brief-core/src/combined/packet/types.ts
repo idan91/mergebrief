@@ -1,7 +1,7 @@
 import type { Result, ValueOf } from "types/utils";
 import type { CombinedChangeType } from "types/combined";
 import type { PatchRow } from "../../diff/patch-rows";
-import type { IntentCheck } from "../../types";
+import type { ChangeGroup, IntentCheck } from "../../types";
 
 interface CombinedRefs {
   readonly baseSha: string;
@@ -31,6 +31,9 @@ export type RequestIntent = Pick<
   | "alignment"
 >;
 
+/** What one change group of the brief does. */
+export type RequestGroup = Pick<ChangeGroup, "title" | "summary">;
+
 /** What the pull request and its ticket say, as the stored brief holds it. */
 export interface CombinedRequestText {
   readonly title: string;
@@ -38,6 +41,8 @@ export interface CombinedRequestText {
   /** `owner/name`: a link in the description to a picture in it counts as a picture. */
   readonly repo: string;
   readonly intent?: RequestIntent | undefined;
+  /** In the order the brief page lists them. */
+  readonly groups?: readonly RequestGroup[] | undefined;
 }
 
 /** A product term and what the repository's own guide says it means. */
