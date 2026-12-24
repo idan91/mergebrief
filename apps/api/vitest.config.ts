@@ -3,12 +3,14 @@ import { defineConfig } from "vitest/config";
 import {
   coverageExclude,
   coverageReporter,
+  moduleCache,
   testIsolation,
 } from "../../vitest.shared";
 
 export default defineConfig({
   test: {
     ...testIsolation,
+    experimental: moduleCache,
     // Warms the migrated-PGlite snapshot before the workers fork; see the file.
     globalSetup: ["./test/global-setup.ts"],
     setupFiles: ["./test/operation-observer.ts"],
