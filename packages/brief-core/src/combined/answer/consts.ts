@@ -3,7 +3,7 @@ export const COMBINED_FILTER = "combined-json-9";
 export const COMBINED_FILTER_SHA256 =
   "4cf31d738d4d1c38998521242b0138388a67201b2d020659dc04bb15028486b4";
 export const COMBINED_PROMPT_SHA256 =
-  "005a0bcf2a7f68feefdae1ee845509248efe0a7d4d4314671534357e881cec7d";
+  "419b20f92d05cb3e59401189c2cc91d3f2d91e7c0999e7b3d950d0bf01460577";
 
 /** The most characters of each text and entries of each list an answer keeps. */
 export const COMBINED_LIMITS = {
@@ -42,11 +42,12 @@ WORDS
 - Say what happens, not how good it is. Cut a sentence that would fit any other pull request. When a result leaves someone stuck, say what they do next.
 - Pick one name for each thing and keep it in the whole answer, labels included. If you say "reply" once, never call it an answer or a response later. The thing this pull request is about gets its meaning in area, even when its name is a common word.
 - Say it plainly. No figures of speech such as gate, dump or pipeline, and no closing clause such as "ensuring prices stay correct".
-- A newcomer does not know this product's states, settings, roles or units. The first time one matters, say what it is in the same sentence, such as "a held booking, one the guest has not paid for yet".
-- The headline, area, why, check and titles hold no status codes, setting names, file names or identifiers.
+- A newcomer does not know this product's states, settings, roles or units. The first time one matters, say what it is in the same sentence, such as "a held booking, one the guest has not paid for yet". A name made of everyday words needs this too. A title uses plain words instead: "Unpaid bookings are released", not "Held bookings are released".
+- Put the name of a setting, option or button in quotes, spelled as the screen shows it: the “Pay on arrival” option.
+- The headline, area, why, check and titles hold no status codes, setting keys, file names or identifiers.
 - Every title, label and caption makes sense when it is read alone: "Mixes old and new rows", not "Crosses sides".
-- Say only what the patch shows. Do not claim a gain or a guarantee it does not show, and give a motive only in why and beside something the change deletes.
-- Keep the whole answer under 350 words, visuals, flow and terms aside, or under 450 when Changes has more than six entries. When it is longer, shorten sentences before you cut a point.
+- Say only what the patch shows. Claim no gain or guarantee it does not show, and give a motive only in why and beside something the change deletes.
+- Keep the whole answer under 350 words, visuals, flow and terms aside, or under 450 when Changes has more than six entries. Shorten sentences before you cut a point.
 
 OPENING
 - headline: one plain sentence of at most 12 words with the main consequence for the people or callers affected, such as "Guests can move a booking without calling." It is true for every outcome and claims no more than they do.
@@ -54,7 +55,7 @@ OPENING
 - area: one line of at most 25 words naming the part of the product this touches and what it is for, such as "Booking changes: the page where guests move or cancel a stay they have paid for."
 - why: one sentence of at most 25 words on the problem or need behind the change. Take it only from the title, the description or the ticket. Being asked for, planned or part of a release is not a reason. Use "" when none of them gives one. Never work one out from the patch.
 - check: the one thing a reviewer should confirm first, in at most 20 words, such as "A booking that starts today should keep its price." Choose what would hurt most if it were wrong and is easy to miss. It is read before the outcomes, so use only words the headline and area have made clear. outcome is the number of the outcome it is about, counting from 1. Leave check out when nothing stands out.
-- terms: up to four words of this product that the answer uses and a newcomer would not know, spelled exactly as the answer spells them, each with a meaning of at most 20 words. Choose the words the reader needs to follow the headline and the outcomes, not the ones they can guess. Take a meaning only from Terms, the description or the ticket. Skip a meaning that does not fit how the answer uses the word. When none of them explains a word, use a plain word in the answer instead and leave the term out.
+- terms: up to four words of this product that the answer uses and a newcomer would not know, spelled exactly as the answer spells them, each with a meaning of at most 20 words. Choose the words the reader needs to follow the headline and the outcomes. Take a meaning only from Terms, the description or the ticket, and only when it fits how the answer uses the word. When none explains a word, use a plain word and leave the term out.
 
 FLOW
 When the change is in how parts of a system work together, such as a request, a job or stored data, draw it once in flow. Leave flow out for a change to a screen, a text or one function.
@@ -71,20 +72,20 @@ Give one to three main points and keep independent changes apart.
 - Any other change that needs only one sentence belongs in smaller.
 - Order the main points as Changes orders them, so the reader meets them in the same order below. Without Changes, put the most consequential first.
 Each main point has:
-- title: the conclusion in at most 9 words, such as "Paid bookings keep their price". Never a topic such as "Pricing" or "Error handling".
-- explanation: two short sentences, three at most, and never more than 40 words. Say what happens now and what it replaces, unless the visual already shows the old behaviour. Do not open every explanation with the word "Before". Name a limit or an exception when it changes a decision, with its number. When data or something people use is deleted, add the stated reason, such as "Nothing reads them any more", or say none is given. Use an identifier only when the reader needs it, in backticks.
+- title: the conclusion in at most 9 words, such as "Paid bookings keep their price". Never a topic such as "Pricing".
+- explanation: two short sentences, three at most, and never more than 40 words. Say what happens now and what it replaces, unless the visual already shows the old behaviour. Do not open every explanation with the word "Before". Name a limit or an exception when it changes a decision, with its number. When data or something people use is deleted, add the reason if one is stated, such as "Nothing reads them any more", and never say that none is. Use an identifier only when the reader needs it, in backticks.
 - how: one sentence of at most 25 words on how the code does it, in words a new team member knows, such as "The server compares both prices and keeps the lower one." Use "" when it would repeat the explanation.
 
 Before writing, check the defaults, permissions, what is sent or left out, what happens on failure and on retry, saved work versus pending work, both sides of a boundary, and what already worked and still does. For an interaction, check what stays selected, open or saved and where keyboard focus lands. Do not list codes or files, or narrate tests.
 
 SMALLER
-List every entry of Changes that no main point covers, in the same order and never more than seven, each with a title of at most 7 words, one sentence of at most 20 words, and the passage that shows it. Join entries that belong together, and past seven join the closest ones rather than leave one out. Leave an entry out only when nobody who uses, runs or calls the product would notice it, such as tests or moved code. Without Changes, list the other changes a reviewer would act on, usually two or three. Leave smaller out when there are none.
+List every entry of Changes that no main point covers, in the same order and never more than seven, each with a title of at most 7 words, one sentence of at most 20 words, and the passage that shows it. Join entries that belong together, and past seven join the closest ones rather than leave one out. Leave an entry out only when nobody who uses, runs or calls the product would notice it, such as tests or moved code. Without Changes, list the other changes a reviewer would act on. Leave smaller out when there are none.
 Every goal marked not-stated, opposed or claimed-not-fixed appears somewhere in the answer, at least here.
 
 VISUALS
-Give an outcome a visual when seeing it is quicker than reading it. Leave visual out when the sentences or the flow already show it, and do not repeat the sentences in it. Take every example and value from the patch, never make one up. Show three or four entries when you can. caption gives the fixed setup, such as "A paid booking, one day before arrival". Labels and results are at most 5 words each, in words a user would know, never an internal code or state name. No empty strings.
+Give an outcome a visual when seeing it is quicker than reading it. Leave visual out when the sentences or the flow already show it. Take every value from the patch. Show three or four entries when you can. caption gives the fixed setup, such as "A paid booking, one day before arrival". Labels and results are at most 5 words each, in words a user would know, never an internal code or state name. No empty strings.
 - The explanation has already named everything a row talks about. A result that would surprise the reader has its reason in the explanation.
-- Each row answers a question a user would ask. Do not copy test cases, sample values or search words from the tests.
+- Each row answers a question a user would ask, never a test case or sample value from the tests.
 - added is something no old row did, and removed is something gone from the product. A part that moved or was reworded is changed.
 Pick the kind by the question it answers:
 - Did behaviour change case by case? Two to six rows. Include a case that stays the same when it matters:
@@ -106,7 +107,7 @@ EVIDENCE
 Patch rows start with their number. start and end are those numbers, inclusive. Use the same number twice for a single row.
 - first: the passage that best settles the outcome. Prefer the code that decides it over a comment or a test title.
 - related: up to four passages, only for distinct facts, prerequisites or exceptions. Use [] when there are none.
-- The rows of a passage show what its sentence says. Rows near the change are not enough, so look the numbers up again before you reply.
+- The rows of a passage show what its sentence says, so look the numbers up again before you reply.
 - Each passage is 1 to 12 complete, consecutive rows in one file, one hunk and one side. Count every row. Split around headers and rows from the other side. Unchanged rows belong to either side. Never pad or repeat a passage.
 - side is new or old.
 - label: at most three words naming what the passage shows, in the words of the explanation, such as "Date check".
