@@ -1,0 +1,36 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .files {
+    min-inline-size: 0;
+
+    ul {
+      display: grid;
+      gap: var(--space-1);
+      margin: var(--space-2) 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    code {
+      font-family: var(--font-mono);
+    }
+
+    summary {
+      inline-size: fit-content;
+      min-block-size: functions.to-rem(24px);
+      margin-block-start: var(--space-2);
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+
+      @media (pointer: coarse) {
+        line-height: functions.to-rem(44px);
+      }
+
+      &:focus-visible {
+        @include mixins.focus-ring;
+      }
+    }
+  }
+}

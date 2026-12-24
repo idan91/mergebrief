@@ -529,3 +529,21 @@ it("takes the kind of change from the title over the reply", () => {
   const named = readCombinedAnswer({ ...input, type: "bug-fix" });
   expect(named.ok && named.value.type).toBe("bug-fix");
 });
+
+it("cites rows after a shortened file and names it", () => {
+  const header = `diff --git a/snapshot.json b/snapshot.json
+new file mode 100644
+index 0000000..2222222
+--- /dev/null
++++ b/snapshot.json`;
+  const skipped = header.split("\n").length;
+  const response = makeReply([makeRows("new", 8 + skipped)]);
+  const input = makeInput(`${header}\n${PATCH}`, response);
+
+  const result = readCombinedAnswer({ ...input, shortened: ["snapshot.json"] });
+
+  expect(result.ok && result.value).toMatchObject({
+    shortened: ["snapshot.json"],
+    outcomes: [{ first: { path: "new.ts", startLine: 1 } }],
+  });
+});

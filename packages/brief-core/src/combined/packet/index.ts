@@ -11,7 +11,7 @@ import {
 } from "generators/combined-body";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
-import { readSourceMap } from "./comparison";
+import { readComparison } from "./comparison";
 import { listPictures, renderRequest } from "./request";
 import { fitsPacketLimits, hideUnsafeText } from "./safety";
 import { readTitleType } from "./title-type";
@@ -29,8 +29,10 @@ export type {
   CombinedPacketInput,
   CombinedRequestText,
   PacketSourceRow,
+  ShortenedPatch,
 } from "./types";
 export { PacketFailures } from "./types";
+export { listShortenedFiles } from "./shortened-files";
 
 export function selectCombinedWireRoute(
   route: CombinedPolicyRoute,
@@ -127,19 +129,26 @@ export function buildCombinedPacket(
   }
   const { baseSha, mergeBaseSha, headSha } = input;
   const safeDiff = hideUnsafeText(diff);
-  const patch = safeDiff.slice(0, -1);
-  const sourceMap = readSourceMap({ ...input, diff: safeDiff });
-  if (!sourceMap) {
+  const safeInput = { ...input, diff: safeDiff };
+  let comparison = readComparison(safeInput);
+  const nothingLeft = !comparison?.sourceMap.size && input.shortened?.length;
+  if (nothingLeft) {
+    comparison = readComparison({ ...safeInput, shortened: [] });
+  }
+  if (!comparison) {
     return { ok: false, error: PacketFailures.INVALID_COMPARISON };
   }
+  const { rows, sourceMap, shortened } = comparison;
   if (!sourceMap.size) {
     return { ok: false, error: PacketFailures.NO_SOURCE_ROWS };
   }
-  const numbered = patch
-    .split("\n")
-    .map((line, index) => `${index + 1} ${line}\n`);
+  const numbered = rows.map((line, index) => `${index + 1} ${line}\n`);
   const pictures = listPictures(input);
-  const request = renderRequest(input, pictures, input.guides);
+  const request = renderRequest(
+    { ...input, shortened },
+    pictures,
+    input.guides,
+  );
   const packet = `${prompt}\n${request}\n\n${numbered.join("")}`;
   const inputTokens = measureInput(packet, meter);
   if (inputTokens === undefined) {
@@ -153,6 +162,7 @@ export function buildCombinedPacket(
     sourceMap,
     packet,
     pictures: pictures.map(({ key }) => key),
+    shortened: shortened.map(({ path }) => path),
     digest: digestText(packet),
     inputTokens,
   };

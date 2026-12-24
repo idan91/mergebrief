@@ -115,6 +115,11 @@ describe("the parts beside the outcomes", () => {
     });
   });
 
+  it("keeps the list of unread files when one is named with a space", () => {
+    const shortened = ["meta/snapshot.json", " "];
+    expect(readAnswer({ shortened })?.shortened).toEqual(shortened);
+  });
+
   it("refuses a smaller change from another revision", () => {
     const stray = { ...passage, ref: "c".repeat(40) };
     const smaller = [{ ...parts.smaller[0], passage: stray }];

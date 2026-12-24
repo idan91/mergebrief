@@ -1,15 +1,33 @@
 import { CombinedModes, type CombinedPolicy } from "brief-core/combined-policy";
 import { CombinedModels } from "types/combined";
 import { Efforts, Providers } from "types/generator-config";
-import { Specificities, type IntentCheck } from "brief-core/types";
+import { Concerns, Specificities, type IntentCheck } from "brief-core/types";
 import { HEAD_1, makePullRequestInfo } from "../generate/helpers";
 
 export const pull = {
   ...makePullRequestInfo(HEAD_1),
-  changedFiles: 1,
-  additions: 1,
+  changedFiles: 2,
+  additions: 2,
   deletions: 1,
 };
+
+/** Rows the model must not be sent. */
+export const GENERATED_ROW = '{"tables":[]}';
+export const GENERATED_FILE = "meta/snapshot.json";
+export const chunks = [
+  {
+    file: "public-name.ts",
+    concern: Concerns.IMPLEMENTATION,
+    riskSurface: ["a-custom-attribute"],
+    loc: { added: 1, deleted: 1 },
+  },
+  {
+    file: GENERATED_FILE,
+    concern: Concerns.GENERATED,
+    riskSurface: [],
+    loc: { added: 1, deleted: 0 },
+  },
+];
 
 /** What the repository says about its own words before the pull request. */
 export const GUIDE_TEXT = `# Words

@@ -6,6 +6,10 @@ export type Catalog = typeof en & {
     explanation: (typeof en)["combined"]["explanation"] & {
       omitted_one: "{{count}} more change could not be tied to the code, so it is not shown.";
       omitted_other: "{{count}} more changes could not be tied to the code, so they are not shown.";
+      shortened_one: "The explanation did not read the contents of {{count}} generated file:";
+      shortened_other: "The explanation did not read the contents of {{count}} generated files:";
+      shortenedMore_one: "{{count}} more file";
+      shortenedMore_other: "{{count}} more files";
       groups_one: "{{count}} change group";
       groups_other: "{{count}} change groups";
       chunks_one: "{{count}} chunk";

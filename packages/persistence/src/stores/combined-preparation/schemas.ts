@@ -1,5 +1,6 @@
 import {
   ChangeGroupSchema,
+  ChunkSchema,
   IntentCheckSchema,
   ReadingOrderStepSchema,
 } from "brief-core/types";
@@ -18,6 +19,14 @@ export const BriefRequestSchema = z.object({
     .catch([]),
   readingOrder: z
     .array(ReadingOrderStepSchema.pick({ groupId: true }))
+    .catch([]),
+  /** Unreadable, no file is shortened. */
+  chunks: z
+    .array(
+      ChunkSchema.pick({ file: true, concern: true, loc: true }).extend({
+        riskSurface: z.array(z.string()),
+      }),
+    )
     .catch([]),
 });
 export type BriefRequest = z.infer<typeof BriefRequestSchema>;

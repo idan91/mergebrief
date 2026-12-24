@@ -194,6 +194,7 @@ export const StoredResultSchema = z.strictObject({
       .max(COMBINED_LIMITS.SMALLER)
       .exactOptional(),
     omitted: z.int().positive().exactOptional(),
+    shortened: z.array(NonEmpty).min(1).exactOptional(),
   }),
 });
 export type StoredCombinedResult = z.infer<typeof StoredResultSchema> & {

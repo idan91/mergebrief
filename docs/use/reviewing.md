@@ -102,7 +102,7 @@ Each main change then has a short text and, where it helps, one line on how it w
 
 1. Open **Snippet** on one change, or **Show snippets** for all of them. The header names the file and its lines. A snippet marked **Before PR** shows the earlier code.
 2. Click **View code** to go to those lines in the diff. Click **Back to explanation** at the bottom of the page, or use Back in your browser, to return to where you were. Reading a snippet does not mark a chunk viewed.
-3. A line at the end counts the changes left out because they could not be tied to the code.
+3. A line at the end counts the changes left out because they could not be tied to the code. Another names the generated files whose contents the explanation did not read. Open those in the diff if you need to check them.
 4. Click **Continue to code review** to go to the first chunk.
 
 An explanation covers the main changes and lists the smaller ones, both in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.

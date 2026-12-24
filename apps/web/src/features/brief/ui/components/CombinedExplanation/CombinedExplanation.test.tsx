@@ -79,6 +79,16 @@ it("says how many changes were left out and drops an empty summary", () => {
   expect(screen.queryByText(result.answer.summary)).toBeNull();
 });
 
+it("names the generated files it did not read, and nothing without any", () => {
+  const answer = { ...result.answer, shortened: ["meta/snapshot.json"] };
+  const { rerender } = render(
+    <CombinedExplanation result={{ ...result, answer }} />,
+  );
+  expect(screen.getByText("meta/snapshot.json")).toBeTruthy();
+  rerender(<CombinedExplanation result={result} />);
+  expect(screen.queryByText(/generated file/)).toBeNull();
+});
+
 it("toggles snippets and recovers when code is unavailable", () => {
   render(<CombinedExplanation result={result} />);
   expect(screen.queryByText("poll();")).toBeNull();

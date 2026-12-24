@@ -1,4 +1,7 @@
-import { DIFF_FILE_HEADER_LEAD } from "../../diff/chunk-layout/consts";
+import {
+  DIFF_FILE_HEADER_LEAD,
+  HUNK_LEAD,
+} from "../../diff/chunk-layout/consts";
 import { parsePatchPaths } from "../../diff/chunk-layout/logic/header-paths";
 import { splitDiffByFile } from "../../diff/file-diff";
 import {
@@ -7,7 +10,11 @@ import {
   parsePatchRows,
 } from "../../diff/patch-rows";
 import { isQuotable, isWholeFile } from "./headers";
-import type { CombinedPacketInput, PacketSourceRow } from "./types";
+import type {
+  CombinedPacketInput,
+  PacketSourceRow,
+  ShortenedPatch,
+} from "./types";
 
 const COMMIT_SHA = /^(?!0{40})[0-9a-f]{40}$/;
 
@@ -22,10 +29,39 @@ function hasComparison(input: CombinedPacketInput): boolean {
   return valid;
 }
 
-/** Every row of the comparison is counted. A row no passage could quote stays out of the map. */
-export function readSourceMap(
+interface PacketComparison {
+  /** The rows the packet shows, in order. */
+  readonly rows: readonly string[];
+  readonly sourceMap: ReadonlyMap<number, PacketSourceRow>;
+  readonly shortened: readonly ShortenedPatch[];
+}
+
+interface RowCounts {
+  readonly added: number;
+  readonly removed: number;
+}
+
+/** Counts that differ from the patch's own mean the brief left rows out, so the file stays whole. */
+function findShortened(
   input: CombinedPacketInput,
-): ReadonlyMap<number, PacketSourceRow> | undefined {
+  path: string,
+  { added, removed }: RowCounts,
+): ShortenedPatch | undefined {
+  return input.shortened?.find(
+    (file) =>
+      file.path === path && file.added === added && file.removed === removed,
+  );
+}
+
+function dropHunks(lines: readonly string[]): readonly string[] {
+  const first = lines.findIndex((line) => line.startsWith(HUNK_LEAD));
+  return first < 0 ? lines : lines.slice(0, first);
+}
+
+/** Every row of the comparison is counted, shown or not. A row no passage could quote stays out of the map. */
+export function readComparison(
+  input: CombinedPacketInput,
+): PacketComparison | undefined {
   if (!hasComparison(input)) {
     return undefined;
   }
@@ -36,7 +72,8 @@ export function readSourceMap(
 
   const sourceMap = new Map<number, PacketSourceRow>();
   const files = new Set<string>();
-  let firstId = 1;
+  const rows: string[] = [];
+  const shortened: ShortenedPatch[] = [];
   let additions = 0;
   let deletions = 0;
   for (const { patch } of patches) {
@@ -53,16 +90,20 @@ export function readSourceMap(
       return undefined;
     }
 
-    const quotable = isQuotable(lines, paths);
-    for (const row of parsePatchRows(patch)) {
-      const { patchLine, ...source } = row;
-      if (isAddedRow(row)) {
-        additions += 1;
-      }
-      if (isRemovedRow(row)) {
-        deletions += 1;
-      }
-      if (quotable) {
+    const patchRows = parsePatchRows(patch);
+    const added = patchRows.filter(isAddedRow).length;
+    const removed = patchRows.filter(isRemovedRow).length;
+    additions += added;
+    deletions += removed;
+    const short = findShortened(input, paths.post, { added, removed });
+    if (short) {
+      shortened.push(short);
+      rows.push(...dropHunks(lines));
+      continue;
+    }
+    if (isQuotable(lines, paths)) {
+      const firstId = rows.length + 1;
+      for (const { patchLine, ...source } of patchRows) {
         sourceMap.set(firstId + patchLine, {
           oldPath: paths.pre,
           newPath: paths.post,
@@ -70,9 +111,11 @@ export function readSourceMap(
         });
       }
     }
-    firstId += lines.length;
+    for (const line of lines) {
+      rows.push(line);
+    }
   }
   const complete =
     additions === input.additions && deletions === input.deletions;
-  return complete ? sourceMap : undefined;
+  return complete ? { rows, sourceMap, shortened } : undefined;
 }

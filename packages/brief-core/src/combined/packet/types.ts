@@ -51,6 +51,13 @@ export interface GuideTerm {
   readonly meaning: string;
 }
 
+/** A generated file by its new path, with the changed lines the brief counted in it. */
+export interface ShortenedPatch {
+  readonly path: string;
+  readonly added: number;
+  readonly removed: number;
+}
+
 export interface CombinedPacketInput extends CombinedRefs, CombinedRequestText {
   readonly prompt: string;
   /** The text of the repository's guides, from the base commit. */
@@ -61,6 +68,8 @@ export interface CombinedPacketInput extends CombinedRefs, CombinedRequestText {
   readonly additions: number;
   readonly deletions: number;
   readonly diff: string;
+  /** Files to name without their rows. One whose counts differ from the patch keeps them. */
+  readonly shortened?: readonly ShortenedPatch[] | undefined;
 }
 
 /** Only supply a meter for an enforceable route. Both bounds include uncached tokens. */
@@ -82,6 +91,8 @@ export interface CombinedPacket extends CombinedRefs {
   readonly packet: string;
   /** The Media keys of the pictures the packet lists, in its order. */
   readonly pictures: readonly string[];
+  /** The paths of the files whose rows the packet leaves out. */
+  readonly shortened: readonly string[];
   /** The kind of change the title names; absent, the reply says. */
   readonly type?: CombinedChangeType;
   readonly digest: string;

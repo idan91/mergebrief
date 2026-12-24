@@ -23,6 +23,7 @@ import { CombinedOutcomeView } from "../CombinedOutcome";
 import { locateTerms } from "../TermText/utils";
 import { FlowDiagram } from "./FlowDiagram";
 import { OpeningFacts } from "./OpeningFacts";
+import { ShortenedFiles } from "./ShortenedFiles";
 import { SmallerChanges } from "./SmallerChanges";
 import { buildHeadingId, showHeading } from "./utils";
 import styles from "./CombinedExplanation.module.scss";
@@ -145,9 +146,14 @@ export function CombinedExplanation({
           />
         ) : null}
       </div>
-      {omitted || onReview ? (
+      {omitted || answer.shortened || onReview ? (
         <div className={styles["footer"]}>
-          {omitted ? <p>{omitted}</p> : null}
+          <div className={styles["notes"]}>
+            {omitted ? <p>{omitted}</p> : null}
+            {answer.shortened ? (
+              <ShortenedFiles paths={answer.shortened} />
+            ) : null}
+          </div>
           {onReview ? (
             <Button
               className={styles["continue"]}

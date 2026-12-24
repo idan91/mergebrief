@@ -17,7 +17,7 @@ it("pins the prompt bytes and the reader version", () => {
   expect(digest(COMBINED_PROMPT)).toBe(COMBINED_PROMPT_SHA256);
   expect(digest(COMBINED_FILTER)).toBe(COMBINED_FILTER_SHA256);
   expect(COMBINED_PROMPT_SHA256).toBe(
-    "d293e6aed1c8d8fc3117a229598966ab8d82d219e1e457c2670e4fdc9a29d2e2",
+    "ea982b923ad06218862e55bbbeeafb65facaee217ba96c22d822bcca00b3f4d5",
   );
   expect(COMBINED_FILTER_SHA256).toBe(
     "4cf31d738d4d1c38998521242b0138388a67201b2d020659dc04bb15028486b4",

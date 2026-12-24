@@ -7,6 +7,7 @@ import {
 import {
   buildCombinedPacket,
   createWireMeter,
+  listShortenedFiles,
   selectCombinedWireRoute,
   matchesCombinedHost,
   type CombinedRequestText,
@@ -163,6 +164,7 @@ async function readDependencies(
   };
   return {
     request,
+    shortened: listShortenedFiles(stored.data.chunks),
     bindings: {
       briefDigest: hash("sha256", row.body),
       sources: [{ kind, reference, version }],
@@ -230,7 +232,12 @@ export async function prepareCombined(
   );
   // The stored brief's copy of the request, and the guides as they were before it. Neither private work nor discussion enters the prompt.
   const built = buildCombinedPacket(
-    { ...comparison, ...deps.request, prompt: COMBINED_PROMPT },
+    {
+      ...comparison,
+      ...deps.request,
+      shortened: deps.shortened,
+      prompt: COMBINED_PROMPT,
+    },
     COMBINED_PROMPT_SHA256,
     meter,
   );

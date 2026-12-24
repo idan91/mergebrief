@@ -161,6 +161,9 @@ export function readCombinedAnswer(input: CombinedReadInput): CombinedRead {
   if (verified.length) {
     answer.smaller = verified;
   }
+  if (input.shortened?.length) {
+    answer.shortened = input.shortened;
+  }
   const asked = requested.length + smaller.length;
   const omitted = asked - outcomes.length - verified.length;
   if (omitted > 0) {

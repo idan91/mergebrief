@@ -246,4 +246,6 @@ export interface CombinedAnswer {
   readonly smaller?: readonly CombinedSmallerChange[];
   /** Changes left out because no code passage of theirs could be verified. */
   readonly omitted?: number;
+  /** The paths of the generated files whose contents the explanation did not read. */
+  readonly shortened?: readonly string[];
 }

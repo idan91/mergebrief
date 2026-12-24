@@ -246,8 +246,9 @@ const resultSchema = summary
         smaller: smaller.exactOptional(),
         outcomes: z.array(outcome).min(1).max(MAX_OUTCOMES).readonly(),
         omitted: z.int().positive().exactOptional(),
+        shortened: z.array(z.string().min(1)).min(1).readonly().exactOptional(),
       }),
-      ["type", "area", "why", "check", "terms", "flow", "smaller"],
+      ["type", "area", "why", "check", "terms", "flow", "smaller", "shortened"],
     ).readonly(),
   })
   .refine(matchesEvidence)

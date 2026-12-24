@@ -18,6 +18,8 @@ export interface CombinedReadInput {
   readonly files: readonly CombinedSource[];
   /** The Media keys of the pictures the packet lists, in its order. */
   readonly pictures: readonly string[];
+  /** The paths of the files whose rows the packet leaves out. */
+  readonly shortened?: readonly string[] | undefined;
   /** The kind of change the title names, which settles it over the reply. */
   readonly type?: CombinedChangeType | undefined;
   readonly response: string;

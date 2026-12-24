@@ -22,6 +22,7 @@ import {
   type GoalStatus,
   type RequestGroup,
   type RequestIntent,
+  type ShortenedPatch,
 } from "./types";
 
 const REQUEST_LIMITS = {
@@ -35,6 +36,8 @@ const REQUEST_LIMITS = {
   PICTURE_TEXT: 120,
   TERM: 60,
   MEANING: 300,
+  SHORTENED: 40,
+  PATH: 300,
 } as const;
 
 /**
@@ -75,6 +78,16 @@ function describeGroups(groups: readonly RequestGroup[]) {
     title: cleanText(title, REQUEST_LIMITS.GROUP),
     summary: cleanText(summary, REQUEST_LIMITS.GROUP),
   }));
+}
+
+function describeShortened(files: readonly ShortenedPatch[]) {
+  return files
+    .slice(0, REQUEST_LIMITS.SHORTENED)
+    .map(({ path, added, removed }) => ({
+      file: cleanText(path, REQUEST_LIMITS.PATH),
+      added,
+      removed,
+    }));
 }
 
 function describeTicket({ primaryTicket, alignment }: RequestIntent) {
@@ -131,6 +144,10 @@ function describeTerms(guides: readonly string[], text: string) {
   }));
 }
 
+interface RenderedRequest extends CombinedRequestText {
+  readonly shortened?: readonly ShortenedPatch[] | undefined;
+}
+
 /**
  * What the pull request says about itself, one labelled line per value. JSON
  * keeps each value on its line, so no text can open a patch row of its own.
@@ -138,7 +155,7 @@ function describeTerms(guides: readonly string[], text: string) {
  * the brief's own change groups come after them.
  */
 export function renderRequest(
-  { title, description, intent, groups = [] }: CombinedRequestText,
+  { title, description, intent, groups = [], shortened = [] }: RenderedRequest,
   pictures: readonly ImageMediaItem[],
   guides: readonly string[],
 ): string {
@@ -165,6 +182,9 @@ export function renderRequest(
   }
   if (groups.length) {
     values.push(["Changes", describeGroups(groups)]);
+  }
+  if (shortened.length) {
+    values.push(["Shortened", describeShortened(shortened)]);
   }
 
   const lines = values.map(
