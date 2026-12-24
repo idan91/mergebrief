@@ -708,6 +708,27 @@ function mapSpans(
   return (spans ?? []).map((span) => mapToRawLine(span, stripped));
 }
 
+/** The second and third pass of `redactLines`; with no hidden char, both would read the raw text again. */
+function scanPastHiddenChars(
+  lines: readonly string[],
+  shape: LineShape,
+): SecretSpan[][] {
+  const stripped = lines.map(stripHiddenLine);
+  const separated = stripped.map(separateGluedTokens);
+  const strippedSpans = scanLines(
+    stripped.map((line) => line.text),
+    shape,
+  );
+  const separatedSpans = scanLines(
+    separated.map((line) => line.text),
+    shape,
+  );
+  return lines.map((_line, index) => [
+    ...mapSpans(strippedSpans[index], stripped[index]),
+    ...mapSpans(separatedSpans[index], separated[index]),
+  ]);
+}
+
 /**
  * Three passes, merged per line: the raw text; the text with hidden chars
  * removed, so none can split a credential; and that text with a space where a
@@ -720,24 +741,17 @@ function redactLines(
   renderText: (text: string) => string,
 ): SecretRedaction {
   const lines = text.split("\n");
-  const stripped = lines.map(stripHiddenLine);
-  const separated = stripped.map(separateGluedTokens);
   const rawSpans = scanLines(lines, shape);
-  const strippedSpans = scanLines(
-    stripped.map((line) => line.text),
-    shape,
-  );
-  const separatedSpans = scanLines(
-    separated.map((line) => line.text),
-    shape,
-  );
+  const holdsHiddenChars = text.search(HIDDEN_CHARS) !== -1;
+  const pastHiddenSpans = holdsHiddenChars
+    ? scanPastHiddenChars(lines, shape)
+    : [];
 
   const hits: SecretHit[] = [];
   const rendered = lines.map((line, index) => {
     const spans = mergeSpans([
       ...(rawSpans[index] ?? []),
-      ...mapSpans(strippedSpans[index], stripped[index]),
-      ...mapSpans(separatedSpans[index], separated[index]),
+      ...(pastHiddenSpans[index] ?? []),
     ]);
     for (const { kind } of spans) {
       hits.push({ kind, line: index });

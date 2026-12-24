@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FetchedPr } from "../../src/github/types";
 import {
   countPullRequestSecrets,
@@ -6,7 +6,7 @@ import {
   redactDiffSecrets,
   redactProseSecrets,
 } from "../../src/generation/redaction";
-import { TOKEN_PREFIX } from "../../src/generation/redaction/consts";
+import { KEY_BEGIN, TOKEN_PREFIX } from "../../src/generation/redaction/consts";
 import {
   SecretKinds,
   type SecretKind,
@@ -1031,6 +1031,34 @@ describe("redaction of a value assigned to a secret-named key", () => {
     const redaction = redactProseSecrets(`password = "${split}"`);
 
     expect(redaction.text).not.toContain(value.slice(4));
+  });
+});
+
+describe("redaction passes", () => {
+  /** The raw text, the text without its hidden chars, and that text with glued tokens set apart. */
+  const HIDDEN_TEXT_PASSES = 3;
+  const lines = ["+const total = rows.length;", "-return total;", " }"];
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("reads each line once when the text holds no hidden char", () => {
+    const readLine = vi.spyOn(KEY_BEGIN, "exec");
+
+    redactDiffSecrets(lines.join("\n"));
+
+    expect(readLine).toHaveBeenCalledTimes(lines.length);
+  });
+
+  it("reads each line three times when one line holds a hidden char", () => {
+    const readLine = vi.spyOn(KEY_BEGIN, "exec");
+
+    redactDiffSecrets([...lines, "+// \u200B"].join("\n"));
+
+    expect(readLine).toHaveBeenCalledTimes(
+      (lines.length + 1) * HIDDEN_TEXT_PASSES,
+    );
   });
 });
 
