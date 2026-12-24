@@ -28,6 +28,8 @@ export interface CheckedCompareDiffRef extends CompareDiffRef {
 export interface PullRequestInfo {
   /** The base repo's immutable numeric id, the row key the doors upsert by. */
   readonly repoId: RepoId;
+  /** The account holding the base repo, which `allowed.accounts` matches; absent when GitHub names none. */
+  readonly repoOwnerId?: bigint;
   /** The base repo's `owner/name` as GitHub verified it (rename-proof-ish). */
   readonly repoFullName: string;
   /** The base repository is private and not internal, as the webhooks read it. */

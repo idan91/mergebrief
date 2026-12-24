@@ -6,6 +6,7 @@ The transactional webhook→upsert→enqueue boundary.
 
 - Every trigger and approval takes the pull request's row lock before the head's generation row (`generation.md`).
 - A trigger with no GitHub time, such as a review, naming a head that has a row and is not current counts for the current head. Naming a head with no row it keeps, since that push may have been lost, unless the review came before the current head's trigger.
+- `queueMovedHead`: the worker's trigger for the head a run found its PR on, in case the push's webhook was lost. It goes through `triggerGeneration`'s own steps, only while the head the run left is still current, and carries over an owed Trigger approval and a Generate click no run has claimed.
 - `requeueGenerateJob`: the worker's re-enqueue of the job a live claim turned away.
 - `routeToLargePool`: moves a running job to the large pool's task under the same key (`generate-large`, or `recover-generation-large` for a recovery run), and stands down when an unlocked job already waits there.
 - `scheduleClaimRecovery`: moves a head's `recover-generation` job past a live lease.

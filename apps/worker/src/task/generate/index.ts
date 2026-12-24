@@ -35,10 +35,7 @@ import {
   settleStoredBriefRun,
   writeFollowOnArtifacts,
 } from "./logic/run-artifacts";
-import {
-  openRun,
-  scheduleUrlBoxRegenerationIfMoved,
-} from "./logic/run-context";
+import { openRun, queueMovedHead } from "./logic/run-context";
 import { decideRun } from "./logic/run-decision";
 import { prepareRunInputs } from "./logic/run-inputs";
 import { routeRunToLargePool } from "./logic/pool-routing";
@@ -288,7 +285,7 @@ async function settleFailedRun(
   if (endsFailed) {
     await announceFailedRun(start, report, progress);
     if (progress.context !== undefined) {
-      await scheduleMovedHeadAfterPinnedRun(progress.context);
+      await queueMovedHeadAfterPinnedRun(progress.context);
     }
   }
   const retried =
@@ -471,7 +468,7 @@ async function generateUnderWatch(
   } catch (error) {
     const outcome = resolveWatchOutcome(watch, error);
     if (outcome instanceof SupersededSignal) {
-      await scheduleUrlBoxRegenerationIfMoved(context, watch.getObserved());
+      await queueMovedHead(context, watch.getObserved());
     }
     throw outcome;
   } finally {
@@ -541,22 +538,21 @@ async function generateArtifacts(
   await traceRunStep("generation.finish", stops, () =>
     finishRun(context, brief.briefRef),
   );
-  await scheduleMovedHeadAfterPinnedRun(context);
+  await queueMovedHeadAfterPinnedRun(context);
   return brief.briefRef;
 }
 
 /**
  * A pinned run ended, succeeded or failed for good, on a head that moved
- * under it; the installation's push webhook queued the newer head, a url-box
- * PR has none, so the observed head is scheduled here as every supersession
- * path schedules it. A retried failure leaves it to the retry's PR read.
+ * under it, so the observed head is queued here as a superseded run queues
+ * it. A retried failure leaves it to the retry's PR read.
  */
-async function scheduleMovedHeadAfterPinnedRun(
+async function queueMovedHeadAfterPinnedRun(
   context: RunContext,
 ): Promise<void> {
   const observed = context.watch.getObserved();
   if (observed === undefined) {
     return;
   }
-  await scheduleUrlBoxRegenerationIfMoved(context, observed);
+  await queueMovedHead(context, observed);
 }

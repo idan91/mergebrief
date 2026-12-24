@@ -486,6 +486,7 @@ export type {
   ReleaseApprovedHoldInput,
   TriggerOnDemandInput,
   GenerateEveryPushInput,
+  QueueMovedHeadInput,
   RequeueGenerateJobInput,
   RouteToLargePoolInput,
   RequeueOutcome,

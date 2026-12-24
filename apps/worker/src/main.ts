@@ -52,6 +52,7 @@ import { prepareConnections } from "./connections/boot";
 import { createFallbackTokenSource } from "./connections/fallback-token";
 import { createRecheckFailureLog } from "./connections/recheck-failure";
 import { seedInstanceSettings } from "./first-boot";
+import { createSettingsPushPolicy } from "./push-policy";
 import { createSettingsTriggerConditions } from "./trigger-conditions";
 import { takeBootReading } from "./boot-reading";
 import { createRunSettingsSource } from "./run-settings";
@@ -292,6 +293,10 @@ async function main(): Promise<void> {
     requestConnectionCheck,
     siblingRepos: config.value.siblingRepos,
     triggerConditions: createSettingsTriggerConditions(settingsReader, logger),
+    pushPolicy: createSettingsPushPolicy(
+      settingsReader,
+      config.value.operatorIds,
+    ),
     explainer: createBriefExplainer({
       handle,
       route: combinedRoute,

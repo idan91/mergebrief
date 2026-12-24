@@ -15,6 +15,7 @@ import { isPrivateRepository } from "../repo-visibility";
 
 import {
   compareMergeBaseSchema,
+  gitHubRepoOwnerSchema,
   gitHubRepoSchema,
   openPullRequestListSchema,
   type OpenPullRequestRow,
@@ -88,6 +89,10 @@ export async function fetchPullRequest(
     };
     if (typeof data.base.ref === "string" && data.base.ref !== "") {
       info.baseRef = data.base.ref;
+    }
+    const repoOwnerId = readRepoOwnerId(data.base.repo);
+    if (repoOwnerId !== undefined) {
+      info.repoOwnerId = repoOwnerId;
     }
     const baseRepo = readRepoIdentity(data.base.repo);
     if (baseRepo !== undefined) {
@@ -179,6 +184,11 @@ function readRepoIdentity(repo: unknown): RepoIdentity | undefined {
     return undefined;
   }
   return { owner: parsed.data.owner.login, repo: parsed.data.name };
+}
+
+function readRepoOwnerId(repo: unknown): bigint | undefined {
+  const parsed = gitHubRepoOwnerSchema.safeParse(repo);
+  return parsed.success ? BigInt(parsed.data.owner.id) : undefined;
 }
 
 function mapListedPullRequest(

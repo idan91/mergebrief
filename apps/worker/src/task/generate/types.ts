@@ -16,6 +16,7 @@ import type { Anchor, Generator } from "generators";
 import type { TrackerConfig } from "generators/trackers";
 import type { TFunction } from "i18next";
 import type { Logger } from "logging";
+import type { PushPolicySource } from "../../push-policy";
 import type {
   AppDatabase,
   ArtifactStore,
@@ -105,6 +106,8 @@ export interface GenerateTaskDeps {
   readonly settingsReadRetryDelaysMs?: readonly number[];
   /** The instance's trigger conditions, read from the Instance settings before each check; absent means none. */
   readonly triggerConditions?: TriggerConditionsSource;
+  /** What a push's webhook checks, read before a run queues a head no webhook named. */
+  readonly pushPolicy: PushPolicySource;
   /** Writes the explanation a Brief comes with; absent means no Brief has one. */
   readonly explainer?: BriefExplainer;
   /** Absent means `EXPLANATION_TIMES`. */
