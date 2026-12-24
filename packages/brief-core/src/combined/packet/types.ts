@@ -93,6 +93,8 @@ export interface CombinedPacket extends CombinedRefs {
   readonly pictures: readonly string[];
   /** The paths of the files whose rows the packet leaves out. */
   readonly shortened: readonly string[];
+  /** The numbers of the change groups the title is about. None when it is too vague to say. */
+  readonly titleChanges: readonly number[];
   /** The kind of change the title names; absent, the reply says. */
   readonly type?: CombinedChangeType;
   readonly digest: string;

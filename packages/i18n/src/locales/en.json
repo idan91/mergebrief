@@ -55,7 +55,7 @@
     "request": {
       "title": "High-level explanation",
       "offer": "High-level explanation",
-      "cost": "Uses one run, shared with all reviewers.",
+      "cost": "One or two runs, shared with reviewers.",
       "explain": "Explain this pull request",
       "outdated": "This explanation may be out of date.",
       "again": "Explain again",
@@ -2009,7 +2009,7 @@
         "follow": "Use the brief model",
         "hint": "Enter a model ID of up to 256 characters. Start with a letter or digit and use only letters, digits or . _ : / @ + [ ] -."
       },
-      "runNote": "Each explanation uses one run from the daily cap.",
+      "runNote": "Each explanation uses one run from the daily cap, or two when the first answer leaves out what the title names.",
       "unavailable": "Explanation settings are unavailable. Reload to try again.",
       "loading": "Loading explanation settings…",
       "summary": "High-level explanations from {{from}} to {{to}}",
@@ -3000,7 +3000,7 @@
   },
   "spend": {
     "heading": "Daily runs",
-    "explanations": "Starting a high-level explanation counts as one run toward the same daily cap as briefs. Reusing an answer uses none.",
+    "explanations": "Starting a high-level explanation counts as one run toward the same daily cap as briefs, or two when the first answer leaves out what the title names. Reusing an answer uses none.",
     "usedOfCap_one": "{{started}} of {{count}} run",
     "usedOfCap_other": "{{started}} of {{count}} runs",
     "remaining": "{{runs}} remaining",

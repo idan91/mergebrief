@@ -113,7 +113,7 @@ describe("SpendSection", () => {
     expect(readResetLine()).toMatch(/^The count resets at .+ UTC, .+\.$/);
     expect(
       screen.getByText(
-        "Starting a high-level explanation counts as one run toward the same daily cap as briefs. Reusing an answer uses none.",
+        "Starting a high-level explanation counts as one run toward the same daily cap as briefs, or two when the first answer leaves out what the title names. Reusing an answer uses none.",
       ),
     ).toBeDefined();
     expect(

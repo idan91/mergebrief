@@ -129,7 +129,9 @@ it("shows only the mode while explanations are off", async () => {
   chooseMode(form, "On demand");
   expect(await form.findByText("acme/api")).toBeDefined();
   expect(
-    form.getByText("Each explanation uses one run from the daily cap."),
+    form.getByText(
+      "Each explanation uses one run from the daily cap, or two when the first answer leaves out what the title names.",
+    ),
   ).toBeDefined();
 });
 

@@ -73,7 +73,7 @@ const RELATED_GAP = "invalid-related";
 /** The first verified passage leads, whichever one the reply put there. */
 function resolveOutcome(
   source: Omit<EvidenceContext, "used">,
-  { first: request, related, visual, ...content }: ParsedOutcome,
+  { first: request, related, visual, entry: _entry, ...content }: ParsedOutcome,
 ): Omit<CombinedOutcome, "id"> | undefined {
   const context = { ...source, used: new Set<number>() };
   const passages: CombinedPassage[] = [];

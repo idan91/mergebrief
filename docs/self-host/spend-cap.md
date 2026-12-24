@@ -24,7 +24,7 @@ Raising the cap or lifting it needs the host passphrase when the instance sets o
 
 **Check:** [see today's count](#see-todays-count): the line now ends "of its 50 runs today" (Settings) or "of 50 runs started today" (CLI).
 
-Briefs and high-level explanations draw from the same **Daily runs** total. Starting a new explanation uses one run. Reusing an answer, joining a request in progress or checking an estimate uses no additional runs. If the daily cap is 50 and 40 runs have started, 10 remain across both kinds of generation.
+Briefs and high-level explanations draw from the same **Daily runs** total. Starting a new explanation uses one run, or two when its first answer leaves out the change the title names ([What each one costs](#what-each-one-costs)). Reusing an answer, joining a request in progress or checking an estimate uses no additional runs. If the daily cap is 50 and 40 runs have started, 10 remain across both kinds of generation.
 
 The instance cap reserves no share for any repository or for either kind of generation.
 
@@ -115,9 +115,11 @@ Anyone whose push produces a Brief in a covered repository can therefore use a s
 
 ### What each one costs
 
-Each generation counts as one run toward the daily cap above, claimed before the provider is called. At the cap, none starts, and the worker logs `explanation.skip` with the reason `budget` ([observability.md](./observability.md#event-vocabulary)). An automatic one skipped at the cap is not queued for later. Asking for an explanation that already exists for the same revision, or joining one in progress, counts nothing. The cap counts runs, not money, so set a spend limit at your provider too.
+Each generation counts as one run toward the daily cap above, claimed before the provider is called. A second call, described below, counts as one more. At the cap, none starts, and the worker logs `explanation.skip` with the reason `budget` ([observability.md](./observability.md#event-vocabulary)). An automatic one skipped at the cap is not queued for later. Asking for an explanation that already exists for the same revision, or joining one in progress, counts nothing. The cap counts runs, not money, so set a spend limit at your provider too.
 
-MergeBrief makes one generation call for each request and never repeats it on its own, so a failed or timed out call still counts and can still be billed. It sends at most 272,000 tokens, reserves 16,000 for the answer and its reasoning, and stops after 5 minutes. With an API provider it counts one token for each byte it sends, so a request always measures larger than the provider will bill. With Claude Code, Codex or Cursor it counts one token for every two bytes, which is close to what the CLI reads. A pull request over the limit gets no explanation: nothing is cut to make it fit.
+MergeBrief makes one generation call for each request. It makes a second in one case only: the answer has no main point for the change the pull request's title names. The second call sends the same request again with a line that asks for that change, and it is made only when the daily cap has a run left, the settings, the Connection and access are unchanged, and enough of the 5 minutes remains. When it is not made, or does no better, the first answer is stored. A failed or timed out call is never repeated; it still counts and can still be billed.
+
+Each call sends at most 272,000 tokens and reserves 16,000 for the answer and its reasoning. One request stops after 5 minutes, both calls included. With an API provider it counts one token for each byte it sends, so a request always measures larger than the provider will bill. With Claude Code, Codex or Cursor it counts one token for every two bytes, which is close to what the CLI reads. A pull request over the limit gets no explanation: nothing is cut to make it fit.
 
 ### What leaves the instance
 

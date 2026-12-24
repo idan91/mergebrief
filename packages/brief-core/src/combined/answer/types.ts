@@ -34,6 +34,8 @@ export interface ParsedOutcome extends Pick<
   CombinedOutcome,
   "title" | "explanation" | "how"
 > {
+  /** The number of the change group the outcome says it explains. */
+  readonly entry?: number;
   readonly visual?: ParsedVisual;
   readonly first: PassageRequest | undefined;
   readonly related: readonly (PassageRequest | undefined)[];
