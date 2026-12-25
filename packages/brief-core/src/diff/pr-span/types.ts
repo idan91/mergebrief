@@ -60,6 +60,15 @@ export interface PrSpanSource {
     blob: BlobRef,
     signal: AbortSignal,
   ): Promise<Result<BlobRead, PrSpanFailure>>;
+  /**
+   * Many blobs' texts in one request, for a source that has one: in the order
+   * asked, each exactly as `fetchBlob` would answer it. No text, or a list cut
+   * short, says nothing about the blob, and `fetchBlob` then reads it.
+   */
+  fetchBlobTexts?(
+    blobs: readonly BlobRef[],
+    signal: AbortSignal,
+  ): Promise<readonly (string | undefined)[]>;
   /** The full SHA a `base...head` diff is taken from; heads with no common history read `unavailable`. */
   fetchMergeBase(
     span: PrDiffRef,

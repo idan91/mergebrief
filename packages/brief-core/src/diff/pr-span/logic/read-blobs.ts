@@ -5,6 +5,8 @@ import {
   LINE_DIFF_MAX_EDIT_LENGTH,
   LINE_DIFF_MAX_WORK_SHARE,
   MAX_LINE_DIFF_BYTES,
+  READ_AHEAD_FILES,
+  READ_AHEAD_MAX_WAIT_MS,
   SPAN_LINE_DIFF_MAX_CHARS,
   SPAN_LINE_DIFF_MAX_LINES,
   SPAN_LINE_DIFF_MAX_WORK,
@@ -24,6 +26,12 @@ import {
   type PrSpanRefs,
   type PrSpanSource,
 } from "../types";
+import {
+  createBlobReadAhead,
+  listHeadBlobRefs,
+  type BlobReadAhead,
+  type BlobReader,
+} from "./blob-read-ahead";
 import { readChangeRuns } from "./change-runs";
 import { compareFilePaths } from "./compare-patches";
 import { splitTextLines } from "./utils";
@@ -280,24 +288,15 @@ async function diffWithinBound(
 }
 
 async function readHeadBlobs(
-  source: PrSpanSource,
+  reader: BlobReader,
   refs: PrSpanRefs,
   file: LineDiffFile,
   signal: AbortSignal,
 ): Promise<Result<HeadBlobs, PrSpanFailure>> {
+  const [prevRef, newRef] = listHeadBlobRefs(refs, file);
   const [prevBlob, newBlob] = await Promise.all([
-    source.fetchBlob(
-      {
-        path: file.prevPath,
-        ref: refs.prevHead,
-        maxBytes: MAX_LINE_DIFF_BYTES,
-      },
-      signal,
-    ),
-    source.fetchBlob(
-      { path: file.path, ref: refs.newHead, maxBytes: MAX_LINE_DIFF_BYTES },
-      signal,
-    ),
+    reader.fetchBlob(prevRef, signal),
+    reader.fetchBlob(newRef, signal),
   ]);
   if (!prevBlob.ok && !newBlob.ok) {
     const error = pickLastingFailure(prevBlob.error, newBlob.error);
@@ -314,13 +313,13 @@ async function readHeadBlobs(
 
 /** The batch's blobs, or its most lasting failure. */
 async function readBatchBlobs(
-  source: PrSpanSource,
+  reader: BlobReader,
   refs: PrSpanRefs,
   batch: readonly LineDiffFile[],
   signal: AbortSignal,
 ): Promise<Result<HeadBlobs[], PrSpanFailure>> {
   const reads = await Promise.all(
-    batch.map((file) => readHeadBlobs(source, refs, file, signal)),
+    batch.map((file) => readHeadBlobs(reader, refs, file, signal)),
   );
   const blobs: HeadBlobs[] = [];
   let failure: PrSpanFailure | undefined;
@@ -338,6 +337,32 @@ async function readBatchBlobs(
     return { ok: false, error: failure };
   }
   return { ok: true, value: blobs };
+}
+
+/**
+ * The round at `start` either opens the span, and reads its own files one by
+ * one while the first request for the files after it is out, or opens the
+ * next `READ_AHEAD_FILES` files, and waits for their request no longer than
+ * reading them in rounds as slow as the first would take.
+ */
+async function loadNextFiles(
+  readAhead: BlobReadAhead,
+  ordered: readonly LineDiffFile[],
+  start: number,
+  firstRoundMs: number,
+): Promise<void> {
+  if (start === 0) {
+    const end = BLOB_READ_CONCURRENCY + READ_AHEAD_FILES;
+    await readAhead.load(ordered.slice(BLOB_READ_CONCURRENCY, end), 0);
+    return;
+  }
+  const readAheadStart = start - BLOB_READ_CONCURRENCY;
+  if (readAheadStart > 0 && readAheadStart % READ_AHEAD_FILES === 0) {
+    const ahead = ordered.slice(start, start + READ_AHEAD_FILES);
+    const rounds = ahead.length / BLOB_READ_CONCURRENCY;
+    const waitMs = Math.min(rounds * firstRoundMs, READ_AHEAD_MAX_WAIT_MS);
+    await readAhead.load(ahead, waitMs);
+  }
 }
 
 /**
@@ -366,6 +391,8 @@ export async function readBetweenHeadsFiles(
     remainingWork: bounds.maxWork,
     isSpent: false,
   };
+  const readAhead = createBlobReadAhead(source, refs, signal);
+  let firstRoundMs = 0;
   for (let start = 0; start < ordered.length; start += BLOB_READ_CONCURRENCY) {
     signal.throwIfAborted();
     const batch = ordered.slice(start, start + BLOB_READ_CONCURRENCY);
@@ -374,7 +401,12 @@ export async function readBetweenHeadsFiles(
       continue;
     }
 
-    const blobs = await readBatchBlobs(source, refs, batch, signal);
+    await loadNextFiles(readAhead, ordered, start, firstRoundMs);
+    const roundStartedAt = performance.now();
+    const blobs = await readBatchBlobs(readAhead, refs, batch, signal);
+    if (start === 0) {
+      firstRoundMs = performance.now() - roundStartedAt;
+    }
     if (!blobs.ok) {
       return blobs;
     }
