@@ -35,11 +35,11 @@ const ALLOWED_SET_CACHE_MAX_ENTRIES = 5_000;
 /** Owner listings held, one per live principal and installation it opened. */
 const OWNER_LISTING_CACHE_MAX_ENTRIES = 5_000;
 /**
- * Installations walked at once. Each walk paginates its listing on the
- * viewer's token, so an unbounded fan-out over many installations would
- * trip GitHub's secondary rate limit and fail the whole set.
+ * Installations walked at once: as many as the viewer's token may have calls
+ * in flight, a cap the GitHub client holds over every page of every walk, so
+ * a wider round would only wait in line and start more walks past a failure.
  */
-const WALK_CONCURRENCY = 3;
+const WALK_CONCURRENCY = 10;
 
 /** One repository the viewer may read through an installation. */
 export interface AllowedRepo {

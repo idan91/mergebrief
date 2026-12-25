@@ -60,7 +60,7 @@ function brand<T extends bigint>(
 const ACME_ID = brand(10n, isInstallationId);
 const OCTO_ID = brand(20n, isInstallationId);
 const HOOLI_ID = brand(30n, isInstallationId);
-const INITECH_ID = brand(40n, isInstallationId);
+const WALKS_PER_ROUND = 10;
 const ACME_REPO = brand(101n, isRepoId);
 const OCTO_REPO = brand(201n, isRepoId);
 const OUTSIDE_REPO = brand(301n, isRepoId);
@@ -178,6 +178,12 @@ function arrangeInstallations(): void {
   fake.addInstallation(
     { installationId: OCTO_ID, accountLogin: "octo" },
     new Map([[OCTO_REPO, OCTO_TWO]]),
+  );
+}
+
+function makeInstallationIds(count: number): InstallationId[] {
+  return Array.from({ length: count }, (_, index) =>
+    brand(BigInt(1_000 + index), isInstallationId),
   );
 }
 
@@ -343,15 +349,51 @@ describe("the installation resolver", () => {
 
   it("never starts the walks after the batch with the failed one", async () => {
     arrangeInstallations();
-    const resolver = createInstallationResolver(
-      stubReachable([ACME_ID, OCTO_ID, HOOLI_ID, INITECH_ID]),
-    );
+    const ids = makeInstallationIds(WALKS_PER_ROUND + 1);
+    const resolver = createInstallationResolver(stubReachable(ids));
     fake.failOn("listInstallationRepositories", FakeFailures.SERVER_ERROR);
 
     const failed = await resolver.listAllowedRepos(await bindRequest(), log);
 
     expect(failed.ok).toBe(false);
-    expect(listWalkedInstallations()).toEqual([ACME_ID, OCTO_ID, HOOLI_ID]);
+    expect(listWalkedInstallations()).toEqual(ids.slice(0, WALKS_PER_ROUND));
+  });
+
+  it("walks ten installations at once and waits for a slow one", async () => {
+    const ids = makeInstallationIds(WALKS_PER_ROUND + 2);
+    for (const [index, installationId] of ids.entries()) {
+      fake.addInstallation(
+        { installationId, accountLogin: `org-${index}` },
+        new Map([[brand(BigInt(500 + index), isRepoId), ACME_ONE]]),
+      );
+    }
+    const bound = await bindRequest();
+    const { github } = bound;
+    const answerSlow = Promise.withResolvers<void>();
+    const request: RequestGitHub = {
+      ...bound,
+      github: {
+        ...github,
+        async listInstallationRepositories(id) {
+          const listed = await github.listInstallationRepositories(id);
+          if (id === ids[0]) {
+            await answerSlow.promise;
+          }
+          return listed;
+        },
+      },
+    };
+    const resolver = createInstallationResolver(stubReachable(ids));
+
+    const walking = resolver.listAllowedRepos(request, log);
+    await vi.waitFor(() => {
+      expect(listWalkedInstallations()).toEqual(ids.slice(0, WALKS_PER_ROUND));
+    });
+    answerSlow.resolve();
+    const walked = await walking;
+
+    expect(walked.ok && walked.value.allowed.size).toBe(ids.length);
+    expect(listWalkedInstallations()).toEqual(ids);
   });
 
   it("answers 401 on a walk whose token GitHub keeps refusing", async () => {
