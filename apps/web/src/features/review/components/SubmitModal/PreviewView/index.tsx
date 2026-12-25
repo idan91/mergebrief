@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import type { PreviewReviewResponse } from "contract";
 import { useTranslation } from "react-i18next";
+import { AccessibleLink } from "@web/components/AccessibleLink";
 import { Modal } from "@web/components/Modal";
 import { Button } from "@web/components/Button";
 import { buildGithubPullUrl } from "@web/utils/github-pull-url";
@@ -35,7 +36,6 @@ export function PreviewView({
   const failed = status.error !== null;
   const checkGithub = failed && preview !== undefined;
   const pending = !failed && !preview;
-  const canConfirm = preview !== undefined && (submit.checking || !failed);
   const mayFold = Boolean(preview?.comments.length);
   const url = buildGithubPullUrl(receipt.subject.repo, receipt.subject.number);
   return (
@@ -58,9 +58,13 @@ export function PreviewView({
           </p>
         ) : null}
         {checkGithub ? (
-          <a className={styles["github"]} href={url}>
+          <AccessibleLink
+            className={styles["github"]}
+            href={url}
+            target="_blank"
+          >
             {t("review.submit.checkGithub")}
-          </a>
+          </AccessibleLink>
         ) : null}
       </div>
       <Modal.Footer
@@ -75,7 +79,7 @@ export function PreviewView({
         <Button disabled={submit.pending} onClick={back}>
           {t("review.submit.back")}
         </Button>
-        {canConfirm ? <SubmitButton submit={submit} /> : null}
+        {preview ? <SubmitButton submit={submit} /> : null}
       </Modal.Footer>
     </>
   );

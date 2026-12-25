@@ -2,7 +2,7 @@
 // Known wire codes use catalog templates and HTTP status; unknown ones relay server error text.
 // Inject fetch so CLI tests exercise the real Hono app without network calls.
 import { formatDisplayText } from "brief-core/hidden-chars";
-import { parseApiErrorBody } from "contract";
+import { parseApiErrorBody, type ApiErrorCode } from "contract";
 import { createI18n } from "i18n";
 import { HttpMethods, type HttpMethod, type Mutable, type Result } from "types";
 import { CliError, ExitCodes, exitCodeForStatus, type ExitCode } from "./exit";
@@ -109,6 +109,14 @@ function resolveCatalogErrorLine(
   }
   const line = `${rendered} (${statusLabel})`;
   return line;
+}
+
+function readWireCode(bodyText: string): ApiErrorCode | undefined {
+  try {
+    return parseApiErrorBody(JSON.parse(bodyText))?.code;
+  } catch {
+    return undefined;
+  }
 }
 
 function serverErrorLine(
@@ -313,7 +321,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         const statusLabel = describeStatus(response, exitCode, now());
         const line = serverErrorLine(bodyText, statusLabel, deployment);
         const suffix = WRONG_INSTANCE_EXITS.has(exitCode) ? otherProfiles : "";
-        throw new CliError(exitCode, `${line}${suffix}`);
+        const wireCode = readWireCode(bodyText);
+        throw new CliError(exitCode, `${line}${suffix}`, wireCode);
       }
       return { status: response.status, bodyText, headers: response.headers };
     },

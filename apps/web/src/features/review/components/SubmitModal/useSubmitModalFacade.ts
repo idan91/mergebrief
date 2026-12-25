@@ -59,13 +59,18 @@ export function useSubmitModalFacade({
   const checking =
     publication.preview !== undefined &&
     publication.preview.previewId === unconfirmedPreviewId;
-  // A check sends nothing, so a head that moved since has no say in it.
+  // A check sends nothing, so neither a head that moved since nor the content
+  // rule has a say in it.
   const staleUnacked = staleHead && !ackStale && !checking;
+  // A refused preview needs a new one; its button stays, off, to keep focus.
+  const refusedPreview = previewing && submitError !== null && !checking;
   const gate = deriveSubmitGate({
     reviewComment,
     blockedReasonOverride,
     blockedReasonWith: () =>
-      blockedReasonWith?.(reviewComment, publication.preview?.body),
+      checking
+        ? undefined
+        : blockedReasonWith?.(reviewComment, publication.preview?.body),
     staleUnacked,
     submitPending,
     submitError: publication.error ?? submitError,
@@ -77,19 +82,21 @@ export function useSubmitModalFacade({
       receiptStaleWarning: t("review.submit.receiptStaleWarning"),
     },
   });
-  const refusal =
+  const disabled = gate.disabled || refusedPreview;
+  const gateRefusal =
     view !== "verdict" ? gate.receiptRefusal : gate.verdictRefusal;
+  const refusal = gateRefusal ?? submitError ?? undefined;
 
   // A refused try says why each time; the shown reason is no live region.
   const attemptSubmit = () => {
     setSubmitTried(true);
-    if (!gate.disabled) {
+    if (!disabled) {
       if (previewReview === undefined) {
         submit();
       } else if (!previewing) {
         setView("preview");
         void publication.prepare();
-      } else if (publication.preview && (checking || !submitError)) {
+      } else if (publication.preview) {
         submit(publication.preview);
       }
     } else if (refusal !== undefined) {
@@ -112,7 +119,7 @@ export function useSubmitModalFacade({
     submitAffordance: {
       preview: previewReview !== undefined && !previewing,
       checking,
-      disabled: gate.disabled,
+      disabled,
       pending: submitPending,
       describedBy: gate.describedBy,
       attempt: attemptSubmit,

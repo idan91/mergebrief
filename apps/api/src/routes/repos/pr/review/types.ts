@@ -37,6 +37,8 @@ export type SubmitReviewFailure =
   | { readonly kind: "review-stale" }
   /** The review never reached GitHub; its drafts are free for a new preview. */
   | { readonly kind: "review-not-delivered" }
+  /** The preview ran out of time, or the review changed after it was made. */
+  | { readonly kind: "review-preview-expired" }
   /** An earlier review reached GitHub after its answer was lost. */
   | { readonly kind: "review-already-delivered" }
   | ReviewPublishFailure;

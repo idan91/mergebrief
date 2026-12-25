@@ -310,6 +310,18 @@ describe("useReviewSubmit", () => {
     expect(closeSubmit).not.toHaveBeenCalled();
   });
 
+  it("asks for a new preview, not a reload, once the preview expired", async () => {
+    const { rendered, action, consumeReviewComment } = setup();
+    action.mockResolvedValue({ kind: "preview-expired" });
+
+    act(() => rendered.result.current.submit(PREVIEW));
+    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
+
+    expect(rendered.result.current.error).toMatch(/preview expired/i);
+    expect(rendered.result.current.error).not.toMatch(/reload|rewritten/i);
+    expect(consumeReviewComment).not.toHaveBeenCalled();
+  });
+
   it("renders the re-place copy on an orphaned draft, drafts untouched", async () => {
     const { rendered, action, markSubmitted, closeSubmit } = setup();
     action.mockResolvedValue({ kind: "orphaned-draft" });
@@ -641,6 +653,23 @@ describe("useReviewSubmit", () => {
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(action).toHaveBeenCalledTimes(2);
     expect(rendered.result.current.unconfirmedPreviewId).toBe("bound");
+  });
+
+  it("checks a sent review even when nothing is left to submit", async () => {
+    const { rendered, input, action } = setup({ outcome: "comment" });
+    const preview = { ...PREVIEW, outcome: "comment" } as const;
+    action.mockResolvedValue({ kind: "indeterminate" });
+    act(() => rendered.result.current.submit(preview));
+    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
+
+    // The refetch found the comments on GitHub, so no draft is left.
+    rendered.rerender({ ...input, comments: [] });
+    act(() => rendered.result.current.submit(preview));
+    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
+    expect(action).toHaveBeenLastCalledWith({
+      previewId: "bound",
+      checkOnly: true,
+    });
   });
 
   it("names the unconfirmed review in a new preview until it is settled", async () => {

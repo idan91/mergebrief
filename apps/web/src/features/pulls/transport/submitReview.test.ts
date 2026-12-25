@@ -223,6 +223,7 @@ describe("submitReview", () => {
       ["draft-publish-pending", "publish-pending"],
       ["draft-publish-in-doubt", "publish-in-doubt"],
       ["review-not-delivered", "not-delivered"],
+      ["review-preview-expired", "preview-expired"],
       ["review-already-delivered", "already-delivered"],
       ["review-delivery-unconfirmed", "delivery-unconfirmed"],
     ] as const) {

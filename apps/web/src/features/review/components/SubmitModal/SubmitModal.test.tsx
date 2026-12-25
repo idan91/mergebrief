@@ -114,6 +114,27 @@ function ackCheckbox() {
   });
 }
 
+function previewEmptyReview(): Promise<PreviewResult> {
+  return Promise.resolve({
+    ok: true,
+    value: {
+      previewId: "one",
+      account: "sam",
+      head: "a",
+      outcome: "comment",
+      body: "Submitted with MergeBrief",
+      comments: [],
+    },
+  });
+}
+
+async function openEmptyPreview() {
+  const modal = renderModal({ previewReview: previewEmptyReview });
+  fireEvent.click(screen.getByRole("button", { name: "Preview review" }));
+  await screen.findByText("Submitted with MergeBrief");
+  return modal;
+}
+
 describe("SubmitModal views", () => {
   it("shows the exact private-by-default preview before sending only its id", async () => {
     const previewReview = vi.fn().mockResolvedValue({
@@ -254,6 +275,53 @@ describe("SubmitModal views", () => {
 
     rerender({ ...unconfirmed, submitError: null, submitPending: true });
     expect(screen.getByRole("button", { name: /^checking/i })).toBe(button);
+  });
+
+  it("checks a sent review that left nothing new to say", async () => {
+    const { submit, rerender } = await openEmptyPreview();
+    fireEvent.click(submitButton());
+
+    rerender({
+      previewReview: previewEmptyReview,
+      unconfirmedPreviewId: "one",
+      submitError: "GitHub did not confirm.",
+      blockedReasonWith: blockedWhenEmpty,
+    });
+    const button = screen.getByRole("button", { name: "Check again" });
+    expect(button.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(button);
+    expect(submit).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps focus and the reason on Submit when a submit is refused", async () => {
+    const { submit, rerender } = await openEmptyPreview();
+    const button = submitButton();
+    button.focus();
+    fireEvent.click(button);
+
+    rerender({
+      previewReview: previewEmptyReview,
+      submitError: "This preview expired.",
+    });
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    const describedBy = button.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(describedBy)?.textContent).toBe(
+      "This preview expired.",
+    );
+    fireEvent.click(button);
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the pull request in a new tab, so the comment stays", async () => {
+    const { rerender } = await openEmptyPreview();
+    rerender({
+      previewReview: previewEmptyReview,
+      submitError: "GitHub did not confirm.",
+    });
+    const link = screen.getByRole("link", { name: /on GitHub/ });
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noreferrer");
   });
 
   it("says a review was already posted even after going back", async () => {

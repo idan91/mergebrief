@@ -1,6 +1,7 @@
 // Submit publishes server-held comments pinned to the reviewed base/head span.
 // Pass receipts through verbatim so callers need not parse stderr to recover.
 import {
+  ApiErrorCodes,
   ProductActionIds,
   ProductQueryIds,
   ProductOperations,
@@ -10,12 +11,18 @@ import {
 } from "contract";
 import { ReviewOutcomes } from "types/reviews";
 import { CliError, ExitCodes } from "../../exit";
-import type { ApiClient } from "../../client";
+import type { ApiClient, ApiResponse } from "../../client";
+import {
+  clearUnconfirmedReview,
+  readUnconfirmedReview,
+  saveUnconfirmedReview,
+} from "../../profile/unconfirmed-reviews";
 import { readPayload } from "../inputs";
 import type { SpanFlags } from "../span/types";
-import { previewBodySchema } from "./schemas";
+import { previewBodySchema, previewIdSchema } from "./schemas";
 import type { BriefSpan, CommandIo, CliDeps } from "../../types";
 import { buildRequestPath } from "../request-path";
+import type { RepoTarget } from "../target";
 import { isRecord } from "../../utils";
 
 // ---------------------------------------------------------------------------
@@ -169,8 +176,9 @@ export async function readSubmitRequest(
     );
   }
   if (confirm !== undefined) {
-    const invalid = flags || source !== undefined || !confirm.trim();
-    if (invalid) {
+    const previewId = previewIdSchema.safeParse(confirm);
+    const mixed = flags || source !== undefined;
+    if (mixed || !previewId.success) {
       throw new CliError(
         ExitCodes.USAGE,
         "--confirm requires a preview id and no review inputs",
@@ -178,7 +186,7 @@ export async function readSubmitRequest(
     }
     return {
       operation: ProductActionIds.CONFIRM_REVIEW,
-      body: { previewId: confirm },
+      body: { previewId: previewId.data },
     };
   }
   if (source === undefined) {
@@ -233,21 +241,19 @@ function describeFoldWarning(bodyText: string): string | undefined {
 }
 
 export type SubmitRequest =
-  | { operation: typeof ProductActionIds.PREVIEW_REVIEW; body: unknown }
+  | { operation: typeof ProductActionIds.PREVIEW_REVIEW; body: object }
   | {
       operation: typeof ProductActionIds.CONFIRM_REVIEW;
       body: ConfirmReviewBody;
     };
 
-export async function runSubmit(
-  client: ApiClient,
-  repoId: string,
+function sendReviewRequest(
+  { client, repoId }: RepoTarget,
   prNumber: number,
   span: BriefSpan,
   { operation, body }: SubmitRequest,
-  io: CommandIo,
-): Promise<void> {
-  const response = await client.request({
+): Promise<ApiResponse> {
+  return client.request({
     method: ProductOperations[operation].method,
     path: buildRequestPath(
       operation,
@@ -256,6 +262,82 @@ export async function runSubmit(
     ),
     body,
   });
+}
+
+/** Names the review whose submit answer was lost, so the server refuses to preview over one that got through. */
+async function previewReview(
+  target: RepoTarget,
+  prNumber: number,
+  span: BriefSpan,
+  body: object,
+): Promise<ApiResponse> {
+  const operation = ProductActionIds.PREVIEW_REVIEW;
+  const address = { repoId: target.repoId, prNumber };
+  const unconfirmedPreviewId = readUnconfirmedReview(target.cache, address);
+  if (unconfirmedPreviewId === undefined) {
+    return sendReviewRequest(target, prNumber, span, { operation, body });
+  }
+  try {
+    const response = await sendReviewRequest(target, prNumber, span, {
+      operation,
+      body: { ...body, unconfirmedPreviewId },
+    });
+    clearUnconfirmedReview(target.cache, address);
+    return response;
+  } catch (error) {
+    const told =
+      error instanceof CliError &&
+      error.wireCode === ApiErrorCodes.REVIEW_ALREADY_DELIVERED;
+    if (told) {
+      clearUnconfirmedReview(target.cache, address);
+    }
+    throw error;
+  }
+}
+
+/** Recorded before it goes out, so a run that is killed or loses its answer leaves a trace. */
+async function confirmReview(
+  target: RepoTarget,
+  prNumber: number,
+  span: BriefSpan,
+  body: ConfirmReviewBody,
+): Promise<ApiResponse> {
+  const operation = ProductActionIds.CONFIRM_REVIEW;
+  const address = { repoId: target.repoId, prNumber };
+  const earlier = readUnconfirmedReview(target.cache, address);
+  saveUnconfirmedReview(target.cache, address, body.previewId);
+  try {
+    const response = await sendReviewRequest(target, prNumber, span, {
+      operation,
+      body,
+    });
+    clearUnconfirmedReview(target.cache, address);
+    return response;
+  } catch (error) {
+    const refused =
+      error instanceof CliError && error.code !== ExitCodes.GENERIC;
+    // A refusal says nothing about an earlier review whose answer was lost.
+    if (refused && earlier !== undefined) {
+      saveUnconfirmedReview(target.cache, address, earlier);
+    } else if (refused) {
+      clearUnconfirmedReview(target.cache, address);
+    }
+    throw error;
+  }
+}
+
+export async function runSubmit(
+  target: RepoTarget,
+  prNumber: number,
+  span: BriefSpan,
+  request: SubmitRequest,
+): Promise<void> {
+  const { io } = target;
+  const { operation } = request;
+  const response =
+    operation === ProductActionIds.PREVIEW_REVIEW
+      ? await previewReview(target, prNumber, span, request.body)
+      : await confirmReview(target, prNumber, span, request.body);
 
   if (operation === ProductActionIds.PREVIEW_REVIEW) {
     io.stdout(

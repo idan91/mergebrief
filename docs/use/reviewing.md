@@ -333,7 +333,7 @@ The list groups what is still open:
 
 ### Check the receipt
 
-**Verification receipt** shows your review as it stands: chunks read, flags addressed, dismissed and open, and your comments. It is **Not an approval**. Its tabs are **Signature**, **Open risks**, **Comments** and **Raw**.
+**Verification receipt** shows your review as it stands: chunks read, flags addressed, dismissed and open, and your comments. It is **Not an approval**. Its tabs are **Generation**, **Open risks**, **Read marks**, **Comments**, **Not checked** and **Raw**. **Generation** is left out when the brief does not record how it was made.
 
 The Receipt stays in MergeBrief. By default the signature just says “Submitted with MergeBrief”. If you opt in to sharing counts, the preview shows the signature that will appear on GitHub.
 

@@ -27,6 +27,8 @@ import {
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const SAVE_GROUP = "Save “Fix the cross-param leak” for later";
 const SAVED_GROUP = "Saved for later: Fix the cross-param leak";
+const CHANGED_ELSEWHERE =
+  "This was changed somewhere else. Check it, then try again.";
 const GROUP_TARGET = { kind: SavedItemTargetKinds.QUESTION, id: "g1" };
 const OUTCOME_TARGET = { kind: SavedItemTargetKinds.OUTCOME, id: "15:1" };
 
@@ -220,15 +222,87 @@ describe("SaveForLater", () => {
     fireEvent.click(getPanel().getByRole("button", { name: "Remove" }));
 
     const alert = await getPanel().findByRole("alert");
-    expect(alert.textContent).toBe(
-      "This was changed somewhere else. Check it, then try again.",
-    );
+    expect(alert.textContent).toBe(CHANGED_ELSEWHERE);
     expect(getNote().value).toBe("Ask why");
     expect(getPanel().queryByRole("button", { name: "Try again" })).toBeNull();
 
     fireEvent.click(getPanel().getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(queryPanel()).toBeNull());
     expect(listWrites(server).at(-1)?.body).toEqual({ expectedVersion: 4 });
+  });
+
+  /** Another tab changes the note while words sit unsaved in this one. */
+  async function typeOverOtherTab() {
+    const server = stubSavedItemsServer([makeWireItem({ wording: "Ask why" })]);
+    const view = await mountSavedBrief();
+    await pressSave(SAVED_GROUP);
+    typeNote("Mine");
+    server.items = [makeWireItem({ version: 4, wording: "Theirs" })];
+    server.intercept = ({ body, method }) =>
+      method === "PUT" && body?.expectedVersion !== server.items[0]?.version
+        ? Response.json(
+            { code: "saved-item-changed", error: "Conflict" },
+            { status: 409 },
+          )
+        : undefined;
+    return { server, view };
+  }
+
+  it("never writes over another tab's note by closing", async () => {
+    const { server } = await typeOverOtherTab();
+    fireEvent.submit(getNote());
+    const alert = await getPanel().findByRole("alert");
+    expect(alert.textContent).toBe(CHANGED_ELSEWHERE);
+    await pressEscape();
+    await screen.findByText(CHANGED_ELSEWHERE);
+    expect(server.items[0]?.wording).toBe("Theirs");
+
+    await pressSave(SAVED_GROUP);
+    expect(getNote().value).toBe("Mine");
+    fireEvent.click(getPanel().getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(server.items[0]?.wording).toBe("Mine"));
+  });
+
+  it("asks first when the list already holds another tab's note", async () => {
+    const { server, view } = await typeOverOtherTab();
+    await act(() => view.queryClient.refetchQueries());
+    await pressEscape();
+
+    await screen.findByText(CHANGED_ELSEWHERE);
+    expect(server.items[0]?.wording).toBe("Theirs");
+  });
+
+  it("adds an early note to the bookmark still being saved", async () => {
+    const server = stubSavedItemsServer();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+      if (init.method === "PUT") {
+        await held;
+      }
+      return answer(url, init);
+    });
+    const { queryClient } = await mountSavedBrief();
+    await pressSave();
+    typeNote("Check the retry");
+    cleanup();
+    // The page is gone, and its list with it, before the first save answers.
+    await waitFor(() =>
+      expect(queryClient.getQueriesData({ queryKey: ["saved-items"] })).toEqual(
+        [],
+      ),
+    );
+    release();
+
+    await waitFor(() =>
+      expect(server.items.map(({ wording }) => wording)).toEqual([
+        "Check the retry",
+      ]),
+    );
+    expect(listWrites(server)).toHaveLength(2);
   });
 
   it("saves an outcome and describes the button by its heading", async () => {

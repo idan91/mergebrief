@@ -328,6 +328,7 @@ describe("write relays over a scripted api", () => {
     ["--confirm", "id", "--include-receipt"],
     ["--confirm", "id", "-F", "-"],
     ["--confirm", "  "],
+    ["--confirm", "953c672a"],
     ["--preview", "-F", "-", "--include-receipt"],
     ["--preview", "-F", "-", "--body", "extra"],
   ])("refuses conflicting or missing submit mode %j", async (...flags) => {
@@ -427,6 +428,90 @@ describe("write relays over a scripted api", () => {
     expectRelayedRequest(result, preview, payload);
   });
 
+  const LOST_ID = "953c672a-8db2-477e-aaa8-defbc1b5db82";
+  const PREVIEW_ARGS = ["submit", "7", "--preview", "--body", "ok", ...SPAN];
+  const CONFIRM_ARGS = ["submit", "7", "--confirm", LOST_ID, ...SPAN];
+  const PLAIN = '{"outcome":"comment","body":"ok"}';
+  const NAMES_LOST = JSON.stringify({
+    outcome: "comment",
+    body: "ok",
+    unconfirmedPreviewId: LOST_ID,
+  });
+
+  it("says a lost review got through before it previews another", async () => {
+    const routes = [OFFLINE_REPOS_ROUTE, preview];
+    const lost = await runCliOffline(CONFIRM_ARGS, { routes });
+    expect(lost.code).toBe(ExitCodes.GENERIC);
+    const { cacheDir } = lost;
+
+    const delivered = {
+      ...preview,
+      status: 409,
+      body: '{"error":"delivered","code":"review-already-delivered"}',
+    };
+    const warned = await runCliOffline(PREVIEW_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE, delivered],
+      cacheDir,
+    });
+    expect(warned.code).toBe(ExitCodes.SERVER_REJECTED);
+    expect(warned.err[0]).toContain("did reach github");
+    expect(warned.requests.at(-1)?.body).toBe(NAMES_LOST);
+
+    const next = await runCliOffline(PREVIEW_ARGS, { routes, cacheDir });
+    expect(next.code).toBe(ExitCodes.OK);
+    expect(next.requests.at(-1)?.body).toBe(PLAIN);
+  });
+
+  it("keeps naming a lost review until a preview settles it", async () => {
+    const down = { ...preview, status: 502, body: "{}" };
+    const { cacheDir } = await runCliOffline(CONFIRM_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE],
+    });
+    await runCliOffline(CONFIRM_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE, { ...submit, status: 429, body: "{}" }],
+      cacheDir,
+    });
+    await runCliOffline(PREVIEW_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE, down],
+      cacheDir,
+    });
+    const routes = [OFFLINE_REPOS_ROUTE, preview];
+    const named = await runCliOffline(PREVIEW_ARGS, { routes, cacheDir });
+    expect(named.requests.at(-1)?.body).toBe(NAMES_LOST);
+    const next = await runCliOffline(PREVIEW_ARGS, { routes, cacheDir });
+    expect(next.requests.at(-1)?.body).toBe(PLAIN);
+  });
+
+  it("keeps a lost review when another preview is refused", async () => {
+    const { cacheDir } = await runCliOffline(CONFIRM_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE],
+    });
+    const other = LOST_ID.replace("953c", "853c");
+    await runCliOffline(["submit", "7", "--confirm", other, ...SPAN], {
+      routes: [OFFLINE_REPOS_ROUTE, { ...submit, status: 409, body: "{}" }],
+      cacheDir,
+    });
+    const next = await runCliOffline(PREVIEW_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE, preview],
+      cacheDir,
+    });
+    expect(next.requests.at(-1)?.body).toBe(NAMES_LOST);
+  });
+
+  it.each([
+    ["confirmed", submit],
+    ["refused", { ...submit, status: 409, body: "{}" }],
+  ])("names no earlier review once GitHub's answer is %s", async (_n, sent) => {
+    const { cacheDir } = await runCliOffline(CONFIRM_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE, sent],
+    });
+    const next = await runCliOffline(PREVIEW_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE, preview],
+      cacheDir,
+    });
+    expect(next.requests.at(-1)?.body).toBe(PLAIN);
+  });
+
   it("submit warns on stderr how many of the comments were folded", async () => {
     const receipt = JSON.stringify({
       reviewId: 987001,
@@ -436,12 +521,16 @@ describe("write relays over a scripted api", () => {
     });
     const foldedSubmit = { ...submit, body: receipt };
     const result = await runCliOffline(
-      ["submit", "7", "--confirm", "bound", ...SPAN, "--json"],
+      ["submit", "7", "--confirm", LOST_ID, ...SPAN, "--json"],
       { routes: [OFFLINE_REPOS_ROUTE, foldedSubmit] },
     );
     expect(result.code).toBe(ExitCodes.OK);
     expect(result.out).toBe(receipt);
-    expectRelayedRequest(result, foldedSubmit, '{"previewId":"bound"}');
+    expectRelayedRequest(
+      result,
+      foldedSubmit,
+      JSON.stringify({ previewId: LOST_ID }),
+    );
     expect(result.err).toEqual([
       "WARNING: 1 of 3 comments were folded into the review body because GitHub rejected their anchors",
     ]);

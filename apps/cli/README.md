@@ -207,8 +207,11 @@ newer one exists it says so on stderr; run `session <n>` to move.
 `submit` with no span flags pins one commit and refuses (exit 5)
 when a newer revision exists, when the head has no brief yet, when GitHub reports
 commits no brief covers, when the head was pushed back to an older brief, or when
-nothing shows you read the PR. Confirmation checks the current GitHub base and
-head before publication. If the PR changed, review the new revision and preview again.
+nothing shows you read the PR.
+
+Confirmation posts on the commit you previewed, even when the PR has newer commits by then. It refuses when the same head now has another base, or when a force push removed that commit: review the new revision and preview again.
+
+A confirmation whose answer never arrived may still have posted. The CLI remembers its preview ID in `<cacheDir>/<profile>/unconfirmed-reviews.json`, and the next `submit --preview` on that PR exits 5 if the review did reach GitHub. Preview once more to send another. Deleting the file is safe, but loses that check.
 
 `--revision <n>` and `--base/--head` name the brief outright and skip this. A lone
 `--base` or `--head` is exit 2.

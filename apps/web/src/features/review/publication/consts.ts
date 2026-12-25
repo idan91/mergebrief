@@ -32,6 +32,8 @@ export const CONFIRM_FAILURE_KEYS = {
     "review.submitResult.indeterminate",
   [SubmitReviewResultKinds.NOT_DELIVERED]:
     "pulls.briefError.review-not-delivered",
+  [SubmitReviewResultKinds.PREVIEW_EXPIRED]:
+    "pulls.briefError.review-preview-expired",
   [SubmitReviewResultKinds.ALREADY_DELIVERED]:
     "pulls.briefError.review-already-delivered",
 } as const satisfies Record<FailureKind, TranslationKey>;
