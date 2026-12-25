@@ -36,6 +36,7 @@ import { createApp } from "./app";
 import { createBootLogger, exitOnConfigError, loadBootConfig } from "./boot";
 import { loadEnvFiles } from "./boot/env-file";
 import { resolveLocalBriefsDir } from "./boot/local-briefs-dir";
+import { API_SERVER_OPTIONS } from "./boot/server-options";
 import { ExitCodes } from "./boot/types";
 import { handleHealthRequest } from "./health";
 import { openInstanceSettings } from "./instance-settings/first-boot";
@@ -179,6 +180,7 @@ async function main(): Promise<void> {
       },
       hostname: boot.api.host,
       port: boot.api.port,
+      serverOptions: API_SERVER_OPTIONS,
     },
     (info) => {
       logger.info("api listening", { port: info.port });
