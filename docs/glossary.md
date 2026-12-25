@@ -54,7 +54,7 @@ The words MergeBrief uses on screen, in its comments and in these docs. Each ent
 
 **Salvage.** A repair the worker makes to a model answer instead of failing it, such as dropping one invalid category tag. A salvaged brief is valid and lists the repair in its warnings block ([When something degrades](./self-host/generators.md#when-something-degrades)).
 
-**Trigger.** What starts a brief: every push to an open pull request, drafts included, about 60 seconds after the first push of a burst ([How MergeBrief works](./architecture.md#when-a-brief-is-generated)).
+**Trigger.** What starts a brief: opening a pull request, and every push to an open one, drafts included. A pull request opened ready for review waits about 10 seconds, a push about 60 seconds from the first of a burst ([How MergeBrief works](./architecture.md#when-a-brief-is-generated)).
 
 **Trigger condition.** A rule a push must meet before it generates a brief, such as "ready for review" or "CI passed". An operator sets them for the instance and a repository sets its own ([trigger-conditions.md](./repo-config/trigger-conditions.md)).
 

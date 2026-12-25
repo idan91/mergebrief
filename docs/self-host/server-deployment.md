@@ -470,7 +470,7 @@ Run these from `~/deploy/mergebrief`, in order. Each step says what you should s
    sudo docker compose logs -f worker
    ```
 
-   About a minute later the App comments on the pull request. When the brief is ready the comment reads **Read the brief for this push**, and its link opens the brief. A brief whose pull request has no comment: [No Entry comment appears](troubleshooting.md#no-entry-comment-appears).
+   Within about a minute the App comments on the pull request. When the brief is ready the comment reads **Read the brief for this push**, and its link opens the brief. A brief whose pull request has no comment: [No Entry comment appears](troubleshooting.md#no-entry-comment-appears).
 
 7. **A second push gets its own brief.** Push another commit. The comment is replaced for the new head, and its brief opens.
 8. **A review reaches GitHub as you.** Submit a review from MergeBrief. On GitHub, it shows your account as its author.

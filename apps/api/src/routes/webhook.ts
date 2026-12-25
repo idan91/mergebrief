@@ -179,6 +179,13 @@ const CONFIRMATION_TIMEOUT_MS = 5 * 1000;
  */
 const READY_FLIP_DEBOUNCE_SECONDS = 10;
 
+/**
+ * The enqueue window of a pull request opened ready: short because its
+ * reviewers have no brief yet. Only the first brief gets it, since `opened`
+ * comes once; a push inside it still coalesces.
+ */
+const OPENED_READY_DEBOUNCE_SECONDS = 10;
+
 /** The close lands first, so the Entry sync reads the PR closed. */
 const CLOSE_ENTRY_SYNC_DELAY_SECONDS = 0;
 
@@ -435,6 +442,9 @@ function windowOverrides(
 > {
   if (event.action === PullRequestActions.READY_FOR_REVIEW) {
     return { debounceSeconds: READY_FLIP_DEBOUNCE_SECONDS, refreshRunAt: true };
+  }
+  if (event.action === PullRequestActions.OPENED && !isDraft) {
+    return { debounceSeconds: OPENED_READY_DEBOUNCE_SECONDS };
   }
   if (isDraft && policy.debounceSeconds !== null) {
     return { regenerationDebounceSeconds: policy.debounceSeconds };
