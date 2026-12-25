@@ -19,7 +19,10 @@ import type { PullRequestSource } from "../../github-port";
 
 type SpanReads = Pick<
   PullRequestSource,
-  "fetchCheckedCompareDiff" | "fetchRepoFileAt" | "fetchMergeBase"
+  | "fetchCheckedCompareDiff"
+  | "fetchRepoFileAt"
+  | "fetchRepoFileTexts"
+  | "fetchMergeBase"
 >;
 
 /** Bytes GitHub will never serve as file text at this path and ref. */
@@ -105,6 +108,11 @@ export function buildWorkerPrSpanSource(
         return { ok: true, value: { kind: BlobReadKinds.UNREADABLE } };
       }
       return failSpan(file.error);
+    },
+    async fetchBlobTexts(blobs, signal) {
+      const texts = await reads.fetchRepoFileTexts(blobs);
+      signal.throwIfAborted();
+      return texts.ok ? texts.value : [];
     },
     async fetchMergeBase(span, signal) {
       const mergeBase = await reads.fetchMergeBase(span.base, span.head);

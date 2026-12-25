@@ -12,6 +12,7 @@ import {
   OperatorTokenReads,
   RenewalFailureCodes,
   type AppClient,
+  type CommitFileRef,
   type GitHubApiError,
   type GitHubCall,
   type GitHubCallFailure,
@@ -25,6 +26,7 @@ import {
   type PullRequestFile,
   type PullRequestInfo,
   type RepoFileResult,
+  type RepoFileTexts,
   type RepoReader,
   type RepositoryVisibility,
   type ReviewerBindingOptions,
@@ -107,6 +109,10 @@ export interface PullRequestSource {
     ref: string,
     maxBytes: number,
   ): GitHubCall<RepoFileResult>;
+  /** The texts one call proves; a file without one is read by `fetchRepoFileAt`. */
+  fetchRepoFileTexts(
+    files: readonly CommitFileRef[],
+  ): GitHubCall<RepoFileTexts>;
   /** The commit a `base...head` diff is taken from: where a changed lockfile's base side is read. */
   fetchMergeBase(base: string, head: string): GitHubCall<string>;
   /** Absent on a url-box job: the viewer's token never writes. */
@@ -226,6 +232,7 @@ function bindPullRequestReads(
     fetchRepoFile: (path, maxBytes) => reader.fetchRepoFile({ path, maxBytes }),
     fetchRepoFileAt: (path, ref, maxBytes) =>
       reader.fetchRepoFile({ path, ref, maxBytes }),
+    fetchRepoFileTexts: (files) => reader.fetchRepoFileTexts(files),
     fetchMergeBase: (base, head) => reader.fetchMergeBase({ base, head }),
   };
 }
