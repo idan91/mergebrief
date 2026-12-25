@@ -107,7 +107,6 @@ function stubInstallations(): InstallationResolver {
     ],
   ]);
   return {
-    warmReachableInstallations: vi.fn(),
     listAllowedRepos: vi.fn<InstallationResolver["listAllowedRepos"]>(
       async (request) => ({
         ok: true,
@@ -141,7 +140,6 @@ function stubInstallations(): InstallationResolver {
 function stubFailingInstallations(status: 401 | 502): InstallationResolver {
   const failure = { ok: false, error: { status } } as const;
   return {
-    warmReachableInstallations: vi.fn(),
     listAllowedRepos: vi.fn(async () => failure),
     resolveInstallationForRepo: vi.fn(async () => failure),
   };
@@ -589,7 +587,7 @@ const REVOCATIONS = [
     revoke: () => {
       fake.failOn("fetchRepositoryById", FakeFailures.NOT_FOUND);
     },
-    left: { status: 404 },
+    left: { status: 404, world: undefined },
   },
   {
     from: "the repository",
@@ -611,9 +609,9 @@ const REVOCATIONS = [
 // to the other while the first one's answer is still held.
 const PATHS = [
   { path: "the full walk", others: 1, inboxAt: undefined },
-  { path: "the owner's installation", others: 5, inboxAt: undefined },
-  { path: "the full walk, then the owner's", others: 5, inboxAt: "before" },
-  { path: "the owner's, then the full walk", others: 5, inboxAt: "after" },
+  { path: "the owner's installation", others: 12, inboxAt: undefined },
+  { path: "the full walk, then the owner's", others: 12, inboxAt: "before" },
+  { path: "the owner's, then the full walk", others: 12, inboxAt: "after" },
 ] as const;
 
 const REVOKED_ROWS = REVOCATIONS.flatMap((revocation) =>
@@ -652,7 +650,7 @@ describe("repoAuthzLayer after access is taken away", () => {
       const probe = async () => {
         const res = await app.request(`/${ACME_REPO}/probe`);
         const { world } = (await res.json()) as { world?: string };
-        return { status: res.status, ...(world !== undefined && { world }) };
+        return { status: res.status, world };
       };
       const granted = { status: 200, world: "installation" };
 
@@ -668,18 +666,22 @@ describe("repoAuthzLayer after access is taken away", () => {
       revoke();
       const revokedAt = Date.now();
 
-      let lastGrantedAt = revokedAt;
+      const grantedForMs: number[] = [];
+      const refusals: unknown[] = [];
       while (Date.now() - revokedAt <= 2 * AUTHZ_CACHE_TTL_MS) {
         const seen = await probe();
-        if (seen.status === 200 && seen.world === "installation") {
-          lastGrantedAt = Date.now();
+        if (seen.world === granted.world) {
+          grantedForMs.push(Date.now() - revokedAt);
         } else {
-          expect(seen).toEqual(left);
+          refusals.push(seen);
         }
         advance(STEP_MS);
       }
 
-      expect(lastGrantedAt - revokedAt).toBeLessThan(AUTHZ_CACHE_TTL_MS);
+      expect(Math.max(...grantedForMs)).toBeLessThan(AUTHZ_CACHE_TTL_MS);
+      expect(new Set(refusals.map((seen) => JSON.stringify(seen)))).toEqual(
+        new Set([JSON.stringify(left)]),
+      );
       expect(await probe()).toEqual(left);
     },
   );

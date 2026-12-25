@@ -225,7 +225,6 @@ async function proveRepoAccess(
   { repoId, requestedPr }: Omit<OperatorRungRequest, "error">,
 ): Promise<ProvenRepoAccess> {
   const askedAt = Date.now();
-  installations.warmReachableInstallations(bound);
   const repo = await bound.github.fetchRepositoryById(repoId);
   if (!repo.ok) {
     const refused = { repoId, requestedPr, error: repo.error };

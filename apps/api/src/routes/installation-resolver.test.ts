@@ -181,20 +181,26 @@ function arrangeInstallations(): void {
   );
 }
 
-/** Four installations, one more than a round of walks, with acme's last. */
+function listWalkedInstallations(): unknown[] {
+  return fake
+    .listCalls("listInstallationRepositories")
+    .map((call) => (call.input as { installationId: unknown }).installationId);
+}
+
+/** More installations than a round of walks, with acme's asked last. */
 function arrangeManyInstallations(acme: UserInstallation = ACME): void {
   fake.addInstallation(
     { installationId: OCTO_ID, accountLogin: "octo", accountId: OCTO_ACCOUNT },
     new Map([[OCTO_REPO, OCTO_TWO]]),
   );
-  fake.addInstallation(
-    { installationId: HOOLI_ID, accountLogin: "hooli", accountId: 1030n },
-    new Map(),
-  );
-  fake.addInstallation(
-    { installationId: INITECH_ID, accountLogin: "initech" },
-    new Map(),
-  );
+  for (const installationId of EMPTY_IDS) {
+    const accountId = 2_000n + installationId;
+    const accountLogin = `org-${String(installationId)}`;
+    fake.addInstallation(
+      { installationId, accountLogin, accountId },
+      new Map(),
+    );
+  }
   fake.addInstallation(acme, new Map([[ACME_REPO, ACME_ONE]]));
 }
 
@@ -202,25 +208,11 @@ function buildResolver(): InstallationResolver {
   return createInstallationResolver(createAccessibleInstallationsResolver());
 }
 
-/** The viewer's installations are read and held before any repo is named. */
-async function warmInstallations(
-  resolver: InstallationResolver,
-  request: RequestGitHub,
-): Promise<void> {
-  resolver.warmReachableInstallations(request);
-  await vi.waitFor(() => {
-    expect(fake.listCalls("listUserInstallations")).toHaveLength(1);
-  });
-}
-
-const EVERY_INSTALLATION = [OCTO_ID, HOOLI_ID, INITECH_ID, ACME_ID];
+const EMPTY_IDS = Array.from({ length: 12 }, (_, index) =>
+  brand(BigInt(500 + index), isInstallationId),
+);
+const EVERY_INSTALLATION = [OCTO_ID, ...EMPTY_IDS, ACME_ID];
 const IN_ACME = { kind: "installation", installationId: ACME_ID };
-
-function listWalkedInstallations(): unknown[] {
-  return fake
-    .listCalls("listInstallationRepositories")
-    .map((call) => (call.input as { installationId: unknown }).installationId);
-}
 
 beforeEach(() => {
   fake = makeFakeGitHub();
@@ -520,7 +512,6 @@ describe("placing a repo by its owner", () => {
     const request = await bindRequest();
     await resolver.listAllowedRepos(request, log);
 
-    resolver.warmReachableInstallations(request);
     const placed = await resolver.resolveInstallationForRepo(
       request,
       ACME_REPO,
@@ -677,7 +668,12 @@ describe("the window of an owner's listing", () => {
     const place = () =>
       resolver.resolveInstallationForRepo(slow, ACME_REPO, log, ACME_ACCOUNT);
 
-    await warmInstallations(resolver, slow);
+    await resolver.resolveInstallationForRepo(
+      slow,
+      OCTO_REPO,
+      log,
+      OCTO_ACCOUNT,
+    );
     vi.advanceTimersByTime(HELD_BEFORE_MS);
     const listingAskedAt = Date.now();
     await place();
@@ -687,45 +683,8 @@ describe("the window of an owner's listing", () => {
     expect(placed.ok && placed.value.expiresAt).toBe(
       listingAskedAt + AUTHZ_CACHE_TTL_MS,
     );
-    expect(listWalkedInstallations()).toEqual([ACME_ID]);
+    expect(listWalkedInstallations()).toEqual([OCTO_ID, ACME_ID]);
     expect(fake.listCalls("listUserInstallations")).toHaveLength(2);
     vi.useRealTimers();
-  });
-});
-
-describe("warming the reachable installations", () => {
-  it("is joined by the resolve that follows", async () => {
-    arrangeManyInstallations();
-    const resolver = buildResolver();
-    const request = await bindRequest();
-
-    resolver.warmReachableInstallations(request);
-    await resolver.resolveInstallationForRepo(
-      request,
-      ACME_REPO,
-      log,
-      ACME_ACCOUNT,
-    );
-
-    expect(fake.listCalls("listUserInstallations")).toHaveLength(1);
-  });
-
-  it("keeps a failure for the resolve to meet", async () => {
-    const resolve = vi.fn<AccessibleInstallationsResolver["resolve"]>();
-    resolve.mockRejectedValue(new InternalError());
-    const resolver = createInstallationResolver({ resolve });
-    const request = await bindRequest();
-
-    expect(() => {
-      resolver.warmReachableInstallations(request);
-    }).not.toThrow();
-
-    const placing = resolver.resolveInstallationForRepo(
-      request,
-      ACME_REPO,
-      log,
-      ACME_ACCOUNT,
-    );
-    await expect(placing).rejects.toBeInstanceOf(InternalError);
   });
 });

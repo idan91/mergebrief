@@ -6,8 +6,6 @@
 // cached 60 s per credential. ONE instance per app, so there is exactly one
 // fail-closed path: a GitHub failure is a 401/502, NEVER a DB-only listing,
 // and a repo in no reachable installation drops to the viewer's own URL rows.
-// One repo of many installations is looked for in its owner's first, and only
-// that installation's own listing naming it settles the question.
 import {
   CredentialFailureCodes,
   GitHubApiErrorCodes,
@@ -34,14 +32,14 @@ import { createTtlCache } from "./ttl-cache";
  * never reused, so an unbounded map would grow for the process lifetime.
  */
 const ALLOWED_SET_CACHE_MAX_ENTRIES = 5_000;
+/** Owner listings held, one per live principal and installation it opened. */
+const OWNER_LISTING_CACHE_MAX_ENTRIES = 5_000;
 /**
  * Installations walked at once. Each walk paginates its listing on the
  * viewer's token, so an unbounded fan-out over many installations would
  * trip GitHub's secondary rate limit and fail the whole set.
  */
 const WALK_CONCURRENCY = 3;
-/** Owner listings held, one per live principal and installation it opened. */
-const OWNER_LISTING_CACHE_MAX_ENTRIES = 5_000;
 
 /** One repository the viewer may read through an installation. */
 export interface AllowedRepo {
@@ -97,12 +95,6 @@ export interface ResolvedRepoWorld {
 export type RepoWorldResolution = Result<ResolvedRepoWorld, ResolverFailure>;
 
 export interface InstallationResolver {
-  /**
-   * Ask for the reachable installations ahead of a resolve that will need
-   * them. It decides nothing and reports nothing: the resolve joins the
-   * answer, or meets the failure itself.
-   */
-  warmReachableInstallations(request: RequestGitHub): void;
   /**
    * The installation holding `repoId`, or the owner world when none does.
    * `ownerId` is the account GitHub just named as the repo's owner.
@@ -369,8 +361,7 @@ export function createInstallationResolver(
     if (!reachable.ok) {
       return shapeReachableFailure(reachable.error);
     }
-    const isOneRound =
-      reachable.value.installations.length <= WALK_CONCURRENCY;
+    const isOneRound = reachable.value.installations.length <= WALK_CONCURRENCY;
     const installation = findOwnerInstallation(
       reachable.value.installations,
       ownerId,
@@ -401,12 +392,6 @@ export function createInstallationResolver(
 
   return {
     listAllowedRepos,
-
-    warmReachableInstallations(request) {
-      if (!holdsAllowedSet(request)) {
-        installations.resolve(request).catch(() => undefined);
-      }
-    },
 
     async resolveInstallationForRepo(request, repoId, log, ownerId) {
       if (ownerId !== undefined && !holdsAllowedSet(request)) {

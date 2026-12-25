@@ -10,6 +10,7 @@ import {
 } from "github";
 import type { Logger } from "logging";
 import type { InstallationId, RepoId } from "persistence";
+import type { Mutable } from "types/utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTHZ_CACHE_TTL_MS } from "../../access/consts";
 import type { RequestGitHub } from "../../access/reviewer-binding";
@@ -26,7 +27,9 @@ const SEED = 20_261_225;
 const WORLDS = 3_000;
 const HISTORIES = 500;
 const STEPS_PER_HISTORY = 40;
-const HISTORY_OWNERS = 6;
+/** A viewer near one round of walks, crossing it both ways, and one far past. */
+const HISTORY_OWNERS = { few: 5, many: 14 };
+const WORLD_MOST_OWNERS = 24;
 
 const ListingAnswers = { NAMED: "named", DENIED: "denied", DOWN: "down" };
 
@@ -71,10 +74,18 @@ const log: Logger = {
 };
 
 const REPOS_PER_OWNER = 4;
-const toInstallationId = (owner: number) => BigInt(owner + 1) as InstallationId;
-const toAccountId = (owner: number) => BigInt(owner + 1_001);
-const toRepoId = (owner: number, index: number) =>
-  BigInt(owner * REPOS_PER_OWNER + index + 1) as RepoId;
+
+function toInstallationId(owner: number): InstallationId {
+  return BigInt(owner + 1) as InstallationId;
+}
+
+function toAccountId(owner: number): bigint {
+  return BigInt(owner + 1_001);
+}
+
+function toRepoId(owner: number, index: number): RepoId {
+  return BigInt(owner * REPOS_PER_OWNER + index + 1) as RepoId;
+}
 
 const DENIED: GitHubApiError = {
   code: GitHubApiErrorCodes.FORBIDDEN,
@@ -93,12 +104,16 @@ const REPOSITORY: InstallationRepository = {
 };
 
 function makeInstallation(random: Random, owner: number): HeldInstallation {
-  const installation: UserInstallation = {
+  const installation: Mutable<UserInstallation> = {
     installationId: toInstallationId(owner),
     accountLogin: `org-${owner}`,
-    ...(!random.isHit(0.1) && { accountId: toAccountId(owner) }),
-    ...(random.isHit(0.08) && { suspended: true as const }),
   };
+  if (!random.isHit(0.1)) {
+    installation.accountId = toAccountId(owner);
+  }
+  if (random.isHit(0.08)) {
+    installation.suspended = true;
+  }
   const repoIds = new Set<RepoId>();
   for (let index = 0; index < REPOS_PER_OWNER; index += 1) {
     if (random.isHit(0.6)) {
@@ -116,7 +131,7 @@ function pickAnswer(random: Random): string {
 }
 
 function makeWorld(random: Random): World {
-  const size = random.pick(12);
+  const size = random.pick(WORLD_MOST_OWNERS);
   const installations = Array.from({ length: size }, (_, owner) => ({
     ...makeInstallation(random, owner),
     answer: pickAnswer(random),
@@ -215,7 +230,9 @@ function pickOwnerId(random: Random, owner: number): bigint | undefined {
   if (random.isHit(0.1)) {
     return undefined;
   }
-  return toAccountId(random.isHit(0.1) ? random.pick(12) : owner);
+  return toAccountId(
+    random.isHit(0.1) ? random.pick(WORLD_MOST_OWNERS) : owner,
+  );
 }
 
 describe("placing a repo in random worlds", () => {
@@ -281,11 +298,11 @@ function recordProofs({ world, provenAt }: AccessHistory): void {
   }
 }
 
-function changeAccess(random: Random, world: World): void {
+function changeAccess(random: Random, world: World, owners: number): void {
   const position = random.pick(world.installations.length);
   const held = world.installations[position];
   if (held === undefined || random.isHit(0.3)) {
-    const owner = random.pick(HISTORY_OWNERS);
+    const owner = random.pick(owners);
     const isHeld = world.installations.some(
       ({ installation }) =>
         installation.installationId === toInstallationId(owner),
@@ -320,11 +337,12 @@ describe("access taken away in random histories", () => {
 
   it("never outlives one window, on either path or between them", async () => {
     const random = makeRandom(SEED);
-    let staleGrants = 0;
-    const roundsSeen = { one: 0, many: 0 };
+    const staleGrants = { few: 0, many: 0 };
 
     for (let index = 0; index < HISTORIES; index += 1) {
-      const installations = Array.from({ length: HISTORY_OWNERS }, (_, owner) =>
+      const kind = index % 2 === 0 ? "few" : "many";
+      const owners = HISTORY_OWNERS[kind];
+      const installations = Array.from({ length: owners }, (_, owner) =>
         makeInstallation(random, owner),
       );
       const world: World = { installations, listingCalls: 0 };
@@ -335,7 +353,7 @@ describe("access taken away in random histories", () => {
       for (let step = 0; step < STEPS_PER_HISTORY; step += 1) {
         recordProofs(history);
         if (random.isHit(0.4)) {
-          changeAccess(random, world);
+          changeAccess(random, world, owners);
         }
         vi.setSystemTime(Date.now() + random.pick(25_000));
         recordProofs(history);
@@ -343,7 +361,7 @@ describe("access taken away in random histories", () => {
           await resolver.listAllowedRepos(request, log);
         }
 
-        const owner = random.pick(HISTORY_OWNERS);
+        const owner = random.pick(owners);
         const repoId = toRepoId(owner, random.pick(REPOS_PER_OWNER));
         const resolution = await resolver.resolveInstallationForRepo(
           request,
@@ -363,13 +381,13 @@ describe("access taken away in random histories", () => {
         expect(expiresAt).toBeLessThanOrEqual(
           (provenAt ?? 0) + AUTHZ_CACHE_TTL_MS,
         );
-        staleGrants += provenAt === Date.now() ? 0 : 1;
-        roundsSeen[world.installations.length > 3 ? "many" : "one"] += 1;
+        staleGrants[kind] += provenAt === Date.now() ? 0 : 1;
       }
     }
 
-    // Cached grants did meet a removal, on both sides of the switch.
-    expect(staleGrants).toBeGreaterThan(HISTORIES / 10);
-    expect(Math.min(...Object.values(roundsSeen))).toBeGreaterThan(HISTORIES);
+    // Cached grants did meet a removal, for both kinds of viewer.
+    expect(Math.min(...Object.values(staleGrants))).toBeGreaterThan(
+      HISTORIES / 20,
+    );
   });
 });
