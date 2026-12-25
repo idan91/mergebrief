@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { appI18n } from "@web/i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -9,6 +16,7 @@ import {
   ReviewFlowProvider,
   ReviewSessionProvider,
 } from "@web/features/review/session";
+import { createFileCommentAnchor } from "@web/features/review/utils";
 import {
   createExpansionStore,
   ExpansionProvider,
@@ -354,6 +362,113 @@ describe("remainder stamps", () => {
     expect(
       within(region).queryByText(appI18n.t("brief.chunk.roleCore")),
     ).toBeNull();
+  });
+});
+
+const FOCUS_GROUP_SIZE = 100;
+const FOCUS_START = 50;
+
+function getFocusChunkId(index: number): string {
+  return `focus-${String(index)}`;
+}
+
+function makeLargeGroupSetup(): StorySetup {
+  const [template] = briefFixture.chunks;
+  if (template === undefined) {
+    throw new Error("expected a fixture chunk");
+  }
+  const chunks = Array.from({ length: FOCUS_GROUP_SIZE }, (_, index) => ({
+    ...template,
+    id: getFocusChunkId(index),
+    file: `src/${getFocusChunkId(index)}.ts`,
+  }));
+  return {
+    brief: { ...briefFixture, chunks },
+    activeChunkId: getFocusChunkId(FOCUS_START),
+    activeGroupId: "g1",
+    openChunkIds: chunks.map((chunk) => chunk.id),
+  };
+}
+
+function listMountedCardIds(): string[] {
+  return screen.getAllByTestId("brief-chunk").map((card) => card.id);
+}
+
+describe("StoryView focus mode cards", () => {
+  function renderLargeGroup() {
+    const setup = makeLargeGroupSetup();
+    const stores = makeStoryStores(setup);
+    render(buildStoryTree(true, setup, stores));
+    const goTo = (index: number) =>
+      act(() => {
+        const { actions } = stores.positionStore.getState();
+        actions.setActive(getFocusChunkId(index), "g1");
+      });
+    return { goTo, stores };
+  }
+
+  it("mounts the current card and its neighbours, not the whole group", () => {
+    renderLargeGroup();
+
+    expect(listMountedCardIds()).toEqual([
+      getFocusChunkId(FOCUS_START - 1),
+      getFocusChunkId(FOCUS_START),
+      getFocusChunkId(FOCUS_START + 1),
+    ]);
+  });
+
+  it("adds one card per step and keeps the earlier ones in reading order", () => {
+    const { goTo } = renderLargeGroup();
+    goTo(FOCUS_START + 1);
+    goTo(FOCUS_START + 2);
+
+    expect(listMountedCardIds()).toEqual([
+      getFocusChunkId(FOCUS_START - 1),
+      getFocusChunkId(FOCUS_START),
+      getFocusChunkId(FOCUS_START + 1),
+      getFocusChunkId(FOCUS_START + 2),
+      getFocusChunkId(FOCUS_START + 3),
+    ]);
+  });
+
+  it("mounts the target of a jump across the group", () => {
+    const { goTo } = renderLargeGroup();
+    goTo(FOCUS_GROUP_SIZE - 1);
+
+    expect(listMountedCardIds()).toEqual([
+      getFocusChunkId(FOCUS_START - 1),
+      getFocusChunkId(FOCUS_START),
+      getFocusChunkId(FOCUS_START + 1),
+      getFocusChunkId(FOCUS_GROUP_SIZE - 2),
+      getFocusChunkId(FOCUS_GROUP_SIZE - 1),
+    ]);
+  });
+
+  it("keeps a half-written edit in a card the reader stepped away from", () => {
+    const { goTo } = renderLargeGroup();
+    const visited = document.getElementById(getFocusChunkId(FOCUS_START));
+    const probe = document.createElement("textarea");
+    visited?.append(probe);
+    fireEvent.change(probe, { target: { value: "half an edit" } });
+
+    goTo(0);
+    goTo(FOCUS_START);
+
+    const returned = document.getElementById(getFocusChunkId(FOCUS_START));
+    expect(returned).toBe(visited);
+    expect(returned?.querySelector("textarea")?.value).toBe("half an edit");
+  });
+
+  it("mounts the card that hosts the open composer wherever it is", () => {
+    const { stores } = renderLargeGroup();
+    const hostId = getFocusChunkId(3);
+    act(() => {
+      const { actions } = stores.flowStore.getState();
+      const anchor = createFileCommentAnchor(`src/${hostId}.ts`);
+      actions.openComposer(anchor, undefined, hostId);
+    });
+
+    expect(listMountedCardIds()).toContain(hostId);
   });
 });
 

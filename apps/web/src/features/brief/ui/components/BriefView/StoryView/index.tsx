@@ -33,6 +33,7 @@ import type { ThreadComposerWiring } from "@web/features/conversation";
 import { getComposerHost, useReviewFlow } from "@web/features/review/session";
 import { ChunkCard } from "./ChunkCard";
 import { ChunkFooter, type ChunkFooterWiring } from "./ChunkFooter";
+import { FocusCardSlot } from "./FocusCardSlot";
 import { GroupCard } from "./GroupCard";
 import { StorySplitter } from "./StorySplitter";
 import { useChunkLayout } from "../../../../model/chunk-layout/useChunkLayout";
@@ -67,6 +68,7 @@ import {
 } from "./utils";
 
 const EMPTY_ADDRESSED_REVIEW_COMMENTS: AddressedReviewComment[] = [];
+const NO_CHUNKS: readonly BriefChunk[] = [];
 
 export interface StoryViewProps {
   brief: Brief;
@@ -151,6 +153,7 @@ export function StoryView(props: StoryViewProps) {
         const initiallyNear = index < initialGroups;
         const isActiveFocusGroup =
           props.focusMode && group.id === activeFocusGroupId;
+        const focusChunks = isActiveFocusGroup ? group.chunks : NO_CHUNKS;
         const groupView = resolveGroupDiffView(diffView, group.chunks);
         const sectionId = deriveGroupSectionId(group.id);
         const cardId = `${sectionId}-card`;
@@ -197,10 +200,10 @@ export function StoryView(props: StoryViewProps) {
               >
                 {/**
                  * Focus mode hides sections with CSS, which the windowing latch cannot detect.
-                 * Use a plain list to avoid a fixed-height empty track, and mount only
-                 * the active group's cards to preserve the windowing cost savings.
+                 * Use a plain list to avoid a fixed-height empty track. Only the active
+                 * group has slots, and each slot decides when its card mounts.
                  */}
-                {(isActiveFocusGroup ? group.chunks : []).map((chunk) => {
+                {focusChunks.map((chunk, position) => {
                   const cardKey = `${chunk.file}#${chunk.id}`;
                   const cardResetKey = `${briefKey}:${cardKey}`;
                   const failureHeading = (
@@ -211,39 +214,45 @@ export function StoryView(props: StoryViewProps) {
                     </h3>
                   );
                   return (
-                    <RegionBoundary
-                      failureClassName={styles["cardFailure"]}
-                      heading={failureHeading}
+                    <FocusCardSlot
                       key={cardKey}
-                      resetKey={cardResetKey}
+                      chunkId={chunk.id}
+                      previousChunkId={group.chunks[position - 1]?.id}
+                      nextChunkId={group.chunks[position + 1]?.id}
                     >
-                      <ChunkCard
-                        chunk={chunk}
-                        riskMeta={props.model.riskMetaByChunk.get(chunk.id)}
-                        comparison={props.comparison}
-                        diffView={groupView}
-                        open={props.openChunks.has(chunk.id)}
-                        addressedReviewComments={addressedReviewComments}
-                        conversationComposer={props.conversationComposer}
-                        conversationRows={props.conversationByChunk?.get(
-                          chunk.id,
-                        )}
-                        hiddenThreads={props.hiddenThreadsByFile?.get(
-                          chunk.file,
-                        )}
-                        fileThreads={props.lineThreadsByFile?.get(chunk.file)}
-                        jumpToLine={props.jumpToLine}
-                        shareChunk={props.shareChunk}
-                        githubHead={githubHead}
-                        actionsOpen={props.chunkActionsFor === chunk.id}
-                        openActions={props.openChunkActions}
-                        closeActions={props.closeChunkActions}
-                        lineOwners={lineOwnersByFile.get(chunk.file)}
-                        markReviewed={props.markReviewed}
-                        marksDisabled={props.marksDisabled}
-                        toggleChunk={props.toggleChunk}
-                      />
-                    </RegionBoundary>
+                      <RegionBoundary
+                        failureClassName={styles["cardFailure"]}
+                        heading={failureHeading}
+                        resetKey={cardResetKey}
+                      >
+                        <ChunkCard
+                          chunk={chunk}
+                          riskMeta={props.model.riskMetaByChunk.get(chunk.id)}
+                          comparison={props.comparison}
+                          diffView={groupView}
+                          open={props.openChunks.has(chunk.id)}
+                          addressedReviewComments={addressedReviewComments}
+                          conversationComposer={props.conversationComposer}
+                          conversationRows={props.conversationByChunk?.get(
+                            chunk.id,
+                          )}
+                          hiddenThreads={props.hiddenThreadsByFile?.get(
+                            chunk.file,
+                          )}
+                          fileThreads={props.lineThreadsByFile?.get(chunk.file)}
+                          jumpToLine={props.jumpToLine}
+                          shareChunk={props.shareChunk}
+                          githubHead={githubHead}
+                          actionsOpen={props.chunkActionsFor === chunk.id}
+                          openActions={props.openChunkActions}
+                          closeActions={props.closeChunkActions}
+                          lineOwners={lineOwnersByFile.get(chunk.file)}
+                          markReviewed={props.markReviewed}
+                          marksDisabled={props.marksDisabled}
+                          toggleChunk={props.toggleChunk}
+                        />
+                      </RegionBoundary>
+                    </FocusCardSlot>
                   );
                 })}
               </div>
