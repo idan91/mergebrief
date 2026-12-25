@@ -20,7 +20,6 @@ import {
   isVerdictOnPaths,
 } from "../src/evaluate";
 import type { ConditionFacts, HeadReports } from "../src/types";
-import { isWaitingCondition } from "i18n";
 import { createLogger, type Logger } from "logging";
 
 const HEAD = "a".repeat(40);
@@ -1945,7 +1944,6 @@ describe("evaluateTriggerConditions, ci pinned to an App", () => {
         permissionMissing: false,
       },
     ]);
-    expect(unmet.every(isWaitingCondition)).toBe(true);
   });
 
   it("fails on a failed pinned run while statuses are refused", () => {

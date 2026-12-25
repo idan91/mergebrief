@@ -512,9 +512,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^4.1.12
         version: 4.1.12(vitest@4.1.12)
-      i18n:
-        specifier: workspace:*
-        version: link:../i18n
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -534,9 +531,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^4.1.12
         version: 4.1.12(vitest@4.1.12)
-      i18n:
-        specifier: workspace:*
-        version: link:../i18n
       typescript:
         specifier: ^5.7.0
         version: 5.9.3

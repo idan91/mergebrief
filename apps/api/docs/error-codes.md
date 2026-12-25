@@ -22,5 +22,5 @@ Security collapses stay at the per-domain handlers, BEFORE the wire: internal vo
 ## Adding a new error code (the recipe)
 
 1. Add the kebab-case code to `ApiErrorCodes` in `packages/contract/src/errors.ts`, its status to `ApiErrorStatusByCode` (1:1; a code needing two statuses is two codes), and its English line to `ApiErrorEnglishByCode`. A wire error carries no params: a code that would need one is two codes, or a sentence a translator writes without data. The status places the code in its class's `CodeFor<status>` automatically. Throw it via that class.
-2. Add the identical line as `errors.<code>` in `packages/i18n/src/locales/en.json`. `packages/contract/test/wire-pin.test.ts` pins completeness and wording equality against the exported maps.
+2. Add the identical line as `errors.<code>` in `packages/i18n/src/locales/en.json`. `apps/cli/test/wire-pin.test.ts` pins completeness and wording equality against the exported maps.
 3. Add the matching `pulls.briefError.<code>` copy in the catalog. `apps/web` needs no code change. The copy lookup is total by a template-literal key type, so a missing entry breaks `apps/web`'s typecheck. The two catalog blocks are different copy: `errors.<code>` is the wire line, `pulls.briefError.<code>` is what a reader sees.

@@ -193,8 +193,8 @@ export const ApiErrorStatusByCode = {
 
 /**
  * The English line the API sends on the wire.
- * `test/wire-pin.test.ts` pins the catalog's `errors.<code>` equal to it, so
- * the two cannot drift.
+ * `apps/cli/test/wire-pin.test.ts` pins the catalog's `errors.<code>` equal to
+ * it, so the two cannot drift.
  */
 export const ApiErrorEnglishByCode = {
   [ApiErrorCodes.UNAUTHORIZED]: "unauthorized",
