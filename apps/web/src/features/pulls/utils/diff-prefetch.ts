@@ -47,10 +47,20 @@ function getWantedPull(pull: PullAddress): WantedPull | undefined {
   return wanted ? wantedPull : undefined;
 }
 
-function replaceWantedPull({ repoId, prNumber }: PullAddress): WantedPull {
-  if (wantedPull?.opened === false) {
-    wantedPull.cancelDiff?.();
+/**
+ * Forgets a pull request that was only hovered, so a brief still loading
+ * starts no diff either. One the viewer opened stays.
+ */
+export function endHoverDiff(): void {
+  if (wantedPull?.opened !== false) {
+    return;
   }
+  wantedPull.cancelDiff?.();
+  wantedPull = undefined;
+}
+
+function replaceWantedPull({ repoId, prNumber }: PullAddress): WantedPull {
+  endHoverDiff();
   wantedPull = { repoId, prNumber, opened: false };
   return wantedPull;
 }

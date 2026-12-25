@@ -8,6 +8,7 @@ export {
   type BriefRouteState,
   type Span,
 } from "./briefRouteState";
+export { isBriefPath } from "./brief-path";
 export { prefetchSupportingReads } from "./brief-prefetch";
 export {
   buildRevisionTimelineViewFromDb,
@@ -17,6 +18,7 @@ export {
   type RevisionRequest,
 } from "./dbTimeline";
 export {
+  endHoverDiff,
   prefetchSpanDiff,
   readDiffPreloadPath,
   setWantedPull,
