@@ -3,15 +3,15 @@ import { defineConfig } from "vitest/config";
 import {
   coverageExclude,
   coverageReporter,
+  pgliteTestWorkers,
   testIsolation,
-  testWorkers,
 } from "../../vitest.shared";
 
 export default defineConfig({
   test: {
     ...testIsolation,
-    ...testWorkers,
-    // Warms the migrated-PGlite snapshot before the workers fork; see the file.
+    ...pgliteTestWorkers,
+    // Warms the migrated-PGlite snapshot before the workers start; see the file.
     globalSetup: ["./test/global-setup.ts"],
     coverage: {
       // Whole-tree measurement: without an explicit `include`, vitest 4 only

@@ -43,3 +43,7 @@ export function capTestWorkers(coreCount: number): TestWorkerOptions {
 }
 
 export const testWorkers = capTestWorkers(availableParallelism());
+
+/** For suites on PGlite: threads share one compiled copy of its WebAssembly,
+ * where every forked process compiles its own. */
+export const pgliteTestWorkers = { ...testWorkers, pool: "threads" } as const;

@@ -1,19 +1,37 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 import {
   coverageExclude,
   coverageReporter,
+  pgliteTestWorkers,
   testIsolation,
-  testWorkers,
 } from "../../vitest.shared";
+
+/** Times event-loop steps against each other, which a garbage collection in a
+ * sibling thread stretches; a process of its own keeps the reading clean. */
+const STEP_TIMING_SUITE =
+  "src/routes/repos/pr/reads/logic/span-thread/index.test.ts";
 
 export default defineConfig({
   test: {
     ...testIsolation,
-    ...testWorkers,
-    // Warms the migrated-PGlite snapshot before the workers fork; see the file.
+    ...pgliteTestWorkers,
+    // Warms the migrated-PGlite snapshot before the workers start; see the file.
     globalSetup: ["./test/global-setup.ts"],
     setupFiles: ["./test/operation-observer.ts"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "threads",
+          exclude: [...configDefaults.exclude, STEP_TIMING_SUITE],
+        },
+      },
+      {
+        extends: true,
+        test: { name: "forks", include: [STEP_TIMING_SUITE], pool: "forks" },
+      },
+    ],
     coverage: {
       // Whole-tree measurement: without an explicit `include`, vitest 4 only
       // reports files a test happened to import, so untested modules would

@@ -6,7 +6,7 @@
 // memo, and a content-addressed file in `os.tmpdir()` that every other worker,
 // package and run reuses. The key digests every input the snapshot derives
 // from, so a stale one is never read; test/pglite-snapshot.test.ts pins that.
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   access,
   mkdir,
@@ -87,12 +87,12 @@ async function snapshotFile(): Promise<string> {
     return file;
   }
 
-  // Publish under a per-process staging name and rename: on a cold cache every
+  // Publish under a per-builder staging name and rename: on a cold cache every
   // worker builds concurrently, and a half-written file must never become
   // readable under the final name. Concurrent builders produce identical bytes,
   // so the last rename winning is harmless.
   await mkdir(CACHE_DIR, { recursive: true });
-  const staging = `${file}.${process.pid}.staging`;
+  const staging = `${file}.${randomUUID()}.staging`;
   await writeFile(staging, await buildSnapshot());
   await rename(staging, file);
   return file;
@@ -100,7 +100,7 @@ async function snapshotFile(): Promise<string> {
 
 /**
  * Build the snapshot without booting an instance. A vitest `globalSetup` calls
- * this so the cold-cache migration happens once, before the workers fork,
+ * this so the cold-cache migration happens once, before the workers start,
  * instead of inside whichever test each worker reaches first.
  */
 export async function warmPgliteSnapshot(): Promise<void> {
