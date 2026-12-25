@@ -5,7 +5,7 @@ export const EXPLANATION_FILTER_SHA256 =
 export const EXPLANATION_PROMPT_SHA256 =
   "f8582875bca3c90d1719d0304276bc32792bfa6a6d7db23d2d615ca1e3fbc9f0";
 
-/** The most characters of each text and entries of each list an answer keeps. */
+/** The most an answer keeps. Plural names count entries, the others count characters. */
 export const EXPLANATION_LIMITS = {
   HEADLINE: 240,
   SENTENCE: 360,
@@ -16,7 +16,7 @@ export const EXPLANATION_LIMITS = {
   DETAIL: 240,
   PASSAGE_LABEL: 40,
   OUTCOMES: 4,
-  RELATED: 12,
+  RELATED_PASSAGES: 12,
   ROWS: 8,
   STATES: 4,
   STEPS: 5,
@@ -24,7 +24,7 @@ export const EXPLANATION_LIMITS = {
   TABLE_ROWS: 12,
   TERM: 60,
   TERMS: 4,
-  SMALLER: 7,
+  SMALLER_CHANGES: 7,
   PATHS: 2,
   BRANCH_STEPS: 2,
 } as const;

@@ -26,19 +26,20 @@ import {
   type ShortenedPatch,
 } from "./types";
 
+/** The most a request sends. Plural names count entries, the others count characters. */
 const REQUEST_LIMITS = {
   TITLE: 300,
   DESCRIPTION: 6_000,
   GOAL: 300,
   GOALS: 16,
   GROUPS: 24,
-  GROUP: 300,
+  GROUP_TEXT: 300,
   PICTURES: 20,
   PICTURE_SOURCE: 12_000,
   PICTURE_TEXT: 120,
   TERM: 60,
   MEANING: 300,
-  SHORTENED: 40,
+  SHORTENED_FILES: 40,
   PATH: 300,
 } as const;
 
@@ -108,14 +109,14 @@ export function limitGroups(
 function describeGroups(groups: readonly RequestGroup[]) {
   return limitGroups(groups).map(({ title, summary }, index) => ({
     number: index + 1,
-    title: cleanText(title, REQUEST_LIMITS.GROUP),
-    summary: cleanText(summary, REQUEST_LIMITS.GROUP),
+    title: cleanText(title, REQUEST_LIMITS.GROUP_TEXT),
+    summary: cleanText(summary, REQUEST_LIMITS.GROUP_TEXT),
   }));
 }
 
 function describeShortened(files: readonly ShortenedPatch[]) {
   return files
-    .slice(0, REQUEST_LIMITS.SHORTENED)
+    .slice(0, REQUEST_LIMITS.SHORTENED_FILES)
     .map(({ path, added, removed }) => ({
       file: cleanText(path, REQUEST_LIMITS.PATH),
       added,

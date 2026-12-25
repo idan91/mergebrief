@@ -191,7 +191,7 @@ export const StoredResultSchema = z.strictObject({
     smaller: z
       .array(Smaller)
       .min(1)
-      .max(EXPLANATION_LIMITS.SMALLER)
+      .max(EXPLANATION_LIMITS.SMALLER_CHANGES)
       .exactOptional(),
     omitted: z.int().positive().exactOptional(),
     shortened: z.array(NonEmpty).min(1).exactOptional(),
