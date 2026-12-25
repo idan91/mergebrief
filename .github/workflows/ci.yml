@@ -39,10 +39,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The baseline gate inside `pnpm lint` resolves
-          # `merge-base(base.sha, HEAD)`, so the base branch's history has to
-          # be here. A shallow checkout makes the gate fail, not pass.
-          fetch-depth: 0
+          # HEAD is the merge of the pull request into its base, so two
+          # levels hold `HEAD^1`, the base the baseline gate compares with.
+          # At depth 1 that gate fails, not passes.
+          fetch-depth: 2
           persist-credentials: false
 
       # The private block in .gitignore is the one list of never-tracked
@@ -50,8 +50,6 @@ jobs:
       # the next blank line. The base's block is read too, so a pull request
       # that drops a line still has that path refused.
       - name: Refuse tracked private paths
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -o pipefail
           read_block() {
@@ -69,11 +67,7 @@ jobs:
             echo "::error::.gitignore has no private block"
             exit 1
           fi
-          if [ -z "$BASE_SHA" ]; then
-            echo "::error::no base commit to read the private block from"
-            exit 1
-          fi
-          if ! base_block="$(git show "$BASE_SHA:.gitignore" | read_block)"; then
+          if ! base_block="$(git show 'HEAD^1:.gitignore' | read_block)"; then
             echo "::error::the base's private block in .gitignore cannot be read"
             exit 1
           fi
@@ -118,7 +112,7 @@ jobs:
         env:
           # The PR base, named explicitly: the gate's local default is `main`,
           # which is not the base of a stacked PR.
-          MERGEBRIEF_BASELINE_BASE: ${{ github.event.pull_request.base.sha }}
+          MERGEBRIEF_BASELINE_BASE: HEAD^1
         run: pnpm lint
 
   secrets:
@@ -170,26 +164,21 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # pnpm's `...[<ref>]` filter resolves the ref in the local repo, so
-          # the base branch's history has to be there.
-          fetch-depth: 0
+          # HEAD is the merge of the pull request into its base, so two
+          # levels hold `HEAD^1`, the ref pnpm's `...[<ref>]` filter diffs.
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Read what changed
         id: affected
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
 
-          # A `pull_request` run checks out the merge ref, whose second
-          # parent is the base tip, so BASE_SHA is an ancestor of HEAD and
-          # merge-base returns it directly — an ancestor pnpm's TWO-dot
-          # since-filter can safely diff against (a non-ancestor would report
-          # the base branch's own commits as changes and over-select). If
-          # base.sha is stale after the base advances, the result is the old
-          # base tip: over-selection, never under-selection.
-          base="$(git merge-base "$BASE_SHA" HEAD)"
+          # A `pull_request` run checks out the merge ref, whose first parent
+          # is the base tip it was merged into. The event's `base.sha` can be
+          # older than that, and would report the base branch's own commits
+          # as changes.
+          base="$(git rev-parse 'HEAD^1')"
           echo "base=$base" >> "$GITHUB_OUTPUT"
 
           # Files no package owns but every package depends on. pnpm maps
