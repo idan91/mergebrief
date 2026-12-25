@@ -530,7 +530,7 @@ export interface UserOctokitOptions {
   /** False on a mutation path: a replayed mutation is a second mutation. */
   readonly retry?: boolean;
   /** The longest rate-limit wait honoured; a longer one fails the call. */
-  readonly maxRetryAfterSeconds?: number;
+  readonly maxRetryAfterSeconds?: number | undefined;
   /** Reads give up early, `failReadsFast`; only for a caller that asks again itself. */
   readonly quickReads?: QuickReads | undefined;
   readonly fetch?: typeof fetch;

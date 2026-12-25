@@ -19,6 +19,7 @@ import {
 import { ConnectionTypes } from "types/connections";
 import type { AuthRouteDeps } from "../routes/auth/session/types";
 import { isGitHubDenial } from "../shared-errors/failures";
+import { REQUEST_MAX_RETRY_AFTER_SECONDS } from "./consts";
 import {
   AccessFootings,
   type CachedOperatorRepoAccess,
@@ -132,6 +133,7 @@ export async function bindOperatorReader(
     return undefined;
   }
   return deps.auth.bindOperatorGitHub(token, {
+    maxRetryAfterSeconds: REQUEST_MAX_RETRY_AFTER_SECONDS,
     onRefused: () => {
       reportOperatorTokenRefused(deps);
     },

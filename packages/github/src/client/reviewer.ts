@@ -42,9 +42,10 @@ export function bindReviewerGitHub(
   options: ReviewerBindingOptions,
 ): ReviewerGitHub {
   const createOctokit = options.octokitFactory ?? createUserOctokit;
+  const { quickReads, maxRetryAfterSeconds } = options;
   const state = createTokenState(credential);
   const own = createTokenRunner(state, (token) =>
-    createOctokit(token, { quickReads: options.quickReads }),
+    createOctokit(token, { quickReads, maxRetryAfterSeconds }),
   );
   const create = createTokenRunner(state, (token) =>
     createOctokit(token, CREATE_OCTOKIT_OPTIONS),
@@ -57,7 +58,11 @@ export function bindReviewerGitHub(
       options.log,
     );
     const runners: ReviewerRunners = {
-      read: createRepoReadRunner(own, createOctokit, fallback),
+      read: createRepoReadRunner(
+        own,
+        (token) => createOctokit(token, { maxRetryAfterSeconds }),
+        fallback,
+      ),
       own,
       create,
     };

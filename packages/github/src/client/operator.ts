@@ -19,8 +19,9 @@ export function bindOperatorGitHub(
   options: OperatorBindingOptions = {},
 ): GitHubReader {
   const createOctokit = options.octokitFactory ?? createUserOctokit;
+  const { maxRetryAfterSeconds } = options;
   const run: CallRunner = async (call) => {
-    const result = await call(createOctokit(token));
+    const result = await call(createOctokit(token, { maxRetryAfterSeconds }));
     if (isUnauthorized(result)) {
       options.onRefused?.();
     }

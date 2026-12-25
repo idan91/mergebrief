@@ -11,6 +11,7 @@ import type {
   ViewerPrincipal,
 } from "../routes/auth/session/types";
 import { parseOwnerAndName } from "../routes/repos/utils";
+import { REQUEST_MAX_RETRY_AFTER_SECONDS } from "./consts";
 import { collectKnownCommits, type KnownCommits } from "./known-commits";
 import {
   reportOperatorTokenRefused,
@@ -47,7 +48,10 @@ export function bindRequestGitHub(
   log: Logger,
 ): RequestGitHub {
   const credential = createSessionCredential(deps, session, log);
-  const github = deps.auth.bindReviewerGitHub(credential, { log });
+  const github = deps.auth.bindReviewerGitHub(credential, {
+    log,
+    maxRetryAfterSeconds: REQUEST_MAX_RETRY_AFTER_SECONDS,
+  });
   return { credential, github };
 }
 
@@ -65,7 +69,11 @@ export function bindAccessReads(
     return request;
   }
   const { credential } = request;
-  const github = deps.auth.bindReviewerGitHub(credential, { log, quickReads });
+  const github = deps.auth.bindReviewerGitHub(credential, {
+    log,
+    quickReads,
+    maxRetryAfterSeconds: REQUEST_MAX_RETRY_AFTER_SECONDS,
+  });
   return { credential, github, isQuick: true };
 }
 
@@ -131,6 +139,7 @@ async function bindWithOperatorReads(
   return deps.auth.bindReviewerGitHub(access.credential, {
     log,
     operatorReads,
+    maxRetryAfterSeconds: REQUEST_MAX_RETRY_AFTER_SECONDS,
   });
 }
 

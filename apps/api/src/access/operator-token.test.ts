@@ -21,6 +21,7 @@ import {
   checkFallbackTokenKey,
   createOperatorTokenSource,
 } from "./operator-token";
+import { REQUEST_MAX_RETRY_AFTER_SECONDS } from "./consts";
 
 const harness = registerSharedPglite();
 const TOKEN = "github_pat_fallback-0123456789abcdef";
@@ -210,5 +211,6 @@ describe("asking for the token's check again", () => {
     bound?.onRefused?.();
 
     expect(requestCheck).toHaveBeenCalledTimes(1);
+    expect(bound?.maxRetryAfterSeconds).toBe(REQUEST_MAX_RETRY_AFTER_SECONDS);
   });
 });
