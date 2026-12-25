@@ -78,8 +78,11 @@ export async function renderThumbnail(
   }
   const maxSourceBytes = readMaxSourceBytes(budget);
 
+  // Fetch cancels a body no reader holds once its Response is garbage collected.
+  const waitingReader = original.body.getReader();
   const turn: ResizeTurn | undefined =
     await budget.resizeTurns.waitForTurn(signal);
+  waitingReader.releaseLock();
   if (turn === undefined) {
     await original.body.cancel();
     return refuse(ThumbnailFailureKinds.BUSY);
