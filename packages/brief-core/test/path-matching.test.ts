@@ -21,6 +21,7 @@ const PREFIX_FIRST_STEPS = 50_000;
 const LIST_ORDER_STEPS = 200;
 const TWO_LIST_STEPS = 5_000_000;
 const ONE_LIST_STEPS = 600_000;
+const EXCLUDED_ONCE_STEPS = 64_000;
 
 function listWords(alphabet: readonly string[], maxLength: number): string[] {
   const words = [""];
@@ -179,6 +180,18 @@ describe("matchesAnyGlob", () => {
     expect(
       matchesAnyGlob(include, [paths], FILTERED_SCAN_STEPS, [excludeAll]),
     ).toBeUndefined();
+  });
+
+  it("spends no steps on a path already found excluded", () => {
+    const excluded = makePaddedPaths("src/generated/", SHARED_LIST_MISS_COUNT);
+    const matched = matchesAnyGlob(
+      ["src/generated/**", "src/**"],
+      [[...excluded, "src/a.ts"]],
+      EXCLUDED_ONCE_STEPS,
+      ["src/generated/**"],
+    );
+
+    expect(matched).toBe(true);
   });
 
   it("answers false for no globs or no paths", () => {

@@ -382,14 +382,11 @@ function matchesWithinSteps(
   return matchesScanGlob(glob, filePath, state.rows);
 }
 
-/** Whether an exclude glob matches the path; a path found excluded is scanned once. */
+/** Whether an exclude glob matches the path; one found excluded joins `excludedPaths`. */
 function isPathExcluded(
   filePath: string,
   state: ScanState,
 ): boolean | undefined {
-  if (state.excludedPaths.has(filePath)) {
-    return true;
-  }
   for (const glob of state.excludeGlobs) {
     const excluded = matchesWithinSteps(glob, filePath, state);
     if (excluded === undefined) {
@@ -411,6 +408,9 @@ function matchesAnyInList(
 ): boolean | undefined {
   for (const glob of globs) {
     for (const filePath of filePaths) {
+      if (state.excludedPaths.has(filePath)) {
+        continue;
+      }
       const matched = matchesWithinSteps(glob, filePath, state);
       if (matched === undefined) {
         return undefined;
@@ -436,7 +436,8 @@ function matchesAnyInList(
  * length). The lists go in order on one budget, every glob against a list
  * before the next list, the glob with the longest literal prefix first. A
  * path that lacks a glob's literal prefix or suffix costs no steps. A path an
- * exclude glob matches counts for no pattern, on the same budget.
+ * exclude glob matches counts for no pattern, on the same budget, and costs
+ * nothing once found.
  */
 export function matchesAnyGlob(
   patterns: readonly string[],
