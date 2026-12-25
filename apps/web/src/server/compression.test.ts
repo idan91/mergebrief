@@ -6,8 +6,19 @@ const HTML_TYPE = "text/html; charset=utf-8";
 const JSON_TYPE = "application/json";
 const DIFF_TYPE = "text/plain; charset=utf-8";
 /** Every request header the coding decision reads. */
-const VARY_ON_DECISION = "accept-encoding, sec-fetch-site, cookie";
+const VARY_ON_DECISION =
+  "accept-encoding, sec-fetch-site, sec-fetch-mode, sec-fetch-dest, sec-fetch-user, cookie";
 const SESSION_COOKIE = "mb_session=opaque";
+const ORIGIN = "http://localhost";
+const BRIEF_PATH = "/repos/7/pulls/12";
+/** A link on another site, clicked in a browser that holds a session. */
+const CROSS_SITE_CLICK = {
+  "sec-fetch-site": "cross-site",
+  "sec-fetch-mode": "navigate",
+  "sec-fetch-dest": "document",
+  "sec-fetch-user": "?1",
+  cookie: SESSION_COOKIE,
+};
 const DOCUMENT_HEAD = "<!doctype html><html><head><title>Brief</title></head>";
 const DOCUMENT = `<!doctype html><html><head><title>Brief</title></head><body>${"<p>chunk</p>".repeat(200)}</body></html>`;
 
@@ -75,12 +86,13 @@ function makeLargeDiff(): string {
 function makeRequest(
   acceptEncoding?: string,
   extraHeaders: Record<string, string> = {},
+  address = BRIEF_PATH,
 ): Request {
   const headers = new Headers(extraHeaders);
   if (acceptEncoding !== undefined) {
     headers.set("accept-encoding", acceptEncoding);
   }
-  return new Request("http://localhost/repos/7/pulls/12", { headers });
+  return new Request(`${ORIGIN}${address}`, { headers });
 }
 
 function makeReply(
@@ -192,6 +204,94 @@ describe("compressReply", () => {
     },
   );
 
+  it.each([
+    ["latest revision", BRIEF_PATH],
+    ["first revision", `${BRIEF_PATH}?rev=1`],
+    ["highest revision number", `${BRIEF_PATH}?rev=999`],
+  ])(
+    "compresses a Brief link clicked on another site: %s",
+    async (_name, address) => {
+      const reply = compressReply(
+        makeRequest("br", CROSS_SITE_CLICK, address),
+        makeReply(DOCUMENT, HTML_TYPE),
+      );
+      const compressed = await readBytes(reply);
+
+      expect(reply.headers.get("content-encoding")).toBe("br");
+      expect(reply.headers.get("vary")).toBe(VARY_ON_DECISION);
+      expect(compressed.byteLength).toBeLessThan(DOCUMENT.length);
+      expect(brotliDecompressSync(compressed).toString()).toBe(DOCUMENT);
+    },
+  );
+
+  it.each([
+    ["no gesture", { "sec-fetch-user": "" }],
+    ["an iframe", { "sec-fetch-dest": "iframe" }],
+    ["a script's fetch", { "sec-fetch-mode": "cors" }],
+    ["a script's no-cors fetch", { "sec-fetch-mode": "no-cors" }],
+    ["a sibling site", { "sec-fetch-site": "same-site" }],
+  ])("sends identity bytes to a Brief link from %s", async (_name, change) => {
+    const reply = compressReply(
+      makeRequest("br", { ...CROSS_SITE_CLICK, ...change }),
+      makeReply(DOCUMENT, HTML_TYPE),
+    );
+
+    expect(reply.headers.get("content-encoding")).toBeNull();
+    expect(reply.headers.get("vary")).toBe(VARY_ON_DECISION);
+    expect(await reply.text()).toBe(DOCUMENT);
+  });
+
+  it.each([
+    ["Home", "/"],
+    ["a Home search", "/?q=guess"],
+    ["a search beside a revision", `${BRIEF_PATH}?rev=2&q=guess`],
+    ["a search before a revision", `${BRIEF_PATH}?q=guess&rev=2`],
+    ["a text revision", `${BRIEF_PATH}?rev=guess`],
+    ["a revision too long to be one", `${BRIEF_PATH}?rev=1000`],
+    ["a zero-padded revision", `${BRIEF_PATH}?rev=002`],
+    ["a percent-encoded revision", `${BRIEF_PATH}?rev=%32`],
+    ["a percent-encoded key", `${BRIEF_PATH}?r%65v=2`],
+    ["a repeated revision", `${BRIEF_PATH}?rev=2&rev=3`],
+    ["a commit span", `${BRIEF_PATH}?base=guess&head=guess`],
+    ["another numeric key", `${BRIEF_PATH}?thread=2`],
+    ["a text repository", "/repos/guess/pulls/12"],
+    ["a text pull request", "/repos/7/pulls/guess"],
+    ["an exponent pull request", "/repos/7/pulls/12e0"],
+    ["a zero-padded repository", "/repos/007/pulls/12"],
+    ["a zero-padded pull request", "/repos/7/pulls/0012"],
+    ["a trailing slash", `${BRIEF_PATH}/`],
+    ["a deeper path", `${BRIEF_PATH}/guess`],
+    ["an API read", "/api/repos/7/pulls/12"],
+  ])(
+    "sends identity bytes to a cross-site click on %s",
+    async (_name, address) => {
+      const reply = compressReply(
+        makeRequest("br", CROSS_SITE_CLICK, address),
+        makeReply(DOCUMENT, HTML_TYPE),
+      );
+
+      expect(reply.headers.get("content-encoding")).toBeNull();
+      expect(reply.headers.get("vary")).toBe(VARY_ON_DECISION);
+      expect(await reply.text()).toBe(DOCUMENT);
+    },
+  );
+
+  it.each([401, 404, 500])(
+    "sends identity bytes to a clicked Brief link that answers %i",
+    async (status) => {
+      const refused = new Response(DOCUMENT, {
+        status,
+        headers: { "content-type": HTML_TYPE },
+      });
+      const reply = compressReply(makeRequest("br", CROSS_SITE_CLICK), refused);
+
+      expect(reply.status).toBe(status);
+      expect(reply.headers.get("content-encoding")).toBeNull();
+      expect(reply.headers.get("vary")).toBe(VARY_ON_DECISION);
+      expect(await reply.text()).toBe(DOCUMENT);
+    },
+  );
+
   it("sends identity bytes to a cookie with no Sec-Fetch-Site", async () => {
     const reply = compressReply(
       makeRequest("br", { cookie: SESSION_COOKIE }),
@@ -270,7 +370,7 @@ describe("compressReply", () => {
 
     expect(byOrigin.headers.get("vary")).toBe(`Origin, ${VARY_ON_DECISION}`);
     expect(byCoding.headers.get("vary")).toBe(
-      "Accept-Encoding, sec-fetch-site, cookie",
+      "Accept-Encoding, sec-fetch-site, sec-fetch-mode, sec-fetch-dest, sec-fetch-user, cookie",
     );
   });
 
