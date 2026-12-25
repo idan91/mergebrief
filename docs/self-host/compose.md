@@ -361,7 +361,7 @@ Nothing in the stack speaks TLS: a proxy in front of `web` does ([Put HTTPS in f
 - **Sign-in cookies are `__Host-` cookies with `Secure`.** A browser keeps them over `https://`, or `http://localhost`, and drops them over plain `http://` on any other hostname, so sign-in does not stick there.
 - **`web` serves only `PUBLIC_BASE_URL`'s hostname,** `localhost`, `*.localhost` and bare IP addresses, and answers any other `Host` with 403. Forward the original `Host`, and keep `X-Request-Id` if you correlate logs.
 - **The app sets its own security headers** (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Content-Security-Policy: frame-ancestors 'none'`). Add `Strict-Transport-Security` at the proxy, which owns TLS.
-- **Leave compression off at the proxy** (Caddy's `encode`, nginx's `gzip`, Traefik's `compress`). The app compresses only answers its own pages or a cookieless client asked for, so a request another site starts cannot measure a private brief by its size; a proxy would compress those too.
+- **Leave compression off at the proxy** (Caddy's `encode`, nginx's `gzip`, Traefik's `compress`). The app compresses only answers its own pages or a cookieless client asked for, and a brief opened by clicking its plain link, whose address carries nothing but numbers. Any other request another site starts stays uncompressed, so it cannot measure a private brief by its size; a proxy would compress those too.
 
 ### 3. The webhook secret is the only gate on the webhook route
 
