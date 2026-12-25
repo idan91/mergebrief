@@ -19,6 +19,7 @@ export {
 export {
   prefetchSpanDiff,
   readDiffPreloadPath,
+  setWantedPull,
   type SpanDiffPrefetch,
 } from "./diff-prefetch";
 export { isNoLongerOpen } from "./pr-state";

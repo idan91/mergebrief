@@ -23,6 +23,7 @@ import {
   readDiffPreloadPath,
   resolveDbTimeline,
   selectBriefRouteState,
+  setWantedPull,
   type BriefRouteState,
   type RevisionRequest,
   type Span,
@@ -201,6 +202,14 @@ function prefetchWaitDiff(
 export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
   validateSearch: parsePrSearch,
   loaderDeps: ({ search }) => readRevisionRequest(search),
+  // A second hover runs the loader again, which restarts a diff that a hover
+  // elsewhere ended; every other read it makes is still cached.
+  preloadStaleTime: 0,
+  beforeLoad: ({ params, preload }) => {
+    const { repoId } = params;
+    const prNumber = Number(params.prNumber);
+    setWantedPull({ repoId, prNumber }, preload);
+  },
   loader: async ({ context, params, deps, location, preload }) => {
     const repoId = assertRepoId(params.repoId);
     const prNumber = parsePrNumber(params.prNumber);
