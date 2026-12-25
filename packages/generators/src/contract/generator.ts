@@ -45,6 +45,8 @@ export interface GenerateRequest<S extends z.ZodType> {
    * and cursor report once per CLI run, codex never. It must not throw.
    */
   onUsage?: (usage: TokenUsage) => void;
+  /** The answer started, so `userPrefix` is cached. Some adapters never tell. */
+  onResponseStart?: () => void;
   /** Once per degradation this generation survived; the `log` line still fires. */
   onWarning?: GeneratorWarningSink;
   /** Masks values the caller holds secret in model output written to a failure dump. */
