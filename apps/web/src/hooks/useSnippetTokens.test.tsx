@@ -14,13 +14,15 @@ import {
 } from "@web/utils/diffTokens/types";
 import { useSnippetTokens, type SnippetTokensInput } from "./useSnippetTokens";
 
-const { requestSnippetTokens, cancel } = vi.hoisted(() => ({
+const { hasWorkerAnswered, requestSnippetTokens, cancel } = vi.hoisted(() => ({
+  hasWorkerAnswered: vi.fn(),
   requestSnippetTokens: vi.fn(),
   cancel: vi.fn(),
 }));
 
 vi.mock("@web/utils/diffTokens/client", () => ({
   canTokenizeChunks: () => true,
+  hasWorkerAnswered,
   requestSnippetTokens,
 }));
 
@@ -60,6 +62,7 @@ function makeReadyResult(): ChunkTokensResult {
 }
 
 beforeEach(() => {
+  hasWorkerAnswered.mockReturnValue(true);
   requestSnippetTokens.mockReset();
   cancel.mockReset();
 });
@@ -141,6 +144,69 @@ describe("useSnippetTokens pending ceiling", () => {
 
     expect(readState()).toBe("ready:1");
     vi.useRealTimers();
+  });
+});
+
+describe("useSnippetTokens before the worker's first answer", () => {
+  const states: string[] = [];
+
+  function RecordedSnippet(input: SnippetTokensInput) {
+    const { status } = useSnippetTokens(input);
+    states.push(status);
+
+    return null;
+  }
+
+  function makeSnippet(snippetKey: string, enabled = true) {
+    return (
+      <RecordedSnippet
+        admitted={ADMITTED}
+        briefKey="brief-a"
+        enabled={enabled}
+        filePath="src/a.ts"
+        rows={TS_ROWS}
+        snippetKey={snippetKey}
+      />
+    );
+  }
+
+  beforeEach(() => {
+    states.length = 0;
+    hasWorkerAnswered.mockReturnValue(false);
+    requestSnippetTokens.mockReturnValue({
+      promise: new Promise(() => undefined),
+      cancel,
+    });
+  });
+
+  it("shows the rows plain from the first render", () => {
+    render(makeSnippet("snippet-1"));
+
+    expect(new Set(states)).toEqual(new Set([ChunkTokenStatuses.PLAIN]));
+  });
+
+  it("never hides rows already shown once another chunk is answered", () => {
+    const view = render(makeSnippet("snippet-1"));
+    hasWorkerAnswered.mockReturnValue(true);
+    view.rerender(makeSnippet("snippet-1"));
+
+    expect(states).not.toContain(ChunkTokenStatuses.PENDING);
+  });
+
+  it("hides the rows of a request made after the answer", () => {
+    const view = render(makeSnippet("snippet-1"));
+    hasWorkerAnswered.mockReturnValue(true);
+    view.rerender(makeSnippet("snippet-2"));
+
+    expect(states.at(-1)).toBe(ChunkTokenStatuses.PENDING);
+  });
+
+  it("hides rows that only become colourable after the answer", () => {
+    const view = render(makeSnippet("snippet-1", false));
+    hasWorkerAnswered.mockReturnValue(true);
+    view.rerender(makeSnippet("snippet-1"));
+
+    expect(states.at(-1)).toBe(ChunkTokenStatuses.PENDING);
   });
 });
 
