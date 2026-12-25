@@ -164,6 +164,7 @@ export {
 export {
   BotStates,
   BotVerdicts,
+  ExcludedConditionKinds,
   ReviewBots,
   SizeBoundSides,
   SizeMeasures,
@@ -172,6 +173,7 @@ export {
   UnmetConditionKinds,
   type BotState,
   type BotVerdict,
+  type ExcludedConditionKind,
   type ReviewBot,
   type SizeBoundSide,
   type SizeMeasure,
