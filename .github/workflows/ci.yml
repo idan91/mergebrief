@@ -97,7 +97,16 @@ jobs:
       # Full workspace install: --type-aware needs each package's tsconfig
       # and dependency types, not just the oxlint binary.
       - name: Install dependencies
+        id: install
         run: pnpm install --frozen-lockfile
+
+      # Its own step ahead of `pnpm lint`: this is a correctness gate
+      # (CLI-map exhaustiveness and the only evaluation of a gap's expiry
+      # against the real date), and a style finding in an untouched file must
+      # not be what stops it from running. Unfiltered and deterministic: no
+      # network, a couple of seconds.
+      - name: Run the product operation catalog gate
+        run: pnpm check:catalog
 
       # Unfiltered on purpose: `pnpm lint` is a whole-repo gate (oxlint with
       # the house plugin, knip, `prettier --check .`, stylelint, and the
@@ -105,44 +114,12 @@ jobs:
       # Prettier and knip read files no package owns — docs, root config —
       # so there is no change set that provably cannot break it.
       - name: Run lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           # The PR base, named explicitly: the gate's local default is `main`,
           # which is not the base of a stacked PR.
           MERGEBRIEF_BASELINE_BASE: ${{ github.event.pull_request.base.sha }}
         run: pnpm lint
-
-  catalog:
-    name: Catalog gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # Its own job, not a link in `pnpm lint`: this is a correctness gate
-      # (CLI-map exhaustiveness and the only evaluation of a gap's expiry
-      # against the real date), and a style finding in an
-      # untouched file must not be what stops it from running. Unfiltered and
-      # deterministic — no network, a couple of seconds.
-      - name: Run the product operation catalog gate
-        run: pnpm check:catalog
 
   secrets:
     name: Secret scan
@@ -187,6 +164,7 @@ jobs:
     outputs:
       packages: ${{ steps.resolve.outputs.packages }}
       test_shards: ${{ steps.resolve.outputs.test_shards }}
+      packaging: ${{ steps.affected.outputs.packaging }}
 
     steps:
       - name: Check out repository
@@ -237,6 +215,16 @@ jobs:
             echo "docs_changed=false" >> "$GITHUB_OUTPUT"
           fi
 
+          # The packaging files, plus the web source the image copies by name
+          # (its entry, its preload, src/server and the build config): an
+          # import there that leaves the allow-list resolves in dev and fails
+          # only in the image. Other source changes are covered by the tests.
+          if grep -qE '^(Dockerfile|docker-entrypoint\.sh|\.dockerignore|docker-compose[^/]*\.yml|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|package\.json|(apps|packages|tools)/[^/]+/package\.json|\.github/workflows/(ci|release)\.yml|\.github/scripts/image-boot-smoke\.sh|apps/web/src/(serve|instrument)\.ts|apps/web/src/server/.*|apps/web/vite\.config\.ts)$' <<<"$changed"; then
+            echo "packaging=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "packaging=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up pnpm
         uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
 
@@ -249,8 +237,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The one place the selection is decided. `checks` and `test` both run
-      # the package names it emits, so neither needs the base history.
+      # The one place the selection is decided. `checks`, `test` and `e2e`
+      # all read the package names it emits, so none needs the base history.
       - name: Resolve the selection
         id: resolve
         env:
@@ -313,25 +301,13 @@ jobs:
           echo "test_shards=$test_shards" >> "$GITHUB_OUTPUT"
 
   checks:
-    name: ${{ matrix.check }}
+    name: typecheck, build, docs:check
     needs: select
     if: needs.select.outputs.packages != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        # `slug` mirrors `check` with a filename-safe spelling: artifact
-        # names reject `:`.
-        include:
-          - check: typecheck
-            slug: typecheck
-          - check: build
-            slug: build
-          - check: docs:check
-            slug: docs-check
 
     steps:
       - name: Check out repository
@@ -351,10 +327,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run ${{ matrix.check }} on affected packages
+      # One runner for all three: a runner takes longer to set up than
+      # `build` or `docs:check` takes to run.
+      - name: Run the checks on affected packages
         env:
-          CHECK: ${{ matrix.check }}
-          SLUG: ${{ matrix.slug }}
           PACKAGES: ${{ needs.select.outputs.packages }}
         run: |
           set -euo pipefail
@@ -364,13 +340,26 @@ jobs:
             filters+=(--filter "$name")
           done < <(jq -r '.[]' <<<"$PACKAGES")
 
-          # `--if-present` because the matrix is one script name across the
+          # `--if-present` because each check is one script name across the
           # whole selection: only apps/web, the CLI and the docs site have
           # `build`, only the CLI has `docs:check`.
           #
-          # `pipefail` is already set, so `tee` cannot mask a failing check.
+          # Every check runs even when an earlier one failed, and the step
+          # fails at the end. `pipefail` is already set, so `tee` cannot mask
+          # a failing check.
           mkdir -p ci-logs
-          pnpm -r "${filters[@]}" run --if-present "$CHECK" 2>&1 | tee "ci-logs/$SLUG.log"
+          failed=()
+          for check in typecheck build docs:check; do
+            echo "::group::$check"
+            pnpm -r "${filters[@]}" run --if-present "$check" 2>&1 \
+              | tee "ci-logs/${check/:/-}.log" || failed+=("$check")
+            echo "::endgroup::"
+          done
+
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::Failed: ${failed[*]}"
+            exit 1
+          fi
 
       # Failure only: a green run's logs are already in the job output, and
       # a 7-day window is long enough to triage a red PR without paying
@@ -379,7 +368,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ci-${{ matrix.slug }}-diagnostics
+          name: ci-checks-diagnostics
           path: ci-logs/
           retention-days: 7
           if-no-files-found: ignore
@@ -474,6 +463,10 @@ jobs:
 
   e2e:
     name: E2E (browser)
+    # The suite drives apps/web AND starts the real `api` executable. `web`
+    # stands for both: `select` adds it whenever `api` is affected.
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.packages), 'web')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -483,9 +476,6 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Same reason as `checks`: pnpm's `...[<ref>]` filter resolves the
-          # ref in the local repo.
-          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up pnpm
@@ -500,69 +490,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The suite drives apps/web AND starts the real `api` executable, so it
-      # runs when either is in the affected selection. `...[<ref>]` covers
-      # every package each of them depends on. `api` has to be named
-      # explicitly: web reaches it over HTTP now, and pnpm's graph cannot see
-      # a dependency that is not an import.
-      - name: Decide whether the browser suite applies
-        id: applies
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-
-          base="$(git merge-base "$BASE_SHA" HEAD)"
-          changed="$(git diff --name-only "$base" HEAD)"
-          if grep -qE '^(\.github/workflows/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.npmrc$|vitest\.shared\.ts$|tsconfig[^/]*\.json$)' <<<"$changed"; then
-            echo "Root-level change detected; running the browser suite."
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          selected="$(pnpm -r \
-            --filter "!$WORKSPACE_ROOT_PROJECT" \
-            --filter "...[$base]" \
-            list --depth -1 --json | jq -r '.[].name')"
-          printf 'Affected packages:\n%s\n' "$selected"
-
-          if grep -qxE 'web|api' <<<"$selected"; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      # Keyed on the resolved Playwright version (the lockfile decides it) so
-      # a version bump misses the cache and re-downloads, and every other run
-      # skips the ~95 MB browser download.
-      - name: Resolve Playwright version
-        id: playwright
-        if: steps.applies.outputs.run == 'true'
-        run: |
-          set -euo pipefail
-          version="$(pnpm -C apps/web exec playwright --version | awk '{print $2}')"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Restore Playwright browsers
-        id: browser-cache
-        if: steps.applies.outputs.run == 'true'
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-
-      - name: Install Chromium and its system dependencies
-        if: steps.applies.outputs.run == 'true' && steps.browser-cache.outputs.cache-hit != 'true'
-        run: pnpm -C apps/web exec playwright install --with-deps chromium
-
-      # The cache holds the browser binaries, never the apt packages they
-      # link against, so a cache hit still needs the system libraries.
-      - name: Install system dependencies for the cached browser
-        if: steps.applies.outputs.run == 'true' && steps.browser-cache.outputs.cache-hit == 'true'
-        run: pnpm -C apps/web exec playwright install-deps chromium
+      # No browser cache: entries are scoped to one pull request and the
+      # repository's cache is over its size limit, so most runs missed it.
+      # Headless runs use the shell build alone.
+      - name: Install the headless browser and its system dependencies
+        run: pnpm -C apps/web exec playwright install --with-deps --only-shell chromium
 
       - name: Run the browser suite
-        if: steps.applies.outputs.run == 'true'
         run: pnpm -C apps/web test:e2e
 
       # Failure only, 7 days: the trace of the retried run is what makes a red
@@ -581,6 +515,8 @@ jobs:
 
   image:
     name: Image build
+    needs: select
+    if: needs.select.outputs.packaging == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -590,26 +526,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-
-      # The packaging files, plus the web source the image copies by name
-      # (its entry, its preload, src/server and the build config): an import
-      # there that leaves the allow-list resolves in dev and fails only in the
-      # image. Other source changes are covered by the test matrix.
-      - name: Select packaging changes
-        id: packaging
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          base="$(git merge-base "$BASE_SHA" HEAD)"
-          changed="$(git diff --name-only "$base" HEAD)"
-          if grep -qE '^(Dockerfile|docker-entrypoint\.sh|\.dockerignore|docker-compose[^/]*\.yml|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|package\.json|(apps|packages|tools)/[^/]+/package\.json|\.github/workflows/(ci|release)\.yml|\.github/scripts/image-boot-smoke\.sh|apps/web/src/(serve|instrument)\.ts|apps/web/src/server/.*|apps/web/vite\.config\.ts)$' <<<"$changed"; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
 
       # The docker driver builds straight into the daemon: one platform, no
       # tarball export of the tree, and no Actions cache (a PR-scoped entry
@@ -617,13 +534,11 @@ jobs:
       # action from adding a provenance attestation, which the docker driver
       # refuses on the classic image store.
       - name: Set up Buildx
-        if: steps.packaging.outputs.changed == 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver: docker
 
       - name: Build the image
-        if: steps.packaging.outputs.changed == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -635,7 +550,6 @@ jobs:
       # The entrypoint contract: an unknown word prints the four valid ones
       # and exits 1. A silent image would mean the entrypoint never ran.
       - name: Smoke the entrypoint
-        if: steps.packaging.outputs.changed == 'true'
         run: |
           set -euo pipefail
           set +e
@@ -651,7 +565,6 @@ jobs:
       # throwaway Postgres. A runtime import the prod install dropped fails
       # here; the entrypoint smoke above cannot see one.
       - name: Boot the image
-        if: steps.packaging.outputs.changed == 'true'
         run: bash .github/scripts/image-boot-smoke.sh mergebrief:pr
 
   required-checks-passed:
@@ -665,7 +578,6 @@ jobs:
     if: always()
     needs:
       - lint
-      - catalog
       - secrets
       - select
       - checks
