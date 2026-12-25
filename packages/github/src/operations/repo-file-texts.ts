@@ -20,8 +20,8 @@ import type { RepositoryRef } from "./pull-request/types";
 export const REPO_FILE_TEXTS_PAGE_SIZE = 100;
 
 /**
- * GitHub's own limit on one GraphQL call. It also bounds octokit's waits,
- * for the write queue GraphQL shares and for a rate limit's reset.
+ * GitHub's own limit on one GraphQL call. It also bounds the client's waits,
+ * for a query's turn and for a rate limit's reset.
  */
 export const REPO_FILE_TEXTS_TIMEOUT_MS = 10_000;
 
