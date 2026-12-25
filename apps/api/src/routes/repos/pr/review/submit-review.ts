@@ -20,8 +20,9 @@ import {
 import { deriveWriteDeadline, publishReview } from "../publish";
 import {
   findPostedComments,
-  resolveReviewDelivery,
+  readReviewDelivery,
 } from "../publish/logic/pending-review";
+import { normalizeLineEndings } from "../publish/logic/in-doubt";
 import { ReviewDeliveries, type PublishedReview } from "../publish/types";
 import { shapeReviewComment } from "./logic/destination";
 import { sharedCommentsSchema } from "./schemas";
@@ -68,8 +69,8 @@ interface OpenedReview {
   readonly reviewNodeId: string;
   readonly claim: string;
   readonly comments: readonly ReviewDestination[];
-  /** Its sender died attaching the comments, so GitHub may hold only some. */
-  readonly leftOpen: boolean;
+  /** Absent when its sender died before sending it. */
+  readonly body?: string;
 }
 
 /** Nothing for one not opened yet, or whose sender may still be attaching. */
@@ -86,10 +87,21 @@ function readOpenedReview(row: ReviewAttempt): OpenedReview | undefined {
     return undefined;
   }
   const parsed = sharedCommentsSchema.parse(JSON.parse(comments));
-  return { reviewId, reviewNodeId, claim, comments: parsed, leftOpen };
+  const sent = { reviewId, reviewNodeId, claim, comments: parsed };
+  return leftOpen ? sent : { ...sent, body: row.body };
 }
 
-/** What GitHub made of the review; one it never got frees its drafts. */
+function isSameText(sent: string | undefined, held: string): boolean {
+  return (
+    sent !== undefined &&
+    normalizeLineEndings(sent).trim() === normalizeLineEndings(held).trim()
+  );
+}
+
+/**
+ * What GitHub made of the review, with the comments it holds. One it no longer
+ * has frees its drafts; one still pending is the reviewer's to finish there.
+ */
 async function settleDelivery(
   access: PullRequestAccess,
   { key, attempts }: ReviewerAttempts,
@@ -105,31 +117,27 @@ async function settleDelivery(
   }
 
   const repo = access.github.forRepo(fresh.value.ownerAndName);
-  const { reviewId, reviewNodeId, claim } = opened;
+  const { reviewId, reviewNodeId } = opened;
   const comments = opened.comments.map((destination) => ({
     path: destination.filePath,
     body: destination.body,
     destination,
   }));
-  const delivery = await resolveReviewDelivery(repo, {
+  const delivery = await readReviewDelivery(repo, {
     reviewId,
     reviewNodeId,
-    comments,
     reviewerId: key.reviewerId,
     prNumber: access.prNumber,
   });
-  if (delivery.kind === ReviewDeliveries.DISCARDED) {
-    await attempts.reject(key, claim, "unsent");
+  if (delivery.kind === ReviewDeliveries.GONE) {
+    await attempts.reject(key, opened.claim, "unsent");
     return NOT_DELIVERED;
   }
-  if (delivery.kind === ReviewDeliveries.HELD) {
+  if (delivery.kind === ReviewDeliveries.PENDING) {
     return HELD;
   }
   if (delivery.kind === ReviewDeliveries.UNKNOWN) {
     return UNKNOWN;
-  }
-  if (!opened.leftOpen) {
-    return { ok: true, value: delivery.delivered };
   }
 
   const found = await findPostedComments(repo, reviewNodeId, comments);
@@ -137,7 +145,9 @@ async function settleDelivery(
     return UNKNOWN;
   }
   const posted = found.map(({ destination }) => destination);
-  return { ok: true, value: { ...delivery.delivered, posted } };
+  const { delivered } = delivery;
+  const finishedOnGitHub = !isSameText(opened.body, delivered.body);
+  return { ok: true, value: { ...delivered, posted, finishedOnGitHub } };
 }
 
 /**
@@ -171,10 +181,13 @@ async function recover(
   }
   const { value: delivered } = settled;
   await recordSuccess(log, request, claim, { reviewId, delivered });
-  const { posted } = delivered;
-  return posted === undefined
-    ? shapeRecovered(reviewId, row.draftIds.length, opened.comments)
-    : shapeRecovered(reviewId, posted.length, posted);
+  const { posted, finishedOnGitHub } = delivered;
+  if (!finishedOnGitHub || !posted) {
+    return shapeRecovered(reviewId, row.draftIds.length, opened.comments);
+  }
+  const commentsTotal = posted.length;
+  const value = { reviewId, commentsTotal, commentsFolded: 0 };
+  return { ok: true, value: { ...value, finishedOnGitHub } };
 }
 
 function shapeRecovered(
@@ -274,7 +287,13 @@ export async function submitReview(
   access: PullRequestAccess,
   request: SubmitReviewRequest,
 ): Promise<SubmitReviewResult> {
-  const { key, previewId, attempts } = request;
+  const { key, previewId, attempts, checkOnly } = request;
+  if (checkOnly) {
+    const progress = await attempts.progress(key, previewId);
+    if (!progress?.confirmed && !progress?.deliveryUncertain) {
+      return NOT_DELIVERED;
+    }
+  }
   const reserved = await attempts.claim(key, previewId);
   if (!reserved.ok) {
     return {

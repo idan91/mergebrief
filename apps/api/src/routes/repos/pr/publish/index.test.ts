@@ -271,6 +271,7 @@ describe("publishReview", () => {
 
 describe("publishReview when a call throws", () => {
   const threadThrow = new Error("thread post threw");
+  const UNCONFIRMED = { ok: false, error: { kind: "submit-unconfirmed" } };
 
   function makeWarnLog(): Logger {
     const warnLog: Logger = {
@@ -401,7 +402,7 @@ describe("publishReview when a call throws", () => {
     expect(fake.listCalls("deletePendingPullRequestReview")).toEqual([]);
   });
 
-  it("rethrows the thread error when GitHub refuses the delete", async () => {
+  it("stays unconfirmed when GitHub refuses the delete", async () => {
     const fake = makeFakeWithPullRequest();
     fake.failOn("deletePendingPullRequestReview", FakeFailures.SERVER_ERROR);
     const repo = bindOverriddenClient(fake, stubThrowingThreadPost);
@@ -412,12 +413,12 @@ describe("publishReview when a call throws", () => {
       makeReviewInput([makeDraftCommentRow()]),
     );
 
-    await expect(published).rejects.toBe(threadThrow);
+    expect(await published).toEqual(UNCONFIRMED);
     expect(fake.listCalls("deletePendingPullRequestReview")).toHaveLength(1);
     expect(warnLog.warn).toHaveBeenCalledTimes(1);
   });
 
-  it("rethrows the thread error when the delete throws too", async () => {
+  it("stays unconfirmed when the delete throws too", async () => {
     const fake = makeFakeWithPullRequest();
     const deleteThrow = new Error("delete threw");
     let deleteAttempts = 0;
@@ -435,12 +436,12 @@ describe("publishReview when a call throws", () => {
       makeReviewInput([makeDraftCommentRow()]),
     );
 
-    await expect(published).rejects.toBe(threadThrow);
+    expect(await published).toEqual(UNCONFIRMED);
     expect(deleteAttempts).toBe(1);
     expect(warnLog.warn).toHaveBeenCalledTimes(1);
   });
 
-  it("answers the thread refusal once when its delete throws", async () => {
+  it("stays unconfirmed when a refused thread's delete throws", async () => {
     const fake = makeFakeWithPullRequest();
     fake.failOn("addPullRequestReviewThread", FakeFailures.SERVER_ERROR);
     let deleteAttempts = 0;
@@ -456,10 +457,7 @@ describe("publishReview when a call throws", () => {
       makeReviewInput([makeDraftCommentRow()]),
     );
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { kind: "github-denied", phase: "mutation" },
-    });
+    expect(result).toEqual(UNCONFIRMED);
     expect(deleteAttempts).toBe(1);
   });
 

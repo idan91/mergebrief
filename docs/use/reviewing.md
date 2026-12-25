@@ -314,7 +314,7 @@ When GitHub has commits the brief you are reading does not cover, a **Newer comm
 5. Choose **Preview review**. Check the account, pull request, commit, outcome, text, comments and fallback body. A comment GitHub cannot anchor can appear in the body with its path.
 6. Choose **Submit review** to send the preview to GitHub. If the review changes or the ten-minute preview expires, preview again.
 
-An Operator can allow previews while sending is disabled. Preview alone never posts anything or moves **Your last review**. If GitHub does not confirm the delivery, the button reads **Check again**. Click it: MergeBrief asks GitHub what happened to that review and never submits it twice. The comments in it stay locked until GitHub answers. If the review never got there, they are drafts again and you can preview it once more.
+An Operator can allow previews while sending is disabled. Preview alone never posts anything or moves **Your last review**. If GitHub does not confirm the delivery, the button reads **Check again**. Click it: MergeBrief asks GitHub what happened to that review and never submits it twice. The comments in it stay locked until GitHub answers. If the review never got there, they are drafts again and you can preview it once more. If it is still open on GitHub, submit or discard it there, then click **Check again**. A review you submit there holds only its inline comments: your review comment and any comment that was to go in the body stay in MergeBrief as drafts.
 
 GitHub does not let you approve or request changes on your own pull request. On your own, choose **Comment**.
 

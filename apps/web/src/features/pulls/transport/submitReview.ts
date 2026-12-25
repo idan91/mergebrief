@@ -71,6 +71,7 @@ export const submittedReviewSchema = z
     reviewId: z.number(),
     commentsFolded: z.number(),
     commentsTotal: z.number(),
+    finishedOnGitHub: z.boolean().exactOptional(),
   })
   .transform(
     (receipt) =>

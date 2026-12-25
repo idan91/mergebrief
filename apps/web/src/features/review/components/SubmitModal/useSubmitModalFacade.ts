@@ -59,7 +59,7 @@ export function useSubmitModalFacade({
   const checking =
     publication.preview !== undefined &&
     publication.preview.previewId === unconfirmedPreviewId;
-  // The review is already sent, so a head that moved since has no say in it.
+  // A check sends nothing, so a head that moved since has no say in it.
   const staleUnacked = staleHead && !ackStale && !checking;
   const gate = deriveSubmitGate({
     reviewComment,

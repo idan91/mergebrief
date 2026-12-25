@@ -16,6 +16,11 @@ export interface SubmitReviewResponse {
   /** Comments GitHub would not anchor, folded into the review body. */
   readonly commentsFolded: number;
   readonly commentsTotal: number;
+  /**
+   * The reviewer submitted it on GitHub without the body sent here. Its counts
+   * cover what GitHub holds, and the other drafts are drafts again.
+   */
+  readonly finishedOnGitHub?: boolean;
 }
 
 export interface PreviewReviewBody extends SubmitReviewBody {
@@ -49,6 +54,8 @@ export interface PreviewReviewResponse extends ReviewProjection {
 
 export interface ConfirmReviewBody {
   readonly previewId: string;
+  /** Asks where an earlier confirmation stands; never sends the review. */
+  readonly checkOnly?: boolean;
 }
 
 export interface SharedReview extends ReviewProjection {

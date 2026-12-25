@@ -419,10 +419,11 @@ export function createReviewAttempts(
       });
     },
     async confirm(key, claim, reviewId, delivered) {
-      const { posted, ...content } = delivered ?? {};
+      const { posted, finishedOnGitHub, ...content } = delivered ?? {};
       const comments = posted && { comments: JSON.stringify(posted) };
-      // A failure settling session rows must not erase proof of publication.
-      const found = await db.transaction(async (tx) => {
+      // One transaction, so a lost write leaves the attempt open for the next
+      // check. A refusal to settle still records the review as published.
+      const { found, settled } = await db.transaction(async (tx) => {
         await lockTarget(tx, key);
         const rows = await tx
           .update(reviewAttempt)
@@ -443,24 +444,27 @@ export function createReviewAttempts(
             ),
           )
           .returning({ id: reviewAttempt.id });
-        if (rows.length > 0 && posted) {
+        if (!rows.length) {
+          return { found: false, settled: false };
+        }
+        const sessions = createReviewSessionRepository(tx, scope);
+        if (finishedOnGitHub && posted) {
           const partial = { githubReviewId: reviewId, posted };
-          const sessions = createReviewSessionRepository(tx, scope);
           const freed = await sessions.releaseClaim(key, { claim, partial });
           if (!freed.ok) {
             throw new Error("submitted review lost its session");
           }
         }
-        return rows;
+        const settling = await sessions.settleClaim(key, {
+          claim,
+          githubReviewId: reviewId,
+        });
+        return { found: true, settled: settling.ok };
       });
-      if (!found.length) {
+      if (!found) {
         throw new Error("submitted review lost its reservation");
       }
-      const settled = await createReviewSessionRepository(
-        db,
-        scope,
-      ).settleClaim(key, { claim, githubReviewId: reviewId });
-      if (!settled.ok) {
+      if (!settled) {
         throw new Error("submitted review lost its session");
       }
     },

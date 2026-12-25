@@ -49,8 +49,10 @@ export interface ReviewDispatch {
 export interface DeliveredReview {
   readonly outcome?: ReviewOutcome;
   readonly body: string;
-  /** Set when the review went out with only some of its comments. */
+  /** The inline comments GitHub holds. */
   readonly posted?: readonly PostedDraft[];
+  /** Submitted there without the body sent here, so it holds `posted` alone. */
+  readonly finishedOnGitHub?: boolean;
 }
 export type SharedReviewRecord = Pick<
   ReviewAttempt,
@@ -93,7 +95,7 @@ export interface ReviewAttempts {
   ): Promise<void>;
   /**
    * Records a published review. `delivered` replaces what was sent with what
-   * GitHub holds, and frees every draft it says GitHub never got.
+   * GitHub holds. One finished on GitHub frees every draft not in `posted`.
    */
   confirm(
     key: ReviewAttemptKey,

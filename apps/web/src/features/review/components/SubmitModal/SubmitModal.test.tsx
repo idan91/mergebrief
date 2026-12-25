@@ -4,10 +4,11 @@
 // submit ack (modal-local, resets on reopen).
 import { appI18n } from "../../../../i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ReactNode } from "react";
+import type { PreviewResult } from "../../publication/types";
 import { describe, expect, it, vi } from "vitest";
 
 import { MentionCandidateKinds } from "@web/components/MarkdownTextarea/types";
@@ -253,6 +254,21 @@ describe("SubmitModal views", () => {
 
     rerender({ ...unconfirmed, submitError: null, submitPending: true });
     expect(screen.getByRole("button", { name: /^checking/i })).toBe(button);
+  });
+
+  it("says a review was already posted even after going back", async () => {
+    let answer: (result: PreviewResult) => void = () => undefined;
+    const previewReview = () =>
+      new Promise<PreviewResult>((resolve) => {
+        answer = resolve;
+      });
+    const { store } = renderModal({ previewReview });
+    fireEvent.click(screen.getByRole("button", { name: "Preview review" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await act(async () =>
+      answer({ ok: false, error: { kind: "already-delivered" } }),
+    );
+    expect(store.getState().submitError).toMatch(/earlier review/i);
   });
 
   it("says an earlier review is unconfirmed instead of that nothing was sent", async () => {

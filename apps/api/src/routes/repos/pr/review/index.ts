@@ -156,7 +156,7 @@ export function reviewSubmitRoute(
       }
       checkReviewer(c);
       const { access, key, span, attempts } = await resolveTarget(deps, c);
-      const { previewId } = parsed.data;
+      const { previewId, checkOnly = false } = parsed.data;
       if (deps.reviewDispatchEnabled === false) {
         const progress = await attempts.progress(key, previewId);
         const sent = progress?.confirmed || progress?.deliveryUncertain;
@@ -169,19 +169,24 @@ export function reviewSubmitRoute(
         span,
         attempts,
         previewId,
+        checkOnly,
       });
       if (!result.ok) {
         throwSubmitFailure(result.error, access.footing);
       }
       stampAuditTarget(c, "pull_request", access.row.id);
       evictConversation(access.rowScope, access.repoId, access.prNumber);
-      const { reviewId, commentsTotal, commentsFolded } = result.value;
-      const body: SubmitReviewResponse = {
+      const { reviewId, commentsTotal, commentsFolded, finishedOnGitHub } =
+        result.value;
+      const body: Mutable<SubmitReviewResponse> = {
         reviewId: Number(reviewId),
         commentsFolded,
         commentsTotal,
         commentsDegraded: commentsFolded > 0,
       };
+      if (finishedOnGitHub) {
+        body.finishedOnGitHub = true;
+      }
       return c.json(body, HttpStatuses.CREATED, NO_STORE);
     },
   );

@@ -36,9 +36,10 @@ import {
 import {
   createThreadPoster,
   discardPendingReview,
+  discardUnsentReview,
   isPendingReviewHeld,
   openPendingReview,
-  resolveReviewDelivery,
+  readReviewDelivery,
   submitPendingReview,
 } from "./logic/pending-review";
 import { postReviewThreads } from "./logic/threads";
@@ -61,6 +62,12 @@ import {
   type ReviewPublishResult,
   type ViewerReviewListResult,
 } from "./types";
+
+const EXPIRED = { ok: false, error: { kind: "publish-expired" } } as const;
+const UNCONFIRMED = {
+  ok: false,
+  error: { kind: "submit-unconfirmed" },
+} as const;
 
 /** A GitHub refusal of a publish call, riding the failure whole. */
 function shapeMutationDenied(
@@ -112,24 +119,45 @@ async function checkFailedSubmit(
 ): Promise<Result<DeliveredReview, ReviewPublishFailure>> {
   const { prNumber } = input.pin;
   if (isSubmitRefused(error)) {
-    await discardPendingReview(deps, prNumber, sent);
-    return shapeMutationDenied(error);
+    const refused = shapeMutationDenied(error);
+    return abandonReview(deps, prNumber, sent, refused);
   }
   const { reviewId, reviewNodeId, landed } = sent;
-  const delivery = await resolveReviewDelivery(deps.repo, {
-    reviewId,
-    reviewNodeId,
-    prNumber,
-    comments: landed.map(({ anchor, body }) => ({ path: anchor.path, body })),
+  const review = { reviewId, reviewNodeId, prNumber };
+  const delivery = await readReviewDelivery(deps.repo, {
+    ...review,
     reviewerId: input.reviewerId,
   });
   if (delivery.kind === ReviewDeliveries.LANDED) {
     return { ok: true, value: delivery.delivered };
   }
-  if (delivery.kind === ReviewDeliveries.DISCARDED) {
+  if (delivery.kind === ReviewDeliveries.GONE) {
     return shapeMutationDenied(error);
   }
-  return { ok: false, error: { kind: "submit-unconfirmed" } };
+  if (delivery.kind === ReviewDeliveries.PENDING) {
+    const comments = landed.map(({ anchor, body }) => ({
+      path: anchor.path,
+      body,
+    }));
+    const discarded = await discardUnsentReview(deps, { ...review, comments });
+    return discarded ? shapeMutationDenied(error) : UNCONFIRMED;
+  }
+  return UNCONFIRMED;
+}
+
+/**
+ * Delete a review that will not be submitted, then answer `failure`. One that
+ * could not be deleted keeps its drafts held: the reviewer can still submit it
+ * on GitHub, and freed drafts would then post twice.
+ */
+async function abandonReview(
+  deps: PublishDeps,
+  prNumber: number,
+  pending: PendingReview,
+  failure: Result<never, ReviewPublishFailure>,
+): Promise<Result<never, ReviewPublishFailure>> {
+  const discarded = await discardPendingReview(deps, prNumber, pending);
+  return discarded ? failure : UNCONFIRMED;
 }
 
 function shapeThreadsFailure(
@@ -182,7 +210,7 @@ async function attachThreads(
   const { prNumber } = input.pin;
   if (!(await input.recordPending(pending))) {
     await discardPendingReview(deps, prNumber, pending);
-    return { ok: false, error: { kind: "publish-expired" } };
+    return EXPIRED;
   }
   const threads = await postReviewThreads(
     createThreadPoster(deps.repo),
@@ -191,15 +219,14 @@ async function attachThreads(
     () => hasWriteDeadlinePassed(input.writeDeadline),
   );
   if (!threads.ok) {
-    await discardPendingReview(deps, prNumber, pending);
-    return shapeThreadsFailure(threads.error);
+    const failure = shapeThreadsFailure(threads.error);
+    return abandonReview(deps, prNumber, pending, failure);
   }
 
   const { landed, rejected } = threads.value;
   const body = foldCommentsIntoBody(input.body, rejected, comments.length);
   if (hasWriteDeadlinePassed(input.writeDeadline)) {
-    await discardPendingReview(deps, prNumber, pending);
-    return { ok: false, error: { kind: "publish-expired" } };
+    return abandonReview(deps, prNumber, pending, EXPIRED);
   }
   const landedDrafts = input.drafts.filter((_draft, index) => {
     const comment = comments[index];
@@ -208,16 +235,16 @@ async function attachThreads(
   const recorded =
     body !== undefined && (await input.recordDispatch(body, landedDrafts));
   if (!recorded || hasWriteDeadlinePassed(input.writeDeadline)) {
-    await discardPendingReview(deps, prNumber, pending);
-    return { ok: false, error: { kind: "publish-expired" } };
+    return abandonReview(deps, prNumber, pending, EXPIRED);
   }
   return { ok: true, value: { body, landed } };
 }
 
 /**
  * Every step between opening the pending review and sending its submit. A
- * throw deletes the review, which nothing has submitted yet, and rethrows.
- * The delete never throws, so it runs at most once on any exit.
+ * throw deletes the review, which nothing has submitted yet, and rethrows; a
+ * review it cannot delete answers unconfirmed, so its drafts stay held. The
+ * delete never throws, so it runs at most once on any exit.
  */
 async function prepareSubmit(
   deps: PublishDeps,
@@ -228,8 +255,12 @@ async function prepareSubmit(
   try {
     return await attachThreads(deps, input, pending, comments);
   } catch (error) {
-    await discardPendingReview(deps, input.pin.prNumber, pending);
-    throw error;
+    const { prNumber } = input.pin;
+    if (await discardPendingReview(deps, prNumber, pending)) {
+      throw error;
+    }
+    deps.log.error("review submit stopped before it was sent", { err: error });
+    return UNCONFIRMED;
   }
 }
 

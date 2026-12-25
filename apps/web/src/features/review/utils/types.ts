@@ -28,6 +28,8 @@ export type SubmitReviewResult =
       /** Comments GitHub would not anchor, folded into the body; 0 = none. */
       commentsFolded: number;
       commentsTotal: number;
+      /** Submitted on GitHub without the body and folded comments sent here. */
+      finishedOnGitHub?: boolean;
     }
   /** 409, the PR was rewritten since it was read; reload to re-anchor. */
   | { kind: typeof SubmitReviewResultKinds.REWRITTEN }

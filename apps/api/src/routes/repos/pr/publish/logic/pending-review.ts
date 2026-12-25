@@ -69,9 +69,13 @@ export async function submitPendingReview(
   return repo.submitPullRequestReview(submission);
 }
 
-interface SentReview extends PendingReview {
+interface ReviewLookup extends PendingReview {
   readonly prNumber: number;
   readonly reviewerId: bigint;
+}
+
+interface SentReview extends PendingReview {
+  readonly prNumber: number;
   /** The inline comments it was sent with; any other is the reviewer's own. */
   readonly comments: readonly PendingReviewComment[];
 }
@@ -103,14 +107,12 @@ function shapeDelivered({ state, body }: AuthoredReview): DeliveredReview {
 }
 
 /**
- * What became of a review whose submit went out without a clear answer. GitHub
- * refuses to delete a submitted review, so a delete it accepts proves this one
- * never landed and never will. One that holds a comment it was not sent with is
- * kept, for the reviewer to submit or discard there.
+ * What GitHub says became of a review, read without changing it: a review
+ * still pending may be one another request is sending right now.
  */
-export async function resolveReviewDelivery(
+export async function readReviewDelivery(
   repo: ReviewerRepoClient,
-  { prNumber, reviewerId, reviewId, reviewNodeId, comments }: SentReview,
+  { prNumber, reviewerId, reviewId, reviewNodeId }: ReviewLookup,
 ): Promise<ReviewDelivery> {
   const listed = await repo.listReviewsByAuthor({
     prNumber,
@@ -120,30 +122,23 @@ export async function resolveReviewDelivery(
     return { kind: ReviewDeliveries.UNKNOWN };
   }
   const review = listed.value.find((entry) => entry.reviewId === reviewId);
-  if (review && review.state !== PullRequestReviewStates.PENDING) {
+  if (review?.state === PullRequestReviewStates.PENDING) {
+    return { kind: ReviewDeliveries.PENDING };
+  }
+  if (review) {
     return {
       kind: ReviewDeliveries.LANDED,
       delivered: shapeDelivered(review),
     };
   }
+
+  // One missing from the list is gone only when its own id finds nothing.
   const held = await repo.listPendingReviewComments(reviewNodeId);
-  // One already gone has nothing to lose, and the delete below confirms it.
-  if (!held.ok && held.error.code !== GitHubApiErrorCodes.NOT_FOUND) {
-    return { kind: ReviewDeliveries.UNKNOWN };
+  if (held.ok) {
+    return { kind: ReviewDeliveries.PENDING };
   }
-  const holdsOnlySent =
-    !held.ok ||
-    matchComments(held.value, comments).length === held.value.length;
-  if (!holdsOnlySent) {
-    return { kind: ReviewDeliveries.HELD };
-  }
-  const deleted = await repo.deletePendingPullRequestReview({
-    prNumber,
-    reviewId,
-  });
-  return {
-    kind: deleted.ok ? ReviewDeliveries.DISCARDED : ReviewDeliveries.UNKNOWN,
-  };
+  const gone = held.error.code === GitHubApiErrorCodes.NOT_FOUND;
+  return { kind: gone ? ReviewDeliveries.GONE : ReviewDeliveries.UNKNOWN };
 }
 
 /** Which of these comments a review holds; a failed read answers `undefined`. */
@@ -156,11 +151,12 @@ export async function findPostedComments<Comment extends PendingReviewComment>(
   return held.ok ? matchComments(comments, held.value) : undefined;
 }
 
+/** False when the review may still be on GitHub. Never throws. */
 export async function discardPendingReview(
   deps: PublishDeps,
   prNumber: number,
   pending: PendingReview,
-): Promise<void> {
+): Promise<boolean> {
   const message = "pending review left behind after a failed submit";
   const reviewId = String(pending.reviewId);
   try {
@@ -171,7 +167,27 @@ export async function discardPendingReview(
     if (!deleted.ok) {
       deps.log.warn(message, { reviewId, kind: deleted.error.code });
     }
+    return deleted.ok;
   } catch (deleteError) {
     deps.log.warn(message, { reviewId, err: deleteError });
+    return false;
   }
+}
+
+/**
+ * Only the request that sent a review may delete it. GitHub refuses to delete
+ * a submitted one, so a delete it accepts proves the submit never landed. One
+ * that holds a comment it was not sent with is the reviewer's to finish.
+ */
+export async function discardUnsentReview(
+  deps: PublishDeps,
+  sent: SentReview,
+): Promise<boolean> {
+  const held = await deps.repo.listPendingReviewComments(sent.reviewNodeId);
+  if (!held.ok) {
+    return false;
+  }
+  const ownComments = matchComments(held.value, sent.comments);
+  const holdsOnlySent = ownComments.length === held.value.length;
+  return holdsOnlySent && discardPendingReview(deps, sent.prNumber, sent);
 }
