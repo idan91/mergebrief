@@ -120,7 +120,7 @@ describe("MarkdownPreview raw html images", () => {
     );
 
     expect(screen.getByRole("img", { name: "Image" }).getAttribute("src")).toBe(
-      `/api/repos/555/pulls/7/attachments/${ATTACHMENT_ASSET_ID}`,
+      `/api/repos/555/pulls/7/attachments/${ATTACHMENT_ASSET_ID}?thumbnail=inline`,
     );
   });
 

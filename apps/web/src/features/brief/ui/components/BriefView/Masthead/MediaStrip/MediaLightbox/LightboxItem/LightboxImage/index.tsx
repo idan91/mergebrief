@@ -1,14 +1,10 @@
 import { MediaKinds } from "brief-core/media";
-import { useState } from "react";
-
-import { useImageFailure } from "@web/hooks/useMediaFailure";
 
 import { readImageReferrerPolicy } from "@web/components/Markdown/media";
 import type { ImageStripEntry } from "../../../types";
-import type { DisplaySize } from "../../types";
 import { LightboxFailed } from "../LightboxFailed";
 import { LightboxZoom } from "../LightboxZoom";
-import { readImageNaturalSize } from "./utils";
+import { useLightboxImageFacade } from "./useLightboxImageFacade";
 import styles from "./LightboxImage.module.scss";
 
 export interface LightboxImageProps {
@@ -16,14 +12,14 @@ export interface LightboxImageProps {
 }
 
 /**
- * The original image, fitted to the stage. Actual size is its natural
- * pixels as CSS pixels, offered only when that is larger than the fit.
+ * The image fitted to the stage: its preview while the original loads, then
+ * the original. Actual size is the original's natural pixels as CSS pixels,
+ * offered only when that is larger than the fit.
  */
 export function LightboxImage({ entry }: LightboxImageProps) {
-  const [naturalSize, setNaturalSize] = useState<DisplaySize>();
-  const { mediaRef, failed, markFailed } = useImageFailure(entry.source);
+  const image = useLightboxImageFacade(entry);
 
-  if (failed) {
+  if (image.failed) {
     return (
       <LightboxFailed githubLink={entry.githubLink} kind={MediaKinds.IMAGE} />
     );
@@ -31,17 +27,17 @@ export function LightboxImage({ entry }: LightboxImageProps) {
 
   const referrerPolicy = readImageReferrerPolicy(entry.source);
   return (
-    <LightboxZoom naturalSize={naturalSize}>
+    <LightboxZoom naturalSize={image.naturalSize}>
       <img
         alt={entry.alt ?? ""}
         className={styles["image"]}
         decoding="async"
         referrerPolicy={referrerPolicy}
-        src={entry.source}
-        ref={mediaRef}
-        onError={markFailed}
+        src={image.source}
+        ref={image.mediaRef}
+        onError={image.markFailed}
         onLoad={(event) => {
-          setNaturalSize(readImageNaturalSize(event.currentTarget));
+          image.onLoad(event.currentTarget);
         }}
       />
     </LightboxZoom>

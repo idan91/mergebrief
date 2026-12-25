@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -40,6 +41,7 @@ vi.mock("mermaid", () => ({ default: mermaid }));
 const REPO_ID = "555";
 const PR_NUMBER = 7;
 const ASSET_READ = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/attachments/${ASSET_ID}`;
+const ASSET_PREVIEW = `${ASSET_READ}?thumbnail=summary`;
 const USER_IMAGES_URL = "https://user-images.githubusercontent.com/1/old.png";
 const DIAGRAM_CODE = "sequenceDiagram\n  A->>B: hi\n";
 const DESCRIPTION = [
@@ -101,9 +103,58 @@ function readDialog(): HTMLElement {
   return screen.getByRole("dialog");
 }
 
+function readLightboxImage(): HTMLElement {
+  return within(readDialog()).getByRole("img");
+}
+
+interface RequestedImage {
+  readonly src: string;
+  settle: (decodes: boolean) => Promise<void>;
+}
+
+/** Stands in for `new Image()`: every one made is listed with its source, and settles when told. */
+function stubImageRequests(): readonly RequestedImage[] {
+  const requested: RequestedImage[] = [];
+  class StubImage implements RequestedImage {
+    src = "";
+    private finishDecode: (decodes: boolean) => void = () => {};
+
+    constructor() {
+      requested.push(this);
+    }
+
+    decode(): Promise<void> {
+      return new Promise((resolve, reject) => {
+        this.finishDecode = (decodes) => {
+          if (decodes) {
+            resolve();
+          } else {
+            reject(new Error("not decoded"));
+          }
+        };
+      });
+    }
+
+    async settle(decodes: boolean): Promise<void> {
+      await act(async () => {
+        this.finishDecode(decodes);
+        await Promise.resolve();
+      });
+    }
+  }
+  vi.stubGlobal("Image", StubImage);
+  return requested;
+}
+
 function loadImage(image: HTMLElement, width: number, height: number): void {
-  Object.defineProperty(image, "naturalWidth", { value: width });
-  Object.defineProperty(image, "naturalHeight", { value: height });
+  Object.defineProperty(image, "naturalWidth", {
+    configurable: true,
+    value: width,
+  });
+  Object.defineProperty(image, "naturalHeight", {
+    configurable: true,
+    value: height,
+  });
   fireEvent.load(image);
 }
 
@@ -141,6 +192,7 @@ describe("MediaLightbox", () => {
     cleanup();
     mermaid.render.mockReset();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it("opens from a tile at its place with caption and counter", () => {
@@ -181,9 +233,7 @@ describe("MediaLightbox", () => {
     });
     expect(link.getAttribute("href")).toBe(ASSET_URL);
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(within(readDialog()).getByRole("img").getAttribute("src")).toBe(
-      ASSET_READ,
-    );
+    expect(readLightboxImage().getAttribute("src")).toBe(ASSET_PREVIEW);
   });
 
   it("holds no item for an image on an outside host", () => {
@@ -277,7 +327,9 @@ describe("MediaLightbox", () => {
     renderMasthead();
     openTile("Open image: Before");
 
-    fireEvent.error(within(readDialog()).getByRole("img"));
+    fireEvent.error(readLightboxImage());
+    expect(readLightboxImage().getAttribute("src")).toBe(ASSET_READ);
+    fireEvent.error(readLightboxImage());
 
     const panel = screen.getByTestId("media-failed-panel");
     expect(panel.textContent).toContain("Image could not load");
@@ -286,6 +338,62 @@ describe("MediaLightbox", () => {
     );
     pressKey("ArrowRight");
     expect(screen.queryByTestId("media-failed-panel")).toBeNull();
+  });
+
+  it("shows the preview, then the original in its place with zoom", async () => {
+    stubStageSize(1200, 800);
+    const requested = stubImageRequests();
+    renderMasthead();
+    openTile("Open image: Before");
+
+    loadImage(readLightboxImage(), 1600, 1000);
+    expect(readLightboxImage().getAttribute("src")).toBe(ASSET_PREVIEW);
+    expect(
+      within(readDialog()).queryByRole("button", { name: "Show actual size" }),
+    ).toBeNull();
+    expect(requested.map((image) => image.src)).toEqual([ASSET_READ]);
+
+    await requested[0]?.settle(true);
+    expect(readLightboxImage().getAttribute("src")).toBe(ASSET_READ);
+    loadImage(readLightboxImage(), 2880, 1800);
+    clickZoom("Show actual size");
+    expect(readZoomItem().style.inlineSize).toBe("2880px");
+  });
+
+  it("asks for nothing more when the preview is the original", () => {
+    stubStageSize(400, 300);
+    const requested = stubImageRequests();
+    renderMasthead();
+    openTile("Open image: Before");
+
+    loadImage(readLightboxImage(), 900, 600);
+
+    expect(requested).toEqual([]);
+    clickZoom("Show actual size");
+    expect(readZoomItem().style.inlineSize).toBe("900px");
+  });
+
+  it("keeps the preview when the original cannot load", async () => {
+    const requested = stubImageRequests();
+    renderMasthead();
+    openTile("Open image: Before");
+
+    loadImage(readLightboxImage(), 1600, 1000);
+    await requested[0]?.settle(false);
+
+    expect(readLightboxImage().getAttribute("src")).toBe(ASSET_PREVIEW);
+    expect(screen.queryByTestId("media-failed-panel")).toBeNull();
+  });
+
+  it("drops the original's load when the reader steps on", () => {
+    const requested = stubImageRequests();
+    renderMasthead();
+    openTile("Open image: Before");
+    loadImage(readLightboxImage(), 1600, 1000);
+
+    pressKey("ArrowRight");
+
+    expect(requested.map((image) => image.src)).toEqual([""]);
   });
 
   it("shows a diagram's source when it cannot be drawn", async () => {
