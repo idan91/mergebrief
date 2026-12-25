@@ -212,6 +212,7 @@ export type {
   CompareDiffRef,
   CommitRef,
 } from "./operations/pull-request";
+export type { HeldOpenPulls } from "./operations/pull-request/open-pulls";
 export {
   getLiveReadKey,
   LIVE_READ_PAGE_SIZE,
