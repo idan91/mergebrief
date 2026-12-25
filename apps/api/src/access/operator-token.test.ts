@@ -209,6 +209,7 @@ describe("asking for the token's check again", () => {
     );
     bound?.onRefused?.();
 
+    expect(bound?.isPersonWaiting).toBe(true);
     expect(requestCheck).toHaveBeenCalledTimes(1);
   });
 });

@@ -14,7 +14,7 @@ import {
   type AppDatabase,
   type RepoId,
 } from "persistence";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   KEY_REF,
   buildAuthDeps,
@@ -38,6 +38,9 @@ const OPERATOR_PAT = "ghp_operator";
 const GRANTED_PR = 7;
 const REPO = { owner: "octo", repo: "hello" };
 const KNOWN_LOOKING_SHA = "a".repeat(40);
+/** Longer than the fast waits together, shorter than octokit's first two. */
+const FAST_RETRIES_MS = 2_600;
+const FAST_READ_CALLS = 4;
 
 const log: Logger = {
   error: vi.fn(),
@@ -83,19 +86,57 @@ async function makeSession(kp: AuthRouteDeps["auth"]["keyProvider"]) {
   return session;
 }
 
+type BindReviewerGitHub = AuthRouteDeps["auth"]["bindReviewerGitHub"];
+
 function listTokens(fake: FakeGitHub): string[] {
   return fake.calls.map((call) =>
     "token" in call.credential ? call.credential.token : "",
   );
 }
 
+describe("bindRequestGitHub", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("gives up on a failing GitHub in seconds, after four calls", async () => {
+    const fetchStub = vi.fn(async () =>
+      Response.json({ message: "Server Error" }, { status: 502 }),
+    );
+    vi.stubGlobal("fetch", fetchStub);
+    const kp = createKeyProvider();
+    const session = await makeSession(kp);
+    const handle = {} as AppDatabase;
+    const deps: AuthRouteDeps = { handle, auth: buildAuthDeps(kp) };
+
+    const { github } = bindRequestGitHub(deps, session, log);
+    const read = github.fetchRepositoryById(brandRepoId(424242n));
+    // Opening the sealed token takes real time, which the faked clock skips.
+    await vi.waitFor(() => expect(fetchStub).toHaveBeenCalled());
+    await vi.advanceTimersByTimeAsync(FAST_RETRIES_MS);
+
+    expect(await read).toMatchObject({ ok: false, error: { status: 502 } });
+    expect(fetchStub).toHaveBeenCalledTimes(FAST_READ_CALLS);
+  });
+});
+
 describe("bindGrantedPullRequestGitHub", () => {
   let fake: FakeGitHub;
   let deps: AuthRouteDeps;
   let session: ViewerPrincipal;
+  const bindReviewerGitHub = vi.fn<BindReviewerGitHub>();
 
   beforeEach(async () => {
     fake = makeFakeGitHub();
+    bindReviewerGitHub.mockReset();
+    bindReviewerGitHub.mockImplementation((credential, options) =>
+      fake.bindReviewerGitHub(credential, options),
+    );
     const kp = createKeyProvider();
     session = await makeSession(kp);
     deps = {
@@ -103,8 +144,7 @@ describe("bindGrantedPullRequestGitHub", () => {
       handle: {} as AppDatabase,
       auth: {
         ...buildAuthDeps(kp),
-        bindReviewerGitHub: (credential, options) =>
-          fake.bindReviewerGitHub(credential, options),
+        bindReviewerGitHub,
       },
       operatorToken: buildOperatorToken(OPERATOR_PAT),
     };
@@ -142,6 +182,15 @@ describe("bindGrantedPullRequestGitHub", () => {
     await github.forRepo(REPO).fetchRenderedMediaSources(GRANTED_PR);
 
     expect(listTokens(fake)).toEqual([VIEWER_TOKEN, OPERATOR_PAT]);
+  });
+
+  it("binds the operator's reads for a person waiting too", async () => {
+    const access = makeAccess(AccessFootings.OPERATOR);
+    await bindGrantedPullRequestGitHub(deps, access, log);
+
+    const options = bindReviewerGitHub.mock.lastCall?.[1];
+    expect(options?.operatorReads).toBeDefined();
+    expect(options?.isPersonWaiting).toBe(true);
   });
 
   it("keeps another pull request's denied read on the viewer", async () => {

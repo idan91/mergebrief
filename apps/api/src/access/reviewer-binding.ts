@@ -45,7 +45,10 @@ export function bindRequestGitHub(
   log: Logger,
 ): RequestGitHub {
   const credential = createSessionCredential(deps, session, log);
-  const github = deps.auth.bindReviewerGitHub(credential, { log });
+  const github = deps.auth.bindReviewerGitHub(credential, {
+    log,
+    isPersonWaiting: true,
+  });
   return { credential, github };
 }
 
@@ -110,6 +113,7 @@ async function bindWithOperatorReads(
   }
   return deps.auth.bindReviewerGitHub(access.credential, {
     log,
+    isPersonWaiting: true,
     operatorReads,
   });
 }

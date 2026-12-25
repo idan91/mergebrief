@@ -132,6 +132,7 @@ export async function bindOperatorReader(
     return undefined;
   }
   return deps.auth.bindOperatorGitHub(token, {
+    isPersonWaiting: true,
     onRefused: () => {
       reportOperatorTokenRefused(deps);
     },
