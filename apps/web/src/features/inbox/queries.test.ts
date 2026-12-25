@@ -125,7 +125,7 @@ describe("buildInboxQueryOptions", () => {
   });
 });
 
-describe("a first read that skips the live read", () => {
+describe("a first read that leaves the live read to the background", () => {
   const params = { sort: InboxSorts.GENERATED };
   const options = buildInboxQueryOptions(params, InboxLiveReads.BACKGROUND);
 
@@ -169,7 +169,7 @@ describe("a first read that skips the live read", () => {
     ]);
   });
 
-  it("waits for the live read unless the caller skips it", async () => {
+  it("waits for the live read unless the caller says otherwise", async () => {
     answerWith(200, WIRE_PAGE);
 
     await readInbox(params);
@@ -248,6 +248,17 @@ describe("the inbox list poll", () => {
     expect(state?.data?.kind).toBe(InboxStates.READY);
     expect(state?.error).toMatchObject({ code: "internal-error" });
     expect(readPollMs(client)).toBe(false);
+  });
+
+  it("keeps polling rows whose first live read failed", async () => {
+    const client = makeClient();
+    answerWith(200, { ...WIRE_PAGE, liveReadDue: true });
+    await fetchFresh(client);
+    answerWith(503, { code: "internal-error" });
+    await fetchFresh(client);
+
+    expect(client.getQueryState(options.queryKey)?.status).toBe("error");
+    expect(readPollMs(client)).toBe(30_000);
   });
 
   it("stops polling once a re-read throws over a ready page", async () => {

@@ -1,11 +1,10 @@
 // The Inbox's queryOptions door: one numbered page over the isomorphic
 // `apiFetch` boundary, so the Home loader prefetches it through the same
 // authz gate the browser meets. A 401 is the signed-out Home and any other
-// refusal is the failed list, both answers rather than throws, so the page
-// keeps its header and URL box. A refusal over a ready page throws instead,
-// so the reader keeps the list they are working in. A ready list polls while
-// the tab is visible; any other answer stops the poll and a window focus
-// re-reads it, at once after a failure.
+// refusal is the failed list, both answers rather than throws; a refusal over
+// a ready page throws, so the reader keeps the list they are working in. A
+// ready list polls while the tab is visible, and so does one whose first live
+// read failed; any other answer stops the poll until a window focus.
 import {
   queryOptions,
   type QueryClient,
@@ -51,12 +50,11 @@ const INBOX_STALE_MS = 15_000;
 function resolveInboxPollMs(
   read: Pick<QueryState<InboxState>, "data" | "status">,
 ): number | false {
-  const ready =
-    read.status === "success" && read.data?.kind === InboxStates.READY;
-  if (!ready) {
+  if (read.data?.kind !== InboxStates.READY) {
     return false;
   }
-  return LIVE_POLL_MS;
+  const neverChecked = read.data.page.liveReadDue === true;
+  return read.status === "success" || neverChecked ? LIVE_POLL_MS : false;
 }
 
 /** A failed answer, and rows shown ahead of their live read, are stale at once. */

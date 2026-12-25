@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { InboxStates, type InboxState } from "../types";
 
 /**
- * Reads the list once more as soon as an answer that skipped its live read
+ * Reads the list once more as soon as an answer that came ahead of its live read
  * is on screen. Keyed on that answer, so a failed read is not repeated and
  * the page keeps the stored rows.
  */

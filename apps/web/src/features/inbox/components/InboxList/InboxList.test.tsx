@@ -31,7 +31,11 @@ import {
 } from "@web/components/Toast/consts";
 import { omitFields } from "@web/test/fields";
 import { renderInRouter, renderStageInRouter } from "../../../../test/router";
-import type { InboxItem } from "../../types";
+import {
+  LiveReadStates,
+  type InboxItem,
+  type LiveReadState,
+} from "../../types";
 import { ROW_LINK_ATTRIBUTE } from "./consts";
 import { InboxList } from ".";
 
@@ -2514,6 +2518,7 @@ describe("InboxList rows shown ahead of a live read", () => {
   interface ReadProps {
     readonly items: InboxItem[];
     readonly liveReadDue?: boolean;
+    readonly liveRead?: LiveReadState;
     readonly readAt: number;
   }
 
@@ -2524,6 +2529,7 @@ describe("InboxList rows shown ahead of a live read", () => {
       makeItem({ prNumber: 3, title: "Three" }),
     ],
     liveReadDue: true,
+    liveRead: LiveReadStates.CHECKING,
     readAt: 1,
   };
   // Pull request 2 merged, 3 moved to the top under a new title, 4 came up.
@@ -2548,6 +2554,7 @@ describe("InboxList rows shown ahead of a live read", () => {
           items={read.items}
           layout={InboxLayouts.FOLDED}
           liveReadDue={read.liveReadDue ?? false}
+          liveRead={read.liveRead ?? LiveReadStates.DONE}
           readAt={read.readAt}
           sort={InboxSorts.UPDATED}
         />
@@ -2588,6 +2595,95 @@ describe("InboxList rows shown ahead of a live read", () => {
     expect(readTitles()).toEqual(HELD_TITLES);
     fireEvent.pointerLeave(getLists());
     expect(readTitles()).toEqual(LIVE_TITLES);
+  });
+
+  it("stay put after a finger lifts, so its tap opens the row it hit", async () => {
+    const show = await renderStored();
+    fireEvent.pointerEnter(getLists(), { pointerType: "touch" });
+    show(LIVE);
+
+    fireEvent.pointerLeave(getLists(), { pointerType: "touch" });
+
+    expect(readTitles()).toEqual(HELD_TITLES);
+  });
+
+  it("change in place under the keyboard and move once focus leaves", async () => {
+    const show = await renderStored();
+    const [, link] = screen.getAllByTestId("inbox-row-title");
+    act(() => link?.closest("a")?.focus());
+
+    show(LIVE);
+
+    expect(readTitles()).toEqual(HELD_TITLES);
+    act(() => screen.getByRole("heading", { name: "Briefs" }).focus());
+    expect(readTitles()).toEqual(LIVE_TITLES);
+  });
+
+  it("stay put while a row's menu holds the focus", async () => {
+    const show = await renderStored();
+    const [, second] = readRows();
+    if (second === undefined) {
+      throw new Error("no second row");
+    }
+    const trigger = within(second).getByRole("button", {
+      name: "More actions",
+    });
+    act(() => trigger.focus());
+    await act(async () => {
+      fireEvent.click(trigger);
+    });
+
+    show(LIVE);
+
+    expect(screen.getByRole("menuitem", { name: /Archive/ })).toBeTruthy();
+    expect(readTitles()).toEqual(HELD_TITLES);
+  });
+
+  it("say they are being checked, then state the total", async () => {
+    const show = await renderStored();
+    const header = within(screen.getByTestId("selection-header"));
+    const status = screen.getByTestId("live-read-status");
+
+    expect(header.getByText("Checking GitHub")).toBeTruthy();
+    expect(status.textContent).toBe("Checking GitHub");
+    show(LIVE);
+
+    expect(header.getByText("3 briefs")).toBeTruthy();
+    expect(status.textContent).toBe("Up to date with GitHub");
+  });
+
+  it("say they may be behind when the live read missed", async () => {
+    const show = await renderStored();
+
+    show({ ...STORED, liveRead: LiveReadStates.MISSED });
+
+    const header = within(screen.getByTestId("selection-header"));
+    expect(header.getByText("May be out of date")).toBeTruthy();
+    expect(readTitles()).toEqual(["One", "Two", "Three"]);
+  });
+
+  it("say they may be behind while a row that left is held", async () => {
+    const show = await renderStored();
+    fireEvent.pointerEnter(getLists());
+
+    show(LIVE);
+
+    const header = within(screen.getByTestId("selection-header"));
+    expect(header.getByText("May be out of date")).toBeTruthy();
+    fireEvent.pointerLeave(getLists());
+    expect(header.getByText("3 briefs")).toBeTruthy();
+  });
+
+  it("a list that arrived checked announces nothing", async () => {
+    await renderInRouter(
+      <InboxList
+        items={STORED.items}
+        layout={InboxLayouts.FOLDED}
+        sort={InboxSorts.UPDATED}
+      />,
+    );
+
+    expect(screen.getByTestId("live-read-status").textContent).toBe("");
   });
 
   it("move with the read after, pointer or not", async () => {

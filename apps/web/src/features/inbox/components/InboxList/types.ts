@@ -35,7 +35,7 @@ export interface RowsRead {
   readonly readAt: number;
 }
 
-/** The rows of a read that skipped its live read, and the read that followed it. */
+/** The rows of a read that came ahead of its live read, and the read that followed it. */
 export interface StoredRows extends Pick<
   RowsRead,
   "sides" | "pageKey" | "readAt"

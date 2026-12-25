@@ -19,6 +19,7 @@ import {
   splitTitleCode,
   readFailedReadCode,
   readInboxEmptiness,
+  readLiveReadState,
   readSearchMissReason,
 } from "./utils";
 import { InboxEmptinesses, SearchMissKinds, type InboxItem } from "./types";
@@ -386,5 +387,22 @@ describe("readSearchMissReason", () => {
     expect(readSearchMissReason(makeCounts(0), "anchor", HIDE)).toEqual({
       kind: SearchMissKinds.NOWHERE,
     });
+  });
+});
+
+describe("readLiveReadState", () => {
+  it.each([
+    ["a checked page", {}, false, "done"],
+    ["a checked page whose next read failed", {}, true, "done"],
+    ["rows ahead of their live read", { liveReadDue: true }, false, "checking"],
+    ["rows whose live read failed", { liveReadDue: true }, true, "missed"],
+    [
+      "rows GitHub did not answer for",
+      { liveReadMissed: true },
+      false,
+      "missed",
+    ],
+  ] as const)("%s", (_title, page, failed, expected) => {
+    expect(readLiveReadState(page, failed)).toBe(expected);
   });
 });

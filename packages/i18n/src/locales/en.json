@@ -3066,6 +3066,11 @@
         "undo": "Undo",
         "undoHint": "Undo comes right after the heading."
       },
+      "liveRead": {
+        "checking": "Checking GitHub",
+        "done": "Up to date with GitHub",
+        "missed": "May be out of date"
+      },
       "select": {
         "start": "Select",
         "row": "Select {{title}}",

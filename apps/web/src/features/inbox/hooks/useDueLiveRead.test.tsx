@@ -52,7 +52,7 @@ function readTotal(state: InboxState): number | undefined {
   return state.kind === InboxStates.READY ? state.page.total : undefined;
 }
 
-function asksToSkip(input: RequestInfo | URL): boolean {
+function asksForBackground(input: RequestInfo | URL): boolean {
   const url = input instanceof Request ? input.url : input.toString();
   return url.includes("background");
 }
@@ -66,7 +66,7 @@ async function settle(): Promise<void> {
 describe("useDueLiveRead", () => {
   it("reads a marked page once more, waiting for the live read", async () => {
     fetchMock.mockImplementation(async (input) =>
-      Response.json(asksToSkip(input) ? STORED_PAGE : LIVE_PAGE),
+      Response.json(asksForBackground(input) ? STORED_PAGE : LIVE_PAGE),
     );
 
     const { result } = await renderInboxRead();
@@ -87,7 +87,7 @@ describe("useDueLiveRead", () => {
 
   it("keeps the stored rows and asks no third time when the read fails", async () => {
     fetchMock.mockImplementation(async (input) =>
-      asksToSkip(input)
+      asksForBackground(input)
         ? Response.json(STORED_PAGE)
         : Response.json({ code: "github-unavailable" }, { status: 502 }),
     );

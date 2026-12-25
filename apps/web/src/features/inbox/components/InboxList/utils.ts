@@ -177,13 +177,13 @@ export function readRowIndex(
 
 /**
  * The stored rows whose order still stands against `read`: from the answer
- * that skipped its live read, through the one read that follows it, and only
- * while the pointer is over rows. Absent when the read's own order renders.
+ * that came ahead of its live read, through the one read that follows it, and
+ * only while the reviewer is on the rows. Absent when the read's own order renders.
  */
 export function keepStoredRows(
   stored: StoredRows | undefined,
   read: RowsRead,
-  pointerInside: boolean,
+  reviewerInside: boolean,
 ): StoredRows | undefined {
   const { sides, pageKey, readAt } = read;
   const samePage = stored?.pageKey === pageKey;
@@ -193,7 +193,7 @@ export function keepStoredRows(
   }
 
   const empty = sides.above.length + sides.below.length === 0;
-  if (!samePage || !pointerInside || empty) {
+  if (!samePage || !reviewerInside || empty) {
     return undefined;
   }
   if (stored.followedAt === undefined) {
@@ -213,4 +213,15 @@ export function placeInStoredOrder(
     return side.map((item) => byKey.get(readRowKey(item)) ?? item);
   }
   return { above: place(stored.above), below: place(stored.below) };
+}
+
+/** Whether a stored row left the read, so its facts are the ones from before it. */
+export function hasDroppedRow(
+  stored: FoldSplit,
+  read: Pick<RowsRead, "sides">,
+): boolean {
+  const items = [...read.sides.above, ...read.sides.below];
+  const keys = new Set(items.map(readRowKey));
+  const rows = [...stored.above, ...stored.below];
+  return rows.some((item) => !keys.has(readRowKey(item)));
 }

@@ -22,5 +22,10 @@ export { useControlsFacade } from "./components/Controls/useControlsFacade";
 export { Pager, type PagerProps } from "./components/Pager";
 export { UrlBox } from "./components/UrlBox";
 export { useInboxSearchState } from "./hooks/useInboxSearchState";
+export {
+  readFirstLiveRead,
+  readServerRunId,
+  recordLoadedRun,
+} from "./first-live-read";
 export { useDueLiveRead } from "./hooks/useDueLiveRead";
 export { useHomeShortcuts } from "./hooks/useHomeShortcuts";

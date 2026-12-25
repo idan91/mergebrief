@@ -49,8 +49,8 @@ describe("parseInboxResponse", () => {
     });
   });
 
-  it("reads the mark of a due live read, and drops a value it cannot", () => {
-    const marked = { ...WIRE_PAGE, liveReadDue: true };
+  it("reads the marks of a live read, and drops a value it cannot", () => {
+    const marked = { ...WIRE_PAGE, liveReadDue: true, liveReadMissed: true };
 
     expect(parseInboxResponse(marked)).toEqual({ ok: true, value: marked });
     expect(parseInboxResponse({ ...WIRE_PAGE, liveReadDue: "soon" })).toEqual({
