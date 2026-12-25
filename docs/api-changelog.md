@@ -15,6 +15,11 @@ The contract discipline: response shapes change additively
 within a major; removals/renames ship expand/contract: new field first,
 deprecation note here, removal only at a major.
 
+## dev (2026-12-25)
+
+- **Added** the `liveRead` query key on `GET /api/inbox`: `wait` or `skip`, `wait` when absent, any other value `400 invalid-request`. With `skip` the server still checks the reader's access on GitHub, then answers the stored rows without reading GitHub for their current facts or stack positions.
+- **Added** the optional `liveReadDue: true` on the `GET /api/inbox` response. Only a `skip` read carries it: at least one listed row, or its repository's open pull request list, is due a live read. Read again without `skip` for the current facts. A read with no `liveRead` key answers as before.
+
 ## dev (2026-12-11)
 
 - **Changed** the English lines of `operator-only` to `only an operator of this instance can do this` and of `human-only` to `only a signed-in reviewer can do this`: a settings save answers both, as well as a read and a clear.

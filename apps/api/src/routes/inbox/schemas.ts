@@ -3,6 +3,7 @@ import {
   InboxArchivedFilters,
   InboxAuthorFilters,
   InboxGenerationFilters,
+  InboxLiveReads,
   InboxReviewStates,
   InboxSortDirections,
   InboxSorts,
@@ -64,5 +65,8 @@ export const inboxQuerySchema = z.object({
     .string()
     .optional()
     .transform(shapeSearchText),
+  [InboxQueryKeys.LIVE_READ]: z
+    .enum(InboxLiveReads)
+    .default(InboxLiveReads.WAIT),
 });
 export type InboxQuery = z.infer<typeof inboxQuerySchema>;

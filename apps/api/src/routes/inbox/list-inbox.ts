@@ -1,15 +1,18 @@
 import type { InboxResponse } from "contract";
 import type { RepositoryRef } from "github";
 import type { InboxFilters, InstallationId, RepoId } from "persistence";
+import { InboxLiveReads } from "types/inbox";
 import type { Mutable, Result } from "types/utils";
 import type { RequestGitHub } from "../../access/reviewer-binding";
 import type { AllowedRepo } from "../installation-resolver";
 import { readInboxRowsLive } from "../live-read";
+import type { InboxReadSources } from "../live-read/types";
 import { INBOX_LIVE_BUDGET_MS } from "./consts";
 import { readInboxPage } from "./logic/inbox-page";
 import { readLiveStacks } from "./logic/live-stacks";
+import { readStoredPage } from "./logic/stored-page";
 import type { InboxQuery } from "./schemas";
-import type { ListInboxDeps, ListInboxFailure } from "./types";
+import type { InboxPageInput, ListInboxDeps, ListInboxFailure } from "./types";
 
 /** The repositories whose walk answer grants the viewer `permission`. */
 function collectRepoIdsWith(
@@ -91,25 +94,55 @@ export async function listInbox(
   }
   const session = allowed.value.session;
 
+  const { handle, log } = deps;
+  const { github } = request;
+  const readerId = session.reviewerId;
+  const repoNames = allowed.value.allowed;
+  const sources: InboxReadSources = {
+    ownerUserId: readerId,
+    reposByInstallation: groupReposByInstallation(repoNames),
+  };
+  const pageInput: InboxPageInput = {
+    installations: reachable.value.installations,
+    allowedRepoIds: [...repoNames.keys()],
+    adminRepoIds: collectRepoIdsWith(repoNames, "viewerIsAdmin"),
+    pushRepoIds: collectRepoIdsWith(repoNames, "viewerCanPush"),
+    reviewerId: readerId,
+    reviewerLogin: session.reviewerLogin,
+    filters: shapeFilters(query),
+    sort: query.sort,
+    direction: query.direction,
+    layout: query.layout,
+    page: query.page,
+    githubAppSlug: deps.githubAppSlug,
+  };
+  if (query.liveRead === InboxLiveReads.SKIP) {
+    const { sessionTokenHash } = session;
+    const { openPullsCache } = deps;
+    const stored = await readStoredPage(
+      { handle, openPullsCache },
+      { pageInput, sources, sessionTokenHash, repoNames },
+    );
+    if (stored !== undefined) {
+      return { ok: true, value: stored };
+    }
+  }
+
   // Rows are read live first, under the ceiling: the viewer's own url rows,
   // where the operator may answer for a brief generated through it, and each
   // installation's rows in the repositories the viewer can read, a backstop
   // for a missed webhook. A failure serves the stored rows.
-  const { handle } = deps;
-  const { github } = request;
-  const readerId = session.reviewerId;
   const startedAt = Date.now();
-  const reposByInstallation = groupReposByInstallation(allowed.value.allowed);
   await readInboxRowsLive(
-    { handle, github, readerId, operator: deps.operator, log: deps.log },
-    { ownerUserId: readerId, reposByInstallation },
+    { handle, github, readerId, operator: deps.operator, log },
+    sources,
   );
 
   const stacksDeps = {
     listOpenPulls: (target: RepositoryRef) =>
       github.forRepo(target).listOpenPullRequests(),
     openPullsCache: deps.openPullsCache,
-    log: deps.log,
+    log,
   };
   const page = await readInboxPage(
     {
@@ -118,24 +151,11 @@ export async function listInbox(
         readLiveStacks(stacksDeps, {
           sessionTokenHash: session.sessionTokenHash,
           rows,
-          repoNames: allowed.value.allowed,
+          repoNames,
           budgetMs: readRemainingBudget(startedAt),
         }),
     },
-    {
-      installations: reachable.value.installations,
-      allowedRepoIds: [...allowed.value.allowed.keys()],
-      adminRepoIds: collectRepoIdsWith(allowed.value.allowed, "viewerIsAdmin"),
-      pushRepoIds: collectRepoIdsWith(allowed.value.allowed, "viewerCanPush"),
-      reviewerId: readerId,
-      reviewerLogin: session.reviewerLogin,
-      filters: shapeFilters(query),
-      sort: query.sort,
-      direction: query.direction,
-      layout: query.layout,
-      page: query.page,
-      githubAppSlug: deps.githubAppSlug,
-    },
+    pageInput,
   );
   return { ok: true, value: page };
 }

@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTtlCache } from "../../ttl-cache";
 import { INBOX_OPEN_PULLS_CACHE_TTL_MS } from "../consts";
 import {
+  readKnownStacks,
   readLiveStacks,
   type LiveStacksDeps,
   type LiveStacksInput,
@@ -45,6 +46,7 @@ function makeRow(
   overrides: {
     installationId?: bigint | null;
     githubUnreachableAt?: Date | null;
+    stack?: unknown;
   } = {},
 ): InboxRow {
   const pullRequest = {
@@ -55,6 +57,7 @@ function makeRow(
     installationId:
       overrides.installationId === undefined ? 10n : overrides.installationId,
     githubUnreachableAt: overrides.githubUnreachableAt ?? null,
+    stack: overrides.stack ?? null,
   };
   return { pullRequest } as unknown as InboxRow;
 }
@@ -376,5 +379,52 @@ describe("readLiveStacks", () => {
       "viewer token unreadable, no live stack for any row",
       { repoId: "100", code: CredentialFailureCodes.CREDENTIAL_UNREADABLE },
     );
+  });
+});
+
+describe("readKnownStacks", () => {
+  const RECORDED = {
+    index: 1,
+    members: [
+      { number: 7, title: "PR 7" },
+      { number: 9, title: "PR 9" },
+    ],
+  };
+
+  it("places rows from the held lists and has none due", async () => {
+    const open = [makeOpen(7, "one", "main"), makeOpen(8, "two", "one")];
+    const deps = makeDeps(stubListOpenPulls({ open }));
+    const input = makeInput([makeRow(1n, 100n, 8)]);
+    const live = await readLiveStacks(deps, input);
+
+    const known = readKnownStacks(deps, input);
+
+    expect(known).toEqual({ stacks: live, listsDue: false });
+  });
+
+  it("shows the recorded stack of a row whose list is due", () => {
+    const listOpenPulls = stubListOpenPulls({ open: [] });
+    const row = makeRow(1n, 100n, 7, { stack: RECORDED });
+
+    const known = readKnownStacks(makeDeps(listOpenPulls), makeInput([row]));
+
+    expect(known.stacks.get(row.pullRequest.id)).toEqual({ index: 1, size: 2 });
+    expect(known.listsDue).toBe(true);
+    expect(listOpenPulls).not.toHaveBeenCalled();
+  });
+
+  it("a row whose list can never be read has none due", () => {
+    const row = makeRow(1n, 100n, 7, {
+      installationId: null,
+      githubUnreachableAt: new Date(),
+    });
+    const deps = makeDeps(stubListOpenPulls({ open: [] }));
+
+    const known = readKnownStacks(
+      deps,
+      makeInput([row], { repoNames: new Map() }),
+    );
+
+    expect(known).toEqual({ stacks: new Map(), listsDue: false });
   });
 });

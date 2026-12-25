@@ -7,5 +7,8 @@ export const LIVE_READ_MAX_CHUNKS = 3;
 /** Row writes in flight per chunk; the chunks share the pool and queue past its ten connections. */
 export const LIVE_READ_WRITE_WIDTH = 10;
 
+/** Scopes asked at once whether a row is due; the first yes ends the check. */
+export const LIVE_READ_DUE_CHECK_WIDTH = 4;
+
 /** How long a request waits for the read before serving stored rows. */
 export const LIVE_READ_WAIT_MS = 2000;

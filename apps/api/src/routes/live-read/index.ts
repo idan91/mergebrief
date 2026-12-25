@@ -18,8 +18,10 @@ import {
   type PullRequestRow,
   type PullRequestRowId,
   type RepoId,
+  type ScopeContext,
 } from "persistence";
 import {
+  LIVE_READ_DUE_CHECK_WIDTH,
   LIVE_READ_MAX_CHUNKS,
   LIVE_READ_STALE_MS,
   LIVE_READ_WAIT_MS,
@@ -61,11 +63,14 @@ const NOTHING_READ: LiveReadOutcome = {
  */
 const cooldownUntil = new Map<string, number>();
 
-function readerKey(deps: LiveReadDeps): string {
+function readerKey(deps: Pick<LiveReadDeps, "readerId">): string {
   return String(deps.readerId);
 }
 
-function isCoolingDown(deps: LiveReadDeps, now: Date): boolean {
+function isCoolingDown(
+  deps: Pick<LiveReadDeps, "readerId">,
+  now: Date,
+): boolean {
   const until = cooldownUntil.get(readerKey(deps));
   return until !== undefined && until > now.getTime();
 }
@@ -86,6 +91,12 @@ const NOTHING_WRITTEN: WrittenRows = new Map();
 interface DueRow {
   readonly row: PullRequestRow;
   readonly store: LiveReadStore;
+}
+
+/** One scope an Inbox load reads, and the repositories it may read there. */
+interface DueScope {
+  readonly ctx: ScopeContext;
+  readonly repoIds?: readonly RepoId[];
 }
 
 function isUrlRow(row: PullRequestRow): boolean {
@@ -141,6 +152,36 @@ async function listStoreDue(
     repoIds,
   });
   return rows.map((row) => ({ row, store }));
+}
+
+/** Whether `readInboxRowsLive` would ask GitHub for anything now; asks GitHub nothing itself. */
+export async function hasInboxRowsDue(
+  deps: Pick<LiveReadDeps, "handle" | "readerId" | "now">,
+  sources: InboxReadSources,
+): Promise<boolean> {
+  const now = deps.now?.() ?? new Date();
+  if (isCoolingDown(deps, now)) {
+    return false;
+  }
+  const { ownerUserId, reposByInstallation } = sources;
+  const scopes: DueScope[] = [
+    { ctx: { ownerUserId } },
+    ...[...reposByInstallation].map(([installationId, repoIds]) => ({
+      ctx: { installationId },
+      repoIds,
+    })),
+  ];
+  const found = await runInBatches(
+    scopes,
+    LIVE_READ_DUE_CHECK_WIDTH,
+    async ({ ctx, repoIds }) => {
+      const store = createLiveReadStore(deps.handle, ctx);
+      const due = await listStoreDue(store, now, 1, repoIds);
+      return due.length > 0;
+    },
+    (due) => due,
+  );
+  return found.some((due) => due);
 }
 
 /**
