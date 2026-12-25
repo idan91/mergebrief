@@ -43,16 +43,20 @@ const APP_ENTRIES = {
   },
 };
 
-/** What a file must contain to depend on where it sits on disk. */
-const LOCATION_DEPENDENT =
-  /import\.meta\.(?:url|dirname|filename|resolve)|\b__dirname\b|\b__filename\b|\bcreateRequire\b|\btsImport\b/;
+/**
+ * What can work from source and not from a bundle: a file that finds another
+ * one from its own place, loads code by a computed name, or starts a thread or
+ * a process.
+ */
+const NEEDS_CHECK =
+  /import\.meta|\bimport\(\s*[^"'\s]|\brequire\b\s*[(.]|\b(?:__dirname|__filename|createRequire|tsImport|registerHooks|execArgv|execPath)\b|process\.argv|child_process|worker_threads/;
 
 /**
- * Every workspace file the bundles hold that depends on its own location, with
- * the edits that make it right in `dist/`. No edits means it already is. A new
- * one fails the build until it is checked and listed here.
+ * Every workspace file the bundles hold that `NEEDS_CHECK` matches, with the
+ * edits that make it right in `dist/`. No edits means it already is. A new one
+ * fails the build until it is checked and listed here.
  */
-const LOCATION_EDITS = {
+const CHECKED_FILES = {
   [`${SPAN_THREAD_DIR}/index.ts`]: [
     ['new URL("./entry.ts",', 'new URL("./span-thread.js",'],
   ],
@@ -69,8 +73,15 @@ const LOCATION_EDITS = {
     ['const TSX_LOADER = createRequire(import.meta.url).resolve("tsx");', ""],
     ['  "--import",\n  TSX_LOADER,\n', ""],
   ],
+  // The thread's own side: its port and its input, neither a path.
+  [`${SPAN_THREAD_DIR}/thread-body.ts`]: [],
   // `dist/` is one level under the app, as `src/` is.
   "apps/web/src/serve.ts": [],
+  // Loads the web server bundle by the absolute URL `serve.ts` gives it.
+  "apps/web/src/server/serve/index.ts": [],
+  // Both start a command the operator installed, by its name or full path.
+  "packages/brief-core/src/github/exec.ts": [],
+  "packages/generators/src/harness/run.ts": [],
   // Resolved by package name, which the link beside the bundle answers.
   "packages/logging/src/tracing/import-hook.ts": [],
   // Falls back to the `persistence` package, whose folder the image ships.
@@ -78,7 +89,7 @@ const LOCATION_EDITS = {
 };
 
 const PACKAGE_NAME = /^(?:@[^/]+\/)?[^/]+/;
-const SOURCE_FILE = /\.ts$/;
+const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 const BARE_SPECIFIER = /^[^./]/;
 /** Marks the plugin's own `resolve` call, so it does not answer itself. */
 const RESOLVING = "resolving";
@@ -91,11 +102,11 @@ function loadEsbuild() {
 }
 
 function editSource(file, source) {
-  const edits = LOCATION_EDITS[file];
+  const edits = CHECKED_FILES[file];
   if (edits === undefined) {
-    if (LOCATION_DEPENDENT.test(source)) {
+    if (NEEDS_CHECK.test(source)) {
       throw new Error(
-        `${file} depends on its own location, which the bundle changes; check it and list it in LOCATION_EDITS`,
+        `${file} may not work from a bundle; check it and list it in CHECKED_FILES`,
       );
     }
     return source;
@@ -168,7 +179,7 @@ function createWorkspaceOnlyPlugin(app, externals) {
       build.onLoad({ filter: SOURCE_FILE }, (args) => {
         const source = readFileSync(args.path, "utf8");
         const file = relative(REPO_DIR, args.path);
-        return { loader: "ts", contents: editSource(file, source) };
+        return { loader: "default", contents: editSource(file, source) };
       });
     },
   };
@@ -187,7 +198,7 @@ async function bundleApp(esbuild, app, outRoot) {
   const externals = new Map();
   // Splitting keeps one copy of each module for the telemetry preload and the
   // service it starts ahead of: tracing's state is a module variable.
-  await esbuild.build({
+  const { warnings } = await esbuild.build({
     absWorkingDir: REPO_DIR,
     entryPoints: APP_ENTRIES[app],
     outdir: outDir,
@@ -202,6 +213,9 @@ async function bundleApp(esbuild, app, outRoot) {
     logLevel: "warning",
     plugins: [createWorkspaceOnlyPlugin(app, externals)],
   });
+  if (warnings.length > 0) {
+    throw new Error(`${app}: esbuild warned, see above`);
+  }
   linkExternals(outDir, externals);
 }
 

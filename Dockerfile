@@ -2,7 +2,8 @@
 # The one image a release ships: api, web and worker, each started by one
 # word (see docker-entrypoint.sh). Build context is the REPO ROOT: every app
 # depends on workspace packages. The services run plain JS built from their
-# TypeScript, never the source: compiling it cost seconds of CPU per start.
+# TypeScript: compiling it cost seconds of CPU per start. The source ships too,
+# for MERGEBRIEF_RUN_SOURCE and for stack traces to point at.
 #
 # Three stages. `builder` installs everything and builds the web bundle and
 # the services' bundles, all plain JS and CSS; `runtime-deps` installs the same
@@ -74,6 +75,13 @@ RUN rm -rf apps/*/test apps/*/e2e packages/*/test \
     -o -name 'vitest.config.ts' -o -name AGENTS.md -o -name CLAUDE.md \) \
     -delete
 
+# The bundles meet the production `node_modules` here: a link to a package
+# missing from it stops the build instead of the service.
+COPY --from=builder --chown=node:node /app/apps/api/dist ./apps/api/dist
+COPY --from=builder --chown=node:node /app/apps/worker/dist ./apps/worker/dist
+COPY --from=builder --chown=node:node /app/apps/web/dist ./apps/web/dist
+RUN ! find apps/*/dist/node_modules -type l ! -exec test -e {} \; -print | grep .
+
 FROM ${NODE_IMAGE}
 
 WORKDIR /app
@@ -85,13 +93,10 @@ COPY --from=runtime-deps --chown=node:node /app/apps/worker ./apps/worker
 COPY --from=runtime-deps --chown=node:node /app/apps/web/package.json /app/apps/web/tsconfig.json ./apps/web/
 COPY --from=runtime-deps --chown=node:node /app/apps/web/node_modules ./apps/web/node_modules
 # The source of the web process's entry and preload; the rest of `src/` is in
-# the web bundle. No service runs source: it ships for stack traces to point
-# at, and migrations read their SQL from `packages/persistence`.
+# the web bundle.
 COPY --from=runtime-deps --chown=node:node /app/apps/web/src/serve.ts /app/apps/web/src/instrument.ts ./apps/web/src/
 COPY --from=runtime-deps --chown=node:node /app/apps/web/src/server ./apps/web/src/server
-COPY --from=builder --chown=node:node /app/apps/web/dist ./apps/web/dist
-COPY --from=builder --chown=node:node /app/apps/api/dist ./apps/api/dist
-COPY --from=builder --chown=node:node /app/apps/worker/dist ./apps/worker/dist
+COPY --from=runtime-deps --chown=node:node /app/apps/web/dist ./apps/web/dist
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 # The license travels with every redistributed copy, a published image included.
 COPY --chown=node:node LICENSE ./LICENSE
