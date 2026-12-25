@@ -258,6 +258,55 @@ describe("evaluateTriggerConditions, excluded labels", () => {
   });
 });
 
+describe("evaluateTriggerConditions, a name in both lists", () => {
+  it("never asks for a label that exclude forbids, whatever its case", () => {
+    const value = { include: ["ready", "WIP"], exclude: ["wip"] };
+
+    expect(evaluateOne({ kind: "labels", value }, { labels: [] })).toEqual([
+      { kind: "labels", setBy: "repo", labels: ["ready"] },
+    ]);
+  });
+
+  it("lets exclude win when the push carries that label", () => {
+    const value = { include: ["ready", "wip"], exclude: ["wip"] };
+
+    expect(evaluateOne({ kind: "labels", value }, { labels: ["wip"] })).toEqual(
+      [{ kind: "excluded-labels", setBy: "repo", labels: ["wip"] }],
+    );
+  });
+
+  it("never asks for a title phrase that holds an excluded word", () => {
+    const value = { include: ["fix wip", "wipe"], exclude: ["wip"] };
+    const title = "Add widgets";
+
+    expect(evaluateOne({ kind: "title-keywords", value }, { title })).toEqual([
+      { kind: "title-keywords", setBy: "repo", keywords: ["wipe"] },
+    ]);
+  });
+
+  it("never asks for an excluded branch", () => {
+    const value = { include: ["main", "release"], exclude: ["release"] };
+    const baseRef = "dev";
+
+    expect(evaluateOne({ kind: "base-branches", value }, { baseRef })).toEqual([
+      {
+        kind: "base-branches",
+        setBy: "repo",
+        base: "dev",
+        branches: ["main"],
+      },
+    ]);
+  });
+
+  it("asks for the names as configured when exclude forbids them all", () => {
+    const value = { include: ["wip"], exclude: ["wip"] };
+
+    expect(evaluateOne({ kind: "labels", value }, { labels: [] })).toEqual([
+      { kind: "labels", setBy: "repo", labels: ["wip"] },
+    ]);
+  });
+});
+
 describe("evaluateTriggerConditions, excluded title keywords", () => {
   it("holds on each excluded word in the title", () => {
     const unmet = evaluateOne(
@@ -893,19 +942,25 @@ describe("evaluateTriggerConditions, excluded paths", () => {
     expect(evaluateOne(edited, { changedPaths, stamps })).toHaveLength(1);
   });
 
-  it("holds once the exclude globs outrun the step budget", () => {
-    const unmet = evaluateOne(
-      { kind: "paths", value: excludeNames([COSTLY_GLOB]) },
-      {
-        changedPaths: Array.from(
-          { length: LISTED_PATH_COUNT },
-          (_, index) =>
-            `${String(index)}/${"x".repeat(PADDED_NAME_LENGTH + 2)}`,
-        ),
-      },
+  it("holds, unstamped, once the exclude globs outrun the step budget", () => {
+    const matchingName = "x".repeat(COSTLY_GLOB_LITERAL_LENGTH);
+    const excludedPaths = Array.from(
+      { length: LISTED_PATH_COUNT },
+      (_, index) => `${String(index)}/${matchingName}`,
     );
+    const effective = makeEffective({
+      kind: "paths",
+      value: excludeNames([COSTLY_GLOB]),
+    });
+    const facts = makeFacts({ changedPaths: [...excludedPaths, "src/a.ts"] });
+    const lines: Record<string, unknown>[] = [];
 
-    expect(unmet).toHaveLength(1);
+    const matched = addPathsMatch(effective, facts, stubLogger(lines));
+    const owed = deriveOwedStamps(effective, matched);
+
+    expect(evaluateTriggerConditions(effective, matched)).toHaveLength(1);
+    expect(owed.pathsDigest).toBeUndefined();
+    expect(lines).toEqual([expect.objectContaining({ level: "warn" })]);
   });
 });
 

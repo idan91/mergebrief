@@ -13,13 +13,17 @@ export interface AnyGroupItemProps {
 export function AnyGroupItem({ group }: AnyGroupItemProps) {
   const { t } = useTranslation();
   const members = groupByConfiguredCondition(group.conditions);
+  const rows = members.map((member) => ({
+    key: JSON.stringify(member),
+    member,
+  }));
 
   return (
     <li className={styles["group"]} data-testid="held-any-group">
       <span>{t("triggerCondition.anyGroup")}</span>
       <ul className={styles["members"]}>
-        {members.map((member) => (
-          <ConditionItem condition={member} key={JSON.stringify(member)} />
+        {rows.map(({ key, member }) => (
+          <ConditionItem condition={member} key={key} />
         ))}
       </ul>
     </li>

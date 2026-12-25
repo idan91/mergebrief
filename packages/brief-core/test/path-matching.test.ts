@@ -177,8 +177,9 @@ describe("matchesAnyGlob", () => {
     expect(matchesAnyGlob(include, [paths], ONE_LIST_STEPS, [excludeAll])).toBe(
       false,
     );
+    const [path = ""] = paths;
     expect(
-      matchesAnyGlob(include, [paths], FILTERED_SCAN_STEPS, [excludeAll]),
+      matchesAnyGlob(["src/**"], [[path]], FILTERED_SCAN_STEPS, [excludeAll]),
     ).toBeUndefined();
   });
 

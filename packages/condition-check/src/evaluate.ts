@@ -182,6 +182,19 @@ function foldLabelCase(label: string): string {
   return label.toLowerCase();
 }
 
+/**
+ * The include entries a held reason asks for: one that exclude rules out
+ * would only hold the push again. All of them, as configured, when exclude
+ * rules out every one, since no pull request can then meet the condition.
+ */
+function listAskedNames(
+  include: readonly string[],
+  isRuledOut: (name: string) => boolean,
+): readonly string[] {
+  const asked = include.filter((name) => !isRuledOut(name));
+  return asked.length === 0 ? include : asked;
+}
+
 function checkLabels({
   value,
   setBy,
@@ -196,7 +209,11 @@ function checkLabels({
 
   const unmet: UnmetPlainCondition[] = [];
   if (missing) {
-    unmet.push({ kind: TriggerConditionKinds.LABELS, setBy, labels: include });
+    const forbidden = new Set(exclude.map(foldLabelCase));
+    const labels = listAskedNames(include, (label) =>
+      forbidden.has(foldLabelCase(label)),
+    );
+    unmet.push({ kind: TriggerConditionKinds.LABELS, setBy, labels });
   }
   if (excluded.length > 0) {
     unmet.push({
@@ -247,11 +264,10 @@ function checkTitleKeywords({
 
   const unmet: UnmetPlainCondition[] = [];
   if (missing) {
-    unmet.push({
-      kind: TriggerConditionKinds.TITLE_KEYWORDS,
-      setBy,
-      keywords: include,
-    });
+    const keywords = listAskedNames(include, (name) =>
+      exclude.some((keyword) => isKeywordInTitle(keyword, name)),
+    );
+    unmet.push({ kind: TriggerConditionKinds.TITLE_KEYWORDS, setBy, keywords });
   }
   if (excluded.length > 0) {
     unmet.push({
@@ -263,21 +279,27 @@ function checkTitleKeywords({
   return unmet;
 }
 
+function listAskedBranches({
+  include,
+  exclude,
+}: NameListSetting): readonly string[] {
+  return listAskedNames(include, (branch) => exclude.includes(branch));
+}
+
 /** A base GitHub did not name matches no include and cannot be told from an excluded one, so either list holds it. */
 function listUnnamedBase(
-  { include, exclude }: NameListSetting,
+  lists: NameListSetting,
   setBy: TriggerConditionSetter,
 ): UnmetPlainCondition[] {
-  if (include.length > 0) {
-    return [
-      { kind: TriggerConditionKinds.BASE_BRANCHES, setBy, branches: include },
-    ];
+  if (lists.include.length > 0) {
+    const branches = listAskedBranches(lists);
+    return [{ kind: TriggerConditionKinds.BASE_BRANCHES, setBy, branches }];
   }
   return [
     {
       kind: ExcludedConditionKinds.EXCLUDED_BASE_BRANCH,
       setBy,
-      branches: exclude,
+      branches: lists.exclude,
     },
   ];
 }
@@ -308,7 +330,8 @@ function checkBaseBranches({
       },
     ];
   }
-  if (include.length === 0 || include.includes(baseRef)) {
+  const included = include.length === 0 || include.includes(baseRef);
+  if (included) {
     return [];
   }
   return [
@@ -316,7 +339,7 @@ function checkBaseBranches({
       kind: TriggerConditionKinds.BASE_BRANCHES,
       setBy,
       base: baseRef,
-      branches: include,
+      branches: listAskedBranches(value),
     },
   ];
 }

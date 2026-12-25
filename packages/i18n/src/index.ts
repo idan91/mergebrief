@@ -14,6 +14,7 @@ export {
   describeAnyGroupMember,
   describeUnmetCondition,
   groupByConfiguredCondition,
+  isExcludedKind,
   isWaitingCondition,
   ReviewBotNames,
   sortUnmetConditions,

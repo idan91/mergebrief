@@ -44,8 +44,8 @@ export type Catalog = typeof en & {
       "base-branches_other": "Targets {{base}}, not one of {{branches}}";
       baseUnnamed_one: "Needs {{branches}} as the base branch, and GitHub named none";
       baseUnnamed_other: "Needs one of {{branches}} as the base branch, and GitHub named none";
-      paths_one: "Changes no file matching {{paths}}";
-      paths_other: "Changes no file matching one of {{paths}}";
+      paths_one: "Found no changed file matching {{paths}}";
+      paths_other: "Found no changed file matching one of {{paths}}";
       "excluded-labels_one": "Has the excluded label {{labels}}";
       "excluded-labels_other": "Has the excluded labels {{labels}}";
       "excluded-title-keywords_one": "Has the excluded word {{keywords}} in the title";
@@ -53,9 +53,9 @@ export type Catalog = typeof en & {
       "excluded-base-branch": "Targets {{base}}, which is excluded";
       excludedBaseUnnamed_one: "Must not target {{branches}}, and GitHub named no base branch";
       excludedBaseUnnamed_other: "Must not target any of {{branches}}, and GitHub named no base branch";
-      "excluded-paths": "Changes no file outside {{paths}}";
-      excludedPathsWithInclude_one: "Changes no file that matches {{include}} and is outside {{paths}}";
-      excludedPathsWithInclude_other: "Changes no file that matches one of {{include}} and is outside {{paths}}";
+      "excluded-paths": "Found no changed file outside {{paths}}";
+      excludedPathsWithInclude_one: "Found no changed file that matches {{include}} and is outside {{paths}}";
+      excludedPathsWithInclude_other: "Found no changed file that matches one of {{include}} and is outside {{paths}}";
       bots: (typeof en)["triggerCondition"]["reason"]["bots"] & {
         "not-started": "Waiting for {{bot}} to start on this push";
         running: "Waiting for {{bot}} to finish";
@@ -885,6 +885,8 @@ export type Catalog = typeof en & {
       held: (typeof en)["home"]["inbox"]["held"] & {
         anyGroup_one: "Needs {{count}} condition";
         anyGroup_other: "Needs one of {{count}} conditions";
+        anyGroupExcluded_one: "{{reason}}. {{count}} condition must change.";
+        anyGroupExcluded_other: "{{reason}}. One of {{count}} conditions must change.";
         more_one: "{{count}} more";
         more_other: "{{count}} more";
       };

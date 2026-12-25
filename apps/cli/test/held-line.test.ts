@@ -66,7 +66,7 @@ describe("formatHeldLine", () => {
 
     expect(line).toBe(
       "held: Has the excluded label wip (this repository's setting); " +
-        "Changes no file outside docs/** (this repository's setting)\n",
+        "Found no changed file outside docs/** (this repository's setting)\n",
     );
   });
 

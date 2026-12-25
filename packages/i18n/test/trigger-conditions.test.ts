@@ -138,11 +138,11 @@ describe("describeUnmetCondition", () => {
 
     expect(
       describeUnmetCondition({ ...condition, include: [] }, FORMAT),
-    ).toEqual(['Changes no file outside "docs/**" + "*.md"']);
+    ).toEqual(['Found no changed file outside "docs/**" + "*.md"']);
     expect(
       describeUnmetCondition({ ...condition, include: ["src/**"] }, FORMAT),
     ).toEqual([
-      'Changes no file that matches "src/**" and is outside "docs/**" + "*.md"',
+      'Found no changed file that matches "src/**" and is outside "docs/**" + "*.md"',
     ]);
   });
 

@@ -110,7 +110,7 @@ triggerConditions:
     exclude: ["docs/**", "**/*.md"]
 ```
 
-Files that match an `exclude` glob do not count. A push generates once the pull request changes at least one other file, so a documentation-only pull request is held and one that changes documentation and code is not. A held push shows **Changes no file outside docs/\*\*, \*\*/\*.md**.
+Files that match an `exclude` glob do not count. A push generates once the pull request changes at least one other file, so a documentation-only pull request is held and one that changes documentation and code is not. A held push shows **Found no changed file outside docs/\*\*, \*\*/\*.md**.
 
 Add `include` to pick files and leave some of them out. This needs a changed file under `src/` that is not a fixture:
 
@@ -314,6 +314,7 @@ Anyone with push access can generate a held push from the pull request's page in
 - A plain list is `include` alone.
 - One match in `include` is enough. Without an `include` list, everything matches.
 - Any match in `exclude` fails the condition, even beside a match in `include`. For `paths` it sets that one file aside instead, and the other files decide.
+- A name in both lists is excluded. The held reason leaves it out of the names it asks for, unless `exclude` rules out every one of them.
 - Both lists are one condition, so inside `any:` they count as one member and both must hold.
 - When GitHub names no base branch, `baseBranches` holds the push under either list.
 
@@ -399,6 +400,7 @@ The checks pass by GitHub's merge rule on this push: each check's latest run cou
 - A renamed file matches by its new path or its old one, and a deleted file by the path it had.
 - `exclude` sets aside a path that matches it. A file renamed out of an excluded folder, or into one, still counts by its other path.
 - GitHub lists at most 3,000 changed files, so a pull request changing more matches only the files GitHub lists, inside an `any` group too.
+- Checking many long paths against several broad globs stops at a fixed amount of work. The push is then held as one with no matching file, and Generate still works.
 - The file list is read only when `paths` decides the push. While another condition outside an `any` group, or an `any` group without `paths`, holds the push, the list is not read, and the held list leaves `paths` out until the others pass, along with any `any` group that holds it.
 - Once a check sees a changed file match, `paths` stays met for the rest of the pull request, even after that file is reverted or renamed away, until either list of globs changes. A file that matched only while another condition held the push, then was reverted, never counted.
 

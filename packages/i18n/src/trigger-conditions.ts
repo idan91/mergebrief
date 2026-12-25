@@ -208,7 +208,8 @@ const CONDITION_BY_EXCLUDED_KIND = {
   [ExcludedConditionKinds.EXCLUDED_PATHS]: TriggerConditionKinds.PATHS,
 } as const satisfies Record<ExcludedConditionKind, TriggerConditionKind>;
 
-function isExcludedKind(kind: string): kind is ExcludedConditionKind {
+/** Whether an unmet item says a name on an exclude list held the push. */
+export function isExcludedKind(kind: string): kind is ExcludedConditionKind {
   return Object.hasOwn(CONDITION_BY_EXCLUDED_KIND, kind);
 }
 
