@@ -63,7 +63,12 @@ function waitMs(ms: number): Promise<void> {
 }
 
 /** A push that edits `count` files of `lines` lines, over a source that reads single blobs and, given `answer`, many at once. */
-function arrangeSpan(count: number, answer?: AnswerTexts, lines = 12) {
+function arrangeSpan(
+  count: number,
+  answer?: AnswerTexts,
+  lines = 12,
+  firstRoundMs = SINGLE_READ_MS,
+) {
   const baseLines = makeBaseLines(lines);
   const baseText = makeText(baseLines);
   const indexes = Array.from({ length: count }, (_unused, index) => index);
@@ -82,7 +87,8 @@ function arrangeSpan(count: number, answer?: AnswerTexts, lines = 12) {
   const single: PrSpanSource = {
     ...stub,
     async fetchBlob(blob, signal) {
-      await waitMs(SINGLE_READ_MS);
+      const isFirstRound = stub.blobCalls.length < 16;
+      await waitMs(isFirstRound ? firstRoundMs : SINGLE_READ_MS);
       return stub.fetchBlob(blob, signal);
     },
   };
@@ -211,6 +217,36 @@ describe("readBetweenHeadsFiles when the requests answer late or badly", () => {
         expect(read.result).toEqual(plain.result);
         expect(read.elapsedMs).toBeLessThanOrEqual(plain.elapsedMs);
       }
+    },
+  );
+
+  it.each([1_000, 2_000, 3_000, 4_000, 9_000])(
+    "is never later after a slow first round when a request takes %i ms",
+    async (ms) => {
+      const plain = await arrangeSpan(300, undefined, 12, 1_500).read();
+      const read = await arrangeSpan(300, answerAfter(ms), 12, 1_500).read();
+
+      expect(read.result).toEqual(plain.result);
+      expect(read.elapsedMs).toBeLessThanOrEqual(plain.elapsedMs);
+    },
+  );
+
+  it.each([150, 500, 1_000])(
+    "loses at most 0.3 s when %i ms answers after a slow round then hang",
+    async (ms) => {
+      const answerAll = answerAfter(ms);
+      const answer: AnswerTexts = async (asked, requestCount) => {
+        if (requestCount === 2) {
+          await waitMs(HANGING_MS);
+        }
+        return answerAll(asked, requestCount);
+      };
+
+      const plain = await arrangeSpan(300, undefined, 12, 1_500).read();
+      const read = await arrangeSpan(300, answer, 12, 1_500).read();
+
+      expect(read.result).toEqual(plain.result);
+      expect(read.elapsedMs - plain.elapsedMs).toBeLessThanOrEqual(300);
     },
   );
 

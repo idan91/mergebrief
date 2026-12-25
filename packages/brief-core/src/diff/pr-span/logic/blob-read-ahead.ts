@@ -5,6 +5,7 @@ import {
   MIN_READ_AHEAD_YIELD,
   READ_AHEAD_FILES,
   READ_AHEAD_MAX_CHARS,
+  READ_AHEAD_UNPROVEN_WAIT_MS,
 } from "../consts";
 import {
   BlobReadKinds,
@@ -64,9 +65,9 @@ async function waitAtMost(work: Promise<void>, ms: number): Promise<void> {
 /**
  * Reads the files after the first round ahead, one request at a time, while
  * the rounds go on one blob at a time. A round waits for a request only with
- * time earlier answers saved, so no answer, however slow, makes the span
- * slower than single reads. A failed request says nothing about its blobs:
- * they are read one by one, and the next request asks for half as many files.
+ * time earlier answers saved, so a slow or lost answer adds next to nothing to
+ * what single reads take. A failed request says nothing about its blobs: they
+ * are read one by one, and the next request asks for half as many files.
  */
 export function createBlobReadAhead(
   source: PrSpanSource,
@@ -80,11 +81,15 @@ export function createBlobReadAhead(
   let maxFiles = READ_AHEAD_FILES;
   let nextFiles = READ_AHEAD_FILES;
   let lastAnswerMs = 0;
-  let isFirstRound = true;
   let roundStartedAt = 0;
-  let firstRoundMs = 1;
-  let savedMs = 0;
-  let isRoundSaved = false;
+  let lastReadAt = 0;
+  let textsUsed = 0;
+  let singleReads = 0;
+  let savedRounds = 0;
+  let singleRounds = 0;
+  let waitedMs = 0;
+  // The fastest round of single reads so far: one slow round must not overstate what an answer saves.
+  let singleRoundMs = Infinity;
 
   async function readTexts(
     blobs: readonly BlobRef[],
@@ -125,7 +130,7 @@ export function createBlobReadAhead(
 
   /** Asks for files the single reads will not have reached by the time an answer as slow as the last one is in. */
   function requestNext(start: number): void {
-    const leadRounds = Math.max(Math.ceil(lastAnswerMs / firstRoundMs), 1);
+    const leadRounds = Math.max(Math.ceil(lastAnswerMs / singleRoundMs), 1);
     const reached = start + leadRounds * BLOB_READ_CONCURRENCY;
     const next = Math.max(requestedEnd, reached);
     const asked = files.slice(next, next + nextFiles);
@@ -141,9 +146,19 @@ export function createBlobReadAhead(
     pending = { start: next, end: requestedEnd, answered };
   }
 
-  /** Waits no longer than the time saved so far, nor than single reads of the request's files left would take. */
+  /** The time answers saved, less the waits. One round of single reads may be a slow one, so it earns little. */
+  function countSpareMs(): number {
+    const savedMs = savedRounds === 0 ? 0 : savedRounds * singleRoundMs;
+    if (singleRounds > 1) {
+      return savedMs - waitedMs;
+    }
+    return Math.min(savedMs, READ_AHEAD_UNPROVEN_WAIT_MS) - waitedMs;
+  }
+
+  /** Waits no longer than the spare time, nor than single reads of the request's files left would take. */
   async function waitForPending(start: number): Promise<void> {
-    if (pending === undefined || savedMs <= 0) {
+    const spareMs = countSpareMs();
+    if (pending === undefined || spareMs <= 0) {
       return;
     }
     if (start < pending.start || start >= pending.end) {
@@ -153,34 +168,42 @@ export function createBlobReadAhead(
     const waitStartedAt = performance.now();
     await waitAtMost(
       pending.answered,
-      Math.min(savedMs, rounds * firstRoundMs),
+      Math.min(spareMs, rounds * singleRoundMs),
     );
-    savedMs -= performance.now() - waitStartedAt;
+    waitedMs += performance.now() - waitStartedAt;
+  }
+
+  function closeRound(): void {
+    if (textsUsed === 0 && singleReads > 0) {
+      const roundMs = Math.max(lastReadAt - roundStartedAt, 1);
+      singleRoundMs = Math.min(singleRoundMs, roundMs);
+      singleRounds += 1;
+    }
+    if (singleReads === 0 && textsUsed > 0) {
+      savedRounds += 1;
+    }
+    textsUsed = 0;
+    singleReads = 0;
   }
 
   return {
     async openRound(start) {
-      if (isRoundSaved) {
-        savedMs += firstRoundMs;
-      }
+      closeRound();
       await waitForPending(start);
       requestNext(start);
-      isFirstRound = start === 0;
       roundStartedAt = performance.now();
-      isRoundSaved = true;
     },
     async fetchBlob(blob, blobSignal) {
       const key = getBlobKey(blob);
       const content = texts.get(key);
       if (content !== undefined) {
         texts.delete(key);
+        textsUsed += 1;
         return { ok: true, value: { kind: BlobReadKinds.TEXT, content } };
       }
-      isRoundSaved = false;
+      singleReads += 1;
       const read = await source.fetchBlob(blob, blobSignal);
-      if (isFirstRound) {
-        firstRoundMs = Math.max(performance.now() - roundStartedAt, 1);
-      }
+      lastReadAt = performance.now();
       return read;
     },
   };
