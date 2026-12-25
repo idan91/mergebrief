@@ -374,9 +374,9 @@ function findTokenSpans(text: string, offset: number): SecretSpan[] {
 /** A hunk header's cut-short token, which no full-length pattern can match. */
 function findTruncatedHeaderToken(header: string): SecretSpan | undefined {
   const match = TRUNCATED_HEADER_TOKEN.exec(header);
-  const prefix = match?.[1];
-  const kind = TRUNCATED_TOKEN_KINDS.find(([pattern]) =>
-    pattern.test(prefix ?? ""),
+  const token = match?.[0] ?? "";
+  const kind = TRUNCATED_TOKEN_KINDS.find(([prefix]) =>
+    prefix.test(token),
   )?.[1];
   if (match === null || kind === undefined) {
     return undefined;

@@ -194,7 +194,7 @@ export const LONG_ALPHANUMERIC_RUN = /[A-Za-z0-9]{16,}/;
  * the header is redacted whatever its length.
  */
 export const TRUNCATED_HEADER_TOKEN = new RegExp(
-  String.raw`(?<=^|[^A-Za-z0-9_-]|${ESCAPE_BEFORE_TOKEN})(gh[pousr]_|github_pat_|npm_|AIza|gl(?:pat|rt|dt|ptt)-|xox[a-z]-|xapp-|sk-ant-|sk-)[A-Za-z0-9_-]{8,}$`,
+  String.raw`(?<=^|[^A-Za-z0-9_-]|${ESCAPE_BEFORE_TOKEN})(?:(?:gh[pousr]_|github_pat_|npm_|AIza|gl(?:pat|rt|dt|ptt|cbt|oas|imt|soat|ffct|agent)-|xox[a-z]-|xapp-|[rs]k_live_|sk-)[A-Za-z0-9_-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{8,}|eyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*){0,2})$`,
 );
 
 export const TRUNCATED_TOKEN_KINDS: readonly (readonly [RegExp, SecretKind])[] =
@@ -206,6 +206,9 @@ export const TRUNCATED_TOKEN_KINDS: readonly (readonly [RegExp, SecretKind])[] =
     [/^x/, SecretKinds.SLACK_TOKEN],
     [/^sk-ant-/, SecretKinds.ANTHROPIC_KEY],
     [/^sk-/, SecretKinds.OPENAI_KEY],
+    [/^[rs]k_live_/, SecretKinds.STRIPE_KEY],
+    [/^A[KS]IA/, SecretKinds.AWS_ACCESS_KEY_ID],
+    [/^eyJ/, SecretKinds.JWT],
   ];
 
 const WORD = "A-Za-z0-9_";

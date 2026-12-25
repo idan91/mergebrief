@@ -228,6 +228,46 @@ describe("redactDiffSecrets around key blocks and headers", () => {
     );
   });
 
+  it.each([
+    [SecretKinds.GITHUB_TOKEN, "github_pat_A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "glpat-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "glcbt-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "gloas-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "glimt-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "glsoat-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "glffct-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "glagent-A1b2C3d4E5"],
+    [SecretKinds.SLACK_TOKEN, "xoxb-A1b2C3d4E5"],
+    [SecretKinds.STRIPE_KEY, "sk_live_A1b2C3d4E5"],
+    [SecretKinds.STRIPE_KEY, "rk_live_A1b2C3d4E5"],
+    [SecretKinds.NPM_TOKEN, "npm_A1b2C3d4E5"],
+    [SecretKinds.ANTHROPIC_KEY, "sk-ant-A1b2C3d4E5"],
+    [SecretKinds.OPENAI_KEY, "sk-proj-A1b2C3d4E5"],
+    [SecretKinds.AWS_ACCESS_KEY_ID, "AKIAA1B2C3D4E5"],
+    [SecretKinds.AWS_ACCESS_KEY_ID, "ASIAA1B2C3D4E5"],
+    [SecretKinds.GOOGLE_API_KEY, "AIzaA1b2C3d4E5"],
+    [SecretKinds.JWT, "eyJhbGciOiJIUz"],
+    [SecretKinds.JWT, "eyJhbGciOiJIUzI1NiJ9."],
+    [SecretKinds.JWT, "eyJhbGciOiJIUzI1NiJ9.eyJzdWIi"],
+    [SecretKinds.JWT, "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOjF9.c2ln"],
+  ])("redacts a %s git cut to %j", (kind, cut) => {
+    const header = "@@ -9,6 +9,7 @@ const client = connect(";
+
+    expect(redactDiffSecrets(`${header}"${cut}`).text).toBe(
+      `${header}"${stubMarker(kind)}`,
+    );
+  });
+
+  it.each([
+    "class ASIAN_restaurants",
+    "const task_live_dashboard",
+    "keyJhbGciOiJIUz",
+  ])("keeps the name %j at the end of a hunk header", (name) => {
+    const header = `@@ -9,6 +9,7 @@ ${name}`;
+
+    expect(redactDiffSecrets(header).text).toBe(header);
+  });
+
   it("redacts a cut-short header token right after a percent escape", () => {
     const cut = FAKE_SECRETS[SecretKinds.GITHUB_TOKEN].slice(0, 30);
 
@@ -1278,6 +1318,14 @@ describe("hunk header cost", () => {
     [
       "secret names beside other keys",
       (chars: number) => 'token: t, x="ab '.repeat(chars / 16),
+    ],
+    [
+      "dotted runs that almost end as a JWT",
+      (chars: number) => `${"eyJA1b2C3d4.".repeat(chars / 12)}!`,
+    ],
+    [
+      "key ids that run past their class",
+      (chars: number) => `${"AKIAA1B2C3D4 ".repeat(chars / 13)}!`,
     ],
     [
       "cut values that open the next",
