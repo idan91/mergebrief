@@ -70,6 +70,10 @@ function resolveEncodedPath(
   return join(encodedDir, `${etag.slice(1, -1)}.${coding}`);
 }
 
+function isMissingFile(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
 /** Undefined when the build wrote no encodings for this content. */
 async function readEncodedBodies(
   encodedDir: string,
@@ -81,7 +85,10 @@ async function readEncodedBodies(
       readFile(resolveEncodedPath(encodedDir, etag, ReplyCodings.GZIP)),
     ]);
     return { brotli: new Uint8Array(brotli), gzip: new Uint8Array(gzipped) };
-  } catch {
+  } catch (error) {
+    if (!isMissingFile(error)) {
+      throw error;
+    }
     return undefined;
   }
 }

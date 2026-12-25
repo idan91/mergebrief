@@ -183,6 +183,18 @@ describe("writeEncodedFiles", () => {
     expect([...loaded.values()].every((file) => file.gzip)).toBe(true);
   });
 
+  it("fails the start when an encoding exists and cannot be read", async () => {
+    await writeEncodedFiles(dir);
+    const [name = ""] = readdirSync(encodedDir);
+    const path = join(encodedDir, name);
+    rmSync(path);
+    mkdirSync(path);
+
+    const loaded = indexStaticFiles(dir);
+
+    await expect(loaded).rejects.toMatchObject({ code: "EISDIR" });
+  });
+
   it("replaces what an earlier build or a cut-short one left", async () => {
     await writeEncodedFiles(dir);
     const firstBuild = readdirSync(encodedDir);
