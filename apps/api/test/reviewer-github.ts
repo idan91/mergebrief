@@ -421,6 +421,49 @@ export function stubTokenRefreshAnswer(body: unknown): void {
   );
 }
 
+export interface HeldTokenRefresh {
+  /** Rotations asked of GitHub so far. */
+  calls(): number;
+  /** Answers the waiting rotations with `body`, and every later one at once. */
+  answer(body: unknown): void;
+}
+
+/** OAuth's token endpoint, silent until the test answers; an abort rejects as fetch does. */
+export function holdTokenRefresh(): HeldTokenRefresh {
+  let calls = 0;
+  let settled: unknown;
+  let waiting: ((response: Response) => void)[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: string | URL | Request, init?: RequestInit) => {
+      const url = getRequestUrl(input);
+      if (!url.includes("/login/oauth/access_token")) {
+        return Promise.reject(new Error(`unexpected fetch: ${url}`));
+      }
+      calls += 1;
+      if (settled !== undefined) {
+        return Promise.resolve(answerJson(settled));
+      }
+      return new Promise<Response>((resolve, reject) => {
+        waiting.push(resolve);
+        init?.signal?.addEventListener("abort", () => {
+          reject(init.signal?.reason);
+        });
+      });
+    }),
+  );
+  return {
+    calls: () => calls,
+    answer(body) {
+      settled = body;
+      for (const resolve of waiting) {
+        resolve(answerJson(body));
+      }
+      waiting = [];
+    },
+  };
+}
+
 /** GitHub refuses the rotation: the grant's refresh token is spent for good. */
 export function stubRefusedTokenRefresh(): void {
   stubTokenRefreshAnswer(BAD_REFRESH_TOKEN_BODY);

@@ -9,6 +9,10 @@ const terminatedRowsSchema = z.object({
   rows: z.array(z.object({ terminated: z.boolean() })),
 });
 
+const backendRowsSchema = z.object({
+  rows: z.array(z.object({ pid: z.number() })),
+});
+
 /** `url` with its pool tagged as `applicationName`, the tag the ender matches. */
 export function buildNamedPostgresUrl(
   url: string,
@@ -38,6 +42,21 @@ export async function terminateIdleTransactions(
   );
   const parsed = terminatedRowsSchema.parse(result);
   return parsed.rows.filter((row) => row.terminated).length;
+}
+
+/** How many connections `applicationName` now holds inside a transaction. */
+export async function countOpenTransactions(
+  observer: AppDatabase,
+  applicationName: string,
+): Promise<number> {
+  const result = await internal(observer).execute(
+    sql`select pid
+        from pg_stat_activity
+        where application_name = ${applicationName}
+          and xact_start is not null
+          and datname = current_database()`,
+  );
+  return backendRowsSchema.parse(result).rows.length;
 }
 
 /** Polls `check` until it holds or `boundMs` passes; the caller asserts after. */

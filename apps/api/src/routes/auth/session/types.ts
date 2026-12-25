@@ -5,7 +5,7 @@ import type {
 } from "github";
 import type { LoadedInstancePolicy } from "generators/instance-policy";
 import type { AppDatabase, AuthSessionRow, KeyProvider } from "persistence";
-import type { ValueOf, AccessLevel } from "types";
+import type { ValueOf, AccessLevel, Result } from "types";
 import type { AllowedAccessSource } from "../../../instance-settings/allowed-access";
 
 /** The auth bundle injected into `createApp`; nothing here reads `process.env`. */
@@ -40,6 +40,8 @@ export interface AuthRouteDeps {
   readonly operatorIds?: LoadedInstancePolicy["operatorIds"];
   /** Who besides Operators may use the instance, read before each use; omitted = nobody. */
   readonly allowedAccess?: AllowedAccessSource;
+  /** The token renewals now running, one instance per app; omitted = every request renews on its own. */
+  readonly sharedRenewals?: SharedRenewals;
 }
 
 // A cookie session and a Bearer token resolve into the SAME principal shape,
@@ -107,4 +109,22 @@ export interface RotationRejection {
 export interface RefreshedSession {
   readonly session: ViewerPrincipal;
   readonly accessToken: string;
+}
+
+export type RenewalOutcome = Result<RefreshedSession, RefreshError>;
+
+/**
+ * Requests that hold the same expired token wait on one renewal, instead of
+ * each holding a pool connection on the grant's row lock. In this process
+ * only: across processes the row lock still decides.
+ */
+export interface SharedRenewals {
+  /**
+   * Joins the renewal already replacing this session's token, or starts
+   * `renew`. A joined renewal that throws leaves its waiters to their own.
+   */
+  join(
+    session: ViewerPrincipal,
+    renew: () => Promise<RenewalOutcome>,
+  ): Promise<RenewalOutcome>;
 }

@@ -2,7 +2,8 @@
 // GitHub answers. PGlite has no backend for Postgres to end, so this suite
 // runs only against MERGEBRIEF_TEST_POSTGRES_URL: skipped locally when unset,
 // red under CI.
-import { FakeFailures, makeFakeGitHub } from "github/testing";
+import { setTimeout as sleep } from "node:timers/promises";
+import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
 import {
   closeDb,
   createDb,
@@ -12,22 +13,43 @@ import {
 } from "persistence";
 import {
   buildNamedPostgresUrl,
+  countOpenTransactions,
   readTestPostgresUrl,
   terminateIdleTransactions,
   waitUntil,
 } from "persistence/testing";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/index";
-import { SECRET, createKeyProvider, getRequestUrl } from "./fixtures";
+import { createApp, type ApiApp } from "../src/index";
+import {
+  PR_NUMBER,
+  SAME_ORIGIN_HEADERS,
+  SECRET,
+  createKeyProvider,
+  getRequestUrl,
+} from "./fixtures";
 import { testLogger } from "./logging";
-import { UNUSED_INSTALLATION_DEPS, buildFakeAuthDeps } from "./reviewer-github";
-import { seedSignIn } from "./sign-in";
+import {
+  LISTED_REVIEWER_DEPS,
+  UNUSED_INSTALLATION_DEPS,
+  arrangeFakeGate,
+  buildFakeAuthDeps,
+  holdTokenRefresh,
+  makeTokenSuccess,
+} from "./reviewer-github";
+import { REPO_ID, seedBrief, seedPullRequest } from "./session/fixtures";
+import { ACCESS_TOKEN, seedSignIn, type SeededSignIn } from "./sign-in";
 
 const databaseUrl = readTestPostgresUrl(process.env);
 const HELD_REFRESH_APPLICATION = "api-held-refresh";
 const POOL_SIZE = 2;
 const OAUTH_BOUND_MS = 1_000;
 const CLIENT_END_WAIT_MS = 5_000;
+const PAGE_APPLICATION = "api-shared-renewal";
+const PAGE_REQUESTS = 7;
+const PAGE_POOL_SIZE = 10;
+const SETTLE_MS = 200;
+const SESSION_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/session?base=base&head=head-1`;
+const ROTATED = makeTokenSuccess("ghu_ROTATED", "ghr_ROTATED");
 
 /** GitHub's token endpoint never answers; `onReached` fires once it is hit. */
 function stubHungTokenRefresh(onReached: () => void): void {
@@ -124,5 +146,139 @@ describe.skipIf(databaseUrl === undefined)("refresh on real Postgres", () => {
     const kept = await createSessionAuth(handle).findSession(signIn.cookieHash);
     expect(kept?.grant.id).toBe(signIn.grantId);
     await createSessionAuth(handle).deleteSession(signIn.cookieHash);
+  });
+
+  interface PageWorld {
+    readonly observer: AppDatabase;
+    readonly fake: FakeGitHub;
+    readonly signIn: SeededSignIn;
+    readonly headers: Record<string, string>;
+    /** One api process: its own app, its own pool. */
+    startApi(): ApiApp;
+  }
+
+  async function makePageWorld(url: string): Promise<PageWorld> {
+    const observer = createDb(url);
+    opened.push(observer);
+    const kp = createKeyProvider();
+    const fake = makeFakeGitHub();
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    fake.rejectToken(ACCESS_TOKEN);
+    await seedPullRequest(observer);
+    await seedBrief(observer, 1);
+    const signIn = await seedSignIn(observer, kp);
+    return {
+      observer,
+      fake,
+      signIn,
+      headers: { Cookie: `__Host-mergebrief_session=${signIn.cookie}` },
+      startApi() {
+        const handle = createDb(buildNamedPostgresUrl(url, PAGE_APPLICATION), {
+          maxConnections: PAGE_POOL_SIZE,
+        });
+        opened.push(handle);
+        return createApp({
+          logger: testLogger(),
+          handle,
+          webhookSecret: SECRET,
+          auth: buildFakeAuthDeps(kp, fake),
+          ...UNUSED_INSTALLATION_DEPS,
+          ...LISTED_REVIEWER_DEPS,
+        });
+      },
+    };
+  }
+
+  function openPage(app: ApiApp, world: PageWorld): Promise<Response>[] {
+    return Array.from({ length: PAGE_REQUESTS }, async () =>
+      app.request(SESSION_PATH, { headers: world.headers }),
+    );
+  }
+
+  async function waitForRejections(
+    fake: FakeGitHub,
+    count: number,
+  ): Promise<void> {
+    await waitUntil(
+      () => fake.listCalls("fetchRepositoryById").length >= count,
+      CLIENT_END_WAIT_MS,
+    );
+    // Past the 401 each request asks for the grant or joins; let that settle.
+    await sleep(SETTLE_MS);
+  }
+
+  it.each([
+    { processes: 1, held: 1 },
+    { processes: 2, held: 2 },
+  ])(
+    "rotates once, holding $held of the pool, on api processes: $processes",
+    async ({ processes, held }) => {
+      if (databaseUrl === undefined) {
+        throw new Error("unreachable");
+      }
+      const world = await makePageWorld(databaseUrl);
+      const endpoint = holdTokenRefresh();
+      const apps = Array.from({ length: processes }, () => world.startApi());
+
+      const pages = apps.flatMap((app) => openPage(app, world));
+      await waitForRejections(world.fake, pages.length);
+      const open = await countOpenTransactions(
+        world.observer,
+        PAGE_APPLICATION,
+      );
+      endpoint.answer(ROTATED);
+      const answers = await Promise.all(pages);
+
+      expect(open).toBe(held);
+      expect(endpoint.calls()).toBe(1);
+      expect(answers.map((res) => res.status)).toEqual(pages.map(() => 200));
+    },
+  );
+
+  it("answers every waiting request 401 after a sign-out meanwhile", async () => {
+    if (databaseUrl === undefined) {
+      throw new Error("unreachable");
+    }
+    const world = await makePageWorld(databaseUrl);
+    const endpoint = holdTokenRefresh();
+    const app = world.startApi();
+    const page = openPage(app, world);
+    await waitForRejections(world.fake, page.length);
+
+    const signedOut = app.request("/api/auth/logout", {
+      method: "POST",
+      headers: { ...world.headers, ...SAME_ORIGIN_HEADERS },
+    });
+    await sleep(SETTLE_MS);
+    endpoint.answer(ROTATED);
+    const answers = await Promise.all(page);
+
+    expect((await signedOut).status).toBe(204);
+    expect(answers.map((res) => res.status)).toEqual(page.map(() => 401));
+    const sessions = createSessionAuth(world.observer);
+    expect(await sessions.findSession(world.signIn.cookieHash)).toBeUndefined();
+  });
+
+  it("fails only the request whose connection Postgres ends", async () => {
+    if (databaseUrl === undefined) {
+      throw new Error("unreachable");
+    }
+    const world = await makePageWorld(databaseUrl);
+    const endpoint = holdTokenRefresh();
+    const app = world.startApi();
+    const page = openPage(app, world);
+    await waitForRejections(world.fake, page.length);
+
+    await terminateIdleTransactions(world.observer, PAGE_APPLICATION);
+    endpoint.answer(ROTATED);
+    const answers = await Promise.all(page);
+    const reopened = await Promise.all(openPage(app, world));
+
+    const [failed, ...renewed] = answers
+      .map((res) => res.status)
+      .toSorted((left, right) => right - left);
+    expect(failed).toBe(500);
+    expect(new Set(renewed)).toEqual(new Set([200]));
+    expect(reopened.map((res) => res.status)).toEqual(page.map(() => 200));
   });
 });

@@ -25,7 +25,8 @@ import {
 import { authRoutes } from "./auth";
 import { createInstanceAccessCheck } from "../access/instance-access";
 import { createAccessibleInstallationsResolver } from "./auth/accessible-installations";
-import type { AuthDeps } from "./auth/session/types";
+import { createSharedRenewals } from "./auth/session/logic/shared-renewals";
+import type { AuthDeps, SharedRenewals } from "./auth/session/types";
 import { generateRoute } from "./generate";
 import { inboxRoutes } from "./inbox";
 import { localBriefsRoutes } from "./local-briefs";
@@ -123,10 +124,11 @@ export interface AppDeps {
   readonly localBriefsDir?: string | undefined;
 }
 
-/** The deps every route sees: the settings-backed values resolved once, so every route shares one reader's cache. */
+/** The deps every route sees: the settings-backed values resolved once, so every route shares one reader's cache, and the one set of running token renewals. */
 interface RouteDeps extends AppDeps {
   readonly settingValues: SettingValuesSource;
   readonly readAttachmentLimits: ReadAttachmentLimits;
+  readonly sharedRenewals: SharedRenewals;
 }
 
 function resolveRouteDeps(deps: AppDeps): RouteDeps {
@@ -142,7 +144,12 @@ function resolveRouteDeps(deps: AppDeps): RouteDeps {
       toAttachmentLimitsInEffect(
         (await settingValues.read()).attachmentLimits,
       ));
-  return { ...deps, settingValues, readAttachmentLimits };
+  return {
+    ...deps,
+    settingValues,
+    readAttachmentLimits,
+    sharedRenewals: createSharedRenewals(),
+  };
 }
 
 /** Compose the `/api` router over injected deps. */
