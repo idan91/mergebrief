@@ -232,6 +232,8 @@ export function createInstallationResolver(
   const cache = createTtlCache<CachedAllowed>(ALLOWED_SET_CACHE_MAX_ENTRIES);
   // One walk per credential at a time: a cold brief page fans out several
   // gated reads at once, and each would otherwise paginate the same listings.
+  // A read that joins one slower than the window asks again, or it would be
+  // served access older than the window allows.
   const inFlight = new Map<string, Promise<AllowedRepoResolution>>();
   const ownerListings = createTtlCache<OwnerListing>(
     OWNER_LISTING_CACHE_MAX_ENTRIES,
@@ -298,7 +300,9 @@ export function createInstallationResolver(
 
     const pending = inFlight.get(cacheKey);
     if (pending !== undefined) {
-      return pending;
+      const joined = await pending;
+      const hasLapsed = joined.ok && joined.value.expiresAt <= Date.now();
+      return hasLapsed ? listAllowedRepos(request, log) : joined;
     }
     const walk = fetchAllowedSet(request, cacheKey, log);
     inFlight.set(cacheKey, walk);
@@ -355,7 +359,9 @@ export function createInstallationResolver(
 
     const pending = ownerListingsInFlight.get(cacheKey);
     if (pending !== undefined) {
-      return pending;
+      const joined = await pending;
+      const hasLapsed = joined !== undefined && joined.expiresAt <= Date.now();
+      return hasLapsed ? readOwnerListing(request, installationId) : joined;
     }
     const listing = fetchOwnerListing(request, installationId, cacheKey);
     ownerListingsInFlight.set(cacheKey, listing);

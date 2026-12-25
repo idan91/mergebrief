@@ -708,6 +708,63 @@ describe("filling the set after a placement", () => {
   });
 });
 
+describe("joining a walk slower than the window", () => {
+  it.each([
+    {
+      joined: "the full walk",
+      ask: (resolver: InstallationResolver, request: RequestGitHub) =>
+        resolver.listAllowedRepos(request, log),
+      asked: [...EVERY_INSTALLATION, ...EVERY_INSTALLATION],
+    },
+    {
+      joined: "the owner's listing",
+      ask: (resolver: InstallationResolver, request: RequestGitHub) =>
+        resolver.resolveInstallationForRepo(
+          request,
+          ACME_REPO,
+          log,
+          ACME_ACCOUNT,
+        ),
+      asked: [ACME_ID, ACME_ID],
+    },
+  ])("asks again instead of taking $joined", async ({ ask, asked }) => {
+    vi.useFakeTimers();
+    arrangeManyInstallations();
+    const resolver = buildResolver();
+    const bound = await bindRequest();
+    const walkBegan = Promise.withResolvers<void>();
+    const gitHubAnswers = Promise.withResolvers<void>();
+    const { github } = bound;
+    const slow: RequestGitHub = {
+      ...bound,
+      github: {
+        ...github,
+        async listInstallationRepositories(id) {
+          const listed = await github.listInstallationRepositories(id);
+          walkBegan.resolve();
+          await gitHubAnswers.promise;
+          return listed;
+        },
+      },
+    };
+
+    const first = ask(resolver, slow);
+    await walkBegan.promise;
+    vi.advanceTimersByTime(AUTHZ_CACHE_TTL_MS);
+    const second = ask(resolver, bound);
+    // Lets the second read reach the walk it joins.
+    await vi.advanceTimersByTimeAsync(0);
+    gitHubAnswers.resolve();
+    await first;
+    const answered = await second;
+
+    expect(answered.ok && answered.value.expiresAt).toBe(
+      Date.now() + AUTHZ_CACHE_TTL_MS,
+    );
+    expect(listWalkedInstallations()).toEqual(asked);
+  });
+});
+
 describe("the window of an owner's listing", () => {
   it("ends with the listing when the installations were read again", async () => {
     vi.useFakeTimers();
