@@ -15,6 +15,7 @@ import type { IntentItem } from "../../../src/types";
 const DESCRIPTION_CAP = 6_000;
 const GOAL_CAP = 16;
 const PICTURE_CAP = 20;
+const PICTURE_TEXT_CAP = 12_000;
 const GROUP_CAP = 24;
 const TERM_CAP = 12;
 const ENTRY_CAP = 2_000;
@@ -308,5 +309,25 @@ describe("renderRequest", () => {
     );
     const request = { ...PLAIN, description: links.join("\n\n") };
     expect(listPictures(request)).toHaveLength(PICTURE_CAP);
+  });
+
+  it("reads pictures only from the start of a very long description", () => {
+    const first = `![First](${PICTURES}/first.png)`;
+    const last = `![Last](${PICTURES}/last.png)`;
+    const filler = "A line.\n".repeat(PICTURE_TEXT_CAP / 8);
+    const request = {
+      ...PLAIN,
+      description: [first, filler, last].join("\n\n"),
+    };
+    const captions = listPictures(request).map(({ caption }) => caption);
+    expect(captions).toEqual(["First"]);
+  });
+
+  it("never reads half an address where the text is cut", () => {
+    const address = `${PICTURES}/one.png`;
+    const longer = `${address}/more/two.png`;
+    const lead = "x".repeat(PICTURE_TEXT_CAP - address.length - 2);
+    const request = { ...PLAIN, description: `${lead}\n\n${longer}` };
+    expect(listPictures(request)).toEqual([]);
   });
 });

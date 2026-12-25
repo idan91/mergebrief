@@ -20,6 +20,26 @@ const TWO_FILE_DIFF = [
   "",
 ].join("\n");
 
+/** Git writes a file that changes kind as the old one deleted, then the new one added. */
+const SWAPPED_FILE_DIFF = [
+  "diff --git a/notes.md b/notes.md",
+  "deleted file mode 100644",
+  "index 1111111..0000000",
+  "--- a/notes.md",
+  "+++ /dev/null",
+  "@@ -1 +0,0 @@",
+  "-notes",
+  "diff --git a/notes.md b/notes.md",
+  "new file mode 120000",
+  "index 0000000..2222222",
+  "--- /dev/null",
+  "+++ b/notes.md",
+  "@@ -0,0 +1 @@",
+  "+other.md",
+  "\\ No newline at end of file",
+  "",
+].join("\n");
+
 /** Every backoff wait the loop can take, with room to spare. */
 const ALL_BACKOFF_MS = 60_000;
 
@@ -101,6 +121,18 @@ describe("fetchCheckedCompareDiff", () => {
 
     expect(result).toEqual({ ok: true, value: TWO_FILE_DIFF });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts a file that became a symbolic link once", async () => {
+    const swapped = TWO_FILE_DIFF + SWAPPED_FILE_DIFF;
+    const fetchImpl = stubFetch(answerDiff(swapped));
+
+    const result = await fetchCheckedCompareDiff(makeOctokit(fetchImpl), {
+      ...SPAN,
+      expectedFileCount: 3,
+    });
+
+    expect(result).toEqual({ ok: true, value: swapped });
   });
 
   it("answers diff-incomplete when the diff holds fewer files", async () => {

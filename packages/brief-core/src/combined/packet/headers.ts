@@ -20,6 +20,8 @@ const INDEX =
   /^index ([0-9a-f]{4,40})\.\.([0-9a-f]{4,40})( (?:100644|100755|120000|160000))?$/;
 const NEW_FILE = /^new file mode (?:100644|100755|120000|160000)$/;
 const DELETED_FILE = /^deleted file mode (?:100644|100755|120000|160000)$/;
+/** A mode's first half says file, link or submodule; the rest is permissions. */
+const FILE_KIND = / mode (\d{3})\d{3}$/;
 const OLD_MODE = /^old mode (?:100644|100755)$/;
 const NEW_MODE = /^new mode (?:100644|100755)$/;
 /** A symbolic link's or a submodule's mode, wherever git writes one. */
@@ -160,12 +162,11 @@ export function isWholeFile(
       return false;
     }
     next += MOVE_LINES;
-    if (move[0] === SAME_CONTENT) {
-      return next === lines.length;
-    }
   }
-  if (modeChanged && !moved && next === lines.length) {
-    return true;
+  // Similarity ignores the order of lines, so only a move with nothing below it kept its text.
+  const sameContent = moved && lines[next - MOVE_LINES] === SAME_CONTENT;
+  if (next === lines.length) {
+    return sameContent || (modeChanged && !moved);
   }
 
   if (!hasIndex(lines[next] ?? "", change)) {
@@ -184,6 +185,20 @@ export function isWholeFile(
     hasPathLines(pathLines, paths, change) &&
     hasWholeHunks(lines, next + PATH_LINES, change);
   return complete;
+}
+
+/**
+ * Whether two patches are one file that changed kind, such as a file replaced
+ * by a symbolic link: git writes the old one deleted, then the new one added.
+ */
+export function isKindChange(
+  [oldHeader, deleted = ""]: readonly string[],
+  [newHeader, added = ""]: readonly string[],
+): boolean {
+  const oldKind = DELETED_FILE.test(deleted) && FILE_KIND.exec(deleted)?.[1];
+  const newKind = NEW_FILE.test(added) && FILE_KIND.exec(added)?.[1];
+  const swapped = Boolean(oldKind && newKind) && oldKind !== newKind;
+  return swapped && oldHeader === newHeader;
 }
 
 /** A link or a submodule has no file text to check a passage against, and a path that needs escapes has no plain name to ask for. */

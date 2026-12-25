@@ -9,7 +9,7 @@ import {
   isRemovedRow,
   parsePatchRows,
 } from "../../diff/patch-rows";
-import { isQuotable, isWholeFile } from "./headers";
+import { isKindChange, isQuotable, isWholeFile } from "./headers";
 import type {
   CombinedPacketInput,
   PacketSourceRow,
@@ -66,29 +66,25 @@ export function readComparison(
     return undefined;
   }
   const patches = splitDiffByFile(input.diff.slice(0, -1));
-  if (patches.length !== input.expectedFileCount) {
-    return undefined;
-  }
-
   const sourceMap = new Map<number, PacketSourceRow>();
   const files = new Set<string>();
   const rows: string[] = [];
   const shortened: ShortenedPatch[] = [];
   let additions = 0;
   let deletions = 0;
+  let previous: readonly string[] = [];
   for (const { patch } of patches) {
     const paths = parsePatchPaths(patch);
     if (!paths) {
       return undefined;
     }
-    if (files.has(paths.post)) {
+    const lines = patch.split("\n");
+    const repeated = files.has(paths.post) && !isKindChange(previous, lines);
+    if (repeated || !isWholeFile(lines, paths)) {
       return undefined;
     }
     files.add(paths.post);
-    const lines = patch.split("\n");
-    if (!isWholeFile(lines, paths)) {
-      return undefined;
-    }
+    previous = lines;
 
     const patchRows = parsePatchRows(patch);
     const added = patchRows.filter(isAddedRow).length;
@@ -116,6 +112,8 @@ export function readComparison(
     }
   }
   const complete =
-    additions === input.additions && deletions === input.deletions;
+    files.size === input.expectedFileCount &&
+    additions === input.additions &&
+    deletions === input.deletions;
   return complete ? { rows, sourceMap, shortened } : undefined;
 }
