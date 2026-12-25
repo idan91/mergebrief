@@ -33,7 +33,7 @@ import { throwSessionFailure } from "./logic/wire-failures";
 import { checkReviewer, parseSpanQuery } from "./logic/write-seam";
 import { markChunkRead } from "./mark-chunk-read";
 import { markChunkUnread } from "./mark-chunk-unread";
-import { readPlans, setPlan, clearPlan } from "./review-plans";
+import { readSavedItems, setSavedItem, clearSavedItem } from "./saved-items";
 import { readReviewSession } from "./read-review-session";
 import { reanchorDraftComment } from "./reanchor-draft-comment";
 import { reclassifyGroup } from "./reclassify-group";
@@ -352,15 +352,15 @@ export function sessionRoutes(
 
   app.query(
     {
-      id: ProductQueryIds.READ_REVIEW_PLANS,
+      id: ProductQueryIds.READ_SAVED_ITEMS,
       browserSessionOnly: false,
       requiresOperator: false,
       requiresPushAccess: false,
       requiresInstallation: false,
       requiresStoredPullRequest: true,
     },
-    "/plans",
-    readPlans(deps),
+    "/saved-items",
+    readSavedItems(deps),
   );
   app.query(
     {
@@ -500,27 +500,27 @@ export function sessionRoutes(
   );
   app.action(
     {
-      id: ProductActionIds.SET_REVIEW_PLAN,
+      id: ProductActionIds.SET_SAVED_ITEM,
       browserSessionOnly: false,
       requiresOperator: false,
       requiresPushAccess: false,
       requiresInstallation: false,
       requiresStoredPullRequest: true,
     },
-    "/plans/:id",
-    setPlan(deps, explanation),
+    "/saved-items/:id",
+    setSavedItem(deps, explanation),
   );
   app.action(
     {
-      id: ProductActionIds.CLEAR_REVIEW_PLAN,
+      id: ProductActionIds.CLEAR_SAVED_ITEM,
       browserSessionOnly: false,
       requiresOperator: false,
       requiresPushAccess: false,
       requiresInstallation: false,
       requiresStoredPullRequest: true,
     },
-    "/plans/:id",
-    clearPlan(deps),
+    "/saved-items/:id",
+    clearSavedItem(deps),
   );
   app.action(
     {

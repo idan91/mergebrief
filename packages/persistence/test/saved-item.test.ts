@@ -73,18 +73,18 @@ const reminder = {
   wording: "Check the error branch",
 } as const;
 
-it("keeps a plan private to its reviewer and separate from ordinary work", async () => {
+it("keeps a item private to its reviewer and separate from ordinary work", async () => {
   const { first, sessions } = await makeWorld();
   const other = createTenantRepository(shared.handle, makeFixture().ctx);
-  expect(await sessions.listPlans(first)).toEqual({ ok: true, value: [] });
+  expect(await sessions.listSavedItems(first)).toEqual({ ok: true, value: [] });
   expect(await sessions.get(first)).toBeUndefined();
 
-  const result = await sessions.setPlan(first, reminder);
+  const result = await sessions.setSavedItem(first, reminder);
   expect(result).toMatchObject({
     ok: true,
     value: { ...reminder, version: 1 },
   });
-  expect(await sessions.listPlans(first)).toMatchObject({
+  expect(await sessions.listSavedItems(first)).toMatchObject({
     ok: true,
     value: [{ ...reminder, version: 1 }],
   });
@@ -96,16 +96,19 @@ it("keeps a plan private to its reviewer and separate from ordinary work", async
     dispositions: [],
     reclassifications: [],
   });
-  expect(snapshot).not.toHaveProperty("plans");
+  expect(snapshot).not.toHaveProperty("items");
   const stranger = { ...first, reviewerId: makeFixtureReviewer() };
-  expect(await sessions.listPlans(stranger)).toEqual({ ok: true, value: [] });
-  expect(await other.reviewSessions.listPlans(first)).toEqual({
+  expect(await sessions.listSavedItems(stranger)).toEqual({
     ok: true,
     value: [],
   });
-  await expect(other.reviewSessions.setPlan(first, reminder)).rejects.toThrow(
-    ScopeViolationError,
-  );
+  expect(await other.reviewSessions.listSavedItems(first)).toEqual({
+    ok: true,
+    value: [],
+  });
+  await expect(
+    other.reviewSessions.setSavedItem(first, reminder),
+  ).rejects.toThrow(ScopeViolationError);
 });
 
 it("guards each item by version and never resurrects a cleared ID", async () => {
@@ -114,38 +117,38 @@ it("guards each item by version and never resurrects a cleared ID", async () => 
     id: "item-b",
     original: { ...original, target: { kind: "outcome", id: "selection" } },
   } as const;
-  const conflict = { ok: false, error: { code: "plan-conflict" } };
+  const conflict = { ok: false, error: { code: "saved-item-conflict" } };
   const changedRevision = { ...original.revision, headIndex: 2 };
   const stale = {
     ...reminder,
     original: { ...original, revision: changedRevision },
   };
-  expect(await sessions.setPlan(first, stale)).toMatchObject(conflict);
+  expect(await sessions.setSavedItem(first, stale)).toMatchObject(conflict);
   expect(await sessions.get(first)).toBeUndefined();
 
-  await sessions.setPlan(first, reminder);
-  await sessions.setPlan(first, keyboard);
-  expect(await sessions.setPlan(first, reminder)).toMatchObject(conflict);
+  await sessions.setSavedItem(first, reminder);
+  await sessions.setSavedItem(first, keyboard);
+  expect(await sessions.setSavedItem(first, reminder)).toMatchObject(conflict);
   const edit = {
     id: reminder.id,
     expectedVersion: 1,
     wording: "Check it twice",
   };
-  const changed = await sessions.setPlan(first, edit);
+  const changed = await sessions.setSavedItem(first, edit);
   expect(changed).toMatchObject({
     ok: true,
     value: { ...reminder, wording: edit.wording, version: 2 },
   });
-  expect(await sessions.setPlan(first, edit)).toMatchObject(conflict);
-  expect(await sessions.clearPlan(first, edit)).toMatchObject(conflict);
+  expect(await sessions.setSavedItem(first, edit)).toMatchObject(conflict);
+  expect(await sessions.clearSavedItem(first, edit)).toMatchObject(conflict);
   const clear = { id: reminder.id, expectedVersion: 2 };
-  expect(await sessions.clearPlan(first, clear)).toEqual({
+  expect(await sessions.clearSavedItem(first, clear)).toEqual({
     ok: true,
     value: 3,
   });
-  expect(await sessions.clearPlan(first, clear)).toMatchObject(conflict);
-  expect(await sessions.setPlan(first, reminder)).toMatchObject(conflict);
-  expect(await sessions.listPlans(first)).toMatchObject({
+  expect(await sessions.clearSavedItem(first, clear)).toMatchObject(conflict);
+  expect(await sessions.setSavedItem(first, reminder)).toMatchObject(conflict);
+  expect(await sessions.listSavedItems(first)).toMatchObject({
     ok: true,
     value: [keyboard],
   });
@@ -153,7 +156,7 @@ it("guards each item by version and never resurrects a cleared ID", async () => 
 
 it("previews and copies the latest note on the first successful write", async () => {
   const { first, sessions, addBrief } = await makeWorld();
-  await sessions.setPlan(first, reminder);
+  await sessions.setSavedItem(first, reminder);
   const next = await addBrief(2);
   const carried = {
     ...reminder,
@@ -162,7 +165,7 @@ it("previews and copies the latest note on the first successful write", async ()
     lastVerified: original,
     decidedAtRevision: original.revision,
   };
-  expect(await sessions.listPlans(next)).toMatchObject({
+  expect(await sessions.listSavedItems(next)).toMatchObject({
     ok: true,
     value: [carried],
   });
@@ -173,55 +176,60 @@ it("previews and copies the latest note on the first successful write", async ()
     expectedVersion: 1,
     wording: "Check it twice",
   } as const;
-  expect(await sessions.setPlan(first, edit)).toMatchObject({ ok: true });
-  expect(await sessions.clearPlan(next, edit)).toMatchObject({
+  expect(await sessions.setSavedItem(first, edit)).toMatchObject({ ok: true });
+  expect(await sessions.clearSavedItem(next, edit)).toMatchObject({
     ok: false,
-    error: { code: "plan-conflict" },
+    error: { code: "saved-item-conflict" },
   });
   expect(await sessions.get(next)).toBeUndefined();
   const saved = await sessions.setOutcome(next, ReviewOutcomes.COMMENT);
   expect(saved).toMatchObject({ ok: true, value: { carriedItemCount: 0 } });
   expect(
-    await sessions.setPlan(first, { ...edit, expectedVersion: 2 }),
+    await sessions.setSavedItem(first, { ...edit, expectedVersion: 2 }),
   ).toMatchObject({ ok: false, error: { code: "session-frozen" } });
   const latest = { ...carried, version: 2, wording: edit.wording };
-  expect(await sessions.listPlans(next)).toMatchObject({
+  expect(await sessions.listSavedItems(next)).toMatchObject({
     ok: true,
     value: [latest],
   });
   const third = await addBrief(3);
   expect(
-    await sessions.clearPlan(third, { id: edit.id, expectedVersion: 2 }),
+    await sessions.clearSavedItem(third, { id: edit.id, expectedVersion: 2 }),
   ).toEqual({ ok: true, value: 3 });
   const fourth = await addBrief(4);
-  expect(await sessions.listPlans(fourth)).toEqual({ ok: true, value: [] });
+  expect(await sessions.listSavedItems(fourth)).toEqual({
+    ok: true,
+    value: [],
+  });
   const revision = { ...original.revision, headSha: "head-4", headIndex: 4 };
   const recreate = { ...reminder, original: { ...original, revision } };
-  expect(await sessions.setPlan(fourth, recreate)).toMatchObject({
+  expect(await sessions.setSavedItem(fourth, recreate)).toMatchObject({
     ok: false,
-    error: { code: "plan-conflict" },
+    error: { code: "saved-item-conflict" },
   });
 });
 
 it("removes the note an update leaves out and keeps the item", async () => {
   const { first, sessions } = await makeWorld();
-  await sessions.setPlan(first, reminder);
+  await sessions.setSavedItem(first, reminder);
   const plain = { id: reminder.id, expectedVersion: 1 };
-  const updated = await sessions.setPlan(first, plain);
+  const updated = await sessions.setSavedItem(first, plain);
   expect(updated).toMatchObject({ ok: true, value: { version: 2, original } });
   expect(updated).not.toHaveProperty("value.wording");
 });
 
 it("refuses a copy or claim by an incompatible writer", async () => {
   const { first, sessions, addBrief } = await makeWorld();
-  const refusal = { ok: false, error: { code: "plan-incompatible" } };
-  const incapable = { ...first, planWriterVersion: 0 };
-  expect(await sessions.setPlan(incapable, reminder)).toMatchObject(refusal);
+  const refusal = { ok: false, error: { code: "saved-item-incompatible" } };
+  const incapable = { ...first, savedItemWriterVersion: 0 };
+  expect(await sessions.setSavedItem(incapable, reminder)).toMatchObject(
+    refusal,
+  );
   expect(await sessions.get(first)).toBeUndefined();
 
-  await sessions.setPlan(first, reminder);
+  await sessions.setSavedItem(first, reminder);
   const next = await addBrief(2);
-  const oldWriter = { ...next, planWriterVersion: 0 };
+  const oldWriter = { ...next, savedItemWriterVersion: 0 };
   expect(
     await sessions.setOutcome(oldWriter, ReviewOutcomes.COMMENT),
   ).toMatchObject(refusal);
@@ -232,31 +240,33 @@ it("refuses a copy or claim by an incompatible writer", async () => {
   expect(await sessions.claimDrafts(next, { draftIds: [] })).toMatchObject({
     ok: true,
   });
-  expect(await sessions.listPlans(next)).toMatchObject({ value: [reminder] });
+  expect(await sessions.listSavedItems(next)).toMatchObject({
+    value: [reminder],
+  });
 });
 
 it("follows the carried code through a merge and keeps the old condition", async () => {
   const { first, sessions, addBrief } = await makeWorld();
   const chosen = {
-    id: "plan",
+    id: "item",
     target: original.target,
   };
   await addBrief(1, "refresh", "Off by default");
   expect(
-    await sessions.setPlan(first, {
+    await sessions.setSavedItem(first, {
       ...chosen,
       target: { ...original.target, id: "other" },
     }),
   ).toMatchObject({ ok: false });
   expect(await sessions.get(first)).toBeUndefined();
-  expect(await sessions.setPlan(first, chosen)).toMatchObject({
+  expect(await sessions.setSavedItem(first, chosen)).toMatchObject({
     ok: true,
     value: {
       original: { evidence: ["chunk:send"], assumptions: ["Off by default"] },
     },
   });
   const next = await addBrief(2, "export", "On by default", ["send"]);
-  expect(await sessions.listPlans(next)).toMatchObject({
+  expect(await sessions.listSavedItems(next)).toMatchObject({
     value: [
       {
         status: "premise-changed",
@@ -271,7 +281,7 @@ it("follows the carried code through a merge and keeps the old condition", async
   expect(await sessions.setOutcome(last, ReviewOutcomes.COMMENT)).toMatchObject(
     { ok: true },
   );
-  expect(await sessions.listPlans(last)).toMatchObject({
+  expect(await sessions.listSavedItems(last)).toMatchObject({
     value: [
       {
         status: "premise-changed",
@@ -287,14 +297,14 @@ it("keeps a single provisional original when the code stops carrying", async () 
   const { first, sessions, addBrief } = await makeWorld();
   await addBrief(1, "refresh", "Off");
   expect(
-    await sessions.setPlan(first, {
+    await sessions.setSavedItem(first, {
       id: "item",
       target: original.target,
     }),
   ).toMatchObject({ ok: true });
   await addBrief(2, "refresh", "Off");
   const next = await addBrief(3, "refresh", "Off", ["send"]);
-  expect(await sessions.listPlans(next)).toMatchObject({
+  expect(await sessions.listSavedItems(next)).toMatchObject({
     value: [
       { status: "provisional", lastVerified: { revision: { headIndex: 1 } } },
     ],

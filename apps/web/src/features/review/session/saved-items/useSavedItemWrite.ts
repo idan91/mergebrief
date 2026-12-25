@@ -2,28 +2,28 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TranslationKey } from "i18n";
-import type { ReviewPlanTarget } from "types/reviews";
+import type { SavedItemTarget } from "types/reviews";
 
 import { useReviewActions } from "../flow/provider";
 import { useReviewSessionActions } from "../provider";
 import type { SessionWriteResult } from "../writes";
-import { buildReviewPlansQueryOptions } from "./queries";
-import type { PlanScope, PrivatePlan } from "./types";
+import { buildSavedItemsQueryOptions } from "./queries";
+import type { SavedItemsScope, WireSavedItem } from "./types";
 import { findSavedItem } from "./utils";
-import { clearReviewPlan, setReviewPlan } from "./writes";
+import { clearSavedItem, setSavedItem } from "./writes";
 
 export interface SavedItemWrite {
   pending: boolean;
   /** Why the last write failed; the next one clears it. */
   failed: TranslationKey | undefined;
   /** Saves the target, and sets its note when one is given. True once both hold. */
-  save: (target: ReviewPlanTarget, note?: string) => Promise<boolean>;
+  save: (target: SavedItemTarget, note?: string) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
 }
 
 /** One control's writes, one at a time, each starting from the list the last one left. */
 export function useSavedItemWrite(
-  scope: PlanScope,
+  scope: SavedItemsScope,
   /** True while the control says `failed` itself, so the screen need not. */
   showsFailure: () => boolean = () => false,
 ): SavedItemWrite {
@@ -31,7 +31,7 @@ export function useSavedItemWrite(
   const client = useQueryClient();
   const { trackWrite, reportWriteFailure } = useReviewSessionActions();
   const { announceQuietly } = useReviewActions();
-  const { queryKey } = buildReviewPlansQueryOptions(scope);
+  const { queryKey } = buildSavedItemsQueryOptions(scope);
   const last = useRef<Promise<unknown>>(Promise.resolve());
   const waiting = useRef(0);
   // A create whose reply was lost keeps its id, so trying again cannot save twice.
@@ -39,8 +39,8 @@ export function useSavedItemWrite(
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState<TranslationKey>();
 
-  function readItems(): readonly PrivatePlan[] | undefined {
-    return client.getQueryData(queryKey)?.plans;
+  function readItems(): readonly WireSavedItem[] | undefined {
+    return client.getQueryData(queryKey)?.items;
   }
 
   async function queueWrite<Value>(write: () => Promise<Value>) {
@@ -88,24 +88,24 @@ export function useSavedItemWrite(
     return undefined;
   }
 
-  function storeItem(item: PrivatePlan) {
+  function storeItem(item: WireSavedItem) {
     client.setQueryData(queryKey, (current) => {
       if (current === undefined) {
         return undefined;
       }
-      const held = current.plans.some(({ id }) => id === item.id);
-      const plans = held
-        ? current.plans.map((plan) => (plan.id === item.id ? item : plan))
-        : [...current.plans, item];
-      return { plans };
+      const held = current.items.some(({ id }) => id === item.id);
+      const items = held
+        ? current.items.map((kept) => (kept.id === item.id ? item : kept))
+        : [...current.items, item];
+      return { items };
     });
   }
 
-  async function create(target: ReviewPlanTarget, note: string) {
+  async function create(target: SavedItemTarget, note: string) {
     const id = (createId.current ??= crypto.randomUUID());
     const body = note ? { target, wording: note } : { target };
     const item = await settle(
-      () => setReviewPlan(scope, id, body),
+      () => setSavedItem(scope, id, body),
       () => findSavedItem(readItems() ?? [], scope, target),
     );
     if (item !== undefined) {
@@ -115,15 +115,15 @@ export function useSavedItemWrite(
     return item;
   }
 
-  async function update({ id, version }: PrivatePlan, note: string) {
+  async function update({ id, version }: WireSavedItem, note: string) {
     const expected = { expectedVersion: version };
     // Leaving the note out removes the one the item had.
     const body = note ? { ...expected, wording: note } : expected;
     const item = await settle(
-      () => setReviewPlan(scope, id, body),
+      () => setSavedItem(scope, id, body),
       () =>
         readItems()?.find(
-          (plan) => plan.id === id && (plan.wording ?? "") === note,
+          (held) => held.id === id && (held.wording ?? "") === note,
         ),
     );
     if (item !== undefined) {
@@ -132,7 +132,7 @@ export function useSavedItemWrite(
     return item;
   }
 
-  function save(target: ReviewPlanTarget, note?: string) {
+  function save(target: SavedItemTarget, note?: string) {
     // Leaving the page drops the list before a queued write runs.
     const known = findSavedItem(readItems() ?? [], scope, target);
     return queueWrite(async () => {
@@ -157,16 +157,16 @@ export function useSavedItemWrite(
 
   function remove(id: string) {
     return queueWrite(async () => {
-      const item = readItems()?.find((plan) => plan.id === id);
+      const item = readItems()?.find((held) => held.id === id);
       if (item === undefined) {
         return true;
       }
       const expected = { expectedVersion: item.version };
       const cleared = await settle(
-        () => clearReviewPlan(scope, id, expected),
+        () => clearSavedItem(scope, id, expected),
         () => {
           const items = readItems();
-          const gone = items?.every((plan) => plan.id !== id);
+          const gone = items?.every((held) => held.id !== id);
           return gone ? { version: item.version } : undefined;
         },
       );
@@ -177,7 +177,7 @@ export function useSavedItemWrite(
       client.setQueryData(queryKey, (current) =>
         current === undefined
           ? undefined
-          : { plans: current.plans.filter((plan) => plan.id !== id) },
+          : { items: current.items.filter((held) => held.id !== id) },
       );
       announceQuietly(t("review.saved.removed"));
       return true;

@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
 import {
-  ReviewPlanTargetKinds,
-  ReviewPlanStatuses,
-  type ReviewPlan,
+  SavedItemTargetKinds,
+  SavedItemStatuses,
+  type SavedItem,
 } from "types/reviews";
 import {
   followQuestion,
@@ -10,27 +10,27 @@ import {
   type QuestionChain,
 } from "./continuity";
 
-export function carryPlan(
-  plan: ReviewPlan,
+export function carrySavedItem(
+  item: SavedItem,
   chain: QuestionChain,
   sources: readonly QuestionSource[],
-): ReviewPlan {
-  let lastVerified = plan.lastVerified;
-  let changed = plan.status === ReviewPlanStatuses.PREMISE_CHANGED;
+): SavedItem {
+  let lastVerified = item.lastVerified;
+  let changed = item.status === SavedItemStatuses.PREMISE_CHANGED;
   const original = sources[0];
   if (
     !original ||
     !isDeepStrictEqual(original.revision, lastVerified.revision) ||
-    lastVerified.target.kind !== ReviewPlanTargetKinds.QUESTION ||
+    lastVerified.target.kind !== SavedItemTargetKinds.QUESTION ||
     !lastVerified.evidence.length
   ) {
-    return { ...plan, status: ReviewPlanStatuses.PROVISIONAL };
+    return { ...item, status: SavedItemStatuses.PROVISIONAL };
   }
   const ownsOriginal = lastVerified.evidence.every(
     (ref) => original.chunks.get(ref) === lastVerified.target.id,
   );
   if (!ownsOriginal) {
-    return { ...plan, status: ReviewPlanStatuses.PROVISIONAL };
+    return { ...item, status: SavedItemStatuses.PROVISIONAL };
   }
   for (const source of sources.slice(1)) {
     const target = followQuestion(lastVerified, source);
@@ -43,10 +43,10 @@ export function carryPlan(
     lastVerified = target;
   }
   if (lastVerified.revision.headIndex !== chain.end) {
-    return { ...plan, lastVerified, status: ReviewPlanStatuses.PROVISIONAL };
+    return { ...item, lastVerified, status: SavedItemStatuses.PROVISIONAL };
   }
   const status = changed
-    ? ReviewPlanStatuses.PREMISE_CHANGED
-    : ReviewPlanStatuses.VERIFIED;
-  return { ...plan, lastVerified, status };
+    ? SavedItemStatuses.PREMISE_CHANGED
+    : SavedItemStatuses.VERIFIED;
+  return { ...item, lastVerified, status };
 }

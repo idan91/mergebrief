@@ -263,9 +263,9 @@
   "read-pull": {
     "command": "mergebrief pr <number>"
   },
-  "read-review-plans": { "command": "mergebrief saved list <number>" },
-  "set-review-plan": { "command": "mergebrief saved set <number> <id>" },
-  "clear-review-plan": { "command": "mergebrief saved clear <number> <id>" },
+  "read-saved-items": { "command": "mergebrief saved list <number>" },
+  "set-saved-item": { "command": "mergebrief saved set <number> <id>" },
+  "clear-saved-item": { "command": "mergebrief saved clear <number> <id>" },
   "read-review-session": {
     "command": "mergebrief session <number>"
   },

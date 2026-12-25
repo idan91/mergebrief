@@ -67,18 +67,18 @@ progress or submit anything on this path.
 Use an explicit `--base` and `--head` on every `saved` command. For each
 requested action, check the corresponding capability only.
 
-- “Resume my review” allows `--require read-review-plans` and
+- “Resume my review” allows `--require read-saved-items` and
   `mergebrief saved list <n> --base <sha> --head <sha> --json`. Read the
   private session only when relevant to that request. Report unresolved
   placements and the revision each change was saved on.
-- “Save this for later” permits `--require set-review-plan` for the
+- “Save this for later” permits `--require set-saved-item` for the
   selected change. Use a fresh UUID and
   `mergebrief saved set <n> <id> --group <groupId> --base <sha> --head <sha> --json`.
   Add `--note <text>` only with the reviewer's own words, and keep them
   private. For an existing item replace the group flag with
   `--expected-version <version>`. An update without `--note` removes the
   note.
-- An explicit clear permits `--require clear-review-plan` and
+- An explicit clear permits `--require clear-saved-item` and
   `mergebrief saved clear <n> <id> --expected-version <version> --base <sha> --head <sha> --json`.
 
 When the target or version is unclear, ask for the missing selection.

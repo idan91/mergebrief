@@ -24,11 +24,11 @@ function getSavedButtons(page: Page) {
   return page.getByRole("button", { name: /^Saved for later: / });
 }
 
-function waitForPlanWrite(page: Page, method: HttpMethod) {
+function waitForSavedItemWrite(page: Page, method: HttpMethod) {
   return page.waitForResponse(
     (response) =>
       response.request().method() === method &&
-      response.url().includes("/session/plans/"),
+      response.url().includes("/session/saved-items/"),
   );
 }
 
@@ -38,14 +38,14 @@ test("a reviewer saves a change group, notes why, and removes it", async ({
   await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
   await expect(getListButton(page)).toHaveCount(0);
 
-  const created = waitForPlanWrite(page, HttpMethods.PUT);
+  const created = waitForSavedItemWrite(page, HttpMethods.PUT);
   await getSaveButtons(page).first().click();
   expect((await created).status()).toBe(HttpStatuses.OK);
   const note = getPanel(page).getByRole("textbox", { name: "Note (optional)" });
   await expect(note).toBeFocused();
   await expectNoSeriousAxeViolations(page, testInfo, "Saved for later panel");
   await note.fill(NOTE);
-  const noted = waitForPlanWrite(page, HttpMethods.PUT);
+  const noted = waitForSavedItemWrite(page, HttpMethods.PUT);
   await note.press("Enter");
   expect((await noted).status()).toBe(HttpStatuses.OK);
   await expect(getPanel(page)).toHaveCount(0);
@@ -68,7 +68,7 @@ test("a stale tab cannot remove a change noted in another", async ({
   context,
 }) => {
   await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
-  const created = waitForPlanWrite(page, HttpMethods.PUT);
+  const created = waitForSavedItemWrite(page, HttpMethods.PUT);
   await getSaveButtons(page).first().click();
   await created;
   await page.keyboard.press("Escape");
@@ -79,12 +79,12 @@ test("a stale tab cannot remove a change noted in another", async ({
 
   await getSavedButtons(page).click();
   await getPanel(page).getByRole("textbox").fill(NOTE);
-  const noted = waitForPlanWrite(page, HttpMethods.PUT);
+  const noted = waitForSavedItemWrite(page, HttpMethods.PUT);
   await getPanel(page).getByRole("button", { name: "Done" }).click();
   await noted;
 
   await getSavedButtons(stale).click();
-  const conflict = waitForPlanWrite(stale, HttpMethods.DELETE);
+  const conflict = waitForSavedItemWrite(stale, HttpMethods.DELETE);
   await getPanel(stale).getByRole("button", { name: "Remove" }).click();
   expect((await conflict).status()).toBe(HttpStatuses.CONFLICT);
   await expect(getPanel(stale).getByRole("alert")).toBeVisible();

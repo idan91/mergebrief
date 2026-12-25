@@ -10,8 +10,8 @@ import {
   CommentAnchorKinds,
   PrStates,
   ReviewOutcomes,
-  ReviewPlanStatuses,
-  ReviewPlanTargetKinds,
+  SavedItemStatuses,
+  SavedItemTargetKinds,
 } from "types";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { fromDrizzle } from "../src/db/handle";
@@ -24,7 +24,6 @@ import {
   type ReviewAttemptKey,
   type ReviewAttempts,
 } from "../src";
-import { reviewPlan } from "../src/schema/review-plan";
 import {
   makeFixture,
   makeFixtureReviewer,
@@ -33,11 +32,11 @@ import {
 import { MIGRATIONS, migrateThrough } from "./migrate-through";
 import { insertOldBrief, readOldBrief } from "./old-brief";
 
-const PLAN_WRITER_VERSION = 2;
+const SAVED_ITEM_WRITER_VERSION = 2;
 const REVISION = { baseSha: "base", headSha: "head", headIndex: 1 };
 const PLACEMENT = {
   revision: REVISION,
-  target: { kind: ReviewPlanTargetKinds.QUESTION, id: "retry-save" },
+  target: { kind: SavedItemTargetKinds.QUESTION, id: "retry-save" },
   evidence: ["chunk:save"],
   assumptions: ["Retries are enabled"],
 };
@@ -45,22 +44,22 @@ const PLACEMENT = {
 const PLACED = {
   original: PLACEMENT,
   lastVerified: PLACEMENT,
-  status: ReviewPlanStatuses.ORIGINAL,
+  status: SavedItemStatuses.ORIGINAL,
   decidedAtRevision: REVISION,
 };
 // The note tries to look like the key the upgrade removes, and holds an escaped NUL.
 const NOTE = { wording: 'Why ,"choice":"revisit" \u0000 here?' };
 const RECORDED = { attribution: { recorder: "reviewer" } };
-const OLD_PLANS = [
-  { planId: "retry", version: 1, body: { ...PLACED, choice: "revisit" } },
+const OLD_ITEMS = [
+  { id: "retry", version: 1, body: { ...PLACED, choice: "revisit" } },
   {
-    planId: "noted",
+    id: "noted",
     version: 4,
     body: { ...PLACED, choice: "enough-for-now", ...NOTE, ...RECORDED },
   },
-  { planId: "cleared", version: 2, body: undefined },
+  { id: "cleared", version: 2, body: undefined },
 ];
-const KEPT_PLANS = [
+const KEPT_ITEMS = [
   { id: "retry", version: 1, ...PLACED },
   { id: "noted", version: 4, ...PLACED, ...NOTE, ...RECORDED },
 ];
@@ -128,25 +127,23 @@ async function upgradeOrdinaryReview() {
   expect(await readOldBrief(db, stored.headSha)).toEqual(stored);
   expect(await sessions.get(key)).toEqual(session);
 
-  const writer = { ...key, planWriterVersion: PLAN_WRITER_VERSION };
-  await db.insert(reviewPlan).values(
-    OLD_PLANS.map(({ planId, version, body }) => ({
-      installationId: session.session.installationId,
-      reviewSessionId: session.session.id,
-      planId,
-      version,
-      bodyVersion: 1,
-      // A bare SQL value skips the clean-up a write does, as rows older than it did.
-      body: body === undefined ? null : sql`${JSON.stringify(body)}`,
-    })),
-  );
+  const writer = { ...key, savedItemWriterVersion: SAVED_ITEM_WRITER_VERSION };
+  const { id: sessionId, installationId } = session.session;
+  for (const { id, version, body } of OLD_ITEMS) {
+    const text = body === undefined ? null : JSON.stringify(body);
+    // The table had another name, and rows this old skipped today's clean-up.
+    await db.execute(sql`
+      insert into review_plan (
+        installation_id, review_session_id, plan_id, version, body_version, body
+      ) values (${installationId}, ${sessionId}, ${id}, ${version}, 1, ${text})`);
+  }
 
   await migrate(db, { migrationsFolder: MIGRATIONS });
   expect(await sessions.get(writer)).toEqual(session);
   const late = { id: "cleared", original: PLACEMENT };
-  expect(await sessions.setPlan(writer, late)).toMatchObject({
+  expect(await sessions.setSavedItem(writer, late)).toMatchObject({
     ok: false,
-    error: { code: "plan-conflict" },
+    error: { code: "saved-item-conflict" },
   });
   return {
     data,
@@ -179,10 +176,10 @@ async function dispatchReview(
   }));
   expect.assert(preview.ok);
   const { previewId } = preview.value;
-  const incapable = { ...writer, planWriterVersion: 0 };
+  const incapable = { ...writer, savedItemWriterVersion: 0 };
   expect(await attempts.claim(incapable, previewId)).toMatchObject({
     ok: false,
-    error: { code: "plan-incompatible" },
+    error: { code: "saved-item-incompatible" },
   });
 
   const reserved = await attempts.claim(writer, previewId);
@@ -233,9 +230,9 @@ it(
       ],
       readMarks: [{ chunkId: "save" }],
     });
-    expect(await sessions.listPlans(writer)).toEqual({
+    expect(await sessions.listSavedItems(writer)).toEqual({
       ok: true,
-      value: KEPT_PLANS,
+      value: KEPT_ITEMS,
     });
 
     expect(await recovered.progress(writer, previewId)).toEqual({

@@ -2,7 +2,7 @@ import type { Command } from "commander";
 import {
   ProductActionIds,
   ProductQueryIds,
-  type ClearReviewPlanBody,
+  type ClearSavedItemBody,
 } from "contract";
 import type { BriefSpan, CommandContext } from "../../types";
 import { addPinnedSpan } from "../options";
@@ -36,7 +36,7 @@ export function registerSavedCommands(
     const prNumber = parsePrNumber(raw);
     const { client, repoId, io } = await resolveRepoTarget(context);
     const path = buildRequestPath(
-      ProductQueryIds.READ_REVIEW_PLANS,
+      ProductQueryIds.READ_SAVED_ITEMS,
       { repoId, prNumber },
       { base, head },
     );
@@ -75,7 +75,7 @@ function registerSavedSet(saved: Command, context: CommandContext): void {
       await runSessionOperation(
         client,
         {
-          id: ProductActionIds.SET_REVIEW_PLAN,
+          id: ProductActionIds.SET_SAVED_ITEM,
           params: { repoId, prNumber, id },
           span: { base: options.base, head: options.head },
           payload,
@@ -101,17 +101,17 @@ function registerSavedClear(saved: Command, context: CommandContext): void {
     async (
       raw: string,
       id: string,
-      { base, head, expectedVersion }: BriefSpan & ClearReviewPlanBody,
+      { base, head, expectedVersion }: BriefSpan & ClearSavedItemBody,
     ) => {
       const prNumber = parsePrNumber(raw);
       const { client, repoId, io } = await resolveRepoTarget(context);
       await runSessionOperation(
         client,
         {
-          id: ProductActionIds.CLEAR_REVIEW_PLAN,
+          id: ProductActionIds.CLEAR_SAVED_ITEM,
           params: { repoId, prNumber, id },
           span: { base, head },
-          payload: { expectedVersion } satisfies ClearReviewPlanBody,
+          payload: { expectedVersion } satisfies ClearSavedItemBody,
         },
         io,
       );

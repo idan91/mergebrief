@@ -214,11 +214,11 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/repos/:repoId/pulls/:prNumber/diff",
   },
-  [ProductQueryIds.READ_REVIEW_PLANS]: {
+  [ProductQueryIds.READ_SAVED_ITEMS]: {
     kind: OperationKinds.QUERY,
     classification: AccessLevels.READ,
     method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/session/plans",
+    path: "/api/repos/:repoId/pulls/:prNumber/session/saved-items",
   },
   [ProductQueryIds.READ_REVIEW_SESSION]: {
     kind: OperationKinds.QUERY,
@@ -496,17 +496,17 @@ export const ProductOperations = {
     method: HttpMethods.POST,
     path: "/api/repos/:repoId/pulls/:prNumber/session/risks/reopen",
   },
-  [ProductActionIds.SET_REVIEW_PLAN]: {
+  [ProductActionIds.SET_SAVED_ITEM]: {
     kind: OperationKinds.ACTION,
     classification: AccessLevels.PRIVATE_WRITE,
     method: HttpMethods.PUT,
-    path: "/api/repos/:repoId/pulls/:prNumber/session/plans/:id",
+    path: "/api/repos/:repoId/pulls/:prNumber/session/saved-items/:id",
   },
-  [ProductActionIds.CLEAR_REVIEW_PLAN]: {
+  [ProductActionIds.CLEAR_SAVED_ITEM]: {
     kind: OperationKinds.ACTION,
     classification: AccessLevels.PRIVATE_WRITE,
     method: HttpMethods.DELETE,
-    path: "/api/repos/:repoId/pulls/:prNumber/session/plans/:id",
+    path: "/api/repos/:repoId/pulls/:prNumber/session/saved-items/:id",
   },
   [ProductActionIds.SET_REVIEW_OUTCOME]: {
     kind: OperationKinds.ACTION,

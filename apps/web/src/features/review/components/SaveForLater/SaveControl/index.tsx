@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
-import type { ReviewPlanTarget } from "types/reviews";
+import type { SavedItemTarget } from "types/reviews";
 
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { Icon } from "@web/components/Icon";
@@ -9,14 +9,14 @@ import { IconButton } from "@web/components/IconButton";
 import { Popover } from "@web/components/Popover";
 import { PopoverFocusTargets } from "@web/components/Popover/types";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
-import type { PlanScope } from "../../../session/plans/types";
+import type { SavedItemsScope } from "../../../session/saved-items/types";
 import { SavedNote } from "./SavedNote";
 import styles from "./SaveControl.module.scss";
 import { useSaveControlFacade } from "./useSaveControlFacade";
 
 export interface SaveControlProps {
-  scope: PlanScope;
-  target: ReviewPlanTarget;
+  scope: SavedItemsScope;
+  target: SavedItemTarget;
   title: string | undefined;
   headingId: string | undefined;
   readOnly: boolean;

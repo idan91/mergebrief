@@ -1,5 +1,5 @@
-import { RequestBounds, type SetReviewPlanBody } from "contract";
-import { ReviewPlanTargetKinds } from "types/reviews";
+import { RequestBounds, type SetSavedItemBody } from "contract";
+import { SavedItemTargetKinds } from "types/reviews";
 import { z } from "zod/v4";
 import { CliError, ExitCodes } from "../../exit";
 import { isExplanationId } from "../explanation/ids";
@@ -48,8 +48,8 @@ export function parseOutcome(raw: string, previous?: string): string {
 }
 
 export const parseNote = createParser(
-  z.string().trim().min(1).max(RequestBounds.REVIEW_PLAN_WORDING),
-  `--note accepts up to ${RequestBounds.REVIEW_PLAN_WORDING} characters`,
+  z.string().trim().min(1).max(RequestBounds.SAVED_ITEM_WORDING),
+  `--note accepts up to ${RequestBounds.SAVED_ITEM_WORDING} characters`,
 );
 
 export interface SetSavedOptions {
@@ -59,7 +59,7 @@ export interface SetSavedOptions {
   readonly expectedVersion?: number;
 }
 
-export function buildSetBody(options: SetSavedOptions): SetReviewPlanBody {
+export function buildSetBody(options: SetSavedOptions): SetSavedItemBody {
   const { note, group, outcome, expectedVersion } = options;
   const wording = note === undefined ? {} : { wording: note };
   const creating = expectedVersion === undefined;
@@ -68,13 +68,13 @@ export function buildSetBody(options: SetSavedOptions): SetReviewPlanBody {
   if (creating && hasGroup && !hasOutcome) {
     return {
       ...wording,
-      target: { kind: ReviewPlanTargetKinds.QUESTION, id: group },
+      target: { kind: SavedItemTargetKinds.QUESTION, id: group },
     };
   }
   if (creating && hasOutcome && !hasGroup) {
     return {
       ...wording,
-      target: { kind: ReviewPlanTargetKinds.OUTCOME, id: outcome },
+      target: { kind: SavedItemTargetKinds.OUTCOME, id: outcome },
     };
   }
   if (!creating && !hasGroup && !hasOutcome) {

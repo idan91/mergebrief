@@ -299,9 +299,9 @@ export type {
 } from "./stores/live-read";
 
 export type {
-  SetReviewPlanInput,
-  ClearReviewPlanInput,
-} from "./stores/review-plan/types";
+  SetSavedItemInput,
+  ClearSavedItemInput,
+} from "./stores/saved-item/types";
 
 // The Review Session surface. The factory itself is NOT exported; it is
 // reachable only as `createTenantRepository(...).reviewSessions`, so a caller cannot hold

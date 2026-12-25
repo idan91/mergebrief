@@ -3,8 +3,8 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import {
   DiffSides,
   type ExplanationPassage,
-  type ReviewPlanPlacement,
-  type ReviewPlanTarget,
+  type SavedItemPlacement,
+  type SavedItemTarget,
 } from "types";
 import type { Tx } from "../../db/handle";
 import { brief } from "../../schema/brief";
@@ -71,9 +71,9 @@ export async function readOutcomePlacement(
   tx: Tx,
   scope: RowScope,
   briefId: BriefRowId,
-  target: ReviewPlanTarget,
+  target: SavedItemTarget,
   authorizedResultId: string | undefined,
-): Promise<ReviewPlanPlacement | undefined> {
+): Promise<SavedItemPlacement | undefined> {
   if (!authorizedResultId) {
     return undefined;
   }

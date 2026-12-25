@@ -1,10 +1,10 @@
-import type { ReviewPlanTarget } from "types/reviews";
+import type { SavedItemTarget } from "types/reviews";
 
-import { useSavedItemsAccess } from "../../session/plans/provider";
+import { useSavedItemsAccess } from "../../session/saved-items/provider";
 import { SaveControl } from "./SaveControl";
 
 export interface SaveForLaterProps {
-  target: ReviewPlanTarget;
+  target: SavedItemTarget;
   /** Set, the button is the icon alone and this change's title names it. */
   title?: string | undefined;
   /** The change's heading, which describes a button that shows words. */

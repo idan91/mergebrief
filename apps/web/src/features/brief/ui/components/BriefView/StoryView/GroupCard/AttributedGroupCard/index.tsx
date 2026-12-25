@@ -1,6 +1,6 @@
 import { Trans, useTranslation } from "react-i18next";
 import { memo } from "react";
-import { ReviewPlanTargetKinds } from "types/reviews";
+import { SavedItemTargetKinds } from "types/reviews";
 
 import { Button } from "@web/components/Button";
 import { SaveForLater } from "@web/features/review";
@@ -72,7 +72,7 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
   const save = (
     <SaveForLater
       className={styles["save"]}
-      target={{ kind: ReviewPlanTargetKinds.QUESTION, id: group.id }}
+      target={{ kind: SavedItemTargetKinds.QUESTION, id: group.id }}
       title={group.group.title}
     />
   );

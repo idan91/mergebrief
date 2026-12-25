@@ -22,7 +22,7 @@ import { ConnectionStates, ConnectionTypes } from "types/connections";
 import {
   EXPECTED_VIEWER_HEADER,
   type ExplanationResponse,
-  type SetReviewPlanResponse,
+  type SetSavedItemResponse,
 } from "contract";
 import { randomUUID } from "node:crypto";
 import { FakeFailures, makeFakeGitHub } from "github/testing";
@@ -52,8 +52,8 @@ import { seedApiToken, seedSignIn } from "../sign-in";
 const harness = registerSharedPglite();
 const PULL = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}`;
 const ROOT = `${PULL}/explanation`;
-const PLANS = `${PULL}/session/plans`;
-const PLAN_ID = "e051cd60-f0ca-438d-b120-2bc5aa76f712";
+const SAVED_ITEMS = `${PULL}/session/saved-items`;
+const SAVED_ITEM_ID = "e051cd60-f0ca-438d-b120-2bc5aa76f712";
 const SPAN = `?base=${baseSha}&head=${headSha}`;
 
 async function openExplanation(
@@ -94,14 +94,14 @@ async function openExplanation(
       body: JSON.stringify(body),
     });
   }
-  function putPlan(
+  function putSavedItem(
     id: string,
     extra = {},
     span = SPAN,
     auth: Record<string, string> = headers,
-    planId = PLAN_ID,
+    itemId = SAVED_ITEM_ID,
   ) {
-    return app.request(`${PLANS}/${planId}${span}`, {
+    return app.request(`${SAVED_ITEMS}/${itemId}${span}`, {
       method: "PUT",
       headers: {
         ...auth,
@@ -114,7 +114,17 @@ async function openExplanation(
       }),
     });
   }
-  return { fake, get, post, putPlan, app, headers, target, provider, grantId };
+  return {
+    fake,
+    get,
+    post,
+    putSavedItem,
+    app,
+    headers,
+    target,
+    provider,
+    grantId,
+  };
 }
 
 it("refuses explanation access after the cookie changes accounts", async () => {
@@ -680,15 +690,15 @@ it("rejects duplicate revision selectors and blank refs", async () => {
 });
 
 it("keeps a replaced Brief on the same span historical", async () => {
-  const { putPlan, get, target } = await openExplanation();
+  const { putSavedItem, get, target } = await openExplanation();
   await enableExplanation(harness.handle);
   const id = await seedResult(harness, target);
   await seedRevision(
     harness.handle,
     '{"pr":{"title":"Retry","description":"When online"}}',
   );
-  const plan = await putPlan(`${id}:1`);
-  expect(plan.status).toBe(404);
+  const item = await putSavedItem(`${id}:1`);
+  expect(item.status).toBe(404);
   const response = await get();
   expect(await response.json()).toEqual({
     state: "historical",
@@ -710,14 +720,14 @@ it.each([
   ],
 ])("shows and accepts nothing once %s", async (_name, change, reach) => {
   const services = stubServices();
-  const { putPlan, get, post, target } = await openExplanation(services);
+  const { putSavedItem, get, post, target } = await openExplanation(services);
   await enableExplanation(harness.handle);
   const id = await seedResult(harness, target);
   const evidence = `/${id}/evidence`;
   expect((await get(evidence)).status).toBe(200);
   await enableExplanation(harness.handle, change);
-  const plan = await putPlan(`${id}:1`);
-  expect(plan.status).toBe(404);
+  const item = await putSavedItem(`${id}:1`);
+  expect(item.status).toBe(404);
   const show = await get();
   expect(await show.json()).toEqual({
     state: "disabled",
@@ -733,14 +743,14 @@ it.each([
 });
 
 it("never substitutes a result or attempt from a different Brief", async () => {
-  const { putPlan, get, target, grantId } = await openExplanation();
+  const { putSavedItem, get, target, grantId } = await openExplanation();
   await enableExplanation(harness.handle);
   const id = await seedResult(harness, target);
   const attempt = await seedAttempt(harness.handle, target, grantId);
   await seedBrief(harness.handle, 2);
   const other = "?base=base&head=head-2";
-  const plan = await putPlan(`${id}:1`, {}, other);
-  expect(plan.status).toBe(404);
+  const item = await putSavedItem(`${id}:1`, {}, other);
+  expect(item.status).toBe(404);
   const history = await get("/history", other);
   expect(await history.json()).toEqual({ results: [] });
   expect((await get(`/${id}/evidence`, other)).status).toBe(404);
@@ -757,7 +767,7 @@ it("requires a signed-in reviewer even with a known result ID", async () => {
 });
 
 it("records the selected outcome's exact passage references and gaps", async () => {
-  const { putPlan, app, headers, target } = await openExplanation();
+  const { putSavedItem, app, headers, target } = await openExplanation();
   await enableExplanation(harness.handle);
   const previous = {
     ...outcome.first,
@@ -776,7 +786,7 @@ it("records the selected outcome's exact passage references and gaps", async () 
     gaps: ["invalid-related"],
   };
   const id = await seedResult(harness, target, false, [outcome, selected]);
-  const response = await putPlan(`${id}:2`, { wording: "Check retry" });
+  const response = await putSavedItem(`${id}:2`, { wording: "Check retry" });
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
   const original = {
@@ -788,10 +798,10 @@ it("records the selected outcome's exact passage references and gaps", async () 
     ],
     assumptions: ["invalid-related"],
   };
-  const saved = (await response.json()) as SetReviewPlanResponse;
+  const saved = (await response.json()) as SetSavedItemResponse;
   expect(saved).toMatchObject({
-    plan: {
-      id: PLAN_ID,
+    item: {
+      id: SAVED_ITEM_ID,
       wording: "Check retry",
       status: "original",
       version: 1,
@@ -799,37 +809,37 @@ it("records the selected outcome's exact passage references and gaps", async () 
       lastVerified: original,
     },
   });
-  const list = await app.request(PLANS + SPAN, { headers });
-  expect(await list.json()).toEqual({ plans: [saved.plan] });
+  const list = await app.request(SAVED_ITEMS + SPAN, { headers });
+  expect(await list.json()).toEqual({ items: [saved.item] });
   expect(JSON.stringify(saved)).not.toMatch(
     /retry\(\)|before\(\)|stop\(\)|It retries/,
   );
 });
 
 it("keeps a saved item but no generated text when a repo is unlisted", async () => {
-  const { putPlan, app, headers, target } = await openExplanation();
+  const { putSavedItem, app, headers, target } = await openExplanation();
   await enableExplanation(harness.handle);
   const id = await seedResult(harness, target);
-  expect((await putPlan(`${id}:1`)).status).toBe(200);
+  expect((await putSavedItem(`${id}:1`)).status).toBe(200);
   await enableExplanation(harness.handle, { repositories: [] });
-  const response = await app.request(PLANS + SPAN, { headers });
+  const response = await app.request(SAVED_ITEMS + SPAN, { headers });
   const result = await response.json();
   expect(result).toMatchObject({
-    plans: [{ original: { target: { id: `${id}:1` } } }],
+    items: [{ original: { target: { id: `${id}:1` } } }],
   });
   expect(JSON.stringify(result)).not.toContain(outcome.title);
   expect(JSON.stringify(result)).not.toContain(outcome.explanation);
 });
 
-it("prevents duplicate plans for one outcome across two tabs", async () => {
-  const { putPlan, target, headers } = await openExplanation();
+it("prevents duplicate items for one outcome across two tabs", async () => {
+  const { putSavedItem, target, headers } = await openExplanation();
   await enableExplanation(harness.handle);
   const id = await seedResult(harness, target);
   const key = `${id}:1`;
   const other = "a719a9ad-e11d-4c7f-856b-dcec008bb002";
   const responses = await Promise.all([
-    putPlan(key),
-    putPlan(key, {}, SPAN, headers, other),
+    putSavedItem(key),
+    putSavedItem(key, {}, SPAN, headers, other),
   ]);
   expect(
     responses.map((response) => response.status).toSorted((a, b) => a - b),
@@ -837,18 +847,18 @@ it("prevents duplicate plans for one outcome across two tabs", async () => {
 });
 
 it("refuses a related passage pinned to the wrong revision", async () => {
-  const { putPlan, target } = await openExplanation();
+  const { putSavedItem, target } = await openExplanation();
   await enableExplanation(harness.handle);
   const related = [{ ...outcome.first, side: "old" as const }];
   const id = await seedResult(harness, target, false, [
     { ...outcome, related },
   ]);
-  const response = await putPlan(`${id}:1`);
+  const response = await putSavedItem(`${id}:1`);
   expect(response.status).toBe(409);
 });
 
 it("refuses ambiguous selectors and forged placement or attribution", async () => {
-  const { putPlan, target } = await openExplanation();
+  const { putSavedItem, target } = await openExplanation();
   await enableExplanation(harness.handle);
   const id = await seedResult(harness, target);
   for (const invalid of [
@@ -861,7 +871,7 @@ it("refuses ambiguous selectors and forged placement or attribution", async () =
     "2:-1",
     "9223372036854775808:1",
   ]) {
-    expect((await putPlan(invalid)).status).toBe(400);
+    expect((await putSavedItem(invalid)).status).toBe(400);
   }
   const key = `${id}:1`;
   for (const claim of [
@@ -871,27 +881,27 @@ it("refuses ambiguous selectors and forged placement or attribution", async () =
     { attribution: { recorder: "someone" } },
     { expectedVersion: 1 },
   ]) {
-    expect((await putPlan(key, claim)).status).toBe(400);
+    expect((await putSavedItem(key, claim)).status).toBe(400);
   }
-  const duplicate = await putPlan(key, {}, SPAN + "&head=other");
+  const duplicate = await putSavedItem(key, {}, SPAN + "&head=other");
   expect(duplicate.status).toBe(400);
 });
 
 it("refuses missing, ambiguous and superseded outcomes", async () => {
-  const { putPlan, app, headers, target } = await openExplanation();
+  const { putSavedItem, app, headers, target } = await openExplanation();
   await enableExplanation(harness.handle);
-  expect((await putPlan("1:1")).status).toBe(404);
+  expect((await putSavedItem("1:1")).status).toBe(404);
   const id = await seedResult(harness, target);
-  expect((await putPlan(`${id}:2`)).status).toBe(409);
+  expect((await putSavedItem(`${id}:2`)).status).toBe(409);
   const next = await seedResult(harness, target, false, [outcome, outcome]);
-  expect((await putPlan(`${id}:1`)).status).toBe(404);
-  expect((await putPlan(`${next}:1`)).status).toBe(409);
-  const list = await app.request(PLANS + SPAN, { headers });
-  expect(await list.json()).toEqual({ plans: [] });
+  expect((await putSavedItem(`${id}:1`)).status).toBe(404);
+  expect((await putSavedItem(`${next}:1`)).status).toBe(409);
+  const list = await app.request(SAVED_ITEMS + SPAN, { headers });
+  expect(await list.json()).toEqual({ items: [] });
 });
 
 it("refuses a withheld result without falling back to an older one", async () => {
-  const { putPlan, target, provider } = await openExplanation();
+  const { putSavedItem, target, provider } = await openExplanation();
   await enableExplanation(harness.handle);
   const old = await seedResult(harness, target);
   const token = await seedApiToken(
@@ -900,34 +910,36 @@ it("refuses a withheld result without falling back to an older one", async () =>
     AccessLevels.PRIVATE_WRITE,
   );
   const auth = { authorization: `Bearer ${token}` };
-  const allowed = await putPlan(`${old}:1`, {}, SPAN, auth, randomUUID());
+  const allowed = await putSavedItem(`${old}:1`, {}, SPAN, auth, randomUUID());
   expect(allowed.status).toBe(200);
   expect(await allowed.json()).not.toHaveProperty(
-    "plan.attribution.decisionMaker",
+    "item.attribution.decisionMaker",
   );
   const id = await seedResult(harness, target, true);
-  const denied = await putPlan(`${id}:1`, {}, SPAN, auth);
+  const denied = await putSavedItem(`${id}:1`, {}, SPAN, auth);
   expect(denied.status).toBe(404);
   expect(denied.headers.get("cache-control")).toBe("no-store");
-  const fallback = await putPlan(`${old}:1`, {}, SPAN, auth);
+  const fallback = await putSavedItem(`${old}:1`, {}, SPAN, auth);
   expect(fallback.status).toBe(409);
 });
 
 it("keeps an outcome provisional when a group reuses the target ID", async () => {
-  const { putPlan, app, headers, target } = await openExplanation();
+  const { putSavedItem, app, headers, target } = await openExplanation();
   await enableExplanation(harness.handle);
   const id = await seedResult(harness, target);
   const key = `${id}:1`;
-  const created = await putPlan(key);
+  const created = await putSavedItem(key);
   expect(created.status).toBe(200);
   const body = JSON.stringify({
     changeGroups: [{ id: key }],
     chunks: [{ id: "retry", file: "worker.ts", changeGroupId: key }],
   });
   await seedBrief(harness.handle, 2, body, ["retry"]);
-  const list = await app.request(PLANS + "?base=base&head=head-2", { headers });
+  const list = await app.request(SAVED_ITEMS + "?base=base&head=head-2", {
+    headers,
+  });
   expect(await list.json()).toMatchObject({
-    plans: [
+    items: [
       {
         status: "provisional",
         lastVerified: {

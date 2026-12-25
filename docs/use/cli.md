@@ -418,7 +418,7 @@ mergebrief capabilities --require read-brief create-draft-comment preview-review
 
 ### Coding agents
 
-For a shared investigation, use `shared-span`, shared code and explanation reads. Keep private sessions, plans, drafts, personal comparisons and review attempts out of that workflow. Ask for explicit instructions before reading private work. Permission to read leaves changes, paid requests and publishing as separate decisions.
+For a shared investigation, use `shared-span`, shared code and explanation reads. Keep private sessions, saved items, drafts, personal comparisons and review attempts out of that workflow. Ask for explicit instructions before reading private work. Permission to read leaves changes, paid requests and publishing as separate decisions.
 
 The agent guide ships as the `mergebrief` skill: the review workflow, what the agent may do on its own, and the wire contract. Install it into your agent with skills.sh:
 

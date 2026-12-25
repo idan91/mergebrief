@@ -431,7 +431,7 @@ describe("read commands over the real api app", () => {
       expect(saved.code).toBe(ExitCodes.OK);
       const listed = await run(["saved", "list", "7", ...span]);
       expect(JSON.parse(listed.out)).toMatchObject({
-        plans: [{ id, version: 1 }],
+        items: [{ id, version: 1 }],
       });
       const cleared = await run([
         "saved",

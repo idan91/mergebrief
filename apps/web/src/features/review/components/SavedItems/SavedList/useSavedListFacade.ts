@@ -1,18 +1,21 @@
 import type { ExplanationResult } from "contract";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ReviewPlanTargetKinds } from "types/reviews";
+import { SavedItemTargetKinds } from "types/reviews";
 
 import { MAIN_CONTENT_ID } from "@web/utils/main-content";
 import { useReviewActions, useReviewFlow } from "../../../session";
-import type { PlanScope, PrivatePlan } from "../../../session/plans/types";
-import { useSavedItems } from "../../../session/plans/useSavedItems";
-import { useSavedItemWrite } from "../../../session/plans/useSavedItemWrite";
+import type {
+  SavedItemsScope,
+  WireSavedItem,
+} from "../../../session/saved-items/types";
+import { useSavedItems } from "../../../session/saved-items/useSavedItems";
+import { useSavedItemWrite } from "../../../session/saved-items/useSavedItemWrite";
 import type { SavedGroup } from "../types";
 import { describeSavedItem } from "./utils";
 
 export interface SavedListFacadeParams {
-  scope: PlanScope;
+  scope: SavedItemsScope;
   revisionPending: boolean;
   groups: readonly SavedGroup[];
   displayedResult: ExplanationResult | undefined;
@@ -50,10 +53,10 @@ export function useSavedListFacade({
     setSavedListOpen(false);
   }
 
-  function goToChange(item: PrivatePlan) {
+  function goToChange(item: WireSavedItem) {
     const { kind, id } = item.lastVerified.target;
     close();
-    if (kind === ReviewPlanTargetKinds.OUTCOME) {
+    if (kind === SavedItemTargetKinds.OUTCOME) {
       document.getElementById(`explanation-outcome-${id}`)?.focus();
     } else {
       jumpToGroup(id);

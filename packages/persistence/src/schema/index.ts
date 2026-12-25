@@ -25,7 +25,7 @@ export { pullRequest } from "./pull-request";
 export { revisionNarrative } from "./revision-narrative";
 export { reviewDraftComment } from "./review-draft-comment";
 export { reviewGroupReclassification } from "./review-group-reclassification";
-export { reviewPlan } from "./review-plan";
+export { savedItem } from "./saved-item";
 export { reviewReadMark } from "./review-read-mark";
 export { reviewSession } from "./review-session";
 export { reviewSubmittedReview } from "./review-submitted-review";

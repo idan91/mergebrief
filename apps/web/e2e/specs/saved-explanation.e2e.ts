@@ -9,7 +9,7 @@ import { ExplanationModes } from "brief-core/explanation-policy";
 import { EXPECTED_VIEWER_HEADER } from "contract";
 import { HttpMethods, HttpStatuses, type HttpMethod } from "types/http";
 import { explanationSavedSchema } from "../../src/features/settings/schemas";
-import { setPlanSchema } from "../../src/features/review/session/plans/schemas";
+import { setSavedItemSchema } from "../../src/features/review/session/saved-items/schemas";
 import {
   FIXTURE_BASE_SHA,
   FIXTURE_PR_PATH,
@@ -39,7 +39,7 @@ import { gotoSettledBrief, waitForShortcutsBound } from "../support/page";
 const PHONE = { width: 390, height: 844 };
 const SPAN = { base: FIXTURE_BASE_SHA, head: FIXTURE_REV2_HEAD };
 const EXPLANATION = `/api${FIXTURE_PR_PATH}/explanation`;
-const PLANS = `/api${FIXTURE_PR_PATH}/session/plans`;
+const SAVED_ITEMS = `/api${FIXTURE_PR_PATH}/session/saved-items`;
 /** Enough loads for a race between the read and the HTML to show. */
 const HYDRATION_LOADS = 8;
 const NOTE = "Ask about the long titles";
@@ -59,12 +59,12 @@ async function readFor(
   return response.json();
 }
 
-async function writePlan(button: Locator, method: HttpMethod) {
+async function writeSavedItem(button: Locator, method: HttpMethod) {
   const reply = button.page().waitForResponse((response) => {
     const { pathname } = new URL(response.url());
     const matches =
       response.request().method() === method &&
-      pathname.startsWith(`${PLANS}/`);
+      pathname.startsWith(`${SAVED_ITEMS}/`);
     return matches;
   });
   await button.click();
@@ -112,8 +112,8 @@ async function checkExplanationsOff(page: Page) {
     canRequest: false,
     offForInstance: true,
   });
-  const retained = await readFor(page.request, viewer, PLANS);
-  expect(retained).toMatchObject({ plans: [{ wording: NOTE }] });
+  const retained = await readFor(page.request, viewer, SAVED_ITEMS);
+  expect(retained).toMatchObject({ items: [{ wording: NOTE }] });
   const body = JSON.stringify(retained);
   expect(body).not.toContain(TITLE_OUTCOME.title);
   expect(body).not.toContain(TITLE_OUTCOME.explanation);
@@ -148,15 +148,15 @@ async function saveTitle(page: Page, id: string) {
   await page.goBack();
   await expect(smaller).toBeFocused();
 
-  const created = await writePlan(
+  const created = await writeSavedItem(
     article.getByRole("button", { name: "Save for later" }),
     HttpMethods.PUT,
   );
   const target = { kind: "outcome", id: `${id}:${TITLE_OUTCOME.id}` };
   const creation: unknown = created.request().postDataJSON();
   expect(creation).toEqual({ target });
-  const { plan } = setPlanSchema.parse(await created.json());
-  expect(plan).toMatchObject({
+  const { item } = setSavedItemSchema.parse(await created.json());
+  expect(item).toMatchObject({
     original: {
       target,
       revision: { baseSha: SPAN.base, headSha: SPAN.head, headIndex: 2 },
@@ -165,7 +165,7 @@ async function saveTitle(page: Page, id: string) {
   });
   await expect(article.getByRole("button", { name: "Saved" })).toBeVisible();
 
-  return plan;
+  return item;
 }
 
 test("a reviewer saves a change for later from a current explanation", async ({
@@ -229,18 +229,18 @@ test("a reviewer saves a change for later from a current explanation", async ({
     await page.setViewportSize({ width: 1440, height: 1000 });
     const listButton = getListButton(page);
     await expect(listButton).toHaveCount(0);
-    const plan = await saveTitle(page, id);
+    const item = await saveTitle(page, id);
     await expect(listButton).toBeVisible();
 
     await expectNoSeriousAxeViolations(page, testInfo, "Saved outcome");
     const panel = page.getByRole("dialog", { name: "Saved for later" });
     await panel.getByRole("textbox", { name: "Note (optional)" }).fill(NOTE);
-    const noted = await writePlan(
+    const noted = await writeSavedItem(
       panel.getByRole("button", { name: "Done" }),
       HttpMethods.PUT,
     );
     expect(await noted.json()).toMatchObject({
-      plan: { id: plan.id, wording: NOTE, original: plan.original },
+      item: { id: item.id, wording: NOTE, original: item.original },
     });
     await expect(panel).toHaveCount(0);
 
@@ -248,8 +248,8 @@ test("a reviewer saves a change for later from a current explanation", async ({
     expect(await readFor(request, E2E_OWNER_USER_ID, EXPLANATION)).toEqual(
       current,
     );
-    expect(await readFor(request, E2E_OWNER_USER_ID, PLANS)).toEqual({
-      plans: [],
+    expect(await readFor(request, E2E_OWNER_USER_ID, SAVED_ITEMS)).toEqual({
+      items: [],
     });
 
     await page.setViewportSize(PHONE);
@@ -268,12 +268,14 @@ test("a reviewer saves a change for later from a current explanation", async ({
       list.getByText("Part of an explanation that isn’t shown here"),
     ).toBeVisible();
     await expect(list.getByText(NOTE)).toBeVisible();
-    await writePlan(
+    await writeSavedItem(
       list.getByRole("button", { name: `Remove “${NOTE}”` }),
       HttpMethods.DELETE,
     );
     await expect(list).toHaveCount(0);
-    expect(await readFor(page.request, viewer, PLANS)).toEqual({ plans: [] });
+    expect(await readFor(page.request, viewer, SAVED_ITEMS)).toEqual({
+      items: [],
+    });
     await expect(listButton).toHaveCount(0);
     await expect(page.locator("#main-content")).toBeFocused();
   } finally {

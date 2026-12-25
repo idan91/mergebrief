@@ -17,9 +17,9 @@ const contractText = readFileSync(join(SKILL_DIR, "contract.md"), "utf8");
 const fullText = `${skillText}\n${contractText}`;
 
 const EXPECTED_OP_IDS = [
-  "read-review-plans",
-  "set-review-plan",
-  "clear-review-plan",
+  "read-saved-items",
+  "set-saved-item",
+  "clear-saved-item",
   "read-shared-span",
   "read-pull",
   "read-brief",

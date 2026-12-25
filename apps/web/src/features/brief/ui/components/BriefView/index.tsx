@@ -1,7 +1,7 @@
 import { useViewerId } from "@web/features/account";
 import { Activity, memo, useMemo, useState } from "react";
 import type { ExplanationResult } from "contract";
-import { ReviewPlanTargetKinds } from "types/reviews";
+import { SavedItemTargetKinds } from "types/reviews";
 
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
 import { ExpansionProvider } from "../../../model/expansion/useExpansion";
@@ -111,7 +111,7 @@ export function BriefView({
       <SavedItemsProvider
         readOnly={review?.readOnly !== undefined}
         revisionPending={address.revisionPending}
-        target={review?.writes?.planTarget}
+        target={review?.writes?.savedItemTarget}
       >
         <BriefViewContent
           reading={reading}
@@ -243,7 +243,7 @@ function BriefViewContent(props: BriefViewProps) {
     () => deriveInventory(t, model, reading.filePatches, selectedResult),
     [t, model, reading.filePatches, selectedResult],
   );
-  const planTarget = props.review?.writes?.planTarget;
+  const savedItemTarget = props.review?.writes?.savedItemTarget;
   const intentBar = brief.intentCheck ? (
     <IntentBar
       groupTitles={groupTitles}
@@ -481,11 +481,11 @@ function BriefViewContent(props: BriefViewProps) {
                                 onDisplay={setDisplayed}
                                 renderSave={(outcomeId, headingId) =>
                                   result.current &&
-                                  planTarget?.base === result.baseSha &&
-                                  planTarget.head === result.headSha ? (
+                                  savedItemTarget?.base === result.baseSha &&
+                                  savedItemTarget.head === result.headSha ? (
                                     <SaveForLater
                                       target={{
-                                        kind: ReviewPlanTargetKinds.OUTCOME,
+                                        kind: SavedItemTargetKinds.OUTCOME,
                                         id: `${result.id}:${outcomeId}`,
                                       }}
                                       headingId={headingId}

@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import type { ReviewPlanTarget } from "types/reviews";
+import type { SavedItemTarget } from "types/reviews";
 
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
-import type { PlanScope } from "../../../session/plans/types";
-import { useSavedItems } from "../../../session/plans/useSavedItems";
-import { useSavedItemWrite } from "../../../session/plans/useSavedItemWrite";
-import { findSavedItem } from "../../../session/plans/utils";
+import type { SavedItemsScope } from "../../../session/saved-items/types";
+import { useSavedItems } from "../../../session/saved-items/useSavedItems";
+import { useSavedItemWrite } from "../../../session/saved-items/useSavedItemWrite";
+import { findSavedItem } from "../../../session/saved-items/utils";
 
 export interface SaveControlFacadeParams {
-  scope: PlanScope;
-  target: ReviewPlanTarget;
+  scope: SavedItemsScope;
+  target: SavedItemTarget;
   readOnly: boolean;
 }
 

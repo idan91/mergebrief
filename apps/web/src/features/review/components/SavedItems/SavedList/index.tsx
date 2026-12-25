@@ -7,14 +7,14 @@ import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { Popover } from "@web/components/Popover";
 import { PopoverFocusTargets } from "@web/components/Popover/types";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
-import type { PlanScope } from "../../../session/plans/types";
+import type { SavedItemsScope } from "../../../session/saved-items/types";
 import type { SavedGroup } from "../types";
 import styles from "./SavedList.module.scss";
 import { SavedRow } from "./SavedRow";
 import { useSavedListFacade } from "./useSavedListFacade";
 
 export interface SavedListProps {
-  scope: PlanScope;
+  scope: SavedItemsScope;
   readOnly: boolean;
   revisionPending: boolean;
   groups: readonly SavedGroup[];

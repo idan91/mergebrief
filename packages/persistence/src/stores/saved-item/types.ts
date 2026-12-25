@@ -1,48 +1,48 @@
 import type {
-  ReviewPlanDecision,
-  ReviewPlanPlacement,
-  ReviewPlanTarget,
+  SavedItemDecision,
+  SavedItemPlacement,
+  SavedItemTarget,
 } from "types/reviews";
 
 import type { QuestionChain } from "./continuity";
 import type { ReviewSessionId } from "../../types";
 import type { ReviewSessionKey } from "../review-session";
 
-export interface ReviewPlanCarry {
+export interface SavedItemCarry {
   readonly chain: QuestionChain;
   readonly key: ReviewSessionKey;
   readonly destination: ReviewSessionId | undefined;
 }
 
-export const ReviewPlanErrorCodes = {
-  PLAN_CONFLICT: "plan-conflict",
-  PLAN_INCOMPATIBLE: "plan-incompatible",
+export const SavedItemErrorCodes = {
+  SAVED_ITEM_CONFLICT: "saved-item-conflict",
+  SAVED_ITEM_INCOMPATIBLE: "saved-item-incompatible",
 } as const;
 
-export interface ClearReviewPlanInput {
+export interface ClearSavedItemInput {
   readonly id: string;
   readonly expectedVersion: number;
 }
 
-interface NewReviewPlan {
+interface NewSavedItem {
   readonly id: string;
-  readonly original: ReviewPlanPlacement;
+  readonly original: SavedItemPlacement;
   readonly target?: never;
   readonly expectedVersion?: never;
 }
 
-interface SelectedReviewPlan {
+interface SelectedSavedItem {
   readonly id: string;
-  readonly target: ReviewPlanTarget;
+  readonly target: SavedItemTarget;
   readonly original?: never;
   readonly expectedVersion?: never;
 }
 
-interface ExistingReviewPlan extends ClearReviewPlanInput {
+interface ExistingSavedItem extends ClearSavedItemInput {
   readonly target?: never;
   readonly original?: never;
 }
 
-export type SetReviewPlanInput = ReviewPlanDecision & {
+export type SetSavedItemInput = SavedItemDecision & {
   readonly authorizedResultId?: string;
-} & (NewReviewPlan | SelectedReviewPlan | ExistingReviewPlan);
+} & (NewSavedItem | SelectedSavedItem | ExistingSavedItem);

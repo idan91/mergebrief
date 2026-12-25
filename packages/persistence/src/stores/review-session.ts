@@ -65,21 +65,21 @@ import {
   type ReviewerId,
 } from "../types";
 import {
-  readPlans,
-  setPlan,
-  clearPlan,
-  checkPlanClaim,
-  checkPlanWriter,
-} from "./review-plan";
+  readSavedItems,
+  setSavedItem,
+  clearSavedItem,
+  checkSavedItemClaim,
+  checkSavedItemWriter,
+} from "./saved-item";
 import {
-  ReviewPlanErrorCodes,
-  type SetReviewPlanInput,
-  type ClearReviewPlanInput,
-} from "./review-plan/types";
+  SavedItemErrorCodes,
+  type SetSavedItemInput,
+  type ClearSavedItemInput,
+} from "./saved-item/types";
 import type {
   ChangeGroupCategory,
   ReviewOutcome,
-  ReviewPlan,
+  SavedItem,
 } from "types/reviews";
 import type {
   DispositionDecision,
@@ -100,7 +100,7 @@ export const ReviewSessionErrorCodes = {
    * generated one. Surfaces as the existing `pr-changed-since-read` (409).
    */
   SESSION_FROZEN: "session-frozen",
-  ...ReviewPlanErrorCodes,
+  ...SavedItemErrorCodes,
   /**
    * The Brief body will not yield its session facts. Never read as empty
    * facts: no flag firing would drop every carried decision silently.
@@ -217,7 +217,7 @@ export type DispositionRow = typeof disposition.$inferSelect;
 /** The session key, a Brief and the reviewer working against it. */
 export interface ReviewSessionKey {
   /** Server capability ceiling. An ordinary narrow writer uses this store's version. */
-  readonly planWriterVersion?: number;
+  readonly savedItemWriterVersion?: number;
   readonly briefId: BriefRowId;
   readonly reviewerId: ReviewerId;
 }
@@ -393,17 +393,17 @@ interface DraftOperations {
  * the Brief's Chunks, groups or flags; rewriting a key it holds never does.
  */
 interface ReviewWorkOperations {
-  listPlans(
+  listSavedItems(
     key: ReviewSessionKey,
-  ): Promise<SessionOperationResult<readonly ReviewPlan[]>>;
-  clearPlan(
+  ): Promise<SessionOperationResult<readonly SavedItem[]>>;
+  clearSavedItem(
     key: ReviewSessionKey,
-    input: ClearReviewPlanInput,
+    input: ClearSavedItemInput,
   ): Promise<SessionOperationResult<number>>;
-  setPlan(
+  setSavedItem(
     key: ReviewSessionKey,
-    input: SetReviewPlanInput,
-  ): Promise<SessionOperationResult<ReviewPlan>>;
+    input: SetSavedItemInput,
+  ): Promise<SessionOperationResult<SavedItem>>;
   setChunkRead(
     key: ReviewSessionKey,
     input: ChunkReadInput,
@@ -1750,9 +1750,9 @@ export function createReviewSessionRepository(
         end: facts.headIndex,
       },
     };
-    const plans = await readPlans(tx, scope, previous.id, carry);
-    if (!plans.ok) {
-      throw new SessionOperationRefusal(plans.error);
+    const items = await readSavedItems(tx, scope, previous.id, carry);
+    if (!items.ok) {
+      throw new SessionOperationRefusal(items.error);
     }
     await copyCarried(tx, created, carried, previous.id);
     // Stamped here and never recomputed: the receipt states what came
@@ -2284,12 +2284,12 @@ export function createReviewSessionRepository(
       });
     },
 
-    async listPlans(key) {
+    async listSavedItems(key) {
       return db.transaction(
         async (tx) => {
           const session = await findSession(key, tx);
           if (session !== undefined) {
-            return readPlans(tx, scope, session.id);
+            return readSavedItems(tx, scope, session.id);
           }
           const facts = await readBriefCarrySlice(tx, key.briefId);
           if (facts === undefined) {
@@ -2308,30 +2308,30 @@ export function createReviewSessionRepository(
               end: facts.headIndex,
             },
           };
-          return readPlans(tx, scope, previous.id, carry);
+          return readSavedItems(tx, scope, previous.id, carry);
         },
         { isolationLevel: "repeatable read", accessMode: "read only" },
       );
     },
 
-    async clearPlan(key, input) {
-      const capable = checkPlanWriter(key);
+    async clearSavedItem(key, input) {
+      const capable = checkSavedItemWriter(key);
       if (!capable.ok) {
         return capable;
       }
       return runSessionOperation(key, (tx, session) =>
-        clearPlan(tx, scope, session.id, input),
+        clearSavedItem(tx, scope, session.id, input),
       );
     },
 
-    async setPlan(key, input) {
-      const capable = checkPlanWriter(key);
+    async setSavedItem(key, input) {
+      const capable = checkSavedItemWriter(key);
       if (!capable.ok) {
         return capable;
       }
       return runSessionOperation(key, (tx, session, facts) => {
         const { baseSha, headSha, headIndex } = facts;
-        return setPlan(
+        return setSavedItem(
           tx,
           scope,
           session.id,
@@ -2417,7 +2417,7 @@ export function createReviewSessionRepository(
     async claimDrafts(key, input) {
       const now = input.now ?? new Date();
       return runSessionOperation(key, async (tx, session) => {
-        const capable = await checkPlanClaim(tx, scope, session.id, key);
+        const capable = await checkSavedItemClaim(tx, scope, session.id, key);
         if (!capable.ok) {
           return capable;
         }

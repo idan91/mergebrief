@@ -2,13 +2,13 @@ import { useTranslation } from "react-i18next";
 
 import { LinkButton } from "@web/components/LinkButton";
 import { useReviewActions } from "../../../session/flow/provider";
-import { useSavedItemsAccess } from "../../../session/plans/provider";
-import type { PlanScope } from "../../../session/plans/types";
-import { useSavedItems } from "../../../session/plans/useSavedItems";
+import { useSavedItemsAccess } from "../../../session/saved-items/provider";
+import type { SavedItemsScope } from "../../../session/saved-items/types";
+import { useSavedItems } from "../../../session/saved-items/useSavedItems";
 import styles from "../SubmitModal.module.scss";
 
 interface ReminderLineProps {
-  scope: PlanScope;
+  scope: SavedItemsScope;
   close: () => void;
 }
 

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import type {
-  ClearReviewPlanResponse,
-  ReadReviewPlansResponse,
-  SetReviewPlanResponse,
+  ClearSavedItemResponse,
+  ReadSavedItemsResponse,
+  SetSavedItemResponse,
 } from "contract";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { ReviewPlanTargetKinds } from "types/reviews";
+import { SavedItemTargetKinds } from "types/reviews";
 import type { Equals } from "types/utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { z } from "zod/v4";
@@ -20,34 +20,34 @@ import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import type { ReadsWireFields } from "@web/test/wire-fields";
 import { MAIN_CONTENT_ID } from "@web/utils/main-content";
 import type {
-  clearPlanSchema,
-  planSchema,
-  plansSchema,
-  setPlanSchema,
-} from "../../session/plans/schemas";
+  clearSavedItemSchema,
+  savedItemSchema,
+  savedItemsSchema,
+  setSavedItemSchema,
+} from "../../session/saved-items/schemas";
 import {
   makeSavedResult,
   makeViewer,
   makeWireItem,
   mountExplainedBrief,
   mountSavedBrief,
-  stubPlansServer,
-} from "../../session/plans/test-utils";
-import type { PrivatePlan } from "../../session/plans/types";
+  stubSavedItemsServer,
+} from "../../session/saved-items/test-utils";
+import type { WireSavedItem } from "../../session/saved-items/types";
 
 const PINS = {
-  plan: true satisfies Equals<z.output<typeof planSchema>, PrivatePlan>,
+  item: true satisfies Equals<z.output<typeof savedItemSchema>, WireSavedItem>,
   read: true satisfies ReadsWireFields<
-    z.output<typeof plansSchema>,
-    ReadReviewPlansResponse
+    z.output<typeof savedItemsSchema>,
+    ReadSavedItemsResponse
   >,
   set: true satisfies ReadsWireFields<
-    z.output<typeof setPlanSchema>,
-    SetReviewPlanResponse
+    z.output<typeof setSavedItemSchema>,
+    SetSavedItemResponse
   >,
   clear: true satisfies Equals<
-    z.output<typeof clearPlanSchema>,
-    ClearReviewPlanResponse
+    z.output<typeof clearSavedItemSchema>,
+    ClearSavedItemResponse
   >,
 };
 void PINS;
@@ -55,7 +55,7 @@ void PINS;
 const GROUP_TITLE = "Fix the cross-param leak";
 const outcomeItem = makeWireItem({
   id: "outcome",
-  kind: ReviewPlanTargetKinds.OUTCOME,
+  kind: SavedItemTargetKinds.OUTCOME,
   targetId: "15:1",
 });
 const groupItem = makeWireItem({ wording: "Failed refreshes" });
@@ -109,7 +109,7 @@ function openSubmit() {
 
 describe("SavedItems", () => {
   it("counts what is saved in the header and lists it privately", async () => {
-    stubPlansServer([groupItem, outcomeItem], makeSavedResult());
+    stubSavedItemsServer([groupItem, outcomeItem], makeSavedResult());
     await mountExplainedBrief();
     await screen.findByRole("article", { name: "Refresh" });
     const { opener, list } = await openList();
@@ -125,7 +125,7 @@ describe("SavedItems", () => {
   });
 
   it("shows no button while nothing is saved", async () => {
-    const server = stubPlansServer();
+    const server = stubSavedItemsServer();
     await mountSavedBrief();
     await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
     await screen.findByRole("button", { name: /Start read-through/ });
@@ -133,7 +133,7 @@ describe("SavedItems", () => {
   });
 
   it("closes the list and goes to the outcome a title names", async () => {
-    stubPlansServer([outcomeItem], makeSavedResult());
+    stubSavedItemsServer([outcomeItem], makeSavedResult());
     await mountExplainedBrief();
     const card = await screen.findByRole("article", { name: "Refresh" });
     const { list } = await openList();
@@ -146,7 +146,7 @@ describe("SavedItems", () => {
   });
 
   it("toggles from its button and returns there on Escape", async () => {
-    stubPlansServer([groupItem]);
+    stubSavedItemsServer([groupItem]);
     await mountSavedBrief();
     const { opener } = await openList();
     expect(opener.getAttribute("aria-expanded")).toBe("true");
@@ -166,7 +166,7 @@ describe("SavedItems", () => {
       status: "provisional",
       wording: "Check timeout",
     });
-    stubPlansServer([changed, gone]);
+    stubSavedItemsServer([changed, gone]);
     await mountSavedBrief();
     const { list } = await openList();
 
@@ -183,7 +183,7 @@ describe("SavedItems", () => {
   });
 
   it("names an outcome whose explanation is not shown", async () => {
-    stubPlansServer([outcomeItem]);
+    stubSavedItemsServer([outcomeItem]);
     await mountSavedBrief();
     const { list } = await openList();
     expect(
@@ -193,7 +193,7 @@ describe("SavedItems", () => {
 
   it("removes one of two items on the same group", async () => {
     const other = makeWireItem({ id: "other", wording: "Keyboard selection" });
-    const server = stubPlansServer([groupItem, other]);
+    const server = stubSavedItemsServer([groupItem, other]);
     await mountSavedBrief();
     const { opener, list } = await openList();
     const [remove] = list.getAllByRole("button", {
@@ -220,7 +220,7 @@ describe("SavedItems", () => {
   });
 
   it("closes with the last item and puts focus on the page", async () => {
-    stubPlansServer([groupItem]);
+    stubSavedItemsServer([groupItem]);
     await mountSavedBrief();
     const { opener, list } = await openList();
     fireEvent.click(list.getByRole("button", { name: /^Remove/ }));
@@ -231,7 +231,7 @@ describe("SavedItems", () => {
   });
 
   it("keeps an item and says so when it cannot be removed", async () => {
-    const server = stubPlansServer([groupItem]);
+    const server = stubSavedItemsServer([groupItem]);
     server.intercept = ({ method }) =>
       method === "DELETE" ? new Response(null, { status: 500 }) : undefined;
     await mountSavedBrief();
@@ -243,7 +243,7 @@ describe("SavedItems", () => {
   });
 
   it("stops offering removal once the pull request moved on", async () => {
-    const server = stubPlansServer([groupItem]);
+    const server = stubSavedItemsServer([groupItem]);
     server.intercept = ({ method }) =>
       method === "DELETE"
         ? Response.json(
@@ -262,7 +262,7 @@ describe("SavedItems", () => {
   });
 
   it("drops saved text when the server revokes access", async () => {
-    const server = stubPlansServer([groupItem]);
+    const server = stubSavedItemsServer([groupItem]);
     await mountSavedBrief();
     const { list } = await openList();
     server.intercept = () => new Response(null, { status: 403 });
@@ -275,7 +275,7 @@ describe("SavedItems", () => {
   });
 
   it("drops saved text when another person signs in", async () => {
-    const server = stubPlansServer([groupItem]);
+    const server = stubSavedItemsServer([groupItem]);
     const view = await mountSavedBrief();
     await openList();
     server.items = [];
@@ -292,7 +292,7 @@ describe("SavedItems", () => {
   });
 
   it("closes the list while the brief moves to another revision", async () => {
-    stubPlansServer([groupItem]);
+    stubSavedItemsServer([groupItem]);
     const view = await mountSavedBrief();
     const { opener } = await openList();
     view.rerender({ revisionPending: true });
@@ -315,7 +315,7 @@ describe("SavedItems", () => {
 
   it("reminds on Submit and opens the list from there", async () => {
     const submitReview = vi.fn();
-    stubPlansServer([groupItem]);
+    stubSavedItemsServer([groupItem]);
     await mountSavedBrief({ submitReview });
     await findOpener();
     const submit = openSubmit();
@@ -331,7 +331,7 @@ describe("SavedItems", () => {
   });
 
   it("says nothing on Submit while nothing is saved", async () => {
-    const server = stubPlansServer();
+    const server = stubSavedItemsServer();
     await mountSavedBrief({ submitReview: vi.fn() });
     await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
     const submit = openSubmit();
