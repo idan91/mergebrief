@@ -25,6 +25,7 @@ import {
 import { createOpenAiCore } from "../adapters/openai";
 import { CHECK_KEY_VARIABLE_ADVICE } from "../adapters/utils";
 import { createOpenRouterCore } from "../adapters/openrouter";
+import { GENERATION_OVERLOAD_WAITS } from "../adapters/provider-overload";
 import { configError, type ConfigError } from "../contract/errors";
 import {
   AnthropicGenerator,
@@ -176,6 +177,7 @@ export const GENERATOR_REGISTRY = {
           }),
           deps.failureDir,
           options.model,
+          GENERATION_OVERLOAD_WAITS,
         ),
       };
     },
@@ -312,6 +314,7 @@ export const GENERATOR_REGISTRY = {
         baseUrl: options.baseUrl,
         provider: Providers.OPENAI,
         log: deps.log,
+        overloadWaits: GENERATION_OVERLOAD_WAITS,
       });
     },
   }),
@@ -336,6 +339,7 @@ export const GENERATOR_REGISTRY = {
         // No hook here: createOpenRouterCore already logs mismatches via
         // deps.log; the hook is for UI surfacing.
         log: deps.log,
+        overloadWaits: GENERATION_OVERLOAD_WAITS,
       });
     },
   }),

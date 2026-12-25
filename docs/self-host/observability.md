@@ -401,7 +401,7 @@ On `api.access`, `decision` is the auth gate's outcome and `status` is what the 
 | `provider-spend-limit` | The provider account reached a spend limit. |
 | `config` | The provider refused the request or the model (400 or 404), or answered with a redirect, which is never followed. |
 | `cli-missing` | A CLI provider's command is not installed in the worker. |
-| `provider-transient` | A 408, 429 or 5xx, or a failed connection, after the provider SDK's own retries. |
+| `provider-transient` | A 408, 429 or 5xx, or a failed connection, after the provider SDK's own retries. On an API provider, an overload (503 or 529) or a refused connection was also sent again for up to 40 seconds. |
 | `timeout` | The call ran past its time limit. |
 | `schema-floor` | The answer failed the brief's schema after salvage and one feedback retry. |
 | `refusal` | The model declined to answer. |
