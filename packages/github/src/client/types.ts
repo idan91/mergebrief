@@ -181,10 +181,14 @@ export interface ReviewerBindingOptions {
   readonly operatorReads?: OperatorReads;
   /** Reads on the reviewer's own token give up early; the caller asks again itself. */
   readonly quickReads?: QuickReads | undefined;
+  /** The longest rate-limit wait a call sits out, creates aside; absent waits for the reset. */
+  readonly maxRetryAfterSeconds?: number;
   readonly octokitFactory?: UserOctokitFactory;
 }
 
 export interface OperatorBindingOptions {
+  /** As in `ReviewerBindingOptions`. */
+  readonly maxRetryAfterSeconds?: number;
   readonly octokitFactory?: UserOctokitFactory;
   /** Told each time GitHub refuses the token with a 401. */
   readonly onRefused?: () => void;

@@ -11,6 +11,13 @@ export const AUTHZ_CACHE_TTL_MS = 60 * 1000;
  */
 export const POSITIVE_CACHE_MAX_ENTRIES = 50_000;
 
+/**
+ * The longest GitHub rate limit a request sits out. A person is waiting, and
+ * a spent hourly limit resets up to an hour later: past this the call fails
+ * and the page says so. A job that can wait keeps the client's own patience.
+ */
+export const REQUEST_MAX_RETRY_AFTER_SECONDS = 5;
+
 /** The gate's mount param and the per-PR subtree's segment after it. */
 export const REPO_ID_PARAM = ":repoId";
 export const PULLS_SEGMENT = "pulls";
