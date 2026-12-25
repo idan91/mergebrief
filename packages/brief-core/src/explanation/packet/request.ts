@@ -1,3 +1,4 @@
+import { redactProseSecrets } from "../../generation/redaction";
 import {
   normalizeLineBreaks,
   sanitizeUntrustedText,
@@ -137,14 +138,27 @@ export function listPictures({
     .slice(0, REQUEST_LIMITS.PICTURES);
 }
 
-/** What each picture is called, not where it is: the description holds the address. */
-function describePictures(pictures: readonly ImageMediaItem[]) {
+/**
+ * What each picture is called, not where it is: the description holds the
+ * address. Names are read once secrets are gone: reading drops Markdown marks,
+ * which can join a secret to a word, where the redaction misses it.
+ */
+function describePictures(
+  pictures: readonly ImageMediaItem[],
+  { description, repo }: Pick<ExplanationRequestText, "description" | "repo">,
+) {
+  const safe = redactProseSecrets(cutPictureSource(description));
+  const named = extractMedia(safe.text, { repoSlug: repo });
+  const names = new Map(named.map((item) => [item.key, item]));
   const readName = (text = "") => cleanText(text, REQUEST_LIMITS.PICTURE_TEXT);
-  return pictures.map(({ caption, heading }, index) => ({
-    number: index + 1,
-    caption: readName(caption),
-    heading: readName(heading),
-  }));
+  return pictures.map(({ key }, index) => {
+    const picture = names.get(key);
+    return {
+      number: index + 1,
+      caption: readName(picture?.caption),
+      heading: readName(picture?.heading),
+    };
+  });
 }
 
 /** The words themselves, without the keys and escapes JSON adds. */
@@ -175,7 +189,14 @@ interface RenderedRequest extends ExplanationRequestText {
  * the brief's own change groups come after them.
  */
 export function renderRequest(
-  { title, description, intent, groups = [], shortened = [] }: RenderedRequest,
+  {
+    title,
+    description,
+    repo,
+    intent,
+    groups = [],
+    shortened = [],
+  }: RenderedRequest,
   pictures: readonly ImageMediaItem[],
   guides: readonly string[],
 ): string {
@@ -192,7 +213,10 @@ export function renderRequest(
     values.push(["Goals", goals]);
   }
   if (pictures.length) {
-    values.push(["Pictures", describePictures(pictures)]);
+    values.push([
+      "Pictures",
+      describePictures(pictures, { description, repo }),
+    ]);
   }
 
   const words = values.flatMap(([, value]) => listStrings(value)).join("\n");
