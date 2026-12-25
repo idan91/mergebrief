@@ -779,8 +779,162 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       await attempts.pending(key, claim, {
         reviewId: 9n,
         reviewNodeId: "late",
+        comments: "[]",
       }),
     ).toBe(false);
+    expect(countCalls(fake, "createPullRequestReview")).toBe(0);
+  });
+
+  /** Leaves a confirmed submit dead, its first of two comments attached. */
+  async function abandonHalfAttached(cookie: string): Promise<string> {
+    let attached = 0;
+    let stop: () => void = () => undefined;
+    const stopped = new Promise<void>((resolve) => {
+      stop = resolve;
+    });
+    const dying = buildOverriddenApp((client) => ({
+      async addPullRequestReviewThread(input) {
+        attached += 1;
+        if (attached === 1) {
+          return client.addPullRequestReviewThread(input);
+        }
+        stop();
+        return new Promise(() => undefined);
+      },
+    }));
+    const preview = await postReview(
+      dying,
+      cookie,
+      makeValidBody(),
+      PREVIEW_PATH,
+    );
+    const { previewId } = (await preview.json()) as PreviewReviewResponse;
+    void postReview(dying, cookie, { previewId }, CONFIRM_PATH);
+    await stopped;
+    return previewId;
+  }
+
+  async function expireLeases(): Promise<void> {
+    await harness.raw(
+      "update review_attempt set created_at = now() - interval '1 hour'",
+    );
+  }
+
+  it("deletes the review a dead submit left on GitHub", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeGitHub(fake);
+    await seedPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedSessionDrafts(harness.handle);
+    const previewId = await abandonHalfAttached(cookie);
+
+    const early = await postReview(app, cookie, { previewId }, CONFIRM_PATH);
+    expect(early.status).toBe(502);
+    expect(await findPendingReview(fake)).toBeDefined();
+    await expireLeases();
+
+    const again = await postSubmit(app, cookie, makeValidBody());
+    expect(again.status).toBe(201);
+    expect(await findPendingReview(fake)).toBeUndefined();
+    expect(countCalls(fake, "submitPullRequestReview")).toBe(1);
+  });
+
+  it("frees the drafts when a dead submit is confirmed again", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeGitHub(fake);
+    await seedPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedSessionDrafts(harness.handle);
+    const previewId = await abandonHalfAttached(cookie);
+    await expireLeases();
+
+    const res = await postReview(app, cookie, { previewId }, CONFIRM_PATH);
+
+    expect(await readWireCode(res)).toBe("review-not-delivered");
+    expect(await findPendingReview(fake)).toBeUndefined();
+    expect(await readClaims()).toEqual([null, null]);
+  });
+
+  it("keeps unposted drafts when the reviewer finished a dead submit", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeGitHub(fake);
+    await seedPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedSessionDrafts(harness.handle);
+    await abandonHalfAttached(cookie);
+    await expireLeases();
+    const github = bindProbeClient(fake);
+    const left = await github.findPendingPullRequestReview(PR_NUMBER);
+    if (!left.ok || left.value === undefined) {
+      throw new Error("no review left on GitHub");
+    }
+    await github.submitPullRequestReview({
+      reviewNodeId: left.value.reviewNodeId,
+      event: ReviewEvents.COMMENT,
+      body: "",
+    });
+
+    const told = await postReview(app, cookie, makeValidBody(), PREVIEW_PATH);
+    expect(await readWireCode(told)).toBe("review-already-delivered");
+    expect(await readDraftStatuses(harness)).toEqual(["submitted", "draft"]);
+    expect(await readClaims()).toEqual([null, null]);
+
+    const next = await postReview(app, cookie, makeValidBody(), PREVIEW_PATH);
+    expect(await next.json()).toMatchObject({
+      comments: [{ body: "multi-line note" }],
+    });
+  });
+
+  it("refuses a new preview of a review whose answer never arrived", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeGitHub(fake);
+    await seedPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedSessionDrafts(harness.handle, []);
+    const preview = await postReview(
+      app,
+      cookie,
+      makeValidBody(),
+      PREVIEW_PATH,
+    );
+    const { previewId } = (await preview.json()) as PreviewReviewResponse;
+    await postReview(app, cookie, { previewId }, CONFIRM_PATH);
+
+    const again = await postReview(
+      app,
+      cookie,
+      { ...makeValidBody(), unconfirmedPreviewId: previewId },
+      PREVIEW_PATH,
+    );
+
+    expect(again.status).toBe(409);
+    expect(await readWireCode(again)).toBe("review-already-delivered");
+  });
+
+  it("previews again when the unconfirmed review was never sent", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeGitHub(fake);
+    await seedPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedSessionDrafts(harness.handle, []);
+    const preview = await postReview(
+      app,
+      cookie,
+      makeValidBody(),
+      PREVIEW_PATH,
+    );
+    const { previewId } = (await preview.json()) as PreviewReviewResponse;
+
+    const again = await postReview(
+      app,
+      cookie,
+      { ...makeValidBody(), unconfirmedPreviewId: previewId },
+      PREVIEW_PATH,
+    );
+
+    expect(again.status).toBe(200);
+    const late = await postReview(app, cookie, { previewId }, CONFIRM_PATH);
+    expect(late.status).toBe(409);
     expect(countCalls(fake, "createPullRequestReview")).toBe(0);
   });
 
@@ -1035,16 +1189,24 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(listCallsPastGate(fake)).toEqual([]);
   });
 
-  it("400s bodyless request-changes without calling GitHub", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    await seedSessionDrafts(harness.handle);
-    const res = await postSubmit(app, cookie, { outcome: "request-changes" });
-    expect(res.status).toBe(400);
-    expect(listCallsPastGate(fake)).toEqual([]);
-  });
+  it.each([undefined, "", "  "])(
+    "requests changes with a %j comment",
+    async (words) => {
+      arrangeFakeGate(fake, { repoId: REPO_ID });
+      arrangeGitHub(fake);
+      await seedPullRequest(harness.handle);
+      const { cookie } = await seedSignIn(harness.handle, kp);
+      await seedSessionDrafts(harness.handle);
+
+      const res = await postSubmit(app, cookie, {
+        outcome: "request-changes",
+        body: words,
+      });
+
+      expect(res.status).toBe(201);
+      expect(readSubmitBody(fake)).toBe("Submitted with MergeBrief");
+    },
+  );
 
   it("400s drafts exceeding the fold budget without calling GitHub", async () => {
     // Every accepted submit must be representable by the degradation fold:

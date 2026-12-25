@@ -159,7 +159,11 @@ async function upgradeOrdinaryReview() {
   };
 }
 
-const REMOTE = { reviewId: 83n, reviewNodeId: "review-node" };
+const REMOTE = {
+  reviewId: 83n,
+  reviewNodeId: "review-node",
+  comments: "[]",
+};
 const CONTENT = {
   outcome: ReviewOutcomes.COMMENT,
   body: "Submitted with MergeBrief",

@@ -1,11 +1,15 @@
+import type { ReviewDestination } from "contract";
 import type { Logger } from "logging";
 import type { ReviewerRepoClient } from "github";
 import {
+  isReviewLeftOpen,
   ReviewAttemptStatuses,
+  type DeliveredReview,
   type ReviewAttempt,
   type ClaimedReview,
 } from "persistence";
 import { ReviewOutcomes } from "types/reviews";
+import type { Result } from "types/utils";
 import type { PullRequestAccess } from "../../../../access/types";
 import { FailureKinds } from "../../../../shared-errors/failures";
 import { BadGateway } from "../../../../shared-errors/api-error";
@@ -14,13 +18,17 @@ import {
   resolveFreshRepositoryError,
 } from "../../logic/fresh-repository";
 import { deriveWriteDeadline, publishReview } from "../publish";
-import { resolveReviewDelivery } from "../publish/logic/pending-review";
+import {
+  findPostedComments,
+  resolveReviewDelivery,
+} from "../publish/logic/pending-review";
 import { ReviewDeliveries, type PublishedReview } from "../publish/types";
 import { shapeReviewComment } from "./logic/destination";
 import { sharedCommentsSchema } from "./schemas";
 import type {
   ReviewerAttempts,
   SettleReviewsResult,
+  SubmitReviewFailure,
   SubmitReviewRequest,
   SubmitReviewResult,
 } from "./types";
@@ -54,9 +62,88 @@ async function recordSuccess(
   }
 }
 
+/** A review GitHub was asked to open, and the comments it goes out with. */
+interface OpenedReview {
+  readonly reviewId: bigint;
+  readonly reviewNodeId: string;
+  readonly claim: string;
+  readonly comments: readonly ReviewDestination[];
+  /** Its sender died attaching the comments, so GitHub may hold only some. */
+  readonly leftOpen: boolean;
+}
+
+/** Nothing for one not opened yet, or whose sender may still be attaching. */
+function readOpenedReview(row: ReviewAttempt): OpenedReview | undefined {
+  const { reviewId, reviewNodeId, comments, publishClaim: claim } = row;
+  const leftOpen = isReviewLeftOpen(row);
+  const attaching = row.status === ReviewAttemptStatuses.CLAIMED && !leftOpen;
+  const opened =
+    reviewId !== null &&
+    reviewNodeId !== null &&
+    comments !== null &&
+    claim !== null;
+  if (attaching || !opened) {
+    return undefined;
+  }
+  const parsed = sharedCommentsSchema.parse(JSON.parse(comments));
+  return { reviewId, reviewNodeId, claim, comments: parsed, leftOpen };
+}
+
+/** What GitHub made of the review; one it never got frees its drafts. */
+async function settleDelivery(
+  access: PullRequestAccess,
+  { key, attempts }: ReviewerAttempts,
+  opened: OpenedReview,
+): Promise<Result<DeliveredReview, SubmitReviewFailure>> {
+  const fresh = await fetchFreshRepository(access.github, access.repoId);
+  if (!fresh.ok) {
+    const refusal = resolveFreshRepositoryError(
+      fresh.error.error,
+      access.footing,
+    );
+    return refusal instanceof BadGateway ? UNKNOWN : fresh;
+  }
+
+  const repo = access.github.forRepo(fresh.value.ownerAndName);
+  const { reviewId, reviewNodeId, claim } = opened;
+  const comments = opened.comments.map((destination) => ({
+    path: destination.filePath,
+    body: destination.body,
+    destination,
+  }));
+  const delivery = await resolveReviewDelivery(repo, {
+    reviewId,
+    reviewNodeId,
+    comments,
+    reviewerId: key.reviewerId,
+    prNumber: access.prNumber,
+  });
+  if (delivery.kind === ReviewDeliveries.DISCARDED) {
+    await attempts.reject(key, claim, "unsent");
+    return NOT_DELIVERED;
+  }
+  if (delivery.kind === ReviewDeliveries.HELD) {
+    return HELD;
+  }
+  if (delivery.kind === ReviewDeliveries.UNKNOWN) {
+    return UNKNOWN;
+  }
+  if (!opened.leftOpen) {
+    return { ok: true, value: delivery.delivered };
+  }
+
+  const found = await findPostedComments(repo, reviewNodeId, comments);
+  if (found === undefined) {
+    return UNKNOWN;
+  }
+  const posted = found.map(({ destination }) => destination);
+  return { ok: true, value: { ...delivery.delivered, posted } };
+}
+
 /**
- * Settle a review that was sent but never confirmed: record it when GitHub
- * holds it, free its drafts when GitHub never got it.
+ * Settle a review that was sent but never confirmed, or that its sender left
+ * open: record it when GitHub holds it, free its drafts when GitHub never got
+ * it.
  */
 async function recover(
   log: Logger,
@@ -67,68 +154,52 @@ async function recover(
   if (row.status === ReviewAttemptStatuses.REJECTED) {
     return NOT_DELIVERED;
   }
-  const { reviewId, reviewNodeId, comments, publishClaim } = row;
-  const sent =
-    reviewId !== null &&
-    reviewNodeId !== null &&
-    comments !== null &&
-    publishClaim !== null;
-  if (!sent) {
+  const opened = readOpenedReview(row);
+  if (opened === undefined) {
     return UNKNOWN;
   }
-  const inline = sharedCommentsSchema.parse(JSON.parse(comments));
-  let found: FoundReview = { reviewId };
-  if (row.status !== ReviewAttemptStatuses.CONFIRMED) {
-    const fresh = await fetchFreshRepository(access.github, access.repoId);
-    if (!fresh.ok) {
-      const refusal = resolveFreshRepositoryError(
-        fresh.error.error,
-        access.footing,
-      );
-      return refusal instanceof BadGateway ? UNKNOWN : fresh;
-    }
-    const repo = access.github.forRepo(fresh.value.ownerAndName);
-    const delivery = await resolveReviewDelivery(repo, {
-      reviewId,
-      reviewNodeId,
-      comments: inline.map(({ filePath: path, body }) => ({ path, body })),
-      reviewerId: request.key.reviewerId,
-      prNumber: access.prNumber,
-    });
-    if (delivery.kind === ReviewDeliveries.DISCARDED) {
-      await request.attempts.reject(request.key, publishClaim, "unsent");
-      return NOT_DELIVERED;
-    }
-    if (delivery.kind === ReviewDeliveries.HELD) {
-      return HELD;
-    }
-    if (delivery.kind === ReviewDeliveries.UNKNOWN) {
-      return UNKNOWN;
-    }
-    found = { reviewId, delivered: delivery.delivered };
+
+  const { reviewId, claim } = opened;
+  if (row.status === ReviewAttemptStatuses.CONFIRMED) {
+    await recordSuccess(log, request, claim, { reviewId });
+    return shapeRecovered(reviewId, row.draftIds.length, opened.comments);
   }
-  await recordSuccess(log, request, publishClaim, found);
-  const commentsTotal = row.draftIds.length;
-  return {
-    ok: true,
-    value: {
-      reviewId,
-      commentsFolded: commentsTotal - inline.length,
-      commentsTotal,
-    },
-  };
+
+  const settled = await settleDelivery(access, request, opened);
+  if (!settled.ok) {
+    return settled;
+  }
+  const { value: delivered } = settled;
+  await recordSuccess(log, request, claim, { reviewId, delivered });
+  const { posted } = delivered;
+  return posted === undefined
+    ? shapeRecovered(reviewId, row.draftIds.length, opened.comments)
+    : shapeRecovered(reviewId, posted.length, posted);
+}
+
+function shapeRecovered(
+  reviewId: bigint,
+  commentsTotal: number,
+  inline: readonly unknown[],
+): SubmitReviewResult {
+  const commentsFolded = commentsTotal - inline.length;
+  return { ok: true, value: { reviewId, commentsFolded, commentsTotal } };
 }
 
 /**
  * Settle every review this reviewer already sent on the pull request, so a
  * lost answer never blocks the next preview and never leads to a second post.
+ * A caller names the preview whose answer it lost: that review may be recorded
+ * here already, and the caller has not been told.
  */
 export async function settleSentReviews(
   log: Logger,
   access: PullRequestAccess,
   { key, attempts }: ReviewerAttempts,
+  unconfirmedPreviewId?: string,
 ): Promise<SettleReviewsResult> {
-  for (const row of await attempts.listDispatched(key)) {
+  const unsettled = await attempts.listUnsettled(key, unconfirmedPreviewId);
+  for (const row of unsettled) {
     const { briefId, account } = row;
     const holder = { key: { ...key, briefId, account }, attempts };
     const settled = await recover(log, access, holder, row);
@@ -183,7 +254,10 @@ async function sendReview(
       drafts,
       reviewerId: key.reviewerId,
       writeDeadline: deriveWriteDeadline(drafts),
-      recordPending: (pending) => attempts.pending(key, claim, pending),
+      recordPending(pending) {
+        const comments = JSON.stringify(drafts.map(shapeReviewComment));
+        return attempts.pending(key, claim, { ...pending, comments });
+      },
       recordDispatch(body, landed) {
         const comments = landed.map(shapeReviewComment);
         return attempts.dispatch(key, claim, {

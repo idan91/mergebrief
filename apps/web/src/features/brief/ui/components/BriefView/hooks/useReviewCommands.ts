@@ -102,6 +102,7 @@ function useSubmitFlow(
 
   return useReviewSubmit({
     action: props.review?.submitReview,
+    previewAction: props.review?.previewReview,
     briefId: props.reading.briefId,
     outcome: session.reviewOutcome,
     comments: session.reviewComments,

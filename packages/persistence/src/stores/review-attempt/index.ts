@@ -13,6 +13,7 @@ import {
   lt,
   isNull,
   isNotNull,
+  or,
 } from "drizzle-orm";
 import { DraftCommentStatuses } from "types/comments";
 import { internal, type AppDatabase, type Tx } from "../../db/handle";
@@ -30,7 +31,12 @@ import {
 import { resolveScope, ScopeViolationError } from "../scope";
 import type { ScopeContext } from "../scope-context";
 import { traceStore } from "../trace-store";
-import type { ReviewAttempts, ReviewAttemptKey, ReviewState } from "./types";
+import type {
+  ReviewAttempt,
+  ReviewAttempts,
+  ReviewAttemptKey,
+  ReviewState,
+} from "./types";
 
 const VERSION = 1;
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
@@ -53,6 +59,22 @@ const IN_DOUBT = {
 
 function isLeaseOver(createdAt: Date): boolean {
   return Date.now() >= createdAt.getTime() + RECOVERY_AFTER_MS;
+}
+
+/**
+ * Whether the sender died with its review open on GitHub. Only then may
+ * another request settle that review: until the lease is over, the sender
+ * may still be attaching comments to it.
+ */
+export function isReviewLeftOpen(
+  row: Pick<ReviewAttempt, "comments" | "createdAt" | "reviewId" | "status">,
+): boolean {
+  const opened = row.reviewId !== null && row.comments !== null;
+  return (
+    row.status === ReviewAttemptStatuses.CLAIMED &&
+    opened &&
+    isLeaseOver(row.createdAt)
+  );
 }
 
 function fingerprintSession(view: ReviewSessionView): string {
@@ -222,8 +244,8 @@ export function createReviewAttempts(
 
   /**
    * Frees every reservation that would make a new preview unsafe. False while
-   * one may still be delivering: a sent review on any Brief of the PR, or a
-   * claim on this one that has not had its full lease.
+   * one may still be delivering: a review sent or left open on any Brief of
+   * the PR, or a claim on this one that has not had its full lease.
    */
   async function releaseAbandoned(
     tx: Tx,
@@ -237,6 +259,8 @@ export function createReviewAttempts(
         claim: reviewAttempt.publishClaim,
         status: reviewAttempt.status,
         createdAt: reviewAttempt.createdAt,
+        reviewId: reviewAttempt.reviewId,
+        comments: reviewAttempt.comments,
       })
       .from(reviewAttempt)
       .innerJoin(brief, eq(brief.id, reviewAttempt.briefId))
@@ -249,8 +273,11 @@ export function createReviewAttempts(
           ]),
         ),
       );
-    for (const { briefId, account, claim, status, createdAt } of active) {
-      if (status === ReviewAttemptStatuses.DISPATCHED || claim === null) {
+    for (const row of active) {
+      const { briefId, account, claim, status, createdAt } = row;
+      const unsettled =
+        status === ReviewAttemptStatuses.DISPATCHED || isReviewLeftOpen(row);
+      if (unsettled || claim === null) {
         return false;
       }
       // Fencing the old claim makes any later dispatch by its sender fail.
@@ -267,7 +294,7 @@ export function createReviewAttempts(
   }
 
   const attempts: ReviewAttempts = {
-    async listDispatched(key) {
+    async listUnsettled(key, unconfirmedPreviewId) {
       const [target] = await db
         .select({ pullId: brief.pullRequestId })
         .from(brief)
@@ -280,17 +307,34 @@ export function createReviewAttempts(
       if (!target) {
         return [];
       }
-      return db
+      const named =
+        unconfirmedPreviewId === undefined
+          ? undefined
+          : and(
+              eq(reviewAttempt.previewId, unconfirmedPreviewId),
+              eq(reviewAttempt.status, ReviewAttemptStatuses.CONFIRMED),
+            );
+      const rows = await db
         .select(getTableColumns(reviewAttempt))
         .from(reviewAttempt)
         .innerJoin(brief, eq(brief.id, reviewAttempt.briefId))
         .where(
           and(
             ownedOnPull(key, target.pullId),
-            eq(reviewAttempt.status, ReviewAttemptStatuses.DISPATCHED),
+            or(
+              inArray(reviewAttempt.status, [
+                ReviewAttemptStatuses.CLAIMED,
+                ReviewAttemptStatuses.DISPATCHED,
+              ]),
+              named,
+            ),
           ),
         )
         .orderBy(reviewAttempt.id);
+      return rows.filter(
+        (row) =>
+          row.status !== ReviewAttemptStatuses.CLAIMED || isReviewLeftOpen(row),
+      );
     },
     async progress(key, previewId) {
       const [row] = await db
@@ -328,12 +372,12 @@ export function createReviewAttempts(
         reviewId: row.reviewId,
       };
     },
-    async pending(key, claim, remote) {
+    async pending(key, claim, { reviewId, reviewNodeId, comments }) {
       return db.transaction(async (tx) => {
         await lockTarget(tx, key);
         const rows = await tx
           .update(reviewAttempt)
-          .set({ reviewId: remote.reviewId, reviewNodeId: remote.reviewNodeId })
+          .set({ reviewId, reviewNodeId, comments })
           .where(
             and(
               held(key, claim),
@@ -375,23 +419,39 @@ export function createReviewAttempts(
       });
     },
     async confirm(key, claim, reviewId, delivered) {
+      const { posted, ...content } = delivered ?? {};
+      const comments = posted && { comments: JSON.stringify(posted) };
       // A failure settling session rows must not erase proof of publication.
       const found = await db.transaction(async (tx) => {
         await lockTarget(tx, key);
-        return tx
+        const rows = await tx
           .update(reviewAttempt)
-          .set({ ...delivered, status: ReviewAttemptStatuses.CONFIRMED })
+          .set({
+            ...content,
+            ...comments,
+            status: ReviewAttemptStatuses.CONFIRMED,
+          })
           .where(
             and(
               held(key, claim),
               eq(reviewAttempt.reviewId, reviewId),
               inArray(reviewAttempt.status, [
+                ReviewAttemptStatuses.CLAIMED,
                 ReviewAttemptStatuses.DISPATCHED,
                 ReviewAttemptStatuses.CONFIRMED,
               ]),
             ),
           )
           .returning({ id: reviewAttempt.id });
+        if (rows.length > 0 && posted) {
+          const partial = { githubReviewId: reviewId, posted };
+          const sessions = createReviewSessionRepository(tx, scope);
+          const freed = await sessions.releaseClaim(key, { claim, partial });
+          if (!freed.ok) {
+            throw new Error("submitted review lost its session");
+          }
+        }
+        return rows;
       });
       if (!found.length) {
         throw new Error("submitted review lost its reservation");
@@ -495,6 +555,7 @@ export function createReviewAttempts(
             status === ReviewAttemptStatuses.CLAIMED &&
             publishClaim !== null &&
             isLeaseOver(createdAt) &&
+            !isReviewLeftOpen(row) &&
             (await rejectHeld(tx, key, publishClaim, "interrupted"));
           const settled = abandoned ? ReviewAttemptStatuses.REJECTED : status;
           return { ok: true, value: { ...row, status: settled } } as const;

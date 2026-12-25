@@ -13,6 +13,7 @@ import {
   isNotNull,
   lt,
   lte,
+  not,
   or,
 } from "drizzle-orm";
 import { traceStore } from "./trace-store";
@@ -257,9 +258,20 @@ export interface SettleClaimInput {
   readonly githubReviewId?: bigint;
 }
 
+/** A draft that reached GitHub, by the file and words it is known by there. */
+export interface PostedDraft {
+  readonly filePath: string;
+  readonly body: string;
+}
+
 /** A claim whose drafts did not reach GitHub. */
 export interface ReleaseClaimInput {
   readonly claim: string;
+  /** A confirmed review that took only these drafts; they keep the claim. */
+  readonly partial?: {
+    readonly githubReviewId: bigint;
+    readonly posted: readonly PostedDraft[];
+  };
 }
 
 /** A decision on one risk flag, anchored by content coordinates. */
@@ -1434,12 +1446,21 @@ export function createReviewSessionRepository(
     session: ReviewSessionRow,
     claim: string,
     values: Partial<typeof reviewDraftComment.$inferInsert>,
+    kept: readonly PostedDraft[] = [],
   ): Promise<number> {
     const holders = await matchClaimHolders(tx, session, claim);
+    const keptRows = or(
+      ...kept.map(({ filePath, body }) =>
+        and(
+          eq(reviewDraftComment.filePath, filePath),
+          eq(reviewDraftComment.body, body),
+        ),
+      ),
+    );
     const rows = await tx
       .update(reviewDraftComment)
       .set({ ...values, publishClaim: null, publishClaimedAt: null })
-      .where(holders)
+      .where(keptRows === undefined ? holders : and(holders, not(keptRows)))
       .returning({ id: reviewDraftComment.id });
     return rows.length;
   }
@@ -2406,11 +2427,17 @@ export function createReviewSessionRepository(
       return runInSessionTransaction(
         (tx) => openForPublishRecord(tx, key),
         async (tx, session) => {
-          const allowed = await checkReviewReservation(tx, input.claim);
+          const { claim, partial } = input;
+          const allowed = await checkReviewReservation(
+            tx,
+            claim,
+            partial?.githubReviewId,
+          );
           if (!allowed.ok) {
             return allowed;
           }
-          const released = await clearClaim(tx, session, input.claim, {});
+          const kept = partial?.posted;
+          const released = await clearClaim(tx, session, claim, {}, kept);
           return { ok: true, value: released };
         },
       );

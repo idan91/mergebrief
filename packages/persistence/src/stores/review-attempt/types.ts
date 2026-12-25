@@ -4,6 +4,7 @@ import type {
   ReviewSessionKey,
   ReviewSessionError,
   DraftClaim,
+  PostedDraft,
 } from "../review-session";
 import type { reviewAttempt } from "../../schema/review-attempt";
 import type { BriefRowId } from "../../types";
@@ -34,9 +35,11 @@ export interface ClaimedReview extends ReviewContent {
   readonly claim: DraftClaim;
 }
 export type ReviewReservation = ClaimedReview | ReviewAttempt;
-export interface PendingReviewIdentity {
+export interface OpenedReview {
   readonly reviewId: bigint;
   readonly reviewNodeId: string;
+  /** Every comment about to be attached, as the JSON a dispatch replaces. */
+  readonly comments: string;
 }
 export interface ReviewDispatch {
   readonly body: string;
@@ -46,6 +49,8 @@ export interface ReviewDispatch {
 export interface DeliveredReview {
   readonly outcome?: ReviewOutcome;
   readonly body: string;
+  /** Set when the review went out with only some of its comments. */
+  readonly posted?: readonly PostedDraft[];
 }
 export type SharedReviewRecord = Pick<
   ReviewAttempt,
@@ -58,8 +63,15 @@ export interface ReviewAttemptProgress {
   readonly reviewId: bigint | null;
 }
 export interface ReviewAttempts {
-  /** The reviewer's sent reviews on this PR, any Brief's, not yet known to have landed. */
-  listDispatched(key: ReviewAttemptKey): Promise<ReviewAttempt[]>;
+  /**
+   * The reviewer's reviews GitHub may hold unrecorded, on any Brief of this
+   * PR: sent ones, and ones whose sender died with the review open. The
+   * attempt `unconfirmedPreviewId` names is listed once confirmed too.
+   */
+  listUnsettled(
+    key: ReviewAttemptKey,
+    unconfirmedPreviewId?: string,
+  ): Promise<ReviewAttempt[]>;
   progress(
     key: ReviewAttemptKey,
     previewId: string,
@@ -67,7 +79,7 @@ export interface ReviewAttempts {
   pending(
     key: ReviewAttemptKey,
     claim: string,
-    remote: PendingReviewIdentity,
+    opened: OpenedReview,
   ): Promise<boolean>;
   dispatch(
     key: ReviewAttemptKey,
@@ -79,7 +91,10 @@ export interface ReviewAttempts {
     claim: string,
     reason: "interrupted" | "unsent",
   ): Promise<void>;
-  /** Records a published review; `delivered` replaces what was sent with what GitHub holds. */
+  /**
+   * Records a published review. `delivered` replaces what was sent with what
+   * GitHub holds, and frees every draft it says GitHub never got.
+   */
   confirm(
     key: ReviewAttemptKey,
     claim: string,
