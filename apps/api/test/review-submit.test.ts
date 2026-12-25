@@ -814,6 +814,20 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     return previewId;
   }
 
+  /** The reviewer submits on GitHub the review a dead submit left there. */
+  async function submitLeftOpen(): Promise<void> {
+    const github = bindProbeClient(fake);
+    const left = await github.findPendingPullRequestReview(PR_NUMBER);
+    if (!left.ok || left.value === undefined) {
+      throw new Error("no review left on GitHub");
+    }
+    await github.submitPullRequestReview({
+      reviewNodeId: left.value.reviewNodeId,
+      event: ReviewEvents.COMMENT,
+      body: "",
+    });
+  }
+
   async function expireLeases(): Promise<void> {
     await harness.raw(
       "update review_attempt set created_at = now() - interval '1 hour'",
@@ -863,16 +877,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     await seedSessionDrafts(harness.handle);
     await abandonHalfAttached(cookie);
     await expireLeases();
-    const github = bindProbeClient(fake);
-    const left = await github.findPendingPullRequestReview(PR_NUMBER);
-    if (!left.ok || left.value === undefined) {
-      throw new Error("no review left on GitHub");
-    }
-    await github.submitPullRequestReview({
-      reviewNodeId: left.value.reviewNodeId,
-      event: ReviewEvents.COMMENT,
-      body: "",
-    });
+    await submitLeftOpen();
 
     const told = await postReview(app, cookie, makeValidBody(), PREVIEW_PATH);
     expect(await readWireCode(told)).toBe("review-already-delivered");
@@ -883,6 +888,24 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(await next.json()).toMatchObject({
       comments: [{ body: "multi-line note" }],
     });
+  });
+
+  it("keeps the unposted one of two drafts with the same words", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeGitHub(fake);
+    await seedPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedSessionDrafts(harness.handle);
+    await harness.raw(
+      "update review_draft_comment set body = 'Rename this.', file_path = (select min(file_path) from review_draft_comment)",
+    );
+    await abandonHalfAttached(cookie);
+    await expireLeases();
+    await submitLeftOpen();
+
+    const told = await postReview(app, cookie, makeValidBody(), PREVIEW_PATH);
+    expect(await readWireCode(told)).toBe("review-already-delivered");
+    expect(await readDraftStatuses(harness)).toEqual(["submitted", "draft"]);
   });
 
   it("refuses a new preview of a review whose answer never arrived", async () => {

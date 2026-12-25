@@ -13,8 +13,9 @@ import {
   isNotNull,
   lt,
   lte,
-  not,
+  notInArray,
   or,
+  type SQL,
 } from "drizzle-orm";
 import { traceStore } from "./trace-store";
 import {
@@ -1440,27 +1441,61 @@ export function createReviewSessionRepository(
     );
   }
 
+  /**
+   * The claimed rows that stand for these posted comments, each comment once
+   * per session. GitHub gives back no draft id, so of two drafts with the same
+   * file and words the first one counts, the order they were sent in.
+   */
+  async function findPostedRows(
+    tx: Tx,
+    holders: SQL | undefined,
+    posted: readonly PostedDraft[],
+  ): Promise<bigint[]> {
+    const rows = await tx
+      .select({
+        id: reviewDraftComment.id,
+        sessionId: reviewDraftComment.reviewSessionId,
+        filePath: reviewDraftComment.filePath,
+        body: reviewDraftComment.body,
+      })
+      .from(reviewDraftComment)
+      .where(holders)
+      .orderBy(asc(reviewDraftComment.id));
+    const unmatched = new Map<bigint, PostedDraft[]>();
+    const found: bigint[] = [];
+    for (const row of rows) {
+      const left = unmatched.get(row.sessionId) ?? [...posted];
+      unmatched.set(row.sessionId, left);
+      const index = left.findIndex(
+        ({ filePath, body }) => filePath === row.filePath && body === row.body,
+      );
+      if (index !== -1) {
+        left.splice(index, 1);
+        found.push(row.id);
+      }
+    }
+    return found;
+  }
+
   /** Clear `claim` off every row holding it; answers how many it touched. */
   async function clearClaim(
     tx: Tx,
     session: ReviewSessionRow,
     claim: string,
     values: Partial<typeof reviewDraftComment.$inferInsert>,
-    kept: readonly PostedDraft[] = [],
+    posted: readonly PostedDraft[] = [],
   ): Promise<number> {
     const holders = await matchClaimHolders(tx, session, claim);
-    const keptRows = or(
-      ...kept.map(({ filePath, body }) =>
-        and(
-          eq(reviewDraftComment.filePath, filePath),
-          eq(reviewDraftComment.body, body),
-        ),
-      ),
-    );
+    const kept =
+      posted.length > 0 ? await findPostedRows(tx, holders, posted) : [];
+    const freed =
+      kept.length > 0
+        ? and(holders, notInArray(reviewDraftComment.id, kept))
+        : holders;
     const rows = await tx
       .update(reviewDraftComment)
       .set({ ...values, publishClaim: null, publishClaimedAt: null })
-      .where(keptRows === undefined ? holders : and(holders, not(keptRows)))
+      .where(freed)
       .returning({ id: reviewDraftComment.id });
     return rows.length;
   }
