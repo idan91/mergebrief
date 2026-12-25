@@ -141,6 +141,25 @@ for (const viewport of [DESKTOP, PHONE, NARROW, LANDSCAPE]) {
   });
 }
 
+test("the bar leaves Focus on its way back", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openExplanation(page);
+  const card = page.getByRole("article", { name: TITLE });
+  const opener = card.getByRole("button", { name: "View code" });
+  const bar = page.getByRole("button", { name: /^Back to explanation/ });
+  const start = page.url();
+
+  await opener.click();
+  await expect(bar).toBeVisible();
+  await page.keyboard.press("z");
+  await expect(page).toHaveURL(/focus/);
+  await bar.click();
+  await expect(page).toHaveURL(start);
+  await expect(opener).toBeFocused();
+  await expect(opener).toBeInViewport();
+});
+
 test("the bar hides beside its outcome and skips later history entries", async ({
   page,
 }) => {

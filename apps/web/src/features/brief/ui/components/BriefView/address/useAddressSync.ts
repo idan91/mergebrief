@@ -24,6 +24,7 @@ export function useAddressSync(input: UseAddressSyncInput): AddressSync {
       flow.flowStore,
       props.address.navigateLink,
       readingState.chunkWindowsRef,
+      session.exitToStoryView,
     );
   const addressHandle = useAddress({
     briefId,
@@ -55,24 +56,38 @@ export function useAddressSync(input: UseAddressSyncInput): AddressSync {
       ),
     );
   };
-  // Until the diff loads there is no line to land on, only the change's card.
-  const openCard = (chunkId: string) =>
-    jumpToChunkFromConversation(
-      chunkId,
-      undefined,
-      "instant",
-      ScrollHistories.REPLACE,
-    );
   const lineLinkScroll = useDeepLinks(input, addressHandle);
   const shareChunk = useChunkShare(t, addressHandle, flow.flowStore);
 
+  const openCard = (chunkId: string, title: string) => {
+    const opened = detour(
+      () =>
+        jumpToChunkFromConversation(
+          chunkId,
+          undefined,
+          "instant",
+          ScrollHistories.REPLACE,
+        ),
+      chunkId,
+      title,
+    );
+    if (opened) {
+      shareChunk.commit(chunkId);
+    }
+    return opened;
+  };
+  const openPassage: AddressSync["openPassage"] = (target, title) => {
+    const opened = detour(
+      () => lineLinkScroll.scrollToLine(target),
+      deriveLineLink(target),
+      title,
+    );
+    // Until the diff loads there is no line to land on, only the change's card.
+    return opened || openCard(target.chunkId, title);
+  };
+
   return {
-    openPassage: (target, title) =>
-      detour(
-        () => lineLinkScroll.scrollToLine(target) || openCard(target.chunkId),
-        deriveLineLink(target),
-        title,
-      ),
+    openPassage,
     explanationReturn,
     returnToExplanation,
     lineLinkMissed: lineLinkScroll.missed,

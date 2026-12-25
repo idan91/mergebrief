@@ -1,7 +1,9 @@
 import { ExplanationModes } from "brief-core/explanation-policy";
 import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import type { Provider } from "types";
 
+import type { UnknownValue } from "@web/utils/open-enum/types";
 import type { StoredChoice } from "../GeneratorForm/types";
 import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
@@ -15,6 +17,8 @@ import styles from "./ExplanationPolicyEditor.module.scss";
 export interface ExplanationPolicyEditorProps {
   /** The brief generator, which explanations follow unless told otherwise. */
   generator: StoredChoice;
+  /** The providers this instance runs, in picker order. */
+  generatorProviders: readonly (Provider | UnknownValue)[];
   /** The custom address briefs reach their provider at, when the host sets one. */
   providerAddress: string | undefined;
   /** The revision the config was read at. */
@@ -88,6 +92,7 @@ export function ExplanationPolicyEditor(props: ExplanationPolicyEditorProps) {
                 followsGenerator={draft.followsGenerator}
                 generator={props.generator}
                 providerAddress={props.providerAddress}
+                providerOptions={form.providerOptions}
                 invalidModel={form.invalidModel}
                 route={draft.route}
                 onEdit={form.editRoute}

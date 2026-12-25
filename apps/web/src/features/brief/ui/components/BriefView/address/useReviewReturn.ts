@@ -12,6 +12,7 @@ import {
   useState,
   type RefObject,
 } from "react";
+import { flushSync } from "react-dom";
 import type { ReviewFlowStore } from "@web/features/review/session";
 import type { LineSelection } from "@web/features/review/utils";
 import type { ChunkWindowRegistry } from "../reading/chunk-windows";
@@ -73,6 +74,7 @@ export function useReviewReturn(
   flow: ReviewFlowStore,
   navigate: BriefAddressPort["navigateLink"],
   windows: RefObject<ChunkWindowRegistry>,
+  leaveFocus: () => void,
 ) {
   const router = useRouter({ warn: false });
   const returns = useRef<ReturnPoint[]>([]);
@@ -185,8 +187,13 @@ export function useReviewReturn(
     const { point } = openReturn;
     const entry = router.history.location.state;
     const steps = point.index - entry[HISTORY_INDEX];
-    // Cleared first: the move is asynchronous, and a second click would repeat it.
-    setOpenReturn(undefined);
+    // Written before the move: Focus rewrites the entry it is left on, and a
+    // rewritten entry no longer matches its return point.
+    flushSync(() => {
+      leaveFocus();
+      setOpenReturn(undefined);
+    });
+    router.history.flush();
     if (steps < 0) {
       router.history.go(steps);
       return;

@@ -46,6 +46,7 @@ import { CarryOver } from "./CarryOver";
 import { Header } from "./Header";
 import { BriefControlsSheet } from "./BriefControlsSheet";
 import { LandscapeRow } from "./LandscapeRow";
+import { useHeldPassageLink } from "./hooks/useHeldPassageLink";
 import { useRotationHold } from "./hooks/useRotationHold";
 import { PhoneBar } from "./PhoneBar";
 import { Toast } from "@web/components/Toast";
@@ -208,6 +209,7 @@ function BriefViewContent(props: BriefViewProps) {
     chunkWindowsRef.current,
   );
   const explanation = useExplanation(explanationScope);
+  const holdPassageLink = useHeldPassageLink(fileRows !== undefined);
   useHeldCardPosition(mayArrive(explanation), chunkWindowsRef.current);
   // Per file, shared by both scopes: a story card frames a sibling span with
   // its owner, a Changes guest table anchors a row to it.
@@ -522,10 +524,9 @@ function BriefViewContent(props: BriefViewProps) {
                                     },
                                     passage,
                                   );
-                                  return (
-                                    target !== undefined &&
-                                    openPassage(target, title)
-                                  );
+                                  return target
+                                    ? openPassage(target, title)
+                                    : holdPassageLink(passage);
                                 }}
                                 hasDraft={(passage) => {
                                   if (

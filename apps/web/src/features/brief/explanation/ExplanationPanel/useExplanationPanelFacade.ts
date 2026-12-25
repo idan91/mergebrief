@@ -20,19 +20,17 @@ export function useExplanationPanelFacade({
   const { t } = useTranslation();
   const region = useRef<HTMLElement>(null);
   const query = useQuery(buildExplanationQueryOptions(scope));
-  const { data, error, dataUpdatedAt, errorUpdatedAt, isFetching } = query;
-  const view = lostAccess(error) ? undefined : data;
+  const view = lostAccess(query.error) ? undefined : query.data;
   const { run, start, asked } = useExplanationRun({
     scope,
     view,
-    viewReadAt: Math.max(dataUpdatedAt, errorUpdatedAt),
-    refreshing: isFetching,
-    refresh: query.refetch,
+    read: query,
   });
 
   const outdated = view?.state === ExplanationViewStates.HISTORICAL;
   const saved = useQuery(buildSavedExplanationQueryOptions(scope, outdated));
-  const older = outdated ? (saved.data ?? undefined) : undefined;
+  const readable = outdated && !lostAccess(saved.error);
+  const older = readable ? (saved.data ?? undefined) : undefined;
   const result = view?.result ?? older;
 
   const off = isTurnedOff(view);
@@ -68,6 +66,9 @@ export function useExplanationPanelFacade({
     off && (failure === RunFailures.DISABLED || failure === RunFailures.DENIED);
   const failed = failure !== undefined && (allowed || asked || stopped);
   const offered = allowed || running || failed;
+  const showCard = !settled && offered;
+  // The offer at rest says it in its own heading.
+  const cardSaysOutdated = showCard && run.phase === RunPhases.IDLE;
   const retryable = failure === undefined || canRetry(failure);
   return {
     region,
@@ -75,8 +76,9 @@ export function useExplanationPanelFacade({
     offForInstance: view?.offForInstance === true,
     result,
     arrived: asked,
-    outdated: outdated && !!older,
-    showCard: !settled && offered,
+    outdated: !!older,
+    showOutdatedNote: !!older && !cardSaysOutdated,
+    showCard,
     run,
     ask: allowed && retryable ? ask : undefined,
   };

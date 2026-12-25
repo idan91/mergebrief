@@ -1,3 +1,4 @@
+import { ApiErrorCodes } from "contract";
 import type { TFunction } from "i18next";
 import { ExplanationAttemptStates } from "types/explanation";
 import { HttpStatuses } from "types/http";
@@ -64,8 +65,13 @@ export function classifyStartError(error: unknown): RunFailure {
   if (lostAccess(error)) {
     return RunFailures.DENIED;
   }
-  const status = error instanceof ApiError ? error.status : undefined;
-  switch (status) {
+  if (!(error instanceof ApiError)) {
+    return RunFailures.UNCONFIRMED;
+  }
+  if (error.code === ApiErrorCodes.EXPLANATION_ESTIMATE_EXPIRED) {
+    return RunFailures.EXPIRED;
+  }
+  switch (error.status) {
     case HttpStatuses.CONFLICT:
       return RunFailures.CHANGED;
     case HttpStatuses.BAD_REQUEST:
@@ -108,7 +114,7 @@ function buildFailed(failure: RunFailure): Run {
 export function deriveRun(reading: RunReading): Run {
   const { starting, refusal, startError, attempt, statusError, missing } =
     reading;
-  const { outdated, turnedOff, checking } = reading;
+  const { openError, outdated, turnedOff, checking } = reading;
   if (starting) {
     return { phase: RunPhases.RUNNING, stage: RunStages.PREPARING };
   }
@@ -117,7 +123,7 @@ export function deriveRun(reading: RunReading): Run {
   if (turnedOff && (following || lostAccess(startError))) {
     return buildFailed(RunFailures.DISABLED);
   }
-  const unread = !!statusError && !checking;
+  const unread = !!openError || (!!statusError && !checking);
   const lost = !!attempt && following && (unread || isLost(attempt));
   if (attempt && following && !lost) {
     const stage = deriveStage(attempt);
@@ -134,7 +140,7 @@ export function deriveRun(reading: RunReading): Run {
     return buildFailed(classifyStartError(startError));
   }
   if (lost) {
-    const denied = lostAccess(statusError);
+    const denied = lostAccess(openError) || lostAccess(statusError);
     return buildFailed(denied ? RunFailures.DENIED : RunFailures.LOST);
   }
   if (finished) {
@@ -145,6 +151,17 @@ export function deriveRun(reading: RunReading): Run {
   return attempt
     ? buildFailed(classifyEnded(attempt))
     : { phase: RunPhases.IDLE };
+}
+
+/** Whether someone's later run took the place of the reader's own. A reused answer is old by nature. */
+export function isOvertaken(
+  own: ExplanationAttempt | undefined,
+  shared: ExplanationAttempt | undefined,
+): boolean {
+  if (!own || !shared || own.state === ExplanationAttemptStates.COMPLETED) {
+    return false;
+  }
+  return shared.id !== own.id && shared.startedAt > own.startedAt;
 }
 
 const FINAL_FAILURES: ReadonlySet<RunFailure> = new Set([

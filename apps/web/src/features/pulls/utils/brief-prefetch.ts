@@ -35,11 +35,13 @@ async function prefetchExplanation(
   scope: Parameters<typeof buildExplanationQueryOptions>[0],
 ): Promise<void> {
   const options = buildExplanationQueryOptions(scope);
-  const read = queryClient.prefetchQuery({
-    ...options,
-    gcTime: PREFETCHED_SESSION_FRESH_MS,
-  });
-  if (!isServerRender()) {
+  const onServer = isServerRender();
+  const kept = { ...options, gcTime: PREFETCHED_SESSION_FRESH_MS };
+  // The browser asks a failed read again; the server's page cannot wait for that.
+  const read = queryClient.prefetchQuery(
+    onServer ? { ...kept, retry: false } : kept,
+  );
+  if (!onServer) {
     return;
   }
   await settleWithin(read, EXPLANATION_READ_CAP_MS);

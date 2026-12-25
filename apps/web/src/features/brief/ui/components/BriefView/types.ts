@@ -4,7 +4,7 @@ import type { PreviewReviewAction } from "@web/features/review/publication";
 import type { LineRange } from "brief-core/types";
 import type { TranslationKey } from "i18n";
 import type { TFunction } from "i18next";
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import type { CSSProperties, ReactNode, RefCallback, RefObject } from "react";
 import type { ValueOf } from "types/utils";
 
 /** The PR state as the header's badge and the stack rows draw it: draft and merged are their own words. */
@@ -599,7 +599,7 @@ export interface ReviewCommands {
   submitFlow: UseReviewSubmitValue;
   liveSubmit: boolean;
   markReady: UseMarkReadyFlowValue;
-  intentBarRef: RefObject<IntentBarHandle | null>;
+  intentBarRef: RefCallback<IntentBarHandle>;
   /** Opens the Intent check and scrolls to it; `focus` moves the keyboard there. */
   showIntentBar: (focus?: boolean) => void;
   posture: ReviewPosture;

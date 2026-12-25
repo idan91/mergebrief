@@ -1,6 +1,10 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 
-import { buildExplanationKey, readExplanation } from "./queries";
+import {
+  buildExplanationKey,
+  readExplanation,
+  shouldRetryRead,
+} from "./queries";
 import {
   ExplanationStates,
   type ExplanationScope,
@@ -14,9 +18,9 @@ export function useExplanation(
 ): ExplanationState {
   const { data, error } = useQuery({
     queryKey: buildExplanationKey(scope),
-    queryFn: scope ? ({ signal }) => readExplanation(scope, signal) : skipToken,
+    queryFn: scope ? (context) => readExplanation(scope, context) : skipToken,
     enabled: false,
-    retry: false,
+    retry: shouldRetryRead,
     gcTime: 0,
     select: deriveExplanation,
   });

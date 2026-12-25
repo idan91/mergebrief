@@ -114,6 +114,7 @@ export function SectionBody({
         <ExplanationPolicyEditor
           revision={revision}
           generator={generator}
+          generatorProviders={generatorProviders}
           providerAddress={providerAddress}
           refreshConfig={refreshConfig}
           saver={saver}

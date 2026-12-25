@@ -355,6 +355,37 @@ describe("ConversationSection", () => {
     expect(screen.queryByText("private details")).toBeNull();
   });
 
+  it("keeps the shared reviews on screen while they refresh", async () => {
+    const shared = {
+      reviewId: 519,
+      account: "sam",
+      head: "prior",
+      outcome: "comment",
+      body: "old words",
+      comments: [],
+    } as const;
+    const queryFn = vi
+      .fn()
+      .mockResolvedValueOnce({ reviews: [shared] })
+      .mockReturnValueOnce(new Promise(() => undefined));
+    const { client } = renderSection({
+      plan: {
+        ...plan([ready()]),
+        sharedReviews: { queryOptions: { queryKey: ["history"], queryFn } },
+      },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reviews shared through MergeBrief" }),
+    );
+    expect(await screen.findByText("old words")).toBeTruthy();
+    act(() => {
+      void client.invalidateQueries({ queryKey: ["history"] });
+    });
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("old words")).toBeTruthy();
+    expect(screen.queryByText(/Loading shared reviews/)).toBeNull();
+  });
+
   it("opens the original revision and text by GitHub review id", async () => {
     const shared = {
       reviewId: 519,

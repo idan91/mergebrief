@@ -96,24 +96,26 @@ export function usePrBriefPage({
     () => derivePostingDisabledReason(t, isDemoBuild()),
     [t],
   );
+  // A thread link opens in the full brief. Once the reader picks another view
+  // the link has done its work, and leaves so that a reload keeps their view.
   const [arrived, setArrived] = useState<number>();
-  const arrival = search.thread !== undefined && arrived !== search.thread;
+  const { thread } = search;
+  const arrival = thread !== undefined && arrived !== thread;
+  const ownView = !!focus || view === "changes" || search.l !== undefined;
   useEffect(() => {
-    setArrived(search.thread);
-    if (!arrival || !(focus || view === "changes" || search.l)) {
+    if (thread === undefined || !ownView) {
+      setArrived(thread);
       return;
     }
+    const left = arrival
+      ? { view: undefined, focus: undefined, l: undefined }
+      : { thread: undefined };
     void navigate({
-      search: (previous) =>
-        buildPrSearch(previous, {
-          view: undefined,
-          focus: undefined,
-          l: undefined,
-        }),
+      search: (previous) => buildPrSearch(previous, left),
       replace: true,
       resetScroll: false,
     });
-  }, [arrival, focus, view, search.l, search.thread, navigate]);
+  }, [arrival, ownView, thread, navigate]);
   const searchParams = useMemo(
     () =>
       parseBriefSearchParams(

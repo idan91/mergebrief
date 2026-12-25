@@ -4,14 +4,9 @@ import {
   type ExplanationPolicy,
 } from "brief-core/explanation-policy";
 import type { TranslationKey } from "i18n";
-import { Providers } from "types/generator-config";
 
 import type { ValueSaveCopy } from "../value-save/types";
 import { RepositoryScopes, type RepositoryScope } from "./types";
-
-export const PROVIDER_OPTIONS = Object.values(Providers).map((provider) => ({
-  provider,
-}));
 
 /** What an instance does before an Operator saves this setting. */
 export const UNSET_POLICY: ExplanationPolicy = {

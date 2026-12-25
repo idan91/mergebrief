@@ -30,7 +30,7 @@ export function SharedReviewHistory({
     label: t("review.submit.reviewLink", { id: review.reviewId }),
   }));
   let content;
-  if (query.isFetching) {
+  if (query.isLoading) {
     content = <p role="status">{t("review.submit.historyPending")}</p>;
   } else if (query.isError) {
     content = <p role="alert">{t("review.submit.historyFailed")}</p>;
