@@ -148,6 +148,12 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/repos/:repoId/pulls/:prNumber/brief-layout",
   },
+  [ProductQueryIds.READ_PLANNED_GROUPS]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/planned-groups",
+  },
   [ProductQueryIds.READ_MARKS]: {
     kind: OperationKinds.QUERY,
     classification: AccessLevels.READ,

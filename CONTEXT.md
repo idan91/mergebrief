@@ -319,6 +319,10 @@ _Avoid_: split generation, chunked generation (collides with **Chunk**), batch r
 The first call of a **Multi-call run**: it reads the PR text and the **Outline** of the diff and returns the **Change-groups**, the **Summary**, the **Reading order**, the **Intent check** and the hunk map, which names the group each hunk of the diff belongs to. A hunk it lists twice goes to the earlier group in reading order; a hunk it leaves out joins the **Unattributed remainder**. It writes no Chunk.
 _Avoid_: planning call, outline call, first pass
 
+**Planned groups**:
+The titles and summaries of the **Change-groups** a **Grouping call** returned, shown in reading order on the wait page of a pull request's first **Brief** while the **Detail calls** run. They may still change: a retry can plan others. They take no review marks and no comments, and the finished Brief replaces them.
+_Avoid_: outline (that is what the grouping call reads), draft brief, preview
+
 **Detail call**:
 One call of a **Multi-call run** after the **Grouping call**: it reads the full code of a batch of whole **Change-groups** in reading order (a group too large for one batch is split by file) together with the groups and summary the grouping call produced, and returns the **Chunks** of that batch alone, each attached to the group the hunk map gave its hunk. A hunk over the batch budget alone shows only the head lines that fit, with a note naming how many lines were left off. It never forms, renames or moves a group. A detail call of two or more hunks whose answer runs out of room is split once into two halves; a cut one-hunk call fails the run.
 _Avoid_: chunk call, second pass, batch call (the batch is what it reads, not what it is)

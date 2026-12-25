@@ -34,6 +34,7 @@ export const ProductQueryIds = {
   READ_BRIEF: "read-brief",
   READ_BRIEF_CONTEXT: "read-brief-context",
   READ_BRIEF_LAYOUT: "read-brief-layout",
+  READ_PLANNED_GROUPS: "read-planned-groups",
   READ_MARKS: "read-marks",
   READ_DELTA: "read-delta",
   READ_NARRATIVE: "read-narrative",

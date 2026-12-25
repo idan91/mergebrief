@@ -7,6 +7,8 @@ export const shaSchema = z.string().min(1);
 
 export const briefQuerySchema = z.object({ base: shaSchema, head: shaSchema });
 export type BriefQuery = z.infer<typeof briefQuerySchema>;
+export const plannedGroupsQuerySchema = z.object({ head: shaSchema });
+export type PlannedGroupsQuery = z.infer<typeof plannedGroupsQuerySchema>;
 export const marksQuerySchema = z.object({
   baseline: shaSchema,
   head: shaSchema,

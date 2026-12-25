@@ -15,6 +15,10 @@ The contract discipline: response shapes change additively
 within a major; removals/renames ship expand/contract: new field first,
 deprecation note here, removal only at a major.
 
+## dev (2026-12-25)
+
+- **Added** `GET /api/repos/:repoId/pulls/:prNumber/planned-groups?head=`, to whoever may read the pull request's brief. While a pull request's first brief is written in more than one model call, it answers `{ groups }`, each `{ id, title, summary }` in reading order, from the moment the PR meta's `parts` appears. A retry may plan other groups. In every other state, a `head` that is not the newest included, it answers `{}`.
+
 ## dev (2026-12-11)
 
 - **Changed** the English lines of `operator-only` to `only an operator of this instance can do this` and of `human-only` to `only a signed-in reviewer can do this`: a settings save answers both, as well as a read and a clear.
