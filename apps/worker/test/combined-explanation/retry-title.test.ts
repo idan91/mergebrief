@@ -22,6 +22,15 @@ function makeAnswer(entry: number, headline: string): string {
   const outcomes = [{ ...reply.outcomes[0], entry }];
   return JSON.stringify({ ...reply, headline, outcomes });
 }
+
+/** The same answer, its first outcome pointing at a header row. */
+function makeUnverified(text: string): string {
+  const reply = JSON.parse(text);
+  const [outcome] = reply.outcomes;
+  const first = { ...outcome.first, start: 2, end: 2 };
+  const outcomes = [{ ...outcome, title: "Unproven", first, related: [] }];
+  return JSON.stringify({ ...reply, outcomes });
+}
 const MISSED = makeAnswer(2, "First answer.");
 const COVERED = makeAnswer(TITLE_ENTRY, "Second answer.");
 
@@ -72,6 +81,46 @@ describe("an answer that leaves out what the title names", () => {
       usage: DOUBLED,
       answer: { headline: "First answer." },
     });
+  });
+
+  it("is kept when no passage of the second can be verified", async () => {
+    const deps = makeTitledDeps(MISSED, makeUnverified(COVERED));
+
+    await runCombinedExplanation(ID, deps);
+
+    expect(deps.fetch).toHaveBeenCalledTimes(2);
+    expect(deps.keepRejected).not.toHaveBeenCalled();
+    expect(readSettled(deps)).toMatchObject({
+      dispatch: "terminal",
+      usage: DOUBLED,
+      answer: { headline: "First answer." },
+    });
+  });
+
+  it("is kept when the second's title change cannot be verified", async () => {
+    const { outcomes } = JSON.parse(makeUnverified(COVERED));
+    const other = JSON.parse(makeAnswer(3, "Second answer."));
+    other.outcomes.push(...outcomes);
+    const deps = makeTitledDeps(MISSED, JSON.stringify(other));
+
+    await runCombinedExplanation(ID, deps);
+
+    expect(readSettled(deps)).toMatchObject({
+      answer: { headline: "First answer." },
+    });
+  });
+
+  it("is refused with its own reply when neither can be verified", async () => {
+    const first = makeUnverified(MISSED);
+    const deps = makeTitledDeps(first, makeUnverified(COVERED));
+
+    await runCombinedExplanation(ID, deps);
+
+    expect(deps.keepRejected).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      expect.objectContaining({ raw: first }),
+    );
+    expect(readSettled(deps)).not.toHaveProperty("answer");
   });
 
   it("is kept when the second call fails, its cost unknown", async () => {

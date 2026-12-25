@@ -1,7 +1,7 @@
 import { isSubscriptionProvider } from "brief-core/combined-policy";
 import { sendCombinedSubscription } from "generators/combined-subscription";
 import type { CombinedInputs } from "persistence";
-import { readEvidence } from "./read-evidence";
+import { readBestEvidence } from "./read-evidence";
 import { rejectReply } from "./reject-reply";
 import { retryTitle } from "./retry-title";
 import {
@@ -158,7 +158,7 @@ async function runAttempt(
       return response.error;
     }
 
-    const { text, usage } = await retryTitle(
+    const { text, usage, retried } = await retryTitle(
       response.value,
       { id, runId, inputs, packet, request: attempt, send, deadline },
       deps,
@@ -175,7 +175,13 @@ async function runAttempt(
     if (!before.ok) {
       return failure;
     }
-    const evidence = await readEvidence(id, packet, text, deps, timeoutMs);
+    const evidence = await readBestEvidence(
+      id,
+      packet,
+      { text, retried },
+      deps,
+      timeoutMs,
+    );
     if (!evidence.ok) {
       const reason = rejectReply(id, text, evidence.error, secrets, deps);
       return { ...terminal, reason };

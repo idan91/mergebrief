@@ -1,3 +1,4 @@
+import type { CombinedAnswer } from "types/combined";
 import type { ParsedCombinedAnswer } from "./types";
 
 /**
@@ -13,6 +14,26 @@ export function missesTitle(
     .filter((entry) => entry !== undefined);
   const unknown = !explained.length || !titleChanges.length;
   return !unknown && !titleChanges.some((entry) => explained.includes(entry));
+}
+
+/**
+ * Whether an outcome still in the answer, once its passages were checked,
+ * explains a change the title names.
+ */
+export function keepsTitle(
+  { outcomes }: Pick<ParsedCombinedAnswer, "outcomes">,
+  kept: Pick<CombinedAnswer, "outcomes">,
+  titleChanges: readonly number[],
+): boolean {
+  const naming = outcomes.filter(
+    ({ entry }) => entry !== undefined && titleChanges.includes(entry),
+  );
+  return naming.some(({ title, explanation }) =>
+    kept.outcomes.some(
+      (outcome) =>
+        outcome.title === title && outcome.explanation === explanation,
+    ),
+  );
 }
 
 /**

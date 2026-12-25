@@ -1,6 +1,7 @@
 import { aborted } from "node:util";
 import { CombinedFailureReasons } from "generators/combined";
 import {
+  keepsTitle,
   parseCombinedAnswer,
   type AnswerFailure,
   type PassageRequest,
@@ -66,7 +67,40 @@ type EvidenceResult = Result<
   ValueOf<typeof CombinedFailureReasons> | AnswerFailure
 >;
 
-export async function readEvidence(
+interface AnswerReplies {
+  readonly text: string;
+  /** A second reply, wanted only while it explains what the title names. */
+  readonly retried: string | undefined;
+}
+
+/**
+ * The second reply's evidence when what it says about the title holds up, else
+ * the first reply's. Both reads share the one time limit.
+ */
+export async function readBestEvidence(
+  id: string,
+  packet: CombinedPacket,
+  { text, retried }: AnswerReplies,
+  deps: CombinedExplanationDeps,
+  timeoutMs: number,
+): Promise<EvidenceResult> {
+  const deadline = Date.now() + timeoutMs;
+  if (retried !== undefined) {
+    const parsed = parseCombinedAnswer(retried);
+    const read = await readEvidence(id, packet, retried, deps, timeoutMs);
+    const better =
+      parsed.ok &&
+      read.ok &&
+      keepsTitle(parsed.value, read.value, packet.titleChanges);
+    if (better) {
+      return read;
+    }
+  }
+  const left = Math.max(deadline - Date.now(), 0);
+  return readEvidence(id, packet, text, deps, left);
+}
+
+async function readEvidence(
   id: string,
   packet: CombinedPacket,
   response: string,
