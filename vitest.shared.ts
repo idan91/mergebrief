@@ -36,3 +36,7 @@ export const testWorkers = {
     Math.min(MAX_TEST_WORKERS, availableParallelism() - 1),
   ),
 };
+
+/** For suites on PGlite: threads share one compiled copy of its WebAssembly,
+ * where every forked process compiles its own. */
+export const pgliteTestWorkers = { ...testWorkers, pool: "threads" } as const;
