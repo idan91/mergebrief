@@ -242,6 +242,13 @@
           "notStarted": "not started"
         }
       },
+      "plannedGroups": {
+        "heading": "What the brief will cover",
+        "note": "The brief is still being written, so these groups may change.",
+        "showAll_one": "Show all {{count}} group",
+        "showAll_other": "Show all {{count}} groups",
+        "showFewer": "Show fewer groups"
+      },
       "diffPending": "The diff preview appears here once the span is known; the brief replaces it when ready.",
       "diffLoading": "Loading the diff…",
       "diffUnavailable": "The diff is not viewable right now.",

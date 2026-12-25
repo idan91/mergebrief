@@ -1,0 +1,252 @@
+// @vitest-environment jsdom
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { WaitReasons, type GenerationPartsView } from "contract";
+import { PrStates } from "types";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "@web/i18n/I18nProvider";
+import type * as ApiFetchModule from "@web/data/apiFetch";
+
+vi.mock("@web/data/apiFetch", async (importOriginal) => {
+  const actual = await importOriginal<typeof ApiFetchModule>();
+  return { ...actual, apiFetch: vi.fn() };
+});
+
+import { apiFetch } from "@web/data/apiFetch";
+import { stubQueryClient } from "../../../../test-utils";
+import { WaitCard, type WaitCardProps } from "..";
+import { landDiff, WAIT_SPAN } from "../test-utils";
+
+const apiFetchMock = vi.mocked(apiFetch);
+
+const HEADING = "What the brief will cover";
+const NOTE = "The brief is still being written, so these groups may change.";
+const FIRST_ATTEMPT = "2026-10-28T09:12:00.000Z";
+const SECOND_ATTEMPT = "2026-10-28T09:20:00.000Z";
+const NEXT_SPAN = { base: WAIT_SPAN.base, head: "head5678" };
+const PLANNED: GenerationPartsView = { done: 1, total: 4 };
+
+function makeGroups(count: number, prefix = "Group") {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `g${index + 1}`,
+    title: `${prefix} ${index + 1}`,
+    summary: `What ${prefix} ${index + 1} does`,
+  }));
+}
+
+/** Every planned-groups read answers `body`; a body is read once. */
+function answerGroups(body: object, status = 200): void {
+  apiFetchMock.mockImplementation(() =>
+    Promise.resolve(new Response(JSON.stringify(body), { status })),
+  );
+}
+
+function listGroupReads(): string[] {
+  return apiFetchMock.mock.calls
+    .map(([url]) => url)
+    .filter((url) => url.includes("/planned-groups"));
+}
+
+function makePage(client: QueryClient, overrides: Partial<WaitCardProps> = {}) {
+  return (
+    <QueryClientProvider client={client}>
+      <I18nProvider>
+        <WaitCard
+          parts={PLANNED}
+          phase="generating"
+          prNumber={7}
+          repoId="42"
+          rerun={{ prState: PrStates.OPEN, appInstalled: true }}
+          span={WAIT_SPAN}
+          startedAt={FIRST_ATTEMPT}
+          status="running"
+          {...overrides}
+        />
+      </I18nProvider>
+    </QueryClientProvider>
+  );
+}
+
+function readTitles(): (string | null)[] {
+  const section = screen.getByRole("region", { name: HEADING });
+  return within(section)
+    .getAllByRole("heading", { level: 3 })
+    .map((title) => title.textContent);
+}
+
+/** Lets a read that would draw something land before a test says nothing drew. */
+async function settleReads(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  });
+}
+
+describe("PlannedGroups", () => {
+  let client: QueryClient;
+
+  beforeEach(() => {
+    client = stubQueryClient();
+    landDiff(client, WAIT_SPAN, "");
+    landDiff(client, NEXT_SPAN, "");
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.resetAllMocks();
+  });
+
+  it("lists the groups in the order sent, marked as still open", async () => {
+    answerGroups({ groups: makeGroups(2) });
+    render(makePage(client));
+
+    await screen.findByText(NOTE);
+
+    expect(readTitles()).toEqual(["Group 1", "Group 2"]);
+    expect(screen.getByText("What Group 2 does")).toBeTruthy();
+    expect(listGroupReads()).toEqual([
+      `/api/repos/42/pulls/7/planned-groups?head=${WAIT_SPAN.head}`,
+    ]);
+  });
+
+  it("holds no link and no control on a short list", async () => {
+    answerGroups({ groups: makeGroups(5) });
+    render(makePage(client));
+
+    const section = await screen.findByRole("region", { name: HEADING });
+
+    expect(within(section).queryByRole("link")).toBeNull();
+    expect(within(section).queryByRole("button")).toBeNull();
+  });
+
+  it("shows five of a long list until the reader asks for all", async () => {
+    answerGroups({ groups: makeGroups(12) });
+    render(makePage(client));
+
+    const toggle = await screen.findByRole("button", {
+      name: "Show all 12 groups",
+    });
+    expect(readTitles()).toHaveLength(5);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(toggle);
+
+    expect(readTitles()).toHaveLength(12);
+    expect(toggle.textContent).toBe("Show fewer groups");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("stays out of every live region", async () => {
+    answerGroups({ groups: makeGroups(2) });
+    render(makePage(client));
+
+    const section = await screen.findByRole("region", { name: HEADING });
+
+    expect(section.closest("[aria-live], [role=status]")).toBeNull();
+    expect(section.querySelector("[aria-live], [role=status]")).toBeNull();
+  });
+
+  it("reads once while the finished parts count up", async () => {
+    answerGroups({ groups: makeGroups(2) });
+    const view = render(makePage(client));
+    await screen.findByText(NOTE);
+
+    for (const done of [2, 3, 4]) {
+      view.rerender(makePage(client, { parts: { done, total: 4 } }));
+      await settleReads();
+    }
+
+    expect(listGroupReads()).toHaveLength(1);
+  });
+
+  it.each<[string, Partial<WaitCardProps>]>([
+    ["the run is queued", { status: "pending", parts: undefined }],
+    ["no parts are planned", { parts: undefined }],
+    ["the span is unknown", { span: undefined }],
+    [
+      "the run is stalled",
+      { status: "pending", waitReason: WaitReasons.STALLED },
+    ],
+  ])("reads nothing while %s", async (_, overrides) => {
+    answerGroups({ groups: makeGroups(2) });
+    render(makePage(client, overrides));
+    await settleReads();
+
+    expect(listGroupReads()).toEqual([]);
+    expect(screen.queryByText(HEADING)).toBeNull();
+  });
+
+  it.each<[string, object, number]>([
+    ["an older server's 404", { error: "not found" }, 404],
+    ["a server fault", { error: "internal" }, 500],
+    ["a malformed body", { groups: [{ id: "g1" }] }, 200],
+    ["an answer with no groups", {}, 200],
+    ["an empty list", { groups: [] }, 200],
+  ])("leaves the page as it was on %s", async (_, body, status) => {
+    answerGroups(body, status);
+    const view = render(makePage(client));
+    const before = view.container.innerHTML;
+
+    await waitFor(() => {
+      expect(listGroupReads()).toHaveLength(1);
+    });
+    await settleReads();
+
+    expect(view.container.innerHTML).toBe(before);
+  });
+
+  it("leaves the page as it was when the connection drops", async () => {
+    apiFetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    const view = render(makePage(client));
+    const before = view.container.innerHTML;
+    await settleReads();
+
+    expect(listGroupReads()).toHaveLength(1);
+    expect(view.container.innerHTML).toBe(before);
+  });
+
+  it("keeps the groups through a retry, then shows what it planned", async () => {
+    answerGroups({ groups: makeGroups(2) });
+    const view = render(makePage(client));
+    await screen.findByText(NOTE);
+
+    answerGroups({ groups: makeGroups(3, "Replanned") });
+    view.rerender(
+      makePage(client, { parts: undefined, startedAt: SECOND_ATTEMPT }),
+    );
+    await settleReads();
+    expect(readTitles()).toEqual(["Group 1", "Group 2"]);
+    expect(listGroupReads()).toHaveLength(1);
+
+    view.rerender(makePage(client, { startedAt: SECOND_ATTEMPT }));
+
+    await screen.findByText("Replanned 3");
+    expect(readTitles()).toHaveLength(3);
+    expect(listGroupReads()).toHaveLength(2);
+  });
+
+  it("drops the groups at once when a new push replaces the head", async () => {
+    answerGroups({ groups: makeGroups(2) });
+    const view = render(makePage(client));
+    await screen.findByText(NOTE);
+
+    view.rerender(
+      makePage(client, {
+        parts: undefined,
+        span: NEXT_SPAN,
+        startedAt: SECOND_ATTEMPT,
+      }),
+    );
+
+    expect(screen.queryByText(HEADING)).toBeNull();
+  });
+});

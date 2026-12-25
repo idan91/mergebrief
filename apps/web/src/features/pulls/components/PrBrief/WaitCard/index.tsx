@@ -16,6 +16,7 @@ import { FileRail } from "./FileRail";
 import { FilesReadStates } from "./files-reading/types";
 import { useFilesReading } from "./files-reading/useFilesReading";
 import { holdsFileRail } from "./files-reading/utils";
+import { PlannedGroups } from "./PlannedGroups";
 import { StatusHead } from "./StatusHead";
 import { TrackBar } from "./TrackBar";
 import { selectWaitDetail } from "./utils";
@@ -121,6 +122,15 @@ export function WaitCard({
         )}
         {detail === undefined ? null : (
           <p className={styles["detail"]}>{detail}</p>
+        )}
+        {stalled || span === undefined ? null : (
+          <PlannedGroups
+            head={span.head}
+            isPlanned={status === "running" && parts !== undefined}
+            prNumber={prNumber}
+            repoId={repoId}
+            startedAt={startedAt}
+          />
         )}
         {reading.state === FilesReadStates.IDLE ? null : (
           <div className={styles["diff"]} ref={reading.listWidthRef}>

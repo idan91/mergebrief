@@ -19,6 +19,7 @@ import {
   type AttachmentAssetId,
   type DiffMode,
   type OperationParams,
+  type PlannedGroupsResponse,
   type ProductQueryId,
   type VideoAssetsResponse,
 } from "contract";
@@ -54,6 +55,7 @@ import {
 } from "./consts";
 import {
   briefLayoutReplySchema,
+  plannedGroupsSchema,
   prSummarySchema,
   pullStackSchema,
   videoAssetsSchema,
@@ -213,6 +215,36 @@ export function buildDbBriefLayoutQueryOptions(
     queryFn: () => readDbBriefLayout(repoId, prNumber, base, head),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: BRIEF_READ_GC_MS,
+  });
+}
+
+/**
+ * The groups a running first brief is written from, read once per attempt:
+ * a later attempt may plan others. Until its read lands, an attempt shows
+ * what the last one planned for the same head, never for another head.
+ */
+export function buildPlannedGroupsQueryOptions(
+  repoId: string,
+  prNumber: number,
+  head: string,
+  startedAt: string | undefined,
+) {
+  const headKey = ["planned-groups", repoId, prNumber, head];
+  return queryOptions({
+    queryKey: [...headKey, startedAt],
+    queryFn: (): Promise<PlannedGroupsResponse> =>
+      request(
+        ProductQueryIds.READ_PLANNED_GROUPS,
+        { params: { repoId, prNumber }, query: { head } },
+        plannedGroupsSchema,
+      ),
+    placeholderData: (planned, query) => {
+      const isSameHead =
+        query !== undefined &&
+        hashKey(query.queryKey.slice(0, headKey.length)) === hashKey(headKey);
+      return isSameHead ? planned : undefined;
+    },
+    staleTime: Number.POSITIVE_INFINITY,
   });
 }
 
