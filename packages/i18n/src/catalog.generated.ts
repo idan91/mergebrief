@@ -30,6 +30,7 @@ export type Catalog = typeof en & {
   triggerCondition: (typeof en)["triggerCondition"] & {
     condition: "{{reason}} ({{setBy}})";
     quotedName: "“{{name}}”";
+    joinedReasons: "{{first}} and {{second}}";
     moreChecks_one: "{{names}} and {{count}} more check";
     moreChecks_other: "{{names}} and {{count}} more checks";
     reason: (typeof en)["triggerCondition"]["reason"] & {

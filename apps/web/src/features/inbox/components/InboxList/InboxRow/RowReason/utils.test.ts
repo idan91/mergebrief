@@ -12,6 +12,7 @@ const {
   BOT_RUNNING,
   CI_FAILED,
   CI_RUNNING,
+  EXCLUDED_LABELS,
   LABELS,
   READY_FOR_REVIEW,
   SIZE_OVER,
@@ -53,6 +54,13 @@ describe("readHeldReason", () => {
       text: "Needs one of 2 conditions",
       more: 0,
     });
+  });
+
+  it("counts both lists of one condition as one of an any group", () => {
+    const group = makeAnyGroup(LABELS, EXCLUDED_LABELS, SIZE_OVER);
+    const reason = readHeldReason(t, makeHeld([group]), "open");
+
+    expect(reason?.text).toBe("Needs one of 2 conditions");
   });
 
   it("reads a one-member any group as that member", () => {

@@ -12,7 +12,9 @@ import {
 } from "types/trigger-conditions";
 import {
   createI18n,
+  describeAnyGroupMember,
   describeUnmetCondition,
+  groupByConfiguredCondition,
   isWaitingCondition,
   sortUnmetConditions,
   type DescribableCondition,
@@ -238,6 +240,76 @@ describe("isWaitingCondition", () => {
 
     expect(isWaitingCondition(waiting)).toBe(true);
     expect(isWaitingCondition(blocked)).toBe(false);
+  });
+});
+
+describe("groupByConfiguredCondition", () => {
+  it("keeps both lists of one condition together, each kind apart", () => {
+    const labels = {
+      kind: TriggerConditionKinds.LABELS,
+      setBy: REPO,
+      labels: ["ready"],
+    };
+    const excludedLabels = {
+      kind: ExcludedConditionKinds.EXCLUDED_LABELS,
+      setBy: REPO,
+      labels: ["wip"],
+    };
+    const excludedTitle = {
+      kind: ExcludedConditionKinds.EXCLUDED_TITLE_KEYWORDS,
+      setBy: REPO,
+      keywords: ["draft"],
+    };
+
+    const members = groupByConfiguredCondition([
+      labels,
+      excludedTitle,
+      excludedLabels,
+    ]);
+
+    expect(members).toEqual([
+      { setBy: REPO, items: [labels, excludedLabels] },
+      { setBy: REPO, items: [excludedTitle] },
+    ]);
+  });
+});
+
+describe("describeAnyGroupMember", () => {
+  it("joins what one condition needs and names its owner once", () => {
+    const [member] = groupByConfiguredCondition<DescribableCondition>([
+      {
+        kind: TriggerConditionKinds.LABELS,
+        setBy: REPO,
+        labels: ["ready"],
+      },
+      {
+        kind: ExcludedConditionKinds.EXCLUDED_LABELS,
+        setBy: REPO,
+        labels: ["wip"],
+      },
+    ]);
+    if (member === undefined) {
+      throw new Error("no member");
+    }
+
+    expect(describeAnyGroupMember(member, FORMAT)).toEqual([
+      'Needs the label "ready" and Has the excluded label "wip" (this repository\'s setting)',
+    ]);
+  });
+
+  it("gives no line for a CI item that names nothing", () => {
+    const ci = {
+      kind: TriggerConditionKinds.CI,
+      setBy: REPO,
+      failed: [],
+      running: [],
+      missing: [],
+      permissionMissing: false,
+    } as const;
+
+    const lines = describeAnyGroupMember({ setBy: REPO, items: [ci] }, FORMAT);
+
+    expect(lines).toEqual([]);
   });
 });
 

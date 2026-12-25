@@ -11,10 +11,13 @@ export { PSEUDO_LOCALE, pseudoPostProcessor } from "./pseudo";
 
 // The unmet-trigger-condition describer and order the PR page, the CLI and the Entry share, and the review bots' names the Instance tab reads too.
 export {
+  describeAnyGroupMember,
   describeUnmetCondition,
+  groupByConfiguredCondition,
   isWaitingCondition,
   ReviewBotNames,
   sortUnmetConditions,
+  type AnyGroupMember,
   type DescribableCondition,
   type UnmetConditionFormat,
 } from "./trigger-conditions";

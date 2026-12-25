@@ -44,7 +44,7 @@ export function ConditionGroup({
             />
           ) : (
             <ConditionItem
-              condition={condition}
+              condition={{ setBy: condition.setBy, items: [condition] }}
               key={readUnmetConditionKey(condition)}
             />
           ),

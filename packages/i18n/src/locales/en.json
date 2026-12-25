@@ -68,7 +68,8 @@
   "triggerCondition": {
     "condition": "{{reason}} ({{setBy}})",
     "quotedName": "“{{name}}”",
-    "anyGroup": "Needs one of these:",
+    "anyGroup": "One of these must change:",
+    "joinedReasons": "{{first}} and {{second}}",
     "unreadable": "Conditions this server could not read",
     "setBy": {
       "repo": "this repository's setting",

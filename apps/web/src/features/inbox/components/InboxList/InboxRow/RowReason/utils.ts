@@ -1,3 +1,4 @@
+import { groupByConfiguredCondition } from "i18n";
 import type { TFunction } from "i18next";
 import { GenerationStatuses, UnmetConditionKinds } from "types";
 
@@ -18,11 +19,12 @@ function describeLead(
   if (condition.kind !== UnmetConditionKinds.ANY) {
     return describeUnmetReasons(t, condition)[0];
   }
-  const [only, ...others] = condition.conditions;
-  if (only !== undefined && others.length === 0) {
-    return describeUnmetReasons(t, only)[0];
+  const members = groupByConfiguredCondition(condition.conditions);
+  const [lead] = condition.conditions;
+  if (lead !== undefined && members.length === 1) {
+    return describeUnmetReasons(t, lead)[0];
   }
-  return t("home.inbox.held.anyGroup", { count: condition.conditions.length });
+  return t("home.inbox.held.anyGroup", { count: members.length });
 }
 
 /**

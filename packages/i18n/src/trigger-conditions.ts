@@ -1,10 +1,13 @@
 import type { TFunction } from "i18next";
 import {
   BotStates,
+  type ExcludedConditionKind,
   ExcludedConditionKinds,
   ReviewBots,
   SizeBoundSides,
+  type TriggerConditionKind,
   TriggerConditionKinds,
+  type TriggerConditionSetter,
   type UnmetBaseBranches,
   UnmetConditionKinds,
   type ReviewBot,
@@ -194,6 +197,70 @@ export function describeUnmetCondition(
     case TriggerConditionKinds.CI:
       return describeCi(format, condition);
   }
+}
+
+const CONDITION_BY_EXCLUDED_KIND = {
+  [ExcludedConditionKinds.EXCLUDED_LABELS]: TriggerConditionKinds.LABELS,
+  [ExcludedConditionKinds.EXCLUDED_TITLE_KEYWORDS]:
+    TriggerConditionKinds.TITLE_KEYWORDS,
+  [ExcludedConditionKinds.EXCLUDED_BASE_BRANCH]:
+    TriggerConditionKinds.BASE_BRANCHES,
+  [ExcludedConditionKinds.EXCLUDED_PATHS]: TriggerConditionKinds.PATHS,
+} as const satisfies Record<ExcludedConditionKind, TriggerConditionKind>;
+
+function isExcludedKind(kind: string): kind is ExcludedConditionKind {
+  return Object.hasOwn(CONDITION_BY_EXCLUDED_KIND, kind);
+}
+
+interface OwnedItem {
+  readonly kind: TriggerConditionKind | ExcludedConditionKind;
+  readonly setBy: TriggerConditionSetter;
+}
+
+/** One configured condition of an `any` group: every item it left unmet, all of which must clear. */
+export interface AnyGroupMember<Item> {
+  readonly setBy: TriggerConditionSetter;
+  readonly items: readonly Item[];
+}
+
+/**
+ * An `any` group's flat items by the condition that left them. A block sets
+ * each kind once, so items of one kind, or of its exclude list, share one.
+ */
+export function groupByConfiguredCondition<Item extends OwnedItem>(
+  items: readonly Item[],
+): AnyGroupMember<Item>[] {
+  const members = new Map<TriggerConditionKind, AnyGroupMember<Item>>();
+  for (const item of items) {
+    const condition = isExcludedKind(item.kind)
+      ? CONDITION_BY_EXCLUDED_KIND[item.kind]
+      : item.kind;
+    const earlier = members.get(condition)?.items ?? [];
+    members.set(condition, { setBy: item.setBy, items: [...earlier, item] });
+  }
+  return [...members.values()];
+}
+
+/** An `any` group's member on one line, its reasons joined, then whose setting it is; none when its items give no reason. */
+export function describeAnyGroupMember(
+  { setBy, items }: AnyGroupMember<DescribableCondition>,
+  format: UnmetConditionFormat,
+): string[] {
+  const { t } = format;
+  const [first, ...others] = items.flatMap((item) =>
+    describeUnmetCondition(item, format),
+  );
+  if (first === undefined) {
+    return [];
+  }
+
+  const reason = others.reduce(
+    (joined, next) =>
+      t("triggerCondition.joinedReasons", { first: joined, second: next }),
+    first,
+  );
+  const owner = t(`triggerCondition.setBy.${setBy}`);
+  return [t("triggerCondition.condition", { reason, setBy: owner })];
 }
 
 type KindDecidedCondition = Exclude<

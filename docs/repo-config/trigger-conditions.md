@@ -252,7 +252,7 @@ triggerConditions:
       changedLines: { min: 500 }
 ```
 
-Conditions outside `any:` must all pass; inside it, one is enough. This briefs a pull request that is out of draft and either labelled `needs-brief` or at least 500 lines. An `any:` group names at least two kinds. A held push shows **Needs one of these:** followed by each member's reason.
+Conditions outside `any:` must all pass; inside it, one is enough. This briefs a pull request that is out of draft and either labelled `needs-brief` or at least 500 lines. An `any:` group names at least two kinds. A held push shows **One of these must change:** with each condition's reasons kept together.
 
 ## Combine conditions
 
