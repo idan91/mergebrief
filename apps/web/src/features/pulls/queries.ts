@@ -25,7 +25,11 @@ import {
 import { HttpStatuses, type ComparisonBaselineLabel } from "types";
 import { z } from "zod/v4";
 
-import { ApiError, ApiErrorCodes } from "../../data/apiFetch";
+import {
+  ApiError,
+  ApiErrorCodes,
+  type ApiFetchInit,
+} from "../../data/apiFetch";
 import { buildPath, request, requestText } from "../../data/request";
 import type { ApiRequest } from "../../data/request/types";
 import { getSsrWarnSink } from "../../data/ssrWarnSink";
@@ -78,19 +82,30 @@ function buildMalformedError<Id extends ProductQueryId>(
   return new ApiError(ApiErrorCodes.MALFORMED, HttpStatuses.OK, path);
 }
 
-function readPrSummary(repoId: string, prNumber: number): Promise<PrSummary> {
+function readPrSummary(
+  repoId: string,
+  prNumber: number,
+  init: Pick<ApiFetchInit, "headers">,
+): Promise<PrSummary> {
   return request(
     ProductQueryIds.READ_PULL,
-    { params: { repoId, prNumber } },
+    { ...init, params: { repoId, prNumber } },
     prSummarySchema,
   );
 }
 
-/** PR meta, the single generation-status poll target. */
-export function buildPrMetaQueryOptions(repoId: string, prNumber: number) {
+/**
+ * PR meta, the single generation-status poll target. `QUICK_READ` is for a
+ * caller that asks again itself, `useAskAgain`.
+ */
+export function buildPrMetaQueryOptions(
+  repoId: string,
+  prNumber: number,
+  init: Pick<ApiFetchInit, "headers"> = {},
+) {
   return queryOptions({
     queryKey: ["pr-meta", repoId, prNumber],
-    queryFn: () => readPrSummary(repoId, prNumber),
+    queryFn: () => readPrSummary(repoId, prNumber, init),
     staleTime: 2_000,
   });
 }

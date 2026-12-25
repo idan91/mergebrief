@@ -2,7 +2,10 @@
 // bundle answers with. The SSR branch itself now crosses a process boundary
 // and is pinned in `server/api/transport.test.ts`.
 import { describe, expect, it } from "vitest";
-import type { ApiErrorCode as WireErrorCode } from "contract";
+import {
+  QUICK_ANSWER_HEADER,
+  type ApiErrorCode as WireErrorCode,
+} from "contract";
 import type { Equals } from "types/utils";
 import {
   ApiError,
@@ -103,6 +106,29 @@ describe("errorFromResponse", () => {
     expect(error.code).toBe(ApiErrorCodes.INTERNAL_ERROR);
     expect(error.status).toBe(502);
   });
+
+  it.each([
+    ["an outage given up on early", "github-unavailable", true, true],
+    [
+      "an outage waited out, or a rate limit",
+      "github-unavailable",
+      false,
+      false,
+    ],
+    ["a refusal that is no outage", "not-found", true, false],
+  ])("reads %s", async (_kind, code, hasHeader, gaveUpEarly) => {
+    const headers = new Headers(
+      hasHeader ? { [QUICK_ANSWER_HEADER]: "1" } : {},
+    );
+    const answer = Response.json(
+      { error: "refused", code },
+      { status: 502, headers },
+    );
+
+    const error = await errorFromResponse(answer, "/x");
+
+    expect(error.gaveUpEarly).toBe(gaveUpEarly);
+  });
 });
 
 type WebWireCode = Exclude<ApiErrorCode, "malformed">;
@@ -129,6 +155,18 @@ describe("apiErrorSerializationAdapter", () => {
       status: 404,
       path: "",
     });
+  });
+
+  it("keeps that the api gave up early, so the page still asks again", () => {
+    const code = ApiErrorCodes.GITHUB_UNAVAILABLE;
+
+    const early = runSerializationRoundTrip(
+      new ApiError(code, 502, "/x", true),
+    );
+    const settled = runSerializationRoundTrip(new ApiError(code, 502, "/x"));
+
+    expect(early.gaveUpEarly).toBe(true);
+    expect(settled.gaveUpEarly).toBe(false);
   });
 
   it("claims only ApiError, leaving other errors to the opaque adapter", () => {

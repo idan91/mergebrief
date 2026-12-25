@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient } from "@tanstack/react-query";
+import { QUICK_ANSWER_HEADER } from "contract";
 import { InboxSorts } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,7 +14,7 @@ import {
   unarchivePull,
 } from "./queries";
 import { wireInboxPageFixture as WIRE_PAGE } from "./test-utils";
-import { InboxStates } from "./types";
+import { InboxStates, type InboxState } from "./types";
 
 const fetchMock = vi.fn<typeof fetch>();
 const assign = vi.fn();
@@ -93,6 +94,7 @@ describe("buildInboxQueryOptions", () => {
     await expect(readInbox()).resolves.toEqual({
       kind: InboxStates.FAILED,
       code: "github-unavailable",
+      gaveUpEarly: false,
     });
   });
 
@@ -103,25 +105,43 @@ describe("buildInboxQueryOptions", () => {
     await expect(readInbox()).resolves.toEqual({
       kind: InboxStates.FAILED,
       code: "internal-error",
+      gaveUpEarly: false,
     });
 
     answerWith(504, { error: "service unavailable" });
     await expect(readInbox()).resolves.toEqual({
       kind: InboxStates.FAILED,
       code: "internal-error",
+      gaveUpEarly: false,
     });
   });
 
-  it("a failed answer is stale at once, so a focus re-reads it", async () => {
-    answerWith(503, { code: "internal-error" });
-    const options = buildInboxQueryOptions({});
-    const staleTime = options.staleTime;
+  function readStaleMs(state: InboxState): unknown {
+    const { staleTime } = buildInboxQueryOptions({});
     if (typeof staleTime !== "function") {
       throw new Error("staleTime is fixed");
     }
-    const query = { state: { data: await readInbox() } };
+    return staleTime({ state: { data: state } } as never);
+  }
 
-    expect(staleTime(query as never)).toBe(0);
+  it("a failed answer is stale at once, so a focus re-reads it", async () => {
+    answerWith(503, { code: "internal-error" });
+
+    expect(readStaleMs(await readInbox())).toBe(0);
+  });
+
+  it("a failure given up on early stays fresh while the page asks again", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json(
+        { error: "refused", code: "github-unavailable" },
+        { status: 502, headers: { [QUICK_ANSWER_HEADER]: "1" } },
+      ),
+    );
+
+    const state = await readInbox();
+
+    expect(state).toMatchObject({ gaveUpEarly: true });
+    expect(readStaleMs(state)).toBeGreaterThan(0);
   });
 });
 
