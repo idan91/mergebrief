@@ -4,8 +4,15 @@ name: CI
 # request, checked on its merge ref. On main the weekly suite reruns lint,
 # typecheck, the tests and the browser suite; the build, docs check, secret
 # scan and image build run here only.
+#
+# A draft runs the light half: lint, typecheck, build, docs check and secret
+# scan. Marking it ready runs everything on the same commit, and so does each
+# push after that. The `full-ci` label gives a draft the full run from its
+# next push, over every package: on the top of a stack that covers the drafts
+# below it.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # Fork-safety bundle. No ambient scopes: every job re-grants
 # the minimum it needs, no checkout leaves credentials in .git/config for a
@@ -159,8 +166,24 @@ jobs:
       packages: ${{ steps.resolve.outputs.packages }}
       test_shards: ${{ steps.resolve.outputs.test_shards }}
       packaging: ${{ steps.affected.outputs.packaging }}
+      full_run: ${{ steps.scope.outputs.full_run }}
 
     steps:
+      - name: Decide between the light and the full run
+        id: scope
+        env:
+          READY: ${{ !github.event.pull_request.draft }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+        run: |
+          set -euo pipefail
+
+          if [ "$READY" = "true" ] || [ "$LABELLED" = "true" ]; then
+            echo "full_run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "full_run=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "every_package=$LABELLED" >> "$GITHUB_OUTPUT"
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -171,6 +194,8 @@ jobs:
 
       - name: Read what changed
         id: affected
+        env:
+          EVERY_PACKAGE: ${{ steps.scope.outputs.every_package }}
         run: |
           set -euo pipefail
 
@@ -189,7 +214,7 @@ jobs:
           # --no-renames lists a moved file's old path; quotePath=false keeps
           # non-ASCII paths unquoted so the anchored patterns match them.
           changed="$(git -c core.quotePath=false diff --name-only --no-renames "$base" HEAD)"
-          if grep -qE '^(\.github/workflows/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.npmrc$|vitest\.shared\.ts$|tsconfig[^/]*\.json$)' <<<"$changed"; then
+          if [ "$EVERY_PACKAGE" = "true" ] || grep -qE '^(\.github/workflows/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.npmrc$|vitest\.shared\.ts$|tsconfig[^/]*\.json$)' <<<"$changed"; then
             echo "run_all=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_all=false" >> "$GITHUB_OUTPUT"
@@ -208,7 +233,7 @@ jobs:
           # (its entry, its preload, src/server and the build config): an
           # import there that leaves the allow-list resolves in dev and fails
           # only in the image. Other source changes are covered by the tests.
-          if grep -qE '^(Dockerfile|docker-entrypoint\.sh|\.dockerignore|docker-compose[^/]*\.yml|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|package\.json|(apps|packages|tools)/[^/]+/package\.json|\.github/workflows/(ci|release)\.yml|\.github/scripts/image-boot-smoke\.sh|apps/web/src/(serve|instrument)\.ts|apps/web/src/server/.*|apps/web/vite\.config\.ts)$' <<<"$changed"; then
+          if [ "$EVERY_PACKAGE" = "true" ] || grep -qE '^(Dockerfile|docker-entrypoint\.sh|\.dockerignore|docker-compose[^/]*\.yml|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|package\.json|(apps|packages|tools)/[^/]+/package\.json|\.github/workflows/(ci|release)\.yml|\.github/scripts/image-boot-smoke\.sh|apps/web/src/(serve|instrument)\.ts|apps/web/src/server/.*|apps/web/vite\.config\.ts)$' <<<"$changed"; then
             echo "packaging=true" >> "$GITHUB_OUTPUT"
           else
             echo "packaging=false" >> "$GITHUB_OUTPUT"
@@ -365,7 +390,7 @@ jobs:
   test:
     name: test (${{ matrix.shard.name }})
     needs: select
-    if: needs.select.outputs.test_shards != '[]'
+    if: needs.select.outputs.full_run == 'true' && needs.select.outputs.test_shards != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -455,7 +480,7 @@ jobs:
     # The suite drives apps/web AND starts the real `api` executable. `web`
     # stands for both: `select` adds it whenever `api` is affected.
     needs: select
-    if: contains(fromJSON(needs.select.outputs.packages), 'web')
+    if: needs.select.outputs.full_run == 'true' && contains(fromJSON(needs.select.outputs.packages), 'web')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -505,7 +530,7 @@ jobs:
   image:
     name: Image build
     needs: select
-    if: needs.select.outputs.packaging == 'true'
+    if: needs.select.outputs.full_run == 'true' && needs.select.outputs.packaging == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -557,7 +582,10 @@ jobs:
         run: bash .github/scripts/image-boot-smoke.sh mergebrief:pr
 
   required-checks-passed:
-    name: required-checks-passed
+    # A light run reports under another name. The required name would leave a
+    # green check on the commit that still counts while the full run, started
+    # by marking the draft ready, is going.
+    name: ${{ needs.select.outputs.full_run == 'false' && 'draft-checks-passed' || 'required-checks-passed' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
