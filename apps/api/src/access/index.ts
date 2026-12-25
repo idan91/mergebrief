@@ -14,6 +14,8 @@
 // one per app. The operator-PAT rung caches a restricted entry pinned to its
 // own PR, so a reader stays on that footing for the TTL.
 //
+// The entry's window starts when GitHub was asked, not when it answered.
+//
 // REFRESH: the gate binds the request's one credential and hands it on as
 // `repoAccess`, so the repo read, the installation walk and the route share
 // one renewal. A refresh GitHub refused retired the grant and is a 401; one
@@ -27,7 +29,7 @@ import { ApiErrorCodes, ApiErrorStatusByCode } from "contract";
 import type { Context, MiddlewareHandler, Next } from "hono";
 import { every } from "hono/combine";
 import { routePath } from "hono/route";
-import { CredentialFailureCodes } from "github";
+import { CredentialFailureCodes, type RepositoryInfo } from "github";
 import { traceStep } from "logging";
 import type { RepoId } from "persistence";
 import { HttpStatuses } from "types/http";
@@ -183,12 +185,13 @@ async function resolveRepoInstallation(
   installations: InstallationResolver,
   c: Context<AuthzEnv>,
   bound: RequestGitHub,
-  repoId: RepoId,
+  { repoId, ownerId }: Pick<RepositoryInfo, "repoId" | "ownerId">,
 ): Promise<ResolvedRepoWorld> {
   const resolved = await installations.resolveInstallationForRepo(
     bound,
     repoId,
     c.get("logger"),
+    ownerId,
   );
   if (resolved.ok) {
     return resolved.value;
@@ -221,6 +224,8 @@ async function proveRepoAccess(
   { deps, installations, context, bound }: RepoGateContext,
   { repoId, requestedPr }: Omit<OperatorRungRequest, "error">,
 ): Promise<ProvenRepoAccess> {
+  const askedAt = Date.now();
+  installations.warmReachableInstallations(bound);
   const repo = await bound.github.fetchRepositoryById(repoId);
   if (!repo.ok) {
     const refused = { repoId, requestedPr, error: repo.error };
@@ -230,14 +235,14 @@ async function proveRepoAccess(
       bound,
       refused,
     );
-    const expiresAt = Date.now() + AUTHZ_CACHE_TTL_MS;
+    const expiresAt = askedAt + AUTHZ_CACHE_TTL_MS;
     return { access, decision: "200-url-box", expiresAt };
   }
 
   const resolved = await traceStep(
     "authz.installation",
     {},
-    () => resolveRepoInstallation(installations, context, bound, repoId),
+    () => resolveRepoInstallation(installations, context, bound, repo.value),
     { isFailure: isServerFault },
   );
   const access: CachedReviewerRepoAccess = {
@@ -248,7 +253,7 @@ async function proveRepoAccess(
     installation: resolved.world,
   };
   // Capped to the world's own expiry, so the three caches never stack.
-  const ttlExpiry = Date.now() + AUTHZ_CACHE_TTL_MS;
+  const ttlExpiry = askedAt + AUTHZ_CACHE_TTL_MS;
   const expiresAt = Math.min(ttlExpiry, resolved.expiresAt);
   return { access, decision: "200", expiresAt };
 }

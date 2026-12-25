@@ -11,7 +11,7 @@ import {
   type GitHubApiError,
 } from "../errors";
 import { repoIdSchema } from "../ids";
-import type { Result } from "types/utils";
+import type { Mutable, Result } from "types/utils";
 
 export interface RepositoryInfo {
   readonly repoId: RepoId;
@@ -26,6 +26,8 @@ export interface RepositoryInfo {
   readonly viewerCanPush: boolean;
   /** Same block, `admin`: the delete gate; absent parses as `false`. */
   readonly viewerIsAdmin: boolean;
+  /** The owning account's rename-proof id; absent when the answer names none. */
+  readonly ownerId?: bigint;
 }
 
 // Both bits are tolerant-optional: a permissions block missing one degrades
@@ -35,10 +37,17 @@ const permissionsSchema = z
   .object({ push: z.boolean().optional(), admin: z.boolean().optional() })
   .optional();
 
+// Tolerant like the bits above: without an owner the caller only works harder.
+const ownerSchema = z
+  .object({ id: z.number().int().positive() })
+  .optional()
+  .catch(undefined);
+
 const repositoryResponseSchema = z.object({
   full_name: z.string().min(1),
   private: z.boolean(),
   permissions: permissionsSchema,
+  owner: ownerSchema,
 });
 
 /** Fetch a repository by its numeric id. */
@@ -55,16 +64,18 @@ export async function fetchRepositoryById(
     if (!parsed.success) {
       return { ok: false, error: unexpectedResponseError("fetch repository") };
     }
-    return {
-      ok: true,
-      value: {
-        repoId,
-        fullName: parsed.data.full_name,
-        private: parsed.data.private,
-        viewerCanPush: parsed.data.permissions?.push ?? false,
-        viewerIsAdmin: parsed.data.permissions?.admin ?? false,
-      },
+    const { owner } = parsed.data;
+    const value: Mutable<RepositoryInfo> = {
+      repoId,
+      fullName: parsed.data.full_name,
+      private: parsed.data.private,
+      viewerCanPush: parsed.data.permissions?.push ?? false,
+      viewerIsAdmin: parsed.data.permissions?.admin ?? false,
     };
+    if (owner !== undefined) {
+      value.ownerId = BigInt(owner.id);
+    }
+    return { ok: true, value };
   } catch (error) {
     return { ok: false, error: mapRequestError(error, "fetch repository") };
   }

@@ -350,6 +350,27 @@ describe("fetchRepositoryById", () => {
     expect(request).toHaveBeenCalledWith("GET /repositories/{id}", { id: 1 });
   });
 
+  it.each([
+    { owner: { id: 77, login: "o" }, ownerId: 77n },
+    { owner: undefined, ownerId: undefined },
+    { owner: null, ownerId: undefined },
+    { owner: { login: "o" }, ownerId: undefined },
+    { owner: { id: 0 }, ownerId: undefined },
+    { owner: { id: "77" }, ownerId: undefined },
+  ])("reads $ownerId from the owner $owner", async ({ owner, ownerId }) => {
+    const request = vi.fn().mockResolvedValue({
+      data: { id: 1, full_name: "o/r", private: true, owner },
+    });
+
+    const result = await fetchRepositoryById(
+      mockOctokit({ request }),
+      toRepoId(1n),
+    );
+
+    expect(result.ok && result.value.fullName).toBe("o/r");
+    expect(result.ok && result.value.ownerId).toBe(ownerId);
+  });
+
   it("fails closed to viewerCanPush false without a permissions block", async () => {
     const request = vi.fn().mockResolvedValue({
       data: { id: 1, full_name: "o/r", private: true },

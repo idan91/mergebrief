@@ -21,8 +21,9 @@ export interface AccessibleSet {
   readonly installations: readonly UserInstallation[];
   readonly session: ViewerPrincipal;
   /**
-   * Epoch ms after which this set is no longer served. A value derived from
-   * it must expire no later, or a revoked installation outlives one window.
+   * Epoch ms after which this set is no longer served, counted from when
+   * GitHub was asked. A value derived from it must expire no later, or a
+   * revoked installation outlives one window.
    */
   readonly expiresAt: number;
 }
@@ -55,6 +56,7 @@ export interface AccessibleInstallationsResolver {
 async function fetchAccessibleInstallations(
   request: RequestGitHub,
 ): Promise<AccessibleSetResolution> {
+  const askedAt = Date.now();
   const listed = await request.github.listUserInstallations();
   if (!listed.ok) {
     const code = listed.error.code;
@@ -71,7 +73,7 @@ async function fetchAccessibleInstallations(
     value: {
       installations: listed.value,
       session: request.credential.session(),
-      expiresAt: Date.now() + AUTHZ_CACHE_TTL_MS,
+      expiresAt: askedAt + AUTHZ_CACHE_TTL_MS,
     },
   };
 }

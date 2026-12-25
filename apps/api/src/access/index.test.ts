@@ -22,12 +22,14 @@ import {
   type RepoId,
 } from "persistence";
 import { type Mutable, PrStates, AccessLevels } from "types";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildAuthDeps } from "../../test/fixtures";
-import type {
-  AllowedRepo,
-  InstallationResolver,
-  RepoWorld,
+import { createAccessibleInstallationsResolver } from "../routes/auth/accessible-installations";
+import {
+  createInstallationResolver,
+  type AllowedRepo,
+  type InstallationResolver,
+  type RepoWorld,
 } from "../routes/installation-resolver";
 import { repoAuthzLayer } from "./index";
 import { AUTHZ_CACHE_TTL_MS } from "./consts";
@@ -105,6 +107,7 @@ function stubInstallations(): InstallationResolver {
     ],
   ]);
   return {
+    warmReachableInstallations: vi.fn(),
     listAllowedRepos: vi.fn<InstallationResolver["listAllowedRepos"]>(
       async (request) => ({
         ok: true,
@@ -138,6 +141,7 @@ function stubInstallations(): InstallationResolver {
 function stubFailingInstallations(status: 401 | 502): InstallationResolver {
   const failure = { ok: false, error: { status } } as const;
   return {
+    warmReachableInstallations: vi.fn(),
     listAllowedRepos: vi.fn(async () => failure),
     resolveInstallationForRepo: vi.fn(async () => failure),
   };
@@ -536,6 +540,185 @@ describe("repoAuthzLayer repo access", () => {
     };
     expect(await first.json()).toEqual(expected);
     expect(await second.json()).toEqual(expected);
+    expect(countRepositoryReads()).toBe(2);
+  });
+});
+
+const ACME_REPO = 9201n;
+const ACME = {
+  installationId: brand(50n, isInstallationId),
+  accountLogin: "acme",
+  accountId: 5050n,
+};
+
+/** Acme's installation, holding the one repo, behind `others` empty ones. */
+function arrangeAcme(others: number): void {
+  for (let index = 1; index <= others; index += 1) {
+    const installationId = brand(BigInt(50 + index), isInstallationId);
+    const accountId = BigInt(5050 + index);
+    const accountLogin = `org-${index}`;
+    fake.addInstallation(
+      { installationId, accountLogin, accountId },
+      new Map(),
+    );
+  }
+  holdInAcme([ACME_REPO]);
+  fake.addRepository({
+    repoId: brand(ACME_REPO, isRepoId),
+    fullName: "acme/one",
+    private: true,
+    viewerCanPush: false,
+    viewerIsAdmin: false,
+    ownerId: ACME.accountId,
+  });
+}
+
+function holdInAcme(repoIds: readonly bigint[]): void {
+  const repo = {
+    fullName: "acme/one",
+    viewerIsAdmin: false,
+    viewerCanPush: false,
+  };
+  const entries = repoIds.map((id) => [brand(id, isRepoId), repo] as const);
+  fake.addInstallation(ACME, new Map(entries));
+}
+
+const REVOCATIONS = [
+  {
+    from: "the user",
+    revoke: () => {
+      fake.failOn("fetchRepositoryById", FakeFailures.NOT_FOUND);
+    },
+    left: { status: 404 },
+  },
+  {
+    from: "the repository",
+    revoke: () => {
+      holdInAcme([]);
+    },
+    left: { status: 200, world: "owner" },
+  },
+  {
+    from: "the installation",
+    revoke: () => {
+      fake.removeInstallation(ACME.installationId);
+    },
+    left: { status: 200, world: "owner" },
+  },
+];
+
+// The one-round walk, the owner's installation alone, and a switch from each
+// to the other while the first one's answer is still held.
+const PATHS = [
+  { path: "the full walk", others: 1, inboxAt: undefined },
+  { path: "the owner's installation", others: 5, inboxAt: undefined },
+  { path: "the full walk, then the owner's", others: 5, inboxAt: "before" },
+  { path: "the owner's, then the full walk", others: 5, inboxAt: "after" },
+] as const;
+
+const REVOKED_ROWS = REVOCATIONS.flatMap((revocation) =>
+  PATHS.map((path) => ({ ...revocation, ...path })),
+);
+
+describe("repoAuthzLayer after access is taken away", () => {
+  const SLOW_READ_MS = 7_000;
+  const STEP_MS = 1_000;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function advance(byMs: number): void {
+    vi.setSystemTime(Date.now() + byMs);
+  }
+
+  it.each(REVOKED_ROWS)(
+    "drops access lost from $from within one window on $path",
+    async ({ revoke, left, others, inboxAt }) => {
+      arrangeAcme(others);
+      const resolver = createInstallationResolver(
+        createAccessibleInstallationsResolver(),
+      );
+      const app = await buildGateApp({ installations: resolver });
+      app.get("/:repoId/inbox", async (c) => {
+        const { credential, github } = c.get("repoAccess");
+        await resolver.listAllowedRepos({ credential, github }, log);
+        return c.json({});
+      });
+      const probe = async () => {
+        const res = await app.request(`/${ACME_REPO}/probe`);
+        const { world } = (await res.json()) as { world?: string };
+        return { status: res.status, ...(world !== undefined && { world }) };
+      };
+      const granted = { status: 200, world: "installation" };
+
+      if (inboxAt === "before") {
+        await app.request(`/${ACME_REPO}/inbox`);
+        advance(AUTHZ_CACHE_TTL_MS / 2);
+      }
+      expect(await probe()).toEqual(granted);
+      advance(STEP_MS);
+      if (inboxAt === "after") {
+        await app.request(`/${ACME_REPO}/inbox`);
+      }
+      revoke();
+      const revokedAt = Date.now();
+
+      let lastGrantedAt = revokedAt;
+      while (Date.now() - revokedAt <= 2 * AUTHZ_CACHE_TTL_MS) {
+        const seen = await probe();
+        if (seen.status === 200 && seen.world === "installation") {
+          lastGrantedAt = Date.now();
+        } else {
+          expect(seen).toEqual(left);
+        }
+        advance(STEP_MS);
+      }
+
+      expect(lastGrantedAt - revokedAt).toBeLessThan(AUTHZ_CACHE_TTL_MS);
+      expect(await probe()).toEqual(left);
+    },
+  );
+
+  /** The resolver takes `readMs` and vouches for its answer until `expiresAt`. */
+  function stubSlowInstallations(
+    readMs: number,
+    expiresAt: number,
+  ): InstallationResolver {
+    const installations = stubInstallations();
+    vi.mocked(installations.resolveInstallationForRepo).mockImplementation(
+      async (request) => {
+        advance(readMs);
+        const session = request.credential.session();
+        return {
+          ok: true,
+          value: { world: { kind: "owner" }, session, expiresAt },
+        };
+      },
+    );
+    return installations;
+  }
+
+  it.each([
+    { name: "one window after the ask", vouchedMs: Infinity, heldMs: 60_000 },
+    { name: "with the world it holds", vouchedMs: 20_000, heldMs: 20_000 },
+  ])("lets an answer go $name", async ({ vouchedMs, heldMs }) => {
+    arrangeAcme(1);
+    const askedAt = Date.now();
+    const app = await buildGateApp({
+      installations: stubSlowInstallations(SLOW_READ_MS, askedAt + vouchedMs),
+    });
+
+    await app.request(`/${ACME_REPO}/probe`);
+    vi.setSystemTime(askedAt + heldMs - 1);
+    await app.request(`/${ACME_REPO}/probe`);
+    expect(countRepositoryReads()).toBe(1);
+    vi.setSystemTime(askedAt + heldMs);
+    await app.request(`/${ACME_REPO}/probe`);
     expect(countRepositoryReads()).toBe(2);
   });
 });

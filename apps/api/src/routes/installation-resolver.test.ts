@@ -3,6 +3,7 @@ import {
   GitHubApiErrorCodes,
   type GitHubApiError,
   type InstallationRepository,
+  type UserInstallation,
 } from "github";
 import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
 import type { Logger } from "logging";
@@ -22,10 +23,16 @@ import {
   bindRequestGitHub,
   type RequestGitHub,
 } from "../access/reviewer-binding";
-import type { AccessibleInstallationsResolver } from "./auth/accessible-installations";
+import {
+  createAccessibleInstallationsResolver,
+  type AccessibleInstallationsResolver,
+} from "./auth/accessible-installations";
 import { AuthChannels, type ViewerPrincipal } from "./auth/session/types";
 import { AUTHZ_CACHE_TTL_MS } from "../access/consts";
-import { createInstallationResolver } from "./installation-resolver";
+import {
+  createInstallationResolver,
+  type InstallationResolver,
+} from "./installation-resolver";
 import { AccessLevels } from "types/access-levels";
 import { registerSharedPglite } from "../../test/shared-pglite";
 import { InternalError } from "../shared-errors/api-error";
@@ -67,6 +74,14 @@ const OCTO_TWO: InstallationRepository = {
   fullName: "octo/two",
   viewerIsAdmin: false,
   viewerCanPush: false,
+};
+
+const ACME_ACCOUNT = 1010n;
+const OCTO_ACCOUNT = 1020n;
+const ACME: UserInstallation = {
+  installationId: ACME_ID,
+  accountLogin: "acme",
+  accountId: ACME_ACCOUNT,
 };
 
 const UPSTREAM_DOWN: GitHubApiError = {
@@ -165,6 +180,41 @@ function arrangeInstallations(): void {
     new Map([[OCTO_REPO, OCTO_TWO]]),
   );
 }
+
+/** Four installations, one more than a round of walks, with acme's last. */
+function arrangeManyInstallations(acme: UserInstallation = ACME): void {
+  fake.addInstallation(
+    { installationId: OCTO_ID, accountLogin: "octo", accountId: OCTO_ACCOUNT },
+    new Map([[OCTO_REPO, OCTO_TWO]]),
+  );
+  fake.addInstallation(
+    { installationId: HOOLI_ID, accountLogin: "hooli", accountId: 1030n },
+    new Map(),
+  );
+  fake.addInstallation(
+    { installationId: INITECH_ID, accountLogin: "initech" },
+    new Map(),
+  );
+  fake.addInstallation(acme, new Map([[ACME_REPO, ACME_ONE]]));
+}
+
+function buildResolver(): InstallationResolver {
+  return createInstallationResolver(createAccessibleInstallationsResolver());
+}
+
+/** The viewer's installations are read and held before any repo is named. */
+async function warmInstallations(
+  resolver: InstallationResolver,
+  request: RequestGitHub,
+): Promise<void> {
+  resolver.warmReachableInstallations(request);
+  await vi.waitFor(() => {
+    expect(fake.listCalls("listUserInstallations")).toHaveLength(1);
+  });
+}
+
+const EVERY_INSTALLATION = [OCTO_ID, HOOLI_ID, INITECH_ID, ACME_ID];
+const IN_ACME = { kind: "installation", installationId: ACME_ID };
 
 function listWalkedInstallations(): unknown[] {
   return fake
@@ -375,5 +425,307 @@ describe("the installation resolver", () => {
     );
 
     expect(!resolved.ok && resolved.error.status).toBe(401);
+  });
+});
+
+describe("placing a repo by its owner", () => {
+  it("asks only the owner's installation", async () => {
+    arrangeManyInstallations();
+
+    const placed = await buildResolver().resolveInstallationForRepo(
+      await bindRequest(),
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+
+    expect(placed.ok && placed.value.world).toEqual(IN_ACME);
+    expect(listWalkedInstallations()).toEqual([ACME_ID]);
+    expect(fake.listCalls("listUserInstallations")).toHaveLength(1);
+  });
+
+  it("shares one listing between the reads of one page and the next page", async () => {
+    arrangeManyInstallations();
+    const resolver = buildResolver();
+    const request = await bindRequest();
+    const place = () =>
+      resolver.resolveInstallationForRepo(
+        request,
+        ACME_REPO,
+        log,
+        ACME_ACCOUNT,
+      );
+
+    await Promise.all([place(), place(), place()]);
+    await place();
+
+    expect(listWalkedInstallations()).toEqual([ACME_ID]);
+  });
+
+  it("reads a second owner's installation for that owner's repo", async () => {
+    arrangeManyInstallations();
+    const resolver = buildResolver();
+    const request = await bindRequest();
+
+    await resolver.resolveInstallationForRepo(
+      request,
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+    await resolver.resolveInstallationForRepo(
+      request,
+      OCTO_REPO,
+      log,
+      OCTO_ACCOUNT,
+    );
+
+    expect(listWalkedInstallations()).toEqual([ACME_ID, OCTO_ID]);
+  });
+
+  it("never answers one viewer from another's listing", async () => {
+    arrangeManyInstallations();
+    const resolver = buildResolver();
+
+    for (const request of [await bindRequest(), await bindRequest()]) {
+      await resolver.resolveInstallationForRepo(
+        request,
+        ACME_REPO,
+        log,
+        ACME_ACCOUNT,
+      );
+    }
+
+    expect(listWalkedInstallations()).toEqual([ACME_ID, ACME_ID]);
+  });
+
+  it("walks every installation when one round covers them all", async () => {
+    arrangeInstallations();
+    fake.addInstallation(ACME, new Map([[ACME_REPO, ACME_ONE]]));
+
+    const placed = await buildResolver().resolveInstallationForRepo(
+      await bindRequest(),
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+
+    expect(placed.ok && placed.value.world).toEqual(IN_ACME);
+    expect(listWalkedInstallations()).toEqual([ACME_ID, OCTO_ID]);
+  });
+
+  it("answers from a held set without asking GitHub", async () => {
+    arrangeManyInstallations();
+    const resolver = buildResolver();
+    const request = await bindRequest();
+    await resolver.listAllowedRepos(request, log);
+
+    resolver.warmReachableInstallations(request);
+    const placed = await resolver.resolveInstallationForRepo(
+      request,
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+
+    expect(placed.ok && placed.value.world).toEqual(IN_ACME);
+    expect(listWalkedInstallations()).toEqual(EVERY_INSTALLATION);
+    expect(fake.listCalls("listUserInstallations")).toHaveLength(1);
+  });
+
+  it.each([
+    { name: "GitHub named no owner", acme: ACME, ownerId: undefined },
+    { name: "no installation is the owner's", acme: ACME, ownerId: 9999n },
+    {
+      name: "the owner's installation is suspended",
+      acme: { ...ACME, suspended: true as const },
+      ownerId: ACME_ACCOUNT,
+    },
+    {
+      name: "two installations claim the owner",
+      acme: { ...ACME, accountId: OCTO_ACCOUNT },
+      ownerId: OCTO_ACCOUNT,
+    },
+  ])("takes the full walk alone when $name", async ({ acme, ownerId }) => {
+    arrangeManyInstallations(acme);
+
+    const placed = await buildResolver().resolveInstallationForRepo(
+      await bindRequest(),
+      ACME_REPO,
+      log,
+      ownerId,
+    );
+
+    expect(placed.ok && placed.value.world).toEqual(IN_ACME);
+    expect(listWalkedInstallations()).toEqual(EVERY_INSTALLATION);
+  });
+
+  it("takes the full walk when the owner's listing does not name the repo", async () => {
+    arrangeManyInstallations();
+
+    const placed = await buildResolver().resolveInstallationForRepo(
+      await bindRequest(),
+      ACME_REPO,
+      log,
+      OCTO_ACCOUNT,
+    );
+
+    expect(placed.ok && placed.value.world).toEqual(IN_ACME);
+    expect(listWalkedInstallations()).toEqual([OCTO_ID, ...EVERY_INSTALLATION]);
+  });
+
+  it("leaves a repo no listing names in the owner world", async () => {
+    arrangeManyInstallations();
+
+    const placed = await buildResolver().resolveInstallationForRepo(
+      await bindRequest(),
+      OUTSIDE_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+
+    expect(placed.ok && placed.value.world).toEqual({ kind: "owner" });
+  });
+
+  it("fails as the full walk does when the owner's listing fails", async () => {
+    arrangeManyInstallations();
+    const request = failWalkOf(await bindRequest(), ACME_ID, UPSTREAM_DOWN);
+
+    const placed = await buildResolver().resolveInstallationForRepo(
+      request,
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+
+    expect(!placed.ok && placed.error.status).toBe(502);
+  });
+
+  it("grants no installation when GitHub denies the owner's", async () => {
+    arrangeManyInstallations();
+    const request = failWalkOf(await bindRequest(), ACME_ID, {
+      code: GitHubApiErrorCodes.FORBIDDEN,
+      status: 403,
+      message: "saml",
+    });
+
+    const placed = await buildResolver().resolveInstallationForRepo(
+      request,
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+
+    expect(placed.ok && placed.value.world).toEqual({ kind: "owner" });
+  });
+
+  it("counts the window from the first question, not the slow answer", async () => {
+    vi.useFakeTimers();
+    arrangeManyInstallations();
+    const SLOW_ANSWER_MS = 9_000;
+    const bound = await bindRequest();
+    const { github } = bound;
+    const slow: RequestGitHub = {
+      ...bound,
+      github: {
+        ...github,
+        listUserInstallations() {
+          vi.advanceTimersByTime(SLOW_ANSWER_MS);
+          return github.listUserInstallations();
+        },
+        listInstallationRepositories(id) {
+          vi.advanceTimersByTime(SLOW_ANSWER_MS);
+          return github.listInstallationRepositories(id);
+        },
+      },
+    };
+    const askedAt = Date.now();
+
+    const placed = await buildResolver().resolveInstallationForRepo(
+      slow,
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+
+    expect(placed.ok && placed.value.expiresAt).toBe(
+      askedAt + AUTHZ_CACHE_TTL_MS,
+    );
+    vi.useRealTimers();
+  });
+});
+
+describe("the window of an owner's listing", () => {
+  it("ends with the listing when the installations were read again", async () => {
+    vi.useFakeTimers();
+    arrangeManyInstallations();
+    const HELD_BEFORE_MS = 30_000;
+    const SLOW_ANSWER_MS = 9_000;
+    const resolver = buildResolver();
+    const bound = await bindRequest();
+    const { github } = bound;
+    const slow: RequestGitHub = {
+      ...bound,
+      github: {
+        ...github,
+        listInstallationRepositories(id) {
+          vi.advanceTimersByTime(SLOW_ANSWER_MS);
+          return github.listInstallationRepositories(id);
+        },
+      },
+    };
+    const place = () =>
+      resolver.resolveInstallationForRepo(slow, ACME_REPO, log, ACME_ACCOUNT);
+
+    await warmInstallations(resolver, slow);
+    vi.advanceTimersByTime(HELD_BEFORE_MS);
+    const listingAskedAt = Date.now();
+    await place();
+    vi.setSystemTime(listingAskedAt + AUTHZ_CACHE_TTL_MS - 1);
+    const placed = await place();
+
+    expect(placed.ok && placed.value.expiresAt).toBe(
+      listingAskedAt + AUTHZ_CACHE_TTL_MS,
+    );
+    expect(listWalkedInstallations()).toEqual([ACME_ID]);
+    expect(fake.listCalls("listUserInstallations")).toHaveLength(2);
+    vi.useRealTimers();
+  });
+});
+
+describe("warming the reachable installations", () => {
+  it("is joined by the resolve that follows", async () => {
+    arrangeManyInstallations();
+    const resolver = buildResolver();
+    const request = await bindRequest();
+
+    resolver.warmReachableInstallations(request);
+    await resolver.resolveInstallationForRepo(
+      request,
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+
+    expect(fake.listCalls("listUserInstallations")).toHaveLength(1);
+  });
+
+  it("keeps a failure for the resolve to meet", async () => {
+    const resolve = vi.fn<AccessibleInstallationsResolver["resolve"]>();
+    resolve.mockRejectedValue(new InternalError());
+    const resolver = createInstallationResolver({ resolve });
+    const request = await bindRequest();
+
+    expect(() => {
+      resolver.warmReachableInstallations(request);
+    }).not.toThrow();
+
+    const placing = resolver.resolveInstallationForRepo(
+      request,
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+    await expect(placing).rejects.toBeInstanceOf(InternalError);
   });
 });
