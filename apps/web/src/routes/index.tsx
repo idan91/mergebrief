@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { GhostMark } from "@web/components/GhostMark";
@@ -35,6 +35,10 @@ import {
   ReviewCounts,
   UrlBox,
   useControlsFacade,
+  readFirstLiveRead,
+  readServerRunId,
+  recordLoadedRun,
+  useDueLiveRead,
   useInboxSearchState,
   useHomeShortcuts,
 } from "@web/features/inbox";
@@ -53,16 +57,19 @@ import {
   InboxStates,
   type InboxPage,
   type InboxSearch,
+  type LiveReadState,
 } from "../features/inbox/types";
 import {
   readFailedReadCode,
   readInboxEmptiness,
+  readLiveReadState,
 } from "../features/inbox/utils";
 import type { ApiErrorCode } from "../data/apiFetch";
 import { appI18n } from "../i18n/I18nProvider";
 import { useReloadOnChange } from "@web/hooks/useReloadOnChange";
 import { isDemoBuild } from "@web/utils/demo-build";
 import { buildPageTitle } from "@web/utils/pageTitle";
+import { InboxLiveReads } from "types";
 import styles from "./index.module.scss";
 import sharedStyles from "./routeShared.module.scss";
 
@@ -77,9 +84,10 @@ export const Route = createFileRoute("/")({
   // The Inbox and the viewer prefetch in parallel through the in-process
   // apiFetch interface, the same authz gate the browser meets.
   loader: async ({ context, deps, abortController }) => {
+    const firstLiveRead = readFirstLiveRead();
     // The server render fails fast; the client's own refetch keeps the retries.
     const inboxPrefetch = context.queryClient.ensureQueryData({
-      ...buildInboxQueryOptions(deps.inbox),
+      ...buildInboxQueryOptions(deps.inbox, firstLiveRead),
       retry: false,
     });
     cancelInboxReadWhenSuperseded(
@@ -111,7 +119,7 @@ export const Route = createFileRoute("/")({
     if (!import.meta.env.PROD) {
       prefetches.push(
         context.queryClient
-          .ensureQueryData(buildInboxQueryOptions(deps.inbox))
+          .ensureQueryData(buildInboxQueryOptions(deps.inbox, firstLiveRead))
           .then((inbox) =>
             inbox.kind === InboxStates.READY
               ? context.queryClient.ensureQueryData(
@@ -137,7 +145,7 @@ export const Route = createFileRoute("/")({
       });
     }
 
-    return { signedOut };
+    return { signedOut, serverRunId: readServerRunId() };
   },
   head: ({ loaderData, match }) => {
     // Home renders the cached inbox, which a read since the last load may have moved.
@@ -163,8 +171,15 @@ function Home() {
   const { t } = useTranslation();
   const search = Route.useSearch();
   const inbox = useSuspenseQuery(
-    buildInboxQueryOptions(readInboxParams(search)),
+    buildInboxQueryOptions(readInboxParams(search), InboxLiveReads.BACKGROUND),
   );
+  useDueLiveRead(inbox);
+  const { serverRunId } = Route.useLoaderData();
+  useEffect(() => {
+    if (serverRunId !== undefined) {
+      recordLoadedRun(serverRunId);
+    }
+  }, [serverRunId]);
   const state = inbox.data;
   const listShown = state.kind === InboxStates.READY;
   const signedOut = state.kind === InboxStates.SIGNED_OUT;
@@ -201,11 +216,23 @@ function Home() {
       </div>
     );
   } else {
+    const { page } = state;
+    // The failure line pushes the rows down, so the first failure over rows
+    // that were just shown leaves it to the list's own mark.
+    const markedInList =
+      page.liveReadDue === true && inbox.errorUpdateCount === 1;
+    const failedRead = markedInList
+      ? undefined
+      : readFailedReadCode(inbox.error);
+    // Offline, the read waits for the connection instead of failing.
+    const readStopped = inbox.isError || inbox.isPaused;
     content = (
       <SignedInHome
         canGenerate={canGenerate}
-        failedRead={readFailedReadCode(inbox.error)}
-        page={state.page}
+        failedRead={failedRead}
+        liveRead={readLiveReadState(page, readStopped)}
+        page={page}
+        readAt={inbox.dataUpdatedAt}
         search={search}
         onRetry={retryRead}
       />
@@ -269,11 +296,14 @@ function HomeShell({ children, shortcuts }: HomeShellProps) {
 
 export interface SignedInHomeProps {
   page: InboxPage;
+  /** Epoch ms the page was read. */
+  readAt: number;
   search: InboxSearch;
   /** False in the hosted demo, which cannot generate. */
   canGenerate: boolean;
   /** Why the last read of the page on screen failed; absent while it is current. */
   failedRead: ApiErrorCode | undefined;
+  liveRead: LiveReadState;
   /** Read the list again; true once it arrived. */
   onRetry: () => Promise<boolean>;
 }
@@ -281,7 +311,9 @@ export interface SignedInHomeProps {
 function SignedInHome({
   canGenerate,
   failedRead,
+  liveRead,
   page,
+  readAt,
   search,
   onRetry,
 }: SignedInHomeProps) {
@@ -376,6 +408,9 @@ function SignedInHome({
             layout={state.choices.layout}
             archived={state.choices.archived}
             pageKey={pageKey}
+            liveReadDue={page.liveReadDue ?? false}
+            liveRead={liveRead}
+            readAt={readAt}
             params={readInboxParams(search)}
             total={page.total}
             pageSize={page.pageSize}

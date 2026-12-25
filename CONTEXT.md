@@ -212,7 +212,7 @@ One GitHub user-to-server authorization: the one row holding a reviewer's encryp
 _Avoid_: credential (the pair inside it), token (one half of it)
 
 **Live read**:
-Reading a pull request's facts from GitHub at request time, on the reader's token: a **URL** one at paste, on Inbox load and on Brief open; an installation one on Inbox load and on Brief open, a backstop for a webhook that never arrived. A row read within the last five minutes is not read again; a merged one never is. A read never queues a generation.
+Reading a pull request's facts from GitHub at request time, on the reader's token: a **URL** one at paste, on Inbox load and on Brief open; an installation one on Inbox load and on Brief open, a backstop for a webhook that never arrived. A row read within the last five minutes is not read again; a merged one never is. A read never queues a generation. Home shows the stored rows first, while the read runs, and says when it could not check them.
 _Avoid_: refresh (means token refresh), sync (GitHub's push action), status check (GitHub's CI term)
 
 **Unreachable**:

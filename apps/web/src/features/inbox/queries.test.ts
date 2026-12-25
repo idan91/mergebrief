@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient } from "@tanstack/react-query";
-import { InboxSorts } from "types/inbox";
+import { InboxLiveReads, InboxSorts } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -125,6 +125,73 @@ describe("buildInboxQueryOptions", () => {
   });
 });
 
+describe("a first read that leaves the live read to the background", () => {
+  const params = { sort: InboxSorts.GENERATED };
+  const options = buildInboxQueryOptions(params, InboxLiveReads.BACKGROUND);
+
+  function readUrls(): unknown[] {
+    return fetchMock.mock.calls.map(([url]) => url);
+  }
+
+  function readTwice(): Promise<unknown> {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const read = () => client.fetchQuery({ ...options, staleTime: 0 });
+    return read().then(read);
+  }
+
+  it("asks for stored rows once, then waits for every read over them", async () => {
+    fetchMock.mockImplementation(async () =>
+      Response.json({ ...WIRE_PAGE, liveReadDue: true }),
+    );
+
+    await readTwice();
+
+    expect(readUrls()).toEqual([
+      expect.stringMatching(
+        /\/api\/inbox\?sort=generated&liveRead=background$/,
+      ),
+      expect.stringMatching(/\/api\/inbox\?sort=generated$/),
+    ]);
+  });
+
+  it("asks for stored rows again after a failed answer", async () => {
+    fetchMock.mockImplementation(async () =>
+      Response.json({ code: "github-unavailable" }, { status: 502 }),
+    );
+
+    await readTwice();
+
+    expect(readUrls()).toEqual([
+      expect.stringContaining("liveRead=background"),
+      expect.stringContaining("liveRead=background"),
+    ]);
+  });
+
+  it("waits for the live read unless the caller says otherwise", async () => {
+    answerWith(200, WIRE_PAGE);
+
+    await readInbox(params);
+
+    expect(readCall().url).toMatch(/\/api\/inbox\?sort=generated$/);
+  });
+
+  it.each([
+    ["is stale at once while a live read is due", { liveReadDue: true }, 0],
+    ["keeps its freshness window otherwise", {}, 15_000],
+  ])("a page %s", async (_title, mark, staleMs) => {
+    answerWith(200, { ...WIRE_PAGE, ...mark });
+    const { staleTime } = options;
+    if (typeof staleTime !== "function") {
+      throw new Error("staleTime is fixed");
+    }
+    const query = { state: { data: await readInbox(params) } };
+
+    expect(staleTime(query as never)).toBe(staleMs);
+  });
+});
+
 describe("the inbox list poll", () => {
   const options = buildInboxQueryOptions({});
   const MALFORMED_PAGE = { ...WIRE_PAGE, counts: { new: "one" } };
@@ -181,6 +248,17 @@ describe("the inbox list poll", () => {
     expect(state?.data?.kind).toBe(InboxStates.READY);
     expect(state?.error).toMatchObject({ code: "internal-error" });
     expect(readPollMs(client)).toBe(false);
+  });
+
+  it("keeps polling rows whose first live read failed", async () => {
+    const client = makeClient();
+    answerWith(200, { ...WIRE_PAGE, liveReadDue: true });
+    await fetchFresh(client);
+    answerWith(503, { code: "internal-error" });
+    await fetchFresh(client);
+
+    expect(client.getQueryState(options.queryKey)?.status).toBe("error");
+    expect(readPollMs(client)).toBe(30_000);
   });
 
   it("stops polling once a re-read throws over a ready page", async () => {

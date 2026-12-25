@@ -24,6 +24,7 @@ export const InboxQueryKeys = {
   ARCHIVED: "archived",
   GENERATION: "generation",
   SEARCH_TEXT: "q",
+  LIVE_READ: "liveRead",
 } as const;
 export type InboxQueryKey = ValueOf<typeof InboxQueryKeys>;
 
@@ -134,4 +135,12 @@ export interface InboxResponse extends Page<InboxItem> {
   readonly repositories: readonly InboxRepositoryView[];
   /** Where a viewer installs the App; null only when the API was composed without a slug. */
   readonly installUrl: string | null;
+  /**
+   * The rows are the stored ones and their live read runs in the background:
+   * the same read without `liveRead=background` brings what changed. Only an
+   * answer to that key carries it, and only while a row or a stack is due.
+   */
+  readonly liveReadDue?: true;
+  /** The live read failed or ran past its ceiling with a listed row unread, so the rows may be behind GitHub. */
+  readonly liveReadMissed?: true;
 }

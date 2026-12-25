@@ -65,6 +65,13 @@ export const InboxLayouts = {
 } as const;
 export type InboxLayout = ValueOf<typeof InboxLayouts>;
 
+/** Whether a list read waits for the live read, the default, or answers stored rows while it runs in the background. */
+export const InboxLiveReads = {
+  WAIT: "wait",
+  BACKGROUND: "background",
+} as const;
+export type InboxLiveRead = ValueOf<typeof InboxLiveReads>;
+
 /** The generation filter's values: the head's stored generation status, narrowed to the ones a view lists. */
 export const InboxGenerationFilters = {
   HELD: GenerationStatuses.HELD,

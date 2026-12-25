@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type FocusEvent,
   type ReactNode,
 } from "react";
 import { Button, ButtonVariants } from "@web/components/Button";
@@ -24,11 +25,17 @@ import {
 } from "types/inbox";
 
 import { FIRST_LOAD_SETTLE_MS, MATCHING_CAP } from "../../consts";
-import type { InboxItem, InboxQueryParams } from "../../types";
+import {
+  LiveReadStates,
+  type InboxItem,
+  type InboxQueryParams,
+  type LiveReadState,
+} from "../../types";
 import { readRowKey, splitAtFold } from "../../utils";
 import { DeleteModal } from "./DeleteModal";
 import styles from "./InboxList.module.scss";
 import { InboxRow } from "./InboxRow";
+import { LiveReadStatus } from "./LiveReadStatus";
 import { PurgeAttachmentsModal } from "./PurgeAttachmentsModal";
 import { SelectionHeader } from "./SelectionHeader";
 import { ArchiveScopes, type ArchiveScope } from "./types";
@@ -38,6 +45,7 @@ import { useInboxDelete } from "./useInboxDelete";
 import { useInboxPurge } from "./useInboxPurge";
 import { useInboxSelection } from "./useInboxSelection";
 import { useKeepCursorFocus } from "./useKeepCursorFocus";
+import { useSteadyRows } from "./useSteadyRows";
 import { focusCursorRow, listMatchingRows, readSelectionText } from "./utils";
 
 const NO_PARAMS: InboxQueryParams = {};
@@ -56,6 +64,11 @@ export interface InboxListProps {
   pageSize?: number;
   /** Names the page the rows answer; a change clears the selection. */
   pageKey?: string;
+  /** The rows came ahead of a live read, whose answer must not move them under the reviewer. */
+  liveReadDue?: boolean;
+  liveRead?: LiveReadState;
+  /** Epoch ms the rows were read. */
+  readAt?: number;
   /** The filters and the sort, on the heading's line. */
   controls?: ReactNode;
   /** What stands where the rows would, when there are none to show. */
@@ -81,6 +94,9 @@ export function InboxList({
   params = NO_PARAMS,
   total = 0,
   pageSize = 1,
+  liveReadDue = false,
+  liveRead = LiveReadStates.DONE,
+  readAt = 0,
   controls,
   children,
 }: InboxListProps) {
@@ -93,10 +109,18 @@ export function InboxList({
   const cursorRowRef = useRef<HTMLLIElement>(null);
   const listsRef = useRef<HTMLDivElement>(null);
   const toast = useToast();
-  const { above, below } =
+  const sides =
     layout === InboxLayouts.FOLDED
       ? splitAtFold(items)
       : { above: items, below: [] };
+  const steady = useSteadyRows(
+    { sides, pageKey, liveReadDue, readAt },
+    listsRef,
+  );
+  const { above, below, release } = steady;
+  const doneButBehind =
+    liveRead === LiveReadStates.DONE && steady.showsDroppedRow;
+  const shownLiveRead = doneButBehind ? LiveReadStates.MISSED : liveRead;
   const ordered = [...above, ...below];
   const selection = useInboxSelection(ordered, pageKey);
   const rowKeys = ordered.map(readRowKey);
@@ -189,6 +213,14 @@ export function InboxList({
       setCursorRow: cursor.setCursorRow,
       focusHeading,
     });
+  function handleFocus(event: FocusEvent<HTMLElement>): void {
+    steady.holdForFocus();
+    handleListsFocus(event);
+  }
+  function handleBlur(event: FocusEvent<HTMLElement>): void {
+    steady.releaseFocus(event);
+    handleListsBlur(event);
+  }
   function handleRowFocusIn(item: InboxItem): void {
     handleRowFocus(readRowKey(item));
   }
@@ -198,10 +230,11 @@ export function InboxList({
   const handleGone = useCallback(
     (gone: readonly InboxItem[]): void => {
       removeSelected(gone);
+      release();
       setAllMatching(false);
       focusHeading();
     },
-    [focusHeading, removeSelected],
+    [focusHeading, release, removeSelected],
   );
   // Only the selection bar's actions end select mode; a row's own menu keeps it.
   const handleSelectionGone = useCallback(
@@ -414,8 +447,10 @@ export function InboxList({
         className={styles["lists"]}
         data-first-load={firstLoad}
         hidden={ordered.length === 0}
-        onBlur={handleListsBlur}
-        onFocus={handleListsFocus}
+        onBlur={handleBlur}
+        onFocus={handleFocus}
+        onPointerEnter={steady.handlePointerEnter}
+        onPointerLeave={steady.handlePointerLeave}
         ref={listsRef}
       >
         <SelectionHeader
@@ -425,6 +460,7 @@ export function InboxList({
           busy={busy}
           cap={MATCHING_CAP}
           deletableCount={deletable.length}
+          liveRead={shownLiveRead}
           pageCount={ordered.length}
           selectedCount={selectedCount}
           selecting={selecting}
@@ -544,6 +580,7 @@ export function InboxList({
       >
         {selectionText}
       </p>
+      <LiveReadStatus liveRead={shownLiveRead} />
     </section>
   );
 }

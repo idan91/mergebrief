@@ -24,6 +24,7 @@ import {
   INBOX_OPEN_PULLS_CACHE_TTL_MS,
   INBOX_STACKS_CONCURRENCY,
 } from "../consts";
+import { shapeStack } from "./shape-item";
 
 export interface LiveStacksDeps {
   /** One repository's open list under the viewer's token. */
@@ -83,6 +84,15 @@ function resolveRepoName(
       row.pullRequest.githubUnreachableAt === null,
   );
   return urlRow?.pullRequest.repoSlug ?? undefined;
+}
+
+/** Where the repository's open list is read; absent when no name can be trusted. */
+function resolveRepoTarget(
+  input: LiveStacksInput,
+  group: RepoGroup,
+): RepositoryRef | undefined {
+  const name = resolveRepoName(input, group);
+  return name === undefined ? undefined : parseOwnerAndName(name);
 }
 
 type ListOutcome =
@@ -145,8 +155,7 @@ async function readOpenList(
     return { open: cached };
   }
 
-  const name = resolveRepoName(input, group);
-  const target = name === undefined ? undefined : parseOwnerAndName(name);
+  const target = resolveRepoTarget(input, group);
   if (target === undefined) {
     return NO_LIST;
   }
@@ -190,6 +199,45 @@ function placeRows(
     }
     stacks.set(row.pullRequest.id, shapeLiveStack(self, open));
   }
+}
+
+/** The page's stacks without a call: what the cache and the rows hold. */
+export interface KnownStacks {
+  readonly stacks: LiveStacks;
+  /** Some repository's open list is not held, so `readLiveStacks` would ask for it. */
+  readonly listsDue: boolean;
+}
+
+/**
+ * The stacks known without asking GitHub: the held open lists place their
+ * rows, and a row whose list is due shows the stack its last brief recorded
+ * until `readLiveStacks` answers.
+ */
+export function readKnownStacks(
+  deps: Pick<LiveStacksDeps, "openPullsCache">,
+  input: LiveStacksInput,
+): KnownStacks {
+  const stacks = new Map<PullRequestRowId, InboxStackView | null>();
+  let listsDue = false;
+  for (const group of groupByRepo(input.rows)) {
+    const cacheKey = buildOpenPullsCacheKey({
+      sessionTokenHash: input.sessionTokenHash,
+      repoId: group.repoId,
+    });
+    const open = deps.openPullsCache.get(cacheKey);
+    if (open !== undefined) {
+      placeRows(stacks, group, open);
+      continue;
+    }
+    if (resolveRepoTarget(input, group) === undefined) {
+      continue;
+    }
+    listsDue = true;
+    for (const { pullRequest } of group.rows) {
+      stacks.set(pullRequest.id, shapeStack(pullRequest.stack));
+    }
+  }
+  return { stacks, listsDue };
 }
 
 interface Deadline {

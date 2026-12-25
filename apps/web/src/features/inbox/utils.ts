@@ -18,6 +18,7 @@ import {
   AgeUnits,
   FailureSides,
   InboxEmptinesses,
+  LiveReadStates,
   TitleSegmentKinds,
   type AgeUnit,
   type FailureSide,
@@ -25,6 +26,7 @@ import {
   type InboxItem,
   type InboxPage,
   type InboxQueryParams,
+  type LiveReadState,
   SearchMissKinds,
   type SearchMissReason,
   type TitleSegmentKind,
@@ -188,6 +190,20 @@ export function readFailedReadCode(error: unknown): ApiErrorCode | undefined {
     return error.code;
   }
   return ApiErrorCodes.INTERNAL_ERROR;
+}
+
+/** Where the page's live read stands; `stopped` when the read that would bring it failed or cannot start. */
+export function readLiveReadState(
+  page: Pick<InboxPage, "liveReadDue" | "liveReadMissed">,
+  stopped: boolean,
+): LiveReadState {
+  if (page.liveReadMissed === true) {
+    return LiveReadStates.MISSED;
+  }
+  if (page.liveReadDue !== true) {
+    return LiveReadStates.DONE;
+  }
+  return stopped ? LiveReadStates.MISSED : LiveReadStates.CHECKING;
 }
 
 /** GitHub when the API said GitHub did not answer; otherwise the server itself. */

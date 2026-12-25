@@ -1,18 +1,23 @@
 // The Inbox's queryOptions door: one numbered page over the isomorphic
 // `apiFetch` boundary, so the Home loader prefetches it through the same
 // authz gate the browser meets. A 401 is the signed-out Home and any other
-// refusal is the failed list, both answers rather than throws, so the page
-// keeps its header and URL box. A refusal over a ready page throws instead,
-// so the reader keeps the list they are working in. A ready list polls while
-// the tab is visible; any other answer stops the poll and a window focus
-// re-reads it, at once after a failure.
+// refusal is the failed list, both answers rather than throws; a refusal over
+// a ready page throws, so the reader keeps the list they are working in. A
+// ready list polls while the tab is visible, and so does one whose first live
+// read failed; any other answer stops the poll until a window focus.
 import {
   queryOptions,
   type QueryClient,
   type QueryFunctionContext,
   type QueryState,
 } from "@tanstack/react-query";
-import { ProductActionIds, ProductOperations, ProductQueryIds } from "contract";
+import {
+  InboxQueryKeys,
+  ProductActionIds,
+  ProductOperations,
+  ProductQueryIds,
+} from "contract";
+import { InboxLiveReads, type InboxLiveRead } from "types";
 
 import {
   ApiError,
@@ -45,27 +50,54 @@ const INBOX_STALE_MS = 15_000;
 function resolveInboxPollMs(
   read: Pick<QueryState<InboxState>, "data" | "status">,
 ): number | false {
-  const ready =
-    read.status === "success" && read.data?.kind === InboxStates.READY;
-  if (!ready) {
+  if (read.data?.kind !== InboxStates.READY) {
     return false;
   }
-  return LIVE_POLL_MS;
+  const neverChecked = read.data.page.liveReadDue === true;
+  return read.status === "success" || neverChecked ? LIVE_POLL_MS : false;
 }
 
-export function buildInboxQueryOptions(params: InboxQueryParams) {
+/** A failed answer, and rows shown ahead of their live read, are stale at once. */
+function resolveInboxStaleMs(state: InboxState | undefined): number {
+  const provisional =
+    state?.kind === InboxStates.READY && state.page.liveReadDue === true;
+  if (provisional || state?.kind === InboxStates.FAILED) {
+    return 0;
+  }
+  return INBOX_STALE_MS;
+}
+
+function buildInboxPath(search: string, liveRead: InboxLiveRead): string {
+  if (liveRead === InboxLiveReads.WAIT) {
+    return `${INBOX_PATH}${search}`;
+  }
+  const separator = search === "" ? "?" : "&";
+  return `${INBOX_PATH}${search}${separator}${InboxQueryKeys.LIVE_READ}=${liveRead}`;
+}
+
+/**
+ * `firstLiveRead` is what a read asks for while no page is on screen; one
+ * over a ready page always waits for the live read, so it never puts a
+ * staler page in its place.
+ */
+export function buildInboxQueryOptions(
+  params: InboxQueryParams,
+  firstLiveRead: InboxLiveRead = InboxLiveReads.WAIT,
+) {
   const search = buildInboxSearch(params);
-  const path = `${INBOX_PATH}${search}`;
   return queryOptions({
     queryKey: [INBOX_QUERY_ROOT, search],
-    staleTime: (query) =>
-      query.state.data?.kind === InboxStates.FAILED ? 0 : INBOX_STALE_MS,
+    staleTime: (query) => resolveInboxStaleMs(query.state.data),
     refetchInterval: (query) => resolveInboxPollMs(query.state),
     queryFn: async ({
       client,
       queryKey,
       signal,
     }: QueryFunctionContext): Promise<InboxState> => {
+      const shown = client.getQueryData<InboxState>(queryKey);
+      const pageShown = shown?.kind === InboxStates.READY;
+      const liveRead = pageShown ? InboxLiveReads.WAIT : firstLiveRead;
+      const path = buildInboxPath(search, liveRead);
       const response = await apiFetch(path, { ...SIGNED_OUT_READ, signal });
       if (response.status === 401) {
         return { kind: InboxStates.SIGNED_OUT };
@@ -75,8 +107,7 @@ export function buildInboxQueryOptions(params: InboxQueryParams) {
         // proxy speaking for a down server, never GitHub.
         const body: unknown = await response.json().catch(() => undefined);
         const code = readWireCode(body) ?? ApiErrorCodes.INTERNAL_ERROR;
-        const shown = client.getQueryData<InboxState>(queryKey);
-        if (shown?.kind === InboxStates.READY) {
+        if (pageShown) {
           throw new ApiError(code, response.status, path);
         }
         return { kind: InboxStates.FAILED, code };

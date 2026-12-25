@@ -7,9 +7,14 @@ import {
   type InboxItem,
   type InboxQueryParams,
 } from "../../types";
-import { readRowKey } from "../../utils";
+import { readRowKey, type FoldSplit } from "../../utils";
 import { ROW_LINK_SELECTOR, ROW_SELECTOR } from "./consts";
-import { ArchiveScopes, type ArchiveScope } from "./types";
+import {
+  ArchiveScopes,
+  type ArchiveScope,
+  type RowsRead,
+  type StoredRows,
+} from "./types";
 
 export interface MatchingRowsInput {
   readonly params: InboxQueryParams;
@@ -168,4 +173,55 @@ export function readRowIndex(
   }
   const rows = [...lists.querySelectorAll(ROW_SELECTOR)];
   return rows.findIndex((row) => row.contains(target));
+}
+
+/**
+ * The stored rows whose order still stands against `read`: from the answer
+ * that came ahead of its live read, through the one read that follows it, and
+ * only while the reviewer is on the rows. Absent when the read's own order renders.
+ */
+export function keepStoredRows(
+  stored: StoredRows | undefined,
+  read: RowsRead,
+  reviewerInside: boolean,
+): StoredRows | undefined {
+  const { sides, pageKey, readAt } = read;
+  const samePage = stored?.pageKey === pageKey;
+  if (read.liveReadDue) {
+    const sameRead = samePage && stored.readAt === readAt;
+    return sameRead ? stored : { sides, pageKey, readAt };
+  }
+
+  const empty = sides.above.length + sides.below.length === 0;
+  if (!samePage || !reviewerInside || empty) {
+    return undefined;
+  }
+  if (stored.followedAt === undefined) {
+    return { ...stored, followedAt: readAt };
+  }
+  return stored.followedAt === readAt ? stored : undefined;
+}
+
+/** The read's facts on the stored rows, each where it was; a row the read dropped stays as it was. */
+export function placeInStoredOrder(
+  stored: FoldSplit,
+  read: Pick<RowsRead, "sides">,
+): FoldSplit {
+  const items = [...read.sides.above, ...read.sides.below];
+  const byKey = new Map(items.map((item) => [readRowKey(item), item]));
+  function place(side: readonly InboxItem[]): readonly InboxItem[] {
+    return side.map((item) => byKey.get(readRowKey(item)) ?? item);
+  }
+  return { above: place(stored.above), below: place(stored.below) };
+}
+
+/** Whether a stored row left the read, so its facts are the ones from before it. */
+export function hasDroppedRow(
+  stored: FoldSplit,
+  read: Pick<RowsRead, "sides">,
+): boolean {
+  const items = [...read.sides.above, ...read.sides.below];
+  const keys = new Set(items.map(readRowKey));
+  const rows = [...stored.above, ...stored.below];
+  return rows.some((item) => !keys.has(readRowKey(item)));
 }

@@ -31,7 +31,11 @@ import {
 } from "@web/components/Toast/consts";
 import { omitFields } from "@web/test/fields";
 import { renderInRouter, renderStageInRouter } from "../../../../test/router";
-import type { InboxItem } from "../../types";
+import {
+  LiveReadStates,
+  type InboxItem,
+  type LiveReadState,
+} from "../../types";
 import { ROW_LINK_ATTRIBUTE } from "./consts";
 import { InboxList } from ".";
 
@@ -2507,5 +2511,221 @@ describe("InboxList", () => {
         "Showing 1 of 37 briefs",
       ),
     ).toBeTruthy();
+  });
+});
+
+describe("InboxList rows shown ahead of a live read", () => {
+  interface ReadProps {
+    readonly items: InboxItem[];
+    readonly liveReadDue?: boolean;
+    readonly liveRead?: LiveReadState;
+    readonly readAt: number;
+  }
+
+  const STORED: ReadProps = {
+    items: [
+      makeItem({ prNumber: 1, title: "One" }),
+      makeItem({ prNumber: 2, title: "Two" }),
+      makeItem({ prNumber: 3, title: "Three" }),
+    ],
+    liveReadDue: true,
+    liveRead: LiveReadStates.CHECKING,
+    readAt: 1,
+  };
+  // Pull request 2 merged, 3 moved to the top under a new title, 4 came up.
+  const LIVE: ReadProps = {
+    items: [
+      makeItem({ prNumber: 3, title: "Three, renamed" }),
+      makeItem({ prNumber: 1, title: "One" }),
+      makeItem({ prNumber: 4, title: "Four" }),
+    ],
+    readAt: 2,
+  };
+  const LIVE_TITLES = ["Three, renamed", "One", "Four"];
+  const HELD_TITLES = ["One", "Two", "Three, renamed"];
+
+  async function renderStored() {
+    const host: { show: (read: ReadProps) => void } = { show: () => {} };
+    function Harness() {
+      const [read, setRead] = useState(STORED);
+      host.show = setRead;
+      return (
+        <InboxList
+          items={read.items}
+          layout={InboxLayouts.FOLDED}
+          liveReadDue={read.liveReadDue ?? false}
+          liveRead={read.liveRead ?? LiveReadStates.DONE}
+          readAt={read.readAt}
+          sort={InboxSorts.UPDATED}
+        />
+      );
+    }
+    await renderInRouter(<Harness />);
+    return (read: ReadProps) => act(() => host.show(read));
+  }
+
+  function readTitles(): (string | null)[] {
+    return screen
+      .getAllByTestId("inbox-row-title")
+      .map((title) => title.textContent);
+  }
+
+  function getLists(): Element {
+    const lists = document.querySelector("[data-first-load]");
+    if (lists === null) {
+      throw new Error("no lists");
+    }
+    return lists;
+  }
+
+  it("take the live order at once with the pointer elsewhere", async () => {
+    const show = await renderStored();
+
+    show(LIVE);
+
+    expect(readTitles()).toEqual(LIVE_TITLES);
+  });
+
+  it("change in place under the pointer and move once it leaves", async () => {
+    const show = await renderStored();
+    fireEvent.pointerEnter(getLists());
+
+    show(LIVE);
+
+    expect(readTitles()).toEqual(HELD_TITLES);
+    fireEvent.pointerLeave(getLists());
+    expect(readTitles()).toEqual(LIVE_TITLES);
+  });
+
+  it("stay put after a finger lifts, so its tap opens the row it hit", async () => {
+    const show = await renderStored();
+    fireEvent.pointerEnter(getLists(), { pointerType: "touch" });
+    show(LIVE);
+
+    fireEvent.pointerLeave(getLists(), { pointerType: "touch" });
+
+    expect(readTitles()).toEqual(HELD_TITLES);
+  });
+
+  it("change in place under the keyboard and move once focus leaves", async () => {
+    const show = await renderStored();
+    const [, link] = screen.getAllByTestId("inbox-row-title");
+    act(() => link?.closest("a")?.focus());
+
+    show(LIVE);
+
+    expect(readTitles()).toEqual(HELD_TITLES);
+    act(() => screen.getByRole("heading", { name: "Briefs" }).focus());
+    expect(readTitles()).toEqual(LIVE_TITLES);
+  });
+
+  it("stay put while a row's menu holds the focus", async () => {
+    const show = await renderStored();
+    const [, second] = readRows();
+    if (second === undefined) {
+      throw new Error("no second row");
+    }
+    const trigger = within(second).getByRole("button", {
+      name: "More actions",
+    });
+    act(() => trigger.focus());
+    await act(async () => {
+      fireEvent.click(trigger);
+    });
+
+    show(LIVE);
+
+    expect(screen.getByRole("menuitem", { name: /Archive/ })).toBeTruthy();
+    expect(readTitles()).toEqual(HELD_TITLES);
+  });
+
+  it("say they are being checked, then state the total", async () => {
+    const show = await renderStored();
+    const header = within(screen.getByTestId("selection-header"));
+    const status = screen.getByTestId("live-read-status");
+
+    expect(header.getByText("Checking GitHub")).toBeTruthy();
+    expect(status.textContent).toBe("Checking GitHub");
+    show(LIVE);
+
+    expect(header.getByText("3 briefs")).toBeTruthy();
+    expect(status.textContent).toBe("Up to date with GitHub");
+  });
+
+  it("say they may be behind when the live read missed", async () => {
+    const show = await renderStored();
+
+    show({ ...STORED, liveRead: LiveReadStates.MISSED });
+
+    const header = within(screen.getByTestId("selection-header"));
+    expect(header.getByText("May be out of date")).toBeTruthy();
+    expect(readTitles()).toEqual(["One", "Two", "Three"]);
+  });
+
+  it("say they may be behind while a row that left is held", async () => {
+    const show = await renderStored();
+    fireEvent.pointerEnter(getLists());
+
+    show(LIVE);
+
+    const header = within(screen.getByTestId("selection-header"));
+    expect(header.getByText("May be out of date")).toBeTruthy();
+    fireEvent.pointerLeave(getLists());
+    expect(header.getByText("3 briefs")).toBeTruthy();
+  });
+
+  it("a list that arrived checked announces nothing", async () => {
+    await renderInRouter(
+      <InboxList
+        items={STORED.items}
+        layout={InboxLayouts.FOLDED}
+        sort={InboxSorts.UPDATED}
+      />,
+    );
+
+    expect(screen.getByTestId("live-read-status").textContent).toBe("");
+  });
+
+  it("move with the read after, pointer or not", async () => {
+    const show = await renderStored();
+    fireEvent.pointerEnter(getLists());
+    show(LIVE);
+
+    show({ ...LIVE, readAt: 3 });
+
+    expect(readTitles()).toEqual(LIVE_TITLES);
+  });
+
+  it("never stand beside an answer that holds no row", async () => {
+    const show = await renderStored();
+    fireEvent.pointerEnter(getLists());
+
+    show({ items: [], readAt: 2 });
+
+    expect(screen.queryAllByTestId("inbox-row-title")).toEqual([]);
+  });
+
+  it("let go of a row the reviewer archived before the live read", async () => {
+    fetchMock.mockImplementation(
+      async () => new Response(null, { status: 204 }),
+    );
+    const show = await renderStored();
+    fireEvent.pointerEnter(getLists());
+    const [, second] = readRows();
+    if (second === undefined) {
+      throw new Error("no second row");
+    }
+    await act(async () => {
+      fireEvent.click(
+        within(second).getByRole("button", { name: "More actions" }),
+      );
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: /Archive/ }));
+    });
+
+    show(LIVE);
+
+    await waitFor(() => expect(readTitles()).toEqual(LIVE_TITLES));
   });
 });
