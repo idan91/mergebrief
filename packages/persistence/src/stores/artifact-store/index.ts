@@ -6,7 +6,7 @@
 // scope stamp and the in-transaction parent check; a store here names only
 // its table, its columns and its own body rules.
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import { captureBriefRequest } from "../combined-history/observations";
+import { captureBriefRequest } from "../explanation-history/observations";
 import { traceStore } from "../trace-store";
 import {
   isDeltaSkipRecord,

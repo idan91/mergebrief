@@ -29,7 +29,7 @@ export {
   GenerateEveryPushOutcomes,
   AuditActorTypes,
   AuditChannels,
-  CombinedOrigins,
+  ExplanationOrigins,
   AuditOutcomes,
   ClaimStates,
   EntryCommentSwapErrorCodes,
@@ -588,48 +588,48 @@ export type {
 export { GrantSealedColumns } from "./auth/types";
 export type { GrantSealBinding, GrantSealedColumn } from "./auth/types";
 export type {
-  CombinedInputs,
-  CombinedStatus,
-  StoredCombinedRequest,
-} from "./stores/combined-request/types";
+  ExplanationInputs,
+  ExplanationStatus,
+  StoredExplanationRequest,
+} from "./stores/explanation-request/types";
 export {
-  canReadCombinedJob,
+  canReadExplanationJob,
   readSettingsRefusal,
-} from "./stores/combined-dispatch/access";
-export { prepareCombined } from "./stores/combined-preparation";
-export type { CombinedRoute } from "./stores/combined-preparation/types";
+} from "./stores/explanation-dispatch/access";
+export { prepareExplanation } from "./stores/explanation-preparation";
+export type { ExplanationRoute } from "./stores/explanation-preparation/types";
 export {
-  createCombinedRequests,
-  readCombinedJob,
-} from "./stores/combined-request";
+  createExplanationRequests,
+  readExplanationJob,
+} from "./stores/explanation-request";
 export {
-  hasAutomaticCombined,
-  queueAutomaticCombined,
-} from "./stores/combined-automatic";
+  hasAutomaticExplanation,
+  queueAutomaticExplanation,
+} from "./stores/explanation-automatic";
 export {
   AutomaticRefusals,
-  type AutomaticCombinedResult,
-} from "./stores/combined-automatic/types";
+  type AutomaticExplanationResult,
+} from "./stores/explanation-automatic/types";
 export {
-  claimCombinedMeasurement,
-  dispatchCombined,
-} from "./stores/combined-dispatch";
-export { CombinedDispatchRefusals } from "./stores/combined-dispatch/types";
+  claimExplanationMeasurement,
+  dispatchExplanation,
+} from "./stores/explanation-dispatch";
+export { ExplanationDispatchRefusals } from "./stores/explanation-dispatch/types";
 export {
-  finishCombined,
-  markCombinedValidating,
-} from "./stores/combined-completion";
+  finishExplanation,
+  markExplanationValidating,
+} from "./stores/explanation-completion";
 export {
-  CombinedCompletionReasons,
-  type CombinedCompletion,
-} from "./stores/combined-completion/types";
-export { createCombinedHistory } from "./stores/combined-history";
+  ExplanationCompletionReasons,
+  type ExplanationCompletion,
+} from "./stores/explanation-completion/types";
+export { createExplanationHistory } from "./stores/explanation-history";
 export {
   ObservationKinds,
-  type CombinedHistory,
+  type ExplanationHistory,
   type HistoryTarget,
   type ObservationIdentity,
-} from "./stores/combined-history/types";
+} from "./stores/explanation-history/types";
 
 export {
   createReviewAttempts,

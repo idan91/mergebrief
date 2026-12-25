@@ -1,4 +1,4 @@
-import type { CombinedAnswer, CombinedTerm } from "types/combined";
+import type { ExplanationAnswer, ExplanationTerm } from "types/explanation";
 
 import { splitInlineCode } from "@web/components/InlineCodeText/utils";
 import type { TermSegment, TermUses } from "./types";
@@ -6,7 +6,10 @@ import type { TermSegment, TermUses } from "./types";
 const REGEXP_SYNTAX = /[\\^$.*+?()[\]{}|]/g;
 
 /** Finds the whole word, or its plural, in prose; code is not prose. */
-function findTerm(text: string, { term }: CombinedTerm): TermRange | undefined {
+function findTerm(
+  text: string,
+  { term }: ExplanationTerm,
+): TermRange | undefined {
   const escaped = term.replace(REGEXP_SYNTAX, String.raw`\$&`);
   const pattern = new RegExp(
     String.raw`(?<![\p{L}\p{N}_-])${escaped}s?(?![\p{L}\p{N}_-])`,
@@ -28,13 +31,13 @@ interface TermRange {
 }
 
 interface PlacedTerm extends TermRange {
-  term: CombinedTerm;
+  term: ExplanationTerm;
 }
 
 /** The first use of each term, in reading order. Where two overlap, the longer one stays. */
 function placeTerms(
   text: string,
-  terms: readonly CombinedTerm[],
+  terms: readonly ExplanationTerm[],
 ): readonly PlacedTerm[] {
   const placed: PlacedTerm[] = [];
   const longestFirst = terms.toSorted((a, b) => b.term.length - a.term.length);
@@ -54,7 +57,7 @@ function placeTerms(
 
 export function splitTerms(
   text: string,
-  terms: readonly CombinedTerm[],
+  terms: readonly ExplanationTerm[],
 ): readonly TermSegment[] {
   const segments: TermSegment[] = [];
   let cursor = 0;
@@ -79,7 +82,7 @@ export function locateTerms({
   check,
   outcomes,
   smaller = [],
-}: CombinedAnswer): TermUses {
+}: ExplanationAnswer): TermUses {
   const texts = [
     area,
     why,
@@ -88,7 +91,7 @@ export function locateTerms({
     ...smaller.map((change) => change.text),
     ...outcomes.map((outcome) => outcome.how),
   ];
-  const uses = new Map<string, readonly CombinedTerm[]>();
+  const uses = new Map<string, readonly ExplanationTerm[]>();
   let waiting = terms;
   for (const text of texts) {
     const found = text ? placeTerms(text, waiting).map(({ term }) => term) : [];

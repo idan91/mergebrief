@@ -22,7 +22,7 @@ const VIEWER: ViewerState = {
 function answerAllButExplanation(input: RequestInfo | URL): Promise<Response> {
   const href = input instanceof Request ? input.url : String(input);
   const { pathname } = new URL(href, "http://localhost");
-  return pathname.endsWith("/combined")
+  return pathname.endsWith("/explanation")
     ? new Promise<Response>(() => undefined)
     : Promise.resolve(new Response("{}", { status: 404 }));
 }

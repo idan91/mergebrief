@@ -2,18 +2,18 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { PGlite } from "@electric-sql/pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { PrStates } from "types/pull-requests";
 import { expect, it, onTestFinished } from "vitest";
 import { createTenantRepository } from "../src";
 import { fromDrizzle } from "../src/db/handle";
 import type { brief } from "../src/schema/brief";
-import { combinedObservation } from "../src/schema/combined";
-import { describeRequest } from "../src/stores/combined-history/observations";
+import { explanationObservation } from "../src/schema/explanation";
+import { describeRequest } from "../src/stores/explanation-history/observations";
 import {
   MAX_OBSERVATION_LENGTH,
   ObservationSchema,
-} from "../src/stores/combined-history/schemas";
+} from "../src/stores/explanation-history/schemas";
 import { GATE_CTX, GATE_REPO_ID, MIGRATION_REPLAY_TIMEOUT_MS } from "./helpers";
 import { MIGRATIONS, migrateThrough } from "./migrate-through";
 import { insertOldBrief } from "./old-brief";
@@ -34,6 +34,13 @@ const DESCRIPTIONS = {
   "over the limit": "x".repeat(MAX_OBSERVATION_LENGTH),
 };
 const WIDE_DESCRIPTION = "\u{1F600}".repeat(MAX_OBSERVATION_LENGTH);
+
+type StoredBrief = Awaited<ReturnType<typeof insertOldBrief>>;
+type ObservationInsert = typeof explanationObservation.$inferInsert;
+type OldObservation = Pick<
+  ObservationInsert,
+  "sourceKey" | "sourceVersion" | "body"
+>;
 
 async function openOldDatabase() {
   const client = await PGlite.create();
@@ -63,17 +70,30 @@ async function openOldDatabase() {
     });
   }
 
+  /** The table had another name when this database was written. */
+  function storeOldRecord(row: StoredBrief, record: OldObservation) {
+    return db.execute(sql`
+      insert into combined_observation (
+        installation_id, pull_request_id, brief_id, source_key,
+        source_version, body, created_at
+      ) values (
+        ${row.installationId}, ${row.pullRequestId}, ${row.id},
+        ${record.sourceKey}, ${record.sourceVersion}, ${record.body},
+        ${RECORDED_AT.toISOString()}
+      )`);
+  }
+
   function readRecords(briefId: typeof brief.$inferSelect.id) {
     return db
       .select()
-      .from(combinedObservation)
-      .where(eq(combinedObservation.briefId, briefId))
-      .orderBy(asc(combinedObservation.id));
+      .from(explanationObservation)
+      .where(eq(explanationObservation.briefId, briefId))
+      .orderBy(asc(explanationObservation.id));
   }
 
   return {
-    db,
     storeBrief,
+    storeOldRecord,
     readRecords,
     upgrade: () => migrate(db, { migrationsFolder: MIGRATIONS }),
   };
@@ -131,19 +151,13 @@ it(
   "leaves an existing record and an unreadable request alone",
   { timeout: MIGRATION_REPLAY_TIMEOUT_MS },
   async () => {
-    const { db, storeBrief, readRecords, upgrade } = await openOldDatabase();
+    const { storeBrief, storeOldRecord, readRecords, upgrade } =
+      await openOldDatabase();
     const pr = { title: TITLE, description: DESCRIPTIONS.plain };
     const recorded = await storeBrief({ pr });
     const request = describeRequest(recorded.body);
     expect.assert(request);
-    await db.insert(combinedObservation).values({
-      ...request,
-      installationId: recorded.installationId,
-      pullRequestId: recorded.pullRequestId,
-      briefId: recorded.id,
-      createdAt: RECORDED_AT,
-    });
-    const before = await readRecords(recorded.id);
+    await storeOldRecord(recorded, request);
     const unreadable = [
       await storeBrief({}),
       await storeBrief({ pr: { title: TITLE } }),
@@ -152,7 +166,16 @@ it(
 
     await upgrade();
 
-    expect(await readRecords(recorded.id)).toEqual(before);
+    expect(await readRecords(recorded.id)).toEqual([
+      {
+        ...request,
+        id: expect.any(BigInt),
+        installationId: recorded.installationId,
+        pullRequestId: recorded.pullRequestId,
+        briefId: recorded.id,
+        createdAt: RECORDED_AT,
+      },
+    ]);
     for (const { id } of unreadable) {
       expect(await readRecords(id)).toEqual([]);
     }
@@ -163,15 +186,13 @@ it(
   "removes stored discussion and keeps the request record",
   { timeout: MIGRATION_REPLAY_TIMEOUT_MS },
   async () => {
-    const { db, storeBrief, readRecords, upgrade } = await openOldDatabase();
+    const { storeBrief, storeOldRecord, readRecords, upgrade } =
+      await openOldDatabase();
     const pr = { title: TITLE, description: DESCRIPTIONS.plain };
     const row = await storeBrief({ pr });
     const reference = "comment:1";
     const text = "Someone's words, since deleted on GitHub";
-    await db.insert(combinedObservation).values({
-      installationId: row.installationId,
-      pullRequestId: row.pullRequestId,
-      briefId: row.id,
+    await storeOldRecord(row, {
       sourceKey: reference,
       sourceVersion: "v1",
       body: JSON.stringify({ kind: "discussion", reference, text }),

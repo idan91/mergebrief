@@ -1,4 +1,4 @@
-import type { CombinedPolicy } from "brief-core/combined-policy";
+import type { ExplanationPolicy } from "brief-core/explanation-policy";
 import type {
   ListConfigValue,
   ScalarConfigValue,
@@ -199,7 +199,7 @@ export interface TriedPull {
   readonly conditions: readonly TriedCondition[];
 }
 
-export interface CombinedReading {
+export interface ExplanationReading {
   readonly revision: string;
-  readonly value: CombinedPolicy | undefined;
+  readonly value: ExplanationPolicy | undefined;
 }

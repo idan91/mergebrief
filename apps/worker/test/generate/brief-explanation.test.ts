@@ -7,7 +7,7 @@ import {
 } from "persistence";
 import { GenerationPhases, GenerationStatuses } from "types/generations";
 import { expect, it, vi } from "vitest";
-import type { BriefExplainer } from "../../src/task/combined-automatic/types";
+import type { BriefExplainer } from "../../src/task/explanation-automatic/types";
 import { buildEntryCommentBody } from "../../src/task/entry-comment";
 import {
   BASE,

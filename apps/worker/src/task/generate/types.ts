@@ -50,7 +50,7 @@ import type {
   TrackerAccess,
 } from "../../run-settings/types";
 import type { TriggerConditionsSource } from "../../trigger-conditions";
-import type { BriefExplainer } from "../combined-automatic/types";
+import type { BriefExplainer } from "../explanation-automatic/types";
 import type { EntryCommentLink } from "../entry-comment/types";
 import type { AcquiredRepoConfig } from "../repo-config";
 import type { GitHubPort, PullRequestSource } from "../github-port";

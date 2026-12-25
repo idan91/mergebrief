@@ -1,9 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { CombinedAttemptStates, CombinedVisualKinds } from "types/combined";
-import { CombinedViewStates } from "contract";
+import {
+  ExplanationAttemptStates,
+  ExplanationVisualKinds,
+} from "types/explanation";
+import { ExplanationViewStates } from "contract";
 
 import { FIXTURE_PR_PATH, FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
-import { buildCurrentView } from "../fixtures/saved-combined";
+import { buildCurrentView } from "../fixtures/saved-explanation";
 import { getBottom, getRight, readBox } from "../support/geometry";
 import {
   gotoSettledBrief,
@@ -11,7 +14,7 @@ import {
   waitForShortcutsBound,
 } from "../support/page";
 
-const COMBINED_PATH = `/api${FIXTURE_PR_PATH}/combined`;
+const EXPLANATION_PATH = `/api${FIXTURE_PR_PATH}/explanation`;
 const PHONE_WIDTH = 390;
 const WIDTHS = [1440, 1024, PHONE_WIDTH] as const;
 const WIDE_WIDTH = 1920;
@@ -31,13 +34,13 @@ const WHOLE_TILE_RATIO = 0.98;
 const TILE_SCROLL_MS = 1_000;
 
 const OFFERED = {
-  state: CombinedViewStates.ORDINARY_ONLY,
+  state: ExplanationViewStates.ORDINARY_ONLY,
   enabled: true,
   canRequest: true,
 };
 const ATTEMPT = {
   id: "4",
-  state: CombinedAttemptStates.DISPATCHING,
+  state: ExplanationAttemptStates.DISPATCHING,
   startedAt: STARTED_AT,
   elapsedMs: 3000,
 };
@@ -66,7 +69,7 @@ const MEDIA_DESCRIPTION = [
 function buildPicturesView() {
   const [outcome, ...rest] = answer.outcomes;
   const visual = {
-    kind: CombinedVisualKinds.PICTURES,
+    kind: ExplanationVisualKinds.PICTURES,
     caption: "The page title",
     before: `${MEDIA_SOURCE}/shot-1.png`,
     after: `${MEDIA_SOURCE}/shot-2.png`,
@@ -90,10 +93,10 @@ interface Answers {
 /** Answers every explanation read from `answers`, which a test changes as it goes. */
 async function mockExplanation(page: Page, answers: Answers): Promise<void> {
   await page.route(
-    ({ pathname }) => pathname.startsWith(COMBINED_PATH),
+    ({ pathname }) => pathname.startsWith(EXPLANATION_PATH),
     (route) => {
       const { pathname } = new URL(route.request().url());
-      if (pathname === COMBINED_PATH) {
+      if (pathname === EXPLANATION_PATH) {
         return route.fulfill({ json: answers.view });
       }
       if (pathname.endsWith("/history")) {
@@ -177,7 +180,7 @@ function getRegions(page: Page) {
 const UNEXPLAINED_STATES = [
   {
     name: "off",
-    view: { ...OFFERED, state: CombinedViewStates.DISABLED, enabled: false },
+    view: { ...OFFERED, state: ExplanationViewStates.DISABLED, enabled: false },
   },
   { name: "offered", view: OFFERED, text: "Explain this pull request" },
   {
@@ -189,7 +192,7 @@ const UNEXPLAINED_STATES = [
     name: "failed",
     view: {
       ...OFFERED,
-      attempt: { ...ATTEMPT, state: CombinedAttemptStates.FAILED },
+      attempt: { ...ATTEMPT, state: ExplanationAttemptStates.FAILED },
     },
     text: "Try again",
   },
@@ -198,7 +201,7 @@ const UNEXPLAINED_STATES = [
 const EXPLAINED_STATES = [
   {
     name: "outdated",
-    view: { ...OFFERED, state: CombinedViewStates.HISTORICAL },
+    view: { ...OFFERED, state: ExplanationViewStates.HISTORICAL },
     text: "This explanation may be out of date.",
   },
   { name: "ready", view: READY, text: "Show snippets", folded: true },
@@ -340,7 +343,7 @@ for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
     const answers: Answers = { view: OFFERED, attempt: ATTEMPT };
     await mockExplanation(page, answers);
-    await page.route(`**${COMBINED_PATH}/estimate*`, (route) =>
+    await page.route(`**${EXPLANATION_PATH}/estimate*`, (route) =>
       route.fulfill({ json: QUOTE }),
     );
     await openBrief(page);
@@ -356,7 +359,7 @@ for (const width of WIDTHS) {
     await expect(title).toHaveCount(0);
 
     answers.view = READY;
-    answers.attempt = { ...ATTEMPT, state: CombinedAttemptStates.COMPLETED };
+    answers.attempt = { ...ATTEMPT, state: ExplanationAttemptStates.COMPLETED };
     await expect(slot.getByText("Show snippets")).toBeVisible();
     await expect(title).toBeAttached();
     await expect(overview).toHaveCount(0);
@@ -383,7 +386,7 @@ for (const width of WIDTHS) {
     expect(await readMove()).toBeLessThan(PLACE_TOLERANCE_PX);
 
     answers.view = READY;
-    answers.attempt = { ...ATTEMPT, state: CombinedAttemptStates.COMPLETED };
+    answers.attempt = { ...ATTEMPT, state: ExplanationAttemptStates.COMPLETED };
     await expect(title).toBeAttached();
     await expect(intent).toHaveAttribute("aria-expanded", "true");
     await expect(intent).toBeFocused();
@@ -409,7 +412,7 @@ for (const width of WIDTHS) {
     const place = await openRowInView(page, intent);
 
     answers.view = READY;
-    answers.attempt = { ...ATTEMPT, state: CombinedAttemptStates.COMPLETED };
+    answers.attempt = { ...ATTEMPT, state: ExplanationAttemptStates.COMPLETED };
     await expect(slot.getByText("Show snippets")).toBeAttached();
 
     await expect(product).toHaveAttribute("aria-expanded", "true");

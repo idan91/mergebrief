@@ -32,7 +32,7 @@ import {
   setTestDraftDebounce,
   succeedTestRun,
 } from "persistence/testing";
-import { CombinedModes } from "brief-core/combined-policy";
+import { ExplanationModes } from "brief-core/explanation-policy";
 import { WaitReasons } from "contract";
 import type { Mutable } from "types/utils";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -48,7 +48,7 @@ import {
   buildOperatorToken,
   createKeyProvider,
 } from "./fixtures";
-import { enableCombined } from "./combined/fixtures";
+import { enableExplanation } from "./explanation/fixtures";
 import { spyPullRequestLookups } from "./pull-request-lookups";
 import {
   LISTED_REVIEWER_DEPS,
@@ -447,10 +447,10 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
     const repositories = [String(REPO_A)];
 
-    await enableCombined(harness.handle, { repositories });
+    await enableExplanation(harness.handle, { repositories });
     const onDemand = await readMeta(cookie, 7);
-    const mode = CombinedModes.AUTOMATIC;
-    await enableCombined(harness.handle, { repositories, mode });
+    const mode = ExplanationModes.AUTOMATIC;
+    await enableExplanation(harness.handle, { repositories, mode });
     const automatic = await readMeta(cookie, 7);
 
     expect(onDemand).not.toHaveProperty("explainsEveryBrief");
@@ -463,9 +463,9 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     const cookie = await signIn();
     const row = { ctx: OWNER_CTX, repoId: REPO_A, prNumber: 8 };
     await seedPr(harness.handle, row);
-    await enableCombined(harness.handle, {
+    await enableExplanation(harness.handle, {
       repositories: [String(REPO_A)],
-      mode: CombinedModes.AUTOMATIC,
+      mode: ExplanationModes.AUTOMATIC,
     });
 
     expect(await readMeta(cookie, 8)).not.toHaveProperty("explainsEveryBrief");

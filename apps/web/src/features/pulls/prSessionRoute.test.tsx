@@ -171,9 +171,9 @@ function viewedCheckboxes(): HTMLInputElement[] {
 
 describe("the session read in the route loader", () => {
   it.each([200, 404])(
-    "does not repeat a settled Combined prefetch returning %i",
+    "does not repeat a settled explanation prefetch returning %i",
     async (status) => {
-      const prefix = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/combined`;
+      const prefix = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/explanation`;
       const pending = holdRead();
       const seen = vi.fn();
       fetchMock.mockImplementation(async (input) => {
@@ -195,9 +195,9 @@ describe("the session read in the route loader", () => {
     },
   );
 
-  it("keeps private marks when the optional Combined read fails", async () => {
+  it("keeps private marks when the optional explanation read fails", async () => {
     const pending = holdRead();
-    const prefix = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/combined`;
+    const prefix = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/explanation`;
     fetchMock.mockImplementation(async (input) =>
       typeof input === "string" && input.startsWith(prefix)
         ? pending.reply

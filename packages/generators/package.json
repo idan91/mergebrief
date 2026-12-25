@@ -7,9 +7,9 @@
   "license": "FSL-1.1-ALv2",
   "exports": {
     ".": "./src/index.ts",
-    "./combined": "./src/combined/index.ts",
-    "./combined-subscription": "./src/combined/subscription/index.ts",
-    "./combined-body": "./src/combined/body.ts",
+    "./explanation": "./src/explanation/index.ts",
+    "./explanation-subscription": "./src/explanation/subscription/index.ts",
+    "./explanation-body": "./src/explanation/body.ts",
     "./generation": "./src/contract/generation.ts",
     "./generator-config": "./src/config/generator-config.ts",
     "./generator-settings": "./src/config/generator-settings.ts",

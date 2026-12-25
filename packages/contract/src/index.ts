@@ -346,15 +346,15 @@ export { SECURITY_RESPONSE_HEADERS } from "./security-headers";
 export type { DismissVersionNoticeBody, VersionResponse } from "./version";
 export type { AuthSessionResponse, ViewerView } from "./viewer";
 export {
-  CombinedViewStates,
-  type CombinedViewState,
-  type CombinedEstimateResponse,
-  type CombinedAttemptResponse,
-  type RequestCombinedBody,
-  type CombinedSource,
-  type CombinedResultSummary,
-  type CombinedHistoryResponse,
-  type CombinedEvidenceResponse,
-  type CombinedResult,
-  type CombinedResponse,
-} from "./combined";
+  ExplanationViewStates,
+  type ExplanationViewState,
+  type ExplanationEstimateResponse,
+  type ExplanationAttemptResponse,
+  type RequestExplanationBody,
+  type ExplanationSource,
+  type ExplanationResultSummary,
+  type ExplanationHistoryResponse,
+  type ExplanationEvidenceResponse,
+  type ExplanationResult,
+  type ExplanationResponse,
+} from "./explanation";

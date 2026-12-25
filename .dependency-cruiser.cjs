@@ -77,13 +77,13 @@ const BRIEF_FIXTURES = "^apps/web/src/features/brief/test-utils/fixtures\\.ts$";
 
 // The files behind the leaf subpaths of brief-core and generators: what a
 // member other than the worker and the tools may name by value.
-const COMBINED_PACKET = "^packages/brief-core/src/combined/packet/";
+const EXPLANATION_PACKET = "^packages/brief-core/src/explanation/packet/";
 const LEAF_SUBPATH_FILES = [
-  COMBINED_PACKET,
+  EXPLANATION_PACKET,
   "^packages/brief-core/src/(types|path-matching|hidden-chars)\\.ts$",
-  "^packages/brief-core/src/(pr-stack|artifact|combined/(policy|answer)|diff/chunk-layout|diff/pr-span|media|media-address|sanitized-markdown)/",
+  "^packages/brief-core/src/(pr-stack|artifact|explanation/(policy|answer)|diff/chunk-layout|diff/pr-span|media|media-address|sanitized-markdown)/",
   "^packages/brief-core/src/(github/pr-url|diff/remap)\\.ts$",
-  "^packages/generators/src/combined/body\\.ts$",
+  "^packages/generators/src/explanation/body\\.ts$",
   "^packages/generators/src/validation/json-object\\.ts$",
   "^packages/generators/src/contract/generation\\.ts$",
   "^packages/generators/src/config/(instancePolicy|instance-config|generator-config|generator-settings|leftover-lines|stored-trackers|tracker-connections|trackers|render-key)\\.ts$",
@@ -97,7 +97,7 @@ const PROVIDER_SDKS = "(^|node_modules/)(@anthropic-ai/sdk|openai)(/|$)";
 // The adapters, the harness, the generation engine and the provider SDKs:
 // what an api process must never load.
 const GENERATION_GRAPH = [
-  "^packages/generators/src/combined/(?!body\\.ts$)",
+  "^packages/generators/src/explanation/(?!body\\.ts$)",
   "^packages/generators/src/(adapters|harness)/",
   "^packages/brief-core/src/generation/",
   PROVIDER_SDKS,
@@ -480,15 +480,15 @@ module.exports = {
       comment:
         "No leaf subpath file reaches an adapter, the harness, the dev CLI, the generation engine or a provider SDK, type-only imports included. With the rule above, this is what keeps the api process from loading them.",
       severity: "error",
-      from: { path: LEAF_SUBPATH_FILES, pathNot: COMBINED_PACKET },
+      from: { path: LEAF_SUBPATH_FILES, pathNot: EXPLANATION_PACKET },
       to: { reachable: true, path: GENERATION_GRAPH },
     },
     {
-      name: "combined-packet-loads-only-input-guards",
+      name: "explanation-packet-loads-only-input-guards",
       comment:
         "The API checks the whole patch against the same secret and fence guards as the worker, and sizes it by the same bytes per token. No generation engine, adapters or provider SDKs may reach that check.",
       severity: "error",
-      from: { path: COMBINED_PACKET },
+      from: { path: EXPLANATION_PACKET },
       to: {
         reachable: true,
         path: GENERATION_GRAPH,

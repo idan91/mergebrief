@@ -37,7 +37,7 @@ import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import {
   ExplanationStates,
   type ExplanationState,
-} from "../../../../combined/types";
+} from "../../../../explanation/types";
 import type { Brief } from "../../../../model/types";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { summarizeProgress } from "@web/features/brief/ui/utils/progress";

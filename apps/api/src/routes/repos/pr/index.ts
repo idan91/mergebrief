@@ -10,8 +10,8 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../product-operations/product-router";
-import { combinedRoutes, createCombinedContext } from "./combined";
-import type { CombinedRouteDeps } from "./combined/types";
+import { explanationRoutes, createExplanationContext } from "./explanation";
+import type { ExplanationRouteDeps } from "./explanation/types";
 import { commentWriteRoutes } from "./comments";
 import { conversationRoute, type ConversationRoutes } from "./conversation";
 import { archivePullRoutes } from "./archive";
@@ -37,7 +37,7 @@ export function prRoutes(
   deps: InstallationBindingDeps &
     AttachmentsRouteDeps &
     ReadsRouteDeps &
-    CombinedRouteDeps,
+    ExplanationRouteDeps,
   instanceAccess: InstanceAccessCheck,
 ): ProductRouter<PullRequestEnv> {
   const app = productRouter<PullRequestEnv>();
@@ -55,9 +55,9 @@ export function prRoutes(
   app.route("/", readsRoutes(deps));
   app.route("/", deletePullRoute(deps));
   app.route("/", archivePullRoutes(deps));
-  const combined = createCombinedContext(deps);
-  app.route("/combined", combinedRoutes(combined, instanceAccess));
-  app.route("/session", sessionRoutes(deps, combined));
+  const explanation = createExplanationContext(deps);
+  app.route("/explanation", explanationRoutes(explanation, instanceAccess));
+  app.route("/session", sessionRoutes(deps, explanation));
   app.route("/", reviewSubmitRoute(deps, evictConversation));
   app.route("/ready", markReadyRoute(deps));
   app.route("/regenerate", regenerateRoute(deps, instanceAccess));

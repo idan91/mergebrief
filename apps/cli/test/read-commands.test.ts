@@ -349,13 +349,13 @@ describe("read commands over the real api app", () => {
       });
     });
 
-    it("relays Combined availability for the stored span with requests off", async () => {
+    it("relays explanation availability for the stored span with requests off", async () => {
       await login();
       const token = await seedToken();
       const response = await reference(token).request({
-        path: `/api/repos/${REPO_A}/pulls/7/combined?base=${BASE_SHA}&head=${HEAD_SHA}`,
+        path: `/api/repos/${REPO_A}/pulls/7/explanation?base=${BASE_SHA}&head=${HEAD_SHA}`,
       });
-      const args = ["combined", "show", "7", ...SPAN_FLAGS, "--json"];
+      const args = ["explanation", "show", "7", ...SPAN_FLAGS, "--json"];
       const result = await run(args);
 
       expect(result.code).toBe(ExitCodes.OK);

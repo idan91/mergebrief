@@ -2,20 +2,20 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import {
   DiffSides,
-  type CombinedPassage,
+  type ExplanationPassage,
   type ReviewPlanPlacement,
   type ReviewPlanTarget,
 } from "types";
 import type { Tx } from "../../db/handle";
 import { brief } from "../../schema/brief";
-import { combinedResult } from "../../schema/combined";
+import { explanationResult } from "../../schema/explanation";
 import { pullRequest } from "../../schema/pull-request";
 import type { BriefRowId } from "../../types";
-import { RESULT_VERSION } from "../combined-history";
-import { StoredResultSchema } from "../combined-history/schemas";
+import { RESULT_VERSION } from "../explanation-history";
+import { StoredResultSchema } from "../explanation-history/schemas";
 import type { RowScope } from "../scope";
 
-function formatPassageReference(passage: CombinedPassage) {
+function formatPassageReference(passage: ExplanationPassage) {
   const { ref, path, side, hunk, startId, endId, startLine, endLine } = passage;
   const coordinates = [
     ref,
@@ -35,33 +35,33 @@ function formatPassageReference(passage: CombinedPassage) {
 async function lockCurrentResult(tx: Tx, scope: RowScope, briefId: BriefRowId) {
   const [row] = await tx
     .select({
-      id: combinedResult.id,
-      version: combinedResult.bodyVersion,
-      body: combinedResult.body,
+      id: explanationResult.id,
+      version: explanationResult.bodyVersion,
+      body: explanationResult.body,
       briefBody: brief.body,
       baseSha: brief.baseSha,
       headSha: brief.headSha,
       headIndex: brief.headIndex,
     })
-    .from(combinedResult)
-    .innerJoin(brief, eq(brief.id, combinedResult.briefId))
+    .from(explanationResult)
+    .innerJoin(brief, eq(brief.id, explanationResult.briefId))
     .innerJoin(pullRequest, eq(pullRequest.id, brief.pullRequestId))
     .where(
       and(
         scope.matchesPullRequest(),
         scope.matchesChild(brief.installationId, brief.pullRequestId),
         scope.matchesChild(
-          combinedResult.installationId,
-          combinedResult.pullRequestId,
+          explanationResult.installationId,
+          explanationResult.pullRequestId,
         ),
         eq(brief.id, briefId),
-        eq(combinedResult.pullRequestId, pullRequest.id),
+        eq(explanationResult.pullRequestId, pullRequest.id),
         eq(pullRequest.baseSha, brief.baseSha),
         eq(pullRequest.githubHeadSha, brief.headSha),
         isNull(pullRequest.githubUnreachableAt),
       ),
     )
-    .orderBy(desc(combinedResult.id))
+    .orderBy(desc(explanationResult.id))
     .limit(1)
     .for("share");
   return row;

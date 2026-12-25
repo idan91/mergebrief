@@ -1,4 +1,4 @@
-import { combinedPolicySchema } from "brief-core/combined-policy";
+import { explanationPolicySchema } from "brief-core/explanation-policy";
 import { TriggerConditionsTryOutcomes } from "contract";
 import { z } from "zod/v4";
 import {
@@ -27,7 +27,7 @@ export const listReposSchema = z
       .array(
         z
           .object({
-            repoId: combinedPolicySchema.shape.repositories.element,
+            repoId: explanationPolicySchema.shape.repositories.element,
             fullName: z.string().min(1),
           })
           .readonly(),
@@ -398,16 +398,16 @@ export const trackerRemovedSchema = z
   .object({ revision: z.string() })
   .readonly();
 
-export const combinedSavedSchema = z
+export const explanationSavedSchema = z
   .object({
     revision: z.string().regex(/^(0|[1-9][0-9]*)$/),
-    value: combinedPolicySchema,
+    value: explanationPolicySchema,
   })
   .readonly();
-export const combinedReadingSchema = combinedSavedSchema
+export const explanationReadingSchema = explanationSavedSchema
   .unwrap()
   .extend({
-    value: combinedPolicySchema
+    value: explanationPolicySchema
       .nullable()
       .transform((value) => value ?? undefined),
   })

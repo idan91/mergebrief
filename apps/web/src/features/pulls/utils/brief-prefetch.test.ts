@@ -8,7 +8,7 @@ vi.mock("../../../data/apiFetch", async (importOriginal) => {
 });
 
 import { apiFetch } from "../../../data/apiFetch";
-import { buildCombinedQueryOptions } from "@web/features/brief";
+import { buildExplanationQueryOptions } from "@web/features/brief";
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
 import { stubQueryClient } from "../test-utils";
@@ -30,7 +30,7 @@ const VIEWER: ViewerState = {
   operator: false,
 };
 const VIEW = { state: "ordinary-only", enabled: true, canRequest: true };
-const { queryKey } = buildCombinedQueryOptions({
+const { queryKey } = buildExplanationQueryOptions({
   repoId: TARGET.repoId,
   prNumber: TARGET.prNumber,
   ...TARGET.span,
@@ -49,7 +49,7 @@ function answerAfter(delayMs: number, status = 200): Promise<Response> {
 function stubExplanationRead(read: () => Promise<Response>) {
   vi.mocked(apiFetch).mockImplementation((path) => {
     const { pathname } = new URL(path, "http://localhost");
-    return pathname.endsWith("/combined")
+    return pathname.endsWith("/explanation")
       ? read()
       : Promise.resolve(new Response("{}", { status: 404 }));
   });

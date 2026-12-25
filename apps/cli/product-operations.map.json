@@ -197,27 +197,27 @@
   "read-generation-claims": {
     "command": "mergebrief generation <number>"
   },
-  "read-combined": {
-    "command": "mergebrief combined show <number> --base <sha> --head <sha>"
+  "read-explanation": {
+    "command": "mergebrief explanation show <number> --base <sha> --head <sha>"
   },
-  "read-combined-history": {
-    "command": "mergebrief combined history <number> --base <sha> --head <sha>"
+  "read-explanation-history": {
+    "command": "mergebrief explanation history <number> --base <sha> --head <sha>"
   },
-  "read-combined-evidence": {
-    "command": "mergebrief combined evidence <number> --result <id> --base <sha> --head <sha>"
+  "read-explanation-evidence": {
+    "command": "mergebrief explanation evidence <number> --result <id> --base <sha> --head <sha>"
   },
-  "estimate-combined": {
-    "command": "mergebrief combined estimate <number> --base <sha> --head <sha>"
+  "estimate-explanation": {
+    "command": "mergebrief explanation estimate <number> --base <sha> --head <sha>"
   },
-  "read-combined-request": {
-    "command": "mergebrief combined status <number> --attempt <id> --base <sha> --head <sha>"
+  "read-explanation-request": {
+    "command": "mergebrief explanation status <number> --attempt <id> --base <sha> --head <sha>"
   },
-  "request-combined": {
-    "command": "mergebrief combined request <number> --quote <id> --base <sha> --head <sha>"
+  "request-explanation": {
+    "command": "mergebrief explanation request <number> --quote <id> --base <sha> --head <sha>"
   },
-  "read-combined-policy": {
+  "read-explanation-policy": {
     "webOnly": {
-      "reason": "Combined policy is managed from the Operator settings in a browser session",
+      "reason": "Explanation policy is managed from the Operator settings in a browser session",
       "owner": "maintainer"
     }
   },
@@ -380,9 +380,9 @@
       "owner": "maintainer"
     }
   },
-  "set-combined-policy": {
+  "set-explanation-policy": {
     "webOnly": {
-      "reason": "Combined policy is managed from the Operator settings in a browser session",
+      "reason": "Explanation policy is managed from the Operator settings in a browser session",
       "owner": "maintainer"
     }
   },

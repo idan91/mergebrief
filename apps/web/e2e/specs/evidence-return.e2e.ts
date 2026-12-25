@@ -66,7 +66,7 @@ async function openExplanation(page: Page) {
       ],
     },
   };
-  await page.route("**/combined?*", (route) =>
+  await page.route("**/explanation?*", (route) =>
     route.fulfill({
       json: { state: "current", enabled: true, canRequest: false, result },
     }),

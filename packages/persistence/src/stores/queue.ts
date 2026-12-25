@@ -3,13 +3,13 @@
 // table (graphile owns its schema; this package never imports it). Ids cross as STRINGS, since JSON cannot carry
 // bigint; the worker re-brands them through `TenantContextSchema`.
 import { sql } from "drizzle-orm";
-import { JobVersions, type CombinedJobPayload } from "types/jobs";
+import { JobVersions, type ExplanationJobPayload } from "types/jobs";
 import { readActiveTraceparent } from "logging";
 import type { AppDrizzle } from "../db/handle";
 import {
-  CombinedOrigins,
+  ExplanationOrigins,
   JobKeyModes,
-  type CombinedOrigin,
+  type ExplanationOrigin,
   type ConnectionId,
   type GrantRowId,
   type JobKeyMode,
@@ -58,7 +58,7 @@ export interface QueueJob {
   readonly payload:
     | GenerateJobPayload
     | CheckConnectionJobPayload
-    | CombinedJobPayload;
+    | ExplanationJobPayload;
   readonly key: string;
   readonly delaySeconds: number;
   readonly keyMode: JobKeyMode;
@@ -255,30 +255,33 @@ export async function readQueueJob(
   return rows[0];
 }
 
-const COMBINED_MAX_ATTEMPTS = 1;
+const EXPLANATION_MAX_ATTEMPTS = 1;
 
-function buildCombinedJob(attemptId: bigint) {
+function buildExplanationJob(attemptId: bigint) {
   return {
-    identifier: QueueTasks.COMBINED,
-    payload: { version: JobVersions.COMBINED, attempt_id: String(attemptId) },
-    key: `${QueueTasks.COMBINED}:${attemptId}`,
+    identifier: QueueTasks.EXPLANATION,
+    payload: {
+      version: JobVersions.EXPLANATION,
+      attempt_id: String(attemptId),
+    },
+    key: `${QueueTasks.EXPLANATION}:${attemptId}`,
     delaySeconds: 0,
-    maxAttempts: COMBINED_MAX_ATTEMPTS,
+    maxAttempts: EXPLANATION_MAX_ATTEMPTS,
   };
 }
 
-export async function addCombinedJob(
+export async function addExplanationJob(
   executor: QueueExecutor,
   attemptId: bigint,
-  origin: CombinedOrigin,
+  origin: ExplanationOrigin,
   delaySeconds = 0,
 ): Promise<void> {
   await addQueueJob(executor, {
-    ...buildCombinedJob(attemptId),
+    ...buildExplanationJob(attemptId),
     delaySeconds,
     keyMode: JobKeyModes.REPLACE,
     priority:
-      origin === CombinedOrigins.AUTOMATIC
+      origin === ExplanationOrigins.AUTOMATIC
         ? AUTOMATIC_PRIORITY
         : NORMAL_PRIORITY,
   });
@@ -288,11 +291,11 @@ export async function addCombinedJob(
  * Moves a waiting job up to normal priority. A locked or spent job is left
  * alone: graphile would add a second one beside it, or run it again.
  */
-export async function promoteCombinedJob(
+export async function promoteExplanationJob(
   executor: QueueExecutor & QueueReader,
   attemptId: bigint,
 ): Promise<void> {
-  const job = buildCombinedJob(attemptId);
+  const job = buildExplanationJob(attemptId);
   const queued = await readQueueJob(executor, job.key);
   if (!queued || queued.locked || !queued.hasAttemptsLeft) {
     return;

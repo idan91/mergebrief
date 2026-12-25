@@ -3,8 +3,8 @@
     "opensInNewTab": " (opens in a new tab)",
     "nameSeparator": ","
   },
-  "combined": {
-    "explanation": {
+  "explanation": {
+    "page": {
       "omitted_one": "{{count}} more change could not be tied to the code, so it is not shown.",
       "omitted_other": "{{count}} more changes could not be tied to the code, so they are not shown.",
       "shortened_one": "{{count}} generated file was not read",
@@ -1964,7 +1964,7 @@
       "attachments": "Attachments",
       "retention": "Retention"
     },
-    "combined": {
+    "explanation": {
       "heading": "High-level explanation",
       "modeLabel": "When to generate",
       "mode": {

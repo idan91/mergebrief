@@ -233,12 +233,12 @@ If a preview expired after ten minutes or your drafts changed before confirmatio
 Start with `mergebrief shared-span 7 --json`. Use its `baseSha` and `headSha` for `BASE` and `HEAD`. Keep them together, even across a push. Use a saved result's `id` for `RESULT`.
 
 ```sh
-mergebrief combined show 7 --base "$BASE" --head "$HEAD" --json
-mergebrief combined history 7 --base "$BASE" --head "$HEAD" --json
-mergebrief combined evidence 7 --base "$BASE" --head "$HEAD" --result "$RESULT" --json
+mergebrief explanation show 7 --base "$BASE" --head "$HEAD" --json
+mergebrief explanation history 7 --base "$BASE" --head "$HEAD" --json
+mergebrief explanation evidence 7 --base "$BASE" --head "$HEAD" --result "$RESULT" --json
 ```
 
-An unavailable explanation leaves `groups` and `diff` usable. If `canRequest` is true, `combined estimate` with the same number and span returns the applicable limits or a refusal. Only with explicit approval for a potentially billable attempt, run `combined request` with the same arguments and `--quote <quoteId>`. Use `combined status` with that span and `--attempt <id>` to check progress. An attempt that ends `uncertain` may have reached the provider and been charged, though no complete answer came back. Another `combined request` starts a new one, which needs approval again. Reading the result, history, evidence, estimate or status never starts a run.
+An unavailable explanation leaves `groups` and `diff` usable. If `canRequest` is true, `explanation estimate` with the same number and span returns the applicable limits or a refusal. Only with explicit approval for a potentially billable attempt, run `explanation request` with the same arguments and `--quote <quoteId>`. Use `explanation status` with that span and `--attempt <id>` to check progress. An attempt that ends `uncertain` may have reached the provider and been charged, though no complete answer came back. Another `explanation request` starts a new one, which needs approval again. Reading the result, history, evidence, estimate or status never starts a run.
 
 ### Resume private work
 
@@ -509,7 +509,7 @@ The scope column is the smallest token scope the command needs. Per-command JSON
 | `pr [number]` | Your Inbox, or one pull request's state, revisions and generation | `read` |
 | `generation <number>` | The head's generation: status, attempts and the stored failure | `read` |
 | `shared-span <number>` | The latest stored Brief span without personal review history | `read` |
-| `combined show`, `history`, `evidence`, `estimate`, `status` | Read a shared explanation or check an attempt on a specific span | `read` |
+| `explanation show`, `history`, `evidence`, `estimate`, `status` | Read a shared explanation or check an attempt on a specific span | `read` |
 | `saved list` | Read the changes you saved for later on a specific span | `read` |
 | `reviews <number>` | Read confirmed history or check your own `--attempt` | `read` |
 | `session <number>` | Your review session on a brief | `read` |
@@ -531,7 +531,7 @@ The scope column is the smallest token scope the command needs. Per-command JSON
 | `saved set`, `saved clear` | Save a change for later, edit its note or remove it | `private-write` |
 | `submit <number> --preview` | Prepare an exact review without posting it | `private-write` |
 | `submit <number> --confirm <id>` | Post the approved review and its drafts to GitHub | `external-write` |
-| `combined request` | Request a potentially billable explanation | `external-write` |
+| `explanation request` | Request a potentially billable explanation | `external-write` |
 | `reply <commentId> --pr <number>` | Reply to a review comment as you | `external-write` |
 | `thread resolve`, `thread unresolve` | Resolve or reopen a review thread | `external-write` |
 | `ready <number>` | Mark a draft pull request ready for review | `external-write` |

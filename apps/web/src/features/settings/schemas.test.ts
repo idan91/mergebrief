@@ -35,7 +35,7 @@ import {
   allowedEntryRemovedSchema,
   allowedListsSchema,
   allowedPersonSchema,
-  type combinedReadingSchema,
+  type explanationReadingSchema,
   connectionSchema,
   connectionsSchema,
   dailyCapSavedSchema,
@@ -53,7 +53,7 @@ import {
   triggerConditionsViewSchema,
 } from "./schemas";
 import type {
-  CombinedReading,
+  ExplanationReading,
   ConnectionEntry,
   ConnectionsReadout,
   GeneratorSavedReceipt,
@@ -711,9 +711,9 @@ const PINS = {
     z.output<typeof listReposSchema>,
     ListReposResponse
   >,
-  combinedMatchesReading: true satisfies Equals<
-    z.output<typeof combinedReadingSchema>,
-    CombinedReading
+  explanationMatchesReading: true satisfies Equals<
+    z.output<typeof explanationReadingSchema>,
+    ExplanationReading
   >,
   triggerConditionPullsMatchWire: true satisfies Equals<
     z.output<typeof triggerConditionPullsSchema>,

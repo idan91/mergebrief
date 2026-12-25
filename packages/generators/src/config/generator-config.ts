@@ -224,9 +224,9 @@ export const openaiOptions = z
 
 export const DEFAULT_OPENROUTER_KEY_ENV = "OPENROUTER_API_KEY";
 
-// Combined refuses unsupported restrictions before quoting an OpenRouter request.
+// An explanation refuses unsupported restrictions before quoting an OpenRouter request.
 const upstreams = z.array(z.string().trim().min(1)).min(1);
-export const combinedProviderRoutingSchema = z.strictObject({
+export const explanationProviderRoutingSchema = z.strictObject({
   zdr: z.boolean().optional(),
   data_collection: z.literal(["allow", "deny"]).optional(),
   require_parameters: z.boolean().optional(),

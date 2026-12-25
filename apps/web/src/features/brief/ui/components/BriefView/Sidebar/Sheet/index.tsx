@@ -1,4 +1,4 @@
-import type { Inventory } from "../../../CombinedInventory/types";
+import type { Inventory } from "../../../ChangeInventory/types";
 import { useTranslation } from "react-i18next";
 
 import { BottomSheet } from "@web/components/BottomSheet";

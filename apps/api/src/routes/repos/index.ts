@@ -29,7 +29,7 @@ import { collaboratorsRoute } from "./collaborators";
 import { mentionSuggestionsRoute, mentionTargetsRoute } from "./mentions";
 import { listRepos } from "./list-repos";
 import type { InstanceAccessCheck } from "../../access/instance-access";
-import type { CombinedRouteDeps } from "./pr/combined/types";
+import type { ExplanationRouteDeps } from "./pr/explanation/types";
 import { prRoutes } from "./pr";
 import type { ReadsRouteDeps } from "./pr/reads/types";
 import type {
@@ -41,7 +41,7 @@ const NO_STORE = { "cache-control": "no-store" } as const;
 
 /** The slice of app deps the repos subtree needs. `AppDeps` satisfies it. */
 export interface ReposRouteDeps
-  extends InstallationBindingDeps, ReadsRouteDeps, CombinedRouteDeps {
+  extends InstallationBindingDeps, ReadsRouteDeps, ExplanationRouteDeps {
   readonly readAttachmentLimits: ReadAttachmentLimits;
   readonly committedLookupBudget?: CommittedLookupBudgetLimits;
 }

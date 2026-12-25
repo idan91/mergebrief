@@ -2,7 +2,7 @@ export {
   briefFixture,
   briefSummaryFixture,
   makeChunk,
-  makeCombinedResult,
+  makeExplanationResult,
   makeProductDiff,
   makeComparisonState,
   makeRowRefs,

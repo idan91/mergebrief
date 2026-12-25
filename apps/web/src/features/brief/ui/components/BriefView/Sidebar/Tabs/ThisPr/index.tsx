@@ -1,5 +1,5 @@
-import { CombinedInventory } from "../../../../CombinedInventory";
-import type { Inventory } from "../../../../CombinedInventory/types";
+import { ChangeInventory } from "../../../../ChangeInventory";
+import type { Inventory } from "../../../../ChangeInventory/types";
 import { useEffect, useRef } from "react";
 
 import type { GroupView } from "../../../../../../model/utils/view-model";
@@ -71,7 +71,7 @@ export function ThisPr({
   return (
     <div className={styles["panel"]} ref={panelRef}>
       {inventory && jumpToInventoryChunk ? (
-        <CombinedInventory
+        <ChangeInventory
           inventory={inventory}
           jumpToChunk={jumpToInventoryChunk}
           renderGroups={(found, match) => (
@@ -85,7 +85,7 @@ export function ThisPr({
           )}
         >
           {groupList}
-        </CombinedInventory>
+        </ChangeInventory>
       ) : (
         groupList
       )}

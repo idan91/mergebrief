@@ -1,4 +1,4 @@
-import type { CombinedResult } from "contract";
+import type { ExplanationResult } from "contract";
 
 import { useSavedItemsAccess } from "../../session/plans/provider";
 import { SavedList } from "./SavedList";
@@ -7,7 +7,7 @@ import type { SavedGroup } from "./types";
 export interface SavedItemsProps {
   groups: readonly SavedGroup[];
   /** The explanation on screen, whose outcomes lend their titles to the rows. */
-  displayedResult: CombinedResult | undefined;
+  displayedResult: ExplanationResult | undefined;
   jumpToGroup: (id: string) => void;
 }
 

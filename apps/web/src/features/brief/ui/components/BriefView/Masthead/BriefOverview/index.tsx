@@ -27,7 +27,7 @@ export function BriefOverview({ heldFocus, children }: BriefOverviewProps) {
       title={
         <>
           <Icon name={IconNames.LIST_BULLETS} size={IconSizes.LG} />
-          {t("combined.explanation.overview")}
+          {t("explanation.page.overview")}
         </>
       }
       onToggle={() => setOpen(!open)}

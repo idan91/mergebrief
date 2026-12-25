@@ -201,15 +201,15 @@ export {
   type LinkFetchPolicy,
 } from "./link-fetch";
 export {
-  CombinedAttemptStates,
+  ExplanationAttemptStates,
   PassageKinds,
-  type CombinedAttemptState,
+  type ExplanationAttemptState,
   type PassageKind,
-  type CombinedPassage,
-  type CombinedOutcome,
-  type CombinedCheck,
-  type CombinedSmallerChange,
-  type CombinedAnswer,
-  type CombinedVisual,
+  type ExplanationPassage,
+  type ExplanationOutcome,
+  type ExplanationCheck,
+  type ExplanationSmallerChange,
+  type ExplanationAnswer,
+  type ExplanationVisual,
   type PicturesVisual,
-} from "./combined";
+} from "./explanation";

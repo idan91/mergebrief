@@ -118,7 +118,7 @@ function buildFixtureViewProps(
       livePrState: overrides.livePrState ?? FIXTURE_LIVE_STATE,
       authorLogin: overrides.authorLogin,
       repoId: overrides.repoId ?? FIXTURE_REPO_ID,
-      combinedScope: overrides.combinedScope,
+      explanationScope: overrides.explanationScope,
       openComparison: overrides.openComparison ?? ignoreWrite,
       headerControls: overrides.headerControls,
       diffTimeout: overrides.diffTimeout,

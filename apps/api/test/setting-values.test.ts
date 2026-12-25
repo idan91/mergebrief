@@ -210,8 +210,8 @@ describe("the daily cap and the draft wait", () => {
     });
   });
 
-  describe("Combined policy", () => {
-    const path = `${ROOT}/combined-policy`;
+  describe("Explanation policy", () => {
+    const path = `${ROOT}/explanation-policy`;
     const route = {
       provider: "openai",
       model: "gpt-6.3-astra",
@@ -266,7 +266,7 @@ describe("the daily cap and the draft wait", () => {
         revision: "1",
         value: following,
       });
-      expect(await readStored("combined-policy")).toEqual(following);
+      expect(await readStored("explanation-policy")).toEqual(following);
     });
 
     it.each([
@@ -305,14 +305,14 @@ describe("the daily cap and the draft wait", () => {
       expect(await readCode(refused)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
-      expect(await readStored("combined-policy")).toEqual(value);
+      expect(await readStored("explanation-policy")).toEqual(value);
       const saved = await save(app, path, {
         cookie,
         body,
         passphrase: PASSPHRASE,
       });
       expect(saved.status).toBe(200);
-      expect(await readStored("combined-policy")).toEqual(next);
+      expect(await readStored("explanation-policy")).toEqual(next);
     });
 
     it("guards turning on, permits turning off and rejects stale changes", async () => {
@@ -338,7 +338,7 @@ describe("the daily cap and the draft wait", () => {
         body: { value: disabled, readRevision: "1" },
       });
       expect(off.status).toBe(200);
-      expect(await readStored("combined-policy")).toEqual(disabled);
+      expect(await readStored("explanation-policy")).toEqual(disabled);
       const audit = JSON.stringify(await readAuditRows());
       expect(audit).toContain("on-demand");
       expect(audit).not.toContain("repositories");

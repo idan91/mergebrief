@@ -28,7 +28,7 @@ import {
   allowedAccountCandidatesSchema,
   allowedListsSchema,
   allowedPersonSchema,
-  combinedReadingSchema,
+  explanationReadingSchema,
   connectionsSchema,
   instanceConfigSchema,
   listReposSchema,
@@ -40,7 +40,7 @@ import {
   triggerConditionsViewSchema,
 } from "./schemas";
 import type {
-  CombinedReading,
+  ExplanationReading,
   ConnectionsReadout,
   InstanceConfigReadout,
   ProviderModelsPage,
@@ -383,18 +383,18 @@ export function buildReposQueryOptions() {
   });
 }
 
-function readCombinedPolicy(): Promise<CombinedReading> {
+function readExplanationPolicy(): Promise<ExplanationReading> {
   return request(
-    ProductQueryIds.READ_COMBINED_POLICY,
+    ProductQueryIds.READ_EXPLANATION_POLICY,
     { params: {} },
-    combinedReadingSchema,
+    explanationReadingSchema,
   );
 }
 
-export function buildCombinedPolicyQueryOptions() {
+export function buildExplanationPolicyQueryOptions() {
   return queryOptions({
-    queryKey: ["instance-settings", "combined-policy"],
-    queryFn: readCombinedPolicy,
+    queryKey: ["instance-settings", "explanation-policy"],
+    queryFn: readExplanationPolicy,
     retry: false,
     staleTime: 0,
     refetchOnWindowFocus: true,

@@ -1,4 +1,4 @@
-import type { CombinedResult } from "contract";
+import type { ExplanationResult } from "contract";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
@@ -18,7 +18,7 @@ export interface SavedListProps {
   readOnly: boolean;
   revisionPending: boolean;
   groups: readonly SavedGroup[];
-  displayedResult: CombinedResult | undefined;
+  displayedResult: ExplanationResult | undefined;
   jumpToGroup: (id: string) => void;
 }
 

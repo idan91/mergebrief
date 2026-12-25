@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { CombinedAnswer } from "types/combined";
+import type { ExplanationAnswer } from "types/explanation";
 import { locateTerms, splitTerms } from "./utils";
 
 const BRIEF = { term: "brief", meaning: "What the reviewer reads." };
 const PLAN = { term: "review plan", meaning: "What to check later." };
 const REVIEW = { term: "review", meaning: "One reading of a change." };
-const passage: CombinedAnswer["outcomes"][number]["first"] = {
+const passage: ExplanationAnswer["outcomes"][number]["first"] = {
   kind: "code",
   path: "a.ts",
   ref: "a".repeat(40),
@@ -56,7 +56,7 @@ describe("splitTerms", () => {
 
 describe("locateTerms", () => {
   it("gives each term to the first text, folded text last", () => {
-    const answer: CombinedAnswer = {
+    const answer: ExplanationAnswer = {
       headline: "A brief opens.",
       summary: "",
       why: "People waited.",

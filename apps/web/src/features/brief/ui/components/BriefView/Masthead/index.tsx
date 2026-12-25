@@ -6,8 +6,8 @@ import type { ProgressTotals } from "@web/features/brief/ui/utils/progress";
 import {
   ExplanationStates,
   type ExplanationState,
-} from "../../../../combined/types";
-import { isExplained } from "../../../../combined/utils";
+} from "../../../../explanation/types";
+import { isExplained } from "../../../../explanation/utils";
 import type { Brief } from "../../../../model/types";
 import type { RepoConfigContext } from "../../../../model/utils/repo-config";
 import type { BriefViewModel } from "../../../../model/utils/view-model";

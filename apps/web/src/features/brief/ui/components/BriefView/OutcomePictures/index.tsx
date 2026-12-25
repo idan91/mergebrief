@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import type { PicturesVisual } from "types/combined";
+import type { PicturesVisual } from "types/explanation";
 
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import type { Brief } from "../../../../model/types";
