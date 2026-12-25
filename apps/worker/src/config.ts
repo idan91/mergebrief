@@ -1,5 +1,7 @@
 import {
+  COMPOSE_WORKER_RUNTIME,
   loadGeneratorConfig,
+  RUNTIME_MARKER_VAR,
   type ContextSourcesConfig,
   type GeneratorConfig,
   type TrackerConfig,
@@ -91,8 +93,10 @@ export interface ConfigError {
   readonly issues: readonly string[];
 }
 
-/** One slot: the bounded default a self-hosted worker boots with. */
+/** One slot where a CLI provider may run: each of its generations is a child process on the host. */
 const DEFAULT_CONCURRENCY = 1;
+/** The image runs API providers only, so a slot there waits on a response stream and costs little else. */
+const IMAGE_DEFAULT_CONCURRENCY = 8;
 /** Zero slots would drain nothing, so the knob's floor is one. */
 const MIN_CONCURRENCY = 1;
 /** One large slot: a multi-call run holds up to its detail concurrency in streams by itself. */
@@ -105,6 +109,14 @@ interface WorkerKnobs {
   readonly publicBaseUrl: string;
   readonly serverVersion: string;
   readonly settingsKeyRef: string;
+}
+
+function readDefaultConcurrency(
+  env: Readonly<Record<string, string | undefined>>,
+): number {
+  return env[RUNTIME_MARKER_VAR] === COMPOSE_WORKER_RUNTIME
+    ? IMAGE_DEFAULT_CONCURRENCY
+    : DEFAULT_CONCURRENCY;
 }
 
 /**
@@ -149,7 +161,7 @@ function parseWorkerKnobs(
 ): Result<WorkerKnobs, readonly string[]> {
   const concurrency = parseConcurrency(
     env["WORKER_CONCURRENCY"],
-    DEFAULT_CONCURRENCY,
+    readDefaultConcurrency(env),
   );
   const largeConcurrency = parseConcurrency(
     env["WORKER_LARGE_CONCURRENCY"],

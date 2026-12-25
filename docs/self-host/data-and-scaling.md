@@ -83,13 +83,13 @@ docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 
 ## Add worker capacity
 
-Concurrent generations are `WORKER_COUNT` times the sum of `WORKER_CONCURRENCY` and `WORKER_LARGE_CONCURRENCY`, two by default. Prefer more slots in one worker; a second worker buys restart isolation, not throughput slots could not give you ([Worker slots](./generators.md#worker-slots)).
+Concurrent generations are `WORKER_COUNT` times the sum of `WORKER_CONCURRENCY` and `WORKER_LARGE_CONCURRENCY`, nine by default. Prefer more slots in one worker; a second worker buys restart isolation, not throughput slots could not give you ([Worker slots](./generators.md#worker-slots)).
 
 1. **Check the connection budget** before you add anything ([Size the connection budget](#size-the-connection-budget)).
-2. **Set the dial in `.env`**, for example two slots in one worker:
+2. **Set the dial in `.env`**, for example sixteen slots in one worker:
 
    ```dotenv
-   WORKER_CONCURRENCY=2
+   WORKER_CONCURRENCY=16
    ```
 
    or two workers:
@@ -111,7 +111,7 @@ docker compose ps worker
 docker compose logs worker | grep 'listening for generate jobs'
 ```
 
-`ps` lists one `worker` container per `WORKER_COUNT`. Each worker's start line names its slots, such as `slots 2 + 1 large`. `docker compose up --scale worker=N` overrides `WORKER_COUNT` for that run only.
+`ps` lists one `worker` container per `WORKER_COUNT`. Each worker's start line names its slots, such as `slots 16 + 1 large`. `docker compose up --scale worker=N` overrides `WORKER_COUNT` for that run only.
 
 Several workers share one queue safely: no two take the same job, and each scheduled sweep still runs once per tick. When a newer push lands while a job runs, the two can overlap for about 20 seconds before the older one stands down; that costs spend, never correctness, and the daily cap stays exact. A run briefing a large pull request in parts does not stand down once it has grouped the changes and started on the parts: it finishes the brief for its own head ([How MergeBrief works](../architecture.md#when-a-brief-is-generated)).
 
@@ -160,7 +160,7 @@ services:
     command: ["postgres", "-c", "max_connections=200"]
 ```
 
-Then run `docker compose up -d --wait`. On a managed database, the provider sets the limit. A pool that cannot get a connection waits up to 10 seconds, then the request or job fails ([Postgres refuses connections](./troubleshooting.md#postgres-refuses-connections)).
+Then run `docker compose up -d --wait`. On a managed database, the provider sets the limit. A pool that cannot get a connection waits up to 10 seconds, then the request or job fails ([Postgres refuses connections](./troubleshooting.md#postgres-refuses-connections)). A worker whose pool is smaller than `WORKER_CONCURRENCY` logs a `maxPoolSize` warning at start and still fills its slots: a brief holds a connection only while it reads or writes a row.
 
 ## What else is deleted, and when
 
