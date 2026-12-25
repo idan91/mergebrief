@@ -59,6 +59,12 @@ function includeNames(include: readonly string[]): NameListSetting {
   return { include, exclude: [] };
 }
 
+/** The stamp digest of an include list alone. */
+function digestIncluded(...include: readonly string[]): string {
+  const globs = includeNames(include);
+  return digestPathGlobs(globs);
+}
+
 function excludeNames(exclude: readonly string[]): NameListSetting {
   return { include: [], exclude };
 }
@@ -405,10 +411,10 @@ describe("evaluateTriggerConditions, baseBranches", () => {
   });
 
   it("holds without a base when GitHub named none", () => {
-    const unmet = evaluateTriggerConditions(
-      makeEffective({ kind: "base-branches", value: includeNames(["main"]) }),
-      makeFactsWithoutBase(),
-    );
+    const branches = includeNames(["main"]);
+    const effective = makeEffective({ kind: "base-branches", value: branches });
+
+    const unmet = evaluateTriggerConditions(effective, makeFactsWithoutBase());
 
     expect(unmet).toStrictEqual([
       { kind: "base-branches", setBy: "repo", branches: ["main"] },
@@ -557,7 +563,7 @@ describe("deriveOwedStamps", () => {
 
     expect(owed).toEqual({
       reviewRequested: false,
-      pathsDigest: digestPathGlobs(includeNames(["src/payments/**"])),
+      pathsDigest: digestIncluded("src/payments/**"),
     });
   });
 
@@ -569,7 +575,7 @@ describe("deriveOwedStamps", () => {
       {
         changedPaths: ["src/payments/refund.ts"],
         stamps: {
-          pathsMetDigest: digestPathGlobs(includeNames(["src/payments/**"])),
+          pathsMetDigest: digestIncluded("src/payments/**"),
         },
       },
     ],
@@ -766,11 +772,7 @@ describe("evaluateTriggerConditions, paths", () => {
       { kind: "paths", value: includeNames(["src/payments/**", "*.sql"]) },
       {
         changedPaths: ["docs/guide.md"],
-        stamps: {
-          pathsMetDigest: digestPathGlobs(
-            includeNames(["*.sql", "src/payments/**"]),
-          ),
-        },
+        stamps: { pathsMetDigest: digestIncluded("*.sql", "src/payments/**") },
       },
     );
 
@@ -782,7 +784,7 @@ describe("evaluateTriggerConditions, paths", () => {
       { kind: "paths", value: includeNames(["src/payments/**"]) },
       {
         changedPaths: ["docs/guide.md"],
-        stamps: { pathsMetDigest: digestPathGlobs(includeNames(["docs/**"])) },
+        stamps: { pathsMetDigest: digestIncluded("docs/**") },
       },
     );
 
@@ -790,13 +792,15 @@ describe("evaluateTriggerConditions, paths", () => {
   });
 
   it("reads unread changed paths as met", () => {
-    const unmet = evaluateTriggerConditions(
-      makeEffective({
-        kind: "paths",
-        value: includeNames(["src/payments/**"]),
-      }),
-      { ...BASE_FACTS, changedPaths: undefined },
-    );
+    const effective = makeEffective({
+      kind: "paths",
+      value: includeNames(["src/payments/**"]),
+    });
+
+    const unmet = evaluateTriggerConditions(effective, {
+      ...BASE_FACTS,
+      changedPaths: undefined,
+    });
 
     expect(unmet).toEqual([]);
   });
@@ -870,10 +874,9 @@ describe("evaluateTriggerConditions, excluded paths", () => {
 
   it("keeps an include-only stamp's digest as earlier releases wrote it", () => {
     const written = createHash("sha256").update('["*.sql","src/**"]');
+    const globs = includeNames(["src/**", "*.sql"]);
 
-    expect(digestPathGlobs(includeNames(["src/**", "*.sql"]))).toBe(
-      written.digest("hex"),
-    );
+    expect(digestPathGlobs(globs)).toBe(written.digest("hex"));
   });
 
   it("checks again once the exclude list changes, not its order", () => {
@@ -971,7 +974,7 @@ describe("isVerdictOnPaths", () => {
     const verdictOnPaths = isVerdictOnPaths(makeEffective(paths), {
       ...unread,
       stamps: {
-        pathsMetDigest: digestPathGlobs(includeNames(["src/payments/**"])),
+        pathsMetDigest: digestIncluded("src/payments/**"),
       },
     });
 
