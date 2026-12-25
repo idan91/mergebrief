@@ -1,14 +1,14 @@
 // The order and count of calls reaching GitHub under octokit's real throttle
-// plugin, which gives no documented way to keep queries off its write queue:
-// an upgrade that drops what `throttleQueriesApart` relies on fails here.
+// plugin, so an upgrade that queues or spaces calls another way fails here.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAppClient, getInstallationClient } from "../src/auth/app";
 import { createUserOctokit } from "../src/auth/oauth";
 import {
-  isGraphqlQuery,
-  QUERY_SPACING_MS,
-  SAVED_QUERY_TURNS,
-} from "../src/auth/throttle";
+  MAX_QUERIES_PER_WINDOW,
+  MAX_WRITE_HOLD_MS,
+  SLOW_QUERY_SPACING_MS,
+} from "../src/auth/query-pace";
+import { isGraphqlQuery } from "../src/auth/throttle";
 import {
   makeAppConfig,
   MINT_OK,
@@ -23,6 +23,7 @@ const RETRY_AFTER_SECONDS = 5;
 /** The plugin waits a whole second past the reset it was told. */
 const RESET_WAIT_SECONDS = RETRY_AFTER_SECONDS + 1;
 const MS_PER_SECOND = 1_000;
+const MINUTE_MS = 60_000;
 /** Bottleneck hops through zero-delay timers, each a millisecond when faked. */
 const LIMITER_HOPS_MS = 200;
 
@@ -41,8 +42,8 @@ interface SentCall {
 interface GitHubStub {
   readonly fetch: typeof fetch;
   readonly sent: SentCall[];
-  /** Answers the oldest call still held. */
-  readonly answerNext: () => void;
+  /** Answers the oldest call still held, with an empty success unless told. */
+  readonly answerNext: (answer?: Response) => void;
 }
 
 function readCallName(url: URL, init: RequestInit | undefined): string {
@@ -60,15 +61,15 @@ function makeOkAnswer(): Response {
 /** Records every call and holds it until `answerNext`. */
 function stubHoldingGitHub(): GitHubStub {
   const sent: SentCall[] = [];
-  const held: (() => void)[] = [];
+  const held: ((answer: Response) => void)[] = [];
   return {
     sent,
-    answerNext: () => held.shift()?.(),
+    answerNext: (answer = makeOkAnswer()) => held.shift()?.(answer),
     fetch: (input, init) => {
       const url = new URL(input instanceof Request ? input.url : input);
       sent.push({ name: readCallName(url, init), atMs: Date.now() });
       return new Promise((resolve) => {
-        held.push(() => resolve(makeOkAnswer()));
+        held.push(resolve);
       });
     },
   };
@@ -115,6 +116,20 @@ async function settleLimiters(): Promise<void> {
   await vi.advanceTimersByTimeAsync(LIMITER_HOPS_MS);
 }
 
+type UserOctokit = ReturnType<typeof createUserOctokit>;
+
+function sendQuery(octokit: UserOctokit): Promise<unknown> {
+  return octokit.graphql(QUERY);
+}
+
+function sendMutation(octokit: UserOctokit): Promise<unknown> {
+  return octokit.graphql(MUTATION);
+}
+
+function sendRestRead(octokit: UserOctokit): Promise<unknown> {
+  return octokit.request("GET /user");
+}
+
 function makePrimaryLimitAnswer(): Response {
   const resetAt = Math.floor(Date.now() / 1_000) + RETRY_AFTER_SECONDS;
   return Response.json(
@@ -127,6 +142,14 @@ function makeSecondaryLimitAnswer(): Response {
   return Response.json(
     { message: "You have exceeded a secondary rate limit" },
     { status: 403, headers: { "retry-after": String(RETRY_AFTER_SECONDS) } },
+  );
+}
+
+/** GitHub may word a query's secondary limit in a 200. */
+function makeSecondaryLimitInOkAnswer(): Response {
+  return Response.json(
+    { errors: [{ message: "You have exceeded a secondary rate limit" }] },
+    { headers: { "retry-after": String(RETRY_AFTER_SECONDS) } },
   );
 }
 
@@ -166,7 +189,7 @@ describe("createUserOctokit throttle", () => {
     expect(github.sent).toHaveLength(2);
   });
 
-  it("sends a query past queued mutations, and their spacing holds", async () => {
+  it("holds a query until the mutations before it are answered", async () => {
     const github = stubHoldingGitHub();
     const octokit = createUserOctokit(makeToken(), { fetch: github.fetch });
 
@@ -174,12 +197,93 @@ describe("createUserOctokit throttle", () => {
     void octokit.graphql(MUTATION);
     void octokit.graphql(QUERY);
     await settleLimiters();
-    const sentAtOnce = listNames(github.sent).toSorted();
+    github.answerNext();
     await vi.advanceTimersByTimeAsync(WRITE_SPACING_MS);
+    const sentBeforeAnswer = listNames(github.sent);
+    github.answerNext();
+    await settleLimiters();
 
-    expect(sentAtOnce).toEqual(["mutation", "query"]);
+    expect(sentBeforeAnswer).toEqual(["mutation", "mutation"]);
+    expect(listNames(github.sent)).toEqual(["mutation", "mutation", "query"]);
+  });
+
+  it("holds a query behind a REST write of its own token only", async () => {
+    const token = makeToken();
+    const github = stubHoldingGitHub();
+    const writer = createUserOctokit(token, { fetch: github.fetch });
+    const reader = createUserOctokit(token, { fetch: github.fetch });
+    const stranger = createUserOctokit(makeToken(), { fetch: github.fetch });
+
+    void writer.request(COMMENT_ROUTE, COMMENT);
+    void reader.graphql(QUERY);
+    await settleLimiters();
+    const sentByOwner = github.sent.length;
+    void stranger.graphql(QUERY);
+    await settleLimiters();
+    const sentByBoth = listNames(github.sent);
+    github.answerNext();
+    await settleLimiters();
+
+    expect(sentByOwner).toBe(1);
+    expect(sentByBoth.at(-1)).toBe("query");
     expect(github.sent).toHaveLength(3);
-    expect(github.sent.at(-1)?.name).toBe("mutation");
+  });
+
+  it("holds no query behind a read or a token mint", async () => {
+    const github = stubHoldingGitHub();
+    const octokit = createUserOctokit(makeToken(), { fetch: github.fetch });
+    const mint = { installation_id: 99 };
+
+    void octokit.request("GET /user");
+    void octokit.request(
+      "POST /app/installations/{installation_id}/access_tokens",
+      mint,
+    );
+    void octokit.graphql(QUERY);
+    await settleLimiters();
+
+    expect(github.sent).toHaveLength(3);
+  });
+
+  it("holds queries ten seconds in all behind a write GitHub never answers", async () => {
+    const github = stubHoldingGitHub();
+    const octokit = createUserOctokit(makeToken(), { fetch: github.fetch });
+
+    void octokit.graphql(MUTATION);
+    void octokit.graphql(QUERY);
+    await vi.advanceTimersByTimeAsync(MAX_WRITE_HOLD_MS - LIMITER_HOPS_MS);
+    const sentDuringHold = listNames(github.sent);
+    await vi.advanceTimersByTimeAsync(2 * LIMITER_HOPS_MS);
+    const sentAfterHold = listNames(github.sent);
+    void octokit.graphql(QUERY);
+    await settleLimiters();
+
+    expect(sentDuringHold).toEqual(["mutation"]);
+    expect(sentAfterHold).toEqual(["mutation", "query"]);
+    expect(github.sent).toHaveLength(3);
+  });
+
+  it("holds a query behind a limited mutation's retry, not behind its wait", async () => {
+    const github = stubHoldingGitHub();
+    const octokit = createUserOctokit(makeToken(), { fetch: github.fetch });
+
+    void octokit.graphql(MUTATION);
+    await settleLimiters();
+    void octokit.graphql(QUERY);
+    github.answerNext(makeSecondaryLimitAnswer());
+    await settleLimiters();
+    const sentDuringWait = listNames(github.sent);
+    github.answerNext();
+    await vi.advanceTimersByTimeAsync(RETRY_AFTER_SECONDS * MS_PER_SECOND);
+    void octokit.graphql(QUERY);
+    await settleLimiters();
+    const sentDuringRetry = listNames(github.sent);
+    github.answerNext();
+    await settleLimiters();
+
+    expect(sentDuringWait).toEqual(["mutation", "query"]);
+    expect(sentDuringRetry).toEqual(["mutation", "query", "mutation"]);
+    expect(github.sent).toHaveLength(4);
   });
 
   it("queues REST writes with mutations, across clients of one token", async () => {
@@ -227,45 +331,67 @@ describe("createUserOctokit throttle", () => {
     expect(github.sent).toHaveLength(MAX_CONCURRENT_CALLS + 1);
   });
 
-  it("paces queries a second apart once the saved turns are spent", async () => {
-    const token = makeToken();
-    const github = stubAnsweringGitHub(makeOkAnswer);
-    const octokit = createUserOctokit(token, { fetch: github.fetch });
-    const extraQueries = 3;
-
-    for (let index = 0; index < SAVED_QUERY_TURNS + extraQueries; index += 1) {
-      void octokit.graphql(QUERY);
-    }
-    await settleLimiters();
-    const sentAtOnce = github.sent.length;
-    await vi.advanceTimersByTimeAsync(extraQueries * QUERY_SPACING_MS);
-
-    const paced = github.sent.slice(SAVED_QUERY_TURNS);
-    expect(sentAtOnce).toBe(SAVED_QUERY_TURNS);
-    expect(github.sent).toHaveLength(SAVED_QUERY_TURNS + extraQueries);
-    expect(measureGapsInSeconds(paced)).toEqual([1, 1]);
-  });
-
-  it("saves query turns per token, back to a minute's worth when quiet", async () => {
+  it("sends a minute's worth of queries at once, per token", async () => {
     const github = stubAnsweringGitHub(makeOkAnswer);
     const spent = createUserOctokit(makeToken(), { fetch: github.fetch });
     const other = createUserOctokit(makeToken(), { fetch: github.fetch });
-    function sendEveryTurn(octokit: typeof spent) {
-      for (let index = 0; index < SAVED_QUERY_TURNS; index += 1) {
-        void octokit.graphql(QUERY);
-      }
-      return settleLimiters();
+
+    for (let index = 0; index <= MAX_QUERIES_PER_WINDOW; index += 1) {
+      void spent.graphql(QUERY);
     }
-
-    await sendEveryTurn(spent);
-    await sendEveryTurn(other);
+    await settleLimiters();
+    const sentAtOnce = github.sent.length;
+    void other.graphql(QUERY);
+    await settleLimiters();
     const sentByBoth = github.sent.length;
-    await vi.advanceTimersByTimeAsync(SAVED_QUERY_TURNS * QUERY_SPACING_MS);
-    await sendEveryTurn(spent);
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
 
-    expect(sentByBoth).toBe(2 * SAVED_QUERY_TURNS);
-    expect(github.sent).toHaveLength(3 * SAVED_QUERY_TURNS);
+    expect(sentAtOnce).toBe(MAX_QUERIES_PER_WINDOW);
+    expect(sentByBoth).toBe(MAX_QUERIES_PER_WINDOW + 1);
+    expect(github.sent).toHaveLength(MAX_QUERIES_PER_WINDOW + 2);
   });
+
+  it.each([
+    ["a query", "secondary", makeSecondaryLimitAnswer, sendQuery],
+    ["a query", "primary", makePrimaryLimitAnswer, sendQuery],
+    [
+      "a query",
+      "200-worded secondary",
+      makeSecondaryLimitInOkAnswer,
+      sendQuery,
+    ],
+    ["a mutation", "secondary", makeSecondaryLimitAnswer, sendMutation],
+    ["a REST read", "secondary", makeSecondaryLimitAnswer, sendRestRead],
+  ])(
+    "spaces a token's queries for a while once %s meets a %s limit",
+    async (_call, _limit, limitAnswer, sendLimited) => {
+      const token = makeToken();
+      const github = stubAnsweringGitHub(limitAnswer, makeOkAnswer);
+      const limited = createUserOctokit(token, { fetch: github.fetch });
+      const reader = createUserOctokit(token, { fetch: github.fetch });
+
+      const settled = sendLimited(limited).catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(
+        (RESET_WAIT_SECONDS + 1) * MS_PER_SECOND,
+      );
+      await settled;
+      const sentBefore = github.sent.length;
+      for (let index = 0; index < 4; index += 1) {
+        void reader.graphql(QUERY);
+      }
+      await vi.advanceTimersByTimeAsync(4 * SLOW_QUERY_SPACING_MS);
+      const spaced = github.sent.slice(sentBefore);
+      await vi.advanceTimersByTimeAsync(MINUTE_MS);
+      const sentBeforeBurst = github.sent.length;
+      for (let index = 0; index < 4; index += 1) {
+        void reader.graphql(QUERY);
+      }
+      await settleLimiters();
+
+      expect(measureGapsInSeconds(spaced)).toEqual([1, 1, 1]);
+      expect(github.sent).toHaveLength(sentBeforeBurst + 4);
+    },
+  );
 
   it.each([
     ["query", "primary", QUERY, makePrimaryLimitAnswer, RESET_WAIT_SECONDS],
@@ -334,13 +460,14 @@ describe("createAppClient throttle", () => {
     const github = stubHoldingGitHub();
     const client = await connectInstallation(github);
 
-    void client.graphql(MUTATION);
-    void client.graphql(MUTATION);
     void client.graphql(QUERY);
     void client.graphql(QUERY);
+    void client.graphql(MUTATION);
+    void client.graphql(MUTATION);
     await settleLimiters();
     const sentAtOnce = listNames(github.sent).toSorted();
-    await vi.advanceTimersByTimeAsync(WRITE_SPACING_MS);
+    // The App's clients share one key, so an open write would reach the next test.
+    await vi.advanceTimersByTimeAsync(MAX_WRITE_HOLD_MS);
 
     expect(sentAtOnce).toEqual(["mutation", "query", "query"]);
     expect(github.sent).toHaveLength(4);
