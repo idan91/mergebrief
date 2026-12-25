@@ -8,12 +8,14 @@ import { matchesAnyGlob } from "brief-core/path-matching";
 import type { Logger } from "logging";
 import {
   type EffectiveTriggerConditions,
+  type NameListSetting,
   type SizeBounds,
   type EffectiveCondition,
   type TriggerConditionSetting,
   type TriggerConditionValues,
 } from "generators/trigger-conditions";
 import {
+  ExcludedConditionKinds,
   SizeBoundSides,
   SizeMeasures,
   TriggerConditionKinds,
@@ -186,12 +188,24 @@ function checkLabels({
   facts,
 }: KindCheckInput<typeof TriggerConditionKinds.LABELS>): UnmetPlainCondition[] {
   const carried = new Set(facts.labels.map(foldLabelCase));
-  const wanted = value.map(foldLabelCase);
-  const met = wanted.some((label) => carried.has(label));
-  if (met) {
-    return [];
+  const listCarried = (labels: readonly string[]) =>
+    labels.filter((label) => carried.has(foldLabelCase(label)));
+  const { include, exclude } = value;
+  const missing = include.length > 0 && listCarried(include).length === 0;
+  const excluded = listCarried(exclude);
+
+  const unmet: UnmetPlainCondition[] = [];
+  if (missing) {
+    unmet.push({ kind: TriggerConditionKinds.LABELS, setBy, labels: include });
   }
-  return [{ kind: TriggerConditionKinds.LABELS, setBy, labels: value }];
+  if (excluded.length > 0) {
+    unmet.push({
+      kind: ExcludedConditionKinds.EXCLUDED_LABELS,
+      setBy,
+      labels: excluded,
+    });
+  }
+  return unmet;
 }
 
 /**
@@ -225,18 +239,52 @@ function checkTitleKeywords({
 }: KindCheckInput<
   typeof TriggerConditionKinds.TITLE_KEYWORDS
 >): UnmetPlainCondition[] {
-  const met = value.some((keyword) => isKeywordInTitle(keyword, facts.title));
-  if (met) {
-    return [];
+  const listFound = (keywords: readonly string[]) =>
+    keywords.filter((keyword) => isKeywordInTitle(keyword, facts.title));
+  const { include, exclude } = value;
+  const missing = include.length > 0 && listFound(include).length === 0;
+  const excluded = listFound(exclude);
+
+  const unmet: UnmetPlainCondition[] = [];
+  if (missing) {
+    unmet.push({
+      kind: TriggerConditionKinds.TITLE_KEYWORDS,
+      setBy,
+      keywords: include,
+    });
+  }
+  if (excluded.length > 0) {
+    unmet.push({
+      kind: ExcludedConditionKinds.EXCLUDED_TITLE_KEYWORDS,
+      setBy,
+      keywords: excluded,
+    });
+  }
+  return unmet;
+}
+
+/** A base GitHub did not name matches no include and cannot be told from an excluded one, so either list holds it. */
+function listUnnamedBase(
+  { include, exclude }: NameListSetting,
+  setBy: TriggerConditionSetter,
+): UnmetPlainCondition[] {
+  if (include.length > 0) {
+    return [
+      { kind: TriggerConditionKinds.BASE_BRANCHES, setBy, branches: include },
+    ];
   }
   return [
-    { kind: TriggerConditionKinds.TITLE_KEYWORDS, setBy, keywords: value },
+    {
+      kind: ExcludedConditionKinds.EXCLUDED_BASE_BRANCH,
+      setBy,
+      branches: exclude,
+    },
   ];
 }
 
 /**
- * Git branch names are case-sensitive, so the match is exact. A base GitHub
- * did not name matches no branch, and its item names none.
+ * Git branch names are case-sensitive, so the match is exact. An excluded
+ * base leaves one item: that it is also missing from include adds nothing.
  */
 function checkBaseBranches({
   value,
@@ -246,12 +294,21 @@ function checkBaseBranches({
   typeof TriggerConditionKinds.BASE_BRANCHES
 >): UnmetPlainCondition[] {
   const { baseRef } = facts;
+  const { include, exclude } = value;
   if (baseRef === undefined) {
+    return listUnnamedBase(value, setBy);
+  }
+  if (exclude.includes(baseRef)) {
     return [
-      { kind: TriggerConditionKinds.BASE_BRANCHES, setBy, branches: value },
+      {
+        kind: ExcludedConditionKinds.EXCLUDED_BASE_BRANCH,
+        setBy,
+        base: baseRef,
+        branches: exclude,
+      },
     ];
   }
-  if (value.includes(baseRef)) {
+  if (include.length === 0 || include.includes(baseRef)) {
     return [];
   }
   return [
@@ -259,7 +316,7 @@ function checkBaseBranches({
       kind: TriggerConditionKinds.BASE_BRANCHES,
       setBy,
       base: baseRef,
-      branches: value,
+      branches: include,
     },
   ];
 }
@@ -271,15 +328,28 @@ function checkBaseBranches({
  */
 const PATHS_MATCH_STEPS = 40_000_000;
 
-/** Sorted and deduplicated first, so only an edit to the set of globs checks again. */
-export function digestPathGlobs(globs: readonly string[]): string {
-  const unique = [...new Set(globs)];
-  const canonical = JSON.stringify(unique.toSorted());
-  return createHash("sha256").update(canonical).digest("hex");
+/** The include globs a `paths` condition without any reads: every file. */
+const EVERY_PATH: readonly string[] = ["**"];
+
+function listUniqueSorted(globs: readonly string[]): string[] {
+  return [...new Set(globs)].toSorted();
+}
+
+/**
+ * Sorted and deduplicated first, so only an edit to a set of globs checks
+ * again. An include list alone digests as a bare list, the form stored stamps
+ * already hold.
+ */
+export function digestPathGlobs(globs: NameListSetting): string {
+  const include = listUniqueSorted(globs.include);
+  const exclude = listUniqueSorted(globs.exclude);
+  const canonical = exclude.length === 0 ? include : { include, exclude };
+  const serialized = JSON.stringify(canonical);
+  return createHash("sha256").update(serialized).digest("hex");
 }
 
 function isPathsStampCurrent(
-  globs: readonly string[],
+  globs: NameListSetting,
   facts: ConditionFacts,
 ): boolean {
   const stamped = facts.stamps.pathsMetDigest;
@@ -287,14 +357,15 @@ function isPathsStampCurrent(
 }
 
 function matchChangedPaths(
-  globs: readonly string[],
+  { include, exclude }: NameListSetting,
   changedPaths: readonly string[],
   facts: ConditionFacts,
 ): boolean | undefined {
   return matchesAnyGlob(
-    globs,
+    include.length === 0 ? EVERY_PATH : include,
     [changedPaths, facts.previousPaths ?? []],
     PATHS_MATCH_STEPS,
+    exclude,
   );
 }
 
@@ -324,7 +395,18 @@ function checkPaths({
   if (facts.pathsMatched === true) {
     return [];
   }
-  return [{ kind: TriggerConditionKinds.PATHS, setBy, paths: value }];
+  const { include, exclude } = value;
+  if (exclude.length === 0) {
+    return [{ kind: TriggerConditionKinds.PATHS, setBy, paths: include }];
+  }
+  return [
+    {
+      kind: ExcludedConditionKinds.EXCLUDED_PATHS,
+      setBy,
+      paths: exclude,
+      include,
+    },
+  ];
 }
 
 /** Each kind's check; a kind without one here is met. */
@@ -455,7 +537,7 @@ export function addPathsMatch(
   if (matched === undefined) {
     const previousCount = facts.previousPaths?.length ?? 0;
     log?.warn("generate: paths match budget spent, held as no match", {
-      globs: setting.value.length,
+      globs: setting.value.include.length + setting.value.exclude.length,
       paths: changedPaths.length + previousCount,
     });
   }

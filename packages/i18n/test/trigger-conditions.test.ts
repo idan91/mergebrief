@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BotStates,
+  ExcludedConditionKinds,
   ReviewBots,
   SizeBoundSides,
   SizeMeasures,
@@ -14,6 +15,7 @@ import {
   describeUnmetCondition,
   isWaitingCondition,
   sortUnmetConditions,
+  type DescribableCondition,
   type UnmetConditionFormat,
 } from "../src/index";
 
@@ -85,6 +87,60 @@ describe("describeUnmetCondition", () => {
 
     expect(describeUnmetCondition(condition, FORMAT)).toEqual([
       'Needs "main" as the base branch, and GitHub named none',
+    ]);
+  });
+
+  it("words each exclude list's hold apart from its include list's", () => {
+    const listReasons = (condition: DescribableCondition) =>
+      describeUnmetCondition(condition, FORMAT);
+    const setBy = REPO;
+
+    expect(
+      listReasons({ kind: "excluded-labels", setBy, labels: ["wip"] }),
+    ).toEqual(['Has the excluded label "wip"']);
+    expect(
+      listReasons({ kind: "excluded-labels", setBy, labels: ["wip", "stale"] }),
+    ).toEqual(['Has the excluded labels "wip" + "stale"']);
+    expect(
+      listReasons({
+        kind: "excluded-title-keywords",
+        setBy,
+        keywords: ["wip"],
+      }),
+    ).toEqual(['Has the excluded word "wip" in the title']);
+    expect(
+      listReasons({
+        kind: "excluded-base-branch",
+        setBy,
+        base: "release",
+        branches: ["release", "legacy"],
+      }),
+    ).toEqual(['Targets "release", which is excluded']);
+    expect(
+      listReasons({
+        kind: "excluded-base-branch",
+        setBy,
+        branches: ["release", "legacy"],
+      }),
+    ).toEqual([
+      'Must not target any of "release" + "legacy", and GitHub named no base branch',
+    ]);
+  });
+
+  it("names the include globs beside the excluded ones only when set", () => {
+    const condition = {
+      kind: ExcludedConditionKinds.EXCLUDED_PATHS,
+      setBy: REPO,
+      paths: ["docs/**", "*.md"],
+    };
+
+    expect(
+      describeUnmetCondition({ ...condition, include: [] }, FORMAT),
+    ).toEqual(['Changes no file outside "docs/**" + "*.md"']);
+    expect(
+      describeUnmetCondition({ ...condition, include: ["src/**"] }, FORMAT),
+    ).toEqual([
+      'Changes no file that matches "src/**" and is outside "docs/**" + "*.md"',
     ]);
   });
 

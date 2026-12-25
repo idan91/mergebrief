@@ -148,6 +148,39 @@ describe("matchesAnyGlob", () => {
     ).toBeUndefined();
   });
 
+  it("skips a path an exclude glob matches", () => {
+    const match = (paths: readonly string[]) =>
+      matchesAnyGlob(["src/**"], [paths], UNBOUNDED_STEPS, ["**/*.md"]);
+
+    expect(match(["src/a.md"])).toBe(false);
+    expect(match(["src/a.md", "src/a.ts"])).toBe(true);
+    expect(match(["docs/a.ts"])).toBe(false);
+  });
+
+  it("reads a rename's old path on its own when the new one is excluded", () => {
+    const matched = matchesAnyGlob(
+      ["**"],
+      [["docs/a.ts"], ["src/a.ts"]],
+      UNBOUNDED_STEPS,
+      ["docs/**"],
+    );
+
+    expect(matched).toBe(true);
+  });
+
+  it("charges the exclude globs to the same budget, once per path", () => {
+    const paths = makePaddedPaths("src/", SHARED_LIST_MISS_COUNT);
+    const excludeAll = `**/${"?".repeat(PADDED_NAME_LENGTH)}`;
+    const include = ["src/**", "src/*", "**/*"];
+
+    expect(matchesAnyGlob(include, [paths], ONE_LIST_STEPS, [excludeAll])).toBe(
+      false,
+    );
+    expect(
+      matchesAnyGlob(include, [paths], FILTERED_SCAN_STEPS, [excludeAll]),
+    ).toBeUndefined();
+  });
+
   it("answers false for no globs or no paths", () => {
     expect(matchesAnyGlob([], [["a.ts"]], UNBOUNDED_STEPS)).toBe(false);
     expect(matchesAnyGlob(["**"], [[], []], UNBOUNDED_STEPS)).toBe(false);

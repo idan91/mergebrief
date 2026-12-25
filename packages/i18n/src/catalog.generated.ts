@@ -45,6 +45,16 @@ export type Catalog = typeof en & {
       baseUnnamed_other: "Needs one of {{branches}} as the base branch, and GitHub named none";
       paths_one: "Changes no file matching {{paths}}";
       paths_other: "Changes no file matching one of {{paths}}";
+      "excluded-labels_one": "Has the excluded label {{labels}}";
+      "excluded-labels_other": "Has the excluded labels {{labels}}";
+      "excluded-title-keywords_one": "Has the excluded word {{keywords}} in the title";
+      "excluded-title-keywords_other": "Has these excluded words in the title: {{keywords}}";
+      "excluded-base-branch": "Targets {{base}}, which is excluded";
+      excludedBaseUnnamed_one: "Must not target {{branches}}, and GitHub named no base branch";
+      excludedBaseUnnamed_other: "Must not target any of {{branches}}, and GitHub named no base branch";
+      "excluded-paths": "Changes no file outside {{paths}}";
+      excludedPathsWithInclude_one: "Changes no file that matches {{include}} and is outside {{paths}}";
+      excludedPathsWithInclude_other: "Changes no file that matches one of {{include}} and is outside {{paths}}";
       bots: (typeof en)["triggerCondition"]["reason"]["bots"] & {
         "not-started": "Waiting for {{bot}} to start on this push";
         running: "Waiting for {{bot}} to finish";
@@ -455,10 +465,18 @@ export type Catalog = typeof en & {
         ciNamed_other: "The checks {{names}} have passed";
         labels_one: "It has the label {{names}}";
         labels_other: "It has one of the labels {{names}}";
+        labelsExcluded_one: "It does not have the label {{names}}";
+        labelsExcluded_other: "It has none of the labels {{names}}";
         titleKeywords_one: "Its title has the word {{names}}";
         titleKeywords_other: "Its title has one of the words {{names}}";
+        titleKeywordsExcluded_one: "Its title does not have the word {{names}}";
+        titleKeywordsExcluded_other: "Its title has none of the words {{names}}";
         baseBranches_one: "It targets {{names}}";
         baseBranches_other: "It targets one of {{names}}";
+        baseBranchesExcluded_one: "It does not target {{names}}";
+        baseBranchesExcluded_other: "It targets none of {{names}}";
+        butNot_one: "{{line}}, but not {{names}}";
+        butNot_other: "{{line}}, but none of {{names}}";
         size: "It has {{bounds}}";
       };
       bot: (typeof en)["instance"]["triggerConditions"]["bot"] & {
@@ -470,6 +488,11 @@ export type Catalog = typeof en & {
         atMost: "at most {{max}} {{measure}}";
         atLeast: "at least {{min}} {{measure}}";
         between: "{{min}} to {{max}} {{measure}}";
+      };
+      value: (typeof en)["instance"]["triggerConditions"]["value"] & {
+        excluded_one: "not {{names}}";
+        excluded_other: "none of {{names}}";
+        both: "{{included}}, but {{excluded}}";
       };
       editor: (typeof en)["instance"]["triggerConditions"]["editor"] & {
         botNeverApproves: "{{bot}} never approves a pull request.";

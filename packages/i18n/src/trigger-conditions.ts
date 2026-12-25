@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import {
   BotStates,
+  ExcludedConditionKinds,
   ReviewBots,
   SizeBoundSides,
   TriggerConditionKinds,
@@ -9,6 +10,8 @@ import {
   type ReviewBot,
   type UnmetBot,
   type UnmetCi,
+  type UnmetExcludedBaseBranch,
+  type UnmetExcludedPaths,
   type UnmetPlainCondition,
   type UnmetSize,
 } from "types/trigger-conditions";
@@ -59,6 +62,38 @@ function describeBaseBranches(
   }
   const base = formatName(condition.base);
   return t("triggerCondition.reason.base-branches", { base, branches, count });
+}
+
+function describeExcludedBase(
+  format: UnmetConditionFormat,
+  condition: UnmetExcludedBaseBranch,
+): string {
+  const { t, formatName, formatNames } = format;
+  if (condition.base === undefined) {
+    return t("triggerCondition.reason.excludedBaseUnnamed", {
+      branches: formatNames(condition.branches),
+      count: condition.branches.length,
+    });
+  }
+  const base = formatName(condition.base);
+  return t("triggerCondition.reason.excluded-base-branch", { base });
+}
+
+function describeExcludedPaths(
+  { t, formatNames }: UnmetConditionFormat,
+  condition: UnmetExcludedPaths,
+): string {
+  const paths = formatNames(condition.paths);
+  const count = condition.include.length;
+  if (count === 0) {
+    return t("triggerCondition.reason.excluded-paths", { paths });
+  }
+  const include = formatNames(condition.include);
+  return t("triggerCondition.reason.excludedPathsWithInclude", {
+    include,
+    paths,
+    count,
+  });
 }
 
 function describeBot(
@@ -136,6 +171,24 @@ export function describeUnmetCondition(
           count: condition.paths.length,
         }),
       ];
+    case ExcludedConditionKinds.EXCLUDED_LABELS:
+      return [
+        t("triggerCondition.reason.excluded-labels", {
+          labels: formatNames(condition.labels),
+          count: condition.labels.length,
+        }),
+      ];
+    case ExcludedConditionKinds.EXCLUDED_TITLE_KEYWORDS:
+      return [
+        t("triggerCondition.reason.excluded-title-keywords", {
+          keywords: formatNames(condition.keywords),
+          count: condition.keywords.length,
+        }),
+      ];
+    case ExcludedConditionKinds.EXCLUDED_BASE_BRANCH:
+      return [describeExcludedBase(format, condition)];
+    case ExcludedConditionKinds.EXCLUDED_PATHS:
+      return [describeExcludedPaths(format, condition)];
     case TriggerConditionKinds.BOTS:
       return [describeBot(t, condition)];
     case TriggerConditionKinds.CI:

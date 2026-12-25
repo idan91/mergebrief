@@ -206,6 +206,57 @@ describe("parsing a triggerConditions block", () => {
     expect(described).not.toContain("(redacted)");
   });
 
+  it.each(["labels", "titleKeywords", "baseBranches", "paths"])(
+    "reads a plain %s list as its include list",
+    (key) => {
+      const plain = parseRepo({ [key]: ["a", "b"] });
+      const mapped = parseRepo({ [key]: { include: ["a", "b"] } });
+
+      expect(plain).toEqual(mapped);
+      expect(plain.off ? undefined : plain.all[0]?.value).toEqual({
+        include: ["a", "b"],
+        exclude: [],
+      });
+    },
+  );
+
+  it.each(["labels", "titleKeywords", "baseBranches", "paths"])(
+    "reads %s with an exclude list, alone or beside include",
+    (key) => {
+      const alone = parseRepo({ [key]: { exclude: ["b"] } });
+      const both = parseRepo({ [key]: { include: ["a"], exclude: ["b"] } });
+
+      expect(alone.off ? undefined : alone.all[0]?.value).toEqual({
+        include: [],
+        exclude: ["b"],
+      });
+      expect(both.off ? undefined : both.all[0]?.value).toEqual({
+        include: ["a"],
+        exclude: ["b"],
+      });
+    },
+  );
+
+  it.each([
+    ["an empty map", {}],
+    ["an empty exclude list", { include: ["a"], exclude: [] }],
+    ["an exclude entry listed twice", { exclude: ["a", "a"] }],
+    ["a misspelled list", { excludes: ["a"] }],
+    ["a bare name", "wip"],
+  ])("refuses labels set to %s", (_case, labels) => {
+    const parsed = parseRepoTriggerConditions({ labels });
+
+    expect(listIssues(parsed)).not.toEqual([]);
+  });
+
+  it("names both list shapes when labels takes neither", () => {
+    const issues = listIssues(parseRepoTriggerConditions({ labels: "wip" }));
+
+    expect(issues).toEqual([
+      "triggerConditions.labels: expected a list of names, or a map with include, exclude or both",
+    ]);
+  });
+
   it("refuses a kind switched off while the any group sets it", () => {
     const parsed = parseRepoTriggerConditions({
       labels: "off",
@@ -280,9 +331,21 @@ describe("merging the instance and repo blocks", () => {
       ]),
     ).toEqual([
       ["size", "instance", { "changed-lines": { min: 1000 } }],
-      ["labels", "repo", ["other"]],
+      ["labels", "repo", { include: ["other"], exclude: [] }],
       ["bots", "repo", { unblocked: "finished" }],
     ]);
+  });
+
+  it("drops the instance's include list when the repo sets only exclude", () => {
+    const repo = parseRepo({ labels: { exclude: ["wip"] } });
+
+    const effective = resolveEffectiveTriggerConditions(instance, repo);
+
+    const labels = effective.all.find((item) => item.setting.kind === "labels");
+    expect(labels).toEqual({
+      setting: { kind: "labels", value: { include: [], exclude: ["wip"] } },
+      setBy: "repo",
+    });
   });
 
   it("drops a kind the repo switches off", () => {

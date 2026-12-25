@@ -53,6 +53,23 @@ describe("formatHeldLine", () => {
     );
   });
 
+  it("words an exclude list's hold", () => {
+    const line = formatHeldLine("held", [
+      { kind: "excluded-labels", setBy: "repo", labels: ["wip"] },
+      {
+        kind: "excluded-paths",
+        setBy: "repo",
+        paths: ["docs/**"],
+        include: [],
+      },
+    ]);
+
+    expect(line).toBe(
+      "held: Has the excluded label wip (this repository's setting); " +
+        "Changes no file outside docs/** (this repository's setting)\n",
+    );
+  });
+
   it("prints an unknown kind raw beside the ones it knows", () => {
     const line = formatHeldLine("held", [
       { kind: "moon-phase", setBy: "repo" },

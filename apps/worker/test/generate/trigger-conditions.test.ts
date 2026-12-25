@@ -150,7 +150,7 @@ triggerConditions:
     reviewRequested: on
     labels: [needs-brief]
 `;
-const PAYMENTS_GLOBS = ["src/payments/**"];
+const PAYMENTS_PATHS = { include: ["src/payments/**"], exclude: [] };
 const REFUSE_REVIEW_STAMP_SQL = [
   `create function refuse_review_stamp() returns trigger language plpgsql as $$
 begin
@@ -856,6 +856,13 @@ describe("generate task, trigger conditions", () => {
       unmet: { kind: "labels", setBy: "instance", labels: ["needs-brief"] },
     },
     {
+      kind: "labels.exclude",
+      block: { labels: { exclude: ["wip"] } },
+      held: { labels: ["WIP"] },
+      released: { labels: ["bug"] },
+      unmet: { kind: "excluded-labels", setBy: "instance", labels: ["wip"] },
+    },
+    {
       kind: "titleKeywords",
       block: { titleKeywords: ["brief"] },
       held: { title: "Debriefing notes" },
@@ -1140,7 +1147,7 @@ describe("generate task, trigger conditions", () => {
     await makeTask({ github })(payload);
 
     const row = await readPullRequest(pr);
-    expect(row?.pathsMetDigest).toBe(digestPathGlobs(PAYMENTS_GLOBS));
+    expect(row?.pathsMetDigest).toBe(digestPathGlobs(PAYMENTS_PATHS));
     expect(row?.pathsMetAt).toBeInstanceOf(Date);
   });
 
@@ -1149,7 +1156,7 @@ describe("generate task, trigger conditions", () => {
     await createTenantRepository(
       harness.handle,
       ctx,
-    ).pullRequests.stampPathsMet(pr.id, digestPathGlobs(PAYMENTS_GLOBS));
+    ).pullRequests.stampPathsMet(pr.id, digestPathGlobs(PAYMENTS_PATHS));
     const github = makeDocsOnlyGitHub();
     addSettings(github, PAYMENTS_PATHS_SETTINGS);
 
@@ -1164,7 +1171,7 @@ describe("generate task, trigger conditions", () => {
     await createTenantRepository(
       harness.handle,
       ctx,
-    ).pullRequests.stampPathsMet(pr.id, digestPathGlobs(PAYMENTS_GLOBS));
+    ).pullRequests.stampPathsMet(pr.id, digestPathGlobs(PAYMENTS_PATHS));
     const github = makeDocsOnlyGitHub();
     addSettings(github, PAYMENTS_PATHS_SETTINGS);
     github.failOn("fetchPullRequestFiles", FakeFailures.SERVER_ERROR);
@@ -1182,7 +1189,10 @@ describe("generate task, trigger conditions", () => {
     await createTenantRepository(
       harness.handle,
       ctx,
-    ).pullRequests.stampPathsMet(pr.id, digestPathGlobs(["docs/**"]));
+    ).pullRequests.stampPathsMet(
+      pr.id,
+      digestPathGlobs({ include: ["docs/**"], exclude: [] }),
+    );
     const github = makeDocsOnlyGitHub();
     addSettings(github, PAYMENTS_PATHS_SETTINGS);
 

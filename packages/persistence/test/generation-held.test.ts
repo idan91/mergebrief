@@ -244,6 +244,51 @@ describe("markHeld", () => {
     ]);
   });
 
+  it("stores an exclude list's items, cutting their names too", async () => {
+    const triggered = await trigger();
+    const gen = createGenerationProjection(shared.handle, GATE_CTX);
+    const target = makeBriefTarget(triggered.pullRequest.id, GATE_HEAD_SHA);
+    const longName = "z".repeat(400);
+    const cutName = "z".repeat(255);
+    const unmet: readonly UnmetCondition[] = [
+      { kind: "excluded-labels", setBy: "repo", labels: [longName] },
+      { kind: "excluded-title-keywords", setBy: "repo", keywords: [longName] },
+      {
+        kind: "excluded-base-branch",
+        setBy: "repo",
+        base: longName,
+        branches: [longName],
+      },
+      {
+        kind: "excluded-paths",
+        setBy: "repo",
+        paths: [longName],
+        include: [longName],
+      },
+    ];
+
+    const held = await gen.markHeld(target, unmet);
+
+    expect(held.ok).toBe(true);
+    const row = await gen.get(target);
+    expect(readStoredConditions(row?.unmetConditions)).toEqual([
+      { kind: "excluded-labels", setBy: "repo", labels: [cutName] },
+      { kind: "excluded-title-keywords", setBy: "repo", keywords: [cutName] },
+      {
+        kind: "excluded-base-branch",
+        setBy: "repo",
+        base: cutName,
+        branches: [cutName],
+      },
+      {
+        kind: "excluded-paths",
+        setBy: "repo",
+        paths: [cutName],
+        include: [cutName],
+      },
+    ]);
+  });
+
   it("cuts a base branch name past the stored bound", async () => {
     const triggered = await trigger();
     const gen = createGenerationProjection(shared.handle, GATE_CTX);
