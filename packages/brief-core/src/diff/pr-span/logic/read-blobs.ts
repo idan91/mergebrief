@@ -5,8 +5,6 @@ import {
   LINE_DIFF_MAX_EDIT_LENGTH,
   LINE_DIFF_MAX_WORK_SHARE,
   MAX_LINE_DIFF_BYTES,
-  READ_AHEAD_FILES,
-  READ_AHEAD_MAX_WAIT_MS,
   SPAN_LINE_DIFF_MAX_CHARS,
   SPAN_LINE_DIFF_MAX_LINES,
   SPAN_LINE_DIFF_MAX_WORK,
@@ -29,7 +27,6 @@ import {
 import {
   createBlobReadAhead,
   listHeadBlobRefs,
-  type BlobReadAhead,
   type BlobReader,
 } from "./blob-read-ahead";
 import { readChangeRuns } from "./change-runs";
@@ -340,32 +337,6 @@ async function readBatchBlobs(
 }
 
 /**
- * The round at `start` either opens the span, and reads its own files one by
- * one while the first request for the files after it is out, or opens the
- * next `READ_AHEAD_FILES` files, and waits for their request no longer than
- * reading them in rounds as slow as the first would take.
- */
-async function loadNextFiles(
-  readAhead: BlobReadAhead,
-  ordered: readonly LineDiffFile[],
-  start: number,
-  firstRoundMs: number,
-): Promise<void> {
-  if (start === 0) {
-    const end = BLOB_READ_CONCURRENCY + READ_AHEAD_FILES;
-    await readAhead.load(ordered.slice(BLOB_READ_CONCURRENCY, end), 0);
-    return;
-  }
-  const readAheadStart = start - BLOB_READ_CONCURRENCY;
-  if (readAheadStart > 0 && readAheadStart % READ_AHEAD_FILES === 0) {
-    const ahead = ordered.slice(start, start + READ_AHEAD_FILES);
-    const rounds = ahead.length / BLOB_READ_CONCURRENCY;
-    const waitMs = Math.min(rounds * firstRoundMs, READ_AHEAD_MAX_WAIT_MS);
-    await readAhead.load(ahead, waitMs);
-  }
-}
-
-/**
  * Both heads' blobs of every content-changed file, a few at a time, each
  * diffed through `runLineDiff` in path order while the span's bounds afford
  * it. The file whose text the line or character bound cannot afford and
@@ -391,8 +362,7 @@ export async function readBetweenHeadsFiles(
     remainingWork: bounds.maxWork,
     isSpent: false,
   };
-  const readAhead = createBlobReadAhead(source, refs, signal);
-  let firstRoundMs = 0;
+  const readAhead = createBlobReadAhead(source, refs, ordered, signal);
   for (let start = 0; start < ordered.length; start += BLOB_READ_CONCURRENCY) {
     signal.throwIfAborted();
     const batch = ordered.slice(start, start + BLOB_READ_CONCURRENCY);
@@ -401,12 +371,8 @@ export async function readBetweenHeadsFiles(
       continue;
     }
 
-    await loadNextFiles(readAhead, ordered, start, firstRoundMs);
-    const roundStartedAt = performance.now();
+    await readAhead.openRound(start);
     const blobs = await readBatchBlobs(readAhead, refs, batch, signal);
-    if (start === 0) {
-      firstRoundMs = performance.now() - roundStartedAt;
-    }
     if (!blobs.ok) {
       return blobs;
     }

@@ -47,15 +47,15 @@ export const LINE_DIFF_CONTEXT_LINES = 3;
 /** Blob reads in flight at once. */
 export const BLOB_READ_CONCURRENCY = 8;
 
-/** Files one request reads ahead, in whole rounds: also the most read past a spent budget. */
 export const READ_AHEAD_FILES = 48;
 
-/** Fewer files than this are read as soon one blob a request. */
+/** Fewer files than this are read as soon one blob at a time. */
 export const MIN_READ_AHEAD_FILES = 16;
 
-export const READ_AHEAD_MAX_WAIT_MS = 1_500;
+/** Text one request may ask for, judged by the files the last one answered. The first cannot tell, so only its file count bounds it. */
+export const READ_AHEAD_MAX_CHARS = 8_000_000;
 
-/** A request that answers a smaller share of its blobs is the span's last. */
+/** A request that answers a smaller share of its blobs failed. */
 export const MIN_READ_AHEAD_YIELD = 0.5;
 
 /** The trailing stretch's window: every line below the last run demotes. */
