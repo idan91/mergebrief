@@ -413,6 +413,12 @@ it("joins duplicate confirmations on the same queued job", async () => {
 
 it("refuses a tampered quote, a changed route or another credential", async () => {
   const { get, post, provider } = await openVerified();
+  const expectExpired = async (response: Response) => {
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: "explanation-estimate-expired",
+    });
+  };
   const id = await getEstimate(get);
   const token = await seedApiToken(
     harness.handle,
@@ -423,12 +429,12 @@ it("refuses a tampered quote, a changed route or another credential", async () =
     { quoteId: id },
     { authorization: `Bearer ${token}` },
   );
-  expect(other.status).toBe(409);
+  await expectExpired(other);
   const tampered = id.slice(0, -1) + (id.endsWith("0") ? "1" : "0");
-  expect((await post({ quoteId: tampered })).status).toBe(409);
-  expect((await post({ quoteId: "0".repeat(64) })).status).toBe(409);
+  await expectExpired(await post({ quoteId: tampered }));
+  await expectExpired(await post({ quoteId: "0".repeat(64) }));
   await enableExplanation(harness.handle);
-  expect((await post({ quoteId: id })).status).toBe(409);
+  await expectExpired(await post({ quoteId: id }));
   expect(await harness.raw("select id from explanation_attempt", [])).toEqual(
     [],
   );

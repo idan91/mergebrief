@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { EXPLANATION_PROMPT } from "brief-core/explanation-answer";
 import { describe, expect, it } from "vitest";
 import { runExplanation } from "../../src/task/explanation-run";
@@ -14,6 +15,8 @@ import {
 
 const TITLE_ENTRY = 1;
 const titled = { ...packet, titleChanges: [TITLE_ENTRY] };
+/** Share of the time one explanation has that its run still allows. */
+const RUN_TIME_LEFT = 0.75;
 const DOUBLED = { inputTokens: 80, outputTokens: 40, reasoningTokens: 10 };
 
 /** The usual answer, its first outcome explaining change group `entry`. */
@@ -178,13 +181,91 @@ describe("an answer that leaves out what the title names", () => {
     expect(deps.claimRetry).not.toHaveBeenCalled();
     expect(deps.fetch).toHaveBeenCalledOnce();
   });
+
+  it("is kept when the run stops before the second comes back", async () => {
+    const deps = makeTitledDeps(MISSED);
+    deps.fetch.mockImplementationOnce((_url, { signal }) =>
+      once(signal, "abort").then(() => {
+        throw new Error("aborted");
+      }),
+    );
+    const limitMs = inputs.timeoutMs * RUN_TIME_LEFT;
+    const limits = {
+      signal: AbortSignal.timeout(limitMs),
+      deadline: Date.now() + limitMs,
+    };
+
+    await runExplanation(ID, { ...deps, ...limits });
+
+    expect(deps.fetch).toHaveBeenCalledTimes(2);
+    expect(readSettled(deps)).toMatchObject({
+      answer: { headline: "First answer." },
+    });
+  });
 });
 
-it("asks once when an answer explains what the title names", async () => {
+describe("an answer whose title change quotes code that is not there", () => {
+  const other = JSON.parse(MISSED);
+  const dropped = JSON.parse(makeUnverified(COVERED)).outcomes;
+  const partial = JSON.stringify({
+    ...other,
+    outcomes: [...other.outcomes, ...dropped],
+  });
+
+  it.each([
+    ["beside a good point", partial],
+    ["alone", makeUnverified(COVERED)],
+  ])("is asked for once more when it stands %s", async (_name, first) => {
+    const deps = makeTitledDeps(first, COVERED);
+
+    await runExplanation(ID, deps);
+
+    expect(deps.fetch).toHaveBeenCalledTimes(2);
+    expect(readSettled(deps)).toMatchObject({
+      usage: DOUBLED,
+      answer: { headline: "Second answer." },
+    });
+  });
+
+  it("is kept without that point when the second does no better", async () => {
+    const deps = makeTitledDeps(partial, makeUnverified(COVERED));
+
+    await runExplanation(ID, deps);
+
+    expect(readSettled(deps)).toMatchObject({
+      answer: { headline: "First answer.", omitted: 1 },
+    });
+  });
+
+  it("is not asked for again when its files cannot be read", async () => {
+    const deps = makeTitledDeps(partial);
+    deps.readFile.mockResolvedValue({ ok: false, error: "offline" });
+
+    await runExplanation(ID, deps);
+
+    expect(deps.fetch).toHaveBeenCalledOnce();
+    expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
+  });
+
+  it("reads no file once access is gone", async () => {
+    const deps = makeTitledDeps(partial);
+    deps.checkAccess
+      .mockResolvedValueOnce({ ok: true, value: { current: true } })
+      .mockResolvedValue({ ok: false, error: "revoked" });
+
+    await runExplanation(ID, deps);
+
+    expect(deps.readFile).not.toHaveBeenCalled();
+    expect(deps.fetch).toHaveBeenCalledOnce();
+  });
+});
+
+it("asks and reads once when an answer explains what the title names", async () => {
   const deps = makeTitledDeps(COVERED);
 
   await runExplanation(ID, deps);
 
   expect(deps.fetch).toHaveBeenCalledOnce();
   expect(deps.claimRetry).not.toHaveBeenCalled();
+  expect(deps.readFile).toHaveBeenCalledOnce();
 });

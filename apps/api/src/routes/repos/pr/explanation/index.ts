@@ -97,6 +97,8 @@ function throwRequestFailure(
   switch (failure) {
     case "stale":
       throw new Conflict(ApiErrorCodes.PR_CHANGED_SINCE_READ);
+    case "expired":
+      throw new Conflict(ApiErrorCodes.EXPLANATION_ESTIMATE_EXPIRED);
     case "disabled":
       throw new Forbidden();
     case "denied":

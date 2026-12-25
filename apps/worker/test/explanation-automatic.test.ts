@@ -61,6 +61,15 @@ it.each([ExplanationModes.OFF, ExplanationModes.ON_DEMAND])(
   },
 );
 
+it("explains a brief stored without a record of its request", async () => {
+  const { explain, readLatest } = await openAutomatic();
+  await harness.raw("delete from explanation_observation");
+  expect(await explain()).toEqual([
+    expect.objectContaining({ evt: "explanation.enqueue" }),
+  ]);
+  expect(await readLatest()).toMatchObject({ state: "waiting" });
+});
+
 it("leaves a repository outside the policy alone", async () => {
   const { explain, openReader } = await openAutomatic();
   const repoId = pull.repoId + 1n;

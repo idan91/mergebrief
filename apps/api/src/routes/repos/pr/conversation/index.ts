@@ -5,7 +5,7 @@
 // entry on success.
 import { ProductQueryIds } from "contract";
 import type { Handler } from "hono";
-import type { AppDatabase, RepoId, ScopeContext } from "persistence";
+import type { RepoId, ScopeContext } from "persistence";
 import { HttpStatuses } from "types/http";
 import type {
   InstallationBindingDeps,
@@ -51,7 +51,7 @@ function createReadConversationHandler(
 }
 
 export function conversationRoute(
-  deps: InstallationBindingDeps & { readonly handle: AppDatabase },
+  deps: InstallationBindingDeps,
 ): ConversationRoutes {
   const app = productRouter<PullRequestEnv>();
   const cache = createTtlCache<string>(CONVERSATION_CACHE_MAX_ENTRIES);
@@ -66,11 +66,7 @@ export function conversationRoute(
       requiresStoredPullRequest: true,
     },
     "/",
-    createReadConversationHandler({
-      handle: deps.handle,
-      bindInstallationGitHub,
-      cache,
-    }),
+    createReadConversationHandler({ bindInstallationGitHub, cache }),
   );
 
   return {

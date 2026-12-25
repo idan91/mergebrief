@@ -12,15 +12,27 @@ const TextSchema = z
   .string()
   .regex(/\S/)
   .refine((text) => text.isWellFormed());
-const MessageSchema = z.object({
-  type: z.literal("message"),
-  phase: z.literal("final_answer").nullish(),
-  role: z.literal("assistant"),
-  status: z.literal("completed"),
-  content: z.tuple([
-    z.object({ type: z.literal("output_text"), text: TextSchema }),
-  ]),
-});
+const MessageSchema = z
+  .object({
+    type: z.literal("message"),
+    phase: z.literal("final_answer").nullish(),
+    role: z.literal("assistant"),
+    status: z.literal("completed"),
+    content: z.array(
+      z.object({ type: z.literal("output_text"), text: z.string() }),
+    ),
+  })
+  .transform(({ content }) => content.map(({ text }) => text).join(""));
+const ReasoningSchema = z
+  .object({
+    type: z.literal("reasoning"),
+    status: z.literal("completed").optional(),
+  })
+  .transform(() => undefined);
+/** What a model says before its final answer. */
+const CommentarySchema = z
+  .object({ type: z.literal("message"), phase: z.literal("commentary") })
+  .transform(() => undefined);
 
 const ResponseSchema = z.object({
   status: z.literal("completed"),
@@ -29,17 +41,11 @@ const ResponseSchema = z.object({
   model: modelIdSchema,
   reasoning: z.object({ effort: effortSchema.nullish() }).nullish(),
   output: z
-    .union([
-      z.tuple([MessageSchema]),
-      z.tuple([
-        z.object({
-          type: z.literal("reasoning"),
-          status: z.literal("completed").optional(),
-        }),
-        MessageSchema,
-      ]),
-    ])
-    .transform((items) => (items.length === 1 ? items[0] : items[1])),
+    .array(z.union([MessageSchema, ReasoningSchema, CommentarySchema]))
+    .transform((items) => items.filter((text) => text !== undefined))
+    .refine((answers) => answers.length === 1)
+    .transform((answers) => answers.join(""))
+    .pipe(TextSchema),
 });
 
 const UsageSchema = z
@@ -87,14 +93,14 @@ export const OpenAiSchemas = {
   answer: ResponseSchema.transform(({ model, reasoning, output }) => ({
     model,
     effort: reasoning?.effort,
-    text: output.content[0].text,
+    text: output,
   })),
 };
 
-const AnthropicTextSchema = z.object({
-  type: z.literal("text"),
-  text: TextSchema,
-});
+const AnthropicBlockSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("text"), text: z.string() }),
+  z.object({ type: z.literal(["thinking", "redacted_thinking"]) }),
+]);
 const AnthropicUsageSchema = z
   .object({
     input_tokens: z.int().nonnegative(),
@@ -139,18 +145,17 @@ export const AnthropicSchemas = {
       type: z.literal("message"),
       role: z.literal("assistant"),
       stop_reason: z.literal("end_turn"),
-      content: z.union([
-        z.tuple([AnthropicTextSchema]),
-        z.tuple([
-          z.object({ type: z.literal(["thinking", "redacted_thinking"]) }),
-          AnthropicTextSchema,
-        ]),
-      ]),
+      content: z
+        .array(AnthropicBlockSchema)
+        .transform((blocks) => {
+          const texts = blocks.map((block) =>
+            block.type === "text" ? block.text : "",
+          );
+          return texts.join("");
+        })
+        .pipe(TextSchema),
     })
-    .transform(({ model, content }) => ({
-      model,
-      text: content.length === 1 ? content[0].text : content[1].text,
-    })),
+    .transform(({ model, content }) => ({ model, text: content })),
 };
 
 const OpenRouterUsageSchema = z

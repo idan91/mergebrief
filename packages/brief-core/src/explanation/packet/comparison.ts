@@ -8,6 +8,7 @@ import {
   isAddedRow,
   isRemovedRow,
   parsePatchRows,
+  type PatchRow,
 } from "../../diff/patch-rows";
 import { isKindChange, isQuotable, isWholeFile } from "./headers";
 import type {
@@ -36,31 +37,65 @@ interface PacketComparison {
   readonly shortened: readonly ShortenedPatch[];
 }
 
-interface RowCounts {
-  readonly added: number;
-  readonly removed: number;
+function countRows(rows: readonly PatchRow[]): Omit<ShortenedPatch, "path"> {
+  return {
+    added: rows.filter(isAddedRow).length,
+    removed: rows.filter(isRemovedRow).length,
+  };
 }
 
 /** Counts that differ from the patch's own mean the brief left rows out, so the file stays whole. */
 function findShortened(
-  input: ExplanationPacketInput,
-  path: string,
-  { added, removed }: RowCounts,
+  files: readonly ShortenedPatch[],
+  patch: string,
 ): ShortenedPatch | undefined {
-  return input.shortened?.find(
-    (file) =>
-      file.path === path && file.added === added && file.removed === removed,
+  const paths = parsePatchPaths(patch);
+  const listed = files.filter(({ path }) => path === paths?.post);
+  if (!paths || !listed.length || !isWholeFile(patch.split("\n"), paths)) {
+    return undefined;
+  }
+  const { added, removed } = countRows(parsePatchRows(patch));
+  return listed.find(
+    (file) => file.added === added && file.removed === removed,
   );
 }
 
-function dropHunks(lines: readonly string[]): readonly string[] {
-  const first = lines.findIndex((line) => line.startsWith(HUNK_LEAD));
-  return first < 0 ? lines : lines.slice(0, first);
+function dropHunks(patch: string): string {
+  const first = patch.indexOf(`\n${HUNK_LEAD}`);
+  return first < 0 ? patch : patch.slice(0, first);
+}
+
+interface ShortenedDiff {
+  readonly diff: string;
+  /** What was cut, by the place of its patch in the diff. */
+  readonly cuts: ReadonlyMap<number, ShortenedPatch>;
+}
+
+/** Cuts the generated files first, so their size never counts against the rest. */
+export function shortenDiff({
+  diff,
+  shortened: files = [],
+}: ExplanationPacketInput): ShortenedDiff {
+  const cuts = new Map<number, ShortenedPatch>();
+  const whole = diff.startsWith(DIFF_FILE_HEADER_LEAD) && diff.endsWith("\n");
+  if (!files.length || !whole) {
+    return { diff, cuts };
+  }
+  const patches = splitDiffByFile(diff.slice(0, -1)).map(({ patch }, index) => {
+    const cut = findShortened(files, patch);
+    if (!cut) {
+      return patch;
+    }
+    cuts.set(index, cut);
+    return dropHunks(patch);
+  });
+  return { diff: `${patches.join("\n")}\n`, cuts };
 }
 
 /** Every row of the comparison is counted, shown or not. A row no passage could quote stays out of the map. */
 export function readComparison(
   input: ExplanationPacketInput,
+  cuts: ShortenedDiff["cuts"],
 ): PacketComparison | undefined {
   if (!hasComparison(input)) {
     return undefined;
@@ -73,31 +108,27 @@ export function readComparison(
   let additions = 0;
   let deletions = 0;
   let previous: readonly string[] = [];
-  for (const { patch } of patches) {
+  for (const [index, { patch }] of patches.entries()) {
     const paths = parsePatchPaths(patch);
     if (!paths) {
       return undefined;
     }
     const lines = patch.split("\n");
+    const cut = cuts.get(index);
     const repeated = files.has(paths.post) && !isKindChange(previous, lines);
-    if (repeated || !isWholeFile(lines, paths)) {
+    if (repeated || (!cut && !isWholeFile(lines, paths))) {
       return undefined;
     }
     files.add(paths.post);
     previous = lines;
 
     const patchRows = parsePatchRows(patch);
-    const added = patchRows.filter(isAddedRow).length;
-    const removed = patchRows.filter(isRemovedRow).length;
+    const { added, removed } = cut ?? countRows(patchRows);
     additions += added;
     deletions += removed;
-    const short = findShortened(input, paths.post, { added, removed });
-    if (short) {
-      shortened.push(short);
-      rows.push(...dropHunks(lines));
-      continue;
-    }
-    if (isQuotable(lines, paths)) {
+    if (cut) {
+      shortened.push(cut);
+    } else if (isQuotable(lines, paths)) {
       const firstId = rows.length + 1;
       for (const { patchLine, ...source } of patchRows) {
         sourceMap.set(firstId + patchLine, {

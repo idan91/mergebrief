@@ -87,6 +87,48 @@ Shortened: [{"file":"${SNAPSHOT}","added":2,"removed":0}]
   });
 
   it.each([
+    ["a line", 1, 70_000],
+    ["a file", 100, 50_000],
+    ["a count of lines", 100_001, 1],
+  ])("reads around a generated file with %s too long", (_name, rows, chars) => {
+    const body = `+${"x".repeat(chars)}\n`.repeat(rows);
+    const patch = SNAPSHOT_PATCH.replace(
+      "+1,2 @@\n+{\n+}\n",
+      () => `+1,${rows} @@\n${body}`,
+    );
+    const built = buildPacket({
+      diff: patch + NOTE_PATCH,
+      additions: rows + 1,
+      shortened: [{ ...SHORTENED, added: rows }],
+    });
+
+    expect(built.shortened).toEqual([SNAPSHOT]);
+    expect([...built.sourceMap.keys()]).toEqual([11, 12]);
+  });
+
+  it("still refuses a generated file whose hunks do not add up", () => {
+    const patch = SNAPSHOT_PATCH.replace("+1,2 @@", "+1,3 @@");
+
+    expect(() => buildPacket({ diff: patch + NOTE_PATCH })).toThrow(
+      PacketFailures.INVALID_COMPARISON,
+    );
+  });
+
+  it("asks for no point about a group with only generated files", () => {
+    const title = "Refresh schema snapshot";
+    const group = { title, summary: "" };
+    const other = { title: "Reword the note", summary: "", files: ["note"] };
+    const files = [SNAPSHOT];
+    const readTitleChanges = (groups: ExplanationPacketInput["groups"]) =>
+      buildPacket({ title, groups }).titleChanges;
+
+    expect(readTitleChanges([{ ...group, files }, other])).toEqual([]);
+    const mixed = { ...group, files: [...files, "note"] };
+    expect(readTitleChanges([mixed, other])).toEqual([1]);
+    expect(readTitleChanges([group, other])).toEqual([1]);
+  });
+
+  it.each([
     ["the brief missed an added line", { ...SHORTENED, added: 1 }],
     ["the brief counts a line it never removed", { ...SHORTENED, removed: 1 }],
     ["the patch has no such file", { ...SHORTENED, path: "other.json" }],

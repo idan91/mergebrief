@@ -4,6 +4,8 @@ import { ExplanationJobSchema } from "./schemas";
 export type ConsumeExplanation = (
   attemptId: bigint,
   signal?: AbortSignal,
+  /** When the signal aborts at the latest, in epoch milliseconds. */
+  deadline?: number,
 ) => Promise<void>;
 
 export function createExplanationTask(consume?: ConsumeExplanation): Task {

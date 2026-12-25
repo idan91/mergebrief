@@ -140,7 +140,7 @@ The set of factual attributes attached to a chunk. Attributes only, never verdic
 _Avoid_: critical area, hot spot, risky code, severity tag
 
 **Flag**:
-A single item from the brief that requires reviewer attention: a **Risk Surface** attribute firing on a specific **Chunk**, which the model surfaces or, for `adds-secret` and `changes-package-source`, the pipeline sets. The code, the operations and the **Signature line** call it a risk (`dismiss-risk`, `address-risk`, `reopen-risk`, "risks addressed"); unvisited-playbook-item flags are parked with the playbook layer.
+A single item from the brief that requires reviewer attention: a **Risk Surface** attribute firing on a specific **Chunk**, which the model surfaces or, for `adds-secret` and `changes-package-source`, the pipeline sets. The code and the operations call it a risk (`dismiss-risk`, `address-risk`, `reopen-risk`); unvisited-playbook-item flags are parked with the playbook layer.
 _Avoid_: issue, warning, finding
 
 **Risk note**:
@@ -280,7 +280,7 @@ The job queued with each **Claim** that wakes once the Claim's lease could have 
 _Avoid_: recovery (the task id `recover-generation` keeps it; in prose that word belongs to **Restore**), retry job
 
 **Started run**:
-One run the Instance started on a UTC day: every paid **Claim**, graphile retries, shutdown releases and no-call **Takeovers** included, plus a **Job** with a stored **Brief** at its first provider call. A high-level explanation whose first answer leaves out the change the title names counts one more for its second call. A pull request briefed in parts counts one more started run for each part, claimed together once its plan names the parts. The **Daily cap** counts started runs across every repository; the **Operator** reads the day's count against it.
+One run the Instance started on a UTC day: every paid **Claim**, graphile retries, shutdown releases and no-call **Takeovers** included, plus a **Job** with a stored **Brief** at its first provider call. A high-level explanation whose first answer leaves out the change the title names, or quotes code for it that is not in the pull request, counts one more for its second call. A pull request briefed in parts counts one more started run for each part, claimed together once its plan names the parts. The **Daily cap** counts started runs across every repository; the **Operator** reads the day's count against it.
 _Avoid_: paid run (some started runs made no provider call), generation (the record, not one run of it)
 
 **Daily cap**:

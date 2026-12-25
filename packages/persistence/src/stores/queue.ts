@@ -288,6 +288,32 @@ export async function addExplanationJob(
 }
 
 /**
+ * Longer than the reads and the input count before a call take. A worker that
+ * is only slow loses nothing but its turn, since it has sent nothing yet.
+ */
+const EXPLANATION_PICKUP_LIMIT_MS = 600_000;
+
+/**
+ * Whether nothing will run a waiting attempt any more: its job is gone or
+ * spent, or the worker holding it died. A young one may still be running
+ * inside its brief's own job.
+ */
+export async function hasLostExplanationJob(
+  reader: QueueReader,
+  attemptId: bigint,
+  queuedAt: Date,
+): Promise<boolean> {
+  if (Date.now() - queuedAt.getTime() < EXPLANATION_PICKUP_LIMIT_MS) {
+    return false;
+  }
+  const job = await readQueueJob(reader, buildExplanationJob(attemptId).key);
+  if (job?.locked) {
+    return job.lockAgeMs >= EXPLANATION_PICKUP_LIMIT_MS;
+  }
+  return !job?.hasAttemptsLeft;
+}
+
+/**
  * Moves a waiting job up to normal priority. A locked or spent job is left
  * alone: graphile would add a second one beside it, or run it again.
  */

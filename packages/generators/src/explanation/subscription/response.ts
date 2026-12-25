@@ -46,7 +46,11 @@ export function evaluateSubscriptionRun(
   }
   const { text, usage } = result.value;
   // The input size was an estimate, so a run that finished past it is still a good one.
-  const exceeded = usage && usage.outputTokens > request.maxOutputTokens;
+  // Codex and Cursor take no output limit, so there is none to hold them to.
+  const exceeded =
+    provider === Providers.CLAUDE_CODE &&
+    usage &&
+    usage.outputTokens > request.maxOutputTokens;
   if (exceeded) {
     return failAttempt(
       ExplanationFailureReasons.LIMIT_EXCEEDED,

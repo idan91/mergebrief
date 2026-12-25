@@ -1,4 +1,3 @@
-import type { AppDatabase } from "persistence";
 import type { GitHubCallFailure } from "github";
 import type { ValueOf } from "types/utils";
 import type { InstallationBindingDeps } from "../../../../access/types";
@@ -13,7 +12,6 @@ export const ConversationCredentials = {
 export type ConversationCredential = ValueOf<typeof ConversationCredentials>;
 
 export interface ConversationDeps extends InstallationBindingDeps {
-  readonly handle: AppDatabase;
   /** Serialized bodies keyed by row scope, repo and PR, shared across viewers. */
   readonly cache: TtlCache<string>;
 }

@@ -256,6 +256,35 @@ describe("renderRequest", () => {
     expect(listPictures(request)).toHaveLength(2);
   });
 
+  it("spends no description text on the markup of a listed picture", () => {
+    const markup = [
+      `![Old header](${PICTURES}/old.png "Before")`,
+      `<img width="1280" alt="New header" src="${PICTURES}/new.png" />`,
+    ];
+    const screens = Array.from(
+      { length: PICTURE_CAP - markup.length },
+      (_, index) => `![Screen](${PICTURES}/${"x".repeat(300)}${index}.png)`,
+    );
+    const pictures = [...markup, ...screens].join("\n\n");
+    const description = `Before.\n\n${pictures}\n\nThe reason comes last.`;
+    const shown = readLines(renderText({ ...PLAIN, description }));
+    expect(shown["Description"]).toMatch(
+      /^Before\.\n\n\[Picture 1\]\n\n\[Picture 2\]\n\n[^]*The reason comes last\.$/,
+    );
+  });
+
+  it("keeps the words around a picture and markup it does not list", () => {
+    const description = [
+      `Seen ![Place](${PICTURES}/place.png) here.`,
+      "![Tracker](https://example.com/seen.png)",
+      "Drop the `<img src>` tag and call f![a](b).",
+    ].join("\n\n");
+    const shown = readLines(renderText({ ...PLAIN, description }));
+    expect(shown["Description"]).toBe(
+      description.replace(/!\[Place\]\S+/, "[Picture 1]"),
+    );
+  });
+
   it("explains only the terms the request uses, as the first guide does", () => {
     const guides = [
       "**Place.** Where a reader stopped ([guide](./guide.md)).\n\nA **file** is a file.",

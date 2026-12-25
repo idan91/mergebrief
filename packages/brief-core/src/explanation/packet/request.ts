@@ -42,14 +42,35 @@ const REQUEST_LIMITS = {
   PATH: 300,
 } as const;
 
+/** Each part stops at the next opener, so the time stays in line with the length. */
+const IMAGE_MARKUP = /!\[[^[\]\n]*\]\([^()\n]*\)|<img\b[^<>]*>/gi;
+const MARKUP_BREAK = /["'()<>\s]+/;
+
+function hideSecrets(text: string): string {
+  const marked = markUnreadableText(normalizeLineBreaks(text));
+  return sanitizeUntrustedText(marked).trim();
+}
+
 /**
  * Text the author, a ticket or a model wrote, made safe to show. Secrets go
  * before the cut, so a cut can never leave half of one.
  */
 function cleanText(text: string, max: number): string {
-  const marked = markUnreadableText(normalizeLineBreaks(text));
-  const safe = sanitizeUntrustedText(marked);
-  return truncateText(safe.trim(), max);
+  return truncateText(hideSecrets(text), max);
+}
+
+/** Pictures already names each listed image, so its markup shrinks to its number there. */
+function describeDescription(
+  description: string,
+  pictures: readonly ImageMediaItem[],
+): string {
+  const addresses = pictures.map(({ address }) => address);
+  const numbered = hideSecrets(description).replace(IMAGE_MARKUP, (markup) => {
+    const parts = markup.split(MARKUP_BREAK);
+    const index = addresses.findIndex((address) => parts.includes(address));
+    return index === -1 ? markup : `[Picture ${index + 1}]`;
+  });
+  return truncateText(numbered, REQUEST_LIMITS.DESCRIPTION);
 }
 
 /** Met goals come last, so a long list never cuts off one that needs a word. */
@@ -139,8 +160,7 @@ export function listPictures({
 }
 
 /**
- * What each picture is called, not where it is: the description holds the
- * address. Names are read once secrets are gone: reading drops Markdown marks,
+ * What each picture is called, not where it is, which no answer needs. Names are read once secrets are gone: reading drops Markdown marks,
  * which can join a secret to a word, where the redaction misses it.
  */
 function describePictures(
@@ -202,7 +222,7 @@ export function renderRequest(
 ): string {
   const values: (readonly [string, unknown])[] = [
     ["Title", cleanText(title, REQUEST_LIMITS.TITLE)],
-    ["Description", cleanText(description, REQUEST_LIMITS.DESCRIPTION)],
+    ["Description", describeDescription(description, pictures)],
   ];
   const ticket = intent && describeTicket(intent);
   if (ticket) {

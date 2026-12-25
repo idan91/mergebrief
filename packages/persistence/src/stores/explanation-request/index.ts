@@ -23,7 +23,11 @@ import { readPublicReason } from "../explanation-completion/reasons";
 import { ExplanationCompletionReasons } from "../explanation-completion/types";
 import type { HistoryTarget } from "../explanation-history/types";
 import { checkRequest, readSourceIds } from "./eligibility";
-import { addExplanationJob, promoteExplanationJob } from "../queue";
+import {
+  addExplanationJob,
+  hasLostExplanationJob,
+  promoteExplanationJob,
+} from "../queue";
 import { resolveScope, type RowScope } from "../scope";
 import { safeParseScopeContext, type ScopeContext } from "../scope-context";
 import { traceStore } from "../trace-store";
@@ -175,12 +179,14 @@ export async function readExplanationJob(
   return request;
 }
 
-/** The worker refuses a request past its expiry, so one still waiting then has failed. */
-function readOutcome({ state, reason, expiresAt }: StoredExplanationRequest) {
-  const expired =
+/** The worker refuses a request past its expiry, so one still waiting then has failed, as has one no worker will run. */
+async function readOutcome(db: AppDrizzle, request: StoredExplanationRequest) {
+  const { id, state, reason, startedAt, expiresAt } = request;
+  const ended =
     state === ExplanationAttemptStates.WAITING &&
-    expiresAt.getTime() <= Date.now();
-  return expired
+    (expiresAt.getTime() <= Date.now() ||
+      (await hasLostExplanationJob(db, id, startedAt)));
+  return ended
     ? {
         state: ExplanationAttemptStates.FAILED,
         reason: ExplanationCompletionReasons.TIMEOUT,
@@ -260,13 +266,16 @@ async function findEquivalent(
     .orderBy(desc(explanationAttempt.id))
     .limit(1);
   if (row?.state === ExplanationAttemptStates.WAITING) {
-    // A worker can exit during the count. Only a fresh confirmed request may
-    // replace expired work, and never after a generation was dispatched.
+    // A worker can die before it sends. Only a fresh confirmed request may
+    // replace such work or expired work, and never after a generation was dispatched.
     const queued = await readAttempt(tx, scope, row.id);
     if (!queued) {
       return row;
     }
-    const [expired] = await tx
+    const { id, startedAt, expiresAt } = queued;
+    const lost = await hasLostExplanationJob(tx, id, startedAt);
+    const expiry = sql`clock_timestamp() >= ${expiresAt.toISOString()}::timestamptz`;
+    const [ended] = await tx
       .update(explanationAttempt)
       .set({
         state: ExplanationAttemptStates.FAILED,
@@ -280,11 +289,11 @@ async function findEquivalent(
           eq(explanationAttempt.id, row.id),
           eq(explanationAttempt.state, ExplanationAttemptStates.WAITING),
           isNull(explanationAttempt.dispatchedAt),
-          sql`clock_timestamp() >= ${queued.expiresAt.toISOString()}::timestamptz`,
+          lost ? undefined : expiry,
         ),
       )
       .returning({ id: explanationAttempt.id });
-    if (expired) {
+    if (ended) {
       return undefined;
     }
   }
@@ -335,7 +344,7 @@ export function createExplanationRequests(
         return undefined;
       }
       const { id, startedAt, finishedAt } = row;
-      const { state, reason } = readOutcome(row);
+      const { state, reason } = await readOutcome(db, row);
       const status: Mutable<ExplanationStatus> = { id, state, startedAt };
       if (reason) {
         status.reason = reason;

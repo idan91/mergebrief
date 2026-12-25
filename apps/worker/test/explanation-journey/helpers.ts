@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import {
   EXPLANATION_SETTING_KEY,
+  EXPLANATION_TIMEOUT_MS,
   ExplanationModes,
   type ExplanationMode,
 } from "brief-core/explanation-policy";
@@ -388,7 +389,8 @@ export async function seedJourney(
     },
     async explainNow(signal = new AbortController().signal) {
       const logs = captureLogger();
-      await makeExplainer().write(brief, logs.logger, signal);
+      const deadline = Date.now() + EXPLANATION_TIMEOUT_MS;
+      await makeExplainer().write(brief, logs.logger, signal, deadline);
       return logs.readLines();
     },
     async isOwed(changes: Partial<StoredBriefTarget> = {}) {

@@ -273,6 +273,23 @@ it("keeps a finished Claude answer that read more than the estimate", async () =
   });
 });
 
+it.each([
+  { name: "codex", route: codex },
+  { name: "cursor", route: cursor },
+])("keeps a long $name answer, which was given no limit", async (run) => {
+  const { name, route } = run;
+  const shim = makeShim(name);
+  const result = await sendExplanationSubscription(
+    { ...request, route, maxOutputTokens: 1 },
+    {
+      config: { ...route, command: shim.command },
+      env: shim.env,
+      isOutputSafe: shim.isOutputSafe,
+    },
+  );
+  expect(result).toMatchObject({ ok: true });
+});
+
 it("declines missing routes and pre-cancelled attempts before launch", async () => {
   const shim = makeShim("codex");
   const options = { ...shim, config: { ...codex, command: shim.command } };

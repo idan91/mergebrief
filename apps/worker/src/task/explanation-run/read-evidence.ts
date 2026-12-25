@@ -71,6 +71,8 @@ interface AnswerReplies {
   readonly text: string;
   /** A second reply, wanted only while it explains what the title names. */
   readonly retried: string | undefined;
+  /** The first reply's answer, when it is already read. */
+  readonly answer: ExplanationAnswer | undefined;
 }
 
 /**
@@ -80,7 +82,7 @@ interface AnswerReplies {
 export async function readBestEvidence(
   id: string,
   packet: ExplanationPacket,
-  { text, retried }: AnswerReplies,
+  { text, retried, answer }: AnswerReplies,
   deps: ExplanationDeps,
   timeoutMs: number,
 ): Promise<EvidenceResult> {
@@ -96,11 +98,14 @@ export async function readBestEvidence(
       return read;
     }
   }
+  if (answer) {
+    return { ok: true, value: answer };
+  }
   const left = Math.max(deadline - Date.now(), 0);
   return readEvidence(id, packet, text, deps, left);
 }
 
-async function readEvidence(
+export async function readEvidence(
   id: string,
   packet: ExplanationPacket,
   response: string,

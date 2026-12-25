@@ -28,6 +28,7 @@ import {
 import type { PgColumn, PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 import { type AppDatabase, type AppDrizzle, internal } from "../db/handle";
+import { explanationAttempt } from "../schema/explanation";
 import { generation } from "../schema/generation";
 import { generationAttempt } from "../schema/generation-attempt";
 import { pullRequest } from "../schema/pull-request";
@@ -684,14 +685,15 @@ function isStartedWithin({ from, to }: { from: Date; to: Date }): SQL {
 
 /**
  * The instance's spend over one UTC day, split into every run and the large
- * runs that claimed more than one unit, with no scope to bind: the spend read
- * answers for the whole instance, as the cap does.
+ * briefs that claimed more than one unit, with no scope to bind: the spend read
+ * answers for the whole instance, as the cap does. An explanation that asked
+ * twice claims two units and was never in parts.
  */
 export async function readSpendBreakdown(
   handle: AppDatabase,
   day: { readonly from: Date; readonly to: Date },
 ): Promise<SpendBreakdown> {
-  const isLarge = sql`${generationAttempt.units} > 1`;
+  const isLarge = sql`${generationAttempt.units} > 1 and ${explanationAttempt.id} is null`;
   const rows = await internal(handle)
     .select({
       startedUnits: sumInteger(generationAttempt.units),
@@ -702,6 +704,10 @@ export async function readSpendBreakdown(
         ),
     })
     .from(generationAttempt)
+    .leftJoin(
+      explanationAttempt,
+      eq(explanationAttempt.runId, generationAttempt.runId),
+    )
     .where(isStartedWithin(day));
   const totals = rows[0];
   return {

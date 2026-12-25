@@ -15,7 +15,10 @@ import type { FreshRepositoryFailure } from "../../logic/fresh-repository";
 
 type Requests = ReturnType<typeof createExplanationRequests>;
 type Submission = Awaited<ReturnType<Requests["request"]>>;
-type SubmissionFailure = Extract<Submission, { ok: false }>["error"];
+/** An estimate this process did not make, or one that no longer holds, is `expired`. */
+type SubmissionFailure =
+  | Extract<Submission, { ok: false }>["error"]
+  | "expired";
 export type RequestFailure = SubmissionFailure | FreshRepositoryFailure;
 type Receipt = Extract<Submission, { ok: true }>["value"];
 export type RequestResult = Result<Receipt, RequestFailure>;
@@ -26,7 +29,7 @@ export interface ExplanationServices {
     target: HistoryTarget,
     span: BriefQuery,
     quoteId: string,
-  ): Promise<Submission>;
+  ): Promise<Result<Receipt, SubmissionFailure>>;
   quote(
     access: PullRequestAccess,
     target: HistoryTarget,

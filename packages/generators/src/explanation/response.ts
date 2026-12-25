@@ -11,6 +11,8 @@ import {
 import { failAttempt } from "./utils";
 
 const MAX_RESPONSE_BYTES = 1_048_576;
+/** A provider may name the dated release it served for the model asked for. */
+const RELEASE_DATE = /^-\d{4}-?\d{2}-?\d{2}$/;
 const REJECTIONS = new Set<number>([
   constants.HTTP_STATUS_BAD_REQUEST,
   constants.HTTP_STATUS_UNAUTHORIZED,
@@ -112,6 +114,11 @@ function echoesEffort(answer: object, { effort }: WireRoute): boolean {
   return answer.effort === effort;
 }
 
+function isChosenModel(served: string, chosen: string): boolean {
+  const rest = served.slice(chosen.length);
+  return served.startsWith(chosen) && (!rest || RELEASE_DATE.test(rest));
+}
+
 function parseAnswer(
   envelope: unknown,
   request: SentAttempt,
@@ -142,7 +149,7 @@ function parseAnswer(
   const result = schemas.answer.safeParse(envelope);
   const matches =
     result.success &&
-    result.data.model === route.model &&
+    isChosenModel(result.data.model, route.model) &&
     echoesEffort(result.data, route);
   if (!matches) {
     return failAttempt(

@@ -16,7 +16,7 @@ import { collectGuardSecrets } from "../../run-settings/utils";
 import type { Provider } from "types/generator-config";
 
 import { isSubscriptionProvider } from "brief-core/explanation-policy";
-import { RepoFileKinds } from "github";
+import { GitHubApiErrorCodes, RepoFileKinds } from "github";
 import {
   canReadExplanationJob,
   ChargeOutcomes,
@@ -48,12 +48,23 @@ import {
   type ExplanationDeps,
   type ExplanationStop,
 } from "../explanation-run/types";
-import type { ExplanationReader, ConsumerOptions } from "./types";
+import {
+  SendRefusals,
+  type ConsumerOptions,
+  type ExplanationReader,
+  type SendRefusal,
+} from "./types";
 
 const refused = {
   ok: false,
   error: ExplanationCompletionReasons.UNAVAILABLE,
 } as const;
+
+/** What a path holds when it is no text: the same on every read, so only its own quotes go. */
+const UNREADABLE_CODES = new Set<string>([
+  GitHubApiErrorCodes.NOT_TEXT,
+  GitHubApiErrorCodes.NOT_A_BLOB,
+]);
 
 function classifyFailure(
   outcome: Exclude<ExplanationSettlement, { answer: unknown }>,
@@ -193,10 +204,24 @@ async function claimRetry(
   return claimed;
 }
 
+function logRefusal(
+  logger: ConsumerOptions["logger"],
+  attemptId: string,
+  reason: string,
+): void {
+  const fields = { evt: "explanation.skip", attemptId, reason };
+  if (reason === ExplanationCompletionReasons.BUDGET) {
+    logger.warn("explanation not sent, daily cap reached", fields);
+    return;
+  }
+  logger.info("explanation not sent", fields);
+}
+
 function bindAttempt(
   options: ConsumerOptions,
   request: StoredExplanationRequest,
   signal?: AbortSignal,
+  deadline?: number,
 ): ExplanationDeps {
   const { handle, route } = options;
   const { inputs, prNumber, repoId } = request;
@@ -207,14 +232,20 @@ function bindAttempt(
   let verifyInstallation = false;
   let measurementId: string | undefined;
   let capReached = false;
+  /** Why the attempt was not sent, for the log. The row keeps a broader reason. */
+  let refusal: string | undefined;
+  function refuse(reason: SendRefusal) {
+    refusal = signal?.aborted ? SendRefusals.CANCELLED : reason;
+    return refused;
+  }
   async function checkAccess() {
     reader = await readAccess(options, request, verifyInstallation);
     if (!reader) {
-      return refused;
+      return refuse(SendRefusals.DENIED);
     }
     const live = await reader.fetchPullRequest(prNumber);
     if (!live.ok || live.value.repoId !== repoId) {
-      return refused;
+      return refuse(SendRefusals.PULL_REQUEST);
     }
     const current =
       live.value.baseSha === inputs.baseSha &&
@@ -225,16 +256,17 @@ function bindAttempt(
 
   return {
     signal,
+    deadline,
     providerRouting: route?.providerRouting,
     fetch: options.fetch,
     readQueued: async () => inputs,
     async reprepare() {
       if (!route) {
-        return refused;
+        return refuse(SendRefusals.ROUTE);
       }
       reader = await readAccess(options, request);
       if (!reader) {
-        return refused;
+        return refuse(SendRefusals.DENIED);
       }
       const target = {
         ...request,
@@ -244,21 +276,20 @@ function bindAttempt(
       const prepared = await prepareExplanation(handle, target, reader, route);
       if (prepared.ok) {
         verifyInstallation = prepared.value.verifyInstallation;
+      } else {
+        refusal = prepared.error;
       }
       return prepared;
     },
     checkAccess,
     async dispatch(_id, quoted, packet) {
-      if (!route) {
-        return refused;
-      }
       const selected = quoted.route;
-      if (!route.providers.includes(selected.provider)) {
-        return refused;
+      if (!route?.providers.includes(selected.provider)) {
+        return refuse(SendRefusals.ROUTE);
       }
       if (isSubscriptionProvider(selected.provider)) {
         if (!options.subscription || quoted.connectionId !== undefined) {
-          return refused;
+          return refuse(SendRefusals.SUBSCRIPTION);
         }
         const reading = await createInstanceSettingsStore(handle).read();
         const stored = readGeneratorSettings(reading.settings);
@@ -272,7 +303,7 @@ function bindAttempt(
           stored.unreadableKeys.length ||
           String(reading.revision) !== quoted.settingsRevision
         ) {
-          return refused;
+          return refuse(SendRefusals.SETTINGS);
         }
         const { env } = options.subscription;
         const { logger } = options;
@@ -283,7 +314,7 @@ function bindAttempt(
           signal,
         );
         if (!verified || signal?.aborted) {
-          return refused;
+          return refuse(SendRefusals.SUBSCRIPTION);
         }
         const toolAccess = buildToolAccessWarning(block.value.provider);
         if (toolAccess) {
@@ -291,7 +322,7 @@ function bindAttempt(
         }
         const credentials = await options.connections.read();
         if (credentials.unopenable.length) {
-          return refused;
+          return refuse(SendRefusals.CONNECTION);
         }
         local = {
           config: block.value,
@@ -300,7 +331,7 @@ function bindAttempt(
         };
       } else {
         if (!quoted.connectionId) {
-          return refused;
+          return refuse(SendRefusals.CONNECTION);
         }
         const opened = await openConnection(
           options,
@@ -309,11 +340,11 @@ function bindAttempt(
           false,
         );
         if (!opened.ok) {
-          return refused;
+          return refuse(SendRefusals.CONNECTION);
         }
         measurementId = await claimExplanationMeasurement(handle, request);
         if (!measurementId) {
-          return refused;
+          return refuse(SendRefusals.CHANGED);
         }
         const { inputTokens, maxOutputTokens, timeoutMs } = quoted;
         const wire = selectExplanationWireRoute(
@@ -321,7 +352,7 @@ function bindAttempt(
           route.providerRouting,
         );
         if (!wire) {
-          return refused;
+          return refuse(SendRefusals.ROUTE);
         }
         const count = {
           packet,
@@ -335,12 +366,17 @@ function bindAttempt(
           { connection: opened.value, fetch: options.fetch },
         );
         if (!measured || signal?.aborted) {
-          return refused;
+          return refuse(SendRefusals.INPUT_COUNT);
         }
       }
-      const access = await checkAccess().catch(() => refused);
-      if (!access.ok || !access.value.current || signal?.aborted) {
-        return refused;
+      const access = await checkAccess().catch(() =>
+        refuse(SendRefusals.PULL_REQUEST),
+      );
+      if (!access.ok) {
+        return access;
+      }
+      if (!access.value.current || signal?.aborted) {
+        return refuse(SendRefusals.CHANGED);
       }
       verifyInstallation = false;
       const sent = await dispatchExplanation(handle, request, measurementId);
@@ -348,7 +384,7 @@ function bindAttempt(
         return { ok: true, value: { runId: sent.value } };
       }
       capReached = sent.error === ExplanationDispatchRefusals.BUDGET;
-      return refused;
+      return refuse(SendRefusals.CHANGED);
     },
     claimRetry: (_id, runId) => claimRetry(options, request, runId),
     validating: (_id, runId) =>
@@ -362,8 +398,13 @@ function bindAttempt(
         return refused;
       }
       const result = await reader.fetchRepoFile({ path, ref, maxBytes });
-      if (!result.ok || file.signal.aborted) {
+      if (file.signal.aborted) {
         return refused;
+      }
+      if (!result.ok) {
+        return UNREADABLE_CODES.has(result.error.code)
+          ? { ok: true, value: undefined }
+          : refused;
       }
       const value =
         result.value.kind === RepoFileKinds.FILE
@@ -393,18 +434,11 @@ function bindAttempt(
       dumpFailure(options.failureDir, { label, ...reply });
     },
     async stop(attemptId, reason) {
+      const settings = await readSettingsRefusal(handle, request);
       const failure = capReached
         ? ExplanationCompletionReasons.BUDGET
-        : ((await readSettingsRefusal(handle, request)) ??
-          classifyStop(reason));
-      if (capReached) {
-        options.logger.warn("explanation not sent, daily cap reached", {
-          evt: "explanation.skip",
-          attemptId,
-          reason: failure,
-        });
-      }
-      await finishExplanation(
+        : (settings ?? classifyStop(reason));
+      const finished = await finishExplanation(
         handle,
         request,
         {
@@ -413,6 +447,11 @@ function bindAttempt(
         },
         measurementId,
       );
+      // Another delivery may hold the attempt, which then is not refused at all.
+      if (finished) {
+        const exact = capReached ? failure : (settings ?? refusal ?? failure);
+        logRefusal(options.logger, attemptId, exact);
+      }
     },
   };
 }
@@ -420,10 +459,11 @@ function bindAttempt(
 export function createExplanationConsumer(
   options: ConsumerOptions,
 ): ConsumeExplanation {
-  return async (id, signal) => {
+  return async (id, signal, deadline) => {
     const request = await readExplanationJob(options.handle, id);
     if (request) {
-      await runExplanation(String(id), bindAttempt(options, request, signal));
+      const deps = bindAttempt(options, request, signal, deadline);
+      await runExplanation(String(id), deps);
     }
   };
 }

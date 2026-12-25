@@ -94,11 +94,11 @@ A high-level explanation is an optional shared reading of one stored Brief. It i
    - **Off** generates none and hides the ones already stored.
    - **On demand** lets reviewers ask for one on a pull request.
    - **Automatic** generates one with every Brief, which opens once the explanation is written. Reviewers can still ask for one.
-3. Under **Repositories**, keep **All**, or choose **Selected** and search for each repository by name. **All** covers every current and future repository with the GitHub App installed. A pull request added by its URL alone is covered only when its repository is listed.
+3. Under **Repositories**, keep **All**, or choose **Selected** and search for each repository by name. **All** covers every current and future repository with the GitHub App installed. A pull request added by its URL alone is covered only when its repository is listed. The search finds that repository once the pull request is in your own Inbox.
 4. Explanations use the same provider and model as briefs. To choose others, click **Use a different model**. Explanations are sent only to a provider's own address, so with [`generator.baseUrl`](./generators.md#route-through-a-gateway-or-your-own-server) set for the provider of your briefs, choose another provider here.
 5. Click **Save**.
 
-Turning explanations on, moving to Automatic, adding repositories and changing the provider or model need the host passphrase when the instance sets one. Turning them off and removing repositories never do.
+Turning explanations on, moving to Automatic, adding repositories and changing the provider or model need the host passphrase when the instance sets one. So does going from **All** to **Selected** with a repository listed, because a listed repository also covers pull requests added by URL. Turning them off, moving to On demand and removing repositories never do.
 
 **Check:** on a pull request of a covered repository, the Brief page offers an explanation.
 
@@ -117,9 +117,9 @@ Anyone whose push produces a Brief in a covered repository can therefore use a s
 
 Each generation counts as one run toward the daily cap above, claimed before the provider is called. A second call, described below, counts as one more. At the cap, none starts, and the worker logs `explanation.skip` with the reason `budget` ([observability.md](./observability.md#event-vocabulary)). An automatic one skipped at the cap is not queued for later. Asking for an explanation that already exists for the same revision, or joining one in progress, counts nothing. The cap counts runs, not money, so set a spend limit at your provider too.
 
-MergeBrief makes one generation call for each request. It makes a second in one case only: the answer has no main point for the change the pull request's title names. The second call sends the same request again with a line that asks for that change, and it is made only when the daily cap has a run left, the settings, the Connection and access are unchanged, and enough of the 5 minutes remains. When it is not made, or does no better, the first answer is stored. A failed or timed out call is never repeated; it still counts and can still be billed. A model without a reasoning setting is the exception: OpenAI and OpenRouter refuse the request before the model runs, and the worker sends it again without that setting, inside the same run.
+MergeBrief makes one generation call for each request. It makes a second in one case only: the answer has no main point for the change the pull request's title names, or that point quotes code the pull request does not have. The second call sends the same request again with a line that asks for that change, and it is made only when the daily cap has a run left, the settings, the Connection and access are unchanged, and enough of the 5 minutes remains. When it is not made, or does no better, the first answer is stored. A failed or timed out call is never repeated; it still counts and can still be billed. A model without a reasoning setting is the exception: OpenAI and OpenRouter refuse the request before the model runs, and the worker sends it again without that setting, inside the same run.
 
-Each call sends at most 272,000 tokens and reserves 16,000 for the answer and its reasoning. One request stops after 5 minutes, both calls included. With an API provider it counts one token for each byte it sends, so a request always measures larger than the provider will bill. With Claude Code, Codex or Cursor it counts one token for every two bytes, which is close to what the CLI reads. A pull request over the limit gets no explanation: nothing is cut to make it fit.
+Each call sends at most 272,000 tokens and reserves 16,000 for the answer and its reasoning. Codex and Cursor take no such limit, so a longer answer from them is kept. One request stops after 5 minutes, both calls included. With an API provider it counts one token for each byte it sends, so a request always measures larger than the provider will bill. With Claude Code, Codex or Cursor it counts one token for every two bytes, which is close to what the CLI reads. A pull request over the limit gets no explanation: nothing is cut to make it fit.
 
 ### What leaves the instance
 
@@ -128,7 +128,7 @@ The provider receives the numbered comparison of the pull request with fixed ins
 - **Claude Code, Codex and Cursor** use the login of the CLI on the worker's host, so no Connection is needed. The container image cannot run them. The CLI controls its own instructions, retries and usage, so the token limits above are estimates there.
 - **OpenAI, Anthropic and OpenRouter** use the provider's active Connection. OpenAI and Anthropic count the tokens first, and a count over the limit stops the request. OpenRouter is checked by size, with data collection denied and fallback routing off. Keep the same OpenRouter restrictions in the API and worker configuration files.
 
-An estimate is bound to the reviewer, the revision and the settings for five minutes, in the API process that made it. After a restart, check it again. A requested explanation then waits up to an hour for a free worker before it ends as timed out.
+An estimate is bound to the reviewer, the revision and the settings for five minutes, in the API process that made it. After five minutes or a restart, a request with it answers `explanation-estimate-expired`: ask for a new estimate. A requested explanation then waits up to an hour for a free worker before it ends as timed out. If a worker stops before it sends one, the page says it timed out after about ten minutes, and a reviewer can ask again.
 
 ### Stop them
 

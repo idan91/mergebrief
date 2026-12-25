@@ -288,6 +288,7 @@ it.each([
   { incomplete_details: { reason: "max_output_tokens" } },
   { error: { message: "private" } },
   { model: "other" },
+  { model: "gpt-6.3-astra-mini" },
   { reasoning: { effort: "high" } },
   { output: [message, message] },
   { output: [{ type: "function_call" }, message] },
@@ -313,6 +314,41 @@ it.each([
       error: { reason: "invalid-response", dispatch: "terminal", usage },
     });
     expect(deps.fetch).toHaveBeenCalledOnce();
+  },
+);
+
+const commentary = {
+  ...message,
+  phase: "commentary",
+  content: [{ type: "output_text", text: "Reading the packet." }],
+};
+const halves = [
+  { type: "output_text", text: "The refund " },
+  { type: "output_text", text: "is pending.\n" },
+];
+
+it.each([
+  [
+    "two reasoning items",
+    [{ type: "reasoning" }, { type: "reasoning" }, message],
+  ],
+  ["commentary before the answer", [commentary, message]],
+  ["the answer in two blocks", [{ ...message, content: halves }]],
+])("reads a finished OpenAI answer with %s", async (_name, output) => {
+  const deps = stubTransport({ ...response, output });
+  expect(await sendExplanationAttempt(request, deps)).toEqual({
+    ok: true,
+    value: { text: answer, usage },
+  });
+});
+
+it.each(["-2026-09-14", "-20260914"])(
+  "reads an answer from the dated release %s of the chosen model",
+  async (date) => {
+    const deps = stubTransport({ ...response, model: response.model + date });
+    expect(await sendExplanationAttempt(request, deps)).toMatchObject({
+      ok: true,
+    });
   },
 );
 
@@ -457,6 +493,19 @@ it("caps Anthropic thinking and text together and counts cached input", async ()
     },
   );
   expect(deps.isOutputSafe).toHaveBeenCalledExactlyOnceWith(answer);
+});
+
+it("reads an Anthropic answer in several thinking and text blocks", async () => {
+  const thinking = { type: "thinking", thinking: "private" };
+  const blocks = halves.map(({ text }) => ({ type: "text", text }));
+  const content = [thinking, { type: "redacted_thinking" }, ...blocks];
+  const deps = stubTransport({ ...anthropicResponse, content });
+  deps.connection = { ...connection, host: "https://api.anthropic.com" };
+  const attempt = { ...request, route: anthropic };
+  expect(await sendExplanationAttempt(attempt, deps)).toEqual({
+    ok: true,
+    value: { text: answer, usage },
+  });
 });
 
 const openRouter = {

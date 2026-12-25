@@ -25,6 +25,7 @@ export const BriefRequestSchema = z.object({
     .array(
       ChunkSchema.pick({ file: true, concern: true, loc: true }).extend({
         riskSurface: z.array(z.string()),
+        changeGroupId: z.string().optional().catch(undefined),
       }),
     )
     .catch([]),

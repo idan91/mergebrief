@@ -82,9 +82,10 @@ async function runAttempt(
   attemptId: bigint,
   log: Logger,
   signal: AbortSignal,
+  deadline: number,
 ) {
   try {
-    await consume(attemptId, signal);
+    await consume(attemptId, signal, deadline);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     log.warn("automatic explanation stopped before its attempt was settled", {
@@ -130,13 +131,13 @@ export function createBriefExplainer(
       }
     },
 
-    async write(brief, log, signal) {
+    async write(brief, log, signal, deadline) {
       try {
         const delay = FALLBACK_JOB_DELAY_SECONDS;
         const receipt = await enqueue(options, brief, log, delay);
         // One a reviewer already asked for runs in its own job.
         if (receipt?.disposition === ExplanationRequestDispositions.QUEUED) {
-          await runAttempt(options, receipt.id, log, signal);
+          await runAttempt(options, receipt.id, log, signal, deadline);
         }
       } catch (error) {
         reportQueueFailure(log, error);
