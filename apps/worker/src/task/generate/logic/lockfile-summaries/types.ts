@@ -1,6 +1,6 @@
 import type { LockfileSides, LockfileSummary } from "brief-core/shortened";
 import type { SpanBaseRefs } from "persistence";
-import type { ValueOf } from "types/utils";
+import type { Result, ValueOf } from "types/utils";
 
 /** What the worker hands one lockfile child process; `mergeBases` when the two heads sit on different ones. */
 export interface SummaryRequest {
@@ -36,6 +36,8 @@ export const SummaryFailures = {
   STOPPED: "stopped",
 } as const;
 export type SummaryFailure = ValueOf<typeof SummaryFailures>;
+
+export type SummaryOutcome = Result<SummaryReply, SummaryFailure>;
 
 export const LockfileSpanKinds = {
   /** The whole PR: the base side is read at the merge base, as the PR diff is taken from it. */

@@ -4,13 +4,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import type { LockfileSides } from "brief-core/shortened";
-import type { Result } from "types/utils";
 import { SummaryReplySchema } from "./schemas";
 import {
   SummaryFailures,
   type ChildLimits,
-  type SummaryFailure,
-  type SummaryReply,
+  type SummaryOutcome,
   type SummaryRequest,
 } from "./types";
 
@@ -32,8 +30,6 @@ const CHILD_EXEC_ARGV = [
   `--max-old-space-size=${CHILD_HEAP_MB}`,
   `--max-semi-space-size=${CHILD_SEMI_SPACE_MB}`,
 ];
-
-type SummaryOutcome = Result<SummaryReply, SummaryFailure>;
 
 const CRASHED: SummaryOutcome = { ok: false, error: SummaryFailures.CRASHED };
 const STOPPED: SummaryOutcome = { ok: false, error: SummaryFailures.STOPPED };
