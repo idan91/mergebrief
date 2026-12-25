@@ -7,16 +7,15 @@ import {
   redactProseSecrets,
 } from "../../src/generation/redaction";
 import {
-  KEYED_QUOTED_VALUE,
   KEY_BEGIN,
-  SECRET_NAME,
-  TOKEN_PATTERNS,
+  TOKEN_LINE_FORMATS,
   TOKEN_PREFIX,
 } from "../../src/generation/redaction/consts";
 import {
   SecretKinds,
   type SecretKind,
 } from "../../src/generation/redaction/types";
+import { createLineScan } from "../../src/generation/redaction/utils";
 import {
   FAKE_PEM_BEGIN,
   FAKE_PEM_BODY,
@@ -1068,6 +1067,68 @@ describe("redaction passes", () => {
   });
 });
 
+describe("createLineScan", () => {
+  function readMatches(
+    scan: ReturnType<typeof createLineScan>,
+    text: string,
+  ): string[] {
+    return scan(text).map(({ match }) => match[0]);
+  }
+
+  it("scans every line for a format that requires nothing", () => {
+    const scan = createLineScan([
+      { lead: "", required: "", rest: String.raw`pin-\d+` },
+      { lead: "", required: "key_", rest: String.raw`\d+` },
+    ]);
+
+    expect(readMatches(scan, "a pin-42")).toEqual(["pin-42"]);
+  });
+
+  it("scans every line for a format that omits what it requires", () => {
+    // @ts-expect-error -- `required` is mandatory
+    const scan = createLineScan([{ lead: "", rest: String.raw`pin-\d+` }]);
+
+    expect(readMatches(scan, "a pin-42")).toEqual(["pin-42"]);
+  });
+
+  it("never matches without what the format requires", () => {
+    const scan = createLineScan([
+      { lead: "a|b", required: "X|Y", rest: "c|d" },
+    ]);
+
+    expect(readMatches(scan, "a b c d ac bd")).toEqual([]);
+    expect(readMatches(scan, "aXc bYd")).toEqual(["aXc", "bYd"]);
+  });
+
+  it("looks for what a format requires in the case the pattern reads", () => {
+    const format = { lead: "", required: "key", rest: "=1" };
+
+    expect(readMatches(createLineScan([format], "i"), "KeY=1")).toEqual([
+      "KeY=1",
+    ]);
+    expect(readMatches(createLineScan([format]), "KeY=1")).toEqual([]);
+  });
+
+  it.each([
+    ["a lead that opens an alternative", { lead: "x)|(?:y" }],
+    ["a requirement that closes its group", { required: "x)?(?:y" }],
+    ["a rest that opens an alternative", { rest: "x)|(?:y" }],
+  ])("refuses %s", (_label, part) => {
+    const format = { lead: "a", required: "b", rest: "c", ...part };
+
+    expect(() => createLineScan([format])).toThrow("Unmatched ')'");
+  });
+
+  it.each([String.raw`\k<lead>`, String.raw`\1`])(
+    "refuses a requirement that refers back with %s",
+    (required) => {
+      expect(() =>
+        createLineScan([{ lead: "a", required, rest: "c" }]),
+      ).toThrow("cannot refer to a group");
+    },
+  );
+});
+
 describe("the checks that skip a line", () => {
   /** Every start each format allows, written out by hand, with a tail that completes it. */
   const TOKEN_STARTS: readonly (readonly [
@@ -1162,7 +1223,7 @@ describe("the checks that skip a line", () => {
 
   it("has a sample start for every format", () => {
     const starts = TOKEN_ROWS.map(([start]) => start);
-    const unsampled = TOKEN_PATTERNS.filter(({ prefix }) => {
+    const unsampled = TOKEN_LINE_FORMATS.filter(({ prefix }) => {
       const opener = new RegExp(`^(?:${prefix})$`);
       return !starts.some((start) => opener.test(start));
     });
@@ -1193,24 +1254,16 @@ describe("the checks that skip a line", () => {
     );
   });
 
-  it.each(["\u017Fecret", "to\u212Aen"])(
-    "folds the case of %j as the keyed pattern does",
-    (name) => {
-      const matched = `${name}: "a1b2c3d4e5"`.search(KEYED_QUOTED_VALUE) !== -1;
-
-      expect(SECRET_NAME.test(name)).toBe(matched);
-    },
-  );
-
   it.each([
     ["no pattern over a line that holds none", "+const total = 1;", 0],
     [
       "the token patterns alone over a token prefix",
       "+import sk-learn",
-      TOKEN_PATTERNS.length,
+      TOKEN_LINE_FORMATS.length,
     ],
     ["the URL pattern alone over a URL", "+see https://example.com", 1],
-    ["the two keyed patterns alone over a secret name", "+type Token = 1;", 2],
+    ["the quoted keyed pattern alone over a name", "+type Token = 1;", 1],
+    ["both keyed patterns alone over an env name", "+TOKEN=1", 2],
   ])("runs %s", (_label, line, patternCount) => {
     const runPattern = vi.spyOn(RegExp.prototype, Symbol.matchAll);
 

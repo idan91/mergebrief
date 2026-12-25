@@ -1,10 +1,11 @@
 import {
   SecretKinds,
+  type LineFormat,
   type SecretKind,
   type TokenFormat,
-  type TokenPattern,
+  type TokenLineFormat,
 } from "./types";
-import { buildTokenPattern, ESCAPE_BEFORE_TOKEN, isJwt } from "./utils";
+import { buildTokenLineFormat, ESCAPE_BEFORE_TOKEN, isJwt } from "./utils";
 
 const KEY_LABEL = String.raw`(?:(?:RSA|EC|DSA|OPENSSH|ENCRYPTED|PGP) )?PRIVATE KEY(?: BLOCK)?-----`;
 
@@ -48,14 +49,12 @@ export const PPK_PRIVATE_LINES = /^Private-Lines: \d+$/;
 /** Enough base64 after a fence to be key material rather than prose. */
 export const KEY_MATERIAL = /[A-Za-z0-9+/]{16,}/;
 
-/** What every URL password sits behind; a line without it skips `URL_PASSWORD`. */
-export const URL_SCHEME_END = "://";
-
 /** The password runs to the last `@` before the path, so an unencoded `@` inside it stays covered. */
-export const URL_PASSWORD = new RegExp(
-  String.raw`(?<=^|[^A-Za-z0-9+.-]|${ESCAPE_BEFORE_TOKEN})([A-Za-z][A-Za-z0-9+.-]*${URL_SCHEME_END}[^\s/?#@:"'\x60]*:)([^\s/?#"'\x60]+)@`,
-  "g",
-);
+export const URL_PASSWORD: LineFormat = {
+  lead: String.raw`(?<=^|[^A-Za-z0-9+.-]|${ESCAPE_BEFORE_TOKEN})[A-Za-z][A-Za-z0-9+.-]*`,
+  required: "://",
+  rest: String.raw`(?<separator>[^\s/?#@:"'\x60]*:)(?<value>[^\s/?#"'\x60]+)@`,
+};
 
 /** The start of each fixed-prefix format below, tried only where a hidden char was removed. */
 export const TOKEN_PREFIX =
@@ -79,8 +78,6 @@ const SECRET_NAME_END =
   "(?:pass(?:word|wd|phrase)|secret|token|(?:api|secret|access|private)[_-]?key)";
 /** The same ending as an env file writes it. */
 const SHOUT_NAME_END = SECRET_NAME_END.toUpperCase();
-/** What every keyed value's key ends in, in any case; a line without it skips both keyed patterns. */
-export const SECRET_NAME = new RegExp(SECRET_NAME_END, "i");
 const NAME_CHARS = "A-Za-z0-9_.-";
 /** The bound keeps a run of nested assignments linear; a longer value is a blob, which the formats above judge. */
 const KEYED_VALUE_LENGTH = "{8,256}";
@@ -128,20 +125,24 @@ const PLAIN_SEPARATOR = String.raw`[ \t]*(?:=>|:=|[:=])`;
  */
 const KEY_SEPARATOR = String.raw`(?:\??(?:${COLON_TYPED_SEPARATOR}|${PLAIN_SEPARATOR})|${SPACE_TYPED_SEPARATOR}|(?:["']\]?|\])\??${PLAIN_SEPARATOR})`;
 
+/** From a key to the opening quote of its value. */
+const QUOTED_SEPARATOR = String.raw`${KEY_SEPARATOR}[ \t]*(?<quote>["'\x60])`;
+
 /**
  * A secret-named key up to the opening quote of its value: the key, then its
  * separator. A name that only starts with the word (`tokenCount`) is no key.
  */
-const KEYED_QUOTED_HEAD = String.raw`(?<![${NAME_CHARS}])(?<head>(?<key>[${NAME_CHARS}]*${SECRET_NAME_END})${KEY_SEPARATOR}[ \t]*(?<quote>["'\x60]))`;
+const KEYED_QUOTED_HEAD = String.raw`(?<![${NAME_CHARS}])(?<head>(?<key>[${NAME_CHARS}]*${SECRET_NAME_END})${QUOTED_SEPARATOR})`;
 
 /** One character of a quoted literal: an escape, or anything but white space and the quote that opened it. */
 const QUOTED_CHAR = String.raw`(?:\\.|(?!\k<quote>)[^\s\\])`;
 
-/** A secret-named key, a separator and a quoted literal with no white space. */
-export const KEYED_QUOTED_VALUE = new RegExp(
-  String.raw`${KEYED_QUOTED_HEAD}(?<value>${QUOTED_CHAR}${KEYED_VALUE_LENGTH})\k<quote>`,
-  "gi",
-);
+/** A secret-named key in any case, a separator and a quoted literal with no white space. */
+export const KEYED_QUOTED_VALUE: LineFormat = {
+  lead: `(?<![${NAME_CHARS}])[${NAME_CHARS}]*`,
+  required: SECRET_NAME_END,
+  rest: String.raw`(?<separator>${QUOTED_SEPARATOR})(?<value>${QUOTED_CHAR}${KEYED_VALUE_LENGTH})\k<quote>`,
+};
 
 /** The same literal where git cut a hunk header before its closing quote: what is left runs to the end. */
 export const TRUNCATED_KEYED_VALUE = new RegExp(
@@ -154,10 +155,11 @@ export const TRUNCATED_KEYED_VALUE = new RegExp(
  * code assigns identifiers and calls the same way. The value is read whole
  * or not at all, so one that runs into `(` or `$` is never cut to fit.
  */
-export const KEYED_BARE_VALUE = new RegExp(
-  String.raw`(?<![${NAME_CHARS}])(?<head>(?<key>[A-Z0-9_]*${SHOUT_NAME_END})=)(?=(?<value>[^\s"'\x60()$]${KEYED_VALUE_LENGTH}))\k<value>(?=[\s"'\x60]|$)`,
-  "g",
-);
+export const KEYED_BARE_VALUE: LineFormat = {
+  lead: `(?<![${NAME_CHARS}])[A-Z0-9_]*`,
+  required: SHOUT_NAME_END,
+  rest: String.raw`(?<separator>=)(?=(?<value>[^\s"'\x60()$]${KEYED_VALUE_LENGTH}))\k<value>(?=[\s"'\x60]|$)`,
+};
 
 /**
  * A value that reads as a name: lowercase words and short numbers behind
@@ -281,11 +283,5 @@ const TOKEN_FORMATS: readonly TokenFormat[] = [
   },
 ];
 
-export const TOKEN_PATTERNS: readonly TokenPattern[] = TOKEN_FORMATS.map(
-  (format) => ({ ...format, pattern: buildTokenPattern(format) }),
-);
-
-/** Any format's prefix, anywhere in a line; a line without one skips every token pattern. */
-export const ANY_TOKEN_PREFIX = new RegExp(
-  TOKEN_FORMATS.map((format) => format.prefix).join("|"),
-);
+export const TOKEN_LINE_FORMATS: readonly TokenLineFormat[] =
+  TOKEN_FORMATS.map(buildTokenLineFormat);
