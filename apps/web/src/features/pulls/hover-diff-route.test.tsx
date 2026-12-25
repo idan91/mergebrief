@@ -1,19 +1,14 @@
 // @vitest-environment jsdom
 // Keep route tests in the owning feature to avoid file-based route generation.
 import { QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { briefFixture } from "@web/features/brief/test-utils";
-import { routeTree } from "../../routeTree.gen";
+import { getRouter } from "../../router";
 import { emptySessionPayload } from "../review/session";
 import { buildPrMetaQueryOptions } from "./queries";
-import { stubQueryClient } from "./test-utils";
 import type { PrSummary } from "./types";
 import { setWantedPull } from "./utils";
 
@@ -50,9 +45,15 @@ interface DiffReads {
   aborted: number[];
 }
 
+/** What a read's answer waits for; one left out answers at once. */
+interface HeldReads {
+  brief?: Promise<void>;
+  session?: Promise<void>;
+}
+
 /** Diffs never answer, so each stays in flight until something aborts it. */
-function stubApi(reads: DiffReads, briefReply: Promise<unknown>): void {
-  const answer = (
+function stubApi(reads: DiffReads, held: HeldReads): void {
+  const answer = async (
     input: RequestInfo | URL,
     init?: RequestInit,
   ): Promise<Response> => {
@@ -71,11 +72,14 @@ function stubApi(reads: DiffReads, briefReply: Promise<unknown>): void {
       });
     }
     if (groups?.["read"] === "brief") {
-      return briefReply.then(() => Response.json(briefFixture));
+      await held.brief;
+      return Response.json(briefFixture);
     }
-    const isSession = groups?.["read"] === "session";
-    const body = isSession ? emptySessionPayload() : {};
-    return Promise.resolve(Response.json(body));
+    if (groups?.["read"] === "session") {
+      await held.session;
+      return Response.json(emptySessionPayload());
+    }
+    return Response.json({});
   };
   vi.stubGlobal("fetch", vi.fn(answer));
 }
@@ -88,18 +92,27 @@ async function settle(): Promise<void> {
   });
 }
 
+/** A read's answer, held back until `land` runs. */
+function holdRead() {
+  let land: () => void = () => undefined;
+  const reply = new Promise<void>((resolve) => {
+    land = resolve;
+  });
+  return { reply, land };
+}
+
 /** The Inbox's address with every row's meta cached, as a list of links would leave it. */
-async function renderApp(briefReply: Promise<unknown> = Promise.resolve()) {
+async function renderApp(held: HeldReads = {}) {
   const reads: DiffReads = { started: [], aborted: [] };
-  stubApi(reads, briefReply);
-  const queryClient = stubQueryClient();
+  stubApi(reads, held);
+  const router = getRouter();
+  const { queryClient } = router.options.context;
   for (const prNumber of [1, 2, 3]) {
     const { queryKey } = buildPrMetaQueryOptions(REPO_ID, prNumber);
     queryClient.setQueryData(queryKey, stubMeta(prNumber));
   }
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
+  router.update({
+    ...router.options,
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   await router.load();
@@ -126,7 +139,33 @@ async function renderApp(briefReply: Promise<unknown> = Promise.resolve()) {
     void router.navigate({ to: "/" });
     await settle();
   };
-  return { reads, hover, click, leave };
+  const openSettings = async (): Promise<void> => {
+    void router.navigate({ to: "/settings" });
+    await settle();
+  };
+  const searchInbox = async (): Promise<void> => {
+    void router.navigate({ to: "/", search: { q: "term" } });
+    await settle();
+  };
+  const hoverAndClickAtOnce = async (prNumber: number): Promise<void> => {
+    void router.preloadRoute(buildLink(prNumber));
+    void router.navigate(buildLink(prNumber));
+    await settle();
+  };
+  const goBack = async (): Promise<void> => {
+    router.history.back();
+    await settle();
+  };
+  return {
+    reads,
+    hover,
+    click,
+    leave,
+    openSettings,
+    searchInbox,
+    hoverAndClickAtOnce,
+    goBack,
+  };
 }
 
 /** The page's own modules load on its first render, which a busy machine stretches. */
@@ -203,34 +242,97 @@ describe(
     });
 
     it("skips every row left before its brief landed", async () => {
-      let landBriefs: (value?: unknown) => void = () => undefined;
-      const briefReply = new Promise((resolve) => {
-        landBriefs = resolve;
-      });
-      const { reads, hover } = await renderApp(briefReply);
+      const brief = holdRead();
+      const { reads, hover } = await renderApp({ brief: brief.reply });
 
       await hover(1);
       await hover(2);
-      landBriefs();
+      brief.land();
       await settle();
 
       expect(reads).toEqual({ started: [2], aborted: [] });
     });
 
     it("never ends one opened while its brief was still loading", async () => {
-      let landBriefs: (value?: unknown) => void = () => undefined;
-      const briefReply = new Promise((resolve) => {
-        landBriefs = resolve;
-      });
-      const { reads, hover, click } = await renderApp(briefReply);
+      const brief = holdRead();
+      const { reads, hover, click } = await renderApp({ brief: brief.reply });
 
       await hover(1);
       await click(1);
-      landBriefs();
+      brief.land();
       await findBrief();
       await hover(2);
 
       expect(reads).toEqual({ started: [1, 2], aborted: [] });
+    });
+
+    it("ends when the viewer leaves for a page that is no pull request", async () => {
+      const { reads, hover, openSettings } = await renderApp();
+
+      await hover(1);
+      await openSettings();
+
+      expect(reads).toEqual({ started: [1], aborted: [1] });
+    });
+
+    it("runs on through a search on the same page", async () => {
+      const { reads, hover, searchInbox } = await renderApp();
+
+      await hover(1);
+      await searchInbox();
+
+      expect(reads).toEqual({ started: [1], aborted: [] });
+    });
+
+    it("starts nothing for a brief that lands after the viewer left", async () => {
+      const brief = holdRead();
+      const { reads, hover, openSettings } = await renderApp({
+        brief: brief.reply,
+      });
+
+      await hover(1);
+      await openSettings();
+      brief.land();
+      await settle();
+
+      expect(reads).toEqual({ started: [], aborted: [] });
+    });
+
+    it("never ends the open page's own while other rows are hovered", async () => {
+      const { reads, hover, click } = await renderApp();
+
+      await click(1);
+      await findBrief();
+      await hover(2);
+      await hover(1);
+      await hover(3);
+
+      expect(reads).toEqual({ started: [1, 2, 3], aborted: [2] });
+    });
+
+    it("never ends an opened one for a row crossed before its page shows", async () => {
+      const session = holdRead();
+      const { reads, hover, click } = await renderApp({
+        session: session.reply,
+      });
+
+      await hover(1);
+      await click(1);
+      await hover(2);
+
+      expect(reads).toEqual({ started: [1, 2], aborted: [] });
+    });
+
+    it("never ends an opened one through a fast click, back and more hovers", async () => {
+      const { reads, hoverAndClickAtOnce, goBack, hover } = await renderApp();
+
+      await hoverAndClickAtOnce(1);
+      await goBack();
+      await hover(2);
+      await hover(1);
+      await hover(3);
+
+      expect(reads).toEqual({ started: [1, 2, 3], aborted: [2] });
     });
   },
 );
