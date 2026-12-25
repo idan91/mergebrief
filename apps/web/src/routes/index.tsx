@@ -35,6 +35,7 @@ import {
   ReviewCounts,
   UrlBox,
   useControlsFacade,
+  useDueLiveRead,
   useInboxSearchState,
   useHomeShortcuts,
 } from "@web/features/inbox";
@@ -63,6 +64,7 @@ import { appI18n } from "../i18n/I18nProvider";
 import { useReloadOnChange } from "@web/hooks/useReloadOnChange";
 import { isDemoBuild } from "@web/utils/demo-build";
 import { buildPageTitle } from "@web/utils/pageTitle";
+import { InboxLiveReads } from "types";
 import styles from "./index.module.scss";
 import sharedStyles from "./routeShared.module.scss";
 
@@ -79,7 +81,7 @@ export const Route = createFileRoute("/")({
   loader: async ({ context, deps, abortController }) => {
     // The server render fails fast; the client's own refetch keeps the retries.
     const inboxPrefetch = context.queryClient.ensureQueryData({
-      ...buildInboxQueryOptions(deps.inbox),
+      ...buildInboxQueryOptions(deps.inbox, InboxLiveReads.SKIP),
       retry: false,
     });
     cancelInboxReadWhenSuperseded(
@@ -111,7 +113,9 @@ export const Route = createFileRoute("/")({
     if (!import.meta.env.PROD) {
       prefetches.push(
         context.queryClient
-          .ensureQueryData(buildInboxQueryOptions(deps.inbox))
+          .ensureQueryData(
+            buildInboxQueryOptions(deps.inbox, InboxLiveReads.SKIP),
+          )
           .then((inbox) =>
             inbox.kind === InboxStates.READY
               ? context.queryClient.ensureQueryData(
@@ -163,8 +167,9 @@ function Home() {
   const { t } = useTranslation();
   const search = Route.useSearch();
   const inbox = useSuspenseQuery(
-    buildInboxQueryOptions(readInboxParams(search)),
+    buildInboxQueryOptions(readInboxParams(search), InboxLiveReads.SKIP),
   );
+  useDueLiveRead(inbox);
   const state = inbox.data;
   const listShown = state.kind === InboxStates.READY;
   const signedOut = state.kind === InboxStates.SIGNED_OUT;
@@ -206,6 +211,7 @@ function Home() {
         canGenerate={canGenerate}
         failedRead={readFailedReadCode(inbox.error)}
         page={state.page}
+        readAt={inbox.dataUpdatedAt}
         search={search}
         onRetry={retryRead}
       />
@@ -269,6 +275,8 @@ function HomeShell({ children, shortcuts }: HomeShellProps) {
 
 export interface SignedInHomeProps {
   page: InboxPage;
+  /** Epoch ms the page was read. */
+  readAt: number;
   search: InboxSearch;
   /** False in the hosted demo, which cannot generate. */
   canGenerate: boolean;
@@ -282,6 +290,7 @@ function SignedInHome({
   canGenerate,
   failedRead,
   page,
+  readAt,
   search,
   onRetry,
 }: SignedInHomeProps) {
@@ -376,6 +385,8 @@ function SignedInHome({
             layout={state.choices.layout}
             archived={state.choices.archived}
             pageKey={pageKey}
+            liveReadDue={page.liveReadDue ?? false}
+            readAt={readAt}
             params={readInboxParams(search)}
             total={page.total}
             pageSize={page.pageSize}

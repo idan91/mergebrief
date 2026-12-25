@@ -121,6 +121,8 @@ export interface InboxPage {
   reachableInstallations: ReachableInstallation[];
   repositories: InboxRepository[];
   installUrl?: string;
+  /** The rows came ahead of a live read; asking again without `liveRead=skip` brings it. */
+  liveReadDue?: true;
 }
 
 export const AgeUnits = {

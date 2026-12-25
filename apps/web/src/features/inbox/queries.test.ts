@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient } from "@tanstack/react-query";
-import { InboxSorts } from "types/inbox";
+import { InboxLiveReads, InboxSorts } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -122,6 +122,71 @@ describe("buildInboxQueryOptions", () => {
     const query = { state: { data: await readInbox() } };
 
     expect(staleTime(query as never)).toBe(0);
+  });
+});
+
+describe("a first read that skips the live read", () => {
+  const params = { sort: InboxSorts.GENERATED };
+  const options = buildInboxQueryOptions(params, InboxLiveReads.SKIP);
+
+  function readUrls(): unknown[] {
+    return fetchMock.mock.calls.map(([url]) => url);
+  }
+
+  function readTwice(): Promise<unknown> {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const read = () => client.fetchQuery({ ...options, staleTime: 0 });
+    return read().then(read);
+  }
+
+  it("asks for stored rows once, then waits for every read over them", async () => {
+    fetchMock.mockImplementation(async () =>
+      Response.json({ ...WIRE_PAGE, liveReadDue: true }),
+    );
+
+    await readTwice();
+
+    expect(readUrls()).toEqual([
+      expect.stringMatching(/\/api\/inbox\?sort=generated&liveRead=skip$/),
+      expect.stringMatching(/\/api\/inbox\?sort=generated$/),
+    ]);
+  });
+
+  it("asks for stored rows again after a failed answer", async () => {
+    fetchMock.mockImplementation(async () =>
+      Response.json({ code: "github-unavailable" }, { status: 502 }),
+    );
+
+    await readTwice();
+
+    expect(readUrls()).toEqual([
+      expect.stringContaining("liveRead=skip"),
+      expect.stringContaining("liveRead=skip"),
+    ]);
+  });
+
+  it("waits for the live read unless the caller skips it", async () => {
+    answerWith(200, WIRE_PAGE);
+
+    await readInbox(params);
+
+    expect(readCall().url).toMatch(/\/api\/inbox\?sort=generated$/);
+  });
+
+  it.each([
+    ["is stale at once while a live read is due", { liveReadDue: true }, 0],
+    ["keeps its freshness window otherwise", {}, 15_000],
+  ])("a page %s", async (_title, mark, staleMs) => {
+    answerWith(200, { ...WIRE_PAGE, ...mark });
+    const { staleTime } = options;
+    if (typeof staleTime !== "function") {
+      throw new Error("staleTime is fixed");
+    }
+    const query = { state: { data: await readInbox(params) } };
+
+    expect(staleTime(query as never)).toBe(staleMs);
   });
 });
 

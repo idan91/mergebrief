@@ -49,6 +49,16 @@ describe("parseInboxResponse", () => {
     });
   });
 
+  it("reads the mark of a due live read, and drops a value it cannot", () => {
+    const marked = { ...WIRE_PAGE, liveReadDue: true };
+
+    expect(parseInboxResponse(marked)).toEqual({ ok: true, value: marked });
+    expect(parseInboxResponse({ ...WIRE_PAGE, liveReadDue: "soon" })).toEqual({
+      ok: true,
+      value: WIRE_PAGE,
+    });
+  });
+
   it("reads a page from an API that predates the search counts", () => {
     const { searchMatchTotal, archivedSearchMatchTotal, ...older } = WIRE_PAGE;
 

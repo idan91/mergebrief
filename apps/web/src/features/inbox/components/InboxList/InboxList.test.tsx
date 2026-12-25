@@ -2509,3 +2509,127 @@ describe("InboxList", () => {
     ).toBeTruthy();
   });
 });
+
+describe("InboxList rows shown ahead of a live read", () => {
+  interface ReadProps {
+    readonly items: InboxItem[];
+    readonly liveReadDue?: boolean;
+    readonly readAt: number;
+  }
+
+  const STORED: ReadProps = {
+    items: [
+      makeItem({ prNumber: 1, title: "One" }),
+      makeItem({ prNumber: 2, title: "Two" }),
+      makeItem({ prNumber: 3, title: "Three" }),
+    ],
+    liveReadDue: true,
+    readAt: 1,
+  };
+  // Pull request 2 merged, 3 moved to the top under a new title, 4 came up.
+  const LIVE: ReadProps = {
+    items: [
+      makeItem({ prNumber: 3, title: "Three, renamed" }),
+      makeItem({ prNumber: 1, title: "One" }),
+      makeItem({ prNumber: 4, title: "Four" }),
+    ],
+    readAt: 2,
+  };
+  const LIVE_TITLES = ["Three, renamed", "One", "Four"];
+  const HELD_TITLES = ["One", "Two", "Three, renamed"];
+
+  async function renderStored() {
+    const host: { show: (read: ReadProps) => void } = { show: () => {} };
+    function Harness() {
+      const [read, setRead] = useState(STORED);
+      host.show = setRead;
+      return (
+        <InboxList
+          items={read.items}
+          layout={InboxLayouts.FOLDED}
+          liveReadDue={read.liveReadDue ?? false}
+          readAt={read.readAt}
+          sort={InboxSorts.UPDATED}
+        />
+      );
+    }
+    await renderInRouter(<Harness />);
+    return (read: ReadProps) => act(() => host.show(read));
+  }
+
+  function readTitles(): (string | null)[] {
+    return screen
+      .getAllByTestId("inbox-row-title")
+      .map((title) => title.textContent);
+  }
+
+  function getLists(): Element {
+    const lists = document.querySelector("[data-first-load]");
+    if (lists === null) {
+      throw new Error("no lists");
+    }
+    return lists;
+  }
+
+  it("take the live order at once with the pointer elsewhere", async () => {
+    const show = await renderStored();
+
+    show(LIVE);
+
+    expect(readTitles()).toEqual(LIVE_TITLES);
+  });
+
+  it("change in place under the pointer and move once it leaves", async () => {
+    const show = await renderStored();
+    fireEvent.pointerEnter(getLists());
+
+    show(LIVE);
+
+    expect(readTitles()).toEqual(HELD_TITLES);
+    fireEvent.pointerLeave(getLists());
+    expect(readTitles()).toEqual(LIVE_TITLES);
+  });
+
+  it("move with the read after, pointer or not", async () => {
+    const show = await renderStored();
+    fireEvent.pointerEnter(getLists());
+    show(LIVE);
+
+    show({ ...LIVE, readAt: 3 });
+
+    expect(readTitles()).toEqual(LIVE_TITLES);
+  });
+
+  it("never stand beside an answer that holds no row", async () => {
+    const show = await renderStored();
+    fireEvent.pointerEnter(getLists());
+
+    show({ items: [], readAt: 2 });
+
+    expect(screen.queryAllByTestId("inbox-row-title")).toEqual([]);
+  });
+
+  it("let go of a row the reviewer archived before the live read", async () => {
+    fetchMock.mockImplementation(
+      async () => new Response(null, { status: 204 }),
+    );
+    const show = await renderStored();
+    fireEvent.pointerEnter(getLists());
+    const [, second] = readRows();
+    if (second === undefined) {
+      throw new Error("no second row");
+    }
+    await act(async () => {
+      fireEvent.click(
+        within(second).getByRole("button", { name: "More actions" }),
+      );
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: /Archive/ }));
+    });
+
+    show(LIVE);
+
+    await waitFor(() => expect(readTitles()).toEqual(LIVE_TITLES));
+  });
+});

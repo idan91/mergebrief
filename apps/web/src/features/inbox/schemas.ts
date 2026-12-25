@@ -124,8 +124,9 @@ export const inboxResponseSchema = dropInvalidKeys(
     reachableInstallations: z.array(reachableInstallationSchema),
     repositories: z.array(inboxRepositorySchema),
     installUrl: httpsUrlSchema.exactOptional(),
+    liveReadDue: z.literal(true).exactOptional(),
   }),
-  ["installUrl"],
+  ["installUrl", "liveReadDue"],
 );
 
 export function parseInboxResponse(body: unknown): Result<InboxPage, string> {
