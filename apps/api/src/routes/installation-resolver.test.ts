@@ -61,6 +61,7 @@ const ACME_ID = brand(10n, isInstallationId);
 const OCTO_ID = brand(20n, isInstallationId);
 const HOOLI_ID = brand(30n, isInstallationId);
 const WALKS_PER_ROUND = 10;
+const BACKGROUND_WALKS_PER_ROUND = 6;
 const ACME_REPO = brand(101n, isRepoId);
 const OCTO_REPO = brand(201n, isRepoId);
 const OUTSIDE_REPO = brand(301n, isRepoId);
@@ -359,7 +360,10 @@ describe("the installation resolver", () => {
     expect(listWalkedInstallations()).toEqual(ids.slice(0, WALKS_PER_ROUND));
   });
 
-  it("walks ten installations at once and waits for a slow one", async () => {
+  it.each([
+    { asked: "listAllowedRepos", width: WALKS_PER_ROUND },
+    { asked: "warmAllowedRepos", width: BACKGROUND_WALKS_PER_ROUND },
+  ] as const)("walks $width at once for $asked", async ({ asked, width }) => {
     const ids = makeInstallationIds(WALKS_PER_ROUND + 2);
     for (const [index, installationId] of ids.entries()) {
       fake.addInstallation(
@@ -385,12 +389,13 @@ describe("the installation resolver", () => {
     };
     const resolver = createInstallationResolver(stubReachable(ids));
 
-    const walking = resolver.listAllowedRepos(request, log);
+    const walking = resolver[asked](request, log);
     await vi.waitFor(() => {
-      expect(listWalkedInstallations()).toEqual(ids.slice(0, WALKS_PER_ROUND));
+      expect(listWalkedInstallations()).toEqual(ids.slice(0, width));
     });
     answerSlow.resolve();
-    const walked = await walking;
+    await walking;
+    const walked = await resolver.listAllowedRepos(request, log);
 
     expect(walked.ok && walked.value.allowed.size).toBe(ids.length);
     expect(listWalkedInstallations()).toEqual(ids);

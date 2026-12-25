@@ -40,6 +40,8 @@ const OWNER_LISTING_CACHE_MAX_ENTRIES = 5_000;
  * a wider round would only wait in line and start more walks past a failure.
  */
 const WALK_CONCURRENCY = 10;
+/** Fewer, so a background walk leaves call slots to the page on screen. */
+const BACKGROUND_WALK_CONCURRENCY = 6;
 
 /** One repository the viewer may read through an installation. */
 export interface AllowedRepo {
@@ -200,10 +202,11 @@ async function walkInstallations(
   request: RequestGitHub,
   installations: readonly UserInstallation[],
   log: Logger,
+  concurrency: number,
 ): Promise<InstallationWalk[]> {
   const walks = await runInBatches(
     installations,
-    WALK_CONCURRENCY,
+    concurrency,
     async ({ installationId }) => {
       const repos =
         await request.github.listInstallationRepositories(installationId);
@@ -247,6 +250,7 @@ export function createInstallationResolver(
     request: RequestGitHub,
     cacheKey: string,
     log: Logger,
+    concurrency: number,
   ): Promise<AllowedRepoResolution> {
     const reachable = await installations.resolve(request);
     if (!reachable.ok) {
@@ -257,6 +261,7 @@ export function createInstallationResolver(
       request,
       reachable.value.installations,
       log,
+      concurrency,
     );
     const failed = walks.find((walk) => !walk.repos.ok && !isDeniedWalk(walk));
     if (failed !== undefined && !failed.repos.ok) {
@@ -280,9 +285,11 @@ export function createInstallationResolver(
     return { ok: true, value: { allowed, session, expiresAt } };
   }
 
-  async function listAllowedRepos(
+  /** Joins the credential's running walk at whatever pace it was started. */
+  async function readAllowedRepos(
     request: RequestGitHub,
     log: Logger,
+    concurrency: number,
   ): Promise<AllowedRepoResolution> {
     const session = request.credential.session();
     const cacheKey = session.sessionTokenHash;
@@ -302,9 +309,9 @@ export function createInstallationResolver(
     if (pending !== undefined) {
       const joined = await pending;
       const hasLapsed = joined.ok && joined.value.expiresAt <= Date.now();
-      return hasLapsed ? listAllowedRepos(request, log) : joined;
+      return hasLapsed ? readAllowedRepos(request, log, concurrency) : joined;
     }
-    const walk = fetchAllowedSet(request, cacheKey, log);
+    const walk = fetchAllowedSet(request, cacheKey, log, concurrency);
     inFlight.set(cacheKey, walk);
     try {
       return await walk;
@@ -313,12 +320,23 @@ export function createInstallationResolver(
     }
   }
 
+  function listAllowedRepos(
+    request: RequestGitHub,
+    log: Logger,
+  ): Promise<AllowedRepoResolution> {
+    return readAllowedRepos(request, log, WALK_CONCURRENCY);
+  }
+
   async function warmAllowedRepos(
     request: RequestGitHub,
     log: Logger,
   ): Promise<void> {
     try {
-      const warmed = await listAllowedRepos(request, log);
+      const warmed = await readAllowedRepos(
+        request,
+        log,
+        BACKGROUND_WALK_CONCURRENCY,
+      );
       if (!warmed.ok) {
         const { status } = warmed.error;
         log.warn("background installation walk failed", { status });
