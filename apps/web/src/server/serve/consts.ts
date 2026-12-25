@@ -5,8 +5,10 @@ export const REVALIDATE_CACHE_CONTROL = "no-cache";
 
 /** base64url characters of the content's sha256 an ETag keeps: 160 bits. */
 export const ETAG_HASH_LENGTH = 27;
-/** Compressed once at boot, so a slower, smaller setting than the per-request default pays. */
+/** Compressed once per build, so a slower, smaller setting than the per-request default pays. */
 export const BROTLI_QUALITY = 9;
+/** An encoder takes megabytes when it is created, so this bounds a start that has to compress. */
+export const PREPARE_BATCH_SIZE = 4;
 export const NOT_MODIFIED_STATUS = 304;
 export const FORBIDDEN_STATUS = 403;
 export const METHOD_NOT_ALLOWED_STATUS = 405;
