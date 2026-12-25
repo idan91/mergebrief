@@ -31,6 +31,7 @@ import { GuestDiff } from "../GuestDiff";
 import { GuestDiffVariants } from "../GuestDiff/types";
 import type { ChangesReviewWiring } from "../types";
 import styles from "./RawSpanDiff.module.scss";
+import { joinSearchableText } from "./utils";
 
 export interface RawSpanDiffProps {
   /** Live span-diff descriptor for the active baseline → selected head. */
@@ -186,17 +187,29 @@ interface SpanFileProps {
 }
 
 /**
- * One file's panel. Collapsing it keeps the table mounted, so a composer
- * it hosts is dismissed here rather than left open out of sight.
+ * One file's panel. The table mounts when the panel first opens. Until then
+ * the closed panel holds the file's text without markup, because the
+ * browser's find opens a closed panel only when the text is inside it.
+ * Collapsing keeps the table mounted, so a composer it hosts is dismissed
+ * here rather than left open out of sight.
  */
 function SpanFile({ chunk, openByDefault, review }: SpanFileProps) {
   const { dismissComposer } = useReviewActions();
   const hostsComposer = useReviewFlow(
     (state) => getComposerHost(state.composer) === chunk.id,
   );
+  const [opened, setOpened] = useState(openByDefault);
   const displayFile = formatDisplayPath(chunk.file);
+  const closedText = opened
+    ? null
+    : joinSearchableText(chunk, review?.lineThreadsByFile?.get(chunk.file));
+  // The press comes before the panel opens, so its first frame has the table.
+  const handlePress = () => setOpened(true);
+  // Find opens the panel with no press.
   const handleToggle = (event: SyntheticEvent<HTMLDetailsElement>) => {
-    if (!event.currentTarget.open && hostsComposer) {
+    if (event.currentTarget.open) {
+      setOpened(true);
+    } else if (hostsComposer) {
       dismissComposer();
     }
   };
@@ -207,12 +220,18 @@ function SpanFile({ chunk, openByDefault, review }: SpanFileProps) {
       onToggle={handleToggle}
       open={openByDefault}
     >
-      <summary className={styles["fileName"]}>{displayFile}</summary>
-      <GuestDiff
-        chunk={chunk}
-        review={review}
-        variant={GuestDiffVariants.FILE}
-      />
+      <summary className={styles["fileName"]} onClick={handlePress}>
+        {displayFile}
+      </summary>
+      {opened ? (
+        <GuestDiff
+          chunk={chunk}
+          review={review}
+          variant={GuestDiffVariants.FILE}
+        />
+      ) : (
+        <pre className={styles["closedText"]}>{closedText}</pre>
+      )}
     </details>
   );
 }
