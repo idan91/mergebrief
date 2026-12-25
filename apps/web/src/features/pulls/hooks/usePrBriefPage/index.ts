@@ -11,7 +11,6 @@ import {
   selectBriefRouteState,
   type BriefRouteState,
 } from "../../utils/briefRouteState";
-import { resolvePollMs } from "../../utils/poll-backoff";
 import { resolveDbTimeline } from "../../utils/dbTimeline";
 import type { PrBriefPage, UsePrBriefPageInput } from "./types";
 import { useBriefHandOff } from "./useBriefHandOff";
@@ -56,7 +55,7 @@ export function usePrBriefPage({
       if (loaded === undefined) {
         return false;
       }
-      return resolvePollMs(query.state, resolveMetaPollMs(loaded));
+      return resolveMetaPollMs(loaded, query.state);
     },
   }).data;
 

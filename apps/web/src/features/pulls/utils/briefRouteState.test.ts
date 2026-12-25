@@ -547,23 +547,59 @@ describe("comparisonsWarming", () => {
 });
 
 describe("resolveMetaPollMs", () => {
-  it("re-reads every four seconds while a generation is in flight", () => {
-    expect(
-      resolveMetaPollMs(
-        meta({ generation: generation({ status: "running" }) }),
-      ),
-    ).toBe(4_000);
+  const running = generation({ status: "running" });
+  const healthy = { error: null, dataUpdatedAt: 1_000_000, errorUpdatedAt: 0 };
+  const dropped = { ...healthy, error: new TypeError("Failed to fetch") };
+
+  it("re-reads every second while the head's brief is being written", () => {
+    expect(resolveMetaPollMs(meta({ generation: running }), healthy)).toBe(
+      1_000,
+    );
+  });
+
+  it("falls back to four seconds after a read that failed", () => {
+    expect(resolveMetaPollMs(meta({ generation: running }), dropped)).toBe(
+      4_000,
+    );
+  });
+
+  it.each([
+    ["a queued head", { generation: generation({ status: "pending" }) }],
+    [
+      "comparisons that run after the brief is stored",
+      { generation: running, briefAvailable: false, headBriefStored: true },
+    ],
+    [
+      "the reader's own settled draft",
+      {
+        generation: generation({ status: "succeeded" }),
+        draft: true,
+        viewerIsAuthor: true,
+      },
+    ],
+  ])("re-reads every four seconds for %s", (_label, overrides) => {
+    expect(resolveMetaPollMs(meta(overrides), healthy)).toBe(4_000);
+  });
+
+  it("keeps a thirty second poll for a run with nothing left to run it", () => {
+    const stalled = generation({
+      status: "running",
+      waitReason: WaitReasons.STALLED,
+    });
+
+    expect(resolveMetaPollMs(meta({ generation: stalled }), healthy)).toBe(
+      30_000,
+    );
   });
 
   it("keeps a thirty second poll once nothing is in flight", () => {
-    expect(
-      resolveMetaPollMs(
-        meta({
-          briefAvailable: true,
-          generation: generation({ status: "succeeded" }),
-        }),
-      ),
-    ).toBe(30_000);
+    const settled = meta({
+      briefAvailable: true,
+      generation: generation({ status: "succeeded" }),
+    });
+
+    expect(resolveMetaPollMs(settled, healthy)).toBe(30_000);
+    expect(resolveMetaPollMs(settled, dropped)).toBe(30_000);
   });
 });
 
