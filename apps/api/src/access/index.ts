@@ -281,7 +281,7 @@ export function repoAuthzLayer(
 
     const cacheKey = buildPositiveCacheKey(session.sessionTokenHash, repoId);
     const bound = bindRequestGitHub(deps, session, c.get("logger"));
-    const proven = await traceStep(
+    const { isFresh, ...proven } = await traceStep(
       "authz.repo",
       {},
       async (span) => {
@@ -290,18 +290,23 @@ export function repoAuthzLayer(
           cached !== undefined && isServedFromCache(cached, requestedPr);
         span.setAttributes({ "mergebrief.cache_hit": cacheHit });
         if (cacheHit) {
-          return { grant: cached, decision: "200" };
+          return { grant: cached, decision: "200", isFresh: false };
         }
         const proof = await proveRepoAccess(
           { deps, installations, context: c, bound },
           { repoId, requestedPr },
         );
         positiveCache.set(cacheKey, proof.access, proof.expiresAt);
-        return { grant: proof.access, decision: proof.decision };
+        const { access: grant, decision } = proof;
+        return { grant, decision, isFresh: true };
       },
       { isFailure: isServerFault },
     );
     await serveRepoAccess(c, next, { ...proven, bound });
+    // After the handler, so its GitHub reads are not queued behind the walk.
+    if (isFresh && proven.grant.footing === AccessFootings.REVIEWER) {
+      void installations.warmAllowedRepos(bound, c.get("logger"));
+    }
   };
 }
 

@@ -110,6 +110,11 @@ export interface InstallationResolver {
     request: RequestGitHub,
     log: Logger,
   ): Promise<AllowedRepoResolution>;
+  /**
+   * Fills the set above for the Inbox when a placement left it unread. Never
+   * rejects: a walk that fails is logged, and the Inbox walks for itself.
+   */
+  warmAllowedRepos(request: RequestGitHub, log: Logger): Promise<void>;
 }
 
 interface InstallationWalk {
@@ -304,6 +309,21 @@ export function createInstallationResolver(
     }
   }
 
+  async function warmAllowedRepos(
+    request: RequestGitHub,
+    log: Logger,
+  ): Promise<void> {
+    try {
+      const warmed = await listAllowedRepos(request, log);
+      if (!warmed.ok) {
+        const { status } = warmed.error;
+        log.warn("background installation walk failed", { status });
+      }
+    } catch (error) {
+      log.warn("background installation walk failed", { err: error });
+    }
+  }
+
   async function fetchOwnerListing(
     request: RequestGitHub,
     installationId: InstallationId,
@@ -392,6 +412,7 @@ export function createInstallationResolver(
 
   return {
     listAllowedRepos,
+    warmAllowedRepos,
 
     async resolveInstallationForRepo(request, repoId, log, ownerId) {
       if (ownerId !== undefined && !holdsAllowedSet(request)) {

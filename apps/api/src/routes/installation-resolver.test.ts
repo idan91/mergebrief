@@ -646,6 +646,68 @@ describe("placing a repo by its owner", () => {
   });
 });
 
+describe("filling the set after a placement", () => {
+  it("is one walk, shared with an Inbox that arrives while it runs", async () => {
+    arrangeManyInstallations();
+    const resolver = buildResolver();
+    const request = await bindRequest();
+    await resolver.resolveInstallationForRepo(
+      request,
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+
+    const [listed] = await Promise.all([
+      resolver.listAllowedRepos(request, log),
+      resolver.warmAllowedRepos(request, log),
+      resolver.warmAllowedRepos(request, log),
+    ]);
+    await resolver.warmAllowedRepos(request, log);
+
+    expect(listed.ok && listed.value.allowed.has(OCTO_REPO)).toBe(true);
+    expect(listWalkedInstallations()).toEqual([ACME_ID, ...EVERY_INSTALLATION]);
+  });
+
+  it("logs and drops a walk GitHub fails, and the Inbox asks again", async () => {
+    arrangeManyInstallations();
+    const resolver = buildResolver();
+    const request = await bindRequest();
+    vi.mocked(log.warn).mockClear();
+
+    await resolver.warmAllowedRepos(
+      failWalkOf(request, OCTO_ID, UPSTREAM_DOWN),
+      log,
+    );
+    const listed = await resolver.listAllowedRepos(request, log);
+
+    expect(log.warn).toHaveBeenCalledWith(
+      "background installation walk failed",
+      { status: 502 },
+    );
+    expect(listed.ok).toBe(true);
+  });
+
+  it("logs and drops a walk that throws", async () => {
+    const error = new Error("socket gone");
+    const throwing: AccessibleInstallationsResolver = {
+      resolve: () => Promise.reject(error),
+    };
+    vi.mocked(log.warn).mockClear();
+
+    const warmed = createInstallationResolver(throwing).warmAllowedRepos(
+      await bindRequest(),
+      log,
+    );
+
+    await expect(warmed).resolves.toBeUndefined();
+    expect(log.warn).toHaveBeenCalledWith(
+      "background installation walk failed",
+      { err: error },
+    );
+  });
+});
+
 describe("the window of an owner's listing", () => {
   it("ends with the listing when the installations were read again", async () => {
     vi.useFakeTimers();

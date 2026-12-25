@@ -349,6 +349,7 @@ describe("access taken away in random histories", () => {
       const history: AccessHistory = { world, provenAt: new Map() };
       const resolver = buildResolver();
       const request = stubRequest(world);
+      let running: Promise<void> | undefined;
 
       for (let step = 0; step < STEPS_PER_HISTORY; step += 1) {
         recordProofs(history);
@@ -357,6 +358,7 @@ describe("access taken away in random histories", () => {
         }
         vi.setSystemTime(Date.now() + random.pick(25_000));
         recordProofs(history);
+        await running;
         if (random.isHit(0.25)) {
           await resolver.listAllowedRepos(request, log);
         }
@@ -369,6 +371,11 @@ describe("access taken away in random histories", () => {
           log,
           toAccountId(owner),
         );
+        if (random.isHit(0.5)) {
+          // Left running into the next step, so the world and the clock move
+          // between its reads.
+          running = resolver.warmAllowedRepos(request, log);
+        }
         if (!resolution.ok || resolution.value.world.kind === "owner") {
           continue;
         }
@@ -383,6 +390,7 @@ describe("access taken away in random histories", () => {
         );
         staleGrants[kind] += provenAt === Date.now() ? 0 : 1;
       }
+      await running;
     }
 
     // Cached grants did meet a removal, for both kinds of viewer.
