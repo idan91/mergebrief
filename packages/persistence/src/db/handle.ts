@@ -1,7 +1,7 @@
 // `createDb` is the only way to a live handle and returns the opaque
 // `AppDatabase`, so a caller outside the package can only hand it to
 // `createTenantRepository`. `internal()` must never be re-exported from `index.ts`.
-import { Pool } from "pg";
+import { Pool, type ClientBase } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
@@ -37,6 +37,15 @@ export interface CreateDbOptions {
   readonly maxConnections?: number;
 }
 
+/**
+ * Postgres prices the Inbox's per-row subqueries past its JIT threshold, then
+ * compiles for longer than the statement runs. A statement and not a startup
+ * option: PgBouncer refuses `jit` there, and `options` in the DSN replaces ours.
+ */
+async function disableJit(client: ClientBase): Promise<void> {
+  await client.query("set jit = off");
+}
+
 export function createDb(
   connectionString: string,
   options: CreateDbOptions = {},
@@ -45,6 +54,8 @@ export function createDb(
     connectionString,
     max: options.maxConnections,
     connectionTimeoutMillis: POOL_CONNECTION_TIMEOUT_MS,
+    // The pool awaits this before it hands the new connection out.
+    onConnect: disableJit,
   });
   // Forward only the error: pg also passes the PoolClient, whose options carry the password.
   function forwardError(error: Error): void {
