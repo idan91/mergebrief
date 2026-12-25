@@ -21,6 +21,7 @@ import {
   makeDraftCommentRow,
 } from "../../../../../test/fixtures";
 import { arrangeFakePullRequest } from "../../../../../test/reviewer-github";
+import { THREADS_PER_REQUEST } from "./consts";
 import { isReviewUnsent, publishComment, publishReview } from "./index";
 import type { ReviewPublishInput } from "./types";
 
@@ -243,16 +244,14 @@ describe("publishReview", () => {
     const client = bindFakeRepoClient(fake);
     const repo: ReviewerRepoClient = {
       ...client,
-      async addPullRequestReviewThread(input) {
+      async addPullRequestReviewThreads(inputs) {
         vi.setSystemTime(Date.now() + THREAD_DURATION_MS);
-        return client.addPullRequestReviewThread(input);
+        return client.addPullRequestReviewThreads(inputs);
       },
     };
-    const drafts = [
+    const drafts = Array.from({ length: THREADS_PER_REQUEST * 2 }, () =>
       makeDraftCommentRow(),
-      makeDraftCommentRow(),
-      makeDraftCommentRow(),
-    ];
+    );
 
     try {
       const result = await publishReview(
@@ -261,7 +260,7 @@ describe("publishReview", () => {
       );
 
       expect(result).toEqual({ ok: false, error: { kind: "publish-expired" } });
-      expect(fake.listCalls("addPullRequestReviewThread")).toHaveLength(1);
+      expect(fake.listCalls("addPullRequestReviewThreads")).toHaveLength(1);
       expect(fake.listCalls("submitPullRequestReview")).toEqual([]);
       expect(fake.listCalls("deletePendingPullRequestReview")).toHaveLength(1);
     } finally {

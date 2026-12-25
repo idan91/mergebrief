@@ -1,5 +1,5 @@
 // Hono-free. Held drafts reach GitHub one of two ways: post-now sends one
-// REST comment, Submit opens a PENDING review, attaches one GraphQL thread
+// REST comment, Submit opens a PENDING review, attaches a GraphQL thread
 // per comment and submits it with the verdict. Both shape the anchor through
 // `readGitHubAnchor`, and every create rides the bound repo client's
 // retry-off runner, because a replayed POST or mutation is a duplicate.
@@ -15,7 +15,12 @@ import { PUBLISH_CLAIM_LEASE_MS, type ClaimStamp } from "persistence";
 import { HttpStatuses } from "types/http";
 import type { Result } from "types/utils";
 import { FailureKinds } from "../../../../shared-errors/failures";
-import { OutcomeToEvent, WRITE_DEADLINE_MARGIN_MS } from "./consts";
+import {
+  OutcomeToEvent,
+  THREADS_PER_REQUEST,
+  THREADS_PER_RETRY_REQUEST,
+  WRITE_DEADLINE_MARGIN_MS,
+} from "./consts";
 import { shapeInlineCommentInput, shapePublishComment } from "./logic/anchor";
 import { foldCommentsIntoBody } from "./logic/fold";
 import {
@@ -38,6 +43,7 @@ import type {
   CommentPin,
   CommentPublishFailure,
   CommentPublishResult,
+  OpenedReview,
   PostedCommentLookupResult,
   PostedCommentQuery,
   PostThreadsFailure,
@@ -49,6 +55,7 @@ import type {
   ReviewPublishFailure,
   ReviewPublishInput,
   ReviewPublishResult,
+  ThreadsUnansweredFailure,
   ViewerReviewListResult,
 } from "./types";
 
@@ -111,13 +118,21 @@ async function checkFailedSubmit(
   return shapeMutationDenied(error);
 }
 
+/**
+ * Unanswered threads are worth another review only once the one that may hold
+ * some of them is `discarded`; until then they are GitHub's failure.
+ */
 function shapeThreadsFailure(
   error: PostThreadsFailure,
-): Result<never, ReviewPublishFailure> {
-  if ("kind" in error) {
-    return { ok: false, error };
+  discarded: boolean,
+): Result<never, ReviewPublishFailure | ThreadsUnansweredFailure> {
+  if (!("kind" in error)) {
+    return shapeMutationDenied(error);
   }
-  return shapeMutationDenied(error);
+  if (error.kind === "threads-unanswered" && !discarded) {
+    return shapeMutationDenied(error.error);
+  }
+  return { ok: false, error };
 }
 
 /**
@@ -159,17 +174,23 @@ async function attachThreads(
   input: ReviewPublishInput,
   pending: PendingReview,
   comments: readonly PublishComment[],
-): Promise<Result<PreparedSubmit, ReviewPublishFailure>> {
+  threadsPerRequest: number,
+): Promise<
+  Result<PreparedSubmit, ReviewPublishFailure | ThreadsUnansweredFailure>
+> {
   const { prNumber } = input.pin;
   const threads = await postReviewThreads(
     createThreadPoster(deps.repo),
     pending.reviewNodeId,
     comments,
-    () => hasWriteDeadlinePassed(input.writeDeadline),
+    {
+      hasExpired: () => hasWriteDeadlinePassed(input.writeDeadline),
+      threadsPerRequest,
+    },
   );
   if (!threads.ok) {
-    await discardPendingReview(deps, prNumber, pending);
-    return shapeThreadsFailure(threads.error);
+    const discarded = await discardPendingReview(deps, prNumber, pending);
+    return shapeThreadsFailure(threads.error, discarded);
   }
 
   const { rejected } = threads.value;
@@ -182,22 +203,79 @@ async function attachThreads(
 }
 
 /**
- * Every step between opening the pending review and sending its submit. A
- * throw deletes the review, which nothing has submitted yet, and rethrows.
- * The delete never throws, so it runs at most once on any exit.
+ * Open the pending review and take every step before its submit. A throw
+ * deletes the review, which nothing has submitted yet, and rethrows. The
+ * delete never throws, so it runs at most once on any exit.
  */
-async function prepareSubmit(
+async function openReview(
   deps: PublishDeps,
   input: ReviewPublishInput,
-  pending: PendingReview,
   comments: readonly PublishComment[],
-): Promise<Result<PreparedSubmit, ReviewPublishFailure>> {
+  threadsPerRequest: number,
+): Promise<
+  Result<OpenedReview, ReviewPublishFailure | ThreadsUnansweredFailure>
+> {
+  const opened = await openPendingReview(deps.repo, input.pin);
+  if (!opened.ok) {
+    if (isPendingReviewHeld(opened.error)) {
+      return { ok: false, error: opened.error };
+    }
+    return shapeMutationDenied(opened.error);
+  }
+
+  const pending = opened.value;
   try {
-    return await attachThreads(deps, input, pending, comments);
+    const prepared = await attachThreads(
+      deps,
+      input,
+      pending,
+      comments,
+      threadsPerRequest,
+    );
+    if (!prepared.ok) {
+      return prepared;
+    }
+    return { ok: true, value: { pending, prepared: prepared.value } };
   } catch (error) {
     await discardPendingReview(deps, input.pin.prNumber, pending);
     throw error;
   }
+}
+
+/**
+ * Threads sent together can fail where one sent alone does not, such as on
+ * GitHub's time limit, so a review whose threads went unanswered is opened
+ * once more, one thread to a request.
+ */
+async function openReviewWithRetry(
+  deps: PublishDeps,
+  input: ReviewPublishInput,
+  comments: readonly PublishComment[],
+): Promise<Result<OpenedReview, ReviewPublishFailure>> {
+  const together = await openReview(deps, input, comments, THREADS_PER_REQUEST);
+  if (together.ok) {
+    return together;
+  }
+  if (together.error.kind !== "threads-unanswered") {
+    return { ok: false, error: together.error };
+  }
+
+  deps.log.warn("review threads went unanswered, sending them one by one", {
+    kind: together.error.error.code,
+  });
+  const alone = await openReview(
+    deps,
+    input,
+    comments,
+    THREADS_PER_RETRY_REQUEST,
+  );
+  if (alone.ok) {
+    return alone;
+  }
+  if (alone.error.kind !== "threads-unanswered") {
+    return { ok: false, error: alone.error };
+  }
+  return shapeMutationDenied(alone.error.error);
 }
 
 async function postReview(
@@ -206,31 +284,24 @@ async function postReview(
 ): Promise<ReviewPublishResult> {
   const comments = input.drafts.map(shapePublishComment);
 
-  const pending = await openPendingReview(deps.repo, input.pin);
-  if (!pending.ok) {
-    if (isPendingReviewHeld(pending.error)) {
-      return { ok: false, error: pending.error };
-    }
-    return shapeMutationDenied(pending.error);
+  const opened = await openReviewWithRetry(deps, input, comments);
+  if (!opened.ok) {
+    return opened;
   }
-
-  const prepared = await prepareSubmit(deps, input, pending.value, comments);
-  if (!prepared.ok) {
-    return prepared;
-  }
+  const { pending, prepared } = opened.value;
 
   const event = OutcomeToEvent[input.outcome];
   const submitted = await submitPendingReview(
     deps.repo,
-    pending.value,
+    pending,
     event,
-    prepared.value.body,
+    prepared.body,
   );
   if (!submitted.ok) {
     const checked = await checkFailedSubmit(
       deps,
       input.pin.prNumber,
-      pending.value,
+      pending,
       submitted.error,
     );
     if (!checked.ok) {
@@ -239,8 +310,8 @@ async function postReview(
   }
 
   const value: PublishedReview = {
-    reviewId: pending.value.reviewId,
-    commentsFolded: prepared.value.commentsFolded,
+    reviewId: pending.reviewId,
+    commentsFolded: prepared.commentsFolded,
     commentsTotal: comments.length,
   };
   return { ok: true, value };

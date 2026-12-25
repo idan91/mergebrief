@@ -16,8 +16,8 @@ import type {
   CommentPin,
   PendingReviewHeldFailure,
   PendingReviewResult,
-  PostThread,
   PublishDeps,
+  ThreadPoster,
 } from "../types";
 
 export function isPendingReviewHeld(
@@ -83,8 +83,11 @@ export async function openPendingReview(
   return repo.createPullRequestReview(pin);
 }
 
-export function createThreadPoster(repo: ReviewerRepoClient): PostThread {
-  return (thread) => repo.addPullRequestReviewThread(thread);
+export function createThreadPoster(repo: ReviewerRepoClient): ThreadPoster {
+  return {
+    postThread: (thread) => repo.addPullRequestReviewThread(thread),
+    postThreads: (threads) => repo.addPullRequestReviewThreads(threads),
+  };
 }
 
 export async function submitPendingReview(
@@ -124,13 +127,14 @@ export async function readSubmitLanded(
 /**
  * Best effort: a pending review that outlives a failed submit makes the next
  * create 422, which the next request clears itself. Logged, never surfaced:
- * a throw included, so it never replaces the failure that called it.
+ * a throw included, so it never replaces the failure that called it. Answers
+ * whether GitHub confirmed the review is gone.
  */
 export async function discardPendingReview(
   deps: PublishDeps,
   prNumber: number,
   pending: PendingReview,
-): Promise<void> {
+): Promise<boolean> {
   const message = "pending review left behind after a failed submit";
   const reviewId = String(pending.reviewId);
   try {
@@ -141,7 +145,9 @@ export async function discardPendingReview(
     if (!deleted.ok) {
       deps.log.warn(message, { reviewId, kind: deleted.error.code });
     }
+    return deleted.ok;
   } catch (deleteError) {
     deps.log.warn(message, { reviewId, err: deleteError });
+    return false;
   }
 }

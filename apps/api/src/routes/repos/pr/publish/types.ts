@@ -9,6 +9,7 @@ import type {
   ReviewerRepoClient,
   ReviewSubjectTypes,
   ReviewThread,
+  ReviewThreadOutcomes,
 } from "github";
 import type { Logger } from "logging";
 import type {
@@ -185,9 +186,40 @@ export type PostThread = (
   input: AddReviewThreadInput,
 ) => GitHubCall<ReviewThread>;
 
+/** Several threads in one request on the viewer's retry-off client. */
+export type PostThreads = (
+  inputs: readonly AddReviewThreadInput[],
+) => GitHubCall<ReviewThreadOutcomes>;
+
+export interface ThreadPoster {
+  readonly postThread: PostThread;
+  readonly postThreads: PostThreads;
+}
+
+export interface PostThreadsOptions {
+  /** No thread leaves once this says so. */
+  readonly hasExpired: () => boolean;
+  readonly threadsPerRequest: number;
+}
+
 export interface PostedThreads {
   readonly landed: PublishComment[];
   readonly rejected: PublishComment[];
 }
 
-export type PostThreadsFailure = GitHubCallFailure | PublishExpiredFailure;
+/** A request for several threads failed without saying which of them landed. */
+export interface ThreadsUnansweredFailure {
+  readonly kind: "threads-unanswered";
+  readonly error: GitHubCallFailure;
+}
+
+export type PostThreadsFailure =
+  | GitHubCallFailure
+  | PublishExpiredFailure
+  | ThreadsUnansweredFailure;
+
+/** A pending review ready for the submit, and what the submit sends. */
+export interface OpenedReview {
+  readonly pending: PendingReview;
+  readonly prepared: PreparedSubmit;
+}
