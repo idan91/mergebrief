@@ -14,7 +14,10 @@ import {
 import { FailureKinds } from "../../../../shared-errors/failures";
 import { buildOpenPullsCacheKey } from "../../../open-pulls-cache";
 import { parseOwnerAndName } from "../../utils";
-import { PR_STACK_OPEN_PULLS_CACHE_TTL_MS } from "./consts";
+import {
+  HELD_OPEN_PULLS_LIMITS,
+  PR_STACK_OPEN_PULLS_CACHE_TTL_MS,
+} from "./consts";
 import {
   recordResolvedStack,
   shapeFetchedSelf,
@@ -54,12 +57,15 @@ async function listOpenPulls(
     return { ok: true, value: cached };
   }
 
-  const listed = await reader.listOpenPullRequests();
+  const held = deps.heldOpenPulls.get(cacheKey, now) ?? { pages: [] };
+  const listed = await reader.listOpenPullRequests(held);
   if (!listed.ok) {
     return wrapDenied(listed.error);
   }
   const expiresAt = now + PR_STACK_OPEN_PULLS_CACHE_TTL_MS;
   deps.openPullsCache.set(cacheKey, listed.value, expiresAt, now);
+  const heldUntil = now + HELD_OPEN_PULLS_LIMITS.ttlMs;
+  deps.heldOpenPulls.set(cacheKey, held, heldUntil, now);
   return listed;
 }
 

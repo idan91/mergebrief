@@ -1,7 +1,7 @@
 import type { PrSpanRefs, PrSpanRunner } from "brief-core/pr-span";
 import type { DiffMode } from "contract";
 import type { OpenPullRequest } from "brief-core/pr-stack";
-import type { GitHubCallFailure } from "github";
+import type { GitHubCallFailure, HeldOpenPulls } from "github";
 import type { Logger } from "logging";
 import type { AppDatabase, SpanBaseRefs } from "persistence";
 import type { DraftPolicy, Result, ValueOf } from "types";
@@ -122,7 +122,16 @@ export interface ReadStackDeps {
   readonly handle: AppDatabase;
   /** The repo's open PRs keyed per session and repo: one list per stack walk. */
   readonly openPullsCache: TtlCache<readonly OpenPullRequest[]>;
+  /** Same keys: what GitHub last sent this viewer, never served unasked. */
+  readonly heldOpenPulls: TtlCache<HeldOpenPulls>;
   readonly log: Logger;
+}
+
+/** Together the held lists stay under both bounds. */
+export interface HeldOpenPullsLimits {
+  readonly maxBytes: number;
+  readonly maxEntries: number;
+  readonly ttlMs: number;
 }
 
 /** The gate's verified slug would not split into owner and name. */
