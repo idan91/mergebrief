@@ -63,7 +63,10 @@ export function useExplanationRun({
   const status = useQuery(
     buildExplanationStatusQueryOptions(scope, accepted ?? named),
   );
-  const attempt = status.data;
+  // Polling stops while the tab is hidden, so the view may see the end first.
+  const endedInView =
+    !!named && !isWaiting(named) && named.id === status.data?.id;
+  const attempt = endedInView ? named : status.data;
 
   const known = attempt?.id === shared?.id && attempt?.state === shared?.state;
   const ended = !!attempt && !isWaiting(attempt);
