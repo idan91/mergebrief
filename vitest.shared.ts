@@ -1,3 +1,5 @@
+import { availableParallelism } from "node:os";
+
 /** Terminal summary only: the floor gate reads the numbers off stdout. Browse
  * the annotated report with `pnpm -C <pkg> test --coverage.reporter=html`. */
 export const coverageReporter = ["text"];
@@ -22,4 +24,15 @@ export const testIsolation = {
   restoreMocks: true,
   unstubGlobals: true,
   unstubEnvs: true,
+};
+
+const MAX_TEST_WORKERS = 6;
+
+/** Past six workers a suite gains memory, not speed. A smaller machine keeps
+ * vitest's own default of one core left free. */
+export const testWorkers = {
+  maxWorkers: Math.max(
+    1,
+    Math.min(MAX_TEST_WORKERS, availableParallelism() - 1),
+  ),
 };
