@@ -5,7 +5,7 @@
 // GitHub asset, found through the URL GitHub rendered for it; `<id>.<ext>` is
 // a file on the attachments branch; `committed-file?source=` names any other
 // file in the repo by its normalised address. Either read answers a raster's
-// strip thumbnail when asked; the upload commits with the App's token.
+// thumbnail when asked; the upload commits with the App's token.
 import { randomUUID } from "node:crypto";
 import {
   ApiErrorCodes,
@@ -82,6 +82,7 @@ import {
   isVideoMediaType,
   readDeclaredMediaType,
 } from "./logic/media-type";
+import { planThumbnail } from "./logic/plan-thumbnail";
 import {
   findThumbnailRefusal,
   renderThumbnail,
@@ -149,8 +150,10 @@ interface MediaReply {
 }
 
 interface ThumbnailRequest {
+  readonly form: AttachmentThumbnail;
   readonly bytes: BytesReadOptions;
-  readonly budget: MediaStreamBudget;
+  /** Ends the resize's time limit, so an original answered instead streams at the reader's pace. */
+  readonly liftDeadline: () => void;
 }
 
 /** A bare id is a GitHub asset; `<id>.<ext>` is a file on the attachments branch. */
@@ -232,25 +235,33 @@ function readThumbnailOption(
 }
 
 /**
- * A thumbnail reads its original whole, without `Range`, so it never takes a
- * stream permit; one deadline covers the upstream request and the whole body.
+ * A thumbnail reads its original whole, without `Range`, so a resize never
+ * takes a stream permit; one deadline covers the upstream request and the
+ * whole body. Undefined when the request asks for the original.
  */
-function buildThumbnailReadOptions(
+function readThumbnailRequest(
   c: Context<AuthzEnv>,
   media: BytesReadOptions,
-): BytesReadOptions {
-  const deadline = AbortSignal.timeout(THUMBNAIL_DEADLINE_MS);
-  const signal = AbortSignal.any([c.req.raw.signal, deadline]);
-  return { ...media, signal, rangeRequested: false };
-}
+): ThumbnailRequest | undefined {
+  const form = readThumbnailOption(c);
+  if (form === undefined) {
+    return undefined;
+  }
+  const deadline = new AbortController();
+  const timer = setTimeout(() => {
+    deadline.abort();
+  }, THUMBNAIL_DEADLINE_MS);
+  timer.unref();
 
-/** The read options a request's bytes are fetched with: the thumbnail's own when one was asked, else the client's. */
-function buildBytesReadOptions(
-  c: Context<AuthzEnv>,
-  media: BytesReadOptions,
-  thumbnail: AttachmentThumbnail | undefined,
-): BytesReadOptions {
-  return thumbnail === undefined ? media : buildThumbnailReadOptions(c, media);
+  const signal = AbortSignal.any([c.req.raw.signal, deadline.signal]);
+  const bytes = { ...media, signal, rangeRequested: false };
+  return {
+    form,
+    bytes,
+    liftDeadline: () => {
+      clearTimeout(timer);
+    },
+  };
 }
 
 /** HEAD names the reply a GET would carry without the resize: the type and size checks, no decode. */
@@ -270,26 +281,37 @@ async function answerThumbnailHead(
   });
 }
 
-/** The original's strip thumbnail as WebP, under the same sandboxed no-store headers. */
+/** The asked form as WebP, or the original where a preview would not help, under the same sandboxed no-store headers. */
 async function answerThumbnail(
   c: Context<AuthzEnv>,
-  original: AttachmentBytes,
+  source: AttachmentBytes,
   thumbnail: ThumbnailRequest,
+  budget: MediaStreamBudget,
 ): Promise<Response> {
-  if (c.req.method === HEAD_METHOD) {
-    return answerThumbnailHead(c, original, thumbnail.budget);
+  const { form, bytes, liftDeadline } = thumbnail;
+  const planned = await planThumbnail(budget, source, form);
+  if (!planned.ok) {
+    throwThumbnailFailure(planned.error);
   }
-  const rendered = await renderThumbnail(
-    thumbnail.budget,
-    original,
-    thumbnail.bytes.signal,
-  );
+  const { original, servesOriginal } = planned.value;
+  if (servesOriginal) {
+    liftDeadline();
+    return answerWholeFile(c, original, budget);
+  }
+  if (c.req.method === HEAD_METHOD) {
+    return answerThumbnailHead(c, original, budget);
+  }
+
+  const rendered = await renderThumbnail(budget, original, {
+    form,
+    signal: bytes.signal,
+  });
   if (!rendered.ok) {
     const log = c.get("logger");
     if (rendered.error.kind === ThumbnailFailureKinds.BUSY) {
       log.warn("thumbnail resizes at their limit", {
-        running: thumbnail.budget.resizeTurns.countRunning(),
-        waiting: thumbnail.budget.resizeTurns.countWaiting(),
+        running: budget.resizeTurns.countRunning(),
+        waiting: budget.resizeTurns.countWaiting(),
       });
     } else {
       log.debug("thumbnail not made", { failure: rendered.error });
@@ -478,13 +500,13 @@ function createReadAttachmentHandler(
       throw new NotFound();
     }
 
-    const thumbnail = readThumbnailOption(c);
+    const request = readMediaRequest(c);
+    const thumbnail = readThumbnailRequest(c, request.bytes);
+    const bytes = thumbnail?.bytes ?? request.bytes;
 
     const log = c.get("logger");
     const repoAccess = c.get("repoAccess");
     const github = await bindGrantedPullRequestGitHub(deps, repoAccess, log);
-    const request = readMediaRequest(c);
-    const bytes = buildBytesReadOptions(c, request.bytes, thumbnail);
     // Before the upstream read, so no open body waits on the settings.
     const budget = await readRequestBudget(deps.readAttachmentLimits, streams);
     const read = await readAttachment(
@@ -498,7 +520,7 @@ function createReadAttachmentHandler(
 
     log.debug("attachment proxied", { assetId: readTargetAssetId(target) });
     if (thumbnail !== undefined) {
-      return answerThumbnail(c, read.value, { bytes, budget });
+      return answerThumbnail(c, read.value, thumbnail, budget);
     }
     return answerAttachmentBytes(c, read.value, { request, budget });
   };
@@ -540,13 +562,13 @@ function createReadCommittedFileHandler(
     if (source === undefined) {
       throw new NotFound();
     }
-    const thumbnail = readThumbnailOption(c);
+    const request = readMediaRequest(c);
+    const thumbnail = readThumbnailRequest(c, request.bytes);
     if (thumbnail !== undefined && !isRasterFileName(source)) {
       throw new NotFound();
     }
 
-    const request = readMediaRequest(c);
-    const bytes = buildBytesReadOptions(c, request.bytes, thumbnail);
+    const bytes = thumbnail?.bytes ?? request.bytes;
     const budget = await readRequestBudget(readLimits, streams);
     const read = await readCommittedFile(
       { store, fetch: globalThis.fetch },
@@ -557,7 +579,7 @@ function createReadCommittedFileHandler(
       return answerReadFailure(c, read.error);
     }
     if (thumbnail !== undefined) {
-      return answerThumbnail(c, read.value, { bytes, budget });
+      return answerThumbnail(c, read.value, thumbnail, budget);
     }
     return answerAttachmentBytes(c, read.value, { request, budget });
   };

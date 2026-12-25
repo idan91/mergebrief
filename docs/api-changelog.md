@@ -15,6 +15,10 @@ The contract discipline: response shapes change additively
 within a major; removals/renames ship expand/contract: new field first,
 deprecation note here, removal only at a major.
 
+## dev (2026-12-25)
+
+- **Added** `thumbnail=summary` and `thumbnail=inline` on the attachment and committed-file reads of a pull request, beside `thumbnail=strip`: a WebP at most 1600 or 2560 pixels wide. An image that needs no resize (a GIF, a WebP, one of 100 KB or less, or one no wider than the form) answers `200` with its original bytes and type. One that cannot be resized, or whose WebP is not smaller, answers `404 not-found`.
+
 ## dev (2026-12-11)
 
 - **Changed** the English lines of `operator-only` to `only an operator of this instance can do this` and of `human-only` to `only a signed-in reviewer can do this`: a settings save answers both, as well as a read and a clear.

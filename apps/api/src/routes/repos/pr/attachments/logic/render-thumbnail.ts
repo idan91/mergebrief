@@ -1,8 +1,9 @@
+import type { AttachmentThumbnail } from "contract";
 import type { Result } from "types/utils";
 import { BODY_TOO_LARGE, readStreamWithinLimit } from "../../../../read-body";
-import { THUMBNAIL_SOURCE_MAX_BYTES } from "../consts";
+import { PREVIEW_TURN_WAIT_MS, THUMBNAIL_SOURCE_MAX_BYTES } from "../consts";
 import { isAttachmentMediaType } from "./media-type";
-import { resizeImage } from "./resize-image";
+import { isPreviewForm, resizeImage } from "./resize-image";
 import {
   ThumbnailFailureKinds,
   type AttachmentBytes,
@@ -18,6 +19,11 @@ export type ThumbnailRefusalKind = Exclude<
   typeof ThumbnailFailureKinds.UNDECODABLE
 >;
 
+export interface ThumbnailRender {
+  readonly form: AttachmentThumbnail;
+  readonly signal: AbortSignal;
+}
+
 function refuse(kind: ThumbnailRefusalKind): ThumbnailResult {
   return { ok: false, error: { kind } };
 }
@@ -25,6 +31,7 @@ function refuse(kind: ThumbnailRefusalKind): ThumbnailResult {
 async function readAndResize(
   original: AttachmentBytes,
   maxSourceBytes: number,
+  form: AttachmentThumbnail,
 ): Promise<ThumbnailResult> {
   let read;
   try {
@@ -38,10 +45,11 @@ async function readAndResize(
   if (!read.ok) {
     return refuse(ThumbnailFailureKinds.UNREADABLE);
   }
-  return resizeImage(read.value);
+  return resizeImage(read.value, form);
 }
 
-function readMaxSourceBytes(budget: MediaStreamBudget): number {
+/** The largest original a resize buffers under this budget. */
+export function readMaxSourceBytes(budget: MediaStreamBudget): number {
   return Math.min(budget.maxFileBytes, THUMBNAIL_SOURCE_MAX_BYTES);
 }
 
@@ -60,8 +68,16 @@ export function findThumbnailRefusal(
   return undefined;
 }
 
+function buildTurnSignal({ form, signal }: ThumbnailRender): AbortSignal {
+  if (!isPreviewForm(form)) {
+    return signal;
+  }
+  const patience = AbortSignal.timeout(PREVIEW_TURN_WAIT_MS);
+  return AbortSignal.any([signal, patience]);
+}
+
 /**
- * The strip's thumbnail of an original the read already fetched, whole and
+ * The asked form of an original the read already fetched, whole and
  * without a stream permit. A raster under the bound waits for one of the
  * process's resize turns before its body is buffered, so at most that many
  * originals sit in memory at once; every refusal cancels the body.
@@ -69,7 +85,7 @@ export function findThumbnailRefusal(
 export async function renderThumbnail(
   budget: MediaStreamBudget,
   original: AttachmentBytes,
-  signal: AbortSignal,
+  render: ThumbnailRender,
 ): Promise<ThumbnailResult> {
   const refusal = findThumbnailRefusal(budget, original);
   if (refusal !== undefined) {
@@ -80,15 +96,16 @@ export async function renderThumbnail(
 
   // Fetch cancels a body no reader holds once its Response is garbage collected.
   const waitingReader = original.body.getReader();
+  const turnSignal = buildTurnSignal(render);
   const turn: ResizeTurn | undefined =
-    await budget.resizeTurns.waitForTurn(signal);
+    await budget.resizeTurns.waitForTurn(turnSignal);
   waitingReader.releaseLock();
   if (turn === undefined) {
     await original.body.cancel();
     return refuse(ThumbnailFailureKinds.BUSY);
   }
   try {
-    return await readAndResize(original, maxSourceBytes);
+    return await readAndResize(original, maxSourceBytes, render.form);
   } finally {
     turn.release();
   }

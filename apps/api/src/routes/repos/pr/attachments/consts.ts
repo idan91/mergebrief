@@ -1,4 +1,13 @@
-import type { CommittedLookupBudgetLimits, StreamWindow } from "./types";
+import {
+  AttachmentMediaTypes,
+  AttachmentThumbnails,
+  SUMMARY_THUMBNAIL_WIDTH,
+} from "contract";
+import type {
+  CommittedLookupBudgetLimits,
+  StreamWindow,
+  ThumbnailBoxes,
+} from "./types";
 
 /**
  * Opened directly rather than through an <img>, the response is a document
@@ -29,7 +38,8 @@ export const CONTENTS_RAW_MEDIA_TYPE = "application/vnd.github.raw";
 
 export const MS_PER_SECOND = 1000;
 export const MS_PER_MINUTE = 60 * MS_PER_SECOND;
-export const BYTES_PER_MB = 1024 * 1024;
+export const BYTES_PER_KB = 1024;
+export const BYTES_PER_MB = 1024 * BYTES_PER_KB;
 
 export const DEFAULT_UPLOAD_QUOTA_FILES = 10;
 export const DEFAULT_UPLOAD_QUOTA_MB = 30;
@@ -87,13 +97,31 @@ export const MEDIA_SNIFF_WINDOW_BYTES = Math.max(
 );
 export const ACCEPT_RANGES_BYTES = "bytes";
 
-/** Twice the strip's tile box (248x78), so a thumbnail stays sharp on a 2x screen. */
-export const THUMBNAIL_MAX_WIDTH = 496;
-export const THUMBNAIL_MAX_HEIGHT = 156;
+/**
+ * The strip form is twice its tile box (248x78), so it stays sharp on a 2x
+ * screen. The others bound the width alone: the page draws an image at its own
+ * width up to the column's, so a height bound would draw a tall one narrower.
+ */
+export const THUMBNAIL_BOXES: ThumbnailBoxes = {
+  [AttachmentThumbnails.STRIP]: { width: 496, height: 156 },
+  [AttachmentThumbnails.SUMMARY]: { width: SUMMARY_THUMBNAIL_WIDTH },
+  [AttachmentThumbnails.INLINE]: { width: 2560 },
+};
+/** The types a preview shrinks. A GIF may move, and a WebP may too and is already small. */
+export const PREVIEWED_MEDIA_TYPES: ReadonlySet<string> = new Set([
+  AttachmentMediaTypes.PNG,
+  AttachmentMediaTypes.JPEG,
+]);
+/** An original this small is served as it is: a resize would save little and cost a turn. */
+export const PREVIEW_MIN_SOURCE_BYTES = 100 * BYTES_PER_KB;
+/** Enough of a PNG or JPEG to reach its size in nearly every file; one it misses is judged once read whole. */
+export const PREVIEW_HEADER_BYTES = 64 * BYTES_PER_KB;
 export const THUMBNAIL_WEBP_QUALITY = 80;
 /** Resizes one API process runs at once; a request past it waits for a turn. */
 export const MAX_RUNNING_RESIZES = 4;
 export const RESIZE_TURN_WAIT_MS = 10 * MS_PER_SECOND;
+/** A preview gives up sooner: past this the page is better served by the original. */
+export const PREVIEW_TURN_WAIT_MS = 2 * MS_PER_SECOND;
 /** Thumbnail requests one API process lets wait for a turn; past it a request answers busy at once. */
 export const MAX_WAITING_RESIZES = 64;
 /** Checked on the header before any decode: at 4 bytes a pixel, four resizes stay under 640 MB; 8K (33 MP) fits. */

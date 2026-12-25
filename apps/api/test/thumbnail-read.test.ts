@@ -1,7 +1,7 @@
-// `?thumbnail=strip` on both attachment reads over PGlite: the original read
-// whole with no `Range`, resized to one WebP size, answered under the same
-// sandboxed no-store headers; anything that cannot be resized answers as a
-// failed read.
+// `?thumbnail=` on both attachment reads over PGlite: the original read whole
+// with no `Range`, resized to one of the fixed WebP forms, answered under the
+// same sandboxed no-store headers; anything that cannot be resized answers as
+// a failed read, and a preview that would not help answers the original.
 import { makeFakeGitHub, type FakeGitHub } from "github/testing";
 import {
   createTenantRepository,
@@ -122,6 +122,16 @@ function stubUpstream(
 async function makePng(width: number, height: number): Promise<Uint8Array> {
   return sharp({
     create: { width, height, channels: 3, background: "#22aa66" },
+  })
+    .png()
+    .toBuffer();
+}
+
+/** Noise, so its PNG is as heavy as a photo's. */
+async function makePhoto(width: number, height: number): Promise<Buffer> {
+  const noise = { type: "gaussian", mean: 128, sigma: 20 } as const;
+  return sharp({
+    create: { width, height, channels: 3, background: "#22aa66", noise },
   })
     .png()
     .toBuffer();
@@ -291,7 +301,7 @@ describe("thumbnail reads", () => {
       expect(response.status).toBe(404);
     });
 
-    it("answers 400 for a thumbnail form other than strip", async () => {
+    it("answers 400 for an unknown thumbnail form", async () => {
       arrangeRenderedSources([SIGNED_URL]);
       const calls = stubUpstream(
         fake,
@@ -304,6 +314,117 @@ describe("thumbnail reads", () => {
 
       expect(response.status).toBe(400);
       expect(calls).toEqual([]);
+    });
+  });
+
+  describe("a preview", () => {
+    const summaryPath = `${PR_PATH}/attachments/${ASSET_ID}?thumbnail=summary`;
+
+    async function requestSummary(upstream: UpstreamAnswer): Promise<Response> {
+      arrangeRenderedSources([SIGNED_URL]);
+      stubUpstream(fake, upstream);
+      return requestPath(summaryPath);
+    }
+
+    it("answers a webp a fraction of the original's bytes", async () => {
+      const photo = await makePhoto(2880, 1800);
+
+      const response = await requestSummary(answerBytes(photo, "image/png"));
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("image/webp");
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      const length = Number(response.headers.get("content-length"));
+      expect(length).toBeLessThan(photo.byteLength / 5);
+      expect(await readThumbnail(response)).toEqual({
+        format: WEBP_TAG,
+        width: 1600,
+        height: 1000,
+      });
+    });
+
+    it("answers a narrow original's own bytes from the same one read", async () => {
+      const narrow = await makePhoto(1200, 800);
+      arrangeRenderedSources([SIGNED_URL]);
+      const calls = stubUpstream(fake, answerBytes(narrow, "image/png"));
+
+      const response = await requestPath(summaryPath);
+
+      expect(response.headers.get("content-type")).toBe("image/png");
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      const served = Buffer.from(await response.arrayBuffer());
+      expect(served.equals(narrow)).toBe(true);
+      expect(calls).toHaveLength(1);
+    });
+
+    it("starts a gif before upstream finishes sending it", async () => {
+      const gifHead = new TextEncoder().encode("GIF89a");
+      const unfinished = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(gifHead);
+        },
+      });
+
+      const response = await requestSummary(
+        () =>
+          new Response(unfinished, {
+            headers: { "content-type": "image/gif" },
+          }),
+      );
+
+      expect(response.headers.get("content-type")).toBe("image/gif");
+      const reader = response.body?.getReader();
+      const first = await reader?.read();
+      expect(first?.value).toEqual(gifHead);
+      await reader?.cancel();
+    });
+
+    it("answers 404 for a corrupt image, so the page asks for the original", async () => {
+      const photo = await makePhoto(2880, 1800);
+      const corrupt = photo.subarray(0, photo.byteLength / 2);
+
+      const response = await requestSummary(answerBytes(corrupt, "image/png"));
+
+      expect(response.status).toBe(404);
+    });
+
+    it.each(["strip", "summary", "inline"])(
+      "answers the %s form only where the original is answered",
+      async (form) => {
+        arrangeRenderedSources([]);
+        const calls = stubUpstream(
+          fake,
+          answerBytes(await makePng(40, 40), "image/png"),
+        );
+        const path = `${PR_PATH}/attachments/${ASSET_ID}`;
+
+        const signedOut = await makeApp().request(`${path}?thumbnail=${form}`);
+        const unrendered = await requestPath(`${path}?thumbnail=${form}`);
+        const original = await requestPath(path);
+
+        expect(signedOut.status).toBe(401);
+        expect(unrendered.status).toBe(404);
+        expect(unrendered.status).toBe(original.status);
+        expect(calls).toEqual([]);
+      },
+    );
+
+    it("answers the inline form of a committed photo", async () => {
+      const photo = await makePhoto(2880, 1800);
+      stubUpstream(
+        fake,
+        answerCommittedFile(answerBytes(photo, "application/octet-stream")),
+      );
+
+      const response = await requestPath(
+        buildCommittedPath(COMMITTED_SOURCE, "inline"),
+      );
+
+      expect(await readThumbnail(response)).toEqual({
+        format: WEBP_TAG,
+        width: 2560,
+        height: 1600,
+      });
     });
   });
 

@@ -61,12 +61,18 @@ export interface VideoAssetsResponse {
 }
 
 /**
- * The one resized form either attachment read answers when asked by
- * `ATTACHMENT_THUMBNAIL_PARAM`: a strip tile's WebP, fitting twice the
- * tile box. There is no free width.
+ * The fixed forms either attachment read answers when asked by
+ * `ATTACHMENT_THUMBNAIL_PARAM`; there is no free width. A strip tile is
+ * always a WebP. The other two are a WebP only for a PNG or JPEG wider than
+ * the form, and the original's own bytes otherwise.
  */
 export const AttachmentThumbnails = {
+  /** Fits twice the strip's tile box. */
   STRIP: "strip",
+  /** At most `SUMMARY_THUMBNAIL_WIDTH` wide: an image beside the Summary, and the lightbox's first paint. */
+  SUMMARY: "summary",
+  /** Wide enough for the description's column on a 2x screen. */
+  INLINE: "inline",
 } as const;
 export type AttachmentThumbnail = ValueOf<typeof AttachmentThumbnails>;
 

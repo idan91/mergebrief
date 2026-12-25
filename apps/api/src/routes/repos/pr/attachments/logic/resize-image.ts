@@ -1,13 +1,14 @@
+import { AttachmentThumbnails, type AttachmentThumbnail } from "contract";
 import sharp from "sharp";
 import type { Result } from "types/utils";
 import {
   RESIZE_TIMEOUT_SECONDS,
-  THUMBNAIL_MAX_HEIGHT,
+  THUMBNAIL_BOXES,
   THUMBNAIL_MAX_INPUT_PIXELS,
-  THUMBNAIL_MAX_WIDTH,
   THUMBNAIL_WEBP_QUALITY,
 } from "../consts";
 import { ResizeImageFailureKinds, type ResizeImageFailure } from "../types";
+import { isBestServedAsIs, readImageHeader } from "./image-header";
 import { sniffImageMediaType } from "./sniff-image";
 
 type ResizeResult = Result<Uint8Array<ArrayBuffer>, ResizeImageFailure>;
@@ -24,39 +25,43 @@ function refuseUndecodable(error: unknown): ResizeResult {
   return { ok: false, error: { kind, reason } };
 }
 
-/** The first frame's size from the header alone; nothing is decoded, so no limit applies here. */
-async function readDeclaredPixels(
-  bytes: Uint8Array,
-): Promise<Result<number, unknown>> {
-  try {
-    const { width, height } = await sharp(bytes, {
-      animated: false,
-      limitInputPixels: false,
-    }).metadata();
-    return { ok: true, value: width * height };
-  } catch (error) {
-    return { ok: false, error };
-  }
+/** A preview stands in for the original at reading size; a strip tile is always resized. */
+export function isPreviewForm(form: AttachmentThumbnail): boolean {
+  return form !== AttachmentThumbnails.STRIP;
+}
+
+function refuseNotWorthResizing(): ResizeResult {
+  const kind = ResizeImageFailureKinds.NOT_WORTH_RESIZING;
+  return { ok: false, error: { kind } };
 }
 
 /**
- * The strip's thumbnail of an image, as WebP. The format is read from the
+ * An image at the asked form's size, as WebP. The format is read from the
  * bytes before sharp sees them, because the bundled libvips also decodes SVG,
  * TIFF and HEIF. The header's size is checked before any pixel is decoded,
  * so a small file declaring a huge image is refused; every metadata block is
- * dropped, and an animated GIF gives its first frame.
+ * dropped, and an animated GIF gives its first frame. A preview is refused
+ * when the original serves the reader as well.
  */
-export async function resizeImage(bytes: Uint8Array): Promise<ResizeResult> {
+export async function resizeImage(
+  bytes: Uint8Array,
+  form: AttachmentThumbnail,
+): Promise<ResizeResult> {
   if (sniffImageMediaType(bytes) === undefined) {
     return { ok: false, error: { kind: ResizeImageFailureKinds.NOT_A_RASTER } };
   }
-  const pixels = await readDeclaredPixels(bytes);
-  if (!pixels.ok) {
-    return refuseUndecodable(pixels.error);
+  const header = await readImageHeader(bytes);
+  if (!header.ok) {
+    return refuseUndecodable(header.error);
   }
-  if (pixels.value > THUMBNAIL_MAX_INPUT_PIXELS) {
+  if (header.value.pixels > THUMBNAIL_MAX_INPUT_PIXELS) {
     const kind = ResizeImageFailureKinds.TOO_MANY_PIXELS;
     return { ok: false, error: { kind } };
+  }
+  const box = THUMBNAIL_BOXES[form];
+  const isPreview = isPreviewForm(form);
+  if (isPreview && (await isBestServedAsIs(bytes, box.width))) {
+    return refuseNotWorthResizing();
   }
 
   try {
@@ -66,14 +71,16 @@ export async function resizeImage(bytes: Uint8Array): Promise<ResizeResult> {
     })
       .autoOrient()
       .resize({
-        width: THUMBNAIL_MAX_WIDTH,
-        height: THUMBNAIL_MAX_HEIGHT,
+        ...box,
         fit: "inside",
         withoutEnlargement: true,
       })
       .webp({ quality: THUMBNAIL_WEBP_QUALITY })
       .timeout({ seconds: RESIZE_TIMEOUT_SECONDS })
       .toBuffer();
+    if (isPreview && thumbnail.byteLength >= bytes.byteLength) {
+      return refuseNotWorthResizing();
+    }
     return { ok: true, value: new Uint8Array(thumbnail) };
   } catch (error) {
     return refuseUndecodable(error);
