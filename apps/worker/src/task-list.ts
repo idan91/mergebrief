@@ -42,6 +42,18 @@ export function buildLargePoolTaskList(tasks: LargePoolTasks): TaskList {
   };
 }
 
+/** The Connection check alone, for the slot no generation holds; `buildTaskList` keeps it too, so a free ordinary slot may take one first. */
+export function buildCheckTaskList(
+  tasks: Pick<WorkerTasks, "checkConnection">,
+): TaskList {
+  return {
+    [QueueTasks.CHECK_CONNECTION]: traceJob(
+      QueueTasks.CHECK_CONNECTION,
+      tasks.checkConnection,
+    ),
+  };
+}
+
 export function buildTaskList(tasks: WorkerTasks): TaskList {
   return {
     [QueueTasks.GENERATE]: traceJob(QueueTasks.GENERATE, tasks.generate),

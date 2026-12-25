@@ -138,13 +138,13 @@ Every replica serves every request: sessions, the audit log and the job queue li
 
 ## Size the connection budget
 
-Each api replica opens a pool of up to `DATABASE_POOL_MAX` connections, default 10. Each worker opens two such pools, its store and its job queue, plus a third for the large pool's job queue at `WORKER_LARGE_CONCURRENCY` + 2. The total must stay under Postgres's `max_connections`:
+Each api replica opens a pool of up to `DATABASE_POOL_MAX` connections, default 10. Each worker opens two such pools, its store and its job queue, plus a third for the large pool's job queue at `WORKER_LARGE_CONCURRENCY` + 2 and a fourth of 2 for the slot that checks saved keys. The total must stay under Postgres's `max_connections`:
 
 ```text
-API_COUNT x DATABASE_POOL_MAX + WORKER_COUNT x (2 x DATABASE_POOL_MAX + WORKER_LARGE_CONCURRENCY + 2)
+API_COUNT x DATABASE_POOL_MAX + WORKER_COUNT x (2 x DATABASE_POOL_MAX + WORKER_LARGE_CONCURRENCY + 4)
 ```
 
-With the defaults that is `1 x 10 + 1 x (2 x 10 + 1 + 2) = 33`. The bundled Postgres allows 100, so four workers at the defaults (`10 + 4 x 23 = 102`) already exceed it. Leave room for migrations, `psql` and backups, and on a managed database for the provider's reserved connections.
+With the defaults that is `1 x 10 + 1 x (2 x 10 + 1 + 4) = 35`. The bundled Postgres allows 100, so four workers at the defaults (`10 + 4 x 25 = 110`) already exceed it. Leave room for migrations, `psql` and backups, and on a managed database for the provider's reserved connections.
 
 **Check** what the server allows and what is open now:
 

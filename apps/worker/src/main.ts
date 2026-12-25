@@ -90,7 +90,11 @@ import {
 import { loadEnvFiles } from "./env-file";
 import { scheduleFailureDumpSweep } from "./failure-dump-sweep";
 import { startWorker, type WorkerRunner } from "./runner";
-import { buildLargePoolTaskList, buildTaskList } from "./task-list";
+import {
+  buildCheckTaskList,
+  buildLargePoolTaskList,
+  buildTaskList,
+} from "./task-list";
 import { shapePlainHttpLogLine } from "./plain-http-warning";
 import { buildToolAccessWarning } from "./tool-access";
 import {
@@ -358,6 +362,9 @@ async function main(): Promise<void> {
           recoverGenerationLarge(payload, helpers),
       }),
     },
+    checkTasks: buildCheckTaskList({
+      checkConnection: (payload, helpers) => checkConnection(payload, helpers),
+    }),
     poolMax: config.value.poolMax,
     // helpers.abortSignal is graphile's graceful-shutdown signal: SIGTERM
     // aborts an in-flight stream (job back to queue) instead of riding out the
