@@ -27,6 +27,9 @@ The rest of `settings.yaml` is on [Settings](./settings.md). The instance's oper
 | A review bot gave its verdict | `bots: { coderabbit: approved }` | [Review bot](#wait-for-a-review-bot) |
 | Someone requested a review | `reviewRequested: on` | [Review requested](#wait-until-someone-requests-a-review) |
 | It carries a label, or a word in its title | `labels: [needs-brief]` | [Label](#brief-only-pull-requests-with-a-label) |
+| It does **not** carry a label, or a word in its title | `labels: { exclude: [wip] }` | [Leave some out](#leave-some-pull-requests-out) |
+| It does **not** target a branch | `baseBranches: { exclude: [release] }` | [Leave some out](#leave-some-pull-requests-out) |
+| It changes more than files you name | `paths: { exclude: ["docs/**"] }` | [Ignored paths](#ignore-some-paths) |
 | It targets a given branch | `baseBranches: [main]` | [Stacked pull requests](#hold-stacked-pull-requests-until-they-target-main) |
 | Someone asks | `never: on` | [Manual only](#brief-only-when-someone-asks) |
 
@@ -98,6 +101,27 @@ triggerConditions:
 
 A push generates only when the pull request changes a file under one of these paths. Globs start at the repository root and are case-sensitive: `**` spans directories and `*` stays inside one, so `*.sql` matches SQL files at the root only and `**/*.sql` matches them anywhere ([Glob patterns](./policy.md#glob-patterns)). Only a repository sets `paths`; the instance config refuses it. Renames and very large pull requests are under [What a `paths` condition sees](#what-a-paths-condition-sees).
 
+### Ignore some paths
+
+```yaml
+version: 1
+triggerConditions:
+  paths:
+    exclude: ["docs/**", "**/*.md"]
+```
+
+Files that match an `exclude` glob do not count. A push generates once the pull request changes at least one other file, so a documentation-only pull request is held and one that changes documentation and code is not. A held push shows **Changes no file outside docs/\*\*, \*\*/\*.md**.
+
+Add `include` to pick files and leave some of them out. This needs a changed file under `src/` that is not a fixture:
+
+```yaml
+version: 1
+triggerConditions:
+  paths:
+    include: ["src/**"]
+    exclude: ["src/fixtures/**"]
+```
+
 ## Wait for a review bot
 
 ```yaml
@@ -148,6 +172,34 @@ triggerConditions:
 ```
 
 A keyword matches a whole word, ignoring case: `wip` matches `[WIP] Add widgets` but not `Wipe the cache`.
+
+## Leave some pull requests out
+
+`labels`, `titleKeywords`, `baseBranches` and `paths` each take an `exclude` list. Brief everything except work in progress and pull requests into `release`:
+
+```yaml
+version: 1
+triggerConditions:
+  labels: { exclude: [wip, blocked] }
+  titleKeywords: { exclude: [wip] }
+  baseBranches: { exclude: [release] }
+```
+
+One match in an `exclude` list holds the push. Removing the label, editing the title or retargeting the pull request generates the latest push. A held push shows **Has the excluded label wip**, **Has the excluded word wip in the title** or **Targets release, which is excluded**.
+
+To ask for one label and refuse another, set both lists:
+
+```yaml
+version: 1
+triggerConditions:
+  labels:
+    include: [needs-brief]
+    exclude: [wip]
+```
+
+This needs `needs-brief` and no `wip`: a pull request with both labels is held. A plain list, such as `labels: [needs-brief]`, is short for `include` alone.
+
+To leave out pull requests by size, set a [minimum or a maximum](#brief-only-pull-requests-above-a-size). `size` takes no `exclude`.
 
 ## Brief only when someone asks
 
@@ -215,7 +267,7 @@ triggerConditions:
   labels: [needs-brief]
 ```
 
-Every condition outside `any:` is required. This push generates only when the pull request is out of draft, changes at most 1,500 lines, Unblocked finished on it, and it carries `needs-brief`. There is no "except" or "unless" form: to brief everything but one kind of pull request, require what the others have, as in [Hold stacked pull requests until they target main](#hold-stacked-pull-requests-until-they-target-main).
+Every condition outside `any:` is required. This push generates only when the pull request is out of draft, changes at most 1,500 lines, Unblocked finished on it, and it carries `needs-brief`. To brief everything but one kind of pull request, use an [`exclude` list](#leave-some-pull-requests-out).
 
 > [!WARNING]
 > Each line narrows the set. With this block, a labelled pull request over 1,500 lines never generates by itself, and neither does an unlabelled one of any size. Put alternatives in `any:`.
@@ -246,21 +298,34 @@ Anyone with push access can generate a held push from the pull request's page in
 | `bots` | A map of `unblocked`, `coderabbit`, `claude`, `greptile` or `copilot` to `finished`, `approved` or `clean` | Every listed bot gave that verdict on this push ([What a `bots` condition waits on](#what-a-bots-condition-waits-on)). |
 | `reviewRequested` | `on` | A review was requested from a person or a team, or someone on the repository's team other than the author has reviewed ([Who counts for `reviewRequested`](#who-counts-for-reviewrequested)). |
 | `ci` | `required`, or `{ checks: [names] }` | The checks pass by GitHub's merge rule on this push ([What a `ci` condition counts](#what-a-ci-condition-counts)). |
-| `paths` | A list of globs ([Glob patterns](./policy.md#glob-patterns)) | A changed file matches one, case as written ([What a `paths` condition sees](#what-a-paths-condition-sees)). This file only; the instance config refuses it. |
-| `labels` | A list of label names | The pull request carries one of them, ignoring case. |
-| `titleKeywords` | A list of words | The title contains one of them as a whole word, ignoring case. A phrase matches as written, and a word in a script written without spaces, such as Chinese, Japanese or Thai, matches anywhere in the title. |
-| `baseBranches` | A list of branch names | The pull request targets one of them directly, exact name and case. |
+| `paths` | A [name list](#include-and-exclude) of globs ([Glob patterns](./policy.md#glob-patterns)) | A changed file matches `include` and nothing in `exclude`, case as written ([What a `paths` condition sees](#what-a-paths-condition-sees)). This file only; the instance config refuses it. |
+| `labels` | A [name list](#include-and-exclude) of labels | The pull request carries one in `include` and none in `exclude`, ignoring case. |
+| `titleKeywords` | A [name list](#include-and-exclude) of words | The title contains one in `include` and none in `exclude`, as a whole word, ignoring case. A phrase matches as written, and a word in a script written without spaces, such as Chinese, Japanese or Thai, matches anywhere in the title. |
+| `baseBranches` | A [name list](#include-and-exclude) of branches | The pull request directly targets one in `include` and none in `exclude`, exact name and case. |
 | `never` | `on` | Never: every push waits for a Generate click. It stands alone. |
 | `any` | A map of two or more of the kinds above, `never` excepted | One of them is met. |
 
 `reviewRequested` stays met for the rest of the pull request once met, and `paths` once a check sees it met, inside an `any` group too. Every other kind is checked again on each push, so moving a pull request back to draft or removing a label holds its next push.
+
+### `include` and `exclude`
+
+`paths`, `labels`, `titleKeywords` and `baseBranches` take a plain list, or a map with `include`, `exclude` or both:
+
+- A plain list is `include` alone.
+- One match in `include` is enough. Without an `include` list, everything matches.
+- Any match in `exclude` fails the condition, even beside a match in `include`. For `paths` it sets that one file aside instead, and the other files decide.
+- Both lists are one condition, so inside `any:` they count as one member and both must hold.
+- When GitHub names no base branch, `baseBranches` holds the push under either list.
+
+> [!WARNING]
+> A MergeBrief instance older than this form rejects a `settings.yaml` that uses `exclude` or `include`, and the instance's conditions apply alone. Ask the instance's operator before you add it.
 
 ### Rules the block must follow
 
 A block that breaks any of these rejects the whole `settings.yaml`, its `trackers` and `trustedBots` included, and the instance's conditions apply alone until you fix it.
 
 - `on` and `true` mean the same, as do `off` and `false`.
-- A list (`paths`, `labels`, `titleKeywords`, `baseBranches`, `ci.checks`) holds 1 to 50 entries of at most 200 characters each, and no entry twice.
+- A list (`paths`, `labels`, `titleKeywords`, `baseBranches`, `ci.checks`) holds 1 to 50 entries of at most 200 characters each, and no entry twice. `include` and `exclude` are each such a list, and a map sets at least one of them.
 - `size` names at least one of `changedLines`, `additions` and `deletions`. Each bound is a whole number of 0 or more, and `min` is not above `max`.
 - `bots` names at least one bot. `claude` and `copilot` never take `approved`; only `claude` takes `clean`.
 - `any:` names at least two kinds and never `never`. A kind cannot sit both inside `any:` and outside it, `<kind>: off` is refused inside `any:`, and a kind switched off outside cannot be set inside.
@@ -282,7 +347,7 @@ The Entry comment follows the hold without notifying anyone again. A held push e
 
 The instance's conditions apply too, merged per kind:
 
-- A kind you set here replaces the instance's. A list is one value, so your `labels` replaces the instance's list instead of adding to it.
+- A kind you set here replaces the instance's. A list is one value, so your `labels` replaces the instance's list instead of adding to it. `include` and `exclude` go together: a `labels` that sets only `exclude` drops the instance's `include` too.
 - A kind you leave out is inherited.
 - `<kind>: off` drops one inherited kind, and `triggerConditions: off` drops them all.
 - A kind's place travels with its value, so one you set inside `any:` sits in the group even where the instance set it outside.
@@ -332,9 +397,10 @@ The checks pass by GitHub's merge rule on this push: each check's latest run cou
 ### What a `paths` condition sees
 
 - A renamed file matches by its new path or its old one, and a deleted file by the path it had.
+- `exclude` sets aside a path that matches it. A file renamed out of an excluded folder, or into one, still counts by its other path.
 - GitHub lists at most 3,000 changed files, so a pull request changing more matches only the files GitHub lists, inside an `any` group too.
 - The file list is read only when `paths` decides the push. While another condition outside an `any` group, or an `any` group without `paths`, holds the push, the list is not read, and the held list leaves `paths` out until the others pass, along with any `any` group that holds it.
-- Once a check sees a changed file match, `paths` stays met for the rest of the pull request, even after that file is reverted or renamed away, until this list of globs changes. A file that matched only while another condition held the push, then was reverted, never counted.
+- Once a check sees a changed file match, `paths` stays met for the rest of the pull request, even after that file is reverted or renamed away, until either list of globs changes. A file that matched only while another condition held the push, then was reverted, never counted.
 
 ### What a `bots` condition waits on
 
