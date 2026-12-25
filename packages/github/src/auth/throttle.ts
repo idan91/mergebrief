@@ -1,19 +1,23 @@
 import type { Octokit as CoreOctokit } from "@octokit/core";
 import { Octokit } from "octokit";
-
-/** The pace GitHub asks of mutations, kept as the queries' long-run pace. */
-export const QUERY_SPACING_MS = 1_000;
-
-/**
- * Query turns a key may save up, a quiet minute's worth. GitHub allows 2,000
- * GraphQL points and 60 seconds of GraphQL CPU a minute, and 5,000 points an
- * hour: at one point a query, a minute holds at most 120 of them and an hour
- * 3,660.
- */
-export const SAVED_QUERY_TURNS = 60;
+import { HttpMethods, HttpStatuses } from "types/http";
+import { z } from "zod/v4";
+import { openWrite, slowQueries, waitForQueryTurn } from "./query-pace";
 
 const GRAPHQL_ROUTE = "/graphql";
 const MUTATION_KEYWORD = "mutation";
+const TOKEN_MINT_SUFFIX = "/access_tokens";
+const READ_METHODS: ReadonlySet<string> = new Set([HttpMethods.GET, "HEAD"]);
+
+/** octokit's id for clients that name none: they share every limiter. */
+const SHARED_KEY = "no-id";
+
+/** What the plugin is shown in a query's place: a plain read, which it never queues. */
+const QUERY_AS_READ = { method: HttpMethods.GET, url: "/queries" } as const;
+
+/** GitHub's advice for a secondary limit that names no wait. */
+const DEFAULT_RETRY_AFTER_SECONDS = 60;
+const SECONDARY_LIMIT_MESSAGE = /\bsecondary rate\b/i;
 
 interface LimitedRequest {
   readonly method: string;
@@ -47,59 +51,109 @@ export function isGraphqlQuery(options: Record<string, unknown>): boolean {
   return !query.includes(MUTATION_KEYWORD);
 }
 
-/** When each key's next saved turn falls due, on the monotonic clock. */
-const nextTurnAt = new Map<string, number>();
-
-function reserveQueryTurn(key: string): number {
-  const now = performance.now();
-  const oldestSavedTurn = now - (SAVED_QUERY_TURNS - 1) * QUERY_SPACING_MS;
-  for (const [idleKey, turnAt] of nextTurnAt) {
-    if (turnAt <= oldestSavedTurn) {
-      nextTurnAt.delete(idleKey);
-    }
-  }
-
-  const turnAt = nextTurnAt.get(key) ?? oldestSavedTurn;
-  nextTurnAt.set(key, turnAt + QUERY_SPACING_MS);
-  return Math.max(turnAt - now, 0);
+/** A token mint is a POST that changes nothing a query reads. */
+function isWrite({ method, url }: { method: string; url: string }): boolean {
+  return !READ_METHODS.has(method) && !url.endsWith(TOKEN_MINT_SUFFIX);
 }
 
-/** Stands in for the plugin's `write` limiter group on the queries' side. */
-const queryTurns = {
-  key(key: string) {
-    return {
-      async schedule(_job: unknown, run: () => Promise<void>): Promise<void> {
-        const waitMs = reserveQueryTurn(key);
-        if (waitMs > 0) {
-          await new Promise((resolve) => setTimeout(resolve, waitMs));
-        }
-        return run();
-      },
-    };
-  },
-};
+const graphqlErrorsSchema = z.object({
+  errors: z.array(
+    z.object({ type: z.string().optional(), message: z.string().optional() }),
+  ),
+});
+
+interface GraphqlAnswer {
+  readonly data: unknown;
+  readonly headers: Readonly<Record<string, string | number | undefined>>;
+}
+
+/** GitHub may answer a query's limit with a 200, which the plugin takes for a success. */
+function checkQueryLimits(key: string, response: GraphqlAnswer): void {
+  const parsed = graphqlErrorsSchema.safeParse(response.data);
+  if (!parsed.success) {
+    return;
+  }
+  const { errors } = parsed.data;
+  if (errors.some(({ type }) => type === "RATE_LIMITED")) {
+    // The plugin's own error for this, with the status it looks for on a read.
+    throw Object.assign(new Error("GraphQL Rate Limit Exceeded"), {
+      status: HttpStatuses.FORBIDDEN,
+      response,
+      data: response.data,
+    });
+  }
+  const isSecondaryLimit = errors.some(({ message = "" }) =>
+    SECONDARY_LIMIT_MESSAGE.test(message),
+  );
+  if (isSecondaryLimit) {
+    const retryAfter = Number(response.headers["retry-after"]);
+    slowQueries(key, retryAfter || DEFAULT_RETRY_AFTER_SECONDS);
+  }
+}
+
+/** Any limit answer slows the key's queries, whichever call drew it. */
+function slowQueriesOnLimit(key: string, decide: LimitHandler): LimitHandler {
+  return (retryAfter, options, octokit) => {
+    slowQueries(key, retryAfter);
+    const limited =
+      options.url === QUERY_AS_READ.url
+        ? { ...options, method: HttpMethods.POST, url: GRAPHQL_ROUTE }
+        : options;
+    return decide(retryAfter, limited, octokit);
+  };
+}
 
 /**
  * Throttles a client built with octokit's own throttle off. The plugin queues
  * every GraphQL call as a write, one a second, and has no option to tell a
- * query apart. So two clients carry the plugin and send nothing themselves:
- * one keeps its limiters whole, the other swaps the write queue for
- * `queryTurns`, and each request runs through one of them. Both share the
- * plugin's limiters by key, its cap of ten calls at once included.
+ * query apart. So a second client carries the plugin and sends nothing itself:
+ * a write runs through it as it is, and a query runs through it as a read, on
+ * the turns `query-pace` gives out.
  */
 export function throttleQueriesApart(
   octokit: CoreOctokit,
   throttle: ThrottleOptions,
 ): void {
-  const shared = { log: octokit.log, retry: { enabled: false } };
-  const writes = new Octokit({ ...shared, throttle });
-  const queries = new Octokit({
-    ...shared,
-    throttle: { ...throttle, write: queryTurns },
+  const { id: key = SHARED_KEY, onRateLimit, onSecondaryRateLimit } = throttle;
+  const throttled = new Octokit({
+    log: octokit.log,
+    retry: { enabled: false },
+    throttle: {
+      id: key,
+      onRateLimit: slowQueriesOnLimit(key, onRateLimit),
+      onSecondaryRateLimit: slowQueriesOnLimit(key, onSecondaryRateLimit),
+    },
   });
 
-  octokit.hook.wrap("request", (request, options) => {
-    const { hook } = isGraphqlQuery(options) ? queries : writes;
-    return hook("request", request, options);
+  octokit.hook.wrap("request", async (request, options) => {
+    if (isGraphqlQuery(options)) {
+      await waitForQueryTurn(key);
+      const sendQuery = async () => {
+        const response = await request(options);
+        checkQueryLimits(key, response);
+        return response;
+      };
+      const asRead = { ...options, ...QUERY_AS_READ };
+      return throttled.hook("request", sendQuery, asRead);
+    }
+    if (!isWrite(options)) {
+      return throttled.hook("request", request, options);
+    }
+
+    let closeWrite: (() => void) | undefined = openWrite(key);
+    const sendWrite = async (sent: typeof options) => {
+      closeWrite ??= openWrite(key);
+      try {
+        return await request(sent);
+      } finally {
+        closeWrite();
+        closeWrite = undefined;
+      }
+    };
+    try {
+      return await throttled.hook("request", sendWrite, options);
+    } finally {
+      closeWrite?.();
+    }
   });
 }
