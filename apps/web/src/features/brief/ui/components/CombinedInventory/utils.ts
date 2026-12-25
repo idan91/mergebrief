@@ -76,7 +76,11 @@ function makeFile(t: TFunction, path: string, patch?: string): InventoryFile {
   return file;
 }
 
-function touchesPassage(chunk: BriefChunk, passage: CombinedPassage) {
+/** Whether the chunk changes a line of the passage, known before its rows load. */
+export function touchesPassage(
+  chunk: BriefChunk,
+  passage: CombinedPassage,
+): boolean {
   const ranges =
     passage.side === DiffSides.OLD ? chunk.removedRanges : chunk.addedRanges;
   return ranges.some(

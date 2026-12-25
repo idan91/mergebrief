@@ -2,10 +2,12 @@
 import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Specificities, type IntentCheck } from "brief-core/types";
+import type { CombinedResult } from "contract";
 import { expect, it, vi } from "vitest";
 
 import { buildCombinedQueryOptions } from "../../../combined/queries";
 import type { CombinedScope } from "../../../combined/types";
+import type { Brief } from "../../../model/types";
 import { briefFixture, makeCombinedResult } from "../../../test-utils/fixtures";
 import { mountBriefView } from "../../../test-utils/render";
 
@@ -38,7 +40,8 @@ const intentCheck: IntentCheck = {
   maskedFixes: [],
 };
 
-it("opens the intent check from the explanation's goals", async () => {
+/** Mounts the Brief with its own explanation, current for this revision. */
+async function mountExplained(brief: Brief, result: CombinedResult) {
   Element.prototype.scrollIntoView = vi.fn();
   const queryClient = new QueryClient();
   const { queryKey } = buildCombinedQueryOptions(SCOPE);
@@ -46,15 +49,40 @@ it("opens the intent check from the explanation's goals", async () => {
     state: "current",
     enabled: true,
     canRequest: false,
-    result: makeCombinedResult(SCOPE, NOW),
+    result,
   });
   await mountBriefView(
-    {
-      brief: { ...briefFixture, intentCheck },
-      repoId: SCOPE.repoId,
-      combinedScope: SCOPE,
-    },
+    { brief, repoId: SCOPE.repoId, combinedScope: SCOPE },
     { queryClient },
+  );
+}
+
+it("opens the changed file while its lines are still loading", async () => {
+  const chunks = briefFixture.chunks.map(({ diff: _diff, ...chunk }) => chunk);
+  const result = makeCombinedResult(SCOPE, NOW);
+  const [outcome] = result.answer.outcomes;
+  const first = { ...outcome!.first, path: "src/leak.ts", startLine: 11 };
+  const outcomes = [{ ...outcome!, first: { ...first, endLine: 11 } }];
+  await mountExplained(
+    { ...briefFixture, chunks },
+    { ...result, answer: { ...result.answer, outcomes } },
+  );
+
+  const panel = screen.getByRole("region", { name: "High-level explanation" });
+  const link = within(panel).getByRole("button", { name: "View code" });
+  link.focus();
+  fireEvent.click(link);
+
+  await waitFor(() =>
+    expect(document.activeElement?.closest("#chunk-a")).toBeTruthy(),
+  );
+  expect(within(panel).queryByText(/could not be matched/)).toBeNull();
+});
+
+it("opens the intent check from the explanation's goals", async () => {
+  await mountExplained(
+    { ...briefFixture, intentCheck },
+    makeCombinedResult(SCOPE, NOW),
   );
 
   const panel = screen.getByRole("region", { name: "High-level explanation" });

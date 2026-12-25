@@ -1,72 +1,153 @@
+import type { LineRange } from "brief-core/types";
 import type { CombinedResult } from "contract";
 import { DiffSides, DraftCommentStatuses } from "types/comments";
 import type { CombinedPassage } from "types/combined";
+import { DiffLineKinds } from "types/diff-lines";
 import {
   isLineCommentAnchor,
   type LineLinkTarget,
   type ReviewComment,
 } from "@web/features/review/utils";
+import type { DiffLine } from "@web/utils/diffTokens/types";
 import type { BriefChunk } from "../../../model/types";
 import type { CombinedScope } from "../../../combined/types";
+import type { InventoryFile } from "../CombinedInventory/types";
+import { touchesPassage } from "../CombinedInventory/utils";
 
-type Revision = Pick<CombinedScope, "base" | "head">;
-
-function containsPassage(chunk: BriefChunk, passage: CombinedPassage) {
-  if (chunk.file !== passage.path || !chunk.diff) {
-    return false;
-  }
-  let index = 0;
-  for (const row of chunk.diff) {
-    const number = passage.side === DiffSides.OLD ? row.oldLine : row.newLine;
-    if (
-      number === undefined ||
-      number < passage.startLine ||
-      number > passage.endLine
-    ) {
-      continue;
-    }
-    if (
-      row.origin !== undefined ||
-      number !== passage.startLine + index ||
-      row.content !== passage.lines[index]
-    ) {
-      return false;
-    }
-    index++;
-  }
-  return (
-    index === passage.lines.length &&
-    index === passage.endLine - passage.startLine + 1
-  );
+export interface PassageSource {
+  readonly chunks: readonly BriefChunk[];
+  readonly files: readonly Pick<InventoryFile, "path" | "previousPath">[];
+  readonly scope: Pick<CombinedScope, "base" | "head">;
+  readonly result: CombinedResult;
 }
 
-export function resolvePassage(
-  chunks: readonly BriefChunk[],
-  scope: Revision,
-  result: CombinedResult,
-  passage: CombinedPassage,
-): LineLinkTarget | undefined {
-  const { ref, side, startLine, endLine } = passage;
+interface ShownLines extends LineRange {
+  changed: number;
+}
+
+function readLine(row: DiffLine, { side }: CombinedPassage) {
+  return side === DiffSides.OLD ? row.oldLine : row.newLine;
+}
+
+function isAtRevision(
+  { scope, result }: PassageSource,
+  { side, ref }: CombinedPassage,
+) {
   const expected =
     side === DiffSides.OLD ? result.mergeBaseSha : result.headSha;
-  if (
-    scope.base !== result.baseSha ||
-    scope.head !== result.headSha ||
-    ref !== expected
-  ) {
-    return undefined;
-  }
-  let target: LineLinkTarget | undefined;
-  for (const chunk of chunks) {
-    if (!containsPassage(chunk, passage)) {
+  const sameScope =
+    scope.base === result.baseSha && scope.head === result.headSha;
+  return sameScope && ref === expected;
+}
+
+/** The chunks of the passage's file; its old lines may sit under a new name. */
+function findFileChunks(
+  { chunks, files }: PassageSource,
+  { path, side }: CombinedPassage,
+) {
+  const old = side === DiffSides.OLD;
+  const named = files.filter(
+    (file) => (old ? (file.previousPath ?? file.path) : file.path) === path,
+  );
+  const paths = new Set(named.map((file) => file.path));
+  return chunks.filter((chunk) => paths.has(chunk.file));
+}
+
+/** Each unbroken run of the passage's lines, or nothing where one reads differently. */
+function findShownRuns(rows: readonly DiffLine[], passage: CombinedPassage) {
+  const runs: ShownLines[] = [];
+  for (const row of rows) {
+    const line = readLine(row, passage);
+    const outside =
+      line === undefined ||
+      line < passage.startLine ||
+      line > passage.endLine ||
+      row.origin !== undefined;
+    if (outside) {
       continue;
     }
-    if (target) {
+    if (row.content !== passage.lines[line - passage.startLine]) {
       return undefined;
     }
-    target = { chunkId: chunk.id, side, startLine, endLine };
+    const changed = row.kind === DiffLineKinds.CTX ? 0 : 1;
+    const run = runs.at(-1);
+    if (run?.end === line - 1) {
+      run.end = line;
+      run.changed += changed;
+    } else {
+      runs.push({ start: line, end: line, changed });
+    }
   }
-  return target;
+  return runs;
+}
+
+function isLonger(run: ShownLines, best: ShownLines) {
+  const more = run.end - run.start - (best.end - best.start);
+  return more === 0 ? run.changed > best.changed : more > 0;
+}
+
+function measureDistance(
+  rows: readonly DiffLine[],
+  passage: CombinedPassage,
+): number {
+  let nearest = Infinity;
+  for (const row of rows) {
+    const line = readLine(row, passage);
+    if (line !== undefined) {
+      nearest = Math.min(nearest, Math.abs(line - passage.startLine));
+    }
+  }
+  return nearest;
+}
+
+/**
+ * Where a passage opens: the chunk showing most of its lines, else the
+ * nearest chunk of its file, whose fold the link then opens. A chunk whose
+ * lines are still loading is named by the lines it changes.
+ */
+export function resolvePassage(
+  source: PassageSource,
+  passage: CombinedPassage,
+): LineLinkTarget | undefined {
+  if (!isAtRevision(source, passage)) {
+    return undefined;
+  }
+
+  const { side, startLine, endLine } = passage;
+  const loading: BriefChunk[] = [];
+  let shown: { chunk: BriefChunk; run: ShownLines } | undefined;
+  let folded: BriefChunk | undefined;
+  let nearest = Infinity;
+  for (const chunk of findFileChunks(source, passage)) {
+    if (!chunk.diff) {
+      loading.push(chunk);
+      continue;
+    }
+    const runs = findShownRuns(chunk.diff, passage);
+    if (!runs) {
+      continue;
+    }
+    for (const run of runs) {
+      if (!shown || isLonger(run, shown.run)) {
+        shown = { chunk, run };
+      }
+    }
+    const distance = measureDistance(chunk.diff, passage);
+    if (distance < nearest) {
+      folded = chunk;
+      nearest = distance;
+    }
+  }
+
+  if (shown) {
+    const { start, end } = shown.run;
+    return { chunkId: shown.chunk.id, side, startLine: start, endLine: end };
+  }
+  const chunk =
+    folded ??
+    loading.find((entry) => touchesPassage(entry, passage)) ??
+    loading[0];
+  return chunk && { chunkId: chunk.id, side, startLine, endLine };
 }
 
 export function hasPassageDraft(
@@ -74,13 +155,14 @@ export function hasPassageDraft(
   passage: CombinedPassage,
   target: LineLinkTarget,
 ) {
-  const selectedText = passage.lines.join("\n");
+  const from = target.startLine - passage.startLine;
+  const to = target.endLine - passage.startLine + 1;
+  const selectedText = passage.lines.slice(from, to).join("\n");
   return comments.some(
     ({ status, anchor }) =>
       status === DraftCommentStatuses.DRAFT &&
       isLineCommentAnchor(anchor) &&
       anchor.selectedText === selectedText &&
-      anchor.file === passage.path &&
       anchor.chunkId === target.chunkId &&
       anchor.side === target.side &&
       (anchor.startSide ?? anchor.side) === target.side &&
