@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { Octokit } from "octokit";
 import { Octokit as CoreOctokit } from "@octokit/core";
 import { OAuthApp, type Options } from "@octokit/oauth-app";
+import { failReadsFast } from "./interactive-reads";
 import { retryOptions } from "./retry";
 import { createTimedFetch } from "./utils";
 import type { InstallationId, ReviewerId } from "persistence";
@@ -338,7 +339,9 @@ export interface AuthenticatedUser {
 export function fetchAuthenticatedUser(
   accessToken: string,
 ): Promise<Result<AuthenticatedUser, GitHubApiError>> {
-  return requestAuthenticatedUser(new Octokit({ auth: accessToken }));
+  return requestAuthenticatedUser(
+    createUserOctokit(accessToken, { isPersonWaiting: true }),
+  );
 }
 
 /** `fetchAuthenticatedUser` on a client the caller built and tuned. */
@@ -443,7 +446,11 @@ export function listUserInstallations(
 ): Promise<Result<UserInstallation[], GitHubApiError>> {
   // Sign-in and a token rotation wait on this: no retry, and no wait on a limit.
   return fetchUserInstallations(
-    createUserOctokit(accessToken, { retry: false, maxRetryAfterSeconds: 0 }),
+    createUserOctokit(accessToken, {
+      retry: false,
+      maxRetryAfterSeconds: 0,
+      isPersonWaiting: true,
+    }),
   );
 }
 
@@ -530,6 +537,8 @@ export interface UserOctokitOptions {
   readonly retry?: boolean;
   /** The longest rate-limit wait honoured; a longer one fails the call. */
   readonly maxRetryAfterSeconds?: number;
+  /** Reads fail in seconds, `failReadsFast`; a job leaves it unset. */
+  readonly isPersonWaiting?: boolean;
   readonly fetch?: typeof fetch;
 }
 
@@ -559,7 +568,11 @@ export function createUserOctokit(
   if (options.fetch !== undefined) {
     octokitOptions.request = { fetch: options.fetch };
   }
-  return new Octokit(octokitOptions);
+  const octokit = new Octokit(octokitOptions);
+  if (options.isPersonWaiting === true) {
+    failReadsFast(octokit, octokitOptions);
+  }
+  return octokit;
 }
 
 /** The seam a host injects, so a test swaps the client without mocking this package. */

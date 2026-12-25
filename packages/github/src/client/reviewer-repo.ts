@@ -31,7 +31,7 @@ type ReviewerReads = Pick<
 
 function buildReviewerReads(
   repo: RepositoryRef,
-  { own }: ReviewerRunners,
+  { own, confirm }: ReviewerRunners,
 ): ReviewerReads {
   return {
     listOpenPullRequests() {
@@ -54,7 +54,7 @@ function buildReviewerReads(
       );
     },
     hasPullRequestReviewPublished(review) {
-      return own(
+      return confirm(
         (octokit) =>
           hasPullRequestReviewPublished(octokit, { ...review, ...repo }),
         "check pull request review state",

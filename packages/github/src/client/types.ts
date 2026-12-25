@@ -178,10 +178,14 @@ export interface ReviewerBindingOptions {
   readonly log: Logger;
   /** Present only for a request the gate passed on the operator token. */
   readonly operatorReads?: OperatorReads;
+  /** True for a request, whose reads then fail in seconds; a job leaves it unset. */
+  readonly isPersonWaiting?: boolean;
   readonly octokitFactory?: UserOctokitFactory;
 }
 
 export interface OperatorBindingOptions {
+  /** True for a request, whose reads then fail in seconds; a job leaves it unset. */
+  readonly isPersonWaiting?: boolean;
   readonly octokitFactory?: UserOctokitFactory;
   /** Told each time GitHub refuses the token with a 401. */
   readonly onRefused?: () => void;
@@ -230,6 +234,8 @@ export interface ReviewerRunners {
   readonly own: CallRunner;
   /** The reviewer's token on a retry-off client. */
   readonly create: CallRunner;
+  /** The reviewer's token, as patient for a request as for a job. */
+  readonly confirm: CallRunner;
 }
 
 /**
