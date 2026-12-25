@@ -1,14 +1,20 @@
 import type { TFunction } from "i18next";
 import {
   BotStates,
+  type ExcludedConditionKind,
+  ExcludedConditionKinds,
   ReviewBots,
   SizeBoundSides,
+  type TriggerConditionKind,
   TriggerConditionKinds,
+  type TriggerConditionSetter,
   type UnmetBaseBranches,
   UnmetConditionKinds,
   type ReviewBot,
   type UnmetBot,
   type UnmetCi,
+  type UnmetExcludedBaseBranch,
+  type UnmetExcludedPaths,
   type UnmetPlainCondition,
   type UnmetSize,
 } from "types/trigger-conditions";
@@ -59,6 +65,38 @@ function describeBaseBranches(
   }
   const base = formatName(condition.base);
   return t("triggerCondition.reason.base-branches", { base, branches, count });
+}
+
+function describeExcludedBase(
+  format: UnmetConditionFormat,
+  condition: UnmetExcludedBaseBranch,
+): string {
+  const { t, formatName, formatNames } = format;
+  if (condition.base === undefined) {
+    return t("triggerCondition.reason.excludedBaseUnnamed", {
+      branches: formatNames(condition.branches),
+      count: condition.branches.length,
+    });
+  }
+  const base = formatName(condition.base);
+  return t("triggerCondition.reason.excluded-base-branch", { base });
+}
+
+function describeExcludedPaths(
+  { t, formatNames }: UnmetConditionFormat,
+  condition: UnmetExcludedPaths,
+): string {
+  const paths = formatNames(condition.paths);
+  const count = condition.include.length;
+  if (count === 0) {
+    return t("triggerCondition.reason.excluded-paths", { paths });
+  }
+  const include = formatNames(condition.include);
+  return t("triggerCondition.reason.excludedPathsWithInclude", {
+    include,
+    paths,
+    count,
+  });
 }
 
 function describeBot(
@@ -136,11 +174,94 @@ export function describeUnmetCondition(
           count: condition.paths.length,
         }),
       ];
+    case ExcludedConditionKinds.EXCLUDED_LABELS:
+      return [
+        t("triggerCondition.reason.excluded-labels", {
+          labels: formatNames(condition.labels),
+          count: condition.labels.length,
+        }),
+      ];
+    case ExcludedConditionKinds.EXCLUDED_TITLE_KEYWORDS:
+      return [
+        t("triggerCondition.reason.excluded-title-keywords", {
+          keywords: formatNames(condition.keywords),
+          count: condition.keywords.length,
+        }),
+      ];
+    case ExcludedConditionKinds.EXCLUDED_BASE_BRANCH:
+      return [describeExcludedBase(format, condition)];
+    case ExcludedConditionKinds.EXCLUDED_PATHS:
+      return [describeExcludedPaths(format, condition)];
     case TriggerConditionKinds.BOTS:
       return [describeBot(t, condition)];
     case TriggerConditionKinds.CI:
       return describeCi(format, condition);
   }
+}
+
+const CONDITION_BY_EXCLUDED_KIND = {
+  [ExcludedConditionKinds.EXCLUDED_LABELS]: TriggerConditionKinds.LABELS,
+  [ExcludedConditionKinds.EXCLUDED_TITLE_KEYWORDS]:
+    TriggerConditionKinds.TITLE_KEYWORDS,
+  [ExcludedConditionKinds.EXCLUDED_BASE_BRANCH]:
+    TriggerConditionKinds.BASE_BRANCHES,
+  [ExcludedConditionKinds.EXCLUDED_PATHS]: TriggerConditionKinds.PATHS,
+} as const satisfies Record<ExcludedConditionKind, TriggerConditionKind>;
+
+/** Whether an unmet item says a name on an exclude list held the push. */
+export function isExcludedKind(kind: string): kind is ExcludedConditionKind {
+  return Object.hasOwn(CONDITION_BY_EXCLUDED_KIND, kind);
+}
+
+interface OwnedItem {
+  readonly kind: TriggerConditionKind | ExcludedConditionKind;
+  readonly setBy: TriggerConditionSetter;
+}
+
+/** One configured condition of an `any` group: every item it left unmet, all of which must clear. */
+export interface AnyGroupMember<Item> {
+  readonly setBy: TriggerConditionSetter;
+  readonly items: readonly Item[];
+}
+
+/**
+ * An `any` group's flat items by the condition that left them. A block sets
+ * each kind once, so items of one kind, or of its exclude list, share one.
+ */
+export function groupByConfiguredCondition<Item extends OwnedItem>(
+  items: readonly Item[],
+): AnyGroupMember<Item>[] {
+  const members = new Map<TriggerConditionKind, AnyGroupMember<Item>>();
+  for (const item of items) {
+    const condition = isExcludedKind(item.kind)
+      ? CONDITION_BY_EXCLUDED_KIND[item.kind]
+      : item.kind;
+    const earlier = members.get(condition)?.items ?? [];
+    members.set(condition, { setBy: item.setBy, items: [...earlier, item] });
+  }
+  return [...members.values()];
+}
+
+/** An `any` group's member on one line, its reasons joined, then whose setting it is; none when its items give no reason. */
+export function describeAnyGroupMember(
+  { setBy, items }: AnyGroupMember<DescribableCondition>,
+  format: UnmetConditionFormat,
+): string[] {
+  const { t } = format;
+  const [first, ...others] = items.flatMap((item) =>
+    describeUnmetCondition(item, format),
+  );
+  if (first === undefined) {
+    return [];
+  }
+
+  const reason = others.reduce(
+    (joined, next) =>
+      t("triggerCondition.joinedReasons", { first: joined, second: next }),
+    first,
+  );
+  const owner = t(`triggerCondition.setBy.${setBy}`);
+  return [t("triggerCondition.condition", { reason, setBy: owner })];
 }
 
 type KindDecidedCondition = Exclude<

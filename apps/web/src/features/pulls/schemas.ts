@@ -11,6 +11,7 @@ import { z } from "zod/v4";
 import {
   BotStates,
   BotVerdicts,
+  ExcludedConditionKinds,
   GenerationFailureCodes,
   GenerationStatuses,
   PrStates,
@@ -137,6 +138,36 @@ export const unmetPlainConditionSchema = z.discriminatedUnion("kind", [
       kind: z.literal(TriggerConditionKinds.PATHS),
       setBy: triggerConditionSetterSchema,
       paths: configuredNamesSchema,
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal(ExcludedConditionKinds.EXCLUDED_LABELS),
+      setBy: triggerConditionSetterSchema,
+      labels: configuredNamesSchema,
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal(ExcludedConditionKinds.EXCLUDED_TITLE_KEYWORDS),
+      setBy: triggerConditionSetterSchema,
+      keywords: configuredNamesSchema,
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal(ExcludedConditionKinds.EXCLUDED_BASE_BRANCH),
+      setBy: triggerConditionSetterSchema,
+      base: z.string().exactOptional(),
+      branches: configuredNamesSchema,
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal(ExcludedConditionKinds.EXCLUDED_PATHS),
+      setBy: triggerConditionSetterSchema,
+      paths: configuredNamesSchema,
+      include: configuredNamesSchema,
     })
     .readonly(),
   z
