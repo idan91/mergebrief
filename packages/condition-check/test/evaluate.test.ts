@@ -860,10 +860,10 @@ describe("evaluateTriggerConditions, excluded paths", () => {
     kind: "paths",
     value: excludeNames(["docs/**", "*.md"]),
   };
-  const sourceNotFixtures: TriggerConditionSetting = {
+  const sourceNotFixtures = {
     kind: "paths",
     value: { include: ["src/**"], exclude: ["src/fixtures/**"] },
-  };
+  } as const satisfies TriggerConditionSetting;
 
   it("holds when every changed file is excluded", () => {
     const unmet = evaluateOne(notDocs, {
@@ -941,6 +941,29 @@ describe("evaluateTriggerConditions, excluded paths", () => {
     expect(evaluateOne(notDocs, { changedPaths, stamps })).toEqual([]);
     expect(evaluateOne(edited, { changedPaths, stamps })).toHaveLength(1);
   });
+
+  it.each([
+    ["the include list", ["lib/**"], ["src/fixtures/**"]],
+    ["the exclude list", ["src/**"], ["src/generated/**"]],
+    ["the side a glob is on", ["src/fixtures/**"], ["src/**"]],
+  ])(
+    "checks again once %s changes while both are set",
+    (_case, include, exclude) => {
+      const stamps = {
+        pathsMetDigest: digestPathGlobs(sourceNotFixtures.value),
+      };
+      const changedPaths = ["docs/guide.md"];
+      const edited: TriggerConditionSetting = {
+        kind: "paths",
+        value: { include, exclude },
+      };
+
+      expect(evaluateOne(sourceNotFixtures, { changedPaths, stamps })).toEqual(
+        [],
+      );
+      expect(evaluateOne(edited, { changedPaths, stamps })).toHaveLength(1);
+    },
+  );
 
   it("holds, unstamped, once the exclude globs outrun the step budget", () => {
     const matchingName = "x".repeat(COSTLY_GLOB_LITERAL_LENGTH);

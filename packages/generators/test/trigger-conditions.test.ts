@@ -257,6 +257,19 @@ describe("parsing a triggerConditions block", () => {
     ]);
   });
 
+  it.each([
+    [{ labels: ["ready", 123] }, "labels.1"],
+    [{ labels: { exclude: ["wip", 123] } }, 'labels."exclude".1'],
+    [{ ci: { checks: ["build", 123] } }, 'ci."checks".1'],
+    [{ any: { labels: ["ready", 123], paths: ["src/**"] } }, "any.labels.1"],
+  ])("locates the entry that is not text in %j", (block, location) => {
+    const issues = listIssues(parseRepoTriggerConditions(block));
+
+    expect(issues).toEqual([
+      `triggerConditions.${location}: Invalid input: expected string, received number`,
+    ]);
+  });
+
   it("refuses a kind switched off while the any group sets it", () => {
     const parsed = parseRepoTriggerConditions({
       labels: "off",
