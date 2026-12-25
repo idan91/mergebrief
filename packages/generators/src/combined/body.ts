@@ -48,6 +48,10 @@ export interface CombinedRoute {
   readonly providerRouting?: Readonly<Record<string, unknown>> | undefined;
 }
 
+/** A route on the wire, where a model without a reasoning setting has no effort. */
+export type WireRoute = Omit<CombinedRoute, "effort"> &
+  Partial<Pick<CombinedRoute, "effort">>;
+
 // The route of a request that names none.
 export const OPENAI_COMBINED_ROUTE = {
   transport: {
@@ -77,7 +81,11 @@ export function matchesCombinedOrigin(
   return new URL(endpoint.url).origin === host;
 }
 
-function buildAnthropicInput(packet: string, route: CombinedRoute) {
+function buildReasoning({ effort }: WireRoute) {
+  return effort && { effort };
+}
+
+function buildAnthropicInput(packet: string, route: WireRoute) {
   return {
     model: route.model,
     messages: [{ role: "user", content: packet }],
@@ -86,10 +94,7 @@ function buildAnthropicInput(packet: string, route: CombinedRoute) {
   };
 }
 
-export function renderCombinedCount(
-  packet: string,
-  route?: CombinedRoute,
-): string {
+export function renderCombinedCount(packet: string, route?: WireRoute): string {
   if (route?.provider === Providers.ANTHROPIC) {
     return JSON.stringify(buildAnthropicInput(packet, route));
   }
@@ -98,7 +103,7 @@ export function renderCombinedCount(
   }
   return JSON.stringify({
     model: route?.model ?? CombinedModels.ASTRA,
-    reasoning: route && { effort: route.effort },
+    reasoning: route && buildReasoning(route),
     input: packet,
     tools: [],
     tool_choice: "none",
@@ -110,7 +115,7 @@ export function renderCombinedCount(
 export function renderCombinedBody(
   packet: string,
   maxOutputTokens: number,
-  route: CombinedRoute = OPENAI_COMBINED_ROUTE.transport,
+  route: WireRoute = OPENAI_COMBINED_ROUTE.transport,
 ): string {
   if (route.provider === Providers.ANTHROPIC) {
     return JSON.stringify({
@@ -123,7 +128,7 @@ export function renderCombinedBody(
     return JSON.stringify({
       model: route.model,
       messages: [{ role: "user", content: packet }],
-      reasoning: { effort: route.effort },
+      reasoning: buildReasoning(route),
       max_tokens: maxOutputTokens,
       stream: false,
       transforms: [],
@@ -141,7 +146,7 @@ export function renderCombinedBody(
   }
   return JSON.stringify({
     model: route.model,
-    reasoning: { effort: route.effort },
+    reasoning: buildReasoning(route),
     input: packet,
     max_output_tokens: maxOutputTokens,
     truncation: "disabled",

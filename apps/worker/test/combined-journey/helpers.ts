@@ -244,6 +244,18 @@ async function drainQueue(connectionString: string, consume: ConsumeCombined) {
   return delivered;
 }
 
+/** Leaves every saved key sealed for another address, as `generator.baseUrl` does. */
+async function moveStoredKeys(connectionString: string, host: string) {
+  const utils = await makeWorkerUtils({ connectionString, logger });
+  try {
+    await utils.withPgClient((client) =>
+      client.query("update connection set host = $1", [host]),
+    );
+  } finally {
+    await utils.release();
+  }
+}
+
 /** The reason on the row itself, which the status a caller reads leaves out. */
 async function readStoredFailure(connectionString: string, id: bigint) {
   const utils = await makeWorkerUtils({ connectionString, logger });
@@ -399,6 +411,7 @@ export async function seedJourney(
       return requests.status(target, { briefDigest }, async () => true);
     },
     readLogs: warnings.readLines,
+    moveKey: (host: string) => moveStoredKeys(connectionString, host),
     readFailure: (id: bigint) => readStoredFailure(connectionString, id),
     status: (id: bigint) => requests.status(target, id, async () => true),
     membership,

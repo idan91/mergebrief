@@ -5,6 +5,7 @@ import {
   OPENAI_COMBINED_ROUTE,
   renderCombinedBody,
 } from "./body";
+import { sendWithEffort } from "./effort";
 import { readAnswer } from "./response";
 import { AttemptSchema } from "./schemas";
 import {
@@ -111,14 +112,25 @@ async function dispatchAttempt(
       CombinedDispatches.NOT_SENT,
     );
   }
-  const response = await transport.fetch(url, {
-    method: "POST",
-    ...NO_REDIRECT_FETCH_OPTIONS,
-    headers: buildCombinedHeaders(route.provider, transport.connection.apiKey),
-    body,
-    signal,
+  const headers = buildCombinedHeaders(
+    route.provider,
+    transport.connection.apiKey,
+  );
+  const { packet, inputTokens, maxOutputTokens } = request;
+  const sent = await sendWithEffort(route, signal, (wire) =>
+    transport.fetch(url, {
+      method: "POST",
+      ...NO_REDIRECT_FETCH_OPTIONS,
+      headers,
+      body: renderCombinedBody(packet, maxOutputTokens, wire),
+      signal,
+    }),
+  );
+  const result = await readAnswer(sent.response, signal, {
+    inputTokens,
+    maxOutputTokens,
+    route: sent.route,
   });
-  const result = await readAnswer(response, signal, request);
   if (!result.ok) {
     return result;
   }

@@ -26,6 +26,7 @@ export const RunFailures = {
   TOO_LARGE: "tooLarge",
   NO_CODE: "noCode",
   SETUP: "setup",
+  CUSTOM_ADDRESS: "customAddress",
   DISABLED: "disabled",
   SETTINGS: "settings",
   DENIED: "denied",
@@ -57,6 +58,8 @@ export interface RunReading {
   readonly statusError: unknown;
   /** The finished run's explanation was looked for and is not there. */
   readonly missing: boolean;
+  /** An explanation is saved, for code or settings that have since changed. */
+  readonly outdated: boolean;
   /** The settings no longer let this repository have explanations. */
   readonly turnedOff: boolean;
   /** The run is out of reach and the settings that may say why are being read again. */

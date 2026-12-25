@@ -101,6 +101,13 @@ export function readGeneratorChoice(
   return { value: shapeChoice(provider, model.value ?? "", effortValue) };
 }
 
+/** The address `generator.baseUrl` names for the provider in use; absent where the provider is reached at its own. */
+export function readProviderAddress(
+  keys: readonly InstanceConfigEntry[],
+): string | undefined {
+  return readScalar(findEntry(keys, InstanceConfigKeys.BASE_URL))?.value;
+}
+
 function toScalar(scalar: string | undefined): ConfigValue | undefined {
   return scalar === undefined
     ? undefined

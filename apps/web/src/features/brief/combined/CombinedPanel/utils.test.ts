@@ -21,6 +21,7 @@ const quiet: RunReading = {
   attempt: undefined,
   statusError: null,
   missing: false,
+  outdated: false,
   turnedOff: false,
   checking: false,
 };
@@ -45,6 +46,7 @@ it.each([
   ["invalid-comparison", "unavailable"],
   ["unavailable", "unavailable"],
   ["subscription-unavailable", "setup"],
+  ["custom-address", "customAddress"],
   ["disabled", "disabled"],
   ["settings-changed", "settings"],
   ["a-newer-code", "other"],
@@ -125,6 +127,12 @@ it("fails a finished run whose explanation is not there", () => {
     phase: "failed",
     failure: "unavailable",
   });
+});
+
+it("rests once a finished explanation is out of date", () => {
+  const done = { ...attempt, state: "completed" } as const;
+  const reading = { ...quiet, attempt: done, missing: true, outdated: true };
+  expect(deriveRun(reading)).toEqual({ phase: "idle" });
 });
 
 it("says why an unconfirmed run ended and lets it be tried again", () => {

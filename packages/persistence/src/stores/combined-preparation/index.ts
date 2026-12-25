@@ -20,6 +20,7 @@ import {
 } from "brief-core/combined-policy";
 import { and, eq } from "drizzle-orm";
 import { ConnectionStates } from "types/connections";
+import type { Provider } from "types/generator-config";
 import { PrStates } from "types/pull-requests";
 import type { Result } from "types/utils";
 import { internal, type AppDatabase } from "../../db/handle";
@@ -40,6 +41,7 @@ import type {
 } from "./types";
 
 const UNAVAILABLE = { ok: false, error: "unavailable" } as const;
+const CUSTOM_ADDRESS = { ok: false, error: "custom-address" } as const;
 // A local CLI adds its own instructions. This is reserved headroom, not a provider count.
 const SUBSCRIPTION_FRAMING_ALLOWANCE = 8_192;
 const DIFF_DEADLINE_MS = 30_000;
@@ -172,6 +174,26 @@ async function readDependencies(
   };
 }
 
+/**
+ * The saved key a request would use, or none for a local CLI. A key sealed for
+ * the address `generator.baseUrl` names is told apart from a missing one: an
+ * explanation goes to the provider's own address only.
+ */
+async function pickConnection(handle: AppDatabase, provider: Provider) {
+  if (isSubscriptionProvider(provider)) {
+    return { ok: true, value: undefined } as const;
+  }
+  const rows = await createConnectionStore(handle).list();
+  const active = rows.filter(
+    ({ type, state }) => type === provider && state === ConnectionStates.ACTIVE,
+  );
+  const value = active.find(({ host }) => matchesCombinedHost(provider, host));
+  if (value) {
+    return { ok: true, value } as const;
+  }
+  return active.length ? CUSTOM_ADDRESS : UNAVAILABLE;
+}
+
 /** API estimate and worker revalidation share the same checked comparison and wire measurement. */
 export async function prepareCombined(
   handle: AppDatabase,
@@ -203,16 +225,11 @@ export async function prepareCombined(
   if (!selection) {
     return UNAVAILABLE;
   }
-  const rows = subscription ? [] : await createConnectionStore(handle).list();
-  const connection = rows.find(
-    (row) =>
-      row.type === provider &&
-      row.state === ConnectionStates.ACTIVE &&
-      matchesCombinedHost(provider, row.host),
-  );
-  if (!subscription && !connection) {
-    return UNAVAILABLE;
+  const picked = await pickConnection(handle, provider);
+  if (!picked.ok) {
+    return picked;
   }
+  const connection = picked.value;
   const deps = await readDependencies(handle, target);
   if (!deps) {
     return UNAVAILABLE;

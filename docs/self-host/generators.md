@@ -156,6 +156,7 @@ What to know about a gateway:
 
 - **Only this file picks the host.** The worker ignores `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `OPENAI_BASE_URL`, `OPENAI_ORG_ID`, `OPENAI_PROJECT_ID` and `OPENAI_ADMIN_KEY`.
 - **Extra headers go in `.env`.** `ANTHROPIC_CUSTOM_HEADERS` or `OPENAI_CUSTOM_HEADERS` holds `Name: value` lines, one per line, added to every request on the configured host; a line can replace the key header. Quote a multi-line value in single quotes ([configuration.md](./configuration.md#how-values-are-read)).
+- **High-level explanations do not go through it.** They are sent only to a provider's own address, so none is made while they use the provider `baseUrl` is set for. Settings says so, and the worker logs `explanation.skip` with the reason `custom-address`. Choose another provider for them ([Turn them on](./spend-cap.md#turn-them-on)).
 - **Redirects are refused.** The request carries your key and the pull request's code, so the worker never follows one. A `baseUrl` that redirects, such as an `http://` address a gateway upgrades to `https://`, fails the generation as a configuration error naming the redirect. Set `baseUrl` to the address it redirects to.
 - **Plain `http://` warns.** A `baseUrl` on `http://` to any host but the worker's own logs one warning at boot, because the key and the code then travel unencrypted.
 

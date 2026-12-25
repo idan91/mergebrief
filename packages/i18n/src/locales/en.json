@@ -81,6 +81,7 @@
       "tooLarge": "This pull request is too large to explain.",
       "noCode": "This pull request changes no lines of code to explain.",
       "setup": "Explanations need to be set up on this server first.",
+      "customAddress": "Explanations can’t use the custom provider address set on this server.",
       "disabled": "Explanations were turned off for this repository.",
       "settings": "The settings on this server changed before the explanation started, so it was stopped.",
       "denied": "You no longer have access to this explanation.",
@@ -2005,6 +2006,7 @@
         "brief": "Same provider and model as briefs: {{choice}}.",
         "briefUnread": "Same provider and model as briefs.",
         "own": "Explanations use the provider and model chosen here.",
+        "customAddress": "Explanations can’t use the custom provider address set on the host. Choose another provider for them.",
         "choose": "Use a different model",
         "follow": "Use the brief model",
         "hint": "Enter a model ID of up to 256 characters. Start with a letter or digit and use only letters, digits or . _ : / @ + [ ] -."

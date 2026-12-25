@@ -27,7 +27,7 @@ const ResponseSchema = z.object({
   error: z.null().optional(),
   incomplete_details: z.null().optional(),
   model: modelIdSchema,
-  reasoning: z.object({ effort: effortSchema }),
+  reasoning: z.object({ effort: effortSchema.nullish() }).nullish(),
   output: z
     .union([
       z.tuple([MessageSchema]),
@@ -86,7 +86,7 @@ export const OpenAiSchemas = {
   envelope: EnvelopeSchema,
   answer: ResponseSchema.transform(({ model, reasoning, output }) => ({
     model,
-    effort: reasoning.effort,
+    effort: reasoning?.effort,
     text: output.content[0].text,
   })),
 };

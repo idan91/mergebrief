@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CombinedViewStates } from "contract";
 import { useEffect, useRef, useState } from "react";
 import { CombinedAttemptStates } from "types/combined";
 import { startCombined } from "../../mutations";
@@ -89,6 +90,7 @@ export function useCombinedRun({
     attempt,
     statusError: status.error,
     missing: completed && looked,
+    outdated: view?.state === CombinedViewStates.HISTORICAL,
     turnedOff: view?.enabled === false,
     checking: refused && (refreshing || viewReadAt < status.errorUpdatedAt),
   });

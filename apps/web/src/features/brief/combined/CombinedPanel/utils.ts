@@ -43,6 +43,8 @@ export function classifyReason(reason: string | undefined): RunFailure {
       return RunFailures.NO_CODE;
     case "subscription-unavailable":
       return RunFailures.SETUP;
+    case "custom-address":
+      return RunFailures.CUSTOM_ADDRESS;
     case "disabled":
       return RunFailures.DISABLED;
     case "settings-changed":
@@ -106,7 +108,7 @@ function buildFailed(failure: RunFailure): Run {
 export function deriveRun(reading: RunReading): Run {
   const { starting, refusal, startError, attempt, statusError, missing } =
     reading;
-  const { turnedOff, checking } = reading;
+  const { outdated, turnedOff, checking } = reading;
   if (starting) {
     return { phase: RunPhases.RUNNING, stage: RunStages.PREPARING };
   }
@@ -136,7 +138,9 @@ export function deriveRun(reading: RunReading): Run {
     return buildFailed(denied ? RunFailures.DENIED : RunFailures.LOST);
   }
   if (finished) {
-    return buildFailed(RunFailures.UNAVAILABLE);
+    return outdated
+      ? { phase: RunPhases.IDLE }
+      : buildFailed(RunFailures.UNAVAILABLE);
   }
   return attempt
     ? buildFailed(classifyEnded(attempt))
