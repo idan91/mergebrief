@@ -90,6 +90,13 @@ const installationRepositoryItemSchema = z.object({
   permissions: permissionsSchema,
 });
 
+const installationRepositoriesPageSchema = z.object({
+  repositories: z.array(installationRepositoryItemSchema),
+});
+
+const NEXT_PAGE_LINK = 'rel="next"';
+const LAST_PAGE_LINK = /[?&]page=(\d+)[^>]*>;\s*rel="last"/;
+
 /** One repository of the installation∩user listing. */
 export interface InstallationRepository {
   /** GitHub-verified `owner/name`. */
@@ -98,6 +105,36 @@ export interface InstallationRepository {
   readonly viewerIsAdmin: boolean;
   /** The viewer's `permissions.push` on this repository; absent is `false`. */
   readonly viewerCanPush: boolean;
+}
+
+/**
+ * Every page of the listing. Page one names the last, so the rest go out
+ * together, still at most ten in flight per token; a listing that grew
+ * meanwhile, or that names no last page, is followed link by link to its end.
+ */
+async function readInstallationRepositoryPages(
+  octokit: Octokit,
+  installationId: InstallationId,
+): Promise<unknown[]> {
+  const readPage = (page: number) =>
+    octokit.request("GET /user/installations/{installation_id}/repositories", {
+      installation_id: Number(installationId),
+      per_page: INSTALLATION_REPOSITORIES_PAGE_SIZE,
+      page,
+    });
+
+  const first = await readPage(1);
+  const lastPage = LAST_PAGE_LINK.exec(first.headers.link ?? "")?.[1] ?? "1";
+  const laterPages = Array.from(
+    { length: Number(lastPage) - 1 },
+    (_, index) => index + 2,
+  );
+  const pages = [first, ...(await Promise.all(laterPages.map(readPage)))];
+  while (pages.at(-1)?.headers.link?.includes(NEXT_PAGE_LINK) === true) {
+    // oxlint-disable-next-line no-await-in-loop -- each page names the next.
+    pages.push(await readPage(pages.length + 1));
+  }
+  return pages.map((page) => page.data);
 }
 
 /**
@@ -114,16 +151,11 @@ export async function listInstallationRepositoriesForUser(
   Result<ReadonlyMap<RepoId, InstallationRepository>, GitHubApiError>
 > {
   try {
-    // `paginate` follows the Link header until exhaustion and normalizes the
-    // `repositories`-wrapped payload to a flat item array.
-    const items: unknown = await octokit.paginate(
-      "GET /user/installations/{installation_id}/repositories",
-      {
-        installation_id: Number(installationId),
-        per_page: INSTALLATION_REPOSITORIES_PAGE_SIZE,
-      },
+    const pages = await readInstallationRepositoryPages(
+      octokit,
+      installationId,
     );
-    const parsed = z.array(installationRepositoryItemSchema).safeParse(items);
+    const parsed = z.array(installationRepositoriesPageSchema).safeParse(pages);
     if (!parsed.success) {
       return {
         ok: false,
@@ -131,7 +163,8 @@ export async function listInstallationRepositoriesForUser(
       };
     }
     const repos = new Map<RepoId, InstallationRepository>();
-    for (const repo of parsed.data) {
+    const listed = parsed.data.flatMap((page) => page.repositories);
+    for (const repo of listed) {
       repos.set(repo.id, {
         fullName: repo.full_name,
         viewerIsAdmin: repo.permissions?.admin ?? false,

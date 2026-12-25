@@ -4,6 +4,7 @@
 // leaks NO token/header/body.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
+import { createUserOctokit } from "../src/auth/oauth";
 import {
   deleteComment,
   editComment,
@@ -501,16 +502,39 @@ describe("fetchRepositoryById", () => {
 describe("listInstallationRepositoriesForUser", () => {
   const INSTALLATION = toInstallationId(987654n);
 
+  /** One answered page; `link` names the pages around it, as GitHub does. */
+  function makePage(repositories: readonly unknown[], link?: string) {
+    return { data: { total_count: 0, repositories }, headers: { link } };
+  }
+
+  function makeLink(rel: "next" | "last", page: number): string {
+    return `<https://api.github.com/user/installations/987654/repositories?per_page=100&page=${page}>; rel="${rel}"`;
+  }
+
+  /** `pages` in order, each naming the next and the last. */
+  function stubPages(pages: ReadonlyArray<readonly unknown[]>) {
+    return vi.fn(async (_route: string, { page }: { page: number }) => {
+      const isLast = page === pages.length;
+      const links = [
+        makeLink("next", page + 1),
+        makeLink("last", pages.length),
+      ];
+      return makePage(
+        pages[page - 1] ?? [],
+        isLast ? undefined : links.join(", "),
+      );
+    });
+  }
+
   it("returns the full paginated repo-id to verified-name map", async () => {
-    // `octokit.paginate` follows Link headers to exhaustion and returns the
-    // flattened item array; the mock returns what an >100-repo installation
-    // would produce across two pages.
-    const paginate = vi.fn().mockResolvedValue([
-      { id: 101, full_name: "octo/alpha" },
-      { id: 202, full_name: "octo/beta" },
-      { id: 303, full_name: "octo/page-two" },
+    const request = stubPages([
+      [
+        { id: 101, full_name: "octo/alpha" },
+        { id: 202, full_name: "octo/beta" },
+      ],
+      [{ id: 303, full_name: "octo/page-two" }],
     ]);
-    const octokit = mockOctokit({ paginate });
+    const octokit = mockOctokit({ request });
     const result = await listInstallationRepositoriesForUser(
       octokit,
       INSTALLATION,
@@ -526,8 +550,8 @@ describe("listInstallationRepositoriesForUser", () => {
       viewerCanPush: false,
     });
     expect(result.value.get(toRepoId(303n))?.fullName).toBe("octo/page-two");
-    expect(paginate).toHaveBeenCalledTimes(1);
-    const [route, params] = paginate.mock.calls[0] ?? [];
+    expect(request).toHaveBeenCalledTimes(2);
+    const [route, params] = request.mock.calls[0] ?? [];
     expect(String(route)).toContain(
       "/user/installations/{installation_id}/repositories",
     );
@@ -535,20 +559,22 @@ describe("listInstallationRepositoriesForUser", () => {
   });
 
   it("marks a listed repo admin only when its permissions block says so", async () => {
-    const paginate = vi.fn().mockResolvedValue([
-      {
-        id: 101,
-        full_name: "octo/alpha",
-        permissions: { admin: true, push: true, pull: true },
-      },
-      {
-        id: 202,
-        full_name: "octo/beta",
-        permissions: { admin: false, push: true, pull: true },
-      },
-      { id: 303, full_name: "octo/gamma" },
+    const request = stubPages([
+      [
+        {
+          id: 101,
+          full_name: "octo/alpha",
+          permissions: { admin: true, push: true, pull: true },
+        },
+        {
+          id: 202,
+          full_name: "octo/beta",
+          permissions: { admin: false, push: true, pull: true },
+        },
+        { id: 303, full_name: "octo/gamma" },
+      ],
     ]);
-    const octokit = mockOctokit({ paginate });
+    const octokit = mockOctokit({ request });
     const result = await listInstallationRepositoriesForUser(
       octokit,
       INSTALLATION,
@@ -563,20 +589,22 @@ describe("listInstallationRepositoriesForUser", () => {
   });
 
   it("marks a listed repo pushable only when its permissions block says so", async () => {
-    const paginate = vi.fn().mockResolvedValue([
-      {
-        id: 101,
-        full_name: "octo/alpha",
-        permissions: { admin: false, push: true, pull: true },
-      },
-      {
-        id: 202,
-        full_name: "octo/beta",
-        permissions: { admin: false, push: false, pull: true },
-      },
-      { id: 303, full_name: "octo/gamma" },
+    const request = stubPages([
+      [
+        {
+          id: 101,
+          full_name: "octo/alpha",
+          permissions: { admin: false, push: true, pull: true },
+        },
+        {
+          id: 202,
+          full_name: "octo/beta",
+          permissions: { admin: false, push: false, pull: true },
+        },
+        { id: 303, full_name: "octo/gamma" },
+      ],
     ]);
-    const octokit = mockOctokit({ paginate });
+    const octokit = mockOctokit({ request });
     const result = await listInstallationRepositoriesForUser(
       octokit,
       INSTALLATION,
@@ -591,8 +619,8 @@ describe("listInstallationRepositoriesForUser", () => {
   });
 
   it("maps a 401 to a sanitized unauthorized error, the refresh trigger", async () => {
-    const paginate = vi.fn().mockRejectedValue(requestError(401));
-    const octokit = mockOctokit({ paginate });
+    const request = vi.fn().mockRejectedValue(requestError(401));
+    const octokit = mockOctokit({ request });
     const result = await listInstallationRepositoriesForUser(
       octokit,
       INSTALLATION,
@@ -606,8 +634,8 @@ describe("listInstallationRepositoriesForUser", () => {
   });
 
   it("maps an unexpected 2xx body to a request-failed error", async () => {
-    const paginate = vi.fn().mockResolvedValue([{ nope: true }]);
-    const octokit = mockOctokit({ paginate });
+    const request = stubPages([[{ nope: true }]]);
+    const octokit = mockOctokit({ request });
     const result = await listInstallationRepositoriesForUser(
       octokit,
       INSTALLATION,
@@ -620,12 +648,10 @@ describe("listInstallationRepositoriesForUser", () => {
   });
 
   it("rejects a repo id past the safe-integer range", async () => {
-    const paginate = vi
-      .fn()
-      .mockResolvedValue([
-        { id: Number.MAX_SAFE_INTEGER + 2, full_name: "octo/huge" },
-      ]);
-    const octokit = mockOctokit({ paginate });
+    const request = stubPages([
+      [{ id: Number.MAX_SAFE_INTEGER + 2, full_name: "octo/huge" }],
+    ]);
+    const octokit = mockOctokit({ request });
     const result = await listInstallationRepositoriesForUser(
       octokit,
       INSTALLATION,
@@ -635,6 +661,139 @@ describe("listInstallationRepositoriesForUser", () => {
       throw new Error("unreachable");
     }
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
+  });
+
+  it("asks for every page after the first at once", async () => {
+    const PAGES = 5;
+    const answer = stubPages(
+      Array.from({ length: PAGES }, (_, index) => [
+        { id: index + 1, full_name: `octo/repo-${index}` },
+      ]),
+    );
+    const releases: Array<() => void> = [];
+    const request = vi.fn(async (route: string, params: { page: number }) => {
+      if (params.page > 1) {
+        await new Promise<void>((resolve) => {
+          releases.push(resolve);
+        });
+      }
+      return answer(route, params);
+    });
+
+    const listing = listInstallationRepositoriesForUser(
+      mockOctokit({ request }),
+      INSTALLATION,
+    );
+    await vi.waitFor(() => {
+      expect(releases).toHaveLength(PAGES - 1);
+    });
+    for (const release of releases.toReversed()) {
+      release();
+    }
+    const result = await listing;
+
+    const names = result.ok
+      ? [...result.value.values()].map((repo) => repo.fullName)
+      : [];
+    expect(names).toEqual(
+      Array.from({ length: PAGES }, (_, index) => `octo/repo-${index}`),
+    );
+    expect(request).toHaveBeenCalledTimes(PAGES);
+  });
+
+  it("follows a listing that grew past the last page it named", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(
+        makePage(
+          [{ id: 1, full_name: "octo/one" }],
+          [makeLink("next", 2), makeLink("last", 2)].join(", "),
+        ),
+      )
+      .mockResolvedValueOnce(
+        makePage([{ id: 2, full_name: "octo/two" }], makeLink("next", 3)),
+      )
+      .mockResolvedValueOnce(makePage([{ id: 3, full_name: "octo/three" }]));
+
+    const result = await listInstallationRepositoriesForUser(
+      mockOctokit({ request }),
+      INSTALLATION,
+    );
+
+    expect(result.ok && [...result.value.keys()]).toEqual([1n, 2n, 3n]);
+    expect(request.mock.calls.map(([, params]) => params.page)).toEqual([
+      1, 2, 3,
+    ]);
+  });
+
+  it("fails the whole listing when one later page fails", async () => {
+    const answer = stubPages([
+      [{ id: 1, full_name: "octo/one" }],
+      [{ id: 2, full_name: "octo/two" }],
+      [{ id: 3, full_name: "octo/three" }],
+    ]);
+    const request = vi.fn(async (route: string, params: { page: number }) => {
+      if (params.page === 2) {
+        throw requestError(502);
+      }
+      return answer(route, params);
+    });
+
+    const result = await listInstallationRepositoriesForUser(
+      mockOctokit({ request }),
+      INSTALLATION,
+    );
+
+    expect(!result.ok && result.error.status).toBe(502);
+  });
+
+  it("never holds more than ten calls in flight for one token", async () => {
+    const LISTINGS = 12;
+    const PAGES = 6;
+    const CAP = 10;
+    const SETTLE_MS = 30;
+    const answer = stubPages(
+      Array.from({ length: PAGES }, (_, index) => [
+        { id: index + 1, full_name: `octo/repo-${index}` },
+      ]),
+    );
+    const opened = Promise.withResolvers<void>();
+    let inFlight = 0;
+    let peak = 0;
+    const octokit = createUserOctokit("ghu_ten_in_flight", {
+      fetch: async (input) => {
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await opened.promise;
+        const { searchParams } = new URL(new Request(input).url);
+        const page = Number(searchParams.get("page"));
+        const { data, headers } = await answer("", { page });
+        inFlight -= 1;
+        return Response.json(data, {
+          headers: headers.link === undefined ? {} : { link: headers.link },
+        });
+      },
+    });
+
+    const listing = Promise.all(
+      Array.from({ length: LISTINGS }, () =>
+        listInstallationRepositoriesForUser(octokit, INSTALLATION),
+      ),
+    );
+    await vi.waitFor(() => {
+      expect(inFlight).toBe(CAP);
+    });
+    await new Promise((resolve) => {
+      setTimeout(resolve, SETTLE_MS);
+    });
+    expect(inFlight).toBe(CAP);
+    opened.resolve();
+    const listings = await listing;
+
+    const sizes = listings.map((listed) => listed.ok && listed.value.size);
+    expect(sizes).toEqual(Array.from({ length: LISTINGS }, () => PAGES));
+    expect(answer).toHaveBeenCalledTimes(LISTINGS * PAGES);
+    expect(peak).toBe(CAP);
   });
 });
 
