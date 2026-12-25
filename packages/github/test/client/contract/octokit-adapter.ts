@@ -224,6 +224,11 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
   addPullRequestReviewThread: answerGraphql({
     addPullRequestReviewThread: { thread: { id: "PRRT_1" } },
   }),
+  addPullRequestReviewThreads: answerGraphql({
+    thread0: { thread: { id: "PRRT_1" } },
+    thread1: { thread: null },
+    thread2: { thread: { id: "PRRT_2" } },
+  }),
   submitPullRequestReview: answerGraphql({
     submitPullRequestReview: { pullRequestReview: { id: "PRR_77" } },
   }),

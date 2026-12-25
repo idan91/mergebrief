@@ -1,4 +1,4 @@
-// One review thread attached to a PENDING review through GraphQL: the only
+// Review threads attached to a PENDING review through GraphQL: the only
 // surface that anchors a FILE comment (REST's grouped comments[] drops
 // subject_type). A rejected anchor arrives two ways and both fold: HTTP 200
 // with `thread: null`, or a thrown GraphQL error typed UNPROCESSABLE.
@@ -12,6 +12,7 @@ import {
   type GitHubApiError,
 } from "../errors";
 import type { Result, ReviewCommentSide, ValueOf } from "types";
+import { readPartialData } from "./partial-data";
 
 /** What a review comment anchors to; file comments omit line and side. */
 export const ReviewSubjectTypes = {
@@ -152,4 +153,107 @@ export async function addPullRequestReviewThread(
     return { ok: false, error: shapeAnchorRejection() };
   }
   return { ok: true, value: { threadId: payload.thread.id } };
+}
+
+/** Each thread in the order it was asked for; `undefined` is a rejected anchor. */
+export type ReviewThreadOutcomes = readonly (ReviewThread | undefined)[];
+
+const threadsResponseSchema = z.record(
+  z.string(),
+  z.object({ thread: z.object({ id: z.string() }).nullable() }).nullable(),
+);
+
+function buildThreadsMutation(aliases: readonly string[]): string {
+  const variables = aliases.map(
+    (alias) => `$${alias}: AddPullRequestReviewThreadInput!`,
+  );
+  const fields = aliases.map(
+    (alias) =>
+      `  ${alias}: addPullRequestReviewThread(input: $${alias}) { thread { id } }`,
+  );
+  return [
+    `mutation AddPullRequestReviewThreads(${variables.join(", ")}) {`,
+    ...fields,
+    "}",
+  ].join("\n");
+}
+
+interface ThreadsAnswer {
+  readonly data: unknown;
+  readonly rejected: ReadonlySet<string>;
+}
+
+/** What a thrown answer still says, when refused anchors are all it reports. */
+function readRejectedAnchors(error: unknown): ThreadsAnswer | undefined {
+  if (!hasOnlyGraphqlErrorType(error, REJECTED_ANCHOR_TYPE)) {
+    return undefined;
+  }
+  const partial = readPartialData(error);
+  if (partial === undefined) {
+    return undefined;
+  }
+  return { data: partial.data, rejected: partial.unanswered };
+}
+
+function readThreadOutcomes(
+  aliases: readonly string[],
+  answer: ThreadsAnswer,
+): Result<ReviewThreadOutcomes, GitHubApiError> {
+  const refused = {
+    ok: false,
+    error: unexpectedResponseError(CONTEXT),
+  } as const;
+  const parsed = threadsResponseSchema.safeParse(answer.data);
+  if (!parsed.success) {
+    return refused;
+  }
+
+  const outcomes: (ReviewThread | undefined)[] = [];
+  for (const alias of aliases) {
+    const payload = parsed.data[alias];
+    if (answer.rejected.has(alias) || payload?.thread === null) {
+      outcomes.push(undefined);
+      continue;
+    }
+    if (payload === undefined || payload === null) {
+      return refused;
+    }
+    outcomes.push({ threadId: payload.thread.id });
+  }
+  return { ok: true, value: outcomes };
+}
+
+/**
+ * Attach several threads to one pending review in one request, which GitHub
+ * runs in order. A failure says nothing about which of them landed, so the
+ * caller deletes the review. Never replayed on a rate limit: one met part way
+ * leaves the first threads attached, and a replay would attach them twice.
+ */
+export async function addPullRequestReviewThreads(
+  octokit: Octokit,
+  inputs: readonly AddReviewThreadInput[],
+): Promise<Result<ReviewThreadOutcomes, GitHubApiError>> {
+  const aliases = inputs.map((_input, index) => `thread${index}`);
+  const variables = Object.fromEntries(
+    inputs.map((input, index) => [
+      `thread${index}`,
+      shapeThreadMutationInput(input),
+    ]),
+  );
+
+  let answer: ThreadsAnswer;
+  try {
+    const data: unknown = await octokit.graphql(buildThreadsMutation(aliases), {
+      ...variables,
+      request: { replayOnRateLimit: false },
+    });
+    answer = { data, rejected: new Set() };
+  } catch (error) {
+    const rejections = readRejectedAnchors(error);
+    if (rejections === undefined) {
+      return { ok: false, error: mapGraphqlError(error, CONTEXT) };
+    }
+    answer = rejections;
+  }
+  return readThreadOutcomes(aliases, answer);
 }

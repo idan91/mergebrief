@@ -14,7 +14,10 @@ import {
   listReviewsByAuthor,
 } from "../operations/review-pending";
 import { submitPullRequestReview } from "../operations/review-submit";
-import { addPullRequestReviewThread } from "../operations/review-thread";
+import {
+  addPullRequestReviewThread,
+  addPullRequestReviewThreads,
+} from "../operations/review-thread";
 import { buildRepoReader } from "./repo-reader";
 import { buildReviewerMentionReads } from "./reviewer-mentions";
 import type { ReviewerRepoClient, ReviewerRunners } from "./types";
@@ -79,6 +82,7 @@ type ReviewerCreates = Pick<
   ReviewerRepoClient,
   | "createPullRequestReview"
   | "addPullRequestReviewThread"
+  | "addPullRequestReviewThreads"
   | "submitPullRequestReview"
   | "createInlineReviewComment"
   | "createReviewCommentReply"
@@ -99,6 +103,12 @@ function buildReviewerCreates(
       return create(
         (octokit) => addPullRequestReviewThread(octokit, input),
         "add pull request review thread",
+      );
+    },
+    addPullRequestReviewThreads(inputs) {
+      return create(
+        (octokit) => addPullRequestReviewThreads(octokit, inputs),
+        "add pull request review threads",
       );
     },
     submitPullRequestReview(input) {

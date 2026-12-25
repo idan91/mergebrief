@@ -72,6 +72,7 @@ import type { SubmitPullRequestReviewInput } from "../operations/review-submit";
 import type {
   AddReviewThreadInput,
   ReviewThread,
+  ReviewThreadOutcomes,
 } from "../operations/review-thread";
 import type { SubmittedReview } from "../operations/review-list";
 import type {
@@ -291,6 +292,9 @@ export interface ReviewerRepoClient extends RepoReader {
   addPullRequestReviewThread(
     input: AddReviewThreadInput,
   ): GitHubCall<ReviewThread>;
+  addPullRequestReviewThreads(
+    inputs: readonly AddReviewThreadInput[],
+  ): GitHubCall<ReviewThreadOutcomes>;
   submitPullRequestReview(
     input: SubmitPullRequestReviewInput,
   ): GitHubCall<void>;

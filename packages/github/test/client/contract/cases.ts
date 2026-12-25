@@ -20,6 +20,7 @@ import {
   BASE_SHA,
   DIFF,
   HEAD_SHA,
+  OUTSIDE_DIFF_PATH,
   REPO_FILE_MAX_BYTES,
 } from "./consts";
 import type {
@@ -393,6 +394,36 @@ const REVIEWER_WRITE_CASES: readonly ContractCase<ReviewerRepoClient>[] = [
         body: "why",
       }),
     expected: { threadId: "PRRT_1" },
+    create: true,
+  }),
+  defineCase({
+    operation: "addPullRequestReviewThreads",
+    call: (client: ReviewerRepoClient) =>
+      client.addPullRequestReviewThreads([
+        {
+          reviewNodeId: "PRR_77",
+          subjectType: ReviewSubjectTypes.FILE,
+          path: "src/a.ts",
+          body: "why",
+        },
+        {
+          reviewNodeId: "PRR_77",
+          subjectType: ReviewSubjectTypes.LINE,
+          path: OUTSIDE_DIFF_PATH,
+          line: 3,
+          side: ReviewCommentSides.RIGHT,
+          body: "outside the diff",
+        },
+        {
+          reviewNodeId: "PRR_77",
+          subjectType: ReviewSubjectTypes.LINE,
+          path: "src/a.ts",
+          line: 3,
+          side: ReviewCommentSides.RIGHT,
+          body: "rename",
+        },
+      ]),
+    expected: [{ threadId: "PRRT_1" }, undefined, { threadId: "PRRT_2" }],
     create: true,
   }),
   defineCase({

@@ -30,6 +30,7 @@ import {
   DIFF,
   HEAD_SHA,
   OPERATOR_READS,
+  OUTSIDE_DIFF_PATH,
   REVIEWER_TOKEN,
 } from "./consts";
 import {
@@ -174,6 +175,7 @@ function arrangePullRequest(
       : EMPTY_CONVERSATION,
     imageSources: ["https://images.example/1.png"],
     videoSources: ["https://videos.example/1.mp4"],
+    rejectedAnchorPaths: [OUTSIDE_DIFF_PATH],
     ...history,
   });
 }

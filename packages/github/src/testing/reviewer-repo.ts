@@ -5,6 +5,10 @@ import { GitHubApiErrorCodes } from "../errors";
 import type { RepositoryRef } from "../operations/pull-request/types";
 import { PullRequestReviewStates } from "../operations/review";
 import type { AuthoredReview } from "../operations/review-pending";
+import type {
+  AddReviewThreadInput,
+  ReviewThread,
+} from "../operations/review-thread";
 import { SUBMITTED_STATES } from "./consts";
 import {
   buildRepoReader,
@@ -70,6 +74,20 @@ function shapeAuthoredReview(review: FakeReview): AuthoredReview {
     authored.submittedAt = review.submittedAt;
   }
   return authored;
+}
+
+/** `undefined` when GitHub rejects the anchor. */
+function attachThread(
+  world: FakeWorld,
+  { pull, review }: PendingMatch,
+  thread: AddReviewThreadInput,
+): ReviewThread | undefined {
+  if (pull.rejectedAnchorPaths.has(thread.path)) {
+    return undefined;
+  }
+  const commentCount = (review.commentCount ?? 0) + 1;
+  replaceReview({ pull, review }, { ...review, commentCount });
+  return { threadId: `PRRT_${world.claimId("THREAD")}` };
 }
 
 /** A review GitHub opens around a single comment or a reply. */
@@ -180,6 +198,7 @@ type ReviewerCreates = Pick<
   ReviewerRepoClient,
   | "createPullRequestReview"
   | "addPullRequestReviewThread"
+  | "addPullRequestReviewThreads"
   | "submitPullRequestReview"
   | "createInlineReviewComment"
   | "createReviewCommentReply"
@@ -226,12 +245,28 @@ function buildReviewerCreates(
           if (match === undefined) {
             return answerNotFound("add pull request review thread");
           }
-          if (match.pull.rejectedAnchorPaths.has(thread.path)) {
+          const attached = attachThread(world, match, thread);
+          if (attached === undefined) {
             return answerAnchorRejected("add pull request review thread");
           }
-          const commentCount = (match.review.commentCount ?? 0) + 1;
-          replaceReview(match, { ...match.review, commentCount });
-          return answerOk({ threadId: `PRRT_${world.claimId("THREAD")}` });
+          return answerOk(attached);
+        },
+      });
+    },
+    addPullRequestReviewThreads(threads) {
+      return run({
+        operation: "addPullRequestReviewThreads",
+        input: threads,
+        answer: () => {
+          const outcomes: (ReviewThread | undefined)[] = [];
+          for (const thread of threads) {
+            const match = findPendingByNodeId(world, repo, thread.reviewNodeId);
+            if (match === undefined) {
+              return answerNotFound("add pull request review thread");
+            }
+            outcomes.push(attachThread(world, match, thread));
+          }
+          return answerOk(outcomes);
         },
       });
     },

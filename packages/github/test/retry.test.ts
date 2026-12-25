@@ -107,6 +107,13 @@ describe("createRateLimitHandler", () => {
     expect(retryWithinCap(21, { request: { retryCount: 0 } })).toBe(false);
     expect(retryWithinCap(5, { request: { retryCount: 1 } })).toBe(false);
   });
+
+  it("never replays a request that refuses a replay", () => {
+    const handler = createRateLimitHandler();
+    const request = { retryCount: 0, replayOnRateLimit: false };
+
+    expect(handler(0, { request })).toBe(false);
+  });
 });
 
 describe("createUserOctokit", () => {
