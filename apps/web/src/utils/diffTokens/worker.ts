@@ -7,13 +7,15 @@ import {
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
 import { unreadableRequestSchema, workerRequestSchema } from "./schemas";
+import primeSample from "./prime-sample.txt?raw";
 import { MERGEBRIEF_DARK } from "./theme";
-import { tokenizeRows } from "./tokenizeChunk";
+import { tokenizeRows, tokenizeSide } from "./tokenizeChunk";
 import {
   GrammarNames,
   TokenFailureReasons,
   TokenMessageKinds,
   type GrammarName,
+  type PrimeRequest,
   type TokenFailureReason,
   type TokenizeRequest,
   type WarmRequest,
@@ -82,6 +84,10 @@ let highlighterPromise: Promise<HighlighterCore> | undefined;
 const grammarLoads = new Map<GrammarName, Promise<void>>();
 const cancelledRequests = new Set<number>();
 const inFlightRequests = new Set<number>();
+let receivedRequests = 0;
+
+/** Common constructs of every supported language; nobody reads its colours. */
+const PRIME_LINES = primeSample.trim().split("\n");
 
 self.addEventListener("message", (event: MessageEvent<unknown>) => {
   void receiveMessage(event.data);
@@ -96,6 +102,11 @@ async function receiveMessage(data: unknown): Promise<void> {
 
   if (parsed.data.kind === TokenMessageKinds.WARM) {
     await warmGrammars(parsed.data);
+    return;
+  }
+
+  if (parsed.data.kind === TokenMessageKinds.PRIME) {
+    await primeGrammars(parsed.data);
     return;
   }
 
@@ -123,6 +134,7 @@ async function receiveMessage(data: unknown): Promise<void> {
 async function shapeTokenizeReply(
   request: TokenizeRequest,
 ): Promise<WorkerReply | undefined> {
+  receivedRequests += 1;
   inFlightRequests.add(request.requestId);
 
   try {
@@ -193,6 +205,31 @@ async function warmGrammars(request: WarmRequest): Promise<void> {
   await Promise.allSettled(
     request.grammars.map((grammar) => loadGrammar(highlighter, grammar)),
   );
+}
+
+/**
+ * The engine compiles a grammar's patterns on their first use, which costs the
+ * first chunk more than its own rows do. A line at a time, and none once a
+ * chunk is asked for, so a real request waits for one line at most.
+ */
+async function primeGrammars(request: PrimeRequest): Promise<void> {
+  const requestsBefore = receivedRequests;
+
+  for (const grammar of request.grammars) {
+    const highlighter = await loadHighlighterForGrammar(grammar);
+    if (highlighter === undefined) {
+      continue;
+    }
+
+    for (const line of PRIME_LINES) {
+      await drainMessageQueue();
+      if (receivedRequests !== requestsBefore) {
+        return;
+      }
+
+      tokenizeSide(highlighter, line, grammar);
+    }
+  }
 }
 
 async function loadHighlighterForGrammar(

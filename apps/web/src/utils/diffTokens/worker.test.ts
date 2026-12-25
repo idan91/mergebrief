@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type * as JavaScriptEngineModule from "shiki/engine/javascript";
+
+import primeSample from "./prime-sample.txt?raw";
 import { workerReplySchema } from "./schemas";
+import type * as TokenizeChunkModule from "./tokenizeChunk";
 import { DiffLineKinds } from "types/diff-lines";
 import {
   GrammarNames,
@@ -10,6 +14,8 @@ import {
   type TokenizableRow,
   type TokensReply,
 } from "./types";
+
+const PRIME_LINE_COUNT = primeSample.trim().split("\n").length;
 
 interface WorkerScope {
   listeners: Map<string, (event: unknown) => void>;
@@ -96,7 +102,69 @@ function readRowTokens(tokensByRow: TokensByRow, row: number): unknown {
   return tokensByRow.find(([index]) => index === row)?.[1];
 }
 
+/** Long enough for a priming that did not stop to run several more lines. */
+async function settleWorker(): Promise<void> {
+  for (let turn = 0; turn < PRIME_LINE_COUNT; turn += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+function sendTypeScriptChunk(requestId: number): void {
+  sendToWorker({
+    kind: TokenMessageKinds.TOKENIZE,
+    requestId,
+    sourceId: `chunk-${String(requestId)}`,
+    grammar: GrammarNames.TYPESCRIPT,
+    mode: TokenizeModes.HUNK,
+    rows: TSX_ROWS,
+  });
+}
+
+function sendPrime(grammar: GrammarName): void {
+  sendToWorker({ kind: TokenMessageKinds.PRIME, grammars: [grammar] });
+}
+
+/** Runs `onLine` after each line the worker primes. */
+function watchPrimedLines(onLine: (count: number) => void): void {
+  let count = 0;
+  vi.doMock("./tokenizeChunk", async (importOriginal) => {
+    const actual = await importOriginal<typeof TokenizeChunkModule>();
+    const tokenizeSide: typeof actual.tokenizeSide = (...input) => {
+      const lines = actual.tokenizeSide(...input);
+      count += 1;
+      onLine(count);
+      return lines;
+    };
+    return { ...actual, tokenizeSide };
+  });
+}
+
+/** Counts the regex patterns the engine is handed, which it compiles then. */
+function countCompiledPatterns(): () => number {
+  let count = 0;
+  vi.doMock("shiki/engine/javascript", async (importOriginal) => {
+    const actual = await importOriginal<typeof JavaScriptEngineModule>();
+    return {
+      ...actual,
+      createJavaScriptRegexEngine: () => {
+        const engine = actual.createJavaScriptRegexEngine();
+        return {
+          ...engine,
+          createScanner: (patterns: (string | RegExp)[]) => {
+            count += patterns.length;
+            return engine.createScanner(patterns);
+          },
+        };
+      },
+    };
+  });
+
+  return () => count;
+}
+
 afterEach(() => {
+  vi.doUnmock("./tokenizeChunk");
+  vi.doUnmock("shiki/engine/javascript");
   vi.unstubAllGlobals();
   scope = undefined;
 });
@@ -248,6 +316,68 @@ describe("diff token worker", () => {
     expect(readRowTokens(standalone, 1)).not.toEqual(
       readRowTokens(readTokensByRow(12), 1),
     );
+  });
+});
+
+describe("priming a grammar", () => {
+  it("leaves the first chunk under a tenth of its patterns to compile", async () => {
+    const readCount = countCompiledPatterns();
+    await startWorkerModule();
+    sendTypeScriptChunk(1);
+    await readOneReply();
+    const coldCount = readCount();
+
+    let primedLines = 0;
+    watchPrimedLines((count) => {
+      primedLines = count;
+    });
+    await startWorkerModule();
+    sendPrime(GrammarNames.TYPESCRIPT);
+    await vi.waitFor(
+      () => {
+        expect(primedLines).toBe(PRIME_LINE_COUNT);
+      },
+      { timeout: COLD_GRAMMAR_WAIT_MS },
+    );
+    const primedCount = readCount();
+    sendTypeScriptChunk(1);
+    await readOneReply();
+
+    expect(coldCount).toBeGreaterThan(0);
+    expect(readCount() - primedCount).toBeLessThan(coldCount / 10);
+  });
+
+  it("primes no further line once a chunk is asked for", async () => {
+    let primedLines = 0;
+    watchPrimedLines((count) => {
+      primedLines = count;
+      if (count === 3) {
+        sendTypeScriptChunk(1);
+      }
+    });
+    await startWorkerModule();
+    sendPrime(GrammarNames.TYPESCRIPT);
+    await readOneReply();
+    await settleWorker();
+
+    expect(primedLines).toBe(3);
+  });
+
+  it("answers nothing of its own", async () => {
+    let primedLines = 0;
+    watchPrimedLines((count) => {
+      primedLines = count;
+    });
+    await startWorkerModule();
+    sendPrime(GrammarNames.JSON);
+    await vi.waitFor(
+      () => {
+        expect(primedLines).toBe(PRIME_LINE_COUNT);
+      },
+      { timeout: COLD_GRAMMAR_WAIT_MS },
+    );
+
+    expect(sent).toHaveLength(0);
   });
 });
 

@@ -45,6 +45,11 @@ export const warmRequestSchema = z.object({
   grammars: z.array(z.enum(GrammarNames)),
 });
 
+export const primeRequestSchema = z.object({
+  kind: z.literal(TokenMessageKinds.PRIME),
+  grammars: z.array(z.enum(GrammarNames)),
+});
+
 export const cancelRequestSchema = z.object({
   kind: z.literal(TokenMessageKinds.CANCEL),
   requestId: requestIdSchema,
@@ -53,6 +58,7 @@ export const cancelRequestSchema = z.object({
 export const workerRequestSchema = z.discriminatedUnion("kind", [
   tokenizeRequestSchema,
   warmRequestSchema,
+  primeRequestSchema,
   cancelRequestSchema,
 ]);
 

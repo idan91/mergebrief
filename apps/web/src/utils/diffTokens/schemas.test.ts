@@ -52,6 +52,15 @@ describe("workerRequestSchema", () => {
     expect(workerRequestSchema.parse(WARM_REQUEST)).toEqual(WARM_REQUEST);
   });
 
+  it("round-trips a prime request", () => {
+    const request = {
+      kind: TokenMessageKinds.PRIME,
+      grammars: [GrammarNames.GO],
+    };
+
+    expect(workerRequestSchema.parse(request)).toEqual(request);
+  });
+
   it("round-trips a cancel request", () => {
     const request = { kind: TokenMessageKinds.CANCEL, requestId: 3 };
 
