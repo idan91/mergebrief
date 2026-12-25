@@ -27,13 +27,14 @@ export const DIFF_FETCH_DEADLINE_MS = 25_000;
 /** Fetch cap, and the never-cache threshold: a blob past it is refused rather
  * than served uncached, which would re-fetch the whole file per hunk edge. */
 export const FILE_BLOB_MAX_BYTES = 1_000_000;
-export const FILE_BLOB_CACHE_TTL_MS = 60 * 1000;
-/** A count, not a byte bound. Entries are split lines, one V8 string each, so
- * a 1 MB file of short lines resides well above 1 MB; 64 x
- * `FILE_BLOB_MAX_BYTES` is the SOURCE bytes a reader can pin, and heap runs
- * some multiple of that. Sized to hold every file of a large review while
- * sweeping only on write. */
+/** The ref is always a full commit SHA, so the file's text cannot change. */
+export const FILE_BLOB_CACHE_TTL_MS = SHA_PINNED_TTL_MS;
+/** Sized to hold every file of a large review while sweeping only on write. */
 export const FILE_BLOB_CACHE_MAX_ENTRIES = 64;
+/** Entries are split lines, and a file of short lines holds many times its
+ * source bytes. Must stay above the largest single entry
+ * `FILE_BLOB_MAX_BYTES` allows, or that file is read again per hunk edge. */
+export const FILE_BLOB_CACHE_MAX_BYTES = 128 * MEBIBYTE;
 /** One entry per (session, repo); a viewer rarely has more than a few repos open. */
 export const OPEN_PULLS_CACHE_MAX_ENTRIES = 200;
 /** The web stack chip polls every 30s on top of this, so a stack change shows within ~40s. */
