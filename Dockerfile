@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1
 # The one image a release ships: api, web and worker, each started by one
 # word (see docker-entrypoint.sh). Build context is the REPO ROOT: every app
-# depends on workspace packages, and api, worker and the web entry run their
-# TypeScript source through tsx, a production dependency of each.
+# depends on workspace packages. The services run plain JS built from their
+# TypeScript, never the source: compiling it cost seconds of CPU per start.
 #
-# Three stages. `builder` installs everything and builds the web bundle, which
-# is plain JS and CSS; `runtime-deps` installs the same three apps' closure
-# with `--prod` and prunes tests and Vite; the final stage copies an
-# allow-list from both, so dev tooling, test suites, tools/ and eval cases
-# never ship. Both install stages run on the builder's own platform.
+# Three stages. `builder` installs everything and builds the web bundle and
+# the services' bundles, all plain JS and CSS; `runtime-deps` installs the same
+# three apps' closure with `--prod` and prunes tests and Vite; the final stage
+# copies an allow-list from both, so dev tooling, test suites, tools/ and eval
+# cases never ship. Both install stages run on the builder's own platform.
 # `runtime-deps` runs once per target and installs only that target's native
 # binaries (esbuild under tsx) through pnpm's supportedArchitectures, set
 # inside the build only, with install scripts off: esbuild's postinstall
@@ -42,6 +42,10 @@ RUN pnpm install --frozen-lockfile \
 # `vite build` produces dist/server/server.js and dist/client; `src/serve.ts`
 # serves them at runtime: the whole web tier, no CDN.
 RUN pnpm --dir apps/web build
+
+# The workspace's own code as plain JS, npm packages left external: each
+# app's `dist/` links the ones it loads, in the `node_modules` below.
+RUN node docker/bundle-services.mjs
 
 FROM workspace AS runtime-deps
 ARG TARGETARCH
@@ -80,11 +84,14 @@ COPY --from=runtime-deps --chown=node:node /app/apps/api ./apps/api
 COPY --from=runtime-deps --chown=node:node /app/apps/worker ./apps/worker
 COPY --from=runtime-deps --chown=node:node /app/apps/web/package.json /app/apps/web/tsconfig.json ./apps/web/
 COPY --from=runtime-deps --chown=node:node /app/apps/web/node_modules ./apps/web/node_modules
-# The web process runs only its entry, its telemetry preload and the server
-# modules they import; the rest of `src/` is already in the bundle.
+# The source of the web process's entry and preload; the rest of `src/` is in
+# the web bundle. No service runs source: it ships for stack traces to point
+# at, and migrations read their SQL from `packages/persistence`.
 COPY --from=runtime-deps --chown=node:node /app/apps/web/src/serve.ts /app/apps/web/src/instrument.ts ./apps/web/src/
 COPY --from=runtime-deps --chown=node:node /app/apps/web/src/server ./apps/web/src/server
 COPY --from=builder --chown=node:node /app/apps/web/dist ./apps/web/dist
+COPY --from=builder --chown=node:node /app/apps/api/dist ./apps/api/dist
+COPY --from=builder --chown=node:node /app/apps/worker/dist ./apps/worker/dist
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 # The license travels with every redistributed copy, a published image included.
 COPY --chown=node:node LICENSE ./LICENSE

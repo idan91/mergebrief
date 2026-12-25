@@ -1,6 +1,8 @@
 #!/bin/sh
 # One image, four words: `api`, `web`, `worker` start a service, `migrate`
-# applies pending migrations and exits. Extra arguments pass through.
+# applies pending migrations and exits. Extra arguments pass through. Each runs
+# the plain JS docker/bundle-services.mjs built; the flag makes a stack trace
+# name the TypeScript file and line.
 set -eu
 
 word="${1:-}"
@@ -11,19 +13,19 @@ fi
 case "$word" in
   api)
     cd /app/apps/api
-    exec node --import tsx --import ./src/instrument.ts src/main.ts "$@"
+    exec node --enable-source-maps --import ./dist/instrument.js dist/main.js "$@"
     ;;
   worker)
     cd /app/apps/worker
-    exec node --import tsx --import ./src/instrument.ts src/main.ts "$@"
+    exec node --enable-source-maps --import ./dist/instrument.js dist/main.js "$@"
     ;;
   migrate)
     cd /app/apps/api
-    exec node --import tsx src/migrate.ts "$@"
+    exec node --enable-source-maps dist/migrate.js "$@"
     ;;
   web)
     cd /app/apps/web
-    exec node --import tsx --import ./src/instrument.ts src/serve.ts "$@"
+    exec node --enable-source-maps --import ./dist/instrument.js dist/serve.js "$@"
     ;;
   *)
     echo "usage: docker-entrypoint.sh api | web | worker | migrate" >&2
