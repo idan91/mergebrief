@@ -153,7 +153,10 @@ Development happens in this repository, so your pull request is merged here:
 
 1. **Review happens on the pull request.** Discussion, change requests and the accept or
    reject reason all stay on it.
-2. **CI must be green.** The `required-checks-passed` check gates every merge.
+2. **CI must be green.** The `required-checks-passed` check gates every merge. A draft
+   runs lint, typecheck, build and the secret scan only, and reports
+   `draft-checks-passed`. Marking it ready for review starts the tests and the browser
+   suite.
 3. **Every pull request is squash-merged**, the maintainer's included, so `main` holds one
    commit per pull request.
 
