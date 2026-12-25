@@ -211,9 +211,11 @@ interface ScanRows {
   next: Uint8Array;
 }
 
-/** What one scan carries from path to path: its rows and its steps left. */
+/** What one scan carries from path to path: its rows, its steps left and the paths it set aside. */
 interface ScanState {
   readonly rows: ScanRows;
+  readonly excludeGlobs: readonly ScanGlob[];
+  readonly excludedPaths: Set<string>;
   stepsLeft: number;
 }
 
@@ -364,6 +366,40 @@ function matchesScanGlob(
   return rows.reach[filePath.length] === 1;
 }
 
+/** One path against one glob, or `undefined` once the steps run out. */
+function matchesWithinSteps(
+  glob: ScanGlob,
+  filePath: string,
+  state: ScanState,
+): boolean | undefined {
+  if (!fitsLiteralEnds(glob, filePath)) {
+    return false;
+  }
+  state.stepsLeft -= glob.tokens.length * (filePath.length + 1);
+  if (state.stepsLeft < 0) {
+    return undefined;
+  }
+  return matchesScanGlob(glob, filePath, state.rows);
+}
+
+/** Whether an exclude glob matches the path; one found excluded joins `excludedPaths`. */
+function isPathExcluded(
+  filePath: string,
+  state: ScanState,
+): boolean | undefined {
+  for (const glob of state.excludeGlobs) {
+    const excluded = matchesWithinSteps(glob, filePath, state);
+    if (excluded === undefined) {
+      return undefined;
+    }
+    if (excluded) {
+      state.excludedPaths.add(filePath);
+      return true;
+    }
+  }
+  return false;
+}
+
 /** One list against every glob, or `undefined` once the steps run out. */
 function matchesAnyInList(
   globs: readonly ScanGlob[],
@@ -372,14 +408,21 @@ function matchesAnyInList(
 ): boolean | undefined {
   for (const glob of globs) {
     for (const filePath of filePaths) {
-      if (!fitsLiteralEnds(glob, filePath)) {
+      if (state.excludedPaths.has(filePath)) {
         continue;
       }
-      state.stepsLeft -= glob.tokens.length * (filePath.length + 1);
-      if (state.stepsLeft < 0) {
+      const matched = matchesWithinSteps(glob, filePath, state);
+      if (matched === undefined) {
         return undefined;
       }
-      if (matchesScanGlob(glob, filePath, state.rows)) {
+      if (!matched) {
+        continue;
+      }
+      const excluded = isPathExcluded(filePath, state);
+      if (excluded === undefined) {
+        return undefined;
+      }
+      if (!excluded) {
         return true;
       }
     }
@@ -392,18 +435,23 @@ function matchesAnyInList(
  * `undefined` once the scan would pass `maxSteps` (glob tokens x path
  * length). The lists go in order on one budget, every glob against a list
  * before the next list, the glob with the longest literal prefix first. A
- * path that lacks a glob's literal prefix or suffix costs no steps.
+ * path that lacks a glob's literal prefix or suffix costs no steps. A path an
+ * exclude glob matches counts for no pattern, on the same budget, and costs
+ * nothing once found.
  */
 export function matchesAnyGlob(
   patterns: readonly string[],
   pathLists: readonly (readonly string[])[],
   maxSteps: number,
+  excludePatterns: readonly string[] = [],
 ): boolean | undefined {
   const globs = patterns
     .map(readScanGlob)
     .toSorted((left, right) => right.prefix.length - left.prefix.length);
   const state: ScanState = {
     rows: { reach: new Uint8Array(0), next: new Uint8Array(0) },
+    excludeGlobs: excludePatterns.map(readScanGlob),
+    excludedPaths: new Set(),
     stepsLeft: maxSteps,
   };
 

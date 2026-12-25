@@ -104,6 +104,10 @@ curl -fsSLo docker-compose.yml https://github.com/idan91/mergebrief/releases/dow
   && docker compose up -d --wait
 ```
 
+A saved trigger condition with an `exclude` list is the exception: a release without `exclude` cannot read the stored block and holds every push. Before you roll back past the release that added it, remove each `exclude` list on the Instance tab and save, or save the conditions again after the rollback. While the two services run different releases, the `worker` decides: an older one holds every push, and a newer one checks the block as written. An older `api` beside a newer `worker` holds nothing by itself, though its Instance tab says the block cannot be read and that every push is held. A repository's `settings.yaml` that uses `include` or `exclude` is rejected by the older release, so the instance's conditions apply there alone.
+
+Check `mergebrief.config.yaml` too. If its `triggerConditions` block uses `include` or `exclude`, the older `api` and `worker` refuse to start, even though the block was already copied into the database and changing it on the Instance tab leaves the file as it is. Remove the block from the file before you run the command above.
+
 Rows the newer release wrote stay in the database and are picked up again when you upgrade. Expect one `db.version.ahead` warning from `api` or `worker`, or one from each, naming both versions. They keep running; the line records that a rollback happened.
 
 **Check:** `docker compose exec api printenv SERVER_VERSION` prints `X.Y.Z`.

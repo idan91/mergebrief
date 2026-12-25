@@ -319,7 +319,7 @@ describe("NewerCommitsChip", () => {
     expect(
       within(panel).getByText("Waiting for CI: build, e2e still running"),
     ).toBeTruthy();
-    expect(within(panel).getByText("Needs one of these:")).toBeTruthy();
+    expect(within(panel).getByText("One of these must change:")).toBeTruthy();
     expect(
       within(panel).getByRole("button", { name: "Generate new brief" }),
     ).toBeTruthy();
