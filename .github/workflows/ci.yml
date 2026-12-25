@@ -654,6 +654,13 @@ jobs:
         if: steps.packaging.outputs.changed == 'true'
         run: bash .github/scripts/image-boot-smoke.sh mergebrief:pr
 
+      # The operator's way back when a bundle misbehaves.
+      - name: Boot the image from source
+        if: steps.packaging.outputs.changed == 'true'
+        env:
+          MERGEBRIEF_RUN_SOURCE: "true"
+        run: bash .github/scripts/image-boot-smoke.sh mergebrief:pr
+
   required-checks-passed:
     name: required-checks-passed
     runs-on: ubuntu-latest
