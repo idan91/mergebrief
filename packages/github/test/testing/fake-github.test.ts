@@ -231,6 +231,18 @@ describe("makeFakeGitHub pending review", () => {
     ).toEqual({ ok: true, value: true });
   });
 
+  it("cannot say whether a review the PR lacks was published", async () => {
+    const github = makeGitHubWithPullRequest();
+    const client = bindReviewer(github).forRepo(REPO);
+
+    const answer = await client.hasPullRequestReviewPublished({
+      prNumber: 7,
+      reviewId: 1n,
+    });
+
+    expect(answer.ok).toBe(false);
+  });
+
   it("refuses a second pending review on the same PR", async () => {
     const github = makeGitHubWithPullRequest();
     const client = bindReviewer(github).forRepo(REPO);

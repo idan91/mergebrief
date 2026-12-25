@@ -3,6 +3,7 @@
 // REST is stubbed at the `octokit.rest.pulls` and `octokit.paginate` seams.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
+import { createUserOctokit } from "../src/auth/oauth";
 import { GitHubApiErrorCodes } from "../src/errors";
 import {
   countPendingReviewComments,
@@ -114,26 +115,54 @@ describe("findPendingPullRequestReview", () => {
 });
 
 describe("hasPullRequestReviewPublished", () => {
-  it("is false while the review is pending or missing from the list", async () => {
-    const pending = vi
+  it("is false while the review is listed as pending", async () => {
+    const paginate = vi
       .fn()
       .mockResolvedValue([{ id: 12, node_id: "PRR_a", state: "PENDING" }]);
-    const missing = vi
+
+    expect(
+      await hasPullRequestReviewPublished(mockOctokit({ paginate }), {
+        ...REF,
+        reviewId: 12n,
+      }),
+    ).toEqual({ ok: true, value: false });
+  });
+
+  it("gives no answer for a review the list lacks", async () => {
+    const paginate = vi
       .fn()
       .mockResolvedValue([{ id: 99, node_id: "PRR_z", state: "APPROVED" }]);
 
-    expect(
-      await hasPullRequestReviewPublished(mockOctokit({ paginate: pending }), {
-        ...REF,
-        reviewId: 12n,
-      }),
-    ).toEqual({ ok: true, value: false });
-    expect(
-      await hasPullRequestReviewPublished(mockOctokit({ paginate: missing }), {
-        ...REF,
-        reviewId: 12n,
-      }),
-    ).toEqual({ ok: true, value: false });
+    const answer = await hasPullRequestReviewPublished(
+      mockOctokit({ paginate }),
+      { ...REF, reviewId: 12n },
+    );
+
+    expect(answer.ok).toBe(false);
+  });
+
+  it("gives no answer when the list is cut off part way", async () => {
+    const cutOff = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('[{"id":12,"node_id":'));
+        controller.error(new TypeError("terminated"));
+      },
+    });
+    const octokit = createUserOctokit("ghu_x", {
+      throttle: false,
+      fetch: async () =>
+        new Response(cutOff, {
+          status: 200,
+          headers: { "content-type": "application/json; charset=utf-8" },
+        }),
+    });
+
+    const answer = await hasPullRequestReviewPublished(octokit, {
+      ...REF,
+      reviewId: 12n,
+    });
+
+    expect(answer.ok).toBe(false);
   });
 });
 

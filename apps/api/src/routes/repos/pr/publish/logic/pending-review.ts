@@ -110,8 +110,8 @@ export async function submitPendingReview(
  * A submit whose acknowledgement was lost may still have published the
  * review; the review this request created being listed in a non-pending
  * state is the proof. Reporting that as a retryable failure would post the
- * whole review a second time. A review missing from the list was deleted;
- * a list that cannot be read leaves the answer unknown.
+ * whole review a second time. A list that cannot be read, or lacks the
+ * review, leaves the answer unknown.
  */
 export async function readSubmitLanded(
   repo: ReviewerRepoClient,

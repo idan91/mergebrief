@@ -1,7 +1,7 @@
 import { HttpStatuses } from "types/http";
 import type { Mutable } from "types/utils";
 import type { ReviewerRepoClient } from "../client/types";
-import { GitHubApiErrorCodes } from "../errors";
+import { GitHubApiErrorCodes, unexpectedResponseError } from "../errors";
 import type { RepositoryRef } from "../operations/pull-request/types";
 import { PullRequestReviewStates } from "../operations/review";
 import type { AuthoredReview } from "../operations/review-pending";
@@ -160,13 +160,17 @@ function buildReviewerReads(
       return run({
         operation: "hasPullRequestReviewPublished",
         input,
-        answer: () =>
-          readPullRequest(world, input, (pull) =>
-            pull.reviews.some(
-              (listed) =>
-                listed.reviewId === review.reviewId && !isPending(listed),
-            ),
-          ),
+        answer: () => {
+          const pull = world.findPullRequest(input);
+          const found = pull?.reviews.find(
+            (listed) => listed.reviewId === review.reviewId,
+          );
+          if (found === undefined) {
+            const context = "check pull request review state";
+            return { ok: false, error: unexpectedResponseError(context) };
+          }
+          return answerOk(!isPending(found));
+        },
       });
     },
     listReviewsByAuthor(author) {

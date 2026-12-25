@@ -76,8 +76,9 @@ export async function findPendingPullRequestReview(
 
 /**
  * Whether the review with this id is listed in a state other than PENDING:
- * the proof a submit whose acknowledgement was lost still published it. A
- * review missing from the list was deleted, never published.
+ * the proof a submit whose acknowledgement was lost still published it. Only
+ * a review listed as PENDING is unpublished: octokit reads an answer cut off
+ * part way as an empty page, so one missing from the list is no answer.
  */
 export async function hasPullRequestReviewPublished(
   octokit: Octokit,
@@ -90,15 +91,14 @@ export async function hasPullRequestReviewPublished(
   }
 
   const reviewId = Number(input.reviewId);
-  const published = listed.value.some((entry) => {
+  for (const entry of listed.value) {
     const parsed = reviewListEntrySchema.safeParse(entry);
-    return (
-      parsed.success &&
-      parsed.data.id === reviewId &&
-      parsed.data.state !== PullRequestReviewStates.PENDING
-    );
-  });
-  return { ok: true, value: published };
+    if (parsed.success && parsed.data.id === reviewId) {
+      const published = parsed.data.state !== PullRequestReviewStates.PENDING;
+      return { ok: true, value: published };
+    }
+  }
+  return { ok: false, error: unexpectedResponseError(context) };
 }
 
 export interface ListReviewsByAuthorInput extends PullRequestReviewRef {
