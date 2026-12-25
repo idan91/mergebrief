@@ -124,6 +124,10 @@ export const RESIZE_TURN_WAIT_MS = 10 * MS_PER_SECOND;
 export const PREVIEW_TURN_WAIT_MS = 2 * MS_PER_SECOND;
 /** Thumbnail requests one API process lets wait for a turn; past it a request answers busy at once. */
 export const MAX_WAITING_RESIZES = 64;
+/** The resized pasted images one API process keeps: over a hundred, each in every form. */
+export const RESIZED_IMAGES_MAX_BYTES = 32 * BYTES_PER_MB;
+export const RESIZED_IMAGES_MAX_ENTRIES = 5000;
+export const RESIZED_IMAGE_TTL_MS = 24 * 60 * MS_PER_MINUTE;
 /** Checked on the header before any decode: at 4 bytes a pixel, four resizes stay under 640 MB; 8K (33 MP) fits. */
 export const THUMBNAIL_MAX_INPUT_PIXELS = 40_000_000;
 /** sharp's own limit on one resize, so a slow decode inside the pixel limit still frees its turn. */

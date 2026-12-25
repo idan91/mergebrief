@@ -1,5 +1,4 @@
 import type { AttachmentThumbnail } from "contract";
-import type { Result } from "types/utils";
 import { BODY_TOO_LARGE, readStreamWithinLimit } from "../../../../read-body";
 import { PREVIEW_TURN_WAIT_MS, THUMBNAIL_SOURCE_MAX_BYTES } from "../consts";
 import { isAttachmentMediaType } from "./media-type";
@@ -10,9 +9,8 @@ import {
   type MediaStreamBudget,
   type ResizeTurn,
   type ThumbnailFailure,
+  type ThumbnailResult,
 } from "../types";
-
-type ThumbnailResult = Result<Uint8Array<ArrayBuffer>, ThumbnailFailure>;
 
 export type ThumbnailRefusalKind = Exclude<
   ThumbnailFailure["kind"],

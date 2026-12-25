@@ -18,6 +18,7 @@ import {
   parseAttachmentFileName,
   ProductActionIds,
   ProductQueryIds,
+  type AttachmentAssetId,
   type AttachmentFile,
   type AttachmentMediaType,
   type AttachmentThumbnail,
@@ -64,6 +65,8 @@ import {
   MEDIA_SNIFF_WINDOW_BYTES,
   NO_STORE,
   RESIZE_TURN_WAIT_MS,
+  RESIZED_IMAGES_MAX_BYTES,
+  RESIZED_IMAGES_MAX_ENTRIES,
   SOURCES_CACHE_MAX_ENTRIES,
   THUMBNAIL_DEADLINE_MS,
   UPLOAD_QUOTA_MAX_ENTRIES,
@@ -88,6 +91,11 @@ import {
   renderThumbnail,
 } from "./logic/render-thumbnail";
 import { createResizeTurns } from "./logic/resize-turns";
+import {
+  buildResizedImageKey,
+  createResizedImages,
+  resizeOnce,
+} from "./logic/resized-images";
 import { sliceStream } from "./logic/slice-stream";
 import { sniffImageMediaType } from "./logic/sniff-image";
 import { createStreamPermits } from "./logic/stream-permits";
@@ -99,7 +107,7 @@ import {
   throwUploadAttachmentFailure,
 } from "./logic/wire-failures";
 import { listVideoAssets } from "./list-video-assets";
-import { readAttachment } from "./read-attachment";
+import { readAttachment, resolveAssetSource } from "./read-attachment";
 import { readCommittedFile } from "./read-committed-file";
 import { committedFileQuerySchema, thumbnailQuerySchema } from "./schemas";
 import {
@@ -154,6 +162,8 @@ interface ThumbnailRequest {
   readonly bytes: BytesReadOptions;
   /** Ends the resize's time limit, so an original answered instead streams at the reader's pace. */
   readonly liftDeadline: () => void;
+  /** Where every viewer's copy of a pasted asset is kept; undefined for a file, whose address may come to name other bytes. */
+  readonly sharedKey: string | undefined;
 }
 
 /** A bare id is a GitHub asset; `<id>.<ext>` is a file on the attachments branch. */
@@ -242,6 +252,7 @@ function readThumbnailOption(
 function readThumbnailRequest(
   c: Context<AuthzEnv>,
   media: BytesReadOptions,
+  pastedAssetId?: AttachmentAssetId,
 ): ThumbnailRequest | undefined {
   const form = readThumbnailOption(c);
   if (form === undefined) {
@@ -253,11 +264,20 @@ function readThumbnailRequest(
   }, THUMBNAIL_DEADLINE_MS);
   timer.unref();
 
-  const signal = AbortSignal.any([c.req.raw.signal, deadline.signal]);
+  const sharedKey =
+    pastedAssetId === undefined
+      ? undefined
+      : buildResizedImageKey(c.get("repoAccess").repoId, pastedAssetId, form);
+  // Other viewers may be waiting on a shared resize, so its reader leaving does not end it.
+  const signal =
+    sharedKey === undefined
+      ? AbortSignal.any([c.req.raw.signal, deadline.signal])
+      : deadline.signal;
   const bytes = { ...media, signal, rangeRequested: false };
   return {
     form,
     bytes,
+    sharedKey,
     liftDeadline: () => {
       clearTimeout(timer);
     },
@@ -281,6 +301,17 @@ async function answerThumbnailHead(
   });
 }
 
+function answerResized(
+  c: Context<AuthzEnv>,
+  webp: Uint8Array<ArrayBuffer>,
+): Response {
+  return c.body(webp, HttpStatuses.OK, {
+    ...ATTACHMENT_RESPONSE_HEADERS,
+    "content-length": String(webp.byteLength),
+    "content-type": AttachmentMediaTypes.WEBP,
+  });
+}
+
 /** The asked form as WebP, or the original where a preview would not help, under the same sandboxed no-store headers. */
 async function answerThumbnail(
   c: Context<AuthzEnv>,
@@ -288,7 +319,7 @@ async function answerThumbnail(
   thumbnail: ThumbnailRequest,
   budget: MediaStreamBudget,
 ): Promise<Response> {
-  const { form, bytes, liftDeadline } = thumbnail;
+  const { form, bytes, liftDeadline, sharedKey } = thumbnail;
   const planned = await planThumbnail(budget, source, form);
   if (!planned.ok) {
     throwThumbnailFailure(planned.error);
@@ -302,10 +333,12 @@ async function answerThumbnail(
     return answerThumbnailHead(c, original, budget);
   }
 
-  const rendered = await renderThumbnail(budget, original, {
-    form,
-    signal: bytes.signal,
-  });
+  const resize = () =>
+    renderThumbnail(budget, original, { form, signal: bytes.signal });
+  const rendered =
+    sharedKey === undefined
+      ? await resize()
+      : await resizeOnce(budget.resizedImages, sharedKey, original, resize);
   if (!rendered.ok) {
     const log = c.get("logger");
     if (rendered.error.kind === ThumbnailFailureKinds.BUSY) {
@@ -319,11 +352,7 @@ async function answerThumbnail(
     throwThumbnailFailure(rendered.error);
   }
 
-  return c.body(rendered.value, HttpStatuses.OK, {
-    ...ATTACHMENT_RESPONSE_HEADERS,
-    "content-length": String(rendered.value.byteLength),
-    "content-type": AttachmentMediaTypes.WEBP,
-  });
+  return answerResized(c, rendered.value);
 }
 
 /** No body; the file's size when known, as a 416 should carry it. */
@@ -500,8 +529,10 @@ function createReadAttachmentHandler(
       throw new NotFound();
     }
 
+    const pastedAssetId =
+      target.kind === AttachmentSourceKinds.ASSET ? target.assetId : undefined;
     const request = readMediaRequest(c);
-    const thumbnail = readThumbnailRequest(c, request.bytes);
+    const thumbnail = readThumbnailRequest(c, request.bytes, pastedAssetId);
     const bytes = thumbnail?.bytes ?? request.bytes;
 
     const log = c.get("logger");
@@ -509,6 +540,19 @@ function createReadAttachmentHandler(
     const github = await bindGrantedPullRequestGitHub(deps, repoAccess, log);
     // Before the upstream read, so no open body waits on the settings.
     const budget = await readRequestBudget(deps.readAttachmentLimits, streams);
+    if (thumbnail?.sharedKey !== undefined && pastedAssetId !== undefined) {
+      const asset = { prNumber: prNumber.data, assetId: pastedAssetId };
+      const access = { ...repoAccess, github };
+      // This viewer's own read must find the asset before a kept copy is looked up.
+      const source = await resolveAssetSource(sources, access, asset);
+      if (!source.ok) {
+        return answerReadFailure(c, source.error);
+      }
+      const kept = budget.resizedImages.cache.get(thumbnail.sharedKey);
+      if (kept !== undefined) {
+        return answerResized(c, kept);
+      }
+    }
     const read = await readAttachment(
       { sources, fetch: globalThis.fetch },
       { ...repoAccess, github },
@@ -661,7 +705,7 @@ export function createRenderedSourcesStore(): RenderedSourcesStore {
   };
 }
 
-/** One per process: both reads count their open streams and running resizes against the same limits. */
+/** One per process: both reads count their open streams and running resizes against the same limits, and share one store of resized images. */
 export function createSharedMediaStreams(): SharedMediaStreams {
   return {
     permits: createStreamPermits(MAX_OPEN_MEDIA_STREAMS),
@@ -670,6 +714,10 @@ export function createSharedMediaStreams(): SharedMediaStreams {
       RESIZE_TURN_WAIT_MS,
       MAX_WAITING_RESIZES,
     ),
+    resizedImages: createResizedImages({
+      maxEntries: RESIZED_IMAGES_MAX_ENTRIES,
+      maxBytes: RESIZED_IMAGES_MAX_BYTES,
+    }),
   };
 }
 

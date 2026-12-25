@@ -10,12 +10,14 @@ import {
 import type { AttachmentBytes, MediaStreamBudget } from "../types";
 import { planThumbnail } from "./plan-thumbnail";
 import { createResizeTurns } from "./resize-turns";
+import { createResizedImages } from "./resized-images";
 import { createStreamPermits } from "./stream-permits";
 
 const BUDGET: MediaStreamBudget = {
   maxFileBytes: 100 * 1024 * 1024,
   permits: createStreamPermits(1),
   resizeTurns: createResizeTurns(1, RESIZE_TURN_WAIT_MS, MAX_WAITING_RESIZES),
+  resizedImages: createResizedImages({ maxEntries: 1, maxBytes: 1 }),
 };
 const HEAVY_BYTES = PREVIEW_MIN_SOURCE_BYTES + 1;
 

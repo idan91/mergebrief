@@ -60,7 +60,7 @@ Only a browser session can confirm it, on a fresh check of the admin permission:
 
 ### How images and videos are served
 
-Every image or video a brief shows from a private source, pasted into the pull request or committed to its repository, is read by the API with the viewer's own access and streamed to the browser from the instance's own origin. Nothing is cached; every reply is `no-store`, sandboxed and `nosniff`, under a content type from the API's own list: PNG, JPEG, GIF, WebP, MP4, WebM and QuickTime, and SVG for a committed file only. A committed file's type is read from its bytes; a pasted file keeps the type GitHub names only when it is on the list. A Git LFS pointer committed under a video name is refused like any file whose bytes are not the type its name claims.
+Every image or video a brief shows from a private source, pasted into the pull request or committed to its repository, is read by the API with the viewer's own access and streamed to the browser from the instance's own origin. No original is kept, on the server or in the browser. The api keeps the resized copies of pasted images in memory, up to 32 MiB per process for at most 24 hours, and answers one only after the viewer's own read of the pull request on GitHub finds that image. Every reply is `no-store`, sandboxed and `nosniff`, under a content type from the API's own list: PNG, JPEG, GIF, WebP, MP4, WebM and QuickTime, and SVG for a committed file only. A committed file's type is read from its bytes; a pasted file keeps the type GitHub names only when it is on the list. A Git LFS pointer committed under a video name is refused like any file whose bytes are not the type its name claims.
 
 Limits per api process:
 
