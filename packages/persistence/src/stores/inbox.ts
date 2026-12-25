@@ -8,7 +8,6 @@ import {
   asc,
   desc,
   eq,
-  exists,
   getTableColumns,
   inArray,
   isNull,
@@ -17,7 +16,6 @@ import {
   type SQL,
   type SQLWrapper,
 } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { buildSearchTextPredicate } from "./inbox-search-text";
 import { traceStore } from "./trace-store";
 import {
@@ -160,29 +158,31 @@ export interface InboxStore {
   list(input: InboxListInput): Promise<InboxPage>;
 }
 
-/** The rows a state total or the filters can count, in either view, grouped by state. */
-interface StateGroup {
+/** One pass over the viewable rows, both views, grouped by state, repository and stored name. */
+interface ViewableGroup {
   readonly state: string | null;
+  readonly repoId: RepoId;
+  readonly repoSlug: string | null;
+  /** When GitHub last answered for a row carrying this name, in epoch seconds. */
+  readonly namedAt: number | null;
   /** Open, not a draft, not archived. */
   readonly open: number;
   /** In the requested view and matching the filters. */
   readonly matching: number;
+  /** In the requested view. */
+  readonly inView: number;
+  /** Archived by the viewer. */
+  readonly archived: number;
+  /** Matching the search text, in either view. */
+  readonly searchMatches: number;
+  /** Matching the search text and archived by the viewer. */
+  readonly archivedSearchMatches: number;
   /** In the requested view, matching every filter but the generation one, and held. */
   readonly heldMatching: number;
 }
 
-/** Every viewable row, grouped by repository and by whether the viewer archived it. */
-interface RepositoryGroup {
-  readonly repoId: RepoId;
-  /** The same on both of a repository's groups. Rows of a renamed one can disagree: the last in sort order wins, any name over none. */
-  readonly repoSlug: string | null;
-  readonly archived: boolean;
-  readonly rows: number;
-  readonly searchMatches: number;
-}
-
 /** The four totals summed over the open, non-draft, unarchived rows of each group; the viewer's own rows carry none. */
-function shapeCounts(groups: readonly StateGroup[]): InboxCounts {
+function shapeCounts(groups: readonly ViewableGroup[]): InboxCounts {
   const counts = { new: 0, inProgress: 0, reviewed: 0, updated: 0 };
   for (const group of groups) {
     if (group.state === InboxReviewStates.NEW) {
@@ -201,14 +201,40 @@ function shapeCounts(groups: readonly StateGroup[]): InboxCounts {
   return counts;
 }
 
-/** Each repository with a row in the requested view, sorted by slug and capped. */
+/** Whether `group` names its repository more recently than `known`; a name always beats none. */
+function isNewerName(group: ViewableGroup, known: ViewableGroup): boolean {
+  if (group.repoSlug === null || known.repoSlug === null) {
+    return known.repoSlug === null;
+  }
+  const groupTime = group.namedAt ?? 0;
+  const knownTime = known.namedAt ?? 0;
+  if (groupTime === knownTime) {
+    return group.repoSlug > known.repoSlug;
+  }
+  return groupTime > knownTime;
+}
+
+/**
+ * Each repository with a row in view once, sorted by slug and capped. The rows
+ * of a renamed repository can disagree on its name: the newest one wins,
+ * whichever row carries it.
+ */
 function shapeRepositories(
-  groups: readonly RepositoryGroup[],
-  view: InboxArchivedFilter,
+  groups: readonly ViewableGroup[],
 ): readonly InboxRepository[] {
-  const showsArchived = view === InboxArchivedFilters.ONLY;
-  return groups
-    .filter((group) => group.archived === showsArchived)
+  const inView = new Set<RepoId>();
+  const newest = new Map<RepoId, ViewableGroup>();
+  for (const group of groups) {
+    if (group.inView > 0) {
+      inView.add(group.repoId);
+    }
+    const known = newest.get(group.repoId);
+    if (known === undefined || isNewerName(group, known)) {
+      newest.set(group.repoId, group);
+    }
+  }
+  return [...newest.values()]
+    .filter(({ repoId }) => inView.has(repoId))
     .map(({ repoId, repoSlug }) => ({ repoId, repoSlug }))
     .toSorted((first, second) =>
       readRepositoryLabel(first).localeCompare(readRepositoryLabel(second)),
@@ -226,8 +252,8 @@ function isInboxReviewState(value: string): value is InboxReviewState {
 
 type InboxDb = ReturnType<typeof internal>;
 
-/** The latest Brief of the pull request the column names, joined laterally so the sort and the state can read it. */
-function buildLatestBrief(db: InboxDb, pullRequestId: AnyPgColumn) {
+/** The row's latest Brief, joined laterally so the sort and the state can read it. Looked up only where `needed` holds. */
+function buildLatestBrief(db: InboxDb, needed: SQL | undefined) {
   // Aliased by hand: a subquery column keeps its table name, and `id`,
   // `base_sha` and `created_at` all collide with the pull request's.
   return db
@@ -244,7 +270,7 @@ function buildLatestBrief(db: InboxDb, pullRequestId: AnyPgColumn) {
         .as("latest_created_at"),
     })
     .from(brief)
-    .where(eq(brief.pullRequestId, pullRequestId))
+    .where(and(eq(brief.pullRequestId, pullRequest.id), needed))
     .orderBy(desc(brief.headIndex), desc(brief.id))
     .limit(1)
     .as("latest");
@@ -254,11 +280,15 @@ type LatestBrief = ReturnType<typeof buildLatestBrief>;
 /**
  * The viewer's last-reviewed SHA on the row: the head of the newest Brief
  * a review of theirs was submitted from after their Checkpoint, else the
- * Checkpoint's. A tie goes to the Checkpoint. One row always: the
- * aggregates answer NULL over no Checkpoint, and the subquery's `max`
- * reads that outer row.
+ * Checkpoint's. A tie goes to the Checkpoint. One row wherever `needed`
+ * holds: the aggregates answer NULL over no Checkpoint, and the subquery's
+ * `max` reads that outer row. Elsewhere no row, and no lookup.
  */
-function buildLastReviewed(db: InboxDb, reviewerId: ReviewerId) {
+function buildLastReviewed(
+  db: InboxDb,
+  reviewerId: ReviewerId,
+  needed: SQL | undefined,
+) {
   const submittedHead = sql`(
     select b.head_sha from ${reviewSubmittedReview} rsr
     join ${reviewSession} rs on rs.id = rsr.review_session_id
@@ -283,32 +313,12 @@ function buildLastReviewed(db: InboxDb, reviewerId: ReviewerId) {
         eq(checkpoint.reviewerId, reviewerId),
       ),
     )
+    .having(needed)
     .as("reviewed");
 }
 type LastReviewed = ReturnType<typeof buildLastReviewed>;
 
-/**
- * `RowFacts.archived` for a row whose latest brief is not joined: it looks the
- * brief up only where the viewer has an archive. An `exists`, not a join: a
- * join on a misjudged archive size compares every row with every archive.
- */
-function buildArchivedLookup(db: InboxDb, reviewerId: ReviewerId): SQL {
-  const latest = buildLatestBrief(db, inboxArchive.pullRequestId);
-  const archivedAtLatest = db
-    .select({ id: inboxArchive.id })
-    .from(inboxArchive)
-    .leftJoinLateral(latest, sql`true`)
-    .where(
-      and(
-        eq(inboxArchive.pullRequestId, pullRequest.id),
-        eq(inboxArchive.reviewerId, reviewerId),
-        sql`${inboxArchive.headSha} is not distinct from ${latest.latestHeadSha}`,
-      ),
-    );
-  return exists(archivedAtLatest);
-}
-
-/** Everything the list and the state totals derive per row. */
+/** Everything the list and the counts derive per row. */
 interface RowFacts {
   readonly latest: LatestBrief;
   readonly reviewed: LastReviewed;
@@ -321,10 +331,25 @@ interface RowFacts {
   readonly held: SQL<boolean>;
 }
 
-function buildRowFacts(db: InboxDb, input: InboxListInput): RowFacts {
-  const latest = buildLatestBrief(db, pullRequest.id);
+/**
+ * With `counted`, the review state is right only on the rows it holds for:
+ * the others skip the lookups behind it. `archived` is right on every row, so
+ * one the viewer has an archive for still looks up its latest Brief.
+ */
+function buildRowFacts(
+  db: InboxDb,
+  input: InboxListInput,
+  counted?: SQL,
+): RowFacts {
   const reviewerId = input.reviewerId;
-  const reviewed = buildLastReviewed(db, reviewerId);
+  const hasArchive = sql`exists (
+    select 1 from ${inboxArchive} ia
+    where ia.pull_request_id = ${pullRequest.id} and ia.reviewer_id = ${reviewerId}
+  )`;
+  const briefNeeded =
+    counted === undefined ? undefined : or(counted, hasArchive);
+  const latest = buildLatestBrief(db, briefNeeded);
+  const reviewed = buildLastReviewed(db, reviewerId, counted);
   const lastReviewedSha = reviewed.lastReviewedSha;
   const sessionOnLatest = sql`exists (
     select 1 from ${reviewSession} rs
@@ -517,9 +542,15 @@ function buildArchivedPredicate(
     : sql`not ${archived}`;
 }
 
+interface ViewableScope {
+  /** Only the rows the filters match. */
+  readonly filtered: boolean;
+  /** Only the rows of the requested view; off, both views and the `archived` column tells them apart. */
+  readonly inView: boolean;
+}
+
 /**
- * The viewable rows `narrowing` keeps, with their facts, the one place the
- * state is named. The facts cost several lookups on every row kept.
+ * The viewable rows with their facts, the one place the state is named.
  * Postgres inlines the subquery; the sort key is evaluated once per row
  * and the select list only for the page after the sort.
  */
@@ -527,10 +558,20 @@ function buildViewable(
   db: InboxDb,
   input: InboxListInput,
   facts: RowFacts,
-  matchesRows: SQL,
-  narrowing: SQL | undefined,
+  rowFilters: readonly SQL[],
+  scope: ViewableScope,
 ) {
   const { latest, reviewed } = facts;
+  const conditions = [buildVisibility(input), buildShadowing(input)];
+  if (scope.inView) {
+    conditions.push(
+      buildArchivedPredicate(facts.archived, input.filters.archived),
+    );
+  }
+  const matchesRows = and(...rowFilters) ?? sql`true`;
+  if (scope.filtered) {
+    conditions.push(matchesRows);
+  }
 
   return db
     .select({
@@ -549,7 +590,7 @@ function buildViewable(
     .from(pullRequest)
     .leftJoinLateral(latest, sql`true`)
     .leftJoinLateral(reviewed, sql`true`)
-    .where(and(buildVisibility(input), buildShadowing(input), narrowing))
+    .where(and(...conditions))
     .as("viewable");
 }
 type Viewable = ReturnType<typeof buildViewable>;
@@ -595,74 +636,6 @@ function buildListQuery(db: InboxDb, input: InboxListInput, page: Viewable) {
     .offset(offset);
 }
 type SelectedRow = Awaited<ReturnType<typeof buildListQuery>>[number];
-
-/** The state totals and the filtered ones, whatever page was asked for. */
-function buildStateGroupsQuery(
-  db: InboxDb,
-  input: InboxListInput,
-  facts: RowFacts,
-  matchesRows: SQL,
-) {
-  const canCount = or(
-    buildOpenPredicate(pullRequest.state, pullRequest.draft),
-    matchesRows,
-  );
-  const counted = buildViewable(db, input, facts, matchesRows, canCount);
-
-  const open = sql`${buildOpenPredicate(counted.state, counted.draft)} and not ${counted.archived}`;
-  const matchesBesideGeneration = and(
-    counted.matchesRows,
-    buildStateFilter(input, counted.reviewState),
-    buildArchivedPredicate(counted.archived, input.filters.archived),
-  );
-  const matches = and(
-    matchesBesideGeneration,
-    buildGenerationFilter(input, counted.held),
-  );
-  const heldMatching = and(matchesBesideGeneration, counted.held);
-
-  return db
-    .select({
-      state: counted.reviewState,
-      open: sql<number>`count(*) filter (where ${open})::int`,
-      matching: sql<number>`count(*) filter (where ${matches})::int`,
-      heldMatching: sql<number>`count(*) filter (where ${heldMatching})::int`,
-    })
-    .from(counted)
-    .groupBy(counted.reviewState);
-}
-
-/** The repository vocabulary with the archived and search totals: every viewable row, no fact but the archive. */
-function buildRepositoryGroupsQuery(db: InboxDb, input: InboxListInput) {
-  const viewable = db
-    .select({
-      repoId: pullRequest.repoId,
-      repoSlug: pullRequest.repoSlug,
-      title: pullRequest.title,
-      prNumber: pullRequest.prNumber,
-      archived: sql<boolean>`${buildArchivedLookup(db, input.reviewerId)}`.as(
-        "archived",
-      ),
-    })
-    .from(pullRequest)
-    .where(and(buildVisibility(input), buildShadowing(input)))
-    .as("viewable");
-  const matchesSearch =
-    buildSearchTextPredicate(input.filters.searchText, viewable) ?? sql`false`;
-
-  return db
-    .select({
-      repoId: viewable.repoId,
-      repoSlug: sql<
-        string | null
-      >`max(max(${viewable.repoSlug})) over (partition by ${viewable.repoId})`,
-      archived: viewable.archived,
-      rows: sql<number>`count(*)::int`,
-      searchMatches: sql<number>`count(*) filter (where ${matchesSearch})::int`,
-    })
-    .from(viewable)
-    .groupBy(viewable.repoId, viewable.archived);
-}
 
 function shapeRow(row: SelectedRow): InboxRow {
   const {
@@ -715,35 +688,85 @@ export function createInboxStore(handle: AppDatabase): InboxStore {
         throw new Error("inbox list takes whole pages of at least 1");
       }
       const facts = buildRowFacts(db, input);
-      const matchesRows = and(...buildRowFilters(input, facts)) ?? sql`true`;
+      const rowFilters = buildRowFilters(input, facts);
+
+      const page = buildViewable(db, input, facts, rowFilters, {
+        filtered: true,
+        inView: true,
+      });
+      const listQuery = buildListQuery(db, input, page);
+
+      // One pass over every viewable row of both views answers the four
+      // state counts, the filtered, archived and held totals and the
+      // repository vocabulary together, whatever page was asked for.
+      // Only an open row or one the filters match is ever counted by its state.
+      const counted = or(
+        buildOpenPredicate(pullRequest.state, pullRequest.draft),
+        and(...rowFilters) ?? sql`true`,
+      );
+      const countFacts = buildRowFacts(db, input, counted);
+      const viewable = buildViewable(db, input, countFacts, rowFilters, {
+        filtered: false,
+        inView: false,
+      });
       const inView = buildArchivedPredicate(
-        facts.archived,
+        viewable.archived,
         input.filters.archived,
       );
-      const matchesInView = and(matchesRows, inView);
-      const page = buildViewable(db, input, facts, matchesRows, matchesInView);
+      const matchesBesideGeneration = and(
+        viewable.matchesRows,
+        buildStateFilter(input, viewable.reviewState),
+        inView,
+      );
+      const matches = and(
+        matchesBesideGeneration,
+        buildGenerationFilter(input, viewable.held),
+      );
+      const heldMatching = and(matchesBesideGeneration, viewable.held);
+      const open = sql`${buildOpenPredicate(viewable.state, viewable.draft)} and not ${viewable.archived}`;
+      const searchPredicate = buildSearchTextPredicate(
+        input.filters.searchText,
+        {
+          title: viewable.title,
+          prNumber: viewable.prNumber,
+        },
+      );
+      const matchesSearch = searchPredicate ?? sql`false`;
+      const groupsQuery = db
+        .select({
+          state: viewable.reviewState,
+          repoId: viewable.repoId,
+          repoSlug: viewable.repoSlug,
+          namedAt: sql<
+            number | null
+          >`extract(epoch from max(greatest(${viewable.githubUpdatedAt}, ${viewable.githubReadAt})))::float8`,
+          open: sql<number>`count(*) filter (where ${open})::int`,
+          matching: sql<number>`count(*) filter (where ${matches})::int`,
+          inView: sql<number>`count(*) filter (where ${inView})::int`,
+          archived: sql<number>`count(*) filter (where ${viewable.archived})::int`,
+          searchMatches: sql<number>`count(*) filter (where ${matchesSearch})::int`,
+          archivedSearchMatches: sql<number>`count(*) filter (where ${matchesSearch} and ${viewable.archived})::int`,
+          heldMatching: sql<number>`count(*) filter (where ${heldMatching})::int`,
+        })
+        .from(viewable)
+        .groupBy(viewable.reviewState, viewable.repoId, viewable.repoSlug);
 
-      const [rows, byState, byRepository] = await Promise.all([
-        buildListQuery(db, input, page),
-        buildStateGroupsQuery(db, input, facts, matchesRows),
-        buildRepositoryGroupsQuery(db, input),
-      ]);
-      const total = byState.reduce((sum, group) => sum + group.matching, 0);
-      const heldTotal = byState.reduce(
+      const [rows, grouped] = await Promise.all([listQuery, groupsQuery]);
+      const total = grouped.reduce((sum, group) => sum + group.matching, 0);
+      const archivedTotal = grouped.reduce(
+        (sum, group) => sum + group.archived,
+        0,
+      );
+      const searchMatchTotal = grouped.reduce(
+        (sum, group) => sum + group.searchMatches,
+        0,
+      );
+      const archivedSearchMatchTotal = grouped.reduce(
+        (sum, group) => sum + group.archivedSearchMatches,
+        0,
+      );
+      const heldTotal = grouped.reduce(
         (sum, group) => sum + group.heldMatching,
-        0,
-      );
-      const searchMatchTotal = byRepository.reduce(
-        (sum, group) => sum + group.searchMatches,
-        0,
-      );
-      const archivedGroups = byRepository.filter((group) => group.archived);
-      const archivedTotal = archivedGroups.reduce(
-        (sum, group) => sum + group.rows,
-        0,
-      );
-      const archivedSearchMatchTotal = archivedGroups.reduce(
-        (sum, group) => sum + group.searchMatches,
         0,
       );
 
@@ -756,8 +779,8 @@ export function createInboxStore(handle: AppDatabase): InboxStore {
         searchMatchTotal,
         archivedSearchMatchTotal,
         heldTotal,
-        counts: shapeCounts(byState),
-        repositories: shapeRepositories(byRepository, input.filters.archived),
+        counts: shapeCounts(grouped),
+        repositories: shapeRepositories(grouped),
       };
     },
   });

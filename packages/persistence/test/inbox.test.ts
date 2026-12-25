@@ -1223,36 +1223,61 @@ describe("createInboxStore.list, filters", () => {
     { older: "org/alpha", newer: "org/beta" },
     { older: "org/beta", newer: "org/alpha" },
   ])(
-    "shows the last slug in sort order, renamed from $older to $newer",
+    "shows the current name, renamed from $older to $newer",
     async ({ older, newer }) => {
-      const handle = shared.handle;
       const pullRequests = createTenantRepository(
-        handle,
+        shared.handle,
         CTX_ACME,
       ).pullRequests;
       await pullRequests.upsert({
         repoId: REPO_A,
         prNumber: 1,
-        repoSlug: older,
-        authorLogin: "someone",
+        repoSlug: newer,
         state: PrStates.MERGED,
         closedAt: EARLIER,
+        githubUpdatedAt: LATER,
       });
       await pullRequests.upsert({
         repoId: REPO_A,
         prNumber: 2,
-        repoSlug: newer,
-        authorLogin: VIEWER_LOGIN,
+        repoSlug: older,
         state: PrStates.OPEN,
+        githubUpdatedAt: EARLIER,
       });
 
-      const page = await createInboxStore(handle).list(makeListInput());
+      const page = await createInboxStore(shared.handle).list(makeListInput());
 
-      expect(page.repositories).toEqual([
-        { repoId: REPO_A, repoSlug: "org/beta" },
-      ]);
+      expect(page.repositories).toEqual([{ repoId: REPO_A, repoSlug: newer }]);
     },
   );
+
+  it("takes the name a live read refreshed over a newer event's", async () => {
+    const pullRequests = createTenantRepository(
+      shared.handle,
+      CTX_ACME,
+    ).pullRequests;
+    await pullRequests.upsert({
+      repoId: REPO_A,
+      prNumber: 1,
+      repoSlug: "org/before",
+      state: PrStates.OPEN,
+      githubUpdatedAt: LATER,
+    });
+    await pullRequests.upsert({
+      repoId: REPO_A,
+      prNumber: 2,
+      repoSlug: "org/after",
+      state: PrStates.OPEN,
+      githubUpdatedAt: EARLIER,
+      liveRead: { readAt: new Date("2026-09-03T00:00:00Z"), headSha: "head" },
+    });
+
+    const page = await createInboxStore(shared.handle).list(makeListInput());
+
+    expect(page.repositories).toEqual([
+      { repoId: REPO_A, repoSlug: "org/after" },
+    ]);
+  });
 
   it("a repository only an archived row names keeps that name", async () => {
     const handle = shared.handle;

@@ -36,8 +36,8 @@ const REACH: InboxReach = {
 const OPEN_ROWS = 5;
 const MERGED_ROWS = 300;
 const ARCHIVED_ROWS = 100;
-/** The page and the state totals each look the facts up once per open row. */
-const STATEMENTS_READING_STATE = 2;
+/** The page, and every total with the repositories: one statement each, so the totals share a snapshot. */
+const LIST_STATEMENTS = 2;
 /** The latest brief, and the one the viewer's submitted review names. */
 const BRIEF_LOOKUPS_PER_ROW = 2;
 
@@ -97,6 +97,8 @@ async function readListPlan(): Promise<PlanNode[]> {
     counts: { reviewed: OPEN_ROWS },
   });
 
+  expect(statements).toHaveLength(LIST_STATEMENTS);
+
   const nodes: PlanNode[] = [];
   for (const { query, params } of statements) {
     const explained = await shared.client.query(
@@ -126,7 +128,7 @@ describe("createInboxStore.list, the cost of merged pull requests", () => {
     const lookups = countLookups(nodes, "checkpoint");
 
     expect(lookups).toBeGreaterThan(0);
-    expect(lookups).toBeLessThanOrEqual(OPEN_ROWS * STATEMENTS_READING_STATE);
+    expect(lookups).toBeLessThanOrEqual(OPEN_ROWS * LIST_STATEMENTS);
   });
 
   it("looks up no brief for a merged row outside the archive", async () => {
@@ -136,8 +138,7 @@ describe("createInboxStore.list, the cost of merged pull requests", () => {
 
     expect(lookups).toBeGreaterThan(0);
     expect(lookups).toBeLessThanOrEqual(
-      ARCHIVED_ROWS +
-        OPEN_ROWS * STATEMENTS_READING_STATE * BRIEF_LOOKUPS_PER_ROW,
+      ARCHIVED_ROWS + OPEN_ROWS * LIST_STATEMENTS * BRIEF_LOOKUPS_PER_ROW,
     );
   });
 
