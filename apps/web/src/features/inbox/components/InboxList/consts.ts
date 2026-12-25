@@ -10,3 +10,6 @@ export const ROW_LINK_SELECTOR = `[${ROW_LINK_ATTRIBUTE}]`;
 
 /** The rows of both lists, in the order the cursor counts them. */
 export const ROW_SELECTOR = ":scope > ol > li";
+
+/** The longest pause between the clicks of a double click, at the common system default. */
+export const DOUBLE_CLICK_MS = 500;
