@@ -728,6 +728,28 @@ describe("OpenAiCompatibleCore error classification", () => {
     expect(caught).toBeInstanceOf(GeneratorError);
     expect(caught).toMatchObject({ kind, cause: { status } });
   });
+
+  it("maps a 429 naming a spent quota to provider-spend-limit", async () => {
+    const { generator } = await coreWith(
+      () =>
+        Response.json(
+          {
+            error: {
+              message: "You exceeded your current quota.",
+              type: "insufficient_quota",
+              code: "insufficient_quota",
+            },
+          },
+          { status: 429 },
+        ),
+      NO_SDK_RETRIES,
+    );
+
+    await expect(generator.generate(request())).rejects.toMatchObject({
+      kind: GeneratorErrorKinds.PROVIDER_SPEND_LIMIT,
+      cause: { status: 429 },
+    });
+  });
 });
 
 describe("openai preflight and registry entry", () => {

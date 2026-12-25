@@ -281,7 +281,7 @@ A slot is one generation a worker runs at a time. Three optional `.env` dials se
 
 Concurrent generations are `WORKER_COUNT` x (`WORKER_CONCURRENCY` + `WORKER_LARGE_CONCURRENCY`). Prefer more slots in one worker: a second worker buys restart isolation, not throughput. [Add worker capacity](./data-and-scaling.md#add-worker-capacity) has the steps and the check.
 
-An API provider holds one response stream per slot, so the limits that matter are the provider's rate limit and the [daily cap](./spend-cap.md). A run that reads a changed lockfile also starts a short-lived child process with a 512 MB heap cap. A worker runs one at a time, so plan that memory once per worker.
+An API provider holds one response stream per slot, so the limits that matter are the provider's rate limit and the [daily cap](./spend-cap.md). When the provider refuses a call for its rate, the worker keeps fewer calls open, waits and sends the refused call again, so more slots than your provider plan allows cost waiting, not failed briefs. A run whose calls are refused for five minutes fails. A run that reads a changed lockfile also starts a short-lived child process with a 512 MB heap cap. A worker runs one at a time, so plan that memory once per worker.
 
 ### The large pool
 

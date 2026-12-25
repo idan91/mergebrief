@@ -38,6 +38,9 @@ import {
  * Never interpolate request bodies, headers or credentials into errors.
  */
 
+/** OpenAI's code on the 429 of an account out of credit, which no wait clears. */
+const QUOTA_SPENT_ERROR_CODE = "insufficient_quota";
+
 /** One streamed chunk, the narrow shape the core reads. */
 export interface OpenAiStreamChunk {
   choices?: {
@@ -512,7 +515,8 @@ function isParameterRejection(error: unknown, marker: string): boolean {
 
 /**
  * Map recognized SDK failures onto the shared taxonomy, same grid as the
- * Anthropic adapter: 401/403 → auth; 400/404 → config;
+ * Anthropic adapter: 401/403 → auth; 400/404 → config; a spent quota →
+ * provider-spend-limit;
  * 408/429/5xx + connection-level → provider-transient. Aborts and
  * unrecognized rejections return UNCHANGED.
  */
@@ -578,6 +582,13 @@ export function classifyOpenAiError(error: unknown): unknown {
   }
   if (status === 400 || status === 404) {
     return new GeneratorError(GeneratorErrorKinds.CONFIG, message, { cause });
+  }
+  if (Reflect.get(error, "code") === QUOTA_SPENT_ERROR_CODE) {
+    return new GeneratorError(
+      GeneratorErrorKinds.PROVIDER_SPEND_LIMIT,
+      message,
+      { cause },
+    );
   }
   if (status === 408 || status === 429 || status >= 500) {
     return new GeneratorError(GeneratorErrorKinds.PROVIDER_TRANSIENT, message, {

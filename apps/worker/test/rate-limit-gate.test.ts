@@ -1,0 +1,265 @@
+// The gate over a provider that allows some streams at once, its waits shrunk
+// to milliseconds. What is pinned is counts: who got through, how many calls
+// the provider was sent, and which error a call that gave up carries.
+import { setTimeout as sleep } from "node:timers/promises";
+import {
+  GeneratorError,
+  GeneratorErrorKinds,
+  type GenerateRequest,
+  type Generator,
+  type GeneratorErrorKind,
+} from "generators";
+import { GenerationFailureCodes } from "types/generations";
+import { Efforts } from "types/generator-config";
+import { describe, expect, it, vi } from "vitest";
+import { z } from "zod/v4";
+import {
+  createRateLimitGate,
+  type RateLimitWaits,
+} from "../src/rate-limit-gate";
+import { classifyFailure } from "../src/task/failure";
+import { captureLogger, makeRateLimitError } from "./generate/helpers";
+
+const WAITS: RateLimitWaits = {
+  firstPauseMs: 4,
+  maxPauseMs: 16,
+  giveUpMs: 2_000,
+  pollMs: 1,
+};
+const IMPATIENT: RateLimitWaits = { ...WAITS, giveUpMs: 60 };
+const CALL_MS = 10;
+const SLOTS = 8;
+const STREAMS = 4;
+const REFUSE_ALL = 0;
+const OUTPUT_SCHEMA = z.object({ label: z.string() });
+
+interface StubProvider extends Generator {
+  readonly sent: string[];
+  refused: number;
+  mostOpen: number;
+  /** How many calls it serves at once; the rest are refused for their rate. */
+  streams: number;
+  /** Runs before a call answers; a test holds or fails one here. */
+  onCall?: (label: string) => Promise<void>;
+}
+
+function stubProvider(streams: number): StubProvider {
+  let open = 0;
+  const provider: StubProvider = {
+    sent: [],
+    refused: 0,
+    mostOpen: 0,
+    streams,
+    async generate(req) {
+      provider.sent.push(req.label);
+      if (open >= provider.streams) {
+        provider.refused += 1;
+        throw makeRateLimitError();
+      }
+      open += 1;
+      provider.mostOpen = Math.max(provider.mostOpen, open);
+      try {
+        await provider.onCall?.(req.label);
+        await sleep(CALL_MS);
+        return req.schema.parse({ label: req.label });
+      } finally {
+        open -= 1;
+      }
+    },
+    origin: (effort) => ({ provider: "stub", model: "stub-model", effort }),
+  };
+  return provider;
+}
+
+function makeRequest(
+  label: string,
+  signal: AbortSignal = new AbortController().signal,
+): GenerateRequest<typeof OUTPUT_SCHEMA> {
+  return {
+    schema: OUTPUT_SCHEMA,
+    system: "",
+    user: "",
+    effort: Efforts.LOW,
+    label,
+    signal,
+  };
+}
+
+function listLabels(count: number): string[] {
+  return Array.from({ length: count }, (_, index) => `call-${index}`);
+}
+
+function openGate(provider: Generator, waits = WAITS) {
+  const { logger, readLines } = captureLogger();
+  return { gate: createRateLimitGate(provider, logger, waits), readLines };
+}
+
+function sendAll(gate: Generator, labels: readonly string[]) {
+  return Promise.allSettled(
+    labels.map((label) => gate.generate(makeRequest(label))),
+  );
+}
+
+function countPassed(settled: readonly PromiseSettledResult<unknown>[]) {
+  return settled.filter(({ status }) => status === "fulfilled").length;
+}
+
+describe("createRateLimitGate", () => {
+  it("sends every call straight through while none is refused", async () => {
+    const provider = stubProvider(SLOTS);
+    const { gate, readLines } = openGate(provider);
+
+    const settled = await sendAll(gate, listLabels(SLOTS));
+
+    expect(countPassed(settled)).toBe(SLOTS);
+    expect(provider.mostOpen).toBe(SLOTS);
+    expect(readLines()).toEqual([]);
+  });
+
+  it("gets every call through a provider that serves half of them at once", async () => {
+    const provider = stubProvider(STREAMS);
+    const { gate, readLines } = openGate(provider);
+    const labels = listLabels(SLOTS * 3);
+
+    const settled = await sendAll(gate, labels);
+
+    expect(countPassed(settled)).toBe(labels.length);
+    expect(provider.mostOpen).toBe(STREAMS);
+    expect(provider.refused).toBeLessThan(labels.length * 2);
+    expect(readLines()[0]).toMatchObject({
+      level: "warn",
+      msg: expect.stringContaining("rate limit was hit"),
+      pauseMs: WAITS.firstPauseMs,
+    });
+  });
+
+  it("opens up again once the provider serves more", async () => {
+    const provider = stubProvider(1);
+    const { gate } = openGate(provider);
+    await sendAll(gate, listLabels(STREAMS));
+    provider.streams = SLOTS;
+    provider.mostOpen = 0;
+
+    await sendAll(gate, listLabels(SLOTS * STREAMS));
+
+    expect(provider.mostOpen).toBeGreaterThan(STREAMS);
+  });
+
+  it("gives up on a limit that never clears, for every waiting call", async () => {
+    const provider = stubProvider(REFUSE_ALL);
+    const { gate } = openGate(provider, IMPATIENT);
+
+    const settled = await sendAll(gate, listLabels(SLOTS));
+
+    for (const result of settled) {
+      expect(result.status).toBe("rejected");
+      const reason: unknown =
+        result.status === "rejected" ? result.reason : undefined;
+      expect(classifyFailure(reason)).toEqual({
+        code: GenerationFailureCodes.PROVIDER_RATE_LIMIT,
+      });
+    }
+    // The next attempts of the same jobs do not each ask the provider again.
+    provider.sent.length = 0;
+    await sendAll(gate, listLabels(SLOTS));
+    expect(provider.sent.length).toBeLessThan(SLOTS);
+  });
+
+  it("gives up on one call the provider always refuses while others pass", async () => {
+    const provider = stubProvider(SLOTS);
+    const refuseHuge: Generator = {
+      origin: provider.origin,
+      generate: async (req) => {
+        if (req.label === "huge") {
+          throw makeRateLimitError();
+        }
+        return provider.generate(req);
+      },
+    };
+    const { gate } = openGate(refuseHuge, IMPATIENT);
+    const huge = { isRefusedForGood: false };
+    const refused = gate
+      .generate(makeRequest("huge"))
+      .catch((error: unknown) => {
+        huge.isRefusedForGood = true;
+        return error;
+      });
+
+    let passed = 0;
+    while (!huge.isRefusedForGood) {
+      await gate.generate(makeRequest("small"));
+      passed += 1;
+    }
+
+    expect(classifyFailure(await refused)).toEqual({
+      code: GenerationFailureCodes.PROVIDER_RATE_LIMIT,
+    });
+    expect(passed).toBeGreaterThan(1);
+  });
+
+  it.each<[string, GeneratorErrorKind, number]>([
+    ["a spent limit", GeneratorErrorKinds.PROVIDER_SPEND_LIMIT, 429],
+    ["an outage", GeneratorErrorKinds.PROVIDER_TRANSIENT, 503],
+    ["a refused key", GeneratorErrorKinds.AUTH, 401],
+  ])("throws %s at once, sent one time", async (_name, kind, status) => {
+    const provider = stubProvider(1);
+    const failure = new GeneratorError(kind, "refused", {
+      cause: Object.assign(new Error("refused"), { status }),
+    });
+    provider.onCall = () => Promise.reject(failure);
+    const { gate } = openGate(provider);
+
+    await expect(gate.generate(makeRequest("brief"))).rejects.toBe(failure);
+
+    expect(provider.sent).toEqual(["brief"]);
+  });
+
+  it("lets a waiting call go on its abort and serves the ones behind it", async () => {
+    const provider = stubProvider(REFUSE_ALL);
+    const { gate } = openGate(provider);
+    const superseded = new AbortController();
+    const reason = new Error("head advanced");
+    const first = gate.generate(makeRequest("first", superseded.signal));
+    const second = gate.generate(makeRequest("second"));
+    await vi.waitFor(() => expect(provider.refused).toBeGreaterThan(1));
+
+    superseded.abort(reason);
+    await expect(first).rejects.toBe(reason);
+    const sentBefore = provider.sent.filter((label) => label === "first");
+    provider.streams = 1;
+
+    await expect(second).resolves.toEqual({ label: "second" });
+    expect(provider.sent.filter((label) => label === "first")).toEqual(
+      sentBefore,
+    );
+  });
+
+  it("settles on an abort the call itself is deaf to", async () => {
+    const provider = stubProvider(1);
+    const asleep = Promise.withResolvers<void>();
+    provider.onCall = () => asleep.promise;
+    const { gate } = openGate(provider);
+    const shutdown = new AbortController();
+    const reason = new Error("shutting down");
+    const call = gate.generate(makeRequest("brief", shutdown.signal));
+
+    shutdown.abort(reason);
+
+    await expect(call).rejects.toBe(reason);
+    asleep.resolve();
+  });
+
+  it("keeps one provider's limit from slowing another", async () => {
+    const limited = openGate(stubProvider(REFUSE_ALL), IMPATIENT);
+    const provider = stubProvider(SLOTS);
+    const free = openGate(provider);
+    const waiting = sendAll(limited.gate, listLabels(SLOTS));
+
+    const settled = await sendAll(free.gate, listLabels(SLOTS));
+
+    expect(countPassed(settled)).toBe(SLOTS);
+    expect(provider.mostOpen).toBe(SLOTS);
+    expect(free.readLines()).toEqual([]);
+    expect(countPassed(await waiting)).toBe(0);
+  });
+});

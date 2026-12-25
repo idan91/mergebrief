@@ -25,6 +25,7 @@ import {
   NO_REDIRECT_FETCH_OPTIONS,
   readClaudeOutputCeiling,
   redactProviderMessage,
+  refuseLongRetryAfter,
   REFUSED_REDIRECT_MESSAGE,
   sanitizeProviderCause,
   SDK_LOG_LEVEL,
@@ -144,11 +145,9 @@ export function createAnthropicClient(
     logLevel: SDK_LOG_LEVEL,
     baseURL: options.baseUrl ?? DEFAULT_ANTHROPIC_BASE_URL,
     fetchOptions: NO_REDIRECT_FETCH_OPTIONS,
+    fetch: refuseLongRetryAfter(options.fetch),
   };
 
-  if (options.fetch) {
-    clientOptions.fetch = options.fetch;
-  }
   if (options.maxRetries !== undefined) {
     clientOptions.maxRetries = options.maxRetries;
   }
