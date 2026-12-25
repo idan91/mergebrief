@@ -8,6 +8,7 @@ import {
   asc,
   desc,
   eq,
+  exists,
   getTableColumns,
   inArray,
   isNull,
@@ -16,6 +17,7 @@ import {
   type SQL,
   type SQLWrapper,
 } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { buildSearchTextPredicate } from "./inbox-search-text";
 import { traceStore } from "./trace-store";
 import {
@@ -158,29 +160,29 @@ export interface InboxStore {
   list(input: InboxListInput): Promise<InboxPage>;
 }
 
-/** One pass over the viewable rows, both views, grouped by state and repository. */
-interface ViewableGroup {
+/** The rows a state total or the filters can count, in either view, grouped by state. */
+interface StateGroup {
   readonly state: string | null;
-  readonly repoId: RepoId;
-  readonly repoSlug: string | null;
   /** Open, not a draft, not archived. */
   readonly open: number;
   /** In the requested view and matching the filters. */
   readonly matching: number;
-  /** In the requested view. */
-  readonly inView: number;
-  /** Archived by the viewer. */
-  readonly archived: number;
-  /** Matching the search text, in either view. */
-  readonly searchMatches: number;
-  /** Matching the search text and archived by the viewer. */
-  readonly archivedSearchMatches: number;
   /** In the requested view, matching every filter but the generation one, and held. */
   readonly heldMatching: number;
 }
 
+/** Every viewable row, grouped by repository and by whether the viewer archived it. */
+interface RepositoryGroup {
+  readonly repoId: RepoId;
+  /** The same on both of a repository's groups. Rows of a renamed one can disagree: the last in sort order wins, any name over none. */
+  readonly repoSlug: string | null;
+  readonly archived: boolean;
+  readonly rows: number;
+  readonly searchMatches: number;
+}
+
 /** The four totals summed over the open, non-draft, unarchived rows of each group; the viewer's own rows carry none. */
-function shapeCounts(groups: readonly ViewableGroup[]): InboxCounts {
+function shapeCounts(groups: readonly StateGroup[]): InboxCounts {
   const counts = { new: 0, inProgress: 0, reviewed: 0, updated: 0 };
   for (const group of groups) {
     if (group.state === InboxReviewStates.NEW) {
@@ -199,27 +201,15 @@ function shapeCounts(groups: readonly ViewableGroup[]): InboxCounts {
   return counts;
 }
 
-/** Each repository with a row in view once, a named slug winning over none, sorted by slug and capped. */
+/** Each repository with a row in the requested view, sorted by slug and capped. */
 function shapeRepositories(
-  groups: readonly ViewableGroup[],
+  groups: readonly RepositoryGroup[],
+  view: InboxArchivedFilter,
 ): readonly InboxRepository[] {
-  const byId = new Map<RepoId, InboxRepository>();
-  for (const group of groups) {
-    if (group.inView === 0) {
-      continue;
-    }
-    const known = byId.get(group.repoId);
-    if (
-      known === undefined ||
-      (known.repoSlug === null && group.repoSlug !== null)
-    ) {
-      byId.set(group.repoId, {
-        repoId: group.repoId,
-        repoSlug: group.repoSlug,
-      });
-    }
-  }
-  return [...byId.values()]
+  const showsArchived = view === InboxArchivedFilters.ONLY;
+  return groups
+    .filter((group) => group.archived === showsArchived)
+    .map(({ repoId, repoSlug }) => ({ repoId, repoSlug }))
     .toSorted((first, second) =>
       readRepositoryLabel(first).localeCompare(readRepositoryLabel(second)),
     )
@@ -236,8 +226,8 @@ function isInboxReviewState(value: string): value is InboxReviewState {
 
 type InboxDb = ReturnType<typeof internal>;
 
-/** The row's latest Brief, joined laterally so the sort and the state can read it. */
-function buildLatestBrief(db: InboxDb) {
+/** The latest Brief of the pull request the column names, joined laterally so the sort and the state can read it. */
+function buildLatestBrief(db: InboxDb, pullRequestId: AnyPgColumn) {
   // Aliased by hand: a subquery column keeps its table name, and `id`,
   // `base_sha` and `created_at` all collide with the pull request's.
   return db
@@ -254,7 +244,7 @@ function buildLatestBrief(db: InboxDb) {
         .as("latest_created_at"),
     })
     .from(brief)
-    .where(eq(brief.pullRequestId, pullRequest.id))
+    .where(eq(brief.pullRequestId, pullRequestId))
     .orderBy(desc(brief.headIndex), desc(brief.id))
     .limit(1)
     .as("latest");
@@ -297,7 +287,28 @@ function buildLastReviewed(db: InboxDb, reviewerId: ReviewerId) {
 }
 type LastReviewed = ReturnType<typeof buildLastReviewed>;
 
-/** Everything the list and the counts derive per row. */
+/**
+ * `RowFacts.archived` for a row whose latest brief is not joined: it looks the
+ * brief up only where the viewer has an archive. An `exists`, not a join: a
+ * join on a misjudged archive size compares every row with every archive.
+ */
+function buildArchivedLookup(db: InboxDb, reviewerId: ReviewerId): SQL {
+  const latest = buildLatestBrief(db, inboxArchive.pullRequestId);
+  const archivedAtLatest = db
+    .select({ id: inboxArchive.id })
+    .from(inboxArchive)
+    .leftJoinLateral(latest, sql`true`)
+    .where(
+      and(
+        eq(inboxArchive.pullRequestId, pullRequest.id),
+        eq(inboxArchive.reviewerId, reviewerId),
+        sql`${inboxArchive.headSha} is not distinct from ${latest.latestHeadSha}`,
+      ),
+    );
+  return exists(archivedAtLatest);
+}
+
+/** Everything the list and the state totals derive per row. */
 interface RowFacts {
   readonly latest: LatestBrief;
   readonly reviewed: LastReviewed;
@@ -311,7 +322,7 @@ interface RowFacts {
 }
 
 function buildRowFacts(db: InboxDb, input: InboxListInput): RowFacts {
-  const latest = buildLatestBrief(db);
+  const latest = buildLatestBrief(db, pullRequest.id);
   const reviewerId = input.reviewerId;
   const reviewed = buildLastReviewed(db, reviewerId);
   const lastReviewedSha = reviewed.lastReviewedSha;
@@ -506,15 +517,9 @@ function buildArchivedPredicate(
     : sql`not ${archived}`;
 }
 
-interface ViewableScope {
-  /** Only the rows the filters match. */
-  readonly filtered: boolean;
-  /** Only the rows of the requested view; off, both views and the `archived` column tells them apart. */
-  readonly inView: boolean;
-}
-
 /**
- * The viewable rows with their facts, the one place the state is named.
+ * The viewable rows `narrowing` keeps, with their facts, the one place the
+ * state is named. The facts cost several lookups on every row kept.
  * Postgres inlines the subquery; the sort key is evaluated once per row
  * and the select list only for the page after the sort.
  */
@@ -522,20 +527,10 @@ function buildViewable(
   db: InboxDb,
   input: InboxListInput,
   facts: RowFacts,
-  rowFilters: readonly SQL[],
-  scope: ViewableScope,
+  matchesRows: SQL,
+  narrowing: SQL | undefined,
 ) {
   const { latest, reviewed } = facts;
-  const conditions = [buildVisibility(input), buildShadowing(input)];
-  if (scope.inView) {
-    conditions.push(
-      buildArchivedPredicate(facts.archived, input.filters.archived),
-    );
-  }
-  const matchesRows = and(...rowFilters) ?? sql`true`;
-  if (scope.filtered) {
-    conditions.push(matchesRows);
-  }
 
   return db
     .select({
@@ -554,7 +549,7 @@ function buildViewable(
     .from(pullRequest)
     .leftJoinLateral(latest, sql`true`)
     .leftJoinLateral(reviewed, sql`true`)
-    .where(and(...conditions))
+    .where(and(buildVisibility(input), buildShadowing(input), narrowing))
     .as("viewable");
 }
 type Viewable = ReturnType<typeof buildViewable>;
@@ -600,6 +595,74 @@ function buildListQuery(db: InboxDb, input: InboxListInput, page: Viewable) {
     .offset(offset);
 }
 type SelectedRow = Awaited<ReturnType<typeof buildListQuery>>[number];
+
+/** The state totals and the filtered ones, whatever page was asked for. */
+function buildStateGroupsQuery(
+  db: InboxDb,
+  input: InboxListInput,
+  facts: RowFacts,
+  matchesRows: SQL,
+) {
+  const canCount = or(
+    buildOpenPredicate(pullRequest.state, pullRequest.draft),
+    matchesRows,
+  );
+  const counted = buildViewable(db, input, facts, matchesRows, canCount);
+
+  const open = sql`${buildOpenPredicate(counted.state, counted.draft)} and not ${counted.archived}`;
+  const matchesBesideGeneration = and(
+    counted.matchesRows,
+    buildStateFilter(input, counted.reviewState),
+    buildArchivedPredicate(counted.archived, input.filters.archived),
+  );
+  const matches = and(
+    matchesBesideGeneration,
+    buildGenerationFilter(input, counted.held),
+  );
+  const heldMatching = and(matchesBesideGeneration, counted.held);
+
+  return db
+    .select({
+      state: counted.reviewState,
+      open: sql<number>`count(*) filter (where ${open})::int`,
+      matching: sql<number>`count(*) filter (where ${matches})::int`,
+      heldMatching: sql<number>`count(*) filter (where ${heldMatching})::int`,
+    })
+    .from(counted)
+    .groupBy(counted.reviewState);
+}
+
+/** The repository vocabulary with the archived and search totals: every viewable row, no fact but the archive. */
+function buildRepositoryGroupsQuery(db: InboxDb, input: InboxListInput) {
+  const viewable = db
+    .select({
+      repoId: pullRequest.repoId,
+      repoSlug: pullRequest.repoSlug,
+      title: pullRequest.title,
+      prNumber: pullRequest.prNumber,
+      archived: sql<boolean>`${buildArchivedLookup(db, input.reviewerId)}`.as(
+        "archived",
+      ),
+    })
+    .from(pullRequest)
+    .where(and(buildVisibility(input), buildShadowing(input)))
+    .as("viewable");
+  const matchesSearch =
+    buildSearchTextPredicate(input.filters.searchText, viewable) ?? sql`false`;
+
+  return db
+    .select({
+      repoId: viewable.repoId,
+      repoSlug: sql<
+        string | null
+      >`max(max(${viewable.repoSlug})) over (partition by ${viewable.repoId})`,
+      archived: viewable.archived,
+      rows: sql<number>`count(*)::int`,
+      searchMatches: sql<number>`count(*) filter (where ${matchesSearch})::int`,
+    })
+    .from(viewable)
+    .groupBy(viewable.repoId, viewable.archived);
+}
 
 function shapeRow(row: SelectedRow): InboxRow {
   const {
@@ -652,76 +715,35 @@ export function createInboxStore(handle: AppDatabase): InboxStore {
         throw new Error("inbox list takes whole pages of at least 1");
       }
       const facts = buildRowFacts(db, input);
-      const rowFilters = buildRowFilters(input, facts);
-
-      const page = buildViewable(db, input, facts, rowFilters, {
-        filtered: true,
-        inView: true,
-      });
-      const listQuery = buildListQuery(db, input, page);
-
-      // One pass over every viewable row of both views answers the four
-      // state counts, the filtered, archived and held totals and the
-      // repository vocabulary together, whatever page was asked for.
-      const viewable = buildViewable(db, input, facts, rowFilters, {
-        filtered: false,
-        inView: false,
-      });
+      const matchesRows = and(...buildRowFilters(input, facts)) ?? sql`true`;
       const inView = buildArchivedPredicate(
-        viewable.archived,
+        facts.archived,
         input.filters.archived,
       );
-      const matchesBesideGeneration = and(
-        viewable.matchesRows,
-        buildStateFilter(input, viewable.reviewState),
-        inView,
-      );
-      const matches = and(
-        matchesBesideGeneration,
-        buildGenerationFilter(input, viewable.held),
-      );
-      const heldMatching = and(matchesBesideGeneration, viewable.held);
-      const open = sql`${buildOpenPredicate(viewable.state, viewable.draft)} and not ${viewable.archived}`;
-      const searchPredicate = buildSearchTextPredicate(
-        input.filters.searchText,
-        {
-          title: viewable.title,
-          prNumber: viewable.prNumber,
-        },
-      );
-      const matchesSearch = searchPredicate ?? sql`false`;
-      const groupsQuery = db
-        .select({
-          state: viewable.reviewState,
-          repoId: viewable.repoId,
-          repoSlug: sql<string | null>`max(${viewable.repoSlug})`,
-          open: sql<number>`count(*) filter (where ${open})::int`,
-          matching: sql<number>`count(*) filter (where ${matches})::int`,
-          inView: sql<number>`count(*) filter (where ${inView})::int`,
-          archived: sql<number>`count(*) filter (where ${viewable.archived})::int`,
-          searchMatches: sql<number>`count(*) filter (where ${matchesSearch})::int`,
-          archivedSearchMatches: sql<number>`count(*) filter (where ${matchesSearch} and ${viewable.archived})::int`,
-          heldMatching: sql<number>`count(*) filter (where ${heldMatching})::int`,
-        })
-        .from(viewable)
-        .groupBy(viewable.reviewState, viewable.repoId);
+      const matchesInView = and(matchesRows, inView);
+      const page = buildViewable(db, input, facts, matchesRows, matchesInView);
 
-      const [rows, grouped] = await Promise.all([listQuery, groupsQuery]);
-      const total = grouped.reduce((sum, group) => sum + group.matching, 0);
-      const archivedTotal = grouped.reduce(
-        (sum, group) => sum + group.archived,
+      const [rows, byState, byRepository] = await Promise.all([
+        buildListQuery(db, input, page),
+        buildStateGroupsQuery(db, input, facts, matchesRows),
+        buildRepositoryGroupsQuery(db, input),
+      ]);
+      const total = byState.reduce((sum, group) => sum + group.matching, 0);
+      const heldTotal = byState.reduce(
+        (sum, group) => sum + group.heldMatching,
         0,
       );
-      const searchMatchTotal = grouped.reduce(
+      const searchMatchTotal = byRepository.reduce(
         (sum, group) => sum + group.searchMatches,
         0,
       );
-      const archivedSearchMatchTotal = grouped.reduce(
-        (sum, group) => sum + group.archivedSearchMatches,
+      const archivedGroups = byRepository.filter((group) => group.archived);
+      const archivedTotal = archivedGroups.reduce(
+        (sum, group) => sum + group.rows,
         0,
       );
-      const heldTotal = grouped.reduce(
-        (sum, group) => sum + group.heldMatching,
+      const archivedSearchMatchTotal = archivedGroups.reduce(
+        (sum, group) => sum + group.searchMatches,
         0,
       );
 
@@ -734,8 +756,8 @@ export function createInboxStore(handle: AppDatabase): InboxStore {
         searchMatchTotal,
         archivedSearchMatchTotal,
         heldTotal,
-        counts: shapeCounts(grouped),
-        repositories: shapeRepositories(grouped),
+        counts: shapeCounts(byState),
+        repositories: shapeRepositories(byRepository, input.filters.archived),
       };
     },
   });
