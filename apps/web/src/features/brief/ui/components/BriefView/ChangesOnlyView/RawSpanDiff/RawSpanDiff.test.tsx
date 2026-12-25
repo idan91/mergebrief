@@ -692,13 +692,59 @@ describe("RawSpanDiff file panels", () => {
 
     setPanelOpen(panel, true);
 
-    expect(countTables()).toBe(1);
     expect(panel.querySelector("table")).not.toBeNull();
+    // The reader is searching: the next match must be in a table already.
+    await waitFor(() => expect(countTables()).toBe(6));
+    expect(panels.filter((other) => other.open)).toEqual([panel]);
   });
+
+  it.each([
+    ["Cmd+F", { key: "f", metaKey: true }],
+    ["Ctrl+F", { key: "f", ctrlKey: true }],
+    [
+      "Ctrl+F on a Hebrew layout",
+      { key: "\u05DB", code: "KeyF", ctrlKey: true },
+    ],
+    ["Cmd+G", { key: "g", metaKey: true }],
+    ["F3", { key: "F3" }],
+  ])("mounts every table, still closed, on %s", async (_name, press) => {
+    const { panels, countTables } = await openManyFiles(6);
+
+    const passedOn = fireEvent.keyDown(document.body, press);
+
+    await waitFor(() => expect(countTables()).toBe(6));
+    expect(passedOn).toBe(true);
+    expect(panels.some((panel) => panel.open)).toBe(false);
+  });
+
+  it("mounts nothing on a plain f", async () => {
+    const { countTables } = await openManyFiles(6);
+
+    fireEvent.keyDown(document.body, { key: "f", code: "KeyF" });
+
+    expect(countTables()).toBe(0);
+  });
+
+  it.each([
+    ["the pointer", fireEvent.pointerEnter],
+    ["focus", fireEvent.focus],
+  ])(
+    "mounts one closed table when %s reaches its summary",
+    async (_name, reach) => {
+      const { panels, countTables } = await openManyFiles(6);
+
+      reach(screen.getByText("src/f3.ts"));
+
+      await waitFor(() => expect(countTables()).toBe(1));
+      expect(panels[3]?.querySelector("table")).not.toBeNull();
+      expect(panels[3]?.open).toBe(false);
+    },
+  );
 
   it("keeps the same table through a collapse and a reopen", async () => {
     const { panels, countTables } = await openManyFiles(6);
     const panel = panels[1]!;
+    fireEvent.click(screen.getByText("src/f1.ts"));
     setPanelOpen(panel, true);
     const table = panel.querySelector("table");
 

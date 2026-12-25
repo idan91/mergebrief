@@ -15,6 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   type ReactNode,
   type RefObject,
+  startTransition,
   type SyntheticEvent,
   useMemo,
   useRef,
@@ -30,6 +31,7 @@ import { useDiffRetryLanding } from "../../../DiffTimeoutNotice/useDiffRetryLand
 import { GuestDiff } from "../GuestDiff";
 import { GuestDiffVariants } from "../GuestDiff/types";
 import type { ChangesReviewWiring } from "../types";
+import { useFindKeys } from "./hooks/useFindKeys";
 import styles from "./RawSpanDiff.module.scss";
 import { joinSearchableText } from "./utils";
 
@@ -135,6 +137,11 @@ interface RawSpanDiffBodyProps {
 
 function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
   const { t } = useTranslation();
+  const [searching, setSearching] = useState(false);
+  // Find needs every table, and the reader still has to type the words, so
+  // they mount in slices the page can interrupt.
+  const mountEveryTable = () => startTransition(() => setSearching(true));
+  useFindKeys(mountEveryTable);
   if (state.isLoading) {
     return (
       <p className={styles["meta"]} role="status">
@@ -172,8 +179,10 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
         <SpanFile
           chunk={chunk}
           key={chunk.id}
+          onFound={mountEveryTable}
           openByDefault={state.chunks.length <= 5}
           review={review}
+          searching={searching}
         />
       ))}
     </div>
@@ -183,32 +192,47 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
 interface SpanFileProps {
   chunk: BriefChunk;
   openByDefault: boolean;
+  /** The reader is searching the page, so the table mounts while closed. */
+  searching: boolean;
+  /** The browser's find opened this panel before its table was there. */
+  onFound: () => void;
   review: ChangesReviewWiring | undefined;
 }
 
 /**
- * One file's panel. The table mounts when the panel first opens. Until then
- * the closed panel holds the file's text without markup, because the
- * browser's find opens a closed panel only when the text is inside it.
- * Collapsing keeps the table mounted, so a composer it hosts is dismissed
- * here rather than left open out of sight.
+ * One file's panel. The table mounts when the reader reaches for the panel or
+ * searches the page. Until then the closed panel holds the file's text
+ * without markup, because the browser's find opens a closed panel only when
+ * the text is inside it. Collapsing keeps the table mounted, so a composer it
+ * hosts is dismissed here rather than left open out of sight.
  */
-function SpanFile({ chunk, openByDefault, review }: SpanFileProps) {
+function SpanFile({
+  chunk,
+  openByDefault,
+  searching,
+  onFound,
+  review,
+}: SpanFileProps) {
   const { dismissComposer } = useReviewActions();
   const hostsComposer = useReviewFlow(
     (state) => getComposerHost(state.composer) === chunk.id,
   );
-  const [opened, setOpened] = useState(openByDefault);
+  const [reached, setReached] = useState(openByDefault);
+  const showsTable = reached || searching;
   const displayFile = formatDisplayPath(chunk.file);
-  const closedText = opened
+  const closedText = showsTable
     ? null
     : joinSearchableText(chunk, review?.lineThreadsByFile?.get(chunk.file));
+  // The pointer or focus comes before the press, so the press only opens.
+  const handleApproach = () => startTransition(() => setReached(true));
   // The press comes before the panel opens, so its first frame has the table.
-  const handlePress = () => setOpened(true);
-  // Find opens the panel with no press.
+  const handlePress = () => setReached(true);
   const handleToggle = (event: SyntheticEvent<HTMLDetailsElement>) => {
     if (event.currentTarget.open) {
-      setOpened(true);
+      setReached(true);
+      if (!showsTable) {
+        onFound();
+      }
     } else if (hostsComposer) {
       dismissComposer();
     }
@@ -220,10 +244,15 @@ function SpanFile({ chunk, openByDefault, review }: SpanFileProps) {
       onToggle={handleToggle}
       open={openByDefault}
     >
-      <summary className={styles["fileName"]} onClick={handlePress}>
+      <summary
+        className={styles["fileName"]}
+        onClick={handlePress}
+        onFocus={handleApproach}
+        onPointerEnter={handleApproach}
+      >
         {displayFile}
       </summary>
-      {opened ? (
+      {showsTable ? (
         <GuestDiff
           chunk={chunk}
           review={review}
