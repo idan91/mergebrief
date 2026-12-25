@@ -81,7 +81,7 @@ export const Route = createFileRoute("/")({
   loader: async ({ context, deps, abortController }) => {
     // The server render fails fast; the client's own refetch keeps the retries.
     const inboxPrefetch = context.queryClient.ensureQueryData({
-      ...buildInboxQueryOptions(deps.inbox, InboxLiveReads.SKIP),
+      ...buildInboxQueryOptions(deps.inbox, InboxLiveReads.BACKGROUND),
       retry: false,
     });
     cancelInboxReadWhenSuperseded(
@@ -114,7 +114,7 @@ export const Route = createFileRoute("/")({
       prefetches.push(
         context.queryClient
           .ensureQueryData(
-            buildInboxQueryOptions(deps.inbox, InboxLiveReads.SKIP),
+            buildInboxQueryOptions(deps.inbox, InboxLiveReads.BACKGROUND),
           )
           .then((inbox) =>
             inbox.kind === InboxStates.READY
@@ -167,7 +167,7 @@ function Home() {
   const { t } = useTranslation();
   const search = Route.useSearch();
   const inbox = useSuspenseQuery(
-    buildInboxQueryOptions(readInboxParams(search), InboxLiveReads.SKIP),
+    buildInboxQueryOptions(readInboxParams(search), InboxLiveReads.BACKGROUND),
   );
   useDueLiveRead(inbox);
   const state = inbox.data;

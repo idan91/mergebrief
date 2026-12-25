@@ -65,10 +65,10 @@ export const InboxLayouts = {
 } as const;
 export type InboxLayout = ValueOf<typeof InboxLayouts>;
 
-/** Whether a list read waits for the live read, the default, or answers stored rows and says when one is due. */
+/** Whether a list read waits for the live read, the default, or answers stored rows while it runs in the background. */
 export const InboxLiveReads = {
   WAIT: "wait",
-  SKIP: "skip",
+  BACKGROUND: "background",
 } as const;
 export type InboxLiveRead = ValueOf<typeof InboxLiveReads>;
 

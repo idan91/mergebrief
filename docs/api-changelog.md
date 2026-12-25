@@ -17,8 +17,9 @@ deprecation note here, removal only at a major.
 
 ## dev (2026-12-25)
 
-- **Added** the `liveRead` query key on `GET /api/inbox`: `wait` or `skip`, `wait` when absent, any other value `400 invalid-request`. With `skip` the server still checks the reader's access on GitHub, then answers the stored rows without reading GitHub for their current facts or stack positions.
-- **Added** the optional `liveReadDue: true` on the `GET /api/inbox` response. Only a `skip` read carries it: at least one listed row, or its repository's open pull request list, is due a live read. Read again without `skip` for the current facts. A read with no `liveRead` key answers as before.
+- **Added** the `liveRead` query key on `GET /api/inbox`: `wait` or `background`, `wait` when absent, any other value `400 invalid-request`. With `background` the server still checks the reader's access on GitHub, then answers the stored rows and reads their current facts from GitHub in the background.
+- **Added** the optional `liveReadDue: true` on the `GET /api/inbox` response. Only a `background` read carries it: at least one listed row, or its repository's open pull request list, is due a live read. Read again without `background` for the current facts.
+- **Added** the optional `liveReadMissed: true` on the `GET /api/inbox` response: GitHub refused the live read, or did not answer in time, and left at least one listed row unread, so the rows may be behind GitHub. Before, such a response carried no mark.
 
 ## dev (2026-12-11)
 

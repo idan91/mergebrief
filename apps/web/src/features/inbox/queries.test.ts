@@ -127,7 +127,7 @@ describe("buildInboxQueryOptions", () => {
 
 describe("a first read that skips the live read", () => {
   const params = { sort: InboxSorts.GENERATED };
-  const options = buildInboxQueryOptions(params, InboxLiveReads.SKIP);
+  const options = buildInboxQueryOptions(params, InboxLiveReads.BACKGROUND);
 
   function readUrls(): unknown[] {
     return fetchMock.mock.calls.map(([url]) => url);
@@ -149,7 +149,9 @@ describe("a first read that skips the live read", () => {
     await readTwice();
 
     expect(readUrls()).toEqual([
-      expect.stringMatching(/\/api\/inbox\?sort=generated&liveRead=skip$/),
+      expect.stringMatching(
+        /\/api\/inbox\?sort=generated&liveRead=background$/,
+      ),
       expect.stringMatching(/\/api\/inbox\?sort=generated$/),
     ]);
   });
@@ -162,8 +164,8 @@ describe("a first read that skips the live read", () => {
     await readTwice();
 
     expect(readUrls()).toEqual([
-      expect.stringContaining("liveRead=skip"),
-      expect.stringContaining("liveRead=skip"),
+      expect.stringContaining("liveRead=background"),
+      expect.stringContaining("liveRead=background"),
     ]);
   });
 

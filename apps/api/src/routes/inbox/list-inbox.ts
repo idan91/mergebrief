@@ -5,8 +5,8 @@ import { InboxLiveReads } from "types/inbox";
 import type { Mutable, Result } from "types/utils";
 import type { RequestGitHub } from "../../access/reviewer-binding";
 import type { AllowedRepo } from "../installation-resolver";
-import { readInboxRowsLive } from "../live-read";
-import type { InboxReadSources } from "../live-read/types";
+import { listsDueRow, readInboxRowsLive } from "../live-read";
+import type { InboxReadSources, LiveReadOutcome } from "../live-read/types";
 import { INBOX_LIVE_BUDGET_MS } from "./consts";
 import { readInboxPage } from "./logic/inbox-page";
 import { readLiveStacks } from "./logic/live-stacks";
@@ -116,12 +116,23 @@ export async function listInbox(
     page: query.page,
     githubAppSlug: deps.githubAppSlug,
   };
-  if (query.liveRead === InboxLiveReads.SKIP) {
+  function readRowsLive(): Promise<LiveReadOutcome> {
+    return readInboxRowsLive(
+      { handle, github, readerId, operator: deps.operator, log },
+      sources,
+    );
+  }
+  function startRowsRead(): void {
+    readRowsLive().catch((error: unknown) => {
+      log.warn("background live read failed", { err: error });
+    });
+  }
+  if (query.liveRead === InboxLiveReads.BACKGROUND) {
     const { sessionTokenHash } = session;
     const { openPullsCache } = deps;
     const stored = await readStoredPage(
       { handle, openPullsCache },
-      { pageInput, sources, sessionTokenHash, repoNames },
+      { pageInput, sources, sessionTokenHash, repoNames, startRowsRead },
     );
     if (stored !== undefined) {
       return { ok: true, value: stored };
@@ -133,10 +144,7 @@ export async function listInbox(
   // installation's rows in the repositories the viewer can read, a backstop
   // for a missed webhook. A failure serves the stored rows.
   const startedAt = Date.now();
-  await readInboxRowsLive(
-    { handle, github, readerId, operator: deps.operator, log },
-    sources,
-  );
+  const rowsRead = await readRowsLive();
 
   const stacksDeps = {
     listOpenPulls: (target: RepositoryRef) =>
@@ -144,18 +152,25 @@ export async function listInbox(
     openPullsCache: deps.openPullsCache,
     log,
   };
+  let rowUnchecked = false;
   const page = await readInboxPage(
     {
       handle,
-      readLiveStacks: (rows) =>
-        readLiveStacks(stacksDeps, {
+      readLiveStacks: (rows) => {
+        rowUnchecked = listsDueRow(rows);
+        return readLiveStacks(stacksDeps, {
           sessionTokenHash: session.sessionTokenHash,
           rows,
           repoNames,
           budgetMs: readRemainingBudget(startedAt),
-        }),
+        });
+      },
     },
     pageInput,
   );
+  const readStopped = rowsRead.failed || rowsRead.timedOut;
+  if (readStopped && rowUnchecked) {
+    return { ok: true, value: { ...page, liveReadMissed: true } };
+  }
   return { ok: true, value: page };
 }

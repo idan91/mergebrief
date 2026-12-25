@@ -38,7 +38,7 @@ async function renderInboxRead() {
     renderHook(
       () => {
         const inbox = useSuspenseQuery(
-          buildInboxQueryOptions({}, InboxLiveReads.SKIP),
+          buildInboxQueryOptions({}, InboxLiveReads.BACKGROUND),
         );
         useDueLiveRead(inbox);
         return inbox;
@@ -54,7 +54,7 @@ function readTotal(state: InboxState): number | undefined {
 
 function asksToSkip(input: RequestInfo | URL): boolean {
   const url = input instanceof Request ? input.url : input.toString();
-  return url.includes("skip");
+  return url.includes("background");
 }
 
 async function settle(): Promise<void> {

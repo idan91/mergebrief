@@ -12,6 +12,7 @@ import {
 } from "github";
 import {
   createLiveReadStore,
+  type InboxRow,
   type LiveReadBaseline,
   type LiveReadFacts,
   type LiveReadStore,
@@ -67,7 +68,8 @@ function readerKey(deps: Pick<LiveReadDeps, "readerId">): string {
   return String(deps.readerId);
 }
 
-function isCoolingDown(
+/** Whether GitHub refused the reader's last read so recently that none is asked for now. */
+export function isCoolingDown(
   deps: Pick<LiveReadDeps, "readerId">,
   now: Date,
 ): boolean {
@@ -182,6 +184,14 @@ export async function hasInboxRowsDue(
     (due) => due,
   );
   return found.some((due) => due);
+}
+
+/** Whether a listed row is still due, so a read that failed or ran late left it unchecked. */
+export function listsDueRow(rows: readonly InboxRow[]): boolean {
+  const now = new Date();
+  return rows.some(({ pullRequest }) =>
+    isDue(pullRequest, now, LIVE_READ_STALE_MS),
+  );
 }
 
 /**
