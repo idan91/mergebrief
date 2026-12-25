@@ -1,29 +1,20 @@
-// How long a read may keep a person waiting: the calls it makes, the waits
-// between them, and the silence it puts up with. Exercised through the real
-// clients over a stubbed fetch, with the clock faked.
+// How long a read lasts for a caller that asks again itself: the calls it
+// makes, the waits between them, and the silence it puts up with. Exercised
+// through the real clients over a stubbed fetch, with the clock faked.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAppClient, getInstallationClient } from "../src/auth/app";
-import { READ_SILENCE_TIMEOUT_MS } from "../src/auth/interactive-reads";
-import { createUserOctokit, listUserInstallations } from "../src/auth/oauth";
-import { bindOperatorGitHub } from "../src/client/operator";
+import { createUserOctokit } from "../src/auth/oauth";
+import { READ_SILENCE_TIMEOUT_MS } from "../src/auth/quick-reads";
 import { bindReviewerGitHub } from "../src/client/reviewer";
 import {
-  MINT_OK,
-  MINT_PATH,
   OLD_TOKEN,
-  OPERATOR_TOKEN,
   REPO,
-  makeAppConfig,
   makeLogger,
   makeOctokitFactory,
   makeRepositoryBody,
-  requireInstallationId,
-  requireOperatorToken,
   requireRepoId,
   stubCredential,
   stubGitHubFetch,
   type GitHubFetchStub,
-  type StubResponse,
 } from "./client/helpers";
 
 const REPO_ID = requireRepoId(4242n);
@@ -51,18 +42,20 @@ function trackSettled(call: Promise<unknown>): { settled: boolean } {
   return track;
 }
 
-function bindReviewer(stub: GitHubFetchStub, isPersonWaiting: boolean) {
+const onRateLimit = vi.fn<() => void>();
+
+function bindReviewer(stub: GitHubFetchStub, isQuick: boolean) {
   return bindReviewerGitHub(stubCredential(OLD_TOKEN, undefined), {
     log: makeLogger(),
-    isPersonWaiting,
+    quickReads: isQuick ? { onRateLimit } : undefined,
     octokitFactory: makeOctokitFactory(stub),
   });
 }
 
-function makeInteractiveOctokit(fetchImpl: typeof fetch) {
+function makeQuickOctokit(fetchImpl: typeof fetch) {
   return createUserOctokit(OLD_TOKEN, {
     throttle: false,
-    isPersonWaiting: true,
+    quickReads: { onRateLimit },
     fetch: fetchImpl,
   });
 }
@@ -94,15 +87,15 @@ function streamJson(
 }
 
 beforeEach(() => {
+  onRateLimit.mockReset();
   vi.useFakeTimers();
 });
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
-describe("a read a person waits on", () => {
+describe("a quick read", () => {
   it("asks four times within seconds while GitHub answers a 5xx", async () => {
     const stub = stubGitHubFetch(() => BAD_GATEWAY);
 
@@ -129,7 +122,7 @@ describe("a read a person waits on", () => {
     expect((await read).ok).toBe(true);
   });
 
-  it.each([401, 403, 404, 406, 422, 429])(
+  it.each([401, 403, 404, 406, 422])(
     "asks once when GitHub answers a %i",
     async (status) => {
       const stub = stubGitHubFetch(() => ({ status, body: { message: "no" } }));
@@ -139,8 +132,40 @@ describe("a read a person waits on", () => {
 
       expect((await read).ok).toBe(false);
       expect(stub.requests).toHaveLength(1);
+      expect(onRateLimit).not.toHaveBeenCalled();
     },
   );
+
+  it("reports a secondary rate limit, asking once", async () => {
+    const stub = stubGitHubFetch(() => ({
+      status: 403,
+      body: { message: "You have exceeded a secondary rate limit" },
+    }));
+
+    const read = bindReviewer(stub, true).fetchRepositoryById(REPO_ID);
+    await vi.advanceTimersByTimeAsync(FAST_WAITS_MS);
+
+    expect((await read).ok).toBe(false);
+    expect(stub.requests).toHaveLength(1);
+    expect(onRateLimit).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to octokit's own patience on a 429", async () => {
+    const stub = stubGitHubFetch(() => ({
+      status: 429,
+      body: { message: "slow down" },
+    }));
+
+    const read = bindReviewer(stub, true).fetchRepositoryById(REPO_ID);
+    const track = trackSettled(read);
+    await vi.advanceTimersByTimeAsync(FAST_WAITS_MS);
+    expect(track.settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(PATIENT_WAITS_MS);
+
+    expect((await read).ok).toBe(false);
+    expect(stub.requests).toHaveLength(1 + READ_CALLS);
+    expect(onRateLimit).toHaveBeenCalledTimes(1);
+  });
 
   it("gives up on a GitHub that never answers, asking once", async () => {
     const stub = stubGitHubFetch(() => undefined);
@@ -160,7 +185,7 @@ describe("a read a person waits on", () => {
       async (_input: Parameters<typeof fetch>[0], init?: RequestInit) =>
         streamJson(['{"full'], true, init?.signal),
     );
-    const read = makeInteractiveOctokit(fetchImpl).request("GET /user");
+    const read = makeQuickOctokit(fetchImpl).request("GET /user");
     trackSettled(read);
 
     await vi.advanceTimersByTimeAsync(CHUNK_GAP_MS + SILENCE_MS);
@@ -175,7 +200,7 @@ describe("a read a person waits on", () => {
       async (_input: Parameters<typeof fetch>[0], init?: RequestInit) =>
         streamJson(chunks, false, init?.signal),
     );
-    const read = makeInteractiveOctokit(fetchImpl).request("GET /user");
+    const read = makeQuickOctokit(fetchImpl).request("GET /user");
 
     await vi.advanceTimersByTimeAsync(
       CHUNK_GAP_MS * chunks.length + CHUNK_GAP_MS,
@@ -186,7 +211,7 @@ describe("a read a person waits on", () => {
 
   it("treats a GraphQL query as a read", async () => {
     const stub = stubGitHubFetch(() => BAD_GATEWAY);
-    const read = makeInteractiveOctokit(stub.fetch).graphql(`\n${QUERY}`);
+    const read = makeQuickOctokit(stub.fetch).graphql(`\n${QUERY}`);
     trackSettled(read);
 
     await vi.advanceTimersByTimeAsync(FAST_WAITS_MS);
@@ -194,41 +219,16 @@ describe("a read a person waits on", () => {
     await expect(read).rejects.toMatchObject({ status: 502 });
     expect(stub.requests).toHaveLength(READ_CALLS);
   });
-
-  it("reads on the operator token as fast", async () => {
-    const stub = stubGitHubFetch(() => BAD_GATEWAY);
-    const operator = bindOperatorGitHub(requireOperatorToken(OPERATOR_TOKEN), {
-      isPersonWaiting: true,
-      octokitFactory: makeOctokitFactory(stub),
-    });
-
-    const read = operator.fetchRepositoryById(REPO_ID);
-    await vi.advanceTimersByTimeAsync(FAST_WAITS_MS);
-
-    expect((await read).ok).toBe(false);
-    expect(stub.requests).toHaveLength(READ_CALLS);
-  });
-
-  it("bounds the sign-in listing and still asks it once", async () => {
-    const stub = stubGitHubFetch(() => undefined);
-    vi.stubGlobal("fetch", stub.fetch);
-
-    const read = listUserInstallations("ghu_sign_in");
-    await vi.advanceTimersByTimeAsync(SILENCE_MS);
-
-    expect((await read).ok).toBe(false);
-    expect(stub.requests).toHaveLength(1);
-  });
 });
 
-describe("what a person waiting does not change", () => {
+describe("what a quick binding leaves alone", () => {
   it.each([
     ["GraphQL mutation", () => MUTATION],
     ["GraphQL document of unknown kind", () => "{ viewer { login } }"],
   ])("puts no deadline on a %s", async (_kind, readDocument) => {
     const stub = stubGitHubFetch(() => undefined);
 
-    const call = makeInteractiveOctokit(stub.fetch).graphql(readDocument());
+    const call = makeQuickOctokit(stub.fetch).graphql(readDocument());
     const track = trackSettled(call);
     await vi.advanceTimersByTimeAsync(LONG_AFTER_MS);
 
@@ -239,7 +239,7 @@ describe("what a person waiting does not change", () => {
   it("leaves a read that brings its own retry count alone", async () => {
     const stub = stubGitHubFetch(() => BAD_GATEWAY);
 
-    const read = makeInteractiveOctokit(stub.fetch).request("GET /user", {
+    const read = makeQuickOctokit(stub.fetch).request("GET /user", {
       request: { retries: 0 },
     });
     trackSettled(read);
@@ -253,7 +253,7 @@ describe("what a person waiting does not change", () => {
     const stub = stubGitHubFetch(() => undefined);
     const { signal } = new AbortController();
 
-    const read = makeInteractiveOctokit(stub.fetch).request("GET /user", {
+    const read = makeQuickOctokit(stub.fetch).request("GET /user", {
       request: { signal },
     });
     const track = trackSettled(read);
@@ -279,23 +279,7 @@ describe("what a person waiting does not change", () => {
     expect(stub.requests).toHaveLength(1);
   });
 
-  it("stays patient when it reads whether a submit landed", async () => {
-    const stub = stubGitHubFetch(() => BAD_GATEWAY);
-    const repo = bindReviewer(stub, true).forRepo(REPO);
-
-    const read = repo.hasPullRequestReviewPublished({
-      prNumber: 7,
-      reviewId: 9n,
-    });
-    const track = trackSettled(read);
-    await vi.advanceTimersByTimeAsync(FAST_WAITS_MS);
-    expect(track.settled).toBe(false);
-    await vi.advanceTimersByTimeAsync(PATIENT_WAITS_MS);
-
-    expect((await read).ok).toBe(false);
-  });
-
-  it("leaves a job's reads on octokit's patience", async () => {
+  it("leaves a caller that waits on octokit's patience", async () => {
     const stub = stubGitHubFetch(() => BAD_GATEWAY);
 
     const read = bindReviewer(stub, false).fetchRepositoryById(REPO_ID);
@@ -306,29 +290,5 @@ describe("what a person waiting does not change", () => {
 
     expect((await read).ok).toBe(false);
     expect(stub.requests).toHaveLength(READ_CALLS);
-  });
-});
-
-describe("createAppClient", () => {
-  async function countReads(isPersonWaiting: boolean): Promise<number> {
-    const stub = stubGitHubFetch((request): StubResponse => {
-      return request.path === MINT_PATH ? MINT_OK : BAD_GATEWAY;
-    });
-    vi.stubGlobal("fetch", stub.fetch);
-    const app = createAppClient(makeAppConfig(), { isPersonWaiting });
-    const client = await getInstallationClient(app, requireInstallationId(99n));
-
-    const countAsked = () =>
-      stub.requests.filter((request) => request.path !== MINT_PATH).length;
-    trackSettled(client.request("GET /repositories/4242"));
-    // Signing the App's JWT takes real time, which the faked clock skips.
-    await vi.waitFor(() => expect(countAsked()).toBeGreaterThan(0));
-    await vi.advanceTimersByTimeAsync(FAST_WAITS_MS);
-    return countAsked();
-  }
-
-  it("shortens the waits for a person and leaves a job's alone", async () => {
-    expect(await countReads(true)).toBe(READ_CALLS);
-    expect(await countReads(false)).toBeLessThan(READ_CALLS);
   });
 });

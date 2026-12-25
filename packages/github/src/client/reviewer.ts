@@ -1,9 +1,5 @@
 import type { Octokit } from "octokit";
-import {
-  createUserOctokit,
-  fetchUserInstallations,
-  type UserOctokitFactory,
-} from "../auth/oauth";
+import { createUserOctokit, fetchUserInstallations } from "../auth/oauth";
 import { fetchPersonByLogin } from "../operations/person";
 import type { RepositoryRef } from "../operations/pull-request/types";
 import { listInstallationRepositoriesForUser } from "../operations/repo";
@@ -47,12 +43,9 @@ export function bindReviewerGitHub(
 ): ReviewerGitHub {
   const createOctokit = options.octokitFactory ?? createUserOctokit;
   const state = createTokenState(credential);
-  const readOptions = { isPersonWaiting: options.isPersonWaiting === true };
-  const createReader: UserOctokitFactory = (token) =>
-    createOctokit(token, readOptions);
-  const own = createTokenRunner(state, createReader);
-  // Whether a submit landed: a read given up on early leaves it in doubt.
-  const confirm = createTokenRunner(state, (token) => createOctokit(token));
+  const own = createTokenRunner(state, (token) =>
+    createOctokit(token, { quickReads: options.quickReads }),
+  );
   const create = createTokenRunner(state, (token) =>
     createOctokit(token, CREATE_OCTOKIT_OPTIONS),
   );
@@ -64,10 +57,9 @@ export function bindReviewerGitHub(
       options.log,
     );
     const runners: ReviewerRunners = {
-      read: createRepoReadRunner(own, createReader, fallback),
+      read: createRepoReadRunner(own, createOctokit, fallback),
       own,
       create,
-      confirm,
     };
     return buildReviewerRepoClient(repo, runners);
   }

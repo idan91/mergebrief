@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { QUICK_ANSWER_HEADER } from "contract";
 import { Hono, type Handler } from "hono";
 import type { OperatorTokenSource } from "github";
 import {
@@ -304,6 +305,27 @@ describe("repoAuthzLayer refresh disambiguation", () => {
 });
 
 describe("repoAuthzLayer upstream failures", () => {
+  it("gives up early only for a read that opted in", async () => {
+    const app = await buildGateApp();
+    fake.failOn("fetchRepositoryById", FakeFailures.SERVER_ERROR);
+    const bind = vi.spyOn(fake, "bindReviewerGitHub");
+    const headers = { [QUICK_ANSWER_HEADER]: "1" };
+
+    const quick = await app.request("/9101/probe", { headers });
+    const waiting = await app.request("/9101/probe");
+    const write = await app.request("/9101/probe", { method: "POST", headers });
+
+    const quickBindings = bind.mock.calls.filter(
+      ([, options]) => options.quickReads !== undefined,
+    );
+    expect(quickBindings).toHaveLength(1);
+    const answers = [quick, waiting, write];
+    expect(answers.map((answer) => answer.status)).toEqual([502, 502, 502]);
+    expect(
+      answers.map((answer) => answer.headers.has(QUICK_ANSWER_HEADER)),
+    ).toEqual([true, false, false]);
+  });
+
   it("answers a GitHub outage 502 without the operator rung", async () => {
     const app = await buildGateApp({ operatorToken: VIEWER_OWNED_TOKEN });
     await createTenantRepository(harness.handle, {
@@ -331,6 +353,27 @@ describe("repoAuthzLayer upstream failures", () => {
 });
 
 describe("repoAuthzLayer repo world", () => {
+  it("hands a quick read's route the patient binding", async () => {
+    const app = await buildGateApp();
+    arrangeRepo(REPO_IN_INSTALLATION, "acme/inside");
+    const bind = vi.spyOn(fake, "bindReviewerGitHub");
+    let routeGitHub: unknown;
+    app.get("/:repoId/route-call", (c) => {
+      routeGitHub = c.get("repoAccess").github;
+      return c.body(null);
+    });
+
+    await app.request(`/${REPO_IN_INSTALLATION}/route-call`, {
+      headers: { [QUICK_ANSWER_HEADER]: "1" },
+    });
+
+    const handedOn = bind.mock.results.findIndex(
+      ({ value }) => value === routeGitHub,
+    );
+    expect(bind.mock.calls[handedOn]?.[1].quickReads).toBeUndefined();
+    expect(bind).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps the installation world for a repo inside it", async () => {
     const app = await buildGateApp();
     arrangeRepo(REPO_IN_INSTALLATION, "acme/inside");

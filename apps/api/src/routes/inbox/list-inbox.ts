@@ -69,6 +69,12 @@ function shapeFilters(query: InboxQuery): InboxFilters {
   return filters;
 }
 
+interface InboxRequest {
+  readonly request: RequestGitHub;
+  /** The two reads the list cannot do without; they may give up early. */
+  readonly accessReads: RequestGitHub;
+}
+
 /**
  * The one list across every installation the viewer reaches plus their own
  * url rows. The row set is the viewer's readable repositories, the same
@@ -78,14 +84,14 @@ function shapeFilters(query: InboxQuery): InboxFilters {
  */
 export async function listInbox(
   deps: ListInboxDeps,
-  request: RequestGitHub,
+  { request, accessReads }: InboxRequest,
   query: InboxQuery,
 ): Promise<Result<InboxResponse, ListInboxFailure>> {
-  const reachable = await deps.installations.resolve(request);
+  const reachable = await deps.installations.resolve(accessReads);
   if (!reachable.ok) {
     return reachable;
   }
-  const allowed = await deps.repos.listAllowedRepos(request, deps.log);
+  const allowed = await deps.repos.listAllowedRepos(accessReads, deps.log);
   if (!allowed.ok) {
     return allowed;
   }

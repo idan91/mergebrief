@@ -20,10 +20,7 @@ export function bindOperatorGitHub(
 ): GitHubReader {
   const createOctokit = options.octokitFactory ?? createUserOctokit;
   const run: CallRunner = async (call) => {
-    const octokit = createOctokit(token, {
-      isPersonWaiting: options.isPersonWaiting === true,
-    });
-    const result = await call(octokit);
+    const result = await call(createOctokit(token));
     if (isUnauthorized(result)) {
       options.onRefused?.();
     }

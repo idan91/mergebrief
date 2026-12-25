@@ -3,6 +3,7 @@ import type { Logger } from "logging";
 import type { Octokit } from "octokit";
 import type { InstallationId, RepoId, ReviewerId } from "persistence";
 import type { Brand, Result, ValueOf } from "types/utils";
+import type { QuickReads } from "../auth/quick-reads";
 import type { UserInstallation, UserOctokitFactory } from "../auth/oauth";
 import type { GitHubApiError } from "../errors";
 import type { RenderedMediaSources } from "../operations/attachments";
@@ -178,14 +179,12 @@ export interface ReviewerBindingOptions {
   readonly log: Logger;
   /** Present only for a request the gate passed on the operator token. */
   readonly operatorReads?: OperatorReads;
-  /** True for a request, whose reads then fail in seconds; a job leaves it unset. */
-  readonly isPersonWaiting?: boolean;
+  /** Reads on the reviewer's own token give up early; the caller asks again itself. */
+  readonly quickReads?: QuickReads | undefined;
   readonly octokitFactory?: UserOctokitFactory;
 }
 
 export interface OperatorBindingOptions {
-  /** True for a request, whose reads then fail in seconds; a job leaves it unset. */
-  readonly isPersonWaiting?: boolean;
   readonly octokitFactory?: UserOctokitFactory;
   /** Told each time GitHub refuses the token with a 401. */
   readonly onRefused?: () => void;
@@ -234,8 +233,6 @@ export interface ReviewerRunners {
   readonly own: CallRunner;
   /** The reviewer's token on a retry-off client. */
   readonly create: CallRunner;
-  /** The reviewer's token, as patient for a request as for a job. */
-  readonly confirm: CallRunner;
 }
 
 /**

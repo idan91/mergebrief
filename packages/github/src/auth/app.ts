@@ -4,7 +4,6 @@ import type { Octokit as CoreOctokit } from "@octokit/core";
 import { App, Octokit } from "octokit";
 import type { InstallationId } from "persistence";
 import type { GitHubConfig } from "../config";
-import { failReadsFast } from "./interactive-reads";
 import { retryOptions } from "./retry";
 import { createTimedFetch } from "./utils";
 
@@ -22,8 +21,6 @@ export const MINT_TIMEOUT_MS = 3_000;
 interface AppClientOptions {
   /** Overrides `MINT_TIMEOUT_MS`; production leaves it unset. */
   readonly mintTimeoutMs?: number;
-  /** Reads fail in seconds, `failReadsFast`; a job leaves it unset. */
-  readonly isPersonWaiting?: boolean;
 }
 
 /** The mint's route, as a hook sees its template and as fetch sees its path. */
@@ -63,10 +60,6 @@ export function createAppClient(
   options: AppClientOptions = {},
 ): AppClient {
   const mintTimeoutMs = options.mintTimeoutMs ?? MINT_TIMEOUT_MS;
-  const plugins =
-    options.isPersonWaiting === true
-      ? [askMintOnce, failReadsFast]
-      : [askMintOnce];
   return new App({
     appId: config.appId,
     privateKey: config.privateKey,
@@ -79,7 +72,7 @@ export function createAppClient(
     },
     // Installation clients never retry a permanent status such as 406, the
     // diff-too-large answer.
-    Octokit: Octokit.plugin(...plugins).defaults({
+    Octokit: Octokit.plugin(askMintOnce).defaults({
       retry: retryOptions(),
       request: { fetch: createMintBoundedFetch(mintTimeoutMs) },
     }),

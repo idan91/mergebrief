@@ -1,7 +1,7 @@
-import type { Octokit as CoreOctokit, OctokitOptions } from "@octokit/core";
-import { RequestError } from "octokit";
+import { RequestError, type Octokit } from "octokit";
 import type { EndpointDefaults, RequestRequestOptions } from "@octokit/types";
 import { HttpMethods, HttpStatuses } from "types/http";
+import { isRateLimited } from "../errors";
 
 /**
  * How long GitHub may send nothing: no headers, or no further bytes of a
@@ -20,6 +20,12 @@ const READ_RETRY_WINDOW_MS = 8_000;
 
 const GRAPHQL_PATH = "/graphql";
 const GRAPHQL_QUERY = /^\s*query\b/;
+
+/** Reads that give up early, and whom to tell when asking again is no use. */
+export interface QuickReads {
+  /** GitHub is rate limiting: the caller must not ask again by itself. */
+  readonly onRateLimit: () => void;
+}
 
 type ReadOptions = Pick<EndpointDefaults, "method" | "url" | "request"> & {
   readonly query?: unknown;
@@ -100,30 +106,43 @@ async function askWithRetries<Answer>(
 }
 
 /**
- * An octokit plugin for a client whose caller is a person waiting: a read
- * gives up in seconds. A mutation is left alone, with no deadline and no
- * retry of its own, because GitHub may have applied one it never answered.
+ * Makes a client's reads give up in seconds, for a caller that asks again
+ * itself. A mutation is left alone, with no deadline and no retry of its own,
+ * because GitHub may have applied one it never answered. A 429 falls back to
+ * octokit's own patience.
  */
 export function failReadsFast(
-  octokit: CoreOctokit,
-  clientOptions: OctokitOptions,
+  octokit: Octokit,
+  { onRateLimit }: QuickReads,
 ): void {
-  const delaysMs =
-    clientOptions["retry"]?.enabled === false ? [] : READ_RETRY_DELAYS_MS;
-  octokit.hook.wrap("request", (request, options) => {
-    if (!isRead(options) || hasOwnPatience(options.request)) {
+  octokit.hook.wrap("request", async (request, options) => {
+    const patient = options.request;
+    if (!isRead(options) || hasOwnPatience(patient)) {
       return request(options);
     }
+
     // The hook reads the options it was handed, never ones passed on to it.
     options.request = {
-      ...options.request,
-      fetch: createSilenceBoundedFetch(options.request?.fetch),
+      ...patient,
+      fetch: createSilenceBoundedFetch(patient?.fetch),
       retries: 0,
     };
-    return askWithRetries(
-      async () => request(options),
-      delaysMs,
-      Date.now() + READ_RETRY_WINDOW_MS,
-    );
+    try {
+      return await askWithRetries(
+        async () => request(options),
+        READ_RETRY_DELAYS_MS,
+        Date.now() + READ_RETRY_WINDOW_MS,
+      );
+    } catch (error) {
+      if (!(error instanceof RequestError) || !isRateLimited(error)) {
+        throw error;
+      }
+      onRateLimit();
+      if (error.status !== HttpStatuses.TOO_MANY_REQUESTS) {
+        throw error;
+      }
+      options.request = patient;
+      return request(options);
+    }
   });
 }

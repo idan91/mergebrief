@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { Octokit } from "octokit";
 import { Octokit as CoreOctokit } from "@octokit/core";
 import { OAuthApp, type Options } from "@octokit/oauth-app";
-import { failReadsFast } from "./interactive-reads";
+import { failReadsFast, type QuickReads } from "./quick-reads";
 import { retryOptions } from "./retry";
 import { createTimedFetch } from "./utils";
 import type { InstallationId, ReviewerId } from "persistence";
@@ -339,9 +339,7 @@ export interface AuthenticatedUser {
 export function fetchAuthenticatedUser(
   accessToken: string,
 ): Promise<Result<AuthenticatedUser, GitHubApiError>> {
-  return requestAuthenticatedUser(
-    createUserOctokit(accessToken, { isPersonWaiting: true }),
-  );
+  return requestAuthenticatedUser(new Octokit({ auth: accessToken }));
 }
 
 /** `fetchAuthenticatedUser` on a client the caller built and tuned. */
@@ -446,11 +444,7 @@ export function listUserInstallations(
 ): Promise<Result<UserInstallation[], GitHubApiError>> {
   // Sign-in and a token rotation wait on this: no retry, and no wait on a limit.
   return fetchUserInstallations(
-    createUserOctokit(accessToken, {
-      retry: false,
-      maxRetryAfterSeconds: 0,
-      isPersonWaiting: true,
-    }),
+    createUserOctokit(accessToken, { retry: false, maxRetryAfterSeconds: 0 }),
   );
 }
 
@@ -537,8 +531,8 @@ export interface UserOctokitOptions {
   readonly retry?: boolean;
   /** The longest rate-limit wait honoured; a longer one fails the call. */
   readonly maxRetryAfterSeconds?: number;
-  /** Reads fail in seconds, `failReadsFast`; a job leaves it unset. */
-  readonly isPersonWaiting?: boolean;
+  /** Reads give up early, `failReadsFast`; only for a caller that asks again itself. */
+  readonly quickReads?: QuickReads | undefined;
   readonly fetch?: typeof fetch;
 }
 
@@ -569,8 +563,8 @@ export function createUserOctokit(
     octokitOptions.request = { fetch: options.fetch };
   }
   const octokit = new Octokit(octokitOptions);
-  if (options.isPersonWaiting === true) {
-    failReadsFast(octokit, octokitOptions);
+  if (options.quickReads !== undefined) {
+    failReadsFast(octokit, options.quickReads);
   }
   return octokit;
 }

@@ -1,4 +1,4 @@
-import type { OperatorReads, ReviewerGitHub } from "github";
+import type { OperatorReads, QuickReads, ReviewerGitHub } from "github";
 import type { Logger } from "logging";
 import {
   createArtifactStore,
@@ -30,6 +30,8 @@ import {
 export interface RequestGitHub {
   readonly credential: SessionCredential;
   readonly github: ReviewerGitHub;
+  /** The reads give up early, because the caller asks again itself. */
+  readonly isQuick?: boolean;
 }
 
 /** The row an operator-footed pass was granted, in the scope it lives in. */
@@ -45,11 +47,26 @@ export function bindRequestGitHub(
   log: Logger,
 ): RequestGitHub {
   const credential = createSessionCredential(deps, session, log);
-  const github = deps.auth.bindReviewerGitHub(credential, {
-    log,
-    isPersonWaiting: true,
-  });
+  const github = deps.auth.bindReviewerGitHub(credential, { log });
   return { credential, github };
+}
+
+/**
+ * The same request for its access reads alone, whose failure ends it. The
+ * reads after them fall back to stored rows, so they keep their patience.
+ */
+export function bindAccessReads(
+  deps: AuthRouteDeps,
+  request: RequestGitHub,
+  quickReads: QuickReads | undefined,
+  log: Logger,
+): RequestGitHub {
+  if (quickReads === undefined) {
+    return request;
+  }
+  const { credential } = request;
+  const github = deps.auth.bindReviewerGitHub(credential, { log, quickReads });
+  return { credential, github, isQuick: true };
 }
 
 async function loadKnownCommits(
@@ -113,7 +130,6 @@ async function bindWithOperatorReads(
   }
   return deps.auth.bindReviewerGitHub(access.credential, {
     log,
-    isPersonWaiting: true,
     operatorReads,
   });
 }

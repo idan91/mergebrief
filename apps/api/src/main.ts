@@ -109,7 +109,7 @@ async function main(): Promise<void> {
       : resolveLocalBriefsDir(configuredOutDir, process.cwd());
 
   // One App client, so every installation binding shares its tokens.
-  const githubApp = createAppClient(boot.github, { isPersonWaiting: true });
+  const githubApp = createAppClient(boot.github);
   // The URL fallback token's Connection, read and opened per request. A
   // token whose owner no check has read, or that GitHub refuses on a live
   // call, asks the worker to check it again.
