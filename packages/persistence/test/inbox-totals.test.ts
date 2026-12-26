@@ -71,8 +71,9 @@ const HISTORY = `
     case when n % 9 = 0 then timestamptz '2026-09-01' + (n * 53 % 211) * interval '1 hour' end,
     'head-2'
   from generate_series(1, ${SEEDED_ROWS}) n;
-  insert into brief (installation_id, pull_request_id, base_sha, head_sha, head_index, commit_count, provider, model, effort, body, body_version, used_group_ids)
-  select installation_id, id, 'base', 'head-' || head, head, 1, 'stub', 'stub', 'low', '{}', 1, '{}'
+  insert into brief (installation_id, pull_request_id, base_sha, head_sha, head_index, commit_count, provider, model, effort, body, body_version, used_group_ids, opens_at)
+  select installation_id, id, 'base', 'head-' || head, head, 1, 'stub', 'stub', 'low', '{}', 1, '{}',
+    case when head = 2 and id % 19 < 6 then now() + (id % 19 - 3) * interval '1 day' end
   from pull_request cross join generate_series(1, 2) head where id % 10 > 0;
   insert into review_session (brief_id, reviewer_id)
   select id, ${VIEWER} from brief where pull_request_id % 4 = 1;
