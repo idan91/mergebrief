@@ -7,7 +7,7 @@ import { PrStates } from "types/pull-requests";
 import { expect, it, onTestFinished } from "vitest";
 import { createTenantRepository } from "../src";
 import { fromDrizzle } from "../src/db/handle";
-import { brief } from "../src/schema/brief";
+import type { brief } from "../src/schema/brief";
 import { combinedObservation } from "../src/schema/combined";
 import { describeRequest } from "../src/stores/combined-history/observations";
 import {
@@ -16,6 +16,7 @@ import {
 } from "../src/stores/combined-history/schemas";
 import { GATE_CTX, GATE_REPO_ID, MIGRATION_REPLAY_TIMEOUT_MS } from "./helpers";
 import { MIGRATIONS, migrateThrough } from "./migrate-through";
+import { insertOldBrief } from "./old-brief";
 
 const LAST_OLD_SHAPE = "0023_saved_without_choice";
 const BASE_SHA = "a".repeat(40);
@@ -50,26 +51,16 @@ async function openOldDatabase() {
   let headIndex = 0;
   async function storeBrief(body: object) {
     headIndex += 1;
-    const [row] = await db
-      .insert(brief)
-      .values({
-        baseSha: BASE_SHA,
-        headSha: String(headIndex).padStart(SHA_LENGTH, "0"),
-        installationId: GATE_CTX.installationId,
-        pullRequestId: pull.id,
-        headIndex,
-        commitCount: 1,
-        provider: "anthropic",
-        model: "test",
-        effort: "high",
-        usedGroupIds: [],
-        bodyVersion: STORED_BODY_VERSION,
-        body: JSON.stringify(body),
-        createdAt: WRITTEN_AT,
-      })
-      .returning();
-    expect.assert(row);
-    return row;
+    return insertOldBrief(db, {
+      baseSha: BASE_SHA,
+      headSha: String(headIndex).padStart(SHA_LENGTH, "0"),
+      installationId: GATE_CTX.installationId,
+      pullRequestId: pull.id,
+      headIndex,
+      bodyVersion: STORED_BODY_VERSION,
+      body: JSON.stringify(body),
+      createdAt: WRITTEN_AT,
+    });
   }
 
   function readRecords(briefId: typeof brief.$inferSelect.id) {

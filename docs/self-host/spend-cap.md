@@ -85,7 +85,7 @@ The count is exact across slots and worker processes: every start takes one inst
 
 ## High-level explanations
 
-A high-level explanation is an optional shared reading of one stored Brief. It is off until an Operator turns it on, and Briefs do not depend on it.
+A high-level explanation is an optional shared reading of one stored Brief. It is off until an Operator turns it on, and a Brief never fails because of one.
 
 ### Turn them on
 
@@ -93,7 +93,7 @@ A high-level explanation is an optional shared reading of one stored Brief. It i
 2. Choose when to generate one:
    - **Off** generates none and hides the ones already stored.
    - **On demand** lets reviewers ask for one on a pull request.
-   - **Automatic** generates one after every Brief. Reviewers can still ask for one.
+   - **Automatic** generates one with every Brief, which opens once the explanation is written. Reviewers can still ask for one.
 3. Under **Repositories**, keep **All**, or choose **Selected** and search for each repository by name. **All** covers every current and future repository with the GitHub App installed. A pull request added by its URL alone is covered only when its repository is listed.
 4. Explanations use the same provider and model as briefs. To choose others, click **Use a different model**.
 5. Click **Save**.
@@ -104,12 +104,12 @@ Turning explanations on, moving to Automatic, adding repositories and changing t
 
 ### What Automatic does
 
-After the worker stores a Brief, it queues one explanation of it. The Brief is finished by then, so nothing about the explanation can fail, delay or repeat it.
+The explanation is the last step of generating a Brief. The worker writes the Brief, then its explanation, and then opens both on the pull request and in the GitHub comment. The waiting page shows it as the step **Explain**.
 
+- **It delays a Brief by 90 seconds at most.** Past that, the Brief opens and the explanation appears on the page when it is done. If the explanation fails or is skipped, the Brief opens right away without it.
 - **Only repositories with the GitHub App installed.** The worker reads them through the App, not through a reviewer's account. A pull request added by its URL alone gets none, though a reviewer can still ask for one.
 - **One for each Brief.** A failed one is not tried again on its own. A reviewer can ask for another from the pull request.
-- **It waits its turn.** Briefs and explanations share the worker's queue, and an automatic explanation starts only when no Brief is waiting, unless a reviewer asks for it. One that has not started within an hour is dropped without a provider call, and so is one whose pull request has moved on.
-- **Reviewers see its progress.** The pull request shows the explanation in progress, then the explanation, without a click. A page already open when the Brief finishes shows it too. Asking for one joins it instead of starting a second.
+- **It holds the Brief's worker slot.** Other Briefs in the queue wait until it is done, up to 5 minutes. A push to the pull request stops it.
 
 Anyone whose push produces a Brief in a covered repository can therefore use a second run from the daily cap. To keep that decision with reviewers, choose **On demand**.
 

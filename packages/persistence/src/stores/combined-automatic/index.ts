@@ -73,11 +73,13 @@ export async function hasAutomaticCombined(
  * Queue the explanation the Operator's policy asks for after a Brief: at most
  * one for each stored body, a failed one included, which is a reviewer's to
  * retry. Only the worker calls this. No request over HTTP reaches it.
+ * `delaySeconds` holds the job back for a caller that runs the attempt itself.
  */
 export async function queueAutomaticCombined(
   handle: AppDatabase,
   ctx: ScopeContext,
   details: CombinedRequestDetails,
+  delaySeconds = 0,
 ): Promise<AutomaticCombinedResult> {
   const scope = resolveScope(ctx);
   if (scope.installationId === null) {
@@ -106,6 +108,6 @@ export async function queueAutomaticCombined(
     if (await hasAttempt(tx, scope, details)) {
       return { ok: false, error: AutomaticRefusals.DUPLICATE };
     }
-    return enqueueRequest(tx, scope, request);
+    return enqueueRequest(tx, scope, request, delaySeconds);
   });
 }

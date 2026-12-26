@@ -263,6 +263,24 @@ async function main(): Promise<void> {
     providerRouting: readProviderRouting(config.value.generator),
     providers: listRunnableProviders(env[RUNTIME_MARKER_VAR]),
   };
+  const consumeCombined = createCombinedConsumer({
+    route: combinedRoute,
+    subscription: { file: config.value.generator, env },
+    logger,
+    handle,
+    connections,
+    fetch,
+    secrets: envSecrets,
+    failureDir: FAILURE_DUMP_DIR,
+    authorize: (request, verifyInstallation) =>
+      openCombinedReader(
+        appClient,
+        urlBoxDeps,
+        request,
+        verifyInstallation,
+        logger,
+      ),
+  });
   const generateDeps: GenerateTaskDeps = {
     handle,
     runSettings,
@@ -274,10 +292,11 @@ async function main(): Promise<void> {
     requestConnectionCheck,
     siblingRepos: config.value.siblingRepos,
     triggerConditions: createSettingsTriggerConditions(settingsReader, logger),
-    explainBrief: createBriefExplainer({
+    explainer: createBriefExplainer({
       handle,
       route: combinedRoute,
       openReader: (brief) => openAutomaticReader(appClient, brief),
+      consume: consumeCombined,
     }),
     log: logger,
   };
@@ -382,24 +401,7 @@ async function main(): Promise<void> {
     // kill grace into a stuck job lock. helpers.job carries the attempt counts
     // the failure events read.
     taskList: buildTaskList({
-      consumeCombined: createCombinedConsumer({
-        route: combinedRoute,
-        subscription: { file: config.value.generator, env },
-        logger,
-        handle,
-        connections,
-        fetch,
-        secrets: envSecrets,
-        failureDir: FAILURE_DUMP_DIR,
-        authorize: (request, verifyInstallation) =>
-          openCombinedReader(
-            appClient,
-            urlBoxDeps,
-            request,
-            verifyInstallation,
-            logger,
-          ),
-      }),
+      consumeCombined,
       generate: (payload, helpers) => generate(payload, helpers),
       recoverGeneration: (payload, helpers) =>
         recoverGeneration(payload, helpers),

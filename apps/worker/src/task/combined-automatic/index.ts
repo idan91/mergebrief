@@ -6,20 +6,21 @@ import {
   hasAutomaticCombined,
   prepareCombined,
   queueAutomaticCombined,
+  type AppDatabase,
 } from "persistence";
-import { AUTOMATIC_VALID_MS } from "./consts";
+import { CombinedRequestDispositions } from "types/combined";
+import { AUTOMATIC_VALID_MS, FALLBACK_JOB_DELAY_SECONDS } from "./consts";
 import type {
+  BriefExplainer,
   BriefExplainerOptions,
-  ExplainBrief,
-  FinishedBrief,
+  StoredBriefTarget,
 } from "./types";
 
 /** Read from the database alone, so most runs end here without a GitHub call. */
-async function owesExplanation(
-  { handle }: BriefExplainerOptions,
-  brief: FinishedBrief,
+async function asksForExplanation(
+  handle: AppDatabase,
+  { ctx, repoId }: Pick<StoredBriefTarget, "ctx" | "repoId">,
 ) {
-  const { ctx, repoId } = brief;
   if (!("installationId" in ctx)) {
     return false;
   }
@@ -28,15 +29,13 @@ async function owesExplanation(
     repoId: String(repoId),
     installed: true,
   });
-  if (policy?.mode !== CombinedModes.AUTOMATIC) {
-    return false;
-  }
-  return !(await hasAutomaticCombined(handle, ctx, brief));
+  return policy?.mode === CombinedModes.AUTOMATIC;
 }
 
 async function queueExplanation(
   options: BriefExplainerOptions,
-  brief: FinishedBrief,
+  brief: StoredBriefTarget,
+  delaySeconds?: number,
 ) {
   const { handle, route } = options;
   const reader = await options.openReader(brief);
@@ -48,12 +47,13 @@ async function queueExplanation(
     return prepared;
   }
   const { ctx, pullRequestId, briefId } = brief;
-  return queueAutomaticCombined(handle, ctx, {
+  const details = {
     pullRequestId,
     briefId,
     inputs: prepared.value.inputs,
     expiresAt: new Date(Date.now() + AUTOMATIC_VALID_MS),
-  });
+  };
+  return queueAutomaticCombined(handle, ctx, details, delaySeconds);
 }
 
 function reportSkip(log: Logger, reason: string) {
@@ -65,32 +65,93 @@ function reportSkip(log: Logger, reason: string) {
   log.info("automatic explanation not queued", fields);
 }
 
-/** Queues the high-level explanation an Operator asked for after every Brief. */
+function reportQueueFailure(log: Logger, error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  log.warn("automatic explanation could not be queued", {
+    evt: "explanation.enqueue.fail",
+    error: message,
+  });
+}
+
+/** The consumer's own failures are on the attempt; a throw is one it could not store. */
+async function runAttempt(
+  { consume }: BriefExplainerOptions,
+  attemptId: bigint,
+  log: Logger,
+  signal: AbortSignal,
+) {
+  try {
+    await consume(attemptId, signal);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    log.warn("automatic explanation stopped before its attempt was settled", {
+      evt: "explanation.run.fail",
+      attemptId: String(attemptId),
+      error: message,
+    });
+  }
+}
+
+async function enqueue(
+  options: BriefExplainerOptions,
+  brief: StoredBriefTarget,
+  log: Logger,
+  delaySeconds?: number,
+) {
+  const queued = await queueExplanation(options, brief, delaySeconds);
+  if (!queued.ok) {
+    reportSkip(log, queued.error);
+    return undefined;
+  }
+  const { id, disposition } = queued.value;
+  log.info("automatic explanation queued", {
+    evt: "explanation.enqueue",
+    attemptId: String(id),
+    disposition,
+  });
+  return queued.value;
+}
+
+/** Writes the high-level explanation an Operator asked for with every Brief. */
 export function createBriefExplainer(
   options: BriefExplainerOptions,
-): ExplainBrief {
-  return async (brief, log) => {
-    try {
-      if (!(await owesExplanation(options, brief))) {
-        return;
+): BriefExplainer {
+  const { handle } = options;
+  return {
+    async isOwed(pullRequest, log) {
+      try {
+        return await asksForExplanation(handle, pullRequest);
+      } catch (error) {
+        reportQueueFailure(log, error);
+        return false;
       }
-      const queued = await queueExplanation(options, brief);
-      if (!queued.ok) {
-        reportSkip(log, queued.error);
-        return;
+    },
+
+    async write(brief, log, signal) {
+      try {
+        const delay = FALLBACK_JOB_DELAY_SECONDS;
+        const receipt = await enqueue(options, brief, log, delay);
+        // One a reviewer already asked for runs in its own job.
+        if (receipt?.disposition === CombinedRequestDispositions.QUEUED) {
+          await runAttempt(options, receipt.id, log, signal);
+        }
+      } catch (error) {
+        reportQueueFailure(log, error);
       }
-      const { id, disposition } = queued.value;
-      log.info("automatic explanation queued", {
-        evt: "explanation.enqueue",
-        attemptId: String(id),
-        disposition,
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      log.warn("automatic explanation could not be queued", {
-        evt: "explanation.enqueue.fail",
-        error: message,
-      });
-    }
+    },
+
+    async queue(brief, log) {
+      try {
+        const { ctx } = brief;
+        const settled =
+          !(await asksForExplanation(handle, brief)) ||
+          (await hasAutomaticCombined(handle, ctx, brief));
+        if (!settled) {
+          await enqueue(options, brief, log);
+        }
+      } catch (error) {
+        reportQueueFailure(log, error);
+      }
+    },
   };
 }

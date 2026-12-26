@@ -24,7 +24,6 @@ import {
   type ReviewAttemptKey,
   type ReviewAttempts,
 } from "../src";
-import { brief } from "../src/schema/brief";
 import { reviewPlan } from "../src/schema/review-plan";
 import {
   makeFixture,
@@ -32,6 +31,7 @@ import {
   MIGRATION_REPLAY_TIMEOUT_MS,
 } from "./helpers";
 import { MIGRATIONS, migrateThrough } from "./migrate-through";
+import { insertOldBrief, readOldBrief } from "./old-brief";
 
 const PLAN_WRITER_VERSION = 2;
 const REVISION = { baseSha: "base", headSha: "head", headIndex: 1 };
@@ -77,30 +77,21 @@ async function seedOrdinaryReview(db: PgliteDatabase) {
   });
 
   // The current Brief writer also records a request, which has no table yet.
-  const [stored] = await db
-    .insert(brief)
-    .values({
-      ...REVISION,
-      installationId: tenant,
-      pullRequestId: pull.id,
-      commitCount: 1,
-      provider: "anthropic",
-      model: "test",
-      effort: "high",
-      usedGroupIds: [],
-      bodyVersion: STORED_BODY_VERSION,
-      body: JSON.stringify(
-        {
-          pr: { title: "Retry saves", description: "Keep unsent work" },
-          changeGroups: [],
-          chunks: [{ id: "save", file: "save.ts" }],
-        },
-        undefined,
-        2,
-      ),
-    })
-    .returning();
-  expect.assert(stored);
+  const stored = await insertOldBrief(db, {
+    ...REVISION,
+    installationId: tenant,
+    pullRequestId: pull.id,
+    bodyVersion: STORED_BODY_VERSION,
+    body: JSON.stringify(
+      {
+        pr: { title: "Retry saves", description: "Keep unsent work" },
+        changeGroups: [],
+        chunks: [{ id: "save", file: "save.ts" }],
+      },
+      undefined,
+      2,
+    ),
+  });
   const key = {
     briefId: stored.id,
     reviewerId: makeFixtureReviewer(),
@@ -133,11 +124,8 @@ async function upgradeOrdinaryReview() {
   await migrateThrough(db, "0015_private_review");
 
   const handle = fromDrizzle(db);
-  const { briefs } = createArtifactStore(handle, ctx);
   const sessions = createTenantRepository(handle, ctx).reviewSessions;
-  expect(
-    await briefs.get(stored.pullRequestId, stored.baseSha, stored.headSha),
-  ).toEqual(stored);
+  expect(await readOldBrief(db, stored.headSha)).toEqual(stored);
   expect(await sessions.get(key)).toEqual(session);
 
   const writer = { ...key, planWriterVersion: PLAN_WRITER_VERSION };
@@ -272,7 +260,7 @@ it(
     const { briefs } = createArtifactStore(resumed, ctx);
     expect(
       await briefs.get(stored.pullRequestId, stored.baseSha, stored.headSha),
-    ).toEqual(stored);
+    ).toEqual({ ...stored, opensAt: null });
     const combined = await reopened.query(`
     select brief_id::text, source_key from combined_observation union all
     select brief_id::text, 'attempt' from combined_attempt union all

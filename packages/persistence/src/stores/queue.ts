@@ -271,9 +271,11 @@ export async function addCombinedJob(
   executor: QueueExecutor,
   attemptId: bigint,
   origin: CombinedOrigin,
+  delaySeconds = 0,
 ): Promise<void> {
   await addQueueJob(executor, {
     ...buildCombinedJob(attemptId),
+    delaySeconds,
     keyMode: JobKeyModes.REPLACE,
     priority:
       origin === CombinedOrigins.AUTOMATIC

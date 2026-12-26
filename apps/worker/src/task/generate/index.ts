@@ -13,7 +13,10 @@ import {
   supersedeUnclaimedRecovery,
 } from "./logic/claim-recovery";
 import { applyAuthorGate } from "./logic/author-gate";
-import { explainFinishedBrief } from "./logic/brief-explanation";
+import {
+  openExplainedBrief,
+  queueOwedExplanation,
+} from "./logic/brief-explanation";
 import { applyConditionCheck } from "./logic/condition-check";
 import {
   isPermanentSyncFailure,
@@ -22,7 +25,7 @@ import {
   syncEntryComment,
 } from "./logic/entry-sync";
 import { traceProviderCalls } from "./logic/model-span";
-import { listRunStops, traceRunStep } from "./logic/step-span";
+import { bindRunStops, listRunStops, traceRunStep } from "./logic/step-span";
 import { postFailedEntry } from "./logic/failed-entry";
 import { reportJobFailure } from "./logic/job-failure";
 import { postOwedReadyEntry, postReadyEntry } from "./logic/ready-entry";
@@ -320,7 +323,7 @@ async function announceFailedRun(
     const { context } = progress;
     if (context !== undefined) {
       await settleStoredBriefRun(context);
-      await explainFinishedBrief(context, context.existingBrief?.id);
+      await queueOwedExplanation(context, context.existingBrief?.id);
     }
     return;
   }
@@ -443,7 +446,7 @@ async function runGeneration(
     return;
   }
   const { id } = await generateUnderWatch(context, decision, conditions);
-  await explainFinishedBrief(context, id);
+  await queueOwedExplanation(context, id);
 }
 
 /**
@@ -457,12 +460,9 @@ async function generateUnderWatch(
   decision: GeneratingRun,
   reads: PreClaimReads,
 ): Promise<BriefRef> {
-  const { watch, shutdownSignal } = context;
+  const { watch } = context;
   const settings = requireRunSettings(context.run);
-  const generatorSignal =
-    shutdownSignal === undefined
-      ? watch.signal
-      : AbortSignal.any([watch.signal, shutdownSignal]);
+  const generatorSignal = bindRunStops(context);
   const bound = bindAbortSignal(settings.generator, generatorSignal);
   const traced = traceProviderCalls(bound, generatorSignal);
   const generator = countProviderCalls(traced, context.run);
@@ -518,15 +518,26 @@ async function generateArtifacts(
   const brief = await traceRunStep("brief.generate", stops, () =>
     produceBrief(context, decision, inputs, generator),
   );
-  // The ready Entry lands before the slower revision and delta work.
-  await traceRunStep("entry.ready", stops, () =>
-    postReadyEntry(
-      context,
-      inputs.entryCommentAllowed,
-      brief.briefRef.headIndex,
-    ),
-  );
-  await writeFollowOnArtifacts(context, inputs, brief, generator);
+  const explanation =
+    decision.kind === RunDecisionKinds.FRESH
+      ? await traceRunStep("explanation.wait", stops, () =>
+          openExplainedBrief(context, decision, brief.briefRef),
+        )
+      : undefined;
+  try {
+    // The ready Entry lands before the slower revision and delta work.
+    await traceRunStep("entry.ready", stops, () =>
+      postReadyEntry(
+        context,
+        inputs.entryCommentAllowed,
+        brief.briefRef.headIndex,
+      ),
+    );
+    await writeFollowOnArtifacts(context, inputs, brief, generator);
+  } finally {
+    // The claim ends with the run, and losing it would abort the explanation.
+    await explanation?.settled;
+  }
   await traceRunStep("generation.finish", stops, () =>
     finishRun(context, brief.briefRef),
   );

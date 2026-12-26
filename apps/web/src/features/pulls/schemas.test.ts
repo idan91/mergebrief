@@ -381,6 +381,20 @@ describe("prSummarySchema", () => {
     expect(older.value.generateEveryPush).toBe(false);
   });
 
+  it("parses explainsEveryBrief and leaves it out when it is absent", () => {
+    const explained = parseWithSchema(prSummarySchema, {
+      ...ROW,
+      explainsEveryBrief: true,
+    });
+    const other = parseWithSchema(prSummarySchema, ROW);
+
+    if (!explained.ok || !other.ok) {
+      throw new Error("unreachable");
+    }
+    expect(explained.value.explainsEveryBrief).toBe(true);
+    expect(other.value).not.toHaveProperty("explainsEveryBrief");
+  });
+
   it("parses viewerCanPush and fails closed when it is absent", () => {
     const pusher = parseWithSchema(prSummarySchema, {
       ...ROW,
