@@ -255,6 +255,7 @@ describe("commitAttachment on a branch that exists", () => {
     ["a rule in words nobody knows", 409, "Not today", 2],
     ["a permission the App lacks", 403, "Resource not accessible", 1],
     ["a refusal of the token", 401, "Bad credentials", 1],
+    ["a 429, which it retries", 429, "Too many requests", 1],
     ["a status nobody expects", 418, "I am a teapot", 1],
   ])("lets the Git data path answer %s", async (_case, status, text, tries) => {
     const refuseWrite = makeRequestError(status, text);
@@ -298,20 +299,18 @@ describe("commitAttachment on a branch that exists", () => {
     expect(result).toEqual({ ok: true, value: { commitSha: "commit1" } });
   });
 
-  it.each([
-    ["429", 429, "Too many requests"],
-    ["403", 403, "You have exceeded a secondary rate limit"],
-  ])("sends nothing more after a %s rate limit", async (_c, status, text) => {
+  it("sends nothing more after a rate limit sent as a 403", async () => {
+    const text = "You have exceeded a secondary rate limit";
     const { octokit, git, repos } = stubGit(
       {},
       {
         createOrUpdateFileContents: vi
           .fn()
-          .mockRejectedValue(makeRequestError(status, text)),
+          .mockRejectedValue(makeRequestError(403, text)),
       },
     );
     const { octokit: gitDataOctokit } = stubGit({
-      createBlob: vi.fn().mockRejectedValue(makeRequestError(status, text)),
+      createBlob: vi.fn().mockRejectedValue(makeRequestError(403, text)),
     });
 
     const result = await commitAttachment(octokit, INPUT);

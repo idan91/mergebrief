@@ -159,8 +159,9 @@ async function findCommitOfPath(
  * One write in which GitHub builds the commit and moves the branch itself.
  * Absent when it settled nothing, for the Git data path to take over: the
  * same path and bytes again leave one file on the branch, never two. No
- * refusal is read here, so the Git data path words every one. A rate limit
- * alone is final, because GitHub asks for no more requests after it.
+ * refusal is read here, so the Git data path words every one. Only a rate
+ * limit sent as a 403 is final: that path gives up on it too, and GitHub asks
+ * for no more requests after it.
  */
 async function commitInOneWrite(
   octokit: Octokit,
@@ -188,7 +189,8 @@ async function commitInOneWrite(
       break;
     } catch (error) {
       const failure = mapRequestError(error, CONTEXT);
-      if (failure.code === GitHubApiErrorCodes.RATE_LIMITED) {
+      const rateLimited = failure.code === GitHubApiErrorCodes.RATE_LIMITED;
+      if (rateLimited && failure.status === HttpStatuses.FORBIDDEN) {
         return { ok: false, error: failure };
       }
       if (!isLostRace(error)) {
