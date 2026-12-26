@@ -4,8 +4,13 @@ import type {
   OperatorTokenSource,
 } from "github";
 import type { LoadedInstancePolicy } from "generators/instance-policy";
-import type { AppDatabase, AuthSessionRow, KeyProvider } from "persistence";
-import type { ValueOf, AccessLevel, Result } from "types";
+import type {
+  AppDatabase,
+  AuthSessionRow,
+  GrantRowId,
+  KeyProvider,
+} from "persistence";
+import type { ValueOf, AccessLevel } from "types";
 import type { AllowedAccessSource } from "../../../instance-settings/allowed-access";
 
 /** The auth bundle injected into `createApp`; nothing here reads `process.env`. */
@@ -40,8 +45,8 @@ export interface AuthRouteDeps {
   readonly operatorIds?: LoadedInstancePolicy["operatorIds"];
   /** Who besides Operators may use the instance, read before each use; omitted = nobody. */
   readonly allowedAccess?: AllowedAccessSource;
-  /** The token renewals now running, one instance per app; omitted = every request renews on its own. */
-  readonly sharedRenewals?: SharedRenewals;
+  /** One instance per app; omitted = a request the grant's row lock turns away fails at once. */
+  readonly runningRenewals?: RunningRenewals;
 }
 
 // A cookie session and a Bearer token resolve into the SAME principal shape,
@@ -111,20 +116,13 @@ export interface RefreshedSession {
   readonly accessToken: string;
 }
 
-export type RenewalOutcome = Result<RefreshedSession, RefreshError>;
-
 /**
- * Requests that hold the same expired token wait on one renewal, instead of
- * each holding a pool connection on the grant's row lock. In this process
- * only: across processes the row lock still decides.
+ * The token renewals this process is running, by grant. Nothing but the end is
+ * shared: a request that waited reads the stored outcome for itself.
  */
-export interface SharedRenewals {
-  /**
-   * Joins the renewal already replacing this session's token, or starts
-   * `renew`. A joined renewal that throws leaves its waiters to their own.
-   */
-  join(
-    session: ViewerPrincipal,
-    renew: () => Promise<RenewalOutcome>,
-  ): Promise<RenewalOutcome>;
+export interface RunningRenewals {
+  /** Called while holding the grant's row lock; the returned function ends it. */
+  start(grantId: GrantRowId): () => void;
+  /** Whether a renewal of the grant was running and has ended, within a bound. */
+  waitForEnd(grantId: GrantRowId): Promise<boolean>;
 }

@@ -25,8 +25,8 @@ import {
 import { authRoutes } from "./auth";
 import { createInstanceAccessCheck } from "../access/instance-access";
 import { createAccessibleInstallationsResolver } from "./auth/accessible-installations";
-import { createSharedRenewals } from "./auth/session/logic/shared-renewals";
-import type { AuthDeps, SharedRenewals } from "./auth/session/types";
+import { createRunningRenewals } from "./auth/session/logic/running-renewals";
+import type { AuthDeps, RunningRenewals } from "./auth/session/types";
 import { generateRoute } from "./generate";
 import { inboxRoutes } from "./inbox";
 import { localBriefsRoutes } from "./local-briefs";
@@ -128,7 +128,7 @@ export interface AppDeps {
 interface RouteDeps extends AppDeps {
   readonly settingValues: SettingValuesSource;
   readonly readAttachmentLimits: ReadAttachmentLimits;
-  readonly sharedRenewals: SharedRenewals;
+  readonly runningRenewals: RunningRenewals;
 }
 
 function resolveRouteDeps(deps: AppDeps): RouteDeps {
@@ -148,7 +148,7 @@ function resolveRouteDeps(deps: AppDeps): RouteDeps {
     ...deps,
     settingValues,
     readAttachmentLimits,
-    sharedRenewals: createSharedRenewals(),
+    runningRenewals: createRunningRenewals(),
   };
 }
 

@@ -9,7 +9,6 @@ import {
 import { testLogger } from "../../test/logging";
 import { ACCESS_TOKEN, seedSignIn } from "../../test/sign-in";
 import { derivePrincipalFromSession } from "../routes/auth/session/logic/principal";
-import { createSharedRenewals } from "../routes/auth/session/logic/shared-renewals";
 import type {
   AuthRouteDeps,
   ViewerPrincipal,
@@ -156,29 +155,5 @@ describe("createSessionCredential", () => {
       principal.sessionTokenHash,
     );
     expect(session).toBeDefined();
-  });
-
-  it("renews on its own when the renewal it joined throws", async () => {
-    const endpoint = stubTokenEndpoint();
-    const principal = await signIn();
-    const readFailure = new Error("the allowed lists could not be read");
-    const sharing: AuthRouteDeps = {
-      ...deps,
-      sharedRenewals: createSharedRenewals(),
-      allowedAccess: { read: () => Promise.reject(readFailure) },
-    };
-    const renew = () =>
-      createSessionCredential(sharing, principal, testLogger()).renewToken(
-        ACCESS_TOKEN,
-      );
-
-    const [started, joined] = await Promise.allSettled([renew(), renew()]);
-    const later = await renew();
-
-    const renewed = { ok: true, value: ROTATED_ACCESS };
-    expect(started).toEqual({ status: "rejected", reason: readFailure });
-    expect(joined).toEqual({ status: "fulfilled", value: renewed });
-    expect(later).toEqual(renewed);
-    expect(endpoint.calls()).toBe(1);
   });
 });

@@ -12,7 +12,6 @@ import {
   RefreshErrorCodes,
   type AuthRouteDeps,
   type RefreshErrorCode,
-  type RenewalOutcome,
   type ViewerPrincipal,
 } from "../routes/auth/session/types";
 import { InternalError } from "../shared-errors/api-error";
@@ -31,8 +30,7 @@ const SERVER_SIDE_REFRESH_FAILURES: ReadonlySet<RefreshErrorCode> = new Set([
 
 /**
  * One per request. The renewal is the session's compare-and-swap refresh,
- * spent at most once however many calls ask, and shared with the other
- * requests now replacing the same token. A token the session key cannot
+ * spent at most once however many calls ask. A token the session key cannot
  * open, and a refresh failure the operator owns, answer 500 and keep the
  * session: a key or App misconfiguration never logs anybody out.
  */
@@ -61,15 +59,8 @@ export function createSessionCredential(
     throw new InternalError();
   }
 
-  function refreshShared(): Promise<RenewalOutcome> {
-    const refresh = () => refreshSessionToken(deps, current, log);
-    return deps.sharedRenewals === undefined
-      ? refresh()
-      : deps.sharedRenewals.join(current, refresh);
-  }
-
   async function renewOnce(): Promise<Result<string, RenewalFailure>> {
-    const refreshed = await refreshShared();
+    const refreshed = await refreshSessionToken(deps, current, log);
     if (refreshed.ok) {
       current = refreshed.value.session;
       return { ok: true, value: refreshed.value.accessToken };
