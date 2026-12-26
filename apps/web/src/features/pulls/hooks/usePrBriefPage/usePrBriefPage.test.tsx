@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 // The cadence of the PR meta read, counted in requests over fake time.
-import { focusManager, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
-import { Suspense, type ReactNode } from "react";
+import { focusManager } from "@tanstack/react-query";
+import { act } from "@testing-library/react";
+import { Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { renderInRouter } from "../../../../test/router";
 import { stubQueryClient } from "../../test-utils";
 import { usePrBriefPage } from "./index";
 
@@ -68,17 +69,22 @@ function answerPage(input: RequestInfo | URL): Promise<Response> {
   return metaReply();
 }
 
+const navigate = vi.fn();
+
+function PageProbe(): null {
+  usePrBriefPage({ ...PAGE, search: {}, navigate });
+  return null;
+}
+
 async function openPage(reply: MetaReply): Promise<void> {
   metaReply = reply;
-  const queryClient = stubQueryClient();
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>
-      <Suspense>{children}</Suspense>
-    </QueryClientProvider>
-  );
-  const input = { ...PAGE, search: {}, navigate: vi.fn() };
   await act(async () => {
-    renderHook(() => usePrBriefPage(input), { wrapper });
+    await renderInRouter(
+      <Suspense>
+        <PageProbe />
+      </Suspense>,
+      stubQueryClient(),
+    );
     await vi.advanceTimersByTimeAsync(0);
   });
 }
