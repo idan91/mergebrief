@@ -11,7 +11,6 @@ import {
   getTableColumns,
   inArray,
   lt,
-  isNull,
   isNotNull,
   or,
 } from "drizzle-orm";
@@ -382,7 +381,6 @@ export function createReviewAttempts(
             and(
               held(key, claim),
               eq(reviewAttempt.status, ReviewAttemptStatuses.CLAIMED),
-              isNull(reviewAttempt.reviewId),
             ),
           )
           .returning({ id: reviewAttempt.id });

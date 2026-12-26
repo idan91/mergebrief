@@ -73,7 +73,12 @@ import type { SubmitPullRequestReviewInput } from "../operations/review-submit";
 import type {
   AddReviewThreadInput,
   ReviewThread,
+  ReviewThreadOutcomes,
 } from "../operations/review-thread";
+import type {
+  PendingReviewThreads,
+  PendingReviewThreadsInput,
+} from "../operations/pending-review-threads";
 import type { SubmittedReview } from "../operations/review-list";
 import type {
   CheckRun,
@@ -282,6 +287,9 @@ export interface ReviewerRepoClient extends RepoReader {
   listPendingReviewComments(
     reviewNodeId: string,
   ): GitHubCall<readonly PendingReviewComment[]>;
+  readPendingReviewThreads(
+    input: PendingReviewThreadsInput,
+  ): GitHubCall<PendingReviewThreads>;
   hasPullRequestReviewPublished(
     review: RepoScoped<DeletePendingPullRequestReviewInput>,
   ): GitHubCall<boolean>;
@@ -297,6 +305,9 @@ export interface ReviewerRepoClient extends RepoReader {
   addPullRequestReviewThread(
     input: AddReviewThreadInput,
   ): GitHubCall<ReviewThread>;
+  addPullRequestReviewThreads(
+    inputs: readonly AddReviewThreadInput[],
+  ): GitHubCall<ReviewThreadOutcomes>;
   submitPullRequestReview(
     input: SubmitPullRequestReviewInput,
   ): GitHubCall<void>;

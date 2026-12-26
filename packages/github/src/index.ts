@@ -241,6 +241,7 @@ export type {
 } from "./operations/review";
 export {
   addPullRequestReviewThread,
+  addPullRequestReviewThreads,
   ReviewSubjectTypes,
 } from "./operations/review-thread";
 export type {
@@ -248,8 +249,15 @@ export type {
   LineReviewThreadInput,
   FileReviewThreadInput,
   ReviewThread,
+  ReviewThreadOutcomes,
   ReviewSubjectType,
 } from "./operations/review-thread";
+export { readPendingReviewThreads } from "./operations/pending-review-threads";
+export type {
+  PendingReviewThread,
+  PendingReviewThreads,
+  PendingReviewThreadsInput,
+} from "./operations/pending-review-threads";
 export {
   listPendingReviewComments,
   hasPullRequestReviewPublished,

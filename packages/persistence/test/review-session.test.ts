@@ -1369,15 +1369,20 @@ describe("review attempts", () => {
       throw new Error("claim refused");
     }
     const { claim } = result.value.claim;
-    await attempts.pending(key, claim, {
-      reviewId: 88n,
-      reviewNodeId: "node",
-      comments: "[]",
+    const opened = { reviewId: 88n, reviewNodeId: "node", comments: "[]" };
+    const reopened = { ...opened, reviewId: 89n, reviewNodeId: "node-2" };
+    expect(await attempts.pending(key, claim, opened)).toBe(true);
+    // A submit that starts its review over records the one it sends.
+    expect(await attempts.pending(key, claim, reopened)).toBe(true);
+    const { previewId } = preview.value;
+    expect(await attempts.progress(key, previewId)).toMatchObject({
+      reviewId: 89n,
     });
     await attempts.dispatch(key, claim, {
       body: "Submitted with MergeBrief",
       comments: "[]",
     });
+    expect(await attempts.pending(key, claim, opened)).toBe(false);
     expect(await sessions.releaseClaim(key, { claim })).toMatchObject({
       ok: false,
       error: { code: "draft-publish-in-doubt" },

@@ -11,6 +11,7 @@ import {
   type ReviewerRepoClient,
 } from "github";
 import { traceStep, type Logger } from "logging";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   PUBLISH_CLAIM_LEASE_MS,
   type ClaimStamp,
@@ -25,7 +26,12 @@ import {
   REFUSED_STATUSES,
   WRITE_DEADLINE_MARGIN_MS,
 } from "./consts";
-import { shapeInlineCommentInput, shapePublishComment } from "./logic/anchor";
+import {
+  shapeInlineCommentInput,
+  shapePendingComment,
+  shapePublishComment,
+} from "./logic/anchor";
+import { planFirstAttempt, planNextAttempt } from "./logic/attempts";
 import { foldCommentsIntoBody } from "./logic/fold";
 import {
   deriveLookupSince,
@@ -42,6 +48,7 @@ import {
   readReviewDelivery,
   submitPendingReview,
 } from "./logic/pending-review";
+import { verifyPendingReview } from "./logic/read-back";
 import { postReviewThreads } from "./logic/threads";
 import {
   ReviewDeliveries,
@@ -49,6 +56,7 @@ import {
   type CommentPin,
   type CommentPublishFailure,
   type CommentPublishResult,
+  type OpenedReview,
   type PostedCommentLookupResult,
   type PostedCommentQuery,
   type PostThreadsFailure,
@@ -57,9 +65,12 @@ import {
   type PublishComment,
   type PublishDeps,
   type PublishedReview,
+  type ReviewAttempt,
   type ReviewPublishFailure,
   type ReviewPublishInput,
   type ReviewPublishResult,
+  type SubmitUnconfirmedFailure,
+  type ThreadsUnsettledFailure,
   type ViewerReviewListResult,
 } from "./types";
 
@@ -135,10 +146,7 @@ async function checkFailedSubmit(
     return shapeMutationDenied(error);
   }
   if (delivery.kind === ReviewDeliveries.PENDING) {
-    const comments = landed.map(({ anchor, body }) => ({
-      path: anchor.path,
-      body,
-    }));
+    const comments = landed.map(shapePendingComment);
     const discarded = await discardUnsentReview(deps, { ...review, comments });
     return discarded ? shapeMutationDenied(error) : UNCONFIRMED;
   }
@@ -150,19 +158,19 @@ async function checkFailedSubmit(
  * could not be deleted keeps its drafts held: the reviewer can still submit it
  * on GitHub, and freed drafts would then post twice.
  */
-async function abandonReview(
+async function abandonReview<Failure>(
   deps: PublishDeps,
   prNumber: number,
   pending: PendingReview,
-  failure: Result<never, ReviewPublishFailure>,
-): Promise<Result<never, ReviewPublishFailure>> {
+  failure: Result<never, Failure>,
+): Promise<Result<never, Failure | SubmitUnconfirmedFailure>> {
   const discarded = await discardPendingReview(deps, prNumber, pending);
   return discarded ? failure : UNCONFIRMED;
 }
 
 function shapeThreadsFailure(
   error: PostThreadsFailure,
-): Result<never, ReviewPublishFailure> {
+): Result<never, ReviewPublishFailure | ThreadsUnsettledFailure> {
   if ("kind" in error) {
     return { ok: false, error };
   }
@@ -200,13 +208,16 @@ export function publishReview(
   });
 }
 
-/** Attach the threads and fold the rejected ones into the body. */
+/** Attach the threads, check them, and fold the rejected ones into the body. */
 async function attachThreads(
   deps: PublishDeps,
   input: ReviewPublishInput,
   pending: PendingReview,
   comments: readonly PublishComment[],
-): Promise<Result<PreparedSubmit, ReviewPublishFailure>> {
+  attempt: ReviewAttempt,
+): Promise<
+  Result<PreparedSubmit, ReviewPublishFailure | ThreadsUnsettledFailure>
+> {
   const { prNumber } = input.pin;
   if (!(await input.recordPending(pending))) {
     await discardPendingReview(deps, prNumber, pending);
@@ -216,14 +227,33 @@ async function attachThreads(
     createThreadPoster(deps.repo),
     pending.reviewNodeId,
     comments,
-    () => hasWriteDeadlinePassed(input.writeDeadline),
+    {
+      hasExpired: () => hasWriteDeadlinePassed(input.writeDeadline),
+      threadsPerRequest: attempt.threadsPerRequest,
+    },
   );
   if (!threads.ok) {
     const failure = shapeThreadsFailure(threads.error);
     return abandonReview(deps, prNumber, pending, failure);
   }
 
-  const { landed, rejected } = threads.value;
+  const { rejected } = threads.value;
+  const landed = threads.value.landed.map(({ comment }) => comment);
+  const verified = await verifyPendingReview(deps.repo, {
+    pending,
+    attempt,
+    comments,
+    landed: threads.value.landed,
+  });
+  if (!verified.ok) {
+    // One that may hold the reviewer's own words is theirs to finish.
+    if (verified.error.kind === "submit-unconfirmed") {
+      return UNCONFIRMED;
+    }
+    const failure = shapeThreadsFailure(verified.error);
+    return abandonReview(deps, prNumber, pending, failure);
+  }
+
   const body = foldCommentsIntoBody(input.body, rejected, comments.length);
   if (hasWriteDeadlinePassed(input.writeDeadline)) {
     return abandonReview(deps, prNumber, pending, EXPIRED);
@@ -241,19 +271,40 @@ async function attachThreads(
 }
 
 /**
- * Every step between opening the pending review and sending its submit. A
- * throw deletes the review, which nothing has submitted yet, and rethrows; a
+ * Open the pending review and take every step before its submit. A throw
+ * deletes the review, which nothing has submitted yet, and rethrows; a
  * review it cannot delete answers unconfirmed, so its drafts stay held. The
  * delete never throws, so it runs at most once on any exit.
  */
-async function prepareSubmit(
+async function openReview(
   deps: PublishDeps,
   input: ReviewPublishInput,
-  pending: PendingReview,
   comments: readonly PublishComment[],
-): Promise<Result<PreparedSubmit, ReviewPublishFailure>> {
+  attempt: ReviewAttempt,
+): Promise<
+  Result<OpenedReview, ReviewPublishFailure | ThreadsUnsettledFailure>
+> {
+  const opened = await openPendingReview(deps.repo, input.pin);
+  if (!opened.ok) {
+    if (isPendingReviewHeld(opened.error)) {
+      return { ok: false, error: opened.error };
+    }
+    return shapeMutationDenied(opened.error);
+  }
+
+  const pending = opened.value;
   try {
-    return await attachThreads(deps, input, pending, comments);
+    const prepared = await attachThreads(
+      deps,
+      input,
+      pending,
+      comments,
+      attempt,
+    );
+    if (!prepared.ok) {
+      return prepared;
+    }
+    return { ok: true, value: { pending, prepared: prepared.value } };
   } catch (error) {
     const { prNumber } = input.pin;
     if (await discardPendingReview(deps, prNumber, pending)) {
@@ -264,35 +315,68 @@ async function prepareSubmit(
   }
 }
 
+async function waitUntil(time: Date): Promise<void> {
+  await sleep(Math.max(time.getTime() - Date.now(), 0));
+}
+
+/**
+ * Open the review the submit sends. One whose threads are unsettled is
+ * deleted and opened again, sent in a way less can go wrong with, until
+ * `planNextAttempt` has nothing left to try.
+ */
+async function openVerifiedReview(
+  deps: PublishDeps,
+  input: ReviewPublishInput,
+  comments: readonly PublishComment[],
+  attempt: ReviewAttempt,
+): Promise<Result<OpenedReview, ReviewPublishFailure>> {
+  const opened = await openReview(deps, input, comments, attempt);
+  if (opened.ok) {
+    return opened;
+  }
+  const failure = opened.error;
+  if (failure.kind !== "threads-unsettled") {
+    return { ok: false, error: failure };
+  }
+
+  const next = planNextAttempt(attempt, failure, input.writeDeadline);
+  if (next === undefined) {
+    return shapeMutationDenied(failure.error);
+  }
+  deps.log.warn("review threads unsettled, starting the review over", {
+    cause: failure.cause,
+    kind: failure.error.code,
+    threadsPerRequest: next.threadsPerRequest,
+  });
+  if (failure.resumeAt !== undefined) {
+    await waitUntil(failure.resumeAt);
+  }
+  return openVerifiedReview(deps, input, comments, next);
+}
+
 async function postReview(
   deps: PublishDeps,
   input: ReviewPublishInput,
 ): Promise<ReviewPublishResult> {
   const comments = input.drafts.map(shapePublishComment);
 
-  const pending = await openPendingReview(deps.repo, input.pin);
-  if (!pending.ok) {
-    if (isPendingReviewHeld(pending.error)) {
-      return { ok: false, error: pending.error };
-    }
-    return shapeMutationDenied(pending.error);
+  const first = planFirstAttempt(comments.length);
+  const opened = await openVerifiedReview(deps, input, comments, first);
+  if (!opened.ok) {
+    return opened;
   }
-
-  const prepared = await prepareSubmit(deps, input, pending.value, comments);
-  if (!prepared.ok) {
-    return prepared;
-  }
+  const { pending, prepared } = opened.value;
 
   const event = OutcomeToEvent[input.outcome];
   const submitted = await submitPendingReview(
     deps.repo,
-    pending.value,
+    pending,
     event,
-    prepared.value.body,
+    prepared.body,
   );
-  const { landed } = prepared.value;
+  const { landed } = prepared;
   const value: PublishedReview = {
-    reviewId: pending.value.reviewId,
+    reviewId: pending.reviewId,
     commentsFolded: comments.length - landed.length,
     commentsTotal: comments.length,
   };
@@ -300,7 +384,7 @@ async function postReview(
     const checked = await checkFailedSubmit(
       deps,
       input,
-      { ...pending.value, landed },
+      { ...pending, landed },
       submitted.error,
     );
     if (!checked.ok) {

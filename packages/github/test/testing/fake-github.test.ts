@@ -299,6 +299,46 @@ describe("makeFakeGitHub pending review", () => {
       value: [expect.objectContaining({ path: "src/a.ts" })],
     });
   });
+
+  it("attaches the threads of one request around a rejected anchor", async () => {
+    const github = makeGitHubWithPullRequest(false, ["src/gone.ts"]);
+    const client = bindReviewer(github).forRepo(REPO);
+    const created = await client.createPullRequestReview({
+      prNumber: 7,
+      commitId: HEAD_SHA,
+    });
+    if (!created.ok) {
+      throw new Error("create failed");
+    }
+    const { reviewNodeId } = created.value;
+
+    const paths = ["src/a.ts", "src/gone.ts", "src/a.ts"];
+    const posted = await client.addPullRequestReviewThreads(
+      paths.map((path) => ({
+        reviewNodeId,
+        subjectType: ReviewSubjectTypes.FILE,
+        path,
+        body: "why",
+      })),
+    );
+
+    expect(posted).toEqual({
+      ok: true,
+      value: [
+        { threadId: expect.any(String) },
+        undefined,
+        { threadId: expect.any(String) },
+      ],
+    });
+    expect(github.listCalls("addPullRequestReviewThreads")).toHaveLength(1);
+    expect(await client.listPendingReviewComments(reviewNodeId)).toEqual({
+      ok: true,
+      value: [
+        { path: "src/a.ts", body: "why" },
+        { path: "src/a.ts", body: "why" },
+      ],
+    });
+  });
 });
 
 describe("makeFakeGitHub writes", () => {

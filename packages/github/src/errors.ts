@@ -41,7 +41,14 @@ export interface GitHubApiError {
    * (which may carry the installation token).
    */
   readonly message: string;
+  /**
+   * How long GitHub asked a rate-limited caller to wait. Only a call that is
+   * never replayed on a rate limit says so; every other one waits by itself.
+   */
+  readonly retryAfterSeconds?: number;
 }
+
+const MS_PER_SECOND = 1000;
 
 /** The phrase octokit's throttling plugin keys its secondary-limit retry on. */
 const SECONDARY_RATE_LIMIT_PATTERN = /\bsecondary rate\b/i;
@@ -64,6 +71,27 @@ function isRateLimited403(error: RequestError): boolean {
     return true;
   }
   return headers["retry-after"] !== undefined;
+}
+
+/**
+ * The wait a rate-limited response names, in whole seconds: `retry-after`, or
+ * the time to `x-ratelimit-reset` once the primary limit is spent.
+ */
+export function readRetryAfterSeconds(error: unknown): number | undefined {
+  if (!(error instanceof RequestError)) {
+    return undefined;
+  }
+  const headers = error.response?.headers ?? {};
+  const retryAfter = Number(headers["retry-after"]);
+  if (retryAfter > 0) {
+    return retryAfter;
+  }
+  const resetAt = Number(headers["x-ratelimit-reset"]);
+  if (headers["x-ratelimit-remaining"] !== "0" || !(resetAt > 0)) {
+    return undefined;
+  }
+  const secondsLeft = Math.ceil(resetAt - Date.now() / MS_PER_SECOND);
+  return Math.max(secondsLeft, 0) + 1;
 }
 
 function codeForStatus(status: number): GitHubApiErrorCode {

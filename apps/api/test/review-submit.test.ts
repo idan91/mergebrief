@@ -7,6 +7,7 @@ import { EXPECTED_VIEWER_HEADER, type PreviewReviewResponse } from "contract";
 import {
   GitHubApiErrorCodes,
   RenewalFailureCodes,
+  type AddReviewThreadInput,
   type GitHubApiError,
   type ReviewerRepoClient,
   ReviewEvents,
@@ -98,6 +99,13 @@ const OWNER: ScopeContext = {
 };
 const REVIEWER = brandReviewerId(BigInt(REVIEWER_ID));
 
+/** What a request for several threads answers once GitHub limits it. */
+const RATE_LIMITED: GitHubApiError = {
+  code: GitHubApiErrorCodes.RATE_LIMITED,
+  status: 403,
+  message: "failed to add review thread: GitHub API returned status 403",
+};
+
 /** GitHub took the submit and the answer never came back. */
 const LOST_ANSWER: GitHubApiError = {
   code: GitHubApiErrorCodes.REQUEST_FAILED,
@@ -157,8 +165,14 @@ function countCalls(fake: FakeGitHub, operation: GitHubOperation): number {
   return fake.listCalls(operation).length;
 }
 
+/** Every thread asked for, in order, whether it shared a request or not. */
 function listThreadInputs(fake: FakeGitHub): unknown[] {
-  return fake.listCalls("addPullRequestReviewThread").map((call) => call.input);
+  const threadCalls = fake.calls.filter(
+    (call) =>
+      call.operation === "addPullRequestReviewThread" ||
+      call.operation === "addPullRequestReviewThreads",
+  );
+  return threadCalls.flatMap((call) => call.input);
 }
 
 function listThreadBodies(fake: FakeGitHub): unknown[] {
@@ -1502,7 +1516,12 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       commentsTotal: 3,
     });
 
-    expect(countCalls(fake, "addPullRequestReviewThread")).toBe(3);
+    expect(listThreadBodies(fake)).toEqual([
+      "anchored note",
+      "multi-line note",
+      "on the file",
+      "on the file",
+    ]);
     const body = readSubmitBody(fake);
     expect(body).toContain("overall verdict");
     expect(body).toContain("---");
@@ -2442,6 +2461,392 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     );
     expect(await readDraftStatuses(harness)).toEqual(["draft", "draft"]);
     expect(await readSubmitAuditCount(harness)).toBe(0);
+  });
+
+  describe("threads sent together", () => {
+    function makeBodies(count: number): string[] {
+      return Array.from({ length: count }, (_, index) => `note ${index}`);
+    }
+
+    /** A signed-in reviewer holding `bodies` as drafts; answers the cookie. */
+    async function seedReviewer(bodies: readonly string[]): Promise<string> {
+      arrangeFakeGate(fake, { repoId: REPO_ID });
+      arrangeGitHub(fake);
+      await seedPullRequest(harness.handle);
+      const { cookie } = await seedSignIn(harness.handle, kp);
+      await seedSessionDrafts(harness.handle, bodies);
+      return cookie;
+    }
+
+    function countGitHubWrites(): number {
+      const writes: readonly GitHubOperation[] = [
+        "createPullRequestReview",
+        "addPullRequestReviewThread",
+        "addPullRequestReviewThreads",
+        "submitPullRequestReview",
+      ];
+      return writes.reduce(
+        (total, operation) => total + countCalls(fake, operation),
+        0,
+      );
+    }
+
+    it.each([
+      { comments: 1, writes: 3, reads: 0 },
+      { comments: 2, writes: 4, reads: 0 },
+      { comments: 3, writes: 3, reads: 1 },
+      { comments: 10, writes: 3, reads: 1 },
+      { comments: 11, writes: 4, reads: 1 },
+      { comments: 64, writes: 9, reads: 1 },
+    ])(
+      "submits $comments comments in $writes writes and $reads reads",
+      async ({ comments, writes, reads }) => {
+        const bodies = makeBodies(comments);
+        const cookie = await seedReviewer(bodies);
+
+        const res = await postSubmit(app, cookie, makeValidBody());
+
+        expect(res.status).toBe(201);
+        expect(countGitHubWrites()).toBe(writes);
+        expect(countCalls(fake, "readPendingReviewThreads")).toBe(reads);
+        expect(listThreadBodies(fake)).toEqual(bodies);
+      },
+    );
+
+    /** What GitHub attached to the review that was submitted, in order. */
+    function listPublishedThreads(): unknown[] {
+      const node = readSubmittedNodeId(fake);
+      return listThreadInputs(fake).filter(
+        (input) =>
+          typeof input === "object" &&
+          input !== null &&
+          "reviewNodeId" in input &&
+          input.reviewNodeId === node,
+      );
+    }
+
+    /** The same comments as `seedReviewer` holds, as GitHub should have them. */
+    function expectThreads(bodies: readonly string[]): unknown[] {
+      const anchors = [
+        { path: "src/a.ts", line: 12, side: "RIGHT" },
+        { path: "src/b.ts", startLine: 25, line: 30, side: "LEFT" },
+      ];
+      return bodies.map((body, index) =>
+        expect.objectContaining({ body, ...anchors[index % anchors.length] }),
+      );
+    }
+
+    /** What GitHub does with threads that share a request, other than asked. */
+    const FAULTS: Record<
+      string,
+      (
+        client: ReviewerRepoClient,
+        inputs: readonly AddReviewThreadInput[],
+      ) => ReturnType<ReviewerRepoClient["addPullRequestReviewThreads"]>
+    > = {
+      async "drops a comment"(client, inputs) {
+        const posted = await client.addPullRequestReviewThreads(
+          inputs.slice(1),
+        );
+        if (!posted.ok) {
+          return posted;
+        }
+        return {
+          ok: true,
+          value: [{ threadId: "PRRT_lost" }, ...posted.value],
+        };
+      },
+      async "doubles a comment"(client, inputs) {
+        const posted = await client.addPullRequestReviewThreads(inputs);
+        await client.addPullRequestReviewThreads(inputs.slice(0, 1));
+        return posted;
+      },
+      async "reorders the comments"(client, inputs) {
+        const posted = await client.addPullRequestReviewThreads(
+          inputs.toReversed(),
+        );
+        if (!posted.ok) {
+          return posted;
+        }
+        return { ok: true, value: posted.value.toReversed() };
+      },
+      "puts a comment on another line"(client, [first, ...rest]) {
+        const moved = first === undefined ? [] : [{ ...first, line: 13 }];
+        return client.addPullRequestReviewThreads([...moved, ...rest]);
+      },
+      "puts a comment in another file"(client, [first, ...rest]) {
+        const moved =
+          first === undefined ? [] : [{ ...first, path: "src/c.ts" }];
+        return client.addPullRequestReviewThreads([...moved, ...rest]);
+      },
+      "swaps two texts"(client, [first, second, ...rest]) {
+        if (first === undefined || second === undefined) {
+          throw new Error("needs two threads");
+        }
+        return client.addPullRequestReviewThreads([
+          { ...first, body: second.body },
+          { ...second, body: first.body },
+          ...rest,
+        ]);
+      },
+      // The second was refused, and the answer blames the first.
+      async "refuses one comment and names another"(client, inputs) {
+        const [first, , ...rest] = inputs;
+        if (first === undefined) {
+          throw new Error("needs a thread");
+        }
+        const posted = await client.addPullRequestReviewThreads([
+          first,
+          ...rest,
+        ]);
+        if (!posted.ok) {
+          return posted;
+        }
+        const [landed, ...others] = posted.value;
+        return { ok: true, value: [undefined, landed, ...others] };
+      },
+      async "applies part of a request"(client, inputs) {
+        await client.addPullRequestReviewThreads(inputs.slice(0, 2));
+        return { ok: false, error: LOST_ANSWER };
+      },
+      async "loses every answer"(client, inputs) {
+        await client.addPullRequestReviewThreads(inputs);
+        return { ok: false, error: LOST_ANSWER };
+      },
+    };
+
+    it.each(Object.entries(FAULTS))(
+      "publishes every comment once and in place when GitHub %s",
+      async (_fault, attach) => {
+        const bodies = makeBodies(12);
+        const cookie = await seedReviewer(bodies);
+        const faulty = buildOverriddenApp((client) => ({
+          addPullRequestReviewThreads: (inputs) => attach(client, inputs),
+        }));
+
+        const res = await postSubmit(faulty, cookie, makeValidBody());
+
+        expect(res.status).toBe(201);
+        expect(listPublishedThreads()).toEqual(expectThreads(bodies));
+        expect(countCalls(fake, "submitPullRequestReview")).toBe(1);
+        const reviewId = await readReviewId(res);
+        expect(await readReviewPublished(fake, reviewId)).toBe(true);
+        expect(await findPendingReview(fake)).toBeUndefined();
+      },
+    );
+
+    it("publishes nothing when a deleted review's comments stay behind", async () => {
+      const cookie = await seedReviewer(makeBodies(12));
+      const kept: AddReviewThreadInput[] = [];
+      const keeping = buildOverriddenApp((client) => ({
+        async addPullRequestReviewThreads(inputs) {
+          kept.push(...inputs);
+          await client.addPullRequestReviewThreads(inputs);
+          return { ok: false, error: LOST_ANSWER };
+        },
+        async createPullRequestReview(input) {
+          const created = await client.createPullRequestReview(input);
+          if (created.ok) {
+            const { reviewNodeId } = created.value;
+            await client.addPullRequestReviewThreads(
+              kept.map((thread) => ({ ...thread, reviewNodeId })),
+            );
+          }
+          return created;
+        },
+      }));
+
+      const res = await postSubmit(keeping, cookie, makeValidBody());
+
+      expect(res.status).toBe(502);
+      expect(await readWireCode(res)).toBe("github-unavailable");
+      expect(countCalls(fake, "submitPullRequestReview")).toBe(0);
+      expect(await findPendingReview(fake)).toBeUndefined();
+      expect(new Set(await readDraftStatuses(harness))).toEqual(
+        new Set(["draft"]),
+      );
+    });
+
+    it("leaves a comment the reviewer adds on GitHub meanwhile to them", async () => {
+      const cookie = await seedReviewer(makeBodies(12));
+      const adding = buildOverriddenApp((client) => ({
+        async addPullRequestReviewThreads(inputs) {
+          const posted = await client.addPullRequestReviewThreads(inputs);
+          await client.addPullRequestReviewThreads(
+            inputs.slice(0, 1).map((thread) => ({ ...thread, body: "mine" })),
+          );
+          return posted;
+        },
+      }));
+
+      const res = await postSubmit(adding, cookie, makeValidBody());
+
+      expect(res.status).toBe(502);
+      expect(await readWireCode(res)).toBe("review-delivery-unconfirmed");
+      expect(countCalls(fake, "submitPullRequestReview")).toBe(0);
+      expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
+      expect(await findPendingReview(fake)).toBeDefined();
+    });
+
+    it("halves the requests before it sends the threads one by one", async () => {
+      const cookie = await seedReviewer(makeBodies(45));
+      const sizes: number[] = [];
+      const slow = buildOverriddenApp((client) => ({
+        async addPullRequestReviewThreads(inputs) {
+          sizes.push(inputs.length);
+          if (inputs.length > 5) {
+            return { ok: false, error: LOST_ANSWER };
+          }
+          return client.addPullRequestReviewThreads(inputs);
+        },
+      }));
+
+      const res = await postSubmit(slow, cookie, makeValidBody());
+
+      expect(res.status).toBe(201);
+      expect(sizes).toEqual([10, ...Array.from({ length: 9 }, () => 5)]);
+      expect(countCalls(fake, "addPullRequestReviewThread")).toBe(0);
+    });
+
+    it("still submits when the review cannot be read back", async () => {
+      const bodies = makeBodies(3);
+      const cookie = await seedReviewer(bodies);
+      fake.failOn("readPendingReviewThreads", FakeFailures.SERVER_ERROR);
+
+      const res = await postSubmit(app, cookie, makeValidBody());
+
+      expect(res.status).toBe(201);
+      expect(countCalls(fake, "addPullRequestReviewThread")).toBe(3);
+      expect(listPublishedThreads()).toEqual(expectThreads(bodies));
+    });
+
+    /** An app GitHub limits once, after two threads of a request landed. */
+    function buildLimitedApp(retryAfterSeconds: number): ApiApp {
+      let limited = false;
+      return buildOverriddenApp((client) => ({
+        async addPullRequestReviewThreads(inputs) {
+          if (limited) {
+            return client.addPullRequestReviewThreads(inputs);
+          }
+          limited = true;
+          await client.addPullRequestReviewThreads(inputs.slice(0, 2));
+          return { ok: false, error: { ...RATE_LIMITED, retryAfterSeconds } };
+        },
+      }));
+    }
+
+    it("waits out a short rate limit and starts the review over", async () => {
+      const bodies = makeBodies(12);
+      const cookie = await seedReviewer(bodies);
+      const waitSeconds = 0.2;
+      const startedAt = performance.now();
+
+      const res = await postSubmit(
+        buildLimitedApp(waitSeconds),
+        cookie,
+        makeValidBody(),
+      );
+
+      expect(res.status).toBe(201);
+      expect(performance.now() - startedAt).toBeGreaterThanOrEqual(
+        waitSeconds * 1000,
+      );
+      expect(countCalls(fake, "createPullRequestReview")).toBe(2);
+      expect(listPublishedThreads()).toEqual(expectThreads(bodies));
+    });
+
+    it("keeps the drafts when a rate limit outlasts the submit", async () => {
+      const cookie = await seedReviewer(makeBodies(3));
+
+      const res = await postSubmit(
+        buildLimitedApp(3600),
+        cookie,
+        makeValidBody(),
+      );
+
+      expect(res.status).toBe(502);
+      expect(await readWireCode(res)).toBe("github-unavailable");
+      expect(countCalls(fake, "createPullRequestReview")).toBe(1);
+      expect(await findPendingReview(fake)).toBeUndefined();
+      expect(await readClaims()).toEqual([null, null, null]);
+    });
+
+    it("opens no second review while the first may still be there", async () => {
+      const cookie = await seedReviewer(makeBodies(3));
+      fake.failOn("addPullRequestReviewThreads", FakeFailures.SERVER_ERROR);
+      fake.failOn("deletePendingPullRequestReview", FakeFailures.SERVER_ERROR);
+
+      const res = await postSubmit(app, cookie, makeValidBody());
+
+      expect(res.status).toBe(502);
+      expect(await readWireCode(res)).toBe("review-delivery-unconfirmed");
+      expect(countCalls(fake, "createPullRequestReview")).toBe(1);
+      expect(countCalls(fake, "submitPullRequestReview")).toBe(0);
+      expect(await readClaims()).toHaveLength(3);
+      expect(await readClaims()).not.toContain(null);
+    });
+
+    it("gives up on a refusal without sending the threads one by one", async () => {
+      const cookie = await seedReviewer(makeBodies(3));
+      fake.failOn("addPullRequestReviewThreads", FakeFailures.FORBIDDEN);
+
+      const res = await postSubmit(app, cookie, makeValidBody());
+
+      expect(res.status).toBe(403);
+      expect(countCalls(fake, "createPullRequestReview")).toBe(1);
+      expect(countCalls(fake, "addPullRequestReviewThread")).toBe(0);
+      expect(await findPendingReview(fake)).toBeUndefined();
+    });
+
+    it("refuses a second submit and an edit while the threads are on their way", async () => {
+      const bodies = makeBodies(3);
+      const cookie = await seedReviewer(bodies);
+      const draftId = await readFirstDraftId();
+      const meanwhile: Response[] = [];
+      const watched = buildOverriddenApp((client) => ({
+        async addPullRequestReviewThreads(inputs) {
+          meanwhile.push(
+            await postSubmit(app, cookie, makeValidBody()),
+            await editDraft(cookie, draftId),
+          );
+          return client.addPullRequestReviewThreads(inputs);
+        },
+      }));
+
+      const res = await postSubmit(watched, cookie, makeValidBody());
+
+      expect(res.status).toBe(201);
+      const codes = await Promise.all(meanwhile.map(readWireCode));
+      expect(codes).toEqual([
+        "draft-publish-in-doubt",
+        "draft-publish-pending",
+      ]);
+      expect(countCalls(fake, "submitPullRequestReview")).toBe(1);
+      expect(listThreadBodies(fake)).toEqual(bodies);
+    });
+
+    it("publishes nothing and holds the drafts when the api dies part way", async () => {
+      const cookie = await seedReviewer(makeBodies(12));
+      const reached = Promise.withResolvers<void>();
+      const dying = buildOverriddenApp((client) => ({
+        async addPullRequestReviewThreads(inputs) {
+          await client.addPullRequestReviewThreads(inputs);
+          reached.resolve();
+          return new Promise<never>(() => undefined);
+        },
+      }));
+
+      void postSubmit(dying, cookie, makeValidBody());
+      await reached.promise;
+      const retry = await postSubmit(app, cookie, makeValidBody());
+
+      expect(retry.status).toBe(409);
+      expect(await readWireCode(retry)).toBe("draft-publish-in-doubt");
+      expect(countCalls(fake, "submitPullRequestReview")).toBe(0);
+      const statuses = await readDraftStatuses(harness);
+      expect(new Set(statuses)).toEqual(new Set(["draft"]));
+      expect(statuses).toHaveLength(12);
+    });
   });
 
   it("unknown-commit 422 fails closed with 409 and no retry, no audit", async () => {

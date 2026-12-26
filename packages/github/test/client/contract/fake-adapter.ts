@@ -30,6 +30,7 @@ import {
   DIFF,
   HEAD_SHA,
   OPERATOR_READS,
+  OUTSIDE_DIFF_PATH,
   REVIEWER_TOKEN,
 } from "./consts";
 import {
@@ -75,9 +76,29 @@ const PENDING_REVIEW: FakeReview = {
   state: "PENDING",
   body: "",
   authorId: AUTHOR_ID,
-  comments: [
-    { path: "src/a.ts", body: "why" },
-    { path: "src/b.ts", body: "rename" },
+  threads: [
+    {
+      threadId: "PRRT_a",
+      input: {
+        reviewNodeId: "PRR_77",
+        subjectType: "line",
+        path: "src/a.ts",
+        body: "why",
+        side: "RIGHT",
+        line: 3,
+        startLine: 1,
+        startSide: "LEFT",
+      },
+    },
+    {
+      threadId: "PRRT_b",
+      input: {
+        reviewNodeId: "PRR_77",
+        subjectType: "file",
+        path: "src/b.ts",
+        body: "rename",
+      },
+    },
   ],
 };
 
@@ -177,6 +198,7 @@ function arrangePullRequest(
       : EMPTY_CONVERSATION,
     imageSources: ["https://images.example/1.png"],
     videoSources: ["https://videos.example/1.mp4"],
+    rejectedAnchorPaths: [OUTSIDE_DIFF_PATH],
     ...history,
   });
 }

@@ -573,7 +573,11 @@ export function deriveThrottleKey(accessToken: string): string {
 }
 
 interface ThrottledRequest {
-  readonly request: { readonly retryCount: number };
+  readonly request: {
+    readonly retryCount: number;
+    /** False on a request GitHub may have applied in part before the limit. */
+    readonly replayOnRateLimit?: boolean;
+  };
 }
 
 export type RateLimitHandler = (
@@ -591,7 +595,7 @@ export function createRateLimitHandler(
   return (retryAfter, options) => {
     const pastCap =
       maxRetryAfterSeconds !== undefined && retryAfter > maxRetryAfterSeconds;
-    if (pastCap) {
+    if (pastCap || options.request.replayOnRateLimit === false) {
       return false;
     }
     return options.request.retryCount === 0;

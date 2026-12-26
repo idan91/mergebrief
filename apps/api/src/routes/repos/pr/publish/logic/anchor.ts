@@ -5,6 +5,7 @@ import {
   type CreateLineInlineReviewCommentInput,
   type LineReviewThreadInput,
   type RepoScoped,
+  type PendingReviewComment,
 } from "github";
 import { CommentAnchorKinds, type Mutable } from "types";
 import { SideOnGithub } from "../consts";
@@ -114,4 +115,12 @@ export function shapeThreadInput(
     thread.startSide = anchor.startSide;
   }
   return thread;
+}
+
+/** One comment as GitHub lists it on a pending review. */
+export function shapePendingComment({
+  anchor,
+  body,
+}: PublishComment): PendingReviewComment {
+  return { path: anchor.path, body };
 }

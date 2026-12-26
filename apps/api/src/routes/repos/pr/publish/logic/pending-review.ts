@@ -22,9 +22,9 @@ import {
   type CommentPin,
   type PendingReviewHeldFailure,
   type PendingReviewResult,
-  type PostThread,
   type PublishDeps,
   type ReviewDelivery,
+  type ThreadPoster,
 } from "../types";
 import { normalizeLineEndings } from "./in-doubt";
 
@@ -49,8 +49,11 @@ export async function openPendingReview(
   return pending;
 }
 
-export function createThreadPoster(repo: ReviewerRepoClient): PostThread {
-  return (thread) => repo.addPullRequestReviewThread(thread);
+export function createThreadPoster(repo: ReviewerRepoClient): ThreadPoster {
+  return {
+    postThread: (thread) => repo.addPullRequestReviewThread(thread),
+    postThreads: (threads) => repo.addPullRequestReviewThreads(threads),
+  };
 }
 
 export async function submitPendingReview(
@@ -80,7 +83,7 @@ interface SentReview extends PendingReview {
   readonly comments: readonly PendingReviewComment[];
 }
 
-function shapeCommentKey({ path, body }: PendingReviewComment): string {
+export function shapeCommentKey({ path, body }: PendingReviewComment): string {
   const words = normalizeLineEndings(body).trim();
   return JSON.stringify([path, words]);
 }

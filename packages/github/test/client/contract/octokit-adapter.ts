@@ -190,6 +190,47 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
       },
     },
   }),
+  readPendingReviewThreads: answerGraphql({
+    node: {
+      comments: {
+        totalCount: 2,
+        nodes: [
+          {
+            id: "PRRC_2",
+            fullDatabaseId: "9007199254740994",
+            path: "src/b.ts",
+            body: "rename",
+          },
+          {
+            id: "PRRC_1",
+            fullDatabaseId: "9007199254740993",
+            path: "src/a.ts",
+            body: "why",
+          },
+        ],
+      },
+    },
+    nodes: [
+      {
+        path: "src/a.ts",
+        subjectType: "LINE",
+        diffSide: "RIGHT",
+        originalLine: 3,
+        startDiffSide: "LEFT",
+        originalStartLine: 1,
+        comments: { nodes: [{ id: "PRRC_1", body: "why" }] },
+      },
+      {
+        path: "src/b.ts",
+        subjectType: "FILE",
+        diffSide: "RIGHT",
+        originalLine: null,
+        startDiffSide: null,
+        originalStartLine: null,
+        comments: { nodes: [{ id: "PRRC_2", body: "rename" }] },
+      },
+    ],
+  }),
   hasPullRequestReviewPublished: answerOk(REVIEW_LIST),
   listReviewsByAuthor: answerOk(REVIEW_LIST),
   listReviewCommentsSince: answerOk([
@@ -231,6 +272,11 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
   createPullRequestReview: answerOk({ id: 77, node_id: "PRR_77" }),
   addPullRequestReviewThread: answerGraphql({
     addPullRequestReviewThread: { thread: { id: "PRRT_1" } },
+  }),
+  addPullRequestReviewThreads: answerGraphql({
+    thread0: { thread: { id: "PRRT_1" } },
+    thread1: { thread: null },
+    thread2: { thread: { id: "PRRT_2" } },
   }),
   submitPullRequestReview: answerGraphql({
     submitPullRequestReview: { pullRequestReview: { id: "PRR_77" } },

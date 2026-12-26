@@ -4,6 +4,7 @@ import { ContractOutcomes } from "./types";
 
 export const HEAD_SHA = "b".repeat(40);
 export const BASE_SHA = "a".repeat(40);
+export const OUTSIDE_DIFF_PATH = "src/gone.ts";
 export const DIFF = "diff --git a/src/a.ts b/src/a.ts\n";
 export const ATTACHMENT_COMMIT_SHA = `${"0".repeat(39)}1`;
 export const UNKNOWN_SHA = "c".repeat(40);

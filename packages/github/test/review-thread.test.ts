@@ -6,8 +6,10 @@ import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
 import { ReviewCommentSides } from "types/conversation";
+import { createUserOctokit } from "../src/auth/oauth";
 import {
   addPullRequestReviewThread,
+  addPullRequestReviewThreads,
   ReviewSubjectTypes,
 } from "../src/operations/review-thread";
 import {
@@ -214,5 +216,232 @@ describe("addPullRequestReviewThread", () => {
       throw new Error("unreachable");
     }
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
+  });
+});
+
+describe("addPullRequestReviewThreads", () => {
+  const INPUTS = [LINE_INPUT, FILE_INPUT, LINE_INPUT] as const;
+  const LANDED = { thread: { id: THREAD_ID } };
+  const REJECTION = {
+    type: "UNPROCESSABLE",
+    message: "pull_request_review_thread.line must be part of the diff",
+  };
+
+  /** What octokit throws for a 200 that carries errors beside its data. */
+  function makePartialError(
+    data: unknown,
+    errors: ReadonlyArray<{ type: string; message: string; path?: string[] }>,
+  ): Error {
+    return Object.assign(graphqlResponseError(errors), { data });
+  }
+
+  it("sends every thread in one request, in order", async () => {
+    const graphql = vi
+      .fn()
+      .mockResolvedValue({ thread0: LANDED, thread1: LANDED, thread2: LANDED });
+
+    const result = await addPullRequestReviewThreads(
+      mockGraphqlOctokit(graphql),
+      INPUTS,
+    );
+
+    const landed = { threadId: THREAD_ID };
+    expect(result).toEqual({ ok: true, value: [landed, landed, landed] });
+    expect(graphql).toHaveBeenCalledTimes(1);
+    const [document, variables] = graphql.mock.calls[0] ?? [];
+    expect(String(document).match(/thread\d(?=: addPull)/g)).toEqual([
+      "thread0",
+      "thread1",
+      "thread2",
+    ]);
+    expect(variables).toEqual({
+      thread0: {
+        pullRequestReviewId: REVIEW_NODE_ID,
+        subjectType: "LINE",
+        path: "src/a.ts",
+        line: 12,
+        side: "RIGHT",
+        body: "anchored note",
+      },
+      thread1: {
+        pullRequestReviewId: REVIEW_NODE_ID,
+        subjectType: "FILE",
+        path: "src/app.ts",
+        body: "on the file",
+      },
+      thread2: expect.objectContaining({ line: 12 }),
+      request: { replayOnRateLimit: false },
+    });
+  });
+
+  it.each([
+    {
+      shape: "a null thread",
+      arrange: (graphql: ReturnType<typeof vi.fn>) =>
+        graphql.mockResolvedValue({
+          thread0: LANDED,
+          thread1: { thread: null },
+          thread2: LANDED,
+        }),
+    },
+    {
+      shape: "an UNPROCESSABLE entry",
+      arrange: (graphql: ReturnType<typeof vi.fn>) =>
+        graphql.mockRejectedValue(
+          makePartialError(
+            { thread0: LANDED, thread1: null, thread2: LANDED },
+            [{ ...REJECTION, path: ["thread1"] }],
+          ),
+        ),
+    },
+  ])("marks only the anchor $shape rejects", async ({ arrange }) => {
+    const graphql = vi.fn();
+    arrange(graphql);
+
+    const result = await addPullRequestReviewThreads(
+      mockGraphqlOctokit(graphql),
+      INPUTS,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      value: [{ threadId: THREAD_ID }, undefined, { threadId: THREAD_ID }],
+    });
+  });
+
+  it.each([
+    {
+      shape: "a thread with no answer",
+      code: GitHubApiErrorCodes.REQUEST_FAILED,
+      arrange: (graphql: ReturnType<typeof vi.fn>) =>
+        graphql.mockResolvedValue({ thread0: LANDED, thread1: LANDED }),
+    },
+    {
+      shape: "a null payload no error explains",
+      code: GitHubApiErrorCodes.REQUEST_FAILED,
+      arrange: (graphql: ReturnType<typeof vi.fn>) =>
+        graphql.mockRejectedValue(
+          makePartialError({ thread0: LANDED, thread1: null, thread2: null }, [
+            { ...REJECTION, path: ["thread1"] },
+          ]),
+        ),
+    },
+    {
+      shape: "a rejection that names no thread",
+      code: GitHubApiErrorCodes.REQUEST_FAILED,
+      arrange: (graphql: ReturnType<typeof vi.fn>) =>
+        graphql.mockRejectedValue(
+          makePartialError(
+            { thread0: LANDED, thread1: null, thread2: LANDED },
+            [REJECTION],
+          ),
+        ),
+    },
+    {
+      shape: "an answer cut off before its data",
+      code: GitHubApiErrorCodes.REQUEST_FAILED,
+      arrange: (graphql: ReturnType<typeof vi.fn>) =>
+        graphql.mockResolvedValue(undefined),
+    },
+    {
+      shape: "a rejection beside a rate limit",
+      code: GitHubApiErrorCodes.RATE_LIMITED,
+      arrange: (graphql: ReturnType<typeof vi.fn>) =>
+        graphql.mockRejectedValue(
+          makePartialError({ thread0: LANDED, thread1: null, thread2: null }, [
+            { ...REJECTION, path: ["thread1"] },
+            { type: "RATE_LIMITED", message: "limited", path: ["thread2"] },
+          ]),
+        ),
+    },
+  ])("fails the whole request on $shape", async ({ code, arrange }) => {
+    const graphql = vi.fn();
+    arrange(graphql);
+
+    const result = await addPullRequestReviewThreads(
+      mockGraphqlOctokit(graphql),
+      INPUTS,
+    );
+
+    expect(result).toMatchObject({ ok: false, error: { code } });
+    expect(JSON.stringify(result)).not.toContain(LEAKED_TOKEN);
+  });
+
+  describe("on a rate limit, through octokit's own throttle", () => {
+    const LIMITED_PART_WAY = {
+      status: 200,
+      headers: { "x-ratelimit-reset": "0" },
+      body: {
+        data: { thread0: LANDED, thread1: null, thread2: null },
+        errors: [{ type: "RATE_LIMITED", message: "limited" }],
+      },
+    };
+    const SECONDARY_LIMIT = {
+      status: 403,
+      headers: { "retry-after": "1" },
+      body: { message: "You have exceeded a secondary rate limit" },
+    };
+    const SPENT_LIMIT = {
+      status: 403,
+      headers: {
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": String(Math.floor(Date.now() / 1000) - 5),
+      },
+      body: { message: "API rate limit exceeded" },
+    };
+    const UNTIMED_LIMIT = { ...SECONDARY_LIMIT, headers: {} };
+
+    interface StubbedAnswer {
+      readonly status: number;
+      readonly headers: Record<string, string>;
+      readonly body: unknown;
+    }
+
+    function stubAnswer({ status, headers, body }: StubbedAnswer) {
+      const answerHeaders = { "content-type": "application/json", ...headers };
+      return vi.fn(
+        async () =>
+          new Response(JSON.stringify(body), {
+            status,
+            headers: answerHeaders,
+          }),
+      );
+    }
+
+    /** A token of its own, so no test waits in another's queue. */
+    function buildThrottledOctokit(fetchImpl: typeof fetch): Octokit {
+      const token = `ghu_${crypto.randomUUID()}`;
+      return createUserOctokit(token, { retry: false, fetch: fetchImpl });
+    }
+
+    it.each([
+      { limit: "a primary limit", answer: LIMITED_PART_WAY },
+      { limit: "a secondary limit", answer: SECONDARY_LIMIT },
+    ])("sends the threads once on $limit", async ({ answer }) => {
+      const fetchImpl = stubAnswer(answer);
+      const octokit = buildThrottledOctokit(fetchImpl);
+
+      const result = await addPullRequestReviewThreads(octokit, INPUTS);
+
+      expect(result.ok).toBe(false);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      { limit: "retry-after", answer: SECONDARY_LIMIT, seconds: 1 },
+      { limit: "the reset", answer: SPENT_LIMIT, seconds: 1 },
+      { limit: "nothing", answer: UNTIMED_LIMIT, seconds: undefined },
+    ])("passes on the wait $limit names", async ({ answer, seconds }) => {
+      const octokit = buildThrottledOctokit(stubAnswer(answer));
+
+      const result = await addPullRequestReviewThreads(octokit, INPUTS);
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: GitHubApiErrorCodes.RATE_LIMITED },
+      });
+      const wait = !result.ok && result.error.retryAfterSeconds;
+      expect(wait).toBe(seconds);
+    });
   });
 });

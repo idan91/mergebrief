@@ -20,6 +20,7 @@ import {
   BASE_SHA,
   DIFF,
   HEAD_SHA,
+  OUTSIDE_DIFF_PATH,
   REPO_FILE_MAX_BYTES,
 } from "./consts";
 import type {
@@ -307,6 +308,34 @@ const REVIEWER_READ_CASES: readonly ContractCase<ReviewerRepoClient>[] = [
     ],
   }),
   defineCase({
+    operation: "readPendingReviewThreads",
+    call: (client: ReviewerRepoClient) =>
+      client.readPendingReviewThreads({
+        reviewNodeId: "PRR_77",
+        threadIds: ["PRRT_a", "PRRT_b"],
+      }),
+    expected: {
+      otherComments: [],
+      threads: [
+        {
+          path: "src/a.ts",
+          body: "why",
+          subjectType: "line",
+          side: "RIGHT",
+          line: 3,
+          startLine: 1,
+          startSide: "LEFT",
+        },
+        {
+          path: "src/b.ts",
+          body: "rename",
+          subjectType: "file",
+          side: "RIGHT",
+        },
+      ],
+    },
+  }),
+  defineCase({
     operation: "hasPullRequestReviewPublished",
     call: (client: ReviewerRepoClient) =>
       client.hasPullRequestReviewPublished({ prNumber: 7, reviewId: 78n }),
@@ -397,6 +426,36 @@ const REVIEWER_WRITE_CASES: readonly ContractCase<ReviewerRepoClient>[] = [
         body: "why",
       }),
     expected: { threadId: "PRRT_1" },
+    create: true,
+  }),
+  defineCase({
+    operation: "addPullRequestReviewThreads",
+    call: (client: ReviewerRepoClient) =>
+      client.addPullRequestReviewThreads([
+        {
+          reviewNodeId: "PRR_77",
+          subjectType: ReviewSubjectTypes.FILE,
+          path: "src/a.ts",
+          body: "why",
+        },
+        {
+          reviewNodeId: "PRR_77",
+          subjectType: ReviewSubjectTypes.LINE,
+          path: OUTSIDE_DIFF_PATH,
+          line: 3,
+          side: ReviewCommentSides.RIGHT,
+          body: "outside the diff",
+        },
+        {
+          reviewNodeId: "PRR_77",
+          subjectType: ReviewSubjectTypes.LINE,
+          path: "src/a.ts",
+          line: 3,
+          side: ReviewCommentSides.RIGHT,
+          body: "rename",
+        },
+      ]),
+    expected: [{ threadId: "PRRT_1" }, undefined, { threadId: "PRRT_2" }],
     create: true,
   }),
   defineCase({

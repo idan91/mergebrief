@@ -13,8 +13,12 @@ import {
   hasPullRequestReviewPublished,
   listReviewsByAuthor,
 } from "../operations/review-pending";
+import { readPendingReviewThreads } from "../operations/pending-review-threads";
 import { submitPullRequestReview } from "../operations/review-submit";
-import { addPullRequestReviewThread } from "../operations/review-thread";
+import {
+  addPullRequestReviewThread,
+  addPullRequestReviewThreads,
+} from "../operations/review-thread";
 import { buildRepoReader } from "./repo-reader";
 import { buildReviewerMentionReads } from "./reviewer-mentions";
 import type { ReviewerRepoClient, ReviewerRunners } from "./types";
@@ -24,6 +28,7 @@ type ReviewerReads = Pick<
   | "listOpenPullRequests"
   | "findPendingPullRequestReview"
   | "listPendingReviewComments"
+  | "readPendingReviewThreads"
   | "hasPullRequestReviewPublished"
   | "listReviewsByAuthor"
   | "listReviewCommentsSince"
@@ -31,7 +36,7 @@ type ReviewerReads = Pick<
 
 function buildReviewerReads(
   repo: RepositoryRef,
-  { own }: ReviewerRunners,
+  { own, create }: ReviewerRunners,
 ): ReviewerReads {
   return {
     listOpenPullRequests() {
@@ -51,6 +56,13 @@ function buildReviewerReads(
       return own(
         (octokit) => listPendingReviewComments(octokit, reviewNodeId),
         "list pending review comments",
+      );
+    },
+    // Read inside a submit's claim, which an uncapped rate-limit wait outlasts.
+    readPendingReviewThreads(input) {
+      return create(
+        (octokit) => readPendingReviewThreads(octokit, input),
+        "read pending review threads",
       );
     },
     hasPullRequestReviewPublished(review) {
@@ -79,6 +91,7 @@ type ReviewerCreates = Pick<
   ReviewerRepoClient,
   | "createPullRequestReview"
   | "addPullRequestReviewThread"
+  | "addPullRequestReviewThreads"
   | "submitPullRequestReview"
   | "createInlineReviewComment"
   | "createReviewCommentReply"
@@ -99,6 +112,12 @@ function buildReviewerCreates(
       return create(
         (octokit) => addPullRequestReviewThread(octokit, input),
         "add pull request review thread",
+      );
+    },
+    addPullRequestReviewThreads(inputs) {
+      return create(
+        (octokit) => addPullRequestReviewThreads(octokit, inputs),
+        "add pull request review threads",
       );
     },
     submitPullRequestReview(input) {
