@@ -661,8 +661,8 @@ describe("POST /api/webhooks/github", () => {
       head_sha: HEAD_SHA,
     });
     const runAt = epochMs(jobs[0]?.["run_at"]);
-    expect(runAt - before).toBeGreaterThan(55_000);
-    expect(runAt - before).toBeLessThan(65_000);
+    expect(runAt - before).toBeGreaterThan(5_000);
+    expect(runAt - before).toBeLessThan(15_000);
   });
 
   it("traces a delivery as verify, dispatch and trigger under its route", async () => {
@@ -2677,6 +2677,15 @@ describe("POST /api/webhooks/github", () => {
       await expectQueued(false);
     });
 
+    it("a second open of the briefed pair queues nothing", async () => {
+      await openWithStoredBrief();
+      const redelivered = makeDistinctEvent(
+        pullRequestPayload({ action: "opened" }),
+      );
+      await deliver(app, "pull_request", redelivered);
+      await expectQueued(false);
+    });
+
     it("a reopen of the briefed pair queues nothing", async () => {
       await openWithStoredBrief();
       await deliver(
@@ -2735,6 +2744,60 @@ describe("POST /api/webhooks/github", () => {
     });
   });
 
+  async function jobRunAtDelta(before: number): Promise<number> {
+    const jobs = await harness.raw("select run_at from graphile_worker.jobs");
+    expect(jobs).toHaveLength(1);
+    return epochMs(jobs[0]?.["run_at"]) - before;
+  }
+
+  describe("a pull request opened ready", () => {
+    const PUSHED_SHA = "9d1c3f5b7a2e4c6d8f0a1b3c5d7e9f2a4b6c8d0e";
+
+    it("waits 10 seconds, and a push inside them moves only the head", async () => {
+      const before = Date.now();
+      await deliver(
+        app,
+        "pull_request",
+        pullRequestPayload({ action: "opened" }),
+      );
+      await deliver(
+        app,
+        "pull_request",
+        pullRequestPayload({ action: "synchronize", headSha: PUSHED_SHA }),
+      );
+
+      const delta = await jobRunAtDelta(before);
+      expect(delta).toBeGreaterThan(5_000);
+      expect(delta).toBeLessThan(15_000);
+      const jobs = await harness.raw(
+        "select payload from graphile_worker.jobs",
+      );
+      expect(jobs[0]?.["payload"]).toMatchObject({ head_sha: PUSHED_SHA });
+    });
+
+    it.each(["synchronize", "reopened"])(
+      "keeps the 60 seconds of a later %s",
+      async (action) => {
+        await deliver(
+          app,
+          "pull_request",
+          pullRequestPayload({ action: "opened" }),
+        );
+        await harness.raw("delete from graphile_worker.jobs");
+
+        const before = Date.now();
+        await deliver(
+          app,
+          "pull_request",
+          pullRequestPayload({ action, headSha: PUSHED_SHA }),
+        );
+        const delta = await jobRunAtDelta(before);
+        expect(delta).toBeGreaterThan(55_000);
+        expect(delta).toBeLessThan(65_000);
+      },
+    );
+  });
+
   describe("draft generation policy", () => {
     async function appWithPolicy(policy: {
       debounceSeconds: number | null;
@@ -2748,12 +2811,6 @@ describe("POST /api/webhooks/github", () => {
         ...UNUSED_INSTALLATION_DEPS,
         ...LISTED_OWNER_DEPS,
       });
-    }
-
-    async function jobRunAtDelta(before: number): Promise<number> {
-      const jobs = await harness.raw("select run_at from graphile_worker.jobs");
-      expect(jobs).toHaveLength(1);
-      return epochMs(jobs[0]?.["run_at"]) - before;
     }
 
     it("damps draft regeneration only after success and when configured", async () => {

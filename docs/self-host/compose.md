@@ -273,7 +273,7 @@ docker compose ps -a
    docker compose logs -f worker
    ```
 
-   About a minute after the push, the App comments on the pull request: **Brief is generating for this push…**. When the brief is ready, the comment changes to **Read the brief for this push**. Follow that link: the brief opens in MergeBrief.
+   Within about a minute, the App comments on the pull request: **Brief is generating for this push…**. When the brief is ready, the comment changes to **Read the brief for this push**. Follow that link: the brief opens in MergeBrief.
 
 You're done when that link opens the brief. From now on every push to an open pull request gets its brief in the background, debounced and under the instance's [daily generation cap](./spend-cap.md).
 
