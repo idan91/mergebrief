@@ -4,6 +4,7 @@ import { memo } from "react";
 import { Button } from "@web/components/Button";
 import { ChunkStrip } from "../../../ChunkStrip";
 import { GroupCardHead } from "../GroupCardHead";
+import { GroupMenu } from "../GroupMenu";
 import { SinceMarker } from "../SinceMarker";
 import styles from "../GroupCard.module.scss";
 import { deriveGroupHeadingId } from "../../../utils";
@@ -32,6 +33,7 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
   sinceChangedFileCount,
   sinceBaselineShortSha,
   openComparison,
+  askQuestion,
 }: AttributedGroupCardProps) {
   const { t } = useTranslation();
   const {
@@ -67,6 +69,13 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
         openComparison={openComparison}
       />
     );
+  const menu = askQuestion ? (
+    <GroupMenu
+      groupId={group.id}
+      headingId={headingId}
+      askQuestion={askQuestion}
+    />
+  ) : undefined;
 
   return (
     <article
@@ -81,6 +90,7 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
           group={group}
           headingId={headingId}
           isReclassified={isReclassified}
+          menu={menu}
           sinceMarker={sinceMarker}
           total={model.groups.length}
         >

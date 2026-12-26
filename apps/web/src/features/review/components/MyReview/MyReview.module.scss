@@ -12,6 +12,14 @@
       min-inline-size: functions.to-rem(44px);
       min-block-size: functions.to-rem(43px);
       padding: 0;
+      border-color: transparent;
+      background: none;
+
+      &:focus-visible {
+        @include mixins.focus-ring;
+
+        outline-offset: -2px;
+      }
     }
   }
 

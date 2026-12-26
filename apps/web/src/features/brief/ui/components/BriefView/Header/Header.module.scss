@@ -385,6 +385,10 @@
   .review {
     display: flex;
     flex: none;
+
+    &:empty {
+      display: none;
+    }
   }
 
   .account {
@@ -441,7 +445,7 @@
       display: none;
     }
 
-    .header[data-focus] .identityRow:has(.review) {
+    .header[data-focus] .identityRow:has(.review > *) {
       grid-template-columns: auto minmax(0, 1fr) auto auto;
     }
 
@@ -473,7 +477,7 @@
       }
     }
 
-    .header:has(.review) [data-landscape-row] {
+    .header:has(.review > *) [data-landscape-row] {
       padding-inline-end: calc(env(safe-area-inset-right) + var(--top-bar-h));
     }
   }

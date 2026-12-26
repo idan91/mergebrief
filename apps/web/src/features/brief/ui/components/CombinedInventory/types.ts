@@ -30,7 +30,6 @@ export interface InventoryGroup {
 export interface Inventory {
   files: InventoryFile[];
   groups: InventoryGroup[];
-  overview: InventoryGroup[];
   flagsByOutcome: Map<string, RiskFlag[]>;
   complete: boolean;
 }

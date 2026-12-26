@@ -1,5 +1,5 @@
 import { useViewerId } from "@web/features/account";
-import { Activity, memo, useMemo, useState } from "react";
+import { Activity, memo, useCallback, useMemo, useState } from "react";
 
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
 import { ExpansionProvider } from "../../../model/expansion/useExpansion";
@@ -32,7 +32,6 @@ import {
   resolvePassage,
   hasPassageDraft,
 } from "../CombinedExplanation/passage-target";
-import { InventoryLinks } from "../CombinedInventory/InventoryLinks";
 import { deriveInventory } from "../CombinedInventory/utils";
 import { OutcomeWarnings } from "../CombinedInventory/OutcomeWarnings";
 import {
@@ -59,6 +58,7 @@ import { ConnectionNotice } from "@web/features/settings";
 import { BRIEF_SHORTCUT_SECTIONS } from "./consts";
 import { Sidebar } from "./Sidebar";
 import { StickyGroupTitle } from "./StickyGroupTitle";
+import type { AskQuestion } from "./StoryView/GroupCard/types";
 import { StoryView } from "./StoryView";
 import { CONTENT_START_ATTR, deriveChunkSizes } from "./utils";
 import { buildLineOwnersByFile } from "../../../model/utils/line-owner";
@@ -117,6 +117,7 @@ export function BriefView({
 
 function BriefViewContent(props: BriefViewProps) {
   const { reading, pr, conversation } = props;
+  const viewerId = useViewerId();
   const { brief, briefId, model, fileRows, repoConfig, chunkLayout } = reading;
   const {
     t,
@@ -236,6 +237,17 @@ function BriefViewContent(props: BriefViewProps) {
     ? () => jumpToChunkFromSidebar(firstChunk.id, true)
     : undefined;
   const planTarget = props.review?.writes?.planTarget;
+  const { setPlanPanel } = flowStore.getState().actions;
+  const writeQuestion = useCallback<AskQuestion>(
+    (groupId, opener) => setPlanPanel({ opener, groupId }),
+    [setPlanPanel],
+  );
+  const canPlan =
+    planTarget !== undefined &&
+    viewerId !== undefined &&
+    !writesDisabled &&
+    !props.address.revisionPending;
+  const askQuestion = canPlan ? writeQuestion : undefined;
   const intentBar = brief.intentCheck ? (
     <IntentBar
       groupTitles={groupTitles}
@@ -551,17 +563,6 @@ function BriefViewContent(props: BriefViewProps) {
                           mode={regions.overview ? "visible" : "hidden"}
                         >
                           <Masthead
-                            inventoryLinks={
-                              <InventoryLinks
-                                groups={inventory.overview}
-                                jumpToGroup={(groupId, event) =>
-                                  queueJumpFromChanges(
-                                    groupId,
-                                    event.detail === 0,
-                                  )
-                                }
-                              />
-                            }
                             combined={selectedResult?.current === true}
                             linkSummaryMedia={
                               selectedResult?.current === true ||
@@ -658,6 +659,7 @@ function BriefViewContent(props: BriefViewProps) {
                                 sidebar={sidebarLayout}
                                 cardTrack={cardTrack}
                                 openComparison={pr?.openComparison}
+                                askQuestion={askQuestion}
                                 sinceMarkers={sinceMarkers}
                                 openChunks={session.openChunks}
                                 addressedReviewComments={brief.reviewComments}

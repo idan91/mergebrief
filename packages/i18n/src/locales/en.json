@@ -17,7 +17,7 @@
     },
     "request": {
       "title": "High-level explanation",
-      "offer": "See what changes, in plain words.",
+      "offer": "High-level explanation",
       "cost": "Uses one run, shared with all reviewers.",
       "explain": "Explain this pull request",
       "outdated": "This explanation may be out of date.",
@@ -909,6 +909,8 @@
       "noGroupFlags": "No risk-surface attributes on this group.",
       "detailsLabel": "Change-group details",
       "groupOf": "Group {{index}} of {{total}}",
+      "more": "More for this group",
+      "ask": "Write a private question",
       "position": "{{index}}/{{total}}",
       "dominantKind": "Dominant:",
       "secondaryKind": "Secondary:",

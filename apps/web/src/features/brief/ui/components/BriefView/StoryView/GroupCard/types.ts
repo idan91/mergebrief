@@ -4,6 +4,9 @@ import type {
   GroupView,
 } from "../../../../../model/utils/view-model";
 
+/** Focus returns to the opener when My review closes. */
+export type AskQuestion = (groupId: string, opener: HTMLElement) => void;
+
 export interface GroupCardProps {
   /** Set on the article so the story splitter can name it as its pane. */
   id?: string | undefined;
@@ -20,4 +23,6 @@ export interface GroupCardProps {
   sinceBaselineShortSha?: string | undefined;
   /** Opens the last-review comparison; route-owned, stable (memo boundary rides on it). */
   openComparison?: (() => void) | undefined;
+  /** Opens My review at a question about this group; absent when plans cannot be saved. Stable. */
+  askQuestion?: AskQuestion | undefined;
 }

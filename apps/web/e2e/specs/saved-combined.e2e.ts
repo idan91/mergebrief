@@ -66,10 +66,7 @@ async function writePlan(button: Locator, method: HttpMethod) {
 async function openMyReview(page: Page) {
   await page.reload();
   await waitForShortcutsBound(page);
-  await page
-    .getByRole("button", { name: /My review/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "My review", exact: true }).click();
   const review = page.getByRole("dialog", { name: "My review" });
   await expect(
     review.getByRole("button", { name: "New question" }),
@@ -141,9 +138,7 @@ async function revisitTitle(page: Page, id: string) {
       evidence: [expect.stringContaining(TITLE_OUTCOME.first.path)],
     },
   });
-  await expect(
-    article.getByRole("button", { name: "Revisit", pressed: true }),
-  ).toBeVisible();
+  await expect(article.getByRole("button", { name: "Revisit" })).toBeVisible();
 
   return plan;
 }
@@ -194,7 +189,13 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
       );
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
+    const reviewButton = page.getByRole("button", {
+      name: "My review",
+      exact: true,
+    });
+    await expect(reviewButton).toHaveCount(0);
     const plan = await revisitTitle(page, id);
+    await expect(reviewButton).toBeVisible();
 
     await expectNoSeriousAxeViolations(page, testInfo, "Saved outcome");
 
@@ -215,13 +216,11 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
     await expect(
       item.getByRole("button", { name: TITLE_OUTCOME.title }),
     ).toBeVisible();
-    await expect(
-      item.getByRole("button", { name: "Revisit", pressed: true }),
-    ).toBeVisible();
+    await expect(item.getByRole("button", { name: "Revisit" })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("my-review-390.png") });
     await expectNoSeriousAxeViolations(page, testInfo, "Phone private plan");
     const enough = item.getByRole("button", { name: "Enough for now" });
-    await item.getByRole("button", { name: "More plan actions" }).click();
+    await item.getByRole("button", { name: "Revisit" }).click();
     const changed = await writePlan(
       page.getByRole("menuitem", { name: "Enough for now" }),
       HttpMethods.PUT,
@@ -246,6 +245,9 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
     );
     await expect(unplaced).toHaveCount(0);
     expect(await readFor(page.request, viewer, PLANS)).toEqual({ plans: [] });
+    await expect(reviewButton).toHaveCount(0);
+    await review.getByRole("button", { name: "Close" }).click();
+    await expect(page.locator("#main-content")).toBeFocused();
   } finally {
     removeSavedCombined(id);
   }

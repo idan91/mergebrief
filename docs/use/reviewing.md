@@ -97,7 +97,7 @@ An explanation covers the main changes, so search **This PR** in the sidebar for
 
 ### Keep a private plan
 
-Choose **Revisit** or **Enough for now** on an outcome. For your own question, open **My review**, choose a group, write the question and choose a plan. Different questions can have different answers. Change a choice or use **Clear plan** on the individual item. If another tab changed it first, reload and check the saved choice.
+Open the **…** menu on an outcome and choose **Revisit** or **Enough for now**. For your own question, open the **…** menu on a change group and choose **Write a private question**. Once something is saved, **My review** appears in the header and lists it. Different questions can have different answers. Open the menu on an item to change its choice or **Clear plan**. If another tab changed it first, reload and check the saved choice.
 
 After a push, compare the original question and evidence with the new revision. Check provisional matches and changed assumptions yourself. Work outside the comparison stays in **My review**. If display is switched off, a private choice can remain without the generated title. A plan neither marks code viewed nor resolves a Flag or discussion. Submit keeps it private.
 

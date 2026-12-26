@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MediaKinds, type MediaKey } from "brief-core/media";
 import { SummaryMediaPositions } from "brief-core/types";
 import { BottomSheet } from "@web/components/BottomSheet";
@@ -19,10 +19,7 @@ import { expect, it, vi } from "vitest";
 import { appI18n } from "@web/i18n/I18nProvider";
 import { briefFixture, makeChunk } from "../../../test-utils/fixtures";
 import { buildBriefViewModel } from "../../../model/utils/view-model";
-import { summarizeProgress } from "../../utils/progress";
-import { Masthead } from "../BriefView/Masthead";
 import { CombinedInventory } from ".";
-import { InventoryLinks } from "./InventoryLinks";
 import { InventoryMedia } from "./InventoryMedia";
 import { OutcomeWarnings } from "./OutcomeWarnings";
 import type { Inventory } from "./types";
@@ -231,57 +228,6 @@ it("links a flag once on its old side and keeps other groups searchable", () => 
   expect(screen.queryByText("Additional changes")).toBeNull();
 });
 
-it("keeps the remainder separate from folds and Additional changes", () => {
-  const brief = {
-    ...briefFixture,
-    unattributed: [
-      {
-        file: "src/other.ts",
-        addedRanges: [{ start: 1, end: 1 }],
-        removedRanges: [{ start: 2, end: 3 }],
-      },
-    ],
-  };
-  const model = buildBriefViewModel(brief);
-  const totals = summarizeProgress(model, new Set(), {});
-  const jump = vi.fn();
-  function showOverview(combined: boolean) {
-    const result = combined ? current : undefined;
-    const inventory = deriveInventory(appI18n.t, model, undefined, result);
-    return (
-      <Masthead
-        hasToolbar
-        combined={combined}
-        inventoryLinks={
-          <InventoryLinks groups={inventory.overview} jumpToGroup={jump} />
-        }
-        brief={brief}
-        model={model}
-        totals={totals}
-        ownDraft={false}
-      >
-        {null}
-      </Masthead>
-    );
-  }
-  const { rerender } = render(showOverview(false));
-  const title = "Unattributed remainder";
-  expect(screen.queryByText(title)).toBeNull();
-  const stats = within(screen.getByTestId("stats-card"));
-  expect(stats.getByText("Unattributed")).toBeTruthy();
-
-  rerender(showOverview(true));
-  const folds = within(screen.getByTestId("masthead-folds"));
-  expect(folds.queryByText(title)).toBeNull();
-  const additional = screen.getByRole("button", { name: "Additional changes" });
-  expect(additional.getAttribute("aria-expanded")).toBe("false");
-  fireEvent.click(screen.getByRole("button", { name: title }));
-  expect(jump).toHaveBeenCalledWith(
-    "unattributed-remainder",
-    expect.anything(),
-  );
-});
-
 it("keeps a flag-only file in the final group and phone search", () => {
   const model = buildBriefViewModel({
     ...briefFixture,
@@ -302,18 +248,6 @@ it("keeps a flag-only file in the final group and phone search", () => {
   const inventory = deriveInventory(appI18n.t, model, undefined, current);
   const jump = vi.fn();
   const close = vi.fn();
-  const { unmount } = render(
-    <InventoryLinks groups={inventory.overview} jumpToGroup={jump} />,
-  );
-  const remainder = screen.getByRole("button", {
-    name: "Unattributed remainder",
-  });
-  fireEvent.click(remainder);
-  expect(jump).toHaveBeenCalledWith(
-    "unattributed-remainder",
-    expect.anything(),
-  );
-  unmount();
   render(
     <ReviewSessionProvider briefId="test" model={model}>
       <BottomSheet

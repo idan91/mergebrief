@@ -276,7 +276,6 @@ test("restores the card and open disclosure after visiting Changes only", async 
   await expect(changes).toBeChecked();
   await expect(page.getByTestId("reading-toolbar")).toBeHidden();
   await expect(masthead).toBeHidden();
-  await expect(page.getByRole("button", { name: /My review/ })).toBeVisible();
   await full.press("Space");
   await expect(full).toBeChecked();
 
