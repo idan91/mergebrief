@@ -48,7 +48,7 @@ A push during a run stops that run as `superseded` and the newer head generates 
 
 - **Temporary failures retry by themselves.** A rate limit, a provider or GitHub outage, or a network error puts the job back on the queue with a growing delay.
 - **Failures a retry cannot fix stop at once** and mark the brief `failed` with a reason, such as GitHub refusing a diff that is too large.
-- **One push gets at most three tries** before it is marked failed. A worker that dies mid-run is detected when its two-minute lease lapses, and another try takes the push over.
+- **One push gets at most three tries** before it is marked failed. A worker that dies mid-run is detected when its two-minute lease lapses, and another try takes the push over. One that dies just before its run starts is noticed within about three minutes.
 - **A failed brief can be run again**, when a rerun can help, with Generate on the pull request's page in MergeBrief or `mergebrief generate <number>`, by someone with push access. The Entry comment and the page say what went wrong; [troubleshooting.md](./self-host/troubleshooting.md) lists each failure with its fix.
 
 ## The Entry comment

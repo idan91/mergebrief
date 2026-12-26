@@ -6,6 +6,7 @@ import {
 } from "./task/explanation";
 import { traceJob } from "./task/job-span";
 import { RECONCILE_WEBHOOK_DELIVERIES_TASK } from "./task/reconcile-webhook-deliveries/consts";
+import { REQUEUE_STRANDED_HEADS_TASK } from "./task/requeue-stranded-heads";
 import { SWEEP_AUDIT_TASK } from "./task/sweep-audit";
 import { SWEEP_CONNECTIONS_TASK } from "./task/sweep-connections";
 import { SWEEP_GENERATION_PARTS_TASK } from "./task/sweep-generation-parts";
@@ -26,6 +27,7 @@ export interface WorkerTasks {
   readonly sweepGenerationParts: Task;
   readonly sweepConnections: Task;
   readonly reconcileWebhookDeliveries: Task;
+  readonly requeueStrandedHeads: Task;
 }
 
 /** The large pool's tasks: the same runs, told their pool. */
@@ -85,6 +87,10 @@ export function buildTaskList(tasks: WorkerTasks): TaskList {
     [RECONCILE_WEBHOOK_DELIVERIES_TASK]: traceJob(
       RECONCILE_WEBHOOK_DELIVERIES_TASK,
       tasks.reconcileWebhookDeliveries,
+    ),
+    [REQUEUE_STRANDED_HEADS_TASK]: traceJob(
+      REQUEUE_STRANDED_HEADS_TASK,
+      tasks.requeueStrandedHeads,
     ),
   };
 }

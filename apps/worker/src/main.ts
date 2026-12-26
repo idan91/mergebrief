@@ -75,6 +75,10 @@ import { createCheckConnectionTask } from "./task/check-connection";
 import { RunPools } from "./task/generate/types";
 import { createReconcileWebhookDeliveriesTask } from "./task/reconcile-webhook-deliveries";
 import { RECONCILE_WEBHOOK_DELIVERIES_CRONTAB } from "./task/reconcile-webhook-deliveries/consts";
+import {
+  createRequeueStrandedHeadsTask,
+  REQUEUE_STRANDED_HEADS_CRONTAB,
+} from "./task/requeue-stranded-heads";
 import { createSweepAuditTask, SWEEP_AUDIT_CRONTAB } from "./task/sweep-audit";
 import {
   createSweepConnectionsTask,
@@ -352,6 +356,10 @@ async function main(): Promise<void> {
     log: logger,
   });
   const sweepConnections = createSweepConnectionsTask({ handle, log: logger });
+  const requeueStrandedHeads = createRequeueStrandedHeadsTask({
+    handle,
+    log: logger,
+  });
   const checkConnection = createCheckConnectionTask({
     store: connectionStore,
     models: createProviderModelStore(handle),
@@ -419,6 +427,7 @@ async function main(): Promise<void> {
       sweepGenerationParts: () => sweepGenerationParts(),
       sweepConnections: () => sweepConnections(),
       reconcileWebhookDeliveries: () => reconcileWebhookDeliveries(),
+      requeueStrandedHeads: () => requeueStrandedHeads(),
     }),
     // No stored window → a retention job still runs and deletes nothing.
     crontab: [
@@ -429,6 +438,7 @@ async function main(): Promise<void> {
       SWEEP_GENERATION_PARTS_CRONTAB,
       SWEEP_CONNECTIONS_CRONTAB,
       RECONCILE_WEBHOOK_DELIVERIES_CRONTAB,
+      REQUEUE_STRANDED_HEADS_CRONTAB,
     ].join("\n"),
     // graphile's lifecycle logs flow through the logging boundary.
     logger: new GraphileLogger(createGraphileLogFactory(logger)),
