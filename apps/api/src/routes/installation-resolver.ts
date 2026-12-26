@@ -16,7 +16,10 @@ import {
 import type { Logger } from "logging";
 import type { InstallationId, RepoId } from "persistence";
 import { HttpStatuses, type Result } from "types";
-import type { AccessibleInstallationsResolver } from "./auth/accessible-installations";
+import type {
+  AccessibleInstallationsResolver,
+  AccessibleSetFailure,
+} from "./auth/accessible-installations";
 import type { ViewerPrincipal } from "./auth/session/types";
 import { AUTHZ_CACHE_TTL_MS } from "../access/consts";
 import type { RequestGitHub } from "../access/reviewer-binding";
@@ -90,11 +93,15 @@ export interface ResolvedRepoWorld {
 export type RepoWorldResolution = Result<ResolvedRepoWorld, ResolverFailure>;
 
 export interface InstallationResolver {
-  /** The installation holding `repoId`, or the owner world when none does. */
+  /**
+   * The installation holding `repoId`, or the owner world when none does.
+   * `ownerId` is the account GitHub just named as the repo's owner.
+   */
   resolveInstallationForRepo(
     request: RequestGitHub,
     repoId: RepoId,
     log: Logger,
+    ownerId?: bigint,
   ): Promise<RepoWorldResolution>;
   /** Every repository the viewer reaches through an installation. */
   listAllowedRepos(
@@ -103,12 +110,32 @@ export interface InstallationResolver {
   ): Promise<AllowedRepoResolution>;
 }
 
+type InstallationListing = Result<
+  ReadonlyMap<RepoId, InstallationRepository>,
+  GitHubCallFailure
+>;
+
+type ListInstallation = (
+  installationId: InstallationId,
+) => Promise<InstallationListing>;
+
 interface InstallationWalk {
   readonly installationId: InstallationId;
-  readonly repos: Result<
-    ReadonlyMap<RepoId, InstallationRepository>,
-    GitHubCallFailure
-  >;
+  readonly repos: InstallationListing;
+}
+
+/** A walk under way, which a reader may take one listing from early. */
+interface RunningWalk {
+  readonly installations: readonly UserInstallation[];
+  /** The reachable set's own expiry, which every listing was asked after. */
+  readonly expiresAt: number;
+  readonly listInstallation: ListInstallation;
+  readonly whole: Promise<AllowedRepoResolution>;
+}
+
+interface OpenedWalk {
+  readonly started: Promise<Result<RunningWalk, ResolverFailure>>;
+  readonly isJoined: boolean;
 }
 
 /** GitHub refused this one installation to the viewer; the others still count. */
@@ -127,6 +154,25 @@ function resolveWalkFailureStatus(
     return HttpStatuses.UNAUTHORIZED;
   }
   return HttpStatuses.BAD_GATEWAY;
+}
+
+function shapeReachableFailure(failure: AccessibleSetFailure) {
+  const status =
+    failure.kind === "auth-dead"
+      ? HttpStatuses.UNAUTHORIZED
+      : HttpStatuses.BAD_GATEWAY;
+  return { ok: false, error: { status } } as const;
+}
+
+/** The owner's one live installation; anything less certain is `undefined`. */
+function findOwnerInstallation(
+  installations: readonly UserInstallation[],
+  ownerId: bigint,
+): UserInstallation | undefined {
+  const owned = installations.filter(({ accountId }) => accountId === ownerId);
+  const [installation] = owned;
+  const isCertain = owned.length === 1 && installation?.suspended !== true;
+  return isCertain ? installation : undefined;
 }
 
 function mergeAllowedRepos(
@@ -151,6 +197,18 @@ function mergeAllowedRepos(
   return allowed;
 }
 
+/** Each installation is asked once, however many readers want its listing. */
+function listEachOnce(request: RequestGitHub): ListInstallation {
+  const asked = new Map<InstallationId, Promise<InstallationListing>>();
+  return (installationId) => {
+    const listing =
+      asked.get(installationId) ??
+      request.github.listInstallationRepositories(installationId);
+    asked.set(installationId, listing);
+    return listing;
+  };
+}
+
 /**
  * One failed walk fails the whole set, so the walks after it are never
  * started: a dead token or a GitHub outage costs one batch, not every one.
@@ -159,7 +217,7 @@ function mergeAllowedRepos(
  * an expired token renews once and every later walk runs on the new one.
  */
 async function walkInstallations(
-  request: RequestGitHub,
+  listInstallation: ListInstallation,
   installations: readonly UserInstallation[],
   log: Logger,
 ): Promise<InstallationWalk[]> {
@@ -167,8 +225,7 @@ async function walkInstallations(
     installations,
     WALK_CONCURRENCY,
     async ({ installationId }) => {
-      const repos =
-        await request.github.listInstallationRepositories(installationId);
+      const repos = await listInstallation(installationId);
       return { installationId, repos };
     },
     (walk) => !walk.repos.ok && !isDeniedWalk(walk),
@@ -184,6 +241,18 @@ async function walkInstallations(
   return walks;
 }
 
+function placeInSet(
+  { allowed, session, expiresAt }: AllowedRepos,
+  repoId: RepoId,
+): ResolvedRepoWorld {
+  const entry = allowed.get(repoId);
+  const world: RepoWorld =
+    entry === undefined
+      ? { kind: "owner" }
+      : { kind: "installation", installationId: entry.installationId };
+  return { world, session, expiresAt };
+}
+
 /**
  * Build the shared resolver. ONE instance per app; the cache identity is what
  * makes the list routes and the gate share walks.
@@ -194,34 +263,25 @@ export function createInstallationResolver(
   const cache = createTtlCache<CachedAllowed>(ALLOWED_SET_CACHE_MAX_ENTRIES);
   // One walk per credential at a time: a cold brief page fans out several
   // gated reads at once, and each would otherwise paginate the same listings.
-  const inFlight = new Map<string, Promise<AllowedRepoResolution>>();
+  const walks = new Map<string, OpenedWalk["started"]>();
 
   async function fetchAllowedSet(
     request: RequestGitHub,
-    cacheKey: string,
+    reachable: Omit<RunningWalk, "whole">,
     log: Logger,
   ): Promise<AllowedRepoResolution> {
-    const reachable = await installations.resolve(request);
-    if (!reachable.ok) {
-      const status =
-        reachable.error.kind === "auth-dead"
-          ? HttpStatuses.UNAUTHORIZED
-          : HttpStatuses.BAD_GATEWAY;
-      return { ok: false, error: { status } };
-    }
-
-    const walks = await walkInstallations(
-      request,
-      reachable.value.installations,
+    const walked = await walkInstallations(
+      reachable.listInstallation,
+      reachable.installations,
       log,
     );
-    const failed = walks.find((walk) => !walk.repos.ok && !isDeniedWalk(walk));
+    const failed = walked.find((walk) => !walk.repos.ok && !isDeniedWalk(walk));
     if (failed !== undefined && !failed.repos.ok) {
       const status = resolveWalkFailureStatus(failed.repos.error);
       return { ok: false, error: { status } };
     }
 
-    const succeeded = walks.flatMap((walk) =>
+    const succeeded = walked.flatMap((walk) =>
       walk.repos.ok
         ? [{ installationId: walk.installationId, repos: walk.repos.value }]
         : [],
@@ -230,66 +290,155 @@ export function createInstallationResolver(
     // Capped to the reachable set's own expiry: the windows never stack.
     const expiresAt = Math.min(
       Date.now() + AUTHZ_CACHE_TTL_MS,
-      reachable.value.expiresAt,
+      reachable.expiresAt,
     );
-    cache.set(cacheKey, { allowed, expiresAt }, expiresAt);
     const session = request.credential.session();
+    cache.set(session.sessionTokenHash, { allowed, expiresAt }, expiresAt);
     return { ok: true, value: { allowed, session, expiresAt } };
+  }
+
+  async function startWalk(
+    request: RequestGitHub,
+    log: Logger,
+  ): Promise<Result<RunningWalk, ResolverFailure>> {
+    const resolved = await installations.resolve(request);
+    if (!resolved.ok) {
+      return shapeReachableFailure(resolved.error);
+    }
+    const reachable = {
+      installations: resolved.value.installations,
+      expiresAt: resolved.value.expiresAt,
+      listInstallation: listEachOnce(request),
+    };
+    const whole = fetchAllowedSet(request, reachable, log);
+    return { ok: true, value: { ...reachable, whole } };
+  }
+
+  /** The readers may all have left by the end, so its failure is logged here. */
+  async function watchWalk(
+    cacheKey: string,
+    started: OpenedWalk["started"],
+    log: Logger,
+  ): Promise<void> {
+    try {
+      const walk = await started;
+      const ended = walk.ok ? await walk.value.whole : walk;
+      if (!ended.ok) {
+        const { status } = ended.error;
+        log.warn("installation walk failed", { status });
+      }
+    } catch (error) {
+      log.warn("installation walk failed", { err: error });
+    } finally {
+      walks.delete(cacheKey);
+    }
+  }
+
+  function openWalk(request: RequestGitHub, log: Logger): OpenedWalk {
+    const { sessionTokenHash } = request.credential.session();
+    const running = walks.get(sessionTokenHash);
+    if (running !== undefined) {
+      return { started: running, isJoined: true };
+    }
+    const started = startWalk(request, log);
+    walks.set(sessionTokenHash, started);
+    void watchWalk(sessionTokenHash, started, log);
+    return { started, isJoined: false };
+  }
+
+  /**
+   * A read that joined a walk slower than the window asks again, or it would
+   * be served access older than the window allows.
+   */
+  async function finishWalk(
+    request: RequestGitHub,
+    { started, isJoined }: OpenedWalk,
+    log: Logger,
+  ): Promise<AllowedRepoResolution> {
+    const walk = await started;
+    if (!walk.ok) {
+      return walk;
+    }
+    const ended = await walk.value.whole;
+    const hasLapsed =
+      isJoined && ended.ok && ended.value.expiresAt <= Date.now();
+    return hasLapsed ? listAllowedRepos(request, log) : ended;
+  }
+
+  function readHeldSet(request: RequestGitHub): AllowedRepos | undefined {
+    const session = request.credential.session();
+    const cached = cache.get(session.sessionTokenHash);
+    return cached === undefined ? undefined : { ...cached, session };
   }
 
   async function listAllowedRepos(
     request: RequestGitHub,
     log: Logger,
   ): Promise<AllowedRepoResolution> {
-    const session = request.credential.session();
-    const cacheKey = session.sessionTokenHash;
-    const cached = cache.get(cacheKey);
-    if (cached !== undefined) {
-      return {
-        ok: true,
-        value: {
-          allowed: cached.allowed,
-          session,
-          expiresAt: cached.expiresAt,
-        },
-      };
+    const held = readHeldSet(request);
+    if (held !== undefined) {
+      return { ok: true, value: held };
     }
-
-    const pending = inFlight.get(cacheKey);
-    if (pending !== undefined) {
-      return pending;
-    }
-    const walk = fetchAllowedSet(request, cacheKey, log);
-    inFlight.set(cacheKey, walk);
-    try {
-      return await walk;
-    } finally {
-      inFlight.delete(cacheKey);
-    }
+    return finishWalk(request, openWalk(request, log), log);
   }
 
-  return {
-    listAllowedRepos,
+  /**
+   * Settle a repo by its owner's installation alone, ahead of the walk's end.
+   * `undefined` is no answer, never a refusal: the whole walk decides
+   * everything this cannot prove. A viewer one round covers waits for it.
+   */
+  async function placeUnderOwner(
+    request: RequestGitHub,
+    { started, isJoined }: OpenedWalk,
+    repoId: RepoId,
+    ownerId: bigint,
+  ): Promise<ResolvedRepoWorld | undefined> {
+    const walk = await started;
+    if (!walk.ok || walk.value.installations.length <= WALK_CONCURRENCY) {
+      return undefined;
+    }
+    const { listInstallation, expiresAt } = walk.value;
+    const owner = findOwnerInstallation(walk.value.installations, ownerId);
+    if (owner === undefined) {
+      return undefined;
+    }
 
-    async resolveInstallationForRepo(request, repoId, log) {
-      const resolved = await listAllowedRepos(request, log);
-      if (!resolved.ok) {
-        return resolved;
+    const { installationId } = owner;
+    const listing = await listInstallation(installationId);
+    const isNamed = listing.ok && listing.value.has(repoId);
+    const hasLapsed = isJoined && expiresAt <= Date.now();
+    if (!isNamed || hasLapsed) {
+      return undefined;
+    }
+    const session = request.credential.session();
+    const world: RepoWorld = { kind: "installation", installationId };
+    return { world, session, expiresAt };
+  }
+
+  /** The held set, else the owner's listing, else the whole walk. */
+  async function resolveInstallationForRepo(
+    request: RequestGitHub,
+    repoId: RepoId,
+    log: Logger,
+    ownerId?: bigint,
+  ): Promise<RepoWorldResolution> {
+    const held = readHeldSet(request);
+    if (held !== undefined) {
+      return { ok: true, value: placeInSet(held, repoId) };
+    }
+
+    const opened = openWalk(request, log);
+    if (ownerId !== undefined) {
+      const placed = await placeUnderOwner(request, opened, repoId, ownerId);
+      if (placed !== undefined) {
+        return { ok: true, value: placed };
       }
+    }
+    const resolved = await finishWalk(request, opened, log);
+    return resolved.ok
+      ? { ok: true, value: placeInSet(resolved.value, repoId) }
+      : resolved;
+  }
 
-      const entry = resolved.value.allowed.get(repoId);
-      const world: RepoWorld =
-        entry === undefined
-          ? { kind: "owner" }
-          : { kind: "installation", installationId: entry.installationId };
-      return {
-        ok: true,
-        value: {
-          world,
-          session: resolved.value.session,
-          expiresAt: resolved.value.expiresAt,
-        },
-      };
-    },
-  };
+  return { listAllowedRepos, resolveInstallationForRepo };
 }
