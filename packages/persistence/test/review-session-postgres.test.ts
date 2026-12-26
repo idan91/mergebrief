@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { internal } from "../src/db/handle";
 import {
   createArtifactStore,
+  createReviewAttempts,
   createTenantRepository,
   ReviewSessionErrorCodes,
 } from "../src/index";
@@ -41,6 +42,7 @@ const DRAFT_CAP = 64;
 
 interface World {
   readonly handle: AppDatabase;
+  readonly attempts: ReturnType<typeof createReviewAttempts>;
   readonly sessions: TenantRepository["reviewSessions"];
   readonly older: ReviewSessionKey;
   readonly newer: ReviewSessionKey;
@@ -99,6 +101,7 @@ async function seedWorld(
   const newer = await seedBrief(handle, fixture, pr.id, 2);
   return {
     handle,
+    attempts: createReviewAttempts(handle, fixture.ctx),
     sessions: repo.reviewSessions,
     older: { briefId: older, reviewerId: REVIEWER },
     newer: { briefId: newer, reviewerId: REVIEWER },
@@ -262,6 +265,33 @@ describe.skipIf(databaseUrl === undefined)(
             }),
           }),
         );
+      });
+    });
+
+    it("reserves an empty review once across concurrent confirmations", async () => {
+      await runInWorld(async (world) => {
+        const key = { ...world.newer, account: "reviewer" };
+        const preview = await world.attempts.preview(key, () => ({
+          ok: true,
+          value: {
+            body: "Submitted with MergeBrief",
+            outcome: ReviewOutcomes.APPROVE,
+          },
+        }));
+        if (!preview.ok) {
+          throw new Error("preview refused");
+        }
+        const { previewId } = preview.value;
+        const results = await Promise.all([
+          world.attempts.claim(key, previewId),
+          world.attempts.claim(key, previewId),
+        ]);
+        expect(
+          results.filter((result) => result.ok && "claim" in result.value),
+        ).toHaveLength(1);
+        expect(
+          results.filter((result) => result.ok && "status" in result.value),
+        ).toHaveLength(1);
       });
     });
 

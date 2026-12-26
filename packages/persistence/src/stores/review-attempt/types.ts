@@ -1,0 +1,90 @@
+import type { ReviewOutcome, Result } from "types";
+import type {
+  ReviewSessionView,
+  ReviewSessionKey,
+  ReviewSessionError,
+  DraftClaim,
+} from "../review-session";
+import type { reviewAttempt } from "../../schema/review-attempt";
+import type { BriefRowId } from "../../types";
+
+export interface ReviewAttemptKey extends ReviewSessionKey {
+  readonly account: string;
+}
+export interface ReviewState {
+  readonly drafts: ReviewSessionView["carried"]["draftComments"];
+  readonly receipt?: {
+    read: number;
+    chunks: number;
+    addressed: number;
+    dismissed: number;
+    open: number;
+  };
+}
+export interface ReviewContent {
+  readonly outcome: ReviewOutcome;
+  readonly body: string;
+}
+export interface ReviewPreview<Content> {
+  readonly previewId: string;
+  readonly content: Content;
+}
+export type ReviewAttempt = typeof reviewAttempt.$inferSelect;
+export interface ClaimedReview extends ReviewContent {
+  readonly claim: DraftClaim;
+}
+export type ReviewReservation = ClaimedReview | ReviewAttempt;
+export interface PendingReviewIdentity {
+  readonly reviewId: bigint;
+  readonly reviewNodeId: string;
+}
+export interface ReviewDispatch {
+  readonly body: string;
+  readonly comments: string;
+}
+export type SharedReviewRecord = Pick<
+  ReviewAttempt,
+  "account" | "body" | "comments" | "outcome" | "reviewId"
+>;
+export interface ReviewAttemptProgress {
+  readonly confirmed: boolean;
+  readonly deliveryUncertain: boolean;
+  readonly requiresNewPreview: boolean;
+  readonly reviewId: bigint | null;
+}
+export interface ReviewAttempts {
+  progress(
+    key: ReviewAttemptKey,
+    previewId: string,
+  ): Promise<ReviewAttemptProgress | undefined>;
+  pending(
+    key: ReviewAttemptKey,
+    claim: string,
+    remote: PendingReviewIdentity,
+  ): Promise<boolean>;
+  dispatch(
+    key: ReviewAttemptKey,
+    claim: string,
+    content: ReviewDispatch,
+  ): Promise<boolean>;
+  reject(
+    key: ReviewAttemptKey,
+    claim: string,
+    reason: "interrupted" | "unsent",
+  ): Promise<void>;
+  confirm(
+    key: ReviewAttemptKey,
+    claim: string,
+    reviewId: bigint,
+  ): Promise<void>;
+  shared(briefId: BriefRowId): Promise<SharedReviewRecord[]>;
+  preview<Content extends ReviewContent, Failure>(
+    key: ReviewAttemptKey,
+    project: (state: ReviewState) => Result<Content, Failure>,
+    includeReceipt?: boolean,
+  ): Promise<Result<ReviewPreview<Content>, Failure | ReviewSessionError>>;
+  claim(
+    key: ReviewAttemptKey,
+    previewId: string,
+  ): Promise<Result<ReviewReservation, ReviewSessionError>>;
+}

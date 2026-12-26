@@ -40,6 +40,7 @@ import {
 } from "../schema/review-draft-comment";
 import { reviewGroupReclassification } from "../schema/review-group-reclassification";
 import { reviewReadMark } from "../schema/review-read-mark";
+import { reviewAttempt } from "../schema/review-attempt";
 import { reviewSession } from "../schema/review-session";
 import { reviewSubmittedReview } from "../schema/review-submitted-review";
 import {
@@ -52,6 +53,7 @@ import {
 import { ScopeViolationError, type RowScope } from "./scope";
 import {
   ClaimStates,
+  ReviewAttemptStatuses,
   type BriefRowId,
   type ClaimState,
   type DraftAnchor,
@@ -734,6 +736,10 @@ function throwIfPreviousChanged(
 export function createReviewSessionRepository(
   db: AppDrizzle,
   scope: RowScope,
+  // Only the attempt transaction that holds both session locks can reuse its evaluation.
+  lockedPreview?:
+    | { key: ReviewSessionKey; view: ReviewSessionView }
+    | { key: ReviewSessionKey; facts: BriefSessionFacts },
 ): ReviewSessionRepository {
   /** The current Brief's own contribution to an evaluation. */
   async function readBriefCarrySlice(
@@ -1660,7 +1666,15 @@ export function createReviewSessionRepository(
     if (previous === undefined) {
       return { ok: true, value: created };
     }
-    if (sessionFacts === undefined) {
+    const reuse =
+      lockedPreview?.key === key &&
+      "view" in lockedPreview &&
+      lockedPreview.view.carriedFrom?.sessionId === previous.id &&
+      lockedPreview.view.session === undefined;
+    let carried: CarriedWork;
+    if (reuse) {
+      carried = lockedPreview.view.carried;
+    } else if (sessionFacts === undefined) {
       // The probe lost a race, a concurrent first write on an older Brief
       // created this session. Failing is deliberate: carry-over cannot be
       // re-evaluated inside the open transaction, and skipping it writes
@@ -1668,9 +1682,9 @@ export function createReviewSessionRepository(
       throw new Error(
         "previous review_session appeared before the first write",
       );
+    } else {
+      carried = await evaluatePending(tx, facts, previous, sessionFacts);
     }
-
-    const carried = await evaluatePending(tx, facts, previous, sessionFacts);
     const carry = {
       key,
       destination: created.id,
@@ -1731,7 +1745,10 @@ export function createReviewSessionRepository(
     key: ReviewSessionKey,
   ): Promise<PendingFactsRead> {
     const nothingPending = { ok: true, value: undefined } as const;
-    if ((await findSession(key)) !== undefined) {
+    if (
+      (lockedPreview?.key === key && "view" in lockedPreview) ||
+      (await findSession(key)) !== undefined
+    ) {
       return nothingPending;
     }
     const facts = await readBriefCarrySlice(db, key.briefId);
@@ -1954,6 +1971,42 @@ export function createReviewSessionRepository(
     );
   }
 
+  // Post now may only resolve its own claims. A carried copy can belong
+  // to an attempt on an earlier Brief even after the draft lease expires.
+  async function checkReviewReservation(
+    tx: Tx,
+    claim: string,
+    reviewId?: bigint,
+  ): Promise<SessionOperationResult<void>> {
+    const [attempt] = await tx
+      .select({
+        status: reviewAttempt.status,
+        reviewId: reviewAttempt.reviewId,
+      })
+      .from(reviewAttempt)
+      .innerJoin(brief, eq(brief.id, reviewAttempt.briefId))
+      .where(
+        and(
+          scope.matchesChild(brief.installationId, brief.pullRequestId),
+          scope.matchesWorld(reviewAttempt.installationId),
+          eq(reviewAttempt.publishClaim, claim),
+        ),
+      );
+    if (!attempt || attempt.status === ReviewAttemptStatuses.REJECTED) {
+      return { ok: true, value: undefined };
+    }
+    const settling =
+      attempt.status === ReviewAttemptStatuses.CONFIRMED &&
+      attempt.reviewId === reviewId;
+    if (settling) {
+      return { ok: true, value: undefined };
+    }
+    return fail(
+      ReviewSessionErrorCodes.DRAFT_PUBLISH_IN_DOUBT,
+      "the review owns this claim",
+    );
+  }
+
   /**
    * The draft `draftId` names in this session, while it is still a draft and
    * no publish attempt holds it in a way `claimRefusals` refuses.
@@ -2156,6 +2209,16 @@ export function createReviewSessionRepository(
           return held;
         }
 
+        if (held.value.publishClaim !== null) {
+          const allowed = await checkReviewReservation(
+            tx,
+            held.value.publishClaim,
+          );
+          if (!allowed.ok) {
+            return allowed;
+          }
+        }
+
         await tx
           .delete(reviewDraftComment)
           .where(
@@ -2320,6 +2383,14 @@ export function createReviewSessionRepository(
       return runInSessionTransaction(
         (tx) => openForPublishRecord(tx, key),
         async (tx, session) => {
+          const allowed = await checkReviewReservation(
+            tx,
+            input.claim,
+            input.githubReviewId,
+          );
+          if (!allowed.ok) {
+            return allowed;
+          }
           const settled = await clearClaim(tx, session, input.claim, {
             status: DraftCommentStatuses.SUBMITTED,
           });
@@ -2335,6 +2406,10 @@ export function createReviewSessionRepository(
       return runInSessionTransaction(
         (tx) => openForPublishRecord(tx, key),
         async (tx, session) => {
+          const allowed = await checkReviewReservation(tx, input.claim);
+          if (!allowed.ok) {
+            return allowed;
+          }
           const released = await clearClaim(tx, session, input.claim, {});
           return { ok: true, value: released };
         },
@@ -2385,7 +2460,10 @@ export function createReviewSessionRepository(
 
       // Read before the transaction opens; the prior session's rows are read
       // together inside it, since they stay writable until materialization.
-      const sessionFacts = await readSessionFacts(db, key.briefId);
+      const sessionFacts =
+        lockedPreview?.key === key && "facts" in lockedPreview
+          ? ({ ok: true, value: lockedPreview.facts } as const)
+          : await readSessionFacts(db, key.briefId);
       if (!sessionFacts.ok) {
         return sessionFacts;
       }
