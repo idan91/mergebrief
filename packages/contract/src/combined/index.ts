@@ -1,3 +1,4 @@
+import type { RelatedCode } from "./callers";
 import type {
   CombinedAttemptState,
   CombinedRequestDisposition,
@@ -29,6 +30,7 @@ export interface CombinedHistoryResponse {
 }
 
 export interface CombinedEvidenceResponse extends Omit<CombinedResult, "id"> {
+  readonly relatedCode?: RelatedCode;
   readonly resultId: string;
 }
 

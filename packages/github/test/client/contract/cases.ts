@@ -292,6 +292,11 @@ const OPEN_PULL_REQUESTS = defineCase({
 const REVIEWER_READ_CASES: readonly ContractCase<ReviewerRepoClient>[] = [
   OPEN_PULL_REQUESTS,
   defineCase({
+    operation: "fetchRepoTree",
+    call: (client: ReviewerRepoClient) => client.fetchRepoTree(HEAD_SHA),
+    expected: { ref: HEAD_SHA, paths: ["src/inbox.tsx"], truncated: false },
+  }),
+  defineCase({
     operation: "findPendingPullRequestReview",
     call: (client: ReviewerRepoClient) =>
       client.findPendingPullRequestReview(7),
