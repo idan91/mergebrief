@@ -209,7 +209,7 @@ describe("waitForQueryTurn", () => {
     ["answers take a second", 1_000, MAX_QUERIES_PER_WINDOW],
     ["answers take two seconds", 2_000, MAX_QUERIES_PER_WINDOW],
     ["answers take 400 ms", 400, MINUTE_MS / 400],
-    ["answers take 10 ms", 10, MAX_SHARED_QUERIES_PER_WINDOW],
+    ["answers take 10 ms", 10, 200],
   ])("caps all keys together when %s", async (title, answerMs, cap) => {
     await waitForQueryTurn(`${title}-first`, title);
     if (answerMs !== undefined) {
@@ -236,6 +236,19 @@ describe("waitForQueryTurn", () => {
 
     expect(turns.at(-2)).toBe(MINUTE_MS);
     expect(turns.at(-1)).toBe(0);
+  });
+
+  it("keeps the shared minute full while a busy key's queries wait", async () => {
+    await answerOne("shared-packed", 1);
+    const busy = 2 * MAX_QUERIES_PER_WINDOW;
+    const arrivals = makeBurst(busy + MAX_SHARED_QUERIES_PER_WINDOW);
+
+    const turns = await recordTurns(arrivals, (index) => {
+      const key = index < busy ? "busy-one" : `other-${index % 10}`;
+      return waitForQueryTurn(key, "shared-packed");
+    });
+
+    expect(Math.max(...turns)).toBe(MINUTE_MS);
   });
 
   it("forgets answer times with the keys that went quiet", async () => {
