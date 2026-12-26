@@ -576,14 +576,17 @@ function buildPrDiffRequest(
   };
 }
 
-function readPrDiff(
+/** Never pass the query's own `signal`: consuming it makes a reader's unmount abort the download. */
+export function readPrDiff(
   repoId: string,
   prNumber: number,
   base: string,
   head: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   const args = buildPrDiffRequest(repoId, prNumber, base, head);
-  return requestText(ProductQueryIds.READ_DIFF, args);
+  const abortableArgs = signal === undefined ? args : { ...args, signal };
+  return requestText(ProductQueryIds.READ_DIFF, abortableArgs);
 }
 
 /** The exact path the span diff read fetches, for a preload that must match it. */

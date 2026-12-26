@@ -5,6 +5,7 @@ import {
   buildPrDiffPath,
   buildPrDiffQueryOptions,
   LARGE_DIFF_FILE_COUNT,
+  readPrDiff,
 } from "../queries";
 import type { Span } from "./briefRouteState";
 
@@ -25,11 +26,100 @@ export function isServerRender(): boolean {
   return typeof window === "undefined";
 }
 
+interface PullAddress {
+  repoId: string;
+  prNumber: number;
+}
+
+interface WantedPull extends PullAddress {
+  opened: boolean;
+  /** Ends the diff download a hover over this pull request started. */
+  cancelDiff?: () => void;
+}
+
+/** The pull request the viewer last pointed at or opened in this tab. */
+let wantedPull: WantedPull | undefined;
+
+function getWantedPull(pull: PullAddress): WantedPull | undefined {
+  const { repoId, prNumber } = pull;
+  const wanted =
+    wantedPull?.repoId === repoId && wantedPull.prNumber === prNumber;
+  return wanted ? wantedPull : undefined;
+}
+
+/**
+ * Forgets a pull request that was only hovered, so a brief still loading
+ * starts no diff either. One the viewer opened stays.
+ */
+export function endHoverDiff(): void {
+  if (wantedPull?.opened !== false) {
+    return;
+  }
+  wantedPull.cancelDiff?.();
+  wantedPull = undefined;
+}
+
+function replaceWantedPull({ repoId, prNumber }: PullAddress): WantedPull {
+  endHoverDiff();
+  wantedPull = { repoId, prNumber, opened: false };
+  return wantedPull;
+}
+
+/**
+ * Runs before every hover preload of a pull request and every navigation to
+ * one. A diff only a hover asked for ends once another pull request is
+ * wanted; one the viewer opened runs to completion.
+ */
+export function setWantedPull(pull: PullAddress, preload: boolean): void {
+  if (isServerRender()) {
+    return;
+  }
+  const wanted = getWantedPull(pull) ?? replaceWantedPull(pull);
+  if (!preload) {
+    wanted.opened = true;
+  }
+}
+
+/** Joins the diff's read when one is running, and then has nothing to cancel. */
+function startHoverDiff(
+  queryClient: QueryClient,
+  wanted: WantedPull,
+  span: Span,
+  fileCount: number,
+): Promise<void> {
+  const { repoId, prNumber } = wanted;
+  const { base, head } = span;
+  const options = buildPrDiffQueryOptions(
+    repoId,
+    prNumber,
+    base,
+    head,
+    fileCount,
+  );
+  const { queryKey } = options;
+
+  const queryFn = (): Promise<string> => {
+    const controller = new AbortController();
+    wanted.cancelDiff = () => {
+      const query = queryClient.getQueryCache().find({ queryKey });
+      const readers = query?.getObserversCount() ?? 0;
+      if (readers > 0) {
+        return;
+      }
+      void queryClient.cancelQueries({ queryKey, exact: true });
+      controller.abort();
+    };
+    return readPrDiff(repoId, prNumber, base, head, controller.signal);
+  };
+  return queryClient.prefetchQuery({ ...options, queryFn });
+}
+
 /**
  * Starts the span diff's read in the browser while the route still loads,
  * so the code does not wait for hydration. Never on the server: the SSR
  * query integration would ship the diff inside the HTML. A hover starts it
- * only for a diff of at most `LARGE_DIFF_FILE_COUNT` files.
+ * only for a diff of at most `LARGE_DIFF_FILE_COUNT` files, and only while
+ * its pull request is still the wanted one.
  */
 export function prefetchSpanDiff(
   queryClient: QueryClient,
@@ -52,17 +142,11 @@ export function prefetchSpanDiff(
   void input.brief.then(
     (brief) => {
       const fileCount = countBriefFiles(brief);
-      if (fileCount > LARGE_DIFF_FILE_COUNT) {
+      const wanted = getWantedPull(input);
+      if (wanted === undefined || fileCount > LARGE_DIFF_FILE_COUNT) {
         return undefined;
       }
-      const options = buildPrDiffQueryOptions(
-        repoId,
-        prNumber,
-        span.base,
-        span.head,
-        fileCount,
-      );
-      return queryClient.prefetchQuery(options);
+      return startHoverDiff(queryClient, wanted, span, fileCount);
     },
     () => undefined,
   );

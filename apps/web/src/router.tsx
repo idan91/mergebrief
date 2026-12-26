@@ -3,6 +3,7 @@ import { createRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
 import { PageError } from "./components/PageError";
+import { endHoverDiff, isBriefPath } from "./features/pulls/utils";
 import { routeTree } from "./routeTree.gen";
 import { parseRouteSearch } from "./utils/search-params";
 
@@ -26,6 +27,13 @@ export function getRouter() {
   });
 
   setupRouterSsrQueryIntegration({ router, queryClient });
+
+  // A brief page decides for itself which diff download goes on.
+  router.subscribe("onBeforeNavigate", ({ toLocation, pathChanged }) => {
+    if (pathChanged && !isBriefPath(toLocation.pathname)) {
+      endHoverDiff();
+    }
+  });
 
   return router;
 }
