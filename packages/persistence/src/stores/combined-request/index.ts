@@ -15,6 +15,7 @@ import {
 import { combinedAttempt, combinedResult } from "../../schema/combined";
 import { pullRequest } from "../../schema/pull-request";
 import { CombinedCompletionReasons } from "../combined-completion/types";
+import type { HistoryTarget } from "../combined-history/types";
 import { checkRequest, readSourceIds } from "./eligibility";
 import { addCombinedJob } from "../queue";
 import { resolveScope, type RowScope } from "../scope";
@@ -60,12 +61,19 @@ const statusColumns = {
 export async function readAttempt(
   db: AppDrizzle,
   scope: RowScope,
-  id: bigint,
+  id: bigint | HistoryTarget,
 ): Promise<StoredCombinedRequest | undefined> {
   const scoped = scope.matchesChild(
     combinedAttempt.installationId,
     combinedAttempt.pullRequestId,
   );
+  const match =
+    typeof id === "bigint"
+      ? eq(combinedAttempt.id, id)
+      : and(
+          eq(combinedAttempt.pullRequestId, id.pullRequestId),
+          eq(combinedAttempt.briefId, id.briefId),
+        );
   const [row] = await db
     .select({
       ...statusColumns,
@@ -82,7 +90,9 @@ export async function readAttempt(
     })
     .from(combinedAttempt)
     .innerJoin(pullRequest, eq(pullRequest.id, combinedAttempt.pullRequestId))
-    .where(and(scope.matchesPullRequest(), scoped, eq(combinedAttempt.id, id)));
+    .where(and(scope.matchesPullRequest(), scoped, match))
+    .orderBy(desc(combinedAttempt.id))
+    .limit(1);
   if (!row) {
     return undefined;
   }
@@ -209,8 +219,19 @@ export function createCombinedRequests(
     read(id) {
       return readAttempt(db, scope, id);
     },
-    async status(target, id, check) {
-      const row = await readAttempt(db, scope, id);
+    async status(target, selection, check) {
+      const row = await readAttempt(
+        db,
+        scope,
+        typeof selection === "bigint" ? selection : target,
+      );
+      if (
+        typeof selection !== "bigint" &&
+        (row?.inputs.briefDigest !== selection.briefDigest ||
+          row.state === CombinedAttemptStates.COMPLETED)
+      ) {
+        return undefined;
+      }
       if (!row) {
         return undefined;
       }
@@ -230,7 +251,7 @@ export function createCombinedRequests(
       ) {
         return undefined;
       }
-      const { state, startedAt, reason, finishedAt } = row;
+      const { id, state, startedAt, reason, finishedAt } = row;
       const status: Mutable<CombinedStatus> = { id, state, startedAt };
       if (reason) {
         status.reason = reason;

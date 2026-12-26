@@ -394,6 +394,7 @@ export function PrBriefContent({
         // Live webhook state, the badge never shows the artifact's stale
         // snapshot.
         pr={{
+          combinedReadOnly: readOnly !== undefined || staleHead === true,
           combinedScope,
           livePrState,
           authorLogin: meta.authorLogin,

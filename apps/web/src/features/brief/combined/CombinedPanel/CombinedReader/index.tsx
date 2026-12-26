@@ -1,17 +1,27 @@
-import { useTranslation } from "react-i18next";
+import type { CombinedResult } from "contract";
+import { useId } from "react";
 import { Button, ButtonVariants } from "@web/components/Button";
 import type { CombinedView } from "../../types";
 import type { CombinedPanelProps } from "..";
-import { useCombinedSelection } from "./useCombinedSelection";
+import { useCombinedReaderFacade } from "./useCombinedReaderFacade";
 import styles from "./CombinedReader.module.scss";
 
 export interface CombinedReaderProps extends CombinedPanelProps {
+  refreshing: boolean;
   view: CombinedView;
+  open: () => Promise<CombinedResult | undefined>;
 }
 export function CombinedReader(props: CombinedReaderProps) {
   const {
+    t,
+    action,
+    message,
     selected,
+    controls,
     accessLost,
+    paused,
+    quoted,
+    request,
     expanded,
     toggle,
     currentAvailable,
@@ -21,8 +31,8 @@ export function CombinedReader(props: CombinedReaderProps) {
     historical,
     empty,
     unavailable,
-  } = useCombinedSelection(props);
-  const { t } = useTranslation();
+  } = useCombinedReaderFacade(props);
+  const description = useId();
   if (accessLost) {
     return <p role="status">{t("combined.reason.denied")}</p>;
   }
@@ -33,6 +43,42 @@ export function CombinedReader(props: CombinedReaderProps) {
         <p role="status">{t("combined.history.missing")}</p>
       ) : null}
       {selected ? props.renderResult(selected) : null}
+      {controls ? (
+        <section
+          className={styles["controls"]}
+          aria-label={t("combined.request.title")}
+        >
+          <div>
+            <h2>{t("combined.request.title")}</h2>
+            <div id={description} role="status">
+              {message}
+              {paused ? <p>{t("combined.status.paused")}</p> : null}
+              {quoted ? (
+                <>
+                  <p>
+                    {request.usage} {request.price}
+                  </p>
+                  <p>{t("combined.request.risk")}</p>
+                </>
+              ) : null}
+            </div>
+          </div>
+          {request.canCheck ? (
+            <Button disabled={request.blocked} onClick={request.check}>
+              {request.checkLabel}
+            </Button>
+          ) : null}
+          {action ? (
+            <Button
+              aria-describedby={description}
+              disabled={action.disabled}
+              onClick={action.activate}
+            >
+              {action.label}
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
       {historyAvailable ? (
         <div className={styles["history"]}>
           {currentAvailable ? (

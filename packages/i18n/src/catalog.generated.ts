@@ -3,6 +3,13 @@ import type en from "./locales/en.json";
 
 export type Catalog = typeof en & {
   combined: (typeof en)["combined"] & {
+    request: (typeof en)["combined"]["request"] & {
+      usage: "{{input}} input tokens, up to {{output}} output tokens including reasoning.";
+      price: "Up to {{amount}} micros reserved.";
+    };
+    status: (typeof en)["combined"]["status"] & {
+      elapsed: "{{state}} · {{seconds}} s elapsed";
+    };
     history: (typeof en)["combined"]["history"] & {
       entry: "Revision {{revision}} · #{{id}}";
       original: "Historical explanation for revision {{revision}} ({{base}} to {{head}}).";

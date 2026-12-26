@@ -9,8 +9,11 @@ import {
   buildHistorySchema,
   buildEvidenceSchema,
   buildCombinedSchema,
+  estimateSchema,
+  attemptSchema,
 } from "./schemas";
-import type { CombinedScope, CombinedView } from "./types";
+import { isWaiting, isPaused } from "./utils";
+import type { CombinedAttempt, CombinedScope, CombinedView } from "./types";
 
 const ENTRY_FRESH_MS = 15_000;
 const READ_TIMEOUT_MS = 15_000;
@@ -39,6 +42,61 @@ export function buildCombinedQueryOptions(scope: CombinedScope) {
       return request(
         ProductQueryIds.READ_COMBINED,
         buildRead(scope, signal),
+        schema,
+      );
+    },
+  });
+}
+
+export function buildCombinedEstimateQueryOptions(
+  scope: CombinedScope,
+  resultId: string | undefined,
+) {
+  return queryOptions({
+    queryKey: [ProductQueryIds.ESTIMATE_COMBINED, scope, resultId],
+    enabled: false,
+    retry: false,
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      request(
+        ProductQueryIds.ESTIMATE_COMBINED,
+        buildRead(scope, signal),
+        estimateSchema,
+      ),
+  });
+}
+
+const POLL_INTERVAL_MS = 2_000;
+const MAX_CHECKS = 60;
+export function buildCombinedStatusQueryOptions(
+  scope: CombinedScope,
+  initial: CombinedAttempt | undefined,
+) {
+  const id = initial?.id ?? "";
+  return queryOptions({
+    queryKey: [ProductQueryIds.READ_COMBINED_REQUEST, scope, id],
+    gcTime: 0,
+    retry: false,
+    initialData: initial,
+    staleTime: Infinity,
+    enabled: isWaiting(initial),
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchInterval: ({ state }) => {
+      const active =
+        isWaiting(state.data) &&
+        !isPaused(state.data) &&
+        !state.error &&
+        state.dataUpdateCount < MAX_CHECKS;
+      return active ? POLL_INTERVAL_MS : false;
+    },
+    queryFn: ({ signal }): Promise<CombinedAttempt> => {
+      const schema = attemptSchema.refine((attempt) => attempt.id === id);
+      const args = buildRead(scope, signal);
+      return request(
+        ProductQueryIds.READ_COMBINED_REQUEST,
+        { ...args, params: { ...args.params, id } },
         schema,
       );
     },

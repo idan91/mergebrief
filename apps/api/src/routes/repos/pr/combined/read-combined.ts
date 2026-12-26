@@ -79,12 +79,16 @@ export async function readAttempt(
   ctx: CombinedContext,
   access: PullRequestAccess,
   reading: CombinedReading,
-  id: bigint,
+  id?: bigint,
 ): Promise<CombinedStatus | undefined> {
   if (!reading.policy?.display) {
     return undefined;
   }
   const requests = createCombinedRequests(ctx.handle, access.rowScope);
   const check = createSourceCheck(ctx, access, reading);
-  return requests.status(reading.target, id, check);
+  return requests.status(
+    reading.target,
+    id ?? { briefDigest: sha256Hex(reading.brief.body) },
+    check,
+  );
 }

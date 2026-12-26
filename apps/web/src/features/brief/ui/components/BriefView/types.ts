@@ -248,6 +248,7 @@ export interface BriefAddress extends Omit<BriefAddressPort, "navigateSearch"> {
 
 /** Present only where the Brief belongs to a live pull request. */
 export interface PullRequestContext {
+  combinedReadOnly?: boolean;
   combinedScope?: CombinedScope | undefined;
   livePrState: LivePrState;
   /** The PR author's GitHub login; absent when GitHub sent no user. */

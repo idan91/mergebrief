@@ -262,6 +262,11 @@ it("joins duplicate confirmations on the same queued job", async () => {
       ),
     ),
   );
+  expect(await (await get()).json()).toMatchObject({
+    attempt: { id: "1", state: "waiting" },
+  });
+  await seedRevision(harness.handle, '{"pr":{"title":"Replacement"}}');
+  expect(await (await get()).json()).not.toHaveProperty("attempt");
   expect(await harness.raw("select id from combined_attempt", [])).toHaveLength(
     1,
   );
@@ -403,6 +408,7 @@ it("withholds attempts with unverified discussion sources", async () => {
     elapsedMs: expect.any(Number),
   });
   const restricted = await seedAttempt(harness.handle, target, grantId, true);
+  expect(await (await get()).json()).not.toHaveProperty("attempt");
   expect((await get(`/requests/${restricted}`)).status).toBe(404);
 });
 

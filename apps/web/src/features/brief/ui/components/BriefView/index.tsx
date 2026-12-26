@@ -416,6 +416,8 @@ function BriefViewContent(props: BriefViewProps) {
 
                       {regions.summary && combinedScope ? (
                         <CombinedPanel
+                          readOnly={pr?.combinedReadOnly === true}
+                          announce={announce}
                           scope={combinedScope}
                           renderResult={(result) => <p>{result.answer.lead}</p>}
                         />
