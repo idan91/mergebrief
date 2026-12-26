@@ -40,6 +40,11 @@ import { PopoverFocusTargets, type PopoverFocusTarget } from "./types";
 import { deriveCollisionPadding, deriveTransformOrigin } from "./utils";
 
 export interface PopoverOptions {
+  /**
+   * The open state, for a caller that keeps it: `onOpen` and `onClose` then ask
+   * for a change instead of reporting one. Absent, the panel keeps its own.
+   */
+  open?: boolean | undefined;
   placement?: Placement | undefined;
   /** Gap between the trigger's edge and the panel. */
   offsetPx?: number | undefined;
@@ -141,6 +146,7 @@ function trackWithoutAncestorScroll(
  * shortcut; an outside press closes; the entrance plays once per opening.
  */
 export function usePopover({
+  open: controlledOpen,
   placement = "bottom-start",
   offsetPx = POPOVER_OFFSET_PX,
   portal = true,
@@ -149,7 +155,8 @@ export function usePopover({
   onClose,
   anchor,
 }: PopoverOptions): PopoverState {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
   const latestOnClose = useCommittedRef(onClose);
   const fallbackId = useId();
   const {

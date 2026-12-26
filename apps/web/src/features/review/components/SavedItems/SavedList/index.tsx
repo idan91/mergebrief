@@ -1,14 +1,14 @@
 import type { CombinedResult } from "contract";
-import { useId } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
-import { Modal } from "@web/components/Modal";
-import type { Brief } from "@web/features/brief/model";
+import { Popover } from "@web/components/Popover";
+import { PopoverFocusTargets } from "@web/components/Popover/types";
+import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import type { PlanScope } from "../../../session/plans/types";
+import type { SavedGroup } from "../types";
 import styles from "./SavedList.module.scss";
 import { SavedRow } from "./SavedRow";
 import { useSavedListFacade } from "./useSavedListFacade";
@@ -17,7 +17,7 @@ export interface SavedListProps {
   scope: PlanScope;
   readOnly: boolean;
   revisionPending: boolean;
-  groups: Brief["changeGroups"];
+  groups: readonly SavedGroup[];
   displayedResult: CombinedResult | undefined;
   jumpToGroup: (id: string) => void;
 }
@@ -31,7 +31,7 @@ export function SavedList({
   jumpToGroup,
 }: SavedListProps) {
   const { t } = useTranslation();
-  const headingId = useId();
+  const phone = useMobileViewport();
   const facade = useSavedListFacade({
     scope,
     revisionPending,
@@ -39,58 +39,58 @@ export function SavedList({
     displayedResult,
     jumpToGroup,
   });
-  const { count, open, rows, heading, trigger } = facade;
+  const { count, rows } = facade;
   if (count === 0) {
     return null;
   }
 
-  const list = (
-    <Modal
-      open
-      instant
-      close={facade.close}
-      initialFocus={heading}
-      labelledBy={headingId}
-      opener={trigger.current ?? undefined}
-    >
-      <Modal.Header
-        close={facade.close}
-        detail={t("review.saved.private")}
-        headingRef={heading}
-        id={headingId}
-        title={t("review.saved.title")}
-      />
-      <ul className={styles["list"]}>
-        {rows.map((row) => (
-          <SavedRow
-            item={row}
-            key={row.id}
-            pending={facade.pending}
-            readOnly={readOnly}
-            remove={facade.removeItem}
-          />
-        ))}
-      </ul>
-    </Modal>
-  );
-
   return (
-    <>
-      <Button
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        aria-label={t("review.saved.open", { count })}
-        className={styles["trigger"]}
-        disabled={revisionPending}
-        ref={trigger}
-        size={ButtonSizes.SM}
-        title={t("review.saved.title")}
-        onClick={facade.openList}
+    <Popover
+      focusOnOpen={PopoverFocusTargets.PANEL}
+      open={facade.open}
+      placement="bottom-end"
+      onClose={facade.close}
+      onOpen={facade.openList}
+    >
+      <Popover.Trigger>
+        <Button
+          aria-haspopup="dialog"
+          aria-label={t("review.saved.open", { count })}
+          className={styles["trigger"]}
+          disabled={revisionPending}
+          ref={facade.trigger}
+          size={ButtonSizes.SM}
+          title={t("review.saved.title")}
+        >
+          <Icon name={IconNames.BOOKMARK_SIMPLE_FILL} size={IconSizes.LG} />
+          <span className={styles["count"]}>{count}</span>
+        </Button>
+      </Popover.Trigger>
+      <Popover.Content
+        className={styles["panel"]}
+        label={t("review.saved.title")}
+        role="dialog"
+        sheet={phone}
       >
-        <Icon name={IconNames.BOOKMARK_SIMPLE_FILL} size={IconSizes.LG} />
-        <span className={styles["count"]}>{count}</span>
-      </Button>
-      {open ? createPortal(list, document.body) : null}
-    </>
+        <div className={styles["header"]}>
+          <h2 className={styles["heading"]} ref={facade.heading} tabIndex={-1}>
+            {t("review.saved.title")}
+          </h2>
+          <p className={styles["private"]}>{t("review.saved.private")}</p>
+        </div>
+        <ul className={styles["list"]}>
+          {rows.map((row) => (
+            <SavedRow
+              item={row}
+              key={row.id}
+              open={row.open}
+              pending={facade.pending}
+              readOnly={readOnly}
+              remove={facade.removeItem}
+            />
+          ))}
+        </ul>
+      </Popover.Content>
+    </Popover>
   );
 }

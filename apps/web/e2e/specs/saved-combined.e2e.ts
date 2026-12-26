@@ -279,6 +279,45 @@ test("a reviewer saves a change for later from a current explanation", async ({
   }
 });
 
+test("the submit reminder opens the saved list and keeps it open", async ({
+  page,
+}, testInfo) => {
+  const id = seedSavedCombined();
+  try {
+    await page
+      .context()
+      .addCookies(buildStorageState(E2E_OPERATOR.cookie).cookies);
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    await page
+      .getByRole("button", { name: "Save for later", exact: true })
+      .first()
+      .click();
+    const panel = page.getByRole("dialog", { name: "Saved for later" });
+    await panel.getByRole("button", { name: "Done" }).click();
+    await expect(panel).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    const submit = page.getByRole("dialog", { name: /submit/i });
+    await submit.getByRole("button", { name: "Continue", exact: true }).click();
+    await submit.getByRole("button", { name: "Show list" }).click();
+    await expect(submit).toHaveCount(0);
+    const remove = panel.getByRole("button", { name: /^Remove “/ });
+    await expect(remove).toHaveCount(1);
+    await expect(panel).toBeInViewport();
+    await expect
+      .poll(() =>
+        panel.evaluate((node) => node.contains(document.activeElement)),
+      )
+      .toBe(true);
+    await expectNoSeriousAxeViolations(page, testInfo, "Saved list");
+
+    await remove.click();
+    await expect(panel).toHaveCount(0);
+  } finally {
+    removeSavedCombined(id);
+  }
+});
+
 test("a saved explanation opens without a hydration error", async ({
   page,
 }) => {

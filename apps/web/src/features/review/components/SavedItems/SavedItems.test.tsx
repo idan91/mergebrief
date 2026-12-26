@@ -16,6 +16,7 @@ import {
   makeProductDiff,
   mountBriefView,
 } from "@web/features/brief/test-utils";
+import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import type { ReadsWireFields } from "@web/test/wire-fields";
 import { MAIN_CONTENT_ID } from "@web/utils/main-content";
 import type {
@@ -62,6 +63,7 @@ const groupItem = makeWireItem({ wording: "Failed refreshes" });
 let main: HTMLElement;
 
 beforeEach(() => {
+  setMediaQueryMatches("(prefers-reduced-motion: reduce)", true);
   main = document.createElement("main");
   main.id = MAIN_CONTENT_ID;
   main.tabIndex = -1;
@@ -69,6 +71,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetMediaQueries();
   main.remove();
   vi.unstubAllGlobals();
 });
@@ -92,6 +95,9 @@ function queryOpener() {
 async function openList() {
   const opener = await findOpener();
   fireEvent.click(opener);
+  await waitFor(() =>
+    expect(queryList()?.contains(document.activeElement)).toBe(true),
+  );
   return { opener, list: getList() };
 }
 
@@ -113,8 +119,8 @@ describe("SavedItems", () => {
     expect(list.getByText("Only you can see this.")).toBeTruthy();
     const rows = list.getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      `${GROUP_TITLE}Failed refreshes`,
-      "Refresh",
+      `1${GROUP_TITLE}Change group · 2 chunksFailed refreshes`,
+      "RefreshExplanation pointNo note",
     ]);
   });
 
@@ -139,6 +145,20 @@ describe("SavedItems", () => {
     );
   });
 
+  it("toggles from its button and returns there on Escape", async () => {
+    stubPlansServer([groupItem]);
+    await mountSavedBrief();
+    const { opener } = await openList();
+    expect(opener.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(opener);
+    expect(queryList()).toBeNull();
+
+    await openList();
+    fireEvent.keyDown(document.activeElement ?? opener, { key: "Escape" });
+    expect(queryList()).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
   it("says when the code changed and when a change is gone", async () => {
     const changed = makeWireItem({ status: "premise-changed" });
     const gone = makeWireItem({
@@ -152,8 +172,8 @@ describe("SavedItems", () => {
 
     const rows = list.getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      `${GROUP_TITLE}This code changed since you saved it`,
-      "Not found in the current versionCheck timeout",
+      `1${GROUP_TITLE}Change group · 2 chunksCode changed sinceNo note`,
+      "Not found in the current versionChange groupCheck timeout",
     ]);
     const goneRow = within(
       list.getByRole("button", { name: "Remove “Check timeout”" })

@@ -6,6 +6,7 @@ import type { GroupView } from "../../../../../../model/utils/view-model";
 import type { JumpChunkFromSidebar, JumpFromSidebar } from "../../types";
 import { ChunkRows } from "./ChunkRows";
 import { CHUNK_ROW_SELECTOR } from "./ChunkRows/consts";
+import { FoundGroups } from "./FoundGroups";
 import { GroupRow } from "./GroupRow";
 import { ViewedSummary } from "./ViewedSummary";
 import styles from "./ThisPr.module.scss";
@@ -66,13 +67,22 @@ export function ThisPr({
       </ol>
     </>
   );
+
   return (
     <div className={styles["panel"]} ref={panelRef}>
       {inventory && jumpToInventoryChunk ? (
         <CombinedInventory
           inventory={inventory}
-          jumpToGroup={jumpToGroup}
           jumpToChunk={jumpToInventoryChunk}
+          renderGroups={(found, match) => (
+            <FoundGroups
+              activeGroupId={activeGroupId}
+              groupThreadCounts={groupThreadCounts}
+              groups={found}
+              jumpToGroup={jumpToGroup}
+              match={match}
+            />
+          )}
         >
           {groupList}
         </CombinedInventory>

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { BottomSheet } from "@web/components/BottomSheet";
 import {
+  ChangeGroupCategories,
   DiffSides,
   DispositionDecisions,
   PassageKinds,
@@ -16,10 +17,13 @@ import { expect, it, vi } from "vitest";
 
 import { appI18n } from "@web/i18n/I18nProvider";
 import { briefFixture, makeChunk } from "../../../test-utils/fixtures";
-import { buildBriefViewModel } from "../../../model/utils/view-model";
+import {
+  buildBriefViewModel,
+  type BriefViewModel,
+} from "../../../model/utils/view-model";
+import { GroupRow } from "../BriefView/Sidebar/Tabs/ThisPr/GroupRow";
 import { CombinedInventory } from ".";
 import { OutcomeWarnings } from "./OutcomeWarnings";
-import type { Inventory } from "./types";
 import { deriveInventory } from "./utils";
 
 function searchFor(value: string) {
@@ -29,11 +33,46 @@ function searchFor(value: string) {
   return search;
 }
 
-it("finds the last of 170 files without an explanation", () => {
+function renderSearch(
+  model: BriefViewModel,
+  patch?: string,
+  session = emptySessionPayload(),
+) {
+  const patches =
+    patch === undefined ? undefined : splitUnifiedDiffByFile(patch);
+  const jump = vi.fn();
+  render(
+    <ReviewSessionProvider briefId="test" model={model} session={session}>
+      <CombinedInventory
+        inventory={deriveInventory(appI18n.t, model, patches)}
+        jumpToChunk={jump}
+        renderGroups={(groups, match) =>
+          groups.map((group) => (
+            <GroupRow
+              key={group.id}
+              activeGroupId={null}
+              group={group}
+              jumpToGroup={vi.fn()}
+              match={match}
+            />
+          ))
+        }
+      >
+        <p>Every change group</p>
+      </CombinedInventory>
+    </ReviewSessionProvider>,
+  );
+  return jump;
+}
+
+function getSection(name: RegExp) {
+  return screen.getByRole("button", { name });
+}
+
+it("searches the last of 170 files and goes to its first change", () => {
   const paths = [
     "src/leak.ts",
-    "src/leak.test.ts",
-    ...Array.from({ length: 167 }, (_, index) => `icons/${index}.png`),
+    ...Array.from({ length: 168 }, (_, index) => `icons/${index}.png`),
     "i18n/test/catalog.test.ts",
   ];
   const diff = paths.map((path) => `diff --git a/${path} b/${path}`).join("\n");
@@ -41,41 +80,90 @@ it("finds the last of 170 files without an explanation", () => {
     ...makeChunk(),
     id: "last",
     file: "i18n/test/catalog.test.ts",
-    addedRanges: [{ start: 42, end: 42 }],
+    addedRanges: [{ start: 42, end: 44 }],
   };
-  const model = buildBriefViewModel({
-    ...briefFixture,
-    chunks: [...briefFixture.chunks, last],
-  });
-  const inventory = deriveInventory(
-    appI18n.t,
-    model,
-    splitUnifiedDiffByFile(diff),
+  const chunks = [...briefFixture.chunks, last];
+  const jump = renderSearch(
+    buildBriefViewModel({ ...briefFixture, chunks }),
+    diff,
   );
-  const jump = vi.fn();
-  render(
-    <CombinedInventory
-      inventory={inventory}
-      jumpToGroup={vi.fn()}
-      jumpToChunk={jump}
-    />,
-  );
-  expect(screen.getByText("170 changed files")).toBeTruthy();
-  searchFor("ic");
-  const shared = screen.getByText("icons/165.png");
-  searchFor("ico");
-  expect(screen.getByText("icons/165.png")).toBe(shared);
+  expect(screen.getByText("Every change group")).toBeTruthy();
+  expect(screen.queryByText("catalog.test.ts")).toBeNull();
+
   const search = searchFor("CATALOG.test");
-  expect(screen.getByText("i18n/test/catalog.test.ts")).toBeTruthy();
+  expect(screen.queryByText("Every change group")).toBeNull();
   expect(screen.getByRole("status").textContent).toBe("1 result");
+  const row = screen.getByRole("listitem");
+  expect(row.textContent).toContain("+3");
+  expect(row.querySelector("mark")?.textContent).toBe("catalog.test");
   expect(document.activeElement).toBe(search);
-  fireEvent.click(screen.getByRole("button", { name: /After 42/ }));
+  fireEvent.click(screen.getByRole("button", { name: "catalog.test.ts" }));
   expect(jump).toHaveBeenCalledWith("last", expect.anything());
+
   fireEvent.keyDown(search, { key: "Escape" });
-  expect(screen.getByText("170 changed files")).toBeTruthy();
+  expect(screen.getByText("Every change group")).toBeTruthy();
 });
 
-it("shows eight group uses under one renamed file", () => {
+it("shows found change groups as This PR does and folds them away", () => {
+  const changeGroups = [
+    briefFixture.changeGroups[0]!,
+    {
+      ...briefFixture.changeGroups[0]!,
+      id: "copy",
+      title: "Edit the leak hint",
+    },
+  ];
+  const chunks = [
+    ...briefFixture.chunks,
+    { ...makeChunk(), id: "hint", file: "src/hint.ts", changeGroupId: "copy" },
+  ];
+  renderSearch(buildBriefViewModel({ ...briefFixture, changeGroups, chunks }));
+  searchFor("hint");
+  const row = getSection(/Edit the leak hint.*Bug fix.*0 of 1 viewed/);
+  expect(row.querySelector("mark")?.textContent).toBe("hint");
+  expect(screen.getByText("hint", { selector: "li mark" })).toBeTruthy();
+
+  const heading = getSection(/^Change groups 1$/);
+  fireEvent.click(heading);
+  expect(heading.getAttribute("aria-expanded")).toBe("false");
+  expect(row.isConnected).toBe(false);
+  expect(getSection(/^Files 1$/).getAttribute("aria-expanded")).toBe("true");
+
+  searchFor("bug fix");
+  expect(getSection(/^Change groups 2$/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Files/ })).toBeNull();
+});
+
+it("finds a group by the kind of change its reviewer set", () => {
+  const session = {
+    ...emptySessionPayload(),
+    reclassifications: [
+      {
+        changeGroupId: briefFixture.changeGroups[0]!.id,
+        category: ChangeGroupCategories.LIB_BUMP,
+      },
+    ],
+  };
+  renderSearch(buildBriefViewModel(briefFixture), undefined, session);
+  searchFor("library");
+  expect(getSection(/Library bump/)).toBeTruthy();
+  searchFor("bug fix");
+  expect(screen.queryByRole("button", { name: /^Change groups/ })).toBeNull();
+});
+
+it("lists files named for a search ahead of files stored under it", () => {
+  const paths = ["search/index.ts", "src/search.ts", "docs/other.md"];
+  const diff = paths.map((path) => `diff --git a/${path} b/${path}`).join("\n");
+  renderSearch(buildBriefViewModel(briefFixture), diff);
+  searchFor("search");
+  const rows = screen.getAllByRole("listitem");
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "search.tssrcFile changed without content changes.",
+    "index.tssearchFile changed without content changes.",
+  ]);
+});
+
+it("links each change group of a renamed file to its change there", () => {
   const changeGroups = Array.from({ length: 8 }, (_, index) => ({
     ...briefFixture.changeGroups[0]!,
     id: String(index),
@@ -87,25 +175,40 @@ it("shows eight group uses under one renamed file", () => {
     changeGroupId: id,
     addedRanges: [{ start: 12, end: 14 }],
   }));
-  const model = buildBriefViewModel({ ...briefFixture, changeGroups, chunks });
-  const patches = splitUnifiedDiffByFile(
+  const jump = renderSearch(
+    buildBriefViewModel({ ...briefFixture, changeGroups, chunks }),
     "diff --git a/old.ts b/src/a.ts\nrename from old.ts\nrename to src/a.ts",
   );
-  const inventory = deriveInventory(appI18n.t, model, patches);
-  const jump = vi.fn();
-  render(
-    <CombinedInventory
-      inventory={inventory}
-      jumpToGroup={vi.fn()}
-      jumpToChunk={jump}
-    />,
-  );
   searchFor("old.ts");
-  expect(screen.getByText("src/a.ts")).toBeTruthy();
-  expect(screen.getByText("8 uses")).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: /Consumer/ })).toHaveLength(8);
-  fireEvent.click(screen.getByRole("button", { name: /Consumer 8.*12.*14/ }));
+  const row = screen.getByRole("listitem");
+  expect(row.textContent).toContain("Renamed from old.ts");
+  // Eight groups hold the same three lines, which count once.
+  expect(row.textContent).toContain("+3");
+  const links = screen.getAllByRole("button", { name: /^Change group \d/ });
+  expect(links).toHaveLength(8);
+  fireEvent.click(getSection(/^Change group 8: Consumer 8$/));
   expect(jump).toHaveBeenCalledWith("chunk-7", expect.anything());
+});
+
+it("draws the first 100 files and says there are more", () => {
+  const paths = Array.from({ length: 170 }, (_, index) => `icons/${index}.png`);
+  const diff = paths.map((path) => `diff --git a/${path} b/${path}`).join("\n");
+  renderSearch(buildBriefViewModel(briefFixture), diff);
+  const more = /^Showing the first 100 files/;
+  searchFor("icons");
+  expect(getSection(/^Files 170$/)).toBeTruthy();
+  expect(screen.getAllByRole("listitem")).toHaveLength(100);
+  expect(screen.getByText(more)).toBeTruthy();
+  searchFor("icons/16");
+  expect(screen.getAllByRole("listitem")).toHaveLength(11);
+  expect(screen.queryByText(more)).toBeNull();
+});
+
+it("says when nothing matches", () => {
+  renderSearch(buildBriefViewModel(briefFixture), "");
+  searchFor("  zzz ");
+  expect(screen.getByText("Nothing matches “zzz”")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe("0 results");
 });
 
 const first: CombinedPassage = {
@@ -140,16 +243,7 @@ const current = {
   },
 };
 
-it("links a flag once on its old side and keeps other groups searchable", () => {
-  const changeGroups = [
-    ...briefFixture.changeGroups,
-    {
-      ...briefFixture.changeGroups[0]!,
-      id: "copy",
-      title: "Edit hint",
-      summary: "Shorten the placeholder",
-    },
-  ];
+it("matches an outcome's old lines to the flags on a renamed file", () => {
   const chunks = [
     {
       ...makeChunk(),
@@ -160,57 +254,17 @@ it("links a flag once on its old side and keeps other groups searchable", () => 
     {
       ...makeChunk(),
       id: "new",
-      changeGroupId: "copy",
       addedRanges: [{ start: 20, end: 21 }],
       riskSurface: ["touches-auth"],
     },
   ];
-  const model = buildBriefViewModel({ ...briefFixture, changeGroups, chunks });
+  const model = buildBriefViewModel({ ...briefFixture, chunks });
   const patches = splitUnifiedDiffByFile(
     "diff --git a/legacy.ts b/src/a.ts\nrename from legacy.ts\nrename to src/a.ts\n@@ -20,2 +20,2 @@",
   );
   const inventory = deriveInventory(appI18n.t, model, patches, current);
-  const jump = vi.fn();
-  const groupJump = vi.fn();
-  const session = {
-    ...emptySessionPayload(),
-    dispositions: [
-      {
-        filePath: "src/a.ts",
-        attribute: "no-tests",
-        regionStart: 20,
-        regionEnd: 21,
-        decision: DispositionDecisions.DISMISSED,
-        reason: "Covered",
-      },
-    ],
-  };
-  const renderReader = (shown: Inventory) => (
-    <ReviewSessionProvider briefId="test" model={model} session={session}>
-      <CombinedInventory
-        inventory={shown}
-        jumpToGroup={groupJump}
-        jumpToChunk={jump}
-      />
-    </ReviewSessionProvider>
-  );
-  const { rerender } = render(renderReader(inventory));
-  searchFor("placeholder");
-  expect(screen.getByText("Additional changes")).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole("button", { name: /Edit hint.*Shorten the placeholder/ }),
-  );
-  expect(groupJump).toHaveBeenCalledWith("copy", expect.anything());
-
-  searchFor("legacy.ts");
-  expect(screen.getByText("Renamed from legacy.ts")).toBeTruthy();
-  const ordinary = deriveInventory(appI18n.t, model);
-  rerender(renderReader(ordinary));
-  expect(screen.getByRole("status").textContent).toBe("0 results");
-  expect(screen.queryByText(/Dismissed/)).toBeNull();
-  searchFor("Edit hint");
-  expect(screen.getByRole("button", { name: "Edit hint" })).toBeTruthy();
-  expect(screen.queryByText("Additional changes")).toBeNull();
+  const flags = inventory.flagsByOutcome.get("input") ?? [];
+  expect(flags.map((flag) => flag.chunkId)).toEqual(["old"]);
 });
 
 it("counts the open flags of an outcome and jumps to the first", () => {
@@ -262,7 +316,7 @@ it("counts the open flags of an outcome and jumps to the first", () => {
   expect(jump).toHaveBeenCalledWith(open[0]?.chunkId, expect.anything());
 });
 
-it("keeps a flag-only file in the final group and phone search", () => {
+it("keeps a flag-only file and an incomplete list searchable", () => {
   const model = buildBriefViewModel({
     ...briefFixture,
     unattributed: [
@@ -279,9 +333,26 @@ it("keeps a flag-only file in the final group and phone search", () => {
       },
     ],
   });
-  const inventory = deriveInventory(appI18n.t, model, undefined, current);
-  const jump = vi.fn();
+  const jump = renderSearch(model);
+  searchFor("readme");
+  expect(screen.getByText(/file list is incomplete/)).toBeTruthy();
+  const [row] = screen.getAllByRole("listitem");
+  expect(row?.textContent).toMatch(/\+6 −1.*Unattributed remainder/);
+
+  searchFor(".npmrc");
+  fireEvent.click(getSection(/^\.npmrc$/));
+  expect(jump).toHaveBeenLastCalledWith(
+    model.groups.at(-1)?.chunks[0]?.id,
+    expect.anything(),
+  );
+});
+
+it("clears the search before Escape closes the sheet", () => {
   const close = vi.fn();
+  const model = buildBriefViewModel(briefFixture);
+  const patches = splitUnifiedDiffByFile(
+    "diff --git a/icon.png b/next.png\ncopy from icon.png\ncopy to next.png\nBinary files a/icon.png and b/next.png differ",
+  );
   render(
     <ReviewSessionProvider briefId="test" model={model}>
       <BottomSheet
@@ -291,57 +362,26 @@ it("keeps a flag-only file in the final group and phone search", () => {
         initialFocusSelector='input[type="search"]'
       >
         <CombinedInventory
-          inventory={inventory}
-          jumpToGroup={jump}
-          jumpToChunk={jump}
-        />
+          inventory={deriveInventory(appI18n.t, model, patches)}
+          jumpToChunk={vi.fn()}
+          renderGroups={vi.fn()}
+        >
+          <p>Every change group</p>
+        </CombinedInventory>
       </BottomSheet>
     </ReviewSessionProvider>,
   );
   expect(document.activeElement).toBe(screen.getByRole("searchbox"));
-  expect(screen.getByText(/file list is incomplete/)).toBeTruthy();
-  searchFor("readme");
-  expect(screen.getByText("Before 11 · After 60–65")).toBeTruthy();
-  const search = searchFor(".npmrc");
-  const flagged = screen.getByRole("button", {
-    name: /Unattributed remainder.*Changes package source/,
-  });
-  expect(flagged.textContent).not.toMatch(/Before|After|Bug fix/);
-  fireEvent.click(flagged);
-  expect(jump).toHaveBeenLastCalledWith(
-    model.groups.at(-1)?.chunks[0]?.id,
-    expect.anything(),
-  );
+  const search = searchFor("icon.png");
+  const row = screen.getByRole("listitem");
+  expect(row.textContent).toBe("next.pngCopied from icon.pngBinary file");
+  expect(within(row).queryByRole("button")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(document.activeElement).toBe(search);
+
+  searchFor("icon.png");
   fireEvent.keyDown(search, { key: "Escape" });
   expect(close).not.toHaveBeenCalled();
   fireEvent.keyDown(search, { key: "Escape" });
   expect(close).toHaveBeenCalledOnce();
-});
-
-it("keeps a copied binary file reachable by keyboard in the sheet", () => {
-  const model = buildBriefViewModel(briefFixture);
-  const patches = splitUnifiedDiffByFile(
-    "diff --git a/icon.png b/next.png\ncopy from icon.png\ncopy to next.png\nBinary files a/icon.png and b/next.png differ",
-  );
-  const inventory = deriveInventory(appI18n.t, model, patches);
-  render(
-    <BottomSheet label="This PR" closeLabel="Close" close={vi.fn()}>
-      <CombinedInventory
-        inventory={inventory}
-        jumpToGroup={vi.fn()}
-        jumpToChunk={vi.fn()}
-      />
-    </BottomSheet>,
-  );
-  searchFor("icon.png");
-  const files = screen.getByRole("button", { name: "1 changed file" });
-  expect(screen.getByText("Copied from icon.png")).toBeTruthy();
-  expect(screen.getByText("Binary file")).toBeTruthy();
-  files.focus();
-  fireEvent.keyDown(files, { key: "Tab" });
-  expect(document.activeElement).toBe(
-    screen.getByRole("button", { name: /Expand the sheet/ }),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
-  expect(document.activeElement).toBe(screen.getByRole("searchbox"));
 });

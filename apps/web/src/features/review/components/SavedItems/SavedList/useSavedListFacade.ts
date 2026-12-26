@@ -1,44 +1,22 @@
 import type { CombinedResult } from "contract";
 import { useEffect, useRef } from "react";
-import { ReviewPlanStatuses, ReviewPlanTargetKinds } from "types/reviews";
+import { useTranslation } from "react-i18next";
+import { ReviewPlanTargetKinds } from "types/reviews";
 
-import type { Brief } from "@web/features/brief/model";
 import { MAIN_CONTENT_ID } from "@web/utils/main-content";
 import { useReviewActions, useReviewFlow } from "../../../session";
 import type { PlanScope, PrivatePlan } from "../../../session/plans/types";
 import { useSavedItems } from "../../../session/plans/useSavedItems";
 import { useSavedItemWrite } from "../../../session/plans/useSavedItemWrite";
-import { isPlaced } from "../../../session/plans/utils";
+import type { SavedGroup } from "../types";
+import { describeSavedItem } from "./utils";
 
 export interface SavedListFacadeParams {
   scope: PlanScope;
   revisionPending: boolean;
-  groups: Brief["changeGroups"];
+  groups: readonly SavedGroup[];
   displayedResult: CombinedResult | undefined;
   jumpToGroup: (id: string) => void;
-}
-
-export interface SavedItemView {
-  id: string;
-  /** Undefined where this screen has no title for the change. */
-  title: string | undefined;
-  placed: boolean;
-  changed: boolean;
-  note: string | undefined;
-  open: () => void;
-}
-
-/** Titles by target id: a group's own, and `<result>:<outcome>` for the shown explanation. */
-function mapTitles(
-  groups: Brief["changeGroups"],
-  result: CombinedResult | undefined,
-) {
-  const titles = new Map(groups.map(({ id, title }) => [id, title]));
-  const outcomes = result?.answer.outcomes ?? [];
-  for (const { id, title } of outcomes) {
-    titles.set(`${result?.id}:${id}`, title);
-  }
-  return titles;
 }
 
 export function useSavedListFacade({
@@ -48,6 +26,7 @@ export function useSavedListFacade({
   displayedResult,
   jumpToGroup,
 }: SavedListFacadeParams) {
+  const { t } = useTranslation();
   const trigger = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { setSavedListOpen } = useReviewActions();
@@ -88,20 +67,11 @@ export function useSavedListFacade({
     }
   }
 
-  const titles = open ? mapTitles(groups, displayedResult) : undefined;
-  const rows = open
-    ? items.map((item): SavedItemView => {
-        const placed = isPlaced(item, scope);
-        return {
-          id: item.id,
-          placed,
-          title: placed ? titles?.get(item.lastVerified.target.id) : undefined,
-          changed: item.status === ReviewPlanStatuses.PREMISE_CHANGED,
-          note: item.wording,
-          open: () => goToChange(item),
-        };
-      })
-    : [];
+  const lookup = { scope, groups, displayedResult };
+  const rows = items.map((item) => ({
+    ...describeSavedItem(t, item, lookup),
+    open: () => goToChange(item),
+  }));
 
   return {
     trigger,

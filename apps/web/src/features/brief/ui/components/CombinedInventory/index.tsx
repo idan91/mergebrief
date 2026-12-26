@@ -2,49 +2,43 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SearchInput } from "@web/components/SearchInput";
-import type {
-  JumpChunkFromSidebar,
-  JumpFromSidebar,
-} from "../BriefView/Sidebar/types";
-import { InventoryDisclosure } from "./InventoryDisclosure";
-import { InventoryLinks } from "./InventoryLinks";
-import { InventoryFile } from "./InventoryFile";
+import { useReviewSession } from "@web/features/review/session";
+import type { GroupView } from "../../../model/utils/view-model";
+import type { JumpChunkFromSidebar } from "../BriefView/Sidebar/types";
+import { SearchResults } from "./SearchResults";
 import type { Inventory } from "./types";
+import { findFiles, findGroups } from "./utils";
 import styles from "./CombinedInventory.module.scss";
 
 export interface CombinedInventoryProps {
   inventory: Inventory;
-  jumpToGroup: JumpFromSidebar;
   jumpToChunk: JumpChunkFromSidebar;
-  /** Keep the existing This PR group list and phone progress when browsing. */
-  children?: ReactNode;
+  /** Draws change groups a search found as This PR draws them, with the match marked. */
+  renderGroups: (groups: readonly GroupView[], match: string) => ReactNode;
+  /** What This PR shows while nothing is searched for. */
+  children: ReactNode;
 }
 
+/** The search over this PR's change groups and files, above the list it stands in for while it holds text. */
 export function CombinedInventory({
   inventory,
-  jumpToGroup,
   jumpToChunk,
+  renderGroups,
   children,
 }: CombinedInventoryProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-  const term = query.trim().toLowerCase();
-  const searching = term !== "";
-  const files = searching
-    ? inventory.files.filter((file) => file.search.includes(term))
-    : inventory.files;
+  const dominants = useReviewSession((state) => state.dominants);
+  const text = query.trim();
+  const match = text.toLowerCase();
+  const searching = match !== "";
   const groups = searching
-    ? inventory.groups.filter((group) => group.search.includes(term))
-    : inventory.groups;
-  const count = files.length + groups.length;
+    ? findGroups(t, inventory.groups, dominants, match)
+    : [];
+  const files = searching ? findFiles(inventory.files, match) : [];
+  const count = groups.length + files.length;
   const status = searching ? t("brief.inventory.matches", { count }) : "";
-  const showFiles = files.length > 0;
-  const showGroups = searching || children === undefined;
-
-  const links = showGroups
-    ? groups
-    : inventory.groups.filter((entry) => entry.additional);
 
   function clearSearch() {
     setQuery("");
@@ -62,8 +56,8 @@ export function CombinedInventory({
   }
 
   return (
-    <>
-      <div className={styles["inventory"]}>
+    <div className={styles["inventory"]}>
+      <div className={styles["bar"]}>
         <div className={styles["search"]}>
           <SearchInput
             label={t("brief.inventory.search")}
@@ -76,33 +70,22 @@ export function CombinedInventory({
             onKeyDown={handleKey}
           />
         </div>
-        <div role="status">{status}</div>
-        {inventory.complete ? null : <p>{t("brief.inventory.partial")}</p>}
-        {showFiles ? (
-          <InventoryDisclosure
-            key={String(searching)}
-            label={t("brief.inventory.files", { count: files.length })}
-            searching={searching}
-            renderRows={() => (
-              <ul className={styles["list"]}>
-                {files.map((file) => (
-                  <InventoryFile
-                    key={file.path}
-                    file={file}
-                    jumpToChunk={jumpToChunk}
-                  />
-                ))}
-              </ul>
-            )}
-          />
-        ) : null}
-        <InventoryLinks
-          groups={links}
-          jumpToGroup={jumpToGroup}
-          searching={searching}
-        />
       </div>
-      {showGroups ? null : children}
-    </>
+      <div className="sr-only" role="status">
+        {status}
+      </div>
+      {searching ? (
+        <SearchResults
+          complete={inventory.complete}
+          files={files}
+          groups={groups}
+          jumpToChunk={jumpToChunk}
+          query={text}
+          renderGroups={renderGroups}
+        />
+      ) : (
+        children
+      )}
+    </div>
   );
 }

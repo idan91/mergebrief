@@ -1,11 +1,11 @@
 import type { CombinedResult } from "contract";
 
-import type { Brief } from "@web/features/brief/model";
 import { useSavedItemsAccess } from "../../session/plans/provider";
 import { SavedList } from "./SavedList";
+import type { SavedGroup } from "./types";
 
 export interface SavedItemsProps {
-  groups: Brief["changeGroups"];
+  groups: readonly SavedGroup[];
   /** The explanation on screen, whose outcomes lend their titles to the rows. */
   displayedResult: CombinedResult | undefined;
   jumpToGroup: (id: string) => void;

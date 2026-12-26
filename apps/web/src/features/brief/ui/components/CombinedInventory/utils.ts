@@ -3,42 +3,52 @@ import { formatDisplayPath } from "brief-core/hidden-chars";
 import type { LineRange } from "brief-core/types";
 import type { TFunction } from "i18next";
 
-import { DiffSides, type CombinedPassage } from "types";
 import {
-  isAttributedGroupView,
+  DiffSides,
+  type ChangeGroupCategory,
+  type CombinedPassage,
+} from "types";
+import {
+  getCategoryLabel,
   type BriefViewModel,
+  type GroupView,
   type RiskFlag,
 } from "../../../model/utils/view-model";
 import type { BriefChunk } from "../../../model/types";
 import { resolveGroupName } from "../../../model/utils/resolve-group-name";
 
+import { resolveDominantCategory } from "../BriefView/utils";
 import type { Inventory, InventoryFile, InventoryResult } from "./types";
 
-function formatRanges(ranges: LineRange[]) {
-  return ranges
-    .map(({ start, end }) =>
-      start === end ? String(start) : `${start}–${end}`,
-    )
-    .join(", ");
+/** Counts each changed line once: two chunks of a file can hold the same one. */
+function countChangedLines(ranges: LineRange[]): number {
+  let last = 0;
+  let total = 0;
+  for (const { start, end } of ranges.toSorted(compareStarts)) {
+    const from = Math.max(start, last + 1);
+    total += Math.max(0, end - from + 1);
+    last = Math.max(last, end);
+  }
+  return total;
 }
 
-function formatChunkRanges(t: TFunction, chunk: BriefChunk) {
-  const removed = formatRanges(chunk.removedRanges);
-  const added = formatRanges(chunk.addedRanges);
-  const before = removed && t("brief.inventory.before", { ranges: removed });
-  const after = added && t("brief.inventory.after", { ranges: added });
-  const labels = [before, after].filter(Boolean);
-  return labels.join(" · ");
+function compareStarts(first: LineRange, second: LineRange): number {
+  return first.start - second.start;
 }
 
 function makeFile(t: TFunction, path: string, patch?: string): InventoryFile {
   const label = formatDisplayPath(path);
+  const slash = label.lastIndexOf("/");
   const file: InventoryFile = {
     path,
     label,
+    name: label.slice(slash + 1),
+    folder: label.slice(0, Math.max(slash, 0)),
     search: label.toLowerCase(),
     chunks: [],
-    useCount: 0,
+    groups: [],
+    added: 0,
+    deleted: 0,
   };
   if (patch === undefined) {
     return file;
@@ -78,20 +88,17 @@ function findPassageChunks(
   file: InventoryFile | undefined,
   passage: CombinedPassage,
 ) {
-  return (
-    file?.chunks.filter(({ chunk }) => touchesPassage(chunk, passage)) ?? []
-  );
+  return file?.chunks.filter((chunk) => touchesPassage(chunk, passage)) ?? [];
 }
 
-function matchEvidence(
+function matchFlags(
   model: BriefViewModel,
   files: Map<string, InventoryFile>,
   result?: InventoryResult,
 ) {
-  const featured = new Set<string>();
   const flagsByOutcome = new Map<string, RiskFlag[]>();
   if (result === undefined) {
-    return { featured, flagsByOutcome };
+    return flagsByOutcome;
   }
 
   const oldFiles = new Map<string, InventoryFile | undefined>();
@@ -113,15 +120,14 @@ function matchEvidence(
         continue;
       }
       const file = (old ? oldFiles : files).get(passage.path);
-      for (const { chunk } of findPassageChunks(file, passage)) {
+      for (const chunk of findPassageChunks(file, passage)) {
         matched.add(chunk.id);
-        featured.add(chunk.changeGroupId);
       }
     }
     const flags = model.flags.filter((flag) => matched.has(flag.chunkId));
     flagsByOutcome.set(outcome.id, flags);
   }
-  return { featured, flagsByOutcome };
+  return flagsByOutcome;
 }
 
 export function deriveInventory(
@@ -135,17 +141,9 @@ export function deriveInventory(
   for (const [path, patch] of filePatches ?? []) {
     files.set(path, makeFile(t, path, patch));
   }
-  const flagsByChunk = new Map<string, RiskFlag[]>();
-  for (const flag of model.flags) {
-    const flags = flagsByChunk.get(flag.chunkId) ?? [];
-    flags.push(flag);
-    flagsByChunk.set(flag.chunkId, flags);
-  }
-
   let complete = filePatches !== undefined;
-  const entries = model.groups.map((group) => {
-    const label = resolveGroupName(t, group);
-    const used = new Set<string>();
+  for (const group of model.groups) {
+    const title = resolveGroupName(t, group);
     for (const chunk of group.chunks) {
       let file = files.get(chunk.file);
       if (!file) {
@@ -153,30 +151,54 @@ export function deriveInventory(
         file = makeFile(t, chunk.file);
         files.set(chunk.file, file);
       }
-      if (!used.has(chunk.file)) {
-        used.add(chunk.file);
-        file.useCount += 1;
+      if (file.groups.at(-1)?.id !== group.id) {
+        const ordinal = group.index + 1;
+        file.groups.push({ id: group.id, ordinal, title, chunkId: chunk.id });
       }
-      const ranges = formatChunkRanges(t, chunk);
-      const flags = flagsByChunk.get(chunk.id) ?? [];
-      file.chunks.push({ chunk, flags, group: label, ranges });
+      file.chunks.push(chunk);
     }
-    return { group, label };
-  });
+  }
+  for (const file of files.values()) {
+    const added = file.chunks.flatMap((chunk) => chunk.addedRanges);
+    const removed = file.chunks.flatMap((chunk) => chunk.removedRanges);
+    file.added = countChangedLines(added);
+    file.deleted = countChangedLines(removed);
+  }
 
-  const { featured, flagsByOutcome } = matchEvidence(model, files, result);
-  const groups = entries.map(({ group, label }) => {
-    const attributed = isAttributedGroupView(group);
-    const additional =
-      result !== undefined && attributed && !featured.has(group.id);
-    const summary = additional ? group.group.summary : "";
-    const search = `${label}\n${summary}`.toLowerCase();
-    return { group, label, additional, summary, search };
-  });
   return {
-    groups,
-    flagsByOutcome,
+    groups: model.groups,
+    flagsByOutcome: matchFlags(model, files, result),
     files: [...files.values()],
     complete,
   };
+}
+
+/** The files a search finds, those named for it ahead of those only stored under it. */
+export function findFiles(
+  files: readonly InventoryFile[],
+  term: string,
+): InventoryFile[] {
+  const found = files.filter((file) => file.search.includes(term));
+  const named = found.filter((file) => isNamedFor(file, term));
+  const placed = found.filter((file) => !isNamedFor(file, term));
+  return [...named, ...placed];
+}
+
+function isNamedFor(file: InventoryFile, term: string): boolean {
+  return file.name.toLowerCase().includes(term);
+}
+
+/** The change groups a search finds, by title or by the kind of change shown on the row. */
+export function findGroups(
+  t: TFunction,
+  groups: readonly GroupView[],
+  dominants: Readonly<Record<string, ChangeGroupCategory>>,
+  term: string,
+): GroupView[] {
+  return groups.filter((group) => {
+    const category = resolveDominantCategory(dominants, group);
+    const kind = category === undefined ? "" : getCategoryLabel(t, category);
+    const text = `${resolveGroupName(t, group)}\n${kind}`;
+    return text.toLowerCase().includes(term);
+  });
 }
