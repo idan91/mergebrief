@@ -1,46 +1,175 @@
-import { isSubscriptionProvider } from "brief-core/combined-policy";
-import { SCOPES, USAGE } from "./consts";
-import type { PolicyDraft } from "./types";
+import {
+  CombinedModes,
+  combinedPolicySchema,
+  combinedRouteSchema,
+  generatorRoute,
+  type CombinedPolicy,
+  type CombinedPolicyRoute,
+} from "brief-core/combined-policy";
+import type { TranslationKey } from "i18n";
+import type { TFunction } from "i18next";
 
-export function restoreHiddenLimits(
-  next: PolicyDraft,
-  original: PolicyDraft,
+import type { StoredChoice } from "../GeneratorForm/types";
+import { describeChoice, readEffectiveEffort } from "../GeneratorForm/utils";
+import {
+  ChangeMarks,
+  type ReadBack,
+  type ReadBackLine,
+} from "../setting-save/types";
+import type { ParsedDraft } from "../value-save/types";
+import type { DraftContext, PolicyDraft, RouteDraft } from "./types";
+
+/** Where a route of its own starts: the generator's choice, with its default model named. */
+export function toRouteDraft(generator: StoredChoice): RouteDraft {
+  return (
+    generatorRoute(generator) ?? {
+      provider: generator?.provider,
+      model: generator?.model ?? "",
+      effort: readEffectiveEffort(generator?.effort),
+    }
+  );
+}
+
+export function toPolicyDraft(
+  policy: CombinedPolicy,
+  inherited: RouteDraft,
 ): PolicyDraft {
-  const { provider } = next.route;
-  const unpriced =
-    provider !== undefined && isSubscriptionProvider(provider) && !next.tariff;
-  if (!next.useSharedBudget && !unpriced) {
-    return next;
-  }
+  const { route, ...kept } = policy;
+  return {
+    ...kept,
+    followsGenerator: route === undefined,
+    route: route ?? inherited,
+  };
+}
 
-  const daily = { ...next.daily };
-  for (const scope of SCOPES) {
-    for (const field of USAGE) {
-      const hidden = next.useSharedBudget || field === "micros";
-      if (hidden && typeof daily[scope][field] === "string") {
-        daily[scope] = {
-          ...daily[scope],
-          [field]: original.daily[scope][field],
-        };
-      }
-    }
-  }
+function parseRoute(route: RouteDraft): CombinedPolicyRoute | undefined {
+  return combinedRouteSchema.safeParse(route).data;
+}
 
-  const unfinishedCosts =
-    unpriced &&
-    next.repositories.some((row) => typeof row.daily?.micros === "string");
-  if (!unfinishedCosts) {
-    return { ...next, daily };
-  }
+export function isModelInvalid(draft: PolicyDraft): boolean {
+  return (
+    !draft.followsGenerator &&
+    !combinedRouteSchema.shape.model.safeParse(draft.route.model).success
+  );
+}
 
-  const repositories = next.repositories.map((row) => {
-    if (typeof row.daily?.micros !== "string") {
-      return row;
-    }
-    const saved = original.repositories.find(
-      (item) => item.repoId === row.repoId,
-    );
-    return { ...row, daily: { ...row.daily, micros: saved?.daily?.micros } };
-  });
-  return { ...next, daily, repositories };
+/** The policy a draft would save. Off never waits on a choice the form no longer shows. */
+export function parsePolicyDraft(
+  draft: PolicyDraft,
+): ParsedDraft<CombinedPolicy> {
+  const { followsGenerator, route: typed, ...kept } = draft;
+  const route = followsGenerator ? undefined : parseRoute(typed);
+  const off = draft.mode === CombinedModes.OFF;
+  const unfinished = !followsGenerator && route === undefined;
+  if (unfinished && !off) {
+    return { ok: false };
+  }
+  const parsed = combinedPolicySchema.safeParse(
+    route === undefined ? kept : { ...kept, route },
+  );
+  return parsed.success ? { ok: true, value: parsed.data } : { ok: false };
+}
+
+/** The repositories are a set, so their order is no change. */
+export function isSamePolicy(
+  one: CombinedPolicy,
+  other: CombinedPolicy,
+): boolean {
+  const listed = new Set(one.repositories);
+  return (
+    one.mode === other.mode &&
+    one.allRepositories === other.allRepositories &&
+    one.repositories.length === other.repositories.length &&
+    other.repositories.every((id) => listed.has(id)) &&
+    isSameRoute(one.route, other.route)
+  );
+}
+
+function isSameRoute(
+  one: CombinedPolicyRoute | undefined,
+  other: CombinedPolicyRoute | undefined,
+): boolean {
+  return (
+    one?.provider === other?.provider &&
+    one?.model === other?.model &&
+    one?.effort === other?.effort
+  );
+}
+
+/** Why a draft cannot be saved, one reason at a time; absent when it can. */
+export function findDraftProblem(
+  draft: PolicyDraft,
+  { hasGenerator, searching }: DraftContext,
+): TranslationKey | undefined {
+  if (draft.mode === CombinedModes.OFF) {
+    return undefined;
+  }
+  if (draft.followsGenerator && !hasGenerator) {
+    return "instance.combined.problem.noGenerator";
+  }
+  if (!parsePolicyDraft(draft).ok) {
+    return "instance.combined.problem.route";
+  }
+  if (draft.allRepositories) {
+    return undefined;
+  }
+  if (searching) {
+    return "instance.combined.problem.searching";
+  }
+  return draft.repositories.length === 0
+    ? "instance.combined.problem.noRepository"
+    : undefined;
+}
+
+/** A policy in words, for the lines that name a change. */
+export function describePolicy(
+  t: TFunction,
+  policy: CombinedPolicy,
+  generator: StoredChoice,
+): string {
+  if (policy.mode === CombinedModes.OFF) {
+    return t("instance.combined.describe.off");
+  }
+  const repositories = policy.allRepositories
+    ? t("instance.combined.describe.allRepositories")
+    : t("instance.combined.describe.repositories", {
+        count: policy.repositories.length,
+      });
+  const recipient = describeChoice(t, policy.route ?? generator);
+  return policy.mode === CombinedModes.AUTOMATIC
+    ? t("instance.combined.describe.automatic", { repositories, recipient })
+    : t("instance.combined.describe.onDemand", { repositories, recipient });
+}
+
+function listCovered(policy: CombinedPolicy): readonly string[] {
+  const named = policy.mode !== CombinedModes.OFF && !policy.allRepositories;
+  return named ? policy.repositories : [];
+}
+
+/** Each repository a save adds to the list or takes off it; absent when the list does not move. */
+export function describeRepositoryChange(
+  t: TFunction,
+  from: CombinedPolicy,
+  to: CombinedPolicy,
+  nameRepository: (repoId: string) => string,
+): ReadBack | undefined {
+  const before = listCovered(from);
+  const after = listCovered(to);
+  const added = after.filter((repoId) => !before.includes(repoId));
+  const removed = before.filter((repoId) => !after.includes(repoId));
+  const lines: ReadBackLine[] = [
+    ...added.map((repoId) => ({
+      id: `added:${repoId}`,
+      text: nameRepository(repoId),
+      mark: ChangeMarks.NEW,
+    })),
+    ...removed.map((repoId) => ({
+      id: `removed:${repoId}`,
+      text: nameRepository(repoId),
+      mark: ChangeMarks.REMOVED,
+    })),
+  ];
+  return lines.length === 0
+    ? undefined
+    : { lead: t("instance.combined.changes"), lines };
 }

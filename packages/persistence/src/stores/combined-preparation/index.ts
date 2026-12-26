@@ -11,9 +11,9 @@ import {
   matchesCombinedHost,
 } from "brief-core/combined-packet";
 import {
-  COMBINED_SETTING_KEY,
+  COMBINED_OUTPUT_TOKENS,
+  isSubscriptionProvider,
   quoteCombined,
-  resolveCombinedTransport,
   readCombinedPolicy,
 } from "brief-core/combined-policy";
 import { and, eq } from "drizzle-orm";
@@ -21,10 +21,9 @@ import { ConnectionStates } from "types/connections";
 import { PrStates } from "types/pull-requests";
 import type { Result } from "types/utils";
 import { internal, type AppDatabase } from "../../db/handle";
-import { combinedObservation, combinedResult } from "../../schema/combined";
+import { combinedObservation } from "../../schema/combined";
 import type { CombinedInputs } from "../combined-request/types";
 import { createArtifactStore } from "../artifact-store";
-import { readCombinedMeter } from "../combined-dispatch/meter";
 import { ObservationKinds } from "../combined-history/types";
 import { describeRequest } from "../combined-history/observations";
 import { createConnectionStore } from "../connections";
@@ -84,27 +83,6 @@ async function readComparison(
   };
 }
 
-async function hasEarlierAnswer(
-  handle: AppDatabase,
-  target: PreparationTarget,
-) {
-  const scope = resolveScope(target.ctx);
-  const [row] = await internal(handle)
-    .select({ id: combinedResult.id })
-    .from(combinedResult)
-    .where(
-      and(
-        scope.matchesChild(
-          combinedResult.installationId,
-          combinedResult.pullRequestId,
-        ),
-        eq(combinedResult.pullRequestId, target.pullRequestId),
-      ),
-    )
-    .limit(1);
-  return Boolean(row);
-}
-
 async function readDependencies(
   handle: AppDatabase,
   target: PreparationTarget,
@@ -157,34 +135,26 @@ export async function prepareCombined(
   route: CombinedRoute,
 ): Promise<Result<PreparedCombined, string>> {
   const reading = await createInstanceSettingsStore(handle).read();
-  const policy = readCombinedPolicy(
-    reading.settings.get(COMBINED_SETTING_KEY),
-    String(target.repoId),
-    reading.settings,
-    resolveScope(target.ctx).installationId !== null,
-  );
-  if (!policy?.display) {
+  const policy = readCombinedPolicy(reading.settings, {
+    repoId: String(target.repoId),
+    installed: resolveScope(target.ctx).installationId !== null,
+  });
+  if (!policy) {
     return { ok: false, error: "disabled" };
   }
-  const update = await hasEarlierAnswer(handle, target);
-  if (!(update ? policy.updates : policy.initial)) {
-    return { ok: false, error: "disabled" };
+  const recipient = policy.route;
+  if (!recipient) {
+    return UNAVAILABLE;
   }
-  const transport = resolveCombinedTransport(policy);
-  const { provider, subscription } = transport;
-  if (
-    !route.providers.includes(provider) ||
-    (subscription && !policy.allowUnpricedSubscription)
-  ) {
+  const { provider } = recipient;
+  const subscription = isSubscriptionProvider(provider);
+  if (!route.providers.includes(provider)) {
     return {
       ok: false,
       error: subscription ? "subscription-unavailable" : "unavailable",
     };
   }
-  const selection = selectCombinedWireRoute(
-    policy.route,
-    route.providerRouting,
-  );
+  const selection = selectCombinedWireRoute(recipient, route.providerRouting);
   if (!selection) {
     return UNAVAILABLE;
   }
@@ -208,7 +178,7 @@ export async function prepareCombined(
   }
   const framingTokens = subscription ? SUBSCRIPTION_FRAMING_ALLOWANCE : 0;
   const meter = createWireMeter(
-    policy.answerTokens + policy.reasoningTokens,
+    COMBINED_OUTPUT_TOKENS,
     {
       enforcesInputLimit: true,
       framingTokens,
@@ -230,29 +200,18 @@ export async function prepareCombined(
     return built;
   }
   const packet = built.value;
-  const usage = await readCombinedMeter(handle, { ...target, provider });
-  const quote = quoteCombined(policy, {
-    inputTokens: packet.inputTokens,
-    update,
-    meter: usage,
-    transport,
-  });
+  const quote = quoteCombined(policy, packet.inputTokens);
   if (!quote.ok) {
     return quote;
   }
-  const { totalTokens: _total, ...budget } = quote.value;
-  // Preserve the serialized route of existing requests across a rolling upgrade.
-  const wire = {
-    transport,
+  const configuration = JSON.stringify({
+    route: selection,
     framingTokens,
-    enforcesInputLimit: true,
-    providerRouting: selection.providerRouting,
-  };
-  const configuration = JSON.stringify({ policy, route: wire });
+    maxOutputTokens: quote.value.maxOutputTokens,
+  });
   const inputs: CombinedInputs = {
     ...deps,
-    ...budget,
-    update,
+    ...quote.value,
     baseSha: packet.baseSha,
     headSha: packet.headSha,
     mergeBaseSha: packet.mergeBaseSha,
@@ -261,7 +220,7 @@ export async function prepareCombined(
     promptDigest: COMBINED_PROMPT_SHA256,
     filterDigest: COMBINED_FILTER_SHA256,
     settingsRevision: String(reading.revision),
-    route: policy.route,
+    route: recipient,
   };
   if (connection) {
     inputs.connectionId = connection.id;
@@ -271,8 +230,7 @@ export async function prepareCombined(
     value: {
       packet,
       inputs,
-      transport,
-      verifyInstallation: policy.allRepositories === true,
+      verifyInstallation: policy.allRepositories,
     },
   };
 }

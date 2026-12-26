@@ -82,8 +82,6 @@ export const combinedAttempt = pgTable(
     failure: text("failure"),
     inputTokens: integer("input_tokens"),
     outputTokens: integer("output_tokens"),
-    reservedMicros: bigint("reserved_micros", { mode: "bigint" }),
-    billedMicros: bigint("billed_micros", { mode: "bigint" }),
   },
   (table) => [
     index("combined_attempt_pr_idx").on(table.pullRequestId),

@@ -4,12 +4,10 @@ export const COMBINED_SETTING_KEYS = [
   COMBINED_SETTING_KEY,
   GENERATOR_SETTING_KEY,
 ];
-export const TOKENS_PER_RATE = 1_000_000n;
 export const MAX_REPOSITORIES = 1000;
-export const SCOPES = [
-  "instance",
-  "repository",
-  "caller",
-  "pullRequest",
-  "provider",
-] as const;
+/** One token per byte of the request, so real use is well under half of this. */
+export const COMBINED_INPUT_TOKENS = 272_000;
+const ANSWER_TOKENS = 8_000;
+const REASONING_TOKENS = 8_000;
+export const COMBINED_OUTPUT_TOKENS = ANSWER_TOKENS + REASONING_TOKENS;
+export const COMBINED_TIMEOUT_MS = 300_000;

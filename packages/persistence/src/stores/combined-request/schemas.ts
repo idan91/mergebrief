@@ -1,6 +1,6 @@
 import {
   isSubscriptionProvider,
-  combinedPolicySchema,
+  combinedRouteSchema,
 } from "brief-core/combined-policy";
 import { z } from "zod/v4";
 import { AuditChannels, isConnectionId, isGrantRowId } from "../../types";
@@ -27,17 +27,15 @@ export const CombinedInputsSchema = z
     promptDigest: digest,
     filterDigest: digest,
     settingsRevision: z.string().regex(/^(0|[1-9]\d{0,18})$/),
-    route: combinedPolicySchema.shape.route.exactOptional(),
+    route: combinedRouteSchema,
     connectionId: z.string().refine(isConnectionId).exactOptional(),
     inputTokens: z.int32().positive(),
     maxOutputTokens: z.int32().positive(),
     timeoutMs: z.int32().positive(),
-    reservedMicros: z.int().nonnegative().exactOptional(),
-    update: z.boolean(),
     sources: z.array(source).min(1).max(MAX_SOURCES),
   })
   .refine(({ route, connectionId }) => {
-    const local = route !== undefined && isSubscriptionProvider(route.provider);
+    const local = isSubscriptionProvider(route.provider);
     return local === (connectionId === undefined);
   });
 

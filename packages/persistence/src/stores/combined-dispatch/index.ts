@@ -3,10 +3,9 @@ import { isDeepStrictEqual } from "node:util";
 import { readAttempt } from "../combined-request";
 import {
   COMBINED_SETTING_KEYS,
-  COMBINED_SETTING_KEY,
   quoteCombined,
   readCombinedPolicy,
-  type CombinedRequest,
+  type CombinedPolicyRoute,
 } from "brief-core/combined-policy";
 import { and, eq, isNull, inArray } from "drizzle-orm";
 import { CombinedAttemptStates } from "types/combined";
@@ -25,9 +24,7 @@ import {
   hasActiveConnection,
   stillAuthorized,
 } from "./access";
-import { measureCombined, readChargeDay, type ChargeDay } from "./meter";
-
-type Transport = CombinedRequest["transport"];
+import { readChargeDay, type ChargeDay } from "./charge-day";
 
 async function lockPolicy(tx: Tx, request: StoredCombinedRequest) {
   const [revision] = await tx.select().from(instanceRevision).for("share");
@@ -45,12 +42,10 @@ async function lockPolicy(tx: Tx, request: StoredCombinedRequest) {
       settings.set(row.key, JSON.parse(row.value));
     }
   }
-  return readCombinedPolicy(
-    settings.get(COMBINED_SETTING_KEY),
-    String(request.repoId),
-    settings,
-    resolveScope(request.ctx).installationId !== null,
-  );
+  return readCombinedPolicy(settings, {
+    repoId: String(request.repoId),
+    installed: resolveScope(request.ctx).installationId !== null,
+  });
 }
 
 function waiting(
@@ -79,10 +74,10 @@ async function reserve(
   tx: Tx,
   request: StoredCombinedRequest,
   day: ChargeDay,
-  transport: Transport,
+  route: CombinedPolicyRoute,
   measurementId?: string,
 ) {
-  const { inputs, pullRequestId, repoId, prNumber, reviewerId } = request;
+  const { inputs, pullRequestId } = request;
   const scope = resolveScope(request.ctx);
   const target = {
     pullRequestId,
@@ -95,25 +90,15 @@ async function reserve(
     to: day.to,
     target,
     settingsRevision: BigInt(inputs.settingsRevision),
-    runModel: transport,
+    runModel: route,
   });
   if (!charge.ok || charge.value.kind !== ChargeOutcomes.CHARGED) {
     return undefined;
   }
   const { runId } = charge.value;
-  const reservedMicros =
-    inputs.reservedMicros === undefined ? null : BigInt(inputs.reservedMicros);
   await tx
     .update(generationAttempt)
-    .set({
-      startedAt: day.at,
-      recordedAt: day.at,
-      combinedRepoId: repoId,
-      combinedPrNumber: prNumber,
-      combinedReviewerId: reviewerId,
-      combinedTokens: BigInt(inputs.inputTokens + inputs.maxOutputTokens),
-      combinedMicros: reservedMicros,
-    })
+    .set({ startedAt: day.at, recordedAt: day.at })
     .where(eq(generationAttempt.runId, runId));
   const [claimed] = await tx
     .update(combinedAttempt)
@@ -121,7 +106,6 @@ async function reserve(
       state: CombinedAttemptStates.DISPATCHING,
       runId,
       dispatchedAt: day.at,
-      reservedMicros,
     })
     .where(waiting(scope, request, measurementId))
     .returning({ id: combinedAttempt.id });
@@ -143,15 +127,11 @@ async function lockAuthorizedRequest(
     return undefined;
   }
   const policy = await lockPolicy(tx, request);
-  if (
-    !policy ||
-    (inputs.route && !isDeepStrictEqual(policy.route, inputs.route))
-  ) {
+  const { route } = inputs;
+  if (!policy || !isDeepStrictEqual(policy.route, route)) {
     return undefined;
   }
-  if (
-    !(await hasActiveConnection(tx, inputs.connectionId, policy.route.provider))
-  ) {
+  if (!(await hasActiveConnection(tx, inputs.connectionId, route.provider))) {
     return undefined;
   }
   const sourceIds = await checkRequest(tx, scope, request);
@@ -181,11 +161,7 @@ export async function claimCombinedMeasurement(
   const scope = resolveScope(request.ctx);
   return internal(handle).transaction(async (tx) => {
     const policy = await lockAuthorizedRequest(tx, request);
-    if (!policy?.display) {
-      return undefined;
-    }
-    const allowed = request.inputs.update ? policy.updates : policy.initial;
-    if (!allowed || !(await stillAuthorized(tx, request))) {
+    if (!policy || !(await stillAuthorized(tx, request))) {
       return undefined;
     }
     const [claimed] = await tx
@@ -201,7 +177,6 @@ export async function claimCombinedMeasurement(
 export async function dispatchCombined(
   handle: AppDatabase,
   request: StoredCombinedRequest,
-  transport: Transport,
   measurementId?: string,
 ): Promise<string | undefined> {
   const { inputs } = request;
@@ -219,25 +194,14 @@ export async function dispatchCombined(
     if (day.at >= request.expiresAt) {
       return undefined;
     }
-    const meter = await measureCombined(
-      tx,
-      { ...request, provider: policy.route.provider },
-      day,
-    );
-    const quote = quoteCombined(policy, {
-      meter,
-      transport,
-      inputTokens: inputs.inputTokens,
-      update: inputs.update,
-    });
+    const quote = quoteCombined(policy, inputs.inputTokens);
     if (
       !quote.ok ||
-      quote.value.reservedMicros !== inputs.reservedMicros ||
       quote.value.timeoutMs !== inputs.timeoutMs ||
       quote.value.maxOutputTokens !== inputs.maxOutputTokens
     ) {
       return undefined;
     }
-    return reserve(tx, request, day, transport, measurementId);
+    return reserve(tx, request, day, inputs.route, measurementId);
   });
 }

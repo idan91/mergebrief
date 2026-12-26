@@ -38,7 +38,7 @@ it.each([
   ["provider", "provider"],
   ["budget", "limit"],
   ["input-limit", "tooLarge"],
-  ["price-unknown", "setup"],
+  ["subscription-unavailable", "setup"],
   ["disabled", "disabled"],
   ["a-newer-code", "other"],
   [undefined, "other"],

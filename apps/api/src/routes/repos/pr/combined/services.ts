@@ -62,7 +62,6 @@ async function prepare(
       ctx: access.rowScope,
       repoId: access.repoId,
       prNumber: access.prNumber,
-      reviewerId: access.session.reviewerId,
       baseSha: span.base,
       headSha: span.head,
     },
@@ -122,23 +121,17 @@ export function createCombinedServices(
         return { available: false, reason: prepared.error };
       }
       const { inputs } = prepared.value;
-      if (!inputs.route) {
-        return { available: false, reason: "unavailable" };
-      }
       const expiry = Date.now() + VALID_MS;
       const quoteId = sign(key, access, target, inputs, expiry);
-      const { inputTokens, maxOutputTokens, reservedMicros } = inputs;
-      const result = {
-        available: true as const,
+      const { inputTokens, maxOutputTokens } = inputs;
+      return {
+        available: true,
         quoteId,
         expiresAt: new Date(expiry).toISOString(),
         inputTokens,
         maxOutputTokens,
         route: inputs.route,
       };
-      return reservedMicros === undefined
-        ? result
-        : { ...result, reservedMicros };
     },
   };
 }

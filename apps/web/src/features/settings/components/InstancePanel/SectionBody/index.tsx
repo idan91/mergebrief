@@ -110,6 +110,7 @@ export function SectionBody({
         <CombinedPolicyEditor
           revision={revision}
           generator={generator}
+          refreshConfig={refreshConfig}
           saver={saver}
           shown={shown}
         />

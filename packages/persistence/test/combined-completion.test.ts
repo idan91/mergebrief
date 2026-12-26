@@ -103,12 +103,15 @@ async function queueAttempt(
       promptDigest: "3".repeat(64),
       filterDigest: "4".repeat(64),
       settingsRevision: "4",
+      route: {
+        provider: "openai",
+        model: "gpt-6.3-astra",
+        effort: "medium",
+      },
       connectionId: randomUUID(),
       inputTokens: 100,
       maxOutputTokens: 200,
       timeoutMs: 5000,
-      reservedMicros: 9,
-      update: false,
       sources: observations.map(({ kind, reference, version }) => ({
         kind,
         reference,
@@ -156,7 +159,7 @@ async function dispatchAttempt(ctx?: ScopeContext) {
   const queued = await queueAttempt(ctx);
   const runId = randomUUID();
   await shared.harness.raw(`update combined_attempt set state='dispatching',
-    dispatched_at=clock_timestamp(), run_id='${runId}', reserved_micros=9
+    dispatched_at=clock_timestamp(), run_id='${runId}'
     where id=${queued.request.id}`);
   return { ...queued, runId };
 }
@@ -180,13 +183,11 @@ it("keeps an uncertain dispatch active and refuses redelivery", async () => {
   });
   expect(await countQueuedJobs(shared)).toBe(1);
   const costs = await shared.harness.raw(
-    "select failure,reserved_micros,billed_micros,input_tokens,output_tokens from combined_attempt",
+    "select failure,input_tokens,output_tokens from combined_attempt",
   );
   expect(costs).toEqual([
     {
       failure: "timeout",
-      reserved_micros: 9,
-      billed_micros: null,
       input_tokens: null,
       output_tokens: null,
     },
@@ -209,18 +210,15 @@ it("records inclusive usage on validation failure", async () => {
     reason: "validation",
     runId,
     usage: { inputTokens: 73, outputTokens: 42, reasoningTokens: 15 },
-    billedMicros: 4,
   });
   expect(result).toMatchObject({ state: "failed" });
   expect(await history.results(target, allow)).toEqual([]);
   const costs = await shared.harness.raw(
-    "select failure,reserved_micros,billed_micros,input_tokens,output_tokens,completed_at is not null as finished from combined_attempt",
+    "select failure,input_tokens,output_tokens,completed_at is not null as finished from combined_attempt",
   );
   expect(costs).toEqual([
     {
       failure: "validation",
-      reserved_micros: 9,
-      billed_micros: 4,
       input_tokens: 73,
       output_tokens: 42,
       finished: true,
@@ -527,20 +525,17 @@ it("keeps an uncertain dispatch when usage is unrepresentable", async () => {
     state: "uncertain",
     runId,
     usage: { inputTokens: Number.MAX_SAFE_INTEGER, outputTokens: 1 },
-    billedMicros: -1,
   } as const;
   expect(await finishCombined(shared.handle, request, outcome)).toMatchObject({
     state: "uncertain",
   });
   const costs = await shared.harness.raw(
-    "select input_tokens,output_tokens,billed_micros,reserved_micros from combined_attempt",
+    "select input_tokens,output_tokens from combined_attempt",
   );
   expect(costs).toEqual([
     {
       input_tokens: null,
       output_tokens: null,
-      billed_micros: null,
-      reserved_micros: 9,
     },
   ]);
 });

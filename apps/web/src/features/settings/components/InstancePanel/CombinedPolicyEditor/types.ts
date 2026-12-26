@@ -1,11 +1,27 @@
+import type {
+  CombinedMode,
+  CombinedPolicyRoute,
+} from "brief-core/combined-policy";
 import type { Provider } from "types/generator-config";
-import type { CombinedPolicy } from "brief-core/combined-policy";
 
-type Editable<Value> = Value extends number
-  ? number | string
-  : { [Key in keyof Value]: Editable<Value[Key]> };
-export interface PolicyDraft extends Editable<Omit<CombinedPolicy, "route">> {
-  route: Omit<CombinedPolicy["route"], "provider"> & {
-    provider: Provider | undefined;
-  };
+/** A route while it is being chosen: no provider yet, or a model still being typed. */
+export interface RouteDraft extends Omit<CombinedPolicyRoute, "provider"> {
+  readonly provider: Provider | undefined;
+}
+
+/** What the form's controls hold. The repositories and the route stay while another choice hides them. */
+export interface PolicyDraft {
+  readonly mode: CombinedMode;
+  readonly allRepositories: boolean;
+  readonly repositories: readonly string[];
+  readonly followsGenerator: boolean;
+  readonly route: RouteDraft;
+}
+
+/** What decides a draft beyond its own controls. */
+export interface DraftContext {
+  /** The brief generator can be read, so there is something to follow. */
+  readonly hasGenerator: boolean;
+  /** The repository search holds text that picked nothing. */
+  readonly searching: boolean;
 }

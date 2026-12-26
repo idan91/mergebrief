@@ -4,7 +4,7 @@ import {
   COMBINED_FILTER_SHA256,
   COMBINED_PROMPT_SHA256,
 } from "brief-core/combined-answer";
-import type { CombinedPolicy } from "brief-core/combined-policy";
+import { CombinedModes, type CombinedPolicy } from "brief-core/combined-policy";
 import type { CombinedResult } from "contract";
 import { Providers, Efforts } from "types/generator-config";
 import { DiffSides } from "types/comments";
@@ -15,7 +15,6 @@ import {
   type CombinedPassage,
 } from "types/combined";
 import { DiffLineKinds } from "types/diff-lines";
-import { DISABLED_POLICY } from "../../src/features/settings/components/InstancePanel/CombinedPolicyEditor/consts";
 import { FIXTURE_BASE_SHA, FIXTURE_REV2_HEAD } from "./ids";
 import patches from "./briefs/mergebrief-e2e-fixture-1_2_22222222.diffs.json" with { type: "json" };
 
@@ -94,12 +93,10 @@ export const TITLE_OUTCOME = {
 
 export function buildDisplayPolicy(repoId: number): CombinedPolicy {
   return {
-    ...DISABLED_POLICY,
+    mode: CombinedModes.ON_DEMAND,
+    allRepositories: false,
+    repositories: [String(repoId)],
     route: ROUTE,
-    display: true,
-    initial: false,
-    updates: false,
-    repositories: [{ repoId: String(repoId) }],
   };
 }
 

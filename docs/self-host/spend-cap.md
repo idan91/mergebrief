@@ -26,7 +26,7 @@ Raising the cap or lifting it needs the host passphrase when the instance sets o
 
 Briefs and high-level explanations draw from the same **Daily runs** total. Starting a new explanation uses one run. Reusing an answer, joining a request in progress or checking an estimate uses no additional runs. If the daily cap is 50 and 40 runs have started, 10 remain across both kinds of generation.
 
-The instance cap reserves no share for any repository. You can set extra limits on explanations to leave room for ordinary Brief generation.
+The instance cap reserves no share for any repository or for either kind of generation.
 
 The cap counts runs, not money. It is a ceiling on what you are willing to spend in a day, not an invoice; set a spend limit at your provider too. It is what stands between a burst of webhooks and your model provider bill, since the webhook route has no rate limit of its own.
 
@@ -85,38 +85,40 @@ The count is exact across slots and worker processes: every start takes one inst
 
 ## High-level explanations
 
-A high-level explanation is an optional shared reading of one stored Brief. A push, a page view and an estimate do not start a run. Ordinary Brief generation can continue with Combined disabled.
+A high-level explanation is an optional shared reading of one stored Brief. It is off until an Operator turns it on, and Briefs do not depend on it.
+
+### Turn them on
+
+1. Open **Settings → Instance → Generation → High-level explanation**.
+2. Choose when to generate one:
+   - **Off** generates none and hides the ones already stored.
+   - **On demand** lets reviewers ask for one on a pull request.
+   - **Automatic** generates one after every Brief. Reviewers can still ask for one.
+3. Keep **All repositories**, or clear it and search for each repository by name. All repositories covers every current and future repository with the GitHub App installed. A pull request added by its URL alone is covered only when its repository is listed.
+4. Keep **Use the same provider and model as briefs**, or clear it to choose others for explanations.
+5. Click **Save**.
+
+Turning explanations on, moving to Automatic, adding repositories and changing the provider or model need the host passphrase when the instance sets one. Turning them off and removing repositories never do.
+
+**Check:** on a pull request of a covered repository, the Brief page offers an explanation.
+
+### What each one costs
+
+Each generation counts as one run toward the daily cap above, claimed before the provider is called. At the cap, none starts. Asking for an explanation that already exists for the same revision, or joining one in progress, counts nothing. The cap counts runs, not money, so set a spend limit at your provider too.
+
+MergeBrief makes one generation call for each explanation and never repeats it, so a failed or timed out call still counts and can still be billed. It sends at most 272,000 tokens, reserves 16,000 for the answer and its reasoning, and stops after 5 minutes. It counts one token for each byte it sends, so a request always measures larger than the provider will bill. A pull request over the limit gets no explanation: the comparison is never shortened to fit.
 
 ### What leaves the instance
 
-New settings start with **Use the same provider and model** checked. The high-level explanation follows the saved Brief generator, including its effort. Uncheck the box to choose a separate provider, model or effort. Earlier saved choices stay separate until you check the box.
+The provider receives the whole numbered comparison of the pull request with fixed instructions. Diff text that looks like a credential is hidden first. Opening a Brief sends nothing to the provider, and neither does an estimate, which names the provider and model in the API and the CLI. The page does not show it: a click on **Explain this pull request** checks the estimate and starts the run. Before the call the worker checks access, the revision and these settings again. It never switches to another provider or model.
 
-Changing a priced model pauses requests until you enter its prices and allow requests again. A switch between unpriced subscriptions keeps the subscription permission. A change between subscription and API billing requires fresh approval. The estimate in the API and the CLI always names the recipient. The page does not show it: a click on **Explain this pull request** checks the estimate and starts the run.
+- **Claude Code, Codex and Cursor** use the login of the CLI on the worker's host, so no Connection is needed. The container image cannot run them. The CLI controls its own instructions, retries and usage, so the token limits above are estimates there.
+- **OpenAI, Anthropic and OpenRouter** use the provider's active Connection. OpenAI and Anthropic count the tokens first, and a count over the limit stops the request. OpenRouter is checked by size, with data collection denied and fallback routing off. Keep the same OpenRouter restrictions in the API and worker configuration files.
 
-Opening a Brief or checking an estimate sends nothing to the model provider. An estimate identifies the recipient of the complete numbered comparison and frozen instructions. After a request the worker rechecks access, the revision and the Operator limits. It reserves one Started run for generation. MergeBrief never switches to a different provider or model, shortens the comparison or retries the generation.
+An estimate is bound to the reviewer, the revision and the settings for five minutes, in the API process that made it. After a restart, check it again.
 
-- **Claude Code, Codex and Cursor** use the selected CLI's existing login on a host worker. Install and sign in to that CLI, then select **Allow subscription requests**. No API Connection is needed. The container image cannot run these CLIs. MergeBrief reserves the packet's UTF-8 byte length plus 8,192 tokens of framing headroom and the requested output allowance. Before reserving a run, the worker checks the CLI version and verifies subscription login without passing the comparison. It launches one generation command and includes forced shutdown in its deadline. The CLI controls its own instructions, supported effort levels, internal retries and usage. These allowances are estimates. Claude Code also receives an output cap. A reported overrun rejects the result and can still use quota. Leave subscription requests off if you need hard provider limits.
-- **OpenAI, Anthropic and OpenRouter** use the chosen provider's active Connection at its standard API origin. Supply input and output prices for that model. MergeBrief estimates from the serialized request size. After confirmation, OpenAI and Anthropic receive the input for a token count before generation. A missing, invalid or excessive count stops the request. OpenRouter uses a local size check, denies data collection and disables fallback routing. Keep the same OpenRouter provider restrictions in the API and worker configuration files. Unsupported options block an estimate. A change to the routing restrictions invalidates a pending request. Choose a specific model that supports the provider's requested parameters. A rejected request or unexpected response model cannot trigger a second attempt.
+### Stop them
 
-The worker claims each API preflight once and rechecks access after counting. A fresh confirmation after quote expiry can replace a worker interrupted during counting. It cannot replace a dispatched attempt. The Astra standard-context limits still apply when that model is selected. Complete the [upgrade checks](./upgrade.md#roll-out-combined-in-stages) before permitting requests.
+Choose **Off** to stop new explanations and hide the stored ones. A request still waiting when the setting changes stops without a provider call. One already sent runs to its end and counts.
 
-### Set limits before permitting requests
-
-1. As an Operator, open **Settings → Instance → Generation → High-level explanation**. New settings default to the shared generation budget with display and requests off. Search by owner or repository name and select a match to include it. Remove it to withdraw access. To include current and future repositories, select **All repositories**. In this mode, use search to add exceptions. Existing restrictions still apply, and removing an exception restores the instance defaults for that repository. Reviewers still need repository access. Neither option starts generation.
-2. Start with **Show saved answers** only. **Allow initial requests** and **Allow update requests** are separate. Updates still require a deliberate request. Turning off display blocks both kinds of request. Saving uses the current Instance settings revision and the host passphrase when required. Reload after a conflict.
-3. Set per-request input, output, total token and timeout ceilings. Reserve space for both the answer and reasoning. Reported output already includes reasoning. The complete comparison and request must fit. An incomplete or oversized comparison cannot be shortened to fit.
-4. Enter input and output prices per million tokens in ordinary currency units. Use the same currency for the cost budgets. All API routes require both prices. A subscription requires explicit permission even when prices are supplied.
-5. Keep **Use the shared generation budget** checked to use the daily run cap shown on **Overview**. If the instance has no daily cap, this mode adds no daily ceiling. Per-request limits and explicit repository restrictions still apply. The shared cap counts runs only. It does not cap the provider bill.
-6. To limit explanations further, uncheck the shared option. Enter daily runs and tokens for the whole instance, plus cost if prices are set. For an unpriced subscription such as Claude Code there is no cost field. **Apply to all five budgets** copies the values once. Open **Advanced limits** to set separate caps per repository, caller, pull request or provider. A zero in any applicable field blocks requests. These limits reset at midnight UTC and cannot raise the shared cap.
-
-Previously saved explanation budgets stay in effect. Switching to the shared budget keeps your extra limits for later and requires the same authorization as raising a limit when requests are active. Older unpriced subscriptions keep their original cost check until you select **Use the shared generation budget** and save. To set separate run and token limits without a cost check, uncheck the option after that save.
-
-The API binds a quote to the requester, credential, revision and prepared inputs for five minutes. Restarting an API process or routing the confirmation to a different process can invalidate the quote. Refresh the estimate and check it again. Concurrent matching requests can join one attempt or reuse a permitted result. A running attempt reserves capacity before the generation request. A timeout can cost money even if no answer appears.
-
-### Observe and stop
-
-Record the attempt ID, revision, timestamps, state, refusal category, measured usage and known cost. Compare queued, dispatched and completed counts with the reservation ledger and the provider's records. Record missing usage as unknown. Do not copy prompts, answers, source excerpts, private review work, review bodies or credentials into logs or incident reports.
-
-Stop new requests for unexpected spend, repeat delivery or lost authorization. Disable display as well for wrong or forbidden evidence. Preserve the affected IDs and outstanding reservations. Use [status and history](../use/cli.md#read-a-shared-explanation) with an authorized account. Reconcile uncertain work against the original provider record before any further attempt. A restarted worker must never resend an uncertain request.
-
-Display controls do not erase stored records. Pull request and Brief deletion can remove associated observations, attempts and results. Review retention and backups before a purge, protect unresolved delivery records and verify that deleted answers cannot be read or reused. A later upgrade must not reconstruct deleted evidence.
+Turning them off erases nothing. Deleting a pull request or its Brief removes its explanations. If the worker restarts during a call, the attempt is marked uncertain and never sent again. Check it against the provider's own record.

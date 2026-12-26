@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
-import { CombinedModels, type CombinedAnswer } from "types/combined";
-import { Efforts, Providers } from "types/generator-config";
+import type { CombinedAnswer } from "types/combined";
 import { DiffSides } from "types/comments";
 import type { Result } from "types/utils";
 import type { Tx } from "../../db/handle";
@@ -145,13 +144,8 @@ export async function buildResult(
     configurationDigest,
     promptDigest,
     filterDigest,
+    route,
   } = request.inputs;
-  // Attempts written before route selection only supported Astra medium.
-  const route = request.inputs.route ?? {
-    provider: Providers.OPENAI,
-    model: CombinedModels.ASTRA,
-    effort: Efforts.MEDIUM,
-  };
   const result = StoredResultSchema.safeParse({
     mergeBaseSha,
     briefDigest,

@@ -42,7 +42,6 @@ interface CombinedRun {
     readonly outputTokens: number;
     readonly reasoningTokens?: number;
   };
-  readonly billedMicros?: number | bigint;
 }
 
 interface FailedCompletion {

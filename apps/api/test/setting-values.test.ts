@@ -212,31 +212,34 @@ describe("the daily cap and the draft wait", () => {
 
   describe("Combined policy", () => {
     const path = `${ROOT}/combined-policy`;
-    const caps = { runs: 3, tokens: 10000, micros: 1000 };
-    const value = {
-      display: true,
-      initial: true,
-      updates: false,
-      route: { provider: "openai", model: "gpt-6.3-astra", effort: "medium" },
-      limits: {
-        inputTokens: 6000,
-        outputTokens: 4000,
-        totalTokens: 10000,
-        timeoutMs: 15000,
-      },
-      answerTokens: 2000,
-      reasoningTokens: 2000,
-      allowUnpricedSubscription: false,
-      daily: {
-        instance: caps,
-        repository: caps,
-        caller: caps,
-        pullRequest: caps,
-        provider: caps,
-      },
-      repositories: [{ repoId: "123" }],
+    const route = {
+      provider: "openai",
+      model: "gpt-6.3-astra",
+      effort: "medium",
     };
-    it("reads a disabled setting and rejects malformed routes without writing", async () => {
+    const value = {
+      mode: "on-demand",
+      allRepositories: false,
+      repositories: ["123"],
+      route,
+    };
+    const following = {
+      mode: "on-demand",
+      allRepositories: false,
+      repositories: ["123"],
+    };
+
+    async function saveFirst(app: ApiApp, cookie: string) {
+      const first = await save(app, path, {
+        cookie,
+        body: { value, readRevision: "0" },
+        passphrase: PASSPHRASE,
+      });
+      expect(first.status).toBe(200);
+      expect(await first.json()).toEqual({ revision: "1", value });
+    }
+
+    it("reads an unset policy and rejects unknown fields without writing", async () => {
       const app = buildApp();
       const cookie = await signInOperator();
       const res = await app.request(path, {
@@ -251,128 +254,80 @@ describe("the daily cap and the draft wait", () => {
       expect(refused.status).toBe(400);
       expect(await readRevision()).toBe("0");
     });
-    it("refuses a stale inherited model and keeps explicit routes", async () => {
+
+    it("stores no model while the policy follows the brief generator", async () => {
       const app = buildApp();
       const cookie = await signInOperator();
-      const stale = await save(app, path, {
-        cookie,
-        body: { value: { ...value, useGenerator: true }, readRevision: "0" },
-      });
-      expect(stale.status).toBe(400);
-      expect(await readRevision()).toBe("0");
-      const route = {
-        provider: "anthropic",
-        model: "claude-opus-5-5",
-        effort: "medium",
-      };
-      const next = { ...value, useGenerator: true, route };
       const response = await save(app, path, {
         cookie,
-        body: { value: next, readRevision: "0" },
+        body: { value: following, readRevision: "0" },
       });
-      expect(response.status).toBe(200);
-      expect(await readStored("combined-policy")).toEqual(next);
+      expect(await response.json()).toEqual({
+        revision: "1",
+        value: following,
+      });
+      expect(await readStored("combined-policy")).toEqual(following);
     });
-    it("rejects a stale inherited selection when only the generator changed", async () => {
-      const app = buildApp();
-      const cookie = await signInOperator();
-      const route = {
-        provider: "anthropic",
-        model: "claude-opus-5-5",
-        effort: "medium",
-      };
-      await setTestSettingValue(harness.handle, "generator", {
-        ...route,
-        model: "other",
-      });
-      const stale = await save(app, path, {
-        cookie,
-        body: {
-          value: { ...value, route, useGenerator: true },
-          readRevision: "0",
-        },
-      });
-      expect(stale.status).toBe(409);
-      expect(await readCode(stale)).toBe(
-        ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
-      );
-      expect(await readStored("combined-policy")).toBeUndefined();
-    });
-    it("protects all repositories and the removal of an exclusion", async () => {
+
+    it.each([
+      ["refuses", following, 409],
+      ["keeps", value, 200],
+    ])(
+      "%s a choice read before the brief generator changed",
+      async (_name, next, status) => {
+        const app = buildApp();
+        const cookie = await signInOperator();
+        await setTestSettingValue(harness.handle, "generator", {
+          provider: "anthropic",
+          model: "other",
+          effort: "medium",
+        });
+        const saved = await save(app, path, {
+          cookie,
+          body: { value: next, readRevision: "0" },
+        });
+        expect(saved.status).toBe(status);
+      },
+    );
+
+    it.each([
+      ["moving to automatic", { ...value, mode: "automatic" }],
+      ["covering every repository", { ...value, allRepositories: true }],
+      ["adding a repository", { ...value, repositories: ["123", "456"] }],
+      ["another model", { ...value, route: { ...route, effort: "high" } }],
+      ["the brief generator's model", following],
+    ])("asks for the passphrase before %s", async (_name, next) => {
       const app = buildGuardedApp();
       const cookie = await signInOperator();
-      const first = await save(app, path, {
-        cookie,
-        body: { value, readRevision: "0" },
-        passphrase: PASSPHRASE,
-      });
-      expect(first.status).toBe(200);
-      const all = {
-        ...value,
-        allRepositories: true,
-        repositories: [{ repoId: "123", display: false }],
-      };
-      const body = { value: all, readRevision: "1" };
+      await saveFirst(app, cookie);
+      const body = { value: next, readRevision: "1" };
       const refused = await save(app, path, { cookie, body });
       expect(await readCode(refused)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
+      expect(await readStored("combined-policy")).toEqual(value);
       const saved = await save(app, path, {
         cookie,
         body,
         passphrase: PASSPHRASE,
       });
       expect(saved.status).toBe(200);
-      const removal = await save(app, path, {
-        cookie,
-        body: { value: { ...all, repositories: [] }, readRevision: "2" },
-      });
-      expect(await readCode(removal)).toBe(
-        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
-      );
-      expect(await readStored("combined-policy")).toEqual(all);
+      expect(await readStored("combined-policy")).toEqual(next);
     });
-    it("guards a new recipient even if every budget stays the same", async () => {
+
+    it("guards turning on, permits turning off and rejects stale changes", async () => {
       const app = buildGuardedApp();
       const cookie = await signInOperator();
-      const original = await save(app, path, {
+      const refused = await save(app, path, {
         cookie,
         body: { value, readRevision: "0" },
-        passphrase: PASSPHRASE,
       });
-      expect(original.status).toBe(200);
-      const route = {
-        ...value.route,
-        provider: "anthropic",
-        model: "claude-opus-5-5",
-      };
-      const body = { value: { ...value, route }, readRevision: "1" };
-      const refused = await save(app, path, { cookie, body });
       expect(await readCode(refused)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
-      expect(await readStored("combined-policy")).toEqual(value);
-    });
-    it("guards enabling, permits disabling and rejects stale changes", async () => {
-      const app = buildGuardedApp();
-      const cookie = await signInOperator();
-      const body = { value, readRevision: "0" };
-      const refused = await save(app, path, { cookie, body });
-      expect(await readCode(refused)).toBe(
-        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
-      );
-      const enabled = await save(app, path, {
-        cookie,
-        body,
-        passphrase: PASSPHRASE,
-      });
-      expect(enabled.status).toBe(200);
-      expect(await enabled.json()).toEqual({ revision: "1", value });
-      const res = await app.request(path, {
-        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
-      });
-      expect(await res.json()).toEqual({ revision: "1", value });
-      const disabled = { ...value, initial: false };
+      await saveFirst(app, cookie);
+
+      const disabled = { ...value, mode: "off" };
       const stale = await save(app, path, {
         cookie,
         body: { value: disabled, readRevision: "0" },
@@ -384,35 +339,11 @@ describe("the daily cap and the draft wait", () => {
       });
       expect(off.status).toBe(200);
       expect(await readStored("combined-policy")).toEqual(disabled);
-      const audit = await readAuditRows();
-      expect(JSON.stringify(audit)).not.toContain("repositories");
+      const audit = JSON.stringify(await readAuditRows());
+      expect(audit).toContain("on-demand");
+      expect(audit).not.toContain("repositories");
     });
-    it("lets an Operator reduce limits while loosening saves are locked", async () => {
-      const app = buildGuardedApp();
-      const cookie = await signInOperator();
-      const original = await save(app, path, {
-        cookie,
-        body: { value, readRevision: "0" },
-        passphrase: PASSPHRASE,
-      });
-      expect(original.status).toBe(200);
-      const reduced = {
-        ...value,
-        limits: { ...value.limits, totalTokens: 5000 },
-      };
-      const lower = await save(app, path, {
-        cookie,
-        body: { value: reduced, readRevision: "1" },
-      });
-      expect(lower.status).toBe(200);
-      const raise = await save(app, path, {
-        cookie,
-        body: { value, readRevision: "2" },
-      });
-      expect(await readCode(raise)).toBe(
-        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
-      );
-    });
+
     it("denies both reading and saving to non-Operators", async () => {
       const app = buildApp({ operatorIds: new Set() });
       const cookie = await signInOperator();

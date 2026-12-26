@@ -1,163 +1,104 @@
 import { MAX_REPOSITORIES } from "brief-core/combined-policy";
 import type { RepoView } from "contract";
-import { useMemo, useId, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@web/components/Button";
+
+import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { Checkbox } from "@web/components/Checkbox";
-import { PolicyNumbers } from "../PolicyNumbers";
-import { LIMITS, PERMISSIONS, UNPRICED_USAGE, USAGE } from "../consts";
-import type { PolicyDraft } from "../types";
 import { RepositoryPicker } from "./RepositoryPicker";
 import styles from "./Repositories.module.scss";
 
-type Repository = PolicyDraft["repositories"][number];
 export interface RepositoriesProps {
-  rows: Repository[];
   allRepositories: boolean;
-  onScope: (allRepositories: boolean) => void;
-  unpriced: boolean;
+  repoIds: readonly string[];
+  /** The repositories the picker offers; absent until they are read. */
   repos: readonly RepoView[] | undefined;
   loading: boolean;
   failed: boolean;
-  onRetry: () => void;
+  /** The search text, held by the form so an unfinished search blocks its save. */
   text: string;
+  nameRepository: (repoId: string) => string;
+  onScope: (allRepositories: boolean) => void;
+  onEdit: (repoIds: readonly string[]) => void;
   onType: (text: string) => void;
-  onEdit: (rows: Repository[]) => void;
+  onRetry: () => void;
 }
 
+/** Which repositories explanations cover: all of them, or the ones named. */
 export function Repositories({
-  rows,
   allRepositories,
-  onScope,
-  unpriced,
+  repoIds,
   repos,
   loading,
   failed,
-  onRetry,
   text,
-  onType,
+  nameRepository,
+  onScope,
   onEdit,
+  onType,
+  onRetry,
 }: RepositoriesProps) {
   const { t } = useTranslation();
-  const input = useRef<HTMLInputElement>(null);
-  const groupName = useId();
-  const scopeHint = useId();
-  const heading = allRepositories
-    ? t("instance.combined.exceptions", { total: rows.length })
-    : t("instance.combined.repositories", { total: rows.length });
-  const description = allRepositories
-    ? t("instance.combined.allHint")
-    : t("instance.combined.listedHint");
-  const removeLabel = allRepositories
-    ? t("instance.combined.removeException")
-    : t("instance.combined.remove");
-  const [expanded, setExpanded] = useState<string>();
-  const full = rows.length >= MAX_REPOSITORIES;
-  const fields = unpriced ? UNPRICED_USAGE : USAGE;
-  const byId = useMemo(
-    () => new Map(repos?.map((repo) => [repo.repoId, repo])),
-    [repos],
-  );
-  const membership = rows.map((row) => row.repoId).join(",");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const full = repoIds.length >= MAX_REPOSITORIES;
   const available = useMemo(() => {
-    const ids = new Set(membership.split(","));
-    return repos?.filter((repo) => !ids.has(repo.repoId)) ?? [];
-  }, [repos, membership]);
-  const items = useMemo(() => {
-    const details = rows.map((row) => {
-      const name =
-        byId.get(row.repoId)?.fullName ??
-        t("instance.combined.repo", { id: row.repoId });
-
-      function edit(next: Repository) {
-        onEdit(rows.map((item) => (item === row ? next : item)));
-      }
-      function remove() {
-        onEdit(rows.filter((item) => item !== row));
-        input.current?.focus();
-      }
-      return (
-        <details
-          key={row.repoId}
-          aria-label={name}
-          name={groupName}
-          onToggle={(event) => {
-            if (event.currentTarget.open) {
-              setExpanded(row.repoId);
-            }
-          }}
-        >
-          <summary>{name}</summary>
-          {expanded === row.repoId ? (
-            <div className={styles["list"]}>
-              {PERMISSIONS.map((key) => (
-                <Checkbox
-                  key={key}
-                  checked={row[key] === false}
-                  onChange={(blocked) =>
-                    edit({ ...row, [key]: blocked ? false : undefined })
-                  }
-                >
-                  {t(`instance.combined.block.${key}`)}
-                </Checkbox>
-              ))}
-              <PolicyNumbers
-                optional
-                label={t("instance.combined.localLimits")}
-                fields={LIMITS}
-                values={row.limits ?? {}}
-                onEdit={(limits) => edit({ ...row, limits })}
-              />
-              <PolicyNumbers
-                optional
-                minimum={0}
-                label={t("instance.combined.localDaily")}
-                fields={fields}
-                values={row.daily ?? {}}
-                onEdit={(daily) => edit({ ...row, daily })}
-              />
-              <Button onClick={remove}>{removeLabel}</Button>
-            </div>
-          ) : undefined}
-        </details>
-      );
-    });
-    return details;
-  }, [rows, byId, expanded, fields, groupName, onEdit, removeLabel, t]);
+    const listed = new Set(repoIds);
+    return repos?.filter((repo) => !listed.has(repo.repoId)) ?? [];
+  }, [repos, repoIds]);
 
   function add({ repoId }: RepoView) {
-    const listed = available.some((repo) => repo.repoId === repoId);
-    if (full || !listed) {
+    if (full || repoIds.includes(repoId)) {
       return;
     }
-    onEdit([...rows, { repoId }]);
+    onEdit([...repoIds, repoId]);
     onType("");
   }
 
+  function remove(repoId: string) {
+    onEdit(repoIds.filter((id) => id !== repoId));
+    inputRef.current?.focus();
+  }
+
+  const rows = repoIds.map((repoId) => {
+    const name = nameRepository(repoId);
+    return (
+      <li key={repoId} className={styles["row"]}>
+        <span className={styles["name"]}>{name}</span>
+        <Button
+          aria-label={t("instance.combined.removeRepository", { name })}
+          size={ButtonSizes.SM}
+          variant={ButtonVariants.GHOST}
+          onClick={() => remove(repoId)}
+        >
+          {t("instance.combined.remove")}
+        </Button>
+      </li>
+    );
+  });
+
   return (
-    <div className={styles["list"]}>
-      <Checkbox
-        checked={allRepositories}
-        describedBy={scopeHint}
-        onChange={onScope}
-      >
+    <div className={styles["repositories"]}>
+      <Checkbox checked={allRepositories} onChange={onScope}>
         {t("instance.combined.allRepositories")}
       </Checkbox>
-      <p id={scopeHint}>{description}</p>
-      <h3 aria-live="polite">{heading}</h3>
-      <p>{t("instance.combined.repositoryHint")}</p>
-      <RepositoryPicker
-        repos={available}
-        inputRef={input}
-        text={text}
-        onType={onType}
-        onSelect={add}
-        loading={loading}
-        failed={failed}
-        full={full}
-        onRetry={onRetry}
-      />
-      {items}
+      {allRepositories ? null : (
+        <>
+          <RepositoryPicker
+            failed={failed}
+            full={full}
+            inputRef={inputRef}
+            loading={loading}
+            repos={available}
+            text={text}
+            onRetry={onRetry}
+            onSelect={add}
+            onType={onType}
+          />
+          {repoIds.length === 0 ? null : (
+            <ul className={styles["list"]}>{rows}</ul>
+          )}
+        </>
+      )}
     </div>
   );
 }

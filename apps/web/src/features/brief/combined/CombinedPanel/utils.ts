@@ -40,10 +40,7 @@ export function classifyReason(reason: string | undefined): RunFailure {
     case "budget":
       return RunFailures.LIMIT;
     case "input-limit":
-    case "output-limit":
-    case "total-limit":
       return RunFailures.TOO_LARGE;
-    case "price-unknown":
     case "subscription-unavailable":
       return RunFailures.SETUP;
     case "disabled":

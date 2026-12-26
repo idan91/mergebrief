@@ -134,6 +134,20 @@
       "when": 1797953915050,
       "tag": "0018_combined_answer_visual",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797962136876,
+      "tag": "0019_combined_shared_cap",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797962137496,
+      "tag": "0020_combined_modes",
+      "breakpoints": true
     }
   ]
 }

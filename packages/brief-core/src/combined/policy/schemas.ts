@@ -1,75 +1,23 @@
-import {
-  Efforts,
-  GeneratorKnobLimits,
-  Providers,
-} from "types/generator-config";
+import { Efforts, Providers } from "types/generator-config";
 import { z } from "zod/v4";
 import { MAX_REPOSITORIES } from "./consts";
+import { CombinedModes } from "./types";
 
-const count = z.int().nonnegative();
-const positive = z.int().positive();
-const limits = z.strictObject({
-  inputTokens: positive,
-  outputTokens: positive,
-  totalTokens: positive,
-  timeoutMs: positive.max(GeneratorKnobLimits.MAX_TIMEOUT_MS),
-});
-const route = z.strictObject({
+export const combinedRouteSchema = z.strictObject({
   provider: z.enum(Providers),
   model: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/@+[\]-]{0,255}$/),
   effort: z.enum(Efforts),
 });
-const tariff = z.strictObject({
-  inputMicrosPerMillion: positive,
-  outputMicrosPerMillion: positive,
-});
-const usage = z.strictObject({ runs: count, tokens: count, micros: count });
-const scopes = z.strictObject({
-  instance: usage,
-  repository: usage,
-  caller: usage,
-  pullRequest: usage,
-  provider: usage,
-});
-const repository = z.strictObject({
-  repoId: z.string().regex(/^[1-9][0-9]{0,18}$/),
-  initial: z.boolean().optional(),
-  updates: z.boolean().optional(),
-  display: z.boolean().optional(),
-  limits: limits.partial().optional(),
-  daily: usage.partial().optional(),
-});
+
 export const combinedPolicySchema = z.strictObject({
-  display: z.boolean(),
-  initial: z.boolean(),
-  updates: z.boolean(),
-  limits,
-  route,
-  useSharedBudget: z.boolean().exactOptional(),
-  useGenerator: z.boolean().exactOptional(),
-  answerTokens: positive,
-  reasoningTokens: positive,
-  tariff: tariff.optional(),
-  allowUnpricedSubscription: z.boolean(),
-  daily: scopes,
-  allRepositories: z.boolean().exactOptional(),
+  mode: z.enum(CombinedModes),
+  /** Every repository with the GitHub App installed, now and later. */
+  allRepositories: z.boolean(),
+  /** GitHub repository ids. Read only while `allRepositories` is false. */
   repositories: z
-    .array(repository)
+    .array(z.string().regex(/^[1-9][0-9]{0,18}$/))
     .max(MAX_REPOSITORIES)
-    .refine((entries) => {
-      const ids = entries.map((entry) => entry.repoId);
-      return new Set(ids).size === ids.length;
-    }),
-});
-export const combinedRequestSchema = z.strictObject({
-  inputTokens: positive,
-  update: z.boolean(),
-  meter: scopes,
-  transport: route.extend({
-    limits,
-    singleAttempt: z.boolean(),
-    inclusiveOutput: z.boolean(),
-    hardDeadline: z.boolean(),
-    subscription: z.boolean(),
-  }),
+    .refine((ids) => new Set(ids).size === ids.length),
+  /** Absent follows the brief generator. */
+  route: combinedRouteSchema.exactOptional(),
 });

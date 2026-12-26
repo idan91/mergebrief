@@ -247,7 +247,6 @@ export const estimateSchema = z
       expiresAt: timestamp,
       inputTokens: line,
       maxOutputTokens: line,
-      reservedMicros: z.int().nonnegative().exactOptional(),
     }),
   ])
   .readonly();

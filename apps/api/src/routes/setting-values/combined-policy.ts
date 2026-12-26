@@ -1,41 +1,26 @@
 import {
   combinedPolicySchema,
-  resolveCombinedPolicy,
-  readGeneratorRoute,
   decideCombinedEffect,
   COMBINED_SETTING_KEY,
+  CombinedModes,
   type CombinedPolicy,
 } from "brief-core/combined-policy";
-import { ApiErrorCodes } from "contract";
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
 import type { Handler } from "hono";
 import { HttpStatuses } from "types/http";
 import type { AuthzEnv } from "../../access/types";
-import { BadRequest, Conflict } from "../../shared-errors/api-error";
+import { BadRequest } from "../../shared-errors/api-error";
 import { NO_STORE } from "./consts";
 import { readBody, readCurrentReading, saveValue } from "./save-value";
 import type { CurrentReading, RouteContext } from "./types";
 
 function storedPolicy(reading: CurrentReading) {
   const raw = reading.settings.get(COMBINED_SETTING_KEY);
-  const value = combinedPolicySchema.safeParse(raw).data;
-  return value && resolveCombinedPolicy(value, reading.settings);
+  return combinedPolicySchema.safeParse(raw).data;
 }
 
-function describeAccess(value: CombinedPolicy | undefined) {
-  if (!value?.display) {
-    return "disabled";
-  }
-  if (value.initial && value.updates) {
-    return "initial-and-updates";
-  }
-  if (value.initial) {
-    return "initial";
-  }
-  if (value.updates) {
-    return "updates";
-  }
-  return "display";
+function followsGenerator(policy: CombinedPolicy | undefined) {
+  return policy !== undefined && policy.route === undefined;
 }
 
 export function createReadCombinedPolicyHandler(
@@ -64,29 +49,20 @@ export function createSaveCombinedPolicyHandler(
     const current = await readCurrentReading(route.store);
     const previous = storedPolicy(current);
     const next = parsed.data;
-    if (next.useGenerator) {
-      const expected = readGeneratorRoute(current.settings);
-      if (JSON.stringify(next.route) !== JSON.stringify(expected)) {
-        if (body.readRevision < current.revision) {
-          throw new Conflict(ApiErrorCodes.SETTING_CHANGED_SINCE_READ);
-        }
-        throw new BadRequest();
-      }
-    }
     const saved = await saveValue(
       c,
       route,
       {
         key: COMBINED_SETTING_KEY,
         dependsOn:
-          previous?.useGenerator || next.useGenerator
+          followsGenerator(previous) || followsGenerator(next)
             ? GENERATOR_SETTING_KEY
             : undefined,
         value: body.value,
         effect: decideCombinedEffect(previous, next),
         valueChange: {
-          oldValue: describeAccess(previous),
-          newValue: describeAccess(next),
+          oldValue: previous?.mode ?? CombinedModes.OFF,
+          newValue: next.mode,
         },
       },
       { page: body.readRevision, reading: current.revision },

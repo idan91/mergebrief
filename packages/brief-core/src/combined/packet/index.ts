@@ -1,6 +1,6 @@
 import { isSubscriptionProvider } from "../policy/subscription";
 import { Providers, type Provider } from "types/generator-config";
-import type { CombinedPolicy } from "../policy/types";
+import type { CombinedPolicyRoute } from "../policy/types";
 import {
   matchesCombinedOrigin,
   acceptsCombinedRouting,
@@ -27,7 +27,7 @@ export type {
 export { PacketFailures } from "./types";
 
 export function selectCombinedWireRoute(
-  route: CombinedPolicy["route"],
+  route: CombinedPolicyRoute,
   providerRouting: CombinedRoute["providerRouting"],
 ): CombinedRoute | undefined {
   if (

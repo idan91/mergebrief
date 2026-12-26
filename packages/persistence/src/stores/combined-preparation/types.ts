@@ -1,6 +1,5 @@
 import type { Provider } from "types/generator-config";
 import type { CombinedPacket } from "brief-core/combined-packet";
-import type { CombinedRequest } from "brief-core/combined-policy";
 import type { Result } from "types/utils";
 import type { RepoId } from "../../types";
 import type {
@@ -15,7 +14,7 @@ export interface CombinedRoute {
 
 export interface PreparationTarget extends Pick<
   StoredCombinedRequest,
-  "ctx" | "pullRequestId" | "briefId" | "repoId" | "prNumber" | "reviewerId"
+  "ctx" | "pullRequestId" | "briefId" | "repoId" | "prNumber"
 > {
   readonly baseSha: string;
   readonly headSha: string;
@@ -47,7 +46,6 @@ export interface ComparisonReader {
 }
 export interface PreparedCombined {
   readonly verifyInstallation: boolean;
-  readonly transport: CombinedRequest["transport"];
   readonly inputs: CombinedInputs;
   readonly packet: CombinedPacket;
 }

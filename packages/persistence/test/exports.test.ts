@@ -131,7 +131,6 @@ const ROOT_EXPORTS = [
   "prepareCombined",
   "pullRequestRetentionSchema",
   "readCombinedJob",
-  "readCombinedMeter",
   "readConditionStamps",
   "readSettingValues",
   "readSpendBreakdown",
