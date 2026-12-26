@@ -17,7 +17,10 @@ export const MAX_SHARED_QUERIES_PER_WINDOW = 200;
 
 /**
  * GitHub also allows sixty seconds of GraphQL CPU time a minute, and says to
- * estimate it from response times.
+ * estimate it from response times. It does not say whose minute that is, so
+ * all keys share one. This is what lowers the shared limit when GitHub answers
+ * slowly: if GitHub counts each installation apart, `findSharedLimit` can
+ * return `MAX_SHARED_QUERIES_PER_WINDOW` at once.
  */
 const MAX_ANSWER_MS_PER_WINDOW = 60_000;
 
