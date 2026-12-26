@@ -39,8 +39,6 @@ import {
  * Never interpolate request bodies, headers or credentials into errors.
  */
 
-/** OpenAI's code on the 429 of an account out of credit, which no wait clears. */
-
 /** One streamed chunk, the narrow shape the core reads. */
 export interface OpenAiStreamChunk {
   choices?: {
