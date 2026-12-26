@@ -6,7 +6,7 @@ import { combinedAttempt, combinedResult } from "../../schema/combined";
 import { pullRequest } from "../../schema/pull-request";
 import { hasActiveCaller } from "../combined-dispatch/access";
 import { RESULT_VERSION } from "../combined-history";
-import { StoredRequestSchema } from "../combined-request/schemas";
+import { matchesCaller, readStoredRequest } from "../combined-request/caller";
 import type { StoredCombinedRequest } from "../combined-request/types";
 import { resolveScope, type RowScope } from "../scope";
 import { buildResult } from "./result";
@@ -24,7 +24,7 @@ async function lockAttempt(
   request: StoredCombinedRequest,
   stage: SQL | undefined,
 ) {
-  const { pullRequestId, briefId, reviewerId, requestKey, repoId, prNumber } =
+  const { pullRequestId, briefId, caller, requestKey, repoId, prNumber } =
     request;
   const [parent] = await tx
     .select({ unreachable: pullRequest.githubUnreachableAt })
@@ -50,27 +50,25 @@ async function lockAttempt(
     eq(combinedAttempt.id, request.id),
     eq(combinedAttempt.pullRequestId, pullRequestId),
     eq(combinedAttempt.briefId, briefId),
-    eq(combinedAttempt.reviewerId, reviewerId),
+    matchesCaller(caller),
     eq(combinedAttempt.requestKey, requestKey),
     stage,
   );
   const [row] = await tx
-    .select({ inputs: combinedAttempt.inputs })
+    .select({
+      origin: combinedAttempt.origin,
+      reviewerId: combinedAttempt.reviewerId,
+      inputs: combinedAttempt.inputs,
+    })
     .from(combinedAttempt)
     .where(owned)
     .for("update");
   if (!row) {
     return undefined;
   }
-  const parsed = StoredRequestSchema.safeParse(JSON.parse(row.inputs));
-  const matches =
-    parsed.success &&
-    isDeepStrictEqual(parsed.data.sourceIds, request.sourceIds) &&
-    isDeepStrictEqual(parsed.data.credential, request.credential) &&
-    parsed.data.grantId === request.grantId &&
-    parsed.data.expiresAt === request.expiresAt.toISOString() &&
-    isDeepStrictEqual(parsed.data.inputs, request.inputs);
-  if (!matches) {
+  const { sourceIds, expiresAt, inputs } = request;
+  const queued = { caller, sourceIds, inputs, expiresAt };
+  if (!isDeepStrictEqual(readStoredRequest(row), queued)) {
     return undefined;
   }
   return { owned, reachable: parent.unreachable === null };

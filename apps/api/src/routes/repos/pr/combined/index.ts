@@ -5,6 +5,7 @@ import {
   ProductQueryIds,
   type CombinedEvidenceResponse,
   type CombinedHistoryResponse,
+  type CombinedResponse,
 } from "contract";
 import type { Context, Handler } from "hono";
 import {
@@ -32,7 +33,12 @@ import { wireIdSchema } from "../../../wire-bounds";
 import { resolveFreshRepositoryError } from "../../logic/fresh-repository";
 import { checkReviewer } from "../session/logic/write-seam";
 import { estimateCombined } from "./estimate-combined";
-import { readAttempt, readResults, shapeCombined } from "./read-combined";
+import {
+  isAutomaticDue,
+  readAttempt,
+  readResults,
+  shapeCombined,
+} from "./read-combined";
 import { requestCombined, shapeAttempt } from "./request-combined";
 import { createCombinedServices } from "./services";
 import { resolveCombined } from "./resolve-combined";
@@ -176,8 +182,14 @@ export function combinedRoutes(
         readAttempt(ctx, access, reading),
       ]);
       const view = shapeCombined(reading, results);
-      const response = attempt
-        ? { ...view, attempt: shapeAttempt(attempt) }
+      if (attempt) {
+        const running = { ...view, attempt: shapeAttempt(attempt) };
+        return c.json(running, HttpStatuses.OK, NO_STORE);
+      }
+      const awaitsAutomatic =
+        !view.result && (await isAutomaticDue(ctx, access, reading));
+      const response: CombinedResponse = awaitsAutomatic
+        ? { ...view, awaitsAutomatic }
         : view;
       return c.json(response, HttpStatuses.OK, NO_STORE);
     },

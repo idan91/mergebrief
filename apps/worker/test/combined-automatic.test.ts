@@ -1,0 +1,224 @@
+import { CombinedModes } from "brief-core/combined-policy";
+import { createTenantRepository, readCombinedJob } from "persistence";
+import { readTestPostgresUrl, setTestDailyCap } from "persistence/testing";
+import { DailyCaps, type DailyCap } from "types/instance-settings";
+import { expect, it } from "vitest";
+import { pull } from "./combined-journey/consts";
+import { openJourney, seedJourney } from "./combined-journey/helpers";
+import {
+  ctx,
+  harness,
+  HEAD_2,
+  makeReviewerId,
+  PR_REF,
+  setUpHarness,
+} from "./generate/helpers";
+
+setUpHarness();
+
+const url = readTestPostgresUrl(process.env);
+const ONE_HOUR_MS = 3_600_000;
+const CLOCK_SLACK_MS = 60_000;
+
+async function openAutomatic() {
+  const journey = await seedJourney(harness.handle, "");
+  await journey.setMode(CombinedModes.AUTOMATIC);
+  return journey;
+}
+
+function countAttempts() {
+  return harness.raw("select id from combined_attempt");
+}
+
+it("queues one explanation that waits an hour behind the briefs", async () => {
+  const { explain, readLatest } = await openAutomatic();
+  const lines = await explain();
+  const latest = await readLatest();
+  expect(latest?.state).toBe("waiting");
+  const id = latest?.id ?? 0n;
+  expect(lines).toEqual([
+    expect.objectContaining({
+      evt: "explanation.enqueue",
+      attemptId: String(id),
+      disposition: "queued",
+    }),
+  ]);
+
+  const job = await readCombinedJob(harness.handle, id);
+  expect(job?.caller).toEqual({ origin: "automatic" });
+  const left = Number(job?.expiresAt) - Date.now();
+  expect(Math.abs(left - ONE_HOUR_MS)).toBeLessThan(CLOCK_SLACK_MS);
+});
+
+it.each([CombinedModes.OFF, CombinedModes.ON_DEMAND])(
+  "reads nothing from GitHub and says nothing in %s mode",
+  async (mode) => {
+    const { explain, setMode, openReader } = await openAutomatic();
+    await setMode(mode);
+    expect(await explain()).toEqual([]);
+    expect(openReader).not.toHaveBeenCalled();
+    expect(await countAttempts()).toEqual([]);
+  },
+);
+
+it("leaves a repository outside the policy alone", async () => {
+  const { explain, openReader } = await openAutomatic();
+  const repoId = pull.repoId + 1n;
+  expect(await explain({ repoId: repoId as typeof pull.repoId })).toEqual([]);
+  expect(openReader).not.toHaveBeenCalled();
+});
+
+it("leaves a pull request added by URL alone", async () => {
+  const { explain, openReader } = await openAutomatic();
+  const owner = { ownerUserId: makeReviewerId(42n) };
+  expect(await explain({ ctx: owner })).toEqual([]);
+  expect(openReader).not.toHaveBeenCalled();
+});
+
+it("queues nothing once the installation lost the repository", async () => {
+  const { explain, openReader } = await openAutomatic();
+  openReader.mockResolvedValueOnce(undefined);
+  expect(await explain()).toEqual([
+    expect.objectContaining({ evt: "explanation.skip", reason: "denied" }),
+  ]);
+  expect(await countAttempts()).toEqual([]);
+});
+
+it("queues once when the same Brief settles again", async () => {
+  const { explain, openReader } = await openAutomatic();
+  await explain();
+  expect(await explain()).toEqual([]);
+  expect(openReader).toHaveBeenCalledOnce();
+  expect(await countAttempts()).toHaveLength(1);
+});
+
+it("queues once when two runs settle one Brief together", async () => {
+  const { explain } = await openAutomatic();
+  const lines = await Promise.all([explain(), explain()]);
+  const evts = lines.flat().map((line) => line["evt"]);
+  expect(evts.filter((evt) => evt === "explanation.enqueue")).toHaveLength(1);
+  expect(await countAttempts()).toHaveLength(1);
+});
+
+it("warns and queues nothing once the daily cap is used", async () => {
+  const { explain, chargeBrief } = await openAutomatic();
+  await setTestDailyCap(harness.handle, 1);
+  await chargeBrief();
+  expect(await explain()).toEqual([
+    expect.objectContaining({
+      level: "warn",
+      evt: "explanation.skip",
+      reason: "budget",
+    }),
+  ]);
+  expect(await countAttempts()).toEqual([]);
+});
+
+it("resolves with one warning when the queue breaks", async () => {
+  const { explain, openReader } = await openAutomatic();
+  openReader.mockRejectedValueOnce(new Error("socket hang up"));
+  expect(await explain()).toEqual([
+    expect.objectContaining({
+      level: "warn",
+      evt: "explanation.enqueue.fail",
+      error: "socket hang up",
+    }),
+  ]);
+});
+
+async function openQueuedOnPostgres(dailyCap: DailyCap = DailyCaps.UNLIMITED) {
+  const journey = await openJourney(url);
+  await setTestDailyCap(journey.handle, dailyCap);
+  await journey.setMode(CombinedModes.AUTOMATIC);
+  await journey.explain();
+  const latest = await journey.readLatest();
+  if (!latest) {
+    throw new Error("Nothing queued");
+  }
+  return { journey, id: latest.id };
+}
+
+it.skipIf(!url)(
+  "answers for one charge after every session is gone",
+  async () => {
+    const { journey, id } = await openQueuedOnPostgres();
+    const { authorize, drain, countCharges, readAnswers } = journey;
+    await journey.endSessions();
+    expect(await drain()).toEqual([id]);
+    expect(await readAnswers()).toHaveLength(1);
+    expect(await countCharges()).toBe(1);
+    const [request] = authorize.mock.calls[0] ?? [];
+    expect(request).toMatchObject({ caller: { origin: "automatic" } });
+    expect(await journey.explain()).toEqual([]);
+  },
+);
+
+it.skipIf(!url)(
+  "is the one a reviewer joins while it waits and reuses after",
+  async () => {
+    const { journey, id } = await openQueuedOnPostgres();
+    const { requestFresh, drain, fetch } = journey;
+    const joined = { ok: true, value: { id, disposition: "joined" } };
+    expect(await requestFresh()).toMatchObject(joined);
+    expect(await drain()).toEqual([id]);
+    const sent = fetch.mock.calls.length;
+    const reused = { ok: true, value: { id, disposition: "reused" } };
+    expect(await requestFresh()).toMatchObject(reused);
+    expect(fetch).toHaveBeenCalledTimes(sent);
+  },
+);
+
+it.skipIf(!url).each([CombinedModes.OFF, CombinedModes.ON_DEMAND])(
+  "sends nothing once the mode is %s before dispatch",
+  async (mode) => {
+    const { journey, id } = await openQueuedOnPostgres();
+    await journey.setMode(mode);
+    expect(await journey.drain()).toEqual([id]);
+    expect(journey.fetch).not.toHaveBeenCalled();
+    expect(await journey.countCharges()).toBe(0);
+    expect(await journey.status(id)).toMatchObject({ state: "failed" });
+  },
+);
+
+it.skipIf(!url)("sends nothing for a head that moved on", async () => {
+  const { journey, id } = await openQueuedOnPostgres();
+  const { handle } = journey;
+  await createTenantRepository(handle, ctx).pullRequests.upsert({
+    repoId: pull.repoId,
+    prNumber: PR_REF.prNumber,
+    state: "open",
+    liveRead: { readAt: new Date(), headSha: HEAD_2 },
+  });
+  expect(await journey.drain()).toEqual([id]);
+  expect(journey.fetch).not.toHaveBeenCalled();
+  expect(await journey.countCharges()).toBe(0);
+});
+
+it.skipIf(!url)("names the cap when it is reached while waiting", async () => {
+  const { journey, id } = await openQueuedOnPostgres(1);
+  await journey.chargeBrief();
+  expect(await journey.drain()).toEqual([id]);
+  expect(await journey.countCharges()).toBe(1);
+  expect(await journey.status(id)).toMatchObject({
+    state: "failed",
+    reason: "budget",
+  });
+  expect(journey.readLogs()).toContainEqual(
+    expect.objectContaining({
+      evt: "explanation.skip",
+      attemptId: String(id),
+      reason: "budget",
+    }),
+  );
+});
+
+it.skipIf(!url)("lets a reviewer retry a failed one", async () => {
+  const { journey, id } = await openQueuedOnPostgres();
+  journey.authorize.mockResolvedValueOnce(undefined);
+  await journey.drain();
+  expect(await journey.status(id)).toMatchObject({ state: "failed" });
+  const retry = await journey.requestFresh();
+  expect(retry).toMatchObject({ ok: true, value: { disposition: "queued" } });
+  await journey.drain();
+  expect(await journey.readAnswers()).toHaveLength(1);
+});

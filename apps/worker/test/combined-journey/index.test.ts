@@ -113,8 +113,7 @@ it.skipIf(!url)(
     if (!waiting) {
       throw new Error("Missing waiting attempt");
     }
-    const runId = await dispatchCombined(handle, waiting);
-    expect(runId).toBeTypeOf("string");
+    expect(await dispatchCombined(handle, waiting)).toMatchObject({ ok: true });
     const reserved = await countCharges();
     expect(reserved).toBe(1);
 

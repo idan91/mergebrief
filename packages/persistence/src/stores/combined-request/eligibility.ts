@@ -6,19 +6,22 @@ import { brief } from "../../schema/brief";
 import { combinedObservation } from "../../schema/combined";
 import { githubGrant } from "../../schema/github-grant";
 import { pullRequest } from "../../schema/pull-request";
+import { CombinedOrigins } from "../../types";
 import { ObservationSchema } from "../combined-history/schemas";
 import { readCurrentBriefHead } from "../generation";
 import type { RowScope } from "../scope";
 import {
   CombinedRequestErrors,
+  type AttributedCombinedRequest,
+  type CombinedCaller,
+  type CombinedRequestDetails,
   type CombinedRequestError,
-  type CombinedRequestInput,
 } from "./types";
 
 async function matchesBrief(
   tx: Tx,
   scope: RowScope,
-  request: CombinedRequestInput,
+  request: CombinedRequestDetails,
 ) {
   const { pullRequestId, briefId, inputs } = request;
   const scoped = scope.matchesChild(brief.installationId, brief.pullRequestId);
@@ -47,7 +50,7 @@ async function matchesBrief(
 export async function readSourceIds(
   tx: AppDrizzle,
   scope: RowScope,
-  request: CombinedRequestInput,
+  request: CombinedRequestDetails,
 ): Promise<string[] | undefined> {
   const { pullRequestId, briefId, inputs } = request;
   const scoped = scope.matchesChild(
@@ -94,12 +97,30 @@ export async function readSourceIds(
   return ids;
 }
 
+/** When the caller's own authority lapses. The policy behind an automatic request has no end date. */
+async function lockAuthority(
+  tx: Tx,
+  scope: RowScope,
+  caller: CombinedCaller,
+): Promise<{ readonly expires?: Date } | undefined> {
+  if (caller.origin === CombinedOrigins.AUTOMATIC) {
+    return scope.installationId === null ? undefined : {};
+  }
+  const { grantId, reviewerId } = caller;
+  const [grant] = await tx
+    .select({ expires: githubGrant.refreshExpiresAt })
+    .from(githubGrant)
+    .where(and(eq(githubGrant.id, grantId), eq(githubGrant.userId, reviewerId)))
+    .for("share");
+  return grant;
+}
+
 export async function checkRequest(
   tx: Tx,
   scope: RowScope,
-  request: CombinedRequestInput,
+  request: AttributedCombinedRequest,
 ): Promise<CombinedRequestError | string[]> {
-  const { pullRequestId, reviewerId, grantId, inputs, expiresAt } = request;
+  const { pullRequestId, caller, inputs, expiresAt } = request;
   // Serialize producers across reviewers and fence concurrent webhook updates.
   const [parent] = await tx
     .select({
@@ -115,12 +136,8 @@ export async function checkRequest(
     return CombinedRequestErrors.DENIED;
   }
 
-  const [grant] = await tx
-    .select({ expires: githubGrant.refreshExpiresAt })
-    .from(githubGrant)
-    .where(and(eq(githubGrant.id, grantId), eq(githubGrant.userId, reviewerId)))
-    .for("share");
-  if (!grant) {
+  const authority = await lockAuthority(tx, scope, caller);
+  if (!authority) {
     return CombinedRequestErrors.DENIED;
   }
 
@@ -151,8 +168,9 @@ export async function checkRequest(
     })
     .from(pullRequest)
     .where(and(scope.matchesPullRequest(), eq(pullRequest.id, pullRequestId)));
-  const expired = !clock || grant.expires <= clock.now;
-  if (expired) {
+  const { expires } = authority;
+  const lapsed = expires !== undefined && clock && expires <= clock.now;
+  if (!clock || lapsed) {
     return CombinedRequestErrors.DENIED;
   }
   const fresh = expiresAt > clock.now;

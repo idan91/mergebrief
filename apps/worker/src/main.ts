@@ -56,6 +56,7 @@ import { createSettingsTriggerConditions } from "./trigger-conditions";
 import { takeBootReading } from "./boot-reading";
 import { createRunSettingsSource } from "./run-settings";
 import {
+  openAutomaticReader,
   openCombinedReader,
   createAppGitHubBinders,
   createGitHubPort,
@@ -67,6 +68,7 @@ import {
   createSyncEntryTask,
   type GenerateTaskDeps,
 } from "./task/generate";
+import { createBriefExplainer } from "./task/combined-automatic";
 import { createCombinedConsumer } from "./task/combined-consumer";
 import { createCheckConnectionTask } from "./task/check-connection";
 import { RunPools } from "./task/generate/types";
@@ -257,6 +259,10 @@ async function main(): Promise<void> {
     log: logger,
   });
   const appClient = createAppClient(githubConfig.value);
+  const combinedRoute = {
+    providerRouting: readProviderRouting(config.value.generator),
+    providers: listRunnableProviders(env[RUNTIME_MARKER_VAR]),
+  };
   const generateDeps: GenerateTaskDeps = {
     handle,
     runSettings,
@@ -268,6 +274,11 @@ async function main(): Promise<void> {
     requestConnectionCheck,
     siblingRepos: config.value.siblingRepos,
     triggerConditions: createSettingsTriggerConditions(settingsReader, logger),
+    explainBrief: createBriefExplainer({
+      handle,
+      route: combinedRoute,
+      openReader: (brief) => openAutomaticReader(appClient, brief),
+    }),
     log: logger,
   };
 
@@ -372,10 +383,7 @@ async function main(): Promise<void> {
     // the failure events read.
     taskList: buildTaskList({
       consumeCombined: createCombinedConsumer({
-        route: {
-          providerRouting: readProviderRouting(config.value.generator),
-          providers: listRunnableProviders(env[RUNTIME_MARKER_VAR]),
-        },
+        route: combinedRoute,
         subscription: { file: config.value.generator, env },
         logger,
         handle,

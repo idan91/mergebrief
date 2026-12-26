@@ -1,5 +1,11 @@
-import { isSubscriptionProvider } from "brief-core/combined-policy";
-import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
+import {
+  COMBINED_SETTING_KEYS,
+  CombinedModes,
+  isSubscriptionProvider,
+  readCombinedPolicy,
+  type EffectiveCombinedPolicy,
+} from "brief-core/combined-policy";
+import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { AccessLevels } from "types/access-levels";
 import type { Provider } from "types/generator-config";
 import { ConnectionStates } from "types/connections";
@@ -8,8 +14,59 @@ import { apiToken } from "../../schema/api-token";
 import { githubGrant } from "../../schema/github-grant";
 import { authSession } from "../../schema/auth-session";
 import { connection } from "../../schema/connection";
-import { AuditChannels, isConnectionId, isApiTokenRowId } from "../../types";
+import { instanceRevision } from "../../schema/instance-revision";
+import { instanceSetting } from "../../schema/instance-setting";
+import {
+  AuditChannels,
+  CombinedOrigins,
+  isApiTokenRowId,
+  isConnectionId,
+} from "../../types";
 import type { StoredCombinedRequest } from "../combined-request/types";
+import { resolveScope } from "../scope";
+
+type PolicyRequest = Pick<
+  StoredCombinedRequest,
+  "caller" | "ctx" | "inputs" | "repoId"
+>;
+
+/**
+ * The policy the request was prepared under, held to the transaction's end.
+ * It is an automatic request's only authority, so any other mode refuses one.
+ */
+export async function lockPolicy(
+  tx: Tx,
+  request: PolicyRequest,
+): Promise<EffectiveCombinedPolicy | undefined> {
+  const [revision] = await tx.select().from(instanceRevision).for("share");
+  if (revision?.revision.toString() !== request.inputs.settingsRevision) {
+    return undefined;
+  }
+  const rows = await tx
+    .select({ key: instanceSetting.key, value: instanceSetting.value })
+    .from(instanceSetting)
+    .where(inArray(instanceSetting.key, COMBINED_SETTING_KEYS))
+    .for("share");
+  const settings = new Map<string, unknown>();
+  for (const row of rows) {
+    if (row.value !== null) {
+      settings.set(row.key, JSON.parse(row.value));
+    }
+  }
+  const policy = readCombinedPolicy(settings, {
+    repoId: String(request.repoId),
+    installed: isInstalled(request),
+  });
+  const automatic = request.caller.origin === CombinedOrigins.AUTOMATIC;
+  if (automatic && policy?.mode !== CombinedModes.AUTOMATIC) {
+    return undefined;
+  }
+  return policy;
+}
+
+function isInstalled({ ctx }: Pick<StoredCombinedRequest, "ctx">) {
+  return resolveScope(ctx).installationId !== null;
+}
 
 export async function hasActiveConnection(
   tx: Tx,
@@ -36,11 +93,16 @@ export async function hasActiveConnection(
   return Boolean(row);
 }
 
+/** An automatic request has no session to lose. `lockPolicy` is its check before a send. */
 export async function hasActiveCaller(
   tx: Tx,
   request: StoredCombinedRequest,
 ): Promise<boolean> {
-  const { grantId, reviewerId, credential } = request;
+  const { caller } = request;
+  if (caller.origin === CombinedOrigins.AUTOMATIC) {
+    return isInstalled(request);
+  }
+  const { grantId, reviewerId, credential } = caller;
   const now = sql`clock_timestamp()`;
   if (credential.channel === AuditChannels.COOKIE) {
     const [session] = await tx
@@ -84,13 +146,17 @@ export async function stillAuthorized(
   tx: Tx,
   request: StoredCombinedRequest,
 ): Promise<boolean> {
+  const { caller } = request;
+  if (caller.origin === CombinedOrigins.AUTOMATIC) {
+    return hasActiveCaller(tx, request);
+  }
   const [grant] = await tx
     .select({ id: githubGrant.id })
     .from(githubGrant)
     .where(
       and(
-        eq(githubGrant.id, request.grantId),
-        eq(githubGrant.userId, request.reviewerId),
+        eq(githubGrant.id, caller.grantId),
+        eq(githubGrant.userId, caller.reviewerId),
         gt(githubGrant.refreshExpiresAt, sql`clock_timestamp()`),
       ),
     );

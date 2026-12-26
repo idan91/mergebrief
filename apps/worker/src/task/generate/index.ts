@@ -13,6 +13,7 @@ import {
   supersedeUnclaimedRecovery,
 } from "./logic/claim-recovery";
 import { applyAuthorGate } from "./logic/author-gate";
+import { explainFinishedBrief } from "./logic/brief-explanation";
 import { applyConditionCheck } from "./logic/condition-check";
 import {
   isPermanentSyncFailure,
@@ -51,6 +52,7 @@ import {
   JobFailureOutcomes,
   RunDecisionKinds,
   RunPools,
+  type BriefRef,
   type GenerateTask,
   type GenerateTaskDeps,
   type GenerateTaskHelpers,
@@ -315,8 +317,10 @@ async function announceFailedRun(
 ): Promise<void> {
   const { run } = start;
   if (run.standsOnStoredBrief === true) {
-    if (progress.context !== undefined) {
-      await settleStoredBriefRun(progress.context);
+    const { context } = progress;
+    if (context !== undefined) {
+      await settleStoredBriefRun(context);
+      await explainFinishedBrief(context, context.existingBrief?.id);
     }
     return;
   }
@@ -438,7 +442,8 @@ async function runGeneration(
   if (decision.kind === RunDecisionKinds.STAND_DOWN) {
     return;
   }
-  await generateUnderWatch(context, decision, conditions);
+  const { id } = await generateUnderWatch(context, decision, conditions);
+  await explainFinishedBrief(context, id);
 }
 
 /**
@@ -451,7 +456,7 @@ async function generateUnderWatch(
   context: RunContext,
   decision: GeneratingRun,
   reads: PreClaimReads,
-): Promise<void> {
+): Promise<BriefRef> {
   const { watch, shutdownSignal } = context;
   const settings = requireRunSettings(context.run);
   const generatorSignal =
@@ -462,7 +467,7 @@ async function generateUnderWatch(
   const traced = traceProviderCalls(bound, generatorSignal);
   const generator = countProviderCalls(traced, context.run);
   try {
-    await generateArtifacts(context, decision, generator, reads);
+    return await generateArtifacts(context, decision, generator, reads);
   } catch (error) {
     const outcome = resolveWatchOutcome(watch, error);
     if (outcome instanceof SupersededSignal) {
@@ -504,7 +509,7 @@ async function generateArtifacts(
   decision: GeneratingRun,
   generator: Generator,
   reads: PreClaimReads,
-): Promise<void> {
+): Promise<BriefRef> {
   const stops = listRunStops(context);
   const inputs = await traceRunStep("generation.inputs", stops, () =>
     prepareRunInputs(context, decision, reads),
@@ -526,6 +531,7 @@ async function generateArtifacts(
     finishRun(context, brief.briefRef),
   );
   await scheduleMovedHeadAfterPinnedRun(context);
+  return brief.briefRef;
 }
 
 /**

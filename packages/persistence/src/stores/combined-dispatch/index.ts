@@ -2,19 +2,16 @@ import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { readAttempt } from "../combined-request";
 import {
-  COMBINED_SETTING_KEYS,
   quoteCombined,
-  readCombinedPolicy,
   type CombinedPolicyRoute,
 } from "brief-core/combined-policy";
-import { and, eq, isNull, inArray } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { CombinedAttemptStates } from "types/combined";
 import { internal, type AppDatabase, type Tx } from "../../db/handle";
 import { combinedAttempt } from "../../schema/combined";
 import { generationAttempt } from "../../schema/generation-attempt";
-import { instanceRevision } from "../../schema/instance-revision";
-import { instanceSetting } from "../../schema/instance-setting";
 import { ChargeOutcomes, GenerationKinds } from "../../types";
+import { matchesCaller } from "../combined-request/caller";
 import { checkRequest } from "../combined-request/eligibility";
 import type { StoredCombinedRequest } from "../combined-request/types";
 import { chargeRow, lockInstanceCap } from "../generation";
@@ -22,31 +19,16 @@ import { resolveScope, type RowScope } from "../scope";
 import {
   hasActiveCaller,
   hasActiveConnection,
+  lockPolicy,
   stillAuthorized,
 } from "./access";
 import { readChargeDay, type ChargeDay } from "./charge-day";
+import { CombinedDispatchRefusals, type CombinedDispatchResult } from "./types";
 
-async function lockPolicy(tx: Tx, request: StoredCombinedRequest) {
-  const [revision] = await tx.select().from(instanceRevision).for("share");
-  if (revision?.revision.toString() !== request.inputs.settingsRevision) {
-    return undefined;
-  }
-  const rows = await tx
-    .select({ key: instanceSetting.key, value: instanceSetting.value })
-    .from(instanceSetting)
-    .where(inArray(instanceSetting.key, COMBINED_SETTING_KEYS))
-    .for("share");
-  const settings = new Map<string, unknown>();
-  for (const row of rows) {
-    if (row.value !== null) {
-      settings.set(row.key, JSON.parse(row.value));
-    }
-  }
-  return readCombinedPolicy(settings, {
-    repoId: String(request.repoId),
-    installed: resolveScope(request.ctx).installationId !== null,
-  });
-}
+const REFUSED = {
+  ok: false,
+  error: CombinedDispatchRefusals.REFUSED,
+} as const;
 
 function waiting(
   scope: RowScope,
@@ -61,7 +43,7 @@ function waiting(
     eq(combinedAttempt.id, request.id),
     eq(combinedAttempt.pullRequestId, request.pullRequestId),
     eq(combinedAttempt.briefId, request.briefId),
-    eq(combinedAttempt.reviewerId, request.reviewerId),
+    matchesCaller(request.caller),
     eq(combinedAttempt.requestKey, request.requestKey),
     eq(combinedAttempt.state, CombinedAttemptStates.WAITING),
     measurementId === undefined
@@ -76,7 +58,7 @@ async function reserve(
   day: ChargeDay,
   route: CombinedPolicyRoute,
   measurementId?: string,
-) {
+): Promise<CombinedDispatchResult> {
   const { inputs, pullRequestId } = request;
   const scope = resolveScope(request.ctx);
   const target = {
@@ -92,8 +74,11 @@ async function reserve(
     settingsRevision: BigInt(inputs.settingsRevision),
     runModel: route,
   });
-  if (!charge.ok || charge.value.kind !== ChargeOutcomes.CHARGED) {
-    return undefined;
+  if (!charge.ok) {
+    return REFUSED;
+  }
+  if (charge.value.kind !== ChargeOutcomes.CHARGED) {
+    return { ok: false, error: CombinedDispatchRefusals.BUDGET };
   }
   const { runId } = charge.value;
   await tx
@@ -112,7 +97,7 @@ async function reserve(
   if (!claimed) {
     throw new Error("Combined reservation lost");
   }
-  return runId;
+  return { ok: true, value: runId };
 }
 
 async function lockAuthorizedRequest(
@@ -178,21 +163,21 @@ export async function dispatchCombined(
   handle: AppDatabase,
   request: StoredCombinedRequest,
   measurementId?: string,
-): Promise<string | undefined> {
+): Promise<CombinedDispatchResult> {
   const { inputs } = request;
   return internal(handle).transaction(async (tx) => {
     const policy = await lockAuthorizedRequest(tx, request, measurementId);
     if (!policy) {
-      return undefined;
+      return REFUSED;
     }
     // Do not block unrelated generation while waiting for a grant refresh.
     await lockInstanceCap(tx);
     if (!(await stillAuthorized(tx, request))) {
-      return undefined;
+      return REFUSED;
     }
     const day = await readChargeDay(tx);
     if (day.at >= request.expiresAt) {
-      return undefined;
+      return REFUSED;
     }
     const quote = quoteCombined(policy, inputs.inputTokens);
     if (
@@ -200,7 +185,7 @@ export async function dispatchCombined(
       quote.value.timeoutMs !== inputs.timeoutMs ||
       quote.value.maxOutputTokens !== inputs.maxOutputTokens
     ) {
-      return undefined;
+      return REFUSED;
     }
     return reserve(tx, request, day, inputs.route, measurementId);
   });
