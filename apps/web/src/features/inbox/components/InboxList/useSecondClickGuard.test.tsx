@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { Button } from "@web/components/Button";
 import { DOUBLE_CLICK_MS, DOUBLE_CLICK_REACH_PX } from "./consts";
 import {
   useSecondClickGuard,
@@ -29,7 +30,7 @@ function renderGuard(): SecondClickGuard {
         onClickCapture={guard.stopSecondClick}
         onPointerDownCapture={guard.recordPress}
       >
-        <button onClick={onRowClick}>Row</button>
+        <Button onClick={onRowClick}>Row</Button>
       </div>
     );
   }
