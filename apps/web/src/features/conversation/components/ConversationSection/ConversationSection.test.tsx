@@ -48,6 +48,8 @@ import type { ConversationPlan } from "./types";
 
 import type * as DigestGroupViewModule from "./DigestGroupView";
 import type { DigestGroupViewProps } from "./DigestGroupView";
+import type * as ThreadDetailModule from "../ThreadRowView/ThreadDetail";
+import type { ThreadDetailProps } from "../ThreadRowView/ThreadDetail";
 
 const digestFault = vi.hoisted(() => ({ thrown: false }));
 
@@ -62,9 +64,21 @@ vi.mock("./DigestGroupView", async (importOriginal) => {
   return { ...actual, DigestGroupView: FaultyDigestGroupView };
 });
 
+const detailRenders = vi.hoisted(() => ({ threadIds: new Array<number>() }));
+
+vi.mock("../ThreadRowView/ThreadDetail", async (importOriginal) => {
+  const actual = await importOriginal<typeof ThreadDetailModule>();
+  function CountedThreadDetail(props: ThreadDetailProps) {
+    detailRenders.threadIds.push(props.row.thread.rootCommentId);
+    return <actual.ThreadDetail {...props} />;
+  }
+  return { ...actual, ThreadDetail: CountedThreadDetail };
+});
+
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
+  detailRenders.threadIds.length = 0;
 });
 
 /** The composer's durable draft, read where it actually lives. */
@@ -633,6 +647,42 @@ describe("ConversationSection", () => {
           .getAttribute("aria-expanded"),
       ).toBe("false"),
     );
+  });
+
+  it("renders no thread again when the page around the section does", async () => {
+    const { openSection } = renderSection({ plan: plan([ready()]) });
+    await screen.findByRole("button", { name: /This null check looks/ });
+    expect(detailRenders.threadIds).toContain(9001);
+    detailRenders.threadIds.length = 0;
+
+    openSection();
+
+    expect(detailRenders.threadIds).toEqual([]);
+  });
+
+  it("renders only the toggled thread again", async () => {
+    const data = conversation();
+    const [thread] = data.threads;
+    if (thread === undefined) {
+      throw new Error("fixture has no thread");
+    }
+    const threads = [thread, { ...thread, rootCommentId: 9003 }];
+    renderSection({
+      plan: plan([{ kind: "ready", conversation: { ...data, threads } }]),
+    });
+    const rows = await screen.findAllByRole("button", {
+      name: /This null check looks/,
+    });
+    const firstRow = rows[0];
+    if (firstRow === undefined) {
+      throw new Error("no thread row rendered");
+    }
+    detailRenders.threadIds.length = 0;
+
+    fireEvent.click(firstRow);
+
+    expect(firstRow.getAttribute("aria-expanded")).toBe("false");
+    expect(detailRenders.threadIds).toEqual([9001]);
   });
 
   it("starts file labels afresh for unplaced threads and bot groups", async () => {
