@@ -18,6 +18,18 @@ export const PENDING_CEILING_MS = 400;
 /** Chunks above this row count are rendered plain, never tokenized. */
 export const CHUNK_ROW_CEILING = 1000;
 
+/** How many grammars one page load may prime, however many rows the reader points at. */
+export const PRIMED_GRAMMARS_PER_PAGE = 4;
+
+// Measured against @shikijs/langs 4.4.3: priming C++ takes 1.3 s of CPU where
+// every other grammar takes under 0.3 s, and priming HTML or Astro spares its
+// first chunk under a third. Re-measure on a shiki upgrade.
+export const UNPRIMED_GRAMMARS: ReadonlySet<GrammarName> = new Set([
+  GrammarNames.ASTRO,
+  GrammarNames.CPP,
+  GrammarNames.HTML,
+]);
+
 // Measured against @shikijs/langs 4.4.3: gzip level 9 over each grammar
 // module on its own. Re-measure on a shiki upgrade; a stale number silently
 // overspends the budget.

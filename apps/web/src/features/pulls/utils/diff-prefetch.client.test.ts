@@ -9,10 +9,13 @@ vi.mock("../../../data/apiFetch", async (importOriginal) => {
   return { ...actual, apiFetch: vi.fn() };
 });
 
+vi.mock("./prime-highlighter", () => ({ primeBriefHighlighter: vi.fn() }));
+
 import { apiFetch } from "../../../data/apiFetch";
 import { briefFixture, makeChunk } from "@web/features/brief/test-utils";
 import type { Brief } from "@web/features/brief/model";
 import { prefetchSpanDiff, readDiffPreloadPath } from "./diff-prefetch";
+import { primeBriefHighlighter } from "./prime-highlighter";
 
 const SPAN = { base: "a".repeat(40), head: "b".repeat(40) };
 const DIFF_PATH = `/api/repos/424242/pulls/7/diff?base=${SPAN.base}&head=${SPAN.head}`;
@@ -46,6 +49,7 @@ function listDiffReads(): unknown[] {
 
 afterEach(() => {
   vi.mocked(apiFetch).mockReset();
+  vi.mocked(primeBriefHighlighter).mockReset();
 });
 
 describe("the span diff prefetch in the browser", () => {
@@ -103,5 +107,68 @@ describe("the span diff prefetch in the browser", () => {
 
   it("leaves the preload link to the server render", () => {
     expect(readDiffPreloadPath("424242", 7, SPAN)).toBeUndefined();
+  });
+});
+
+describe("priming the highlighter for a hovered brief", () => {
+  it("starts once the hovered diff has landed", async () => {
+    let answerDiff: (diff: Response) => void = () => undefined;
+    vi.mocked(apiFetch).mockReturnValue(
+      new Promise((resolve) => {
+        answerDiff = resolve;
+      }),
+    );
+    const brief = stubBriefOfFiles(1);
+    startPrefetch(true, brief);
+    await settle();
+    expect(primeBriefHighlighter).not.toHaveBeenCalled();
+
+    answerDiff(new Response("diff"));
+    await vi.waitFor(() => {
+      expect(primeBriefHighlighter).toHaveBeenCalledTimes(1);
+    });
+    expect(primeBriefHighlighter).toHaveBeenCalledWith(brief);
+  });
+
+  it("waits for the page's own code, which shares the line", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(new Response("diff"));
+    let finishPageCode: () => void = () => undefined;
+    const pageCode = new Promise<void>((resolve) => {
+      finishPageCode = resolve;
+    });
+    prefetchSpanDiff(new QueryClient(), {
+      repoId: "424242",
+      prNumber: 7,
+      span: SPAN,
+      preload: true,
+      brief: Promise.resolve(stubBriefOfFiles(1)),
+      loadPageCode: () => pageCode,
+    });
+    await settle();
+    await settle();
+    expect(primeBriefHighlighter).not.toHaveBeenCalled();
+
+    finishPageCode();
+    await vi.waitFor(() => {
+      expect(primeBriefHighlighter).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("never starts for a diff that failed to load", async () => {
+    vi.mocked(apiFetch).mockRejectedValue(new Error("offline"));
+    startPrefetch(true, stubBriefOfFiles(1));
+    await settle();
+
+    expect(listDiffReads()).toHaveLength(1);
+    expect(primeBriefHighlighter).not.toHaveBeenCalled();
+  });
+
+  it("never starts on a navigation, whose page warms its own languages", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(new Response("diff"));
+    startPrefetch(false, stubBriefOfFiles(1));
+    await settle();
+
+    expect(listDiffReads()).toHaveLength(1);
+    expect(primeBriefHighlighter).not.toHaveBeenCalled();
   });
 });

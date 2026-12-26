@@ -4,6 +4,7 @@ import type { ParsedDiffLine } from "brief-core/chunk-layout";
 import type {
   tokenizeRequestSchema,
   warmRequestSchema,
+  primeRequestSchema,
   cancelRequestSchema,
   tokensReplySchema,
   workerReplySchema,
@@ -191,6 +192,7 @@ export const TokenMessageKinds = {
   TOKENS: "tokens",
   FAILED: "failed",
   WARM: "warm",
+  PRIME: "prime",
   CANCEL: "cancel",
 } as const;
 /** @public */
@@ -244,6 +246,7 @@ export type ChunkTokensState =
 // The wire shapes are the schemas; a consumer never names schemas.ts for a type.
 export type TokenizeRequest = z.infer<typeof tokenizeRequestSchema>;
 export type WarmRequest = z.infer<typeof warmRequestSchema>;
+export type PrimeRequest = z.infer<typeof primeRequestSchema>;
 export type CancelRequest = z.infer<typeof cancelRequestSchema>;
 export type TokensReply = z.infer<typeof tokensReplySchema>;
 export type WorkerReply = z.infer<typeof workerReplySchema>;

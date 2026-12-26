@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
 import { countBriefFiles, type Brief } from "@web/features/brief/model";
 import {
@@ -19,6 +19,8 @@ export interface SpanDiffPrefetch {
    * request still generating has none, so a hover over it starts nothing.
    */
   brief?: Promise<Brief>;
+  /** Joins the download of the page's own scripts a hover has started. */
+  loadPageCode?: () => Promise<void> | undefined;
 }
 
 export function isServerRender(): boolean {
@@ -62,10 +64,31 @@ export function prefetchSpanDiff(
         span.head,
         fileCount,
       );
-      return queryClient.prefetchQuery(options);
+      return queryClient
+        .prefetchQuery(options)
+        .then(() => input.loadPageCode?.())
+        .then(() => primeForDiff(queryClient, options.queryKey, brief));
     },
     () => undefined,
   );
+}
+
+/**
+ * After the diff and the page's code: the highlighter is a large download, and
+ * on a slow link it would hold back the page that needs it. A diff that did
+ * not land is a page the reader is not about to open.
+ */
+async function primeForDiff(
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+  brief: Brief,
+): Promise<void> {
+  if (queryClient.getQueryData(queryKey) === undefined) {
+    return;
+  }
+
+  const primer = await import("./prime-highlighter").catch(() => undefined);
+  primer?.primeBriefHighlighter(brief);
 }
 
 /**

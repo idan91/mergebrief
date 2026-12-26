@@ -1,0 +1,23 @@
+import { a, type B } from "./a";
+// comment
+/* block */
+/** Doc {@link x} */
+# comment
+@Decorator({ key: "value" })
+export class Foo<T> extends Bar implements Baz {
+  private readonly count: number = 1;
+  async run(input: string, other?: T[]): Promise<void> {
+    const value = await this.call(input ?? 'x', `t ${other.length + 1}`);
+    if (value === undefined && !input) { return; }
+    for (const item of [1, 2.5, 0xff]) { items.push({ item, name: item.id, ...rest }); }
+    return items.map((entry) => entry.value).filter(Boolean);
+  }
+}
+def run(self, name: str = "x") -> None:
+    return [x for x in range(10) if x]
+func main() { fmt.Println("x", a.b) }
+SELECT a, count(*) FROM t WHERE id = 1 ORDER BY a;
+<div className="x" onClick={() => go(1)}>{text}</div>
+.a:hover > .b { color: var(--x); margin: 0 1px; @include m($a); }
+- key: value
+  "json": [true, null, 12]

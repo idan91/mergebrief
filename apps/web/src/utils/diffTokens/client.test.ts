@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getDiffTokenWorker,
   planBriefGrammars,
+  primeDiffTokenWorker,
   requestChunkTokens,
   requestSnippetTokens,
   resetDiffTokenWorker,
@@ -506,5 +507,54 @@ describe("requestSnippetTokens", () => {
     void requestSnippetTokens(makeSnippetRequest({ snippetKey: "same" }));
 
     expect(readWorker().sent).toHaveLength(2);
+  });
+});
+
+describe("primeDiffTokenWorker", () => {
+  it("posts each language once a page load", () => {
+    primeDiffTokenWorker([GrammarNames.TYPESCRIPT, GrammarNames.GO]);
+    primeDiffTokenWorker([GrammarNames.GO, GrammarNames.CSS]);
+    primeDiffTokenWorker([GrammarNames.TYPESCRIPT]);
+
+    expect(readWorker().sent).toEqual([
+      {
+        kind: TokenMessageKinds.PRIME,
+        grammars: [GrammarNames.TYPESCRIPT, GrammarNames.GO],
+      },
+      { kind: TokenMessageKinds.PRIME, grammars: [GrammarNames.CSS] },
+    ]);
+  });
+
+  it("stops at four languages however many briefs are pointed at", () => {
+    const languages = [
+      GrammarNames.TYPESCRIPT,
+      GrammarNames.GO,
+      GrammarNames.CSS,
+      GrammarNames.PYTHON,
+      GrammarNames.RUST,
+      GrammarNames.JAVA,
+    ];
+    for (const grammar of languages) {
+      primeDiffTokenWorker([grammar]);
+    }
+
+    expect(readWorker().sent).toHaveLength(4);
+  });
+
+  it("starts no worker for a language too slow to prime", () => {
+    primeDiffTokenWorker([
+      GrammarNames.CPP,
+      GrammarNames.HTML,
+      GrammarNames.ASTRO,
+    ]);
+
+    expect(StubWorker.latest).toBeUndefined();
+  });
+
+  it("skips a language a chunk was already sent in", () => {
+    void requestChunkTokens(makeRequest());
+    primeDiffTokenWorker([GrammarNames.TYPESCRIPT]);
+
+    expect(readWorker().sent).toHaveLength(1);
   });
 });

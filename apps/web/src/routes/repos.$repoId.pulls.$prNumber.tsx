@@ -201,11 +201,12 @@ function prefetchWaitDiff(
 export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
   validateSearch: parsePrSearch,
   loaderDeps: ({ search }) => readRevisionRequest(search),
-  loader: async ({ context, params, deps, location, preload }) => {
+  loader: async ({ context, params, deps, location, preload, route }) => {
     const repoId = assertRepoId(params.repoId);
     const prNumber = parsePrNumber(params.prNumber);
     const explicit =
       deps.rev === undefined ? readExplicitSpan(deps) : undefined;
+    const loadPageCode = () => route.options.component?.preload?.();
     // The version notice sits above the content: prefetched so the band
     // renders with the page instead of shifting it after scroll restore.
     const versionPrefetch = context.queryClient.prefetchQuery({
@@ -235,6 +236,7 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
           span: explicit,
           preload,
           brief: briefRead,
+          loadPageCode,
         });
         const [metaResult, briefResult] = await Promise.allSettled([
           context.queryClient.ensureQueryData(
@@ -293,6 +295,7 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
           span: state.span,
           preload,
           brief: briefRead,
+          loadPageCode,
         });
         await Promise.all([
           briefRead,

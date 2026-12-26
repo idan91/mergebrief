@@ -1,4 +1,8 @@
-import { GRAMMAR_BUDGET_BYTES } from "./consts";
+import {
+  GRAMMAR_BUDGET_BYTES,
+  PRIMED_GRAMMARS_PER_PAGE,
+  UNPRIMED_GRAMMARS,
+} from "./consts";
 import { resolveGrammar } from "./grammarMap";
 import { planGrammarBudget } from "./planGrammarBudget";
 import { replyEnvelopeSchema } from "./schemas";
@@ -17,6 +21,7 @@ import {
   type FileGrammarRows,
   type GrammarBudgetPlan,
   type GrammarName,
+  type PrimeRequest,
   type ReplyEnvelope,
   type RowTokenEntry,
   type SnippetTokensRequest,
@@ -74,6 +79,10 @@ let workerHandle: DiffTokenWorkerHandle;
 let workerFailed = false;
 let currentBriefKey: string | undefined;
 let nextRequestId = 0;
+let primedCount = 0;
+
+/** Grammars the worker was asked to run on this page, so priming them gains nothing. */
+const startedGrammars = new Set<GrammarName>();
 
 /**
  * One worker per page. `undefined` where the runtime has no Worker at all,
@@ -127,6 +136,36 @@ export function warmDiffTokenWorker(
   const message: WarmRequest = {
     kind: TokenMessageKinds.WARM,
     grammars: [...grammars],
+  };
+  // A Worker's postMessage takes no target origin; the rule reads window's.
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin
+  worker.postMessage(message);
+}
+
+/**
+ * Has the worker run grammars the reader may need next, so their first chunk
+ * is coloured sooner. The caller is guessing: each grammar is primed once a
+ * page load, and a few in all.
+ */
+export function primeDiffTokenWorker(grammars: readonly GrammarName[]): void {
+  const unstarted = grammars.filter(
+    (grammar) =>
+      !startedGrammars.has(grammar) && !UNPRIMED_GRAMMARS.has(grammar),
+  );
+  const primed = unstarted.slice(0, PRIMED_GRAMMARS_PER_PAGE - primedCount);
+  const worker = primed.length === 0 ? undefined : getDiffTokenWorker();
+  if (worker === undefined) {
+    return;
+  }
+
+  primedCount += primed.length;
+  for (const grammar of primed) {
+    startedGrammars.add(grammar);
+  }
+
+  const message: PrimeRequest = {
+    kind: TokenMessageKinds.PRIME,
+    grammars: primed,
   };
   // A Worker's postMessage takes no target origin; the rule reads window's.
   // oxlint-disable-next-line unicorn/require-post-message-target-origin
@@ -239,6 +278,8 @@ export function resetDiffTokenWorker(): void {
   recordsBySource.clear();
   recordsByRequest.clear();
   nextRequestId = 0;
+  primedCount = 0;
+  startedGrammars.clear();
 }
 
 function shapeSettledHandle(result: ChunkTokensResult): ChunkTokensHandle {
@@ -309,6 +350,7 @@ function startRecord(
     settle,
     waiters: 1,
   };
+  startedGrammars.add(grammar);
   recordsBySource.set(cacheKey, record);
   recordsByRequest.set(requestId, record);
 
