@@ -15,7 +15,7 @@ To check: open the brief's details (the `i` button in its header). The Repo conf
 | Purpose | Example |
 | --- | --- |
 | Grouping: which directories or files form one review unit | "Treat `apps/api` and `apps/api-client` as one unit; they always change together." |
-| Glossary: your own names for your concepts, used in summaries | "The ledger is `services/billing/ledger`; never call it the database." |
+| Glossary: your own names for your concepts, used in summaries and [explained to readers](#terms-in-an-explanation) | "The ledger is `services/billing/ledger`; never call it the database." |
 | Noise: paths whose churn tells a reviewer little | "`generated/**` and `*.snap` changes are low-signal." |
 | Reading order: which directory is the foundation of which | "`packages/schema` is the foundation of `packages/engine`; read schema changes first." |
 | Phrasing: tone and framing of the summaries | "Prefer plain, terse summaries." |
@@ -34,6 +34,18 @@ The model ignores any instruction that tries to:
 - address the model as an agent or ask it to take an action.
 
 Rewording does not get around these. If you want a new fact about a change, such as "touches billing", define it as an attribute in `policy.yaml`; instructions can only shape how existing facts are presented.
+
+## Terms in an explanation
+
+A [high-level explanation](../use/reviewing.md#read-the-high-level-explanation) underlines your product's terms and shows what each one means. It takes the meanings from your repository, so a term nobody wrote down gets no underline. To add one, start a line with the term in bold:
+
+```markdown
+- **Settlement**: the day's card payments, sent to the bank in one batch.
+```
+
+Write it in this file, or in a `CONTEXT.md`, `GLOSSARY.md` or `docs/glossary.md` you already keep. MergeBrief reads all four at the pull request's base commit, up to 256 KB each, and sends only the terms that the title, the description, the ticket or the goals use. If two files explain the same term, the first one in that order wins.
+
+To check: open a new explanation of a pull request whose description uses the term. The term has a dotted underline that opens your meaning.
 
 ## Size limit
 

@@ -1,0 +1,18 @@
+@use "mixins";
+
+@layer components {
+  .changes {
+    padding-block: calc(var(--space-6) + var(--space-2)) var(--space-4);
+    border-block-start: 1px solid var(--color-line);
+
+    @include mixins.for-phone {
+      padding-block-start: var(--space-6);
+    }
+
+    ul {
+      margin: var(--space-2-5) 0 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+}

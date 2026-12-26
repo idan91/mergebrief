@@ -1,0 +1,29 @@
+@use "mixins";
+@use "functions";
+
+@layer components {
+  .history {
+    > button {
+      max-inline-size: 100%;
+      white-space: normal;
+    }
+
+    article {
+      padding-block: var(--space-4);
+      border-block-start: 1px solid var(--color-line);
+    }
+
+    h3 {
+      margin: 0;
+      font-size: var(--font-size-3);
+    }
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: functions.to-rem(24px);
+
+      @include mixins.focus-visible;
+    }
+  }
+}

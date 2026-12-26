@@ -212,7 +212,7 @@ test("a line link this brief cannot scroll to drops the param and says so", asyn
   await expect(page.getByTestId("line-link-notice")).toBeHidden();
 });
 
-test("Back across a Scope change keeps Focus mode and corrects the Address", async ({
+test("only enters Focus from Full brief and leaves it for Changes only", async ({
   page,
 }) => {
   await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
@@ -231,16 +231,13 @@ test("Back across a Scope change keeps Focus mode and corrects the Address", asy
   await expect(page).toHaveURL(/view=changes/);
 
   await page.keyboard.press("z");
-  await expect(page).toHaveURL(/focus=true/);
+  await expect(focusIndicator).toHaveCount(0);
+  await expect(page).not.toHaveURL(/focus=true/);
   await page.goBack();
-
-  // The Brief view store owns focus mode: the older entry is rewritten to say so.
   await expect(page).not.toHaveURL(/view=changes/);
+  await page.keyboard.press("z");
   await expect(page).toHaveURL(/focus=true/);
   await expect(focusIndicator).toBeVisible();
-
-  await page.keyboard.press("z");
-  await expect(page).not.toHaveURL(/focus=true/);
   await page.goForward();
 
   await expect(page).toHaveURL(/view=changes/);

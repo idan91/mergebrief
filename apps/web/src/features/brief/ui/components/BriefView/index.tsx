@@ -1,4 +1,7 @@
-import { memo, useMemo } from "react";
+import { useViewerId } from "@web/features/account";
+import { Activity, memo, useMemo, useState } from "react";
+import type { ExplanationResult } from "contract";
+import { SavedItemTargetKinds } from "types/reviews";
 
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
 import { ExpansionProvider } from "../../../model/expansion/useExpansion";
@@ -13,10 +16,11 @@ import { useHeldCardPosition } from "./reading/useHeldCardPosition";
 import { ReviewPostureProvider } from "../../hooks/useReviewPosture";
 import { ConversationSection } from "@web/features/conversation";
 import { RegionBoundary } from "@web/components/RegionBoundary";
-import { SubmitModal } from "@web/features/review";
+import { SavedItems, SaveForLater, SubmitModal } from "@web/features/review";
 import {
   ReviewFlowProvider,
   ReviewSessionProvider,
+  SavedItemsProvider,
 } from "@web/features/review/session";
 import { MarkReadyModal } from "./MarkReadyModal";
 import { ChunkWindowProvider } from "./reading/chunk-windows";
@@ -27,6 +31,14 @@ import { FocusShortcuts } from "./FocusShortcuts";
 import { LargeTitle } from "./LargeTitle";
 import { DiffTimeoutNotice } from "../DiffTimeoutNotice";
 import { LineLinkNotice } from "./LineLinkNotice";
+import { resolvePassage, hasPassageDraft } from "../Explanation/passage-target";
+import { deriveInventory } from "../ChangeInventory/utils";
+import { OutcomeWarnings } from "../ChangeInventory/OutcomeWarnings";
+import { Explanation } from "../Explanation";
+import { OutcomePictures } from "./OutcomePictures";
+import { ExplanationPanel } from "../../../explanation/ExplanationPanel";
+import { useExplanation } from "../../../explanation/useExplanation";
+import { mayArrive } from "../../../explanation/utils";
 import { Masthead } from "./Masthead";
 import { IntentBar } from "./IntentBar";
 import { ProductDiffBar } from "./ProductDiffBar";
@@ -34,11 +46,13 @@ import { CarryOver } from "./CarryOver";
 import { Header } from "./Header";
 import { BriefControlsSheet } from "./BriefControlsSheet";
 import { LandscapeRow } from "./LandscapeRow";
+import { useHeldPassageLink } from "./hooks/useHeldPassageLink";
 import { useRotationHold } from "./hooks/useRotationHold";
 import { PhoneBar } from "./PhoneBar";
 import { Toast } from "@web/components/Toast";
 import { ReadingToolbar } from "./ReadingToolbar";
 import { ReanchorBanner } from "./ReanchorBanner";
+import { ReturnBar } from "./ReturnBar";
 import { RiskFlagModals } from "./RiskFlagModals";
 import { ShortcutsModal } from "@web/components/ShortcutsModal";
 import { NoticeSurfaces, VersionNotice } from "@web/features/version";
@@ -47,7 +61,11 @@ import { BRIEF_SHORTCUT_SECTIONS } from "./consts";
 import { Sidebar } from "./Sidebar";
 import { StickyGroupTitle } from "./StickyGroupTitle";
 import { StoryView } from "./StoryView";
-import { CONTENT_START_ATTR, deriveChunkSizes } from "./utils";
+import {
+  buildSavedGroups,
+  CONTENT_START_ATTR,
+  deriveChunkSizes,
+} from "./utils";
 import { buildLineOwnersByFile } from "../../../model/utils/line-owner";
 import { CompareParams } from "../../../model/comparison/types";
 import type { ChangesReviewWiring } from "./ChangesOnlyView/types";
@@ -75,6 +93,7 @@ export function BriefView({
   review,
   conversation,
 }: BriefViewProps) {
+  const viewerId = useViewerId();
   // Restored drafts resolve their lines against the rows; the screen keeps
   // the stable model, so a landed diff re-renders only the cards.
   const sessionModel = useMemo(
@@ -83,19 +102,26 @@ export function BriefView({
   );
   return (
     <ReviewSessionProvider
+      key={viewerId}
       briefId={reading.briefId}
       model={sessionModel}
       reads={review?.sessionReads}
       session={review?.session}
       writes={review?.writes}
     >
-      <BriefViewContent
-        reading={reading}
-        address={address}
-        pr={pr}
-        review={review}
-        conversation={conversation}
-      />
+      <SavedItemsProvider
+        readOnly={review?.readOnly !== undefined}
+        revisionPending={address.revisionPending}
+        target={review?.writes?.savedItemTarget}
+      >
+        <BriefViewContent
+          reading={reading}
+          address={address}
+          pr={pr}
+          review={review}
+          conversation={conversation}
+        />
+      </SavedItemsProvider>
     </ReviewSessionProvider>
   );
 }
@@ -139,6 +165,7 @@ function BriefViewContent(props: BriefViewProps) {
     liveSubmit,
     markReady,
     intentBarRef,
+    showIntentBar,
     flowStore,
     posture,
     readingPosition,
@@ -155,6 +182,9 @@ function BriefViewContent(props: BriefViewProps) {
     cardTrack,
     conversationPlan,
     expansionSource,
+    openPassage,
+    explanationReturn,
+    returnToExplanation,
     lineLinkMissed,
     dismissLineLinkMiss,
     shareChunk,
@@ -167,6 +197,7 @@ function BriefViewContent(props: BriefViewProps) {
     riskAttrCycle,
   } = useBriefViewFacade(props);
 
+  const explanationScope = pr?.explanationScope;
   // The provider memoizes on this identity, so it has to be stable itself.
   const chunkSizes = useMemo(() => {
     const chunks = model.groups.flatMap((group) => group.chunks);
@@ -177,6 +208,9 @@ function BriefViewContent(props: BriefViewProps) {
     chunkLayout?.codePending === true,
     chunkWindowsRef.current,
   );
+  const explanation = useExplanation(explanationScope);
+  const holdPassageLink = useHeldPassageLink(fileRows !== undefined);
+  useHeldCardPosition(mayArrive(explanation), chunkWindowsRef.current);
   // Per file, shared by both scopes: a story card frames a sibling span with
   // its owner, a Changes guest table anchors a row to it.
   const lineOwnersByFile = useMemo(
@@ -198,6 +232,20 @@ function BriefViewContent(props: BriefViewProps) {
   const groupTitles = Object.fromEntries(
     brief.changeGroups.map((group) => [group.id, group.title]),
   );
+  const [displayed, setDisplayed] = useState<ExplanationResult>();
+  const selectedResult =
+    regions.overview &&
+    displayed &&
+    explanationScope &&
+    displayed.headSha === explanationScope.head &&
+    displayed.baseSha === explanationScope.base
+      ? displayed
+      : undefined;
+  const inventory = useMemo(
+    () => deriveInventory(t, model, reading.filePatches, selectedResult),
+    [t, model, reading.filePatches, selectedResult],
+  );
+  const savedItemTarget = props.review?.writes?.savedItemTarget;
   const intentBar = brief.intentCheck ? (
     <IntentBar
       groupTitles={groupTitles}
@@ -242,6 +290,14 @@ function BriefViewContent(props: BriefViewProps) {
         />
       </RegionBoundary>
     ) : null;
+  const savedItems = (
+    <SavedItems
+      displayedResult={selectedResult}
+      groups={buildSavedGroups(t, model.groups)}
+      jumpToGroup={(groupId) => queueJumpFromChanges(groupId, true)}
+      key={briefId}
+    />
+  );
   const readThroughAvailable =
     overlay.compareState.view === "full" && session.chunkIds.length > 0;
   const toolbarFilter =
@@ -257,6 +313,7 @@ function BriefViewContent(props: BriefViewProps) {
         }
       : undefined;
   const toolbarControls = {
+    focusChunk: readThroughAvailable ? session.toggleFocusMode : undefined,
     filter: toolbarFilter,
     rail: attributeRail,
     jumpToGroup: session.jumpToGroup,
@@ -322,6 +379,7 @@ function BriefViewContent(props: BriefViewProps) {
                     <Header
                       toggleShortcuts={session.toggleShortcuts}
                       focusMode={session.focusMode}
+                      savedItems={savedItems}
                       largeTitle={largeTitle}
                       landscapeRow={landscapeRow}
                       brief={brief}
@@ -408,19 +466,116 @@ function BriefViewContent(props: BriefViewProps) {
                         />
                       ) : null}
 
-                      {regions.summary ? (
-                        <Masthead
-                          hasToolbar={regions.toolbar}
-                          totals={session.totals}
-                          ownDraft={ownDraftActive}
-                          brief={brief}
-                          model={model}
-                          repoConfig={repoConfig}
+                      {storyPaneMounted && explanationScope ? (
+                        <div hidden={!regions.overview}>
+                          <ExplanationPanel
+                            key={JSON.stringify(explanationScope)}
+                            readOnly={pr?.explanationReadOnly === true}
+                            announce={announce}
+                            scope={explanationScope}
+                            renderResult={(result) => (
+                              <Explanation
+                                key={result.id}
+                                result={result}
+                                summary={brief.summary}
+                                intentCheck={brief.intentCheck}
+                                onShowIntentCheck={showIntentBar}
+                                onDisplay={setDisplayed}
+                                renderSave={(outcomeId, headingId) =>
+                                  result.current &&
+                                  savedItemTarget?.base === result.baseSha &&
+                                  savedItemTarget.head === result.headSha ? (
+                                    <SaveForLater
+                                      target={{
+                                        kind: SavedItemTargetKinds.OUTCOME,
+                                        id: `${result.id}:${outcomeId}`,
+                                      }}
+                                      headingId={headingId}
+                                    />
+                                  ) : null
+                                }
+                                renderWarnings={(id) =>
+                                  result === selectedResult ? (
+                                    <OutcomeWarnings
+                                      inventory={inventory}
+                                      outcomeId={id}
+                                      jumpToChunk={(chunkId, event) =>
+                                        jumpToChunkFromSidebar(
+                                          chunkId,
+                                          event.detail === 0,
+                                        )
+                                      }
+                                    />
+                                  ) : null
+                                }
+                                renderPictures={(visual) => (
+                                  <OutcomePictures
+                                    brief={brief}
+                                    visual={visual}
+                                  />
+                                )}
+                                onOpen={(passage, { title }) => {
+                                  const target = resolvePassage(
+                                    {
+                                      chunks: session.readingOrderedChunks,
+                                      files: inventory.files,
+                                      scope: explanationScope,
+                                      result,
+                                    },
+                                    passage,
+                                  );
+                                  return target
+                                    ? openPassage(target, title)
+                                    : holdPassageLink(passage);
+                                }}
+                                hasDraft={(passage) => {
+                                  if (
+                                    !session.reviewComments.length ||
+                                    !props.review?.session
+                                  ) {
+                                    return false;
+                                  }
+                                  const target = resolvePassage(
+                                    {
+                                      chunks: session.readingOrderedChunks,
+                                      files: inventory.files,
+                                      scope: explanationScope,
+                                      result,
+                                    },
+                                    passage,
+                                  );
+                                  return (
+                                    target !== undefined &&
+                                    hasPassageDraft(
+                                      session.reviewComments,
+                                      passage,
+                                      target,
+                                    )
+                                  );
+                                }}
+                              />
+                            )}
+                          />
+                        </div>
+                      ) : null}
+                      {storyPaneMounted && regions.summary ? (
+                        <Activity
+                          mode={regions.overview ? "visible" : "hidden"}
                         >
-                          {productDiffBar}
-                          {intentBar}
-                          {conversationSection}
-                        </Masthead>
+                          <Masthead
+                            explanation={explanation}
+                            hasToolbar={regions.toolbar}
+                            totals={session.totals}
+                            ownDraft={ownDraftActive}
+                            brief={brief}
+                            model={model}
+                            repoConfig={repoConfig}
+                          >
+                            {productDiffBar}
+                            {intentBar}
+                            {conversationSection}
+                          </Masthead>
+                        </Activity>
                       ) : null}
 
                       {regions.toolbar ? (
@@ -428,6 +583,7 @@ function BriefViewContent(props: BriefViewProps) {
                           key={`toolbar-${briefId}`}
                           comparison={overlay.comparison}
                           revisionNav={revisionNav}
+                          focusChunk={toolbarControls.focusChunk}
                           startReadThrough={toolbarControls.startReadThrough}
                           filter={toolbarControls.filter}
                           jumpToGroup={toolbarControls.jumpToGroup}
@@ -531,6 +687,7 @@ function BriefViewContent(props: BriefViewProps) {
                     </main>
                     {regions.sidebar ? (
                       <Sidebar
+                        inventory={inventory}
                         key={`sidebar-${briefId}`}
                         band={band}
                         groupThreadCounts={conversationWiring.groupThreadCounts}
@@ -581,6 +738,8 @@ function BriefViewContent(props: BriefViewProps) {
                     {ownDraftActive ? null : (
                       <>
                         <SubmitModal
+                          key={briefId}
+                          previewReview={submitFlow.previewReview}
                           receipt={session.receipt}
                           open={submitOpen}
                           close={closeSubmit}
@@ -611,10 +770,8 @@ function BriefViewContent(props: BriefViewProps) {
                               ? submitFlow.error
                               : null
                           }
+                          unconfirmedPreviewId={submitFlow.unconfirmedPreviewId}
                           submitNote={liveSubmit ? submitFlow.note : null}
-                          signatureLine={
-                            liveSubmit ? submitFlow.signatureLine : undefined
-                          }
                           staleHead={staleHead}
                           mentionSource={
                             conversationWiring.conversationComposer
@@ -658,6 +815,14 @@ function BriefViewContent(props: BriefViewProps) {
                       />
                     ) : null}
                     {session.focusMode ? <FocusShortcuts /> : null}
+                    {explanationReturn ? (
+                      <ReturnBar
+                        opener={explanationReturn.opener}
+                        raised={toast !== ""}
+                        title={explanationReturn.title}
+                        onReturn={returnToExplanation}
+                      />
+                    ) : null}
                     <Toast message={toast} testId="brief-toast" />
                     <div
                       className="sr-only"

@@ -22,6 +22,8 @@ const MUTATING_SPECS = [
   "**/inboxBulk.e2e.ts",
   "**/inboxDelete.e2e.ts",
   "**/instance-settings.e2e.ts",
+  "**/saved-items.e2e.ts",
+  "**/saved-explanation.e2e.ts",
   "**/review-from-changes.e2e.ts",
 ];
 

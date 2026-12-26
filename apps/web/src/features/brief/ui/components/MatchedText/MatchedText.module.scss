@@ -1,0 +1,7 @@
+@layer components {
+  .match {
+    border-radius: var(--radius-xs);
+    background: var(--color-accent-tint-medium);
+    color: var(--color-text-1);
+  }
+}

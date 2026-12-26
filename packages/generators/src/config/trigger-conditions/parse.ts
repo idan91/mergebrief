@@ -45,6 +45,21 @@ function describeIssue(
   return makeIssue(path, text, issue.path.map(renderPathSegment));
 }
 
+/**
+ * A union reports one issue for every shape it takes. The shape the value has
+ * is the one whose issue sits inside the value, and only that issue says which
+ * entry is wrong.
+ */
+function listOwnIssues(issue: z.core.$ZodIssue): readonly z.core.$ZodIssue[] {
+  if (issue.code !== "invalid_union") {
+    return [issue];
+  }
+  const matchingShape = issue.errors.find((shapeIssues) =>
+    shapeIssues.some((nested) => nested.path.length > 0),
+  );
+  return matchingShape ?? [issue];
+}
+
 function parseSetting(
   kind: TriggerConditionKind,
   raw: unknown,
@@ -53,9 +68,9 @@ function parseSetting(
 ): TriggerConditionSetting | undefined {
   const parsed = SETTING_SCHEMAS[kind].safeParse(raw);
   if (!parsed.success) {
-    const described = parsed.error.issues.map((issue) =>
-      describeIssue(path, issue),
-    );
+    const described = parsed.error.issues
+      .flatMap(listOwnIssues)
+      .map((issue) => describeIssue(path, issue));
     issues.push(...described);
     return undefined;
   }

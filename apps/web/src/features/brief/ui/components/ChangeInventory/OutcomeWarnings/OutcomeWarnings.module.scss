@@ -1,0 +1,26 @@
+@use "../../PassageLink/controls";
+@use "mixins";
+
+@layer components {
+  // The attribute outranks the link button's own rules whichever sheet loads last.
+  .warnings[type] {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-text-2);
+    text-decoration: none;
+
+    @include controls.action;
+    @include mixins.user-select(none);
+
+    svg {
+      color: var(--color-warning);
+    }
+
+    @include mixins.hover {
+      &:hover {
+        color: var(--color-text-1);
+      }
+    }
+  }
+}

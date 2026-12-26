@@ -41,6 +41,7 @@ export const SCROLL_START_FRAMES = 12;
 
 /** User inputs that abort an in-flight scroll to target; a click or drag in the target card counts. */
 export const SCROLL_ABORT_EVENTS = [
+  "popstate",
   "wheel",
   "touchstart",
   "touchmove",

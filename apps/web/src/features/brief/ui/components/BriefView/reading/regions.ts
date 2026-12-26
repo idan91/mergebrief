@@ -11,8 +11,10 @@ export interface ReadingModes {
 
 /** One flag per page region. */
 export interface VisibleRegions {
-  /** Summary + IntentBar (capped): one flag for both. */
+  /** The brief title and private review. */
   summary: boolean;
+  /** The whole-brief explanation and intent. */
+  overview: boolean;
   toolbar: boolean;
   stickyGroupTitle: boolean;
   /** Renders in the summary's masthead, so it is never true without summary. */
@@ -26,14 +28,12 @@ export interface VisibleRegions {
   landscapeRow: boolean;
 }
 
-/**
- * Mode precedence: Focus hides every region; Changes scope keeps
- * only the summary.
- */
+/** Changes keeps navigation available while the story controls are hidden. */
 export function deriveVisibleRegions(modes: ReadingModes): VisibleRegions {
   if (modes.focus) {
     return {
       summary: false,
+      overview: false,
       toolbar: false,
       stickyGroupTitle: false,
       conversation: false,
@@ -46,10 +46,11 @@ export function deriveVisibleRegions(modes: ReadingModes): VisibleRegions {
   if (modes.scope === "changes") {
     return {
       summary: true,
+      overview: false,
       toolbar: false,
       stickyGroupTitle: false,
       conversation: false,
-      sidebar: false,
+      sidebar: true,
       carryOver: true,
       phoneBar: true,
       landscapeRow: true,
@@ -57,6 +58,7 @@ export function deriveVisibleRegions(modes: ReadingModes): VisibleRegions {
   }
   return {
     summary: true,
+    overview: true,
     toolbar: true,
     stickyGroupTitle: true,
     conversation: true,

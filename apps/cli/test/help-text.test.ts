@@ -10,7 +10,7 @@ import {
 
 const SUBMIT_ROUTE = {
   method: "POST",
-  path: `/api/repos/${OFFLINE_REPO_ID}/pulls/7/review?base=${BASE_SHA}&head=${HEAD_SHA}`,
+  path: `/api/repos/${OFFLINE_REPO_ID}/pulls/7/review/preview?base=${BASE_SHA}&head=${HEAD_SHA}`,
   status: 201,
   body: JSON.stringify({
     reviewId: 1,
@@ -72,7 +72,7 @@ describe("submit's payload flag", () => {
     "%s reads the payload",
     async (flag) => {
       const run = await runCliOffline(
-        ["submit", "7", flag, "-", ...SPAN_FLAGS, "--json"],
+        ["submit", "7", "--preview", flag, "-", ...SPAN_FLAGS, "--json"],
         {
           stdin: SUBMIT_PAYLOAD,
           routes: [OFFLINE_REPOS_ROUTE, SUBMIT_ROUTE],
@@ -87,7 +87,16 @@ describe("submit's payload flag", () => {
 
   it("refuses --payload together with --file", async () => {
     const run = await runCliOffline(
-      ["submit", "7", "--payload", "-", "--file", "-", ...SPAN_FLAGS],
+      [
+        "submit",
+        "7",
+        "--preview",
+        "--payload",
+        "-",
+        "--file",
+        "-",
+        ...SPAN_FLAGS,
+      ],
       { stdin: SUBMIT_PAYLOAD },
     );
 

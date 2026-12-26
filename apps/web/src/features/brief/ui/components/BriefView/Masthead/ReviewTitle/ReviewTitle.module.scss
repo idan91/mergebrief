@@ -1,0 +1,17 @@
+@layer components {
+  .title {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    font-size: var(--font-size-2);
+    color: var(--color-text-2);
+
+    h2 {
+      color: var(--color-text-1);
+      font-size: var(--font-size-6);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+  }
+}

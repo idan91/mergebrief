@@ -49,6 +49,7 @@ export function saveValue(
     change: {
       kind: SettingChangeKinds.SET_VALUE,
       key: save.key,
+      dependsOn: save.dependsOn,
       value: save.value,
     },
     readRevision: chooseStaleCheckRevision(revisions.page, revisions.reading),

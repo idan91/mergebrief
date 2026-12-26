@@ -100,6 +100,7 @@ import type {
   TrackerAccess,
 } from "../../src/run-settings/types";
 import type { ConnectionSource } from "../../src/connections";
+import type { PushPolicy, PushPolicySource } from "../../src/push-policy";
 import { createSettingsTriggerConditions } from "../../src/trigger-conditions";
 import { SETTINGS_READ_RETRY_DELAYS_MS } from "../../src/task/generate/logic/run-gates";
 import {
@@ -1225,6 +1226,14 @@ export async function trigger(
   return { pr: outcome.pullRequest, payload };
 }
 
+/** The payloads of the `generate` jobs waiting in the queue. */
+export async function readQueuedPayloads(): Promise<unknown[]> {
+  const jobs = await harness.raw(
+    "select payload from graphile_worker.jobs where task_identifier = 'generate' and locked_at is null",
+  );
+  return jobs.map((job) => job["payload"]);
+}
+
 export function makeTarget(
   pr: PullRequestRow,
   headSha: string,
@@ -1392,6 +1401,20 @@ export interface TaskOverrides
   readonly settingsRevision?: bigint;
 }
 
+/** An instance that lists the repository's account and delays no draft, save what a test overrides. */
+export function stubPushPolicy(
+  overrides: Partial<PushPolicy> = {},
+): PushPolicySource {
+  return {
+    read: () =>
+      Promise.resolve({
+        accountListed: true,
+        draftDebounceSeconds: undefined,
+        ...overrides,
+      }),
+  };
+}
+
 const NO_SETTINGS_READ_PAUSES = SETTINGS_READ_RETRY_DELAYS_MS.map(() => 0);
 
 /** The deps a test task runs on, and the settings the instance holds when it runs. */
@@ -1436,6 +1459,7 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
         settingsReader,
         captureLogger().logger,
       ),
+      pushPolicy: stubPushPolicy(),
       publicBaseUrl: PUBLIC_URL,
       translate: createI18n().t,
       runSettings: stubRunSettingsSource({
