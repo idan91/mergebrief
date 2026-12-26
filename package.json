@@ -25,7 +25,7 @@
     "check:migrations": "pnpm -C packages/persistence check:migrations",
     "check:releases": "pnpm -C tools/release check",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check --cache --cache-strategy content ."
   },
   "packageManager": "pnpm@11.10.0",
   "devDependencies": {
