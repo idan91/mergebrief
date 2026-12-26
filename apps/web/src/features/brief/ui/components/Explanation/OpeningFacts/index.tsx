@@ -3,7 +3,7 @@ import type { IntentCheck } from "brief-core/types";
 import type { ExplanationAnswer } from "types/explanation";
 
 import { InlineCodeText } from "@web/components/InlineCodeText";
-import { LinkButton } from "@web/components/LinkButton";
+import { JumpLink } from "../../JumpLink";
 import { TermText } from "../../TermText";
 import type { TermUses } from "../../TermText/types";
 import { TYPE_LABEL_KEYS } from "./consts";
@@ -68,9 +68,9 @@ export function OpeningFacts({
         <Fact label={t("explanation.page.check")}>
           <TermText text={check.text} uses={terms} />{" "}
           {onShowCheck ? (
-            <LinkButton className={styles["link"]} onClick={onShowCheck}>
+            <JumpLink main className={styles["link"]} onClick={onShowCheck}>
               {t("explanation.page.goToCheck")}
-            </LinkButton>
+            </JumpLink>
           ) : null}
         </Fact>
       ) : null}
@@ -78,12 +78,13 @@ export function OpeningFacts({
         <Fact label={t("explanation.page.goals")}>
           {goals}{" "}
           {onShowIntentCheck ? (
-            <LinkButton
+            <JumpLink
+              main
               className={styles["link"]}
               onClick={(event) => onShowIntentCheck(event.detail === 0)}
             >
               {t("explanation.page.seeIntentCheck")}
-            </LinkButton>
+            </JumpLink>
           ) : null}
           {unstated.length ? (
             <ul className={styles["unstated"]}>
