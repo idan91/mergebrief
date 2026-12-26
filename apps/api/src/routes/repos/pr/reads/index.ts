@@ -49,7 +49,7 @@ import {
   readMarks,
   readNarrative,
 } from "./read-artifact";
-import { createHeldOpenPullsCache } from "./logic/held-open-pulls";
+import { createHeldOpenPullsStore } from "./logic/held-open-pulls";
 import { createLargeDiffCache } from "./logic/large-diff-cache";
 import { createSpanThread } from "./logic/span-thread";
 import { createSpanKeyReader } from "./logic/span-keys";
@@ -267,7 +267,7 @@ function declareLiveReads(
   const openPullsCache = createTtlCache<readonly OpenPullRequest[]>(
     OPEN_PULLS_CACHE_MAX_ENTRIES,
   );
-  const heldOpenPulls = createHeldOpenPullsCache(HELD_OPEN_PULLS_LIMITS);
+  const heldOpenPulls = createHeldOpenPullsStore(HELD_OPEN_PULLS_LIMITS);
   app.query(
     {
       id: ProductQueryIds.READ_DIFF,

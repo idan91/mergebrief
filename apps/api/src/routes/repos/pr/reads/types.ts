@@ -127,8 +127,15 @@ export interface ReadStackDeps {
   /** The repo's open PRs keyed per session and repo: one list per stack walk. */
   readonly openPullsCache: TtlCache<readonly OpenPullRequest[]>;
   /** Same keys: what GitHub last sent this viewer, never served unasked. */
-  readonly heldOpenPulls: TtlCache<HeldOpenPulls>;
+  readonly heldOpenPulls: HeldOpenPullsStore;
   readonly log: Logger;
+}
+
+export interface HeldOpenPullsStore {
+  /** `undefined` asks GitHub for the plain list, with no tag and none kept. */
+  take(key: string, now: number): HeldOpenPulls | undefined;
+  /** Holds a list again after its read refilled it. */
+  keep(key: string, held: HeldOpenPulls, now: number, log: Logger): void;
 }
 
 /** Together the held lists stay under both bounds. */

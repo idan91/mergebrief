@@ -31,6 +31,7 @@ const REPO_ID = 424242;
 const CTX = { installationId: brandInstallationId(BigInt(INSTALLATION_ID)) };
 const STACK_PATH = `/api/repos/${String(REPO_ID)}/pulls/${String(PR_NUMBER)}/stack`;
 const POLL_MS = 30_000;
+const FULL_READ_AFTER_MS = 5 * 60_000;
 const TEN_MINUTES_MS = 10 * 60_000;
 const OTHER_TOKEN = "ghu_OTHER_VIEWER_PLAINTEXT";
 
@@ -65,6 +66,8 @@ describe("conditional stack poll", () => {
   let listed: unknown[];
   let deadTokens: Set<string>;
   let requests: ListRequest[];
+  /** One tag for every list, whatever it holds. */
+  let stuckTag: string | undefined;
 
   /** GitHub's list endpoint: a tag matches only under the token it was cut for. */
   async function answerList(
@@ -74,7 +77,7 @@ describe("conditional stack poll", () => {
     const headers = new Headers(init?.headers);
     const token = (headers.get("authorization") ?? "").replace("token ", "");
     const tag = headers.get("if-none-match");
-    const etag = `W/"${token}:${JSON.stringify(listed)}"`;
+    const etag = stuckTag ?? `W/"${token}:${JSON.stringify(listed)}"`;
     const isRefused = deadTokens.has(token);
     const refusedOrFresh = isRefused ? 401 : 200;
     const status = !isRefused && tag === etag ? 304 : refusedOrFresh;
@@ -122,6 +125,7 @@ describe("conditional stack poll", () => {
       state: PrStates.OPEN,
     });
     requests = [];
+    stuckTag = undefined;
     deadTokens = new Set();
     listed = [
       makeListedPull(8, "feature/tip", "feature/mid"),
@@ -208,5 +212,34 @@ describe("conditional stack poll", () => {
     await poll();
 
     expect(requests.map(({ tag }) => tag)).toEqual([null, null]);
+  });
+
+  it("reads in full every five minutes between the polls that do not", async () => {
+    await poll();
+    for (let waited = 0; waited < FULL_READ_AFTER_MS; waited += POLL_MS) {
+      clockOffsetMs += POLL_MS;
+      await poll();
+    }
+
+    const tagged = requests.map(({ tag }) => tag !== null);
+    const between = FULL_READ_AFTER_MS / POLL_MS - 1;
+    expect(tagged).toEqual([
+      false,
+      ...Array.from({ length: between }, () => true),
+      false,
+    ]);
+  });
+
+  it("sends no tag again once one stayed on a changed list", async () => {
+    stuckTag = 'W/"stuck"';
+    await poll();
+    listed = [makeListedPull(PR_NUMBER, "feature/mid", "main")];
+    clockOffsetMs += FULL_READ_AFTER_MS;
+    const corrected = await poll();
+    clockOffsetMs += POLL_MS;
+    await poll();
+
+    expect(corrected).toMatchObject({ body: { stack: null } });
+    expect(requests.map(({ tag }) => tag)).toEqual([null, null, null]);
   });
 });

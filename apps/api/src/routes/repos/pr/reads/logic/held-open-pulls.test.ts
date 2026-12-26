@@ -1,7 +1,8 @@
-import type { HeldOpenPulls } from "github";
-import { describe, expect, it } from "vitest";
+import { createHeldOpenPulls, type HeldOpenPulls } from "github";
+import { describe, expect, it, vi } from "vitest";
+import { testLogger } from "../../../../../../test/logging";
 import {
-  createHeldOpenPullsCache,
+  createHeldOpenPullsStore,
   measureHeldOpenPulls,
 } from "./held-open-pulls";
 
@@ -18,7 +19,10 @@ function makeHeld(titles: readonly string[]): HeldOpenPulls {
     headRepo: REPO,
     baseRepo: REPO,
   }));
-  return { pages: [{ etag: 'W/"tag"', mayHaveNext: false, open }] };
+  return {
+    ...createHeldOpenPulls(),
+    pages: [{ etag: 'W/"tag"', mayHaveNext: false, open }],
+  };
 }
 
 describe("measureHeldOpenPulls", () => {
@@ -27,37 +31,60 @@ describe("measureHeldOpenPulls", () => {
 
     expect(measureHeldOpenPulls(makeHeld(["title", "title"]))).toBe(2 * one);
     expect(measureHeldOpenPulls(makeHeld(["title".repeat(2)]))).toBe(one + 5);
-    expect(measureHeldOpenPulls({ pages: [] })).toBe(0);
+    expect(measureHeldOpenPulls(createHeldOpenPulls())).toBe(0);
   });
 });
 
-describe("createHeldOpenPullsCache", () => {
+describe("createHeldOpenPullsStore", () => {
+  const TTL_MS = 1_000;
+
   it("drops the list held longest to stay inside its bytes", () => {
     const held = makeHeld(["title"]);
     const bytes = measureHeldOpenPulls(held);
-    const cache = createHeldOpenPullsCache({
+    const store = createHeldOpenPullsStore({
       maxBytes: 2 * bytes,
       maxEntries: 10,
+      ttlMs: TTL_MS,
     });
 
     for (const key of ["a", "b", "c"]) {
-      cache.set(key, held, ROOMY, 0);
+      store.keep(key, held, 0, testLogger());
     }
 
-    expect(cache.get("a", 0)).toBeUndefined();
-    expect(cache.get("b", 0)).toBe(held);
-    expect(cache.get("c", 0)).toBe(held);
+    expect(store.take("a", 0)).toEqual(createHeldOpenPulls());
+    expect(store.take("b", 0)).toBe(held);
+    expect(store.take("c", 0)).toBe(held);
+    expect(store.take("c", TTL_MS)).toEqual(createHeldOpenPulls());
   });
 
   it("holds no list larger than all of its bytes", () => {
     const held = makeHeld(["title"]);
-    const cache = createHeldOpenPullsCache({
+    const store = createHeldOpenPullsStore({
       maxBytes: measureHeldOpenPulls(held) - 1,
       maxEntries: 10,
+      ttlMs: TTL_MS,
     });
 
-    cache.set("a", held, ROOMY, 0);
+    store.keep("a", held, 0, testLogger());
 
-    expect(cache.get("a", 0)).toBeUndefined();
+    expect(store.take("a", 0)).toEqual(createHeldOpenPulls());
+  });
+
+  it("holds nothing for anyone once a tag proved false", () => {
+    const log = { ...testLogger(), warn: vi.fn() };
+    const store = createHeldOpenPullsStore({
+      maxBytes: ROOMY,
+      maxEntries: 10,
+      ttlMs: TTL_MS,
+    });
+    const falseHeld = { ...makeHeld(["title"]), hasFalseTag: true };
+
+    store.keep("a", makeHeld(["title"]), 0, log);
+    store.keep("b", falseHeld, 0, log);
+    store.keep("c", falseHeld, 0, log);
+
+    expect(store.take("a", 0)).toBeUndefined();
+    expect(store.take("b", 0)).toBeUndefined();
+    expect(log.warn).toHaveBeenCalledTimes(1);
   });
 });
