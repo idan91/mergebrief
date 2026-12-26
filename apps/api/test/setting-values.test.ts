@@ -298,6 +298,40 @@ describe("the daily cap and the draft wait", () => {
       );
       expect(await readStored("combined-policy")).toBeUndefined();
     });
+    it("protects all repositories and the removal of an exclusion", async () => {
+      const app = buildGuardedApp();
+      const cookie = await signInOperator();
+      const first = await save(app, path, {
+        cookie,
+        body: { value, readRevision: "0" },
+        passphrase: PASSPHRASE,
+      });
+      expect(first.status).toBe(200);
+      const all = {
+        ...value,
+        allRepositories: true,
+        repositories: [{ repoId: "123", display: false }],
+      };
+      const body = { value: all, readRevision: "1" };
+      const refused = await save(app, path, { cookie, body });
+      expect(await readCode(refused)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
+      );
+      const saved = await save(app, path, {
+        cookie,
+        body,
+        passphrase: PASSPHRASE,
+      });
+      expect(saved.status).toBe(200);
+      const removal = await save(app, path, {
+        cookie,
+        body: { value: { ...all, repositories: [] }, readRevision: "2" },
+      });
+      expect(await readCode(removal)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
+      );
+      expect(await readStored("combined-policy")).toEqual(all);
+    });
     it("guards a new recipient even if every budget stays the same", async () => {
       const app = buildGuardedApp();
       const cookie = await signInOperator();

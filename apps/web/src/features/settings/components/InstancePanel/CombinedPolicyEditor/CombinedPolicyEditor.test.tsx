@@ -5,6 +5,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { InstanceSectionIds } from "../../../types";
 import {
   COMBINED_PATH,
+  REPOS_PATH,
+  countReads,
   listSaves,
   refuse,
   mountInstance,
@@ -45,6 +47,7 @@ it("starts with display and requests off for an unset policy", async () => {
     "Show saved answers",
     "Allow initial requests",
     "Allow update requests",
+    "All repositories",
   ]) {
     expect(form.getByRole<HTMLInputElement>("checkbox", { name }).checked).toBe(
       false,
@@ -230,6 +233,40 @@ it("requires consent even for priced subscriptions", async () => {
   expect(save.getAttribute("aria-disabled")).not.toBe("true");
 });
 
+it("confirms all repositories and preserves restrictions", async () => {
+  const value = { ...policy, allRepositories: true };
+  const { form, server } = await mountPolicy(value);
+  const all = form.getByRole<HTMLInputElement>("checkbox", {
+    name: "All repositories",
+  });
+  expect(all.checked).toBe(false);
+  all.focus();
+  fireEvent.click(all);
+  expect(document.activeElement).toBe(all);
+  expect(form.getByText(/Removing an exception restores/)).toBeDefined();
+  fireEvent.click(all);
+  expect(form.queryByRole("button", { name: "Cancel" })).toBeNull();
+  fireEvent.click(all);
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  const dialog = await screen.findByRole("dialog", {
+    name: "Enter the host passphrase to save",
+  });
+  expect(
+    within(dialog).getByText(/all current and future repositories/),
+  ).toBeDefined();
+  expect(listSaves(server, COMBINED_PATH)).toEqual([]);
+  fireEvent.change(within(dialog).getByLabelText("Host passphrase"), {
+    target: { value: "sample phrase" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await form.findByText("Saved");
+  expect(listSaves(server, COMBINED_PATH)[0]?.body).toEqual({
+    value,
+    readRevision: "9",
+  });
+  expect(all.checked).toBe(true);
+});
+
 it("sends the passphrase only in the header when enabling updates", async () => {
   const value = { ...policy, updates: true };
   const { form, server } = await mountPolicy(value);
@@ -314,7 +351,7 @@ it("restores unfinished daily fields when switching to shared", async () => {
   });
 });
 
-it("preserves other repositories when adding an ID and local limits", async () => {
+it("saves stable IDs and local limits when selecting repositories by name", async () => {
   const repoId = "998877665544332211";
   const value = {
     ...policy,
@@ -329,13 +366,22 @@ it("preserves other repositories when adding an ID and local limits", async () =
     ],
   };
   const { form, server } = await mountPolicy(value, false);
-  const id = form.getByLabelText("GitHub repository ID");
-  const add = form.getByRole("button", { name: "Add repository" });
-  fireEvent.change(id, { target: { value: "101" } });
-  expect(add.getAttribute("aria-disabled")).toBe("true");
-  fireEvent.change(id, { target: { value: repoId } });
-  fireEvent.click(add);
-  const name = "Repository " + repoId;
+  const input = form.getByRole<HTMLInputElement>("combobox", {
+    name: "Search repositories",
+  });
+  await form.findByText("acme/api");
+  fireEvent.change(input, { target: { value: "acme" } });
+  expect(form.queryByRole("option", { name: "acme/api" })).toBeNull();
+  expect(form.getAllByRole("option")).toHaveLength(2);
+  expect(
+    form.getByText(/clear the search before saving/).hasAttribute("role"),
+  ).toBe(false);
+  fireEvent.change(input, { target: { value: "pay" } });
+  const name = "acme/payments";
+  fireEvent.click(form.getByRole("option", { name }));
+  expect(countReads(server, REPOS_PATH)).toBe(1);
+  expect(input.value).toBe("");
+  expect(document.activeElement).toBe(input);
   fireEvent.click(form.getByText(name));
   const row = within(form.getByRole("group", { name }));
   const block = await row.findByRole("checkbox", {
@@ -360,10 +406,12 @@ it("preserves an instance limit when adding a repository", async () => {
   fireEvent.change(form.getByLabelText("Input tokens"), {
     target: { value: "5500" },
   });
-  fireEvent.change(form.getByLabelText("GitHub repository ID"), {
-    target: { value: "102" },
-  });
-  fireEvent.click(form.getByRole("button", { name: "Add repository" }));
+  await form.findByText("acme/api");
+  const input = form.getByRole("combobox", { name: "Search repositories" });
+  fireEvent.change(input, { target: { value: "billing" } });
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  expect(listSaves(server, COMBINED_PATH)).toEqual([]);
+  fireEvent.keyDown(input, { key: "Enter" });
   fireEvent.click(form.getByRole("button", { name: "Save" }));
   await form.findByText("Saved");
   expect(listSaves(server, COMBINED_PATH)[0]?.body).toMatchObject({
@@ -372,6 +420,71 @@ it("preserves an instance limit when adding a repository", async () => {
       repositories: [...policy.repositories, { repoId: "102" }],
     },
   });
+});
+
+it("removes an unavailable exception without narrowing the scope", async () => {
+  const server = stubSettingsServer();
+  const saved = { ...policy, allRepositories: true, repositories: [] };
+  const existing = { ...policy, allRepositories: true };
+  server.repos = () => Response.json({ repos: [] });
+  server.combined = ({ method }) => {
+    if (method === "GET") {
+      return Response.json({ revision: "12", value: existing });
+    }
+    server.revision = 13;
+    return Response.json({ revision: "13", value: saved });
+  };
+  mountInstance(InstanceSectionIds.GENERATION);
+  const form = await findPolicy();
+  await form.findByText("No repositories available to add.");
+  fireEvent.click(form.getByText("Repository 101"));
+  fireEvent.click(
+    await form.findByRole("button", { name: "Remove exception" }),
+  );
+  expect(document.activeElement).toBe(
+    form.getByRole("combobox", { name: "Search repositories" }),
+  );
+  expect(form.getByText("Repository exceptions (0)")).toBeDefined();
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  await form.findByText("Saved");
+  expect(listSaves(server, COMBINED_PATH)[0]?.body).toEqual({
+    value: saved,
+    readRevision: "12",
+  });
+});
+
+it("hides stale names and keeps edits after a failed repository refresh", async () => {
+  const server = stubSettingsServer();
+  server.combined = () => Response.json({ revision: "12", value: policy });
+  const panel = mountInstance(InstanceSectionIds.GENERATION);
+  const form = await findPolicy();
+  await form.findByText("acme/api");
+  const all = form.getByRole<HTMLInputElement>("checkbox", {
+    name: "All repositories",
+  });
+  fireEvent.click(all);
+  const input = form.getByRole("combobox", { name: "Search repositories" });
+  fireEvent.change(input, { target: { value: "bill" } });
+  expect(form.getByRole("option", { name: "acme/billing" })).toBeDefined();
+  panel.showSection(InstanceSectionIds.OVERVIEW);
+  server.repos = () => refuse("operator-only", 403);
+  panel.showSection(InstanceSectionIds.GENERATION);
+  const retry = await form.findByRole("button", { name: "Retry" });
+  expect(form.queryByText("acme/api")).toBeNull();
+  expect(form.queryByRole("option")).toBeNull();
+  expect(form.getByText("Repository 101")).toBeDefined();
+  fireEvent.click(form.getByRole("button", { name: "Clear search" }));
+  expect(document.activeElement).toBe(input);
+  expect(all.checked).toBe(true);
+  expect(
+    form.getByRole("button", { name: "Save" }).getAttribute("aria-disabled"),
+  ).not.toBe("true");
+  server.repos = () =>
+    Response.json({ repos: [{ repoId: "101", fullName: "acme/renamed" }] });
+  fireEvent.click(retry);
+  await form.findByText("acme/renamed");
+  expect(countReads(server, REPOS_PATH)).toBe(3);
+  expect(form.queryByText("Repository 101")).toBeNull();
 });
 
 it("keeps a stale draft until Cancel loads the newer policy", async () => {
@@ -463,12 +576,11 @@ it("saves a repository limit on a shared unpriced subscription", async () => {
   };
   mountInstance(InstanceSectionIds.GENERATION);
   const form = await findPolicy();
-  fireEvent.change(form.getByLabelText("GitHub repository ID"), {
-    target: { value: "101" },
-  });
-  fireEvent.click(form.getByRole("button", { name: "Add repository" }));
-  fireEvent.click(form.getByText("Repository 101"));
-  const row = within(form.getByRole("group", { name: "Repository 101" }));
+  const input = form.getByRole("combobox", { name: "Search repositories" });
+  fireEvent.click(input);
+  fireEvent.click(await form.findByRole("option", { name: "acme/api" }));
+  fireEvent.click(form.getByText("acme/api"));
+  const row = within(form.getByRole("group", { name: "acme/api" }));
   const runs = await row.findByLabelText("Runs");
   expect(form.queryByLabelText("Cost")).toBeNull();
   fireEvent.change(runs, { target: { value: "3" } });

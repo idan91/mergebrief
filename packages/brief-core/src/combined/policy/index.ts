@@ -44,18 +44,25 @@ function restrictLimits(
   };
 }
 
-/** Read one versioned Operator setting. A repository must be explicitly listed. */
+/** Read one versioned Operator setting. Listed restrictions apply in either scope. */
 export function readCombinedPolicy(
   raw: unknown,
   repoId: string,
   settings?: ReadonlyMap<string, unknown>,
+  installed = false,
 ): EffectiveCombinedPolicy | undefined {
   const parsed = combinedPolicySchema.safeParse(raw);
-  if (!parsed.success) {
+  if (!parsed.success || (parsed.data.allRepositories && !installed)) {
     return undefined;
   }
   const repo = parsed.data.repositories.find((item) => item.repoId === repoId);
-  if (repo === undefined) {
+  if (
+    repo === undefined &&
+    (!parsed.data.allRepositories ||
+      !combinedPolicySchema.shape.repositories.element.shape.repoId.safeParse(
+        repoId,
+      ).success)
+  ) {
     return undefined;
   }
   if (parsed.data.useGenerator && !settings) {
@@ -83,21 +90,21 @@ const SHARED_BUDGET = {
 
 type RepositoryPolicy = CombinedPolicy["repositories"][number];
 
-function restrictPolicy(raw: CombinedPolicy, repo: RepositoryPolicy) {
+function restrictPolicy(raw: CombinedPolicy, repo?: RepositoryPolicy) {
   const { repositories: _repositories, ...policy } = raw;
   const daily = policy.useSharedBudget ? SHARED_BUDGET : policy.daily;
   const cap = daily.repository;
   const repository = {
-    runs: lower(cap.runs, repo.daily?.runs),
-    tokens: lower(cap.tokens, repo.daily?.tokens),
-    micros: lower(cap.micros, repo.daily?.micros),
+    runs: lower(cap.runs, repo?.daily?.runs),
+    tokens: lower(cap.tokens, repo?.daily?.tokens),
+    micros: lower(cap.micros, repo?.daily?.micros),
   };
   return {
     ...policy,
-    display: policy.display && repo.display !== false,
-    initial: policy.initial && repo.initial !== false,
-    updates: policy.updates && repo.updates !== false,
-    limits: restrictLimits(policy.limits, repo.limits),
+    display: policy.display && repo?.display !== false,
+    initial: policy.initial && repo?.initial !== false,
+    updates: policy.updates && repo?.updates !== false,
+    limits: restrictLimits(policy.limits, repo?.limits),
     daily: { ...daily, repository },
   };
 }
@@ -182,20 +189,34 @@ export function decideCombinedEffect(
   if (!previous?.display) {
     return SaveEffects.LOOSENING;
   }
+  if (
+    next.allRepositories &&
+    (!previous.allRepositories ||
+      widens(restrictPolicy(previous), restrictPolicy(next)))
+  ) {
+    return SaveEffects.LOOSENING;
+  }
   const current = new Map(
     previous.repositories.map((repo) => [repo.repoId, repo]),
   );
-  for (const repo of next.repositories) {
-    if (repo.display === false) {
+  const proposed = new Map(
+    next.repositories.map((repo) => [repo.repoId, repo]),
+  );
+  // Removing an exception restores the instance permissions in all-repository mode.
+  for (const id of new Set([...current.keys(), ...proposed.keys()])) {
+    const repo = proposed.get(id);
+    if ((!repo && !next.allRepositories) || repo?.display === false) {
       continue;
     }
-    const prior = current.get(repo.repoId);
-    if (!prior) {
+    const prior = current.get(id);
+    // A named repository in a listed-only policy can also cover URL imports.
+    if (previous.allRepositories && !next.allRepositories) {
       return SaveEffects.LOOSENING;
     }
-    const before = restrictPolicy(previous, prior);
-    const after = restrictPolicy(next, repo);
-    if (widens(before, after)) {
+    if (!prior && !previous.allRepositories) {
+      return SaveEffects.LOOSENING;
+    }
+    if (widens(restrictPolicy(previous, prior), restrictPolicy(next, repo))) {
       return SaveEffects.LOOSENING;
     }
   }

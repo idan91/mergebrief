@@ -301,105 +301,145 @@ test("the narrow section picker follows deep links and returns focus", async ({
   ).toBeVisible();
 });
 
-for (const width of [320, 390, 1380]) {
-  test(`Combined previews a subscription without saving at ${width}px`, async ({
-    page,
-  }, testInfo) => {
-    const writes = recordSettingsWrites(page);
-    await page.setViewportSize({ width, height: 900 });
-    const explanation =
-      "Starting a high-level explanation counts as one run toward the same daily cap as briefs. Reusing an answer uses none.";
-    await page.goto("/settings?tab=instance&section=overview");
-    const daily = page.getByRole("region", { name: "Daily runs", exact: true });
-    await expect(daily).toContainText(explanation);
-    await daily.screenshot({
-      path: testInfo.outputPath(`overview-${width}.png`),
-    });
+for (const { width, hasTouch } of [
+  { width: 320, hasTouch: true },
+  { width: 390, hasTouch: true },
+  { width: 1380, hasTouch: false },
+]) {
+  test.describe(() => {
+    test.use({ hasTouch });
+    test(`Combined previews a subscription without saving at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      const writes = recordSettingsWrites(page);
+      await page.setViewportSize({ width, height: 900 });
+      const explanation =
+        "Starting a high-level explanation counts as one run toward the same daily cap as briefs. Reusing an answer uses none.";
+      await page.goto("/settings?tab=instance&section=overview");
+      const daily = page.getByRole("region", {
+        name: "Daily runs",
+        exact: true,
+      });
+      await expect(daily).toContainText(explanation);
+      await daily.screenshot({
+        path: testInfo.outputPath(`overview-${width}.png`),
+      });
 
-    await page.goto("/settings?tab=instance&section=generation");
-    const form = page.getByRole("form", {
-      name: "High-level explanation",
-      exact: true,
+      await page.goto("/settings?tab=instance&section=generation");
+      const form = page.getByRole("form", {
+        name: "High-level explanation",
+        exact: true,
+      });
+      const picker = form.getByRole("button", { name: /^Provider/ });
+      await expect(picker).toBeVisible();
+      const follow = form.getByRole("checkbox", {
+        name: "Use the same provider and model",
+      });
+      const shared = form.getByRole("checkbox", {
+        name: "Use the shared generation budget",
+      });
+      const whole = form.getByRole("group", { name: "Whole instance" });
+      await expect(shared).toBeChecked();
+      await expect(shared).toHaveAccessibleDescription(
+        explanation +
+          " Uncheck to set tighter limits for explanations. The shared daily cap still applies.",
+      );
+      await expect(whole).toHaveCount(0);
+      await expect(follow).toBeChecked();
+      await expect(picker).toBeDisabled();
+      await expect(form.getByLabel("Model", { exact: true })).toBeDisabled();
+      await page.setViewportSize({ width, height: 2600 });
+      await form.screenshot({
+        path: testInfo.outputPath(`inherit-${width}.png`),
+      });
+      await page.setViewportSize({ width, height: 900 });
+      await follow.press("Space");
+      await expect(follow).not.toBeChecked();
+      await expect(picker).toBeEnabled();
+      await picker.scrollIntoViewIfNeeded();
+      await picker.click();
+      const providers = page.getByRole("listbox");
+      await expect(providers.getByRole("option")).toHaveCount(6);
+      await providers
+        .getByRole("option", { name: "Claude Code", exact: true })
+        .click();
+      await form.getByLabel("Model", { exact: true }).fill("claude-opus-5-5");
+      await expect(
+        form.getByRole("checkbox", { name: "Allow subscription requests" }),
+      ).not.toBeChecked();
+      await expect(
+        form.getByRole("checkbox", { name: "Allow initial requests" }),
+      ).not.toBeChecked();
+      await expect(picker).toHaveAccessibleName("Provider Claude Code");
+      const all = form.getByRole("checkbox", { name: "All repositories" });
+      await expect(all).not.toBeChecked();
+      await all.press("Space");
+      await expect(all).toBeChecked();
+      await expect(all).toBeFocused();
+      const search = form.getByRole("combobox", {
+        name: "Search repositories",
+      });
+      const name = "acme/payments";
+      await search.fill("acme");
+      const option = form.getByRole("option", { name, exact: true });
+      await expect(option).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await page.setViewportSize({ width, height: 2600 });
+      await form.screenshot({
+        path: testInfo.outputPath(`repository-picker-${width}.png`),
+      });
+      await page.setViewportSize({ width, height: 900 });
+      if (hasTouch) {
+        const target = await option.boundingBox();
+        expect(target?.height).toBeGreaterThanOrEqual(TOUCH_TARGET_HEIGHT);
+        await option.tap();
+      } else {
+        await search.fill(name);
+        await expect(option).toHaveAttribute("aria-selected", "true");
+        await search.press("Enter");
+      }
+      await expect(search).toHaveValue("");
+      await expect(search).toBeFocused();
+      await expect(form.getByRole("listbox")).toHaveCount(0);
+      await form.getByText(name, { exact: true }).click();
+      const repository = form.getByRole("group", {
+        name,
+        exact: true,
+      });
+      const runs = repository.getByLabel("Runs", { exact: true });
+      await runs.fill("3");
+      await expect(shared).toBeChecked();
+      await expect(form.getByLabel("Cost", { exact: true })).toHaveCount(0);
+      await shared.press("Space");
+      await expect(shared).toBeFocused();
+      await expect(shared).not.toBeChecked();
+      await whole.getByLabel("Runs", { exact: true }).fill("5");
+      await whole.getByLabel("Tokens", { exact: true }).fill("700000");
+      await form
+        .getByRole("button", { name: "Apply to all five budgets" })
+        .click();
+      await expect(form.getByText("All five budgets match.")).toBeVisible();
+      await form.getByRole("button", { name: "Advanced limits" }).click();
+      const reviewer = form.getByRole("group", { name: "Each caller" });
+      await expect(reviewer.getByLabel("Tokens", { exact: true })).toHaveValue(
+        "700000",
+      );
+      await expect(runs).toHaveValue("3");
+      await expect(form.getByLabel("Cost", { exact: true })).toHaveCount(0);
+      await reviewer.getByLabel("Runs", { exact: true }).fill("2");
+      await expectNoSeriousAxeViolations(page, testInfo, "subscription", {
+        include: 'form[aria-labelledby]:has(input[value="claude-opus-5-5"])',
+      });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await page.setViewportSize({ width, height: 4200 });
+      await form.screenshot({
+        path: testInfo.outputPath(`combined-picker-${width}.png`),
+      });
+      expect(writes).toEqual([]);
     });
-    const picker = form.getByRole("button", { name: /^Provider/ });
-    await expect(picker).toBeVisible();
-    const follow = form.getByRole("checkbox", {
-      name: "Use the same provider and model",
-    });
-    const shared = form.getByRole("checkbox", {
-      name: "Use the shared generation budget",
-    });
-    const whole = form.getByRole("group", { name: "Whole instance" });
-    await expect(shared).toBeChecked();
-    await expect(shared).toHaveAccessibleDescription(
-      explanation +
-        " Uncheck to set tighter limits for explanations. The shared daily cap still applies.",
-    );
-    await expect(whole).toHaveCount(0);
-    await expect(follow).toBeChecked();
-    await expect(picker).toBeDisabled();
-    await expect(form.getByLabel("Model", { exact: true })).toBeDisabled();
-    await page.setViewportSize({ width, height: 2600 });
-    await form.screenshot({
-      path: testInfo.outputPath(`inherit-${width}.png`),
-    });
-    await page.setViewportSize({ width, height: 900 });
-    await follow.press("Space");
-    await expect(follow).not.toBeChecked();
-    await expect(picker).toBeEnabled();
-    await picker.scrollIntoViewIfNeeded();
-    await picker.click();
-    const providers = page.getByRole("listbox");
-    await expect(providers.getByRole("option")).toHaveCount(6);
-    await providers
-      .getByRole("option", { name: "Claude Code", exact: true })
-      .click();
-    await form.getByLabel("Model", { exact: true }).fill("claude-opus-5-5");
-    await expect(
-      form.getByRole("checkbox", { name: "Allow subscription requests" }),
-    ).not.toBeChecked();
-    await expect(
-      form.getByRole("checkbox", { name: "Allow initial requests" }),
-    ).not.toBeChecked();
-    await expect(picker).toHaveAccessibleName("Provider Claude Code");
-    await form.getByLabel("GitHub repository ID").fill("101");
-    await form.getByRole("button", { name: "Add repository" }).click();
-    await form.getByText("Repository 101", { exact: true }).click();
-    const repository = form.getByRole("group", {
-      name: "Repository 101",
-      exact: true,
-    });
-    const runs = repository.getByLabel("Runs", { exact: true });
-    await runs.fill("3");
-    await expect(shared).toBeChecked();
-    await expect(form.getByLabel("Cost", { exact: true })).toHaveCount(0);
-    await shared.press("Space");
-    await expect(shared).toBeFocused();
-    await expect(shared).not.toBeChecked();
-    await whole.getByLabel("Runs", { exact: true }).fill("5");
-    await whole.getByLabel("Tokens", { exact: true }).fill("700000");
-    await form
-      .getByRole("button", { name: "Apply to all five budgets" })
-      .click();
-    await expect(form.getByText("All five budgets match.")).toBeVisible();
-    await form.getByRole("button", { name: "Advanced limits" }).click();
-    const reviewer = form.getByRole("group", { name: "Each caller" });
-    await expect(reviewer.getByLabel("Tokens", { exact: true })).toHaveValue(
-      "700000",
-    );
-    await expect(runs).toHaveValue("3");
-    await expect(form.getByLabel("Cost", { exact: true })).toHaveCount(0);
-    await reviewer.getByLabel("Runs", { exact: true }).fill("2");
-    await expectNoSeriousAxeViolations(page, testInfo, "subscription", {
-      include: 'form[aria-labelledby]:has(input[value="claude-opus-5-5"])',
-    });
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(width);
-    await page.setViewportSize({ width, height: 4200 });
-    await form.screenshot({
-      path: testInfo.outputPath(`combined-picker-${width}.png`),
-    });
-    expect(writes).toEqual([]);
   });
 }

@@ -39,7 +39,9 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
   const form = useCombinedPolicyEditorFacade(props);
   const { draft, change, changeRoute, problem, subscription } = form;
   const { route } = draft;
+  const allRepositories = draft.allRepositories === true;
   const shared = draft.useSharedBudget === true;
+  const guidance = problem === "instance.combined.pending";
   const unpriced = subscription && !draft.tariff;
   function chooseProvider(value: string) {
     const changed = isProvider(value) && value !== route.provider;
@@ -206,13 +208,21 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
           )}
           <Repositories
             rows={draft.repositories}
+            allRepositories={allRepositories}
+            onScope={form.changeScope}
             unpriced={unpriced}
-            repoId={form.repoId}
-            onType={form.setRepoId}
+            repos={form.repos}
+            loading={form.loadingRepos}
+            failed={form.failedRepos}
+            onRetry={form.retryRepos}
+            text={form.searchText}
+            onType={form.setSearchText}
             onEdit={form.changeRepositories}
           />
         </fieldset>
-        {problem ? <p role="alert">{t(problem)}</p> : undefined}
+        {problem ? (
+          <p role={guidance ? undefined : "alert"}>{t(problem)}</p>
+        ) : undefined}
         <SaveActions
           busy={props.saver.busy}
           dirty={form.dirty}

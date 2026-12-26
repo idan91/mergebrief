@@ -381,11 +381,12 @@ async function main(): Promise<void> {
         connections,
         fetch,
         secrets: envSecrets,
-        authorize: (request) =>
+        authorize: (request, verifyInstallation) =>
           openCombinedReader(
+            appClient,
             urlBoxDeps,
-            request.grantId,
-            request.repoSlug,
+            request,
+            verifyInstallation,
             logger,
           ),
       }),

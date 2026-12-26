@@ -46,6 +46,7 @@ export interface ComparisonReader {
   fetchMergeBase(refs: Refs): Promise<Result<string, unknown>>;
 }
 export interface PreparedCombined {
+  readonly verifyInstallation: boolean;
   readonly transport: CombinedRequest["transport"];
   readonly inputs: CombinedInputs;
   readonly packet: CombinedPacket;

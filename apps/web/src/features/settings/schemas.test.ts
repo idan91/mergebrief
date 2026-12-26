@@ -12,6 +12,7 @@ import type {
   DraftDebounceSavedResponse,
   GeneratorSavedResponse,
   InstanceConfigView,
+  ListReposResponse,
   ProviderModelsView,
   SpendView,
   TrackerRemovedResponse,
@@ -41,6 +42,7 @@ import {
   draftDebounceSavedSchema,
   generatorSavedSchema,
   instanceConfigSchema,
+  type listReposSchema,
   providerModelsSchema,
   spendViewSchema,
   trackerRemovedSchema,
@@ -705,6 +707,10 @@ describe("the tracker save answers", () => {
 });
 
 const PINS = {
+  reposMatchWire: true satisfies Equals<
+    z.output<typeof listReposSchema>,
+    ListReposResponse
+  >,
   combinedMatchesReading: true satisfies Equals<
     z.output<typeof combinedReadingSchema>,
     CombinedReading

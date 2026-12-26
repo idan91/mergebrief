@@ -8,6 +8,7 @@ import {
   bindInstallationGitHub,
   bindOperatorGitHub,
   bindReviewerGitHub,
+  verifyRepositoryInstallation,
   GitHubApiErrorCodes,
   OperatorTokenReads,
   RenewalFailureCodes,
@@ -39,6 +40,7 @@ import {
   GrantSealedColumns,
   type AppDatabase,
   type GrantRowId,
+  type StoredCombinedRequest,
   type InstallationId,
   type KeyProvider,
   type ReviewerId,
@@ -410,17 +412,32 @@ function openOperatorSource(
 
 /** Combined always uses the initiating reviewer's grant. No operator fallback. */
 export async function openCombinedReader(
+  app: AppClient,
   auth: UrlBoxAuthDeps,
-  grantId: GrantRowId,
-  slug: string | undefined,
+  request: StoredCombinedRequest,
+  verifyInstallation: boolean,
   log: Logger,
 ): Promise<RepoReader | undefined> {
+  const { grantId, repoSlug: slug, ctx } = request;
   const repo = slug && splitRepoSlug(slug);
   if (!repo) {
     return undefined;
   }
   const token = await readViewerToken(auth, grantId);
   const viewer = bindReviewerGitHub(createViewerCredential(token), { log });
+  if (verifyInstallation) {
+    if (!("installationId" in ctx)) {
+      return undefined;
+    }
+    const installed = await verifyRepositoryInstallation(
+      app,
+      repo,
+      ctx.installationId,
+    );
+    if (!installed.ok || !installed.value) {
+      return undefined;
+    }
+  }
   return viewer.forRepo(repo);
 }
 

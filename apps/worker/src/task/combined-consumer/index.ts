@@ -108,6 +108,7 @@ async function openConnection(
 async function readAccess(
   options: ConsumerOptions,
   request: StoredCombinedRequest,
+  verifyInstallation = false,
 ) {
   const { handle } = options;
   if (!(await canReadCombinedJob(handle, request))) {
@@ -122,7 +123,7 @@ async function readAccess(
   if (!status) {
     return undefined;
   }
-  return options.authorize(request);
+  return options.authorize(request, verifyInstallation);
 }
 
 function bindAttempt(
@@ -137,9 +138,10 @@ function bindAttempt(
     ReturnType<NonNullable<CombinedExplanationDeps["openSubscription"]>>
   >;
   let reader: CombinedReader | undefined;
+  let verifyInstallation = false;
   let measurementId: string | undefined;
   async function checkAccess() {
-    reader = await readAccess(options, request);
+    reader = await readAccess(options, request, verifyInstallation);
     if (!reader) {
       return refused;
     }
@@ -175,6 +177,7 @@ function bindAttempt(
       const prepared = await prepareCombined(handle, target, reader, route);
       if (prepared.ok) {
         transport = prepared.value.transport;
+        verifyInstallation = prepared.value.verifyInstallation;
       }
       return prepared;
     },
@@ -273,6 +276,7 @@ function bindAttempt(
       if (!access.ok || !access.value.current || signal?.aborted) {
         return refused;
       }
+      verifyInstallation = false;
       const runId = await dispatchCombined(
         handle,
         request,

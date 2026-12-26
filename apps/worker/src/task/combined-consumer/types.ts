@@ -27,6 +27,7 @@ export interface ConsumerOptions {
   readonly route?: CombinedRoute;
   readonly authorize: (
     request: StoredCombinedRequest,
+    verifyInstallation: boolean,
   ) => Promise<CombinedReader | undefined>;
   readonly connections: Pick<ConnectionSource, "read">;
   readonly fetch: typeof fetch;

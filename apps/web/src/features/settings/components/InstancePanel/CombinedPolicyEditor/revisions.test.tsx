@@ -5,6 +5,7 @@ import { InstanceSectionIds } from "../../../types";
 import {
   COMBINED_PATH,
   CONFIG_PATH,
+  REPOS_PATH,
   countReads,
   holdConfigReads,
   mountInstance,
@@ -33,6 +34,7 @@ it("blocks a stale inherited model until the newer generator arrives", async () 
   server.revision = 8;
   const panel = mountInstance(InstanceSectionIds.OVERVIEW);
   await screen.findByLabelText("Daily cap");
+  expect(countReads(server, REPOS_PATH)).toBe(0);
   const release = holdConfigReads(server);
   server.revision = 9;
   server.generator = { provider: "claude-code", model: "opus", effort: "high" };
@@ -41,8 +43,9 @@ it("blocks a stale inherited model until the newer generator arrives", async () 
   const form = await findForm();
   try {
     expect(countReads(server, CONFIG_PATH)).toBe(2);
+    expect(countReads(server, REPOS_PATH)).toBe(1);
     expect(
-      form.getByLabelText("GitHub repository ID").matches(":disabled"),
+      form.getByLabelText("Search repositories").matches(":disabled"),
     ).toBe(true);
     expect(form.getByText("Loading explanation settings…")).toBeDefined();
     expect(
@@ -66,9 +69,9 @@ it.each(["8", "9"])(
     server.combined = () => Response.json({ revision: "8", value: null });
     const panel = mountInstance(InstanceSectionIds.GENERATION);
     const input = (await findForm()).getByLabelText<HTMLInputElement>(
-      "GitHub repository ID",
+      "Search repositories",
     );
-    fireEvent.change(input, { target: { value: "101" } });
+    fireEvent.change(input, { target: { value: "acme" } });
     panel.showSection(InstanceSectionIds.OVERVIEW);
     server.revision = 9;
     await panel.rereadConfig();
@@ -83,7 +86,7 @@ it.each(["8", "9"])(
     server.combined = () => Response.json({ revision: "9", value: null });
     release?.(Response.json({ revision, value: null }));
     await waitFor(() => expect(input.matches(":disabled")).toBe(false));
-    expect(input.value).toBe("101");
+    expect(input.value).toBe("acme");
     expect(countReads(server, COMBINED_PATH)).toBe(revision === "9" ? 2 : 3);
   },
 );

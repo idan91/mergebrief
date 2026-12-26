@@ -52,6 +52,7 @@ export const combinedPolicySchema = z.strictObject({
   tariff: tariff.optional(),
   allowUnpricedSubscription: z.boolean(),
   daily: scopes,
+  allRepositories: z.boolean().exactOptional(),
   repositories: z
     .array(repository)
     .max(MAX_REPOSITORIES)
