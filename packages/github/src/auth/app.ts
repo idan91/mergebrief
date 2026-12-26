@@ -5,6 +5,7 @@ import { App, Octokit } from "octokit";
 import type { InstallationId } from "persistence";
 import type { GitHubConfig } from "../config";
 import { retryOptions } from "./retry";
+import { throttleQueriesApart, type ThrottleOptions } from "./throttle";
 import { createTimedFetch } from "./utils";
 
 /** A single App-JWT authenticated client, with oauth and webhooks wired in. */
@@ -54,6 +55,21 @@ function askMintOnce(octokit: CoreOctokit): void {
   });
 }
 
+/** octokit's own answer to a limit: warn, wait it out once, then give up. */
+function createLimitHandler(notice: string): ThrottleOptions["onRateLimit"] {
+  return (_retryAfter, options, octokit) => {
+    octokit.log.warn(`${notice} for request ${options.method} ${options.url}`);
+    return options.request.retryCount === 0;
+  };
+}
+
+function throttleAppQueriesApart(octokit: CoreOctokit): void {
+  throttleQueriesApart(octokit, {
+    onRateLimit: createLimitHandler("Request quota exhausted"),
+    onSecondaryRateLimit: createLimitHandler("SecondaryRateLimit detected"),
+  });
+}
+
 /** No network call: octokit defers JWT signing until a request needs it. */
 export function createAppClient(
   config: GitHubConfig,
@@ -72,8 +88,9 @@ export function createAppClient(
     },
     // Installation clients never retry a permanent status such as 406, the
     // diff-too-large answer.
-    Octokit: Octokit.plugin(askMintOnce).defaults({
+    Octokit: Octokit.plugin(throttleAppQueriesApart, askMintOnce).defaults({
       retry: retryOptions(),
+      throttle: { enabled: false },
       request: { fetch: createMintBoundedFetch(mintTimeoutMs) },
     }),
   });
