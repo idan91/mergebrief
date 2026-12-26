@@ -121,6 +121,19 @@ describe("queueMovedHead", () => {
     });
   });
 
+  it("still waits for a push burst when it carries a request", async () => {
+    const pr = await pushHead(LEFT_HEAD);
+    await requestLeftHead();
+    await harness.raw("truncate graphile_worker.jobs");
+
+    await queueFoundHead(pr);
+
+    const jobs = await harness.raw(
+      "select run_at > created_at as waits from graphile_worker.jobs where task_identifier = 'generate'",
+    );
+    expect(jobs).toEqual([{ waits: true }]);
+  });
+
   it("leaves behind a request a run already acted on", async () => {
     const pr = await pushHead(LEFT_HEAD);
     await requestLeftHead();
