@@ -250,6 +250,11 @@ const LOAD_TIME_DAY = `import { readDayBounds } from "./days";
 export const DAY = readDayBounds(new Date());
 `;
 
+const UNNAMED_RETURN = `export function buildColumns() {
+  return { body: "text" };
+}
+`;
+
 const RETIRED_PLAN = `export const privatePlan = "saved";
 export const combinedAnswer = "explained";
 `;
@@ -309,6 +314,8 @@ const MATRIX_FILES = {
   "packages/brief-core/src/day.ts": LOAD_TIME_DAY,
   "packages/brief-core/test/day.test.ts": LOAD_TIME_DAY,
   "packages/brief-core/src/plan.ts": RETIRED_PLAN,
+  "packages/brief-core/src/unnamed-return.ts": UNNAMED_RETURN,
+  "packages/persistence/src/schema/columns.ts": UNNAMED_RETURN,
   "packages/brief-core/src/format.ts": TOP_LEVEL_ARROW,
   "packages/brief-core/src/types.ts": TOP_LEVEL_ARROW,
 };
@@ -565,6 +572,20 @@ describe("a day read at load", () => {
     expect(rulesFor(lintMatrix(), "packages/brief-core/src/day.ts")).toEqual(
       [],
     );
+  });
+});
+
+describe("an unnamed return type", () => {
+  it("reports an exported function in source", () => {
+    expect(
+      rulesFor(lintMatrix(), "packages/brief-core/src/unnamed-return.ts"),
+    ).toEqual(["house/named-return-type@error"]);
+  });
+
+  it("leaves the drizzle column groups to infer", () => {
+    expect(
+      rulesFor(lintMatrix(), "packages/persistence/src/schema/columns.ts"),
+    ).toEqual([]);
   });
 });
 

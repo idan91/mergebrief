@@ -18,6 +18,18 @@ interface HeldDrag {
   resolvedView: DiffView;
 }
 
+export interface DragSelectionControl {
+  readonly inFlight: RangeDrag | undefined;
+  readonly beginDrag: (
+    index: number,
+    side: SplitSide | undefined,
+    mode: DragMode,
+  ) => void;
+  readonly moveDrag: (index: number, side: SplitSide | undefined) => void;
+  readonly clearDrag: () => void;
+  readonly markSelectingSide: (side: SplitSide) => void;
+}
+
 /**
  * The range-anchoring drag in flight, if any. A text selection begun on one
  * side rides the table as an attribute set by hand, because a state write
@@ -27,7 +39,7 @@ export function useDragSelection({
   chunkDiff,
   resolvedView,
   tableRef,
-}: DragSelectionInput) {
+}: DragSelectionInput): DragSelectionControl {
   const [held, setHeld] = useState<HeldDrag | undefined>(undefined);
   // The row model a drag was resolved against can change under it: the view
   // toggle is a keyboard shortcut and can fire mid-drag, and a revision

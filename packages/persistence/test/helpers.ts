@@ -375,11 +375,18 @@ export async function expectCheckViolation(
   expect(found, `no error in the cause chain names ${constraint}`).toBe(true);
 }
 
+export interface BriefKindTarget {
+  readonly pullRequestId: PullRequestRowId;
+  readonly kind: typeof GenerationKinds.BRIEF;
+  readonly headSha: string;
+  readonly baselineSha: null;
+}
+
 /** The brief-kind projection target for one head: the natural key with a null baseline. */
 export function makeBriefTarget(
   pullRequestId: PullRequestRowId,
   headSha: string,
-) {
+): BriefKindTarget {
   return {
     pullRequestId,
     kind: GenerationKinds.BRIEF,

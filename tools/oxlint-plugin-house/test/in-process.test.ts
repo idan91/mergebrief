@@ -363,6 +363,12 @@ const CASES: readonly FixtureCase[] = [
     good: "good.ts",
     lines: readMarkedLines("no-load-time-day", "bad.ts"),
   },
+  {
+    rule: "named-return-type",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: [3, 8, 12, 16, 18, 22],
+  },
 ];
 
 for (const {
