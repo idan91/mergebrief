@@ -1355,7 +1355,7 @@ describe("generate task, trigger conditions", () => {
 
     function listWaitingJobs() {
       return harness.raw(
-        "select payload->>'head_sha' as head, payload->>'recheck_if_held' as marker, round(extract(epoch from run_at - now()))::int as delay from graphile_worker.jobs where task_identifier = 'generate' and locked_at is null",
+        "select payload->>'head_sha' as head, payload->>'recheck_if_held' as marker, extract(epoch from run_at - updated_at)::int as delay from graphile_worker.jobs where task_identifier = 'generate' and locked_at is null",
       );
     }
 

@@ -3117,7 +3117,7 @@ describe("check runs and statuses wake a held head", () => {
 
     async function readDelays(): Promise<number[]> {
       const rows = await harness.raw(
-        "select round(extract(epoch from run_at - now()))::int as delay from graphile_worker.jobs order by id",
+        "select extract(epoch from run_at - updated_at)::int as delay from graphile_worker.jobs order by id",
       );
       return rows.map((row) => Number(row["delay"]));
     }

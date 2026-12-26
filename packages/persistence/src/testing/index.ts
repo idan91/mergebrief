@@ -77,7 +77,8 @@ create table graphile_worker.jobs (
   key text unique, run_at timestamptz not null default now(), locked_at timestamptz,
   attempts int not null default 0, max_attempts int not null default 25,
   priority int not null default 0,
-  created_at timestamptz not null default now());
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now());
 create or replace function graphile_worker.add_job(
   identifier text, payload json default null, job_key text default null,
   run_at timestamptz default now(), max_attempts int default null,
@@ -93,6 +94,7 @@ returns graphile_worker.jobs language sql as $$
         payload = excluded.payload,
         max_attempts = excluded.max_attempts,
         attempts = 0,
+        updated_at = now(),
         priority = excluded.priority,
         run_at = case when add_job.job_key_mode = 'preserve_run_at'
                       then graphile_worker.jobs.run_at else excluded.run_at end

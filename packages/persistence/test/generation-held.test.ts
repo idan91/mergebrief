@@ -1106,7 +1106,7 @@ describe("recheckHeadsAtSha", () => {
 
     function readJobs() {
       return shared.harness.raw(
-        "select task_identifier as task, payload->>'recheck_if_held' as marker, round(extract(epoch from run_at - now()))::int as delay from graphile_worker.jobs order by id",
+        "select task_identifier as task, payload->>'recheck_if_held' as marker, extract(epoch from run_at - updated_at)::int as delay from graphile_worker.jobs order by id",
       );
     }
 
