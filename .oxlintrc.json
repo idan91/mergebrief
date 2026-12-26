@@ -104,7 +104,9 @@
           "blue diff",
           "brief number",
           "incremental brief",
-          "revision delta"
+          "revision delta",
+          "private plan",
+          "combined answer"
         ]
       }
     ],
@@ -572,6 +574,8 @@
         "house/no-shout-case-copy": "off",
         "house/no-render-function": "off",
         "house/no-process-env": "off",
+        // The day a test file reads while it loads can end before its tests run.
+        "house/no-load-time-day": "error",
         "typescript/no-non-null-assertion": "off",
         // Sequential awaits in tests are usually the point (step-by-step UI
         // flows where each action depends on the previous one settling).

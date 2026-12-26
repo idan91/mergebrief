@@ -12,6 +12,7 @@ Three rules here are judgment calls instead of fixed answers: when to split supp
 - `logic/` opens where the main file only orchestrates and the steps are worth naming. React trees use a facade hook or `utils.ts` instead.
 - Never a grouping folder with one member; a folder whose one file is its `index.ts` or `index.tsx` entry is fine. Support two members share hoists to the nearest common owner.
 - A test mirrors the file it tests, and a component's test takes the component's name (`Button/Button.test.tsx` tests `Button/index.tsx`). A large task's tests may split per concern into a folder named after the task.
+- A test never depends on the real date staying the same while it runs. `house/no-load-time-day` refuses a day read while a test file loads.
 - Folder names are plural for peers, singular for one thing split into parts.
 - api, worker and cli follow this shape; the axis is React versus not, never app versus package. Tests stay per member.
 - Casing: kebab-case for every file and folder. The only exceptions are PascalCase component files and folders and camelCase `use*` hooks. Existing names are renamed on their own ticket.
@@ -34,6 +35,7 @@ Three rules here are judgment calls instead of fixed answers: when to split supp
 - Function names start with a verb and name what comes back: `getSocketAddress`, `deriveAttentionItems`, `shapeSubmitComment`, `resolveBriefSearch`, `parseGeneratePayload`. Not `socketAddress`, not `commentOf`, not `withoutDiffRows`. Which verb is the author's call: pick the one that tells the caller what the function does, and expect review to argue about it rather than a rule to decide it. Route factories keep `xxxRoute` / `xxxRoutes`. The rule covers arrow consts and test helpers (`stub*`, `make*`).
 - Names use the domain's own nouns; no invented shorthand. Generic type parameters get descriptive names, not bare `T`, when more than one is in play.
 - Before introducing a name, search CONTEXT.md and the code: a name that already means something else (`useReviewActions`, `LineTarget`, "landing page") is taken. Name a module for the mechanism it implements (`scroll-to-target`), not a metaphor for it.
+- A working name is replaced by its CONTEXT.md term before the first PR that uses it, and the old name joins the list `house/no-retired-term` reads.
 - A name tells a reader who knows only CONTEXT.md and the call site what it holds and why it exists. A boolean policy flag names the requirement in domain nouns (`requiresInstallation`), never the check it runs or the status it answers. A value with a known shape gets a literal or template type, not `string`.
 - A function reads in one screen; about 60 lines is the signal to split, not a cap. A component whose logic sits above a wall of JSX splits into sub-components; a hook longer than one screen splits into sub-hooks or pure functions.
 - Blank lines separate a function's logical steps (parse, guard, act, respond). A function with none is a wall; one with a blank line between every statement is noise. Group by step, not by line.
