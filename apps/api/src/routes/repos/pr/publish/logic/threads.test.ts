@@ -9,7 +9,11 @@ import {
 } from "github";
 import type { Result } from "types/utils";
 import { describe, expect, it, vi } from "vitest";
-import type { PublishComment } from "../types";
+import {
+  UnsettledCauses,
+  type LandedThread,
+  type PublishComment,
+} from "../types";
 import { postReviewThreads } from "./threads";
 
 const FILE_COMMENT: PublishComment = {
@@ -44,13 +48,18 @@ function makeTogetherResult(
 ): PostTogetherResult {
   return { ok: true, value: outcomes };
 }
+function makeRefusal(code: GitHubApiErrorCode): GitHubCallFailure {
+  return { code, message: "failed to add pull request review thread" };
+}
+
 function makeRefusedResult(
   code: GitHubApiErrorCode,
 ): Result<never, GitHubCallFailure> {
-  return {
-    ok: false,
-    error: { code, message: "failed to add pull request review thread" },
-  };
+  return { ok: false, error: makeRefusal(code) };
+}
+
+function makeLanded(comments: readonly PublishComment[]): LandedThread[] {
+  return comments.map((comment) => ({ ...LANDED, comment }));
 }
 
 function hasNotExpired(): boolean {
@@ -104,7 +113,7 @@ describe("postReviewThreads", () => {
 
     expect(result).toEqual({
       ok: true,
-      value: { landed: COMMENTS, rejected: [] },
+      value: { landed: makeLanded(COMMENTS), rejected: [] },
     });
     expect(poster.postThread).not.toHaveBeenCalled();
     expect(poster.postThreads).toHaveBeenCalledTimes(1);
@@ -176,7 +185,7 @@ describe("postReviewThreads", () => {
     expect(result).toEqual({
       ok: true,
       value: {
-        landed: [LINE_COMMENT, RANGE_COMMENT],
+        landed: makeLanded([LINE_COMMENT, RANGE_COMMENT]),
         rejected: [FILE_COMMENT],
       },
     });
@@ -200,7 +209,7 @@ describe("postReviewThreads", () => {
 
     expect(result).toEqual({
       ok: true,
-      value: { landed: COMMENTS, rejected: [] },
+      value: { landed: makeLanded(COMMENTS), rejected: [] },
     });
   });
 
@@ -218,7 +227,7 @@ describe("postReviewThreads", () => {
     expect(result).toEqual({
       ok: true,
       value: {
-        landed: [LINE_COMMENT, RANGE_COMMENT],
+        landed: makeLanded([LINE_COMMENT, RANGE_COMMENT]),
         rejected: [FILE_COMMENT],
       },
     });
@@ -242,7 +251,7 @@ describe("postReviewThreads", () => {
     expect(poster.postThread).toHaveBeenCalledTimes(2);
   });
 
-  it("answers threads-unanswered when a request for several fails", async () => {
+  it("answers unanswered when a request for several fails", async () => {
     const poster = stubPoster([
       makeRefusedResult(GitHubApiErrorCodes.REQUEST_FAILED),
     ]);
@@ -257,7 +266,8 @@ describe("postReviewThreads", () => {
     expect(result).toEqual({
       ok: false,
       error: {
-        kind: "threads-unanswered",
+        kind: "threads-unsettled",
+        cause: UnsettledCauses.UNANSWERED,
         error: expect.objectContaining({
           code: GitHubApiErrorCodes.REQUEST_FAILED,
         }),
@@ -267,13 +277,32 @@ describe("postReviewThreads", () => {
     expect(poster.postThread).not.toHaveBeenCalled();
   });
 
+  it.each([GitHubApiErrorCodes.FORBIDDEN, GitHubApiErrorCodes.NOT_FOUND])(
+    "returns a %s refusal of several threads whole",
+    async (code) => {
+      const refused = makeRefusedResult(code);
+      const poster = stubPoster([refused]);
+
+      const result = await postReviewThreads(
+        poster,
+        "PRR_node",
+        COMMENTS,
+        TOGETHER,
+      );
+
+      expect(result).toEqual(refused);
+    },
+  );
+
   it.each([
-    GitHubApiErrorCodes.RATE_LIMITED,
-    GitHubApiErrorCodes.FORBIDDEN,
-    GitHubApiErrorCodes.NOT_FOUND,
-  ])("returns a %s refusal of several threads whole", async (code) => {
-    const refused = makeRefusedResult(code);
-    const poster = stubPoster([refused]);
+    { named: "the wait GitHub names", retryAfterSeconds: 7, seconds: 7 },
+    { named: "a minute", retryAfterSeconds: undefined, seconds: 60 },
+  ])("resumes a limited request after $named", async (limit) => {
+    vi.useFakeTimers({ now: 0 });
+    const { retryAfterSeconds } = limit;
+    const refusal = makeRefusal(GitHubApiErrorCodes.RATE_LIMITED);
+    const error = { ...refusal, retryAfterSeconds } as GitHubCallFailure;
+    const poster = stubPoster([{ ok: false, error }]);
 
     const result = await postReviewThreads(
       poster,
@@ -281,8 +310,16 @@ describe("postReviewThreads", () => {
       COMMENTS,
       TOGETHER,
     );
+    vi.useRealTimers();
 
-    expect(result).toEqual(refused);
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        cause: UnsettledCauses.RATE_LIMITED,
+        resumeAt: new Date(limit.seconds * 1000),
+      },
+    });
+    expect(poster.postThreads).toHaveBeenCalledTimes(1);
   });
 
   it("sends no rejected comment on its own past the deadline", async () => {

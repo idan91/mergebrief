@@ -83,7 +83,7 @@ interface SentReview extends PendingReview {
   readonly comments: readonly PendingReviewComment[];
 }
 
-function shapeCommentKey({ path, body }: PendingReviewComment): string {
+export function shapeCommentKey({ path, body }: PendingReviewComment): string {
   const words = normalizeLineEndings(body).trim();
   return JSON.stringify([path, words]);
 }

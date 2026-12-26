@@ -6,26 +6,64 @@
 // per viewer, so the number of requests decides how long a submit takes.
 import { GitHubApiErrorCodes, type GitHubCallFailure } from "github";
 import type { Result } from "types/utils";
-import type {
-  PostedThreads,
-  PostThreadsFailure,
-  PostThreadsOptions,
-  PublishComment,
-  ThreadPoster,
+import { DEFAULT_RATE_LIMIT_WAIT_SECONDS, MS_PER_SECOND } from "../consts";
+import {
+  UnsettledCauses,
+  type PostedThreads,
+  type PostThreadsFailure,
+  type PostThreadsOptions,
+  type PublishComment,
+  type ThreadPoster,
 } from "../types";
 import { shapeThreadInput } from "./anchor";
 
 const EXPIRED = { ok: false, error: { kind: "publish-expired" } } as const;
 
+function deriveResumeTime(error: GitHubCallFailure): Date {
+  const named = "retryAfterSeconds" in error && error.retryAfterSeconds;
+  const seconds = named || DEFAULT_RATE_LIMIT_WAIT_SECONDS;
+  return new Date(Date.now() + seconds * MS_PER_SECOND);
+}
+
 /**
- * GitHub's refusals name their reason and stand for the whole request. Any
- * other failure may be the size of the request, or an answer lost on the way.
+ * A rate limit can stop a request part way, and a failure without a reason
+ * may be the size of the request or an answer lost on the way. GitHub's other
+ * refusals stand for the whole request.
  */
 function shapeRequestFailure(error: GitHubCallFailure): PostThreadsFailure {
+  if (error.code === GitHubApiErrorCodes.RATE_LIMITED) {
+    return {
+      kind: "threads-unsettled",
+      cause: UnsettledCauses.RATE_LIMITED,
+      error,
+      resumeAt: deriveResumeTime(error),
+    };
+  }
   if (error.code === GitHubApiErrorCodes.REQUEST_FAILED) {
-    return { kind: "threads-unanswered", error };
+    return {
+      kind: "threads-unsettled",
+      cause: UnsettledCauses.UNANSWERED,
+      error,
+    };
   }
   return error;
+}
+
+/** Both lists in the comments' own order. */
+function partitionThreads(
+  comments: readonly PublishComment[],
+  threadIds: ReadonlyMap<PublishComment, string>,
+): PostedThreads {
+  const threads: PostedThreads = { landed: [], rejected: [] };
+  for (const comment of comments) {
+    const threadId = threadIds.get(comment);
+    if (threadId === undefined) {
+      threads.rejected.push(comment);
+      continue;
+    }
+    threads.landed.push({ threadId, comment });
+  }
+  return threads;
 }
 
 /**
@@ -40,7 +78,7 @@ export async function postReviewThreads(
   comments: readonly PublishComment[],
   { hasExpired, threadsPerRequest }: PostThreadsOptions,
 ): Promise<Result<PostedThreads, PostThreadsFailure>> {
-  const rejected: PublishComment[] = [];
+  const threadIds = new Map<PublishComment, string>();
 
   for (let sent = 0; sent < comments.length; sent += threadsPerRequest) {
     let unattached = comments.slice(sent, sent + threadsPerRequest);
@@ -57,9 +95,13 @@ export async function postReviewThreads(
         return { ok: false, error: shapeRequestFailure(posted.error) };
       }
       const outcomes = posted.value;
-      unattached = unattached.filter(
-        (_comment, index) => outcomes[index] === undefined,
-      );
+      unattached.forEach((comment, index) => {
+        const threadId = outcomes[index]?.threadId;
+        if (threadId !== undefined) {
+          threadIds.set(comment, threadId);
+        }
+      });
+      unattached = unattached.filter((comment) => !threadIds.has(comment));
     }
 
     for (const comment of unattached) {
@@ -70,15 +112,14 @@ export async function postReviewThreads(
         shapeThreadInput(reviewNodeId, comment),
       );
       if (posted.ok) {
+        threadIds.set(comment, posted.value.threadId);
         continue;
       }
       if (posted.error.code !== GitHubApiErrorCodes.ANCHOR_REJECTED) {
         return { ok: false, error: posted.error };
       }
-      rejected.push(comment);
     }
   }
 
-  const landed = comments.filter((comment) => !rejected.includes(comment));
-  return { ok: true, value: { landed, rejected } };
+  return { ok: true, value: partitionThreads(comments, threadIds) };
 }

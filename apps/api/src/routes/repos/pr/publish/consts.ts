@@ -41,11 +41,17 @@ export const WRITE_DEADLINE_MARGIN_MS = 30 * MS_PER_SECOND;
  */
 export const THREADS_PER_REQUEST = 10;
 
-/** Below this a shared request saves too little to leave the plain path. */
+/** The try after one of those went unanswered: half the work a request. */
+export const THREADS_PER_SMALLER_REQUEST = 5;
+
+/** Below this a shared request saves none: reading the review back costs one. */
 export const MIN_THREADS_TO_SHARE = 3;
 
-/** The second try, after a request for several threads went unanswered. */
-export const THREADS_PER_RETRY_REQUEST = 1;
+/** The wait GitHub asks for when a rate limit names none. */
+export const DEFAULT_RATE_LIMIT_WAIT_SECONDS = 60;
+
+/** What a submit keeps before its write deadline to send every thread again. */
+export const RESEND_MARGIN_MS = 30 * MS_PER_SECOND;
 
 /** The FE's outcome vocabulary → GitHub's review event (1:1, never inferred). */
 export const OutcomeToEvent: Readonly<Record<ReviewOutcome, ReviewEvent>> = {

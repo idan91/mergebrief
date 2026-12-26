@@ -18,7 +18,7 @@ import type {
   ReviewDraftCommentRow,
   SettleClaimInput,
 } from "persistence";
-import type { Result, ReviewCommentSide, ReviewOutcome } from "types";
+import type { Result, ReviewCommentSide, ReviewOutcome, ValueOf } from "types";
 import type { GitHubDeniedFailure } from "../../../../shared-errors/failures";
 import type { SessionWriteFailure } from "../session/types";
 
@@ -226,21 +226,56 @@ export interface PostThreadsOptions {
   readonly threadsPerRequest: number;
 }
 
+export interface LandedThread extends ReviewThread {
+  readonly comment: PublishComment;
+}
+
 export interface PostedThreads {
-  readonly landed: PublishComment[];
+  readonly landed: LandedThread[];
   readonly rejected: PublishComment[];
 }
 
-/** A request for several threads failed without saying which of them landed. */
-export interface ThreadsUnansweredFailure {
-  readonly kind: "threads-unanswered";
+export const UnsettledCauses = {
+  /** A shared request, or the read that checks it, failed without a reason. */
+  UNANSWERED: "unanswered",
+  /** GitHub limited a request for several threads, some of which may have landed. */
+  RATE_LIMITED: "rate-limited",
+  /** The review holds something other than was sent. */
+  UNVERIFIED: "unverified",
+} as const;
+export type UnsettledCause = ValueOf<typeof UnsettledCauses>;
+
+/** What the pending review holds is unknown or wrong, so it cannot be submitted. */
+export interface ThreadsUnsettledFailure {
+  readonly kind: "threads-unsettled";
+  readonly cause: UnsettledCause;
   readonly error: GitHubCallFailure;
+  /** Set on a rate limit: when GitHub said to come back. */
+  readonly resumeAt?: Date;
 }
 
 export type PostThreadsFailure =
   | GitHubCallFailure
   | PublishExpiredFailure
-  | ThreadsUnansweredFailure;
+  | ThreadsUnsettledFailure;
+
+/** One pending review's worth of threads: how they are sent, and after what. */
+export interface ReviewAttempt {
+  readonly threadsPerRequest: number;
+  /** Another review was deleted before this one. */
+  readonly isRestart: boolean;
+  /** The submit already waited out one rate limit. */
+  readonly hasWaited: boolean;
+}
+
+/** What the review was meant to hold, and how it was filled. */
+export interface PendingReviewCheck {
+  readonly pending: PendingReview;
+  readonly attempt: ReviewAttempt;
+  /** Every comment of the submit, the rejected ones included. */
+  readonly comments: readonly PublishComment[];
+  readonly landed: readonly LandedThread[];
+}
 
 /** A pending review ready for the submit, and what the submit sends. */
 export interface OpenedReview {
