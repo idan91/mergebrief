@@ -63,6 +63,7 @@ import {
   MEDIA_PIECE_DEADLINE_MS,
   MEDIA_SNIFF_WINDOW_BYTES,
   NO_STORE,
+  PREVIEW_TURN_LIMITS,
   RESIZE_TURN_WAIT_MS,
   SOURCES_CACHE_MAX_ENTRIES,
   THUMBNAIL_DEADLINE_MS,
@@ -87,6 +88,7 @@ import {
   findThumbnailRefusal,
   renderThumbnail,
 } from "./logic/render-thumbnail";
+import { isPreviewForm } from "./logic/resize-image";
 import { createResizeTurns } from "./logic/resize-turns";
 import { sliceStream } from "./logic/slice-stream";
 import { sniffImageMediaType } from "./logic/sniff-image";
@@ -306,9 +308,15 @@ async function answerThumbnail(
     form,
     signal: bytes.signal,
   });
+  const isBusy =
+    !rendered.ok && rendered.error.kind === ThumbnailFailureKinds.BUSY;
+  if (isBusy && isPreviewForm(form)) {
+    liftDeadline();
+    return answerWholeFile(c, original, budget);
+  }
   if (!rendered.ok) {
     const log = c.get("logger");
-    if (rendered.error.kind === ThumbnailFailureKinds.BUSY) {
+    if (isBusy) {
       log.warn("thumbnail resizes at their limit", {
         running: budget.resizeTurns.countRunning(),
         waiting: budget.resizeTurns.countWaiting(),
@@ -669,6 +677,7 @@ export function createSharedMediaStreams(): SharedMediaStreams {
       MAX_RUNNING_RESIZES,
       RESIZE_TURN_WAIT_MS,
       MAX_WAITING_RESIZES,
+      PREVIEW_TURN_LIMITS,
     ),
   };
 }

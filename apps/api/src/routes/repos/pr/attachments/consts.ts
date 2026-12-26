@@ -1,10 +1,7 @@
-import {
-  AttachmentMediaTypes,
-  AttachmentThumbnails,
-  SUMMARY_THUMBNAIL_WIDTH,
-} from "contract";
+import { AttachmentMediaTypes, AttachmentThumbnails } from "contract";
 import type {
   CommittedLookupBudgetLimits,
+  SpareTurnLimits,
   StreamWindow,
   ThumbnailBoxes,
 } from "./types";
@@ -104,7 +101,7 @@ export const ACCEPT_RANGES_BYTES = "bytes";
  */
 export const THUMBNAIL_BOXES: ThumbnailBoxes = {
   [AttachmentThumbnails.STRIP]: { width: 496, height: 156 },
-  [AttachmentThumbnails.SUMMARY]: { width: SUMMARY_THUMBNAIL_WIDTH },
+  [AttachmentThumbnails.SUMMARY]: { width: 1600 },
   [AttachmentThumbnails.INLINE]: { width: 2560 },
 };
 /** The types a preview shrinks. A GIF may move, and a WebP may too and is already small. */
@@ -117,13 +114,20 @@ export const PREVIEW_MIN_SOURCE_BYTES = 100 * BYTES_PER_KB;
 /** Enough of a PNG or JPEG to reach its size in nearly every file; one it misses is judged once read whole. */
 export const PREVIEW_HEADER_BYTES = 64 * BYTES_PER_KB;
 export const THUMBNAIL_WEBP_QUALITY = 80;
+export const STRIP_WEBP_EFFORT = 4;
+/** On a page image, 4 takes about 1.6 times as long for the same size. */
+export const PREVIEW_WEBP_EFFORT = 2;
 /** Resizes one API process runs at once; a request past it waits for a turn. */
 export const MAX_RUNNING_RESIZES = 4;
 export const RESIZE_TURN_WAIT_MS = 10 * MS_PER_SECOND;
-/** A preview gives up sooner: past this the page is better served by the original. */
-export const PREVIEW_TURN_WAIT_MS = 2 * MS_PER_SECOND;
 /** Thumbnail requests one API process lets wait for a turn; past it a request answers busy at once. */
 export const MAX_WAITING_RESIZES = 64;
+/** A page image takes only a turn no strip tile wants, and soon gives up: the original in its place costs the reader no more than no preview at all. */
+export const PREVIEW_TURN_LIMITS: SpareTurnLimits = {
+  maxRunning: 2,
+  maxWaiting: 8,
+  maxWaitMs: MS_PER_SECOND,
+};
 /** Checked on the header before any decode: at 4 bytes a pixel, four resizes stay under 640 MB; 8K (33 MP) fits. */
 export const THUMBNAIL_MAX_INPUT_PIXELS = 40_000_000;
 /** sharp's own limit on one resize, so a slow decode inside the pixel limit still frees its turn. */

@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import {
   MAX_WAITING_RESIZES,
+  PREVIEW_TURN_LIMITS,
   PREVIEW_MIN_SOURCE_BYTES,
   RESIZE_TURN_WAIT_MS,
   THUMBNAIL_SOURCE_MAX_BYTES,
@@ -15,7 +16,12 @@ import { createStreamPermits } from "./stream-permits";
 const BUDGET: MediaStreamBudget = {
   maxFileBytes: 100 * 1024 * 1024,
   permits: createStreamPermits(1),
-  resizeTurns: createResizeTurns(1, RESIZE_TURN_WAIT_MS, MAX_WAITING_RESIZES),
+  resizeTurns: createResizeTurns(
+    1,
+    RESIZE_TURN_WAIT_MS,
+    MAX_WAITING_RESIZES,
+    PREVIEW_TURN_LIMITS,
+  ),
 };
 const HEAVY_BYTES = PREVIEW_MIN_SOURCE_BYTES + 1;
 

@@ -17,7 +17,7 @@ deprecation note here, removal only at a major.
 
 ## dev (2026-12-25)
 
-- **Added** `thumbnail=summary` and `thumbnail=inline` on the attachment and committed-file reads of a pull request, beside `thumbnail=strip`: a WebP at most 1600 or 2560 pixels wide. An image that needs no resize (a GIF, a WebP, one of 100 KB or less, or one no wider than the form) answers `200` with its original bytes and type. One that cannot be resized, or whose WebP is not smaller, answers `404 not-found`.
+- **Added** `thumbnail=summary` and `thumbnail=inline` on the attachment and committed-file reads of a pull request, beside `thumbnail=strip`: a WebP at most 1600 or 2560 pixels wide. An image that needs no resize (a GIF, a WebP, one of 100 KB or less, or one no wider than the form), and any image while the server is busy resizing others, answers `200` with its original bytes and type. One that cannot be resized, or whose WebP is not smaller, answers `404 not-found`.
 
 ## dev (2026-12-11)
 
