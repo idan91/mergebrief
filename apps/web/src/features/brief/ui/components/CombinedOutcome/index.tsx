@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import type { CombinedOutcome, CombinedPassage } from "types/combined";
 
 import { InlineCodeText } from "@web/components/InlineCodeText";
+import { TermText } from "../TermText";
+import type { TermUses } from "../TermText/types";
 import { OutcomeEvidence } from "./OutcomeEvidence";
 import { OutcomeVisual } from "./OutcomeVisual";
 import styles from "./CombinedOutcome.module.scss";
@@ -10,6 +12,7 @@ import styles from "./CombinedOutcome.module.scss";
 export interface CombinedOutcomeViewProps {
   headingId?: string;
   outcome: CombinedOutcome;
+  terms?: TermUses | undefined;
   expanded: boolean;
   onToggle: () => void;
   onOpenCode: (passage: CombinedPassage) => boolean | void;
@@ -21,6 +24,7 @@ export interface CombinedOutcomeViewProps {
 export function CombinedOutcomeView({
   headingId,
   outcome,
+  terms,
   expanded,
   onToggle,
   hasDraft,
@@ -41,12 +45,12 @@ export function CombinedOutcomeView({
             <InlineCodeText text={outcome.title} />
           </h3>
           <p>
-            <InlineCodeText text={outcome.explanation} />
+            <TermText text={outcome.explanation} uses={terms} />
           </p>
           {outcome.how ? (
             <p>
               <strong>{t("brief.outcome.how")}</strong>{" "}
-              <InlineCodeText text={outcome.how} />
+              <TermText text={outcome.how} uses={terms} />
             </p>
           ) : null}
           <OutcomeEvidence

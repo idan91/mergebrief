@@ -34,6 +34,26 @@ it("opens with the area and reason of a newer answer", () => {
   expect(screen.getByText("Too slow.")).toBeTruthy();
 });
 
+it("leads from the check to the outcome it is about", () => {
+  const check = { text: "Polling stops on error.", outcomeId: "1" };
+  const answer = { ...result.answer, check };
+  render(<CombinedExplanation result={{ ...result, answer }} />);
+  const heading = screen.getByRole("heading", { name: "Refresh" });
+  heading.scrollIntoView = vi.fn();
+  fireEvent.click(screen.getByRole("button", { name: "Go to it" }));
+  expect(heading.scrollIntoView).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(heading);
+});
+
+it("explains a term where the answer first uses it", () => {
+  const terms = [{ term: "poll", meaning: "Asking again on a timer." }];
+  const answer = { ...result.answer, why: "A poll was slow.", terms };
+  render(<CombinedExplanation result={{ ...result, answer }} />);
+  const [first, ...rest] = screen.getAllByRole("button", { name: /^poll$/i });
+  expect(first?.parentElement?.textContent).toBe("A poll was slow.");
+  expect(rest).toEqual([]);
+});
+
 it("keeps revision hashes, counts and gap codes out of the reader", () => {
   const [outcome] = result.answer.outcomes;
   const outcomes = [{ ...outcome!, gaps: ["invalid-related"] }];

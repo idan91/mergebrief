@@ -42,7 +42,7 @@ function readFacts() {
 }
 
 describe("OpeningFacts", () => {
-  it("lists the area, the reason and the goals in that order", () => {
+  it("lists every fact in one order", () => {
     const intentCheck = makeIntentCheck({
       accomplished: makeItems(5),
       doneButUnstated: makeItems(2),
@@ -50,16 +50,20 @@ describe("OpeningFacts", () => {
     render(
       <OpeningFacts
         answer={{
+          type: "bug-fix",
           area: "Uploads: where `files` wait.",
           why: "People lost files.",
+          check: { text: "A full disk still refuses." },
         }}
         intentCheck={intentCheck}
         onShowIntentCheck={vi.fn()}
       />,
     );
     expect(readFacts()).toEqual([
+      ["Type", "Bug fix"],
       ["Area", "Uploads: where files wait."],
       ["Why", "People lost files."],
+      ["Check first", "A full disk still refuses. "],
       [
         "Goals",
         "All 5 stated goals are met. 2 changes weren’t mentioned in the description. See Intent check",
@@ -109,6 +113,14 @@ describe("OpeningFacts", () => {
       <OpeningFacts answer={{}} intentCheck={intentCheck} />,
     );
     expect(container.innerHTML).toBe("");
+  });
+
+  it("says so when the pull request gives no reason", () => {
+    render(<OpeningFacts answer={{ area: "Uploads" }} />);
+    expect(readFacts()).toEqual([
+      ["Area", "Uploads"],
+      ["Why", "The description doesn’t say why."],
+    ]);
   });
 
   it("asks for focus only when the link is used from the keyboard", () => {

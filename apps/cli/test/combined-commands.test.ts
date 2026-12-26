@@ -165,6 +165,9 @@ describe("Combined for people", () => {
     summary: "Space ran out before.",
     area: "Uploads: where files\u001b wait",
     why: "People lost files.",
+    type: "bug-fix",
+    check: { text: "A full disk refuses." },
+    terms: [{ term: "Quota", meaning: "The space\u001b a team has." }],
     omitted: 1,
     outcomes: [
       {
@@ -205,7 +208,7 @@ describe("Combined for people", () => {
     expect(run.out).toContain("Quota");
     expect(run.out).toContain("Reserves space");
     expect(run.out).toContain(
-      "Space ran out before.\nArea · Uploads: where files[U+001B] wait\nWhy · People lost files.\n",
+      "Space ran out before.\nType · Bug fix\nArea · Uploads: where files[U+001B] wait\nWhy · People lost files.\nCheck first · A full disk refuses.\nTerm · Quota: The space[U+001B] a team has.\n",
     );
     expect(run.out).toContain(
       "Reserves space\nHow it works · It counts the bytes first.\n",
@@ -307,12 +310,12 @@ describe("Combined for people", () => {
           },
         ],
       },
-      "People lost files.\nOne upload\n  [In this PR]\n  ~ 1. Count · All[U+001B] files\n       Over the limit:\n         + 1. Refuse\n    2. Save\nQuota",
+      "a team has.\nOne upload\n  [In this PR]\n  ~ 1. Count · All[U+001B] files\n       Over the limit:\n         + 1. Refuse\n    2. Save\nQuota",
     ],
     [
       "no flow for a newer shape",
       { caption: "One upload", nodes: [] },
-      "People lost files.\nQuota",
+      "a team has.\nQuota",
     ],
   ])("prints %s", async (_reason, flow, expected) => {
     const run = await runDisplay("show", "", {

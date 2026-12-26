@@ -20,6 +20,7 @@ import {
   ANSWER,
   buildCurrentView,
   TITLE_OUTCOME,
+  TITLE_TERM,
 } from "../fixtures/saved-combined";
 import {
   E2E_BASE_URL,
@@ -187,6 +188,20 @@ test("a reviewer saves a change for later from a current explanation", async ({
       ).toBeVisible();
       await page.screenshot({
         path: testInfo.outputPath(`reader-${width}.png`),
+      });
+      // A smooth scroll would still be running at the next click.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.getByRole("button", { name: "Go to it" }).click();
+      const checked = page.getByRole("heading", { name: TITLE_OUTCOME.title });
+      await expect(checked).toBeFocused();
+      await expect(checked).toBeInViewport();
+      const meaning = page
+        .locator("[data-callout]")
+        .filter({ hasText: TITLE_TERM.meaning });
+      await page.getByRole("button", { name: TITLE_TERM.term }).click();
+      await expect(meaning).toHaveCSS("opacity", "1");
+      await page.screenshot({
+        path: testInfo.outputPath(`term-${width}.png`),
       });
       await page
         .getByRole("heading", { name: "Code review", exact: true })
