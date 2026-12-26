@@ -28,6 +28,7 @@ import { FocusShortcuts } from "./FocusShortcuts";
 import { LargeTitle } from "./LargeTitle";
 import { DiffTimeoutNotice } from "../DiffTimeoutNotice";
 import { LineLinkNotice } from "./LineLinkNotice";
+import { CombinedPanel } from "../../../combined/CombinedPanel";
 import { Masthead } from "./Masthead";
 import { IntentBar } from "./IntentBar";
 import { ProductDiffBar } from "./ProductDiffBar";
@@ -170,6 +171,7 @@ function BriefViewContent(props: BriefViewProps) {
     riskAttrCycle,
   } = useBriefViewFacade(props);
 
+  const combinedScope = pr?.combinedScope;
   // The provider memoizes on this identity, so it has to be stable itself.
   const chunkSizes = useMemo(() => {
     const chunks = model.groups.flatMap((group) => group.chunks);
@@ -412,6 +414,12 @@ function BriefViewContent(props: BriefViewProps) {
                         />
                       ) : null}
 
+                      {regions.summary && combinedScope ? (
+                        <CombinedPanel
+                          scope={combinedScope}
+                          renderResult={(result) => <p>{result.answer.lead}</p>}
+                        />
+                      ) : null}
                       {regions.summary ? (
                         <Masthead
                           hasToolbar={regions.toolbar}

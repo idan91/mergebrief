@@ -1,4 +1,5 @@
 import {
+  EXPECTED_VIEWER_HEADER,
   ApiErrorCodes,
   ProductActionIds,
   ProductQueryIds,
@@ -29,6 +30,7 @@ import {
 } from "../../../../shared-errors/api-error";
 import { wireIdSchema } from "../../../wire-bounds";
 import { resolveFreshRepositoryError } from "../../logic/fresh-repository";
+import { checkReviewer } from "../session/logic/write-seam";
 import { estimateCombined } from "./estimate-combined";
 import { readAttempt, readResults, shapeCombined } from "./read-combined";
 import { requestCombined, shapeAttempt } from "./request-combined";
@@ -62,6 +64,12 @@ async function requireReading(
   c: Context<PullRequestEnv>,
   ctx: CombinedContext,
 ) {
+  if (
+    c.req.header(EXPECTED_VIEWER_HEADER) !== undefined ||
+    c.req.method === "POST"
+  ) {
+    checkReviewer(c);
+  }
   const access = c.get("pullRequestAccess");
   const parsed = combinedQuerySchema.safeParse(c.req.queries());
   if (!parsed.success) {

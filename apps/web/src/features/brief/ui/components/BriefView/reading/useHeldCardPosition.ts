@@ -159,6 +159,9 @@ export function useHeldCardPosition(
     anchor.current = undefined;
     const smoothScrolling = windows?.isSmoothScrolling() === true;
     const holdsCard =
+      // At the top the reviewer is reading the overview. A late explanation
+      // must not move that overview under the sticky toolbar.
+      window.scrollY > 0 &&
       held !== undefined &&
       !smoothScrolling &&
       isAnchorCurrent(held, window.scrollY);

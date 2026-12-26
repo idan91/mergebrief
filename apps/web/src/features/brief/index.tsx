@@ -21,6 +21,7 @@ import { useBriefReading } from "./ui/hooks/useBriefReading";
 // Curated feature entry: components only. NEVER re-export anything that
 // touches server/: a server edge here fails the import-protection build.
 // Internal brief files import their targets directly, never this index.
+export { buildCombinedQueryOptions } from "./combined/queries";
 export { BriefView } from "./ui/components/BriefView";
 export { useBriefReading } from "./ui/hooks/useBriefReading";
 export { buildBriefAddress } from "./ui/components/BriefView/address/utils";

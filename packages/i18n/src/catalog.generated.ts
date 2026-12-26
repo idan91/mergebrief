@@ -2,6 +2,12 @@
 import type en from "./locales/en.json";
 
 export type Catalog = typeof en & {
+  combined: (typeof en)["combined"] & {
+    history: (typeof en)["combined"]["history"] & {
+      entry: "Revision {{revision}} · #{{id}}";
+      original: "Historical explanation for revision {{revision}} ({{base}} to {{head}}).";
+    };
+  };
   entryComment: (typeof en)["entryComment"] & {
     capped: (typeof en)["entryComment"]["capped"] & {
       heading: "No brief for {{shortSha}}: this instance reached its daily generation cap.";

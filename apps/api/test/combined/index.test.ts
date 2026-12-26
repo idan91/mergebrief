@@ -10,6 +10,7 @@ import {
 } from "./fixtures";
 import { seedConnection } from "persistence/testing";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
+import { EXPECTED_VIEWER_HEADER } from "contract";
 import { makeFakeGitHub } from "github/testing";
 import { expect, it, vi } from "vitest";
 import type { CombinedServices } from "../../src/routes/repos/pr/combined/types";
@@ -58,7 +59,10 @@ async function openCombined(
     auth: buildFakeAuthDeps(provider, fake),
     ...buildFakeInstallationDeps(fake),
   });
-  const headers = { cookie: `__Host-mergebrief_session=${cookie}` };
+  const headers = {
+    [EXPECTED_VIEWER_HEADER]: String(REVIEWER),
+    cookie: `__Host-mergebrief_session=${cookie}`,
+  };
   function get(path = "", span = SPAN) {
     return app.request(ROOT + path + span, { headers });
   }
@@ -75,6 +79,19 @@ async function openCombined(
   }
   return { fake, get, post, app, headers, target, provider, grantId };
 }
+
+it("refuses Combined access after the cookie changes accounts", async () => {
+  const { app, headers, post } = await openVerified();
+  const changed = { ...headers, [EXPECTED_VIEWER_HEADER]: "another-reviewer" };
+  const paths = ["", "/history", "/1/evidence", "/estimate", "/requests/1"];
+  const reads = await Promise.all(
+    paths.map((path) =>
+      Promise.resolve(app.request(ROOT + path + SPAN, { headers: changed })),
+    ),
+  );
+  expect(reads.map((read) => read.status)).toEqual(paths.map(() => 404));
+  expect((await post({ quoteId }, changed)).status).toBe(404);
+});
 
 it("keeps the ordinary Brief available with no Combined policy", async () => {
   const { get } = await openCombined();
