@@ -3,6 +3,7 @@
 // reviewer binding; the repo gate and the OAuth refresh still answer over
 // `fetch`. Pins that the route never writes the checkpoint, the webhook is
 // its only writer. The github suite owns the wire-to-domain mapping.
+import { EXPECTED_VIEWER_HEADER } from "contract";
 import {
   GitHubApiErrorCodes,
   RenewalFailureCodes,
@@ -250,7 +251,7 @@ async function seedSessionDrafts(
     model: "claude",
     effort: "high",
     bodyVersion: STORED_BODY_VERSION,
-    body: "{}",
+    body: BRIEF_BODY,
     usedGroupIds: [],
   });
   const anchors: DraftAnchor[] = [
@@ -336,17 +337,21 @@ async function readDraftStatuses(harness: SharedPglite): Promise<string[]> {
   return rows.map((row) => String(row["status"]));
 }
 
+const PREVIEW_PATH = SUBMIT_PATH.replace("/review?", "/review/preview?");
+
 async function postSubmit(
   app: ApiApp,
   cookie: string | undefined,
   body: unknown,
   path = SUBMIT_PATH,
+  expectedViewer = String(REVIEWER_ID),
 ): Promise<Response> {
   const headers: Record<string, string> = {
     ...SAME_ORIGIN_HEADERS,
     "content-type": "application/json",
   };
 
+  headers[EXPECTED_VIEWER_HEADER] = expectedViewer;
   if (cookie !== undefined) {
     headers["cookie"] = `__Host-mergebrief_session=${cookie}`;
   }
@@ -516,6 +521,59 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       auth: buildFakeAuthDeps(kp, fake),
       ...buildFakeInstallationDeps(fake),
     });
+  });
+
+  it("previews words, destinations and counts without publishing", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeGitHub(fake);
+    await seedPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    const briefId = await seedSessionDrafts(harness.handle, []);
+    await seedTwoSideDraft(harness.handle, briefId);
+    const result = await postSubmit(
+      app,
+      cookie,
+      { ...makeValidBody(), includeReceipt: true },
+      PREVIEW_PATH,
+    );
+    expect(result.status).toBe(200);
+    expect(result.headers.get("cache-control")).toBe("no-store");
+    expect(await result.json()).toEqual({
+      previewId: expect.any(String),
+      account: "octocat",
+      head: COMMIT_ID,
+      outcome: "request-changes",
+      body: "overall verdict\n\n---\n\nSubmitted with MergeBrief: 0/2 chunks read · 0 flags addressed · 0 dismissed · 2 open · 1 comment",
+      comments: [
+        {
+          filePath: "src/c.ts",
+          startSide: "old",
+          side: "new",
+          startLine: 10,
+          endLine: 12,
+          body: "crosses sides",
+        },
+      ],
+      fallbackBody: expect.stringContaining("src/c.ts:LEFT 10-RIGHT 12"),
+    });
+    expect(countCalls(fake, "createPullRequestReview")).toBe(0);
+  });
+
+  it("rejects a preview from another signed-in tab before reading drafts", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeGitHub(fake);
+    await seedPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedSessionDrafts(harness.handle, []);
+    const result = await postSubmit(
+      app,
+      cookie,
+      makeValidBody(),
+      PREVIEW_PATH,
+      "9000",
+    );
+    expect(result.status).toBe(404);
+    expect(await harness.raw("select id from review_attempt")).toEqual([]);
   });
 
   /** A refused outcome stops at the parse, past the gate that caches its pass. */
