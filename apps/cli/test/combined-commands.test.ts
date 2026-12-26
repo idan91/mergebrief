@@ -273,6 +273,45 @@ describe("Combined for people", () => {
     expect(run.out).toContain(expected);
   });
 
+  it.each([
+    [
+      "the flow with its marks and branch",
+      {
+        caption: "One upload",
+        paths: [
+          {
+            name: "In this PR",
+            steps: [
+              {
+                label: "Count",
+                detail: "All\u001b files",
+                change: "changed",
+                branch: {
+                  when: "Over the limit",
+                  steps: [{ label: "Refuse", change: "added" }],
+                },
+              },
+              { label: "Save", change: "moved" },
+            ],
+          },
+        ],
+      },
+      "People lost files.\nOne upload\n  [In this PR]\n  ~ 1. Count · All[U+001B] files\n       Over the limit:\n         + 1. Refuse\n    2. Save\nQuota",
+    ],
+    [
+      "no flow for a newer shape",
+      { caption: "One upload", nodes: [] },
+      "People lost files.\nQuota",
+    ],
+  ])("prints %s", async (_reason, flow, expected) => {
+    const run = await runDisplay("show", "", {
+      state: "current",
+      canRequest: false,
+      result: { ...result, answer: { ...answer, flow } },
+    });
+    expect(run.out).toContain(expected);
+  });
+
   it("lists the original span in history and names an empty history", async () => {
     const history = await runDisplay("history", "/history", {
       results: [result],

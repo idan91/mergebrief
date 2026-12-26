@@ -1,0 +1,36 @@
+@use "../track";
+
+@layer components {
+  .steps {
+    @include track.list;
+
+    @container (width >= #{track.$wide}) {
+      @include track.columns;
+    }
+
+    > li {
+      position: relative;
+      min-inline-size: 0;
+
+      @container (width >= #{track.$wide}) {
+        display: contents;
+      }
+    }
+
+    > li + li > .cell {
+      @include track.arrow-down;
+
+      @container (width >= #{track.$wide}) {
+        @include track.arrow-across;
+      }
+    }
+  }
+
+  .cell {
+    position: relative;
+
+    @container (width >= #{track.$wide}) {
+      grid-area: 1 / var(--column);
+    }
+  }
+}

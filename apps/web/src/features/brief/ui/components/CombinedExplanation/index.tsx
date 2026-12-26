@@ -14,6 +14,7 @@ import {
 } from "@web/components/Icon/types";
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { CombinedOutcomeView } from "../CombinedOutcome";
+import { FlowDiagram } from "./FlowDiagram";
 import { OpeningFacts } from "./OpeningFacts";
 import styles from "./CombinedExplanation.module.scss";
 
@@ -90,6 +91,7 @@ export function CombinedExplanation({
         intentCheck={intentCheck}
         onShowIntentCheck={onShowIntentCheck}
       />
+      {answer.flow ? <FlowDiagram flow={answer.flow} /> : null}
       <div className={styles["outcomes"]}>
         {answer.outcomes.map((outcome) => {
           const headingId = `combined-outcome-${result.id}:${outcome.id}`;

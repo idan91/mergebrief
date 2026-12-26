@@ -24,7 +24,12 @@
       "goalsPartlyMet_other": "{{met}} of {{count}} stated goals are met.",
       "unstated_one": "{{count}} change wasn’t mentioned in the description.",
       "unstated_other": "{{count}} changes weren’t mentioned in the description.",
-      "seeIntentCheck": "See Intent check"
+      "seeIntentCheck": "See Intent check",
+      "flow": {
+        "added": "New",
+        "changed": "Changed",
+        "removed": "Removed"
+      }
     },
     "request": {
       "title": "High-level explanation",
