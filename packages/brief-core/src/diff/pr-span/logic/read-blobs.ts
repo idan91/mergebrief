@@ -24,6 +24,11 @@ import {
   type PrSpanRefs,
   type PrSpanSource,
 } from "../types";
+import {
+  createBlobReadAhead,
+  listHeadBlobRefs,
+  type BlobReader,
+} from "./blob-read-ahead";
 import { readChangeRuns } from "./change-runs";
 import { compareFilePaths } from "./compare-patches";
 import { splitTextLines } from "./utils";
@@ -280,24 +285,15 @@ async function diffWithinBound(
 }
 
 async function readHeadBlobs(
-  source: PrSpanSource,
+  reader: BlobReader,
   refs: PrSpanRefs,
   file: LineDiffFile,
   signal: AbortSignal,
 ): Promise<Result<HeadBlobs, PrSpanFailure>> {
+  const [prevRef, newRef] = listHeadBlobRefs(refs, file);
   const [prevBlob, newBlob] = await Promise.all([
-    source.fetchBlob(
-      {
-        path: file.prevPath,
-        ref: refs.prevHead,
-        maxBytes: MAX_LINE_DIFF_BYTES,
-      },
-      signal,
-    ),
-    source.fetchBlob(
-      { path: file.path, ref: refs.newHead, maxBytes: MAX_LINE_DIFF_BYTES },
-      signal,
-    ),
+    reader.fetchBlob(prevRef, signal),
+    reader.fetchBlob(newRef, signal),
   ]);
   if (!prevBlob.ok && !newBlob.ok) {
     const error = pickLastingFailure(prevBlob.error, newBlob.error);
@@ -314,13 +310,13 @@ async function readHeadBlobs(
 
 /** The batch's blobs, or its most lasting failure. */
 async function readBatchBlobs(
-  source: PrSpanSource,
+  reader: BlobReader,
   refs: PrSpanRefs,
   batch: readonly LineDiffFile[],
   signal: AbortSignal,
 ): Promise<Result<HeadBlobs[], PrSpanFailure>> {
   const reads = await Promise.all(
-    batch.map((file) => readHeadBlobs(source, refs, file, signal)),
+    batch.map((file) => readHeadBlobs(reader, refs, file, signal)),
   );
   const blobs: HeadBlobs[] = [];
   let failure: PrSpanFailure | undefined;
@@ -366,6 +362,7 @@ export async function readBetweenHeadsFiles(
     remainingWork: bounds.maxWork,
     isSpent: false,
   };
+  const readAhead = createBlobReadAhead(source, refs, ordered, signal);
   for (let start = 0; start < ordered.length; start += BLOB_READ_CONCURRENCY) {
     signal.throwIfAborted();
     const batch = ordered.slice(start, start + BLOB_READ_CONCURRENCY);
@@ -374,7 +371,8 @@ export async function readBetweenHeadsFiles(
       continue;
     }
 
-    const blobs = await readBatchBlobs(source, refs, batch, signal);
+    await readAhead.openRound(start);
+    const blobs = await readBatchBlobs(readAhead, refs, batch, signal);
     if (!blobs.ok) {
       return blobs;
     }

@@ -46,6 +46,9 @@ import {
   type ContractOutcome,
 } from "./types";
 
+/** The git blob id of `hello`. */
+const HELLO_BLOB = "b6fc4c620b67d95f953a5c1c1230aaab5db5a1b0";
+
 const REVIEW_LIST = [
   { id: 77, node_id: "PRR_77", state: "PENDING", body: "", user: { id: 501 } },
   {
@@ -113,6 +116,13 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
     sha: "f".repeat(40),
     content: Buffer.from("hello").toString("base64"),
     encoding: "base64",
+  }),
+  fetchRepoFileTexts: answerGraphql({
+    repository: {
+      c0: {
+        f0: { mode: 0o100644, object: { oid: HELLO_BLOB, text: "hello" } },
+      },
+    },
   }),
   fetchPullRequestConversation: answerGraphql({
     repository: {

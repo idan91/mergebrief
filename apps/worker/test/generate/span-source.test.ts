@@ -4,6 +4,7 @@ import {
   GitHubApiErrorCodes,
   type GitHubCallFailure,
   type RepoFileResult,
+  type RepoFileTexts,
 } from "github";
 import { HttpStatuses } from "types/http";
 import type { Result } from "types/utils";
@@ -26,6 +27,7 @@ function stubReads(
   file: Result<RepoFileResult, GitHubCallFailure>,
   counted?: CountedPrDiff,
   mergeBase: Result<string, GitHubCallFailure> = { ok: true, value: "mb" },
+  texts: Result<RepoFileTexts, GitHubCallFailure> = { ok: true, value: ["a"] },
 ) {
   const calls: ReadCall[] = [];
   return {
@@ -39,6 +41,10 @@ function stubReads(
         fetchRepoFileAt: (...args) => {
           calls.push({ args });
           return Promise.resolve(file);
+        },
+        fetchRepoFileTexts: (...args) => {
+          calls.push({ args });
+          return Promise.resolve(texts);
         },
         fetchMergeBase: (...args) => {
           calls.push({ args });
@@ -289,5 +295,42 @@ describe("buildWorkerPrSpanSource blob reads", () => {
       ok: false,
       error: { kind: PrSpanFailureKinds.TRANSIENT },
     });
+  });
+});
+
+describe("buildWorkerPrSpanSource reads of many blobs at once", () => {
+  it("passes on the texts GitHub proved", async () => {
+    const { source, calls } = stubReads(OK_DIFF, OK_FILE);
+
+    const texts = await source.fetchBlobTexts?.([BLOB], makeSignal());
+
+    expect(texts).toEqual(["a"]);
+    expect(calls).toEqual([{ args: [[BLOB]] }]);
+  });
+
+  it("answers no text when GitHub refuses the call", async () => {
+    const refused = {
+      ok: false,
+      error: makeHttpFailure(502, GitHubApiErrorCodes.REQUEST_FAILED),
+    } as const;
+    const { source } = stubReads(
+      OK_DIFF,
+      OK_FILE,
+      undefined,
+      undefined,
+      refused,
+    );
+
+    expect(await source.fetchBlobTexts?.([BLOB], makeSignal())).toEqual([]);
+  });
+
+  it("rejects with the abort reason once the run is superseded", async () => {
+    const controller = new AbortController();
+    controller.abort(new Error("superseded"));
+    const { source } = stubReads(OK_DIFF, OK_FILE);
+
+    await expect(
+      source.fetchBlobTexts?.([BLOB], controller.signal),
+    ).rejects.toThrow("superseded");
   });
 });

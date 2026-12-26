@@ -34,6 +34,7 @@ function stubReader(overrides: Partial<SpanReader> = {}): SpanReader {
       ok: true,
       value: { kind: RepoFileKinds.ABSENT },
     }),
+    fetchRepoFileTexts: async () => ({ ok: true, value: ["text"] }),
     ...overrides,
   };
 }
@@ -166,6 +167,44 @@ describe("buildApiPrSpanSource", () => {
 
     const read = span.source.fetchMergeBase(SPAN, deadline.signal);
     deadline.abort(new Error("deadline"));
+
+    await expect(read).rejects.toThrow("deadline");
+  });
+});
+
+describe("buildApiPrSpanSource reads of many blobs at once", () => {
+  it("passes on the texts GitHub proved", async () => {
+    const span = buildApiPrSpanSource(stubReader(), Date.now() + DEADLINE_MS);
+
+    const texts = await span.source.fetchBlobTexts?.([BLOB], openSignal());
+
+    expect(texts).toEqual(["text"]);
+  });
+
+  it("answers no text for a refused call and records no failure", async () => {
+    const reader = stubReader({
+      fetchRepoFileTexts: async () => ({
+        ok: false,
+        error: makeFailure(GitHubApiErrorCodes.FORBIDDEN, 403),
+      }),
+    });
+    const span = buildApiPrSpanSource(reader, Date.now() + DEADLINE_MS);
+
+    const texts = await span.source.fetchBlobTexts?.([BLOB], openSignal());
+
+    expect(texts).toEqual([]);
+    expect(span.readFailure(PrSpanFailureKinds.UNAVAILABLE)).toBeUndefined();
+  });
+
+  it("rejects at the deadline while the call hangs", async () => {
+    const controller = new AbortController();
+    const reader = stubReader({
+      fetchRepoFileTexts: () => new Promise(() => undefined),
+    });
+    const span = buildApiPrSpanSource(reader, Date.now() + DEADLINE_MS);
+
+    const read = span.source.fetchBlobTexts?.([BLOB], controller.signal);
+    controller.abort(new Error("deadline"));
 
     await expect(read).rejects.toThrow("deadline");
   });

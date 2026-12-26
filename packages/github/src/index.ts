@@ -198,6 +198,10 @@ export type {
   RepoFileResult,
   RepoFileTooLarge,
 } from "./operations/repo-file";
+export type {
+  CommitFileRef,
+  RepoFileTexts,
+} from "./operations/repo-file-texts";
 export {
   fetchPullRequest,
   fetchPullRequestFiles,

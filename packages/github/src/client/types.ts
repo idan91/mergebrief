@@ -52,6 +52,10 @@ import type {
 } from "../operations/repo";
 import type { GetRepoFileInput, RepoFileResult } from "../operations/repo-file";
 import type {
+  CommitFileRef,
+  RepoFileTexts,
+} from "../operations/repo-file-texts";
+import type {
   SetReviewThreadResolutionInput,
   SetReviewThreadResolutionResult,
 } from "../operations/resolve-thread";
@@ -260,6 +264,14 @@ export interface RepoReader {
   fetchRepoFile(
     input: RepoScoped<GetRepoFileInput>,
   ): GitHubCall<RepoFileResult>;
+  /**
+   * The texts one call proves, at most `REPO_FILE_TEXTS_PAGE_SIZE` files; a
+   * file without one is read by `fetchRepoFile`. Operator fallback: only
+   * when every `ref` is a known commit.
+   */
+  fetchRepoFileTexts(
+    files: readonly CommitFileRef[],
+  ): GitHubCall<RepoFileTexts>;
   /** Operator fallback: only for `operatorReads.prNumber`. */
   fetchPullRequestConversation(prNumber: number): GitHubCall<PrConversation>;
   /** Operator fallback: only for `operatorReads.prNumber`. */
