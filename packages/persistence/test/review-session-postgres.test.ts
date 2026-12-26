@@ -215,6 +215,56 @@ async function readDraftBodies(
 describe.skipIf(databaseUrl === undefined)(
   "session operations on real Postgres",
   () => {
+    it("serializes an old tab plan edit against two first writers", async () => {
+      await runInWorld(async ({ sessions, older, newer }) => {
+        const plan = {
+          id: "selection",
+          choice: "revisit",
+          original: {
+            revision: { baseSha: "base", headSha: "head-1", headIndex: 1 },
+            target: { kind: "question", id: "keyboard" },
+            evidence: ["selection-handler"],
+            assumptions: [],
+          },
+        } as const;
+        expect(await sessions.setPlan(older, plan)).toMatchObject({ ok: true });
+
+        const [edit, first, second] = await Promise.all([
+          sessions.setPlan(older, {
+            id: plan.id,
+            expectedVersion: 1,
+            choice: "enough-for-now",
+          }),
+          sessions.setOutcome(newer, ReviewOutcomes.COMMENT),
+          sessions.setOutcome(newer, ReviewOutcomes.COMMENT),
+        ]);
+        expect(first.ok && second.ok).toBe(true);
+        const acceptedOrFrozen =
+          edit.ok || edit.error.code === ReviewSessionErrorCodes.SESSION_FROZEN;
+        expect(acceptedOrFrozen).toBe(true);
+        const choice = edit.ok ? "enough-for-now" : "revisit";
+        const version = edit.ok ? 2 : 1;
+        expect(await sessions.listPlans(newer)).toMatchObject({
+          ok: true,
+          value: [{ ...plan, choice, version, status: "provisional" }],
+        });
+        const clear = { id: plan.id, expectedVersion: version };
+        const attempts = await Promise.all([
+          sessions.clearPlan(newer, clear),
+          sessions.clearPlan(newer, clear),
+        ]);
+        expect(attempts).toContainEqual({ ok: true, value: version + 1 });
+        expect(attempts).toContainEqual(
+          expect.objectContaining({
+            ok: false,
+            error: expect.objectContaining({
+              code: ReviewSessionErrorCodes.PLAN_CONFLICT,
+            }),
+          }),
+        );
+      });
+    });
+
     it("a write to the previous session waits behind a materialization", async () => {
       await runInWorld(async (world) => {
         const gates = { entered: makeGate(), release: makeGate() };

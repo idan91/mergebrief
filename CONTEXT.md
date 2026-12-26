@@ -180,7 +180,7 @@ The human-reviewer workflow built on the **Analysis Layer**: no AI-authored text
 _Avoid_: UI layer, frontend, workflow (informal)
 
 **Review Session**:
-The private (per reviewer × PR) workspace where the reviewer thinks, drafts, dismisses flags and refines comments, without that work being visible on the PR thread. It is one reviewer's work on one PR, pinned to one **Session baseline** and stored on the **Instance**: draft **Comments** and replies, **Read marks**, **Reclassifications**, **Dispositions** and the chosen outcome. A new **Brief** starts a new Review Session; reads preview the carried work, and the first write to it carries prior work over and freezes the previous session. A new Brief alone freezes nothing.
+The private (per reviewer × PR) workspace where the reviewer thinks, drafts, dismisses flags and refines comments, without that work being visible on the PR thread. It is one reviewer's work on one PR, pinned to one **Session baseline** and stored on the **Instance**: draft **Comments** and replies, **Read marks**, **Reclassifications**, **Dispositions**, private review plans and the chosen outcome. A plan records Revisit or Enough for now for one question or outcome. Its original revision and reasoning stay private. The choice leaves Read marks, Flags and the review outcome alone. A new **Brief** starts a new Review Session; reads preview the carried work, and the first write to it carries prior work over and freezes the previous session. A new Brief alone freezes nothing.
 _Avoid_: Mind-Map Space (retired), workspace, scratchpad, draft space
 
 **Read mark**:

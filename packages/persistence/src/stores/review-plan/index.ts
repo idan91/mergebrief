@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import {
+  ReviewPlanTargetKinds,
   ReviewPlanStatuses,
   type ReviewPlan,
   type ReviewPlanRevision,
@@ -15,6 +16,8 @@ import type {
   ReviewSessionKey,
   SessionOperationResult,
 } from "../review-session";
+import { carryPlan } from "./carry-plan";
+import { readQuestionPlacement, verifyQuestions } from "./continuity";
 import { ReviewPlanBodySchema } from "./schemas";
 import {
   ReviewPlanErrorCodes,
@@ -25,6 +28,8 @@ import {
 
 const BODY_VERSION = 1;
 const INITIAL_VERSION = 1;
+// Include cleared IDs. A stale creation must never replace a tombstone.
+const MAX_PLAN_RECORDS = 1024;
 
 function selectPlans(tx: Tx, scope: RowScope, sessionId: ReviewSessionId) {
   const parent = tx
@@ -119,7 +124,11 @@ export async function readPlans(
     .select()
     .from(reviewPlan)
     .where(selectPlans(tx, scope, sessionId))
-    .orderBy(asc(reviewPlan.id));
+    .orderBy(asc(reviewPlan.id))
+    .limit(MAX_PLAN_RECORDS + 1);
+  if (rows.length > MAX_PLAN_RECORDS) {
+    return refusePlan();
+  }
   const plans: ReviewPlan[] = [];
   const copies: (typeof reviewPlan.$inferInsert)[] = [];
   if (rows.length > 0 && carry?.destination !== undefined) {
@@ -128,27 +137,44 @@ export async function readPlans(
       return capable;
     }
   }
+  const active = new Map<string, ReviewPlan>();
   for (const row of rows) {
     if (row.bodyVersion !== BODY_VERSION) {
       return refusePlan();
     }
+    if (row.body === null) {
+      continue;
+    }
+    const plan = parsePlan(row);
+    if (!plan.ok) {
+      return plan;
+    }
+    active.set(row.planId, plan.value);
+  }
+  if (!carry) {
+    return { ok: true, value: [...active.values()] };
+  }
+  const needsHistory = Array.from(active.values()).some(
+    ({ lastVerified }) =>
+      lastVerified.target.kind === ReviewPlanTargetKinds.QUESTION &&
+      lastVerified.evidence.length > 0 &&
+      lastVerified.revision.headIndex === carry.chain.start,
+  );
+  const matches = needsHistory
+    ? await verifyQuestions(tx, scope, carry.chain)
+    : [];
+  for (const row of rows) {
     let body = row.body;
-    if (body !== null) {
-      const plan = parsePlan(row);
-      if (!plan.ok) {
-        return plan;
-      }
-      const placed =
-        carry === undefined
-          ? plan.value
-          : { ...plan.value, status: ReviewPlanStatuses.PROVISIONAL };
+    const plan = active.get(row.planId);
+    if (plan) {
+      const placed = carryPlan(plan, carry.chain, matches);
       plans.push(placed);
-      if (carry?.destination !== undefined) {
+      if (carry.destination !== undefined) {
         const { id: _id, version: _version, ...data } = placed;
         body = JSON.stringify(data);
       }
     }
-    if (carry?.destination !== undefined) {
+    if (carry.destination !== undefined) {
       copies.push({
         installationId: scope.installationId,
         reviewSessionId: carry.destination,
@@ -191,6 +217,7 @@ export async function setPlan(
   scope: RowScope,
   sessionId: ReviewSessionId,
   revision: ReviewPlanRevision,
+  key: ReviewSessionKey,
   input: SetReviewPlanInput,
 ): Promise<SessionOperationResult<ReviewPlan>> {
   const held = await findPlan(tx, scope, sessionId, input);
@@ -198,24 +225,33 @@ export async function setPlan(
     return held;
   }
   const previous = held.value;
+  const original = input.target
+    ? await readQuestionPlacement(tx, scope, key.briefId, input.target)
+    : input.original;
   if (
     previous === undefined &&
-    !isDeepStrictEqual(input.original?.revision, revision)
+    !isDeepStrictEqual(original?.revision, revision)
   ) {
     return refuseConflict();
   }
-  if (previous !== undefined && input.original !== undefined) {
+  if (previous !== undefined && original !== undefined) {
     return refuseConflict();
   }
 
-  const { id, expectedVersion, ...decision } = input;
+  const {
+    id,
+    expectedVersion,
+    target: _target,
+    original: _original,
+    ...decision
+  } = input;
   if (decision.wording === undefined && previous?.wording !== undefined) {
     decision.wording = previous.wording;
   }
   const parsed = ReviewPlanBodySchema.safeParse({
-    original: previous?.original,
+    original: previous?.original ?? original,
     ...decision,
-    lastVerified: previous?.lastVerified ?? input.original,
+    lastVerified: previous?.lastVerified ?? original,
     status: previous?.status ?? ReviewPlanStatuses.ORIGINAL,
     decidedAtRevision: revision,
   });
@@ -230,6 +266,22 @@ export async function setPlan(
     body: JSON.stringify(parsed.data),
   };
   if (previous === undefined) {
+    const owned = selectPlans(tx, scope, sessionId);
+    const [full] = await tx
+      .select({ id: reviewPlan.id })
+      .from(reviewPlan)
+      .where(owned)
+      .offset(MAX_PLAN_RECORDS - 1)
+      .limit(1);
+    if (full) {
+      return {
+        ok: false,
+        error: {
+          code: "session-record-limit-reached",
+          message: "Review plan limit reached",
+        },
+      };
+    }
     await tx.insert(reviewPlan).values({
       installationId: scope.installationId,
       reviewSessionId: sessionId,
