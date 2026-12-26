@@ -473,6 +473,9 @@ export type Catalog = typeof en & {
         matches_other: "{{count}} matching repositories.";
         more: "Showing the first {{limit}} matches. Type more to narrow the list.";
       };
+      model: (typeof en)["instance"]["combined"]["model"] & {
+        brief: "Same provider and model as briefs: {{choice}}.";
+      };
       summary: "High-level explanations from {{from}} to {{to}}";
       describe: (typeof en)["instance"]["combined"]["describe"] & {
         onDemand: "on demand for {{repositories}} with {{recipient}}";

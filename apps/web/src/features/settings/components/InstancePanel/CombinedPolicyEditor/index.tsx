@@ -1,24 +1,14 @@
+import { CombinedModes } from "brief-core/combined-policy";
 import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Checkbox } from "@web/components/Checkbox";
-import {
-  SegmentedControl,
-  SegmentedDensities,
-} from "@web/components/SegmentedControl";
-import { GeneratorFields } from "../GeneratorFields";
-import { FieldColumn } from "../GeneratorForm/FieldColumn";
-import { ModelInput } from "../GeneratorForm/ModelInput";
 import type { StoredChoice } from "../GeneratorForm/types";
 import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
+import { ChoiceGroup } from "./ChoiceGroup";
+import { ModelChoice } from "./ModelChoice";
 import { Repositories } from "./Repositories";
-import {
-  MODE_HINT_KEYS,
-  MODE_LABEL_KEYS,
-  MODE_ORDER,
-  PROVIDER_OPTIONS,
-} from "./consts";
+import { MODE_HINT_KEYS, MODE_LABEL_KEYS, MODE_ORDER } from "./consts";
 import { useCombinedPolicyEditorFacade } from "./useCombinedPolicyEditorFacade";
 import styles from "./CombinedPolicyEditor.module.scss";
 
@@ -39,17 +29,16 @@ export interface CombinedPolicyEditorProps {
 export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
   const { t } = useTranslation();
   const headingId = useId();
-  const modelId = useId();
-  const modelLabelId = useId();
-  const modelHintId = useId();
   const modeRef = useRef<HTMLDivElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   const form = useCombinedPolicyEditorFacade({ ...props, modeRef, saveRef });
-  const { draft, draftProblem } = form;
+  const { draft } = form;
+  const on = draft.mode !== CombinedModes.OFF;
   const modeOptions = MODE_ORDER.map((mode) => ({
     value: mode,
     label: t(MODE_LABEL_KEYS[mode]),
   }));
+  const note = form.noteKey === undefined ? undefined : t(form.noteKey);
 
   if (form.failed) {
     return <p role="status">{t("instance.combined.unavailable")}</p>;
@@ -72,82 +61,44 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
           form.submit();
         }}
       >
-        <div className={styles["mode"]} ref={modeRef}>
-          <SegmentedControl
-            className={styles["choice"]}
-            density={SegmentedDensities.ROOMY}
-            legend={t("instance.combined.modeLabel")}
-            name="combined-mode"
-            options={modeOptions}
-            showLegend
-            value={draft.mode}
-            onChange={form.chooseMode}
-          />
-          <p className={styles["hint"]}>{t(MODE_HINT_KEYS[draft.mode])}</p>
-        </div>
-        <Repositories
-          allRepositories={draft.allRepositories}
-          failed={form.failedRepos}
-          loading={form.loadingRepos}
-          nameRepository={form.nameRepository}
-          repoIds={draft.repositories}
-          repos={form.repos}
-          text={form.searchText}
-          onEdit={form.editRepositories}
-          onRetry={form.retryRepos}
-          onScope={form.chooseScope}
-          onType={form.setSearchText}
+        <ChoiceGroup
+          groupRef={modeRef}
+          hint={t(MODE_HINT_KEYS[draft.mode])}
+          legend={t("instance.combined.modeLabel")}
+          name="combined-mode"
+          options={modeOptions}
+          value={draft.mode}
+          onChange={form.chooseMode}
         />
-        <Checkbox
-          checked={draft.followsGenerator}
-          onChange={form.followGenerator}
-        >
-          {t("instance.combined.follow")}
-        </Checkbox>
-        {draft.followsGenerator ? null : (
-          <GeneratorFields
-            effort={draft.route.effort}
-            provider={draft.route.provider}
-            providerOptions={PROVIDER_OPTIONS}
-            onEffort={(effort) => form.editRoute({ effort })}
-            onProvider={form.chooseProvider}
-          >
-            <FieldColumn
-              controlId={modelId}
-              label={t("instance.key.model")}
-              labelId={modelLabelId}
-              note={
-                form.invalidModel ? (
-                  <p className={styles["hint"]} id={modelHintId}>
-                    {t("instance.combined.modelHint")}
-                  </p>
-                ) : undefined
-              }
-            >
-              <ModelInput
-                describedBy={form.invalidModel ? modelHintId : undefined}
-                id={modelId}
-                invalid={form.invalidModel}
-                required
-                value={draft.route.model}
-                onChange={(model) => form.editRoute({ model })}
+        {on ? (
+          <>
+            <div className={styles["part"]}>
+              <Repositories
+                allRepositories={draft.allRepositories}
+                repoIds={draft.repositories}
+                search={form.search}
+                onEdit={form.editRepositories}
+                onScope={form.chooseScope}
               />
-            </FieldColumn>
-          </GeneratorFields>
-        )}
-        {draftProblem === undefined ? null : (
-          <p className={styles["hint"]} role="status">
-            {t(draftProblem)}
-          </p>
-        )}
+            </div>
+            <div className={styles["part"]}>
+              <ModelChoice
+                followsGenerator={draft.followsGenerator}
+                generator={props.generator}
+                invalidModel={form.invalidModel}
+                route={draft.route}
+                onEdit={form.editRoute}
+                onFollow={form.followGenerator}
+                onProvider={form.chooseProvider}
+              />
+            </div>
+          </>
+        ) : null}
         <SaveOutcome
           busy={props.saver.busy}
           dirty={form.dirty}
           footer
-          note={{
-            live: true,
-            text: form.syncing ? t("instance.combined.loading") : undefined,
-          }}
+          note={{ live: true, text: note }}
           problem={form.problem}
           savable={form.savable}
           saved={form.saved}

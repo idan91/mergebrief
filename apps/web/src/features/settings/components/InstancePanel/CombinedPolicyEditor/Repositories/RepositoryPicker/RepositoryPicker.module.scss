@@ -14,8 +14,14 @@
       justify-self: start;
     }
 
-    [role="status"]:empty {
-      margin-block-start: calc(-1 * var(--space-2));
+    [role="status"] {
+      color: var(--color-text-2);
+      font-size: var(--font-size-2);
+      line-height: var(--line-height-body);
+
+      &:empty {
+        margin-block-start: calc(-1 * var(--space-2));
+      }
     }
   }
 
@@ -48,6 +54,7 @@
 
     button {
       min-block-size: functions.to-rem(44px);
+      padding-inline: var(--space-2);
       overflow-wrap: anywhere;
       touch-action: manipulation;
 

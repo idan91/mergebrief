@@ -71,16 +71,13 @@ function chooseMode(form: PolicyForm, name: string) {
   fireEvent.click(form.getByRole("radio", { name }));
 }
 
-function toggleAllRepositories(form: PolicyForm) {
-  fireEvent.click(form.getByRole("checkbox", { name: "All repositories" }));
+function chooseScope(form: PolicyForm, name: string) {
+  const scope = within(form.getByRole("group", { name: "Repositories" }));
+  fireEvent.click(scope.getByRole("radio", { name }));
 }
 
-function toggleOwnModel(form: PolicyForm) {
-  fireEvent.click(
-    form.getByRole("checkbox", {
-      name: "Use the same provider and model as briefs",
-    }),
-  );
+function chooseOwnModel(form: PolicyForm) {
+  fireEvent.click(form.getByRole("button", { name: "Use a different model" }));
 }
 
 function save(form: PolicyForm) {
@@ -121,6 +118,36 @@ it("starts off and turns on for every repository with the brief model", async ()
   expect(document.activeElement).toBe(
     form.getByRole("radio", { name: "On demand" }),
   );
+});
+
+it("shows only the mode while explanations are off", async () => {
+  const { form } = await mountPolicy({ stored: { ...LISTED, mode: "off" } });
+  expect(form.getAllByRole("group")).toHaveLength(1);
+  expect(form.queryByText("acme/api")).toBeNull();
+  expect(form.queryByText(/provider and model as briefs/)).toBeNull();
+  expect(form.queryByText(/one run from the daily cap/)).toBeNull();
+  chooseMode(form, "On demand");
+  expect(await form.findByText("acme/api")).toBeDefined();
+  expect(
+    form.getByText("Each explanation uses one run from the daily cap."),
+  ).toBeDefined();
+});
+
+it("names the brief model and returns to it from another one", async () => {
+  const { form } = await mountPolicy({ stored: LISTED });
+  const sentence =
+    "Same provider and model as briefs: Claude Code, sonnet, high effort.";
+  expect(form.getByText(sentence)).toBeDefined();
+  const other = form.getByRole("button", { name: "Use a different model" });
+  other.focus();
+  fireEvent.click(other);
+  expect(form.queryByText(sentence)).toBeNull();
+  const back = form.getByRole("button", { name: "Use the brief model" });
+  expect(document.activeElement).toBe(back);
+  fireEvent.click(back);
+  expect(form.getByText(sentence)).toBeDefined();
+  expect(form.queryByLabelText("Model")).toBeNull();
+  expect(form.queryByRole("button", { name: "Cancel" })).toBeNull();
 });
 
 it("sends the passphrase only in the header when turning automatic on", async () => {
@@ -167,7 +194,7 @@ it("turns off without a passphrase and keeps the choices for later", async () =>
 it("needs a repository before it saves a list", async () => {
   const { form, server } = await mountPolicy({ stored: null });
   chooseMode(form, "On demand");
-  toggleAllRepositories(form);
+  chooseScope(form, "Selected");
   expect(form.getByText(/Add at least one repository/)).toBeDefined();
   expect(isSaveOff(form)).toBe(true);
   await form.findByRole("combobox", { name: "Search repositories" });
@@ -215,7 +242,7 @@ it("removes a repository MergeBrief can no longer name", async () => {
 it("starts another model from the brief model and saves it", async () => {
   const { form, server } = await mountPolicy({ stored: LISTED });
   expect(form.queryByLabelText("Model")).toBeNull();
-  toggleOwnModel(form);
+  chooseOwnModel(form);
   const model = form.getByLabelText<HTMLInputElement>("Model");
   expect(model.value).toBe("sonnet");
   fireEvent.click(form.getByRole("button", { name: "Provider Claude Code" }));

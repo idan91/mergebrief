@@ -48,6 +48,7 @@ export function RepositoryPicker(props: RepositoryPickerProps) {
         id={id}
         active={active}
         selected={active}
+        tickable={false}
         tabIndex={-1}
         onPointerDown={(event) => event.preventDefault()}
         onMouseDown={(event) => event.preventDefault()}

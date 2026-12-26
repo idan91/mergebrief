@@ -74,6 +74,15 @@ it("selects a matching full name once on click and keeps input focus", () => {
   expect(field.getAttribute("aria-expanded")).toBe("false");
 });
 
+it("draws no tick on the row the arrows are on", () => {
+  const { field } = renderPicker();
+  fireEvent.change(field, { target: { value: "api" } });
+  fireEvent.keyDown(field, { key: "ArrowDown" });
+
+  const active = screen.getByRole("option", { selected: true });
+  expect(active.querySelector("svg")).toBeNull();
+});
+
 it("moves through partial matches and adds only the active one on Enter", () => {
   const { field, select } = renderPicker();
   fireEvent.change(field, { target: { value: "pi" } });
