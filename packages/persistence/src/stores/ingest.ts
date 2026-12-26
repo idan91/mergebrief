@@ -76,8 +76,17 @@ import {
 } from "../types";
 
 const DEFAULT_DEBOUNCE_SECONDS = 60;
-/** How far out a Generate or Regenerate click queues the head's job. */
-export const TRIGGER_ON_DEMAND_DELAY_SECONDS = 10;
+/**
+ * A Generate or Regenerate click's job waits for nothing. A second click finds
+ * the head pending or running, and the claim keeps a second run off it.
+ */
+const TRIGGER_ON_DEMAND_DELAY_SECONDS = 0;
+/**
+ * How far out a head's job runs after its pull request changed. A burst of
+ * label edits collapses into one check, and GitHub's API has time to agree: a
+ * check that runs before it does leaves the head held until the next event.
+ */
+const HEAD_CHANGE_DELAY_SECONDS = 10;
 /**
  * How far out a status check queues a held head's re-check. A CI run reports
  * by the dozen, and a waiting job keeps its first `run_at`, so a burst inside
@@ -928,7 +937,7 @@ export interface IngestRoutines {
   ): Promise<RecheckHeadsOutcome>;
   /**
    * A pusher's fresh run of the PR's current head, claims reset and the job
-   * queued a few seconds out over a waiting one (a locked job's key detaches,
+   * queued to run now over a waiting one (a locked job's key detaches,
    * as on a push). A held head is released to `pending` with its conditions
    * cleared, and every queued head gets the Generate stamp. A head awaiting its
    * trigger also records the approver's Trigger approval, and is refused when
@@ -941,7 +950,7 @@ export interface IngestRoutines {
    * Turn on generating on every push for the PR, under its row lock: while
    * on, trigger conditions hold no push of it. An open PR's current head
    * trigger conditions hold is released as a Generate click releases it,
-   * stamped and its job queued a few seconds out; any other head is left as
+   * stamped and its job queued to run now; any other head is left as
    * it is. The first stamp stands. An owner scope and a PR outside the scope
    * write nothing.
    */
@@ -1078,7 +1087,7 @@ export function createIngestRoutines(
             left.row.status === GenerationStatuses.AWAITING_TRIGGER,
         };
         if (carriesRequest) {
-          trigger.debounceSeconds = TRIGGER_ON_DEMAND_DELAY_SECONDS;
+          trigger.debounceSeconds = HEAD_CHANGE_DELAY_SECONDS;
         } else if (input.regenerationDebounceSeconds !== undefined) {
           trigger.regenerationDebounceSeconds =
             input.regenerationDebounceSeconds;
@@ -1218,7 +1227,7 @@ export function createIngestRoutines(
       return db.transaction(async (tx) => {
         const queued = await recheckLockedHead(tx, scope, {
           pullRequestId: input.pullRequestId,
-          delaySeconds: TRIGGER_ON_DEMAND_DELAY_SECONDS,
+          delaySeconds: HEAD_CHANGE_DELAY_SECONDS,
           requiresStatusCheckHold: false,
         });
         return { queued };
