@@ -14,6 +14,9 @@ import {
 const COMBINED_SEGMENT = "/combined";
 const PHONE_WIDTH = 390;
 const WIDTHS = [1440, 1024, PHONE_WIDTH] as const;
+const WIDE_WIDTH = 1920;
+/** The widest the explanation and Code review grow. */
+const COLUMN_MAX_PX = 1288;
 const VIEWPORT_HEIGHT = 900;
 const STARTED_AT = "2026-12-20T12:00:00.000Z";
 /** Sub-pixel rounding of a corrected scroll. */
@@ -136,6 +139,35 @@ const STATES = [
   },
   { name: "ready", view: READY, text: "Show snippets", folded: true },
 ] as const;
+
+test("a wide screen caps and centres the column in every explanation state", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDE_WIDTH, height: VIEWPORT_HEIGHT });
+  const answers: Answers = { view: OFFERED, attempt: ATTEMPT };
+  await mockExplanation(page, answers);
+  for (const state of STATES) {
+    answers.view = state.view;
+    await openBrief(page);
+    const regions = getRegions(page);
+    const columns = [regions.folds];
+    if ("text" in state) {
+      await expect(regions.slot.getByText(state.text)).toBeVisible();
+      columns.push(regions.slot);
+    }
+
+    await test.step(state.name, async () => {
+      const toolbar = await readBox(regions.toolbar);
+      for (const column of columns) {
+        const box = await readBox(column);
+        expect(box.width).toBeCloseTo(COLUMN_MAX_PX, 0);
+        const before = box.x - toolbar.x;
+        const after = getRight(toolbar) - getRight(box);
+        expect(Math.abs(before - after)).toBeLessThan(PLACE_TOLERANCE_PX);
+      }
+    });
+  }
+});
 
 for (const width of WIDTHS) {
   test(`every explanation state keeps one layout at ${String(width)}px`, async ({

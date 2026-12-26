@@ -124,6 +124,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 - Spacing reads `--space-*`: 2, 4, 6, 8, 10, 12, 14, 16, 24, 32, 48 and 64px. The 6, 10 and 14px steps are `--space-2-5`, `--space-3-5` and `--space-4-5`.
 - Group blocks, do not space them evenly. Leave more space above a heading than below it.
 - A page column is 1080px wide at most, centred by `--page-gutter`: 24px at least, 16px under 760px. The Header shares the gutter.
+- On the Brief page, the explanation, the Overview and Code review share one centred column, `--brief-column-max` (1288px) wide at most. The code under it takes the full width.
 - The Header is one `--header-h` (52px) tier with a `--color-line` hairline under it and no fill of its own.
 - **The Header lockup.** One link holding the mark in `--color-brand` at 1.3em beside the wordmark, set at `--font-size-5` in `--color-text-1`. The gap between mark and wordmark is 0.4em, so it scales with the wordmark.
 - Breakpoints come from `mixins.for-breakpoint`: `small-mobile` 760px, `mobile` 880px, `tablet` 1120px and `landscape-height` 500px. `breakpoints.test.ts` holds each equal to its TypeScript copy. A phone is `mixins.for-phone`: 880px wide or less, or the sideways shape in `mixins.for-landscape-phone`.

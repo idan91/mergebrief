@@ -2,13 +2,12 @@
 
 @layer components {
   .panel {
-    @include layout.brief-insets;
+    @include layout.brief-column;
 
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
     margin-block-end: var(--space-6);
-    margin-inline: var(--brief-start) var(--brief-end);
     outline: none;
   }
 

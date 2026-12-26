@@ -23,11 +23,10 @@ import {
 import { gotoSettledBrief, waitForFirstLoad } from "../support/page";
 
 import { SIDEBAR_SLIDE_IN_MS } from "../../src/features/brief/ui/components/BriefView/Sidebar/consts";
-const MOTION_VIEWPORT = 2560;
 const MOTION_SAMPLE_MS = SIDEBAR_SLIDE_IN_MS * 2;
 const LAPTOP_WIDTHS = [1280, 1350] as const;
 const DESKTOP_WIDTHS = [...LAPTOP_WIDTHS, 1600, 3440] as const;
-const MASTHEAD_MAX_WIDTH = 2048;
+const MASTHEAD_MAX_WIDTH = 1288;
 const MIN_CHANGELOG_GAP = 12;
 const WIDE_VIEWPORT = 3440;
 const PHONE_VIEWPORT = 390;
@@ -129,51 +128,55 @@ test("full review progress stops at the sidebar edge", async ({ page }) => {
   await expectAligned();
 });
 
-test("the overview and toolbar move together in both sidebar directions", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.setViewportSize({
-    width: MOTION_VIEWPORT,
-    height: VIEWPORT_HEIGHT,
-  });
-  await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
-  for (const name of ["Expand sidebar", "Collapse sidebar"]) {
-    const toggle = page.getByRole("button", { name });
-    const samples = await toggle.evaluate(async (button, duration) => {
-      const overview = document.querySelector('[data-testid="masthead"]')!;
-      const control = document.querySelector(
-        '[data-testid="reading-toolbar"] > :first-child',
-      )!;
-      const positions: number[][] = [];
-      const start = performance.now();
-      do {
-        positions.push([
-          overview.getBoundingClientRect().left,
-          control.getBoundingClientRect().left,
-        ]);
-        if (positions.length === 1 && button instanceof HTMLButtonElement) {
-          button.click();
-        }
-        await new Promise(requestAnimationFrame);
-      } while (performance.now() - start < duration);
-      return positions;
-    }, MOTION_SAMPLE_MS);
-    const initialGap = samples[0]![1]! - samples[0]![0]!;
-    for (const [overview, toolbar] of samples) {
-      const gap = toolbar! - overview!;
-      expect(Math.abs(gap - initialGap)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
-    }
-    const sign = name === "Expand sidebar" ? -1 : 1;
-    for (const column of [0, 1]) {
-      const points = samples.map((sample) => sign * sample[column]!);
-      expect(Math.min(...points)).toBeGreaterThanOrEqual(
-        points[0]! - EDGE_TOLERANCE_PX,
+// The column and the toolbar have different widths, so at each of these sizes
+// the sidebar takes room from one of them and the other has room to spare.
+for (const { width, moving, still } of [
+  { width: 1920, moving: "column", still: "toolbar" },
+  { width: 2560, moving: "toolbar", still: "column" },
+] as const) {
+  test(`at ${String(width)}px the sidebar slides the ${moving} one way and leaves the ${still}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    for (const name of ["Expand sidebar", "Collapse sidebar"]) {
+      const toggle = page.getByRole("button", { name });
+      const samples = await toggle.evaluate(async (button, duration) => {
+        const overview = document.querySelector('[data-testid="masthead"]')!;
+        const control = document.querySelector(
+          '[data-testid="reading-toolbar"] > :first-child',
+        )!;
+        const positions: { column: number; toolbar: number }[] = [];
+        const start = performance.now();
+        do {
+          positions.push({
+            column: overview.getBoundingClientRect().left,
+            toolbar: control.getBoundingClientRect().left,
+          });
+          if (positions.length === 1 && button instanceof HTMLButtonElement) {
+            button.click();
+          }
+          await new Promise(requestAnimationFrame);
+        } while (performance.now() - start < duration);
+        return positions;
+      }, MOTION_SAMPLE_MS);
+
+      const held = samples.map((sample) => sample[still]);
+      expect(Math.max(...held) - Math.min(...held)).toBeLessThanOrEqual(
+        EDGE_TOLERANCE_PX,
       );
+      const sign = name === "Expand sidebar" ? -1 : 1;
+      const points = samples.map((sample) => sign * sample[moving]);
       expect(points.at(-1)!).toBeGreaterThan(points[0]!);
+      for (const [index, point] of points.slice(1).entries()) {
+        expect(point).toBeGreaterThanOrEqual(
+          points[index]! - EDGE_TOLERANCE_PX,
+        );
+      }
     }
-  }
-});
+  });
+}
 
 test("the Overview uses its reading width on desktop and fits a phone", async ({
   page,
