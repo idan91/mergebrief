@@ -95,7 +95,7 @@ Seven task ids cross from `persistence` to the worker, all in
   triggers; the daily generation cap counts started runs instance-wide.
 - **Scheduled tasks** (`sweep-audit`, `sweep-sessions`, `sweep-pull-requests`,
   `sweep-webhook-deliveries`, `sweep-generation-parts`,
-  `reconcile-webhook-deliveries`) are graphile cron entries the worker registers
+  `reconcile-webhook-deliveries`, `requeue-stranded-heads`) are graphile cron entries the worker registers
   for itself. Nothing enqueues them, and they run instance-wide rather than in
   one scope.
 

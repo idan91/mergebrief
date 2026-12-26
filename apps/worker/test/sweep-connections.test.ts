@@ -88,6 +88,7 @@ describe("sweep-connections task", () => {
       sweepGenerationParts: skip,
       sweepConnections: skip,
       reconcileWebhookDeliveries: skip,
+      requeueStrandedHeads: skip,
     });
 
     expect(() =>

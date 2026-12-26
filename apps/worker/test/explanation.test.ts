@@ -18,6 +18,7 @@ function getTask(consumeExplanation?: ConsumeExplanation) {
     sweepGenerationParts: skip,
     sweepConnections: skip,
     reconcileWebhookDeliveries: skip,
+    requeueStrandedHeads: skip,
     consumeExplanation,
   });
   const task = list[QueueTasks.EXPLANATION];

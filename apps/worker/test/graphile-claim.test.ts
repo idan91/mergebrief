@@ -27,6 +27,7 @@ import {
   GenerationKinds,
   isOwnerContext,
   parseTenantContext,
+  requeueStrandedHeads,
   TriggerOnDemandOutcomes,
   type PullRequestRowId,
   type TenantContext,
@@ -88,6 +89,7 @@ function buildRecordingTaskList(generate: Task): TaskList {
     sweepGenerationParts: failUnexpectedTask,
     sweepConnections: failUnexpectedTask,
     reconcileWebhookDeliveries: failUnexpectedTask,
+    requeueStrandedHeads: failUnexpectedTask,
   });
 }
 
@@ -205,6 +207,7 @@ function buildSyncTaskList(
     sweepGenerationParts: failUnexpectedTask,
     sweepConnections: failUnexpectedTask,
     reconcileWebhookDeliveries: failUnexpectedTask,
+    requeueStrandedHeads: failUnexpectedTask,
   });
 }
 
@@ -271,6 +274,67 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
         value: { headSha: HEAD_1, ctx: { installationId: ctx.installationId } },
       });
     } finally {
+      await closeDb(handle);
+    }
+  });
+
+  it("claims a head again beside the lock a dead worker left", async () => {
+    const url = databaseUrl ?? "";
+    await prepareQueue(url);
+    const handle = createDb(url);
+    const utils = await makeWorkerUtils({
+      connectionString: url,
+      logger: SILENT_GRAPHILE_LOGGER,
+    });
+    const installationId = randomInt(
+      SMALLEST_FIXTURE_ID,
+      SMALLEST_FIXTURE_ID + FIXTURE_ID_SPAN,
+    );
+    const claimed: unknown[] = [];
+    try {
+      const triggered = await createIngestRoutines(
+        handle,
+        parseTenantContext({ installationId }),
+      ).triggerGeneration({
+        pullRequest: {
+          repoId: makeRepoId(BigInt(installationId)),
+          prNumber: 9,
+          repoSlug: "acme/widget",
+          state: PrStates.OPEN,
+        },
+        headSha: HEAD_1,
+        debounceSeconds: 0,
+      });
+      const pullRequestId = triggered.pullRequest.id;
+      const holder = `worker-${installationId}`;
+      await updateGenerateJob(
+        utils,
+        pullRequestId,
+        `attempts = 1, locked_by = '${holder}', locked_at = now() - interval '3 minutes'`,
+      );
+
+      await requeueStrandedHeads(handle);
+      await runOnce({
+        connectionString: url,
+        logger: SILENT_GRAPHILE_LOGGER,
+        taskList: buildRecordingTaskList((payload) => {
+          claimed.push(payload);
+        }),
+      });
+
+      const ours = listClaimedPullRequests(claimed).filter(
+        (id) => id === String(pullRequestId),
+      );
+      expect(ours).toHaveLength(1);
+      const held = await utils.withPgClient((client) =>
+        client.query(
+          "select attempts = max_attempts as spent from graphile_worker.jobs where locked_by = $1",
+          [holder],
+        ),
+      );
+      expect(held.rows).toEqual([{ spent: true }]);
+    } finally {
+      await utils.release();
       await closeDb(handle);
     }
   });
@@ -513,6 +577,7 @@ function buildCheckTaskList(checkConnection: Task): TaskList {
     sweepGenerationParts: failUnexpectedTask,
     sweepConnections: failUnexpectedTask,
     reconcileWebhookDeliveries: failUnexpectedTask,
+    requeueStrandedHeads: failUnexpectedTask,
   });
 }
 
