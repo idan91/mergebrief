@@ -13,6 +13,7 @@ import {
 } from "generators/generator-settings";
 import type { ConnectionId, InstanceSettingsReading } from "persistence";
 import type { ConnectionType } from "types/connections";
+import { Efforts } from "types/generator-config";
 import { InstanceConfigKeys } from "types/instance-config";
 import { GenerationFailureCodes, type RunModel } from "types/generations";
 import type { Result } from "types/utils";
@@ -221,7 +222,13 @@ export function createRunSettingsSource(
         // A CLI provider, which has no Connection, holds no stream here.
         connection === undefined
           ? api
-          : gateGenerator(api, options.rateLimits.forCalls(connection.id)),
+          : gateGenerator(
+              api,
+              options.rateLimits.forCalls(
+                connection.id,
+                api.origin(Efforts.LOW).model,
+              ),
+            ),
       );
     keepBuild(key, generator);
     return generator;

@@ -181,11 +181,12 @@ export function createRateLimitGate(
   };
 }
 
+/** One gate per Connection and model, the pair a provider limits. */
 export interface RateLimitGates {
-  /** The gate of a Connection's model calls, shared by all who send them. */
-  forCalls(connectionId: string): RateLimitGate;
-  /** Its token counts, which a provider limits apart from the calls. */
-  forCounts(connectionId: string): RateLimitGate;
+  /** The gate of the model calls, shared by all who send them. */
+  forCalls(connectionId: string, model: string): RateLimitGate;
+  /** The gate of the token counts, which a provider limits apart from the calls. */
+  forCounts(connectionId: string, model: string): RateLimitGate;
 }
 
 export function createRateLimitGates(
@@ -195,16 +196,16 @@ export function createRateLimitGates(
   const calls = new Map<string, RateLimitGate>();
   const counts = new Map<string, RateLimitGate>();
 
-  function open(gates: Map<string, RateLimitGate>, id: string): RateLimitGate {
-    const gate = gates.get(id) ?? createRateLimitGate(log, waits);
-    gates.set(id, gate);
-    return gate;
+  function openIn(gates: Map<string, RateLimitGate>) {
+    return (connectionId: string, model: string): RateLimitGate => {
+      const key = `${connectionId}\n${model}`;
+      const gate = gates.get(key) ?? createRateLimitGate(log, waits);
+      gates.set(key, gate);
+      return gate;
+    };
   }
 
-  return {
-    forCalls: (connectionId) => open(calls, connectionId),
-    forCounts: (connectionId) => open(counts, connectionId),
-  };
+  return { forCalls: openIn(calls), forCounts: openIn(counts) };
 }
 
 export function gateGenerator(
@@ -222,6 +223,21 @@ export function gateGenerator(
   };
 }
 
+async function readRateRefusal(
+  response: Response,
+  signal: AbortSignal,
+): Promise<GeneratorError | undefined> {
+  if (!(await isRateLimitResponse(response, signal))) {
+    return undefined;
+  }
+  const { status } = response;
+  return new GeneratorError(
+    GeneratorErrorKinds.PROVIDER_TRANSIENT,
+    "the provider refused a request for its rate",
+    { cause: { status } },
+  );
+}
+
 /** A `fetch` that waits a rate limit out until its own signal aborts, and answers with the refusal once the gate gives up. */
 export function gateFetch(
   fetch: typeof globalThis.fetch,
@@ -232,13 +248,9 @@ export function gateFetch(
     const signal = init?.signal ?? NEVER_ABORTED;
     async function send(): Promise<Response> {
       const response = await fetch(input, init);
-      if (await isRateLimitResponse(response, signal)) {
-        const { status } = response;
-        throw new GeneratorError(
-          GeneratorErrorKinds.PROVIDER_TRANSIENT,
-          "the provider refused a request for its rate",
-          { cause: { status } },
-        );
+      const refusal = await readRateRefusal(response, signal);
+      if (refusal) {
+        throw refusal;
       }
       return response;
     }
@@ -252,4 +264,44 @@ export function gateFetch(
       return new Response(null, { status: HTTP_STATUS_TOO_MANY_REQUESTS });
     }
   };
+}
+
+export interface GatedCheck {
+  readonly label: string;
+  readonly signal?: AbortSignal | undefined;
+  readonly fetch: typeof globalThis.fetch;
+  /** Asks the provider through the `fetch` it is handed, under a time limit of its own. */
+  readonly check: (fetch: typeof globalThis.fetch) => Promise<boolean>;
+}
+
+/**
+ * Runs a check again for as long as its rate is refused, so the wait between
+ * two tries uses up none of the check's own time limit. False once the gate
+ * gives up or the signal aborts.
+ */
+export async function gateCheck(
+  gate: RateLimitGate,
+  { label, signal = NEVER_ABORTED, fetch, check }: GatedCheck,
+): Promise<boolean> {
+  async function send(): Promise<boolean> {
+    let refusal: GeneratorError | undefined;
+    const passed = await check(async (input, init) => {
+      const response = await fetch(input, init);
+      refusal = await readRateRefusal(response, signal);
+      return response;
+    });
+    if (refusal) {
+      throw refusal;
+    }
+    return passed;
+  }
+
+  try {
+    return await gate.run({ label, signal, send });
+  } catch (error) {
+    if (signal.aborted || isRateLimitError(error)) {
+      return false;
+    }
+    throw error;
+  }
 }

@@ -16,6 +16,7 @@ import { z } from "zod/v4";
 import {
   createRateLimitGate,
   createRateLimitGates,
+  gateCheck,
   gateFetch,
   gateGenerator,
   type RateLimitWaits,
@@ -295,7 +296,7 @@ describe("gateFetch", () => {
   function openFetch(waits = WAITS) {
     const gates = createRateLimitGates(captureLogger().logger, waits);
     const fetch = vi.fn<typeof globalThis.fetch>();
-    const gated = gateFetch(fetch, gates.forCalls("7"), "explanation 1");
+    const gated = gateFetch(fetch, gates.forCalls("7", "m1"), "explanation 1");
     return { gates, fetch, gated };
   }
 
@@ -347,18 +348,72 @@ describe("gateFetch", () => {
     const { gates, fetch, gated } = openFetch(LONG_PAUSE);
     fetch.mockImplementation(async () => Response.json({}));
     const provider = stubProvider(REFUSE_ALL);
-    const brief = gateGenerator(provider, gates.forCalls("7"));
+    const brief = gateGenerator(provider, gates.forCalls("7", "m1"));
     const waiting = brief.generate(makeRequest("brief"));
     await vi.waitFor(() => expect(provider.refused).toBe(1));
 
     const explained = gated(url);
-    const counted = gateFetch(fetch, gates.forCounts("7"), "count")(url);
-    const elsewhere = gateFetch(fetch, gates.forCalls("8"), "other")(url);
-    await Promise.all([counted, elsewhere]);
+    const others = [
+      gates.forCounts("7", "m1"),
+      gates.forCalls("7", "m2"),
+      gates.forCalls("8", "m1"),
+    ];
+    await Promise.all(
+      others.map((gate) => gateFetch(fetch, gate, "other")(url)),
+    );
 
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(others.length);
     provider.streams = 1;
     await Promise.all([waiting, explained]);
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(others.length + 1);
+  });
+});
+
+describe("gateCheck", () => {
+  function openCheck(answers: readonly number[], waits = WAITS) {
+    const gates = createRateLimitGates(captureLogger().logger, waits);
+    const statuses = [...answers];
+    const fetch = vi.fn(
+      async () => new Response("{}", { status: statuses.shift() ?? 429 }),
+    );
+    const check = vi.fn(
+      async (send: typeof globalThis.fetch) =>
+        (await send("https://api.anthropic.com/count")).status === 200,
+    );
+    const gate = gates.forCounts("7", "m1");
+    return { gate, call: { label: "count", fetch, check } };
+  }
+
+  it("starts the check again after each refusal", async () => {
+    const { gate, call } = openCheck([429, 429, 200]);
+
+    expect(await gateCheck(gate, call)).toBe(true);
+
+    expect(call.check).toHaveBeenCalledTimes(3);
+  });
+
+  it("hands on an answer that is no refusal for the rate", async () => {
+    const { gate, call } = openCheck([400]);
+
+    expect(await gateCheck(gate, call)).toBe(false);
+
+    expect(call.check).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails the check once the gate gives up", async () => {
+    const { gate, call } = openCheck([], IMPATIENT);
+
+    expect(await gateCheck(gate, call)).toBe(false);
+  });
+
+  it("fails the check when its signal aborts during the wait", async () => {
+    const { gate, call } = openCheck([], LONG_PAUSE);
+    const stop = new AbortController();
+    const waiting = gateCheck(gate, { ...call, signal: stop.signal });
+    await vi.waitFor(() => expect(call.fetch).toHaveBeenCalled());
+
+    stop.abort();
+
+    expect(await waiting).toBe(false);
   });
 });
