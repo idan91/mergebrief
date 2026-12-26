@@ -114,6 +114,18 @@ export {
 export {
   ChangeGroupCategories,
   ReviewOutcomes,
+  ReviewPlanChoices,
+  ReviewPlanTargetKinds,
+  ReviewPlanStatuses,
+  type ReviewPlanStatus,
+  type ReviewPlan,
+  type ReviewPlanAttribution,
+  type ReviewPlanChoice,
+  type ReviewPlanDecision,
+  type ReviewPlanPlacement,
+  type ReviewPlanRevision,
+  type ReviewPlanTarget,
+  type ReviewPlanTargetKind,
   type ChangeGroupCategory,
   type ReviewOutcome,
 } from "./reviews";

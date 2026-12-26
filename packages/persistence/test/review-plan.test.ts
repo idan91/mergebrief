@@ -1,0 +1,210 @@
+import { STORED_BODY_VERSION } from "brief-core/artifact";
+import { PrStates, ReviewOutcomes } from "types";
+import { expect, it } from "vitest";
+import {
+  createArtifactStore,
+  createTenantRepository,
+  ScopeViolationError,
+} from "../src/index";
+import {
+  makeFixture,
+  makeFixtureReviewer,
+  registerSharedPglite,
+} from "./helpers";
+
+const shared = registerSharedPglite();
+
+async function makeWorld() {
+  const { ctx, repoId } = makeFixture();
+  const reviewerId = makeFixtureReviewer();
+  const repo = createTenantRepository(shared.handle, ctx);
+  const pr = await repo.pullRequests.upsert({
+    repoId,
+    prNumber: 1,
+    repoSlug: "acme/widgets",
+    state: PrStates.OPEN,
+  });
+
+  async function addBrief(headIndex: number) {
+    const store = createArtifactStore(shared.handle, ctx);
+    const written = await store.briefs.write({
+      pullRequestId: pr.id,
+      baseSha: "base",
+      headSha: `head-${headIndex}`,
+      headIndex,
+      commitCount: headIndex,
+      provider: "anthropic",
+      model: "test",
+      effort: "high",
+      bodyVersion: STORED_BODY_VERSION,
+      body: '{"changeGroups":[],"chunks":[]}',
+      usedGroupIds: [],
+    });
+    return { briefId: written.id, reviewerId };
+  }
+
+  return { sessions: repo.reviewSessions, first: await addBrief(1), addBrief };
+}
+
+const original = {
+  revision: { headIndex: 1, baseSha: "base", headSha: "head-1" },
+  target: { kind: "question", id: "refresh" },
+  evidence: ["failure-branch"],
+  assumptions: ["polling enabled"],
+} as const;
+const reminder = {
+  id: "item-a",
+  original,
+  choice: "revisit",
+  wording: "Check the error branch",
+} as const;
+
+it("keeps a plan private to its reviewer and separate from ordinary work", async () => {
+  const { first, sessions } = await makeWorld();
+  const other = createTenantRepository(shared.handle, makeFixture().ctx);
+  expect(await sessions.listPlans(first)).toEqual({ ok: true, value: [] });
+  expect(await sessions.get(first)).toBeUndefined();
+
+  const result = await sessions.setPlan(first, reminder);
+  expect(result).toMatchObject({
+    ok: true,
+    value: { ...reminder, version: 1 },
+  });
+  expect(await sessions.listPlans(first)).toMatchObject({
+    ok: true,
+    value: [{ ...reminder, version: 1 }],
+  });
+  const snapshot = await sessions.get(first);
+  expect(snapshot).toMatchObject({
+    session: { reviewOutcome: ReviewOutcomes.COMMENT, carriedItemCount: 0 },
+    draftComments: [],
+    readMarks: [],
+    dispositions: [],
+    reclassifications: [],
+  });
+  expect(snapshot).not.toHaveProperty("plans");
+  const stranger = { ...first, reviewerId: makeFixtureReviewer() };
+  expect(await sessions.listPlans(stranger)).toEqual({ ok: true, value: [] });
+  expect(await other.reviewSessions.listPlans(first)).toEqual({
+    ok: true,
+    value: [],
+  });
+  await expect(other.reviewSessions.setPlan(first, reminder)).rejects.toThrow(
+    ScopeViolationError,
+  );
+});
+
+it("guards each choice by version and never resurrects a cleared ID", async () => {
+  const { first, sessions } = await makeWorld();
+  const keyboard = {
+    id: "item-b",
+    original: { ...original, target: { kind: "outcome", id: "selection" } },
+    choice: "enough-for-now",
+  } as const;
+  const conflict = { ok: false, error: { code: "plan-conflict" } };
+  const changedRevision = { ...original.revision, headIndex: 2 };
+  const stale = {
+    ...reminder,
+    original: { ...original, revision: changedRevision },
+  };
+  expect(await sessions.setPlan(first, stale)).toMatchObject(conflict);
+  expect(await sessions.get(first)).toBeUndefined();
+
+  await sessions.setPlan(first, reminder);
+  await sessions.setPlan(first, keyboard);
+  expect(await sessions.setPlan(first, reminder)).toMatchObject(conflict);
+  const edit = { id: reminder.id, expectedVersion: 1, choice: keyboard.choice };
+  const changed = await sessions.setPlan(first, edit);
+  expect(changed).toMatchObject({
+    ok: true,
+    value: { ...reminder, choice: keyboard.choice, version: 2 },
+  });
+  expect(await sessions.setPlan(first, edit)).toMatchObject(conflict);
+  expect(await sessions.clearPlan(first, edit)).toMatchObject(conflict);
+  const clear = { id: reminder.id, expectedVersion: 2 };
+  expect(await sessions.clearPlan(first, clear)).toEqual({
+    ok: true,
+    value: 3,
+  });
+  expect(await sessions.clearPlan(first, clear)).toMatchObject(conflict);
+  expect(await sessions.setPlan(first, reminder)).toMatchObject(conflict);
+  expect(await sessions.listPlans(first)).toMatchObject({
+    ok: true,
+    value: [keyboard],
+  });
+});
+
+it("previews and copies the latest choice on the first successful write", async () => {
+  const { first, sessions, addBrief } = await makeWorld();
+  await sessions.setPlan(first, reminder);
+  const next = await addBrief(2);
+  const carried = {
+    ...reminder,
+    version: 1,
+    status: "provisional",
+    lastVerified: original,
+    decidedAtRevision: original.revision,
+  };
+  expect(await sessions.listPlans(next)).toMatchObject({
+    ok: true,
+    value: [carried],
+  });
+  expect(await sessions.get(next)).toBeUndefined();
+
+  const edit = {
+    id: reminder.id,
+    expectedVersion: 1,
+    choice: "enough-for-now",
+  } as const;
+  expect(await sessions.setPlan(first, edit)).toMatchObject({ ok: true });
+  expect(await sessions.clearPlan(next, edit)).toMatchObject({
+    ok: false,
+    error: { code: "plan-conflict" },
+  });
+  expect(await sessions.get(next)).toBeUndefined();
+  const saved = await sessions.setOutcome(next, ReviewOutcomes.COMMENT);
+  expect(saved).toMatchObject({ ok: true, value: { carriedItemCount: 0 } });
+  expect(
+    await sessions.setPlan(first, { ...edit, expectedVersion: 2 }),
+  ).toMatchObject({ ok: false, error: { code: "session-frozen" } });
+  const latest = { ...carried, version: 2, choice: edit.choice };
+  expect(await sessions.listPlans(next)).toMatchObject({
+    ok: true,
+    value: [latest],
+  });
+  const third = await addBrief(3);
+  expect(
+    await sessions.clearPlan(third, { id: edit.id, expectedVersion: 2 }),
+  ).toEqual({ ok: true, value: 3 });
+  const fourth = await addBrief(4);
+  expect(await sessions.listPlans(fourth)).toEqual({ ok: true, value: [] });
+  const revision = { ...original.revision, headSha: "head-4", headIndex: 4 };
+  const recreate = { ...reminder, original: { ...original, revision } };
+  expect(await sessions.setPlan(fourth, recreate)).toMatchObject({
+    ok: false,
+    error: { code: "plan-conflict" },
+  });
+});
+
+it("refuses a copy or claim by an incompatible writer", async () => {
+  const { first, sessions, addBrief } = await makeWorld();
+  const refusal = { ok: false, error: { code: "plan-incompatible" } };
+  const incapable = { ...first, planWriterVersion: 0 };
+  expect(await sessions.setPlan(incapable, reminder)).toMatchObject(refusal);
+  expect(await sessions.get(first)).toBeUndefined();
+
+  await sessions.setPlan(first, reminder);
+  const next = await addBrief(2);
+  const oldWriter = { ...next, planWriterVersion: 0 };
+  expect(
+    await sessions.setOutcome(oldWriter, ReviewOutcomes.COMMENT),
+  ).toMatchObject(refusal);
+  expect(await sessions.get(next)).toBeUndefined();
+  expect(await sessions.claimDrafts(incapable, { draftIds: [] })).toMatchObject(
+    refusal,
+  );
+  expect(await sessions.claimDrafts(next, { draftIds: [] })).toMatchObject({
+    ok: true,
+  });
+  expect(await sessions.listPlans(next)).toMatchObject({ value: [reminder] });
+});

@@ -1,0 +1,269 @@
+import { isDeepStrictEqual } from "node:util";
+import { and, asc, eq, gt, inArray } from "drizzle-orm";
+import {
+  ReviewPlanStatuses,
+  type ReviewPlan,
+  type ReviewPlanRevision,
+} from "types/reviews";
+import type { Tx } from "../../db/handle";
+import { brief } from "../../schema/brief";
+import { reviewSession } from "../../schema/review-session";
+import { reviewPlan } from "../../schema/review-plan";
+import type { ReviewSessionId } from "../../types";
+import type { RowScope } from "../scope";
+import type {
+  ReviewSessionKey,
+  SessionOperationResult,
+} from "../review-session";
+import { ReviewPlanBodySchema } from "./schemas";
+import {
+  ReviewPlanErrorCodes,
+  type ClearReviewPlanInput,
+  type SetReviewPlanInput,
+  type ReviewPlanCarry,
+} from "./types";
+
+const BODY_VERSION = 1;
+const INITIAL_VERSION = 1;
+
+function selectPlans(tx: Tx, scope: RowScope, sessionId: ReviewSessionId) {
+  const parent = tx
+    .select({ id: reviewSession.id })
+    .from(reviewSession)
+    .innerJoin(brief, eq(reviewSession.briefId, brief.id))
+    .where(
+      and(
+        scope.matchesWorld(reviewSession.installationId),
+        scope.matchesChild(brief.installationId, brief.pullRequestId),
+        eq(reviewSession.id, sessionId),
+      ),
+    );
+  return and(
+    scope.matchesWorld(reviewPlan.installationId),
+    inArray(reviewPlan.reviewSessionId, parent),
+  );
+}
+
+function refusePlan(): SessionOperationResult<never> {
+  return {
+    ok: false,
+    error: {
+      code: ReviewPlanErrorCodes.PLAN_INCOMPATIBLE,
+      message: "Unsupported review plan",
+    },
+  };
+}
+
+function refuseConflict(): SessionOperationResult<never> {
+  return {
+    ok: false,
+    error: {
+      code: ReviewPlanErrorCodes.PLAN_CONFLICT,
+      message: "Review plan or revision changed",
+    },
+  };
+}
+
+export function checkPlanWriter(
+  key: ReviewSessionKey,
+): SessionOperationResult<void> {
+  const version = key.planWriterVersion ?? BODY_VERSION;
+  if (version < BODY_VERSION) {
+    return refusePlan();
+  }
+  return { ok: true, value: undefined };
+}
+
+export async function checkPlanClaim(
+  tx: Tx,
+  scope: RowScope,
+  sessionId: ReviewSessionId,
+  key: ReviewSessionKey,
+): Promise<SessionOperationResult<void>> {
+  const version = Math.min(key.planWriterVersion ?? BODY_VERSION, BODY_VERSION);
+  const owned = selectPlans(tx, scope, sessionId);
+  const rows = await tx
+    .select({ id: reviewPlan.id })
+    .from(reviewPlan)
+    .where(and(owned, gt(reviewPlan.bodyVersion, version)))
+    .limit(1);
+  if (rows.length > 0) {
+    return refusePlan();
+  }
+  return { ok: true, value: undefined };
+}
+
+function parsePlan(
+  row: typeof reviewPlan.$inferSelect,
+): SessionOperationResult<ReviewPlan> {
+  if (row.bodyVersion !== BODY_VERSION || row.body === null) {
+    return refusePlan();
+  }
+  const parsed = ReviewPlanBodySchema.safeParse(JSON.parse(row.body));
+  if (!parsed.success) {
+    return refusePlan();
+  }
+  return {
+    ok: true,
+    value: { id: row.planId, version: row.version, ...parsed.data },
+  };
+}
+
+export async function readPlans(
+  tx: Tx,
+  scope: RowScope,
+  sessionId: ReviewSessionId,
+  carry?: ReviewPlanCarry,
+): Promise<SessionOperationResult<ReviewPlan[]>> {
+  const rows = await tx
+    .select()
+    .from(reviewPlan)
+    .where(selectPlans(tx, scope, sessionId))
+    .orderBy(asc(reviewPlan.id));
+  const plans: ReviewPlan[] = [];
+  const copies: (typeof reviewPlan.$inferInsert)[] = [];
+  if (rows.length > 0 && carry?.destination !== undefined) {
+    const capable = checkPlanWriter(carry.key);
+    if (!capable.ok) {
+      return capable;
+    }
+  }
+  for (const row of rows) {
+    if (row.bodyVersion !== BODY_VERSION) {
+      return refusePlan();
+    }
+    let body = row.body;
+    if (body !== null) {
+      const plan = parsePlan(row);
+      if (!plan.ok) {
+        return plan;
+      }
+      const placed =
+        carry === undefined
+          ? plan.value
+          : { ...plan.value, status: ReviewPlanStatuses.PROVISIONAL };
+      plans.push(placed);
+      if (carry?.destination !== undefined) {
+        const { id: _id, version: _version, ...data } = placed;
+        body = JSON.stringify(data);
+      }
+    }
+    if (carry?.destination !== undefined) {
+      copies.push({
+        installationId: scope.installationId,
+        reviewSessionId: carry.destination,
+        planId: row.planId,
+        version: row.version,
+        bodyVersion: BODY_VERSION,
+        body,
+      });
+    }
+  }
+  if (copies.length > 0) {
+    await tx.insert(reviewPlan).values(copies);
+  }
+  return { ok: true, value: plans };
+}
+
+async function findPlan(
+  tx: Tx,
+  scope: RowScope,
+  sessionId: ReviewSessionId,
+  input: SetReviewPlanInput | ClearReviewPlanInput,
+): Promise<SessionOperationResult<ReviewPlan | undefined>> {
+  const owned = selectPlans(tx, scope, sessionId);
+  const rows = await tx
+    .select()
+    .from(reviewPlan)
+    .where(and(owned, eq(reviewPlan.planId, input.id)));
+  const row = rows[0];
+  if (row?.version !== input.expectedVersion || row?.body === null) {
+    return refuseConflict();
+  }
+  if (row === undefined) {
+    return { ok: true, value: undefined };
+  }
+  return parsePlan(row);
+}
+
+export async function setPlan(
+  tx: Tx,
+  scope: RowScope,
+  sessionId: ReviewSessionId,
+  revision: ReviewPlanRevision,
+  input: SetReviewPlanInput,
+): Promise<SessionOperationResult<ReviewPlan>> {
+  const held = await findPlan(tx, scope, sessionId, input);
+  if (!held.ok) {
+    return held;
+  }
+  const previous = held.value;
+  if (
+    previous === undefined &&
+    !isDeepStrictEqual(input.original?.revision, revision)
+  ) {
+    return refuseConflict();
+  }
+  if (previous !== undefined && input.original !== undefined) {
+    return refuseConflict();
+  }
+
+  const { id, expectedVersion, ...decision } = input;
+  if (decision.wording === undefined && previous?.wording !== undefined) {
+    decision.wording = previous.wording;
+  }
+  const parsed = ReviewPlanBodySchema.safeParse({
+    original: previous?.original,
+    ...decision,
+    lastVerified: previous?.lastVerified ?? input.original,
+    status: previous?.status ?? ReviewPlanStatuses.ORIGINAL,
+    decidedAtRevision: revision,
+  });
+  if (!parsed.success) {
+    return refusePlan();
+  }
+  const version =
+    expectedVersion === undefined ? INITIAL_VERSION : expectedVersion + 1;
+  const values = {
+    version,
+    bodyVersion: BODY_VERSION,
+    body: JSON.stringify(parsed.data),
+  };
+  if (previous === undefined) {
+    await tx.insert(reviewPlan).values({
+      installationId: scope.installationId,
+      reviewSessionId: sessionId,
+      planId: id,
+      ...values,
+    });
+  } else {
+    const owned = selectPlans(tx, scope, sessionId);
+    await tx
+      .update(reviewPlan)
+      .set(values)
+      .where(and(owned, eq(reviewPlan.planId, id)));
+  }
+  return { ok: true, value: { id, version, ...parsed.data } };
+}
+
+export async function clearPlan(
+  tx: Tx,
+  scope: RowScope,
+  sessionId: ReviewSessionId,
+  input: ClearReviewPlanInput,
+): Promise<SessionOperationResult<number>> {
+  const held = await findPlan(tx, scope, sessionId, input);
+  if (!held.ok) {
+    return held;
+  }
+  if (held.value === undefined) {
+    return refuseConflict();
+  }
+  const version = held.value.version + 1;
+  const owned = selectPlans(tx, scope, sessionId);
+  await tx
+    .update(reviewPlan)
+    .set({ version, body: null })
+    .where(and(owned, eq(reviewPlan.planId, input.id)));
+  return { ok: true, value: version };
+}
