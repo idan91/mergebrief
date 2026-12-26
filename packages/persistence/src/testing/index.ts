@@ -58,6 +58,7 @@ export {
 } from "./setting-values";
 export {
   buildNamedPostgresUrl,
+  countOpenTransactions,
   terminateIdleTransactions,
   waitUntil,
 } from "./terminate-backends";
