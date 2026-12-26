@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MediaKinds, type MediaKey } from "brief-core/media";
-import { SummaryMediaPositions } from "brief-core/types";
 import { BottomSheet } from "@web/components/BottomSheet";
 import {
   DiffSides,
@@ -20,7 +18,6 @@ import { appI18n } from "@web/i18n/I18nProvider";
 import { briefFixture, makeChunk } from "../../../test-utils/fixtures";
 import { buildBriefViewModel } from "../../../model/utils/view-model";
 import { CombinedInventory } from ".";
-import { InventoryMedia } from "./InventoryMedia";
 import { OutcomeWarnings } from "./OutcomeWarnings";
 import type { Inventory } from "./types";
 import { deriveInventory } from "./utils";
@@ -326,42 +323,6 @@ it("keeps a flag-only file in the final group and phone search", () => {
   expect(close).not.toHaveBeenCalled();
   fireEvent.keyDown(search, { key: "Escape" });
   expect(close).toHaveBeenCalledOnce();
-});
-
-it("drops a description link when the gallery loses access", () => {
-  const key = "https://github.com/user-attachments/assets/first" as MediaKey;
-  const entry = {
-    kind: MediaKinds.IMAGE,
-    key,
-    source: key,
-    caption: "Before editing",
-  };
-  const brief = {
-    ...briefFixture,
-    summaryMedia: {
-      shown: [{ key, position: SummaryMediaPositions.AFTER_LEDE }],
-    },
-  };
-  const openMedia = vi.fn();
-  const gallery = {
-    entries: [entry],
-    lightbox: { hasMedia: () => true, openMedia },
-  };
-  const { rerender } = render(
-    <InventoryMedia gallery={gallery} brief={brief} />,
-  );
-  const link = screen.getByRole("button", { name: /Before editing/ });
-  expect(screen.getByText(/PR description · Revision 1/)).toBeTruthy();
-  fireEvent.click(link);
-  expect(openMedia).toHaveBeenCalledWith(key, link);
-  const revoked = {
-    ...gallery,
-    lightbox: { hasMedia: () => false, openMedia },
-  };
-  rerender(<InventoryMedia gallery={revoked} brief={brief} />);
-  expect(screen.queryByText(/Before editing/)).toBeNull();
-  rerender(<InventoryMedia gallery={gallery} brief={briefFixture} />);
-  expect(screen.queryByRole("button")).toBeNull();
 });
 
 it("keeps a copied binary file reachable by keyboard in the sheet", () => {

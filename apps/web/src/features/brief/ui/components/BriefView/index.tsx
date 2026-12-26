@@ -1,5 +1,6 @@
 import { useViewerId } from "@web/features/account";
 import { Activity, memo, useCallback, useMemo, useState } from "react";
+import type { CombinedResult } from "contract";
 
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
 import { ExpansionProvider } from "../../../model/expansion/useExpansion";
@@ -35,10 +36,7 @@ import {
 } from "../CombinedExplanation/passage-target";
 import { deriveInventory } from "../CombinedInventory/utils";
 import { OutcomeWarnings } from "../CombinedInventory/OutcomeWarnings";
-import {
-  CombinedExplanation,
-  type DisplayedExplanation,
-} from "../CombinedExplanation";
+import { CombinedExplanation } from "../CombinedExplanation";
 import { CombinedPanel } from "../../../combined/CombinedPanel";
 import { Masthead } from "./Masthead";
 import { IntentBar } from "./IntentBar";
@@ -222,16 +220,15 @@ function BriefViewContent(props: BriefViewProps) {
   const groupTitles = Object.fromEntries(
     brief.changeGroups.map((group) => [group.id, group.title]),
   );
-  const [displayed, setDisplayed] = useState<DisplayedExplanation>();
-  const linked =
+  const [displayed, setDisplayed] = useState<CombinedResult>();
+  const selectedResult =
     regions.overview &&
     displayed &&
     combinedScope &&
-    displayed.result.headSha === combinedScope.head &&
-    displayed.result.baseSha === combinedScope.base
+    displayed.headSha === combinedScope.head &&
+    displayed.baseSha === combinedScope.base
       ? displayed
       : undefined;
-  const selectedResult = linked?.result;
   const inventory = useMemo(
     () => deriveInventory(t, model, reading.inventoryDiff, selectedResult),
     [t, model, reading.inventoryDiff, selectedResult],
@@ -570,10 +567,6 @@ function BriefViewContent(props: BriefViewProps) {
                         >
                           <Masthead
                             combined={selectedResult?.current === true}
-                            linkSummaryMedia={
-                              selectedResult?.current === true ||
-                              linked?.repeats === true
-                            }
                             hasToolbar={regions.toolbar}
                             totals={session.totals}
                             ownDraft={ownDraftActive}

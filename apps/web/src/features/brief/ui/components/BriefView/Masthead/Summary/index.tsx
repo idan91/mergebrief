@@ -101,7 +101,11 @@ export function Summary({
           </div>
         ) : null}
         {placed.pointer === undefined ? null : (
-          <MediaPointer pointer={placed.pointer} onOpen={openMedia} />
+          <MediaPointer
+            folded={folded}
+            pointer={placed.pointer}
+            onOpen={openMedia}
+          />
         )}
         {delta ? <DeltaContext brief={brief} /> : null}
       </div>

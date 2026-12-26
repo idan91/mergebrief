@@ -1,20 +1,15 @@
-import {
-  useId,
-  useLayoutEffect,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
 import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
+import type { HeldFocus } from "../types";
+import { useTakeFocus } from "../useTakeFocus";
 
 export interface BriefOverviewProps {
-  /** True when the Overview left the page's head with the focus inside it. */
-  heldFocus: RefObject<boolean>;
+  heldFocus: HeldFocus;
   /** The brief's own summary, which the explanation above takes the place of. */
   children: ReactNode;
 }
@@ -22,14 +17,7 @@ export interface BriefOverviewProps {
 export function BriefOverview({ heldFocus, children }: BriefOverviewProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const toggleId = useId();
-
-  useLayoutEffect(() => {
-    if (heldFocus.current) {
-      heldFocus.current = false;
-      document.getElementById(toggleId)?.focus({ preventScroll: true });
-    }
-  }, [heldFocus, toggleId]);
+  const toggleId = useTakeFocus(heldFocus);
 
   return (
     <CollapsibleBar

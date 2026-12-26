@@ -177,7 +177,7 @@ function countEntries(entries: readonly StripEntry[], kind: MediaKind): number {
   return entries.filter((entry) => entry.kind === kind).length;
 }
 
-/** "4 images, 3 videos, 1 diagram from the description", naming only the kinds present. */
+/** "4 images, 3 videos, 1 diagram", naming only the kinds present. */
 export function describeStripCounts(
   t: TFunction,
   entries: readonly StripEntry[],
@@ -187,11 +187,10 @@ export function describeStripCounts(
     const count = countEntries(entries, kind);
     return count === 0 ? [] : [t(COUNT_KEYS[kind], { count })];
   });
-  const counts = new Intl.ListFormat(locale, {
+  return new Intl.ListFormat(locale, {
     style: "short",
     type: "unit",
   }).format(parts);
-  return `${counts} ${t("brief.media.countsSuffix")}`;
 }
 
 /** The entry's caption, else a diagram's type or the kind's name. */

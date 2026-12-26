@@ -304,6 +304,7 @@ export type Catalog = typeof en & {
       position: "{{position}} of {{count}}";
       status: "{{caption}}, {{position}} of {{count}}";
       pointer: "{{label}}, in Media below";
+      foldedPointer: "{{label}}, in Media";
     };
     markReadyBatch: (typeof en)["brief"]["markReadyBatch"] & {
       counts: "Posted {{posted}} of {{total}}.";
@@ -358,7 +359,6 @@ export type Catalog = typeof en & {
       changed_other: "{{count}} files changed since {{sha}}";
     };
     inventory: (typeof en)["brief"]["inventory"] & {
-      description: "PR description · Revision {{index}}";
       uses_one: "{{count}} use";
       uses_other: "{{count}} uses";
       before: "Before {{ranges}}";

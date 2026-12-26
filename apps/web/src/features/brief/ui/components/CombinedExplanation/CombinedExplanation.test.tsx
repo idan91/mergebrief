@@ -85,7 +85,7 @@ it("releases linked context on result changes and removal", () => {
       summary={`${result.answer.headline} ${result.answer.summary}`}
     />,
   );
-  expect(display).toHaveBeenLastCalledWith({ result, repeats: true });
+  expect(display).toHaveBeenLastCalledWith(result);
   const next = { ...result, id: "999" };
   rerender(
     <CombinedExplanation
@@ -94,7 +94,7 @@ it("releases linked context on result changes and removal", () => {
       summary="Another change."
     />,
   );
-  expect(display).toHaveBeenLastCalledWith({ result: next, repeats: false });
+  expect(display).toHaveBeenLastCalledWith(next);
   unmount();
   expect(display).toHaveBeenLastCalledWith(undefined);
 });
