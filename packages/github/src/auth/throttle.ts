@@ -2,7 +2,12 @@ import type { Octokit as CoreOctokit } from "@octokit/core";
 import { Octokit } from "octokit";
 import { HttpMethods, HttpStatuses } from "types/http";
 import { z } from "zod/v4";
-import { openWrite, slowQueries, waitForQueryTurn } from "./query-pace";
+import {
+  openWrite,
+  recordAnswerTime,
+  slowQueries,
+  waitForQueryTurn,
+} from "./query-pace";
 
 const GRAPHQL_ROUTE = "/graphql";
 const MUTATION_KEYWORD = "mutation";
@@ -34,6 +39,8 @@ type LimitHandler = (
 export interface ThrottleOptions {
   /** Keys every limiter; clients without one share octokit's own default. */
   readonly id?: string;
+  /** Keys the queries' turns, where GitHub counts them apart; `id` unless given. */
+  readonly queryId?: string | undefined;
   readonly onRateLimit: LimitHandler;
   readonly onSecondaryRateLimit: LimitHandler;
 }
@@ -68,7 +75,7 @@ interface GraphqlAnswer {
 }
 
 /** GitHub may answer a query's limit with a 200, which the plugin takes for a success. */
-function checkQueryLimits(key: string, response: GraphqlAnswer): void {
+function checkQueryLimits(sharedKey: string, response: GraphqlAnswer): void {
   const parsed = graphqlErrorsSchema.safeParse(response.data);
   if (!parsed.success) {
     return;
@@ -87,7 +94,7 @@ function checkQueryLimits(key: string, response: GraphqlAnswer): void {
   );
   if (isSecondaryLimit) {
     const retryAfter = Number(response.headers["retry-after"]);
-    slowQueries(key, retryAfter || DEFAULT_RETRY_AFTER_SECONDS);
+    slowQueries(sharedKey, retryAfter || DEFAULT_RETRY_AFTER_SECONDS);
   }
 }
 
@@ -109,29 +116,39 @@ function slowQueriesOnLimit(key: string, decide: LimitHandler): LimitHandler {
  * query apart. So a second client carries the plugin and sends nothing itself:
  * a write runs through it as it is, and a query runs through it as a read, on
  * the turns `query-pace` gives out.
+ *
+ * GitHub names whose budget a primary limit spends, so it slows that `queryId`
+ * alone. It does not say how wide a secondary limit reaches, so one slows every
+ * client of the `id`.
  */
 export function throttleQueriesApart(
   octokit: CoreOctokit,
   throttle: ThrottleOptions,
 ): void {
-  const { id: key = SHARED_KEY, onRateLimit, onSecondaryRateLimit } = throttle;
+  const { id = SHARED_KEY, onRateLimit, onSecondaryRateLimit } = throttle;
+  const { queryId = id } = throttle;
   const throttled = new Octokit({
     log: octokit.log,
     retry: { enabled: false },
     throttle: {
-      id: key,
-      onRateLimit: slowQueriesOnLimit(key, onRateLimit),
-      onSecondaryRateLimit: slowQueriesOnLimit(key, onSecondaryRateLimit),
+      id,
+      onRateLimit: slowQueriesOnLimit(queryId, onRateLimit),
+      onSecondaryRateLimit: slowQueriesOnLimit(id, onSecondaryRateLimit),
     },
   });
 
   octokit.hook.wrap("request", async (request, options) => {
     if (isGraphqlQuery(options)) {
-      await waitForQueryTurn(key);
+      await waitForQueryTurn(queryId, id);
       const sendQuery = async () => {
-        const response = await request(options);
-        checkQueryLimits(key, response);
-        return response;
+        const sentAt = performance.now();
+        try {
+          const response = await request(options);
+          checkQueryLimits(id, response);
+          return response;
+        } finally {
+          recordAnswerTime(id, performance.now() - sentAt);
+        }
       };
       const asRead = { ...options, ...QUERY_AS_READ };
       return throttled.hook("request", sendQuery, asRead);
@@ -140,9 +157,9 @@ export function throttleQueriesApart(
       return throttled.hook("request", request, options);
     }
 
-    let closeWrite: (() => void) | undefined = openWrite(key);
+    let closeWrite: (() => void) | undefined = openWrite(queryId);
     const sendWrite = async (sent: typeof options) => {
-      closeWrite ??= openWrite(key);
+      closeWrite ??= openWrite(queryId);
       try {
         return await request(sent);
       } finally {

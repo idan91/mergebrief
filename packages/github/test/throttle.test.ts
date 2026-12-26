@@ -1,7 +1,7 @@
 // The order and count of calls reaching GitHub under octokit's real throttle
 // plugin, so an upgrade that queues or spaces calls another way fails here.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAppClient, getInstallationClient } from "../src/auth/app";
+import { getInstallationClient, type AppClient } from "../src/auth/app";
 import { createUserOctokit } from "../src/auth/oauth";
 import {
   MAX_QUERIES_PER_WINDOW,
@@ -135,6 +135,21 @@ function makePrimaryLimitAnswer(): Response {
   return Response.json(
     { errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded" }] },
     { headers: { "x-ratelimit-reset": String(resetAt) } },
+  );
+}
+
+/** A REST call's primary limit, as the App's own token meets it. */
+function makeAppPrimaryLimitAnswer(): Response {
+  const resetAt = Math.floor(Date.now() / 1_000) + RETRY_AFTER_SECONDS;
+  return Response.json(
+    { message: "API rate limit exceeded" },
+    {
+      status: 403,
+      headers: {
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": String(resetAt),
+      },
+    },
   );
 }
 
@@ -433,32 +448,89 @@ describe("createUserOctokit throttle", () => {
   );
 });
 
+type InstallationClient = Awaited<ReturnType<typeof getInstallationClient>>;
+
+const INSTALLATION = 99;
+const OTHER_INSTALLATION = 100;
+
 describe("createAppClient throttle", () => {
-  async function connectInstallation(github: Pick<GitHubStub, "fetch">) {
-    const routed: typeof fetch = async (input, init) => {
+  let clockAt = 0;
+
+  afterEach(() => {
+    clockAt = Date.now() + MINUTE_MS;
+  });
+
+  function routeAppCalls(github: Pick<GitHubStub, "fetch">): typeof fetch {
+    const mintPath = MINT_PATH.replace(String(INSTALLATION), "\\d+");
+    const answers: readonly [RegExp, () => Response][] = [
+      [
+        new RegExp(mintPath),
+        () => Response.json(MINT_OK.body, { status: MINT_OK.status }),
+      ],
+      [/^\/rate_limit$/, makeOkAnswer],
+      [/^\/app\/installations$/, () => Response.json([{ id: INSTALLATION }])],
+      [/^\/installation\/repositories$/, () => Response.json([{ id: 1 }])],
+    ];
+    return async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : input);
-      if (url.pathname === MINT_PATH) {
-        return Response.json(MINT_OK.body, { status: MINT_OK.status });
-      }
-      if (url.pathname === "/rate_limit") {
-        return makeOkAnswer();
-      }
-      return github.fetch(input, init);
+      const answer = answers.find(([path]) => path.test(url.pathname));
+      return answer?.[1]() ?? github.fetch(input, init);
     };
-    vi.stubGlobal("fetch", routed);
-    // Signing the App's JWT runs outside the fake clock, so mint before it.
+  }
+
+  /**
+   * Hands `connect` an App no other test has slowed or spent. Signing the App's
+   * JWT runs outside the fake clock, so whatever mints belongs in `connect`.
+   * octokit's own limiters outlive a test, so the clock never goes back.
+   */
+  async function connectApp<Connected>(
+    github: Pick<GitHubStub, "fetch">,
+    connect: (app: AppClient) => Promise<Connected>,
+  ): Promise<Connected> {
+    const now = Math.max(Date.now(), clockAt);
     vi.useRealTimers();
-    const installationId = requireInstallationId(99n);
-    const app = createAppClient(makeAppConfig());
+    vi.setSystemTime(now);
+    vi.stubGlobal("fetch", routeAppCalls(github));
+    vi.resetModules();
+    const auth = await import("../src/auth/app");
+    const connected = await connect(auth.createAppClient(makeAppConfig()));
+    vi.useFakeTimers({ now });
+    return connected;
+  }
+
+  async function connectInstallation(
+    app: AppClient,
+    installation = INSTALLATION,
+  ): Promise<InstallationClient> {
+    const installationId = requireInstallationId(BigInt(installation));
     const client = await getInstallationClient(app, installationId);
     await client.request("GET /rate_limit");
-    vi.useFakeTimers();
     return client;
+  }
+
+  async function connectTwo(app: AppClient) {
+    const own = await connectInstallation(app);
+    const other = await connectInstallation(app, OTHER_INSTALLATION);
+    return { app, own, other };
+  }
+
+  /** An unanswered call would keep one of the App's ten places from the next test. */
+  async function answerEvery(github: GitHubStub, calls: number) {
+    for (let index = 0; index < calls; index += 1) {
+      github.answerNext();
+      await settleLimiters();
+    }
+  }
+
+  function sendQueries(client: InstallationClient, count: number): void {
+    for (let index = 0; index < count; index += 1) {
+      void client.graphql(QUERY);
+    }
   }
 
   it("sends an installation's queries at once and spaces its mutations", async () => {
     const github = stubHoldingGitHub();
-    const client = await connectInstallation(github);
+    const client = await connectApp(github, connectInstallation);
 
     void client.graphql(QUERY);
     void client.graphql(QUERY);
@@ -466,8 +538,8 @@ describe("createAppClient throttle", () => {
     void client.graphql(MUTATION);
     await settleLimiters();
     const sentAtOnce = listNames(github.sent).toSorted();
-    // The App's clients share one key, so an open write would reach the next test.
-    await vi.advanceTimersByTimeAsync(MAX_WRITE_HOLD_MS);
+    await vi.advanceTimersByTimeAsync(WRITE_SPACING_MS);
+    await answerEvery(github, 4);
 
     expect(sentAtOnce).toEqual(["mutation", "query", "query"]);
     expect(github.sent).toHaveLength(4);
@@ -476,7 +548,7 @@ describe("createAppClient throttle", () => {
   it("warns of a rate limit and retries the query once", async () => {
     const warn = vi.fn();
     const github = stubAnsweringGitHub(makeSecondaryLimitAnswer, makeOkAnswer);
-    const client = await connectInstallation(github);
+    const client = await connectApp(github, connectInstallation);
     client.log.warn = warn;
 
     const answered = client.graphql(QUERY);
@@ -488,6 +560,195 @@ describe("createAppClient throttle", () => {
     expect(warn).toHaveBeenCalledWith(
       "SecondaryRateLimit detected for request POST /graphql",
     );
+  });
+
+  it("gives each installation a minute's worth of queries of its own", async () => {
+    const github = stubAnsweringGitHub(makeOkAnswer);
+    const { own, other } = await connectApp(github, connectTwo);
+    sendQueries(own, 1);
+    await settleLimiters();
+
+    sendQueries(own, MAX_QUERIES_PER_WINDOW);
+    sendQueries(other, MAX_QUERIES_PER_WINDOW + 1);
+    await vi.advanceTimersByTimeAsync(2 * LIMITER_HOPS_MS);
+    const sentAtOnce = github.sent.length;
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
+
+    expect(sentAtOnce).toBe(2 * MAX_QUERIES_PER_WINDOW);
+    expect(github.sent).toHaveLength(2 * MAX_QUERIES_PER_WINDOW + 2);
+  });
+
+  it("keeps to one installation's share in all while GitHub is slow", async () => {
+    const slow = stubHoldingGitHub();
+    const quick = stubAnsweringGitHub(makeOkAnswer);
+    const github = { fetch: slow.fetch };
+    const { own, other } = await connectApp(
+      { fetch: (input, init) => github.fetch(input, init) },
+      connectTwo,
+    );
+    void own.graphql(QUERY);
+    await vi.waitFor(() => expect(slow.sent).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(2 * MS_PER_SECOND);
+    slow.answerNext();
+    await settleLimiters();
+
+    github.fetch = quick.fetch;
+    sendQueries(own, MAX_QUERIES_PER_WINDOW / 2);
+    sendQueries(other, MAX_QUERIES_PER_WINDOW);
+    await vi.advanceTimersByTimeAsync(2 * LIMITER_HOPS_MS);
+    const sentAtOnce = slow.sent.length + quick.sent.length;
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
+
+    expect(sentAtOnce).toBe(MAX_QUERIES_PER_WINDOW);
+    expect(quick.sent).toHaveLength(1.5 * MAX_QUERIES_PER_WINDOW);
+  });
+
+  async function connectWebhookClient(
+    app: AppClient,
+  ): Promise<InstallationClient> {
+    const { promise, resolve } = Promise.withResolvers<InstallationClient>();
+    app.webhooks.on("installation.created", ({ octokit }) => {
+      resolve(octokit as InstallationClient);
+    });
+    await app.webhooks.receive({
+      id: "delivery",
+      name: "installation",
+      payload: { action: "created", installation: { id: INSTALLATION } },
+    } as Parameters<typeof app.webhooks.receive>[0]);
+    return promise;
+  }
+
+  async function connectWalkedClient(
+    app: AppClient,
+  ): Promise<InstallationClient> {
+    const walk = app.eachRepository.iterator()[Symbol.asyncIterator]();
+    const { value } = await walk.next();
+    return value.octokit as InstallationClient;
+  }
+
+  it.each([
+    ["getInstallationClient", connectInstallation],
+    ["a webhook event", connectWebhookClient],
+    ["eachRepository", connectWalkedClient],
+  ])(
+    "counts queries of the client %s makes on its installation",
+    async (_maker, connect) => {
+      const github = stubAnsweringGitHub(makeOkAnswer);
+      const { made, own, other } = await connectApp(github, async (app) => {
+        const madeClient = await connect(app);
+        await madeClient.request("GET /rate_limit");
+        return { ...(await connectTwo(app)), made: madeClient };
+      });
+
+      sendQueries(made, MAX_QUERIES_PER_WINDOW);
+      sendQueries(own, 1);
+      await settleLimiters();
+      const sentByOwn = github.sent.length;
+      sendQueries(other, 1);
+      await settleLimiters();
+
+      expect(sentByOwn).toBe(MAX_QUERIES_PER_WINDOW);
+      expect(github.sent).toHaveLength(MAX_QUERIES_PER_WINDOW + 1);
+    },
+  );
+
+  it("spaces the writes of two installations in one queue", async () => {
+    const github = stubAnsweringGitHub(makeOkAnswer);
+    const { own, other } = await connectApp(github, connectTwo);
+
+    void own.graphql(MUTATION);
+    void other.graphql(MUTATION);
+    await settleLimiters();
+    const sentAtOnce = github.sent.length;
+    await vi.advanceTimersByTimeAsync(WRITE_SPACING_MS);
+
+    expect(sentAtOnce).toBe(1);
+    expect(measureGapsInSeconds(github.sent)).toEqual([1]);
+  });
+
+  it("holds a query behind the writes of its own installation only", async () => {
+    const github = stubHoldingGitHub();
+    const { own, other } = await connectApp(github, connectTwo);
+
+    void own.graphql(MUTATION);
+    void own.graphql(QUERY);
+    await settleLimiters();
+    const sentByOwn = listNames(github.sent);
+    void other.graphql(QUERY);
+    await settleLimiters();
+    const sentByBoth = listNames(github.sent);
+    await answerEvery(github, 3);
+
+    expect(sentByOwn).toEqual(["mutation"]);
+    expect(sentByBoth).toEqual(["mutation", "query"]);
+    expect(github.sent).toHaveLength(3);
+  });
+
+  it("holds ten calls at once across installations", async () => {
+    const github = stubHoldingGitHub();
+    const { own, other } = await connectApp(github, connectTwo);
+
+    sendQueries(own, MAX_CONCURRENT_CALLS);
+    sendQueries(other, MAX_CONCURRENT_CALLS);
+    await settleLimiters();
+    const sentAtOnce = github.sent.length;
+    await answerEvery(github, 2 * MAX_CONCURRENT_CALLS);
+
+    expect(sentAtOnce).toBe(MAX_CONCURRENT_CALLS);
+    expect(github.sent).toHaveLength(2 * MAX_CONCURRENT_CALLS);
+  });
+
+  /** What two installations send at once, four queries each: one is a queue. */
+  const ONE_QUEUE = 1;
+  const OWN_QUEUE_SLOWED = 1 + 4;
+
+  it.each([
+    [
+      "an installation's primary limit slows its own queries",
+      makePrimaryLimitAnswer,
+      "own",
+      OWN_QUEUE_SLOWED,
+    ],
+    [
+      "an installation's secondary limit slows every installation",
+      makeSecondaryLimitAnswer,
+      "own",
+      ONE_QUEUE,
+    ],
+    [
+      "a 200-worded secondary limit slows every installation",
+      makeSecondaryLimitInOkAnswer,
+      "own",
+      ONE_QUEUE,
+    ],
+    [
+      "a primary limit on the App's own token slows every installation",
+      makeAppPrimaryLimitAnswer,
+      "app",
+      ONE_QUEUE,
+    ],
+  ] as const)("%s", async (_title, limitAnswer, limited, expectedAtOnce) => {
+    const github = stubAnsweringGitHub(limitAnswer, makeOkAnswer);
+    const { app, own, other } = await connectApp(github, connectTwo);
+    const sendLimited = {
+      own: () => own.graphql(QUERY),
+      app: () => app.octokit.request("GET /app"),
+    }[limited];
+
+    const onSettled = vi.fn();
+    void sendLimited().then(onSettled, onSettled);
+    await vi.waitFor(() => expect(github.sent).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync((RESET_WAIT_SECONDS + 1) * MS_PER_SECOND);
+    await vi.waitFor(() => expect(onSettled).toHaveBeenCalledOnce());
+    const sentBefore = github.sent.length;
+    sendQueries(own, 4);
+    sendQueries(other, 4);
+    await settleLimiters();
+    const sentAtOnce = github.sent.length - sentBefore;
+    await vi.advanceTimersByTimeAsync(8 * SLOW_QUERY_SPACING_MS);
+
+    expect(sentAtOnce).toBe(expectedAtOnce);
+    expect(github.sent).toHaveLength(sentBefore + 8);
   });
 });
 
