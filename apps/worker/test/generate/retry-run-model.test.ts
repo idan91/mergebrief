@@ -45,6 +45,7 @@ import {
 } from "./helpers";
 import type { ConnectionSource } from "../../src/connections";
 import { seedInstanceSettings } from "../../src/first-boot";
+import { createRateLimitGates } from "../../src/rate-limit-gate";
 import { createRunSettingsSource } from "../../src/run-settings";
 import type { RunSettingsSource } from "../../src/run-settings/types";
 
@@ -172,6 +173,7 @@ async function bootInstance(): Promise<Instance> {
         buildGenerator,
         connections,
         envSecrets: [],
+        rateLimits: createRateLimitGates(log.logger),
         log: log.logger,
       }),
     removeConnection: (type) => void gone.add(type),

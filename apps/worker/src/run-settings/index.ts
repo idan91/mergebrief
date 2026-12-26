@@ -13,10 +13,12 @@ import {
 } from "generators/generator-settings";
 import type { ConnectionId, InstanceSettingsReading } from "persistence";
 import type { ConnectionType } from "types/connections";
+import { Efforts } from "types/generator-config";
 import { InstanceConfigKeys } from "types/instance-config";
 import { GenerationFailureCodes, type RunModel } from "types/generations";
 import type { Result } from "types/utils";
 import type { ConnectionsReading, OpenedConnection } from "../connections";
+import { gateGenerator } from "../rate-limit-gate";
 import { PermanentJobError } from "../task/failure";
 import { guardGeneratorOutput } from "../task/generate/logic/output-secret";
 import { followConnection } from "./logic/follow-connection";
@@ -213,7 +215,21 @@ export function createRunSettingsSource(
             value: connection.secret,
             rejectedAdvice: `save a new key for ${nameConnection(connection.type)}`,
           };
-    const generator = options.buildGenerator(config, apiKey).then(requireBuilt);
+    const generator = options
+      .buildGenerator(config, apiKey)
+      .then(requireBuilt)
+      .then((api) =>
+        // A CLI provider, which has no Connection, holds no stream here.
+        connection === undefined
+          ? api
+          : gateGenerator(
+              api,
+              options.rateLimits.forCalls(
+                connection.id,
+                api.origin(Efforts.LOW).model,
+              ),
+            ),
+      );
     keepBuild(key, generator);
     return generator;
   }

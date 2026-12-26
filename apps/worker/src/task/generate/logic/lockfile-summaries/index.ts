@@ -21,6 +21,7 @@ import {
 } from "github";
 import type { Logger } from "logging";
 import type { Result } from "types/utils";
+import { createMutex } from "../../../../mutex";
 import type { PullRequestSource } from "../../../github-port";
 import { isRepoFileRefusedForGood, throwOnGitHubFailure } from "../errors";
 import { summarizeInChild } from "./isolated-summary";
@@ -30,8 +31,7 @@ import {
   type LockfileSpan,
   type RevisionLockfileSpan,
   type SpanLimits,
-  type SummaryFailure,
-  type SummaryReply,
+  type SummaryOutcome,
 } from "./types";
 
 type LockfileReads = Pick<
@@ -52,10 +52,13 @@ const MAX_LOCKFILES_READ = 20;
 const SPAN_BUDGET_MS = 60_000;
 
 /** A lockfile past the span budget reads as timed out, with no child forked. */
-const BUDGET_SPENT: Result<SummaryReply, SummaryFailure> = {
+const BUDGET_SPENT: SummaryOutcome = {
   ok: false,
   error: SummaryFailures.TIMED_OUT,
 };
+
+/** One child at a time in the whole process, so its heap cap is the worker's and not one per slot. */
+const childMutex = createMutex();
 
 const ABSENT_SIDE: LockfileSide = { kind: LockfileSideKinds.ABSENT };
 const UNAVAILABLE_SIDE: LockfileSide = { kind: LockfileSideKinds.UNAVAILABLE };
@@ -225,6 +228,26 @@ async function readMergeBaseSides(
   return { before, after };
 }
 
+/**
+ * Runs a child once every earlier one ended. The wait is added to the span's
+ * deadline: a lockfile read as timed out because other runs' children went
+ * first would change what the model is told.
+ */
+async function summarizeInTurn(
+  limits: SpanLimits,
+  summarize: (timeoutMs: number) => Promise<SummaryOutcome>,
+): Promise<SummaryOutcome> {
+  const queuedAt = Date.now();
+  const release = await childMutex.lock(limits.stop);
+  try {
+    limits.deadline += Date.now() - queuedAt;
+    const remainingMs = Math.max(limits.deadline - Date.now(), 0);
+    return remainingMs === 0 ? BUDGET_SPENT : await summarize(remainingMs);
+  } finally {
+    release();
+  }
+}
+
 /** One changed lockfile's summary, read in a child process; one that fails reads as unparseable. */
 async function summarizeChangedLockfile(
   source: LockfileReads,
@@ -248,16 +271,14 @@ async function summarizeChangedLockfile(
       ? ABSENT_SIDE
       : await readSide(source, lockfile.path, refs.head, log);
 
-  const remainingMs = Math.max(limits.deadline - Date.now(), 0);
-  const read =
-    remainingMs === 0
-      ? BUDGET_SPENT
-      : await summarizeInChild(
-          lockfile.path,
-          { before, after },
-          { timeoutMs: remainingMs, stop: limits.stop },
-          mergeBases,
-        );
+  const read = await summarizeInTurn(limits, (timeoutMs) =>
+    summarizeInChild(
+      lockfile.path,
+      { before, after },
+      { timeoutMs, stop: limits.stop },
+      mergeBases,
+    ),
+  );
   limits.stop.throwIfAborted();
   if (read.ok) {
     return read.value.summary;

@@ -22,6 +22,9 @@ import {
 const DEFAULT_CONCURRENCY = 1;
 /** graphile holds a connection per slot plus its listener and its job release. */
 const LARGE_POOL_SPARE_CONNECTIONS = 2;
+/** A Connection check is short, so one slot serves them all: its listener, and one connection to claim and release on. */
+const CHECK_SLOTS = 1;
+const CHECK_POOL_CONNECTIONS = 2;
 
 /** The second runner: the large pool's tasks, drained by their own slots. */
 export interface LargePoolOptions {
@@ -29,7 +32,7 @@ export interface LargePoolOptions {
   readonly concurrency: number;
 }
 
-/** Both runners as one: listening once both listen, stopped and settled together. */
+/** Every runner as one: listening once all listen, stopped and settled together. */
 export interface WorkerRunner {
   /** Settles when every runner stopped; rejects when one failed. */
   readonly promise: Promise<void>;
@@ -46,6 +49,8 @@ export interface StartWorkerOptions {
   readonly concurrency?: number;
   /** The large pool beside the first runner; omitted starts none. */
   readonly largePool?: LargePoolOptions;
+  /** Drained by a slot of their own, so a saved key's check never waits behind generations; omitted starts none. */
+  readonly checkTasks?: TaskList;
   /** graphile's own pool size (`DATABASE_POOL_MAX`); omitted = graphile's 10. */
   readonly poolMax?: number;
   /** The logging-boundary adapter, omitted = graphile's console default. */
@@ -90,7 +95,7 @@ function migrateQueue(connectionString: string): Promise<void> {
  * Resolve once listening; the runner's promise settles on shutdown. With
  * autoMigrate false, check app-schema currency read-only and refuse stale
  * databases. Graphile still owns its schema and performs a read-only no-op
- * when current. The crontab rides the first runner only; the large pool's
+ * when current. The crontab rides the first runner only; every other
  * runner drains its own task list and nothing scheduled.
  */
 export async function startWorker(
@@ -135,43 +140,49 @@ export async function startWorker(
     runnerOptions.maxPoolSize = options.poolMax;
   }
 
-  const first = await run(runnerOptions);
-  if (options.largePool === undefined) {
-    return joinRunners([first]);
-  }
-
+  const runners = [await run(runnerOptions)];
   try {
-    const large = await runLargePool(options, options.largePool);
-    return joinRunners([first, large]);
+    const { largePool, checkTasks } = options;
+    if (largePool !== undefined) {
+      const maxPoolSize = largePool.concurrency + LARGE_POOL_SPARE_CONNECTIONS;
+      runners.push(await runBeside(options, { ...largePool, maxPoolSize }));
+    }
+    if (checkTasks !== undefined) {
+      const checkPool = {
+        taskList: checkTasks,
+        concurrency: CHECK_SLOTS,
+        maxPoolSize: CHECK_POOL_CONNECTIONS,
+      };
+      runners.push(await runBeside(options, checkPool));
+    }
+    return joinRunners(runners);
   } catch (error) {
-    // The first runner may already hold job locks; a process that exits
+    // A started runner may already hold job locks; a process that exits
     // with it running strands them until graphile's lock timeout.
-    await first.stop();
+    await joinRunners(runners).stop();
     throw error;
   }
 }
 
 /**
- * The large pool shares the first runner's database and logger, with a pool
- * sized to its own slots: graphile opens one pool per `run()`.
+ * One more runner on the first one's database and logger, with a pool sized
+ * to its own slots: graphile opens one pool per `run()`.
  */
-function runLargePool(
+function runBeside(
   options: StartWorkerOptions,
-  largePool: LargePoolOptions,
+  pool: Pick<RunnerOptions, "taskList" | "concurrency" | "maxPoolSize">,
 ): Promise<Runner> {
-  const largeOptions: RunnerOptions = {
+  const poolOptions: RunnerOptions = {
+    ...pool,
     connectionString: options.databaseUrl,
-    concurrency: largePool.concurrency,
-    taskList: largePool.taskList,
-    maxPoolSize: largePool.concurrency + LARGE_POOL_SPARE_CONNECTIONS,
     noHandleSignals: true,
     // Graphile reads an empty crontab string as unset and looks for a crontab file.
     parsedCronItems: [],
   };
   if (options.logger !== undefined) {
-    largeOptions.logger = options.logger;
+    poolOptions.logger = options.logger;
   }
-  return run(largeOptions);
+  return run(poolOptions);
 }
 
 function joinRunners(runners: readonly Runner[]): WorkerRunner {

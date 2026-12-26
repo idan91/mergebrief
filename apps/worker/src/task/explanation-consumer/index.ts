@@ -40,6 +40,7 @@ import {
 import { ExplanationAttemptStates } from "types/explanation";
 import { ConnectionStates } from "types/connections";
 import { PrStates } from "types/pull-requests";
+import { gateCheck, gateFetch } from "../../rate-limit-gate";
 import type { ConsumeExplanation } from "../explanation";
 import { runExplanation } from "../explanation-run";
 import {
@@ -258,7 +259,13 @@ function bindAttempt(
     signal,
     deadline,
     providerRouting: route?.providerRouting,
-    fetch: options.fetch,
+    fetch: inputs.connectionId
+      ? gateFetch(
+          options.fetch,
+          options.rateLimits.forCalls(inputs.connectionId, inputs.route.model),
+          `explanation ${request.id}`,
+        )
+      : options.fetch,
     readQueued: async () => inputs,
     async reprepare() {
       if (!route) {
@@ -361,9 +368,18 @@ function bindAttempt(
           timeoutMs,
           route: wire,
         };
-        const measured = await checkExplanationInput(
-          signal ? { ...count, signal } : count,
-          { connection: opened.value, fetch: options.fetch },
+        const measured = await gateCheck(
+          options.rateLimits.forCounts(quoted.connectionId, selected.model),
+          {
+            label: `explanation count ${request.id}`,
+            signal,
+            fetch: options.fetch,
+            check: (fetch) =>
+              checkExplanationInput(signal ? { ...count, signal } : count, {
+                connection: opened.value,
+                fetch,
+              }),
+          },
         );
         if (!measured || signal?.aborted) {
           return refuse(SendRefusals.INPUT_COUNT);

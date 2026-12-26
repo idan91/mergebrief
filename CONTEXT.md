@@ -292,7 +292,7 @@ The unit of queued work the worker picks up to drive one **Generation**. A Job i
 _Avoid_: task, generation (the record), queued generation
 
 **Slot**:
-One concurrent **Job** a worker process admits. The slot count is the operator's throughput knob; one slot serializes every Brief behind whichever Job holds it. A worker holds two pools of slots: the normal pool, and the **Large pool**.
+One concurrent **Job** a worker process admits. The slot count is the operator's throughput knob; one slot serializes every Brief behind whichever Job holds it. A worker holds two pools of slots for Briefs: the normal pool, and the **Large pool**. One more slot only checks a **Connection**'s saved secret.
 _Avoid_: thread, concurrency (as a noun for the thing), lane
 
 **Large pool**:

@@ -186,6 +186,15 @@ export function makeConnectionError(): GeneratorError {
   );
 }
 
+/** A provider's rate limit as every API adapter hands it over once its SDK's retries ran out. */
+export function makeRateLimitError(): GeneratorError {
+  return new GeneratorError(
+    GeneratorErrorKinds.PROVIDER_TRANSIENT,
+    "429 rate limited",
+    { cause: Object.assign(new Error("rate limited"), { status: 429 }) },
+  );
+}
+
 function makeAbortError(): Error {
   return Object.assign(new Error("Request was aborted."), {
     name: "APIUserAbortError",

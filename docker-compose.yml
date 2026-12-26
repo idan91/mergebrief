@@ -197,8 +197,8 @@ services:
     volumes:
       - *instance-config
     # Worker containers. Concurrent generations = WORKER_COUNT x
-    # (WORKER_CONCURRENCY + WORKER_LARGE_CONCURRENCY), both slot counts set in
-    # .env (docs/self-host/generators.md, "Worker slots"). `docker compose up
+    # (WORKER_CONCURRENCY + WORKER_LARGE_CONCURRENCY), 8 + 1 unless .env sets
+    # them (docs/self-host/generators.md, "Worker slots"). `docker compose up
     # --scale worker=N` wins over this for that run. No container_name and no
     # ports, so scaling needs nothing else.
     deploy:

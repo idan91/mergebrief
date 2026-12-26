@@ -53,6 +53,7 @@ import { createFallbackTokenSource } from "./connections/fallback-token";
 import { createRecheckFailureLog } from "./connections/recheck-failure";
 import { seedInstanceSettings } from "./first-boot";
 import { createSettingsPushPolicy } from "./push-policy";
+import { createRateLimitGates } from "./rate-limit-gate";
 import { createSettingsTriggerConditions } from "./trigger-conditions";
 import { takeBootReading } from "./boot-reading";
 import { createRunSettingsSource } from "./run-settings";
@@ -99,7 +100,11 @@ import {
 import { loadEnvFiles } from "./env-file";
 import { scheduleFailureDumpSweep } from "./failure-dump-sweep";
 import { startWorker, type WorkerRunner } from "./runner";
-import { buildLargePoolTaskList, buildTaskList } from "./task-list";
+import {
+  buildCheckTaskList,
+  buildLargePoolTaskList,
+  buildTaskList,
+} from "./task-list";
 import { shapePlainHttpLogLine } from "./plain-http-warning";
 import { buildToolAccessWarning } from "./tool-access";
 import {
@@ -251,12 +256,14 @@ async function main(): Promise<void> {
     requestCheck: requestConnectionCheck,
     log: logger,
   });
+  const rateLimits = createRateLimitGates(logger);
   const runSettings = createRunSettingsSource({
     reader: settingsReader,
     fileGenerator: config.value.generator,
     buildGenerator,
     connections,
     envSecrets,
+    rateLimits,
     log: logger,
   });
   const appClient = createAppClient(githubConfig.value);
@@ -271,6 +278,7 @@ async function main(): Promise<void> {
     handle,
     connections,
     fetch,
+    rateLimits,
     secrets: envSecrets,
     failureDir: FAILURE_DUMP_DIR,
     authorize: (request, verifyInstallation) =>
@@ -400,6 +408,9 @@ async function main(): Promise<void> {
           recoverGenerationLarge(payload, helpers),
       }),
     },
+    checkTasks: buildCheckTaskList({
+      checkConnection: (payload, helpers) => checkConnection(payload, helpers),
+    }),
     poolMax: config.value.poolMax,
     // helpers.abortSignal is graphile's graceful-shutdown signal: SIGTERM
     // aborts an in-flight stream (job back to queue) instead of riding out the

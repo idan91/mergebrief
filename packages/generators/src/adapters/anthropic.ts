@@ -26,7 +26,9 @@ import {
   NO_REDIRECT_FETCH_OPTIONS,
   readClaudeOutputCeiling,
   redactProviderMessage,
+  refuseLongRetryAfter,
   REFUSED_REDIRECT_MESSAGE,
+  SPEND_CAP_ERROR_CODE,
   sanitizeProviderCause,
   SDK_LOG_LEVEL,
   isRefusedRedirect,
@@ -74,7 +76,6 @@ export interface AnthropicStreamingClient {
 const CUT_STOP_REASON: Anthropic.StopReason = "max_tokens";
 const HTTP_BAD_REQUEST = 400;
 const HTTP_TOO_MANY_REQUESTS = 429;
-const SPEND_CAP_ERROR_CODE = "enforced_spend_limit_reached";
 /** The documented openings of the 400 for a spend limit the operator set. */
 const OWN_SPEND_LIMIT_MESSAGE_PREFIXES = [
   "You have reached your specified API usage limits",
@@ -144,11 +145,9 @@ export function createAnthropicClient(
     logLevel: SDK_LOG_LEVEL,
     baseURL: options.baseUrl ?? DEFAULT_ANTHROPIC_BASE_URL,
     fetchOptions: NO_REDIRECT_FETCH_OPTIONS,
+    fetch: refuseLongRetryAfter(options.fetch),
   };
 
-  if (options.fetch) {
-    clientOptions.fetch = options.fetch;
-  }
   if (options.maxRetries !== undefined) {
     clientOptions.maxRetries = options.maxRetries;
   }

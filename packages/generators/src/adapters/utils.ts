@@ -12,6 +12,10 @@ export const SDK_LOG_LEVEL = "warn";
 export const CHECK_KEY_VARIABLE_ADVICE =
   "check the configured apiKeyEnv variable's value";
 
+/** How a 429 names a spent limit rather than a rate: OpenAI's code, then Anthropic's. */
+export const QUOTA_SPENT_ERROR_CODE = "insufficient_quota";
+export const SPEND_CAP_ERROR_CODE = "enforced_spend_limit_reached";
+
 export function redactProviderMessage(message: string): string {
   return redactSecrets(message).slice(0, PROVIDER_MESSAGE_MAX_CHARS);
 }
@@ -95,4 +99,46 @@ export function isRefusedRedirect(error: unknown): boolean {
     current = current.cause;
   }
   return false;
+}
+
+const HTTP_ERROR_STATUS_FLOOR = 400;
+const MS_PER_SECOND = 1000;
+/** The longest wait an SDK may sleep on a provider's word. */
+const RETRY_AFTER_MAX_MS = 60_000;
+
+/** The wait a refusal asks for, read as both SDKs read it: milliseconds, then seconds or a date. */
+function readRetryAfterMs(headers: Headers): number {
+  const askedMs = Number.parseFloat(headers.get("retry-after-ms") ?? "");
+  if (askedMs > 0) {
+    return askedMs;
+  }
+  const asked = headers.get("retry-after") ?? "";
+  const askedSeconds = Number.parseFloat(asked);
+  return Number.isNaN(askedSeconds)
+    ? Date.parse(asked) - Date.now()
+    : askedSeconds * MS_PER_SECOND;
+}
+
+/**
+ * Both SDKs sleep for whatever `retry-after` asks, an hour included, and an
+ * abort does not wake them. A refusal asking for more than
+ * `RETRY_AFTER_MAX_MS` is marked not to be retried, so the SDK throws it at
+ * once and the caller decides how long to wait.
+ */
+export function refuseLongRetryAfter(
+  fetch: typeof globalThis.fetch = globalThis.fetch,
+): typeof globalThis.fetch {
+  return async (input, init) => {
+    const response = await fetch(input, init);
+    const { status, statusText, headers } = response;
+    const isLongWait =
+      status >= HTTP_ERROR_STATUS_FLOOR &&
+      readRetryAfterMs(headers) > RETRY_AFTER_MAX_MS;
+    if (!isLongWait) {
+      return response;
+    }
+    const marked = new Headers(headers);
+    marked.set("x-should-retry", "false");
+    return new Response(response.body, { status, statusText, headers: marked });
+  };
 }

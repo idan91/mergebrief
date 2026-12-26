@@ -7,6 +7,7 @@ import type {
   StoredExplanationRequest,
 } from "persistence";
 import type { ConnectionSource } from "../../connections";
+import type { RateLimitGates } from "../../rate-limit-gate";
 import type { ValueOf } from "types/utils";
 import type { OutputSecret } from "../generate/logic/output-secret";
 
@@ -50,6 +51,8 @@ export interface ConsumerOptions {
   ) => Promise<ExplanationReader | undefined>;
   readonly connections: Pick<ConnectionSource, "read">;
   readonly fetch: typeof fetch;
+  /** Shared with the briefs, whose calls spend the same limit. */
+  readonly rateLimits: RateLimitGates;
   readonly secrets?: readonly OutputSecret[];
   /** Where a rejected reply is kept for diagnosis; the failure-dump sweep empties it. */
   readonly failureDir: string;

@@ -4,7 +4,7 @@ import { readLockfileSummaries } from "../../src/task/generate/logic/lockfile-su
 import { LockfileSpanKinds } from "../../src/task/generate/logic/lockfile-summaries/types";
 import { BASE, buildRepoFile, captureLogger, HEAD_1, HEAD_2 } from "./helpers";
 
-const childForks = vi.hoisted(() => ({ count: 0 }));
+const childForks = vi.hoisted(() => ({ count: 0, live: 0, mostLive: 0 }));
 
 vi.mock("node:child_process", async (importOriginal) => {
   const original = await importOriginal<{ fork: typeof fork }>();
@@ -12,7 +12,16 @@ vi.mock("node:child_process", async (importOriginal) => {
     ...original,
     fork: (...args: Parameters<typeof original.fork>) => {
       childForks.count += 1;
-      return original.fork(...args);
+      childForks.live += 1;
+      childForks.mostLive = Math.max(childForks.mostLive, childForks.live);
+      const child = original.fork(...args);
+      // The parent's reply ends a turn, so a child counts until it is killed.
+      const kill = child.kill.bind(child);
+      child.kill = (signal) => {
+        childForks.live -= 1;
+        return kill(signal);
+      };
+      return child;
     },
   };
 });
@@ -22,6 +31,7 @@ const MERGE_BASE = "d".repeat(40);
 /** Past the 60 s every lockfile child of one span shares. */
 const PAST_SPAN_BUDGET_MS = 61_000;
 const CHILD_TIMEOUT_MS = 30_000;
+const SPANS_TOGETHER = 4;
 
 const DIFF = `diff --git a/${LOCKFILE} b/${LOCKFILE}
 --- a/${LOCKFILE}
@@ -71,6 +81,8 @@ async function readSummaries(spentMs: number) {
 describe("readLockfileSummaries span budget", () => {
   beforeEach(() => {
     childForks.count = 0;
+    childForks.live = 0;
+    childForks.mostLive = 0;
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -98,6 +110,45 @@ describe("readLockfileSummaries span budget", () => {
     expect(reason).toBe("timed-out");
     expect(summary).toEqual({ format: "pnpm", unread: "unparseable" });
   });
+
+  it(
+    "runs one child at a time across spans read together",
+    async () => {
+      const spans = Array.from({ length: SPANS_TOGETHER }, () =>
+        readSummaries(0),
+      );
+
+      const read = await Promise.all(spans);
+
+      expect(childForks.count).toBe(SPANS_TOGETHER);
+      expect(childForks.mostLive).toBe(1);
+      for (const { summary } of read) {
+        expect(summary).toMatchObject({ format: "pnpm", changes: {} });
+      }
+    },
+    CHILD_TIMEOUT_MS,
+  );
+
+  it(
+    "gives a span back the time it waited behind another span's child",
+    async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const first = readSummaries(0);
+      const second = readSummaries(0);
+      await vi.waitFor(() => {
+        expect(childForks.count).toBe(1);
+      });
+
+      vi.setSystemTime(Date.now() + PAST_SPAN_BUDGET_MS);
+      const read = await Promise.all([first, second]);
+
+      expect(childForks.count).toBe(2);
+      for (const { summary } of read) {
+        expect(summary).toMatchObject({ format: "pnpm", changes: {} });
+      }
+    },
+    CHILD_TIMEOUT_MS,
+  );
 });
 
 const OTHER_BASE = "e".repeat(40);

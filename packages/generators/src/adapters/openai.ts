@@ -12,6 +12,7 @@ import {
   CHECK_KEY_VARIABLE_ADVICE,
   isRefusedRedirect,
   NO_REDIRECT_FETCH_OPTIONS,
+  refuseLongRetryAfter,
   REFUSED_REDIRECT_MESSAGE,
   SDK_LOG_LEVEL,
 } from "./utils";
@@ -64,13 +65,11 @@ export function createOpenAiClient(options: OpenAiClientOptions): OpenAI {
     project: null,
     adminAPIKey: null,
     fetchOptions: NO_REDIRECT_FETCH_OPTIONS,
+    fetch: refuseLongRetryAfter(options.fetch),
   };
 
   if (options.defaultHeaders) {
     clientOptions.defaultHeaders = options.defaultHeaders;
-  }
-  if (options.fetch) {
-    clientOptions.fetch = options.fetch;
   }
   if (options.maxRetries !== undefined) {
     clientOptions.maxRetries = options.maxRetries;
