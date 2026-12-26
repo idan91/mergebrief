@@ -6,6 +6,7 @@ import {
   ATTACHMENT_ASSET_ID,
   ATTACHMENT_ASSET_URL,
   buildUnservedGitHubImageUrl,
+  COMMITTED_IMAGE_PROXY_PATH,
   COMMITTED_IMAGE_URL,
   OUTSIDE_IMAGE_URL,
   requireAttachmentAssetId,
@@ -171,7 +172,7 @@ describe("Markdown raw html images", () => {
     );
 
     expect(screen.getByRole("img", { name: "Image" }).getAttribute("src")).toBe(
-      `/api/repos/555/pulls/7/attachments/${ATTACHMENT_ASSET_ID}`,
+      `/api/repos/555/pulls/7/attachments/${ATTACHMENT_ASSET_ID}?thumbnail=inline`,
     );
   });
 
@@ -383,7 +384,12 @@ describe("Markdown image that cannot load", () => {
     );
 
     const image = screen.getByRole("presentation");
-    expect(image.getAttribute("src")).not.toBe(COMMITTED_IMAGE_URL);
+    expect(image.getAttribute("src")).toBe(
+      `${COMMITTED_IMAGE_PROXY_PATH}&thumbnail=inline`,
+    );
+    fireEvent.error(image);
+    expect(screen.queryByTestId("media-failed-row")).toBeNull();
+    expect(image.getAttribute("src")).toBe(COMMITTED_IMAGE_PROXY_PATH);
     fireEvent.error(image);
 
     expect(screen.getByText("Image could not load")).toBeTruthy();

@@ -573,7 +573,7 @@ describe("DB brief route revision timeline", () => {
       screen.getByRole("img", { name: "Image" }),
     );
     expect(image.getAttribute("src")).toBe(
-      `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/attachments/${ATTACHMENT_ASSET_ID}`,
+      `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/attachments/${ATTACHMENT_ASSET_ID}?thumbnail=inline`,
     );
   });
 });

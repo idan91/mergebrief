@@ -69,10 +69,15 @@ Limits per api process:
 | Open media streams | 64, whole images included | `503 media-streams-busy` until one ends |
 | One video piece | 4 MiB per `206` reply, 30 seconds from its headers | the player asks for the rest as its next piece |
 | GitHub's headers | 15 seconds | the read fails |
-| Strip previews resizing at once | 4, each waiting up to 10 seconds for a turn | `503 thumbnails-busy` |
-| A strip preview's original | PNG, JPEG, WebP or GIF, at most 20 MB (or `mediaMaxMb` when lower) and 40 megapixels | `404`, and the page shows the original |
+| Strip previews resizing at once | 4, with 64 more waiting up to 10 seconds for a turn | `503 thumbnails-busy` |
+| Page images resizing at once | 2 of those 4, only while no strip preview waits, with 8 more waiting up to 1 second | the same request answers with the original |
+| An image that is resized | at most 20 MB (or `mediaMaxMb` when lower) and 40 megapixels | `404`, and the page shows the original |
 
-The Media strip's previews are one WebP size, fitting 496x156, never enlarged, with metadata dropped; an animated GIF gives its first frame. The image carries the notices and licence texts of the libvips the resizer uses in `/app/THIRD_PARTY_NOTICES/`.
+The Media strip's previews are one WebP size, fitting 496x156, never enlarged, with metadata dropped; an animated GIF gives its first frame.
+
+Images in the description, the Summary, an explanation and comments load as a smaller WebP too: at most 1600 pixels wide in the Summary and an explanation, and at most 2560 in the description and comments. Only a PNG or JPEG over 100 KB that is wider than that is resized. Every other image, and every GIF, is served as the original. The lightbox always loads the original.
+
+The Docker image carries the notices and licence texts of the libvips the resizer uses in `/app/THIRD_PARTY_NOTICES/`.
 
 ### What the audit log records
 

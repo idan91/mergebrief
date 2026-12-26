@@ -361,7 +361,10 @@ describe("Masthead media", () => {
     renderMasthead(makeBrief(LEDE, BEFORE_AND_AFTER));
 
     const row = screen.getByTestId("summary-media-before-lede");
-    fireEvent.error(within(row).getByRole("img", { name: "Before" }));
+    const image = within(row).getByRole("img", { name: "Before" });
+    fireEvent.error(image);
+    expect(within(row).queryByTestId("media-failed-row")).toBeNull();
+    fireEvent.error(image);
 
     const failed = within(row).getByTestId("media-failed-row");
     expect(failed.textContent).toContain("Before");

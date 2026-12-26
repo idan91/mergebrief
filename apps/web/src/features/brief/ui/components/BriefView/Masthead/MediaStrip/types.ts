@@ -20,6 +20,8 @@ export interface ImageStripEntry extends AddressedStripEntry {
   readonly alt?: string;
   /** The read's resized copy for the tile; absent, the tile loads `source`. */
   readonly thumbnailSource?: string;
+  /** The read's copy at the Summary's size; absent, the Summary loads `source`. */
+  readonly previewSource?: string;
 }
 
 export interface VideoStripEntry extends AddressedStripEntry {

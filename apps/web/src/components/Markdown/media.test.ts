@@ -1,3 +1,4 @@
+import { AttachmentThumbnails } from "contract";
 import type { Element, Root } from "hast";
 import { describe, expect, it } from "vitest";
 
@@ -285,14 +286,16 @@ describe("rehypeLinkUnservedVideos", () => {
 });
 
 describe("buildThumbnailPath", () => {
+  const { STRIP } = AttachmentThumbnails;
+
   it("asks the attachment read for its strip thumbnail", () => {
-    expect(buildThumbnailPath(SCOPE, ASSET_URL)).toBe(
+    expect(buildThumbnailPath(SCOPE, ASSET_URL, STRIP)).toBe(
       `/api/repos/555/pulls/7/attachments/${ASSET_ID}?thumbnail=strip`,
     );
   });
 
   it("asks the committed-file read for its strip thumbnail", () => {
-    expect(buildThumbnailPath(SCOPE, COMMITTED_IMAGE_URL)).toBe(
+    expect(buildThumbnailPath(SCOPE, COMMITTED_IMAGE_URL, STRIP)).toBe(
       `${COMMITTED_IMAGE_PROXY_PATH}&thumbnail=strip`,
     );
   });
@@ -300,7 +303,7 @@ describe("buildThumbnailPath", () => {
   it("asks none for a committed svg, which the read never resizes", () => {
     const svg = "https://github.com/octo/hello/raw/main/docs/flow.svg";
 
-    expect(buildThumbnailPath(SCOPE, svg)).toBeUndefined();
+    expect(buildThumbnailPath(SCOPE, svg, STRIP)).toBeUndefined();
     expect(buildProxyPath(SCOPE, svg)).toBe(
       `/api/repos/555/pulls/7/committed-file?source=${encodeURIComponent(svg)}`,
     );
@@ -309,7 +312,7 @@ describe("buildThumbnailPath", () => {
   it("asks none for an image on an outside host", () => {
     const outside = "https://example.com/shot.png";
 
-    expect(buildThumbnailPath(SCOPE, outside)).toBeUndefined();
+    expect(buildThumbnailPath(SCOPE, outside, STRIP)).toBeUndefined();
     expect(buildProxyPath(SCOPE, outside)).toBeUndefined();
   });
 });

@@ -6,7 +6,12 @@ import {
   type MediaKind,
   type VideoMediaItem,
 } from "brief-core/media";
-import { parseAttachmentAssetId, type AttachmentAssetId } from "contract";
+import {
+  AttachmentThumbnails,
+  parseAttachmentAssetId,
+  type AttachmentAssetId,
+  type AttachmentThumbnail,
+} from "contract";
 import type { TFunction } from "i18next";
 import type { Mutable } from "types/utils";
 
@@ -39,6 +44,16 @@ function readServedSource(
   return scope === undefined ? undefined : buildProxyPath(scope, address);
 }
 
+function readResizedSource(
+  scope: AttachmentScope | undefined,
+  address: string,
+  form: AttachmentThumbnail,
+): string | undefined {
+  return scope === undefined
+    ? undefined
+    : buildThumbnailPath(scope, address, form);
+}
+
 /** An image on an outside host stays a link in the text and out of the strip, as a video does. */
 function buildImageEntry(
   item: ImageMediaItem,
@@ -56,8 +71,16 @@ function buildImageEntry(
     key: item.key,
     source: servedSource ?? item.address,
   };
-  const thumbnailSource =
-    scope === undefined ? undefined : buildThumbnailPath(scope, item.address);
+  const thumbnailSource = readResizedSource(
+    scope,
+    item.address,
+    AttachmentThumbnails.STRIP,
+  );
+  const previewSource = readResizedSource(
+    scope,
+    item.address,
+    AttachmentThumbnails.SUMMARY,
+  );
   const githubLink = buildGitHubOriginalLink(item.address);
 
   if (item.caption !== undefined) {
@@ -68,6 +91,9 @@ function buildImageEntry(
   }
   if (thumbnailSource !== undefined) {
     entry.thumbnailSource = thumbnailSource;
+  }
+  if (previewSource !== undefined) {
+    entry.previewSource = previewSource;
   }
   if (githubLink !== undefined) {
     entry.githubLink = githubLink;
@@ -212,7 +238,7 @@ export function readOpenLabel(t: TFunction, entry: StripEntry): string {
   return t(OPEN_KEYS[entry.kind], { caption: readEntryLabel(t, entry) });
 }
 
-/** What an image tile loads: its thumbnail where the proxy makes one; only the lightbox loads the original. */
+/** What an image tile loads: its thumbnail where the proxy makes one; the Summary and the lightbox load larger ones. */
 export function readTileSource(entry: ImageStripEntry): string {
   return entry.thumbnailSource ?? entry.source;
 }

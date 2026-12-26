@@ -7,7 +7,7 @@ export const committedFileQuerySchema = z.object({
   source: z.string().min(1).max(COMMITTED_FILE_SOURCE_MAX_LENGTH),
 });
 
-/** `?thumbnail=`: absent asks for the original; any value but the one fixed form is refused. */
+/** `?thumbnail=`: absent asks for the original; any value but a fixed form is refused. */
 export const thumbnailQuerySchema = z.object({
   [ATTACHMENT_THUMBNAIL_PARAM]: z.enum(AttachmentThumbnails).optional(),
 });
