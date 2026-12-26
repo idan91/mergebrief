@@ -3,14 +3,17 @@ import { useTranslation } from "react-i18next";
 import type { ConcernShare } from "../types";
 import { hasConcernSplit, labelConcernShares } from "../utils";
 import { MIN_METER_GROW } from "./consts";
+import { FactBar } from "../FactBar";
 import styles from "./SplitBar.module.scss";
 
 export interface SplitBarProps {
   shares: readonly ConcernShare[];
+  /** Put the meter on the title's line, for the bars that stand in for the card. */
+  inline?: boolean;
 }
 
 /** The concern Split as one segmented meter with a legend. */
-export function SplitBar({ shares }: SplitBarProps) {
+export function SplitBar({ shares, inline = false }: SplitBarProps) {
   const { t } = useTranslation();
   if (!hasConcernSplit(shares)) {
     return null;
@@ -18,7 +21,11 @@ export function SplitBar({ shares }: SplitBarProps) {
 
   const segments = labelConcernShares(t, shares);
   const meter = (
-    <span aria-hidden="true" className={styles["meter"]}>
+    <span
+      aria-hidden="true"
+      className={styles["meter"]}
+      data-inline={inline || undefined}
+    >
       {segments.map(({ key, concern, share }) => {
         const segmentStyle = {
           flexGrow: Math.max(share.percent, MIN_METER_GROW),
@@ -51,9 +58,17 @@ export function SplitBar({ shares }: SplitBarProps) {
     </ul>
   );
 
+  const title = t("brief.masthead.split");
+  if (inline) {
+    return (
+      <FactBar aside={meter} testId="split-bar" title={title}>
+        {legend}
+      </FactBar>
+    );
+  }
   return (
     <section data-testid="split-bar">
-      <h2>{t("brief.masthead.split")}</h2>
+      <h2>{title}</h2>
       {meter}
       {legend}
     </section>

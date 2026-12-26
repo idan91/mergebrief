@@ -21,6 +21,8 @@ export interface StatsCardProps {
   model: BriefViewModel;
   repoConfig?: RepoConfigContext | null | undefined;
   shares: readonly ConcernShare[];
+  /** Stands beside the Overview as its own card, not inside the Code review panel. */
+  framed?: boolean;
 }
 
 /** The masthead's card: concern Split, review progress and generation details. */
@@ -31,6 +33,7 @@ export function StatsCard({
   model,
   repoConfig,
   shares,
+  framed = false,
 }: StatsCardProps) {
   const { t } = useTranslation();
   const openFlags = totals.flagTotal - totals.flagsResolved;
@@ -51,7 +54,11 @@ export function StatsCard({
   const fillStyle = { transform: `translateX(${(fraction - 1) * 100}%)` };
 
   return (
-    <div className={styles["card"]} data-testid="stats-card">
+    <div
+      className={styles["card"]}
+      data-framed={framed || undefined}
+      data-testid="stats-card"
+    >
       <SplitBar shares={shares} />
       <section
         className={styles["section"]}

@@ -1,13 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { CombinedViewStates } from "contract";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { UnknownValues } from "@web/utils/open-enum/types";
 import {
   buildCombinedQueryOptions,
   buildSavedCombinedQueryOptions,
 } from "../queries";
-import { lostAccess } from "../utils";
+import { isTurnedOff, lostAccess } from "../utils";
 import type { CombinedPanelProps } from ".";
 import { useCombinedRun } from "./hooks/useCombinedRun";
 import { RunFailures, RunPhases } from "./types";
@@ -16,7 +15,6 @@ import { canRetry, isOnScreen } from "./utils";
 export function useCombinedPanelFacade({
   scope,
   announce,
-  onWaiting,
   readOnly = false,
 }: CombinedPanelProps) {
   const { t } = useTranslation();
@@ -37,19 +35,11 @@ export function useCombinedPanelFacade({
   const older = outdated ? (saved.data ?? undefined) : undefined;
   const result = view?.result ?? older;
 
-  const off =
-    !view?.enabled ||
-    view.state === CombinedViewStates.DISABLED ||
-    view.state === UnknownValues.UNKNOWN;
-  const allowed = !off && view.canRequest && !readOnly;
+  const off = isTurnedOff(view);
+  const allowed = !off && view?.canRequest === true && !readOnly;
 
   const settled = !!view?.result;
   const running = run.phase === RunPhases.RUNNING;
-  const waiting = running && !settled;
-  useLayoutEffect(() => {
-    onWaiting?.(waiting);
-    return () => onWaiting?.(false);
-  }, [waiting, onWaiting]);
 
   const failure = run.phase === RunPhases.FAILED ? run.failure : undefined;
   const sentence = failure && t(`combined.failure.${failure}`);

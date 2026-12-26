@@ -32,15 +32,114 @@ import {
   buildUnservedGitHubImageUrl,
   OUTSIDE_IMAGE_URL,
 } from "@web/test/attachments";
+import { CollapsibleBar } from "@web/components/CollapsibleBar";
+import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
+import {
+  ExplanationStates,
+  type ExplanationState,
+} from "../../../../combined/types";
 import type { Brief } from "../../../../model/types";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { summarizeProgress } from "@web/features/brief/ui/utils/progress";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
+import { CHANGELOG_HEIGHT_PROPERTY, PANEL_HEIGHT_PROPERTY } from "./consts";
 import { Masthead } from ".";
 
 const fixtureModel = buildBriefViewModel(briefFixture);
 const fixtureTotals = summarizeProgress(fixtureModel, new Set(), {});
 const initialSummary = "Summary.\n\n## Changelog\n\n- First item";
+
+function overview(text: string) {
+  return (
+    <Masthead
+      hasToolbar
+      brief={{ ...briefFixture, summary: text }}
+      model={fixtureModel}
+      totals={fixtureTotals}
+      ownDraft={false}
+    >
+      <CollapsibleBar
+        headingLevel={BarHeadingLevels.H2}
+        title="Outer"
+        open
+        onToggle={() => {}}
+      >
+        <CollapsibleBar
+          headingLevel={BarHeadingLevels.H3}
+          title="Nested"
+          open
+          onToggle={() => {}}
+        >
+          Inner
+        </CollapsibleBar>
+      </CollapsibleBar>
+      <CollapsibleBar
+        headingLevel={BarHeadingLevels.H2}
+        title="Closed"
+        open={false}
+        onToggle={() => {}}
+      >
+        <CollapsibleBar
+          headingLevel={BarHeadingLevels.H3}
+          title="Hidden"
+          open
+          onToggle={() => {}}
+        >
+          Hidden content
+        </CollapsibleBar>
+      </CollapsibleBar>
+    </Masthead>
+  );
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+it("measures initially open folds once and releases all observed elements", () => {
+  const observed = new Map<Element, () => void>();
+  class Observer extends ResizeObserver {
+    private readonly callback: ResizeObserverCallback;
+    constructor(callback: ResizeObserverCallback) {
+      super(callback);
+      this.callback = callback;
+    }
+    override observe(target: Element) {
+      observed.set(target, () => this.callback([], this));
+      this.targets.add(target);
+    }
+    private readonly targets = new Set<Element>();
+    override disconnect() {
+      for (const target of this.targets) {
+        observed.delete(target);
+      }
+      this.targets.clear();
+    }
+  }
+  vi.stubGlobal("ResizeObserver", Observer);
+  const bounds = vi
+    .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+    .mockReturnValue(new DOMRect(0, 0, 100, 120));
+  const { rerender, unmount } = render(overview(initialSummary));
+  const grid = screen.getByTestId("masthead");
+  const stack = screen.getByTestId("masthead-folds").parentElement!;
+  const measure = observed.get(stack)!;
+  measure();
+  expect(grid.style.getPropertyValue(PANEL_HEIGHT_PROPERTY)).toBe("120px");
+  fireEvent.click(screen.getByRole("button", { name: "Show changelog" }));
+  const details = screen.getByTestId("stats-card").parentElement!;
+  const changelogHeight = () =>
+    details.style.getPropertyValue(CHANGELOG_HEIGHT_PROPERTY);
+  expect(changelogHeight()).toBe("120px");
+  bounds.mockReturnValue(new DOMRect(0, 0, 100, 200));
+  rerender(overview(initialSummary + "\n- Second item"));
+  expect(changelogHeight()).toBe("200px");
+  rerender(overview("No changelog"));
+  expect(changelogHeight()).toBe("");
+  unmount();
+  expect(observed.size).toBe(0);
+});
 
 const mermaid = vi.hoisted(() => ({
   initialize: vi.fn(),
@@ -96,7 +195,7 @@ function makeBrief(
   return brief;
 }
 
-function drawMasthead(brief: Brief, combined: boolean) {
+function drawMasthead(brief: Brief, explanation: ExplanationState) {
   const model = buildBriefViewModel(brief);
   const totals = summarizeProgress(model, new Set(), {});
   return (
@@ -108,7 +207,7 @@ function drawMasthead(brief: Brief, combined: boolean) {
     >
       <VideoAssetsScope value={NO_VIDEO_ASSETS}>
         <Masthead
-          combined={combined}
+          explanation={explanation}
           hasToolbar
           brief={brief}
           model={model}
@@ -122,8 +221,11 @@ function drawMasthead(brief: Brief, combined: boolean) {
   );
 }
 
-function renderMasthead(brief: Brief, combined = false) {
-  return render(drawMasthead(brief, combined));
+function renderMasthead(
+  brief: Brief,
+  explanation: ExplanationState = ExplanationStates.NONE,
+) {
+  return render(drawMasthead(brief, explanation));
 }
 
 function expectInDocumentOrder(elements: readonly HTMLElement[]): void {
@@ -442,7 +544,10 @@ function describeImages(count: number): string {
 
 describe("Masthead media beside an explanation", () => {
   it("lists the Media as the first row, closed, in place of the strip", () => {
-    renderMasthead(makeBrief(LEDE, BEFORE_AND_AFTER), true);
+    renderMasthead(
+      makeBrief(LEDE, BEFORE_AND_AFTER),
+      ExplanationStates.CURRENT,
+    );
 
     const row = getMediaRow();
     expect(row.getAttribute("aria-expanded")).toBe("false");
@@ -462,7 +567,10 @@ describe("Masthead media beside an explanation", () => {
     ${"thirty images"}                 | ${describeImages(30)} | ${"30 images"}                    | ${30}
     ${"images, a video and a diagram"} | ${DESCRIPTION}        | ${"3 images, 1 video, 1 diagram"} | ${5}
   `("counts and opens $held", ({ description, counts, tiles }) => {
-    renderMasthead(makeBrief(LEDE, undefined, description), true);
+    renderMasthead(
+      makeBrief(LEDE, undefined, description),
+      ExplanationStates.CURRENT,
+    );
 
     const row = getMediaRow();
     expect(row.textContent).toBe(`Media${String(counts)}`);
@@ -475,13 +583,16 @@ describe("Masthead media beside an explanation", () => {
   });
 
   it("shows no row when the description holds no Media", () => {
-    renderMasthead(makeBrief(LEDE, undefined, "Just words."), true);
+    renderMasthead(
+      makeBrief(LEDE, undefined, "Just words."),
+      ExplanationStates.CURRENT,
+    );
 
     expect(screen.queryByRole("button", { name: MEDIA_ROW })).toBeNull();
   });
 
   it("opens the viewer at a tile and returns the focus to it", async () => {
-    renderMasthead(makeBrief(LEDE), true);
+    renderMasthead(makeBrief(LEDE), ExplanationStates.CURRENT);
     fireEvent.click(getMediaRow());
     const tile = screen.getByRole("button", { name: "Open image: After" });
 
@@ -493,7 +604,10 @@ describe("Masthead media beside an explanation", () => {
   });
 
   it("opens the viewer from the Overview while the row is closed", () => {
-    renderMasthead(makeBrief(LEDE, BEFORE_AND_AFTER), true);
+    renderMasthead(
+      makeBrief(LEDE, BEFORE_AND_AFTER),
+      ExplanationStates.CURRENT,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Brief overview" }));
 
     fireEvent.click(
@@ -505,7 +619,7 @@ describe("Masthead media beside an explanation", () => {
   });
 
   it("opens the viewer from the description while the row is closed", () => {
-    renderMasthead(makeBrief(LEDE), true);
+    renderMasthead(makeBrief(LEDE), ExplanationStates.CURRENT);
     fireEvent.click(
       screen.getByRole("button", { name: /Original description/ }),
     );
@@ -518,21 +632,21 @@ describe("Masthead media beside an explanation", () => {
 
   it("moves focus from a tile of the strip to the row", () => {
     const brief = makeBrief(LEDE);
-    const { rerender } = render(drawMasthead(brief, false));
+    const { rerender } = render(drawMasthead(brief, ExplanationStates.NONE));
     screen.getByRole("button", { name: "Open image: After" }).focus();
 
-    rerender(drawMasthead(brief, true));
+    rerender(drawMasthead(brief, ExplanationStates.CURRENT));
 
     expect(document.activeElement).toBe(getMediaRow());
   });
 
   it("keeps the viewer open when an explanation arrives", () => {
     const brief = makeBrief(LEDE);
-    const { rerender } = render(drawMasthead(brief, false));
+    const { rerender } = render(drawMasthead(brief, ExplanationStates.NONE));
     fireEvent.click(screen.getByRole("button", { name: "Open image: After" }));
     const dialog = screen.getByRole("dialog");
 
-    rerender(drawMasthead(brief, true));
+    rerender(drawMasthead(brief, ExplanationStates.CURRENT));
 
     expect(screen.getByRole("dialog")).toBe(dialog);
     expect(dialog.textContent).toContain("2 of 5");
@@ -546,7 +660,10 @@ describe("Masthead media beside an explanation", () => {
   });
 });
 
-function renderPage(combined: boolean, overrides: Partial<Brief> = {}) {
+function renderPage(
+  explanation: ExplanationState,
+  overrides: Partial<Brief> = {},
+) {
   const brief: Brief = {
     ...briefFixture,
     summary: initialSummary,
@@ -554,7 +671,7 @@ function renderPage(combined: boolean, overrides: Partial<Brief> = {}) {
   };
   return (
     <Masthead
-      combined={combined}
+      explanation={explanation}
       hasToolbar
       brief={brief}
       model={fixtureModel}
@@ -566,17 +683,37 @@ function renderPage(combined: boolean, overrides: Partial<Brief> = {}) {
   );
 }
 
+const REVIEW_TITLE = { name: "Code review" };
+const OVERVIEW_ROW = { name: "Brief overview" };
+
 describe("Masthead layout", () => {
-  it.each([false, true])(
-    "puts the panel under Code review with an explanation %s",
-    (combined) => {
-      render(renderPage(combined));
+  it("stands the stats beside the Overview without an explanation", () => {
+    render(renderPage(ExplanationStates.NONE));
+
+    const panel = screen.getByTestId("masthead-folds");
+    const stats = screen.getByTestId("stats-card");
+    expect(panel.contains(stats)).toBe(false);
+    expect(screen.queryByRole("heading", REVIEW_TITLE)).toBeNull();
+    expectInDocumentOrder([
+      screen.getByRole("heading", { name: "Overview" }),
+      stats,
+      screen.getByTestId("masthead-facts"),
+      within(panel).getByText("One intent"),
+      within(panel).getByRole("button", { name: /Original description/ }),
+    ]);
+  });
+
+  it.each([ExplanationStates.OUTDATED, ExplanationStates.CURRENT])(
+    "puts the stats and rows under Code review when it is %s",
+    (explanation) => {
+      render(renderPage(explanation));
 
       const panel = screen.getByTestId("masthead-folds");
       const stats = within(panel).getByTestId("stats-card");
       expect(panel.firstElementChild).toBe(stats);
+      expect(screen.queryByTestId("masthead-facts")).toBeNull();
       expectInDocumentOrder([
-        screen.getByRole("heading", { name: "Code review" }),
+        screen.getByRole("heading", REVIEW_TITLE),
         stats,
         within(panel).getByText("One intent"),
         within(panel).getByRole("button", { name: /Original description/ }),
@@ -584,61 +721,65 @@ describe("Masthead layout", () => {
     },
   );
 
-  it("leads with the Overview until an explanation takes its place", () => {
-    const { rerender } = render(renderPage(false));
-    const review = screen.getByRole("heading", { name: "Code review" });
-    const stats = screen.getByTestId("stats-card");
+  it("folds the Overview only once the explanation takes its place", () => {
+    const { rerender } = render(renderPage(ExplanationStates.NONE));
     const row = screen.getByText("One intent");
-    expectInDocumentOrder([
-      screen.getByRole("heading", { name: "Overview" }),
-      review,
-    ]);
-    expect(screen.queryByRole("button", { name: "Brief overview" })).toBeNull();
+    const summary = screen.getByTestId("brief-summary");
 
-    rerender(renderPage(true));
+    rerender(renderPage(ExplanationStates.OUTDATED));
+    const review = screen.getByRole("heading", REVIEW_TITLE);
+    const stats = screen.getByTestId("stats-card");
+    expect(screen.getByTestId("brief-summary")).toBe(summary);
+    expect(screen.getByRole("heading", { name: "Overview" })).toBeTruthy();
+    expect(screen.queryByRole("button", OVERVIEW_ROW)).toBeNull();
 
+    rerender(renderPage(ExplanationStates.CURRENT));
     const fold = screen.getByRole("button", {
-      name: "Brief overview",
+      ...OVERVIEW_ROW,
       expanded: false,
     });
-    const summary = screen.getByTestId("brief-summary");
-    expect(summary.closest("[hidden]")).toBeTruthy();
+    const folded = screen.getByTestId("brief-summary");
+    expect(folded.closest("[hidden]")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Overview" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Code review" })).toBe(review);
+    expect(screen.getByRole("heading", REVIEW_TITLE)).toBe(review);
     expect(screen.getByTestId("stats-card")).toBe(stats);
     expect(screen.getByText("One intent")).toBe(row);
 
     fireEvent.click(fold);
-    expect(summary.closest("[hidden]")).toBeNull();
+    expect(folded.closest("[hidden]")).toBeNull();
   });
 
   it("keeps a Delta summary at the head beside an explanation", () => {
-    render(renderPage(true, { artifactKind: LocalBriefKinds.DELTA }));
+    render(
+      renderPage(ExplanationStates.CURRENT, {
+        artifactKind: LocalBriefKinds.DELTA,
+      }),
+    );
 
     expectInDocumentOrder([
       screen.getByTestId("brief-summary"),
-      screen.getByRole("heading", { name: "Code review" }),
+      screen.getByRole("heading", REVIEW_TITLE),
     ]);
-    expect(screen.queryByRole("button", { name: "Brief overview" })).toBeNull();
+    expect(screen.queryByRole("button", OVERVIEW_ROW)).toBeNull();
   });
 
   it("moves focus from the Overview to the row that replaces it", () => {
-    const { rerender } = render(renderPage(false));
+    const { rerender } = render(renderPage(ExplanationStates.NONE));
     screen.getByRole("button", { name: "Show changelog" }).focus();
 
-    rerender(renderPage(true));
+    rerender(renderPage(ExplanationStates.CURRENT));
 
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Brief overview" }),
+      screen.getByRole("button", OVERVIEW_ROW),
     );
   });
 
   it("leaves focus outside the Overview where it is", () => {
-    const { rerender } = render(renderPage(false));
+    const { rerender } = render(renderPage(ExplanationStates.NONE));
     const row = screen.getByText("One intent");
     row.focus();
 
-    rerender(renderPage(true));
+    rerender(renderPage(ExplanationStates.CURRENT));
 
     expect(document.activeElement).toBe(row);
   });

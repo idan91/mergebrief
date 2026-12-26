@@ -3,30 +3,23 @@
 @use "layout";
 
 @layer components {
-  .reviewTitle {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
-    font-size: var(--font-size-2);
-    color: var(--color-text-2);
-
-    h2 {
-      color: var(--color-text-1);
-      font-size: var(--font-size-6);
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-  }
-
   .masthead {
-    @include layout.brief-column;
+    @include layout.brief-insets;
 
     display: grid;
-    container-type: inline-size;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
+    container: masthead / inline-size;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 1fr auto;
+    row-gap: var(--space-6);
+    margin-inline: var(--brief-start) var(--brief-end);
     margin-block-end: var(--space-5);
+
+    &[data-explained] {
+      @include layout.brief-column;
+
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+    }
 
     &[data-toolbar="true"]:has(> .gallery) {
       margin-block-end: 0;
@@ -42,10 +35,25 @@
     }
   }
 
+  .gallery {
+    grid-column: 1 / -1;
+  }
+
+  .overview {
+    .masthead:not([data-explained]) > & {
+      display: contents;
+    }
+  }
+
   .review {
     display: grid;
+    grid-column: 1;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
+    gap: var(--space-3);
+
+    [data-explained] > & {
+      gap: var(--space-4);
+    }
   }
 
   .folds > section {

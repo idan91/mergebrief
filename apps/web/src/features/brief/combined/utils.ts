@@ -1,7 +1,14 @@
+import { CombinedViewStates } from "contract";
 import { CombinedAttemptStates } from "types/combined";
 import { HttpStatuses } from "types/http";
 import { ApiError } from "@web/data/apiFetch";
-import type { CombinedAttempt } from "./types";
+import { UnknownValues } from "@web/utils/open-enum/types";
+import {
+  ExplanationStates,
+  type CombinedAttempt,
+  type CombinedView,
+  type ExplanationState,
+} from "./types";
 
 export function isWaiting(attempt: CombinedAttempt | undefined): boolean {
   const state = attempt?.state;
@@ -32,6 +39,40 @@ export function derivePollInterval(
 export function isLost(attempt: CombinedAttempt | undefined): boolean {
   const overdue = (attempt?.elapsedMs ?? 0) >= LOST_AFTER_MS;
   return isWaiting(attempt) && overdue;
+}
+
+export function isTurnedOff(view: CombinedView | undefined): boolean {
+  return (
+    !view?.enabled ||
+    view.state === CombinedViewStates.DISABLED ||
+    view.state === UnknownValues.UNKNOWN
+  );
+}
+
+export function deriveExplanation(view: CombinedView): ExplanationState {
+  if (isTurnedOff(view)) {
+    return ExplanationStates.OFF;
+  }
+  if (view.result) {
+    return ExplanationStates.CURRENT;
+  }
+  return view.state === CombinedViewStates.HISTORICAL
+    ? ExplanationStates.OUTDATED
+    : ExplanationStates.NONE;
+}
+
+/** Whether an explanation leads the page, a current or an older one. */
+export function isExplained(state: ExplanationState): boolean {
+  return (
+    state === ExplanationStates.CURRENT || state === ExplanationStates.OUTDATED
+  );
+}
+
+/** Whether a new explanation may still land on the open page. */
+export function mayArrive(state: ExplanationState): boolean {
+  return (
+    state === ExplanationStates.NONE || state === ExplanationStates.OUTDATED
+  );
 }
 
 export function lostAccess(error: unknown): boolean {

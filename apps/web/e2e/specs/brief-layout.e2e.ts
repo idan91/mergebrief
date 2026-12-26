@@ -1,10 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { CombinedAttemptStates } from "types/combined";
 import { CombinedViewStates } from "contract";
 
 import { FIXTURE_PR_PATH, FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
 import { buildCurrentView } from "../fixtures/saved-combined";
-import { getRight, readBox } from "../support/geometry";
+import { getBottom, getRight, readBox } from "../support/geometry";
 import {
   gotoSettledBrief,
   waitForFirstLoad,
@@ -21,6 +21,10 @@ const VIEWPORT_HEIGHT = 900;
 const STARTED_AT = "2026-12-20T12:00:00.000Z";
 /** Sub-pixel rounding of a corrected scroll. */
 const PLACE_TOLERANCE_PX = 2;
+/** Frames without movement that count as a finished scroll. */
+const SETTLED_FRAMES = 30;
+/** Room above an opened row, more than the sticky header takes. */
+const ROW_CLEARANCE_PX = 200;
 /** A tile wholly on screen, less the sub-pixel its scroll rounds off. */
 const WHOLE_TILE_RATIO = 0.98;
 /** Time for the row and the page to finish scrolling to a focused tile. */
@@ -36,6 +40,13 @@ const ATTEMPT = {
   state: CombinedAttemptStates.DISPATCHING,
   startedAt: STARTED_AT,
   elapsedMs: 3000,
+};
+const QUOTE = {
+  available: true,
+  quoteId: "d".repeat(64),
+  expiresAt: "2099-12-20T12:00:00.000Z",
+  inputTokens: 107,
+  maxOutputTokens: 500,
 };
 const READY = buildCurrentView(STARTED_AT);
 const { answer, id: resultId, ...details } = READY.result;
@@ -109,19 +120,45 @@ async function openMediaBrief(page: Page): Promise<void> {
   await waitForShortcutsBound(page);
 }
 
+/** Opens a row, scrolls it clear of the sticky header and returns its place on screen. */
+async function openRowInView(page: Page, row: Locator): Promise<number> {
+  await row.click();
+  await row.evaluate((node) =>
+    node.scrollIntoView({ block: "start", behavior: "instant" }),
+  );
+  await page.evaluate(
+    (top) => window.scrollBy({ top, behavior: "instant" }),
+    -ROW_CLEARANCE_PX,
+  );
+  // At phone width the page can still move a few pixels after the scroll.
+  await row.evaluate(async (node, frames) => {
+    let still = 0;
+    let last = node.getBoundingClientRect().y;
+    while (still < frames) {
+      await new Promise(requestAnimationFrame);
+      const { y } = node.getBoundingClientRect();
+      still = y === last ? still + 1 : 0;
+      last = y;
+    }
+  }, SETTLED_FRAMES);
+  return (await readBox(row)).y;
+}
+
 function getRegions(page: Page) {
   const masthead = page.getByTestId("masthead");
   return {
     masthead,
     slot: page.getByRole("region", { name: "High-level explanation" }),
     summary: page.getByTestId("brief-summary"),
+    stats: page.getByTestId("stats-card"),
     title: masthead.getByRole("heading", { name: "Code review" }),
     folds: page.getByTestId("masthead-folds"),
+    overview: masthead.getByRole("heading", { name: "Overview", exact: true }),
     toolbar: page.getByTestId("reading-toolbar"),
   };
 }
 
-const STATES = [
+const UNEXPLAINED_STATES = [
   {
     name: "off",
     view: { ...OFFERED, state: CombinedViewStates.DISABLED, enabled: false },
@@ -133,6 +170,17 @@ const STATES = [
     text: "Writing the explanation…",
   },
   {
+    name: "failed",
+    view: {
+      ...OFFERED,
+      attempt: { ...ATTEMPT, state: CombinedAttemptStates.FAILED },
+    },
+    text: "Try again",
+  },
+] as const;
+
+const EXPLAINED_STATES = [
+  {
     name: "outdated",
     view: { ...OFFERED, state: CombinedViewStates.HISTORICAL },
     text: "This explanation may be out of date.",
@@ -140,29 +188,49 @@ const STATES = [
   { name: "ready", view: READY, text: "Show snippets", folded: true },
 ] as const;
 
-test("a wide screen caps and centres the column in every explanation state", async ({
+const FOLD_ROWS = ["Product diff", "Intent check", "Conversation"];
+
+async function expectSameEdges(outer: Locator, inner: Locator): Promise<void> {
+  const frame = await readBox(outer);
+  const box = await readBox(inner);
+  expect(box.x).toBeCloseTo(frame.x, 0);
+  expect(getRight(box)).toBeCloseTo(getRight(frame), 0);
+}
+
+async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
+test("a wide screen caps the page once it has an explanation", async ({
   page,
 }) => {
   await page.setViewportSize({ width: WIDE_WIDTH, height: VIEWPORT_HEIGHT });
   const answers: Answers = { view: OFFERED, attempt: ATTEMPT };
   await mockExplanation(page, answers);
-  for (const state of STATES) {
+  for (const state of UNEXPLAINED_STATES) {
     answers.view = state.view;
     await openBrief(page);
-    const regions = getRegions(page);
-    const columns = [regions.folds];
-    if ("text" in state) {
-      await expect(regions.slot.getByText(state.text)).toBeVisible();
-      columns.push(regions.slot);
-    }
+    await test.step(state.name, async () => {
+      const { masthead, toolbar } = getRegions(page);
+      await expectSameEdges(toolbar, masthead);
+    });
+  }
+  for (const state of EXPLAINED_STATES) {
+    answers.view = state.view;
+    await openBrief(page);
+    const { slot, folds, toolbar } = getRegions(page);
+    await expect(slot.getByText(state.text)).toBeVisible();
 
     await test.step(state.name, async () => {
-      const toolbar = await readBox(regions.toolbar);
-      for (const column of columns) {
+      const frame = await readBox(toolbar);
+      for (const column of [slot, folds]) {
         const box = await readBox(column);
         expect(box.width).toBeCloseTo(COLUMN_MAX_PX, 0);
-        const before = box.x - toolbar.x;
-        const after = getRight(toolbar) - getRight(box);
+        const before = box.x - frame.x;
+        const after = getRight(frame) - getRight(box);
         expect(Math.abs(before - after)).toBeLessThan(PLACE_TOLERANCE_PX);
       }
     });
@@ -170,22 +238,59 @@ test("a wide screen caps and centres the column in every explanation state", asy
 });
 
 for (const width of WIDTHS) {
-  test(`every explanation state keeps one layout at ${String(width)}px`, async ({
+  test(`without an explanation the stats lead or stand beside the Overview at ${String(width)}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
     const answers: Answers = { view: OFFERED, attempt: ATTEMPT };
     await mockExplanation(page, answers);
-    for (const state of STATES) {
-      const folded = "folded" in state;
+    for (const state of UNEXPLAINED_STATES) {
       answers.view = state.view;
       await openBrief(page);
       const regions = getRegions(page);
       if ("text" in state) {
         await expect(regions.slot.getByText(state.text)).toBeVisible();
+        await expectSameEdges(regions.masthead, regions.slot);
       } else {
         await expect(regions.slot).toHaveCount(0);
       }
+
+      await test.step(state.name, async () => {
+        const rows = regions.folds.getByRole("heading", { level: 2 });
+        await expect(rows).toHaveText([
+          ...FOLD_ROWS.map((name) => new RegExp(name)),
+          /Original description/,
+        ]);
+        await expect(regions.title).toHaveCount(0);
+        await expect(regions.summary).toBeVisible();
+        const beside = width === WIDTHS[0];
+        await expect(regions.stats).toBeVisible({ visible: beside });
+        await expect(page.getByTestId("masthead-facts")).toBeVisible({
+          visible: !beside,
+        });
+        if (beside) {
+          const stats = await readBox(regions.stats);
+          const lead = await readBox(regions.overview);
+          expect(stats.x).toBeGreaterThan(getRight(await readBox(rows.last())));
+          expect(stats.y).toBeLessThan(getBottom(lead));
+        }
+        await expectNoSidewaysScroll(page);
+      });
+    }
+  });
+
+  test(`an explanation keeps one layout, current or older, at ${String(width)}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+    const answers: Answers = { view: OFFERED, attempt: ATTEMPT };
+    await mockExplanation(page, answers);
+    for (const state of EXPLAINED_STATES) {
+      const folded = "folded" in state;
+      answers.view = state.view;
+      await openBrief(page);
+      const regions = getRegions(page);
+      await expect(regions.slot.getByText(state.text)).toBeVisible();
 
       await test.step(state.name, async () => {
         const rows = regions.folds.getByRole("heading", { level: 2 });
@@ -193,35 +298,80 @@ for (const width of WIDTHS) {
           "Split",
           "Review progress",
           ...(width === PHONE_WIDTH ? [] : ["Generated by"]),
-          "Product diff",
-          "Intent check",
-          "Conversation",
+          ...FOLD_ROWS,
           ...(folded ? ["Brief overview"] : []),
           "Original description",
         ]);
         await expect(regions.summary).toBeVisible({ visible: !folded });
 
-        const masthead = await readBox(regions.masthead);
-        const aligned = [regions.folds];
-        if (state.name !== "off") {
-          aligned.push(regions.slot);
-        }
+        const aligned = [regions.folds, regions.slot];
         if (width !== PHONE_WIDTH) {
           aligned.push(regions.toolbar);
         }
         for (const region of aligned) {
-          const box = await readBox(region);
-          expect(box.x).toBeCloseTo(masthead.x, 0);
-          expect(getRight(box)).toBeCloseTo(getRight(masthead), 0);
+          await expectSameEdges(regions.masthead, region);
         }
         const title = await readBox(regions.title);
-        expect(title.x).toBeCloseTo(masthead.x, 0);
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth,
-        );
-        expect(overflow).toBeLessThanOrEqual(0);
+        expect(title.x).toBeCloseTo((await readBox(regions.masthead)).x, 0);
+        await expectNoSidewaysScroll(page);
       });
     }
+  });
+
+  test(`a request moves nothing until its explanation lands at ${String(width)}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+    const answers: Answers = { view: OFFERED, attempt: ATTEMPT };
+    await mockExplanation(page, answers);
+    await page.route(`**${COMBINED_SEGMENT}/estimate*`, (route) =>
+      route.fulfill({ json: QUOTE }),
+    );
+    await openBrief(page);
+    const { slot, folds, overview, title } = getRegions(page);
+    const place = await readBox(folds);
+
+    await slot
+      .getByRole("button", { name: "Explain this pull request" })
+      .click();
+    await expect(slot.getByText("Writing the explanation…")).toBeVisible();
+    await expect(slot).toBeFocused();
+    expect(await readBox(folds)).toEqual(place);
+    await expect(title).toHaveCount(0);
+
+    answers.view = READY;
+    answers.attempt = { ...ATTEMPT, state: CombinedAttemptStates.COMPLETED };
+    await expect(slot.getByText("Show snippets")).toBeVisible();
+    await expect(title).toBeAttached();
+    await expect(overview).toHaveCount(0);
+  });
+
+  test(`an automatic run keeps the reader's row at ${String(width)}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+    const reader = { ...OFFERED, canRequest: false };
+    const answers: Answers = {
+      view: { ...reader, awaitsAutomatic: true },
+      attempt: ATTEMPT,
+    };
+    await mockExplanation(page, answers);
+    await openBrief(page);
+    const { folds, slot, title } = getRegions(page);
+    const intent = folds.getByRole("button", { name: /Intent check/ });
+    const place = await openRowInView(page, intent);
+    const readMove = async () => Math.abs((await readBox(intent)).y - place);
+
+    answers.view = { ...reader, attempt: ATTEMPT };
+    await expect(slot.getByText("Writing the explanation…")).toBeAttached();
+    expect(await readMove()).toBeLessThan(PLACE_TOLERANCE_PX);
+
+    answers.view = READY;
+    answers.attempt = { ...ATTEMPT, state: CombinedAttemptStates.COMPLETED };
+    await expect(title).toBeAttached();
+    await expect(intent).toHaveAttribute("aria-expanded", "true");
+    await expect(intent).toBeFocused();
+    expect(await readMove()).toBeLessThan(PLACE_TOLERANCE_PX);
   });
 
   test(`an arriving explanation keeps the reader's row at ${String(width)}px`, async ({
@@ -240,14 +390,7 @@ for (const width of WIDTHS) {
     const product = folds.getByRole("button", { name: /Product diff/ });
     const intent = folds.getByRole("button", { name: /Intent check/ });
     await product.click();
-    await intent.click();
-    await intent.evaluate((node) =>
-      node.scrollIntoView({ block: "start", behavior: "instant" }),
-    );
-    await page.evaluate(() =>
-      window.scrollBy({ top: -200, behavior: "instant" }),
-    );
-    const place = (await readBox(intent)).y;
+    const place = await openRowInView(page, intent);
 
     answers.view = READY;
     answers.attempt = { ...ATTEMPT, state: CombinedAttemptStates.COMPLETED };

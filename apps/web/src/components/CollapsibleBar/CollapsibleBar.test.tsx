@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CollapsibleBar } from ".";
+import { OPEN_BAR_SELECTOR } from "./consts";
 import { BarHeadingLevels } from "./types";
 
 describe("CollapsibleBar", () => {
@@ -74,7 +75,7 @@ describe("CollapsibleBar", () => {
     expect(screen.getByText("Two comments came later")).toBeTruthy();
   });
 
-  it("marks the bar open only while its panel shows", () => {
+  it("matches the open-bar selector only while open", () => {
     const { container, rerender } = render(
       <CollapsibleBar
         headingLevel={BarHeadingLevels.H2}
@@ -85,7 +86,7 @@ describe("CollapsibleBar", () => {
         <p>Panel body</p>
       </CollapsibleBar>,
     );
-    expect(container.querySelector("[data-bar-open]")).toBeNull();
+    expect(container.querySelector(OPEN_BAR_SELECTOR)).toBeNull();
 
     rerender(
       <CollapsibleBar
@@ -97,6 +98,6 @@ describe("CollapsibleBar", () => {
         <p>Panel body</p>
       </CollapsibleBar>,
     );
-    expect(container.querySelector("[data-bar-open]")).not.toBeNull();
+    expect(container.querySelector(OPEN_BAR_SELECTOR)).not.toBeNull();
   });
 });
