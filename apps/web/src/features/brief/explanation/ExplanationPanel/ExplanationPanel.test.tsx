@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { Button } from "@web/components/Button";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -8,7 +12,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeExplanationResult } from "../../test-utils/fixtures";
 import { buildExplanationKey } from "../queries";
 import { ExplanationPanel } from ".";
@@ -82,6 +86,7 @@ async function press(name: string) {
 }
 
 afterEach(() => {
+  focusManager.setFocused(undefined);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -405,7 +410,7 @@ it("picks up a run someone else started", async () => {
 const { answer, id, ...details } = result;
 const previous = { ...details, current: false };
 
-it("shows the newest saved explanation with a way to replace it", async () => {
+it("asks for the newest saved explanation when the view lacks it", async () => {
   const { calls } = mountPanel(
     Response.json({ ...ordinary, state: "historical" }),
     Response.json({ results: [{ ...previous, id }] }),
@@ -580,3 +585,72 @@ it.each([
     ).toBeTruthy();
   },
 );
+
+describe("an outdated explanation that comes with the view", () => {
+  const historical = { ...ordinary, state: "historical" };
+  const outdated = {
+    ...historical,
+    outdatedResult: { ...result, current: false },
+  };
+  const newer = {
+    ...historical,
+    outdatedResult: {
+      ...outdated.outdatedResult,
+      id: "16",
+      answer: { ...answer, headline: "Polling stops." },
+    },
+  };
+  const NOTE = "This explanation may be out of date.";
+
+  async function returnToPage() {
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+  }
+
+  it("shows from the one read, with a way to replace it", async () => {
+    const { calls, client } = mountPanel(Response.json(outdated));
+    await screen.findByText("Polling changes.");
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Explain again" })).toBeTruthy();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(calls()).toEqual([["GET", ""]]);
+  });
+
+  it.each([
+    ["a newer one is saved", newer, NOTE],
+    ["it is current again", current, undefined],
+    ["the server takes access away", undefined, undefined],
+  ])("changes on return to the page when %s", async (_case, body, note) => {
+    const answered = body
+      ? Response.json(body)
+      : new Response("{}", { status: 404 });
+    const { calls } = mountPanel(Response.json(outdated), answered);
+    await screen.findByText("Polling changes.");
+    await returnToPage();
+
+    await waitFor(() => expect(calls()).toHaveLength(2));
+    const headline = body === newer ? "Polling stops." : undefined;
+    await waitFor(() =>
+      expect(screen.queryByText(NOTE)?.textContent).toBe(note),
+    );
+    const shown = screen.queryByText(/^Polling/)?.textContent;
+    expect(shown).toBe(body === current ? "Polling changes." : headline);
+  });
+
+  it("gives way to the reader's own run, outdated by a push", async () => {
+    const finished = { ...waiting, state: "completed" };
+    const { calls } = mountPanel(
+      Response.json(outdated),
+      Response.json(quote),
+      Response.json(waiting),
+      Response.json(finished),
+      Response.json({ ...newer, attempt: finished }),
+    );
+    await press("Explain again");
+    await screen.findByText("Polling stops.", {}, POLL_TIMEOUT);
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    expect(calls().at(-1)).toEqual(["GET", ""]);
+  });
+});

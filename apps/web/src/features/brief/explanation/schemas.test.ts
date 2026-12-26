@@ -62,6 +62,24 @@ function readAnswer(change: object) {
   return view.result?.answer;
 }
 
+it.each([
+  ["reads the newest saved result", {}, true],
+  ["drops one from another revision", { baseSha: "c".repeat(40) }, false],
+  ["drops one it cannot read", { answer: {} }, false],
+])("%s and keeps an outdated view", (_case, change, kept) => {
+  const outdated = { state: "historical", enabled: true, canRequest: true };
+  const saved = { ...RESULT, current: false };
+  const view = buildExplanationSchema({
+    ...SCOPE,
+    repoId: "7",
+    prNumber: 23,
+    viewerId: "8",
+  }).parse({ ...outdated, outdatedResult: { ...saved, ...change } });
+  expect(view).toEqual(
+    kept ? { ...outdated, outdatedResult: saved } : outdated,
+  );
+});
+
 function readOutcome(change: object) {
   const [outcome] = RESULT.answer.outcomes;
   const answer = readAnswer({ outcomes: [{ ...outcome, ...change }] });

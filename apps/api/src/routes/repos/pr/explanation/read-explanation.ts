@@ -61,7 +61,8 @@ export function shapeExplanation(
     return { state, enabled, canRequest };
   }
   if (!result.current) {
-    return { state: ExplanationViewStates.HISTORICAL, enabled, canRequest };
+    const state = ExplanationViewStates.HISTORICAL;
+    return { state, enabled, canRequest, outdatedResult: result };
   }
   return { state: ExplanationViewStates.CURRENT, enabled, canRequest, result };
 }

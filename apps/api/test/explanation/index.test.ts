@@ -247,6 +247,7 @@ it("keeps a pushed revision in history with its exact evidence", async () => {
     state: "historical",
     enabled: true,
     canRequest: false,
+    outdatedResult: expect.objectContaining({ id, headSha, current: false }),
   });
   const history = await get("/history");
   expect(await history.json()).toMatchObject({
@@ -710,6 +711,7 @@ it("keeps a replaced Brief on the same span historical", async () => {
     state: "historical",
     enabled: true,
     canRequest: false,
+    outdatedResult: expect.objectContaining({ id, current: false }),
   });
   const history = await get("/history");
   expect(await history.json()).toMatchObject({
