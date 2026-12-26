@@ -1,3 +1,5 @@
+import type { ExplanationTimes } from "./types";
+
 // The worker's own `audit_log.operation` token: the job runs off the request
 // path, so it names itself rather than a Product Operation descriptor.
 export const AUDIT_OPERATION_GENERATE = "generate";
@@ -23,6 +25,12 @@ export const GITATTRIBUTES_PATH = ".gitattributes";
 
 /** The Entry sync waits this long, so a run's own post lands first and the sync finds it live. */
 export const ENTRY_SYNC_DELAY_SECONDS = 30;
+
+export const EXPLANATION_TIMES: ExplanationTimes = {
+  waitMs: 90_000,
+  limitMs: 300_000,
+  stopGraceMs: 5_000,
+};
 
 export const HTTP_STATUS_NOT_FOUND = 404;
 export const HTTP_STATUS_REQUEST_TIMEOUT = 408;

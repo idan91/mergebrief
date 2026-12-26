@@ -96,31 +96,27 @@ describe("submitPullRequestReview", () => {
     expect(serialized).not.toContain("no access");
   });
 
-  it("treats a null mutation payload on a 2xx as submitted", async () => {
-    const graphql = vi
-      .fn()
-      .mockResolvedValue({ submitPullRequestReview: null });
-    const result = await submitPullRequestReview(mockGraphqlOctokit(graphql), {
-      reviewNodeId: REVIEW_NODE_ID,
-      event: ReviewEvents.COMMENT,
-      body: "note",
-    });
-
-    expect(result.ok).toBe(true);
-  });
-
-  it("treats a null review inside the payload as submitted", async () => {
-    const graphql = vi.fn().mockResolvedValue({
-      submitPullRequestReview: { pullRequestReview: null },
-    });
-    const result = await submitPullRequestReview(mockGraphqlOctokit(graphql), {
-      reviewNodeId: REVIEW_NODE_ID,
-      event: ReviewEvents.COMMENT,
-      body: "note",
-    });
-
-    expect(result.ok).toBe(true);
-  });
+  it.each([
+    null,
+    { pullRequestReview: null },
+    { pullRequestReview: { id: "another" } },
+  ])(
+    "requires an acknowledgement for this pending review for %j",
+    async (payload) => {
+      const graphql = vi
+        .fn()
+        .mockResolvedValue({ submitPullRequestReview: payload });
+      const result = await submitPullRequestReview(
+        mockGraphqlOctokit(graphql),
+        {
+          reviewNodeId: REVIEW_NODE_ID,
+          event: ReviewEvents.COMMENT,
+          body: "note",
+        },
+      );
+      expect(result.ok).toBe(false);
+    },
+  );
 
   it("flags an ill-shaped mutation response as an unexpected shape", async () => {
     const graphql = vi.fn().mockResolvedValue({ submitPullRequestReview: 1 });

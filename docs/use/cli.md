@@ -174,11 +174,19 @@ The whole walkthrough, posting the review to GitHub included, needs an `external
 
    Leave out `--start` and `--end` for a comment on the whole file. Add `--side old` to comment on deleted lines.
 
-9. **Submit the review to GitHub.** Your drafts post with it, as you. This needs an `external-write` token.
+9. **Preview, then submit.** Preview needs at least `private-write`. Sending to GitHub needs `external-write`. Use the same account and revision for both steps.
 
    ```sh
-   mergebrief submit 7 --outcome comment --body "One question inline."
+   mergebrief submit 7 --preview --outcome comment --body "One question inline." --json
    ```
+
+   Check the account, target commit, text, inline comments and fallback. The signature omits counts unless you add `--include-receipt` to this preview. Copy its `previewId` into `PREVIEW_ID`. Only confirm if the exact preview is approved.
+
+   ```sh
+   mergebrief submit 7 --confirm "$PREVIEW_ID"
+   ```
+
+   A successful confirmation prints a receipt.
 
    ```text
    review submitted (receipt: {"reviewId":990012,"commentsDegraded":false,"commentsFolded":0,"commentsTotal":1})
@@ -186,7 +194,7 @@ The whole walkthrough, posting the review to GitHub included, needs an `external
 
    **Check:** the review appears on the pull request on GitHub. `commentsFolded` above 0 means GitHub refused to anchor that many comments and they went into the review body instead; the review did post, so do not submit again.
 
-   `outcome approve` and `request-changes` work the same way. GitHub refuses both on your own pull request; `comment` always works.
+   `--outcome approve` and `--outcome request-changes` work the same way. GitHub refuses both on your own pull request; `comment` always works.
 
 10. **Come back after new pushes.** `delta` shows what changed since your last submitted review:
 
@@ -208,6 +216,40 @@ The whole walkthrough, posting the review to GitHub included, needs an `external
 `delta-not-generated` and `span-too-large` still leave the brief for the new head: read it with `mergebrief groups 7`.
 
 To put an image in a comment, `mergebrief draft attach 7 screenshot.png` uploads a PNG, JPEG, GIF or WebP file to the repository's `mergebrief/attachments` branch and prints its URL; `--draft <id>` also appends it to that draft. It needs an `external-write` token ([attachments.md](../self-host/attachments.md)).
+
+### Check a delivery
+
+Use the original preview ID and revision to check your own delivery. The second command reads confirmed reviews for that revision.
+
+```sh
+mergebrief reviews 7 --revision 2 --attempt "$PREVIEW_ID" --json
+mergebrief reviews 7 --revision 2 --json
+```
+
+If a preview expired after ten minutes or your drafts changed before confirmation, prepare a new preview. If a confirmation timed out, run the same `submit --confirm "$PREVIEW_ID"` again. It asks GitHub what happened to that review and never posts it twice. It then answers with the review that got through, or with one of the `review-` codes under [When submit or generate refuses](#when-submit-or-generate-refuses). If you prepare a new preview instead, `submit --preview` first checks the review whose answer was lost and refuses with `review-already-delivered` if it got through. Run it again to write another review.
+
+### Read a shared explanation
+
+Start with `mergebrief shared-span 7 --json`. Use its `baseSha` and `headSha` for `BASE` and `HEAD`. Keep them together, even across a push. Use a saved result's `id` for `RESULT`.
+
+```sh
+mergebrief explanation show 7 --base "$BASE" --head "$HEAD" --json
+mergebrief explanation history 7 --base "$BASE" --head "$HEAD" --json
+mergebrief explanation evidence 7 --base "$BASE" --head "$HEAD" --result "$RESULT" --json
+```
+
+An unavailable explanation leaves `groups` and `diff` usable. If `canRequest` is true, `explanation estimate` with the same number and span returns the applicable limits or a refusal. Only with explicit approval for a potentially billable attempt, run `explanation request` with the same arguments and `--quote <quoteId>`. If that answers `explanation-estimate-expired`, no run started: ask for a new estimate. Use `explanation status` with that span and `--attempt <id>` to check progress. An attempt that ends `uncertain` may have reached the provider and been charged, though no complete answer came back. Another `explanation request` starts a new one, which needs approval again. Reading the result, history, evidence, estimate or status never starts a run.
+
+### Resume private work
+
+Use this path for your own review or when explicitly asked to resume private work. Read `saved list` first: it returns the changes you saved for later. To save another, use `saved set` with a new UUID and either `--group <groupId>` or `--outcome <resultId>:<outcomeId>` from the current explanation. Add `--note` for your own text. These commands list what you saved and replace one note.
+
+```sh
+mergebrief saved list 7 --base "$BASE" --head "$HEAD" --json
+mergebrief saved set 7 "$SAVED_ID" --base "$BASE" --head "$HEAD" --expected-version "$VERSION" --note "Check after the fix"
+```
+
+Leave out `--note` in an update to remove the note and keep the change saved. To remove the change itself, use `saved clear` with its ID, span and current `--expected-version`. A conflict leaves the other tab's work intact. Re-read before deciding how to proceed.
 
 ### Which revision a command reads
 
@@ -267,16 +309,23 @@ These refusals exit 5. The error line is the text below followed by the HTTP sta
 | Code | Error line starts with | From | What to do |
 | --- | --- | --- | --- |
 | `draft-anchor-orphaned` | `this review holds a comment whose anchor no longer points at any code` | `submit` | One of your drafts points at code this revision no longer has. Find it with the command under this table. Moving or deleting a draft needs the browser (`draft reanchor` and `draft delete` answer `human-only` to a token): open the pull request in MergeBrief, re-place or delete it, then submit again. |
-| `pending-review-held` | `an unsubmitted review of yours is open on GitHub for this pull request` | `submit` | A pending review of yours, with comments in it, already sits on GitHub, and only one is allowed. Submit or discard it on the pull request's **Files changed** tab on GitHub, then submit again. |
-| `pr-changed-since-read` | `pull request changed since it was read` | `submit`, `draft`, `chunk-read`, `reclassify`, `outcome` | You moved to a newer revision elsewhere, such as in the browser, so this one no longer takes writes. Run `mergebrief session 7` to move, re-read what changed, then write again. |
+| `pending-review-held` | `an unsubmitted review of yours is open on GitHub for this pull request` | `submit` | A pending review of yours already sits on GitHub, and only one is allowed. After a submit that failed, it can be the one MergeBrief opened, and it may have no comments in it. MergeBrief never deletes it for you. Submit it, or discard it if it is empty, on the pull request's **Files changed** tab on GitHub, then submit again. |
+| `pr-changed-since-read` | `pull request changed since it was read` | `submit`, `draft`, `chunk-read`, `reclassify`, `outcome`, `saved set`, `saved clear` | You moved to a newer revision elsewhere, such as in the browser, so this one no longer takes writes. Run `mergebrief session 7` to move, re-read what changed, then write again. |
+| `saved-item-changed` | `this saved item changed since it was read` | `saved set`, `saved clear` | It was edited, removed or already saved elsewhere. Run `mergebrief saved list 7` for its current version, then decide whether to write again. |
 | `pr-rewritten-since-read` | `pull request was rewritten since it was read` | `submit` | A force push removed the commit your review was on. Run `mergebrief session 7` to move to the newest revision, check your drafts, then submit again. |
 | `draft-publish-pending` | `this comment is being posted to github` | `submit` | An earlier attempt is still posting one of these drafts. Wait a moment, then submit again. |
 | `draft-publish-in-doubt` | `this comment may have reached github, which could not be confirmed` | `submit` | An earlier attempt never confirmed whether a draft reached GitHub. Look on the pull request on GitHub: if the comment is there, delete the draft in MergeBrief's browser view; if not, use **Post now** on it there, which checks GitHub before it posts. Then submit again. |
+| `review-not-delivered` | `this review was not submitted to github, preview it again` | `submit` | The earlier attempt never reached GitHub. Your drafts are still there: run `submit --preview` and confirm the new ID. |
+| `review-preview-expired` | `this review preview has expired, preview it again` | `submit` | The preview is over 10 minutes old, or your drafts or marks changed after it. Nothing was submitted: run `submit --preview` again and confirm the new ID. |
+| `review-already-delivered` | `your earlier review of this pull request did reach github` | `submit` | A review whose delivery was in doubt did get through. Read it with `mergebrief reviews 7` before you submit another. |
+| `review-dispatch-disabled` | `publishing reviews is disabled on this instance` | `submit` | An Operator turned sending off. Your drafts stay private. A review already sent can still be checked. |
 | `draft-limit-reached` | `this review already holds as many unposted comments as it can carry` | `draft create` | One review holds at most 64 unposted drafts. Submit, or delete some in the browser, before adding another. |
 | `account-not-allowed` | `this github account is not allowed on this instance` | `generate` | Your GitHub account is not on the instance's list. Ask the operator ([Who can sign in](../self-host/security-model.md#who-can-sign-in)). |
 | `operator-only` | `only an operator of this instance can do this` | `spend` | Only an operator listed in the instance config can run it. |
 | `generation-running` | `a brief is already generating for this push` | `generate <number>` | Wait. `mergebrief pr 7 --json` shows `generation.status` leave `running`. |
 | `generation-not-regenerable` | `this push's brief cannot be regenerated` | `generate <number>` | Nothing on this head can be rerun: the pull request is closed or merged, a brief is already stored, or the failure is one a rerun repeats. `mergebrief generation 7` shows which. A new push gets its own run. |
+
+`submit` can also exit 1 with `review-delivery-unconfirmed` (HTTP 502), `github could not confirm whether this review was submitted`. The drafts in it stay locked. Wait a moment, then run the same `submit --confirm` again.
 
 To list your drafts that no longer point at code:
 
@@ -365,10 +414,12 @@ esac
 Before an agent drives a workflow, it can check that this server and this CLI both support every operation it needs. Exit 6 means stop:
 
 ```sh
-mergebrief capabilities --require read-brief create-draft-comment submit-review
+mergebrief capabilities --require read-brief create-draft-comment preview-review confirm-review
 ```
 
 ### Coding agents
+
+For a shared investigation, use `shared-span`, shared code and explanation reads. Keep private sessions, saved items, drafts, personal comparisons and review attempts out of that workflow. Ask for explicit instructions before reading private work. Permission to read leaves changes, paid requests and publishing as separate decisions.
 
 The agent guide ships as the `mergebrief` skill: the review workflow, what the agent may do on its own, and the wire contract. Install it into your agent with skills.sh:
 
@@ -458,6 +509,10 @@ The scope column is the smallest token scope the command needs. Per-command JSON
 | `repos` | Repositories your token can see, cached per profile; `--refresh` re-reads them | `read` |
 | `pr [number]` | Your Inbox, or one pull request's state, revisions and generation | `read` |
 | `generation <number>` | The head's generation: status, attempts and the stored failure | `read` |
+| `shared-span <number>` | The latest stored Brief span without personal review history | `read` |
+| `explanation show`, `history`, `evidence`, `estimate`, `status` | Read a shared explanation or check an attempt on a specific span | `read` |
+| `saved list` | Read the changes you saved for later on a specific span | `read` |
+| `reviews <number>` | Read confirmed history or check your own `--attempt` | `read` |
 | `session <number>` | Your review session on a brief | `read` |
 | `groups <number>` | The brief: change groups, chunks and risk attributes | `read` |
 | `product-diff <number>` | The brief's Product diff alone; `{}` when the brief has none | `read` |
@@ -474,7 +529,10 @@ The scope column is the smallest token scope the command needs. Per-command JSON
 | `reclassify <number> <groupId>` | Override a group's category in your session | `private-write` |
 | `outcome <number> <outcome>` | Set the review outcome `submit` will post | `private-write` |
 | `generate <url>` | Generate a brief for a pasted pull request | `private-write` |
-| `submit <number>` | Post your review and its drafts to GitHub | `external-write` |
+| `saved set`, `saved clear` | Save a change for later, edit its note or remove it | `private-write` |
+| `submit <number> --preview` | Prepare an exact review without posting it | `private-write` |
+| `submit <number> --confirm <id>` | Post the approved review and its drafts to GitHub | `external-write` |
+| `explanation request` | Request a potentially billable explanation | `external-write` |
 | `reply <commentId> --pr <number>` | Reply to a review comment as you | `external-write` |
 | `thread resolve`, `thread unresolve` | Resolve or reopen a review thread | `external-write` |
 | `ready <number>` | Mark a draft pull request ready for review | `external-write` |

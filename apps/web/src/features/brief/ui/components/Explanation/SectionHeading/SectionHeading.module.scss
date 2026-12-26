@@ -1,0 +1,29 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3-5);
+    align-items: center;
+    min-block-size: functions.to-rem(32px);
+
+    h3 {
+      font-size: var(--font-size-overview-title);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: var(--line-height-group-title);
+
+      @include mixins.for-phone {
+        font-size: var(--font-size-5);
+      }
+    }
+  }
+
+  .count {
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    font-variant-numeric: tabular-nums;
+  }
+}

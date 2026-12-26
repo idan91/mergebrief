@@ -7,11 +7,11 @@ import {
   ChipVariants,
 } from "@web/components/Chip";
 import { describeUnmetReasons } from "@web/utils/unmet-conditions";
-import type { HeldPlainCondition } from "@web/utils/unmet-conditions/types";
+import type { HeldConditionMember } from "@web/utils/unmet-conditions/types";
 import styles from "./ConditionItem.module.scss";
 
 export interface ConditionItemProps {
-  condition: HeldPlainCondition;
+  condition: HeldConditionMember;
 }
 
 /**
@@ -20,7 +20,9 @@ export interface ConditionItemProps {
  */
 export function ConditionItem({ condition }: ConditionItemProps) {
   const { t } = useTranslation();
-  const reasons = describeUnmetReasons(t, condition);
+  const reasons = condition.items.flatMap((item) =>
+    describeUnmetReasons(t, item),
+  );
   const setBy = t(`pulls.held.setBy.${condition.setBy}`);
   const spokenSetBy = t(`triggerCondition.setBy.${condition.setBy}`);
 

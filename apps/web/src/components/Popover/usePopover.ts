@@ -25,6 +25,7 @@ import {
   type RefObject,
 } from "react";
 
+import { useCommittedRef } from "../../hooks/useCommittedRef";
 import {
   readNumericCssVar,
   STICKY_STACK_HEIGHT_VAR,
@@ -39,6 +40,11 @@ import { PopoverFocusTargets, type PopoverFocusTarget } from "./types";
 import { deriveCollisionPadding, deriveTransformOrigin } from "./utils";
 
 export interface PopoverOptions {
+  /**
+   * The open state, for a caller that keeps it: `onOpen` and `onClose` then ask
+   * for a change instead of reporting one. Absent, the panel keeps its own.
+   */
+  open?: boolean | undefined;
   placement?: Placement | undefined;
   /** Gap between the trigger's edge and the panel. */
   offsetPx?: number | undefined;
@@ -51,6 +57,8 @@ export interface PopoverOptions {
   focusOnOpen?: PopoverFocusTarget | undefined;
   /** Fires once per opening, whatever opened it: click, Enter, or an arrow key. */
   onOpen?: (() => void) | undefined;
+  /** Fires once per closing, whatever closed it. */
+  onClose?: (() => void) | undefined;
   /** The box the panel is placed against, when not the trigger's: a split button's whole edge. */
   anchor?: RefObject<Element | null> | undefined;
 }
@@ -138,14 +146,18 @@ function trackWithoutAncestorScroll(
  * shortcut; an outside press closes; the entrance plays once per opening.
  */
 export function usePopover({
+  open: controlledOpen,
   placement = "bottom-start",
   offsetPx = POPOVER_OFFSET_PX,
   portal = true,
   focusOnOpen = PopoverFocusTargets.TRIGGER,
   onOpen,
+  onClose,
   anchor,
 }: PopoverOptions): PopoverState {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const latestOnClose = useCommittedRef(onClose);
   const fallbackId = useId();
   const {
     refs,
@@ -161,6 +173,8 @@ export function usePopover({
       setOpen(next);
       if (next) {
         onOpen?.();
+      } else {
+        onClose?.();
       }
       if (!next && reason === "escape-key") {
         reclaimFocus(refs.domReference.current, refs.floating);
@@ -222,6 +236,7 @@ export function usePopover({
       setOpen,
       close() {
         setOpen(false);
+        latestOnClose.current?.();
         focusElement(refs.domReference.current);
       },
       context,
@@ -249,6 +264,7 @@ export function usePopover({
       focusOnOpen,
       click,
       dismiss,
+      latestOnClose,
     ],
   );
 }

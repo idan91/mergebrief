@@ -51,6 +51,24 @@ describe("the stored form of the instance's trigger conditions", () => {
     expect(parseInstance(stored)).toEqual(parsed);
   });
 
+  it("writes an include list alone as a plain list", () => {
+    const parsed = parseInstance({ labels: { include: ["ready"] } });
+
+    expect(formatTriggerConditions(parsed)).toEqual({ labels: ["ready"] });
+  });
+
+  it.each([
+    [{ labels: { include: ["ready"], exclude: ["wip"] } }],
+    [{ baseBranches: { exclude: ["release"] } }],
+  ])("writes %j with only the lists it sets", (block) => {
+    const parsed = parseInstance(block);
+
+    const stored = formatTriggerConditions(parsed);
+
+    expect(stored).toEqual(block);
+    expect(parseInstance(stored)).toEqual(parsed);
+  });
+
   it("writes ci: required and never in the words the file uses", () => {
     expect(formatTriggerConditions(parseInstance({ ci: "required" }))).toEqual({
       ci: "required",

@@ -29,6 +29,7 @@ export {
   GenerateEveryPushOutcomes,
   AuditActorTypes,
   AuditChannels,
+  ExplanationOrigins,
   AuditOutcomes,
   ClaimStates,
   EntryCommentSwapErrorCodes,
@@ -297,6 +298,11 @@ export type {
   LiveReadStore,
 } from "./stores/live-read";
 
+export type {
+  SetSavedItemInput,
+  ClearSavedItemInput,
+} from "./stores/saved-item/types";
+
 // The Review Session surface. The factory itself is NOT exported; it is
 // reachable only as `createTenantRepository(...).reviewSessions`, so a caller cannot hold
 // one without a ctx.
@@ -309,6 +315,7 @@ export type {
   ClaimDraftsInput,
   ClaimStamp,
   DraftClaim,
+  PostedDraft,
   ReleaseClaimInput,
   SettleClaimInput,
   ReviewSessionRepository,
@@ -480,6 +487,7 @@ export type {
   ReleaseApprovedHoldInput,
   TriggerOnDemandInput,
   GenerateEveryPushInput,
+  QueueMovedHeadInput,
   RequeueGenerateJobInput,
   RouteToLargePoolInput,
   RequeueOutcome,
@@ -579,3 +587,60 @@ export type {
 // A sealed token opens only under the grant row and column it was sealed for.
 export { GrantSealedColumns } from "./auth/types";
 export type { GrantSealBinding, GrantSealedColumn } from "./auth/types";
+export type {
+  ExplanationInputs,
+  ExplanationStatus,
+  StoredExplanationRequest,
+} from "./stores/explanation-request/types";
+export {
+  canReadExplanationJob,
+  readSettingsRefusal,
+} from "./stores/explanation-dispatch/access";
+export { prepareExplanation } from "./stores/explanation-preparation";
+export type { ExplanationRoute } from "./stores/explanation-preparation/types";
+export {
+  createExplanationRequests,
+  readExplanationJob,
+} from "./stores/explanation-request";
+export {
+  hasAutomaticExplanation,
+  queueAutomaticExplanation,
+} from "./stores/explanation-automatic";
+export {
+  AutomaticRefusals,
+  type AutomaticExplanationResult,
+} from "./stores/explanation-automatic/types";
+export {
+  claimExplanationMeasurement,
+  dispatchExplanation,
+} from "./stores/explanation-dispatch";
+export { ExplanationDispatchRefusals } from "./stores/explanation-dispatch/types";
+export {
+  finishExplanation,
+  markExplanationValidating,
+} from "./stores/explanation-completion";
+export {
+  ExplanationCompletionReasons,
+  type ExplanationCompletion,
+} from "./stores/explanation-completion/types";
+export { createExplanationHistory } from "./stores/explanation-history";
+export {
+  ObservationKinds,
+  type ExplanationHistory,
+  type HistoryTarget,
+  type ObservationIdentity,
+} from "./stores/explanation-history/types";
+
+export {
+  createReviewAttempts,
+  isReviewLeftOpen,
+} from "./stores/review-attempt";
+export { ReviewAttemptStatuses } from "./types";
+export type {
+  ReviewState,
+  ReviewAttempt,
+  ReviewAttempts,
+  ReviewAttemptKey,
+  ClaimedReview,
+  DeliveredReview,
+} from "./stores/review-attempt/types";

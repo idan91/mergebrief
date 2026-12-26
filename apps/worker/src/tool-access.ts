@@ -1,8 +1,8 @@
 import { Providers, type Provider } from "types/generator-config";
 
 /**
- * What a harness CLI that keeps built-in tools can still reach, said once at
- * boot so the operator who chose it hears it. Mirrors the "What stays open"
+ * What a harness CLI that keeps built-in tools can still reach, reported at
+ * boot and when an explanation verifies its independently selected CLI. Mirrors the "What stays open"
  * section of `docs/self-host/generators.md`.
  */
 const TOOL_ACCESS_NOTES: Readonly<Partial<Record<Provider, string>>> = {
@@ -20,7 +20,7 @@ export interface ToolAccessWarning {
   fields: { evt: "generator.tool-access"; provider: Provider };
 }
 
-/** The boot warning for a provider that runs with tool access, if it does. */
+/** The operator warning for a provider that runs with tool access, if it does. */
 export function buildToolAccessWarning(
   provider: Provider,
 ): ToolAccessWarning | undefined {

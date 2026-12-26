@@ -68,6 +68,10 @@
     }
   }
 
+  .readingColumn:has([data-repeats-lede]) [data-lede="true"] {
+    display: none;
+  }
+
   .readingColumn {
     transition:
       opacity var(--motion-fast) ease,

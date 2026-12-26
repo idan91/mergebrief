@@ -133,6 +133,31 @@ A brief with no Product diff prints `{}`, exit 0: one generated before the
 section existed, or one whose Product diff call failed or wrote no change
 that could be kept. `--revision <n>` names the brief, as on `groups`.
 
+### `explanation show|history|evidence|estimate|status|request <n>`
+
+Use `shared-span <n> --json` to find the stored Brief's `baseSha` and
+`headSha`. Pass both as `--base <sha> --head <sha>` on every command.
+These commands never read the private review session. With `--json` each
+response passes through verbatim.
+
+| Command | Response |
+| --- | --- |
+| `show` | `state`, `canRequest` and, when available, a `result` with its ID, span and answer: `headline`, `summary`, `outcomes` and, when known, `type`, `area`, `why`, `check`, `terms`, `flow` and `smaller`. An outcome can carry `how` and a `visual`. `omitted` is there when some changes were left out |
+| `history` | Saved `results` for the span |
+| `evidence --result <id>` | `resultId` and the `answer` with supporting passages and gaps |
+| `estimate` | `available` and a reason or a quote with its expiry and limits |
+| `request --quote <id>` | Attempt `id` and `state` |
+| `status --attempt <id>` | Attempt `id`, `state` and any elapsed time or reason |
+
+An `uncertain` attempt may have been charged. It is over, so another `request`
+starts a new one.
+
+Only `request` requires `external-write` and can start billable work. Check
+`canRequest` and review the estimate first. Use the exact 64-character
+lowercase hex `quoteId` for that span. To check progress, use `status` with
+the returned attempt ID. Result and attempt IDs are positive decimal strings.
+All five reads require `read` access and never start or retry generation.
+
 ### `diff <n>`
 
 The raw unified diff of the latest revision, `--revision <n>`, or
@@ -179,10 +204,14 @@ no record, or the latest if you have no work anywhere. Your line numbers came
 from that revision, and carry-over moves the work to a newer one later. When a
 newer one exists it says so on stderr; run `session <n>` to move.
 
-`submit` with no span flags is public and pins one commit, so it refuses (exit 5)
+`submit` with no span flags pins one commit and refuses (exit 5)
 when a newer revision exists, when the head has no brief yet, when GitHub reports
 commits no brief covers, when the head was pushed back to an older brief, or when
-nothing shows you read the PR. `--revision <n>` posts on that revision on purpose. MergeBrief re-reads GitHub's head at most every five minutes, so `submit` cannot see a newer push that no webhook has reported yet; the review pins the revision you are on, not GitHub's head.
+nothing shows you read the PR.
+
+Confirmation posts on the commit you previewed, even when the PR has newer commits by then. It refuses when the same head now has another base, or when a force push removed that commit: review the new revision and preview again.
+
+A confirmation whose answer never arrived may still have posted. The CLI remembers its preview ID in `<cacheDir>/<profile>/unconfirmed-reviews.json`, and the next `submit --preview` on that PR exits 5 if the review did reach GitHub. Preview once more to send another. Deleting the file is safe, but loses that check.
 
 `--revision <n>` and `--base/--head` name the brief outright and skip this. A lone
 `--base` or `--head` is exit 2.
@@ -224,6 +253,25 @@ required (exit 2).
 
 The brief's repo-config snapshot (`{"repoConfig":…}`), verbatim. Chooses its
 brief as `session` does.
+
+### `saved list|set|clear <n> [id]`
+
+The changes you saved for later. Every `saved` command requires
+`--base <sha> --head <sha>`. Use these commands only when the reviewer asks to
+read or change private work. A shared investigation needs none of them.
+
+- `list <n>` reads what you saved on this brief. Your note is in `wording`.
+- `set <n> <id> --group <groupId>` saves a change group under a UUID you
+  supply. Take the group's ID from `groups --json`.
+- `set <n> <id> --outcome <resultId>:<outcomeId>` saves one outcome of the
+  current explanation. Use the result and outcome IDs from
+  `explanation show --json` on the same brief.
+- `set <n> <id> --expected-version <n> --note <text>` replaces the note.
+  Leaving out `--note` removes it and keeps the change saved.
+- `clear <n> <id> --expected-version <n>` removes only that saved change.
+
+`--note <text>` also works when you save. Use the version you saw. A conflict stops the command (exit 5).
+The CLI never reads a newer version or retries the change for you.
 
 ### `draft create|update|reanchor|delete|attach <n> [draftId]`
 
@@ -346,15 +394,32 @@ The PR's review conversation, verbatim (threads, reviews, PR comments).
 Reply in your own voice: `--body <text>` or `--body-file -` (stdin).
 Receipt verbatim: `{"commentId":990011}`.
 
+### `reviews <n>`
+
+Read confirmed reviews from the selected revision. Use `--revision <n>` for
+earlier reviews. To check a private delivery without sending anything, pass
+`--attempt <previewId>` with the original revision. If delivery is uncertain,
+run the same `submit --confirm <previewId>` again: it asks GitHub what happened
+to that review and never posts it twice.
+
 ### `submit <n>`
 
-Submit a review of the brief span you name; the comments are the drafts
-the server holds for it (`draft create` adds them). Payload via `-F <file>` /
-`-F -` (stdin), or the
-convenience flags (`--outcome comment|approve|request-changes`, `--body`);
-the two forms are mutually exclusive. It picks its brief as
-[a write does](#writes-and-revisions), and with no span flags it refuses unless
-you are on the newest code. Receipt verbatim:
+Preview the server-held drafts and your words on the [selected revision](#writes-and-revisions).
+Use either `--outcome comment|approve|request-changes` and `--body`, or JSON
+from `-F <file>` or `-F -` for stdin. Only `--include-receipt` or an explicit
+`"includeReceipt": true` in JSON shares aggregate counts for this review.
+
+```sh
+mergebrief submit 7 --preview --outcome comment --body "Checked the retry path" --json
+mergebrief submit 7 --confirm "$PREVIEW_ID" --json
+mergebrief reviews 7 --attempt "$PREVIEW_ID" --json
+```
+
+Check the account, commit, outcome, text, comments and fallback in the preview.
+Use the returned `previewId` as `PREVIEW_ID`. Confirmation accepts no new words,
+counts or draft choices. After ten minutes or a change to the review, preview
+again. If the response is lost, check the original attempt before retrying
+that same confirmation. A confirmed review returns the following receipt.
 
 ```json
 {"reviewId":990012,"commentsDegraded":false,"commentsFolded":0,"commentsTotal":2}
@@ -458,16 +523,20 @@ Commands:
   repos [options]                             repositories visible to the profile's token (cached; see --refresh)
   pr [number]                                 your PRs (no argument), or one PR's metadata
   generation <number>                         the PR head's generation claims, last failure and takeover job
+  shared-span <number>                        the latest stored Brief span without private review history
   groups [options] <number>                   the PR's brief: change groups (default: the latest revision)
   product-diff [options] <number>             the brief's Product diff: behaviour before and after the PR (default: the latest revision)
+  explanation                                 read or request the shared high-level explanation of one Brief
   conversation <number>                       the PR's review conversation
   diff [options] <number>                     the PR's unified diff (its raw text IS the machine format)
   reply [options] <commentId>                 reply to a review comment (the viewer's own voice)
-  submit [options] <number>                   submit a review of the brief you are on (its saved drafts go with it)
+  reviews [options] <number>                  read reviews shared on GitHub through MergeBrief for a brief revision
+  submit [options] <number>                   preview a review with its saved drafts, then confirm the preview to publish
   session [options] <number>                  your review session on a brief (default: the latest revision)
   marks [options] <number>                    comparison marks (coordinates only) for a baseline..head span
   narrative [options] <number>                the revision narrative for a prevHead..head hop
   context [options] <number>                  the brief's repo-config snapshot (default: the latest revision)
+  saved                                       manage the changes you saved for later
   draft                                       draft review comments in your session (posted at submit)
   chunk-read [options] <number> [chunkId...]  mark brief chunks read (--unread clears the marks)
   risk                                        disposition the brief's risk flags in your session
@@ -600,6 +669,8 @@ Arguments:
 
 Options:
   --revision <n>  a brief revision by number (`pr <n> --json` lists them)
+  --base <sha>    span base (with --head)
+  --head <sha>    span head (with --base)
   -h, --help      display help for command
 
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
@@ -619,6 +690,117 @@ Arguments:
 Options:
   --revision <n>  a brief revision by number (`pr <n> --json` lists them)
   -h, --help      display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief explanation show`
+
+```
+Usage: mergebrief explanation show [options] <number>
+
+show the current answer
+
+Arguments:
+  number        PR number
+
+Options:
+  --base <sha>  brief base SHA (required)
+  --head <sha>  brief head SHA (required)
+  -h, --help    display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief explanation history`
+
+```
+Usage: mergebrief explanation history [options] <number>
+
+list saved results
+
+Arguments:
+  number        PR number
+
+Options:
+  --base <sha>  brief base SHA (required)
+  --head <sha>  brief head SHA (required)
+  -h, --help    display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief explanation evidence`
+
+```
+Usage: mergebrief explanation evidence [options] <number>
+
+read the passages supporting a saved result
+
+Arguments:
+  number         PR number
+
+Options:
+  --base <sha>   brief base SHA (required)
+  --head <sha>   brief head SHA (required)
+  --result <id>  result ID from show or history
+  -h, --help     display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief explanation estimate`
+
+```
+Usage: mergebrief explanation estimate [options] <number>
+
+check limits and get a quote without starting a request
+
+Arguments:
+  number        PR number
+
+Options:
+  --base <sha>  brief base SHA (required)
+  --head <sha>  brief head SHA (required)
+  -h, --help    display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief explanation status`
+
+```
+Usage: mergebrief explanation status [options] <number>
+
+check an attempt
+
+Arguments:
+  number          PR number
+
+Options:
+  --base <sha>    brief base SHA (required)
+  --head <sha>    brief head SHA (required)
+  --attempt <id>  attempt ID from request
+  -h, --help      display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief explanation request`
+
+```
+Usage: mergebrief explanation request [options] <number>
+
+request a high-level explanation (external write, may incur cost)
+
+Arguments:
+  number        PR number
+
+Options:
+  --base <sha>  brief base SHA (required)
+  --head <sha>  brief head SHA (required)
+  --quote <id>  quote ID from estimate
+  -h, --help    display help for command
 
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
@@ -747,6 +929,69 @@ Options:
   --base <sha>    span base (with --head)
   --head <sha>    span head (with --base)
   -h, --help      display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief saved list`
+
+```
+Usage: mergebrief saved list [options] <number>
+
+read the changes you saved for later on one brief
+
+Arguments:
+  number        PR number
+
+Options:
+  --base <sha>  brief base SHA (required)
+  --head <sha>  brief head SHA (required)
+  -h, --help    display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief saved set`
+
+```
+Usage: mergebrief saved set [options] <number> <id>
+
+save a change with --group or --outcome, or replace its note with
+--expected-version
+
+Arguments:
+  number                            PR number
+  id                                saved item UUID
+
+Options:
+  --group <groupId>                 save this change group
+  --outcome <resultId>:<outcomeId>  save this outcome of the explanation
+  --expected-version <n>            update this version; leaving out --note
+                                    removes the note
+  --note <text>                     your private note
+  --base <sha>                      brief base SHA (required)
+  --head <sha>                      brief head SHA (required)
+  -h, --help                        display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief saved clear`
+
+```
+Usage: mergebrief saved clear [options] <number> <id>
+
+remove one saved change
+
+Arguments:
+  number                  PR number
+  id                      saved item UUID
+
+Options:
+  --expected-version <n>  remove this version
+  --base <sha>            brief base SHA (required)
+  --head <sha>            brief head SHA (required)
+  -h, --help              display help for command
 
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
@@ -1127,18 +1372,41 @@ Options:
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
+### `mergebrief reviews`
+
+```
+Usage: mergebrief reviews [options] <number>
+
+read reviews shared on GitHub through MergeBrief for a brief revision
+
+Arguments:
+  number          PR number
+
+Options:
+  --attempt <id>  check private delivery status without submitting
+  --revision <n>  a brief revision by number (`pr <n> --json` lists them)
+  --base <sha>    span base (with --head)
+  --head <sha>    span head (with --base)
+  -h, --help      display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
 ### `mergebrief submit`
 
 ```
 Usage: mergebrief submit [options] <number>
 
-submit a review of the brief you are on (its saved drafts go with it)
+preview a review with its saved drafts, then confirm the preview to publish
 
 Arguments:
   number                PR number
 
 Options:
   -F, --payload <path>  full JSON payload from a file, or "-" for stdin
+  --preview             preview without publishing to GitHub
+  --confirm <id>        publish exactly the review returned by --preview
+  --include-receipt     share aggregate counts in this preview
   --file <path>         the same as --payload
   --outcome <outcome>   comment | approve | request-changes (flag form)
   --body <text>         review body (flag form)

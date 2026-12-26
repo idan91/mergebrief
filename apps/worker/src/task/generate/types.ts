@@ -16,6 +16,7 @@ import type { Anchor, Generator } from "generators";
 import type { TrackerConfig } from "generators/trackers";
 import type { TFunction } from "i18next";
 import type { Logger } from "logging";
+import type { PushPolicySource } from "../../push-policy";
 import type {
   AppDatabase,
   ArtifactStore,
@@ -49,6 +50,7 @@ import type {
   TrackerAccess,
 } from "../../run-settings/types";
 import type { TriggerConditionsSource } from "../../trigger-conditions";
+import type { BriefExplainer } from "../explanation-automatic/types";
 import type { EntryCommentLink } from "../entry-comment/types";
 import type { AcquiredRepoConfig } from "../repo-config";
 import type { GitHubPort, PullRequestSource } from "../github-port";
@@ -68,6 +70,15 @@ export interface GenerationOrigin {
   provider: string;
   model: string;
   effort: string;
+}
+
+export interface ExplanationTimes {
+  /** The longest a finished brief stays hidden while its explanation is written. */
+  readonly waitMs: number;
+  /** The longest the run stays on its explanation, every read and the model call included. */
+  readonly limitMs: number;
+  /** How long a stopped explanation has to store how it ended. */
+  readonly stopGraceMs: number;
 }
 
 export interface GenerateTaskDeps {
@@ -95,6 +106,12 @@ export interface GenerateTaskDeps {
   readonly settingsReadRetryDelaysMs?: readonly number[];
   /** The instance's trigger conditions, read from the Instance settings before each check; absent means none. */
   readonly triggerConditions?: TriggerConditionsSource;
+  /** What a push's webhook checks, read before a run queues a head no webhook named. */
+  readonly pushPolicy: PushPolicySource;
+  /** Writes the explanation a Brief comes with; absent means no Brief has one. */
+  readonly explainer?: BriefExplainer;
+  /** Absent means `EXPLANATION_TIMES`. */
+  readonly explanationTimes?: ExplanationTimes;
   readonly log?: Logger;
 }
 
@@ -486,6 +503,8 @@ export interface RunState {
    * ends with no retry to follow, the row settles `succeeded`.
    */
   standsOnStoredBrief?: boolean;
+  /** Set when the run writes the brief's explanation itself. */
+  explanationTimes?: ExplanationTimes;
 }
 
 /** The audit row's world: an owner-world row carries no installation. */
@@ -782,6 +801,8 @@ export interface BriefGenerationInputs {
   readonly effort: Effort | undefined;
   /** The Instance settings revision of the run's reading; the brief row records it. */
   readonly settingsRevision: bigint;
+  /** How long the brief stays hidden from readers; undefined shows it at once. */
+  readonly opensInMs: number | undefined;
   readonly store: ArtifactStore;
   readonly source: PullRequestSource;
   readonly projection: GenerationProjection;

@@ -5,6 +5,7 @@ import {
   GitHubApiErrorCodes,
   type HookDelivery,
   type HookDeliveryPage,
+  type UnreadableDelivery,
 } from "github";
 import type { Logger } from "logging";
 import type { Result } from "types/utils";
@@ -14,11 +15,17 @@ import {
   MAX_PAGES_PER_TICK,
   REDELIVERY_WINDOW_MS,
 } from "./consts";
-import { isRecheckOnly, selectRedeliveries } from "./logic/select-redeliveries";
+import {
+  isInstallationEvent,
+  isRecheckOnly,
+  selectRedeliveries,
+} from "./logic/select-redeliveries";
 
 interface GitHubFailure {
   readonly code: string;
   readonly status?: number;
+  /** The client's own summary, which holds nothing GitHub wrote. */
+  readonly message?: string;
 }
 
 const SPAM_STATUS = 422;
@@ -46,9 +53,19 @@ export interface ReconcileWebhookDeliveriesTaskDeps {
 /** What one tick read of the log. */
 interface DeliveriesRead {
   readonly deliveries: readonly HookDelivery[];
+  readonly unreadable: readonly UnreadableDelivery[];
+  /** Pages read in full. */
+  readonly pages: number;
   /** The oldest time the read reached, when the page cap stopped it short of the look-back. */
   readonly cutOffAt?: Date;
+  /** What stopped the read before the look-back or the page cap. */
+  readonly failure?: GitHubFailure;
 }
+
+const UNREADABLE_INSTALLATION_EVENT: GitHubFailure = {
+  code: GitHubApiErrorCodes.REQUEST_FAILED,
+  message: "an installation event could not be read",
+};
 
 /** The failed-only read; not listed when a page failed or the page cap ran out. */
 type UnreadFailuresRead =
@@ -61,20 +78,32 @@ function readOldestTime(deliveries: readonly HookDelivery[], now: Date): Date {
   return new Date(oldestMs);
 }
 
-/** Every attempt in the look-back; a failed page refuses the whole read. */
+/**
+ * Every attempt in the look-back, newest first. A failed page ends the read
+ * and keeps the newer ones: whatever could hold one of those back, a later
+ * success or removal, is newer still. An installation event it cannot read
+ * may be a removal, so nothing older is safe to resend.
+ */
 async function readRecentDeliveries(
   deps: ReconcileWebhookDeliveriesTaskDeps,
   now: Date,
-): Promise<Result<DeliveriesRead, GitHubFailure>> {
+): Promise<DeliveriesRead> {
   const oldest = now.getTime() - LOOK_BACK_MS;
   const deliveries: HookDelivery[] = [];
+  const unreadable: UnreadableDelivery[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES_PER_TICK; page += 1) {
     // oxlint-disable-next-line no-await-in-loop -- each page names the next.
     const listed = await deps.listDeliveries(cursor);
     if (!listed.ok) {
-      return listed;
+      return { deliveries, unreadable, pages: page, failure: listed.error };
     }
+    const odd = listed.value.unreadable ?? [];
+    if (odd.some(isInstallationEvent)) {
+      const failure = UNREADABLE_INSTALLATION_EVENT;
+      return { deliveries, unreadable, pages: page, failure };
+    }
+    unreadable.push(...odd);
     const recent = listed.value.deliveries.filter(
       (delivery) => delivery.deliveredAt.getTime() >= oldest,
     );
@@ -83,11 +112,11 @@ async function readRecentDeliveries(
     cursor = listed.value.nextCursor;
     const readAll = pastLookBack || cursor === undefined;
     if (readAll) {
-      return { ok: true, value: { deliveries } };
+      return { deliveries, unreadable, pages: page + 1 };
     }
   }
   const cutOffAt = readOldestTime(deliveries, now);
-  return { ok: true, value: { deliveries, cutOffAt } };
+  return { deliveries, unreadable, pages: MAX_PAGES_PER_TICK, cutOffAt };
 }
 
 /** The failures the capped read never reached that GitHub would still resend. */
@@ -102,7 +131,7 @@ async function readUnreadFailures(
   for (let page = 0; page < MAX_FAILURE_PAGES_PER_TICK; page += 1) {
     // oxlint-disable-next-line no-await-in-loop -- each page names the next.
     const listed = await deps.listFailedDeliveries(cursor);
-    if (!listed.ok) {
+    if (!listed.ok || listed.value.unreadable !== undefined) {
       return { listed: false };
     }
     const inWindow = listed.value.deliveries.filter(
@@ -142,7 +171,7 @@ function warnUnreadTail(log: Logger, counts: UnreadTailCounts): void {
  */
 async function reportUnreadTail(
   deps: ReconcileWebhookDeliveriesTaskDeps,
-  read: Required<DeliveriesRead>,
+  read: Required<Pick<DeliveriesRead, "deliveries" | "cutOffAt">>,
   now: Date,
 ): Promise<void> {
   const unread = await readUnreadFailures(deps, read.cutOffAt, now);
@@ -171,6 +200,61 @@ async function reportUnreadTail(
   );
 }
 
+function warnStoppedRead(
+  log: Logger,
+  { code, status, message }: GitHubFailure,
+  pages: number,
+): void {
+  const text =
+    pages === 0
+      ? "webhook reconcile: GitHub did not list deliveries"
+      : "webhook reconcile: GitHub stopped listing deliveries part way; older failures were not checked";
+  log.warn(text, { code, status, reason: message, pages });
+}
+
+function warnUnreadable(
+  log: Logger,
+  unreadable: readonly UnreadableDelivery[],
+): void {
+  const fields = new Set(unreadable.flatMap((delivery) => delivery.fields));
+  log.warn("webhook reconcile: left out deliveries it could not read", {
+    count: unreadable.length,
+    fields: [...fields],
+  });
+}
+
+async function resendDue(
+  deps: ReconcileWebhookDeliveriesTaskDeps,
+  { deliveries, unreadable }: DeliveriesRead,
+  now: Date,
+): Promise<void> {
+  // An attempt it could not read may be the one that succeeded.
+  const held = new Set(unreadable.map(({ guid }) => guid));
+  const readable = deliveries.filter(({ guid }) => !held.has(guid));
+  let sent = 0;
+  for (const delivery of selectRedeliveries(readable, now)) {
+    // oxlint-disable-next-line no-await-in-loop -- one at a time: GitHub reads a burst as spam.
+    const redelivered = await deps.redeliver(delivery.id);
+    if (redelivered.ok) {
+      sent += 1;
+      continue;
+    }
+    const { code, status } = redelivered.error;
+    deps.log.warn("webhook reconcile: GitHub refused a redelivery", {
+      code,
+      status,
+    });
+    if (isTickOver(redelivered.error)) {
+      break;
+    }
+  }
+  if (sent > 0) {
+    deps.log.info(
+      `webhook reconcile: asked GitHub to resend ${sent} deliveries`,
+    );
+  }
+}
+
 /** Graphile's `Task` shape; the cron payload is unused. */
 export function createReconcileWebhookDeliveriesTask(
   deps: ReconcileWebhookDeliveriesTaskDeps,
@@ -178,36 +262,20 @@ export function createReconcileWebhookDeliveriesTask(
   return async function reconcileDeliveries(): Promise<void> {
     const now = deps.now();
     const read = await readRecentDeliveries(deps, now);
-    if (!read.ok) {
-      deps.log.warn("webhook reconcile: GitHub did not list deliveries", {
-        code: read.error.code,
-      });
-      return;
+    const { deliveries, unreadable, cutOffAt, failure } = read;
+    if (failure !== undefined) {
+      warnStoppedRead(deps.log, failure, read.pages);
+      if (isTickOver(failure)) {
+        return;
+      }
     }
-    const { deliveries, cutOffAt } = read.value;
+    if (unreadable.length > 0) {
+      warnUnreadable(deps.log, unreadable);
+    }
     if (cutOffAt !== undefined) {
       await reportUnreadTail(deps, { deliveries, cutOffAt }, now);
     }
 
-    let sent = 0;
-    for (const delivery of selectRedeliveries(deliveries, now)) {
-      // oxlint-disable-next-line no-await-in-loop -- one at a time: GitHub reads a burst as spam.
-      const redelivered = await deps.redeliver(delivery.id);
-      if (!redelivered.ok) {
-        deps.log.warn("webhook reconcile: GitHub refused a redelivery", {
-          code: redelivered.error.code,
-        });
-        if (isTickOver(redelivered.error)) {
-          break;
-        }
-      } else {
-        sent += 1;
-      }
-    }
-    if (sent > 0) {
-      deps.log.info(
-        `webhook reconcile: asked GitHub to resend ${sent} deliveries`,
-      );
-    }
+    await resendDue(deps, read, now);
   };
 }

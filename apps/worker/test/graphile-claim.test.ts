@@ -52,6 +52,7 @@ import {
   captureLogger,
   makeTrackerTransports,
   stubNoGitHubCheck,
+  stubPushPolicy,
   HEAD_1,
   interceptInstallationRepo,
   makeEntryLink,
@@ -425,6 +426,7 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
     const generator = stubGenerator();
     const syncEntry = createSyncEntryTask({
       handle,
+      pushPolicy: stubPushPolicy(),
       runSettings: stubRunSettingsSource({ generator }),
       buildContextProviders: createBuiltInContextProviders,
       github: createGitHubPort(github),

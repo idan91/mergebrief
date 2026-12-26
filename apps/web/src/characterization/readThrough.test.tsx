@@ -304,7 +304,7 @@ describe("Read-through progress + auto-advance", () => {
       expect(screen.queryByTestId("focus-indicator")).toBeNull(),
     );
     expect(screen.queryByTestId("focus-shortcuts")).toBeNull();
-    expect(document.activeElement?.id).toBe("main-content");
+    await waitFor(() => expect(document.activeElement?.id).toBe("chunk-1"));
   });
 
   it("does not auto-advance outside focus mode entirely", async () => {
@@ -344,6 +344,9 @@ describe("Read-through progress + auto-advance", () => {
         }),
       ).toBeNull(),
     );
+
+    await waitFor(() => expect(document.activeElement?.id).toBe("chunk-2"));
+    expect(viewedCheckboxFor("chunk-2").checked).toBe(false);
 
     // Outside focus mode, clicking a viewed chunk's checkbox un-checks it,
     // the confirm-and-advance semantics apply to focus mode only.

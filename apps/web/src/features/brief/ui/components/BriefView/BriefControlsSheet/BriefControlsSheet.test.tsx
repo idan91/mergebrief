@@ -120,6 +120,17 @@ describe("BriefControlsSheet", () => {
     expect(openSubmit).toHaveBeenCalledTimes(1);
   });
 
+  it("closes before focusing the current Chunk", async () => {
+    const focusChunk = vi.fn();
+    const { close, toolbar } = await renderSheet({
+      toolbar: makeSheetToolbar({ focusChunk }),
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Focus mode" }));
+    expect(close).toHaveBeenCalledBefore(focusChunk);
+    expect(toolbar?.startReadThrough).not.toHaveBeenCalled();
+  });
+
   it("starts a read-through after closing and collapses in place", async () => {
     const { close, toolbar } = await renderSheet();
 
