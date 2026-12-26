@@ -1,9 +1,10 @@
 // `createDb` is the only way to a live handle and returns the opaque
 // `AppDatabase`, so a caller outside the package can only hand it to
 // `createTenantRepository`. `internal()` must never be re-exported from `index.ts`.
-import { Pool } from "pg";
+import type { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { CheckedPool } from "./checked-pool";
 
 /** Driver-agnostic so the node-postgres and PGlite handles both satisfy it. */
 export type AppDrizzle = PgDatabase<PgQueryResultHKT>;
@@ -35,16 +36,19 @@ export interface CreateDbOptions {
   readonly onError?: (error: Error) => void;
   /** Absent, node-postgres's own default of 10 applies. */
   readonly maxConnections?: number;
+  /** How long an unused connection stays open. Absent, node-postgres's own default of 10 seconds applies. */
+  readonly idleTimeoutMs?: number;
 }
 
 export function createDb(
   connectionString: string,
   options: CreateDbOptions = {},
 ): AppDatabase {
-  const pool = new Pool({
+  const pool = new CheckedPool({
     connectionString,
     max: options.maxConnections,
     connectionTimeoutMillis: POOL_CONNECTION_TIMEOUT_MS,
+    idleTimeoutMillis: options.idleTimeoutMs,
   });
   // Forward only the error: pg also passes the PoolClient, whose options carry the password.
   function forwardError(error: Error): void {
