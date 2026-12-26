@@ -515,7 +515,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   /** An app whose reviewer repo clients answer `overrides` first. */
   function buildOverriddenApp(overrides: RepoClientOverrides): ApiApp {
     return createApp({
-      reviewDispatchEnabled: true,
       logger: testLogger(),
       handle: harness.handle,
       webhookSecret: SECRET,
@@ -530,7 +529,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     handle: AppDatabase = harness.handle,
   ): ApiApp {
     return createApp({
-      reviewDispatchEnabled: true,
       logger: capture.logger,
       handle,
       webhookSecret: SECRET,
@@ -543,7 +541,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     kp = createKeyProvider();
     fake = makeFakeGitHub(REVIEWER);
     app = createApp({
-      reviewDispatchEnabled: true,
       logger: testLogger(),
       handle: harness.handle,
       webhookSecret: SECRET,
@@ -599,24 +596,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     fake.failOn("fetchRepositoryById", FakeFailures.FORBIDDEN);
     expect((await read()).status).toBe(404);
     expect(countCalls(fake, "fetchRepositoryById")).toBe(2);
-  });
-
-  it("keeps confirmation disabled on an unguarded deployment", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    await seedSessionDrafts(harness.handle, []);
-    const disabled = createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      ...buildFakeInstallationDeps(fake),
-    });
-    const response = await postSubmit(disabled, cookie, makeValidBody());
-    expect(response.status).toBe(409);
-    expect(countCalls(fake, "createPullRequestReview")).toBe(0);
   });
 
   it("rejects a preview from another signed-in tab before reading drafts", async () => {
@@ -1496,7 +1475,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     await seedPullRequest(harness.handle, OWNER);
     await seedSessionDrafts(harness.handle, undefined, OWNER);
     const operatorApp = createApp({
-      reviewDispatchEnabled: true,
       logger: testLogger(),
       handle: harness.handle,
       webhookSecret: SECRET,
@@ -1521,7 +1499,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     await seedPullRequest(harness.handle, OWNER);
     await seedSessionDrafts(harness.handle, undefined, OWNER);
     const operatorApp = createApp({
-      reviewDispatchEnabled: true,
       logger: testLogger(),
       handle: harness.handle,
       webhookSecret: SECRET,
@@ -1536,6 +1513,29 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(await readWireCode(res)).toBe("no-repo-write-access");
     const pastGate = listCallsPastGate(fake, OPERATOR_GATE_CALLS);
     expect(listCallTokens(pastGate)).toEqual([ACCESS_TOKEN]);
+    expect(countCalls(fake, "createPullRequestReview")).toBe(0);
+    expect(await readDraftStatuses(harness)).toEqual(["draft", "draft"]);
+  });
+
+  it("keeps the preview and drafts when the operator turns delivery off", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeGitHub(fake);
+    await seedPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedSessionDrafts(harness.handle);
+    const paused = createApp({
+      reviewDispatchEnabled: false,
+      logger: testLogger(),
+      handle: harness.handle,
+      webhookSecret: SECRET,
+      auth: buildFakeAuthDeps(kp, fake),
+      ...buildFakeInstallationDeps(fake),
+    });
+
+    const res = await postSubmit(paused, cookie, makeValidBody());
+
+    expect(res.status).toBe(409);
+    expect(await readWireCode(res)).toBe("review-dispatch-disabled");
     expect(countCalls(fake, "createPullRequestReview")).toBe(0);
     expect(await readDraftStatuses(harness)).toEqual(["draft", "draft"]);
   });

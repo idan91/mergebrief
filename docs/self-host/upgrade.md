@@ -15,9 +15,11 @@ Pick the path for your database: [bundled](#upgrade-on-the-bundled-database), [e
 
 ### Protect reviews during the change
 
-Block review submission to older API processes before starting a rolling upgrade. Drain in-flight requests and check GitHub for any unresolved delivery. Upgrade every writer, including the rollback release, before enabling review dispatch. A compatible writer must preserve private plans on first write, refuse single-step submissions and keep drafts and claims locked for an unresolved attempt even after its lease expires. A successful database migration alone does not establish compatibility.
+The Compose upgrade below stops every process before it starts the new release, so it needs no extra step.
 
-Leave `MERGEBRIEF_REVIEW_DISPATCH` unset on the API until you have rehearsed these checks on both releases against a restored copy. Preview remains available with dispatch off. Only set it to `true` on a verified deployment. Upgrade the CLI and reload old browser tabs to use preview and confirmation.
+If you run api processes of two releases at the same time, set `MERGEBRIEF_REVIEW_DISPATCH=false` on every new process first. An older process can release a draft while a submission to GitHub is still unresolved. Reviewers can still preview and save drafts. Remove the setting once every api process runs the new release.
+
+Reviewers with an older CLI or an open browser tab must upgrade or reload before they can submit.
 
 ## Roll out Combined in stages
 
