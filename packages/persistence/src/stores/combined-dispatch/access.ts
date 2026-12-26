@@ -1,7 +1,7 @@
 import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { AccessLevels } from "types/access-levels";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
-import type { Tx } from "../../db/handle";
+import { internal, type AppDatabase, type Tx } from "../../db/handle";
 import { apiToken } from "../../schema/api-token";
 import { githubGrant } from "../../schema/github-grant";
 import { authSession } from "../../schema/auth-session";
@@ -84,8 +84,16 @@ export async function stillAuthorized(
     .where(
       and(
         eq(githubGrant.id, request.grantId),
+        eq(githubGrant.userId, request.reviewerId),
         gt(githubGrant.refreshExpiresAt, sql`clock_timestamp()`),
       ),
     );
   return Boolean(grant) && hasActiveCaller(tx, request);
+}
+
+export async function canReadCombinedJob(
+  handle: AppDatabase,
+  request: StoredCombinedRequest,
+): Promise<boolean> {
+  return internal(handle).transaction((tx) => stillAuthorized(tx, request));
 }

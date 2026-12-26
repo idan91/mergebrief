@@ -1,0 +1,51 @@
+import type { CombinedPacket } from "brief-core/combined-packet";
+import type { CombinedRequest } from "brief-core/combined-policy";
+import type { Result } from "types/utils";
+import type { RepoId } from "../../types";
+import type {
+  CombinedInputs,
+  StoredCombinedRequest,
+} from "../combined-request/types";
+
+export interface CombinedRoute {
+  readonly transport: CombinedRequest["transport"];
+  readonly framingTokens: number;
+  readonly enforcesInputLimit: boolean;
+}
+
+export interface PreparationTarget extends Pick<
+  StoredCombinedRequest,
+  "ctx" | "pullRequestId" | "briefId" | "repoId" | "prNumber" | "reviewerId"
+> {
+  readonly baseSha: string;
+  readonly headSha: string;
+}
+
+interface Comparison {
+  readonly repoId: RepoId;
+  readonly baseSha: string;
+  readonly headSha: string;
+  readonly state: string;
+  readonly additions: number;
+  readonly deletions: number;
+  readonly changedFiles: number;
+}
+
+interface Refs {
+  readonly base: string;
+  readonly head: string;
+}
+export interface ComparisonReader {
+  fetchPullRequest(prNumber: number): Promise<Result<Comparison, unknown>>;
+  fetchCheckedCompareDiff(
+    refs: Refs & {
+      readonly expectedFileCount: number;
+      readonly deadlineMs: number;
+    },
+  ): Promise<Result<string, unknown>>;
+  fetchMergeBase(refs: Refs): Promise<Result<string, unknown>>;
+}
+export interface PreparedCombined {
+  readonly inputs: CombinedInputs;
+  readonly packet: CombinedPacket;
+}

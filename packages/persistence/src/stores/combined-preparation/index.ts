@@ -1,0 +1,232 @@
+import { hash } from "node:crypto";
+import {
+  COMBINED_PROMPT,
+  COMBINED_PROMPT_SHA256,
+  COMBINED_FILTER_SHA256,
+} from "brief-core/combined-answer";
+import {
+  buildCombinedPacket,
+  createWireMeter,
+  matchesCombinedHost,
+} from "brief-core/combined-packet";
+import {
+  COMBINED_SETTING_KEY,
+  quoteCombined,
+  readCombinedPolicy,
+} from "brief-core/combined-policy";
+import { and, eq } from "drizzle-orm";
+import { ConnectionStates, ConnectionTypes } from "types/connections";
+import { PrStates } from "types/pull-requests";
+import type { Result } from "types/utils";
+import { internal, type AppDatabase } from "../../db/handle";
+import { combinedObservation, combinedResult } from "../../schema/combined";
+import { createArtifactStore } from "../artifact-store";
+import { readCombinedMeter } from "../combined-dispatch/meter";
+import { ObservationKinds } from "../combined-history/types";
+import { describeRequest } from "../combined-history/observations";
+import { createConnectionStore } from "../connections";
+import { createInstanceSettingsStore } from "../instance-settings";
+import { resolveScope } from "../scope";
+import type {
+  CombinedRoute,
+  ComparisonReader,
+  PreparationTarget,
+  PreparedCombined,
+} from "./types";
+
+const UNAVAILABLE = { ok: false, error: "unavailable" } as const;
+const DIFF_DEADLINE_MS = 30_000;
+
+async function readComparison(
+  reader: ComparisonReader,
+  target: PreparationTarget,
+) {
+  const { baseSha, headSha, repoId, prNumber } = target;
+  const live = await reader.fetchPullRequest(prNumber);
+  if (!live.ok) {
+    return undefined;
+  }
+  const pr = live.value;
+  if (
+    pr.repoId !== repoId ||
+    pr.baseSha !== baseSha ||
+    pr.headSha !== headSha ||
+    pr.state !== PrStates.OPEN
+  ) {
+    return undefined;
+  }
+  const span = { base: baseSha, head: headSha };
+  const [diff, base] = await Promise.all([
+    reader.fetchCheckedCompareDiff({
+      ...span,
+      expectedFileCount: pr.changedFiles,
+      deadlineMs: DIFF_DEADLINE_MS,
+    }),
+    reader.fetchMergeBase(span),
+  ]);
+  if (!diff.ok || !base.ok) {
+    return undefined;
+  }
+  return {
+    baseSha,
+    headSha,
+    mergeBaseSha: base.value,
+    diff: diff.value,
+    additions: pr.additions,
+    deletions: pr.deletions,
+    expectedFileCount: pr.changedFiles,
+    complete: true,
+  };
+}
+
+async function hasEarlierAnswer(
+  handle: AppDatabase,
+  target: PreparationTarget,
+) {
+  const scope = resolveScope(target.ctx);
+  const [row] = await internal(handle)
+    .select({ id: combinedResult.id })
+    .from(combinedResult)
+    .where(
+      and(
+        scope.matchesChild(
+          combinedResult.installationId,
+          combinedResult.pullRequestId,
+        ),
+        eq(combinedResult.pullRequestId, target.pullRequestId),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
+async function readDependencies(
+  handle: AppDatabase,
+  target: PreparationTarget,
+) {
+  const { ctx, pullRequestId, briefId, baseSha, headSha } = target;
+  const row = await createArtifactStore(handle, ctx).briefs.get(
+    pullRequestId,
+    baseSha,
+    headSha,
+  );
+  if (row?.id !== briefId) {
+    return undefined;
+  }
+  const expected = describeRequest(row.body);
+  if (!expected) {
+    return undefined;
+  }
+  const scope = resolveScope(ctx);
+  const [stored] = await internal(handle)
+    .select({ id: combinedObservation.id })
+    .from(combinedObservation)
+    .where(
+      and(
+        scope.matchesChild(
+          combinedObservation.installationId,
+          combinedObservation.pullRequestId,
+        ),
+        eq(combinedObservation.briefId, briefId),
+        eq(combinedObservation.pullRequestId, pullRequestId),
+        eq(combinedObservation.sourceKey, expected.sourceKey),
+        eq(combinedObservation.sourceVersion, expected.sourceVersion),
+      ),
+    );
+  if (!stored) {
+    return undefined;
+  }
+  const kind = ObservationKinds.REQUEST;
+  const { sourceKey: reference, sourceVersion: version } = expected;
+  return {
+    briefDigest: hash("sha256", row.body),
+    sources: [{ kind, reference, version }],
+  };
+}
+
+/** API estimate and worker revalidation share the same checked comparison and wire measurement. */
+export async function prepareCombined(
+  handle: AppDatabase,
+  target: PreparationTarget,
+  reader: ComparisonReader,
+  route: CombinedRoute,
+): Promise<Result<PreparedCombined, string>> {
+  if (!route.enforcesInputLimit) {
+    return UNAVAILABLE;
+  }
+  const reading = await createInstanceSettingsStore(handle).read();
+  const policy = readCombinedPolicy(
+    reading.settings.get(COMBINED_SETTING_KEY),
+    String(target.repoId),
+  );
+  if (!policy?.display) {
+    return { ok: false, error: "disabled" };
+  }
+  const update = await hasEarlierAnswer(handle, target);
+  if (!(update ? policy.updates : policy.initial)) {
+    return { ok: false, error: "disabled" };
+  }
+  const rows = await createConnectionStore(handle).list();
+  const connection = rows.find(
+    (row) =>
+      row.type === ConnectionTypes.OPENAI &&
+      row.state === ConnectionStates.ACTIVE &&
+      matchesCombinedHost(row.host),
+  );
+  if (!connection) {
+    return UNAVAILABLE;
+  }
+  const deps = await readDependencies(handle, target);
+  if (!deps) {
+    return UNAVAILABLE;
+  }
+  const comparison = await readComparison(reader, target);
+  if (!comparison) {
+    return UNAVAILABLE;
+  }
+  const meter = createWireMeter(
+    policy.answerTokens + policy.reasoningTokens,
+    route,
+  );
+  // The frozen comparison uses neutral metadata. Neither private work nor discussion enters the prompt.
+  const built = buildCombinedPacket(
+    {
+      ...comparison,
+      prompt: COMBINED_PROMPT,
+      title: "Maintenance update",
+      description: "Updates the project.",
+    },
+    COMBINED_PROMPT_SHA256,
+    meter,
+  );
+  if (!built.ok) {
+    return built;
+  }
+  const packet = built.value;
+  const usage = await readCombinedMeter(handle, target);
+  const quote = quoteCombined(policy, {
+    inputTokens: packet.inputTokens,
+    update,
+    meter: usage,
+    transport: route.transport,
+  });
+  if (!quote.ok) {
+    return quote;
+  }
+  const { totalTokens: _total, ...budget } = quote.value;
+  const inputs = {
+    ...deps,
+    ...budget,
+    update,
+    baseSha: packet.baseSha,
+    headSha: packet.headSha,
+    mergeBaseSha: packet.mergeBaseSha,
+    packetDigest: packet.digest,
+    configurationDigest: hash("sha256", JSON.stringify({ policy, route })),
+    promptDigest: COMBINED_PROMPT_SHA256,
+    filterDigest: COMBINED_FILTER_SHA256,
+    settingsRevision: String(reading.revision),
+    connectionId: connection.id,
+  };
+  return { ok: true, value: { packet, inputs } };
+}

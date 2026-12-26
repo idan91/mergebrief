@@ -584,7 +584,27 @@ export type {
 // A sealed token opens only under the grant row and column it was sealed for.
 export { GrantSealedColumns } from "./auth/types";
 export type { GrantSealBinding, GrantSealedColumn } from "./auth/types";
-export type { CombinedInputs } from "./stores/combined-request/types";
+export type {
+  CombinedInputs,
+  StoredCombinedRequest,
+} from "./stores/combined-request/types";
+export { canReadCombinedJob } from "./stores/combined-dispatch/access";
+export { prepareCombined } from "./stores/combined-preparation";
+export type { CombinedRoute } from "./stores/combined-preparation/types";
+export {
+  createCombinedRequests,
+  readCombinedJob,
+} from "./stores/combined-request";
+export { dispatchCombined } from "./stores/combined-dispatch";
+export { readCombinedMeter } from "./stores/combined-dispatch/meter";
+export {
+  finishCombined,
+  markCombinedValidating,
+} from "./stores/combined-completion";
+export {
+  CombinedCompletionReasons,
+  type CombinedCompletion,
+} from "./stores/combined-completion/types";
 export { createCombinedHistory } from "./stores/combined-history";
 export {
   ObservationKinds,

@@ -1,3 +1,4 @@
+import { COMBINED_ORIGIN, renderCombinedBody } from "generators/combined-body";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { readSourceMap } from "./comparison";
@@ -16,6 +17,26 @@ export type {
   PacketSourceRow,
 } from "./types";
 export { PacketFailures } from "./types";
+
+export function matchesCombinedHost(host: string): boolean {
+  return host === COMBINED_ORIGIN;
+}
+
+/** One token per UTF-8 byte is a conservative bound for a byte-level tokenizer.
+ * The caller separately attests the service framing and hard input ceiling. */
+export function createWireMeter(
+  maxOutputTokens: number,
+  route: Pick<CombinedInputMeter, "enforcesInputLimit" | "framingTokens">,
+): CombinedInputMeter {
+  return {
+    enforcesInputLimit: route.enforcesInputLimit,
+    framingTokens: route.framingTokens,
+    measurePacket(packet) {
+      const wire = renderCombinedBody(packet, maxOutputTokens);
+      return utf8ToBytes(wire).byteLength;
+    },
+  };
+}
 
 function digestText(text: string): string {
   const hash = sha256(utf8ToBytes(text));
