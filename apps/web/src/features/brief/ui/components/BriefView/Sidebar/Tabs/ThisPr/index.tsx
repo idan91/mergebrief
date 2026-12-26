@@ -1,3 +1,5 @@
+import { CombinedInventory } from "../../../../CombinedInventory";
+import type { Inventory } from "../../../../CombinedInventory/types";
 import { useEffect, useRef } from "react";
 
 import type { GroupView } from "../../../../../../model/utils/view-model";
@@ -9,6 +11,8 @@ import { ViewedSummary } from "./ViewedSummary";
 import styles from "./ThisPr.module.scss";
 
 export interface ThisPrProps {
+  jumpToInventoryChunk?: JumpChunkFromSidebar | undefined;
+  inventory?: Inventory | undefined;
   groups: GroupView[];
   activeGroupId: string | null;
   groupThreadCounts?: ReadonlyMap<string, number> | undefined;
@@ -21,6 +25,8 @@ export interface ThisPrProps {
 
 /** The This PR tab's content: the change groups in Brief order, the current one marked, each row a jump. */
 export function ThisPr({
+  jumpToInventoryChunk,
+  inventory,
   groups,
   activeGroupId,
   groupThreadCounts,
@@ -40,8 +46,8 @@ export function ThisPr({
       ?.scrollIntoView?.({ block: "center" });
   }, [selected]);
 
-  return (
-    <div className={styles["panel"]} ref={panelRef}>
+  const groupList = (
+    <>
       {jumpToChunk === undefined ? null : <ViewedSummary groups={groups} />}
       <ol className={styles["list"]}>
         {groups.map((group) => (
@@ -58,6 +64,21 @@ export function ThisPr({
           </li>
         ))}
       </ol>
+    </>
+  );
+  return (
+    <div className={styles["panel"]} ref={panelRef}>
+      {inventory && jumpToInventoryChunk ? (
+        <CombinedInventory
+          inventory={inventory}
+          jumpToGroup={jumpToGroup}
+          jumpToChunk={jumpToInventoryChunk}
+        >
+          {groupList}
+        </CombinedInventory>
+      ) : (
+        groupList
+      )}
     </div>
   );
 }

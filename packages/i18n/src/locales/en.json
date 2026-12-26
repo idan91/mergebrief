@@ -1420,6 +1420,28 @@
       "merged": "Merged",
       "closed": "Closed"
     },
+    "inventory": {
+      "description": "PR description · Revision {{index}}",
+      "additional": "Additional changes",
+      "open": "Open",
+      "dismissed": "Dismissed",
+      "uses_one": "{{count}} use",
+      "uses_other": "{{count}} uses",
+      "before": "Before {{ranges}}",
+      "after": "After {{ranges}}",
+      "renamed": "Renamed from {{path}}",
+      "copied": "Copied from {{path}}",
+      "binary": "Binary file",
+      "unclaimed": "No matching chunk in this brief.",
+      "search": "Search this PR",
+      "hint": "Find files or groups",
+      "clear": "Clear search",
+      "files_one": "{{count}} changed file",
+      "files_other": "{{count}} changed files",
+      "matches_one": "{{count}} result",
+      "matches_other": "{{count}} results",
+      "partial": "The file list is incomplete. Search covers only the files and groups shown here."
+    },
     "unattributed": {
       "label": "Unattributed",
       "remainderTitle": "Unattributed remainder",

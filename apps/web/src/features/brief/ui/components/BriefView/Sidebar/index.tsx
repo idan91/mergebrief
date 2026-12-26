@@ -1,5 +1,12 @@
+import type { Inventory } from "../../CombinedInventory/types";
 import { useTranslation } from "react-i18next";
-import { useEffect, useRef, type FocusEvent, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type FocusEvent,
+  type KeyboardEvent,
+} from "react";
 
 import { DiffViewSwitch } from "@web/components/DiffRows/DiffViewSwitch";
 import type { DiffView } from "@web/components/DiffRows/types";
@@ -40,6 +47,7 @@ import { RegionBoundary } from "@web/components/RegionBoundary";
 import styles from "./Sidebar.module.scss";
 
 export interface SidebarProps {
+  inventory?: Inventory | undefined;
   groups: GroupView[];
   jumpToGroup: (groupId: string) => void;
   /** The keyboard scroll to target: scrolls to and focuses the group heading. */
@@ -73,6 +81,7 @@ export interface SidebarProps {
  * Rendered after `<main>` so the content comes first in the tab order.
  */
 export function Sidebar({
+  inventory,
   groups,
   jumpToGroup,
   jumpToGroupHeading,
@@ -150,6 +159,10 @@ export function Sidebar({
     jumpToGroupHeading(groupId);
   };
 
+  const jumpInventoryChunk = useCallback<JumpChunkFromSidebar>(
+    (id, event) => jumpToChunk?.(id, event.detail === 0),
+    [jumpToChunk],
+  );
   const jumpChunkFromSheet: JumpChunkFromSidebar = (chunkId, event) => {
     state.collapse();
     const byKeyboard = event.detail === 0;
@@ -234,6 +247,7 @@ export function Sidebar({
       >
         {expanded ? (
           <Sheet
+            inventory={inventory}
             activeGroupId={activeGroupId}
             close={collapseToChevron}
             groupThreadCounts={groupThreadCounts}
@@ -360,6 +374,8 @@ export function Sidebar({
                 resetKey={shownTab}
               >
                 <ThisPr
+                  inventory={inventory}
+                  jumpToInventoryChunk={jumpInventoryChunk}
                   activeGroupId={activeGroupId}
                   groupThreadCounts={groupThreadCounts}
                   groups={groups}

@@ -1,0 +1,37 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .inventory {
+    padding: var(--space-3);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    overflow-wrap: anywhere;
+  }
+
+  .search {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: functions.to-rem(36px);
+    padding-inline: var(--space-3);
+    border: 1px solid var(--color-control-edge);
+    border-radius: var(--radius-md);
+    background: var(--color-well);
+    color: var(--color-text-1);
+
+    &:focus-within {
+      @include mixins.focus-ring;
+    }
+
+    @include mixins.for-phone {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+}

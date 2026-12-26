@@ -1,3 +1,4 @@
+import type { Inventory } from "../../../CombinedInventory/types";
 import { useTranslation } from "react-i18next";
 
 import { BottomSheet } from "@web/components/BottomSheet";
@@ -19,6 +20,7 @@ import { isSidebarTab } from "../utils";
 import styles from "./Sheet.module.scss";
 
 export interface SheetProps {
+  inventory?: Inventory | undefined;
   groups: GroupView[];
   activeGroupId: string | null;
   groupThreadCounts?: ReadonlyMap<string, number> | undefined;
@@ -35,6 +37,7 @@ export interface SheetProps {
 
 /** The expanded Sidebar below the tablet breakpoint: This PR with its chunks, and the revisions. */
 export function Sheet({
+  inventory,
   groups,
   activeGroupId,
   groupThreadCounts,
@@ -87,6 +90,8 @@ export function Sheet({
             resetKey={tab}
           >
             <ThisPr
+              inventory={inventory}
+              jumpToInventoryChunk={jumpToChunk}
               activeGroupId={activeGroupId}
               groupThreadCounts={groupThreadCounts}
               groups={groups}
