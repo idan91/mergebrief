@@ -120,6 +120,7 @@ const policy = {
 async function prepareDispatch(
   handle: AppDatabase = shared.handle,
   bearer = false,
+  useSharedBudget = false,
 ) {
   const db = internal(handle);
   const { request, requests } = await seedCombinedRequest(handle);
@@ -139,7 +140,7 @@ async function prepareDispatch(
     sql`insert into instance_revision(id,revision) values (true,4) on conflict(id) do update set revision=4`,
   );
   await db.execute(
-    sql`insert into instance_setting(key,value,changed_at_revision) values ('combined-policy',${JSON.stringify(policy)},4)`,
+    sql`insert into instance_setting(key,value,changed_at_revision) values ('combined-policy',${JSON.stringify({ ...policy, useSharedBudget })},4)`,
   );
   await db.execute(
     sql`insert into connection(id,type,host,state,sealed_secret,key_ref,last_four) values (${inputs.connectionId},'openai','api.openai.com','active','dummy','local','test')`,
@@ -233,7 +234,7 @@ it.skipIf(!url)(
     try {
       await installGraphileStub(handle);
       await setTestDailyCap(handle, 1);
-      const { row } = await prepareDispatch(handle);
+      const { row } = await prepareDispatch(handle, false, true);
       const projection = createGenerationProjection(handle, GATE_CTX);
       const charge = projection.chargeRun({
         target: makeBriefTarget(row.pullRequestId, row.inputs.headSha),

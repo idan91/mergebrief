@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  generatorRoute,
   isSubscriptionProvider,
   combinedPolicySchema,
   decideCombinedEffect,
@@ -32,6 +33,7 @@ import {
   isStaleRefusal,
   clearOutcome,
 } from "../value-save/utils";
+import { restoreHiddenLimits } from "./utils";
 import { DISABLED_POLICY } from "./consts";
 import type { CombinedPolicyEditorProps } from ".";
 import type { PolicyDraft } from "./types";
@@ -40,6 +42,7 @@ export function useCombinedPolicyEditorFacade({
   shown,
   saver,
   generator,
+  revision,
 }: CombinedPolicyEditorProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -54,9 +57,11 @@ export function useCombinedPolicyEditorFacade({
   const guardId = useId();
   const { edit, outcome } = state;
   const base = edit?.base ?? query.data;
+  const inherited = generatorRoute(generator);
   const initial: PolicyDraft = {
     ...DISABLED_POLICY,
-    route: {
+    useGenerator: true,
+    route: inherited ?? {
       provider: generator?.provider,
       model: generator?.model ?? "",
       effort: readEffectiveEffort(generator?.effort),
@@ -70,18 +75,56 @@ export function useCombinedPolicyEditorFacade({
     combinedPolicySchema.shape.route.shape.model.safeParse(model).success;
   const parsed = useMemo(() => combinedPolicySchema.safeParse(draft), [draft]);
   const dirty = edit !== undefined;
-  const saved = outcome?.kind === RowOutcomeKinds.SAVED;
+  const policyRevision = query.data?.revision;
+  const unsynced = policyRevision !== undefined && policyRevision !== revision;
+  const saved = outcome?.kind === RowOutcomeKinds.SAVED && !unsynced;
   useEffect(() => {
     if (saved) {
       displayRef.current?.focus();
     }
   }, [saved]);
-  const stale = base?.revision !== query.data?.revision;
+  useEffect(() => {
+    if (!shown || policyRevision === undefined || policyRevision === revision) {
+      return;
+    }
+    const policyBehind = BigInt(policyRevision) < BigInt(revision);
+    const target = policyBehind ? revision : policyRevision;
+    const { queryKey } = policyBehind
+      ? buildCombinedPolicyQueryOptions()
+      : buildInstanceConfigQueryOptions();
+    const filters = { queryKey, exact: true };
+    const previous = client.getQueryState(queryKey);
+    const pendingRead = previous?.fetchStatus === "fetching";
+    let active = true;
+    async function sync() {
+      await client.refetchQueries(filters, { cancelRefetch: false });
+      if (!active || !pendingRead) {
+        return;
+      }
+      // Failed and cancelled reads can leave the old data in the cache.
+      const result = client.getQueryState(queryKey);
+      if (
+        result?.status !== "success" ||
+        result.dataUpdateCount === previous?.dataUpdateCount
+      ) {
+        return;
+      }
+      if (result.data && BigInt(result.data.revision) < BigInt(target)) {
+        await client.refetchQueries(filters, { cancelRefetch: false });
+      }
+    }
+    void sync();
+    return () => {
+      active = false;
+    };
+  }, [shown, client, policyRevision, revision]);
+  const stale = base?.revision !== policyRevision || unsynced;
   const pending = repoId !== "";
   const requestsEnabled = draft.display && (draft.initial || draft.updates);
   const needsConsent =
     subscription && requestsEnabled && !draft.allowUnpricedSubscription;
   const savable =
+    (!draft.useGenerator || inherited !== undefined) &&
     !needsConsent &&
     !pending &&
     parsed.success &&
@@ -90,24 +133,59 @@ export function useCombinedPolicyEditorFacade({
     !sending;
   useUnsavedComposerText(guardId, dirty || pending);
 
-  function change(next: PolicyDraft) {
-    if (!base || sending) {
+  function change(input: PolicyDraft) {
+    if (!base || sending || unsynced) {
       return;
     }
     const original = base.value ?? initial;
+    const next = restoreHiddenLimits(input, original);
     const reverted = JSON.stringify(next) === JSON.stringify(original);
     setState(reverted ? CLEAN_ROW : editDraft(edit, next, base));
   }
 
-  function changeRoute(route: PolicyDraft["route"]) {
-    change({
+  function changeBudget(useSharedBudget: boolean) {
+    // Undoing a switch must preserve the older subscription cost check.
+    if (
+      !useSharedBudget &&
+      base?.value &&
+      base.value.useSharedBudget === undefined
+    ) {
+      const { useSharedBudget: _mode, ...originalMode } = draft;
+      change(originalMode);
+      return;
+    }
+    change({ ...draft, useSharedBudget });
+  }
+
+  function followGenerator(checked: boolean) {
+    const route = checked ? initial.route : draft.route;
+    const same =
+      route.provider === draft.route.provider &&
+      route.model === draft.route.model &&
+      route.effort === draft.route.effort;
+    if (same) {
+      change({ ...draft, useGenerator: checked });
+      return;
+    }
+    changeRoute(route, checked);
+  }
+
+  function changeRoute(
+    route: PolicyDraft["route"],
+    useGenerator = draft.useGenerator,
+  ) {
+    const next: PolicyDraft = {
       ...draft,
       route,
       initial: false,
       updates: false,
       tariff: undefined,
       allowUnpricedSubscription: false,
-    });
+    };
+    if (useGenerator !== undefined) {
+      next.useGenerator = useGenerator;
+    }
+    change(next);
   }
 
   const editor = useCommittedRef({ draft, change });
@@ -191,7 +269,10 @@ export function useCombinedPolicyEditorFacade({
     subscription,
     api: provider !== undefined && !subscription,
     changeRoute,
-    invalidModel: dirty && !modelValid,
+    changeBudget,
+    followGenerator,
+    hasGenerator: inherited !== undefined,
+    invalidModel: !draft.useGenerator && dirty && !modelValid,
     change,
     dirty: dirty || pending,
     repoId,
@@ -204,7 +285,8 @@ export function useCombinedPolicyEditorFacade({
     displayRef,
     saved: saved && !pending,
     sending,
-    problem,
+    problem: unsynced ? undefined : problem,
+    syncing: unsynced,
     unset: query.data?.value === undefined,
     failed: query.isError,
     loading: !query.data,

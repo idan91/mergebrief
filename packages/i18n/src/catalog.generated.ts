@@ -483,7 +483,10 @@ export type Catalog = typeof en & {
       failing_other: "{{count}} failing";
     };
     combined: (typeof en)["instance"]["combined"] & {
-      summary: "Save the Combined policy for {{recipient}}";
+      summary: "Save explanation settings for {{recipient}}";
+      budgets: (typeof en)["instance"]["combined"]["budgets"] & {
+        blocked: "Requests blocked by {{budgets}}.";
+      };
       range: "Enter a whole number from {{min}} to {{max}}.";
       repositories: "Repositories ({{total}})";
       repo: "Repository {{id}}";

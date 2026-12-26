@@ -22,19 +22,20 @@ function estimateMicros(
 }
 
 function fitsDaily(
-  caps: CombinedMeter,
+  policy: EffectiveCombinedPolicy,
   meter: CombinedMeter,
   tokens: number,
   micros: number | undefined,
 ) {
   return SCOPES.every((scope) => {
     const used = meter[scope];
-    const cap = caps[scope];
+    const cap = policy.daily[scope];
     if (used.runs >= cap.runs || tokens > cap.tokens - used.tokens) {
       return false;
     }
     if (micros === undefined) {
-      return used.micros < cap.micros;
+      // Older approvals required a positive cost allowance even without a price.
+      return policy.useSharedBudget !== undefined || used.micros < cap.micros;
     }
     return micros <= cap.micros - used.micros;
   });
@@ -91,7 +92,7 @@ export function quoteCombined(
   const reservedMicros = tariff
     ? estimateMicros(tariff, inputTokens, maxOutputTokens)
     : undefined;
-  if (!fitsDaily(policy.daily, meter, totalTokens, reservedMicros)) {
+  if (!fitsDaily(policy, meter, totalTokens, reservedMicros)) {
     return { ok: false, error: CombinedRefusals.BUDGET };
   }
   const timeoutMs = Math.min(limits.timeoutMs, ceiling.timeoutMs);

@@ -8,6 +8,7 @@ import { ModelInput } from "../GeneratorForm/ModelInput";
 import type { StoredChoice } from "../GeneratorForm/types";
 import { SaveActions } from "../SaveActions";
 import type { SettingSaver } from "../setting-save/types";
+import { DailyBudgets } from "./DailyBudgets";
 import { Repositories } from "./Repositories";
 import { PolicyNumbers } from "./PolicyNumbers";
 import {
@@ -17,14 +18,13 @@ import {
   LIMITS,
   RESERVES,
   PRICES,
-  SCOPES,
-  USAGE,
 } from "./consts";
 import { useCombinedPolicyEditorFacade } from "./useCombinedPolicyEditorFacade";
 import styles from "./CombinedPolicyEditor.module.scss";
 
 export interface CombinedPolicyEditorProps {
   generator: StoredChoice;
+  revision: string;
   saver: SettingSaver;
   shown: boolean;
 }
@@ -35,9 +35,12 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
   const modelLabelId = useId();
   const modelHintId = useId();
   const subscriptionHintId = useId();
+  const budgetHintId = useId();
   const form = useCombinedPolicyEditorFacade(props);
   const { draft, change, changeRoute, problem, subscription } = form;
   const { route } = draft;
+  const shared = draft.useSharedBudget === true;
+  const unpriced = subscription && !draft.tariff;
   function chooseProvider(value: string) {
     const changed = isProvider(value) && value !== route.provider;
     if (changed) {
@@ -65,35 +68,55 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
           form.submit();
         }}
       >
-        <div className={styles["group"]} inert={form.sending}>
+        {form.syncing ? (
+          <p role="status">{t("instance.combined.loading")}</p>
+        ) : null}
+        <fieldset
+          className={styles["group"]}
+          disabled={form.syncing}
+          inert={form.sending || form.syncing}
+        >
           <p>
             {form.unset
               ? t("instance.combined.unsaved")
               : t("instance.combined.intro")}
           </p>
-          {!form.unset && <p>{t("instance.combined.reset")}</p>}
-          <GeneratorFields
-            provider={route.provider}
-            effort={route.effort}
-            providerOptions={PROVIDER_OPTIONS}
-            onProvider={chooseProvider}
-            onEffort={(effort) => changeRoute({ ...route, effort })}
+          <Checkbox
+            checked={draft.useGenerator === true}
+            onChange={form.followGenerator}
           >
-            <FieldColumn
-              controlId={modelId}
-              label={t("instance.key.model")}
-              labelId={modelLabelId}
+            {t("instance.combined.follow")}
+          </Checkbox>
+          <fieldset className={styles["route"]} disabled={draft.useGenerator}>
+            <GeneratorFields
+              provider={route.provider}
+              effort={route.effort}
+              providerOptions={PROVIDER_OPTIONS}
+              onProvider={chooseProvider}
+              onEffort={(effort) => changeRoute({ ...route, effort })}
             >
-              <ModelInput
-                id={modelId}
-                describedBy={form.invalidModel ? modelHintId : undefined}
-                invalid={form.invalidModel}
-                required
-                value={route.model}
-                onChange={(model) => changeRoute({ ...route, model })}
-              />
-            </FieldColumn>
-          </GeneratorFields>
+              <FieldColumn
+                controlId={modelId}
+                label={t("instance.key.model")}
+                labelId={modelLabelId}
+              >
+                <ModelInput
+                  id={modelId}
+                  describedBy={form.invalidModel ? modelHintId : undefined}
+                  invalid={form.invalidModel}
+                  required
+                  value={route.model}
+                  onChange={(model) => changeRoute({ ...route, model })}
+                />
+              </FieldColumn>
+            </GeneratorFields>
+          </fieldset>
+          {draft.useGenerator && !form.hasGenerator ? (
+            <p role="status">{t("instance.combined.missingGenerator")}</p>
+          ) : null}
+          {!form.unset && !draft.useGenerator && (
+            <p>{t("instance.combined.reset")}</p>
+          )}
           {form.invalidModel && (
             <p id={modelHintId}>{t("instance.combined.modelHint")}</p>
           )}
@@ -159,37 +182,36 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
                   onEdit={(tariff) => change({ ...draft, tariff })}
                 />
               ) : undefined}
-              <p>{t("instance.combined.priceHint")}</p>
+              {unpriced ? null : <p>{t("instance.combined.priceHint")}</p>}
             </div>
           </details>
-          <details>
-            <summary>{t("instance.combined.daily")}</summary>
-            <div className={styles["group"]}>
-              <p>{t("instance.combined.usage")}</p>
-              {SCOPES.map((scope) => (
-                <PolicyNumbers
-                  key={scope}
-                  minimum={0}
-                  label={t(`instance.combined.${scope}`)}
-                  fields={USAGE}
-                  values={draft.daily[scope]}
-                  onEdit={(caps) =>
-                    change({
-                      ...draft,
-                      daily: { ...draft.daily, [scope]: caps },
-                    })
-                  }
-                />
-              ))}
-            </div>
-          </details>
+          <Checkbox
+            describedBy={budgetHintId}
+            checked={shared}
+            onChange={form.changeBudget}
+          >
+            {t("instance.combined.budgets.shared")}
+          </Checkbox>
+          <p id={budgetHintId}>
+            {t("spend.explanations")}{" "}
+            {t("instance.combined.budgets.sharedHint")}
+          </p>
+          {shared ? null : (
+            <DailyBudgets
+              legacy={draft.useSharedBudget === undefined}
+              daily={draft.daily}
+              onChange={(daily) => change({ ...draft, daily })}
+              unpriced={unpriced}
+            />
+          )}
           <Repositories
             rows={draft.repositories}
+            unpriced={unpriced}
             repoId={form.repoId}
             onType={form.setRepoId}
             onEdit={form.changeRepositories}
           />
-        </div>
+        </fieldset>
         {problem ? <p role="alert">{t(problem)}</p> : undefined}
         <SaveActions
           busy={props.saver.busy}

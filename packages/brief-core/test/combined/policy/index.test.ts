@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Efforts, Providers } from "types/generator-config";
 import {
   readCombinedPolicy,
+  decideCombinedEffect,
   quoteCombined,
   type CombinedMeter,
   type CombinedRequest,
@@ -334,4 +335,89 @@ describe("permitted generator routes", () => {
       ).toBe(!subscription);
     },
   );
+});
+
+it("follows a saved generator without reusing prices for a new model", () => {
+  const inherited = { ...policy, useGenerator: true };
+  const generator = { ...route, model: "different", effort: "high" };
+  const settings = new Map([["generator", generator]]);
+  expect(readCombinedPolicy(inherited, "42", settings)).toMatchObject({
+    route: generator,
+    initial: false,
+    display: true,
+  });
+  expect(readCombinedPolicy(inherited, "42", settings)?.tariff).toBeUndefined();
+  expect(readCombinedPolicy(policy, "42", settings)?.route).toEqual(route);
+});
+
+it("follows changes to a subscription and keeps the approved limits", () => {
+  const { tariff: _tariff, ...unpriced } = policy;
+  const inherited = {
+    ...unpriced,
+    useGenerator: true,
+    allowUnpricedSubscription: true,
+    route: { ...route, provider: "claude-code" },
+  };
+  const generator = {
+    provider: "codex",
+    model: "gpt-6.3-astra",
+    effort: "high",
+  };
+  const settings = new Map([["generator", generator]]);
+  expect(readCombinedPolicy(inherited, "42", settings)).toMatchObject({
+    route: generator,
+    initial: true,
+    daily: policy.daily,
+  });
+  expect(
+    readCombinedPolicy(inherited, "42", new Map([["generator", {}]])),
+  ).toMatchObject({ display: true, initial: false });
+});
+
+describe("shared daily generation budget", () => {
+  const shared = { ...policy, useSharedBudget: true, daily: meter };
+  it("keeps prices and repository limits with a shared budget", () => {
+    expect(decide(shared)).toMatchObject({
+      ok: true,
+      value: { reservedMicros: 2900 },
+    });
+    expect(decide({ ...shared, useSharedBudget: false }).ok).toBe(false);
+    expect(decide({ ...policy, daily: meter }).ok).toBe(false);
+    expect(decide({ ...shared, tariff: undefined }).ok).toBe(false);
+    for (const daily of [{ runs: 0 }, { tokens: 999 }, { micros: 2899 }]) {
+      expect(
+        decide({ ...shared, repositories: [{ repoId: "42", daily }] }),
+      ).toEqual({ ok: false, error: "budget" });
+    }
+  });
+
+  it("requires authorization to remove extra limits on an active policy", () => {
+    expect(decideCombinedEffect(policy, shared)).toBe("loosening");
+    expect(decideCombinedEffect(shared, policy)).toBe("tightening");
+  });
+
+  it("uses only run and token limits on an explicitly unpriced subscription", () => {
+    const chosen = { ...route, provider: Providers.CLAUDE_CODE };
+    const custom = {
+      ...policy,
+      useSharedBudget: false,
+      route: chosen,
+      tariff: undefined,
+      allowUnpricedSubscription: true,
+      daily: { ...policy.daily, instance: { ...caps, micros: 0 } },
+    };
+    const input = {
+      ...request,
+      transport: { ...request.transport, ...chosen, subscription: true },
+    };
+    const { useSharedBudget: _mode, ...legacy } = custom;
+    expect(decide(legacy, input).ok).toBe(false);
+    expect(decideCombinedEffect(legacy, custom)).toBe("loosening");
+    expect(decide(custom, input).ok).toBe(true);
+    expect(
+      decide({ ...custom, allowUnpricedSubscription: false }, input).ok,
+    ).toBe(false);
+    expect(decide({ ...custom, daily: meter }, input).ok).toBe(false);
+    expect(decide({ ...custom, tariff: policy.tariff }, input).ok).toBe(false);
+  });
 });

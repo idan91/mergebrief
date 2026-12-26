@@ -108,6 +108,7 @@ export function SectionBody({
       ))}
       {generation ? (
         <CombinedPolicyEditor
+          revision={revision}
           generator={generator}
           saver={saver}
           shown={shown}

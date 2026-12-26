@@ -2,12 +2,13 @@ import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { readAttempt } from "../combined-request";
 import {
+  COMBINED_SETTING_KEYS,
   COMBINED_SETTING_KEY,
   quoteCombined,
   readCombinedPolicy,
   type CombinedRequest,
 } from "brief-core/combined-policy";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, inArray } from "drizzle-orm";
 import { CombinedAttemptStates } from "types/combined";
 import { internal, type AppDatabase, type Tx } from "../../db/handle";
 import { combinedAttempt } from "../../schema/combined";
@@ -33,15 +34,22 @@ async function lockPolicy(tx: Tx, request: StoredCombinedRequest) {
   if (revision?.revision.toString() !== request.inputs.settingsRevision) {
     return undefined;
   }
-  const [setting] = await tx
-    .select({ value: instanceSetting.value })
+  const rows = await tx
+    .select({ key: instanceSetting.key, value: instanceSetting.value })
     .from(instanceSetting)
-    .where(eq(instanceSetting.key, COMBINED_SETTING_KEY))
+    .where(inArray(instanceSetting.key, COMBINED_SETTING_KEYS))
     .for("share");
-  if (!setting?.value) {
-    return undefined;
+  const settings = new Map<string, unknown>();
+  for (const row of rows) {
+    if (row.value !== null) {
+      settings.set(row.key, JSON.parse(row.value));
+    }
   }
-  return readCombinedPolicy(JSON.parse(setting.value), String(request.repoId));
+  return readCombinedPolicy(
+    settings.get(COMBINED_SETTING_KEY),
+    String(request.repoId),
+    settings,
+  );
 }
 
 function waiting(

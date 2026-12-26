@@ -14,7 +14,7 @@ const route = {
   effort: "medium",
 } as const;
 it.skipIf(!url)(
-  "uses a single subscribed Claude Code launch without an API connection",
+  "shares the Brief budget for one inherited Claude Code launch",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "combined-test-"));
     onTestFinished(() => rm(root, { recursive: true, force: true }));
@@ -37,7 +37,7 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2))+
 console.log(${JSON.stringify(JSON.stringify(envelope))});
 `;
     await writeFile(command, script, { mode: 0o700 });
-    const journey = await openJourney(url, { ...route, command });
+    const journey = await openJourney(url, { ...route, command }, true);
     expect(journey.inputs.route).toEqual(route);
     expect(journey.inputs.connectionId).toBeUndefined();
     expect(journey.inputs.reservedMicros).toBeUndefined();
@@ -60,6 +60,7 @@ console.log(${JSON.stringify(JSON.stringify(envelope))});
       ok: true,
       value: { disposition: "reused" },
     });
+    expect((await journey.readMeter()).instance.runs).toBe(1);
   },
 );
 
