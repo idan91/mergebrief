@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FetchedPr } from "../../src/github/types";
 import { countPullRequestSecrets } from "../../src/generation/pull-request-secrets";
 import {
@@ -6,11 +6,16 @@ import {
   redactDiffSecrets,
   redactProseSecrets,
 } from "../../src/generation/redaction";
-import { TOKEN_PREFIX } from "../../src/generation/redaction/consts";
+import {
+  KEY_BEGIN,
+  TOKEN_LINE_FORMATS,
+  TOKEN_PREFIX,
+} from "../../src/generation/redaction/consts";
 import {
   SecretKinds,
   type SecretKind,
 } from "../../src/generation/redaction/types";
+import { createLineScan } from "../../src/generation/redaction/utils";
 import {
   FAKE_PEM_BEGIN,
   FAKE_PEM_BODY,
@@ -1074,6 +1079,240 @@ describe("redaction of a value assigned to a secret-named key", () => {
   });
 });
 
+describe("redaction passes", () => {
+  /** The raw text, the text without its hidden chars, and that text with glued tokens set apart. */
+  const HIDDEN_TEXT_PASSES = 3;
+  const lines = ["+const total = rows.length;", "-return total;", " }"];
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("reads each line once when the text holds no hidden char", () => {
+    const readLine = vi.spyOn(KEY_BEGIN, "exec");
+
+    redactDiffSecrets(lines.join("\n"));
+
+    expect(readLine).toHaveBeenCalledTimes(lines.length);
+  });
+
+  it("reads each line three times when one line holds a hidden char", () => {
+    const readLine = vi.spyOn(KEY_BEGIN, "exec");
+
+    redactDiffSecrets([...lines, "+// \u200B"].join("\n"));
+
+    expect(readLine).toHaveBeenCalledTimes(
+      (lines.length + 1) * HIDDEN_TEXT_PASSES,
+    );
+  });
+});
+
+describe("createLineScan", () => {
+  function readMatches(
+    scan: ReturnType<typeof createLineScan>,
+    text: string,
+  ): string[] {
+    return scan(text).map(({ match }) => match[0]);
+  }
+
+  it("scans every line for a format that requires nothing", () => {
+    const scan = createLineScan([
+      { lead: "", required: "", rest: String.raw`pin-\d+` },
+      { lead: "", required: "key_", rest: String.raw`\d+` },
+    ]);
+
+    expect(readMatches(scan, "a pin-42")).toEqual(["pin-42"]);
+  });
+
+  it("scans every line for a format that omits what it requires", () => {
+    // @ts-expect-error -- `required` is mandatory
+    const scan = createLineScan([{ lead: "", rest: String.raw`pin-\d+` }]);
+
+    expect(readMatches(scan, "a pin-42")).toEqual(["pin-42"]);
+  });
+
+  it("never matches without what the format requires", () => {
+    const scan = createLineScan([
+      { lead: "a|b", required: "X|Y", rest: "c|d" },
+    ]);
+
+    expect(readMatches(scan, "a b c d ac bd")).toEqual([]);
+    expect(readMatches(scan, "aXc bYd")).toEqual(["aXc", "bYd"]);
+  });
+
+  it("looks for what a format requires in the case the pattern reads", () => {
+    const format = { lead: "", required: "key", rest: "=1" };
+
+    expect(readMatches(createLineScan([format], "i"), "KeY=1")).toEqual([
+      "KeY=1",
+    ]);
+    expect(readMatches(createLineScan([format]), "KeY=1")).toEqual([]);
+  });
+
+  it.each([
+    ["a lead that opens an alternative", { lead: "x)|(?:y" }],
+    ["a requirement that closes its group", { required: "x)?(?:y" }],
+    ["a rest that opens an alternative", { rest: "x)|(?:y" }],
+  ])("refuses %s", (_label, part) => {
+    const format = { lead: "a", required: "b", rest: "c", ...part };
+
+    expect(() => createLineScan([format])).toThrow("Unmatched ')'");
+  });
+
+  it.each([String.raw`\k<lead>`, String.raw`\1`])(
+    "refuses a requirement that refers back with %s",
+    (required) => {
+      expect(() =>
+        createLineScan([{ lead: "a", required, rest: "c" }]),
+      ).toThrow("cannot refer to a group");
+    },
+  );
+});
+
+describe("the checks that skip a line", () => {
+  /** Every start each format allows, written out by hand, with a tail that completes it. */
+  const TOKEN_STARTS: readonly (readonly [
+    SecretKind,
+    readonly string[],
+    string,
+  ])[] = [
+    [
+      SecretKinds.GITHUB_TOKEN,
+      ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"],
+      "A1b2C3d4".repeat(5),
+    ],
+    [
+      SecretKinds.GITLAB_TOKEN,
+      [
+        "glpat-",
+        "glrt-",
+        "gldt-",
+        "glptt-",
+        "glcbt-",
+        "gloas-",
+        "glimt-",
+        "glsoat-",
+        "glffct-",
+        "glagent-",
+      ],
+      "A1b2C3d4".repeat(3),
+    ],
+    [
+      SecretKinds.SLACK_TOKEN,
+      [
+        "xoxa-",
+        "xoxb-",
+        "xoxc-",
+        "xoxd-",
+        "xoxe-",
+        "xoxp-",
+        "xoxr-",
+        "xoxs-",
+        "xapp-",
+      ],
+      "A1b2C3d4".repeat(3),
+    ],
+    [SecretKinds.STRIPE_KEY, ["sk_live_", "rk_live_"], "A1b2C3d4".repeat(3)],
+    [SecretKinds.NPM_TOKEN, ["npm_"], "A1b2C3".repeat(6)],
+    [SecretKinds.ANTHROPIC_KEY, ["sk-ant-"], "A1b2C3d4".repeat(3)],
+    [
+      SecretKinds.OPENAI_KEY,
+      ["sk-", "sk-proj-", "sk-svcacct-", "sk-admin-"],
+      "A1b2C3d4".repeat(6),
+    ],
+    [SecretKinds.AWS_ACCESS_KEY_ID, ["AKIA", "ASIA"], "A1B2C3D4".repeat(2)],
+    [SecretKinds.GOOGLE_API_KEY, ["AIza"], "A1b2C".repeat(7)],
+    [SecretKinds.JWT, ["eyJ"], FAKE_SECRETS[SecretKinds.JWT].slice(3)],
+  ];
+  const TOKEN_ROWS = TOKEN_STARTS.flatMap(([kind, starts, tail]) =>
+    starts.map((start) => [start, kind, tail] as const),
+  );
+  const SECRET_NAMES = [
+    "password",
+    "passwd",
+    "passphrase",
+    "secret",
+    "token",
+    ...["api", "secret", "access", "private"].flatMap((word) => [
+      `${word}key`,
+      `${word}_key`,
+      `${word}-key`,
+    ]),
+  ];
+
+  function capitalize(name: string): string {
+    return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+  }
+
+  function alternateCase(name: string): string {
+    return name.replace(/..?/g, capitalize);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(TOKEN_ROWS)(
+    "lets a token starting %s through",
+    (start, kind, tail) => {
+      expect(redactProseSecrets(`x ${start}${tail} y`).text).toBe(
+        `x ${stubMarker(kind)} y`,
+      );
+    },
+  );
+
+  it("has a sample start for every format", () => {
+    const starts = TOKEN_ROWS.map(([start]) => start);
+    const unsampled = TOKEN_LINE_FORMATS.filter(({ prefix }) => {
+      const opener = new RegExp(`^(?:${prefix})$`);
+      return !starts.some((start) => opener.test(start));
+    });
+
+    expect(unsampled).toEqual([]);
+  });
+
+  it.each(
+    SECRET_NAMES.flatMap((name) => [
+      name,
+      name.toUpperCase(),
+      capitalize(name),
+      alternateCase(name),
+    ]),
+  )("lets a quoted value under %s through", (name) => {
+    expect(redactProseSecrets(`${name}: "a1b2c3d4e5"`).text).not.toContain(
+      "a1b2c3d4e5",
+    );
+  });
+
+  it.each(
+    SECRET_NAMES.filter((name) => !name.includes("-")).map((name) =>
+      name.toUpperCase(),
+    ),
+  )("lets a bare value under %s through", (name) => {
+    expect(redactProseSecrets(`${name}=a1b2c3d4e5`).text).not.toContain(
+      "a1b2c3d4e5",
+    );
+  });
+
+  it.each([
+    ["no pattern over a line that holds none", "+const total = 1;", 0],
+    [
+      "the token patterns alone over a token prefix",
+      "+import sk-learn",
+      TOKEN_LINE_FORMATS.length,
+    ],
+    ["the URL pattern alone over a URL", "+see https://example.com", 1],
+    ["the quoted keyed pattern alone over a name", "+type Token = 1;", 1],
+    ["both keyed patterns alone over an env name", "+TOKEN=1", 2],
+  ])("runs %s", (_label, line, patternCount) => {
+    const runPattern = vi.spyOn(RegExp.prototype, Symbol.matchAll);
+
+    redactDiffSecrets(line);
+
+    expect(runPattern).toHaveBeenCalledTimes(patternCount);
+  });
+});
+
 describe("hunk header cost", () => {
   it.each([
     [
@@ -1208,6 +1447,15 @@ describe("countPullRequestSecrets", () => {
 describe("pattern cost", () => {
   it.each([
     ["one long word", (chars: number) => "a".repeat(chars)],
+    [
+      "one word in a line no check skips",
+      (chars: number) => `AKIA :// token ${"a".repeat(chars)}`,
+    ],
+    [
+      "words that almost pass a check",
+      (chars: number) =>
+        "github_pa passwor private_ke glagent :/ ".repeat(chars / 40),
+    ],
     [
       "repeated prefixes",
       (chars: number) => "ghp_sk-ant-xoxb-AKIAeyJ.".repeat(chars / 24),

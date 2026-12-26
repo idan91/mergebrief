@@ -66,9 +66,33 @@ export interface SecretRedaction {
 
 export type SecretKindCounts = Partial<Record<SecretKind, number>>;
 
-/** A single-line format; `accepts` vetoes a match the shape alone cannot rule out. */
-export interface TokenPattern {
+/**
+ * A single-line pattern as regex source in three parts, each valid on its own.
+ * Every match holds `required`, so a line without it is skipped; `""` stands
+ * for a pattern with nothing to require, and skips no line.
+ */
+export interface LineFormat {
+  readonly lead: string;
+  readonly required: string;
+  readonly rest: string;
+}
+
+export interface LineMatch<Format extends LineFormat> {
+  readonly format: Format;
+  readonly match: RegExpExecArray;
+}
+
+/** A credential known by its prefix. */
+export interface TokenFormat {
   readonly kind: SecretKind;
-  readonly pattern: RegExp;
+  /** Regex source that opens every match. */
+  readonly prefix: string;
+  /** Regex source for the rest of the token. */
+  readonly tail: string;
+  /** Class members a neighbouring char must not be, or the match is part of a longer word. */
+  readonly tokenChars: string;
+  /** Vetoes a match the shape alone cannot rule out. */
   readonly accepts?: (match: string) => boolean;
 }
+
+export interface TokenLineFormat extends TokenFormat, LineFormat {}

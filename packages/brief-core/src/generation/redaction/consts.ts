@@ -1,5 +1,11 @@
-import { SecretKinds, type SecretKind, type TokenPattern } from "./types";
-import { buildTokenPattern, ESCAPE_BEFORE_TOKEN, isJwt } from "./utils";
+import {
+  SecretKinds,
+  type LineFormat,
+  type SecretKind,
+  type TokenFormat,
+  type TokenLineFormat,
+} from "./types";
+import { buildTokenLineFormat, ESCAPE_BEFORE_TOKEN, isJwt } from "./utils";
 
 const KEY_LABEL = String.raw`(?:(?:RSA|EC|DSA|OPENSSH|ENCRYPTED|PGP) )?PRIVATE KEY(?: BLOCK)?-----`;
 
@@ -44,10 +50,11 @@ export const PPK_PRIVATE_LINES = /^Private-Lines: \d+$/;
 export const KEY_MATERIAL = /[A-Za-z0-9+/]{16,}/;
 
 /** The password runs to the last `@` before the path, so an unencoded `@` inside it stays covered. */
-export const URL_PASSWORD = new RegExp(
-  String.raw`(?<=^|[^A-Za-z0-9+.-]|${ESCAPE_BEFORE_TOKEN})([A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s/?#@:"'\x60]*:)([^\s/?#"'\x60]+)@`,
-  "g",
-);
+export const URL_PASSWORD: LineFormat = {
+  lead: String.raw`(?<=^|[^A-Za-z0-9+.-]|${ESCAPE_BEFORE_TOKEN})[A-Za-z][A-Za-z0-9+.-]*`,
+  required: "://",
+  rest: String.raw`(?<separator>[^\s/?#@:"'\x60]*:)(?<value>[^\s/?#"'\x60]+)@`,
+};
 
 /** The start of each fixed-prefix format below, tried only where a hidden char was removed. */
 export const TOKEN_PREFIX =
@@ -122,20 +129,24 @@ const PLAIN_SEPARATOR = String.raw`[ \t]*(?:=>|:=|[:=])`;
  */
 const KEY_SEPARATOR = String.raw`(?:\??(?:${COLON_TYPED_SEPARATOR}|${PLAIN_SEPARATOR})|${SPACE_TYPED_SEPARATOR}|(?:["']\]?|\])\??${PLAIN_SEPARATOR})`;
 
+/** From a key to the opening quote of its value. */
+const QUOTED_SEPARATOR = String.raw`${KEY_SEPARATOR}[ \t]*(?<quote>["'\x60])`;
+
 /**
  * A secret-named key up to the opening quote of its value: the key, then its
  * separator. A name that only starts with the word (`tokenCount`) is no key.
  */
-const KEYED_QUOTED_HEAD = String.raw`(?<![${NAME_CHARS}])(?<head>(?<key>[${NAME_CHARS}]*${SECRET_NAME_END})${KEY_SEPARATOR}[ \t]*(?<quote>["'\x60]))`;
+const KEYED_QUOTED_HEAD = String.raw`(?<![${NAME_CHARS}])(?<head>(?<key>[${NAME_CHARS}]*${SECRET_NAME_END})${QUOTED_SEPARATOR})`;
 
 /** One character of a quoted literal: an escape, or anything but white space and the quote that opened it. */
 const QUOTED_CHAR = String.raw`(?:\\.|(?!\k<quote>)[^\s\\])`;
 
-/** A secret-named key, a separator and a quoted literal with no white space. */
-export const KEYED_QUOTED_VALUE = new RegExp(
-  String.raw`${KEYED_QUOTED_HEAD}(?<value>${QUOTED_CHAR}${KEYED_VALUE_LENGTH})\k<quote>`,
-  "gi",
-);
+/** A secret-named key in any case, a separator and a quoted literal with no white space. */
+export const KEYED_QUOTED_VALUE: LineFormat = {
+  lead: `(?<![${NAME_CHARS}])[${NAME_CHARS}]*`,
+  required: SECRET_NAME_END,
+  rest: String.raw`(?<separator>${QUOTED_SEPARATOR})(?<value>${QUOTED_CHAR}${KEYED_VALUE_LENGTH})\k<quote>`,
+};
 
 /** The same literal where git cut a hunk header before its closing quote: what is left runs to the end. */
 export const TRUNCATED_KEYED_VALUE = new RegExp(
@@ -148,10 +159,11 @@ export const TRUNCATED_KEYED_VALUE = new RegExp(
  * code assigns identifiers and calls the same way. The value is read whole
  * or not at all, so one that runs into `(` or `$` is never cut to fit.
  */
-export const KEYED_BARE_VALUE = new RegExp(
-  String.raw`(?<![${NAME_CHARS}])(?<head>(?<key>[A-Z0-9_]*${SHOUT_NAME_END})=)(?=(?<value>[^\s"'\x60()$]${KEYED_VALUE_LENGTH}))\k<value>(?=[\s"'\x60]|$)`,
-  "g",
-);
+export const KEYED_BARE_VALUE: LineFormat = {
+  lead: `(?<![${NAME_CHARS}])[A-Z0-9_]*`,
+  required: SHOUT_NAME_END,
+  rest: String.raw`(?<separator>=)(?=(?<value>[^\s"'\x60()$]${KEYED_VALUE_LENGTH}))\k<value>(?=[\s"'\x60]|$)`,
+};
 
 /**
  * A value that reads as a name: lowercase words and short numbers behind
@@ -208,61 +220,75 @@ const WORD_OR_DASH = "A-Za-z0-9_-";
 const ALPHANUMERIC = "A-Za-z0-9";
 
 /** Fixed-prefix formats only; `sk-ant-` precedes the OpenAI rule that shares `sk-`. */
-export const TOKEN_PATTERNS: readonly TokenPattern[] = [
+const TOKEN_FORMATS: readonly TokenFormat[] = [
   {
     kind: SecretKinds.GITHUB_TOKEN,
-    pattern: buildTokenPattern(
-      "gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{22,255}",
-      WORD,
-    ),
+    prefix: "gh[pousr]_",
+    tail: "[A-Za-z0-9]{36,255}",
+    tokenChars: WORD,
+  },
+  {
+    kind: SecretKinds.GITHUB_TOKEN,
+    prefix: "github_pat_",
+    tail: "[A-Za-z0-9_]{22,255}",
+    tokenChars: WORD,
   },
   {
     kind: SecretKinds.GITLAB_TOKEN,
-    pattern: buildTokenPattern(
-      "gl(?:pat|rt|dt|ptt|cbt|oas|imt|soat|ffct|agent)-[A-Za-z0-9_-]{20,}",
-      WORD_OR_DASH,
-    ),
+    prefix: "gl(?:pat|rt|dt|ptt|cbt|oas|imt|soat|ffct|agent)-",
+    tail: "[A-Za-z0-9_-]{20,}",
+    tokenChars: WORD_OR_DASH,
   },
   {
     kind: SecretKinds.SLACK_TOKEN,
-    pattern: buildTokenPattern(
-      "(?:xox[abcdeprs]|xapp)-[A-Za-z0-9-]{10,}",
-      WORD_OR_DASH,
-    ),
+    prefix: "(?:xox[abcdeprs]|xapp)-",
+    tail: "[A-Za-z0-9-]{10,}",
+    tokenChars: WORD_OR_DASH,
   },
   {
     kind: SecretKinds.STRIPE_KEY,
-    pattern: buildTokenPattern("[rs]k_live_[A-Za-z0-9]{16,}", WORD),
+    prefix: "[rs]k_live_",
+    tail: "[A-Za-z0-9]{16,}",
+    tokenChars: WORD,
   },
   {
     kind: SecretKinds.NPM_TOKEN,
-    pattern: buildTokenPattern("npm_[A-Za-z0-9]{36}", WORD),
+    prefix: "npm_",
+    tail: "[A-Za-z0-9]{36}",
+    tokenChars: WORD,
   },
   {
     kind: SecretKinds.ANTHROPIC_KEY,
-    pattern: buildTokenPattern("sk-ant-[A-Za-z0-9_-]{20,}", WORD_OR_DASH),
+    prefix: "sk-ant-",
+    tail: "[A-Za-z0-9_-]{20,}",
+    tokenChars: WORD_OR_DASH,
   },
   {
     kind: SecretKinds.OPENAI_KEY,
-    pattern: buildTokenPattern(
-      "sk-(?:(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9_-]{20,}T3BlbkFJ[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{48})",
-      WORD_OR_DASH,
-    ),
+    prefix: "sk-",
+    tail: "(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9_-]{20,}T3BlbkFJ[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{48}",
+    tokenChars: WORD_OR_DASH,
   },
   {
     kind: SecretKinds.AWS_ACCESS_KEY_ID,
-    pattern: buildTokenPattern("(?:AKIA|ASIA)[A-Z0-9]{16}", ALPHANUMERIC),
+    prefix: "AKIA|ASIA",
+    tail: "[A-Z0-9]{16}",
+    tokenChars: ALPHANUMERIC,
   },
   {
     kind: SecretKinds.GOOGLE_API_KEY,
-    pattern: buildTokenPattern("AIza[0-9A-Za-z_-]{35}", WORD_OR_DASH),
+    prefix: "AIza",
+    tail: "[0-9A-Za-z_-]{35}",
+    tokenChars: WORD_OR_DASH,
   },
   {
     kind: SecretKinds.JWT,
-    pattern: buildTokenPattern(
-      String.raw`eyJ[A-Za-z0-9_-]{2,}\.eyJ[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]*`,
-      WORD_OR_DASH,
-    ),
+    prefix: "eyJ",
+    tail: String.raw`[A-Za-z0-9_-]{2,}\.eyJ[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]*`,
+    tokenChars: WORD_OR_DASH,
     accepts: isJwt,
   },
 ];
+
+export const TOKEN_LINE_FORMATS: readonly TokenLineFormat[] =
+  TOKEN_FORMATS.map(buildTokenLineFormat);
