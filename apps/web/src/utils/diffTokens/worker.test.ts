@@ -251,6 +251,76 @@ describe("diff token worker", () => {
   });
 });
 
+describe("diff token worker's first line in a language", () => {
+  const SLOW_START_MS = 1000;
+  const ROWS: TokenizableRow[] = [
+    { kind: DiffLineKinds.ADD, content: 'const total = count("a") + 1;' },
+    { kind: DiffLineKinds.ADD, content: "return total;" },
+  ];
+
+  /** Time passes once, while the first line to be coloured is under way. */
+  function stubSlowStart(): void {
+    vi.spyOn(Date, "now").mockReturnValue(SLOW_START_MS).mockReturnValueOnce(0);
+  }
+
+  /** Every look at the clock is past shiki's limit for one line. */
+  function stubSlowClock(): void {
+    let now = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => {
+      now += SLOW_START_MS;
+      return now;
+    });
+  }
+
+  function sendRows(requestId: number): void {
+    sendToWorker({
+      kind: TokenMessageKinds.TOKENIZE,
+      requestId,
+      sourceId: "chunk-1",
+      grammar: GrammarNames.TSX,
+      mode: TokenizeModes.STANDALONE,
+      rows: ROWS,
+    });
+  }
+
+  async function readReplyCount(count: number): Promise<void> {
+    await vi.waitFor(
+      () => {
+        expect(sent).toHaveLength(count);
+      },
+      { timeout: COLD_GRAMMAR_WAIT_MS },
+    );
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("colours it as it would once the language is warm", async () => {
+    await startWorkerModule();
+    stubSlowStart();
+    sendRows(1);
+    await readReplyCount(1);
+    vi.restoreAllMocks();
+    sendRows(2);
+    await readReplyCount(2);
+
+    expect(readTokensByRow(1)).toEqual(readTokensByRow(2));
+  });
+
+  it("still gives up on real code that is slow by itself", async () => {
+    await startWorkerModule();
+    stubSlowClock();
+    sendRows(1);
+    await readReplyCount(1);
+    vi.restoreAllMocks();
+    sendRows(2);
+    await readReplyCount(2);
+
+    expect(readTokensByRow(1)).not.toEqual(readTokensByRow(2));
+  });
+});
+
 describe("diff token worker grammar loaders", () => {
   it.each(GRAMMAR_SAMPLES)(
     "colours a %s row through its grammar loader",
