@@ -523,15 +523,19 @@ describe("placing a repo by its owner", () => {
     arrangeManyInstallations();
     const resolver = buildResolver();
 
-    for (const request of [await bindRequest(), await bindRequest()]) {
-      await resolver.resolveInstallationForRepo(
-        request,
-        ACME_REPO,
-        log,
-        ACME_ACCOUNT,
-      );
-      await resolver.listAllowedRepos(request, log);
-    }
+    const viewers = [await bindRequest(), await bindRequest()];
+
+    await Promise.all(
+      viewers.map(async (request) => {
+        await resolver.resolveInstallationForRepo(
+          request,
+          ACME_REPO,
+          log,
+          ACME_ACCOUNT,
+        );
+        await resolver.listAllowedRepos(request, log);
+      }),
+    );
 
     expect(countListingsEach()).toEqual(TWICE_EACH);
   });
@@ -594,6 +598,20 @@ describe("placing a repo by its owner", () => {
 
     expect(placed.ok && placed.value.world).toEqual(IN_ACME);
     expect(listWalkedInstallations()).toEqual(EVERY_INSTALLATION);
+  });
+
+  it("settles nothing early for an owner two installations claim", async () => {
+    arrangeManyInstallations({ ...ACME, accountId: OCTO_ACCOUNT });
+    const request = failWalkOf(await bindRequest(), ACME_ID, UPSTREAM_DOWN);
+
+    const placed = await buildResolver().resolveInstallationForRepo(
+      request,
+      OCTO_REPO,
+      log,
+      OCTO_ACCOUNT,
+    );
+
+    expect(!placed.ok && placed.error.status).toBe(502);
   });
 
   it("takes the full walk when the owner's listing does not name the repo", async () => {

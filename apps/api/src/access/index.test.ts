@@ -32,7 +32,6 @@ import {
   type RepoWorld,
 } from "../routes/installation-resolver";
 import { repoAuthzLayer } from "./index";
-import type { RequestGitHub } from "./reviewer-binding";
 import { AUTHZ_CACHE_TTL_MS } from "./consts";
 import { AccessFootings, type AuthzEnv } from "./types";
 import { createErrorHandler } from "../shared-errors/on-error";
