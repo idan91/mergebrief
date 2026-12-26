@@ -739,6 +739,23 @@ describe("useScrollToTarget", () => {
     expect(section.scrollIntoView).not.toHaveBeenCalled();
   });
 
+  it("hands focus to a section's own toggle", () => {
+    const section = mountCard("intent-bar", 300);
+    const toggle = document.createElement("button");
+    section.append(toggle);
+    const { result } = renderScrollToTarget();
+
+    act(() => {
+      result.current.scrollToTarget(
+        { kind: ScrollTargetKinds.SECTION, sectionId: "intent-bar" },
+        { ...SMOOTH, focus: true },
+      );
+      vi.advanceTimersByTime(1);
+    });
+
+    expect(document.activeElement).toBe(toggle);
+  });
+
   it("re-places a section a reflow moved after it reached the top", () => {
     const section = mountCard("intent-bar", 300);
     section.scrollIntoView = vi.fn(() => {

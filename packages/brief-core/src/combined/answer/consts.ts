@@ -1,14 +1,14 @@
 /** Names the rules that turn a reply into an answer. Any change to what they accept, drop or shorten takes a new number. */
-export const COMBINED_FILTER = "combined-json-3";
+export const COMBINED_FILTER = "combined-json-4";
 export const COMBINED_FILTER_SHA256 =
-  "b29dfa81ffe01cf06666ae3349bbb765c6e8d4697747ded1b7d8ebff9c24228f";
+  "508c636380d0006b5a25480457843917f78f307421dd9586d5b67cb18d491644";
 export const COMBINED_PROMPT_SHA256 =
-  "8bdecb9856b0b6f4fc9fabe05f0c6301c058dd607bf77f2bfef75c12e847ba84";
+  "9c166fbe4124330069b11893517bd000eb9d45ad827602393fb08c903268f2ce";
 
 /** The most characters of each text and entries of each list an answer keeps. */
 export const COMBINED_LIMITS = {
   HEADLINE: 240,
-  SUMMARY: 480,
+  SENTENCE: 360,
   TITLE: 160,
   EXPLANATION: 1_200,
   CAPTION: 160,
@@ -24,23 +24,31 @@ export const COMBINED_LIMITS = {
   TABLE_ROWS: 12,
 } as const;
 
-export const COMBINED_PROMPT = `Explain this pull request to a reviewer who has not read it. Use everyday words and short sentences. Reply with one JSON object in this shape and nothing else. No text around it, no code fence, no links.
+export const COMBINED_PROMPT = `Explain this pull request to a new team member who can read code but has never seen this product. Reply with one JSON object in this shape and nothing else. No text around it, no code fence, no links.
 
-{"headline":"","summary":"","outcomes":[{"title":"","explanation":"","visual":{},"first":{"kind":"code","side":"new","start":42,"end":47,"label":""},"related":[]}]}
+{"headline":"","area":"","why":"","outcomes":[{"title":"","explanation":"","how":"","visual":{},"first":{"kind":"code","side":"new","start":42,"end":47,"label":""},"related":[]}]}
 
-HEADLINE AND SUMMARY
-- headline: one plain sentence of at most 10 words with the main consequence for the people or callers affected, such as "Guests can move a booking without calling." No status codes, setting names or identifiers.
-- summary: one sentence of at most 25 words on why it matters or what happened before. No jargon.
+INPUT
+Below are the title, the description, the ticket and goals when known, then the numbered patch. The goals are an earlier check of what was asked against what the patch does, so use them to pick what matters. A goal marked not-stated is something the patch does that nobody asked for. The patch decides what is true.
+
+WORDS
+Use simple, everyday words and short sentences, one idea in each. The first time you need a product term, say what it means in a few words, or use a plain word instead: "the email sent after payment", not "the confirmation job". The headline, area, why and titles hold no status codes, setting names, file names or identifiers.
+
+OPENING
+- headline: one plain sentence of at most 10 words with the main consequence for the people or callers affected, such as "Guests can move a booking without calling."
+- area: one line of at most 25 words naming the part of the product this touches and what it is for, such as "Booking changes: the page where guests move or cancel a stay they have paid for."
+- why: one sentence of at most 25 words on the problem or need behind the change. Take it only from the title, the description or the ticket. Being asked for, planned or part of a release is not a reason. Use "" when none of them gives one. Never work one out from the patch.
 
 OUTCOMES
 Give two to four, the most consequential first even when it is a small part of the patch. Keep independent changes apart.
 - title: the conclusion in at most 9 words, such as "Paid bookings keep their price". Never a topic such as "Pricing" or "Error handling".
-- explanation: two short sentences, three at most, and never more than 40 words. Say what now happens, then how it works or the one exception that matters most. Leave every other condition to the visual or the code. Use an identifier only when the reader needs it, in backticks.
+- explanation: two short sentences, three at most, and never more than 40 words. Say what happens now and what it replaces, unless the visual already shows the old behaviour. Do not open every explanation with the word "Before". Add an exception only when it changes a decision. Use an identifier only when the reader needs it, in backticks.
+- how: one plain sentence of at most 25 words on how the code does it, so that the first passage makes sense, such as "The server compares both prices and keeps the lower one." Use "" when the explanation already says it.
 
-Before writing, check the defaults, permissions, what is sent or left out, what happens on failure and on retry, saved work versus pending work, both sides of a boundary, and what already worked and still does. For an interaction, check what stays selected, open or saved and where keyboard focus lands. Use this to pick what to say, not as a list to cover. Do not list codes or files, narrate tests, or claim a motive, gain or guarantee the patch does not show.
+Before writing, check the defaults, permissions, what is sent or left out, what happens on failure and on retry, saved work versus pending work, both sides of a boundary, and what already worked and still does. For an interaction, check what stays selected, open or saved and where keyboard focus lands. Use this to pick what to say, not as a list to cover. Do not list codes or files, narrate tests, or claim a gain or guarantee the patch does not show. Give a motive only in why.
 
 VISUALS
-Put one beside most outcomes, chosen by the question it answers. Leave visual out when the sentences already say it all. Do not repeat the sentences in it. Prefer three or four entries and drop the obvious ones. caption gives the fixed setup, such as "A paid booking, one day before arrival". Labels and results are at most 5 words each, and a result is the exact final result. No empty strings. tone is positive, negative or neutral. change is added, removed or changed; leave it out on a line that stays the same.
+Put one beside most outcomes, chosen by the question it answers. When behaviour changed, prefer the before and after comparison. Leave visual out when the sentences already say it all. Do not repeat the sentences in it. Show the main cases, three or four entries at most when you can, and an edge case only when it changes a decision. caption gives the fixed setup, such as "A paid booking, one day before arrival". Labels and results are at most 5 words each, and a result is the exact final result in words a user would know, never an internal code or state name. No empty strings. tone is positive, negative or neutral. change is added, removed or changed; leave it out on a line that stays the same.
 - What changed? One to six lines a side:
 {"kind":"comparison","caption":"","before":[{"text":"Call the front desk","change":"removed"}],"after":[{"text":"Pick a new date online","change":"added"}]}
 - What happens in each case? Two to six rows:

@@ -24,6 +24,16 @@ it("shows the headline, summary and outcomes before jumping to code", () => {
   expect(jump).toHaveBeenCalledOnce();
 });
 
+it("opens with the area and reason of a newer answer", () => {
+  const area = "Lists: the pages that show pull requests.";
+  const answer = { ...result.answer, summary: "", area, why: "Too slow." };
+  render(<CombinedExplanation result={{ ...result, answer }} />);
+  const heading = screen.getByRole("heading", { level: 2 });
+  expect(heading.nextElementSibling?.tagName).toBe("DL");
+  expect(screen.getByText(area)).toBeTruthy();
+  expect(screen.getByText("Too slow.")).toBeTruthy();
+});
+
 it("keeps revision hashes, counts and gap codes out of the reader", () => {
   const [outcome] = result.answer.outcomes;
   const outcomes = [{ ...outcome!, gaps: ["invalid-related"] }];

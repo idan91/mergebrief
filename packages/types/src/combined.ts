@@ -147,6 +147,8 @@ export interface CombinedOutcome {
   readonly id: string;
   readonly title: string;
   readonly explanation: string;
+  /** One sentence on how the code does it. */
+  readonly how?: string;
   readonly visual?: CombinedVisual;
   readonly first: CombinedPassage;
   readonly related: readonly CombinedPassage[];
@@ -155,8 +157,12 @@ export interface CombinedOutcome {
 
 export interface CombinedAnswer {
   readonly headline: string;
-  /** Empty when the reply gave none. */
+  /** Only answers saved before `area` and `why` have text here. */
   readonly summary: string;
+  /** The product area's name and what it is, for someone who has never seen it. */
+  readonly area?: string;
+  /** Why the change was made, when the pull request or its ticket says so. */
+  readonly why?: string;
   readonly outcomes: readonly CombinedOutcome[];
   /** Outcomes left out because no code passage of theirs could be verified. */
   readonly omitted?: number;

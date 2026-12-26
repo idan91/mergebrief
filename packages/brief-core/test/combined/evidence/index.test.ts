@@ -27,10 +27,13 @@ const OLD_NAME = makeRows("old", 7);
 function makeReply(...outcomes: readonly (readonly unknown[])[]): string {
   return JSON.stringify({
     headline: "Readers can follow a move.",
-    summary: "Old imports still work.",
+    summary: "Ignored in a new reply.",
+    area: "Import paths: the names other files use.",
+    why: "The old name was misleading.",
     outcomes: outcomes.map(([first, ...related], index) => ({
       title: `Outcome ${index + 1}`,
       explanation: "The entry moved.",
+      how: "The file exports the new name.",
       first,
       related,
     })),
@@ -89,10 +92,13 @@ it("pins both names of a rename and keeps the third context line", () => {
     ok: true,
     value: {
       headline: "Readers can follow a move.",
-      summary: "Old imports still work.",
+      summary: "",
+      area: "Import paths: the names other files use.",
+      why: "The old name was misleading.",
       outcomes: [
         {
           id: "1",
+          how: "The file exports the new name.",
           first: {
             label: "New name",
             path: "new.ts",

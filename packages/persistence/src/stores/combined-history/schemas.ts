@@ -115,6 +115,7 @@ const Outcome = z.strictObject({
   id: NonEmpty,
   title: Text,
   explanation: Text,
+  how: Text.exactOptional(),
   visual: Visual.exactOptional(),
   first: Passage,
   related: z.array(Passage),
@@ -141,6 +142,8 @@ export const StoredResultSchema = z.strictObject({
   answer: z.strictObject({
     headline: Text,
     summary: z.string().max(MAX_TEXT_LENGTH),
+    area: Text.exactOptional(),
+    why: Text.exactOptional(),
     outcomes: z.array(Outcome).min(1).max(COMBINED_LIMITS.OUTCOMES),
     omitted: z.int().positive().exactOptional(),
   }),

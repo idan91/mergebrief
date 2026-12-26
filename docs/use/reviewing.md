@@ -86,7 +86,13 @@ An explanation says in plain words what the pull request changes for the people 
 
 To get one, click **Explain this pull request**. One click starts one shared run, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while it runs: the explanation appears by itself and your place in the code stays where it was. If a run fails, the page says why and offers **Try again** when another try can help. A failed run still counts, and trying again starts another.
 
-Each change has a short text and, where it helps, a small comparison, list, table or order of steps. Check it against the code before relying on it:
+It opens with up to three facts:
+
+- **Area** names the part of the product and says what it is.
+- **Why** gives the reason for the change. It appears only when the title, the description or the ticket states one.
+- **Goals** counts how many stated goals the change meets and how many changes the description doesn't mention. The counts come from the Brief's Intent check. Click **See Intent check** to open it.
+
+Each change then has a short text and, where it helps, one line on how it works and a small comparison, list, table or order of steps. Check it against the code before relying on it:
 
 1. Open **Snippet** on one change, or **Show snippets** for all of them. The header names the file and its lines. A snippet marked **Before PR** shows the earlier code.
 2. Click **View code** to go to those lines in the diff. Click **Back to explanation** at the bottom of the page, or use Back in your browser, to return to where you were. Reading a snippet does not mark a chunk viewed.

@@ -17,10 +17,10 @@ it("pins the prompt bytes and the reader version", () => {
   expect(digest(COMBINED_PROMPT)).toBe(COMBINED_PROMPT_SHA256);
   expect(digest(COMBINED_FILTER)).toBe(COMBINED_FILTER_SHA256);
   expect(COMBINED_PROMPT_SHA256).toBe(
-    "8bdecb9856b0b6f4fc9fabe05f0c6301c058dd607bf77f2bfef75c12e847ba84",
+    "9c166fbe4124330069b11893517bd000eb9d45ad827602393fb08c903268f2ce",
   );
   expect(COMBINED_FILTER_SHA256).toBe(
-    "b29dfa81ffe01cf06666ae3349bbb765c6e8d4697747ded1b7d8ebff9c24228f",
+    "508c636380d0006b5a25480457843917f78f307421dd9586d5b67cb18d491644",
   );
 });
 
@@ -32,7 +32,8 @@ const OUTCOME = {
 };
 const REPLY = {
   headline: "Readers keep their place.",
-  summary: "Before, every visit started at the top.",
+  area: "Guides: the pages that explain each tool.",
+  why: "Readers lost their place after a break.",
   outcomes: [OUTCOME],
 };
 
@@ -50,7 +51,7 @@ function parseVisual(visual: unknown) {
   return parseOutcome({ visual })?.visual;
 }
 
-it("reads the headline, summary, outcomes and requested rows", () => {
+it("reads the opening, outcomes and requested rows", () => {
   const related = [
     { kind: "documentation", side: "old", start: "12", end: 12 },
     { side: "new", start: 6, end: 6, label: "Cookie check" },
@@ -61,7 +62,8 @@ it("reads the headline, summary, outcomes and requested rows", () => {
     ok: true,
     value: {
       headline: "Readers keep their place.",
-      summary: "Before, every visit started at the top.",
+      area: "Guides: the pages that explain each tool.",
+      why: "Readers lost their place after a break.",
       outcomes: [
         {
           title: "Saved position",
@@ -128,10 +130,34 @@ it("reads a reply that closes one bracket too many", () => {
   expect(parseCombinedAnswer(broken).ok).toBe(true);
 });
 
-it("keeps an answer without its summary", () => {
-  const { summary: _summary, ...reply } = REPLY;
-  const result = parse(reply);
-  expect(result.ok && result.value.summary).toBe("");
+it.each([
+  ["left out", undefined],
+  ["blank", " "],
+  ["the wrong type", { text: "Guides" }],
+])("drops the area, reason and how when they are %s", (_reason, value) => {
+  const outcomes = [{ ...OUTCOME, how: value }];
+  const result = parse({ ...REPLY, area: value, why: value, outcomes });
+  expect(result).toEqual({
+    ok: true,
+    value: {
+      headline: "Readers keep their place.",
+      outcomes: [
+        {
+          title: "Saved position",
+          explanation: "Reopening restores the line.",
+          first: { side: "new", startId: 8, endId: 9 },
+          related: [],
+        },
+      ],
+    },
+  });
+});
+
+it("shortens a long how to one line of plain text", () => {
+  const how = `**The page** reads\n${"the saved line ".repeat(40)}`;
+  const outcome = parseOutcome({ how });
+  expect(outcome?.how).toMatch(/^The page reads the saved line .*…$/);
+  expect(outcome?.how?.length).toBeLessThanOrEqual(COMBINED_LIMITS.SENTENCE);
 });
 
 it("keeps the usable outcomes and ignores any past the fourth", () => {

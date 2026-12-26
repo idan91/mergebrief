@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { CombinedOutcome, CombinedPassage } from "types/combined";
 
 import { InlineCodeText } from "@web/components/InlineCodeText";
@@ -27,6 +28,7 @@ export function CombinedOutcomeView({
   warnings,
   planActions,
 }: CombinedOutcomeViewProps) {
+  const { t } = useTranslation();
   const fallback = useId();
   const heading = headingId ?? fallback;
   const evidenceKey = `${outcome.first.ref}:${outcome.id}`;
@@ -41,6 +43,12 @@ export function CombinedOutcomeView({
           <p>
             <InlineCodeText text={outcome.explanation} />
           </p>
+          {outcome.how ? (
+            <p>
+              <strong>{t("brief.outcome.how")}</strong>{" "}
+              <InlineCodeText text={outcome.how} />
+            </p>
+          ) : null}
           <OutcomeEvidence
             warnings={warnings}
             planActions={planActions}

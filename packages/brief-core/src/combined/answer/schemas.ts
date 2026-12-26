@@ -11,11 +11,18 @@ import type { Mutable } from "types/utils";
 import { z } from "zod/v4";
 import { COMBINED_LIMITS } from "./consts";
 import { buildTextSchema } from "./text";
-import type { ParsedOutcome, PassageRequest } from "./types";
+import type {
+  ParsedCombinedAnswer,
+  ParsedOutcome,
+  PassageRequest,
+} from "./types";
 
 const label = buildTextSchema(COMBINED_LIMITS.LABEL);
 const detail = buildTextSchema(COMBINED_LIMITS.DETAIL);
 const optionalDetail = detail.optional().catch(undefined);
+const sentence = buildTextSchema(COMBINED_LIMITS.SENTENCE)
+  .optional()
+  .catch(undefined);
 const caption = buildTextSchema(COMBINED_LIMITS.CAPTION);
 
 const entry = z
@@ -125,6 +132,7 @@ const outcome = z
   .object({
     title: buildTextSchema(COMBINED_LIMITS.TITLE),
     explanation: buildTextSchema(COMBINED_LIMITS.EXPLANATION),
+    how: sentence,
     visual: visual.optional().catch(undefined),
     first: passage,
     related: z.array(passage).catch([]),
@@ -136,6 +144,9 @@ const outcome = z
       first: rest.first,
       related: rest.related.slice(0, COMBINED_LIMITS.RELATED),
     };
+    if (rest.how) {
+      parsed.how = rest.how;
+    }
     if (rest.visual) {
       parsed.visual = rest.visual;
     }
@@ -143,15 +154,27 @@ const outcome = z
   });
 
 /** Every part that can be left out catches on its own, so one bad part never costs the rest. */
-export const ReplySchema = z.object({
-  headline: buildTextSchema(COMBINED_LIMITS.HEADLINE).catch(""),
-  summary: buildTextSchema(COMBINED_LIMITS.SUMMARY).catch(""),
-  outcomes: z
-    .array(outcome.optional().catch(undefined))
-    .catch([])
-    .transform((items) =>
-      items
-        .filter((item) => item !== undefined)
-        .slice(0, COMBINED_LIMITS.OUTCOMES),
-    ),
-});
+export const ReplySchema = z
+  .object({
+    headline: buildTextSchema(COMBINED_LIMITS.HEADLINE).catch(""),
+    area: sentence,
+    why: sentence,
+    outcomes: z
+      .array(outcome.optional().catch(undefined))
+      .catch([])
+      .transform((items) =>
+        items
+          .filter((item) => item !== undefined)
+          .slice(0, COMBINED_LIMITS.OUTCOMES),
+      ),
+  })
+  .transform(({ headline, area, why, outcomes }): ParsedCombinedAnswer => {
+    const parsed: Mutable<ParsedCombinedAnswer> = { headline, outcomes };
+    if (area) {
+      parsed.area = area;
+    }
+    if (why) {
+      parsed.why = why;
+    }
+    return parsed;
+  });

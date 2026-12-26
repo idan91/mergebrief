@@ -91,7 +91,8 @@ export const connection = {
 const NEW_NAME = { kind: "code", side: "new", start: 7, end: 7 };
 const REPLY = {
   headline: "The exported name changes.",
-  summary: "Callers must follow it.",
+  area: "Exports: the names other code imports.",
+  why: "The old name was misleading.",
   outcomes: [
     {
       title: "New callers",

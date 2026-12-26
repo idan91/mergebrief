@@ -129,12 +129,13 @@ const outcome = dropInvalidKeys(
     id: reference,
     title: reference,
     explanation: reference,
+    how: reference.exactOptional(),
     visual: visual.exactOptional(),
     first: passage,
     related: z.array(passage).readonly(),
     gaps: z.array(z.string()).readonly(),
   }),
-  ["visual"],
+  ["visual", "how"],
 ).readonly();
 
 const source = z
@@ -186,14 +187,17 @@ function matchesEvidence(result: CombinedResult) {
 
 const resultSchema = summary
   .extend({
-    answer: z
-      .object({
+    answer: dropInvalidKeys(
+      z.object({
         headline: reference,
         summary: z.string(),
+        area: reference.exactOptional(),
+        why: reference.exactOptional(),
         outcomes: z.array(outcome).min(1).max(MAX_OUTCOMES).readonly(),
         omitted: z.int().positive().exactOptional(),
-      })
-      .readonly(),
+      }),
+      ["area", "why"],
+    ).readonly(),
   })
   .refine(matchesEvidence)
   .readonly();

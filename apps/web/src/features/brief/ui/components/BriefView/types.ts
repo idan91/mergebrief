@@ -601,6 +601,8 @@ export interface ReviewCommands {
   liveSubmit: boolean;
   markReady: UseMarkReadyFlowValue;
   intentBarRef: RefObject<IntentBarHandle | null>;
+  /** Opens the Intent check and scrolls to it; `focus` moves the keyboard there. */
+  showIntentBar: (focus?: boolean) => void;
   posture: ReviewPosture;
   submitFromModal: (preview?: PreviewReviewResponse) => void;
   jumpToSubmitItem: (item: Pick<UnresolvedItem, "targetId">) => void;

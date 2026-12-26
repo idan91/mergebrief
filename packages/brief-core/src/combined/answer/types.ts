@@ -15,7 +15,7 @@ export type PassageRequest = Pick<
 /** `undefined` marks a request the reply made but wrote badly. */
 export interface ParsedOutcome extends Pick<
   CombinedOutcome,
-  "title" | "explanation" | "visual"
+  "title" | "explanation" | "how" | "visual"
 > {
   readonly first: PassageRequest | undefined;
   readonly related: readonly (PassageRequest | undefined)[];
@@ -23,7 +23,7 @@ export interface ParsedOutcome extends Pick<
 
 export interface ParsedCombinedAnswer extends Pick<
   CombinedAnswer,
-  "headline" | "summary"
+  "headline" | "area" | "why"
 > {
   readonly outcomes: readonly ParsedOutcome[];
 }
