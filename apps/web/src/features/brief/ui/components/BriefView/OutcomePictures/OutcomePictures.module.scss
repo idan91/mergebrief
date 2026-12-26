@@ -1,0 +1,32 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .pictures {
+    margin-block-start: var(--space-5);
+    font-size: var(--font-size-2);
+
+    > figcaption {
+      margin-block-end: var(--space-3);
+      color: var(--color-text-2);
+      font-weight: 500;
+    }
+  }
+
+  .pair {
+    --shown-media-max-height: #{functions.to-rem(480px)};
+
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+
+    &:has(> :only-child),
+    &:has([data-state="failed"]) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    @include mixins.for-phone {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

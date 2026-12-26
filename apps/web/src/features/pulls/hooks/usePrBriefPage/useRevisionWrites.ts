@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { HISTORY_KEY } from "@web/utils/review-return";
+import { useRouter } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { NavigateSearch } from "@web/features/brief";
 import { buildPrSearch } from "../../search";
@@ -15,6 +17,48 @@ import {
   readPinnedRev,
   shouldPinRev,
 } from "./utils";
+
+interface ThreadReturn {
+  key: string;
+  source: string;
+  threadId: number;
+  anchor: string;
+  top: number;
+}
+
+const RETURN_LIMIT = 20;
+
+function useThreadReturn() {
+  const router = useRouter();
+  const points = useRef<ThreadReturn[]>([]);
+  const [returned, setReturned] = useState<ThreadReturn>();
+  useEffect(() => {
+    return router.history.subscribe(({ location }) => {
+      const key = location.state[HISTORY_KEY];
+      setReturned(points.current.findLast((point) => point.key === key));
+    });
+  }, [router]);
+  const remember = useCallback(
+    (source: string, anchor: string, threadId: number) => {
+      const key = router.history.location.state[HISTORY_KEY];
+      const control = document.activeElement;
+      if (
+        !key ||
+        !(control instanceof HTMLElement) ||
+        control.dataset["revisionJump"] !== String(threadId)
+      ) {
+        return;
+      }
+      const top = control.getBoundingClientRect().top;
+      points.current.push({ key, source, anchor, threadId, top });
+      if (points.current.length > RETURN_LIMIT) {
+        points.current.shift();
+      }
+    },
+    [router],
+  );
+  return { remember, returned };
+}
 
 /**
  * The revision moves. A jump target (`thread`, `l`) is spent once a
@@ -61,6 +105,8 @@ export function useRevisionWrites(
 
   const spansKey = buildRevisionSpansKey(timeline);
   const currentHeadSha = timeline?.selected.headSha;
+  const { remember, returned } = useThreadReturn();
+  const returnTo = returned?.source === currentHeadSha ? returned : undefined;
   const revisionJump = useMemo(() => {
     const timelineMissing =
       spansKey === undefined || currentHeadSha === undefined;
@@ -72,7 +118,9 @@ export function useRevisionWrites(
     return {
       knownHeads: new Set(spans.map((span) => span.headSha)),
       currentHeadSha,
+      returnTo,
       onJump: (anchorSha: string, threadId: number) => {
+        remember(currentHeadSha, anchorSha, threadId);
         const rev = findJumpRevision(spans, anchorSha);
         void navigate({
           search: (previous) =>
@@ -81,6 +129,8 @@ export function useRevisionWrites(
               head: undefined,
               base: undefined,
               l: undefined,
+              view: undefined,
+              focus: undefined,
               thread: threadId,
             }),
           replace: false,
@@ -88,7 +138,7 @@ export function useRevisionWrites(
         });
       },
     };
-  }, [currentHeadSha, navigate, spansKey]);
+  }, [currentHeadSha, navigate, spansKey, remember, returnTo]);
 
   usePinnedRev(search, navigate, readPinnedRev(timeline));
 

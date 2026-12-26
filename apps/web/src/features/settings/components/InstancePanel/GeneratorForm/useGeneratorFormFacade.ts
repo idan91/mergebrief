@@ -1,26 +1,22 @@
-import { useQuery } from "@tanstack/react-query";
 import { decideGeneratorEffect } from "contract";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { SaveEffects, type Effort, type Provider } from "types";
 
-import { useMobileViewport } from "@web/hooks/useMobileViewport";
+import { isProvider, PROVIDER_BRANDS } from "@web/utils/provider-brand";
 import type { UnknownValue } from "@web/utils/open-enum/types";
-import { buildConnectionsQueryOptions } from "../../../queries";
 import { setGenerator } from "../../../writes";
+import { useKeyedProviders } from "../hooks/useKeyedProviders";
 import type { SettingSaver } from "../setting-save/types";
 import type { ValueReading } from "../value-save/types";
 import { useValueSave } from "../value-save/useValueSave";
-import { EFFORT_CHOICES, GENERATOR_COPY, PROVIDER_BRANDS } from "./consts";
+import { GENERATOR_COPY } from "./consts";
 import type { StoredChoice } from "./types";
 import {
   buildGeneratorCodec,
   canSaveProvider,
   describeChoice,
   isModelRefused,
-  isProvider,
-  labelEffort,
-  listKeyedProviders,
   listProviderOptions,
   readEffectiveEffort,
 } from "./utils";
@@ -61,15 +57,7 @@ export function useGeneratorFormFacade({
   saveRef,
 }: GeneratorFormOptions) {
   const { t } = useTranslation();
-  const mobile = useMobileViewport();
-  const connections = useQuery({
-    ...buildConnectionsQueryOptions(),
-    enabled: shown,
-  });
-  const keyed =
-    connections.data === undefined
-      ? undefined
-      : listKeyedProviders(connections.data);
+  const keyed = useKeyedProviders(shown);
   const canSave = (provider: Provider): boolean =>
     canSaveProvider(provider, keyed);
 
@@ -148,20 +136,13 @@ export function useGeneratorFormFacade({
           mine: describeChoice(t, row.stale.mine),
         };
 
-  const effortOptions = EFFORT_CHOICES.map((effort) => ({
-    value: effort,
-    label: labelEffort(t, effort),
-  }));
-
   return {
     draft,
     brand,
-    mobile,
     /** The stored row cannot be read: nothing is chosen until the Operator picks again. */
     unreadable: saved.value === undefined,
     /** No saved effort shows as the one it runs as. */
     effort: readEffectiveEffort(draft.effort),
-    effortOptions,
     providerOptions: listProviderOptions(providers, keyed),
     draftProblem,
     dirty: row.dirty,

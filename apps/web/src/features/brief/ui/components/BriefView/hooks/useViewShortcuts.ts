@@ -31,8 +31,8 @@ export function useViewShortcuts(input: UseViewShortcutsInput): void {
     input.props.conversation !== undefined && regions.conversation;
 
   useKeyboardShortcuts({
-    chunkIds: session.chunkIds,
-    groupBoundaries: session.groupBoundaries,
+    chunkIds: input.scope === "changes" ? [] : session.chunkIds,
+    groupBoundaries: input.scope === "changes" ? [] : session.groupBoundaries,
     getActiveChunkId: () => readingPosition.getState().activeChunkId,
     disabled: shortcutsDisabled,
     sheetOpen,

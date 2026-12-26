@@ -1,8 +1,5 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import type { z } from "zod/v4";
 import { GeneratorError, GeneratorErrorKinds } from "../contract/errors";
-import { redactSecrets } from "../harness/redact";
 import {
   GeneratorWarningKinds,
   type GeneratorWarningSink,
@@ -10,6 +7,7 @@ import {
 import type { ScreenedAttempt } from "../contract/generator";
 import { parseStructuredText, validationError } from "./jsonSchema";
 import { salvageDroppableEnums } from "./enumRecovery";
+import { dumpFailure } from "./failure-dump";
 
 /** Progress sink, defaults to no-op so callers stay usable in tests. */
 type Logger = (message: string) => void;
@@ -82,50 +80,6 @@ export function schemaFeedbackMessage(error: string): string {
   );
 }
 
-/** What every failure dump's filename ends in; the worker's sweep finds its files by it. */
-export const FAILURE_DUMP_SUFFIX = ".failed.json";
-
-/** Disambiguates dump filenames within one process (Date.now can collide). */
-let dumpCounter = 0;
-
-/** A dump holds model output a PR may have steered: owner-readable only. */
-const DUMP_FILE_MODE = 0o600;
-const DUMP_DIR_MODE = 0o700;
-
-/**
- * Persist a failed attempt's raw output so a schema failure is debuggable
- * after the fact (the Zod error alone doesn't show what the model actually
- * emitted), credential-shaped strings redacted. Best-effort, never throws.
- */
-function dumpFailure(
-  failureDir: string,
-  label: string,
-  attempt: { raw: string; error: string },
-  redact: (text: string) => string,
-): string | null {
-  try {
-    mkdirSync(failureDir, { recursive: true, mode: DUMP_DIR_MODE });
-    const file = join(
-      failureDir,
-      `${label.replace(/\W+/g, "-")}-${Date.now()}-${dumpCounter++}${FAILURE_DUMP_SUFFIX}`,
-    );
-    // Redact each field before serializing: JSON escaping would hide a
-    // keyed secret's quotes from the redaction patterns.
-    const body = JSON.stringify(
-      {
-        error: redactSecrets(redact(attempt.error)),
-        raw: redactSecrets(redact(attempt.raw)),
-      },
-      null,
-      2,
-    );
-    writeFileSync(file, body, { mode: DUMP_FILE_MODE });
-    return file;
-  } catch {
-    return null;
-  }
-}
-
 /** JSON.parse that yields undefined (never throws) on malformed text. */
 function tryJsonParse(text: string): unknown {
   try {
@@ -189,9 +143,8 @@ function failCutAttempt<S extends z.ZodType>(
   const message = `${args.label} reached its output token cap before it finished`;
   const dumpPath = dumpFailure(
     args.failureDir,
-    args.label,
-    { raw, error: message },
-    args.redact ?? ((text) => text),
+    { label: args.label, raw, error: message },
+    args.redact,
   );
   const dumpNote = dumpPath ? ` (raw output saved to ${dumpPath})` : "";
   args.log?.(`⚠ ${message}${dumpNote}`);
@@ -274,9 +227,8 @@ export async function runWithSchemaFloor<S extends z.ZodType>(
       parseError instanceof Error ? parseError.message : String(parseError);
     const dumpPath = dumpFailure(
       args.failureDir,
-      args.label,
-      { raw: effectiveRaw, error: errorMessage },
-      args.redact ?? ((text) => text),
+      { label: args.label, raw: effectiveRaw, error: errorMessage },
+      args.redact,
     );
     const dumpNote = dumpPath ? ` (raw output saved to ${dumpPath})` : "";
 

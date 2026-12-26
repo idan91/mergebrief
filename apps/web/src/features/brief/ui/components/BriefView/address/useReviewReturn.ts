@@ -1,0 +1,211 @@
+import {
+  HISTORY_INDEX,
+  HISTORY_KEY,
+  CHANGE_RETURN_ATTRIBUTE,
+  restoreReviewControl,
+} from "@web/utils/review-return";
+import { useRouter } from "@tanstack/react-router";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+import { flushSync } from "react-dom";
+import type { ReviewFlowStore } from "@web/features/review/session";
+import type { LineSelection } from "@web/features/review/utils";
+import type { ChunkWindowRegistry } from "../reading/chunk-windows";
+import type { BriefAddressPort, ExplanationReturn } from "./types";
+
+interface ReturnPoint {
+  key: string;
+  /** Where its history entry sits, for a return past later entries. */
+  index: number;
+  control: WeakRef<HTMLElement>;
+  change: string | undefined;
+  top: number;
+  selection: LineSelection | null;
+}
+
+interface OpenReturn extends ExplanationReturn {
+  point: ReturnPoint;
+}
+
+const MAX_RETURN_POINTS = 20;
+const MOUNT_FRAMES = 12;
+
+// A virtualised change may have remounted. Its guest host key belongs
+// to the same comparison, never just a matching path or line number.
+function findControl(point: ReturnPoint) {
+  const prior = point.control.deref();
+  if (prior?.isConnected && prior.dataset["changeReturn"] === point.change) {
+    return prior;
+  }
+  if (!point.change) {
+    return undefined;
+  }
+  const controls = document.querySelectorAll<HTMLElement>(
+    `[${CHANGE_RETURN_ATTRIBUTE}]`,
+  );
+  const matches = Array.from(controls).filter(
+    (control) => control.dataset["changeReturn"] === point.change,
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function restoreControl(point: ReturnPoint, flow: ReviewFlowStore) {
+  const control = findControl(point);
+  if (!control?.isConnected || control.getClientRects().length === 0) {
+    return false;
+  }
+  const { actions } = flow.getState();
+  if (point.selection) {
+    actions.selectLines(point.selection);
+  } else {
+    actions.clearLineSelection();
+  }
+  restoreReviewControl(control, point.top);
+  return true;
+}
+
+export function useReviewReturn(
+  briefId: string,
+  flow: ReviewFlowStore,
+  navigate: BriefAddressPort["navigateLink"],
+  windows: RefObject<ChunkWindowRegistry>,
+  leaveFocus: () => void,
+) {
+  const router = useRouter({ warn: false });
+  const returns = useRef<ReturnPoint[]>([]);
+  const pending = useRef<string | undefined>(undefined);
+  const [openReturn, setOpenReturn] = useState<OpenReturn>();
+
+  useEffect(() => {
+    if (!router) {
+      return;
+    }
+    const points = returns.current;
+    let frame = 0;
+    // The router restores pixels on commit. Restore the invoking control
+    // after that write, with the destination scope mounted and measured.
+    const unsubscribe = router.subscribe("onRendered", ({ toLocation }) => {
+      cancelAnimationFrame(frame);
+      const { [HISTORY_KEY]: key, [HISTORY_INDEX]: index } = toLocation.state;
+      setOpenReturn((open) => {
+        const returned =
+          open && (open.point.key === key || index < open.point.index);
+        return returned ? undefined : open;
+      });
+      const point = points.findLast((entry) => entry.key === key);
+      if (point) {
+        let remaining = MOUNT_FRAMES;
+        let mount = point.change;
+        const land = () => {
+          if (router.history.location.state[HISTORY_KEY] !== key) {
+            return;
+          }
+          if (restoreControl(point, flow)) {
+            return;
+          }
+          if (mount && windows.current.scrollToChunk(mount)) {
+            mount = undefined;
+            frame = requestAnimationFrame(land);
+            return;
+          }
+          remaining -= 1;
+          if (remaining > 0) {
+            frame = requestAnimationFrame(land);
+          }
+        };
+        frame = requestAnimationFrame(land);
+      }
+    });
+    return () => {
+      unsubscribe();
+      cancelAnimationFrame(frame);
+      points.length = 0;
+      pending.current = undefined;
+      setOpenReturn(undefined);
+    };
+  }, [briefId, flow, router, windows]);
+
+  const detour = useCallback(
+    (jump: () => boolean, link?: string, title?: string) => {
+      const entry = router?.history.location.state;
+      const key = entry?.[HISTORY_KEY];
+      const control = document.activeElement;
+      if (
+        !key ||
+        !(control instanceof HTMLElement) ||
+        control === document.body
+      ) {
+        return jump();
+      }
+      const point = {
+        key,
+        index: entry[HISTORY_INDEX],
+        change: control.dataset["changeReturn"],
+        control: new WeakRef(control),
+        top: control.getBoundingClientRect().top,
+        selection: flow.getState().lineSelection,
+      };
+      if (!jump()) {
+        return false;
+      }
+      pending.current = link;
+      const points = returns.current;
+      points.push(point);
+      if (points.length > MAX_RETURN_POINTS) {
+        points.shift();
+      }
+      if (title !== undefined) {
+        setOpenReturn({ title, opener: control, point });
+      }
+      return true;
+    },
+    [flow, router],
+  );
+
+  const navigateLink = useCallback(
+    (link: string | undefined) => {
+      const push = link !== undefined && pending.current === link;
+      pending.current = undefined;
+      if (push) {
+        navigate(link, { replace: false });
+      } else {
+        navigate(link);
+      }
+    },
+    [navigate],
+  );
+
+  const returnToExplanation = () => {
+    if (!router || !openReturn) {
+      return;
+    }
+    const { point } = openReturn;
+    const entry = router.history.location.state;
+    const steps = point.index - entry[HISTORY_INDEX];
+    // Written before the move: Focus rewrites the entry it is left on, and a
+    // rewritten entry no longer matches its return point.
+    flushSync(() => {
+      leaveFocus();
+      setOpenReturn(undefined);
+    });
+    router.history.flush();
+    if (steps < 0) {
+      router.history.go(steps);
+      return;
+    }
+    // Opening the passage the URL already named added no entry to leave.
+    restoreControl(point, flow);
+  };
+
+  return {
+    detour,
+    navigateLink,
+    explanationReturn: openReturn,
+    returnToExplanation,
+  };
+}

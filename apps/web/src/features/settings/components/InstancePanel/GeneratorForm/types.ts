@@ -2,8 +2,6 @@ import type { GeneratorChoice } from "contract";
 import type { TranslationKey } from "i18n";
 import type { Effort, Provider, ValueOf } from "types";
 
-import type { IconName } from "@web/components/Icon/types";
-
 /** The choice the stored generator row holds; absent while the row cannot be read, so the form offers the choice again. */
 export type StoredChoice = GeneratorChoice | undefined;
 
@@ -12,13 +10,6 @@ export interface GeneratorDraft {
   readonly provider: Provider | undefined;
   readonly model: string;
   readonly effort: Effort | undefined;
-}
-
-/** A provider as the picker shows it: its brand's name and mark. */
-export interface ProviderBrand {
-  /** The same in every language. */
-  readonly name: string;
-  readonly mark: IconName;
 }
 
 /** Whether a provider can be saved now. */

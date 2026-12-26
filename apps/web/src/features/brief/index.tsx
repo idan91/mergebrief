@@ -21,6 +21,7 @@ import { useBriefReading } from "./ui/hooks/useBriefReading";
 // Curated feature entry: components only. NEVER re-export anything that
 // touches server/: a server edge here fails the import-protection build.
 // Internal brief files import their targets directly, never this index.
+export { buildExplanationQueryOptions } from "./explanation/queries";
 export { BriefView } from "./ui/components/BriefView";
 export { useBriefReading } from "./ui/hooks/useBriefReading";
 export { buildBriefAddress } from "./ui/components/BriefView/address/utils";
@@ -121,7 +122,12 @@ export function BriefPage({
     fileRows,
     revisions,
   });
-  const address = buildFileAddress({ port, searchParams, revisionPending });
+  const address = buildFileAddress({
+    port,
+    searchParams,
+    revisionPending,
+    comparisonPlan,
+  });
   // A file-backed Brief has no `brief` row, no installation and no reviewer,
   // so it supplies no review, and the screen reads rather than writes.
   return (

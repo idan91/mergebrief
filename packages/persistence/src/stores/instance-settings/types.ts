@@ -36,6 +36,8 @@ export type SettingChangeKind = ValueOf<typeof SettingChangeKinds>;
 
 export interface SetValueChange {
   readonly kind: typeof SettingChangeKinds.SET_VALUE;
+  /** A setting used to authorize or resolve this value, checked under the revision lock. */
+  readonly dependsOn?: string | undefined;
   readonly key: string;
   readonly value: SettingValue;
 }

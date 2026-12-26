@@ -15,6 +15,8 @@ import {
 } from "./version";
 import { registerAuthCommands, registerReposCommand } from "./commands/auth";
 import { registerCapabilitiesCommand } from "./commands/capabilities";
+import { registerExplanationCommands } from "./commands/explanation";
+import { registerSavedCommands } from "./commands/saved";
 import { registerSpendCommand } from "./commands/spend";
 import {
   registerContextCommand,
@@ -92,6 +94,7 @@ export function buildProgram(deps: CliDeps): Command {
   registerGenerationCommand(program, context);
   registerGroupsCommand(program, context);
   registerProductDiffCommand(program, context);
+  registerExplanationCommands(program, context);
   registerConversationCommand(program, context);
   registerDiffCommand(program, context);
   registerReplyCommand(program, context);
@@ -100,6 +103,7 @@ export function buildProgram(deps: CliDeps): Command {
   registerMarksCommand(program, context);
   registerNarrativeCommand(program, context);
   registerContextCommand(program, context);
+  registerSavedCommands(program, context);
   registerDraftCommands(program, context);
   registerChunkReadCommand(program, context);
   registerRiskCommands(program, context);

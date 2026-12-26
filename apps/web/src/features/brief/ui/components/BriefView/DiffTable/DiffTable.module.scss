@@ -94,32 +94,21 @@
     user-select: none;
   }
 
-  /* A scrolled-to diff row flashes its cells' background: a ring on a table
-     row clips, and the cells already carry inset edge bars. */
-  .diff tr[data-scroll-flash]:not([data-under-row]) > td,
-  .diff td[data-scroll-flash] {
-    animation: conversation-cell-flash var(--motion-flash) ease-out 1;
-  }
+  // Flash the edge so the gutter and syntax colours keep their contrast.
+  // A keyboard landing already has the persistent focus ring.
+  .diff tr[data-scroll-flash]:not([data-under-row], :focus-visible),
+  .diff td[data-scroll-flash]:not(:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
 
-  @media (prefers-reduced-motion: reduce) {
-    .diff tr[data-scroll-flash]:not([data-under-row]) > td,
-    .diff td[data-scroll-flash] {
-      animation: none;
-      background-color: color-mix(
-        in srgb,
-        var(--color-accent) 24%,
-        transparent
-      );
+    @media (prefers-reduced-motion: no-preference) {
+      animation: conversation-cell-flash var(--motion-flash) ease-out forwards;
     }
   }
 }
 
 @keyframes conversation-cell-flash {
-  0% {
-    background-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
-  }
-
-  100% {
-    background-color: transparent;
+  to {
+    outline-color: transparent;
   }
 }

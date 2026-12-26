@@ -3,6 +3,7 @@
 - Writes are idempotent `ON CONFLICT (natural key) DO UPDATE`; natural keys lead with `installation_id`. `comparison_marks` and `hunk_span` bodies are coordinates-only (strict Zod; no `baselineLabel`/`baselineIndex`/line content), so neither holds code. `revision_narrative` writes verify brief anchoring.
 - `brief`, `delta` and `revision_narrative` carry a NOT NULL `body_version`, and every writer stamps its body shape version; a rewrite replaces the stamp with the body.
 - `brief` carries a nullable `settings_revision`, the Instance settings revision the writing run read (`BriefWriteInput.settingsRevision`): a rewrite replaces it with the body, and a write that names none stores NULL. `delta` and `revision_narrative` carry none.
+- `brief` carries a nullable `opens_at`: readers see the brief from that time, NULL at once. `briefs.write` sets it from `opensInMs` on the database clock, `briefs.open` clears it, and a rewrite replaces it. A read that shows a brief to someone filters with `isOpenToReaders()` (`stores/open-brief.ts`): `listOpenForPullRequest`, `latestForPullRequests` and the Inbox and its archive. A read that decides work sees every row: `get`, `has`, `listForPullRequest`.
 
 ## Comparison marks
 
