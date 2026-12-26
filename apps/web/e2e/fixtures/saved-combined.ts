@@ -1,0 +1,113 @@
+import { createHash } from "node:crypto";
+import { HUNK_HEADER, parseUnifiedDiffPatch } from "brief-core/chunk-layout";
+import {
+  COMBINED_FILTER_SHA256,
+  COMBINED_PROMPT_SHA256,
+} from "brief-core/combined-answer";
+import type { CombinedPolicy } from "brief-core/combined-policy";
+import type { CombinedResult } from "contract";
+import { DiffSides } from "types/comments";
+import {
+  PassageKinds,
+  type CombinedOutcome,
+  type CombinedPassage,
+} from "types/combined";
+import { DiffLineKinds } from "types/diff-lines";
+import { DISABLED_POLICY } from "../../src/features/settings/components/InstancePanel/CombinedPolicyEditor/consts";
+import { FIXTURE_BASE_SHA, FIXTURE_REV2_HEAD } from "./ids";
+import patches from "./briefs/mergebrief-e2e-fixture-1_2_22222222.diffs.json" with { type: "json" };
+
+const HEADER = "apps/web/src/features/brief/components/Header/Header.tsx";
+const TITLE_LINE = 75;
+type SavedResult = Omit<
+  CombinedResult,
+  | "id"
+  | "baseSha"
+  | "headSha"
+  | "headIndex"
+  | "current"
+  | "generatedAt"
+  | "briefDigest"
+>;
+const DIFF = patches.map(({ patch }) => patch).join("\n");
+
+function readTitlePassage(): CombinedPassage {
+  const header = patches.find(({ file }) => file === HEADER);
+  if (!header) {
+    throw new Error("Missing Header diff");
+  }
+  const rows = parseUnifiedDiffPatch(header.patch);
+  const added = rows.find(
+    (row) => row.kind === DiffLineKinds.ADD && row.newLine === TITLE_LINE,
+  );
+  if (!added) {
+    throw new Error("Missing title addition");
+  }
+  const lines = DIFF.split("\n");
+  const match = "+" + added.content;
+  const index = lines.indexOf(match);
+  if (index < 0 || lines.lastIndexOf(match) !== index) {
+    throw new Error("Expected one title addition in the revision diff");
+  }
+  const id = index + 1;
+  const hunk = lines
+    .slice(0, id)
+    .filter((line) => HUNK_HEADER.test(line)).length;
+  return {
+    kind: PassageKinds.CODE,
+    side: DiffSides.NEW,
+    path: HEADER,
+    ref: FIXTURE_REV2_HEAD,
+    hunk,
+    startId: id,
+    endId: id,
+    startLine: TITLE_LINE,
+    endLine: TITLE_LINE,
+    lines: [added.content],
+  };
+}
+
+export const TITLE_OUTCOME = {
+  id: "1",
+  title: "The pull request title becomes a heading",
+  explanation: "Heading navigation now reaches the title at level one.",
+  first: readTitlePassage(),
+  related: [],
+  gaps: [],
+} satisfies CombinedOutcome;
+
+export function buildDisplayPolicy(repoId: number): CombinedPolicy {
+  return {
+    ...DISABLED_POLICY,
+    display: true,
+    initial: false,
+    updates: false,
+    repositories: [{ repoId: String(repoId) }],
+  };
+}
+
+function hashText(text: string) {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+export function buildSavedResult(): SavedResult {
+  const source = {
+    kind: "request",
+    reference: "request",
+    version: "v1",
+    observedAt: new Date().toISOString(),
+  };
+  return {
+    ...DISABLED_POLICY.route,
+    mergeBaseSha: FIXTURE_BASE_SHA,
+    packetDigest: hashText(DIFF),
+    configurationDigest: hashText(JSON.stringify(DISABLED_POLICY.route)),
+    promptDigest: COMBINED_PROMPT_SHA256,
+    filterDigest: COMBINED_FILTER_SHA256,
+    sources: [source],
+    answer: {
+      lead: "Reviewers can find the title by heading.",
+      outcomes: [TITLE_OUTCOME],
+    },
+  };
+}

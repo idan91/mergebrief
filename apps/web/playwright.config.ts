@@ -23,6 +23,7 @@ const MUTATING_SPECS = [
   "**/inboxDelete.e2e.ts",
   "**/instance-settings.e2e.ts",
   "**/private-plans.e2e.ts",
+  "**/saved-combined.e2e.ts",
   "**/review-from-changes.e2e.ts",
 ];
 
