@@ -56,29 +56,52 @@ function getPace(key: string): QueryPace {
   return pace;
 }
 
-/** How long the next query waits. It leaves no later than octokit's queue would send it. */
-function reserveTurn(pace: QueryPace): number {
-  const { turns } = pace;
-  const now = performance.now();
-  const lastTurn = turns.at(-1) ?? -Infinity;
-  const spacingMs = now < pace.slowUntil ? SLOW_QUERY_SPACING_MS : 0;
-  const isWindowFull = turns.length === MAX_QUERIES_PER_WINDOW;
-  const oldestTurn = (isWindowFull ? turns.shift() : undefined) ?? -Infinity;
+/** A slowed shared key puts every key under it back in one queue. */
+function listPaces(key: string, sharedKey: string): QueryPace[] {
+  const pace = getPace(key);
+  const shared = paceByKey.get(sharedKey);
+  if (shared === undefined || shared === pace) {
+    return [pace];
+  }
 
-  const turnAt = Math.max(
-    now,
-    lastTurn + spacingMs,
-    oldestTurn + QUERY_WINDOW_MS,
-  );
-  turns.push(turnAt);
+  const isSharedSlow = performance.now() < shared.slowUntil;
+  return isSharedSlow ? [pace, shared] : [pace];
+}
+
+function findNextTurn(pace: QueryPace, now: number): number {
+  const { turns, slowUntil } = pace;
+  const lastTurn = turns.at(-1) ?? -Infinity;
+  const spacingMs = now < slowUntil ? SLOW_QUERY_SPACING_MS : 0;
+  const isWindowFull = turns.length === MAX_QUERIES_PER_WINDOW;
+  const oldestTurn = (isWindowFull ? turns[0] : undefined) ?? -Infinity;
+  return Math.max(now, lastTurn + spacingMs, oldestTurn + QUERY_WINDOW_MS);
+}
+
+/** How long the next query waits. It leaves no later than octokit's queue would send it. */
+function reserveTurn(paces: readonly QueryPace[]): number {
+  const now = performance.now();
+  const nextTurns = paces.map((pace) => findNextTurn(pace, now));
+  const turnAt = Math.max(...nextTurns);
+
+  for (const { turns } of paces) {
+    if (turns.length === MAX_QUERIES_PER_WINDOW) {
+      turns.shift();
+    }
+    turns.push(turnAt);
+  }
   return turnAt - now;
 }
 
-export async function waitForQueryTurn(key: string): Promise<void> {
-  const pace = getPace(key);
-  await Promise.all(pace.openWrites);
+/** `sharedKey` names the queue a limit wider than the key slows. */
+export async function waitForQueryTurn(
+  key: string,
+  sharedKey = key,
+): Promise<void> {
+  const { openWrites } = getPace(key);
+  await Promise.all(openWrites);
 
-  const waitMs = reserveTurn(pace);
+  const paces = listPaces(key, sharedKey);
+  const waitMs = reserveTurn(paces);
   if (waitMs > 0) {
     await new Promise((resolve) => setTimeout(resolve, waitMs));
   }

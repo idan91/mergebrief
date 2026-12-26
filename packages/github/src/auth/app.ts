@@ -63,8 +63,22 @@ function createLimitHandler(notice: string): ThrottleOptions["onRateLimit"] {
   };
 }
 
-function throttleAppQueriesApart(octokit: CoreOctokit): void {
+interface AppOctokitOptions {
+  /** octokit's `App` names the installation on every client it builds for one. */
+  readonly auth?: { readonly installationId?: number };
+}
+
+/** Queries alone go by installation: GitHub does not say it counts writes so. */
+function throttleAppQueriesApart(
+  octokit: CoreOctokit,
+  { auth }: AppOctokitOptions,
+): void {
+  const installationId = auth?.installationId;
   throttleQueriesApart(octokit, {
+    queryId:
+      installationId === undefined
+        ? undefined
+        : `installation-${installationId}`,
     onRateLimit: createLimitHandler("Request quota exhausted"),
     onSecondaryRateLimit: createLimitHandler("SecondaryRateLimit detected"),
   });
