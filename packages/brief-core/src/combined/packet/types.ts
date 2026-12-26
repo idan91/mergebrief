@@ -1,0 +1,51 @@
+import type { Result, ValueOf } from "types/utils";
+import type { PatchRow } from "../../diff/patch-rows";
+
+interface CombinedRefs {
+  readonly baseSha: string;
+  readonly mergeBaseSha: string;
+  readonly headSha: string;
+}
+
+export interface CombinedPacketInput extends CombinedRefs {
+  readonly prompt: string;
+  readonly title: string;
+  readonly description: string;
+  /** Only a successful checked comparison of these refs can assert completeness. */
+  readonly complete: boolean;
+  readonly expectedFileCount: number;
+  readonly additions: number;
+  readonly deletions: number;
+  readonly diff: string;
+}
+
+/** Only supply a meter for an enforceable route. Both bounds include uncached tokens. */
+export interface CombinedInputMeter {
+  readonly enforcesInputLimit: boolean;
+  /** Every input token outside the packet, including provider instructions. */
+  readonly framingTokens: number;
+  measurePacket(packet: string): number | undefined;
+}
+
+export interface PacketSourceRow extends Readonly<Omit<PatchRow, "patchLine">> {
+  readonly oldPath: string;
+  readonly newPath: string;
+}
+
+export interface CombinedPacket extends CombinedRefs {
+  /** Global one-based IDs. Only source rows have entries. */
+  readonly sourceMap: ReadonlyMap<number, PacketSourceRow>;
+  readonly packet: string;
+  readonly digest: string;
+  readonly inputTokens: number;
+}
+
+export const PacketFailures = {
+  PROMPT_MISMATCH: "prompt-mismatch",
+  UNSAFE_INPUT: "unsafe-input",
+  TOO_LARGE: "too-large",
+  INVALID_COMPARISON: "invalid-comparison",
+  UNMEASURABLE: "unmeasurable",
+} as const;
+type PacketFailure = ValueOf<typeof PacketFailures>;
+export type CombinedPacketResult = Result<CombinedPacket, PacketFailure>;

@@ -77,7 +77,9 @@ const BRIEF_FIXTURES = "^apps/web/src/features/brief/test-utils/fixtures\\.ts$";
 
 // The files behind the leaf subpaths of brief-core and generators: what a
 // member other than the worker and the tools may name by value.
+const COMBINED_PACKET = "^packages/brief-core/src/combined/packet/";
 const LEAF_SUBPATH_FILES = [
+  COMBINED_PACKET,
   "^packages/brief-core/src/(types|path-matching|hidden-chars)\\.ts$",
   "^packages/brief-core/src/(pr-stack|artifact|combined/policy|diff/chunk-layout|diff/pr-span|media|media-address|sanitized-markdown)/",
   "^packages/brief-core/src/(github/pr-url|diff/remap)\\.ts$",
@@ -477,8 +479,21 @@ module.exports = {
       comment:
         "No leaf subpath file reaches an adapter, the harness, the dev CLI, the generation engine or a provider SDK, type-only imports included. With the rule above, this is what keeps the api process from loading them.",
       severity: "error",
-      from: { path: LEAF_SUBPATH_FILES },
+      from: { path: LEAF_SUBPATH_FILES, pathNot: COMBINED_PACKET },
       to: { reachable: true, path: GENERATION_GRAPH },
+    },
+    {
+      name: "combined-packet-loads-only-input-guards",
+      comment:
+        "The API checks the whole patch against the same secret and fence guards as the worker. No generation engine, adapters or provider SDKs may reach that check.",
+      severity: "error",
+      from: { path: COMBINED_PACKET },
+      to: {
+        reachable: true,
+        path: GENERATION_GRAPH,
+        pathNot:
+          "^packages/brief-core/src/generation/((untrusted-text|fences)\\.ts$|redaction/)",
+      },
     },
     {
       name: "cli-imports-only-brief-core-leaves",
