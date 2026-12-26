@@ -11,6 +11,7 @@ import {
 } from "@testing-library/react";
 import { WaitReasons, type GenerationPartsView } from "contract";
 import { PrStates } from "types";
+import { GenerationPhases } from "types/generations";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@web/i18n/I18nProvider";
 import type * as ApiFetchModule from "@web/data/apiFetch";
@@ -82,6 +83,11 @@ function readTitles(): (string | null)[] {
     .map((title) => title.textContent);
 }
 
+/** The page's markup, without the mark the pinned bar gets once it is first read. */
+function readMarkup(page: HTMLElement): string {
+  return page.innerHTML.replace(' data-motion="on"', "");
+}
+
 /** Opens the groups the reader is offered. */
 async function openGroups(): Promise<HTMLElement> {
   fireEvent.click(await screen.findByRole("button", { name: /^Show \d/ }));
@@ -114,7 +120,7 @@ describe("PlannedGroups", () => {
   it("adds only its control until the reader opens the groups", async () => {
     answerGroups({ groups: makeGroups(12) });
     const view = render(makePage(client));
-    const before = view.container.innerHTML;
+    const before = readMarkup(view.container);
 
     const toggle = await screen.findByRole("button", {
       name: "Show 12 groups",
@@ -122,7 +128,8 @@ describe("PlannedGroups", () => {
 
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText(HEADING)).toBeNull();
-    expect(view.container.innerHTML.replace(toggle.outerHTML, "")).toBe(before);
+    toggle.remove();
+    expect(readMarkup(view.container)).toBe(before);
   });
 
   it("lists every group in the order sent, marked as still open", async () => {
@@ -182,6 +189,25 @@ describe("PlannedGroups", () => {
     expect(listGroupReads()).toHaveLength(1);
   });
 
+  it("keeps the groups while the brief waits for its explanation", async () => {
+    answerGroups({ groups: makeGroups(2) });
+    const view = render(makePage(client));
+    await openGroups();
+
+    answerGroups({});
+    view.rerender(
+      makePage(client, {
+        explainsEveryBrief: true,
+        parts: { done: 4, total: 4 },
+        phase: GenerationPhases.EXPLAINING,
+      }),
+    );
+    await settleReads();
+
+    expect(readTitles()).toEqual(["Group 1", "Group 2"]);
+    expect(listGroupReads()).toHaveLength(1);
+  });
+
   it.each<[string, Partial<WaitCardProps>]>([
     ["the run is queued", { status: "pending", parts: undefined }],
     ["no parts are planned", { parts: undefined }],
@@ -208,24 +234,24 @@ describe("PlannedGroups", () => {
   ])("leaves the page as it was on %s", async (_, body, status) => {
     answerGroups(body, status);
     const view = render(makePage(client));
-    const before = view.container.innerHTML;
+    const before = readMarkup(view.container);
 
     await waitFor(() => {
       expect(listGroupReads()).toHaveLength(1);
     });
     await settleReads();
 
-    expect(view.container.innerHTML).toBe(before);
+    expect(readMarkup(view.container)).toBe(before);
   });
 
   it("leaves the page as it was when the connection drops", async () => {
     apiFetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
     const view = render(makePage(client));
-    const before = view.container.innerHTML;
+    const before = readMarkup(view.container);
     await settleReads();
 
     expect(listGroupReads()).toHaveLength(1);
-    expect(view.container.innerHTML).toBe(before);
+    expect(readMarkup(view.container)).toBe(before);
   });
 
   it("keeps the groups through a retry, then shows what it planned", async () => {
