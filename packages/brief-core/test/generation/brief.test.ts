@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildPrSpan } from "../../src/diff/pr-span";
 import { buildFastForwardSpan } from "../../src/diff/pr-span/logic/fast-forward-span";
 import { generateBrief } from "../../src/generation/brief";
+import { readInputFingerprint } from "../../src/generation/input-fingerprint";
 import type {
   GenerateBriefOptions,
   GenerateBriefOutput,
@@ -12,7 +13,8 @@ import {
   GenerationWarningKinds,
   type GenerationWarning,
 } from "../../src/generation/warnings/types";
-import type { FetchedPr } from "../../src/github/types";
+import type { FetchedPr, PrMetadata } from "../../src/github/types";
+import type { PrStack } from "../../src/pr-stack";
 import type { LockfileSummary } from "../../src/generation/shortened/types";
 import { countLines } from "../../src/generation/loc";
 import { buildAddressMediaKey, buildMermaidMediaKey } from "../../src/media";
@@ -844,6 +846,162 @@ async function countCarryCalls(
   });
   return generator.requests.length;
 }
+
+const PARENT = { number: 10, title: "Add the table" };
+const SELF = { number: 1, title: "t" };
+const CHILD = { number: 12, title: "Show the page" };
+const NEWCOMER = { number: 13, title: "Add the tests" };
+const STACK: PrStack = { members: [PARENT, SELF, CHILD], index: 2 };
+
+/** The two-file PR as #1 on its parent's branch, in `stack` when it has one. */
+function makeStackedPr(stack?: PrStack, meta?: Partial<PrMetadata>): FetchedPr {
+  const stacked: FetchedPr = {
+    ...pr,
+    meta: { ...pr.meta, baseRef: "add-table", headRef: "add-api", ...meta },
+  };
+  if (stack !== undefined) {
+    stacked.meta.stack = stack;
+  }
+  return stacked;
+}
+
+async function writeStackedBrief(stack?: PrStack): Promise<Brief> {
+  const { brief } = await generateBrief({
+    pr: makeStackedPr(stack),
+    headIndex: 1,
+    commitRange,
+    generator: makeQueuedGenerator([baseOutput]),
+  });
+  return brief;
+}
+
+describe("generateBrief, a rebase that changed only the stack around the PR", () => {
+  it.each<{ title: string; before?: PrStack; after?: PrStack }>([
+    {
+      title: "a PR joined on top",
+      before: STACK,
+      after: { members: [PARENT, SELF, CHILD, NEWCOMER], index: 2 },
+    },
+    {
+      title: "a PR joined at the bottom",
+      before: STACK,
+      after: { members: [NEWCOMER, PARENT, SELF, CHILD], index: 3 },
+    },
+    {
+      title: "the PR above left",
+      before: STACK,
+      after: { members: [PARENT, SELF], index: 2 },
+    },
+    {
+      title: "the PRs above it swapped places",
+      before: { members: [PARENT, SELF, CHILD, NEWCOMER], index: 2 },
+      after: { members: [PARENT, SELF, NEWCOMER, CHILD], index: 2 },
+    },
+    {
+      title: "a neighbour was retitled",
+      before: STACK,
+      after: {
+        members: [{ ...PARENT, title: "Add two tables" }, SELF, CHILD],
+        index: 2,
+      },
+    },
+    {
+      title: "a second child forked the stack",
+      before: STACK,
+      after: { parent: PARENT, children: [CHILD, NEWCOMER] },
+    },
+    {
+      title: "a fork lost its parent",
+      before: { parent: PARENT, children: [CHILD, NEWCOMER] },
+      after: { children: [CHILD, NEWCOMER] },
+    },
+    { title: "the PR gained its first neighbour", after: STACK },
+    { title: "the PR lost its last neighbour", before: STACK },
+  ])(
+    "keeps the brief, its stack and its fingerprint when $title",
+    async ({ before, after }) => {
+      const previousBrief = await writeStackedBrief(before);
+      const generator = makeQueuedGenerator([]);
+
+      const { brief } = await generateBrief({
+        pr: makeStackedPr(after),
+        headIndex: 2,
+        commitRange,
+        generator,
+        previous: makeUnchangedPrevious(previousBrief),
+      });
+
+      expect(generator.requests).toHaveLength(0);
+      expect(brief.pr.stack).toEqual(before);
+      expect(brief.inputFingerprint).toBe(previousBrief.inputFingerprint);
+      const countAfterCarry = await countCarryCalls(
+        brief,
+        makeStackedPr(before),
+      );
+      expect(countAfterCarry).toBe(0);
+    },
+  );
+
+  it.each<{ title: string; meta: Partial<PrMetadata> }>([
+    {
+      title: "its parent merged and it was retargeted",
+      meta: { baseRef: "main" },
+    },
+    { title: "it was retitled itself", meta: { title: "t2" } },
+    { title: "its description changed", meta: { body: "d2" } },
+  ])("calls the model when $title", async ({ meta }) => {
+    const nextPr = makeStackedPr({ members: [SELF, CHILD], index: 1 }, meta);
+
+    const count = await countCarryCalls(await writeStackedBrief(STACK), nextPr);
+
+    expect(count).toBe(1);
+  });
+
+  it("records the live stack again once a push changes the diff", async () => {
+    const live: PrStack = { members: [PARENT, SELF], index: 2 };
+    const generator = makeQueuedGenerator([revisedOutput]);
+
+    const { brief } = await generateBrief({
+      pr: makeStackedPr(live),
+      headIndex: 2,
+      commitRange,
+      generator,
+      previous: makePrevious(await writeStackedBrief(STACK)),
+    });
+
+    expect(brief.pr.stack).toEqual(live);
+    expect(generator.requests[0]?.user).toContain("Stack: 2 of 2");
+  });
+
+  it("calls the model for none of ten stacked PRs when one joins the top", async () => {
+    const members = Array.from({ length: 11 }, (_, index) => ({
+      number: index + 1,
+      title: `Step ${index + 1}`,
+    }));
+    const positions = members.slice(0, 10).map((member) => member.number);
+
+    const counts = await Promise.all(
+      positions.map(async (index) => {
+        const before = { members: members.slice(0, 10), index };
+        const previousBrief = await writeStackedBrief(before);
+        return countCarryCalls(
+          previousBrief,
+          makeStackedPr({ members, index }),
+        );
+      }),
+    );
+
+    expect(counts).toEqual(positions.map(() => 0));
+  });
+
+  it("keeps the fingerprint formula briefs are already stored under", () => {
+    const fingerprint = readInputFingerprint(makeStackedPr(STACK), undefined);
+
+    expect(fingerprint).toBe(
+      "f7f27c1c76fde28ed9898433a50791383e3aa85f473db657f943badd8c6d9ffb",
+    );
+  });
+});
 
 describe("generateBrief, a push that left every group's change as it was", () => {
   it("carries every group with no model call when no file changed", async () => {
