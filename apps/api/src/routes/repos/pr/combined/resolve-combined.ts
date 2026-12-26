@@ -3,7 +3,11 @@ import {
   readCombinedPolicy,
 } from "brief-core/combined-policy";
 import { createArtifactStore } from "persistence";
-import { type PullRequestAccess } from "../../../../access/types";
+import { AccessLevels, PrStates } from "types";
+import {
+  AccessFootings,
+  type PullRequestAccess,
+} from "../../../../access/types";
 import type { BriefQuery } from "../reads/schemas";
 import type { CombinedContext, CombinedReading } from "./types";
 
@@ -25,11 +29,20 @@ export async function resolveCombined(
     access.row.baseSha === span.base &&
     access.row.githubHeadSha === span.head &&
     access.row.githubUnreachableAt === null;
+  const eligible = policy?.display && (policy.initial || policy.updates);
+  const canRequest = Boolean(
+    eligible &&
+    ctx.combined &&
+    current &&
+    access.row.state === PrStates.OPEN &&
+    access.footing === AccessFootings.REVIEWER &&
+    access.session.scope === AccessLevels.EXTERNAL_WRITE,
+  );
   return {
     brief,
     policy,
     current,
-    canRequest: false,
+    canRequest,
     target: { pullRequestId, briefId: brief.id },
   };
 }

@@ -212,6 +212,9 @@
   "read-combined-request": {
     "command": "mergebrief combined status <number> --attempt <id> --base <sha> --head <sha>"
   },
+  "request-combined": {
+    "command": "mergebrief combined request <number> --quote <id> --base <sha> --head <sha>"
+  },
   "read-combined-policy": {
     "webOnly": {
       "reason": "Combined policy is managed from the Operator settings in a browser session",

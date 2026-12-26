@@ -34,10 +34,11 @@ private session writes. Only perform a specific action the user selected.
 A request to investigate grants shared reads only. A request to resume
 grants private reads only. Never infer a write from either request.
 Use the instruction's own wording and preserve unknown attribution.
-Seven commands leave the session. They are
+Eight commands leave the session. They are
 `submit --confirm`, `reply`, `thread resolve`, `thread unresolve`, `ready`,
-`generate`, and `draft attach`, which pushes the file to the repository's
+`generate`, `combined request`, and `draft attach`, which pushes the file to the repository's
 `mergebrief/attachments` branch while the draft itself stays private.
+A Combined request can incur a charge. Read the estimate and get explicit approval for that revision and cost before requesting it.
 Before each one, restate the user instruction that authorizes it and check
 the action fits inside it. When no instruction covers it, hold the write and
 report what you would have done.

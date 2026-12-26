@@ -275,6 +275,7 @@ const EXPECTED_POLICY = {
   [ProductQueryIds.READ_COMBINED_REQUEST]: ["requiresStoredPullRequest"],
   [ProductQueryIds.READ_SHARED_REVIEWS]: ["requiresStoredPullRequest"],
   [ProductActionIds.PREVIEW_REVIEW]: ["requiresStoredPullRequest"],
+  [ProductActionIds.REQUEST_COMBINED]: ["requiresStoredPullRequest"],
   [ProductActionIds.CONFIRM_REVIEW]: ["requiresStoredPullRequest"],
   [ProductActionIds.SUBMIT_REVIEW]: ["requiresStoredPullRequest"],
   [ProductActionIds.UNARCHIVE_PULL]: ["requiresStoredPullRequest"],

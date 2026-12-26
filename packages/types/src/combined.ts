@@ -3,6 +3,15 @@ import type { ValueOf } from "./utils";
 
 export const CombinedModels = { ASTRA: "gpt-6.3-astra" } as const;
 
+export const CombinedRequestDispositions = {
+  QUEUED: "queued",
+  JOINED: "joined",
+  REUSED: "reused",
+} as const;
+export type CombinedRequestDisposition = ValueOf<
+  typeof CombinedRequestDispositions
+>;
+
 export const CombinedAttemptStates = {
   WAITING: "waiting",
   DISPATCHING: "dispatching",

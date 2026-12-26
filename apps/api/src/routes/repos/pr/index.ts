@@ -55,7 +55,7 @@ export function prRoutes(
   app.route("/", readsRoutes(deps));
   app.route("/", deletePullRoute(deps));
   app.route("/", archivePullRoutes(deps));
-  app.route("/combined", combinedRoutes(deps));
+  app.route("/combined", combinedRoutes(deps, instanceAccess));
   app.route("/session", sessionRoutes(deps));
   app.route("/", reviewSubmitRoute(deps, evictConversation));
   app.route("/ready", markReadyRoute(deps));

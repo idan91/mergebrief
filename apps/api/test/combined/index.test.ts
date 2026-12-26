@@ -14,7 +14,13 @@ import { makeFakeGitHub } from "github/testing";
 import { expect, it, vi } from "vitest";
 import type { CombinedServices } from "../../src/routes/repos/pr/combined/types";
 import { createApp } from "../../src";
-import { KEY_REF, PR_NUMBER, SECRET, createKeyProvider } from "../fixtures";
+import {
+  KEY_REF,
+  PR_NUMBER,
+  SECRET,
+  SAME_ORIGIN_HEADERS,
+  createKeyProvider,
+} from "../fixtures";
 import { testLogger } from "../logging";
 import {
   arrangeFakePullRequest,
@@ -25,7 +31,8 @@ import {
 } from "../reviewer-github";
 import { REPO_ID, REVIEWER, seedBrief } from "../session/fixtures";
 import { registerSharedPglite } from "../shared-pglite";
-import { seedSignIn } from "../sign-in";
+import { AccessLevels } from "types/access-levels";
+import { seedApiToken, seedSignIn } from "../sign-in";
 
 const harness = registerSharedPglite();
 const ROOT = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/combined`;
@@ -55,7 +62,18 @@ async function openCombined(
   function get(path = "", span = SPAN) {
     return app.request(ROOT + path + span, { headers });
   }
-  return { fake, get, app, headers, target, provider, grantId };
+  function post(body: unknown, auth: Record<string, string> = headers) {
+    return app.request(ROOT + "/requests" + SPAN, {
+      method: "POST",
+      headers: {
+        ...auth,
+        ...SAME_ORIGIN_HEADERS,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  }
+  return { fake, get, post, app, headers, target, provider, grantId };
 }
 
 it("keeps the ordinary Brief available with no Combined policy", async () => {
@@ -194,6 +212,65 @@ it("quotes a checked comparison without queuing a run or revealing source", asyn
   expect(await harness.raw("select id from combined_attempt", [])).toEqual([]);
 });
 
+async function getEstimate(
+  get: Awaited<ReturnType<typeof openVerified>>["get"],
+) {
+  const response = await get("/estimate");
+  const quote: unknown = await response.json();
+  if (
+    !quote ||
+    typeof quote !== "object" ||
+    !("quoteId" in quote) ||
+    typeof quote.quoteId !== "string"
+  ) {
+    throw new Error("Missing quote");
+  }
+  return quote.quoteId;
+}
+
+it("joins duplicate confirmations on the same queued job", async () => {
+  const { get, post } = await openVerified();
+  const id = await getEstimate(get);
+  const responses = await Promise.all([
+    post({ quoteId: id }),
+    post({ quoteId: id }),
+  ]);
+  const attempts = await Promise.all(
+    responses.map((response) => response.json()),
+  );
+  expect(attempts).toEqual(
+    expect.arrayContaining(
+      ["queued", "joined"].map((disposition) =>
+        expect.objectContaining({ state: "waiting", id: "1", disposition }),
+      ),
+    ),
+  );
+  expect(await harness.raw("select id from combined_attempt", [])).toHaveLength(
+    1,
+  );
+});
+
+it("refuses a tampered quote, changed policy or another credential", async () => {
+  const { get, post, provider } = await openVerified();
+  const id = await getEstimate(get);
+  const token = await seedApiToken(
+    harness.handle,
+    provider,
+    AccessLevels.EXTERNAL_WRITE,
+  );
+  const other = await post(
+    { quoteId: id },
+    { authorization: `Bearer ${token}` },
+  );
+  expect(other.status).toBe(409);
+  const tampered = id.slice(0, -1) + (id.endsWith("0") ? "1" : "0");
+  expect((await post({ quoteId: tampered })).status).toBe(409);
+  expect((await post({ quoteId: "0".repeat(64) })).status).toBe(409);
+  await enableCombined(harness.handle);
+  expect((await post({ quoteId: id })).status).toBe(409);
+  expect(await harness.raw("select id from combined_attempt", [])).toEqual([]);
+});
+
 const quoteId = "e".repeat(64);
 const estimate = {
   available: true,
@@ -206,6 +283,7 @@ const estimate = {
 function stubServices() {
   return {
     quote: vi.fn<CombinedServices["quote"]>().mockResolvedValue(estimate),
+    submit: vi.fn<CombinedServices["submit"]>(),
   };
 }
 
@@ -233,6 +311,7 @@ it("rechecks permission for each discussion source on every read", async () => {
   const history = await get("/history");
   expect(await history.json()).toEqual({ results: [] });
   expect((await get(evidence)).status).toBe(404);
+  expect(services.submit).not.toHaveBeenCalled();
 });
 
 it("quotes only the current Brief and never submits from a GET", async () => {
@@ -246,7 +325,7 @@ it("quotes only the current Brief and never submits from a GET", async () => {
   expect(services.quote).not.toHaveBeenCalled();
   await enableCombined(harness.handle);
   const view = await get();
-  expect(await view.json()).toMatchObject({ canRequest: false });
+  expect(await view.json()).toMatchObject({ canRequest: true });
   expect(services.quote).not.toHaveBeenCalled();
   const response = await get("/estimate");
   expect(await response.json()).toEqual(estimate);
@@ -259,6 +338,39 @@ it("quotes only the current Brief and never submits from a GET", async () => {
   const stale = await get("/estimate");
   expect(await stale.json()).toEqual({ available: false, reason: "stale" });
   expect(services.quote).toHaveBeenCalledTimes(1);
+  expect(services.submit).not.toHaveBeenCalled();
+});
+
+it("submits the confirmed quote and returns only the shared attempt", async () => {
+  const services = stubServices();
+  const startedAt = new Date("2026-01-02T03:04:05.000Z");
+  services.submit.mockResolvedValue({
+    ok: true,
+    value: {
+      id: 9007199254740993n,
+      state: "waiting",
+      startedAt,
+      disposition: "queued",
+    },
+  });
+  const { post, target } = await openCombined(services);
+  await enableCombined(harness.handle);
+  const response = await post({ quoteId });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toMatchObject({
+    id: "9007199254740993",
+    state: "waiting",
+    startedAt: startedAt.toISOString(),
+    elapsedMs: expect.any(Number),
+  });
+  expect(services.submit).toHaveBeenCalledWith(
+    expect.objectContaining({ prNumber: PR_NUMBER }),
+    target,
+    { base: baseSha, head: headSha },
+    quoteId,
+  );
+  expect(services.quote).not.toHaveBeenCalled();
 });
 
 it("withholds attempts with unverified discussion sources", async () => {
@@ -314,6 +426,44 @@ it("rejects ambiguous row IDs before looking up status or evidence", async () =>
   expect(absent.status).toBe(404);
 });
 
+it("requires external write scope and a strict lowercase quote", async () => {
+  const services = stubServices();
+  const { post, provider } = await openCombined(services);
+  await enableCombined(harness.handle);
+  const token = await seedApiToken(
+    harness.handle,
+    provider,
+    AccessLevels.PRIVATE_WRITE,
+  );
+  const denied = await post({ quoteId }, { authorization: `Bearer ${token}` });
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).toMatchObject({ code: "scope-exceeded" });
+  for (const body of [
+    {},
+    { quoteId, extra: true },
+    { quoteId: quoteId.toUpperCase() },
+    { quoteId: quoteId.slice(1) },
+    { quoteId: quoteId + "0" },
+  ]) {
+    const response = await post(body);
+    expect(response.status).toBe(400);
+  }
+  expect(services.submit).not.toHaveBeenCalled();
+});
+
+it("stops a request after a push and rejects an expired quote", async () => {
+  const services = stubServices();
+  const { post } = await openCombined(services);
+  await enableCombined(harness.handle);
+  services.submit.mockResolvedValue({ ok: false, error: "stale" });
+  const stale = await post({ quoteId });
+  expect(stale.status).toBe(409);
+  await pushRevision(harness.handle);
+  const pushed = await post({ quoteId });
+  expect(pushed.status).toBe(409);
+  expect(services.submit).toHaveBeenCalledTimes(1);
+});
+
 it("rejects duplicate revision selectors and blank refs", async () => {
   const { get } = await openCombined();
   const duplicate = await get("", SPAN + "&head=other");
@@ -344,7 +494,7 @@ it("keeps a replaced Brief on the same span historical", async () => {
 
 it("honours a repository disabling display on the next read", async () => {
   const services = stubServices();
-  const { get, target } = await openCombined(services);
+  const { get, post, target } = await openCombined(services);
   await enableCombined(harness.handle);
   const id = await seedResult(harness, target);
   const evidence = `/${id}/evidence`;
@@ -359,6 +509,8 @@ it("honours a repository disabling display on the next read", async () => {
   const history = await get("/history");
   expect(await history.json()).toEqual({ results: [] });
   expect((await get(evidence)).status).toBe(404);
+  expect((await post({ quoteId })).status).toBe(403);
+  expect(services.submit).not.toHaveBeenCalled();
 });
 
 it("never substitutes a result or attempt from a different Brief", async () => {

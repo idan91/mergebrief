@@ -1,4 +1,5 @@
 import type { CombinedAttemptState, Result, ValueOf } from "types";
+import type { CombinedRequestDisposition } from "types/combined";
 import type { z } from "zod/v4";
 import type { GrantRowId, RepoId, ReviewerId } from "../../types";
 import type {
@@ -31,15 +32,6 @@ export const CombinedRequestErrors = {
   DENIED: "denied",
 } as const;
 export type CombinedRequestError = ValueOf<typeof CombinedRequestErrors>;
-
-export const CombinedRequestDispositions = {
-  QUEUED: "queued",
-  JOINED: "joined",
-  REUSED: "reused",
-} as const;
-export type CombinedRequestDisposition = ValueOf<
-  typeof CombinedRequestDispositions
->;
 
 export interface CombinedStatus {
   readonly id: bigint;

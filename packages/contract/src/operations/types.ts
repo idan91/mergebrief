@@ -64,6 +64,7 @@ export const ProductQueryIds = {
 export type ProductQueryId = ValueOf<typeof ProductQueryIds>;
 
 export const ProductActionIds = {
+  REQUEST_COMBINED: "request-combined",
   PREVIEW_REVIEW: "preview-review",
   CONFIRM_REVIEW: "confirm-review",
   SUBMIT_REVIEW: "submit-review",

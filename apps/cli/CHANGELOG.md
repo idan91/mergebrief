@@ -11,7 +11,9 @@ version (`auth status` → `server.version`).
 
 ## 0.1.0 (unreleased)
 
-- `combined` reads shared answers, history and evidence for a stored Brief.
+- `combined` reads shared answers, history, evidence, estimates and attempt
+  status for an explicit Brief span. Only `combined request --quote <id>`
+  can start generation.
 - Initial surface: `auth login`, `auth status`, `repos`, `pr [n]`,
   `generation <n>`, `groups <n>`, `conversation <n>`, `diff <n>`
   (`--base/--head`, `--group <id>`), `delta <n>` (`--baseline/--head`),

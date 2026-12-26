@@ -304,6 +304,12 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/repos/:repoId/pulls/:prNumber/reviews/shared",
   },
+  [ProductActionIds.REQUEST_COMBINED]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.EXTERNAL_WRITE,
+    method: HttpMethods.POST,
+    path: "/api/repos/:repoId/pulls/:prNumber/combined/requests",
+  },
   [ProductActionIds.PREVIEW_REVIEW]: {
     kind: OperationKinds.ACTION,
     classification: AccessLevels.PRIVATE_WRITE,

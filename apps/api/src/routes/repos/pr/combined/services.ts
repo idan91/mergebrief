@@ -1,5 +1,6 @@
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import {
+  createCombinedRequests,
   prepareCombined,
   type AppDatabase,
   type CombinedRoute,
@@ -77,6 +78,44 @@ export function createCombinedServices(
   // A restart invalidates outstanding estimates. No quote is a durable authorisation.
   const key = randomBytes(KEY_BYTES);
   return {
+    async submit(access, target, span, quoteId) {
+      const expiry = Number.parseInt(quoteId.slice(0, TIME_DIGITS), 16);
+      const now = Date.now();
+      if (
+        !Number.isSafeInteger(expiry) ||
+        expiry <= now ||
+        expiry > now + VALID_MS
+      ) {
+        return { ok: false, error: "stale" };
+      }
+      const prepared = await prepare(handle, route, access, target, span);
+      if (!prepared.ok) {
+        return {
+          ok: false,
+          error: prepared.error === "disabled" ? "disabled" : "stale",
+        };
+      }
+      const { inputs } = prepared.value;
+      const expected = sign(key, access, target, inputs, expiry);
+      if (
+        quoteId.length !== expected.length ||
+        !timingSafeEqual(Buffer.from(quoteId), Buffer.from(expected))
+      ) {
+        return { ok: false, error: "stale" };
+      }
+      const { id, channel, reviewerId, grantId } = access.session;
+      const requests = createCombinedRequests(handle, access.rowScope, {
+        consumerAvailable: true,
+      });
+      return requests.request({
+        ...target,
+        inputs,
+        reviewerId,
+        grantId,
+        credential: { id, channel },
+        expiresAt: new Date(expiry),
+      });
+    },
     async quote(access, target, span) {
       const prepared = await prepare(handle, route, access, target, span);
       if (!prepared.ok) {

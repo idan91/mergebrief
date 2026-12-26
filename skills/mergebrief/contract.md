@@ -86,7 +86,7 @@ the user instead of retrying. `capabilities --require` cannot see this
 gate, or the token's scope: it checks that an operation exists on both
 sides, not what the credential may do. `submit --confirm`, `reply`,
 `thread resolve|unresolve`, `ready` and `draft attach` write to GitHub and
-need a token created with external-write scope, and so does `generate <n>`.
+need a token created with external-write scope, as do `generate <n>` and `combined request <n>`.
 
 ## The intent check
 

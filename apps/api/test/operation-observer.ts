@@ -14,6 +14,7 @@ import type * as operationSpanModule from "../src/product-operations/operation-s
 const INSTANCE_ACCESS_OPERATIONS: ReadonlySet<ProductOperationId> = new Set([
   ProductActionIds.GENERATE_BRIEF,
   ProductActionIds.MINT_TOKEN,
+  ProductActionIds.REQUEST_COMBINED,
   ProductActionIds.REGENERATE_BRIEF,
   ProductActionIds.TURN_ON_GENERATE_EVERY_PUSH,
 ]);
