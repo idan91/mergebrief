@@ -516,7 +516,7 @@ jobs:
   image:
     name: Image build
     needs: select
-    if: needs.select.outputs.packaging == 'true'
+    if: needs.select.outputs.packaging != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
