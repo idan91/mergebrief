@@ -6,7 +6,7 @@ import { useSnippetTokens } from "@web/hooks/useSnippetTokens";
 import { useTokenPlan } from "@web/hooks/useTokenPlan";
 import { ChunkTokenStatuses } from "@web/utils/diffTokens/types";
 import { buildSnippetKey } from "@web/utils/diffTokens/utils";
-import { readFileName } from "../utils";
+import { readFileName } from "../../../PassageLink/utils";
 import { buildPassageRows, formatRange } from "./utils";
 import type { PassageSnippetProps } from ".";
 

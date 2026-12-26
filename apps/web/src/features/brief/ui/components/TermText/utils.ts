@@ -78,12 +78,14 @@ export function locateTerms({
   why,
   check,
   outcomes,
+  smaller = [],
 }: CombinedAnswer): TermUses {
   const texts = [
     area,
     why,
     check?.text,
     ...outcomes.flatMap(({ explanation, how }) => [explanation, how]),
+    ...smaller.map((change) => change.text),
   ];
   const uses = new Map<string, readonly CombinedTerm[]>();
   let waiting = terms;

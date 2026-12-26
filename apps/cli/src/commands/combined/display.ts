@@ -107,9 +107,15 @@ const outcome = z.object({
   gaps: z.array(displayText).optional(),
 });
 
+const smallerChange = z.object({
+  title: displayText,
+  text: displayText,
+});
+
 const answer = z.object({
   ...openingShape,
   outcomes: z.array(outcome),
+  smaller: z.array(smallerChange).optional().catch(undefined),
   omitted: z.number().optional(),
 });
 const result = z.object({
@@ -117,9 +123,14 @@ const result = z.object({
   baseSha: displayText,
   headSha: displayText,
 });
-const evidenceOutcome = outcome.extend({
-  first: passage,
-  related: z.array(passage),
+const evidenceAnswer = answer.extend({
+  outcomes: z.array(
+    outcome.extend({ first: passage, related: z.array(passage) }),
+  ),
+  smaller: z
+    .array(smallerChange.extend({ passage }))
+    .optional()
+    .catch(undefined),
 });
 
 function formatOutcome(view: z.infer<typeof outcome>): string {
@@ -136,8 +147,12 @@ function formatOutcome(view: z.infer<typeof outcome>): string {
   return lines.join("\n");
 }
 
+function formatSmaller({ title, text }: z.infer<typeof smallerChange>): string {
+  return `Smaller change · ${title}: ${text}`;
+}
+
 function listOmitted({ omitted }: z.infer<typeof answer>): readonly string[] {
-  return omitted ? [`Outcomes left out, no verified code · ${omitted}`] : [];
+  return omitted ? [`Changes left out, no verified code · ${omitted}`] : [];
 }
 
 function formatResult(view: z.infer<typeof result>): string {
@@ -165,6 +180,7 @@ const show = z
         formatResult(view.result),
         ...listOpening(saved),
         ...saved.outcomes.map(formatOutcome),
+        ...(saved.smaller ?? []).map(formatSmaller),
         ...listOmitted(saved),
       );
     }
@@ -180,12 +196,15 @@ const history = z
 const evidence = z
   .object({
     resultId: displayText,
-    answer: answer.extend({ outcomes: z.array(evidenceOutcome) }),
+    answer: evidenceAnswer,
   })
   .transform((view) => {
     const lines = [`Result ${view.resultId}`, ...listOpening(view.answer)];
     for (const item of view.answer.outcomes) {
       lines.push(formatOutcome(item), item.first, ...item.related);
+    }
+    for (const item of view.answer.smaller ?? []) {
+      lines.push(formatSmaller(item), item.passage);
     }
     lines.push(...listOmitted(view.answer));
     return lines.join("\n");

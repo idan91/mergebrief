@@ -1,0 +1,29 @@
+@use "mixins";
+
+@layer components {
+  .changes {
+    padding-block: calc(var(--space-6) + var(--space-2));
+    border-block-start: 1px solid var(--color-line);
+
+    @include mixins.for-phone {
+      padding-block: var(--space-6);
+    }
+
+    h3 {
+      font-size: var(--font-size-overview-title);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: var(--line-height-group-title);
+
+      @include mixins.for-phone {
+        font-size: var(--font-size-5);
+      }
+    }
+
+    ul {
+      margin: var(--space-3) 0 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+}

@@ -8,7 +8,7 @@ import {
   IconRotations,
   IconSizes,
 } from "@web/components/Icon/types";
-import { PassageLink } from "./PassageLink";
+import { PassageLink } from "../../PassageLink";
 import { PassageSnippet } from "./PassageSnippet";
 import { useOutcomeEvidenceFacade } from "./useOutcomeEvidenceFacade";
 import styles from "./OutcomeEvidence.module.scss";

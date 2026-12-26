@@ -137,6 +137,14 @@ async function saveTitle(page: Page, id: string) {
   await expect(opener).toBeFocused();
   await expect(article.locator("pre code")).toHaveText(TITLE_CODE);
 
+  const smaller = page
+    .getByRole("region", { name: "Smaller changes" })
+    .getByRole("button", { name: "Title class" });
+  await smaller.click();
+  await expect(addition).toBeInViewport();
+  await page.goBack();
+  await expect(smaller).toBeFocused();
+
   const created = await writePlan(
     article.getByRole("button", { name: "Save for later" }),
     HttpMethods.PUT,

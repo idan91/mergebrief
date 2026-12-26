@@ -168,6 +168,20 @@ describe("Combined for people", () => {
     type: "bug-fix",
     check: { text: "A full disk refuses." },
     terms: [{ term: "Quota", meaning: "The space\u001b a team has." }],
+    smaller: [
+      {
+        title: "Shorter wait",
+        text: "Two seconds",
+        passage: {
+          kind: "code",
+          side: "new",
+          path: "wait.ts",
+          startLine: 1,
+          endLine: 1,
+          lines: ["wait(2)"],
+        },
+      },
+    ],
     omitted: 1,
     outcomes: [
       {
@@ -216,7 +230,9 @@ describe("Combined for people", () => {
     expect(run.out).toContain(
       "One request\n  Allowed | Used\n  100 | 4[U+202E]2\n",
     );
-    expect(run.out).toContain("Outcomes left out, no verified code · 1");
+    expect(run.out).toContain(
+      "Smaller change · Shorter wait: Two seconds\nChanges left out, no verified code · 1",
+    );
     expect(run.out).toContain("Gap · missing test");
     expect(run.out).not.toContain("it()");
   });
@@ -346,5 +362,8 @@ describe("Combined for people", () => {
     expect(run.out).toContain("Result 12");
     expect(run.out).toContain("Quota check · code · old · a[U+202E].ts:3-3");
     expect(run.out).toContain("do[U+200D]it()");
+    expect(run.out).toContain(
+      "Smaller change · Shorter wait: Two seconds\ncode · new · wait.ts:1-1\n  wait(2)\n",
+    );
   });
 });

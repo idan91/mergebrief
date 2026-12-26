@@ -142,7 +142,7 @@ response passes through verbatim.
 
 | Command | Response |
 | --- | --- |
-| `show` | `state`, `canRequest` and, when available, a `result` with its ID, span and answer: `headline`, `summary`, `outcomes` and, when known, `area` and `why`. An outcome can carry `how`. `omitted` is there when some outcomes were left out |
+| `show` | `state`, `canRequest` and, when available, a `result` with its ID, span and answer: `headline`, `summary`, `outcomes` and, when known, `type`, `area`, `why`, `check`, `terms`, `flow` and `smaller`. An outcome can carry `how` and a `visual`. `omitted` is there when some changes were left out |
 | `history` | Saved `results` for the span |
 | `evidence --result <id>` | `resultId` and the `answer` with supporting passages and gaps |
 | `estimate` | `available` and a reason or a quote with its expiry and limits |

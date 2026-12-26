@@ -1,6 +1,10 @@
 import { splitBriefSummary } from "brief-core/sanitized-markdown";
 import type { IntentCheck } from "brief-core/types";
-import type { CombinedOutcome, CombinedPassage } from "types/combined";
+import type {
+  CombinedOutcome,
+  CombinedPassage,
+  CombinedSmallerChange,
+} from "types/combined";
 import { useSnippets } from "./useSnippets";
 import type { CombinedResult } from "contract";
 import { useMemo, useLayoutEffect, type ReactNode } from "react";
@@ -17,6 +21,7 @@ import { CombinedOutcomeView } from "../CombinedOutcome";
 import { locateTerms } from "../TermText/utils";
 import { FlowDiagram } from "./FlowDiagram";
 import { OpeningFacts } from "./OpeningFacts";
+import { SmallerChanges } from "./SmallerChanges";
 import { buildHeadingId, showHeading } from "./utils";
 import styles from "./CombinedExplanation.module.scss";
 
@@ -29,7 +34,10 @@ export interface CombinedExplanationProps {
   onDisplay?: (value: CombinedResult | undefined) => void;
   renderSave?: (id: string, headingId: string) => ReactNode;
   renderWarnings?: (id: string) => ReactNode;
-  onOpen?: (passage: CombinedPassage, outcome: CombinedOutcome) => boolean;
+  onOpen?: (
+    passage: CombinedPassage,
+    change: CombinedOutcome | CombinedSmallerChange,
+  ) => boolean;
   hasDraft?: (passage: CombinedPassage) => boolean;
   onReview?: (() => void) | undefined;
 }
@@ -119,6 +127,13 @@ export function CombinedExplanation({
             />
           );
         })}
+        {answer.smaller ? (
+          <SmallerChanges
+            changes={answer.smaller}
+            terms={terms}
+            onOpenCode={(change) => onOpen?.(change.passage, change) ?? false}
+          />
+        ) : null}
       </div>
       {omitted || onReview ? (
         <div className={styles["footer"]}>

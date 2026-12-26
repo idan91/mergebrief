@@ -1,0 +1,49 @@
+@use "functions";
+
+$text-width: functions.to-rem(288px);
+
+@layer components {
+  .change {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-5);
+    align-items: baseline;
+    justify-content: space-between;
+    padding-block: var(--space-3);
+    font-size: var(--font-size-2);
+
+    &:not(:first-child) {
+      border-block-start: 1px solid var(--color-line);
+    }
+  }
+
+  .text {
+    flex: 1 1 $text-width;
+    min-inline-size: 0;
+    max-inline-size: 80ch;
+    color: var(--color-text-soft);
+    font-size: var(--font-size-overview-body);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+
+    strong {
+      color: var(--color-text-1);
+      font-weight: 500;
+    }
+
+    p {
+      margin: 0;
+    }
+  }
+
+  .note {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--color-text-2);
+
+    // Out of the row but still rendered, or its first message goes unannounced.
+    &:empty {
+      position: absolute;
+    }
+  }
+}
