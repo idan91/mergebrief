@@ -149,6 +149,7 @@ type TriggerOptions = Pick<
   TriggerGenerationInput,
   | "debounceSeconds"
   | "regenerationDebounceSeconds"
+  | "openingDebounceSeconds"
   | "refreshRunAt"
   | "requiresTriggerApproval"
 >;
@@ -438,13 +439,16 @@ function windowOverrides(
   policy: DraftPolicy,
 ): Pick<
   TriggerGenerationInput,
-  "debounceSeconds" | "regenerationDebounceSeconds" | "refreshRunAt"
+  | "debounceSeconds"
+  | "regenerationDebounceSeconds"
+  | "openingDebounceSeconds"
+  | "refreshRunAt"
 > {
   if (event.action === PullRequestActions.READY_FOR_REVIEW) {
     return { debounceSeconds: READY_FLIP_DEBOUNCE_SECONDS, refreshRunAt: true };
   }
   if (event.action === PullRequestActions.OPENED && !isDraft) {
-    return { debounceSeconds: OPENED_READY_DEBOUNCE_SECONDS };
+    return { openingDebounceSeconds: OPENED_READY_DEBOUNCE_SECONDS };
   }
   if (isDraft && policy.debounceSeconds !== null) {
     return { regenerationDebounceSeconds: policy.debounceSeconds };

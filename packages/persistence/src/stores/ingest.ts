@@ -7,6 +7,7 @@
 // replace the payload head, a locked job gets its key detached and a fresh
 // job, and a head a live run holds is neither reset nor re-enqueued.
 import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { expectsEarlyPush } from "./early-push";
 import { traceStore } from "./trace-store";
 import { isHeldOnStatusChecks } from "./unmet-conditions";
 import { type AppDatabase, internal } from "../db/handle";
@@ -695,6 +696,16 @@ async function applyTrigger(
       effectiveDebounceSeconds = input.regenerationDebounceSeconds;
     }
   }
+  const { openingDebounceSeconds } = input;
+  if (openingDebounceSeconds !== undefined) {
+    const waitsForPush = await expectsEarlyPush(tx, scope, prRow, {
+      fromSeconds: openingDebounceSeconds,
+      toSeconds: debounceSeconds,
+    });
+    if (!waitsForPush) {
+      effectiveDebounceSeconds = openingDebounceSeconds;
+    }
+  }
 
   // 2. Project the brief generation as `pending`, or `awaiting-trigger`
   // while the PR owes an approval. An in-flight head is never
@@ -765,6 +776,12 @@ export interface TriggerGenerationInput {
    * store owns only the transactional prior-success check.
    */
   readonly regenerationDebounceSeconds?: number;
+  /**
+   * The shorter window of a pull request's first brief, applied INSTEAD of
+   * `debounceSeconds` unless the repository's newest pull requests tend to get
+   * a second push between the two, which would pay for a second run.
+   */
+  readonly openingDebounceSeconds?: number;
   /**
    * The url-box job's credential REFERENCE, REQUIRED under an owner scope
    * (the worker resolves and decrypts it), forbidden under an installation
@@ -1048,6 +1065,10 @@ export function createIngestRoutines(
       assertDelaySeconds(
         "regenerationDebounceSeconds",
         input.regenerationDebounceSeconds,
+      );
+      assertDelaySeconds(
+        "openingDebounceSeconds",
+        input.openingDebounceSeconds,
       );
 
       return db.transaction((tx) => applyTrigger(tx, scope, input));
