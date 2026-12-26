@@ -8,6 +8,7 @@ import {
 import type { Logger } from "../contract/generator";
 import { OpenAiCompatibleCore, type OpenAiChatTransport } from "./openaiCore";
 import { DEFAULT_OPENAI_BASE_URL } from "../config/consts";
+import { rideOutOverload, type OverloadWaits } from "./provider-overload";
 import {
   CHECK_KEY_VARIABLE_ADVICE,
   isRefusedRedirect,
@@ -37,6 +38,8 @@ export interface OpenAiAssemblyOptions {
   fetch?: typeof globalThis.fetch | undefined;
   /** Injected so tests skip the SDK's retry backoff; absent keeps its default. */
   maxRetries?: number;
+  /** How long a generation waits out an overloaded provider; absent never waits. The preflight never does. */
+  overloadWaits?: OverloadWaits | undefined;
 }
 
 export interface OpenAiClientOptions {
@@ -79,12 +82,19 @@ export function createOpenAiClient(options: OpenAiClientOptions): OpenAI {
 }
 
 /** Wrap the official SDK into the core's transport boundary. */
-export function sdkTransport(client: OpenAI): OpenAiChatTransport {
+export function sdkTransport(
+  client: OpenAI,
+  overloadWaits?: OverloadWaits,
+): OpenAiChatTransport {
   return {
-    streamChat: async (body, options) =>
-      client.chat.completions.create(
-        body,
-        options.signal ? { signal: options.signal } : undefined,
+    streamChat: async (body, { signal, log = () => {} }) =>
+      rideOutOverload(
+        async (resend) =>
+          client.chat.completions.create(
+            body,
+            signal ? { ...resend, signal } : resend,
+          ),
+        { waits: overloadWaits, signal, log },
       ),
   };
 }
@@ -126,7 +136,7 @@ export async function createOpenAiCore(
   return {
     ok: true,
     value: new OpenAiCompatibleCore({
-      transport: sdkTransport(client),
+      transport: sdkTransport(client, options.overloadWaits),
       provider: options.provider,
       model: options.model,
       failureDir: options.failureDir,
